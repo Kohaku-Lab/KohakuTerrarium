@@ -8,7 +8,7 @@ A call of a creature, a sub-agent, an agent outside KT or the MCP server goes th
 | settled | `settle` | Arguments arrive in the types of your schema: `"5"` is 5, `null` is left out. What is not plain never reaches you. |
 | decided | `gate`, `dispatch`, the plugins | Asking the user, sandbox and budget are plugins. A refused call does not reach `_execute`. |
 | started | `jobs/executor` | At once, beside other calls. Set `is_concurrency_safe = False` when it changes something the others see. |
-| goes on | `jobs/backgroundify` | Any call may move to the background, by the user or a new message, and by the model with `supports_background = True`. Your code does not notice. |
+| goes on | `loop/calls` | Any call may move to the background, by the user or a new message, and by the model with `supports_background = True`. Your code does not notice. |
 | ended | `jobs/ending` | `Ending` says once how it went. The model, the pages and terminals, the session and the plugins read that. |
 
 What `_execute(args, context)` gives back:

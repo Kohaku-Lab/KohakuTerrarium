@@ -406,8 +406,7 @@ class PersistentPlugin(BasePlugin):
         return any(wake.due <= now for wake in self._state.wakes)
 
     def _in_turn(self) -> bool:
-        lock = getattr(self._agent(), "_processing_lock", None)
-        return bool(lock is not None and lock.locked())
+        return bool(getattr(self._agent(), "in_turn", False))
 
     def _running_jobs(self) -> list[Any]:
         agent = self._agent()

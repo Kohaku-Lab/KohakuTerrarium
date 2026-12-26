@@ -42,11 +42,18 @@ agent/
 │   ├── drive.py           AgentDriveMixin       run_forever, inject_input / inject_event
 │   ├── interrupt.py       AgentInterruptMixin   interrupt, cancel job, promote to background
 │   ├── requests.py        AgentRequestsMixin    notes on separate messages and on work "Send now" cut off
-│   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
-│   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
+│   ├── course.py          AgentCourseMixin      everything the loop asks of a creature (`core/loop`)
+│   ├── steps/             the steps of a turn
+│   │   ├── running.py    RunningTurn           what one turn has taken in and said so far
+│   │   ├── opening.py    AgentOpeningMixin     the beginning of a turn: recorded, shown, first messages
+│   │   ├── rounds.py     AgentRoundsMixin      one request after the other, and the wait for the service
+│   │   ├── closing.py    AgentClosingMixin     the end of a turn, told to all who wait for it
+│   │   └── captures.py   AgentCapturesMixin    who listens to the text of a turn
+│   ├── intake.py          AgentIntakeMixin      the queue, and which turn takes what of it
+│   ├── choosing.py        which of the waiting events a turn takes
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
 │   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
-│   ├── mid_turn.py        takes queued events into the running turn at a round boundary
+│   ├── mid_turn.py        AgentMidTurnMixin     what joins a turn between two requests
 │   ├── inbound.py         the session record of what joins a turn
 │   ├── later.py           ReadsLater            opens the turn for channel messages that need not be read at once
 │   ├── crossed.py         says when the sender of a message had not read the last one here
@@ -54,13 +61,11 @@ agent/
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger
 │   ├── pre_dispatch.py    pre-dispatch plugin chain
-│   ├── budget_recovery.py provider recovery hooks
-│   ├── startup_output.py  startup-trigger output coordinates
-│   └── output_wiring.py   turn-end output wiring, TurnEnding
+│   └── output_wiring.py   turn-end output wiring
 ├── tools/                 tools as the agent sees them
-│   ├── dispatch.py        AgentToolsMixin       tool / sub-agent dispatch, completion
+│   ├── dispatch.py        AgentToolsMixin       the calls: started, followed to their end, told to the model
 │   ├── told.py            what the model is told of its jobs, and the record of it
-│   ├── runtime_tools.py   the end of background jobs, token usage, command results
+│   ├── runtime_tools.py   what the outputs hear of calls, commands and usage
 │   ├── enablement.py      AgentToolEnablementMixin  turn a tool off or on
 │   ├── gate.py            AgentToolGateMixin
 │   ├── options.py         ToolOptions
@@ -115,19 +120,20 @@ itself, so it is right after a rewind, on a branch and in a resumed session.
 ## The life of a turn
 
 An event is in the queue (`core/incoming/inbox.py`) from the moment it is produced. It leaves
-it when a turn opens or between two rounds, and never enters running text.
+it when a turn opens or between two requests, and never enters running text. The order of
+the steps is decided by the core of the loop (`core/loop/README.md`); the creature does them.
 
 | Step | What happens | When it is stopped or breaks here |
 | ---- | ------------ | --------------------------------- |
 | queued (`post_event`, `run`) | whoever wants to wait gets a future; an event that joins the running turn has none | taken back, or `rejected` when the creature stops |
-| claimed (`_run_event_consumer`) | the oldest event, alone when it keeps its own turn, else with all that may share one; the state of the turn before is forgotten | from here on a stop is a stop of this turn |
-| waits for stopped tools | at most `STOP_WAIT_S`; what arrives joins | the turn still opens, so that its messages are kept |
-| opens (`_begin_batch`) | written to the session, shown, told to plugins; what arrives joins | stopped: no model is asked. Broken: the events go into the conversation |
-| rounds (`_run_controller_loop`) | a model call, its tools at the same time, their results, then the queue | half an answer stays; each call gets a result from its finalizer; what no request carried goes into the conversation |
-| ends (`_finalize_processing`) | usage, `on_turn_end`, output wires, `processing_end`, compaction, for every turn however it ended | the later steps are taken all the same |
-| told (`_resolve_run`) | all futures of the run: `ok`, or `interrupted` when it was cut short | `error`, or `interrupted` when the consumer itself ends |
+| chosen (`before_choice`, `choose_events`) | a change of the folder is made first; then the oldest event, alone when it keeps its own turn, else with all that may share one | `stop` leaves the choice, and the events are turned away |
+| waits for stopped tools | the calls of a stopped turn answer before the next one opens; what arrives joins | an interrupt lets the messages be kept without an answer |
+| opens (`write_messages`, `_begin_batch`) | written to the session, shown, told to plugins; what arrives joins | stopped: no model is asked. Broken: the events go into the conversation |
+| rounds (`ask_model`) | a request, its tools at the same time, their results, then the queue | half an answer stays; each call gets a result when it has ended |
+| ends (`end_turn`) | usage, `on_turn_end`, output wires, `processing_end`, compaction, for every turn however it ended | the later steps are taken all the same |
+| told (`_resolve_run`) | all futures of the run: `ok`, or `interrupted` when it was cut short | `error`, or `interrupted` when a stop gives the turn up |
 
-`TurnEnding` (`turn/output_wiring.py`) carries how a turn ended from the rounds to those
+`TurnEnding` (`turn/steps/running.py`) carries how a turn ended from the rounds to those
 who are told. It is `stopped` whoever cut it short; `interrupted_by_user` in the context of
 its first event says that the user did, which plugins and Drives need to know.
 
@@ -137,17 +143,17 @@ A creature is in one of these. Each arrow is the only way between the two.
 
 | State | What holds in it | Leaves it |
 | ----- | ---------------- | --------- |
-| idle | the consumer is parked, `_consumer_quiescent` is set, no active run | an event → opening; `pause` → paused; `stop` → stopping |
-| paused | `_consumer_resume` is cleared, the inbox fills | `resume` → idle or opening; `stop` → stopping |
-| opening | `_active_event_run` is set, the turn lock is taken, no model was asked | waiting for the model; interrupt → ending |
-| waiting for the model | `_processing_task` runs a request, nothing came back yet | first piece → streaming; fault that passes → outage; other fault, interrupt → ending |
+| idle | `in_turn` is false, `running_turn` is None | an event → opening; `pause` → paused; `stop` → stopping |
+| paused | the loop is held (`PAUSED`), the inbox fills | `resume` → idle or opening; `stop` → stopping |
+| opening | `running_turn` is set, no model was asked | waiting for the model; interrupt → ending |
+| waiting for the model | `loop.asks`, nothing came back yet | first piece → streaming; fault that passes → outage; other fault, interrupt → ending |
 | streaming | pieces go to the outputs; calls written as text start at once, native calls when the stream ends | end with calls → tools; end without → between rounds; fault → outage or ending; interrupt → ending, with what was said |
-| tools | the collector owns the direct calls (`settlement_owner`); a call may move to the background and is answered by "runs in background" | all answered → between rounds; interrupt → ending, each call goes to a finalizer |
+| tools | the loop follows each direct call; one may move to the background and is answered by "runs in background" | all answered → between rounds; interrupt → ending, and each call is answered when it has ended |
 | between rounds | results are in the conversation, then what waits in the queue joins; compaction may be due | something to read → waiting for the model; nothing → ending; a limit, a plugin → ending |
 | compaction | runs beside the turn and swaps the messages at a round boundary; only a full context makes the turn wait for it | → where it was |
 | outage | the turn is alive and waits at the `OutageDesk`; limits stand still | service back, model switched, user message, button → waiting for the model; interrupt → ending |
 | ending | usage, `on_turn_end`, wires, `processing_end`; the futures are resolved last | → idle, or → opening when something waits |
-| stopping | background sub-agents and jobs are ended, then the running turn, then the consumer; only then `on_agent_stop`, `on_unload`, triggers and outputs | → stopped |
+| stopping | background sub-agents and jobs are ended, then the running turn; only then `on_agent_stop`, `on_unload`, triggers and outputs | → stopped |
 | stopped | nothing runs, events are refused | `start` → idle |
 | resumed | built from the session; `RestoreHold` keeps turns back until the session is attached | → idle; what was cut off opens a turn that says so |
 
@@ -158,20 +164,21 @@ theirs goes on. `stop()` stops everything.
 
 ### The end of a call
 
-A direct call ends in `_wait_handles`, one whose turn was stopped in its finalizer, one in
-the background in `_on_bg_complete`. All three read the result with `ending_of()`
-(`core/jobs/ending.py`), and `_tell_ended` tells the plugins, the outputs, the counters and
-the termination checkers of that one `Ending`. The model is told by the same: in the answer
-to its call, or for a background call as the event that `Ending.event()` makes of it.
+The loop follows every call, direct or in the background, also of a turn that was stopped,
+and asks `call_ended` (`tools/dispatch.py`) what the model reads of it. That reads the
+result with `ending_of()` (`core/jobs/ending.py`), and `_tell_ended` tells the plugins, the
+outputs, the counters and the termination checkers of that one `Ending`. The model is told
+by the same: in the answer to its call, or for a background call as the event that
+`Ending.event()` makes of it. The answers stand in the order of the calls.
 
-An external creature replaces the rounds and nothing else. A sub-agent has rounds of its own
-(`modules/subagent/base.py`) with the same rules: the calls of one answer run together, it
+An external creature replaces the rounds and nothing else. A sub-agent
+(`modules/subagent/base.py`) has the same loop: the calls of one answer run together, it
 waits at the desk of its creature, its queue is read between rounds, and every result, also
 of a run that was stopped or failed, carries what it had said.
 
 ## While the model's service does not answer
 
-`_run_controller_loop` (`turn/handlers.py`) asks `agent.outage`, an `OutageDesk`
+`wait_for_service` (`turn/steps/rounds.py`) asks `agent.outage`, an `OutageDesk`
 (`core/recovery/outage.py`), what to do with a fault that ended a request. For one that passes
 (`llm/recovery/outage.py`) it waits inside the turn, then sends the same request again,
 or, after half an answer, a `service_back` event that says where to go on. The desk tells

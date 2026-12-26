@@ -7,7 +7,6 @@ session recording read. Calls always run direct: the harness awaits the result.
 """
 
 import asyncio
-import time
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +14,7 @@ from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.given.reader import GivenFiles
 from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.loop.calls import ModelCall
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked, dispatch_tool_hooks
 from kohakuterrarium.core.tools.gate import (
     tool_turned_off_message,
@@ -139,13 +139,7 @@ class HostToolsMixin:
     def _track(self, job_id: str, kind: str, name: str, task: asyncio.Task) -> None:
         self._jobs[job_id] = (kind, task)
         self._begins(job_id)
-        self.creature._direct_job_meta[job_id] = {
-            "kind": kind,
-            "name": name,
-            "background": False,
-            "settlement_owner": "external",
-            "started_at": time.monotonic(),
-        }
+        self.creature.model_calls[job_id] = ModelCall(job_id, kind, name, task)
         self._turn_text.part()
 
     async def _settle(self, job_id: str, task: asyncio.Task) -> Ending:
@@ -155,7 +149,7 @@ class HostToolsMixin:
         except asyncio.CancelledError:
             request_cancellation(task)
             self._jobs.pop(job_id, None)
-            self.creature._clear_direct_job_tracking(job_id)
+            self.creature.model_calls.pop(job_id, None)
             self._ends(job_id)
             raise
         try:
@@ -170,8 +164,8 @@ class HostToolsMixin:
             result = asyncio.CancelledError()
         self._interrupted.discard(job_id)
         ending = ending_of(job_id, result)
-        self.creature._tell_ended(ending)
-        self.creature._clear_direct_job_tracking(job_id)
+        call = self.creature.model_calls.pop(job_id)
+        self.creature._tell_job_ended(ending, call.kind, call.name)
         self._jobs.pop(job_id, None)
         self._ends(job_id)
         return ending
@@ -213,7 +207,7 @@ class HostToolsMixin:
         await self._flush_thoughts()
         await creature._flush_output()
         try:
-            job_id = await creature.executor.submit_from_event(event, is_direct=True)
+            job_id = await creature.executor.submit_from_event(event)
         except Exception as exc:
             return ExternalToolResult(text=str(exc), is_error=True)
         task = creature.executor.get_task(job_id)

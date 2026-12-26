@@ -11,6 +11,9 @@ from contextlib import aclosing
 from pathlib import Path
 from typing import Any
 
+import karyo.creature.core as core
+
+from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.budget import BudgetExhausted, IterationBudget
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
@@ -18,9 +21,12 @@ from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.given.waiting import converter_note
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.known_files.record import KnownFiles
+from kohakuterrarium.core.loop.calls import ModelCall
+from kohakuterrarium.core.loop.host import Heard, Loop, Request, Written
 from kohakuterrarium.core.recovery.budget import (
     apply_context_repair,
     apply_emergency_drop,
@@ -30,6 +36,7 @@ from kohakuterrarium.core.recovery.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.gate import router_renderers
+from kohakuterrarium.core.tools.results import result_message, result_messages
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import (
     add_cost,
@@ -38,6 +45,7 @@ from kohakuterrarium.llm.cost import (
     identity,
     no_cost,
 )
+from kohakuterrarium.llm.message import Message, create_message
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.usage import take_lost_usage
@@ -73,6 +81,10 @@ refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 _CALL_STOPPED = "The sub-agent was stopped before this call ended."
+# Why its loop opens no turn.
+NOT_BEGUN, OVER = "not begun", "over"
+# The event by which the model reads the answers of commands.
+FEEDBACK = "feedback"
 _TOKENS = ("total_tokens", "prompt_tokens", "completion_tokens", "cached_tokens")
 
 
@@ -145,6 +157,11 @@ class SubAgent:
         self._host_agent = getattr(host, "_agent", None)
         self.controller = self._make_controller(tool_format or "bracket")
         self._use_compact_manager(compact_manager)
+        self.loop = Loop(self, self.conversation, moves_on_message=False)
+        self.loop.hold(NOT_BEGUN)
+        self.controller.loop = self.loop
+        self._inbox = EventInbox()
+        self._inbox.use(self.loop)
         self.calls = ChildCalls(
             self.controller,
             self.executor,
@@ -164,6 +181,13 @@ class SubAgent:
         self._began_at: float | None = None
         self._took: float | None = None
         self._listens = True
+        # Whether anything but results of its calls came since its last request.
+        self._was_told = False
+        # Whether its last answer has called something.
+        self._called = False
+        # What ends the run besides an answer without calls, and what its open calls say.
+        self._ending: SubAgentResult | None = None
+        self._call_stopped = _CALL_STOPPED
 
     # ── what it is made of ──────────────────────────────────────────
 
@@ -284,10 +308,12 @@ class SubAgent:
             return False
         if content:
             content = with_note(content, task_note(content, self.known_files))
-            self.controller.push_event_sync(create_user_input_event(content))
-            if self._tries is not None:
-                self._tries.wake()
+            self.post_event(create_user_input_event(content))
         return True
+
+    def post_event(self, event: TriggerEvent) -> None:
+        """Have the model read ``event`` with its next request."""
+        self._inbox.put(EventEnvelope(event))
 
     def wait_at(
         self, desk: OutageDesk | None, new_model: Callable[[], LLMProvider | None]
@@ -301,7 +327,10 @@ class SubAgent:
 
     async def take_late_messages(self) -> None:
         """Put what came too late for the last answer into the conversation."""
-        await self.controller.take_left_events()
+        late = self._inbox.envelopes()
+        self._inbox.take_out(late)
+        for message in self.controller.messages_of([env.event for env in late]):
+            self.conversation.append_message(message)
 
     def build_result(
         self,
@@ -354,20 +383,29 @@ class SubAgent:
             self.executor.job_store.discard_outputs()
 
     async def _work(self, task: str) -> SubAgentResult:
-        """The rounds; a stop or a fault in them leaves no call open."""
+        """The turn of the run; a stop or a fault in it leaves no call open."""
         try:
             self._begin(task)
             await self._learn_room()
-            return await self._rounds()
+            self.loop.let_go(NOT_BEGUN)
+            if not self.loop.in_turn:
+                self.loop.step(core.AskAgain())
+            await self.loop.until_quiet()
         except asyncio.CancelledError:
-            self.controller.keep_stopped_answer()
-            asked = self.stop_reason is not None
-            await self.calls.stop(self.stop_reason if asked else _CALL_STOPPED)
+            if self.stop_reason is not None:
+                self._call_stopped = self.stop_reason
+            self.loop.hold(OVER)
+            self.loop.step(core.StopTurn())
+            while self.loop.in_turn or self.loop.calls:
+                try:
+                    await self.loop.until_quiet()
+                except asyncio.CancelledError:
+                    continue
             raise
         except Exception as e:
             logger.error("Sub-agent failed", subagent=self.config.name, error=str(e))
-            await self.calls.stop(_CALL_STOPPED)
             return self.build_result(self._why(e))
+        return self._ending or self.build_result()
 
     def _why(self, exc: Exception) -> str:
         refusal = refusal_of(exc, self.llm)
@@ -429,36 +467,6 @@ class SubAgent:
             )
         return prompt
 
-    async def _rounds(self) -> SubAgentResult:
-        try:
-            while not 0 < self.config.max_turns <= self._turns:
-                await self._hear()
-                if (spent := self._budget_is_spent()) is not None:
-                    return spent
-                if (stop := await self._stopped_before_request()) is not None:
-                    return self._stopped(stop)
-                self._turns += 1
-                await self._ask_model()
-                self._checkpoint()
-                if worked := bool(self.calls):
-                    await self.calls.collect()
-                    self._checkpoint()
-                    stop = await self.calls.stopped_by_plugin()
-                    if stop is not None and not self.controller.has_pending_events():
-                        return self._stopped(stop)
-                if to_read := self._command_answers.take():
-                    self.conversation.append("user", to_read)
-                elif not worked and not self.controller.has_pending_events():
-                    return self.build_result()
-            return self.build_result(
-                f"Sub-agent reached its turn limit ({self.config.max_turns}); "
-                "work may be incomplete.",
-                limit_reached="max_turns",
-            )
-        finally:
-            # Nothing is awaited since the queue was last found empty.
-            self._listens = False
-
     async def _stopped_before_request(self) -> StopTurn | None:
         """Ask its plugins and those of its creature whether the model may be asked."""
         of_creature = getattr(self._host_agent, "plugins", None)
@@ -472,12 +480,6 @@ class SubAgent:
         if self.side is not None:
             said = stop.reason
         return self.build_result(said, limit_reached="stopped", stop_parts=stop.parts)
-
-    async def _hear(self) -> None:
-        """Put everything that waits for the model into the conversation."""
-        await self.controller.take_left_events()
-        if folder := self._new_folder():
-            self.conversation.append("user", f"[{folder}]")
 
     def _new_folder(self) -> str:
         """The line about the working folder when the model has not heard of it."""
@@ -507,39 +509,65 @@ class SubAgent:
 
     # ── one answer of the model ─────────────────────────────────────
 
-    async def _ask_model(self) -> None:
-        """Have the model answer; waits while its service does not.
+    async def write_messages(self, heard: Heard) -> Written:
+        """The messages for what came since the last request."""
+        read = [env.event for env in heard.events if env.internal]
+        others = [env.event for env in heard.events if not env.internal]
+        messages = result_messages(heard.ended)
+        for event in read:
+            messages.append(create_message("user", event.content))
+        if others:
+            self._was_told = True
+            messages += self.controller.messages_of(others)
+        return Written(messages, [])
+
+    async def ask_model(self, request: Request) -> None:
+        """One request, unless the run has to end here.
 
         What was said is kept, also of an answer that broke off, and the calls it
         wrote out in full before that run.
         """
-        self._said.part()
-        while True:
-            try:
-                await self._answer()
-            except Exception as exc:
-                if exc is not self.controller.model_fault:
-                    raise
-                if self.calls and passing_fault(exc) is not None:
-                    return
-                if self._tries is None or not await self._tries.again(exc, self.llm):
-                    raise
-                if self.controller.answer_broke_off:
-                    self.conversation.append("user", GO_ON_TEXT)
-                await self._hear()
-                await self._follow_model()
-                continue
-            if self._tries is not None:
-                self._tries.answered()
-            return
+        try:
+            self._checkpoint()
+            if (ending := await self._ends_here()) is not None:
+                self._ending = ending
+                self.loop.hold(OVER)
+                request.not_asked()
+                return
+            self._turns += 1
+            self._said.part()
+            await self._answer(request)
+        except Exception as exc:
+            logger.error("Sub-agent failed", subagent=self.config.name, error=str(exc))
+            self._fail(exc)
+            request.failed(self.controller.answer)
 
-    async def _answer(self) -> None:
-        """One request; its calls start as soon as they are written."""
+    async def _ends_here(self) -> SubAgentResult | None:
+        """The result of a run that may not ask its model once more."""
+        told, self._was_told = self._was_told, False
+        stop = await self.calls.stopped_by_plugin()
+        if stop is not None and not told:
+            return self._stopped(stop)
+        if 0 < self.config.max_turns <= self._turns:
+            return self.build_result(
+                f"Sub-agent reached its turn limit ({self.config.max_turns}); "
+                "work may be incomplete.",
+                limit_reached="max_turns",
+            )
+        if folder := self._new_folder():
+            self.conversation.append("user", f"[{folder}]")
+        if (spent := self._budget_is_spent()) is not None:
+            return spent
+        stop = await self._stopped_before_request()
+        return self._stopped(stop) if stop is not None else None
+
+    async def _answer(self, request: Request) -> None:
+        """Send the conversation; its calls start as soon as they are written."""
         controller = self.controller
         controller.session_store = self._store()
-        # A request is only made for an event; this one says nothing.
-        controller.push_event_sync(TriggerEvent(type="tool_complete", content=""))
+        controller.on_said = request.said
         self.executor.begin_answer()
+        self._called = False
         # The words of the answer; None stands for a call between them.
         words: list[str | None] = []
         try:
@@ -547,7 +575,9 @@ class SubAgent:
                 async for event in events:
                     if isinstance(event, ToolCallEvent):
                         words.append(None)
-                        await self.calls.start(event)
+                        wrote = event.raw
+                        self._called = True
+                        request.called(await self.calls.start(event), wrote)
                     elif isinstance(event, TextEvent):
                         words.append(event.text)
                         self._command_answers.spoke(event.text)
@@ -560,11 +590,79 @@ class SubAgent:
             if controller.rewritten_answer is not None:
                 words = [controller.words_of(controller.rewritten_answer)]
             self._count(controller._last_usage)
+        except Exception as exc:
+            if exc is not controller.model_fault:
+                raise
+            waits = self._tries is not None or self._called
+            if not waits or passing_fault(exc) is None:
+                raise
+            request.failed(controller.answer, may_pass=True)
+            return
         finally:
             for lost in take_lost_usage(self.llm):
                 self._count(lost)
             for piece in words:
                 self._said.part() if piece is None else self._said.add(piece)
+        if self._tries is not None:
+            self._tries.answered()
+        if to_read := self._command_answers.take():
+            event = TriggerEvent(FEEDBACK, content=to_read)
+            self._inbox.put(EventEnvelope(event, internal=True))
+        request.done(controller.answer)
+        self._checkpoint()
+
+    async def wait_for_service(self) -> str:
+        """Wait until the service may be asked again.
+
+        With results of calls to read the model is asked at once.
+        """
+        fault = self.controller.model_fault
+        if self._called:
+            return "time"
+        if self._tries is None or not await self._tries.again(fault, self.llm):
+            self._fail(fault)
+            return "gave_up"
+        if self.controller.answer is not None:
+            self.conversation.append("user", GO_ON_TEXT)
+        await self._follow_model()
+        return "time"
+
+    def _fail(self, exc: Exception) -> None:
+        """End the run because of ``exc``; its open calls are stopped."""
+        self._ending = self.build_result(self._why(exc))
+        self.loop.hold(OVER)
+        for call in self.loop.calls:
+            self.calls.stop(call, _CALL_STOPPED)
+
+    def stopped_answer(self, text: str, call_ids: list[str]) -> Message | None:
+        """What stays of an answer that was cut short."""
+        return self.controller.stopped_answer(text, call_ids)
+
+    # ── what its loop tells it ──────────────────────────────────────
+
+    def stop_asking(self, task: "asyncio.Task[None]") -> None:
+        request_cancellation(task)
+
+    def stop_call(self, call: ModelCall) -> None:
+        self.calls.stop(call, self._call_stopped)
+
+    def call_ended(self, call: ModelCall, goes_on: bool) -> Message | None:
+        """The answer to a call that its service has a name for."""
+        return result_message(call) if call.call_id else None
+
+    def queue_changed(self) -> None:
+        """No message reaches the model any more once its only turn is over."""
+        if NOT_BEGUN not in self.loop.holds and not self.loop.in_turn:
+            self._listens = False
+
+    async def end_turn(self, how: str) -> None:
+        """The result is made by whoever waits for the run."""
+
+    def turn_began(self) -> None: ...
+
+    def let_go_of_turn(self, how: str) -> None: ...
+
+    def event_settled(self, event: Any, how: str) -> None: ...
 
     async def _picture(self, picture: AssistantImageEvent) -> str:
         """The words that show a picture of the answer; empty when nothing keeps it."""

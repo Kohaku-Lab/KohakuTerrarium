@@ -1,1 +1,1 @@
-"""Turn driving: typed runs, the event loop, handlers, mid-turn input, wiring."""
+"""Turns: typed runs, what a turn takes in, its requests and its end, output wiring."""

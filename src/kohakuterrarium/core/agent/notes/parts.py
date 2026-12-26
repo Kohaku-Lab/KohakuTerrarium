@@ -20,7 +20,7 @@ def tell_or_keep(agent: Any, note: dict[str, Any]) -> None:
     text = file_note_text(note)
     if said := in_all_languages(str(note.get("error") or "")):
         note = {**note, "said": said}
-    if agent._consumer_task is not None:
+    if agent.has_started:
         tell_note(agent.output_router, note)
     elif text not in agent.config_notes:
         agent.config_notes.append(text)

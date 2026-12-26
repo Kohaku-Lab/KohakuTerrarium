@@ -25,7 +25,7 @@ Refresh checklist (kept in lockstep with ``bootstrap/agent_init``):
 
 Constraints:
 
-* Reject when ``agent._processing_task`` is alive — switching mid-turn
+* Reject while a turn runs (``agent.running_turn``) — switching mid-turn
   would let some in-flight tools see the old cwd while others see the
   new one. Callers should interrupt first.
 * Process-wide ``os.chdir`` is *not* called: the serving manager runs
@@ -198,7 +198,7 @@ class WorkspaceController:
             raise PluginLockedError(
                 f"working directory is pinned by the locked {pinned_by!r} plugin"
             )
-        if getattr(agent, "_processing_task", None) is not None:
+        if getattr(agent, "running_turn", None) is not None:
             raise RuntimeError(
                 "Cannot switch working directory while the agent is processing. "
                 "Interrupt the current turn first."

@@ -77,7 +77,7 @@ class BoundaryMixin:
 
         A turn that has sent no request yet is waited for until it does or ends.
         """
-        while self._agent._processing_lock.locked():
+        while self._agent.running_turn is not None:
             if self._boundary is not None:
                 return self._boundary
             with suppress(TimeoutError):

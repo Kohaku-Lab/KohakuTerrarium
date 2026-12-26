@@ -241,7 +241,7 @@ class LivingGem:
 
     def _in_turn(self) -> bool:
         creature = self.session.creature
-        return creature is not None and creature.agent._processing_lock.locked()
+        return creature is not None and creature.agent.in_turn
 
     def _make_room(self, now: float) -> float:
         """End a wake that only waits for background work once another is due; when."""
@@ -279,7 +279,7 @@ class LivingGem:
                     self._service.interrupt(creature.creature_id, by_user=False),
                     STOP_PATIENCE_S,
                 )
-            if creature is None or creature.agent._processing_lock.locked():
+            if creature is None or creature.agent.in_turn:
                 raise TimeoutError
         except Exception:  # noqa: BLE001 - it hangs, so its session starts afresh
             if self._wake_task is not None:
@@ -295,10 +295,10 @@ class LivingGem:
 
     def _look_when_over(self) -> None:
         """Have the next round come as soon as the turn of its creature has ended."""
-        turn = self.session.creature.agent._turn_completion
+        turn = self.session.creature.agent.running_turn
         if turn is not None:
-            turn.remove_done_callback(self._turn_over)
-            turn.add_done_callback(self._turn_over)
+            turn.over.remove_done_callback(self._turn_over)
+            turn.over.add_done_callback(self._turn_over)
 
     def _turn_over(self, _turn: asyncio.Future) -> None:
         self._changed.set()
@@ -368,7 +368,7 @@ class LivingGem:
         Other managers are no part of its work: it reads them at its next wake.
         """
         creature, state = self.session.creature, self.gem.state
-        if creature is None or not creature.agent._processing_lock.locked():
+        if creature is None or not creature.agent.in_turn:
             return
         news = self._news(state.news_tried)
         letters = [e for e in news if e["kind"] == "message" and not e.get("manager")]
@@ -680,7 +680,7 @@ class LivingGem:
         self._called.set()
         while not wake.done():
             creature = self.session.creature
-            if creature is not None and creature.agent._processing_lock.locked():
+            if creature is not None and creature.agent.in_turn:
                 await self._service.interrupt(creature.creature_id)
             await asyncio.wait({wake}, timeout=STOP_LOOK_S)
 

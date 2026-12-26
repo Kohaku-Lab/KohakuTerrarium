@@ -36,6 +36,7 @@ from kohakuterrarium.session.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
+from kohakuterrarium.core.jobs.job import in_background
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.modules.trigger.times import time_of
@@ -351,20 +352,9 @@ async def agent_job_output(
 
 
 def agent_live_job_ids(agent: Any) -> set[str]:
-    """Best-effort union of "still actually running" job ids on an agent.
-
-    ``_direct_job_meta`` only tracks jobs the controller is *currently*
-    awaiting in the foreground turn. A background-promoted sub-agent
-    (or executor-backed background tool) is dropped from
-    ``_direct_job_meta`` the moment it's promoted, even though
-    ``subagent_manager`` / ``executor`` still own its live task. Bug 1
-    surfaces because ``normalize_resumable_events`` synthesised an
-    "Interrupted by session resume" terminal for those background jobs
-    — the frontend then rendered the still-live bubble as interrupted.
-    Union all three sources so the synthesis only fires for genuinely
-    dead jobs.
-    """
-    live: set[str] = set(getattr(agent, "_direct_job_meta", {}).keys())
+    """Every job id that is still running on an agent: the calls whose end it has not
+    told yet, and whatever its runners own besides."""
+    live: set[str] = set(getattr(agent, "model_calls", ()))
     sub_mgr = getattr(agent, "subagent_manager", None)
     if sub_mgr is not None:
         try:
@@ -390,7 +380,7 @@ def agent_live_job_ids(agent: Any) -> set[str]:
 
 def agent_background_job_ids(agent: Any) -> set[str]:
     """The live jobs that the turn does not wait for."""
-    return agent_live_job_ids(agent) - set(getattr(agent, "_direct_job_meta", {}))
+    return {job for job in agent_live_job_ids(agent) if in_background(agent, job)}
 
 
 def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:

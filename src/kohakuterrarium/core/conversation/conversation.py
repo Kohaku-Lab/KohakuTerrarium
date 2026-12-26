@@ -1,11 +1,11 @@
 """Multimodal conversation history, retention, and serialization."""
 
 import json
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from karyo.creature import Line, ToolCall
 from karyo.creature import Message as LineMessage
@@ -55,6 +55,9 @@ from kohakuterrarium.core.conversation.slips import (
     slips_message,
 )
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.core.loop.host import Loop
 
 logger = get_logger(__name__)
 
@@ -124,6 +127,9 @@ class Conversation:
     A message never changes. Whatever changes the conversation other than at its end
     makes a new line of the old one and takes that; whoever holds a :meth:`copy` keeps
     the messages it had. Every call has its answer directly behind it.
+
+    The conversation of an agent that runs is the one of its :class:`Loop`, which puts
+    what is said and answered into it.
     """
 
     def __init__(self, config: ConversationConfig | None = None):
@@ -132,7 +138,8 @@ class Conversation:
         self.created_at = self.updated_at = datetime.now()
         # What the requests carry before the messages; None before the first one.
         self.sent: SentPrompt | None = None
-        self._line = Line()
+        self._own_line = Line()
+        self._loop: "Loop | None" = None
         # The same messages, for readers.
         self._messages: MessageList = []
         self._sealed = False
@@ -160,9 +167,61 @@ class Conversation:
     def __deepcopy__(self, memo: dict[int, Any]) -> "Conversation":
         return self.copy()
 
+    @property
+    def line(self) -> Line:
+        """The messages as the loop has them."""
+        return self._own_line if self._loop is None else self._loop.line
+
+    def _go_on_with(self, line: Line, messages: MessageList) -> None:
+        self._messages = messages
+        if self._loop is None:
+            self._own_line = line
+        else:
+            self._loop.switch(line)
+
+    def join_loop(self, loop: "Loop") -> None:
+        """Change with ``loop``, which has the line of this conversation."""
+        self._loop = loop
+
+    def leave_loop(self) -> None:
+        """Keep the messages as they are, without the loop."""
+        self._own_line, self._loop = self.line.grow(slice(None)), None
+
+    def follow(self, cut_short: Callable[[str, list[str]], Message | None]) -> None:
+        """Take in what the loop has put behind the messages.
+
+        ``cut_short`` gives the message for an answer that did not end, of its text and
+        the ids of its calls, or None when nothing stays of it.
+        """
+        line, begun = self.line, len(self._messages)
+        if len(line) == begun:
+            return
+        pieces: list[slice | LineMessage] = [slice(0, begun)]
+        is_whole = True
+        for at in range(begun, len(line)):
+            message = line[at].content
+            if isinstance(message, Message):
+                pieces.append(slice(at, at + 1))
+                self._messages.append(message)
+                continue
+            is_whole = False
+            if line[at].role == "tool":
+                # The end of a call that came with the messages and that nobody runs.
+                answered = line[at].tool_call_id
+                made = create_message("tool", message, tool_call_id=answered)
+            else:
+                named = [call.id for call in line[at].calls]
+                made = cut_short(message or "", named)
+            if made is not None:
+                pieces.append(line[at].changed(content=made))
+                self._messages.append(made)
+        if not is_whole:
+            self._go_on_with(line.grow(*pieces), self._messages)
+        self.updated_at = datetime.now()
+        self._maybe_truncate()
+
     def _take(self, other: "Conversation") -> None:
-        self._line = other._line.grow(slice(None))
-        self._messages = list(other._messages)
+        self._go_on_with(other.line.grow(slice(None)), list(other._messages))
         self.sent = other.sent
         self.created_at, self.updated_at = other.created_at, other.updated_at
 
@@ -220,10 +279,10 @@ class Conversation:
         """
         self.check_writable()
         if message.role == "tool":
-            if answered_name(message, self._messages) not in self._line.open_calls:
+            if answered_name(message, self._messages) not in self.line.open_calls:
                 logger.warning("An answer without a call left out")
                 return
-        elif self._line.open_calls:
+        elif self.line.open_calls:
             self._regrow(self._without_open_calls())
         self._put(message)
         self.updated_at = datetime.now()
@@ -231,8 +290,13 @@ class Conversation:
         self._maybe_truncate()
 
     def _put(self, message: Message) -> None:
-        self._line.add(*_in_line(message, self._messages))
-        self._messages.append(message)
+        one = _in_line(message, self._messages)
+        if self._loop is None:
+            self._own_line.add(*one)
+            self._messages.append(message)
+        else:
+            grown = self.line.grow(slice(None), LineMessage(*one))
+            self._go_on_with(grown, [*self._messages, message])
 
     def _regrow(self, pieces: Iterable[int | Message]) -> None:
         """Go on with a new line of messages of this one, by their places, and of others."""
@@ -249,8 +313,7 @@ class Conversation:
             else:
                 found.append(slice(piece, piece + 1))
             messages.append(self._messages[piece])
-        self._line = self._line.grow(*found)
-        self._messages = messages
+        self._go_on_with(self.line.grow(*found), messages)
         self.updated_at = datetime.now()
 
     def rebuild(self, pieces: Iterable[int | Message]) -> None:
@@ -278,7 +341,7 @@ class Conversation:
 
     def _without_open_calls(self) -> MessageList:
         """The messages, but for the calls at the end that have no answer."""
-        if not self._line.open_calls:
+        if not self.line.open_calls:
             return self._messages
         at, names = open_calls(self._messages)
         left = without_calls(self._messages[at], names)
@@ -309,7 +372,7 @@ class Conversation:
 
     def unanswered_tool_call(self, tool_call_id: str | None) -> Message | None:
         """Return the current assistant announcement if this response slot is open."""
-        if not tool_call_id or not self._line.open_calls:
+        if not tool_call_id or not self.line.open_calls:
             return None
         at, names = open_calls(self._messages)
         return self._messages[at] if tool_call_id in names else None

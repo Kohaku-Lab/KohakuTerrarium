@@ -6,7 +6,11 @@ from typing import Any
 
 from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.llm.message import ContentPart, normalize_content_parts
+from kohakuterrarium.llm.message import (
+    ContentPart,
+    content_parts_to_dicts,
+    normalize_content_parts,
+)
 
 EventContent = str | list[ContentPart]
 
@@ -47,6 +51,13 @@ class TriggerEvent:
     def get_text_content(self) -> str:
         """Render text and safe placeholders without exposing binary payloads."""
         return render_content_text(self.content)
+
+    def __content__(self) -> dict[str, Any]:
+        """What a session keeps of it: its type, what it says and which job it is about."""
+        said = self.content
+        if isinstance(said, list):
+            said = content_parts_to_dicts(said)
+        return {"type": self.type, "content": said, "job_id": self.job_id}
 
     def is_multimodal(self) -> bool:
         """Return whether the event contains structured content parts."""

@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, TypeVar
 
-from kohakuterrarium.core.agent.lifecycle import wait_for_turn_completion
 from kohakuterrarium.core.agent.history.beside import (
     HistoryMovedError,
     look_up_beside,
@@ -773,12 +772,8 @@ class AgentMessagesMixin:
             branch_id=self._branch_id,
         )
         # Emit user_input + user_message events for the new branch
-        # carrying the edited content. ``_process_event`` in
-        # ``agent_handlers`` skips its own append for rerun-flagged
-        # triggers, so this is the authoritative writer for the new
-        # branch's user-side events (we have the correct branch_id +
-        # parent_branch_path computed already, which the handler
-        # cannot replicate without re-reading the event log).
+        # carrying the edited content. A turn that a rerun opens records
+        # none itself.
         # Edit+rerun on an EARLIER turn drops every later-turn entry
         # from the parent path — those follow-ups belong to a previous
         # subtree and the new edit forks from this point.
@@ -869,12 +864,11 @@ class AgentMessagesMixin:
             await self._wait_for_history_finalization()
             self._ensure_history_mutation_idle()
             require_no_running_jobs(self)
-            self._ensure_no_claimed_input()
-            self._acquire_consumer_hold()
+            self._keep_way_clear()
             try:
                 return await select_branch(self, turn_index, branch_id)
             finally:
-                self._release_consumer_hold()
+                self._open_the_way()
 
     async def _switch_to_branch(self, path: dict[int, int]) -> None:
         """Install and persist the history of ``path`` for the input that asked.
@@ -883,12 +877,12 @@ class AgentMessagesMixin:
         queued; a refusal or failure leaves the live history as it was.
         """
         async with self._get_message_mutation_lock():
-            self._ensure_no_claimed_input()
-            self._acquire_consumer_hold()
+            self._ensure_history_mutation_idle(tolerate_queued_input=True)
+            self._keep_way_clear()
             try:
                 await self._on_steady_history(partial(self._install_branch, path))
             finally:
-                self._release_consumer_hold()
+                self._open_the_way()
 
     async def _install_branch(self, path: dict[int, int], *, in_place: bool) -> bool:
         captured = PreparedHistorySource.capture(self)
@@ -912,26 +906,20 @@ class AgentMessagesMixin:
         return lock
 
     async def _admit_history_mutation(self, *, tolerate_queued_input: bool) -> None:
-        """Refuse a busy agent, else park the event consumer in the same step.
+        """Refuse a busy agent, else let no turn open from the same step on.
 
         Input arriving afterwards stays queued until :meth:`_queue_rerun`
-        frees the consumer."""
+        opens the way."""
         await self._wait_for_history_finalization()
         self._ensure_history_mutation_idle(tolerate_queued_input=tolerate_queued_input)
         self._ensure_rerun_available(allow_running_jobs=tolerate_queued_input)
-        if not tolerate_queued_input:
-            self._ensure_no_claimed_input()
-        self._acquire_consumer_hold()
+        self._keep_way_clear()
 
     async def _wait_for_history_finalization(self) -> None:
         """Wait for cancellation or finalization, never for an actively generating turn."""
-        if (
-            getattr(self, "_interrupt_requested", False)
-            or getattr(self, "_processing_task", None) is None
-        ):
-            await wait_for_turn_completion(
-                self, getattr(self, "_turn_completion", None)
-            )
+        turn = self.running_turn
+        if turn is not None and (turn.stopping or turn.how):
+            await self.turn_ended(turn)
 
     def _ensure_history_mutation_idle(
         self, *, tolerate_queued_input: bool = False
@@ -941,16 +929,12 @@ class AgentMessagesMixin:
         ``tolerate_queued_input`` admits inbox-resident events (the clear flow
         re-queues them behind the rerun envelope it is about to install)."""
         require_no_active_compact(self)
-        processing_lock = getattr(self, "_processing_lock", None)
-        inbox = getattr(self, "_event_inbox", None)
-        turn_active = processing_lock is not None and processing_lock.locked()
-        input_pending = inbox is not None and len(inbox) > 0
-        if getattr(self, "_active_event_run", None) or turn_active:
+        if self.running_turn is not None:
             raise HistoryMutationConflictError(
                 "A turn is still running. Stop it, or wait until it has ended.",
                 code="turn_active",
             )
-        if input_pending and not tolerate_queued_input:
+        if self._event_inbox and not tolerate_queued_input:
             raise HistoryMutationConflictError(
                 "A message still waits for its turn. Try again after that.",
                 code="input_queued",
@@ -976,23 +960,13 @@ class AgentMessagesMixin:
         if not allow_running_jobs:
             require_no_running_jobs(self)
 
-    def _ensure_no_claimed_input(self) -> None:
-        """Reject while the consumer holds input it has drained but not started."""
-        consumer = getattr(self, "_consumer_task", None)
-        if consumer is None or consumer.done() or self._consumer_quiescent.is_set():
-            return
-        raise HistoryMutationConflictError(
-            "A message still waits for its turn. Try again after that.",
-            code="input_queued",
-        )
-
     async def _queue_rerun(
         self, mutation: Awaitable[bool], new_user_content: str | list = ""
     ) -> tuple[asyncio.Future, RerunBranch] | None:
-        """Run ``mutation``, put its rerun ahead of all input, free the consumer.
+        """Run ``mutation``, put its rerun ahead of all input, let turns open.
 
-        Returns ``None`` when the mutation found nothing to rerun. The consumer
-        is freed on every exit; a mutation that returned True without reaching
+        Returns ``None`` when the mutation found nothing to rerun. The way is
+        open after every exit; a mutation that returned True without reaching
         staging clears the request id it wrote."""
         mutated = False
         staged = False
@@ -1012,8 +986,7 @@ class AgentMessagesMixin:
         finally:
             if mutated and not staged:
                 self._branch_request_id = None
-            if self._consumer_hold is not None:
-                self._release_consumer_hold()
+            self._open_the_way()
 
     async def _finish_rerun(
         self, staged: tuple[asyncio.Future, RerunBranch] | None
@@ -1034,7 +1007,7 @@ class AgentMessagesMixin:
     ) -> asyncio.Future:
         """Enqueue the rerun at the inbox front and return its pending future.
 
-        Called while the consumer hold is set; the caller releases the hold and
+        Called while the way is kept clear; the caller opens it and
         then awaits the turn (via :meth:`_await_staged_rerun`). A stopped or
         paused agent raises instead of enqueueing into an inbox nobody drains."""
         if not getattr(self, "_running", True):
@@ -1048,14 +1021,8 @@ class AgentMessagesMixin:
                 code="paused",
             )
         event = self._build_rerun_event(new_user_content)
-        # A late notification can land between the clear flow's sweep and
-        # this staging call (the mutation awaits finalization in between):
-        # re-sweep right before the envelope takes the front slot.
-        floor = getattr(self, "_clear_discard_floor", None)
-        if floor is not None:
-            self._sweep_discarded_notifications(floor)
         fut = asyncio.get_running_loop().create_future()
-        self._event_inbox.put_front([EventEnvelope(event, future=fut)])
+        self._event_inbox.put(EventEnvelope(event, future=fut))
         return fut
 
     def _build_rerun_event(self, new_user_content: str | list = "") -> TriggerEvent:

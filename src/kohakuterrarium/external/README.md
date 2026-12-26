@@ -18,7 +18,7 @@ external/
 ├── binding.py    which class a config + model selection builds (used by Agent.__new__)
 ├── handle.py     ExternalModelHandle: identity-only agent.llm; every model call refuses
 ├── harness.py    ExternalHarnessMixin  hook defaults; open/close; harness state save/restore
-├── turn.py       ExternalTurnMixin     run_turn instead of the controller loop; steer; interrupt
+├── turn.py       ExternalTurnMixin     run_turn instead of the requests to a model; steer; interrupt
 ├── unasked.py    what a turn that a limit stopped was to say, in the session until a turn begins
 ├── model.py      ExternalModelMixin    agent.llm from the bound profile; queued set_model; no compaction
 ├── history.py    ExternalHistoryMixin  regen/edit/rewind/branch refusal; prompt-change notice

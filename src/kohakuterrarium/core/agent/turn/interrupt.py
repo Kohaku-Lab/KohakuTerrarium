@@ -4,7 +4,12 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
+import karyo.creature.core as core
+
+from kohakuterrarium.core.agent.turn.choosing import opening
+from kohakuterrarium.core.agent.turn.steps.running import RunningTurn
 from kohakuterrarium.core.asyncio_compat import request_cancellation
+from kohakuterrarium.core.events import EventType
 from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.incoming.pending import pending_id_of
 from kohakuterrarium.utils.logging import get_logger
@@ -15,31 +20,13 @@ logger = get_logger(__name__)
 class AgentInterruptMixin:
     """Stop the active turn, cancel single jobs, promote direct jobs."""
 
+    running_turn: RunningTurn | None
+
     def _init_interrupt_state(self) -> None:
-        # Interrupt: flag + task reference for immediate cancellation
-        self._interrupt_requested = False
         # A message the turn makes way for as soon as it is there.
         self._goes_first = ""
-        self._processing_task: asyncio.Task | None = None
-        self._turn_completion: asyncio.Future[None] | None = None
-        # How many events of the active run the model has finished answering.
-        self._answered_events = 0
         self._branch_request_id: str | None = None
         self._branch_execution_error: tuple[str | None, str] | None = None
-
-        self._active_handles: dict[str, Any] = {}
-        self._interrupt_finalizers: set[asyncio.Task] = set()
-        self._interrupt_fence_wakeup = asyncio.Event()
-        self._direct_job_meta: dict[str, dict[str, Any]] = {}
-        self._bg_controller_notify: dict[str, bool] = {}
-        # Turn that spawned each running job — the clear flow cancels jobs
-        # whose spawn turn the mutation discards; None = unknown (retained).
-        self._job_spawn_turn: dict[str, int | None] = {}
-        # Jobs whose completion notifications the clear flow drops.
-        self._cleared_job_ids: set[str] = set()
-        # Deliverable background jobs (notify=True, non-stateful/-interactive)
-        # this turn spawned; the output wiring waits for these, running commands aside.
-        self._turn_dispatched_bg: set[str] = set()
 
     def interrupt(self, *, send_now: bool | str = False, by_user: bool = True) -> bool:
         """Cancel the active turn; background jobs untouched. False when it goes on.
@@ -51,140 +38,158 @@ class AgentInterruptMixin:
         is there. Without ``send_now`` the conversation says that the user
         stopped, unless not ``by_user``.
 
-        The consumer's turn body swallows the cancellation, finalizes, and
-        loops — so any events still queued on the inbox process as the next
-        fresh turn (no explicit re-fire needed). Queued Drive deliveries
-        are dropped WITHOUT running and settle as user-interrupted, so the
-        dispatcher pauses their drive until the user's next turn."""
+        What waits opens the next turn. Queued Drive deliveries are dropped
+        WITHOUT running and settle as user-interrupted, so the dispatcher pauses
+        their drive until the user's next turn."""
         self._goes_first = ""
+        stop = core.StopTurn(for_waiting=bool(send_now))
         if isinstance(send_now, str) and send_now:
-            if not self._event_inbox.send_first(send_now):
+            env = self._event_inbox.find(send_now)
+            if env is None or any(
+                one.goes_first for one in self._event_inbox.envelopes()
+            ):
                 self._goes_first = send_now
                 return False
+            env.alone = True
+            stop = core.StopTurn(for_event=env)
         self._note_cut_off(bool(send_now))
-        active = getattr(self, "_active_event_run", None)
-        if active:
-            active[0].event.context["interrupted_by_user"] = True
+        if (turn := self.running_turn) is not None:
+            turn.primary.context["interrupted_by_user"] = True
             if by_user and not send_now:
-                active[0].event.context["stop_untold"] = True
-        self._interrupt_active_turn()
+                turn.primary.context["stop_untold"] = True
+        elif not send_now and (
+            self.in_turn or any(c.stopped_with_turn for c in self.model_calls.values())
+        ):
+            # A turn that is about to open, or waits for what the last stop left behind.
+            for env in opening(self._event_inbox.envelopes()):
+                env.stopped = True
+        self._stop_turn(stop)
         if self.plugins:
             asyncio.create_task(self.plugins.notify("on_interrupt"))
-        dropped = self._event_inbox.remove_where(
-            lambda ev: ev.type.startswith("drive_")
-        )
-        for env in dropped:
-            env.resolve("interrupted", interrupted_by_user=True)
-        if dropped:
-            logger.info(
-                "Dropped queued Drive deliveries after user interrupt",
-                count=len(dropped),
-            )
         logger.info("Agent interrupted", agent_name=self.config.name)
         return True
 
-    def _queue_event(self, envelope: EventEnvelope) -> None:
-        """Put an event into the inbox; the turn makes way for one sent now."""
-        self._event_inbox.put(envelope)
-        if self._goes_first and pending_id_of(envelope.event) == self._goes_first:
-            self.interrupt(send_now=self._goes_first)
+    def _stop_turn(self, *stops: Any) -> None:
+        """Have the running turn end, unless it is about to."""
+        turn = self.running_turn
+        if turn is not None and not turn.how:
+            turn.stopping = True
+        self.loop.step(*stops)
+
+    def _stop_for(self, request: EventEnvelope | None) -> bool:
+        """Stop the running turn for ``request``, or for work that followed from one.
+
+        What others said to that turn is answered in the next one. False when the turn
+        is all theirs: then it goes on.
+        """
+        turn = self.running_turn
+        if turn is None:
+            return False
+        gone = [
+            env
+            for env in turn.run
+            if env is request
+            or env.withdrawn
+            or env.event.type == EventType.TOOL_COMPLETE
+        ]
+        if not gone:
+            return False
+        others = [
+            env
+            for env in turn.run[turn.answered :]
+            if self._running and not any(env is one for one in gone)
+        ]
+        stops = [core.DropEvent(env, True) for env in gone]
+        self._stop_turn(*stops)
+        for env in others:
+            self._event_inbox.put(self._still_waits(env, request))
+        return True
 
     def _tell_interrupted(self) -> None:
-        """Announce the interrupt; the first time with ``stopped_by`` when the user stopped.
+        """Announce the interrupt, with ``stopped_by`` when the user stopped.
 
         ``goes_alone`` names the message that opens the next turn by itself.
         """
-        active = getattr(self, "_active_event_run", None)
-        by_user = active and active[0].event.context.pop("stop_untold", False)
+        by_user = self.running_turn.primary.context.pop("stop_untold", False)
         told = {"stopped_by": "user"} if by_user else {}
-        if alone := self._event_inbox.goes_alone:
-            told["goes_alone"] = alone
+        first = next((e for e in self._event_inbox.envelopes() if e.alone), None)
+        if first is not None:
+            told["goes_alone"] = pending_id_of(first.event)
         self.output_router.notify_activity(
             "interrupt", "[system] Processing interrupted", metadata=told or None
         )
 
-    def _interrupt_active_turn(self) -> None:
-        """Cancel the current controller and its foreground jobs."""
-        already_requested = self._interrupt_requested
-        self._interrupt_requested = True
-        self.controller._interrupted = True
-        self._interrupt_fence_wakeup.set()
-        processing = getattr(self, "_processing_task", None)
-        if processing and not processing.done() and not already_requested:
-            request_cancellation(processing)
-        for job_id in list(self._active_handles.keys()):
-            self._interrupt_direct_job(job_id)
+    def stop_awaited_call(self, job_id: str) -> bool:
+        """Stop a call that the turn waits for, which then reads that it was stopped;
+        false for any other job."""
+        call = self.model_calls.get(job_id)
+        if call is None or not (call.number and call.is_awaited and call.runs):
+            return False
+        call.stop()
+        self.stop_call(call)
+        return True
 
     def _cancel_job(self, job_id: str, job_name: str) -> None:
         """Cancel a single running job by ID (tool or sub-agent).
 
         Called from the TUI running panel click handler.
         """
-        cancelled = self._interrupt_direct_job(job_id)
-
-        if not cancelled:
-            # Try executor (tools) first
-            task = self.executor._tasks.get(job_id)
-            if task and not task.done():
+        call = self.model_calls.get(job_id)
+        if call is not None and call.runs:
+            call.stop()
+            self.stop_call(call)
+            cancelled = True
+        else:
+            task = self.executor.get_task(job_id)
+            cancelled = task is not None and not task.done()
+            if cancelled:
                 request_cancellation(task)
-                cancelled = True
-
-            if not cancelled:
+            else:
                 cancelled = self.subagent_manager.request_cancel(job_id)
-
-        if cancelled:
-            logger.info(
-                "Job cancelled via TUI",
-                job_id=job_id,
-                job_name=job_name,
-                agent_name=self.config.name,
-            )
-            # Notify output so the running panel updates
-            self.output_router.notify_activity(
-                "job_cancel_requested",
-                f"Cancellation requested: {job_name}",
-                metadata={"job_id": job_id, "job_name": job_name},
-            )
+        if not cancelled:
+            return
+        logger.info(
+            "Job cancelled via TUI",
+            job_id=job_id,
+            job_name=job_name,
+            agent_name=self.config.name,
+        )
+        # Notify output so the running panel updates
+        self.output_router.notify_activity(
+            "job_cancel_requested",
+            f"Cancellation requested: {job_name}",
+            metadata={"job_id": job_id, "job_name": job_name},
+        )
 
     def _background_mover(self, job_id: str) -> Callable[[], bool] | None:
         """What moves a call of this turn to the background, if that is possible."""
-        handle = self._active_handles.get(job_id)
-        if handle is None or not self.config.background_jobs:
+        if job_id not in self.model_calls or not self.config.background_jobs:
             return None
-        return lambda: handle.promoted or self._promote_handle(job_id)
+        return lambda: self._promote_handle(job_id)
 
     def _promote_handle(self, job_id: str) -> bool:
-        """Promote a direct task to background. Thread-safe (TUI + API)."""
-        handle = self._active_handles.get(job_id)
-        if not handle:
+        """Move a call that the turn waits for to the background. Thread-safe."""
+        call = self.model_calls.get(job_id)
+        if call is None:
             return False
 
-        def promote_if_unclaimed() -> bool:
-            if (
-                self._active_handles.get(job_id) is not handle
-                or self._direct_job_meta.get(job_id, {}).get("settlement_owner")
-                == "finalizer"
-            ):
+        def move() -> bool:
+            if call.background:
+                return True
+            if not call.runs or call.stopped_at is not None or not call.number:
                 return False
-            if not handle.promote():
-                return False
-            self.executor.let_go(job_id)
-            self._handle_promotion(job_id)
-            return True
+            self.loop.step(core.MoveToBackground(call.number))
+            if call.background:
+                self.executor.let_go(job_id)
+            return call.background
 
-        # Thread-safe promotion: asyncio.Event.set() must run on the
-        # event loop thread. TUI calls this from Textual's thread.
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            # TUI thread — schedule on the loop captured at ``start()``.
-            # ``asyncio.get_event_loop()`` is unsafe on Python 3.14+.
-            loop = getattr(self, "_loop", None)
-            if loop is None or loop.is_closed():
-                try:
-                    loop = asyncio.get_event_loop()
-                except RuntimeError:
-                    return False
-            loop.call_soon_threadsafe(promote_if_unclaimed)
+            # A front end in a thread of its own: this happens in the loop that
+            # ``start()`` was called in.
+            if self._event_loop is None or self._event_loop.is_closed():
+                return False
+            self._event_loop.call_soon_threadsafe(move)
             return True
-        return promote_if_unclaimed()
+        return move()

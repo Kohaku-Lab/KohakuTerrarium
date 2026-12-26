@@ -20,7 +20,7 @@ def wire_guards(agent: Any) -> None:
     """Tell of a guard of ``agent`` that fails, and the model when it no longer does."""
 
     def broken(plugin: BasePlugin, error: str, tool: str) -> None:
-        if getattr(agent, "_consumer_task", None) is None:
+        if not agent.has_started:
             return
         note = {"kind": GUARD_FAILED, "plugin": plugin.name, "error": error}
         if package := package_of(plugin):

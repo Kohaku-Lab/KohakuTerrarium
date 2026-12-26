@@ -110,7 +110,7 @@ class AgentProjectSubagentsMixin:
         self._project_subagent_notes = notes
         self.config_notes[:] = [n for n in self.config_notes if n not in former] + notes
         news = [note for note in notes if note not in former]
-        if news and self.__dict__.get("_consumer_task") is not None:
+        if news and self.has_started:
             text = "\n".join(f"[Sub-agents: {note}]" for note in news)
             self.add_slip(text, source="subagents", key="notes")
 

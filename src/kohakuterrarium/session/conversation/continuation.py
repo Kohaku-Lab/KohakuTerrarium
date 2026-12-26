@@ -203,17 +203,9 @@ def require_no_active_compact(agent: Any) -> None:
 
 
 def require_no_running_jobs(agent: Any) -> None:
-    """Reject history changes until running jobs and promoted handoffs settle."""
-    if getattr(agent, "_interrupt_finalizers", ()):
-        raise HistoryMutationConflictError(
-            "What was stopped is still ending. Try again in a moment.",
-            code="interrupt_settling",
-        )
-    promoted = any(
-        handle.promoted for handle in getattr(agent, "_active_handles", {}).values()
-    )
+    """Reject history changes until running jobs have ended and that was told."""
     jobs = running_jobs(agent)
-    if jobs or promoted:
+    if jobs or getattr(agent, "model_calls", None):
         raise HistoryMutationConflictError(
             "A tool or a job in the background is still running. Stop it, or wait for it.",
             code="jobs_running",

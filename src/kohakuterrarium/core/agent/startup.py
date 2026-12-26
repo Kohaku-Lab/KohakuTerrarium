@@ -16,6 +16,7 @@ from kohakuterrarium.core.agent.mcp import (
 )
 from kohakuterrarium.core.agent.mcp_start import McpStart
 from kohakuterrarium.core.agent.observability import wire_plugin_failures
+from kohakuterrarium.core.agent.turn.course import NOT_STARTED, PAUSED
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.compact.config import CompactConfig, compact_config
 from kohakuterrarium.core.compact.manager import CompactManager
@@ -53,7 +54,7 @@ class AgentStartupMixin:
         # Stash the running loop so cross-thread schedulers (TUI promote)
         # can ``call_soon_threadsafe`` on it without ``get_event_loop()``
         # (which raises in sync contexts on Python 3.14+).
-        self._loop = asyncio.get_running_loop()
+        self._event_loop = asyncio.get_running_loop()
 
         await self.input.start()
         await self.output_router.start()
@@ -67,11 +68,12 @@ class AgentStartupMixin:
             tui_input.on_promote_job = self._promote_handle
 
         self._wire_trigger_notifications()
-        self._wire_completion_callbacks()
+        self._wire_subagent_activity()
 
         self._running = True
         self.ended_itself = False
         self._paused = False
+        self.loop.let_go(PAUSED)
         self._stopped = False
         self._shutdown_event.clear()
         session_output = getattr(self, "_session_output", None)
@@ -79,7 +81,7 @@ class AgentStartupMixin:
             session_output.mark_running()
         # Fresh run: the startup trigger has not settled yet.
         self._startup_settled.clear()
-        # A running agent keeps what its triggers bring until the consumer starts.
+        # A running agent keeps what its triggers bring until turns open.
         await self.trigger_manager.start_all()
 
         self.missing_keys.tell(self)
@@ -93,14 +95,11 @@ class AgentStartupMixin:
         await self.refresh_kept_notes()
         self._publish_session_info()
 
-        # The single event consumer starts last: events queued while the
-        # modules above were loading are processed with every module ready.
-        if self._restore_hold is None:
-            self._consumer_resume.set()
-        self._consumer_quiescent.set()
-        self._consumer_task = asyncio.create_task(
-            self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
-        )
+        # Turns open last: events queued while the modules above were loading are
+        # processed with every module ready.
+        self.has_started = True
+        self.loop.open()
+        self.loop.let_go(NOT_STARTED)
         self.reads_later.look()
 
         if self._termination_checker:
@@ -111,7 +110,7 @@ class AgentStartupMixin:
             self.idle_compaction.run(), name=f"idle_compaction_{self.config.name}"
         )
 
-        self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
+        self._event_loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
 
     def _prepare_model(self) -> None:
         """Get the model's client ready while nobody has asked anything yet."""
@@ -147,14 +146,8 @@ class AgentStartupMixin:
 
         self.trigger_manager.on_trigger_fired = _on_trigger_fired
 
-    def _wire_completion_callbacks(self) -> None:
-        """Wire executor and sub-agent completion/activity callbacks."""
-        # Background tool completions are delivered through the executor's
-        # _on_complete callback. Sub-agent completions flow through the
-        # BackgroundifyHandle wrapper instead — see
-        # ``SubAgentManager`` and
-        # ``core/agent/tools/dispatch.py._on_backgroundify_complete``.
-        self.executor._on_complete = self._on_bg_complete
+    def _wire_subagent_activity(self) -> None:
+        """Hear what sub-agents do, and show it."""
 
         # Wire sub-agent tool activity -> parent output
         def _on_sa_tool_activity(

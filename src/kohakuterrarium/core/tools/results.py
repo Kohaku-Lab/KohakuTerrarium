@@ -3,59 +3,71 @@
 The same for a creature and for its sub-agents, from the ``Ending`` of each call.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.jobs.ending import Ending
-from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.llm.message import ContentPart, Message, TextPart
+from kohakuterrarium.core.loop.calls import ModelCall
+from kohakuterrarium.llm.message import (
+    ContentPart,
+    Message,
+    TextPart,
+    create_message,
+    normalize_content_parts,
+)
 from kohakuterrarium.modules.plugin.calls import CallEnd
 
 # One piece of feedback: words, or words with pictures.
 Piece = str | list[ContentPart]
 
 
-def put_results(
-    conversation: Conversation,
-    endings: Iterable[Ending],
-    call_ids: Mapping[str, str],
-    *,
-    native: bool,
-    name_of: Callable[[str], str] | None = None,
-) -> list[Message]:
-    """Put the ends of calls into the conversation, and return the messages.
+def result_messages(calls: Iterable[ModelCall]) -> list[Message]:
+    """The messages by which the model reads how ``calls`` have ended.
 
-    A text format has one message for all of them. The metadata of a message names its
-    jobs. ``name_of`` gives the function that was called for a job.
+    A call that its service has a name for gets an answer of its own, those written in
+    the text have one message together. The metadata of a message names its jobs.
     """
-    endings = list(endings)
-    if native:
-        return [
-            conversation.append(
-                "tool",
-                ending.told(),
-                tool_call_id=call_ids.get(ending.job_id, ending.job_id),
-                name=(name_of or _name_in)(ending.job_id),
-                metadata={"job_id": ending.job_id, "tool_result_phase": "final"},
-            )
-            for ending in endings
-        ]
-    if not endings:
-        return []
-    feedback = {
-        "origin_known": False,
-        "kind": TOOL_FEEDBACK_KIND,
-        "job_ids": [ending.job_id for ending in endings],
-        "tool_result_phase": "final",
-    }
-    told = joined(ending.block() for ending in endings)
-    return [conversation.append("user", told, metadata=feedback)]
+    calls = list(calls)
+    messages = [result_message(call) for call in calls if call.call_id]
+    in_text = [call for call in calls if not call.call_id]
+    if in_text:
+        metadata = {
+            "origin_known": False,
+            "kind": TOOL_FEEDBACK_KIND,
+            "job_ids": [call.job_id for call in in_text],
+            "tool_result_phase": "final",
+        }
+        told = joined(call.ending.block() for call in in_text)
+        messages.append(_message("user", told, metadata=metadata))
+    return messages
 
 
-def _name_in(job_id: str) -> str:
-    return make_job_label(job_id)[0]
+def result_message(call: ModelCall) -> Message:
+    """The answer to a call that has ended, by the name its service has for it."""
+    metadata = {"job_id": call.job_id, "tool_result_phase": "final"}
+    return _answer(call, call.ending.told(), metadata)
+
+
+def running_message(call: ModelCall) -> Message:
+    """The answer to a call that goes on in the background."""
+    phase = "final" if call.was_moved else "pending"
+    metadata = {"job_id": call.job_id, "tool_result_phase": phase}
+    return _answer(call, call.word, metadata)
+
+
+def _answer(call: ModelCall, content: Piece, metadata: dict[str, Any]) -> Message:
+    return _message(
+        "tool",
+        content,
+        tool_call_id=call.call_id,
+        name=call.name,
+        metadata=metadata,
+    )
+
+
+def _message(role: str, content: Piece, **fields: Any) -> Message:
+    return create_message(role, normalize_content_parts(content), **fields)
 
 
 def joined(pieces: Iterable[Piece]) -> Piece:
@@ -81,4 +93,11 @@ def call_end(
     return CallEnd(kind, name, given, not ending.refused, ending.ok, ending.error)
 
 
-__all__ = ["Piece", "call_end", "joined", "put_results"]
+__all__ = [
+    "Piece",
+    "call_end",
+    "joined",
+    "result_message",
+    "result_messages",
+    "running_message",
+]

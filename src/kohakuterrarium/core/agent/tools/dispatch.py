@@ -1,15 +1,19 @@
-"""Agent tool execution mixin — handles tool dispatch, result collection, and background jobs."""
+"""The calls of the model: started as jobs, followed to their end, told to the model."""
 
 import asyncio
-import time
-from dataclasses import dataclass, field
+import json
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.runtime_tools import AgentRuntimeToolsMixin
-from kohakuterrarium.core.agent.tools.told import put_told, record_told
+from kohakuterrarium.core.agent.tools.told import record_told
+from kohakuterrarium.core.agent.turn.pre_dispatch import (
+    run_pre_subagent_dispatch,
+    run_pre_tool_dispatch,
+)
 from kohakuterrarium.core.asyncio_compat import request_cancellation
-from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, PromotionResult
-from kohakuterrarium.core.controller.controller import Controller
+from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
+from kohakuterrarium.core.incoming.pending import stamp_pending_id
 from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.job import (
     AGENT_STOPPED,
@@ -18,9 +22,25 @@ from kohakuterrarium.core.jobs.job import (
     JobState,
 )
 from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.core.tools.dispatch import failed_tool_task, start_tool_task
-from kohakuterrarium.parsing import ToolCallEvent
+from kohakuterrarium.core.loop.calls import ModelCall
+from kohakuterrarium.core.memory.store import notes_of
+from kohakuterrarium.core.tools.dispatch import (
+    ToolDispatchBlocked,
+    failed_tool_task,
+    start_tool_task,
+    starts_beside,
+)
+from kohakuterrarium.core.tools.results import (
+    result_message,
+    result_messages,
+    running_message,
+)
+from kohakuterrarium.llm.message import Message
+from kohakuterrarium.modules.plugin.base import PluginBlockError
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode
+from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.carried import says_yes
 
 logger = get_logger(__name__)
 
@@ -28,146 +48,249 @@ logger = get_logger(__name__)
 STOP_WAIT_S = 5.0
 # Seconds that calls of one answer keep their order once a message moved all of them on.
 ORDER_AFTER_MESSAGE_S = 60.0
-# How often a call that nobody has stopped yet is looked at again.
-_LOOK_S = 0.5
-# What a call ends with that goes on in spite of its stop.
-_GOES_ON = object()
 
 
-def _is_interactive_user_input(event: Any) -> bool:
-    return getattr(event, "type", "") == "user_input" and not (
-        getattr(event, "context", None) or {}
-    ).get("await_turn")
+def _model_hears(config: Any) -> bool:
+    """Whether the end of a call in the background is told to the model."""
+    return bool(getattr(config, "notify_controller_on_background_complete", True))
 
 
 class AgentToolsMixin(AgentRuntimeToolsMixin):
-    """Provide tool execution, result handling, and background job management."""
+    """Start the calls of the model, stop them, and say how they ended."""
 
-    async def _start_tool_async(
-        self, tool_call: ToolCallEvent, beside: bool = False
-    ) -> tuple[str, asyncio.Task, bool]:
-        """Start a tool asynchronously and return its ID, task, and wait mode.
+    def _init_calls_state(self) -> None:
+        # Every call of the model whose end nobody has heard yet, by its job.
+        self.model_calls: dict[str, ModelCall] = {}
+        # While an answer is made anew: what the calls from this turn on end with is
+        # told to nobody, for their turns are gone.
+        self._discards_from: int | None = None
 
-        One ``beside`` the turn moves to the background once it has started.
-        A call to a tool that the model may not use now is a job that has failed.
+    # ── the start ───────────────────────────────────────────────────
+
+    async def _start_call(self, event: ToolCallEvent | SubAgentCallEvent) -> ModelCall:
+        """Start what the model called, and show that."""
+        if isinstance(event, SubAgentCallEvent):
+            return await self._start_subagent(event)
+        return await self._start_tool(event)
+
+    async def _start_tool(self, event: ToolCallEvent) -> ModelCall:
+        # Plugins may rewrite or veto the call before any execution is scheduled.
+        vetoed = event.fault or None
+        try:
+            if vetoed is None:
+                event = await run_pre_tool_dispatch(self, event)
+        except ToolDispatchBlocked as block:
+            event = block.event
+            vetoed = f"[{block.plugin_name}] {block}"
+        if vetoed is None:
+            # A tool that the model may not use now is a job that has failed.
+            vetoed = self._call_refusal(event.name)
+        call_id = event.args.pop("_tool_call_id", None)
+        wants_background = says_yes(event.args.pop("run_in_background", False))
+        tool = self.executor.get_tool(event.name)
+        may = vetoed is None and self.config.background_jobs
+        # Such a call stays in its turn until it has started, then moves itself.
+        beside = wants_background and may and starts_beside(tool)
+        # A tool that declares another mode is in the background without being asked.
+        declared = isinstance(tool, BaseTool) and (
+            tool.execution_mode != ExecutionMode.DIRECT
+        )
+        background = may and (declared or (wants_background and not beside))
+
+        # Nothing below yields before the start is announced, so the session log
+        # queues the call ahead of the tool's first step.
+        await self._flush_output()
+        if vetoed is None:
+            self.registry.ask_for(event.name)
+            job_id, task = await start_tool_task(self.executor, event, beside=beside)
+        else:
+            job_id, task = failed_tool_task(event.name, vetoed)
+        if (notes := notes_of(self)) is not None:
+            notes.tool_used(event.name)
+        call = ModelCall(
+            job_id,
+            "tool",
+            event.name,
+            task,
+            call_id or "",
+            reports=_model_hears(getattr(tool, "config", None)),
+            background=background,
+        )
+        # The end of a stateful tool, which lives over many turns, is waited for by none.
+        waited = getattr(tool, "execution_mode", None) != ExecutionMode.STATEFUL
+        self._follow_call(call, event.args, waited=waited)
+        logger.debug(
+            "Tool started", tool_name=event.name, job_id=job_id, direct=not background
+        )
+        self._notify_tool_start(event, job_id, not background, tool_call_id=call_id)
+        return call
+
+    async def _start_subagent(self, event: SubAgentCallEvent) -> ModelCall:
+        if not self.config.background_jobs:
+            event.args["run_in_background"] = False
+        vetoed = event.fault or None
+        try:
+            if vetoed is None:
+                event = await run_pre_subagent_dispatch(self, event)
+        except PluginBlockError as block:
+            vetoed = str(block) or "blocked by a plugin"
+        call_id = event.args.pop("_tool_call_id", None)
+        task = event.args.get("task", "")
+        if not isinstance(task, str):
+            task = "" if task is None else json.dumps(task)
+            event.args["task"] = task
+        # Announced below without yielding, as for a tool.
+        await self._flush_output()
+        job_id, background = (
+            await self._start_subagent_async(event)
+            if vetoed is None
+            else (self.subagent_manager.fail_start(event.name, vetoed), False)
+        )
+        call = ModelCall(
+            job_id,
+            "subagent",
+            event.name,
+            self.subagent_manager.get_task(job_id),
+            call_id or "",
+            reports=_model_hears(self.subagent_manager.get_config(event.name)),
+            background=background,
+        )
+        self._follow_call(call, event.args)
+        self._notify_subagent_start(call, task)
+        return call
+
+    def _follow_call(
+        self, call: ModelCall, args: dict[str, Any], *, waited: bool = True
+    ) -> None:
+        """Know ``call`` until it has ended.
+
+        One in the background defers this turn's output wire until it reports, unless it
+        is not ``waited`` for or nobody hears of its end.
         """
-        if (refusal := self._call_refusal(tool_call.name)) is not None:
-            return failed_tool_task(tool_call.name, refusal)
-        self.registry.ask_for(tool_call.name)
-        return await start_tool_task(
-            self.executor,
-            tool_call,
-            foreground=not self.config.background_jobs,
-            beside=beside,
+        call.args = {key: one for key, one in args.items() if not key.startswith("_")}
+        call.turn_index = self._turn_index
+        self.model_calls[call.job_id] = call
+        self._turn_worked = True
+        self._startup_output.job_started(call.job_id)
+        call.waited = waited
+        if call.background:
+            self.executor.let_go(call.job_id)
+            self._goes_to_background(call)
+
+    def _goes_to_background(self, call: ModelCall) -> None:
+        call.word = self._goes_on(call)
+        if call.is_owed:
+            self._turn_dispatched_bg.add(call.job_id)
+
+    # ── the way to its end ──────────────────────────────────────────
+
+    def stop_call(self, call: ModelCall) -> None:
+        """Ask the job of ``call`` to end; one that does not is left behind after a while."""
+        if call.kind == "subagent":
+            self.subagent_manager.request_cancel(call.job_id)
+        else:
+            request_cancellation(call.task)
+        if not call.background:
+            self.executor.let_go_later(call.job_id, STOP_WAIT_S)
+
+    def call_moved(self, call: ModelCall, still_blocks: bool) -> None:
+        """Announce a call at the moment it moves to the background."""
+        # `git add` still ends before the `git commit` behind it.
+        self.executor.let_go_later(call.job_id, ORDER_AFTER_MESSAGE_S)
+        self._goes_to_background(call)
+        logger.info("Task moved to the background", job_id=call.job_id)
+        if self.plugins:
+            asyncio.create_task(
+                self.plugins.notify(
+                    "on_task_promoted", job_id=call.job_id, tool_name=call.name
+                )
+            )
+        self.output_router.notify_activity(
+            "task_promoted",
+            f"[{make_job_label(call.job_id)[1]}] Moved to background",
+            metadata={"job_id": call.job_id},
         )
 
-    async def _wait_handles(
-        self,
-        handles: dict[str, BackgroundifyHandle],
-        handle_order: list[str],
-        controller: Controller,
-        tool_call_ids: dict[str, str],
-        native_mode: bool,
-    ) -> tuple[dict[str, Ending], bool]:
-        """Collect direct results while processing background promotions.
+    def told_running(self, call: ModelCall) -> Message | None:
+        """The answer to a call that goes on in the background.
 
-        Interactive user input must not wait out a long direct job: the only
-        mid-turn drain runs AFTER this wait, so its arrival promotes the
-        remaining handles — the round boundary (and the drain behind it)
-        runs now, and each promoted job's real result returns through the
-        background-completion fold in a later round. Background
-        completions alone keep the natural boundary.
+        A text format has none: what it reads goes along with the next round.
         """
-        if not handles:
-            return {}, False
+        if not call.call_id:
+            return None
+        message = running_message(call)
+        record_told(self, message, running=[call.job_id])
+        return message
 
-        results: dict[str, Ending] = {}
-        had_promotions = False
-        pending = dict(handles)
-        waiters = {
-            jid: asyncio.create_task(self._outcome_of(jid, handle))
-            for jid, handle in pending.items()
-        }
+    # ── the end ─────────────────────────────────────────────────────
 
-        while waiters:
-            if self._event_inbox.has_event(_is_interactive_user_input):
-                for jid, handle in pending.items():
-                    if not handle.promoted and handle.promote():
-                        # `git add` still ends before the `git commit` behind it.
-                        self.executor.let_go_later(jid, ORDER_AFTER_MESSAGE_S)
-                        self._handle_promotion(jid)
-            arrival = asyncio.create_task(self._event_inbox.wait_put())
-            try:
-                try:
-                    done, _ = await asyncio.wait(
-                        set(waiters.values()) | {arrival},
-                        return_when=asyncio.FIRST_COMPLETED,
-                    )
-                finally:
-                    if not arrival.done():
-                        arrival.cancel()
-                        await asyncio.gather(arrival, return_exceptions=True)
-            except asyncio.CancelledError:
-                for waiter in waiters.values():
-                    waiter.cancel()
-                await asyncio.gather(*waiters.values(), return_exceptions=True)
-                for jid, handle in pending.items():
-                    if handle.promoted:
-                        self._handle_promotion(jid)
-                        self._direct_job_meta.pop(jid, None)
-                put_told(
-                    self,
-                    controller.conversation,
-                    [results[jid] for jid in handle_order if jid in results],
-                    tool_call_ids,
-                    native=native_mode,
-                )
-                raise
-
-            finished_job_ids = [jid for jid, task in waiters.items() if task in done]
-            for jid in finished_job_ids:
-                future = waiters.pop(jid)
-                pending.pop(jid, None)
-                try:
-                    result = future.result()
-                except (asyncio.CancelledError, Exception) as exc:
-                    result = exc
-
-                if isinstance(result, PromotionResult):
-                    self._handle_promotion(jid)
-                    self._direct_job_meta.pop(jid, None)
-                    had_promotions = True
-                    continue
-                if result is _GOES_ON:
-                    result = self._answer_without(jid, handles[jid].task)
-                results[jid] = ending_of(jid, result)
-                self._tell_ended(results[jid])
-                self._clear_direct_job_tracking(jid)
-
-        return results, had_promotions
-
-    async def _outcome_of(self, job_id: str, handle: BackgroundifyHandle) -> Any:
-        """What a direct job ends with, or ``_GOES_ON``."""
-        waiting = asyncio.create_task(handle.wait())
+    def call_ended(self, call: ModelCall, goes_on: bool) -> Message | None:
+        """Tell of the end of ``call``; one that no turn waits for comes as an event."""
+        if call.ending is not None:
+            # The stop of the creature has told of it.
+            self.model_calls.pop(call.job_id, None)
+            return None
+        discarded = self._is_discarded(call)
+        call.ending = self._left_behind(call) if goes_on else self._ending_of(call)
+        self._settle_wake.set()
         try:
-            ended = await self._ended_after_stop(
-                waiting, self._direct_job_meta.get(job_id, {})
-            )
-            return waiting.result() if ended else _GOES_ON
+            if call.background and not (self._running or discarded):
+                return None
+            self._tell_ended(call)
         finally:
-            waiting.cancel()
-            await asyncio.gather(waiting, return_exceptions=True)
+            self.model_calls.pop(call.job_id, None)
+        if call.background:
+            if call.reports and not discarded:
+                self._report(call)
+            return None
+        if call.call_id:
+            return result_message(call)
+        turn = self.running_turn
+        if turn is None and self.controller.is_ephemeral:
+            return None
+        if turn is None or turn.stopping or turn.failure:
+            # No round follows that would tell it with the others.
+            return self.results_in_text([call])[0]
+        return None
 
-    def _answer_without(self, job_id: str, task: asyncio.Task) -> Ending:
-        """The answer to a stopped call that has not ended.
+    def results_in_text(self, calls: list[ModelCall]) -> list[Message]:
+        """The message by which the model reads how calls in its text have ended."""
+        messages = result_messages(calls)
+        for message in messages:
+            record_told(self, message, jobs=[call.job_id for call in calls])
+        return messages
+
+    def _ending_of(self, call: ModelCall) -> Ending:
+        task = call.task
+        if not task.cancelled():
+            result = task.exception() or task.result()
+        else:
+            runner = self._runner_of(call)
+            result = runner.get_result(call.job_id)
+            if result is None:
+                # It was stopped before it began.
+                stopped = USER_STOPPED if self._running else AGENT_STOPPED
+                result = JobResult(call.job_id, error=stopped, cancelled=True)
+                runner.job_store.update_status(
+                    call.job_id, state=JobState.CANCELLED, error=stopped
+                )
+                runner.job_store.store_result(result)
+        ending = ending_of(call.job_id, result)
+        # It was not the call that somebody stopped, but the turn around it.
+        by_turn = ending.stopped and call.stopped_with_turn
+        return ending.interrupted() if by_turn else ending
+
+    def _left_behind(self, call: ModelCall) -> Ending:
+        """The end of a stopped call that has not ended.
 
         The job stays a running one. Its store keeps what it still returns.
         """
+        job_id = call.job_id
         logger.warning("Stopped job does not end", job_id=job_id)
         status = self._job_status(job_id)
         if status is not None:
             status.answered = True
-        task.add_done_callback(
+        call.task.add_done_callback(
             lambda _: logger.info(
                 "Stopped job has ended",
                 job_id=job_id,
@@ -177,268 +300,18 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         error = f"{USER_STOPPED} It has not ended yet and may still run."
         return Ending(job_id, "interrupted", error)
 
-    def _handle_promotion(self, job_id: str) -> None:
-        """Answer and announce a direct job at the moment it moves to the background."""
-        meta = self._direct_job_meta.get(job_id)
-        if meta is None or meta.get("background"):
-            return
-        meta["background"] = True
-        if self._should_notify_controller_on_background_complete(job_id):
-            self._expect_background_report(job_id)
-        logger.info("Task promoted to background", job_id=job_id)
+    def _is_discarded(self, call: ModelCall) -> bool:
+        """Whether an answer is being made anew in place of the turn that called."""
+        floor = self._discards_from
+        return floor is not None and (call.turn_index or 0) >= floor
 
-        # Native tool-call protocols require a tool result for every call;
-        # the promotion ack IS that result, delivered immediately and
-        # definitive — the real output arrives later as a separate,
-        # unpaired message (the background-dispatch model), so no
-        # response slot stays open for a later completion to pair into.
-        tool_call_id = meta.get("tool_call_id")
-        conversation = self.controller.conversation
-        if tool_call_id and conversation.unanswered_tool_call(tool_call_id) is not None:
-            word = conversation.append(
-                "tool",
-                self._goes_on(job_id),
-                tool_call_id=tool_call_id,
-                name=self._called_name(job_id),
-                metadata={"job_id": job_id, "tool_result_phase": "final"},
-            )
-            record_told(self, word, running=[job_id])
-
-        if hasattr(self, "plugins") and self.plugins:
-            asyncio.create_task(
-                self.plugins.notify(
-                    "on_task_promoted",
-                    job_id=job_id,
-                    tool_name=self._called_name(job_id),
-                )
-            )
-        self.output_router.notify_activity(
-            "task_promoted",
-            f"[{make_job_label(job_id)[1]}] Moved to background",
-            metadata={"job_id": job_id},
-        )
-
-    def _interrupt_direct_job(self, job_id: str) -> bool:
-        """Cancel and finalize a direct job tracked by the current run."""
-        meta = self._direct_job_meta.get(job_id)
-        handle = self._active_handles.get(job_id)
-        if not meta or not handle or handle.promoted:
-            return False
-        needs_finalizer = meta.get("settlement_owner") == "unclaimed" or getattr(
-            self, "_interrupt_requested", False
-        )
-        if handle.done:
-            if needs_finalizer:
-                self._start_interrupt_finalizer(job_id)
-            return False
-        if meta.get("kind") == "subagent":
-            self.subagent_manager.request_cancel(job_id)
-        else:
-            request_cancellation(handle.task)
-        self._note_stop_asked(job_id)
-        self.executor.let_go_later(job_id, STOP_WAIT_S)
-        if needs_finalizer:
-            self._start_interrupt_finalizer(job_id)
-        return True
-
-    def _release_direct_collectors(self, *, settle_uncollected: bool = False) -> None:
-        """Hand cancelled or explicitly abandoned collectors' jobs to finalizers."""
-        for job_id, meta in self._direct_job_meta.items():
-            if meta.get("settlement_owner") != "collector":
-                continue
-            meta["settlement_owner"] = "unclaimed"
-            handle = self._active_handles.get(job_id)
-            if handle is None or handle.promoted:
-                continue
-            if settle_uncollected or meta.get("cancel_requested"):
-                self._start_interrupt_finalizer(job_id)
-            else:
-                handle.task.add_done_callback(
-                    lambda _, jid=job_id, own=meta: self._settle_unclaimed(jid, own)
-                )
-
-    def _settle_unclaimed(self, job_id: str, meta: dict[str, Any]) -> None:
-        """Give a job that no turn waits for any more its end."""
-        handle = self._active_handles.get(job_id)
-        if (
-            self._direct_job_meta.get(job_id) is meta
-            and meta.get("settlement_owner") == "unclaimed"
-            and handle is not None
-            and not handle.promoted
-        ):
-            self._start_interrupt_finalizer(job_id)
-
-    def _start_interrupt_finalizer(self, job_id: str) -> None:
-        meta = self._direct_job_meta[job_id]
-        if meta.get("settlement_owner") == "finalizer":
-            return
-        meta["settlement_owner"] = "finalizer"
-        task = asyncio.create_task(self._settle_interrupted_job(job_id))
-        self._interrupt_finalizers.add(task)
-        task.add_done_callback(self._finish_interrupt_finalizer)
-
-    def _finish_interrupt_finalizer(self, task: asyncio.Task) -> None:
-        self._interrupt_finalizers.discard(task)
-        self._interrupt_fence_wakeup.set()
-
-    def _register_direct_job(
-        self,
-        job_id: str,
-        *,
-        kind: str,
-        name: str,
-        tool_call_id: str | None = None,
-    ) -> None:
-        """Track a direct job so interrupt/cancel can finalize it reliably."""
-        self._direct_job_meta[job_id] = {
-            "kind": kind,
-            "name": name,
-            "tool_call_id": tool_call_id,
-            "announcement": (
-                self.controller.conversation.unanswered_tool_call(tool_call_id)
-                if tool_call_id
-                else None
-            ),
-            "background": False,
-            "settlement_owner": "collector",
-            # Monotonic time avoids wall-clock adjustments corrupting durations.
-            "started_at": time.monotonic(),
-        }
-
-    def _clear_direct_job_tracking(self, job_id: str) -> None:
-        self._active_handles.pop(job_id, None)
-        self._direct_job_meta.pop(job_id, None)
-        self._bg_controller_notify.pop(job_id, None)
-        self._forget_call(job_id)
-        if hasattr(self, "_job_spawn_turn"):
-            self._job_spawn_turn.pop(job_id, None)
-        if hasattr(self, "_cleared_job_ids"):
-            self._cleared_job_ids.discard(job_id)
-
-    async def _settle_interrupted_job(self, job_id: str) -> None:
-        """Finalize a stopped job; its call gets an answer even when that fails."""
-        meta = self._direct_job_meta.get(job_id)
-        try:
-            await self._finalize_interrupted_direct_job(job_id)
-        except Exception as exc:
-            logger.error(
-                "Stopped job not settled in full",
-                job_id=job_id,
-                error=str(exc),
-                exc_info=True,
-            )
-            if meta is not None and self._direct_job_meta.get(job_id) is meta:
-                try:
-                    self._answer_stopped_call(
-                        meta, Ending(job_id, "interrupted", USER_STOPPED)
-                    )
-                finally:
-                    self._clear_direct_job_tracking(job_id)
-
-    async def _ended_after_stop(self, task: asyncio.Task, meta: dict[str, Any]) -> bool:
-        """Wait for ``task``; false when it goes on in spite of being stopped."""
-        while not task.done():
-            asked_at = meta.get("stop_asked_at")
-            left = _LOOK_S
-            if asked_at is not None:
-                left = asked_at + STOP_WAIT_S - time.monotonic()
-                if left <= 0:
-                    return False
-            await asyncio.wait({task}, timeout=left)
-        return True
-
-    async def _finalize_interrupted_direct_job(self, job_id: str) -> None:
-        """Wait for cancellation to settle, then emit a terminal interrupted event."""
-        handle = self._active_handles.get(job_id)
-        meta = self._direct_job_meta.get(job_id)
-        if not meta:
-            return
-
-        result = None
-        task = (
-            handle.task
-            if handle is not None
-            else (
-                self.subagent_manager.get_task(job_id)
-                if meta.get("kind") == "subagent"
-                else self.executor.get_task(job_id)
-            )
-        )
-        if task is not None:
-            if not await self._ended_after_stop(task, meta):
-                result = self._answer_without(job_id, task)
-            elif not task.cancelled():
-                try:
-                    result = task.result()
-                except Exception as exc:
-                    result = exc
-
-        if (
-            self._direct_job_meta.get(job_id) is not meta
-            or handle is not None
-            and self._active_handles.get(job_id) not in {handle, None}
-        ):
-            return
-
-        runner = self.subagent_manager if meta["kind"] == "subagent" else self.executor
-        if result is None:
-            result = runner.get_result(job_id)
-        if result is None:
-            stopped = AGENT_STOPPED if meta.get("stop_requested") else USER_STOPPED
-            result = JobResult(job_id=job_id, error=stopped, cancelled=True)
-            if (store := getattr(runner, "job_store", None)) is not None:
-                store.update_status(job_id, state=JobState.CANCELLED, error=stopped)
-                store.store_result(result)
-
-        ending = ending_of(job_id, result)
-        if ending.stopped:
-            # It was not the call that somebody stopped, but the turn around it.
-            ending = ending.interrupted()
-        self._tell_ended(ending)
-        self._answer_stopped_call(meta, ending)
-        self._clear_direct_job_tracking(job_id)
-
-    def _answer_stopped_call(self, meta: dict[str, Any], ending: Ending) -> None:
-        """Give the model the end of a call whose turn does not collect it any more.
-
-        Providers refuse a conversation in which a call has no answer. One that the
-        turn did answer keeps that answer.
-        """
-        conversation, call_id = self.controller.conversation, meta.get("tool_call_id")
-        if (
-            conversation.owes_tool_response(call_id, meta.get("announcement"))
-            if call_id
-            else not meta.get("conversation_flushed")
-        ):
-            ids = {ending.job_id: call_id}
-            put_told(self, conversation, [ending], ids, native=bool(call_id))
-
-    async def _on_backgroundify_complete(self, job_id: str, result: Any) -> None:
-        """Take the end of a call that went on in the background."""
-        self._on_bg_complete(ending_of(job_id, result).event())
-        self._clear_direct_job_tracking(job_id)
+    def _report(self, call: ModelCall) -> None:
+        """Queue the end of a call that went on in the background."""
+        event: TriggerEvent = call.ending.event()
+        event.context["spawned_in_turn"] = call.turn_index
+        logger.info("Background job completed", job_id=call.job_id)
+        stamp_pending_id(event)
+        self._event_inbox.put(EventEnvelope(event))
 
 
-@dataclass(frozen=True, slots=True)
-class _Call:
-    """One call of the model that has been started."""
-
-    job_id: str
-    kind: str
-    name: str
-    tool_call_id: str | None
-    # Whether its end comes back to the model when it goes on in the background.
-    reports: bool = True
-
-
-@dataclass(slots=True)
-class _TurnResult:
-    """Results from a single LLM turn, used internally by the controller loop."""
-
-    handles: dict[str, BackgroundifyHandle] = field(default_factory=dict)
-    handle_order: list[str] = field(default_factory=list)
-    text_output: list[str] = field(default_factory=list)
-    native_mode: bool = False
-    native_tool_call_ids: dict[str, str] = field(default_factory=dict)
-    # The error that ended the model request before its answer was whole.
-    fault: Exception | None = None
+__all__ = ["AgentToolsMixin", "ORDER_AFTER_MESSAGE_S", "STOP_WAIT_S"]

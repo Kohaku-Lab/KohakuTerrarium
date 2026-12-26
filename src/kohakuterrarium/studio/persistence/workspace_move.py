@@ -98,9 +98,7 @@ def move_saved(store, index, pwd: str, *, here: bool = True) -> None:
 def is_idle(agent) -> bool:
     return not (
         agent._get_message_mutation_lock().locked()
-        or agent._processing_lock.locked()
-        or getattr(agent, "_active_event_run", None)
-        or getattr(agent, "_processing_task", None) is not None
+        or agent.running_turn is not None
         or compact_in_flight(agent)
     )
 

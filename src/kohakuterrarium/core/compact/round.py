@@ -143,6 +143,7 @@ class CompactRound:
         summary = await self._summarize(text, captured)
         summary = await self._with_what_must_stay(summary, captured, keeps_user)
 
+        await manager._controller.answer_stands.wait()
         # No await until the end is told: the change and its record are one step.
         self.splicing = True
         self._put_in_place(summary, captured, keeps_user)

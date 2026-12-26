@@ -387,6 +387,7 @@ class AgentInitMixin:
         self.controller.record_told = partial(record_told, self)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
+        self._init_loop()
 
     def _build_prompt_sections(self) -> list[Section]:
         """The parts of the system prompt for the current registry and runtime context."""

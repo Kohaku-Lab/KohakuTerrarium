@@ -101,8 +101,7 @@ class AgentEndingMixin:
                 checker.record_activity()
             elif checker.idle_too_long():
                 self._end_itself(checker.reason, checker.reason_parts)
-                self._consumer_resume.set()
-                self._event_inbox.wake()
+                self._turn_all_away()
                 return
             await asyncio.sleep(look)
 

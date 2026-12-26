@@ -565,8 +565,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         turn_task = self._turn_tasks.get(target_id)
         if turn_task and not turn_task.done():
             return True
-        processing_task = getattr(self.agent, "_processing_task", None)
-        return bool(processing_task and not processing_task.done())
+        return bool(getattr(self.agent, "in_turn", False))
 
     def _spawn_agent_turn(
         self,

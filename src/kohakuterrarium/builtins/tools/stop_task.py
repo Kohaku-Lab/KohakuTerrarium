@@ -76,7 +76,7 @@ class StopTaskTool(BaseTool):
         # Direct jobs must finalize interruption state before other registries are tried.
         # The creature reads here that the job ended, so its end starts no turn.
         agent.executor.stopped_because(job_id, CREATURE_STOPPED)
-        if not agent._interrupt_direct_job(job_id):
+        if not agent.stop_awaited_call(job_id):
             agent._end_quietly(job_id)
             if not await agent.executor.cancel(job_id):
                 if manager is None or not await manager.cancel(
