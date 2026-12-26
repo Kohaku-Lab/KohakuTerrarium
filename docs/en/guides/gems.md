@@ -370,8 +370,8 @@ kt gems connect Ruby --app qq
 ```
 
 1. Open [q.qq.com](https://q.qq.com), sign in with QQ and press **创建机器人** (make a bot).
-2. On the page of the bot copy its **AppID** and **AppSecret**. QQ shows the AppSecret only
-   once; if it is lost, make a new one there.
+2. On the page of the bot copy its **AppID** and **AppSecret**, not the Token. QQ shows the
+   AppSecret only once; if it is lost, make a new one there.
 3. On the same page choose **WebSocket** under **事件订阅与回调地址** (how events come), and
    leave the list **IP 白名单** empty.
 4. Paste both into KT. In a script give them as one line, `AppID:AppSecret`.
@@ -386,6 +386,9 @@ kt gems connect Ruby --app qq
 Places, who is heard and `kt gems chat` work as in Discord. What differs:
 
 - What you write to it in KT does not appear in QQ; its answers do.
+- **Who can talk to it.** You can at once, with the QQ account that made the bot. As long as it is
+  not public, enter the QQ numbers of others at q.qq.com under **开发设置** (体验号码, up to 20). QQ
+  does not let the bot of a personal account become public.
 - **When it may write.** A message to it can be answered for 60 minutes, four times in a
   private chat and five times in a group, or fifty times in a group that the owner of the
   bot runs. Beyond that it writes by itself, at most 1000
