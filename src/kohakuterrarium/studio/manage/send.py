@@ -18,6 +18,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
+from kohakuterrarium.studio.manage.change.subject import Subject
 from kohakuterrarium.studio.manage.point.point import beside_a_link
 from kohakuterrarium.studio.manage.targets import Target, Targets
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
@@ -293,7 +294,11 @@ async def speak(
     ``reply`` collects the answer of one on this computer. For a machine that is away
     the message waits.
     """
-    await _lend_model(service, caller, view)
+    if (view.started_by.get("kind"), view.started_by.get("id")) == (
+        caller.kind,
+        caller.id,
+    ):
+        await lend_model(service, caller, view, view.members)
     engine, creature = as_engine(service), member.creature
     if creature is None:
         said = await link.ask(
@@ -317,22 +322,24 @@ async def speak(
     return Spoken(busy, waits_with(question) if asks else None)
 
 
-async def _lend_model(service: Any, caller: Caller, view: SessionView) -> None:
-    """Give the caller's model to creatures of a session it started that have none.
+async def lend_model(
+    service: Any, caller: Caller, view: SessionView, creatures: Sequence[Member]
+) -> None:
+    """Give the caller's model to those of its ``creatures`` that have none.
 
     They have none when neither their config nor a default names one.
     """
-    began = view.started_by
-    if not caller.model or (began.get("kind"), began.get("id")) != (
-        caller.kind,
-        caller.id,
-    ):
-        return
-    for one in view.members:
+    for one in creatures if caller.model else ():
         if one.model or one.guest or one.away:
             continue
         try:
-            one.model = await service.switch_model(one.id, caller.model)
+            if view.far:
+                about = Subject(view.id, view.word, one.graph_id, one.id, one.name)
+                wanted = {"subject": vars(about), "args": {"model": caller.model}}
+                await link.ask(as_engine(service), "change", action="model", **wanted)
+            else:
+                await service.switch_model(one.id, caller.model)
+            one.model = caller.model
         except Exception as exc:  # noqa: BLE001 - its turn then says what is missing
             logger.warning(
                 "A creature without a model could not take the one of its manager",
