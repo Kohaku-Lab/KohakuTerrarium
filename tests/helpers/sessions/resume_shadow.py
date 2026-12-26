@@ -24,8 +24,13 @@ def _log(line: str) -> None:
             handle.write(line + "\n")
 
 
+def _written(store, name) -> tuple[int, int]:
+    return store.event_sequence(name), store.lines.last(name)
+
+
 def shadowed_read_log_end(store, name, chosen=None):
     """Read the end of the log, then fail the test if the whole log says otherwise."""
+    before = _written(store, name)
     end = _real(store, name, chosen)
     if end is None:
         _log(f"full {name}")
@@ -36,7 +41,11 @@ def shadowed_read_log_end(store, name, chosen=None):
         _log(f"end {name} events={len(events)} read={len(end.events)}")
         whole = line_module.SavedLines(store, name, events).newest(chosen)
         mine = line_module.SavedLines(store, name, end.events, end.pairs)
-        if (found := mine.newest(chosen)) != whole:
+        found = mine.newest(chosen)
+        if _written(store, name) != before:
+            # A creature at work went on between the two readings.
+            _log(f"moved {name}")
+        elif found != whole:
             _log(f"DIFF whole={whole!r}")
             _log(f"DIFF end={found!r}")
             FAILURES.append(f"{name}: the end of the log differs from the whole")
