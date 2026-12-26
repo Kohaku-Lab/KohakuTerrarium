@@ -59,7 +59,9 @@ class FakeChatGPT:
         self.headers: dict[str, str] = {}
         self.usage: dict[str, Any] | None = {}
         self.credits: dict[str, Any] | None = {}
-        self.outcome = "reset"
+        self.outcome: str | None = "reset"
+        # The account that the last request over HTTP named.
+        self.account: str | None = None
 
     def _refused(self, request: Request | WebSocket) -> bool:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -106,6 +108,7 @@ class FakeChatGPT:
         async def signed_in(request: Request, call_next):
             if self._refused(request):
                 return JSONResponse({"error": {"message": "token expired"}}, 401)
+            self.account = request.headers.get("chatgpt-account-id")
             return await call_next(request)
 
         @app.post("/codex/responses")
