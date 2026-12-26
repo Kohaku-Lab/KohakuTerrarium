@@ -4,13 +4,28 @@
 An installer puts a new one beside the others, and the commands start that one from then
 on. What runs goes on in the folder it was started from. An install of KT 2 has its one
 runtime directly in ``runtime/terminal/``.
+
+The same holds for a package that brings its release packed: each version runs from a
+folder in ``runtime/package/``, with the release and a copy of the Python of the package.
 """
 
+import shutil
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from kohakuterrarium.launcher.paths import runtime_dir, terminal_dir
+from kohakuterrarium.launcher.package_install import (
+    PackageInstall,
+    mark_copy,
+    package_install,
+)
+from kohakuterrarium.launcher.paths import (
+    package_releases_dir,
+    python_for,
+    runtime_dir,
+    site_packages_dir,
+    terminal_dir,
+)
 
 # In ``runtime/terminal/``: the name of the folder whose runtime the commands start.
 CURRENT = "current"
@@ -79,11 +94,49 @@ def older_runtimes() -> Iterator[Path]:
             yield root / BOOTSTRAP
 
 
+def next_runtime(python: str, bootstrap: str) -> tuple[str, str]:
+    """The interpreter and launcher that a new start of the KT on ``python`` uses, which
+    an update may have put beside those."""
+    package = package_install(python)
+    if package is not None and package.copy is not None:
+        return str(package.python), str(package.root / BOOTSTRAP)
+    current, own = current_runtime(), Path(bootstrap).parent
+    if current is None or runtime_of(python) is None:
+        return python, bootstrap
+    if not Path(python).is_relative_to(own):
+        return python, bootstrap
+    return str(current / Path(python).relative_to(own)), str(current / BOOTSTRAP)
+
+
+def bring_python(package: PackageInstall, tree: Path) -> None:
+    """Put a copy of the Python of ``package`` beside the release unpacked in ``tree``."""
+    shutil.copytree(package.root / PYTHON, tree / PYTHON, symlinks=True)
+    mark_copy(package, tree)
+
+
+def is_whole_copy(tree: Path) -> bool:
+    """Whether ``tree`` has a release and the Python it runs on."""
+    return site_packages_dir(tree).is_dir() and python_for(tree).is_relative_to(tree)
+
+
+def older_copies() -> list[Path]:
+    """The folders of versions of the package that this process does not run from."""
+    package, root = package_install(), package_releases_dir()
+    if package is None or package.copy is None or not root.is_dir():
+        return []
+    own = package.copy.resolve()
+    return sorted(one for one in root.iterdir() if one.resolve() != own)
+
+
 __all__ = [
     "BOOTSTRAP",
+    "bring_python",
     "current_runtime",
+    "is_whole_copy",
     "is_replaced",
     "make_current",
+    "next_runtime",
+    "older_copies",
     "older_runtimes",
     "runtime_of",
 ]

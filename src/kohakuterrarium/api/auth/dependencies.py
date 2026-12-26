@@ -213,6 +213,18 @@ def require_operator(
     _refuse_non_admin(user)
 
 
+def is_operator(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> bool:
+    """Whether :func:`require_operator` lets the caller pass."""
+    try:
+        require_operator(conn_info, user)
+    except HTTPException:
+        return False
+    return True
+
+
 def get_current_user(conn_info: HTTPConnection) -> User:
     """Require a resolved user and return a user-specific authentication challenge."""
     user = get_optional_user(conn_info)
@@ -239,6 +251,7 @@ __all__ = [
     "get_current_user",
     "get_optional_user",
     "holds_admin_token",
+    "is_operator",
     "login_required_error",
     "may_change_host",
     "refuse_anonymous",

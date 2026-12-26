@@ -59,7 +59,7 @@ from kohakuterrarium.terminal.ktui.shell.node_row import NodeRow
 from kohakuterrarium.terminal.ktui.shell.prompt_history import PromptHistory
 from kohakuterrarium.terminal.ktui.pages.teaching import Teaching
 from kohakuterrarium.terminal.ktui.updates import notice as update_notice
-from kohakuterrarium.terminal.ktui.updates import watch_packages
+from kohakuterrarium.terminal.ktui.updates import watch_own, watch_packages
 from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.start.sessions import Sessions
 from kohakuterrarium.terminal.ktui.setup.setup import Setup
@@ -467,6 +467,7 @@ class KtuiShell(ShellInput):
             self.spawn(update_notice(self.app))
             self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
+            self.spawn(watch_own(self.app))
             self.spawn(self.setup.first_run())
             self.spawn(self.teaching.load())
             consumer = asyncio.create_task(self._consume())

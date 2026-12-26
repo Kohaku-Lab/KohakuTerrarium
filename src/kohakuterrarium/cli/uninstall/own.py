@@ -9,6 +9,7 @@ from kohakuterrarium.hosting.installs.installs import KtCommand, kt_commands
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import (
+    lock_path,
     package_releases_dir,
     runtime_dir,
     terminal_dir,
@@ -72,7 +73,11 @@ def runtime_parts() -> list[Path]:
     """What the launcher or a package put into the runtime folder, for this KT."""
     folder = runtime_dir()
     if package_install():
-        return [path for path in [package_releases_dir()] if path.exists()]
+        if not package_releases_dir().exists():
+            return []
+        # the updates of another install take the lock too
+        lock = [] if other_commands() else [lock_path()]
+        return [package_releases_dir(), *lock]
     if is_desktop_app() and terminal_dir().exists():
         return []  # the terminal install runs the same releases
     if _app_is_beside():
