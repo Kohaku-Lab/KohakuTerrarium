@@ -3,8 +3,9 @@
  * and stop it, after asking while a creature works.
  */
 
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
+import { ElMessageBox } from "@/design/dialog/questions"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useGraphLiveStore } from "@/features/graph/store/live"

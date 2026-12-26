@@ -18,7 +18,7 @@ from pathlib import Path
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.log import get_logger
-from kohakuterrarium.launcher.package_install import package_install
+from kohakuterrarium.launcher.package_install import package_install, package_version
 from kohakuterrarium.launcher.paths import (
     lock_path,
     terminal_dir,
@@ -28,7 +28,6 @@ from kohakuterrarium.launcher.paths import (
 from kohakuterrarium.launcher.pointer import read_active_pointer
 from kohakuterrarium.launcher.runtimes import older_copies, older_runtimes
 from kohakuterrarium.launcher.tree_ops import read_manifest, runs_here
-from kohakuterrarium.launcher.update_runner import package_version
 
 # A file in a release; its time is when that release last started well.
 STARTED = "started"

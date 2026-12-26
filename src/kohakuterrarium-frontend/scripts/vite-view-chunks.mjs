@@ -12,7 +12,7 @@
  * - `page-parts`: what they share with each other or with other views;
  * - `session`: what opening a session adds to that;
  * - `touch-session`: what a touch screen draws a session with;
- * - `dialogs`: the dialogs the first screen may open;
+ * - `dialogs`: the dialogs the first screen may open and the questions it may ask;
  * - `views`: what several other views share;
  * - `styles-session`, `styles-views`: the styles of the views opened from the first screen,
  *   which `vite-sheet-order.mjs` puts before the utilities;
@@ -55,7 +55,7 @@ const PAGE_ROOTS = [
   "canvas/everywhere/PearlsPage",
 ].map((path) => `/src/features/${path}.vue`)
 
-const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
+const DIALOGS = ["/src/design/dialog/laterDialogs.js", "/src/design/dialog/questions.js"]
 
 /** What is on the screen first, by its paths under `src`. */
 export const FIRST_SCREEN = [
@@ -112,8 +112,14 @@ export function viewStages(ids, getModuleInfo) {
   const touch = from([SHELL_ROOTS.touch])
   const desk = from([SHELL_ROOTS.desk])
   const startup = reach(entries, getModuleInfo)
+  const openedFrom = (id, lists) =>
+    getModuleInfo(id)?.dynamicImporters.some((other) => listed(other, lists))
+  const dialogs = reach(
+    ids.filter((id) => openedFrom(id, DIALOGS)),
+    getModuleInfo,
+  )
   // What two of these draw, and the few small styles of both shells, come with the start.
-  const drawn = [touch, desk, soon]
+  const drawn = [touch, desk, soon, new Set([...dialogs].filter(ours))]
   for (const id of new Set([...touch, ...desk]))
     if ((isStyle(id) && !isElement(posix(id))) || drawn.filter((part) => part.has(id)).length > 1)
       startup.add(id)
@@ -121,12 +127,6 @@ export function viewStages(ids, getModuleInfo) {
   const session = from(SESSION_ROOTS)
   const touchSession = from(TOUCH_SESSION)
   const anySession = (id) => session.has(id) || touchSession.has(id)
-  const openedFrom = (id, lists) =>
-    getModuleInfo(id)?.dynamicImporters.some((other) => listed(other, lists))
-  const dialogs = reach(
-    ids.filter((id) => openedFrom(id, DIALOGS)),
-    getModuleInfo,
-  )
   const viewStyles = new Set(
     [
       ...reach(

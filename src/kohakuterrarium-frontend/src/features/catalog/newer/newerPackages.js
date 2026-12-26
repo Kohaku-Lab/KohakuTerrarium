@@ -1,10 +1,7 @@
-import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
-import { tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
-import { saidOfUpdate } from "@/features/chat/message/refused/refusedTool.js"
 import { registryAPI } from "@/platform/api/api"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
  * The packages of this KT that an update brings forward, `{name, version}` each; a git
@@ -27,11 +24,13 @@ export const useNewerPackagesStore = defineStore("newerPackages", {
       if (this.updating) return
       this.updating = true
       try {
-        if (name) tellUpdated(t, name, await registryAPI.update(name))
-        else tellUpdatedAll(t, await registryAPI.updateAll())
-      } catch (err) {
-        const message = saidOfUpdate(t, apiErrorDetail(err))
-        ElMessage.error({ message, customClass: "whitespace-pre-line" })
+        const told = await loadPart(() => import("@/features/catalog/newer/updateTold"))
+        try {
+          if (name) told.tellUpdated(t, name, await registryAPI.update(name))
+          else told.tellUpdatedAll(t, await registryAPI.updateAll())
+        } catch (err) {
+          told.tellFailed(t, err)
+        }
       } finally {
         this.updating = false
         await this.load()

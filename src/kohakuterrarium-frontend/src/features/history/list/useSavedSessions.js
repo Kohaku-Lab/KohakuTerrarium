@@ -27,7 +27,7 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
-import { downloadUrl } from "@/platform/links/imageLightbox"
+import { downloadUrl } from "@/platform/links/download"
 import { loadPart } from "@/platform/pageVersion/lazyView"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 

@@ -41,7 +41,7 @@ const lessons = vi.hoisted(() => ({
 }))
 vi.mock("@/platform/api/api", () => ({ default: lessons }))
 
-import { kept } from "@/features/pointing/lessons/lessons"
+import { kept } from "@/features/pointing/lessons/kept"
 import SetupScreen from "./SetupScreen.vue"
 import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
 import ConnectPart from "@/features/setup/settings/ConnectPart.vue"

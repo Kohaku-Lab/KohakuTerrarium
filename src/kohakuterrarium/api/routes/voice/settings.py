@@ -14,8 +14,9 @@ from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import User, get_optional_user, verify_admin_token
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.studio.identity.llm import voice
+from kohakuterrarium.utils.deferred import deferred_module
 
+voice = deferred_module("kohakuterrarium.studio.identity.llm.voice")
 router = Router()
 _OF_ADMIN = [Depends(verify_admin_token)]
 
