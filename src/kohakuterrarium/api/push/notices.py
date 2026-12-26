@@ -198,9 +198,9 @@ def _answer_path(item: Item) -> str:
 
 def _fitted(message: dict[str, Any]) -> bytes:
     """The message with as many options as a push service takes, ``more`` for the others."""
-    packed = _packed(message)
-    while len(packed) > MOST_BYTES and message["ask"]["options"]:
-        message["ask"]["options"].pop()
+    packed, options = _packed(message), message.get("ask", {}).get("options")
+    while len(packed) > MOST_BYTES and options:
+        options.pop()
         message["ask"]["more"] = True
         packed = _packed(message)
     return packed

@@ -65,9 +65,8 @@ public class Widget extends AppWidgetProvider {
                 : Words.of(context, "glance_told", who);
             line = first.optString("text");
             if (line.isEmpty()) line = first.optString("session");
-            if (!first.optString("tool").isEmpty()) {
-                line = Words.of(context, "glance_tool", first.optString("tool"));
-            }
+            String tool = first.optString("tool");
+            if (!tool.isEmpty()) line = Words.of(context, "glance_tool", tool);
             place = Door.placeOf(first.optJSONArray("place"));
         }
         RemoteViews view = new RemoteViews(

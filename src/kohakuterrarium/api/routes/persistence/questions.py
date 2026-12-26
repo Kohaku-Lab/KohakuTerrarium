@@ -127,7 +127,8 @@ async def answer_question(
     resumed for it.
 
     ``status``: ``accepted``; ``over`` when it was answered or replaced before; ``held``
-    until its ``machine`` is back; ``open`` when the session needs a decision to resume.
+    until its ``machine`` is back; ``open`` when the user has to open KT for it: the session
+    needs a decision to resume, or runs in another server that does not answer.
     """
     if away := await find_asked_away(service, question):
         reply = UIReply(question, body.action, body.values, timestamp=body.ts)
@@ -139,7 +140,9 @@ async def answer_question(
     operation = "sessions.answer_question"
     given = {"question": question, **body.model_dump()}
     if there:
-        counts = there.connected and await there.ask(service, operation, **given)
+        if not there.connected:
+            return {"status": "open"}
+        counts = await there.ask(service, operation, **given)
         return {"status": "accepted" if counts else "over"}
     try:
         counts = await ask_live(service, operation, session_name, **given)

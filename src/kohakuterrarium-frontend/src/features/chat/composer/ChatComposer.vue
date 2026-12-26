@@ -30,7 +30,7 @@
         <button type="button" class="kt-chat-composer__action--file" :aria-label="label('attachFile')" :title="label('attachFile')" :disabled="disabled" @click="openFile"><slot name="file-icon">＋</slot></button>
         <button type="button" class="kt-chat-composer__action--image" :aria-label="label('attachImage')" :title="label('attachImage')" :disabled="disabled" @click="openImage"><slot name="image-icon">▧</slot></button>
       </template>
-      <SpeakButton :disabled="disabled" @heard="writeHeard" />
+      <SpeakButton v-if="listens" :disabled="disabled" @heard="writeHeard" />
       <div v-if="$slots.toolbar" class="kt-chat-composer__toolbar"><slot name="toolbar" /></div>
 
       <template v-if="showContextActions && !(compactMode && active)">
@@ -65,6 +65,7 @@ import { useSendKey } from "../../../platform/keyboard/send/useSendKey.js"
 import { useGivenFiles } from "./useGivenFiles.js"
 import { fitToText } from "../../../platform/keyboard/fitToText.js"
 import SpeakButton from "./SpeakButton.vue"
+import { phoneListens } from "../../../platform/device/phoneApp.js"
 import "./chat-composer.css"
 
 const props = defineProps({
@@ -192,6 +193,8 @@ function removeAttachment(index) {
     props.attachments.filter((_, itemIndex) => itemIndex !== index),
   )
 }
+const listens = phoneListens()
+
 /** What was spoken comes after what is there; the user reads it and sends it. */
 function writeHeard(text) {
   const before = props.modelValue

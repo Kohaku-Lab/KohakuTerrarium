@@ -63,6 +63,8 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
 | Title and icon of the page, tray, status bar of VS Code | `useWaiting().count` | for what is not on the screen before the user | with the question |
 | Notification of the page | `useWaiting`, over `features/waiting/notices.js` | once for each question, when the user is not at the page, also for one that came with the history after a lost connection | with the question, or when it is opened |
 | Web push (KT closed) | the same list, `api/push/watch.py` | when no page of that device is in front | a message takes it away 2 seconds after the question is over |
+| Notification of the Android app | the same list, `api/push/`: a message with `ask`, the options and where the answer goes | as web push; from the KT on the phone by a call, `api/push/in_app.py` | the same; an answer given on it goes to `POST /api/sessions/saved/{name}/questions/{id}/answer`, which wakes a session that sleeps. The first answer counts, `over` tells the second |
+| Widget of the Android app | `GET /api/push/now` | with each notification, and every half hour | with the next look |
 | ktui: card and queue | the chat socket, or the engine itself with `kt run` | when it is asked | with the question; the line says how it ended |
 | ktui: other sessions, title | the same list, `terminal/ktui/asked/` | in an attached ktui; what a Gems keeps for itself is left to its own list | with the question |
 | `kt gems` | `gems/view.py::questions`, at the call | while the question of a Gems is open | with the question |

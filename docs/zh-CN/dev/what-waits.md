@@ -44,6 +44,8 @@ Studio 替你保管的对话，按它在做的那只生物称呼，而不是按�
 | 页面标题和图标、托盘、VS Code 状态栏 | `useWaiting().count` | 问题不在用户眼前的画面上时 | 问题结束时 |
 | 页面通知 | `useWaiting`，经过 `features/waiting/notices.js` | 用户不在页面上时，每个问题一次；断线后随历史一起到达的问题也算 | 问题结束或被打开时 |
 | Web push（KT 页面关着） | 同一份列表，`api/push/watch.py` | 那台设备上没有 KT 页面在前台时 | 问题结束 2 秒后，一条消息把它收走 |
+| Android 应用的通知 | 同一份列表，`api/push/`：消息带 `ask`，里面是选项和回答要送到哪里 | 和 Web push 一样；手机上的 KT 直接调用，`api/push/in_app.py` | 一样；在通知上的回答送到 `POST /api/sessions/saved/{name}/questions/{id}/answer`，睡着的会话会被叫醒。先到的回答算数，后到的得到 `over` |
+| Android 应用的小组件 | `GET /api/push/now` | 每次有通知时，以及每半小时 | 下次读取时 |
 | ktui：卡片和队列 | 聊天 socket；`kt run` 时直接读引擎 | 提问时 | 问题结束时；那一行写明是怎么结束的 |
 | ktui：其他对话、标题 | 同一份列表，`terminal/ktui/asked/` | 连接到服务器的 ktui 里；Gems 留给自己的问题只出现在它自己的列表里 | 问题结束时 |
 | `kt gems` | 执行命令时读 `gems/view.py::questions` | 某个 Gems 的问题还没回答时 | 问题结束时 |

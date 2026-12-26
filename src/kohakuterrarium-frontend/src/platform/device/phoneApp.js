@@ -60,6 +60,9 @@ export const handAndHear = (what, values, answer) =>
     hand(what, values)
   })
 
+/** Whether the phone has a screen that listens and writes what it hears. */
+export const phoneListens = () => hand("can").speak === true
+
 /** Whether KT and its creatures run on this very phone. */
 export const onThisPhone = () => inPhoneApp() && appPlace().phone === window.location.origin
 
