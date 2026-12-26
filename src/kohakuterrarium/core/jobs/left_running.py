@@ -1,5 +1,6 @@
 """Programs that ended commands of creatures left running, until they end or are ended."""
 
+import asyncio
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -12,6 +13,8 @@ logger = get_logger(__name__)
 
 # Of a longer command its beginning is kept.
 MAX_COMMAND = 2000
+# The console of a command goes a moment after it on Windows.
+_TELL_AFTER_SECONDS = 1.0
 
 
 @dataclass
@@ -56,7 +59,13 @@ class LeftRunning:
         about["command"] = about["command"][:MAX_COMMAND]
         left = Left(programs, **about)
         self._all[left.id] = left
-        logger.info("A command left something running", tool=left.tool, left=left.id)
+        asyncio.get_running_loop().call_later(_TELL_AFTER_SECONDS, self._tell, left)
+
+    def _tell(self, left: Left) -> None:
+        if left.programs.runs():
+            logger.info(
+                "A command left something running", tool=left.tool, left=left.id
+            )
 
     def running(self) -> list[Left]:
         """What still runs, the oldest first."""
