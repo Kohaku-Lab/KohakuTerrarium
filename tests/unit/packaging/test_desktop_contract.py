@@ -6,12 +6,10 @@ of in an installed app.
 
 import argparse
 import json
-import os
 import re
 import runpy
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 import yaml
@@ -29,6 +27,7 @@ from kohakuterrarium.launcher import leave_app, listing, package_install
 from kohakuterrarium.session.files import name_with_version
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from tests.helpers.scripts import ROOT
+from tests.helpers.system.installer import run_installer
 
 TAURI = ROOT / "packaging" / "desktop" / "src-tauri"
 SRC = ROOT / "src" / "kohakuterrarium"
@@ -293,27 +292,6 @@ def test_setup_ends_the_server_that_runs_from_the_app():
     assert COMMANDS[name].runs == "serve.serve:run_server_internal"
 
 
-def _installer(code: str, folder: Path, case: Path) -> str:
-    """What PowerShell writes when ``code`` runs among the functions of installer.ps1."""
-    env = {
-        **os.environ,
-        "KT_INSTALLER": str(TAURI / "installer.ps1"),
-        "KT_REMOVAL": str(ROOT / "src/kohakuterrarium/launcher/removal.ps1"),
-        "KT_CASE": str(case),
-        "KT_APP_PYTHON": str(folder / "app" / "python") + "\\",
-    }
-    load = ". ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_INSTALLER)))\n"
-    ran = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command", load + code],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert ran.returncode == 0 and not ran.stderr, ran.stderr
-    return ran.stdout
-
-
 def test_setup_knows_the_servers_it_starts_again():
     """A name of ours it does not know is no error: that server just stays away."""
     script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
@@ -356,7 +334,9 @@ def test_setup_starts_a_server_with_the_options_it_had(version, tmp_path):
         state = {"home": "C:\\kt", "port": 8107, "given": asked}
     (tmp_path / "web.json").write_text(json.dumps(state), encoding="utf-8")
     code = "Get-Options ([IO.File]::ReadAllText($env:KT_CASE) | ConvertFrom-Json)"
-    options = _installer(code, tmp_path, tmp_path / "web.json").split("\n")
+    options = run_installer(code, tmp_path, KT_CASE=str(tmp_path / "web.json")).split(
+        "\n"
+    )
     parser = argparse.ArgumentParser()
     add_serve_subparser(parser.add_subparsers())
     words = [one.strip('"') for one in options if one]
@@ -393,7 +373,7 @@ def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path
         '--'
         Get-Open $first
     """
-    said = _installer(code, tmp_path, tmp_path / "lines.json")
+    said = run_installer(code, tmp_path, KT_CASE=str(tmp_path / "lines.json"))
     logged, shown = said.split("--\n", 1)[0], said.rsplit("--\n", 1)[1]
     assert re.findall(r"^(.+?)  \(process \d+\)$", logged, re.M) == [
         "kt run",

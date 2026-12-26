@@ -65,7 +65,24 @@ function Get-Keepers {
 function Stop-Workers {
     $keepers = @(Get-Keepers)
     $keepers.CommandLine | Add-Content -Encoding Unicode -LiteralPath $env:KT_WORKERS_FILE
-    $keepers | Where-Object { $_.CommandLine -match '\\at-login\\' } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }
+    $workers = @($keepers | Where-Object { $_.CommandLine -match '\\at-login\\' })
+    $asked = @($workers | Where-Object { Test-Asked $_.CommandLine })
+    if ($asked) { Wait-Process -Id $asked.ProcessId -Timeout 20 -ErrorAction SilentlyContinue }
+    foreach ($one in $workers) {
+        if (Get-Process -Id $one.ProcessId -ErrorAction SilentlyContinue) { taskkill /PID $one.ProcessId /T /F }
+    }
+}
+
+# Asks the worker of a keeper with this command line to save its sessions and end; false when it cannot be asked, as
+# that of a KT 2.
+function Test-Asked([string] $Line) {
+    if ($Line -notmatch '(?:"([^"]+)|(\S+))\\keeper\.py') { return $false }
+    try {
+        $name = [IO.File]::ReadAllText((Join-Path "$($Matches[1])$($Matches[2])" 'stop-event'))
+        $stop = [Threading.EventWaitHandle]::OpenExisting($name)
+        $stop.Set()
+        $stop.Close()
+    } catch { $false }
 }
 
 function Test-System {

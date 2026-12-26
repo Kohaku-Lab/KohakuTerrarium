@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 from functools import partial
 from pathlib import Path
@@ -28,7 +29,9 @@ from kohakuterrarium.launcher.paths import (
 )
 from kohakuterrarium.launcher.runtimes import make_current
 from kohakuterrarium.launcher.tree_ops import write_active_pointer
+from tests.helpers.system.installer import run_installer
 from tests.helpers.system.login_starts import SYSTEMS, use_system
+from tests.helpers.waiting import wait_until_sync
 
 SETTINGS = {"host_url": "ws://h", "host_token": "s3cret-token", "client_name": "gpu"}
 
@@ -268,3 +271,55 @@ def test_the_workers_of_one_install_are_found(system, tmp_path):
         start.on(SETTINGS, {})
         system.write(start.name, [str(folder / "python"), system.read(start.name)[1]])
     assert [start.name for start in installed_from([runtime])] == [inside.name]
+
+
+WORKS = """
+import sys, threading
+from pathlib import Path
+from kohakuterrarium.hosting.at_login.here import RunningHere, ends_when_asked, set_worker
+
+home, asked = Path(sys.argv[1]), threading.Event()
+set_worker(RunningHere(home, {}))
+ends_when_asked(asked.set)
+(home / "works").touch()
+asked.wait()
+if sys.argv[2] == "saves":
+    (home / "saved").touch()
+else:
+    threading.Event().wait()
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="others have a signal for it")
+@pytest.mark.parametrize("way", ["saves", "hangs"])
+@pytest.mark.parametrize("by", ["kt", "setup"])
+def test_a_worker_of_a_login_saves_before_it_ends(way, by, tmp_path, monkeypatch):
+    """Ended by force, its turns would wait for the user after each update."""
+    monkeypatch.setattr(worker, "END_SECONDS", 3.0)
+    start = LoginStart(tmp_path / "a worker")
+    start.files.mkdir(parents=True)
+    shutil.copyfile(keeper.__file__, start.files / "keeper.py")
+    command = [sys.executable, "-c", WORKS, str(start.home), way]
+    order = {"command": command, "env": {}, "without": []}
+    start.order_file.write_text(json.dumps(order), encoding="utf-8")
+    kept = subprocess.Popen([sys.executable, start.files / "keeper.py"])
+    try:
+        wait_until_sync((start.home / "works").exists, what="the worker", timeout=60)
+        if by == "kt":
+            assert start.stop()
+        else:
+            env = {"KT_WORKERS_FILE": str(tmp_path / "workers.txt")}
+            code = (
+                "function Get-Keepers { Get-CimInstance Win32_Process -Filter "
+                f"'ParentProcessId = {os.getpid()}' | Where-Object CommandLine -match "
+                "'keeper\\.py' }\n"
+                "function Wait-Process($Id, $Timeout, $ErrorAction) { "
+                "Microsoft.PowerShell.Management\\Wait-Process -Id $Id -Timeout 3 "
+                "-ErrorAction SilentlyContinue }\nStop-Workers"
+            )
+            run_installer(code, tmp_path, **env)
+            assert "keeper.py" in (tmp_path / "workers.txt").read_text("utf-16")
+        kept.wait(20)
+    finally:
+        kept.kill()
+    assert (start.home / "saved").exists() is (way == "saves")
