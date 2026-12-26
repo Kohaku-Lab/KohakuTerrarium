@@ -192,7 +192,8 @@ Give a creature of a running session a time "When your phone leaves a place" and
 | Close the app, go at least 500 m away and stay ten minutes | The creature was woken once, "left", with the time it was noticed |
 | Come home | The same, "arrived" |
 | Restart the phone at home, without opening the app | Nothing is told |
-| Restart it away from home, then come home | "arrived" is told |
+| Restart it away from home, then come home | "arrived" is told; on a phone without Google's services not, if it was off while it left |
+| Stop the app by force in Android's settings, open it once, leave and come home | Both are told |
 
 Write down how many minutes late each one came.
 

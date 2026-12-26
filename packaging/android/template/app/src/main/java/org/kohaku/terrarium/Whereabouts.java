@@ -29,6 +29,8 @@ import com.google.android.gms.location.GeofencingClient;
 import com.google.android.gms.location.GeofencingEvent;
 import com.google.android.gms.location.GeofencingRequest;
 import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -37,7 +39,9 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 public class Whereabouts extends BroadcastReceiver {
@@ -53,6 +57,7 @@ public class Whereabouts extends BroadcastReceiver {
     private static final int LATE_MS = 60_000;
     private static final int SURE_METERS = 40;
     private static final int LOOK_SECONDS = 20;
+    private static final int TAKE_SECONDS = 20;
 
     // ── what the page sees ───────────────────────────────────────────
 
@@ -65,7 +70,9 @@ public class Whereabouts extends BroadcastReceiver {
             shown.put(new JSONObject()
                 .put("name", one.getString("name")).put("meters", one.getInt("meters")));
         }
-        return new JSONObject().put("places", shown).put("trouble", trouble(context));
+        String trouble = trouble(context);
+        if (trouble.isEmpty() && all.length() > 0 && !isWatched(context, all)) trouble = "failed";
+        return new JSONObject().put("places", shown).put("trouble", trouble);
     }
 
     /** Why nothing can be noticed: ``no``, ``rough``, ``always``, ``off``, or empty. */
@@ -82,8 +89,9 @@ public class Whereabouts extends BroadcastReceiver {
             String word;
             try {
                 word = add(context, name, Math.max(meters, LEAST_METERS));
-            } catch (InterruptedException | JSONException | RuntimeException e) {
-                Log.w(TAG, "a place was not kept", e);
+            } catch (InterruptedException | ExecutionException | TimeoutException
+                     | JSONException | RuntimeException e) {
+                Log.w(TAG, "a place is not watched", e);
                 word = "failed";
             }
             became.accept(word);
@@ -91,17 +99,19 @@ public class Whereabouts extends BroadcastReceiver {
     }
 
     private static String add(Context context, String given, int meters)
-        throws InterruptedException, JSONException {
+        throws InterruptedException, ExecutionException, TimeoutException, JSONException {
         String name = given.replace('"', ' ').trim().replaceAll("\\s+", " ");
         if (name.isEmpty()) return "failed";
         if (name.length() > NAME_MAX) name = name.substring(0, NAME_MAX);
         for (String what : new String[] {Permits.EXACTLY, Permits.ALWAYS}) {
             if (!Permits.has(context, what)) Permits.ask(context, what);
+            // Without the first the second leads the user to a page that is of no use.
+            if (!Permits.has(context, what)) return trouble(context);
         }
         String trouble = trouble(context);
         if (!trouble.isEmpty()) return trouble;
         Location here = here(context);
-        if (here == null || here.getAccuracy() > meters) return "lost";
+        if (here == null || here.getAccuracy() > meters / 2f) return "lost";
         synchronized (Whereabouts.class) {
             JSONArray all = without(all(context), name);
             all.put(new JSONObject()
@@ -109,7 +119,7 @@ public class Whereabouts extends BroadcastReceiver {
                 .put("lat", here.getLatitude()).put("lon", here.getLongitude()));
             keep(context, all);
         }
-        watch(context, true);
+        Tasks.await(begin(context), TAKE_SECONDS, TimeUnit.SECONDS);
         return "kept";
     }
 
@@ -123,13 +133,8 @@ public class Whereabouts extends BroadcastReceiver {
 
     // ── what Android watches ─────────────────────────────────────────
 
-    /** Have Android watch them, if it does not since the phone or the app began anew. */
-    static void watch(Context context) {
-        watch(context, false);
-    }
-
-    @SuppressLint("MissingPermission")
-    private static synchronized void watch(Context context, boolean changed) {
+    /** Have Android watch them, if it does not; the phone or the app may have begun anew. */
+    static synchronized void watch(Context context) {
         JSONArray all = all(context);
         if (all.length() == 0) return;
         if (!trouble(context).isEmpty()) {
@@ -137,49 +142,73 @@ public class Whereabouts extends BroadcastReceiver {
             forget(context);
             return;
         }
-        String now = since(context);
-        SharedPreferences kept = kept(context);
-        if (!changed && now.equals(kept.getString(WATCHED, ""))) return;
-        // Whether it stands where it stood is told at once; ``moved`` compares.
-        kept.edit().putString(WATCHED, now).apply();
         try {
-            if (!hasGoogle(context)) {
+            if (!isWatched(context, all)) begin(context);
+        } catch (JSONException e) {
+            Log.e(TAG, "the places cannot be read", e);
+        }
+    }
+
+    /** Give them to Android; the task fails when it does not take them. */
+    @SuppressLint("MissingPermission")
+    private static synchronized Task<Void> begin(Context context) {
+        JSONArray all = all(context);
+        // Whether it stands where it stood is told at once; ``moved`` compares.
+        kept(context).edit().putString(WATCHED, since(context)).apply();
+        Task<Void> taken;
+        try {
+            if (hasGoogle(context)) {
+                GeofencingRequest asked = new GeofencingRequest.Builder()
+                    .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER
+                        | GeofencingRequest.INITIAL_TRIGGER_EXIT)
+                    .addGeofences(fences(all))
+                    .build();
+                taken = google(context).addGeofences(asked, notice(context, ""));
+            } else {
                 for (int at = 0; at < all.length(); at++) {
                     JSONObject one = all.getJSONObject(at);
+                    PendingIntent notice = notice(context, one.getString("name"));
+                    // One at another spot would stand beside the new one.
+                    manager(context).removeProximityAlert(notice);
                     manager(context).addProximityAlert(
-                        one.getDouble("lat"), one.getDouble("lon"), one.getInt("meters"), -1,
-                        notice(context, one.getString("name"))
+                        one.getDouble("lat"), one.getDouble("lon"), one.getInt("meters"), -1, notice
                     );
                 }
-                return;
+                taken = Tasks.forResult(null);
             }
-            List<Geofence> fences = new ArrayList<>();
-            for (int at = 0; at < all.length(); at++) {
-                JSONObject one = all.getJSONObject(at);
-                fences.add(new Geofence.Builder()
-                    .setRequestId(one.getString("name"))
-                    .setCircularRegion(
-                        one.getDouble("lat"), one.getDouble("lon"), one.getInt("meters"))
-                    .setTransitionTypes(
-                        Geofence.GEOFENCE_TRANSITION_ENTER | Geofence.GEOFENCE_TRANSITION_EXIT)
-                    .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                    .setNotificationResponsiveness(LATE_MS)
-                    .build());
-            }
-            GeofencingRequest asked = new GeofencingRequest.Builder()
-                .setInitialTrigger(
-                    GeofencingRequest.INITIAL_TRIGGER_ENTER | GeofencingRequest.INITIAL_TRIGGER_EXIT)
-                .addGeofences(fences)
-                .build();
-            google(context).addGeofences(asked, notice(context, ""))
-                .addOnFailureListener((e) -> {
-                    Log.w(TAG, "the places are not watched", e);
-                    forget(context);
-                });
         } catch (JSONException | RuntimeException e) {
+            taken = Tasks.forException(e);
+        }
+        return taken.addOnFailureListener((e) -> {
             Log.w(TAG, "the places are not watched", e);
             forget(context);
+        });
+    }
+
+    private static List<Geofence> fences(JSONArray all) throws JSONException {
+        List<Geofence> fences = new ArrayList<>();
+        for (int at = 0; at < all.length(); at++) {
+            JSONObject one = all.getJSONObject(at);
+            fences.add(new Geofence.Builder()
+                .setRequestId(one.getString("name"))
+                .setCircularRegion(one.getDouble("lat"), one.getDouble("lon"), one.getInt("meters"))
+                .setTransitionTypes(
+                    Geofence.GEOFENCE_TRANSITION_ENTER | Geofence.GEOFENCE_TRANSITION_EXIT)
+                .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                .setNotificationResponsiveness(LATE_MS)
+                .build());
         }
+        return fences;
+    }
+
+    /** Whether Android has all of them; it drops them when the user stops the app by force. */
+    private static boolean isWatched(Context context, JSONArray all) throws JSONException {
+        if (!since(context).equals(kept(context).getString(WATCHED, ""))) return false;
+        if (hasGoogle(context)) return hasNotice(context, "");
+        for (int at = 0; at < all.length(); at++) {
+            if (!hasNotice(context, all.getJSONObject(at).getString("name"))) return false;
+        }
+        return true;
     }
 
     /** The next look has Android watch them anew. */
@@ -188,23 +217,32 @@ public class Whereabouts extends BroadcastReceiver {
     }
 
     private static String since(Context context) {
+        String by = hasGoogle(context) ? "google " : "android ";
         int starts = Settings.Global.getInt(
             context.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
         try {
-            return starts + " " + context.getPackageManager()
+            return by + starts + " " + context.getPackageManager()
                 .getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-            return String.valueOf(starts);
+            return by + starts;
         }
     }
 
     /** What Android sends; ``name`` is empty for Google's, which brings the names itself. */
     private static PendingIntent notice(Context context, String name) {
+        return notice(context, name, PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static boolean hasNotice(Context context, String name) {
+        return notice(context, name, PendingIntent.FLAG_NO_CREATE) != null;
+    }
+
+    private static PendingIntent notice(Context context, String name, int how) {
         Intent to = new Intent(context, Whereabouts.class);
         if (!name.isEmpty()) to.setData(Uri.fromParts(SCHEME, name, null));
         int changes = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
         return PendingIntent.getBroadcast(
-            context, 0, to, PendingIntent.FLAG_UPDATE_CURRENT | changes);
+            context, 0, to, how | changes);
     }
 
     @Override

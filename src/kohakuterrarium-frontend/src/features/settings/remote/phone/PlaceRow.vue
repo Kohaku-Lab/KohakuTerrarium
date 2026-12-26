@@ -67,7 +67,7 @@ function drop(which) {
 function look() {
   if (document.visibilityState !== "visible" || looks.value) return
   told.value = read()
-  if (LACKS.includes(became.value)) became.value = ""
+  became.value = ""
 }
 const forget = onHand("place", (said) => {
   looks.value = false
