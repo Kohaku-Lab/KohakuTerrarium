@@ -263,7 +263,7 @@ again.
 | `pieces` | the messages: `[from, to]` for some of the row it goes on from, else a message as it was given |
 | `path` | the branch it stands on, as runs `[first turn, last turn, branch]`, in the first row of 256 and in one that needs no other |
 | `turns` | in the others, where the branch is not that of the row it goes on from: how many of its turns stay, and the runs behind them |
-| `after` | the last event whose content is in it; what the log has behind that on the branch belongs behind the messages |
+| `after` | the last event whose content is in it; what the log has behind that on the branch belongs behind the messages. In a row that is written while a turn takes something in, as by a compaction, that is the last event from before. Only a result marked `owed` can lie before it and be in no message: it ended while the model wrote |
 | `upto` | the newest event that was known when it was written, where that is a later one; a fork takes the rows along that know nothing after its cut |
 | `compact`, `cutoff` | how often and when it was compacted (left out as `path` is), and the event at which it was emptied |
 | `sent`, `sent_at` | the prompt that the provider has, when that changed, and when it was sent last |

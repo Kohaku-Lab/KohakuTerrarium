@@ -7,9 +7,11 @@ from kohakuterrarium.session.command_answers import COMMAND_ANSWERS
 from kohakuterrarium.utils.progress import work_done
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.settled_identity import (
+    delivered_jobs,
     pending_snapshot_jobs,
     result_identities,
     result_is_final,
+    says_running,
 )
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
@@ -401,6 +403,24 @@ def awaited_answers(
         elif one.get("tool_result_phase") == "pending" and one.get("job_id"):
             found[str(one["job_id"])] = at
     return {job: at for job, at in found.items() if job not in ended}
+
+
+def awaited_in(messages: list[dict[str, Any]]) -> tuple[dict[str, int], dict[str, int]]:
+    """:func:`awaited_answers` of saved ``messages``; and those that an earlier KT took
+    for the end of the job, though they say that it runs."""
+    known = [one.get("metadata") or {} for one in messages]
+    told = delivered_jobs([one for one in messages if one.get("role") == "user"])
+    taken = [
+        (
+            {**metadata, "tool_result_phase": "pending"}
+            if one.get("role") == "tool"
+            and metadata.get("tool_result_phase") == "final"
+            and says_running(one)
+            else {k: metadata[k] for k in ("kind", "job_ids") if k in metadata}
+        )
+        for one, metadata in zip(messages, known)
+    ]
+    return awaited_answers(known, told), awaited_answers(taken, told)
 
 
 def settled_answers(

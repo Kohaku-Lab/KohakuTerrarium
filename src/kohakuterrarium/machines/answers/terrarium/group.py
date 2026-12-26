@@ -470,8 +470,10 @@ class TerrariumGroupAdapter:
         if answer.get("away"):
             direct.waited, direct.machine = True, answer["away"]
             return Delivery.HELD
-        may_return = answer.get("may_return") or error_kind(answer) == _NOT_THERE
-        if may_return and direct.waited:
+        # Not all of the team is there again, or the host does not know the sender yet.
+        comes = answer.get("coming") or error_kind(answer) == _NOT_THERE
+        if comes or (answer.get("may_return") and direct.waited):
+            direct.waited = True
             return Delivery.HELD
         error = answer.get("error") or {}
         direct.refusal = (

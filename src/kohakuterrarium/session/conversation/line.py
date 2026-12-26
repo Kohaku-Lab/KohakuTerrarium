@@ -12,6 +12,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.locator import is_summary
+from kohakuterrarium.core.conversation.settled_identity import running_in_text
 from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
@@ -20,12 +21,12 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.session.history.settled import (
-    awaited_answers,
+    awaited_in,
     replay_with_settled_tools,
     settled_answers,
 )
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
-from kohakuterrarium.session.history.told import JOB_TOLD
+from kohakuterrarium.session.history.told import JOB_TOLD, OWED, ended_jobs
 from kohakuterrarium.session.store.events.carried import is_repeated
 from kohakuterrarium.session.store.events.digest import COMPACT_TYPES, job_of
 from kohakuterrarium.session.store.records.conversation.lines import (
@@ -44,6 +45,8 @@ _REWRITES = frozenset({*COMPACT_TYPES, REWOUND_EVENT, "context_cleared"})
 _OF_A_CALL = frozenset({"tool_call", "tool_result", JOB_TOLD})
 _WORDS = frozenset({"text_chunk", "assistant_message"})
 _NOWHERE = None, None
+# How many answers back the end of a job may stand that no message tells yet.
+_ANSWERS_BACK = 3
 # The answer to a call that nobody finished.
 LOST = "Interrupted: Interrupted by session resume"
 
@@ -98,6 +101,19 @@ def _tells_of(message: dict, turn: int) -> bool:
         return False
     inputs = compact_source_path_from_event(message.get("metadata") or {})
     return inputs is None or any(one >= turn for one, _ in inputs)
+
+
+def _answers_back(lines: Lines, name: str, line: SavedLine) -> int:
+    """The newest event that the log had some answers before the end of ``line``."""
+    row, left = line.row, _ANSWERS_BACK
+    while before := row["of"]:
+        last = row["pieces"][-1] if row["pieces"] else None
+        left -= isinstance(last, dict) and last["role"] == "assistant"
+        if not left:
+            break
+        if (row := lines.head(name, before)) is None:
+            return line.row["after"]
+    return row["after"]
 
 
 class SavedLines:
@@ -187,8 +203,9 @@ class SavedLines:
         ``lost_too``: also that of a job whose end nobody recorded.
         """
         messages, view = found["messages"], found["selected"]
-        awaited = awaited_answers([one.get("metadata") or {} for one in messages])
+        awaited, taken_for_ended = awaited_in(messages)
         answers = settled_answers(self.events, awaited, view, lost_too=lost_too)
+        answers |= settled_answers(self.events, taken_for_ended, view)
         kept = [answers.get(at, one) for at, one in enumerate(messages)]
         changed = sorted({*found.get("changed", ()), *answers})
         return {**found, "messages": kept, "changed": changed}
@@ -287,6 +304,7 @@ class SavedLines:
             and event["event_id"] in live
             and str(event.get("tool_call_id") or job_of(event)) in waiting
         }
+        untold = self._untold(line, live)
         held = {
             (metadata.get("turn_index"), metadata.get("branch_id"))
             for message in line.messages
@@ -306,6 +324,8 @@ class SavedLines:
                 event["event_id"] > after
                 or event.get("type") in _OF_A_CALL
                 and job_of(event) in asked
+                or event.get("type") == "tool_result"
+                and job_of(event) in untold
             )
         ]
         behind = _without_words_of(line, behind)
@@ -316,6 +336,28 @@ class SavedLines:
         changed = [len(messages) - 1] if messages and len(joined) < len(rest) else []
         found = self._prepared(line, [*messages, *joined], view)
         return {**found, "changed": changed}
+
+    def _untold(self, line: SavedLine, live: Collection[int]) -> set[str]:
+        """The jobs that ended before the end of ``line`` and that no message tells:
+        while the model wrote, or in the background."""
+        begun, after = _answers_back(self._lines, self._name, line), line.row["after"]
+        runs = running_in_text(line.messages)
+        ended = {
+            job_of(event)
+            for event in self.events
+            if event.get("type") == "tool_result"
+            and event["event_id"] <= after
+            and (event.get(OWED) and event["event_id"] > begun or job_of(event) in runs)
+            and event["event_id"] in live
+            and not is_repeated(event)
+        }
+        if not ended:
+            return ended
+        known = [one.get("metadata") or {} for one in line.messages]
+        told = {str(job) for one in known for job in one.get("job_ids") or ()}
+        told |= {str(one["job_id"]) for one in known if one.get("job_id")}
+        rows = [event for event in self.events if event["event_id"] in live]
+        return ended - told - ended_jobs(rows)
 
     def _rest(
         self, messages: list[dict], behind: list[dict], view: dict[int, int]
@@ -390,8 +432,10 @@ def read_log_end(
     if any((chosen or {}).get(turn, branch) != branch for turn, branch in path):
         return None
     line = store.lines.read(name, number)
-    begun = _begun_before(store.lines, name, line)
-    awaited = awaited_answers([one.get("metadata") or {} for one in line.messages])
+    begun = min(
+        _begun_before(store.lines, name, line), _answers_back(store.lines, name, line)
+    )
+    awaited = running_in_text(line.messages).union(*awaited_in(line.messages))
     with store.digest_lock:
         floor = digest.seq_floor(begun)
         wanted = [row[0] for row in digest.jobs if row[2] in awaited and row[0] < floor]

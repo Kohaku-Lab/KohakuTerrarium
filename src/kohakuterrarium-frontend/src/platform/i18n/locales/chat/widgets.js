@@ -61,7 +61,7 @@ export default {
     "chat.widget.inputRequested": "需要輸入",
     "chat.widget.unsent": "沒有送出：",
     "chat.widget.replyPlaceholder": "輸入回覆…",
-    "chat.widget.send": "傳送",
+    "chat.widget.send": "送出",
     "chat.widget.submit": "送出",
     "chat.widget.confirm": "確認",
     "chat.widget.allowTool": "允許工具 {tool}？",

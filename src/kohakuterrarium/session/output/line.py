@@ -1,7 +1,8 @@
 """Record what becomes of a conversation, change by change."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future
+from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Any
 
@@ -59,6 +60,8 @@ class LineOutputMixin:
         self._line_known: list[Message] = []
         self._line_row: Future | None = None
         self._line_sent: dict[str, Any] | None = None
+        # The newest event from before the messages that are being written.
+        self._before_written: Future | None = None
 
     def _go_on_from(self, messages: list[Message], number: int) -> None:
         """``messages`` are what the row ``number`` says."""
@@ -66,6 +69,30 @@ class LineOutputMixin:
         self._line_row = Future()
         self._line_row.set_result(number)
         self._line_sent = None
+
+    @contextmanager
+    def writing_messages(self) -> Iterator[None]:
+        """Messages are being written that the conversation has only afterwards.
+
+        A row written meanwhile, as for a compaction, does not claim to have what the
+        log says of them.
+        """
+        self._before_written = self._submit_store_write(
+            self._store.agent_max_event_id, self._event_key_prefix
+        )
+        try:
+            yield
+        finally:
+            self._before_written = None
+
+    def _rebind_written(self, event_id: Callable[[int], int | None] | None) -> None:
+        """Name the event before the messages that are being written as the copy does."""
+        before, self._before_written = self._before_written, None
+        if before is None or before.exception() is not None or event_id is None:
+            return
+        if (number := event_id(before.result())) is not None:
+            self._before_written = Future()
+            self._before_written.set_result(number)
 
     def line_renumbered(self) -> None:
         """The messages have changed as the rows of the store have; no row says it."""
@@ -114,6 +141,7 @@ class LineOutputMixin:
             pieces,
             messages,
             opened,
+            self._before_written,
             is_same,
             is_told=sent == self._line_sent,
             path=branch_path(tag := snapshot_tag(agent)) or [],
@@ -130,6 +158,7 @@ class LineOutputMixin:
         pieces: list[Any],
         messages: list[Message],
         opened: Future | None,
+        before_written: Future | None,
         is_same: bool,
         *,
         is_told: bool,
@@ -153,6 +182,8 @@ class LineOutputMixin:
         ]
         upto = store.agent_max_event_id(name)
         after = opened.result()[1] - 1 if opened else upto
+        if before_written is not None and not before_written.exception():
+            after = min(after, before_written.result())
         if not fields["compact"]:
             fields["compact"] = store.lines.compact_at(name, goes_on)
         row = LineRow(of=goes_on, pieces=rows, after=after, upto=upto, **fields)

@@ -15,6 +15,36 @@ _BACKGROUND_PLACEHOLDER = re.compile(
     r"Promoted to background\. Result arrives in a later turn\.)"
 )
 
+# What ``core.jobs.ending.goes_on`` says, by itself or among other words.
+_RUNS = re.compile(
+    r"^\[[^\]\n]+ (?:running in background as|not done yet; it is) job "
+    r"([^\s\]]+)\. The result will",
+    re.MULTILINE,
+)
+
+
+def says_running(message: dict) -> bool:
+    """Whether the answer to a call only says that its job runs."""
+    job = str((message.get("metadata") or {}).get("job_id") or "")
+    content = render_content_text(message.get("content") or "")
+    said = _RUNS.match(content)
+    return said is not None and said[1] == job
+
+
+def running_in_text(messages: list[dict]) -> set[str]:
+    """The jobs of calls written in the text of an answer that ``messages`` say are
+    running, and whose end none of them tells."""
+    told = [one for one in messages if _is_told_by_kt(one)]
+    texts = [render_content_text(one.get("content") or "") for one in told]
+    ended = {job for text in texts for job in _DELIVERY_HEADER.findall(text)}
+    running = {job for text in texts for job in _RUNS.findall(text)}
+    return running - ended - delivered_jobs(told)
+
+
+def _is_told_by_kt(message: dict) -> bool:
+    metadata = message.get("metadata") or {}
+    return _delivers_feedback(message, metadata) and not metadata.get("compact_summary")
+
 
 def pending_snapshot_jobs(
     snapshot: list[dict], alias_owners: dict[str, set[str]]

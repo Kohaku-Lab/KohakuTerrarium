@@ -17,6 +17,7 @@ from kohakuterrarium.parsing import (
     SubAgentCallEvent,
     ToolCallEvent,
 )
+from kohakuterrarium.session.history.told import OWED
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -233,10 +234,17 @@ class AgentRuntimeToolsMixin:
     def _tell_ended(self, call: ModelCall) -> None:
         """Tell everybody of the end of a call, the plugins with the next request."""
         self._note_ended(call)
-        self._tell_job_ended(call.ending, call.kind, call.name)
+        goes_back = call.reports and not self._is_discarded(call)
+        owed = goes_back if call.background else not call.call_id
+        self._tell_job_ended(call.ending, call.kind, call.name, owed=owed)
 
-    def _tell_job_ended(self, ending: Ending, kind: str, name: str) -> None:
-        """Tell limits, outputs, the session log and the counters how a job ended."""
+    def _tell_job_ended(
+        self, ending: Ending, kind: str, name: str, *, owed: bool = False
+    ) -> None:
+        """Tell limits, outputs, the session log and the counters how a job ended.
+
+        ``owed``: the model reads of it in a message that is still to come.
+        """
         status, subagent = self._job_status(ending.job_id), kind == "subagent"
         runner = self.subagent_manager if subagent else self.executor
         kept = runner.get_result(ending.job_id)
@@ -248,6 +256,8 @@ class AgentRuntimeToolsMixin:
                 ending, run={**run, "subagent": run.get("subagent") or name}
             )
         kind, line, data = ending.activity(subagent)
+        if owed:
+            data = {**data, OWED: True}
         self.output_router.notify_activity(kind, line, metadata=data)
         spent_ms = status.duration * 1000 if status is not None else 0.0
         emit_completion_metrics(subagent, name, ending.state, spent_ms)

@@ -36,8 +36,12 @@ RESULTS = ("tool_result", "background_result", "subagent_result", "widget_close"
 SHOWN = frozenset({*INPUTS, *RESULTS[:3], "text", "slip"})
 
 
-async def _play(world, moments, go) -> None:
-    """The session: each thing arrives while the creature is in another state."""
+async def _play(world, moments, go, one_by_one=False) -> None:
+    """The session: each thing arrives while the creature is in another state.
+
+    ``one_by_one``: what is written from the end of the command on is committed row by
+    row.
+    """
 
     async def typed(text):
         moments.saw(("sent", text))
@@ -63,6 +67,8 @@ async def _play(world, moments, go) -> None:
     await typed("mid ~U3~")
     await world.asked("~Q2~")
     # The background command ends.
+    moments.one_by_one = one_by_one
+    moments.saw(("nobody", "~B1~ ends"))
     go.write_text("go")
     await wait_until(
         lambda: "~U3~" in text_of(world.heard(world.ada), "assistant"), what="U3"
@@ -210,14 +216,18 @@ async def _wrong(world, known) -> list[str]:
     return wrong + [f"ada never heard {token} of bob" for token in lost]
 
 
-@pytest.mark.parametrize("part", [*range(PARTS), "killed again"])
+ROW_BY_ROW = ("row by row", "row by row, in text")
+
+
+@pytest.mark.parametrize("part", [*range(PARTS), "killed again", *ROW_BY_ROW])
 async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     home, work = tmp_path / "kt", tmp_path / "work"
     home.mkdir()
     work.mkdir()
     monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     # The restart reads what the calls gave in the way that is harder to pair.
-    tool_format = "bracket" if part == "killed again" else "native"
+    in_text = part in ("killed again", ROW_BY_ROW[1])
+    tool_format = "bracket" if in_text else "native"
     go = work / "go"
     nap = f"until [ -f '{go.as_posix()}' ]; do sleep 0.05; done; echo ~B1~"
     install_llm_seam(monkeypatch, partial(TeamModel, nap, tool_format))
@@ -226,7 +236,7 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     await world.start(write_team(tmp_path / "recipe", tool_format), work)
     moments.begin(tmp_path / "copies")
     try:
-        await _play(world, moments, go)
+        await _play(world, moments, go, one_by_one=part in ROW_BY_ROW)
     finally:
         moments.end()
         await world.end()
@@ -253,6 +263,9 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
             moments.end()
             await world.end()
         killed = states(f"{full[0]}, then ")
+    elif part in ROW_BY_ROW:
+        # Until the creature has read how the command ended.
+        killed = [one for one in states() if ("nobody", "~B1~ ends") in one[2]][:25]
     else:
         killed = states()[part::PARTS]
 

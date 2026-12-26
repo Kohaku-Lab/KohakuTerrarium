@@ -78,9 +78,10 @@ async def _find(
         return one.creature_id, one.node
     if several and (missed := missed_creature(service, called, session_id)):
         place, found_id = missed
-        if place[0] == HOST_NODE:
+        failed = record_of(service).returns.failed.get(place)
+        if place[0] == HOST_NODE and failed is not None:
             # No machine keeps it for one whose file here cannot be read.
-            raise HTTPException(409, record_of(service).returns.failed[place].error)
+            raise HTTPException(409, failed.error)
         return found_id, place[0]
     # A server that was started again learns of a session when its machine is back.
     found = addressee(service, session_id, called)

@@ -8,9 +8,11 @@
     <div v-if="spec.prompt" class="ui-event-prompt kt-text-body py-2">{{ spec.prompt }}</div>
     <!-- In a narrow card the buttons stand below the field, which keeps room for words. -->
     <div v-if="!isResolved" class="flex gap-2 items-end flex-wrap" data-kept-typing>
-      <AnswerField v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :rows="spec.multiline ? 3 : 1" autofocus class="flex-1 !min-w-[min(100%,12rem)]" @send="onSubmit" />
-      <el-button type="primary" :disabled="!textValue.trim()" @click="onSubmit">{{ t("chat.widget.send") }}</el-button>
-      <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
+      <AnswerField v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :rows="spec.multiline ? 3 : 1" autofocus class="flex-1 !min-w-[min(100%,12rem)] [@media(pointer:coarse)]:!min-w-[min(100%,7rem)]" @send="onSubmit" />
+      <div class="contents [@media(pointer:coarse)]:flex gap-2">
+        <el-button type="primary" :disabled="!textValue.trim()" @click="onSubmit">{{ t("chat.widget.send") }}</el-button>
+        <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
+      </div>
     </div>
     <div v-else-if="repliedValues?.text" class="kt-text-body text-warm-500 whitespace-pre-wrap break-words" data-test="ui-event-answer">→ {{ repliedValues.text }}</div>
     <div v-if="isResolved && unsent" class="kt-text-body" data-test="ui-event-unsent">

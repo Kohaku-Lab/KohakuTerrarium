@@ -30,6 +30,7 @@ from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
 from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.session.unread_mail import left_unread, until_kept
 from kohakuterrarium.terrarium.spawn.cut_off import WAITS, go_up, leave_note
+from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
@@ -164,9 +165,17 @@ class TerrariumOutputWireAdapter:
         if graph_id is not None:
             graph_ids = self._cluster_members(graph_id)
             entries = {entry for entry in entries if entry[0] in graph_ids}
-            if not entries and self._is_away(target_name, graph_ids):
+            if not entries and (
+                self._is_away(target_name, graph_ids)
+                or (self._may_return(graph_id) and self._has_team(graph_id))
+            ):
                 return "_host"
         return "_host" if len(entries) == 1 else None
+
+    def _has_team(self, graph_id: str) -> bool:
+        """Whether the team of a graph here is on other machines too, or was when it ran
+        last."""
+        return bool(machine_links(self._engine, graph_id))
 
     def forward_event(
         self,
@@ -221,7 +230,9 @@ class TerrariumOutputWireAdapter:
             return Delivery.HELD
         if result.get("delivered", False):
             return Delivery.ARRIVED
-        may_return = output.waited and result.get("may_return")
+        may_return = result.get("may_return") and (
+            output.waited or self._has_team(body["source_graph_id"])
+        )
         if not result.get("away") and not may_return:
             return Delivery.LOST
         output.waited = True
