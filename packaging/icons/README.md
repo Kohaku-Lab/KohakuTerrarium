@@ -32,8 +32,8 @@ Simply made smaller, the face is lost. So a small icon shows less and draws it m
 
 Two places take the shape alone and give it a colour of their own: the activity bar of VS Code, and
 themed icons and the status bar of Android. A tile would be a plain square there, so they get the
-mark: antlers, hair with a fringe and two tails, an open face with two eyes. It is not made from the picture but
-drawn in `make_icons.py` on a grid of 24 units, the size at which it is mostly seen.
+mark: a jar with a sprout in it, a terrarium, with her antlers on its lid. It is not made from the
+picture but drawn in `make_icons.py` on a grid of 24 units, the size at which it is mostly seen.
 
 ## Which system reads which file
 

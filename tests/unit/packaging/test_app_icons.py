@@ -161,11 +161,13 @@ def test_what_a_system_colours_itself_is_a_shape_and_no_tile():
         shape = alpha.crop(alpha.getbbox())
         # A tile would fill nearly all of its box.
         assert 0.35 < ImageStat.Stat(shape).mean[0] / 255 < 0.8, path
+        # The sprout is cut out of the glass, which is whole around it.
         wide, high = shape.size
-        # Her face has eyes.
-        face = shape.crop((wide // 3, high // 2, wide * 2 // 3, high * 4 // 5))
-        low, most = face.getextrema()
-        assert low < 100 and most > 200, path
+        jar = shape.crop((0, high * 6 // 10, wide, high))
+        rows = [jar.crop((0, y, wide, y + 1)).tobytes() for y in range(jar.height)]
+        middle = rows[len(rows) // 3][wide // 4 : wide * 3 // 4]
+        assert min(middle) < 60 and max(middle[:2] + middle[-2:]) > 200, path
+        assert min(rows[-len(rows) // 12 - 1][wide // 4 : wide * 3 // 4]) > 200, path
 
 
 def test_the_launcher_icon_of_android_has_its_three_layers():
