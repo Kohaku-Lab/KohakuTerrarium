@@ -450,7 +450,17 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN
         )
 
-        # The one before the slip answers the same question beside it, and is kept.
+        # The one before the slip answers the same question beside it, and is kept; not
+        # while the keeper is at it.
+        raised = "/api/studio/raise/creatures/tea-friend"
+        page.locator("[data-test=raise-talk-keeper]").get_by_text(
+            "It keeps a list now."
+        ).nth(1).wait_for(timeout=SHOWN)
+        wait_until_sync(
+            lambda: not server.get(raised)["keeper"]["busy"],
+            what="the keeper to rest",
+            timeout=SHOWN / 1000,
+        )
         page.locator("[data-test=design-past]").click()
         page.locator("[data-test^=design-compare-]:enabled").first.click(timeout=SHOWN)
         page.locator("[data-test=raise-compare-said]", has_text="How long?").click(

@@ -718,17 +718,8 @@ class Creature:
         return not self._background_work_pending()
 
     def _turn_work_pending(self) -> bool:
-        turn_lock = getattr(self.agent, "_turn_lock", None)
-        if turn_lock is not None and turn_lock.locked():
-            return True
-        processing = getattr(self.agent, "_processing_task", None)
-        if processing is not None and not processing.done():
-            return True
-        active_turn = getattr(self.agent, "_active_turn_task", None)
-        if active_turn is not None and not active_turn.done():
-            return True
-        inbox = getattr(self.agent, "_event_inbox", None)
-        return inbox is not None and not inbox.empty()
+        """Whether a turn runs, its end included, or an input waits for one."""
+        return bool(getattr(self.agent, "is_processing", False))
 
     def _background_work_pending(self) -> bool:
         if getattr(self.agent, "_active_handles", None):
