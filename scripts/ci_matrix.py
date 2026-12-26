@@ -14,11 +14,10 @@ import json
 import tomllib
 from pathlib import Path
 
-# The versions of Python that CI tests on each system. pythonnet (the pywebview
-# Windows backend) has no 3.14 wheel.
+# The versions of Python that CI tests on each system.
 PYTHONS = {
     "ubuntu-latest": ("3.12", "3.13", "3.14"),
-    "windows-latest": ("3.12", "3.13"),
+    "windows-latest": ("3.12", "3.13", "3.14"),
     "macos-latest": ("3.12", "3.13", "3.14"),
     # Where the runtime and the packages for it are built.
     "ubuntu-22.04-arm": ("3.13",),

@@ -20,7 +20,6 @@ def _versions(event: str, others: bool) -> dict[str, list[str]]:
 
 
 EVERY = ["3.12", "3.13", "3.14"]
-WINDOWS = ["3.12", "3.13"]
 
 
 @pytest.mark.parametrize(
@@ -28,9 +27,9 @@ WINDOWS = ["3.12", "3.13"]
     [
         ("push", False, ["3.13"], ["3.13"], ["3.13"], None),
         ("pull_request", False, ["3.13"], ["3.13"], ["3.13"], None),
-        ("push", True, WINDOWS, EVERY, ["3.13"], None),
-        ("schedule", False, WINDOWS, EVERY, EVERY, ["3.13"]),
-        ("workflow_dispatch", False, WINDOWS, EVERY, EVERY, ["3.13"]),
+        ("push", True, EVERY, EVERY, ["3.13"], None),
+        ("schedule", False, EVERY, EVERY, EVERY, ["3.13"]),
+        ("workflow_dispatch", False, EVERY, EVERY, EVERY, ["3.13"]),
     ],
 )
 def test_every_system_is_there_and_every_python_in_a_full_run(
