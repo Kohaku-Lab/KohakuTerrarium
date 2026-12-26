@@ -9,7 +9,7 @@ tags:
 
 # 應用程式更新
 
-桌面應用程式和[一行安裝](terminal-commands.md)裝的 KT（用 winget 裝的也一樣）會自己更新 KohakuTerrarium：啟動器下載適合你系統的現成發佈版，檢查後放在目前版本旁邊，下次啟動時切過去。用 `pip`、`pipx` 或 `git` 裝的用那個工具更新；用 apt、dnf 或 Homebrew 裝的 `kt`，以及用 apt 或 dnf 裝的桌面應用程式，由[那個套件管理工具](package-managers.md)更新。
+桌面應用程式和[一行安裝](terminal-commands.md)裝的 KT（用 winget 裝的也一樣）會自己更新 KohakuTerrarium：啟動器下載適合你系統的現成發佈版，檢查後放在目前版本旁邊，下次啟動時切過去。用 `pip`、`pipx` 或 `git` 裝的用那個工具更新；用 apt、dnf 或 Homebrew 裝的 `kt`，以及用 apt 或 dnf 裝的桌面應用程式，由[那個套件管理工具](package-managers.md)更新。這些套件從 KT 3.0 開始提供；winget 要等微軟審核通過才有。
 
 更新時不會在你的電腦上跑 `pip`、`venv` 或 `git`。
 
