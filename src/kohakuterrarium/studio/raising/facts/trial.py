@@ -91,7 +91,7 @@ async def use_tool(
     trial = raising.member((await raising.record()).trial, creature)
     executor, began = trial.agent.executor, time.monotonic()
     try:
-        job = await executor.submit(name, args, is_direct=True, by_user=True)
+        job = await executor.submit(name, args, by_user=True)
     except ValueError as exc:
         part = await asyncio.to_thread(part_of, raising, "tool", name, creature)
         if (mistake := await asyncio.to_thread(mistake_of, part)) is not None:

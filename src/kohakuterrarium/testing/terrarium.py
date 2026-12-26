@@ -63,7 +63,9 @@ class _FakeAgent:
         self.executor = None
         self.tools: list[Any] = []
         self.subagents: list[Any] = []
-        self._processing_task = None
+        self.in_turn = False
+        self.running_turn = None
+        self.model_calls: dict[str, Any] = {}
         self.is_processing = False
         # It never runs a turn, and nothing waits for one.
         self.turn_over = True

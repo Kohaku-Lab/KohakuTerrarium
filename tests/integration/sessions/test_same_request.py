@@ -291,8 +291,7 @@ def _log_alone(saved: Path, name: str) -> Path:
     copy = saved.with_name(f"{name}.kohakutr")
     copy.write_bytes(saved.read_bytes())
     store = SessionStore(copy)
-    for key in list(store.conversation.keys()):
-        del store.conversation[key]
+    store.lines.remove("keeper")
     store.close()
     return copy
 

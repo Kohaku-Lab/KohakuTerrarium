@@ -18,6 +18,10 @@ outage tool_doc_mode background_jobs mcp_tool_listing include_tools_in_prompt
 include_hints_in_prompt max_messages ephemeral pwd_guard sanitize_orphan_tool_calls
 tool_format
 """.split())
+# Known, and without effect.
+_GONE = {
+    "sanitize_orphan_tool_calls": "every call in a request has its answer by itself",
+}
 CREATURE_KEYS = CONTROLLER_KEYS | frozenset("""
 name version description controller system_prompt system_prompt_file
 prompt_context_files input triggers tools subagents fork_enabled project_subagents output compact
@@ -123,6 +127,11 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
     notes = list(slips("", data, CREATURE_KEYS))
     for key, known in _BLOCK_KEYS.items():
         notes += slips(key, data.get(key), known)
+    controller = data.get("controller")
+    for key, why in _GONE.items():
+        for place, block in ((key, data), (f"controller.{key}", controller)):
+            if isinstance(block, dict) and key in block:
+                notes.append(f"`{place}` has no effect any more: {why}")
     for key, known in _LIST_KEYS.items():
         for place, entry in _entries(data, key):
             notes += slips(place, entry, known)

@@ -286,8 +286,8 @@ class AgentTurnMixin:
 
     def answers_user_only(self) -> bool:
         """Whether the running turn answers a user and no background work."""
-        run = getattr(self, "_active_event_run", None) or ()
-        kinds = {env.event.type for env in run}
+        turn = self.running_turn
+        kinds = {event.type for event in turn.events} if turn is not None else ()
         return EventType.USER_INPUT in kinds and EventType.TOOL_COMPLETE not in kinds
 
     @property
@@ -299,13 +299,12 @@ class AgentTurnMixin:
         """Whether nothing is left to do or to wait for but background ``jobs``."""
         if not self._running:
             return True
-        parked = self._consumer_quiescent.is_set()
-        return parked and not self._event_inbox and self._awaited_background <= jobs
+        return not self.is_processing and self.awaited_background <= jobs
 
     @property
     def awaited_background(self) -> frozenset[str]:
         """The background jobs whose result comes back to the model."""
-        return frozenset(self._awaited_background)
+        return frozenset(job for job, call in self.model_calls.items() if call.is_owed)
 
     async def wait_until_settled(
         self,
@@ -346,7 +345,7 @@ class AgentTurnMixin:
         """
         seen_turns = 0
         idle, idle_since = WorkClock(), None
-        announced: set[str] = set()
+        announced: frozenset[str] = frozenset()
         notice_at = math.inf
         with (
             self.outage.waits.pausing(idle),
@@ -357,9 +356,8 @@ class AgentTurnMixin:
                 self._settle_wake.clear()
                 if self.settled:
                     return None
-                queued = bool(self._event_inbox)
-                parked = self._consumer_quiescent.is_set()
-                if not parked or queued:
+                awaited = self.awaited_background
+                if self.is_processing:
                     idle_since = None
                 elif idle_since is None or follow_up.turns != seen_turns:
                     idle_since = idle.spent
@@ -369,13 +367,10 @@ class AgentTurnMixin:
                         return None
                 if (
                     idle_since is not None
-                    and self._awaited_background
-                    and (
-                        announced != self._awaited_background
-                        or time.monotonic() >= notice_at
-                    )
+                    and awaited
+                    and (announced != awaited or time.monotonic() >= notice_at)
                 ):
-                    announced = set(self._awaited_background)
+                    announced = awaited
                     notice_at = time.monotonic() + (wait_notice_every or math.inf)
                     if on_wait is not None:
                         on_wait(self.describe_jobs(announced))
@@ -396,7 +391,7 @@ class AgentTurnMixin:
                 ):
                     idle_left = idle_since + idle_timeout - idle.spent
                     if idle_left <= 0:
-                        jobs = ", ".join(self.describe_jobs(self._awaited_background))
+                        jobs = ", ".join(self.describe_jobs(awaited))
                         return (
                             "background work still running after "
                             f"{idle_timeout:g}s idle: {jobs}"
@@ -416,33 +411,6 @@ class AgentTurnMixin:
                 except asyncio.TimeoutError:
                     continue
         return None
-
-    def _stop_for(self, request: EventEnvelope | None) -> bool:
-        """Stop the running turn for ``request``, or for work that followed from one.
-
-        What others said to that turn is answered in the next one. False when the turn
-        is all theirs: then it goes on.
-        """
-        run = self._active_event_run or []
-        others = [
-            env
-            for env in run
-            if env is not request
-            and not env.withdrawn
-            and env.event.type != EventType.TOOL_COMPLETE
-        ]
-        if run and len(others) == len(run):
-            return False
-        done = {id(env) for env in run[: self._answered_events]}
-        self._event_inbox.put_front(
-            [
-                self._still_waits(env, request)
-                for env in others
-                if id(env) not in done and self._running
-            ]
-        )
-        self._interrupt_active_turn()
-        return True
 
     def _still_waits(
         self, env: EventEnvelope, request: EventEnvelope | None
@@ -464,10 +432,10 @@ class AgentTurnMixin:
 
     async def _interrupt_follow_up_turn(self) -> None:
         """Interrupt the turn now running, if it is of this work, and let it unwind."""
-        if self._consumer_quiescent.is_set() or not self._stop_for(None):
+        if not self._stop_for(None):
             return
         try:
-            await asyncio.wait_for(self._consumer_quiescent.wait(), _INTERRUPT_GRACE_S)
+            await asyncio.wait_for(self.loop.until_idle(), _INTERRUPT_GRACE_S)
         except asyncio.TimeoutError:
             logger.warning("Interrupted follow-up turn is still finishing")
 
@@ -491,7 +459,7 @@ class AgentTurnMixin:
     ) -> EventEnvelope:
         """Enqueue one owned request, or settle rejected admission immediately."""
         loop = asyncio.get_running_loop()
-        if self._running and getattr(self, "_loop", loop) is not loop:
+        if self._running and (self._event_loop or loop) is not loop:
             raise WrongLoopError(
                 f"Agent {self.config.name!r} runs in another event loop. From another "
                 "thread use asyncio.run_coroutine_threadsafe(agent.run(...), loop) with "
@@ -517,10 +485,8 @@ class AgentTurnMixin:
         if env.future.done():
             return
         env.withdrawn = True
-        self._event_inbox.withdraw(env)
-        active = getattr(self, "_active_event_run", None) or []
-        if not any(item is env for item in active):
-            env.resolve("interrupted")
+        if self.running_turn is None or env not in self.running_turn.run:
+            self._event_inbox.drop([env], "interrupted")
             return
         self._stop_for(env)
 
@@ -543,7 +509,7 @@ class AgentTurnMixin:
     ) -> TurnResult:
         """Submit an event with its capture and build the resulting turn.
 
-        The consumer scopes capture to the actual turn so concurrent submissions
+        The loop scopes capture to the actual turn so concurrent submissions
         do not record one another's output.
         """
         t0 = time.monotonic()
@@ -587,7 +553,7 @@ class AgentTurnMixin:
         if status == "timeout" and unanswered and capture.error is None:
             capture.error = f"the time ran out: {unanswered}"
 
-        # Preserve the consumer's terminal status unless this caller timed out
+        # Preserve the terminal status of the turn unless this caller timed out
         # or failed independently. Cancellation must not become an empty success.
         if outcome is not None and status == "ok":
             status = outcome.status

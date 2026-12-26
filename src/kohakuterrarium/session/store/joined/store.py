@@ -65,7 +65,7 @@ class JoinedNamesMixin:
 
     def record_joined(self, joined: JoinedNames) -> None:
         """Save ``joined`` and bring the newest per-creature state to each head."""
-        carry_state(self.state, self.conversation, joined)
+        carry_state(self.state, self.conversation, self.lines, joined)
         self.meta[JOINED_KEY] = {
             head: chain.to_record() for head, chain in joined.chains.items()
         }

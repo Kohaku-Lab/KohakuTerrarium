@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.bootstrap.tools import create_tool
-from kohakuterrarium.core.jobs.backgroundify import PromotionResult
+from kohakuterrarium.core.jobs.waited import PromotionResult, WaitedJob
 from kohakuterrarium.core.config.types import ToolConfigItem
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
 from kohakuterrarium.core.jobs.executor import Executor
@@ -19,7 +19,6 @@ from kohakuterrarium.core.tools.dispatch import (
     ToolDispatchBlocked,
     dispatch_tool_hooks,
     start_tool_task,
-    tool_background_handle,
 )
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.core.tools.schemas import build_tool_schemas
@@ -176,7 +175,7 @@ class ToolRuntime(ToolCatalog):
             working_dir=config.workspace,
             session_id=self.instance_id,
         )
-        self._handles = {}
+        self._handles: dict[str, WaitedJob] = {}
         self._running = False
         self._closed = False
         self._calls: dict[asyncio.Task, str] = {}
@@ -310,9 +309,10 @@ class ToolRuntime(ToolCatalog):
         except ToolDispatchBlocked as block:
             return JobResult(job_id="", error=f"[{block.plugin_name}] {block}")
         run_background = says_yes(event.args.pop("run_in_background", False))
-        job_id, task, direct = await start_tool_task(self.executor, event, asker=caller)
-        handle = tool_background_handle(task, job_id, direct, run_background)
-        self._handles[job_id] = handle
+        job_id, task = await start_tool_task(self.executor, event, asker=caller)
+        handle = self._handles[job_id] = WaitedJob(job_id, task)
+        if run_background:
+            handle.promote()
         # A call that never ran is not in the store.
         if (status := self.executor.get_status(job_id)) is not None:
             status.context[_CALLER] = caller
@@ -414,7 +414,7 @@ class ToolRuntime(ToolCatalog):
 
     def promote(self, job_id: str) -> bool:
         handle = self._handles.get(job_id)
-        if handle is None or handle.promoted or not handle.promote():
+        if handle is None or not handle.promote():
             return False
         asyncio.create_task(
             self.plugins.notify(

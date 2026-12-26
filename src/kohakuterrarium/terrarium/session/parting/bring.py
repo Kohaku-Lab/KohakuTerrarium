@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     load_persisted_branch_view,
     persist_branch_view,
 )

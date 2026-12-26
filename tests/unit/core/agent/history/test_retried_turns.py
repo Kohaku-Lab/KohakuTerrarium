@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.core.agent.history.last_answer import prepare_recorded_turn
 from kohakuterrarium.modules.user_command.base import UserCommandContext
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
 )
 from kohakuterrarium.session.conversation.source import PreparedHistorySource

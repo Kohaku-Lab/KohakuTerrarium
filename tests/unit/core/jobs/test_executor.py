@@ -456,15 +456,11 @@ class TestTurnedOffTool:
 
 class TestCancel:
     @pytest.mark.parametrize("started", [False, True])
-    @pytest.mark.parametrize("direct", [False, True])
-    async def test_request_keeps_job_running_until_execution_settles(
-        self, started, direct
-    ):
-        seen = []
-        ex = Executor(on_complete=seen.append)
+    async def test_request_keeps_job_running_until_execution_settles(self, started):
+        ex = Executor()
         tool = _CancellationTool()
         ex.register_tool(tool)
-        jid = await ex.submit("slow", {}, is_direct=direct)
+        jid = await ex.submit("slow", {})
         task = ex.get_task(jid)
         try:
             if started:
@@ -477,7 +473,6 @@ class TestCancel:
             assert ex.get_pending_count() == 1
             assert not task.done()
             assert ex.get_result(jid) is None
-            assert seen == []
             if started:
                 await asyncio.wait_for(tool.cancelling.wait(), 3)
                 assert status.state == JobState.RUNNING
@@ -487,10 +482,6 @@ class TestCancel:
             assert status.state == JobState.CANCELLED
             assert result.cancelled is True
             assert result.success is False
-            assert len(seen) == (0 if direct else 1)
-            if seen:
-                assert seen[0].context["cancelled"] is True
-                assert seen[0].context["final_state"] == "cancelled"
             assert await ex.cancel(jid) is False
         finally:
             tool.release.set()
@@ -536,8 +527,7 @@ class TestCancel:
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_suppressed_cancellation_keeps_the_actual_outcome(self):
-        ended = []
-        ex = Executor(on_complete=ended.append)
+        ex = Executor()
         tool = _CancellationTool(suppress=True)
         ex.register_tool(tool)
         jid = await ex.submit("slow", {})
@@ -553,8 +543,6 @@ class TestCancel:
             assert result.cancelled is False
             assert result.success is True
             assert ex.get_status(jid).state == JobState.DONE
-            (event,) = ended
-            assert event.context.get("cancelled", False) is False
         finally:
             tool.release.set()
             await asyncio.gather(task, return_exceptions=True)
@@ -622,7 +610,7 @@ class TestCallOrder:
 
     async def test_direct_calls_run_in_the_order_of_the_answer(self, calls):
         ex, tools = calls
-        jobs = [await ex.submit(name, {}, is_direct=True) for name in "abc"]
+        jobs = [await ex.submit(name, {}) for name in "abc"]
         for at, name in enumerate("abc"):
             await _settled()
             assert [bool(tool.starts) for tool in tools.values()] == [
@@ -635,9 +623,9 @@ class TestCallOrder:
         self, calls
     ):
         ex, tools = calls
-        await ex.submit("a", {}, is_direct=True)
-        await ex.submit("b", {}, is_direct=False)
-        await ex.submit("c", {}, is_direct=True)
+        await ex.submit("a", {})
+        ex.let_go(await ex.submit("b", {}))
+        await ex.submit("c", {})
         await _settled()
         assert not tools["b"].starts and not tools["c"].starts
         tools["a"].gate.set()
@@ -647,21 +635,21 @@ class TestCallOrder:
     @pytest.mark.parametrize("said", [True, "true"])
     async def test_an_older_call_that_wants_no_order_has_none(self, calls, said):
         ex, tools = calls
-        await ex.submit("a", {}, is_direct=True)
-        await ex.submit("b", {"allow_concurrent": said}, is_direct=True)
+        await ex.submit("a", {})
+        await ex.submit("b", {"allow_concurrent": said})
         await _settled()
         assert tools["b"].active == 1, "it waited"
         tools["a"].gate.set()
-        await ex.submit("c", {}, is_direct=True)
+        await ex.submit("c", {})
         await _settled()
         assert tools["c"].active == 1, "it held another one back"
 
     async def test_another_answer_and_another_client_wait_for_nobody(self, calls):
         ex, tools = calls
-        await ex.submit("a", {}, is_direct=True, asker="one")
-        await ex.submit("b", {}, is_direct=True, asker="two")
+        await ex.submit("a", {}, asker="one")
+        await ex.submit("b", {}, asker="two")
         ex.begin_answer()
-        await ex.submit("c", {}, is_direct=True, asker="one")
+        await ex.submit("c", {}, asker="one")
         await _settled()
         assert [tools[name].active for name in "abc"] == [1, 1, 1]
 
@@ -672,8 +660,8 @@ class TestCallOrder:
         long = _LongTool(ToolConfig(background_after=0.02), gate=asyncio.Event())
         ex.register_tool(long)
         ex.background_mover = lambda job_id: lambda: True
-        await ex.submit("bash", {}, is_direct=True)
-        await ex.submit("b", {}, is_direct=True)
+        await ex.submit("bash", {})
+        await ex.submit("b", {})
         await _settled()
         assert not tools["b"].starts
         await wait_until(lambda: tools["b"].starts, what="the next one")
@@ -681,7 +669,7 @@ class TestCallOrder:
 
     async def test_a_stop_of_one_call_keeps_the_order_of_the_others(self, calls):
         ex, tools = calls
-        first, second, _ = [await ex.submit(n, {}, is_direct=True) for n in "abc"]
+        first, second, _ = [await ex.submit(n, {}) for n in "abc"]
         await _settled()
         await ex.cancel(second)
         await _settled()
@@ -703,9 +691,8 @@ class TestCallOrder:
         ex, tools = calls
         ex._agent = types.SimpleNamespace(output_router=router)
         # The last one is in the background: its wait is shown as well.
-        first, second, last = [
-            await ex.submit(name, {}, is_direct=name != "c") for name in "abc"
-        ]
+        first, second, last = [await ex.submit(name, {}) for name in "abc"]
+        ex.let_go(last)
         await wait_until(lambda: len(shown) >= 2, what="the waits")
         assert sorted(shown) == sorted([(second, first), (last, first)])
         assert ex.get_status(last).to_dict()["waiting_for"] == first
@@ -724,8 +711,8 @@ class TestCallOrder:
         monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 60)
         shown.clear()
         ex.begin_answer()
-        await ex.submit("d", {}, is_direct=True)
-        soon = await ex.submit("a", {}, is_direct=True)
+        await ex.submit("d", {})
+        soon = await ex.submit("a", {})
         await _settled()
         tools["d"].gate.set()
         await ex.wait_for(soon, timeout=5.0)
@@ -1057,18 +1044,17 @@ class TestToolContextBuild:
         assert captured["services"] == {"db": "sqlite-conn"}
 
 
-class TestCompletionDelivery:
+class TestHowAJobEnds:
     @pytest.mark.parametrize("bound", [True, False])
     @pytest.mark.parametrize(
         "outcome",
-        ["success", "failure", "exception", "cancel", "cancel_before_start", "direct"],
+        ["success", "failure", "exception", "cancel", "cancel_before_start"],
     )
-    async def test_completion_delivery(self, tmp_path, bound, outcome):
+    async def test_its_task_and_its_result_say_the_same(self, tmp_path, bound, outcome):
         class RaisesOnExecute(_FailTool):
             async def execute(self, args, **kwargs):
                 raise RuntimeError("uncaught tool failure")
 
-        seen = []
         binding = (
             ExecutionBinding(
                 context=ToolContext(
@@ -1080,10 +1066,7 @@ class TestCompletionDelivery:
             if bound
             else None
         )
-        ex = Executor(
-            on_complete=seen.append,
-            binding=binding,
-        )
+        ex = Executor(binding=binding)
         tool = (
             _SlowTool()
             if outcome.startswith("cancel")
@@ -1097,7 +1080,6 @@ class TestCompletionDelivery:
         job = await ex.submit(
             tool.tool_name,
             {"msg": "payload", "seconds": 10},
-            is_direct=outcome == "direct",
         )
         prefix = "workspace_runtime_" if bound else ""
         assert job.startswith(f"{prefix}{tool.tool_name}_")
@@ -1106,9 +1088,11 @@ class TestCompletionDelivery:
                 await asyncio.sleep(0)
                 await asyncio.sleep(0)
             assert await ex.cancel(job)
+        task = ex.get_task(job)
         await ex.wait_for(job)
         await asyncio.sleep(0)
         result = ex.get_result(job)
+        assert task.cancelled() or task.result() is result
         assert result is not None
         if outcome.startswith("cancel"):
             assert ex.get_status(job).state == JobState.CANCELLED
@@ -1116,22 +1100,13 @@ class TestCompletionDelivery:
             assert result.error
         else:
             assert result.output == "payload"
-        assert len(seen) == (0 if outcome == "direct" else 1)
 
     async def test_completed_payloads_are_not_retained(self):
-        completions = 0
-
-        def completed(event):
-            nonlocal completions
-            completions += 1
-            assert len(event.content) == 4096
-
-        ex = Executor(JobStore(max_completed=2), completed)
+        ex = Executor(JobStore(max_completed=2))
         ex.register_tool(_EchoTool())
         for _ in range(250):
             job = await ex.submit("echo", {"msg": "x" * 4096})
             assert (await ex.wait_for(job)).output == "x" * 4096
-        assert completions == 250
         assert len(ex.job_store.get_completed_jobs()) == 2
 
 
@@ -1209,10 +1184,10 @@ class TestMovingToBackground:
                 return ToolResult(output="ok")
 
         ex, moved = self._executor(_Asking(ToolConfig(background_after=0.05)))
-        asking = await ex.submit("bash", {}, is_direct=True)
+        asking = await ex.submit("bash", {})
         await asyncio.sleep(0.01)
         ex.register_tool(_LongTool(ToolConfig(background_after=0.05), hold=0))
-        queued = await ex.submit("bash", {}, is_direct=True)
+        queued = await ex.submit("bash", {})
         await asyncio.sleep(0.15)
         assert moved == []
         asked.set()

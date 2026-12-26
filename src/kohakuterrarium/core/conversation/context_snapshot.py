@@ -1,11 +1,12 @@
 """Immutable context captures for private children and background inference."""
 
 import json
-from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.sent_prompt import with_sent_prompt
+from kohakuterrarium.llm.message import saved_message
 
 
 @dataclass(frozen=True)
@@ -32,26 +33,7 @@ class ContextSnapshot:
 
     def conversation(self) -> Conversation:
         """Rehydrate a new conversation without sharing message containers."""
-        conversation = Conversation()
-        for data in self.messages:
-            known = {
-                "role",
-                "content",
-                "name",
-                "tool_call_id",
-                "tool_calls",
-                "metadata",
-            }
-            message = conversation.append(
-                data["role"],
-                data.get("content", ""),
-                name=data.get("name"),
-                tool_call_id=data.get("tool_call_id"),
-                tool_calls=data.get("tool_calls"),
-                extra_fields={k: v for k, v in data.items() if k not in known},
-            )
-            message.metadata = data.get("metadata") or {}
-        return conversation
+        return Conversation.of([saved_message(row) for row in self.messages])
 
 
 def capture_context(
@@ -65,12 +47,10 @@ def capture_context(
 
     That a call runs in the background is an answer.
     """
-    messages = deepcopy(
-        [
-            {**message.to_dict(), "metadata": message.metadata}
-            for message in conversation.get_messages()
-        ]
-    )
+    messages = [
+        {**message.to_dict(), "metadata": message.metadata}
+        for message in with_sent_prompt(conversation.get_messages(), conversation.sent)
+    ]
     if before is not None:
         messages = messages[:before]
     if not provider_safe:
@@ -90,7 +70,6 @@ def capture_context(
         if any(call.get("id") not in results for call in calls):
             messages = messages[:index]
             break
-    messages = Conversation.sanitize_orphan_tool_pairs(messages)
     return ContextSnapshot(
         json.dumps(messages, ensure_ascii=False),
         json.dumps(provenance or {}, ensure_ascii=False),

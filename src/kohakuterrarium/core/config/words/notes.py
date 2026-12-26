@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{where}`은(는) KT가 모르는 키입니다. `{meant}`을(를) 쓰려던 것인가요?",
         "Den Schlüssel `{where}` kennt KT nicht; meintest du `{meant}`?",
     ),
+    "`{key}` has no effect any more: every call in a request has its answer by itself": (
+        "`{key}` 已經沒有作用：送出的每個呼叫本來就都有回答",
+        "`{key}` 已经没有作用：发出的每个调用本来就都有回答",
+        "`{key}` はもう効きません。リクエストの呼び出しには必ず回答が付きます",
+        "`{key}`은(는) 더 이상 효과가 없습니다. 요청의 모든 호출에는 저절로 답이 붙습니다",
+        "`{key}` hat keine Wirkung mehr: jeder Aufruf in einer Anfrage hat von selbst seine Antwort",
+    ),
     "`{key}` is a mapping, so only its names count; write a list: `{key}: [{names}]`": (
         "`{key}` 寫成了對照表，只有名稱有作用；請寫成清單：`{key}: [{names}]`",
         "`{key}` 写成了映射表，只有名称有作用；请写成列表：`{key}: [{names}]`",

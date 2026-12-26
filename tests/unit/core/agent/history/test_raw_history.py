@@ -24,13 +24,18 @@ from kohakuterrarium.session.history.raw import (
 from kohakuterrarium.session.store import SessionStore
 
 
-class _Store:
-    def __init__(self, events):
-        self.events = events
+@pytest.fixture(autouse=True)
+def _folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
 
-    def get_events(self, agent_name):
-        assert agent_name == "worker"
-        return self.events
+
+def _store(events):
+    """A session with exactly ``events``."""
+    store = SessionStore("s.kohakutr")
+    for seq, event in enumerate(events):
+        store.events[f"worker:e{seq:06d}"] = event
+    store.close(update_status=False)
+    return SessionStore("s.kohakutr", read_only=True)
 
 
 def _event(event_id, event_type, *, turn=None, content="", path=None):
@@ -53,7 +58,7 @@ def _agent(events, *, conversation_config=None):
     conversation.append("system", "current runtime prompt")
     conversation.append("user", "compacted context that must be discarded")
     return SimpleNamespace(
-        session_store=_Store(events),
+        session_store=_store(events),
         config=SimpleNamespace(name="worker"),
         controller=SimpleNamespace(conversation=conversation),
         _turn_index=9,
@@ -62,7 +67,7 @@ def _agent(events, *, conversation_config=None):
     )
 
 
-def test_prepare_and_adopt_are_distinct_and_nested_source_is_detached():
+def test_a_prepared_history_is_another_one_until_it_is_adopted():
     events = [
         _event(1, "user_message", turn=1, content="original"),
         _event(2, "text_chunk", turn=1, content="answer"),
@@ -70,7 +75,6 @@ def test_prepare_and_adopt_are_distinct_and_nested_source_is_detached():
     ]
     agent = _agent(events)
     original = agent.controller.conversation
-    original.get_messages()[0].metadata["nested"] = {"values": [1]}
     before = deepcopy(original.to_messages(include_metadata=True))
     prepared = prepare_raw_prefix_for_target(agent, UserMessageSelector(3, 2, 1))
     assert agent.controller.conversation is original
@@ -81,10 +85,9 @@ def test_prepare_and_adopt_are_distinct_and_nested_source_is_detached():
         [(8, 4)],
     )
     source = deepcopy(prepared.conversation.to_messages(include_metadata=True))
-    original.get_messages()[0].metadata["nested"]["values"].append(2)
+    original.append("user", "meanwhile")
     assert prepared.conversation.to_messages(include_metadata=True) == source
     adopted = prepared.adopt(agent)
-    adopted.get_messages()[-1].metadata["branch_id"] = 99
     adopted.truncate_from(2)
     assert prepared.conversation.to_messages(include_metadata=True) == source
     assert prepared.view == {1: 1, 2: 1}
@@ -198,7 +201,6 @@ def test_reload_preserves_the_runtime_conversation_config():
     config = ConversationConfig(
         max_messages=17,
         keep_system=False,
-        sanitize_orphan_tool_calls=False,
     )
     agent = _agent(events, conversation_config=config)
 
@@ -495,10 +497,9 @@ def _accepted_summary_agent():
 @pytest.mark.parametrize("retained_event_id", [4, 5])
 def test_reload_preserves_detached_unknown_summary_idempotently(retained_event_id):
     agent, events, selector = _accepted_summary_agent()
-    agent.controller.conversation.get_messages()[2].metadata[
-        "event_id"
-    ] = retained_event_id
     original = agent.controller.conversation
+    retained = original.get_messages()[2].with_metadata(event_id=retained_event_id)
+    original.replace({2: retained})
     expected = deepcopy(original.to_messages(include_metadata=True)[:3])
     saved_events = deepcopy(events)
     for _ in range(2):
@@ -512,9 +513,7 @@ def test_reload_preserves_detached_unknown_summary_idempotently(retained_event_i
             "compact_count": 1,
             "last_compact_time": 42.0,
         }
-    prepared.conversation.get_messages()[1].metadata["compact_result_event_ids"].append(
-        99
-    )
+    prepared.conversation.truncate_from(1)
     assert original.get_messages()[1].metadata["compact_result_event_ids"] == [2]
     assert len(original.get_messages()) == 4
     assert events == saved_events
@@ -558,7 +557,7 @@ def test_native_prefix_falls_back_without_unambiguous_earlier_evidence(missing):
     elif missing == "cutoff":
         agent._context_cutoff_event_id = selector.event_id
     elif missing == "missing_target":
-        messages[2].metadata.clear()
+        agent.controller.conversation.change(messages[2], metadata={})
     elif missing == "duplicate_target":
         agent.controller.conversation.append_message(deepcopy(messages[2]))
     elif missing == "duplicate_persisted_target":
@@ -577,7 +576,7 @@ def test_a_target_the_conversation_holds_needs_no_whole_log(tmp_path, case):
     if case == "recorded twice":
         events.append({**events[-1], "event_id": 6})
     recorded = {event["event_id"]: event for event in events}
-    store = agent.session_store = SessionStore(tmp_path / "s.kohakutr")
+    store = agent.session_store = SessionStore(tmp_path / "own.kohakutr")
     try:
         for number in range(1, max(recorded) + 1):
             event = recorded.get(number) or _event(number, "text_chunk", turn=1)

@@ -10,6 +10,9 @@ import pytest
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    forget_conversation,
+)
 from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
@@ -143,11 +146,7 @@ async def test_a_replaced_prompt_stays_replaced(creature, path, entry, early):
 async def test_history_rebuilt_from_events_has_the_prompt(creature, path, entry):
     seen = await _record(creature, path)
     store = SessionStore(path)
-    for table in (store.conversation, store.state):
-        for key in list(table.keys()):
-            name = key.decode() if isinstance(key, bytes) else key
-            if table is store.conversation or "snapshot" in name:
-                del table[key]
+    forget_conversation(store, "scribe")
     store.close(update_status=False)
     system, *said = await _next_request(path, entry)
     assert "You are the scribe." in system["content"]

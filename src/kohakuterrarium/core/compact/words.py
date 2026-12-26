@@ -2,7 +2,6 @@
 
 import json
 import textwrap
-from copy import copy
 from typing import Any
 
 from kohakuterrarium.core.conversation.locator import (
@@ -12,7 +11,7 @@ from kohakuterrarium.core.conversation.locator import (
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.core.memory.compaction import without_notes
-from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.llm.message import changed, content_display_text
 from kohakuterrarium.utils.wording.carried import says_yes
 
 HEADING = "### What The User Wrote"
@@ -96,13 +95,12 @@ def without_words(summary: str) -> str:
 
 
 def summaries_without_words(messages: list) -> list:
-    """``messages`` with the user's messages taken out of the summaries, as copies."""
+    """``messages`` with the user's messages taken out of the summaries."""
     found = []
     for message in messages:
         content = getattr(message, "content", None)
         if isinstance(content, str) and is_summary_message(message):
-            message = copy(message)
-            message.content = without_words(content)
+            message = changed(message, content=without_words(content))
         found.append(message)
     return found
 

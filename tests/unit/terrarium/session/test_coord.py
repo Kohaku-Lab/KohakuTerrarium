@@ -13,7 +13,8 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     replay_conversation,
 )
-from kohakuterrarium.session.resume.resume import prepare_saved_snapshot
+from kohakuterrarium.session.resume.resume import SavedConversation
+from tests.helpers.sessions.older_conversations import save_checkpoint
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
 from kohakuterrarium.terrarium.session.autosession import close_attached_stores
@@ -217,7 +218,8 @@ def _record_session(path, name, *, turns=3):
         branch_id=1,
         parent_branch_path=[(t, 1) for t in range(1, turns)],
     )
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         name,
         [
             {"role": "system", "content": "sys"},
@@ -237,6 +239,12 @@ def _record_session(path, name, *, turns=3):
     return store
 
 
+def _opened(store, name):
+    """What a resume goes on with."""
+    line = SavedConversation(store, name).line
+    return line["messages"], line["compact_state"], line["selected"]
+
+
 def _raw_contents(store, name):
     events = normalize_resumable_events(store.get_events(name))
     return [m["content"] for m in replay_conversation(events)]
@@ -252,8 +260,8 @@ def test_copied_history_stays_compacted_and_checkpointed(tmp_path, shape):
         expected = {n: _raw_contents(s, n) for n, s in (("alice", alice), ("bob", bob))}
         assert not any("q1" in str(text) for text in expected["bob"])
         checkpoints = {
-            "alice": prepare_saved_snapshot(alice, "alice", alice.get_events("alice")),
-            "bob": prepare_saved_snapshot(bob, "bob", bob.get_events("bob")),
+            "alice": _opened(alice, "alice"),
+            "bob": _opened(bob, "bob"),
         }
         assert None not in checkpoints.values()
         if shape == "merge in place":
@@ -277,11 +285,8 @@ def test_copied_history_stays_compacted_and_checkpointed(tmp_path, shape):
             for name in ("alice", "bob"):
                 events = store.get_events(name)
                 assert _raw_contents(store, name) == expected[name]
-                assert store.state[
-                    f"{name}:snapshot_event_id"
-                ] == store.agent_max_event_id(name)
-                # The checkpoint still ends at the log's end, so nothing replays.
-                assert prepare_saved_snapshot(store, name, events) == checkpoints[name]
+                assert events
+                assert _opened(store, name) == checkpoints[name]
             assert [e["content"] for e in store.get_events("terrarium")]
     finally:
         for store in opened:

@@ -9,21 +9,20 @@ from pathlib import Path
 import pytest
 from kohakuvault import KohakuVaultError
 
+from tests.helpers.sessions.older_conversations import (
+    save_checkpoint,
+    save_whole,
+)
+from tests.helpers.sessions.saved_lines import conversation_on
 from kohakuterrarium.session.building import ABANDONED_SECONDS
 from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
-from kohakuterrarium.session.migrations.v4 import conversations, copying
+from kohakuterrarium.session.migrations.v4 import copying
 from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.occupancy.gate import resource_gate
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.conversation.segments import Segments
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    holds_checkpoints,
-    load_records,
-    records_checkpoints,
-    saved_agents,
-)
+from kohakuterrarium.session.store.records.conversation.lines import Lines
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
@@ -89,7 +88,7 @@ def _build(path, version, turns=40):
     ):
         store.append_event(AGENT, kind, data, **on_first)
     store.meta["started_by"] = {"kind": "gem", "id": "g", "call": "c", "seen": False}
-    _save_conversations(store, turns)
+    _save_conversations(store, lineage)
     store.save_channel_message("ops", {"sender": AGENT, "content": "channel note"})
     store.save_job("job-1", {"status": "completed"})
     store.state["custom:key"] = {"kept": True}
@@ -105,24 +104,37 @@ def _build(path, version, turns=40):
     return snapshot
 
 
-def _save_conversations(store, turns):
+def _save_conversations(store, lineage):
     """Two branches of one creature, a cleared one and one without checkpoints."""
-    messages = [
-        {"role": role, "content": f"{role} {turn} " + "word " * 60}
-        for turn in range(1, turns + 1)
-        for role in ("user", "assistant")
-    ]
-    summary = {"role": "assistant", "content": "so far"}
-    summary["metadata"] = {"compact_reattached": True}
-    for branch in (1, 2):
-        store.save_branch_snapshot(
+    words = "word " * 60
+    for number, path in enumerate((lineage, [*lineage[:2], (3, 2)]), start=1):
+        turn, branch = path[-1]
+        asked = {"turn_index": turn, "branch_id": branch, "origin_known": True}
+        summary = {
+            "role": "assistant",
+            "content": f"so far, on branch {branch} {words}",
+        }
+        summary["metadata"] = {
+            "compact_summary": True,
+            "compact_source_path": [list(pair) for pair in path[:-1]],
+        }
+        save_checkpoint(
+            store,
             AGENT,
-            [summary, *messages, {"role": "user", "content": f"branch {branch}"}],
-            branch={"turn_index": 3, "branch_id": branch, "parent_branch_path": []},
-            watermark=5,
-            compact_state={"compact_count": branch, "last_compact_time": 1.5},
+            [
+                summary,
+                {"role": "user", "content": f"last, of {branch}", "metadata": asked},
+            ],
+            branch={
+                "turn_index": turn,
+                "branch_id": branch,
+                "parent_branch_path": path[:-1],
+            },
+            watermark=store.max_event_id(AGENT),
+            compact_state={"compact_count": number, "last_compact_time": 1.5},
+            preserve_other_paths=True,
         )
-    store.save_conversation("bob", messages[:5])
+    save_whole(store, "bob", [{"role": "user", "content": "one " + words}])
     store.state["carol:branch_snapshots"] = []
     store.state[f"{TYPED_PREFIX}{AGENT}"] = {
         "taken": ["e1"],
@@ -142,17 +154,10 @@ def _contents(store):
         "state": store.state.get("custom:key"),
         "typed": store.state.get(f"{TYPED_PREFIX}{AGENT}"),
         "max_id": store.global_max_event_id,
-        "agents": sorted(saved_agents(store)),
         "conversations": {
-            name: (
-                load_records(store, name),
-                store.load_conversation(name),
-                records_checkpoints(store, name),
-                holds_checkpoints(store, name),
-            )
+            name: store.load_conversation(name)
             for name in (AGENT, "bob", "carol", "dave", "nobody")
         },
-        "marks": store.state["alice:snapshot_branch"],
     }
 
 
@@ -346,12 +351,12 @@ def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
         monkeypatch.setattr(module, name, step)
 
     watched(migrate_module, "convert_events")
-    watched(migrate_module, "cut_conversations")
+    watched(migrate_module, "give_rows")
     watched(copying, "_seal")
     migrate_v2(str(source), str(target))
     assert seen == [
         ("convert_events", ["s.kohakutr.v2"], False),
-        ("cut_conversations", ["s.kohakutr.v2"], False),
+        ("give_rows", ["s.kohakutr.v2"], False),
         ("_seal", ["s.kohakutr.v2"], False),
     ]
     # The finished file stands alone: no write-ahead data beside it.
@@ -376,10 +381,16 @@ def test_migration_reports_each_phase_and_its_row_count(tmp_path):
     phases = [report[0] for report in seen]
     assert phases[0] == "copying" and phases[-1] == "compacting"
     rows = [r for r in seen if r[0] == "migrating" and r[2] is not None]
-    done = [report[1] for report in rows]
-    assert done == sorted(done) and len(set(done)) == len(done)
-    # The last report covers every row.
-    assert rows[-1][1] == rows[-1][2] > 20
+    # First the events are counted, then the work on the conversations in hundredths.
+    parts = [[]]
+    for _, done, total in (report[:3] for report in rows):
+        if parts[-1] and done <= parts[-1][-1][0]:
+            parts.append([])
+        parts[-1].append((done, total))
+    assert len(parts) == 2
+    for part in parts:
+        [total] = {total for _, total in part}
+        assert part[-1][0] == total > 20
 
 
 def test_only_long_abandoned_copies_are_cleared(tmp_path):
@@ -464,12 +475,12 @@ def test_a_disk_that_is_full_does_not_cost_a_conversation(tmp_path, monkeypatch)
         raise KohakuVaultError("SQLite error: database or disk is full")
 
     with monkeypatch.context() as patched:
-        patched.setattr(conversations.Segments, "save", full)
+        patched.setattr(Lines, "add", full)
         with pytest.raises(RuntimeError, match="full"):
             ensure_latest_version(source)
     assert _session_files(tmp_path) == [source.name]
     with closing(SessionStore(ensure_latest_version(source), read_only=True)) as store:
-        assert load_records(store, AGENT) == before["conversations"][AGENT][0]
+        assert _contents(store) == before
 
 
 def test_a_copy_that_cannot_be_packed_is_used_as_it_is(tmp_path, monkeypatch, caplog):
@@ -571,11 +582,11 @@ def test_a_live_source_is_copied_with_its_buffered_events(tmp_path):
 
 
 @both
-def test_every_conversation_moves_into_segments(tmp_path, version):
+def test_every_conversation_gets_its_rows(tmp_path, version):
     source = tmp_path / "s.kohakutr"
     before = _build(source, version, turns=200)
     source_bytes = source.read_bytes()
-    assert before["conversations"][AGENT][0][1]["messages"][-1]["content"] == "branch 2"
+    assert before["conversations"][AGENT][-1]["content"] == "last, of 2"
 
     target = ensure_latest_version(source)
 
@@ -585,39 +596,48 @@ def test_every_conversation_moves_into_segments(tmp_path, version):
     try:
         assert _contents(store) == before
         assert store.meta["migrated_from"]["source_version"] == version
-        assert store.conversation.segments is not None
-        # No whole conversation is left, and the two branches share theirs.
+        assert sorted(store.lines.agents()) == [AGENT, "bob"]
+        other = conversation_on(store, AGENT, {turn: 1 for turn in range(1, 201)})
+        texts = [message["content"] for message in other["messages"]]
+        for turn in range(1, 201):
+            # What was asked, and the answer to it; the last one says more.
+            asked = sum(f"turn {turn} searchable words" in text for text in texts)
+            assert asked == (1 if turn == 200 else 2), turn
+        # Nothing is left of the older form.
         assert not list(store.conversation.raw.keys())
         rows = [k for k in store.state.keys() if k.endswith(b":branch_snapshots")]
         assert rows == [b"team_note:a:branch_snapshots"]
-        assert len(list(store.messages.keys("c:"))) == 200 * 2 // 32
+        # What turns and branches share is there once.
+        said = "turn 7 searchable words"
+        held = [r for _, r in store.lines.heads(AGENT) if said in str(r["pieces"])]
+        assert len(held) <= 1
     finally:
         store.close(update_status=False)
 
 
 @both
-def test_a_conversation_that_reads_back_differently_is_told_and_converted(
+def test_a_conversation_that_cannot_be_converted_is_told(
     tmp_path, monkeypatch, version
 ):
     source = tmp_path / "s.kohakutr"
     before = _build(source, version, turns=40)
     old = source.read_bytes()
-    read = Segments.records
+    add = Lines.add
 
-    def altered(self, agent):
-        records = read(self, agent)
-        if records:
-            records[0]["messages"][7]["content"] += "?"
-        return records
+    def odd(self, agent, row):
+        if agent == AGENT:
+            raise ValueError("odd")
+        return add(self, agent, row)
 
     with monkeypatch.context() as patched:
-        patched.setattr(conversations.Segments, "records", altered)
+        patched.setattr(Lines, "add", odd)
         migrated = ensure_latest_version(source)
     assert source.read_bytes() == old
     with closing(SessionStore(migrated, read_only=True)) as store:
         *events, note = store.get_events(AGENT)
         assert events == before["events"]
         assert (note["type"], note["file"]) == ("file_note", str(source))
+        assert store.load_conversation("bob") == before["conversations"]["bob"]
     assert ensure_latest_version(source) == migrated
 
 

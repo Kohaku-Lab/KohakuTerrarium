@@ -238,7 +238,7 @@ async def test_a_fork_of_a_renamed_session_keeps_its_history(tmp_path, monkeypat
     renamed["name"] = "The new name"
     store.meta["live_graph_manifest"] = manifest
     store.meta["lineage"] = {"fork": {"parent_session_id": "p", "fork_point": 9}}
-    del store.conversation["alice"]
+    store.conversation.delete_whole("alice")
     store.close(update_status=False)
     saved = old.read_bytes()
 

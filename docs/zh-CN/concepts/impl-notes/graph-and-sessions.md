@@ -68,7 +68,7 @@ tags:
 
 如果几个 store 里某个 Agent 开头的事件序列相同，`EventCopy` 会跳过这段共同前缀，只追加来源里剩下的事件。比较时看完整内容，包括时间戳和分支元数据，但忽略重新分配过的事件 id。这样团队重新合到一起时，较早保存的前缀不会在较新的回复后面又出现一遍。文字相同、但时间戳或分支不同的，仍然算两条事件。拆分和合并出的 store 也保留来源的格式版本标记。
 
-`EventCopy` 按 Agent 返回每条复制事件的新 id（`event_ids.EventIdMap`），凡是用 id 指事件的地方都跟着换算：压缩范围（`replaced_from_event_id` / `replaced_to_event_id`）、被摘要的结果、assistant 轮次锚点、检查点水位和上下文截断点，以及已存消息的元数据。然后 `record_copy.RecordCopy` 复制 store 在事件之外保存的东西：Agent、插件和运行状态，检查点和聊天记录，频道消息，子代理运行，job，轮次汇总和 artifact 文件。每只生物的数据以它当时活着时所在的 store 为准；不在某个 store 里运行的生物，那里的行只用来补缺。新种类的记录不用在这里登记：`state` 的每个键、`session/store/lifecycle/tables.TABLE_NAMES` 里其他表的每一行，以及 artifact 目录里的每个文件都会复制。键的某个 `:` 分段是记录键时，它属于那只生物；其他键或文件路径只用来补缺，所以必须在各个对话之间唯一。只有描述对话本身的 `meta` 是按名称复制的。`handoff.hand_off_agent` 搬走正在运行的 Agent：没结束的轮次、压缩、子代理运行和附加的 Agent 都用新 id 在新 store 里继续。
+`EventCopy` 按 Agent 返回每条复制事件的新 id（`event_ids.EventIdMap`），凡是用 id 指事件的地方都跟着换算：压缩范围（`replaced_from_event_id` / `replaced_to_event_id`）、被摘要的结果、assistant 轮次锚点、聊天记录每一步所知道的最后事件和上下文截断点，以及已存消息的元数据。然后 `record_copy.RecordCopy` 复制 store 在事件之外保存的东西：Agent、插件和运行状态，每一步的聊天记录，频道消息，子代理运行，job，轮次汇总和 artifact 文件。每只生物的数据以它当时活着时所在的 store 为准；不在某个 store 里运行的生物，那里的行只用来补缺。新种类的记录不用在这里登记：`state` 的每个键、`session/store/lifecycle/tables.TABLE_NAMES` 里其他表的每一行，以及 artifact 目录里的每个文件都会复制。键的某个 `:` 分段是记录键时，它属于那只生物；其他键或文件路径只用来补缺，所以必须在各个对话之间唯一。只有描述对话本身的 `meta` 是按名称复制的。`handoff.hand_off_agent` 搬走正在运行的 Agent：没结束的轮次、压缩、子代理运行和附加的 Agent 都用新 id 在新 store 里继续。
 
 <a id="在变更之前先复制terrariumsessionsession_copypy"></a>
 

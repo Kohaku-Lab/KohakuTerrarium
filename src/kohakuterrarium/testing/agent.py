@@ -171,8 +171,7 @@ class TestAgentEnv:
 
     async def inject(self, text: str, source: str = "test") -> None:
         """Run one user-input turn without the full agent lifecycle."""
-        event = create_user_input_event(text, source=source)
-        await self.controller.push_event(event)
+        self._tell(create_user_input_event(text, source=source))
 
         await self.router.on_processing_start()
 
@@ -196,15 +195,25 @@ class TestAgentEnv:
                     )
             else:
                 await self.router.route(parse_event)
+        self._keep_answer()
 
         await self.router.flush()
         await self.router.on_processing_end()
 
     async def inject_event(self, event: TriggerEvent) -> None:
         """Run one turn from a prebuilt trigger event."""
-        await self.controller.push_event(event)
+        self._tell(event)
 
         async for parse_event in self.controller.run_once():
             await self.router.route(parse_event)
+        self._keep_answer()
 
         await self.router.flush()
+
+    def _tell(self, event: TriggerEvent) -> None:
+        for message in self.controller.messages_of([event]):
+            self.controller.conversation.append_message(message)
+
+    def _keep_answer(self) -> None:
+        if self.controller.answer is not None:
+            self.controller.conversation.append_message(self.controller.answer)

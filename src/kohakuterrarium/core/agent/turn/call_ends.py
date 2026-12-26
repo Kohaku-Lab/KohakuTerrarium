@@ -10,8 +10,8 @@ from kohakuterrarium.core.events import (
     TriggerEvent,
     is_asked_by_person,
 )
-from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.loop.calls import ModelCall
 from kohakuterrarium.core.recovery.budget import tell_note
 from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.tools.results import call_end
@@ -60,17 +60,13 @@ class TeamMoney(Protocol):
 class AgentCallEndsMixin:
     """Follow the model's calls from dispatch to their result.
 
-    ``_open_calls`` holds the running ones by job id, ``_awaited_background``
-    those of them in the background whose result comes back to the model, and
-    ``_ended_calls`` those the plugins have not heard about yet. ``person_asked_at`` is
+    ``_ended_calls`` are those the plugins have not heard about yet. ``person_asked_at`` is
     when a turn last took in what somebody wrote at a screen of KT.
     """
 
     person_asked_at: str | None = None
 
     def _init_call_ends_state(self) -> None:
-        self._open_calls: dict[str, tuple[str, str, dict[str, Any]]] = {}
-        self._awaited_background: set[str] = set()
         self._ended_calls: list[CallEnd] = []
         self._outside_input = False
         self._turn_stopped = ""
@@ -81,38 +77,17 @@ class AgentCallEndsMixin:
         # Set by the engine: the money of the creatures below and the limits above.
         self.team_money: TeamMoney | None = None
 
-    def _open_call(self, job_id: str, kind: str, name: str, args: dict) -> None:
-        given = {k: v for k, v in args.items() if not k.startswith("_")}
-        self._open_calls[job_id] = (kind, name, given)
-        self._turn_worked = True
-
-    def _forget_call(self, job_id: str) -> tuple[str, str, dict[str, Any]] | None:
-        """Take the call out of the running ones and return it."""
-        if job_id in self._awaited_background:
-            self._awaited_background.discard(job_id)
-            self._settle_wake.set()
-        return self._open_calls.pop(job_id, None)
-
     def running_call(self, job_id: str) -> tuple[str, str]:
         """The kind (``tool`` or ``subagent``) and name of a running call; "" for others."""
-        kind, name, _args = self._open_calls.get(job_id, ("", "", {}))
-        return kind, name
-
-    def _expect_background_report(self, job_id: str) -> None:
-        """Note a background job whose result will start or join a turn.
-
-        A job that has already reported is owed to this turn only.
-        """
-        self._turn_dispatched_bg.add(job_id)
-        if job_id in self._open_calls:
-            self._awaited_background.add(job_id)
+        call = self.model_calls.get(job_id)
+        return (call.kind, call.name) if call is not None else ("", "")
 
     def describe_jobs(self, job_ids: Iterable[str]) -> list[str]:
         """Each job as its label and the start of what it was asked to do."""
         lines = []
         for job_id in sorted(job_ids):
             _, label = make_job_label(job_id)
-            _, _, args = self._open_calls.get(job_id, ("", "", {}))
+            args = self.model_calls[job_id].args if job_id in self.model_calls else {}
             texts = (v for v in args.values() if isinstance(v, str) and v.strip())
             asked = " ".join(next(texts, "").split())
             if len(asked) > _ASKED_CHARS:
@@ -120,13 +95,11 @@ class AgentCallEndsMixin:
             lines.append(f"{label} ({asked})" if asked else label)
         return lines
 
-    def _end_call(self, ending: Ending) -> None:
+    def _note_ended(self, call: ModelCall) -> None:
         """Note the end of a call for the plugins."""
-        call = self._forget_call(ending.job_id)
-        if call is None:
-            return
-        kind, name, args = call
-        if (ended := call_end(kind, name, args, ending)) is not None:
+        if (
+            ended := call_end(call.kind, call.name, call.args, call.ending)
+        ) is not None:
             self._ended_calls.append(ended)
 
     def _note_turn_events(self, events: list[TriggerEvent]) -> None:

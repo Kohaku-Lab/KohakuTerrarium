@@ -70,6 +70,8 @@ class Returns:
         self.settling: set[str] = set()
         # Members of running teams that are being brought back now.
         self.rejoining: set[Place] = set()
+        # Those of them whose machine came while their team was being resumed.
+        self.wanted: set[Place] = set()
         self.failed: dict[Place, FailedReturn] = {}
         # Those the user does not want to have tried any more.
         self.given_up: set[Place] = set()
@@ -110,6 +112,13 @@ class Returns:
         )
         self._tell(place[0])
         return note
+
+    def want(self, place: Place, creatures: Collection["CreatureInfo"]) -> None:
+        """Have a graph with these creatures brought back now to its team, which runs."""
+        self.had[place] = tuple(creatures)
+        self.rejoining.add(place)
+        self.wanted.add(place)
+        self._tell(place[0])
 
     def dismiss(self, place: Place) -> bool:
         """Leave a failed graph to the user; whether there was one."""
@@ -181,10 +190,13 @@ class Returns:
         self.failed = {o: why for o, why in failed.items() if o not in self.given_up}
 
     async def due(self, node: str) -> list[Place]:
-        """Wait until graphs of a worker are to be tried again; gives them."""
+        """Wait until graphs of a worker are wanted or to be tried again; gives them."""
         news = self._news.setdefault(node, asyncio.Event())
         while True:
             news.clear()
+            if wanted := {place for place in self.wanted if place[0] == node}:
+                self.wanted -= wanted
+                return sorted(wanted)
             waiting = {
                 place: why.again_at
                 for place, why in self.failed.items()

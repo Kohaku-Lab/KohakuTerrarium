@@ -342,42 +342,7 @@ def _talking_agent(turn=2, branch=1):
 
 
 class TestEndOfATurn:
-    @pytest.mark.parametrize(
-        ("agent", "expected"),
-        [
-            (_talking_agent(), ("from the controller", {"turn_index": 2})),
-            (None, ("U1", {"event_id": 1, "turn_index": 1, "branch_id": 1})),
-        ],
-        ids=["conversation", "nobody-to-ask"],
-    )
-    async def test_the_conversation_is_saved_with_the_turns_of_its_messages(
-        self, record, agent, expected
-    ):
-        log = record(agent)
-        place = {"turn_index": 1, "branch_id": 1}
-        log.store.append_event("alice", "user_message", {"content": "U1"}, **place)
-        await log.out.on_processing_end()
-        [message] = log.store.load_conversation("alice")
-        assert (message["content"], message["metadata"]) == expected
-
-    @pytest.mark.parametrize(
-        ("turn", "branch", "tagged"),
-        [(3, 2, (3, 2)), (2, None, None), (0, 1, None), (None, None, None)],
-    )
-    async def test_the_saved_conversation_names_its_branch_or_none(
-        self, record, turn, branch, tagged
-    ):
-        log = record(agent_at(2, 1))
-        await log.out.on_processing_end()
-        assert log.store.state["alice:snapshot_branch"]["branch_id"] == 1
-        log.agent._turn_index, log.agent._branch_id = turn, branch
-        await log.out.on_processing_end()
-        tag = log.store.state.get("alice:snapshot_branch")
-        assert (tag and (tag["turn_index"], tag["branch_id"])) == tagged
-
-    @pytest.mark.parametrize(
-        "failing", ["append_event", "save_branch_snapshot", "save_state", "flush"]
-    )
+    @pytest.mark.parametrize("failing", ["append_event", "save_state", "flush"])
     async def test_what_cannot_be_saved_takes_nothing_else_along(
         self, record, monkeypatch, failing
     ):
@@ -391,7 +356,6 @@ class TestEndOfATurn:
             await log.out.on_processing_end()
         saved = {
             "append_event": await _texts(log) == [("said",)],
-            "save_branch_snapshot": bool(log.store.load_conversation("alice")),
             "save_state": log.store.load_scratchpad("alice") == {"k": "v"},
             "flush": True,
         }
@@ -471,14 +435,14 @@ class TestScratchpad:
     ):
         log = record(_talking_agent())
         entered, release = threading.Event(), threading.Event()
-        save = log.store.save_branch_snapshot
+        save = log.store.persist_digest
 
         def slow_save(*args, **kwargs):
             entered.set()
             assert release.wait(10)
             save(*args, **kwargs)
 
-        monkeypatch.setattr(log.store, "save_branch_snapshot", slow_save)
+        monkeypatch.setattr(log.store, "persist_digest", slow_save)
         ending = asyncio.create_task(log.out.on_processing_end())
         try:
             assert await asyncio.to_thread(entered.wait, 10)

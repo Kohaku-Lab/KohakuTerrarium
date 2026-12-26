@@ -196,6 +196,7 @@ async def test_one_that_is_due_goes_the_cheaper_way(world):
             await world.pass_time(600)
         assert agent.compact_manager.trigger_compact()
         await agent.compact_manager.wait_for_current()
+        await agent.session_store.run(lambda: None)
         ended = world.compactions()[-1]
         assert ended["type"] == "compact_complete"
         assert ended["summary"].startswith(SUMMARY)

@@ -267,9 +267,9 @@ class TestStartStop:
         c.agent._running = False
         assert c.is_naturally_idle()
 
-        c.agent._active_handles = {"direct": object()}
+        c.agent.model_calls = {"direct": object()}
         assert not c.is_naturally_idle()
-        c.agent._active_handles.clear()
+        c.agent.model_calls.clear()
 
         c.agent.is_processing = True
         assert not c.is_naturally_idle()
@@ -393,39 +393,12 @@ class TestCreatureStatusEnum:
     input loop exited even on clean stop.
     """
 
-    async def test_busy_when_processing_task_present(self):
-        """A live ``Agent._processing_task`` should surface as ``busy``."""
+    async def test_busy_as_long_as_a_turn_runs(self):
         c = _creature()
         await c.start()
-
-        async def loop_body():
-            await asyncio.sleep(0.5)
-
-        c.agent._processing_task = asyncio.create_task(loop_body())
-        try:
-            assert c.status == "busy"
-        finally:
-            c.agent._processing_task.cancel()
-            try:
-                await c.agent._processing_task
-            except asyncio.CancelledError:
-                pass
-            c.agent._processing_task = None
-
-    async def test_busy_clears_back_to_idle_when_task_done(self):
-        """``_processing_task.done()`` → idle again, even if the task
-        attribute hasn't been cleared yet (it's only nulled in the
-        ``finally`` block of ``_process_event_with_controller``)."""
-        c = _creature()
-        await c.start()
-
-        async def already_done():
-            return None
-
-        task = asyncio.create_task(already_done())
-        await task
-        c.agent._processing_task = task
-        # Task is done — status must read idle, not busy.
+        c.agent.in_turn = True
+        assert c.status == "busy"
+        c.agent.in_turn = False
         assert c.status == "idle"
 
     async def test_stopped_distinct_from_not_started(self):

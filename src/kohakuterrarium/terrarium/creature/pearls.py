@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.tools.canvas.page import (
 )
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.media.stored import resolve_artifact_file
-from kohakuterrarium.session.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.chosen import selected_branch_view
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook, pearl_book
 from kohakuterrarium.session.pearls.deletion import (
     delete_files,

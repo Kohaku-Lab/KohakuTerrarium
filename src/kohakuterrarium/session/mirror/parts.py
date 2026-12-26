@@ -93,10 +93,11 @@ class MirrorPartsMixin:
             path = self.path_of(session_id)
             missing = await asyncio.to_thread(runs_missing, path, body)
             if not begun:
-                return {"runs": missing}
+                return {"runs": missing, "ends": [[0, ""]] * len(missing)}
             gathered = await self._runs.handle(msg.type, part_id, body)
             both = zip(missing, gathered["runs"])
-            return {"runs": [HELD if HELD in one else MISSING for one in both]}
+            runs = [HELD if HELD in one else MISSING for one in both]
+            return {"runs": runs, "ends": gathered["ends"]}
         if not begun:
             part = {"id": branch_of(part_id), "session_id": session_id}
             part["machine"] = sender

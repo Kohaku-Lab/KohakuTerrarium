@@ -31,8 +31,8 @@ of them becomes expensive or impossible.
 - **Full event log, no snapshot.** Great for search; slow to resume
   (must replay every event).
 - **Snapshot only.** Fast resume; no search history.
-- **Dual store: append-only event log + per-turn conversation
-  snapshot.** What we do.
+- **Dual store: append-only event log + a row for each change of the
+  conversation.** What we do.
 
 ## What we actually do
 
@@ -42,16 +42,16 @@ with tables:
 - `events`: append-only log of every event (text chunk, tool call,
   tool result, trigger fire, channel message, token usage). Never
   rewritten.
-- `messages`: the message list saved last for each agent and branch, in
-  shared segments (via msgpack, preserves tool-call structures).
+- `messages`: what the model of each agent and of each sub-agent had, one row for
+  each change (via msgpack, preserves tool-call structures). A `/btw` conversation
+  begins with the rows of its agent, which are there once.
 - `state`: the notes of the memory, for a quick start, and per-agent
   counters. The log of `memory_changed` events is what counts. Kept notes are
   files outside the session; it only records which of them the creature read.
   Team notes are one `team_note:<name>` row each, with the ids of the changes
   each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
-- `subagents`: the conversation of each sub-agent, saved when it starts, at most
-  every 15 seconds while it runs, and when it ends.
+- `subagents`: what is known of each sub-agent: its task, state, cost and title.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
 - `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
@@ -118,15 +118,17 @@ difference.
 
 ### Conversations on disk
 
-A saved conversation is cut into segments of 32 messages. Each segment is stored
-once in the `messages` table, under a hash of its content, and a row per saved
-conversation lists the segments it is made of. The end that is still growing
-stays in the row. A save therefore writes what changed since the last one, not
-the whole conversation, and branches share the segments they have in common. A
-very large message, such as one with an image, is a segment of its own. A segment
-that no row lists any more is emptied in the same commit. The event log remains
-the second source: a segment that cannot be read costs the snapshots that use it,
-not the history.
+Each change of what the model has is one row in the `messages` table: the row it goes on
+from, which of its messages stay, and the new ones as they were given. An answer adds a
+short row, an edit names what stays by its place, and a compaction writes its summary.
+A message is stored once, however many branches have it, and a row is never changed.
+What the event log has behind the newest row, after a kill for example, is put behind
+its messages.
+
+A branch, an edited question, a fork and a resume all read these rows, so the model gets
+what it had, byte for byte. The event log remains the second source: when a row cannot be
+read, the conversation is made again from the events. Sessions of an earlier KT have no
+rows; they get them once, when the session is converted or first opened to go on.
 
 ### When something reaches the disk
 
@@ -235,8 +237,8 @@ can read on, and shows tool events as one line unless asked for all of them.
 ## Invariants preserved
 
 - **Events are immutable.** They are only appended.
-- **Snapshots are per-turn.** Not per-event. Resume is O(1) against
-  the snapshot, not O(N) against history.
+- **What the model had is never computed again.** A resume and a branch read
+  its rows, not the history, and a row is never changed.
 - **Non-serialisable state is rebuilt from config.** Sockets, pywebview
   handles, LLM provider sessions are recreated, not restored.
 - **One logical bundle per session.** The SQLite file is the primary

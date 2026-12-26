@@ -7,7 +7,6 @@ from pathlib import Path
 from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.session.conversation.continuation import compact_in_flight
-from kohakuterrarium.session.conversation.source import copy_conversation
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.store.workspace_move import (
@@ -99,9 +98,7 @@ def move_saved(store, index, pwd: str, *, here: bool = True) -> None:
 def is_idle(agent) -> bool:
     return not (
         agent._get_message_mutation_lock().locked()
-        or agent._processing_lock.locked()
-        or getattr(agent, "_active_event_run", None)
-        or getattr(agent, "_processing_task", None) is not None
+        or agent.running_turn is not None
         or compact_in_flight(agent)
     )
 
@@ -125,23 +122,26 @@ def _commit_live(engine, graph_id, store, index, creatures, move):
         manifest, creatures=tuple(replace(c, pwd=pwd) for c in manifest.creatures)
     )
     notes = {}
-    notice_messages = {}
+    notices = {}
     for creature in creatures:
         _, runtime, _ = move.ready[creature.creature_id]
         note = notes[record_key(creature)] = workspace_notice(
             str(runtime[0] or ""), pwd
         )
         conversation = creature.agent.controller.conversation
-        move.history.append((conversation, copy_conversation(conversation)))
-        notice_messages[record_key(creature)] = conversation.append(
+        move.history.append((conversation, conversation.copy()))
+        notice = conversation.append(
             "user", note, metadata={"kind": "workspace_moved", "origin_known": False}
         )
+        notices[record_key(creature)] = conversation, notice
         creature.build_pwd = pwd
     events = commit_workspace_move(
         store, pwd, {MANIFEST_KEY: manifest_to_dict(manifest)}, notes
     )
     for name, event in events.items():
-        notice_messages[name].metadata["event_id"] = event["event_id"]
+        conversation, notice = notices[name]
+        noted = notice.with_metadata(event_id=event["event_id"])
+        conversation.change(notice, metadata=noted.metadata)
     _refresh_index(store, index)
     return events
 

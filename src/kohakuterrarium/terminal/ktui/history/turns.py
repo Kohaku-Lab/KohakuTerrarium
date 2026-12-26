@@ -17,7 +17,7 @@ from kohakuterrarium.core.conversation.file_note import (
     is_over,
     notes_at_their_turn,
 )
-from kohakuterrarium.session.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.chosen import selected_branch_view
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     dedupe_adjacent_duplicate_events,

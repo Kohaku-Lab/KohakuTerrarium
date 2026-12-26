@@ -15,7 +15,6 @@ from kohakuterrarium.session.store.records.state_rows import belongs_to_copy
         ("alice:of a later version", True),
         ("counters:max_event_id", False),
         ("counters:exact_event_id", False),
-        ("resume:clean_checkpoint", False),
         ("embedding_config", False),
         ("summary:turns", False),
         ("alice:snapshot_event_id", False),

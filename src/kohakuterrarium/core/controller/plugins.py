@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.commands.base import Command
 from kohakuterrarium.core.loader import make_instance
+from kohakuterrarium.llm.message import changed
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.limits import limits_of, runs_code
@@ -23,7 +24,7 @@ BUILTIN_COMMANDS: frozenset[str] = frozenset({"read_job", "info", "jobs", "wait"
 async def run_post_llm_call_chain(
     controller: "Controller", messages: list[dict]
 ) -> None:
-    """Apply post-LLM rewrites to the canonical assistant message.
+    """Apply post-LLM rewrites to the message of the answer.
 
     Plugin failures are isolated so later rewrites still run. Successful changes
     emit an edit marker through the output router.
@@ -31,7 +32,7 @@ async def run_post_llm_call_chain(
     plugins = controller.plugins
     if plugins is None:
         return
-    last = controller.conversation.get_last_assistant_message()
+    last = controller.answer
     original = last.get_text_content() if last else ""
     current, edited_by = await plugins.rewrite_answer(
         messages,
@@ -40,7 +41,8 @@ async def run_post_llm_call_chain(
         getattr(controller.llm, "model", ""),
     )
     if edited_by and current != original and last is not None:
-        last.content = controller.rewritten_answer = current
+        controller.rewritten_answer = current
+        controller.answer = changed(last, content=current)
         _emit_edit_marker(controller, original, current, edited_by)
 
 

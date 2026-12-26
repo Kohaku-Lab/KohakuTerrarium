@@ -35,16 +35,16 @@ class _Agent:
 
 
 class _RunStore:
-    """Persisted-run store double: ``(parent, name, run) -> (conv_json, meta)``
+    """Persisted-run store double: ``(parent, name, run) -> (messages, meta)``
     plus the ``_subagent_runs`` next-index counter the accessor probes."""
 
     def __init__(self, parent, name, runs):
         self._data = {(parent, name, r): v for r, v in runs.items()}
         self._subagent_runs = {f"{parent}:{name}": (max(runs) + 1) if runs else 0}
 
-    def load_subagent_conversation(self, parent, name, run):
-        entry = self._data.get((parent, name, run))
-        return entry[0] if entry else None
+    def load_subagent_run(self, parent, name, run):
+        said, meta = self._data.get((parent, name, run)) or (None, None)
+        return meta, said
 
     def load_subagent_meta(self, parent, name, run):
         entry = self._data.get((parent, name, run))
@@ -142,11 +142,11 @@ class TestJobIdPersistedFallback:
             "explore",
             {
                 0: (
-                    first.to_json(),
+                    first.to_messages(),
                     {"turns": 1, "job_id": "agent_explore_a1b2c3d4"},
                 ),
                 1: (
-                    second.to_json(),
+                    second.to_messages(),
                     {"turns": 2, "job_id": "agent_explore_deadbeef"},
                 ),
             },
@@ -168,7 +168,7 @@ class TestJobIdPersistedFallback:
         store = _RunStore(
             "controller",
             "explore",
-            {0: (legacy.to_json(), {"turns": 1})},
+            {0: (legacy.to_messages(), {"turns": 1})},
         )
         manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
         manager._parent_name = "controller"
@@ -186,8 +186,8 @@ class TestJobIdPersistedFallback:
             "controller",
             "explore",
             {
-                0: (first.to_json(), {"turns": 1}),
-                1: (second.to_json(), {"turns": 2}),
+                0: (first.to_messages(), {"turns": 1}),
+                1: (second.to_messages(), {"turns": 2}),
             },
         )
         manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
@@ -211,7 +211,10 @@ class TestReadPersisted:
         store = _RunStore(
             "controller",
             "explore",
-            {0: (older.to_json(), {"turns": 1}), 1: (latest.to_json(), {"turns": 2})},
+            {
+                0: (older.to_messages(), {"turns": 1}),
+                1: (latest.to_messages(), {"turns": 2}),
+            },
         )
         manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
         manager._parent_name = "controller"

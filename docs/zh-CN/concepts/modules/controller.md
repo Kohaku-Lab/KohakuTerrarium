@@ -51,13 +51,13 @@ loop:
 
 ## 我们怎么实现它
 
-主类是 `Controller`（`core/controller/controller.py`）。它持有一个放事件的 `asyncio.Queue`、一个解析 LLM 输出流的状态机，以及对生物的 `Registry`（工具）、`SubAgentManager`、`Executor` 和 `OutputRouter` 的引用。
+工作分成两部分。`Loop`（`core/loop/host.py`）持有队列、轮次和调用，并说出下一步做什么。`Controller`（`core/controller/controller.py`）负责一次请求：发出聊天记录、解析 LLM 的输出流、写成回答的消息；它认识生物的 `Registry`（工具）、`SubAgentManager`、`Executor` 和 `OutputRouter`。
 
 控制器还有一个命令注册表。内置命令（`info`、`jobs`、`read_job`、`wait`）始终在；包和插件可以添加更多，带流程型技能的生物会自动接上一个 `skill` 控制器命令。
 
 关键的不变条件：
 
-- `_processing_lock` 在整个“收集 → 流式接收 → 派发 → 等待 → 循环”过程中一直持有。
+- 一轮从“收集”走到结束之后，下一轮才开始。
 - 不可合并的事件（错误、优先信号）会打断当前批次，单独占一轮。
 - 控制器从不直接调用工具，而是交给 `Executor`，由它建 `asyncio.Task`。
 - 供应商原生工具会声明给 LLM，但执行器不执行它们。

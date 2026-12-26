@@ -47,11 +47,7 @@ def apply_emergency_drop(
         if retained == messages:
             for msg, metadata in zip(serialized, identities):
                 msg["metadata"] = metadata
-        data = {
-            "messages": serialized,
-            "metadata": _metadata_for_messages(conversation, messages),
-        }
-        conversation.adopt_contents(Conversation.from_json(json.dumps(data)))
+        _go_on_with(conversation, serialized)
     except Exception as exc:
         logger.debug(
             "Failed to sync emergency-drop conversation",
@@ -141,17 +137,7 @@ def apply_context_repair(conversation: Conversation, repair: ContextRepair) -> i
             serialized = _message_to_conversation_json(msg)
             serialized["metadata"] = metadata
             messages.append(serialized)
-        current = conversation._metadata
-        data = {
-            "messages": messages,
-            "metadata": {
-                "created_at": current.created_at.isoformat(),
-                "updated_at": current.updated_at.isoformat(),
-                "message_count": len(messages),
-                "total_chars": sum(len(str(m.get("content", ""))) for m in repaired),
-            },
-        }
-        conversation.adopt_contents(Conversation.from_json(json.dumps(data)))
+        _go_on_with(conversation, messages)
         return changed
     except Exception as exc:
         logger.warning(
@@ -192,13 +178,7 @@ def _message_to_conversation_json(msg: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _metadata_for_messages(
-    conversation: Conversation, messages: list[dict[str, Any]]
-) -> dict[str, Any]:
-    current = conversation._metadata
-    return {
-        "created_at": current.created_at.isoformat(),
-        "updated_at": current.updated_at.isoformat(),
-        "message_count": len(messages),
-        "total_chars": sum(len(str(m.get("content", ""))) for m in messages),
-    }
+def _go_on_with(conversation: Conversation, messages: list[dict[str, Any]]) -> None:
+    other = Conversation.from_json(json.dumps({"messages": messages}))
+    other.created_at = conversation.created_at
+    conversation.adopt_contents(other)

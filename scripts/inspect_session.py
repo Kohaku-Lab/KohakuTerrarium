@@ -127,8 +127,8 @@ def print_subagents(store: SessionStore) -> None:
         success = meta.get("success", "?") if isinstance(meta, dict) else "?"
         print(f"  {prefix}: task={task} turns={turns} tools={tools} success={success}")
 
-        has_conv = store.subagents.get(f"{prefix}:conversation") is not None
-        if has_conv:
+        parent, name, run = prefix.rsplit(":", 2)
+        if store.load_subagent_conversation(parent, name, int(run)):
             print(f"    (conversation saved)")
     print()
 
@@ -229,7 +229,7 @@ def print_conversations(
     show_reasoning: bool = False,
     full_reasoning: bool = False,
 ) -> None:
-    """Print bounded previews of persisted conversation snapshots.
+    """Print bounded previews of the newest conversation of each creature.
 
     With ``show_reasoning``, assistant messages additionally print their
     captured chain-of-thought fields. ``full_reasoning`` disables the

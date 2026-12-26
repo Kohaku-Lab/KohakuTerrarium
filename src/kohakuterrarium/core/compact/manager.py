@@ -163,8 +163,7 @@ class CompactManager:
             follow = getattr(self._agent, "renew_for_room", None)
             renewed = callable(follow) and follow()
         given = getattr(host, "given", None)
-        messages = host.conversation.get_messages()
-        fitted = given is not None and await given.fit(messages)
+        fitted = given is not None and await given.fit(host.conversation)
         # A compaction that ended while the request was out has made it smaller.
         if not self.is_compacting and not compacted_since_sent(host):
             if not self.config.enabled or not self.trigger_compact():

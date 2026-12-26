@@ -205,6 +205,4 @@ class TurnObserver(BaseOutputModule):
 
 
 def _has_queued_results(agent: Any) -> bool:
-    return any(
-        env.event.type == "tool_complete" for env in agent._event_inbox._dq.copy()
-    )
+    return agent._event_inbox.has_event(lambda event: event.type == "tool_complete")

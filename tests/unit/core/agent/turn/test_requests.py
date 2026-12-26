@@ -10,7 +10,6 @@ import asyncio
 import pytest
 
 from kohakuterrarium.core.agent.turn.requests import (
-    CutOff,
     attach_request_slips,
     cut_off_slip,
     quote_request,
@@ -222,7 +221,7 @@ class TestTexts:
 
     def test_a_summary_does_not_repeat_the_notes(self):
         events = [create_user_input_event(text) for text in ("B", "C")]
-        cut = CutOff(None, ['say "[hi]"', "A"])
+        cut = ['say "[hi]"', "A"]
         slips = attach_request_slips(events, events, working=True, cut_off=cut)
         text = "\n\n".join(["Goal", *(slip.text for slip in slips), "Next"])
         assert without_slip_text(text).split() == ["Goal", "Next"]

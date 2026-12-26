@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.user_commands.branch import BranchCommand
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.conversation import continuation
-from kohakuterrarium.session.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.chosen import live_branch_path
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
 

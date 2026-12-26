@@ -4,11 +4,13 @@ Centralizes warm-pause and orderly shutdown behavior for agents.
 """
 
 import asyncio
+from collections.abc import Container
 from typing import Any, Awaitable
+
+import karyo.creature.core as core
 
 from kohakuterrarium.errors import (
     ConflictError,
-    HistoryMutationConflictError,
     InvalidRequestError,
     ShutdownIncompleteError,
 )
@@ -24,6 +26,7 @@ from kohakuterrarium.core.agent.shutdown import (
     log_late_failure,
     spawn_stage,
 )
+from kohakuterrarium.core.agent.turn.course import NOT_STARTED, PAUSED, RESTORING
 from kohakuterrarium.core.agent.turn.input import stop_input
 from kohakuterrarium.core.agent.turn.waiting import is_from_teammate
 from kohakuterrarium.core.jobs.ending import Ending
@@ -32,24 +35,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-TURN_LOCK_WAIT_SECONDS = 10.0
-
-
-async def wait_for_turn_completion(
-    agent: Any, completion: asyncio.Future | None, *, timeout: float = 10.0
-) -> None:
-    """Join one captured turn without cancelling it when the waiter times out."""
-    if completion is None or completion.done():
-        return
-    if getattr(agent, "_turn_lock_holder", None) is asyncio.current_task():
-        raise ConflictError("Cannot wait for the current turn from its own callback")
-    try:
-        await asyncio.wait_for(asyncio.shield(completion), timeout=timeout)
-    except asyncio.TimeoutError as exc:
-        raise HistoryMutationConflictError(
-            "The previous turn is still finishing; retry after it stops",
-            code="turn_finishing",
-        ) from exc
+TURN_END_WAIT_SECONDS = 10.0
 
 
 class AgentLifecycleMixin:
@@ -67,17 +53,6 @@ class AgentLifecycleMixin:
     _paused: bool
     _shutdown_event: Any
 
-    @property
-    def is_processing(self) -> bool:
-        """Whether a turn is active, finalizing, or waiting in the inbox."""
-        lock = getattr(self, "_processing_lock", None)
-        inbox = getattr(self, "_event_inbox", None)
-        return bool(
-            getattr(self, "_active_event_run", None)
-            or (lock is not None and lock.locked())
-            or (inbox is not None and len(inbox))
-        )
-
     async def interrupt_and_wait(
         self,
         *,
@@ -85,11 +60,11 @@ class AgentLifecycleMixin:
         send_now: bool | str = False,
         by_user: bool = True,
     ) -> None:
-        """Interrupt the captured turn and wait until its finalization releases it."""
-        completion = getattr(self, "_turn_completion", None)
-        if not self.interrupt(send_now=send_now, by_user=by_user):
+        """Interrupt the running turn and wait until it is over."""
+        turn = self.running_turn
+        if not self.interrupt(send_now=send_now, by_user=by_user) or turn is None:
             return
-        await wait_for_turn_completion(self, completion, timeout=timeout)
+        await self.turn_ended(turn, timeout=timeout)
 
     async def stop_answering_teammates(self, *, only_that: bool = False) -> bool:
         """Stop the turn, and have what teammates sent wait for the next one.
@@ -99,7 +74,7 @@ class AgentLifecycleMixin:
         """
         self._event_inbox.set_aside(is_from_teammate)
         self.reads_later.leave_to_next()
-        run = getattr(self, "_active_event_run", None) or []
+        run = self.running_turn.run if self.running_turn is not None else []
         others = any(not is_from_teammate(env.event) for env in run)
         if not run or (only_that and others):
             return False
@@ -116,7 +91,7 @@ class AgentLifecycleMixin:
         if getattr(self, "_paused", False):
             return
         self._paused = True
-        self._consumer_resume.clear()
+        self.loop.hold(PAUSED)
         self.trigger_manager.suspend_all()
         self._schedule_waiting()
         self._note_paused()
@@ -129,10 +104,7 @@ class AgentLifecycleMixin:
         self._paused = False
         self._note_paused()
         self.trigger_manager.resume_all()
-        # One wake releases the gate and lets the consumer claim the full queued batch.
-        if self._restore_hold is None:
-            self._consumer_resume.set()
-            self._event_inbox.wake()
+        self.loop.let_go(PAUSED)
         logger.info("Agent resumed", agent_name=self.config.name)
 
     def _note_paused(self) -> None:
@@ -152,7 +124,7 @@ class AgentLifecycleMixin:
         """
         self._restore_hold = RestoreHold(store)
         self.trigger_manager.returns_to = store
-        self._consumer_resume.clear()
+        self.loop.hold(RESTORING)
 
     def release_turns(self) -> None:
         """Store the held plugin state and process the queued events."""
@@ -161,9 +133,7 @@ class AgentLifecycleMixin:
         if hold is None:
             return
         hold.commit()
-        if not self._paused:
-            self._consumer_resume.set()
-            self._event_inbox.wake()
+        self.loop.let_go(RESTORING)
 
     async def stop(
         self, *, grace: float | None = None, force: bool = False
@@ -256,6 +226,14 @@ class AgentLifecycleMixin:
             )
         self._shutdown_state = None
         self._restore_sinks()
+        if self.loop.in_turn:
+            # Its turn was given up; what was set aside is read all the same.
+            kept = self._event_inbox.aside
+            self.loop.renew()
+            self.model_calls.clear()
+            self.running_turn = None
+            for env in kept:
+                self._event_inbox.put(env)
 
     def _revoke_sinks(self) -> None:
         """Close the conversation and outputs to writes from abandoned work."""
@@ -353,54 +331,29 @@ class AgentLifecycleMixin:
         await self._end_background_subagents(state)
 
         # Job terminals require both the running state and output router to remain live.
-        had_direct_jobs = self._finalize_inflight_jobs_for_stop()
+        had_calls = self._end_jobs_for_stop()
 
         self._running = False
         self._shutdown_event.set()
         for name in ("_idle_watch", "_idle_compacting"):
             if (watch := getattr(self, name, None)) is not None:
                 watch.cancel()
-
-        # Wake the single event consumer so it observes ``_running`` False
-        # and exits instead of parking forever on the inbox / resume gate.
-        consumer_resume = getattr(self, "_consumer_resume", None)
-        if consumer_resume is not None:
-            consumer_resume.set()
-        inbox = getattr(self, "_event_inbox", None)
-        if inbox is not None:
-            inbox.wake()
+        self.loop.hold(NOT_STARTED)
 
         # Unwind a live turn before closing its sinks, but never self-cancel stop().
         current = asyncio.current_task()
-        processing = getattr(self, "_processing_task", None)
-        if (
-            processing is not None
-            and not processing.done()
-            and processing is not current
-        ):
-            request_cancellation(processing)
-            await self._join_work(state, {processing: "processing"}, "processing")
-        # The processing lock also covers output, wiring, and session finalization.
-        turn_lock = getattr(self, "_processing_lock", None)
-        if (
-            turn_lock is not None
-            and getattr(self, "_turn_lock_holder", None) is not current
-        ):
-            await self._await_turn_lock(state, turn_lock)
-
-        # Consumer cancellation rejects pending futures so callers cannot hang on shutdown.
-        consumer = getattr(self, "_consumer_task", None)
-        if consumer is not None and not consumer.done() and consumer is not current:
-            consumer.cancel()
-            await self._join_work(state, {consumer: "consumer"}, "consumer")
+        if self.loop.in_turn and not self.loop.is_current:
+            self.loop.open_none()
+            await self._unwind_turn(state)
+        self._turn_all_away()
 
         if hasattr(self, "_mcp_manager") and self._mcp_manager:
             await self._run_stage(state, "mcp", self._end_mcp())
 
         await self._cancel_executor_tasks(state)
         await self._cancel_subagents(state)
-        await self._await_interrupt_finalizers(state)
-        if had_direct_jobs and not state.abandoned:
+        await self._hear_ends(state)
+        if had_calls and not state.abandoned:
             session_output = getattr(self, "_session_output", None)
             persist_snapshot = getattr(session_output, "on_processing_end", None)
             if callable(persist_snapshot):
@@ -429,20 +382,33 @@ class AgentLifecycleMixin:
             await start.close()
         await self._mcp_manager.shutdown()
 
-    async def _await_turn_lock(self, state: ShutdownState, turn_lock: Any) -> None:
-        """Wait for turn finalization to release the processing lock."""
-        acquire = asyncio.ensure_future(turn_lock.acquire())
+    async def _unwind_turn(self, state: ShutdownState) -> None:
+        """Stop the running turn and wait until it is over.
+
+        Its request and its calls have the time that the stop itself has; what comes
+        behind them, outputs, wiring and the session, has a limit in any case.
+        """
+        asks = self.loop.asks or self.loop.waits_for_model
+        asking = self.loop.work if asks else None
+        self._stop_turn(core.StopTurn())
+        labelled = {
+            call.task: f"job:{call.job_id}"
+            for call in self.model_calls.values()
+            if call.runs and not call.background
+        }
+        if asking is not None:
+            labelled[asking] = "processing"
+        for task, label in labelled.items():
+            stage = "processing" if label == "processing" else "jobs"
+            await self._join_work(state, {task: label}, stage)
+        over = asyncio.ensure_future(self.loop.until_idle())
         if state.deadline.bounded:
-            pending = await state.deadline.join({acquire}, force=state.forced)
+            pending = await state.deadline.join({over}, force=state.forced)
         else:
-            _, pending = await asyncio.wait({acquire}, timeout=TURN_LOCK_WAIT_SECONDS)
-        if pending:
-            acquire.cancel()
-            await asyncio.gather(acquire, return_exceptions=True)
-        if acquire.done() and not acquire.cancelled() and acquire.result():
-            turn_lock.release()
+            _, pending = await asyncio.wait({over}, timeout=TURN_END_WAIT_SECONDS)
         if not pending:
             return
+        over.cancel()
         if not state.deadline.bounded:
             logger.warning(
                 "Timed out waiting for turn finalization during stop",
@@ -450,9 +416,11 @@ class AgentLifecycleMixin:
             )
             return
         self._mark_expired(state, "turn_finalization")
-        holder = getattr(self, "_turn_lock_holder", None)
-        if isinstance(holder, asyncio.Task) and not holder.done():
-            self._abandon(state, {holder: "turn_finalization"}, "turn_finalization")
+        work = self.loop.work
+        behind = asking is not None and not asking.done()
+        if work is not None and not work.done() and not behind:
+            self._abandon(state, {work: "turn_finalization"}, "turn_finalization")
+        self._give_turn_up()
 
     async def _close_providers(self, state: ShutdownState) -> None:
         """Close every distinct provider, keeping failed ones for a retry."""
@@ -478,79 +446,60 @@ class AgentLifecycleMixin:
                 state.errors.append(exc)
         self._retired_llms = failed
 
-    def _awaited_jobs(self) -> list[str]:
-        """The jobs whose results the running turn waits for."""
-        handles = getattr(self, "_active_handles", {})
-        return [
-            job_id
-            for job_id, meta in getattr(self, "_direct_job_meta", {}).items()
-            if not meta.get("background")
-            and not getattr(handles.get(job_id), "promoted", False)
-        ]
-
     async def _end_background_subagents(self, state: ShutdownState) -> None:
         """Cancel the sub-agents no turn waits for and see their end recorded.
 
-        They start no turn any more: their jobs count as cleared.
+        They start no turn any more: nobody is told what they end with.
         """
-        request_all = getattr(self.subagent_manager, "request_cancel_all", None)
-        if not callable(request_all):
-            return
-        handles = dict(getattr(self, "_active_handles", {}))
-        tasks = request_all(AGENT_STOPPED, skip=self._awaited_jobs())
+        awaited = [one.job_id for one in self.model_calls.values() if one.is_awaited]
+        tasks = self.subagent_manager.request_cancel_all(AGENT_STOPPED, skip=awaited)
         if not tasks:
             return
-        self._cleared_job_ids.update(tasks)
+        for job_id in tasks:
+            self._end_quietly(job_id)
         await self._join_work(
             state, {task: f"subagent:{one}" for one, task in tasks.items()}, "subagents"
         )
-        reports = {
-            report: f"subagent_report:{one}"
-            for one in tasks
-            if (report := getattr(handles.get(one), "report", None)) is not None
-        }
-        if reports:
-            await self._join_work(state, reports, "subagents")
-        self._cleared_job_ids.difference_update(tasks)
+        await self._hear_ends(state, tasks)
 
-    def _finalize_inflight_jobs_for_stop(self) -> bool:
-        """Finalize each running job as interrupted exactly once during shutdown."""
-        direct_jobs = getattr(self, "_direct_job_meta", {})
-        active_direct_jobs = [
-            job_id
-            for job_id in self._awaited_jobs()
-            if direct_jobs[job_id]["settlement_owner"] != "external"
-        ]
-        for job_id in active_direct_jobs:
-            meta = direct_jobs[job_id]
-            meta["stop_requested"] = True
-            self._start_interrupt_finalizer(job_id)
-        others = [
-            job for job in running_jobs(self) if job.job_id not in active_direct_jobs
-        ]
+    async def _hear_ends(
+        self, state: ShutdownState, jobs: Container[str] | None = None
+    ) -> None:
+        """Wait until it is told how the calls have ended, or those of ``jobs``."""
+        labelled = {
+            call.follower: f"end:{call.job_id}"
+            for call in self.loop.calls
+            if not call.runs and (jobs is None or call.job_id in jobs)
+        }
+        if labelled:
+            await self._join_work(state, labelled, "ends")
+
+    def _end_jobs_for_stop(self) -> bool:
+        """Tell of each running job once that it is interrupted; whether there were any.
+
+        Those the turn waits for are told of when they have ended.
+        """
+        awaited = {
+            one.job_id: one for one in self.model_calls.values() if one.is_awaited
+        }
+        for call in awaited.values():
+            call.is_waited_out = True
+            self.executor.stopped_because(call.job_id, AGENT_STOPPED)
+        others = [job for job in running_jobs(self) if job.job_id not in awaited]
         for job in others:
-            stores = (self.executor.job_store, self.subagent_manager.job_store)
-            for store in stores:
-                store.update_status(
+            for runner in (self.executor, self.subagent_manager):
+                runner.job_store.update_status(
                     job.job_id, state=JobState.CANCELLED, error=AGENT_STOPPED
                 )
             ending = Ending(job.job_id, "interrupted", AGENT_STOPPED)
-            self._tell_ended(ending)
-            meta = direct_jobs.get(job.job_id, {})
-            if meta.get("tool_call_id"):
-                self._answer_stopped_call(meta, ending)
-            logger.info("Finalized in-flight job on stop", job_id=job.job_id)
-        return bool(active_direct_jobs or others)
-
-    async def _await_interrupt_finalizers(
-        self, state: ShutdownState | None = None
-    ) -> None:
-        """Wait for interrupted direct jobs before closing result sinks."""
-        state = state or ShutdownState(ShutdownDeadline(None))
-        finalizers = tuple(getattr(self, "_interrupt_finalizers", ()))
-        if finalizers:
-            labelled = {task: f"finalizer:{task.get_name()}" for task in finalizers}
-            await self._join_work(state, labelled, "finalizers")
+            call = self.model_calls.get(job.job_id)
+            if call is not None:
+                call.ending = ending
+                self._tell_ended(call)
+            else:
+                self._tell_job_ended(ending, job.job_type.value, job.type_name)
+            logger.info("Ended in-flight job on stop", job_id=job.job_id)
+        return bool(awaited or others)
 
     async def _cancel_executor_tasks(self, state: ShutdownState | None = None) -> None:
         """Request cancellation of running tool jobs once and join them."""
@@ -558,11 +507,10 @@ class AgentLifecycleMixin:
         executor = getattr(self, "executor", None)
         if executor is None:
             return
-        finalizers = getattr(self, "_interrupt_finalizers", ())
         labelled = {
             task: f"job:{job_id}"
             for job_id, task in executor._tasks.items()
-            if not task.done() and task not in finalizers
+            if not task.done()
         }
         if not labelled:
             return

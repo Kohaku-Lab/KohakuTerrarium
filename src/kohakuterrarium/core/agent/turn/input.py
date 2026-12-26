@@ -52,13 +52,11 @@ async def drive_input(agent, *, startup: bool = False) -> None:
     async def turns_ended() -> None:
         while turns:
             await asyncio.wait(turns)
-        async with agent._processing_lock:
-            pass
+        await agent.loop.until_idle()
 
     async def wait_until_idle() -> None:
         await queue.join()
-        async with agent._processing_lock:
-            pass
+        await agent.loop.until_idle()
 
     async def enqueue(event) -> None:
         queue.put_nowait(event)

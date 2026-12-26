@@ -23,12 +23,20 @@ class LiveChildrenMixin:
     async def send_to_subagent(
         self, content: str, *, job_id: str | None = None, name: str | None = None
     ) -> bool:
-        """Deliver a message to an exact job or the most recent live named child."""
+        """Deliver a message to an exact job or the most recent live named child.
+
+        The session has it when this returns.
+        """
         if job_id:
             subagent = self.get_live_subagent(job_id)
         else:
             subagent = self.find_live(name) if name else None
-        return subagent is not None and subagent.push_message(content)
+        if subagent is None or not subagent.push_message(content):
+            return False
+        for job in self._jobs.values():
+            if job.subagent is subagent:
+                await job.record.keep()
+        return True
 
     def find_live(self, name: str) -> SubAgent | None:
         """The newest running sub-agent called ``name``."""

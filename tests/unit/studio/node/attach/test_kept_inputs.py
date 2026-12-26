@@ -16,6 +16,9 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.system.power_cut import Disk
 from tests.helpers.waiting import wait_until
 
+# Why no turn opens.
+HELD = "held by the test"
+
 
 def _said(creature):
     messages = creature.agent.controller.conversation.to_messages()
@@ -55,7 +58,7 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         assert _said(creature) == ["hello"] and await store.run(waiting) == []
 
         # While no turn may begin, what is typed waits on disk too.
-        creature.agent._consumer_resume.clear()
+        creature.agent.loop.hold(HELD)
         for number, text in enumerate(("first", "second", "third"), 2):
             frame = {"viewing": {"path": "cart.py"}} if text == "first" else {}
             frame["by"] = "phone"
@@ -80,8 +83,8 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         left = await store.run(left_waiting, store, "a")
 
         # That is what the next process gives to the creature, in its order.
-        creature.agent._event_inbox.drain_all()
-        creature.agent._consumer_resume.set()
+        creature.agent._event_inbox.close()
+        creature.agent.loop.let_go(HELD)
         put_back(creature, left, send=True)
         await wait_until(lambda: "changed" in str(_said(creature)))
         said = str(_said(creature)[1:])
@@ -129,7 +132,7 @@ async def test_what_is_told_as_sent_outlasts_a_power_cut(tmp_path, monkeypatch):
             authority=CommandAuthority(),
         )
         connection.open()
-        creature.agent._consumer_resume.clear()
+        creature.agent.loop.hold(HELD)
 
         connection.handle({"type": "input", "content": "one", "event_id": "p1"})
         await wait_until(lambda: "user_input" in told)

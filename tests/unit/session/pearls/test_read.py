@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.session.pearls.read import (
     find_pearl,
     find_version,

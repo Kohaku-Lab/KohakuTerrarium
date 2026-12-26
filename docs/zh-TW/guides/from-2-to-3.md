@@ -116,8 +116,24 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
 | `utils.logging`：`suppress_logging`、`restore_logging`、`disable_colors` | 標準的 `logging` 模組 |
 | `modules.subagent`：`InteractiveSubAgent`、`InteractiveOutput`、`ContextUpdate` | 沒有替代：sub-agent 回答給叫它的生物 |
 | `llm.codex.auth.oauth_login` | 沒有替代；測試裡要換掉它時，給 `monkeypatch.setattr` 加 `raising=False` |
+| `core.conversation.sanitize` | 沒有替代：請求裡的每個工具呼叫本來就會有回答 |
+| controller 的 `push_event` 和 `push_event_sync` | 外掛裡用 `context.inject_event(event)`，2.2 和 3.0 都能用；其他地方用 `agent.post_event(event)` |
 
 工具、外掛、觸發器或 sub-agent 的程式如果 import 了已經不在的東西，會被略過，生物照樣啟動。訊息會寫程式用到了什麼；3.0 有新名字的也一起寫。`kt validate` 把它列成錯誤。
+
+對話裡的訊息放進去之後就不會再變。直接設定它的 `content` 或其他欄位會出錯，錯誤訊息會寫該怎麼做。`change` 會傳回新的訊息：
+
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
+```python
+# 之前
+message.content = "shorter"
+controller.push_event_sync(event)
+# 之後
+conversation.change(message, content="shorter")
+agent.post_event(event)  # 外掛裡用 context.inject_event(event)
+```
+
+Hook 拿到的訊息和 2.2 一樣，是自己的一份字典，這裡不用改。
 
 有兩件事不會出錯，但行為不一樣：
 

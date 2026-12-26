@@ -91,7 +91,7 @@ class TestReadOperations:
             )
             service = LocalTerrariumService(engine)
             executor = creature.agent.executor
-            job_id = await executor.submit("gated", {}, is_direct=True)
+            job_id = await executor.submit("gated", {})
             try:
                 await asyncio.wait_for(entered.wait(), timeout=10)
                 jobs = await service.list_jobs(creature.creature_id)

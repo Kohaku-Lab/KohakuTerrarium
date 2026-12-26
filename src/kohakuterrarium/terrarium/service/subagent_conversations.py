@@ -4,8 +4,7 @@ import re
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.modules.subagent.record import as_read
+from kohakuterrarium.modules.subagent.record import as_read, as_said
 
 _JOB_ID_RE = re.compile(r"^agent_(?P<name>.+)_[0-9a-f]{8}$")
 
@@ -121,15 +120,14 @@ def _read_persisted(
     if store is None:
         raise NotFoundError("session store not available for sub-agent read")
     parent = _parent_name(agent)
-    conv_json = store.load_subagent_conversation(parent, name, run)
-    meta = store.load_subagent_meta(parent, name, run)
-    if conv_json is None and meta is None:
+    meta, said = store.load_subagent_run(parent, name, run)
+    if said is None and meta is None:
         raise NotFoundError(f"sub-agent run {parent}:{name}:{run} not found")
-    messages = Conversation.from_json(conv_json).to_messages() if conv_json else []
     job_id = meta.get("job_id") if isinstance(meta, dict) else None
     running = bool(job_id) and _side_running(
         getattr(agent, "subagent_manager", None), job_id
     )
+    messages = as_said(said or [], meta, runs=running).to_messages()
     return _payload(
         creature_id,
         session_id,

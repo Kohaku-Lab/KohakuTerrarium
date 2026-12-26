@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.core.events import create_tool_complete_event
-from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
+from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns, typed_contents
 from tests.unit.core.agent.turn.test_inbound import deliver, message_from
@@ -30,8 +30,7 @@ def store(tmp_path):
 
 def saved(store):
     """Role and text of every message a resume gives the model."""
-    found = prepare_saved_snapshot(store, "queued", store.get_events("queued"))
-    return _plain(found["messages"])
+    return _plain(SavedConversation(store, "queued").line["messages"])
 
 
 def _plain(messages):

@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.core.agent.history.compact import stage_live_compact_state
+from kohakuterrarium.llm.message import changed
 from kohakuterrarium.session.attach.service import rebind_attached_agents
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap, remap_references
@@ -32,6 +33,7 @@ def hand_off_agent(
         output = getattr(agent, "_session_output", None)
         if output is not None:
             output.rebind(store, ids.exact)
+            output.line_renumbered()
         rebind_attached_agents(previous, store, old_name, name, event_ids)
     if store is not None and previous is not None:
         stage_live_compact_state(agent, store, name)
@@ -43,9 +45,16 @@ def _remap_live_references(agent: Any, ids: EventIdMap) -> None:
     if type(cutoff) is int and cutoff:
         agent._context_cutoff_event_id = ids.through(cutoff)
     conversation = getattr(getattr(agent, "controller", None), "conversation", None)
-    for message in conversation.get_messages() if conversation is not None else ():
-        if getattr(message, "metadata", None):
-            message.metadata = remap_references(message.metadata, ids)
+    if conversation is not None:
+        messages = conversation.get_messages()
+        known = [remap_references(one.metadata, ids) for one in messages]
+        # The rows of the copy have it already.
+        watcher = conversation.watcher
+        conversation.watch(None)
+        conversation.replace(
+            {at: changed(messages[at], metadata=new) for at, new in enumerate(known)}
+        )
+        conversation.watch(watcher)
     manager = getattr(agent, "compact_manager", None)
     if manager is not None:
         manager.renumber(lambda metadata: remap_references(metadata, ids))

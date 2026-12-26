@@ -60,7 +60,7 @@ def _describe(creature: "Creature") -> dict[str, Any]:
         state = "stopped"
     elif is_guest(creature):
         state = "waiting" if creature.agent.presence()["waiting"] else "outside"
-    elif getattr(creature.agent, "_processing_task", None):
+    elif creature.status == "busy":
         state = "working"
     else:
         state = "idle"

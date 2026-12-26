@@ -74,13 +74,11 @@ async def test_removal_stops_live_resources_once_regardless_of_status(tmp_path, 
             assert trigger.is_running
         elif state == "stopped":
             await creature.stop()
-        consumer = getattr(agent, "_consumer_task", None)
         stop_requested = creature.stop_requested
         await engine.remove_creature(creature)
         assert engine.list_creatures() == []
         assert engine.list_graphs() == []
         assert not agent.is_running
-        assert consumer is None or consumer.done()
         assert creature._input_task is None
         assert not trigger.is_running
         assert trigger.stop_calls == (0 if state == "never_started" else 1)

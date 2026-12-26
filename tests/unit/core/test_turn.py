@@ -378,7 +378,7 @@ class TestAcceptedBranchExecutionError:
         "seam, message",
         [
             ("_begin_batch", "begin exploded"),
-            ("push_event", "push exploded"),
+            ("messages_of", "messages exploded"),
             ("_finalize_processing", "finalize exploded"),
         ],
     )
@@ -392,20 +392,15 @@ class TestAcceptedBranchExecutionError:
             assert (await agent.run("hello")).ok
             accepted_turn = agent._turn_index
             accepted_branch = agent._branch_id
-            if seam == "push_event":
-                original = agent.controller.push_event
+            broken = agent.controller if seam == "messages_of" else agent
+            original, breaks = getattr(broken, seam), [True]
 
-                async def boom(event):
+            def boom(*args, **kwargs):
+                if breaks and breaks.pop():
                     raise RuntimeError(message)
+                return original(*args, **kwargs)
 
-                agent.controller.push_event = boom
-            else:
-                original = getattr(agent, seam)
-
-                async def boom(*args, **kwargs):
-                    raise RuntimeError(message)
-
-                setattr(agent, seam, boom)
+            setattr(broken, seam, boom)
             await agent.edit_and_rerun(
                 -1, "hello again", turn_index=1, request_id="edit-life"
             )
@@ -414,10 +409,6 @@ class TestAcceptedBranchExecutionError:
             assert message in outcome["execution_error"]
             assert outcome["turn_index"] == accepted_turn
             assert outcome["branch_id"] > accepted_branch
-            if seam == "push_event":
-                agent.controller.push_event = original
-            else:
-                setattr(agent, seam, original)
             await agent.edit_and_rerun(
                 -1, "hello recovered", turn_index=1, request_id="edit-ok"
             )

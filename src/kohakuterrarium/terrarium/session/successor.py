@@ -4,16 +4,12 @@ from copy import deepcopy
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     persist_branch_view,
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    compact_state,
-    snapshot_tag,
-)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.naming import record_key
 
@@ -67,52 +63,17 @@ def awaits_successor(engine, store) -> bool:
     return any(source is store for source, _marker in pending)
 
 
-def _idle_checkpoint(engine, destination, creature_id: str) -> tuple | None:
-    """``(name, branch view, checkpoint)`` of a creature between turns, else ``None``."""
+def _idle_view(engine, creature_id: str) -> tuple[str, dict[int, int]] | None:
+    """Name and branch of a creature between turns that has said something."""
     agent = engine._creatures[creature_id].agent
     if getattr(agent, "is_processing", False):
         return None
-    output = getattr(agent, "_session_output", None)
-    if output is not None:
+    if (output := getattr(agent, "_session_output", None)) is not None:
         output.flush_sync()
-    conversation = getattr(getattr(agent, "controller", None), "conversation", None)
-    if conversation is None:
-        return None
-    name = agent.config.name
     view = live_branch_path(agent)
-    tag = snapshot_tag(agent)
-    if not view and not tag.get("context_cutoff_event_id"):
+    if not view and not getattr(agent, "_context_cutoff_event_id", 0):
         return None
-    return (
-        name,
-        view,
-        {
-            "messages": conversation.snapshot_messages(),
-            "branch": tag,
-            "sequence": destination.content_sequence(name),
-            "watermark": destination.max_event_id(name),
-            "compact_state": compact_state(getattr(agent, "compact_manager", None)),
-        },
-    )
-
-
-async def save_idle_branches(engine, graph_id: str) -> None:
-    """Save the graph's idle creatures on the session's own thread.
-
-    The checkpoint that follows then finds them saved and writes only marks.
-    """
-    destination = engine._session_stores.get(graph_id)
-    graph = engine._topology.graphs.get(graph_id)
-    if graph is None or not isinstance(destination, SessionStore):
-        return
-    for creature_id in list(graph.creature_ids):
-        if creature_id not in engine._creatures:
-            continue
-        idle = _idle_checkpoint(engine, destination, creature_id)
-        if idle is not None:
-            name, _, checkpoint = idle
-            await destination.run(destination.save_branch_snapshot, name, **checkpoint)
-    await destination.run(destination.checkpoint)
+    return agent.config.name, view
 
 
 def publish_successors(engine, graph_id: str) -> None:
@@ -121,12 +82,8 @@ def publish_successors(engine, graph_id: str) -> None:
     destination = engine._session_stores[graph_id]
     graph = engine._topology.graphs[graph_id]
     for creature_id in graph.creature_ids:
-        idle = _idle_checkpoint(engine, destination, creature_id)
-        if idle is None:
-            continue
-        name, view, checkpoint = idle
-        destination.save_branch_snapshot(name, **checkpoint)
-        persist_branch_view(destination, name, view)
+        if (idle := _idle_view(engine, creature_id)) is not None:
+            persist_branch_view(destination, *idle)
     if pending:
         # A source is not given up for rows that are only in memory.
         destination.flush()

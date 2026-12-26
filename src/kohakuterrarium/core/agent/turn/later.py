@@ -94,7 +94,8 @@ class ReadsLater:
     def hold(self, env: EventEnvelope) -> None:
         """Queue ``env`` without opening a turn for it."""
         self._rests = self._rests and self._comes_again
-        self._inbox.put_aside(env)
+        env.aside = True
+        self._inbox.put(env)
 
     def waiting(self) -> dict[str, list[EventEnvelope]]:
         """What waits by channel, oldest first."""
@@ -207,7 +208,7 @@ class ReadsLater:
         if old in self.wrote:
             self.wrote[new] = self.wrote.pop(old)
             self._tell()
-        self._inbox.note_change()
+        self._inbox.on_change()
 
     # -- who is active --------------------------------------------------------
 

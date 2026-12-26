@@ -16,16 +16,13 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
-from kohakuterrarium.session.conversation.continuation import (
-    live_branch_path,
-    require_no_running_jobs,
-)
+from kohakuterrarium.session.conversation.chosen import live_branch_path
+from kohakuterrarium.session.conversation.continuation import require_no_running_jobs
 from kohakuterrarium.llm.media.reference import file_reference_path, session_media_path
 from kohakuterrarium.session.history.replay import select_live_event_ids
-from kohakuterrarium.session.conversation.build import build_conversation
+from kohakuterrarium.llm.message import saved_message
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    save_agent_snapshot,
     snapshot_tag,
 )
 
@@ -321,10 +318,11 @@ async def repair_history_images(
         if not found:
             return found, token
         repaired = replace_missing_images(messages, found)
-        replacement = build_conversation(repaired)
-        save_agent_snapshot(
-            store, agent.config.name, agent, repaired, preserve_other_paths=True
+        pairs = enumerate(zip(messages, repaired))
+        conversation.replace(
+            {at: saved_message(new) for at, (old, new) in pairs if new != old}
         )
+        if output is not None:
+            await output.drain()
         store.flush()
-        conversation.adopt_contents(replacement)
         return found, token

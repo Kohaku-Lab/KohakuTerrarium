@@ -6,7 +6,7 @@ import time
 from collections.abc import Awaitable, Callable
 
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.session.conversation.continuation import normalize_branch_view
+from kohakuterrarium.session.conversation.chosen import normalize_branch_view
 from kohakuterrarium.terminal.ktui.history.turns import (
     RESUME_TURNS,
     USER_KINDS,

@@ -107,8 +107,9 @@ class PinnedContext:
             raise ValueError("pin key must be a non-empty string")
         if role not in PIN_ROLES:
             raise ValueError(f"pin role must be one of {PIN_ROLES}, got {role!r}")
-        message = create_message(role, normalize_content_parts(content))  # type: ignore[arg-type]
-        message.metadata["pinned"] = key
+        message = create_message(
+            role, normalize_content_parts(content), metadata={"pinned": key}
+        )  # type: ignore[arg-type]
         self._pins[key] = message
         return message
 

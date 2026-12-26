@@ -1,14 +1,11 @@
-"""Mid-turn fold-in of events re-claimed from the event inbox.
+"""What joins a turn between two requests, and how it is shown and recorded.
 
-Fold queued input and background events into an agent's active turn.
-
-Events are folded only after in-flight tool results arrive, preserving native
-``tool_calls`` and ``role=tool`` pairing. User-facing entries retain distinct
-session records, while background completions share a delivery banner.
+User-facing entries retain distinct session records, while background completions
+share a delivery banner.
 """
 
 import asyncio
-from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.told import record_told
@@ -21,12 +18,11 @@ from kohakuterrarium.core.agent.turn.inbound import (
     is_inbound,
     record_joined,
 )
-from kohakuterrarium.core.agent.turn.later import is_later
 from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
     attach_request_slips,
 )
-from kohakuterrarium.core.controller.controller import Controller
+from kohakuterrarium.core.agent.turn.steps.running import RunningTurn
 from kohakuterrarium.core.controller.context import (
     event_slips,
     format_events_for_context,
@@ -35,21 +31,36 @@ from kohakuterrarium.core.controller.context import (
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.incoming.inbox import EventEnvelope
-from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.events import (
+    EventType,
+    TriggerEvent,
+    create_tool_complete_event,
+)
 from kohakuterrarium.core.jobs.job import not_named, running_jobs, still_running
 from kohakuterrarium.core.incoming.pending import pending_id_of
-from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.incoming.listening import note_listening
+from kohakuterrarium.core.loop.host import Heard
+from kohakuterrarium.core.tools.results import Piece
+from kohakuterrarium.core.tools.results import joined as joined_pieces
 from kohakuterrarium.core.incoming.viewing import note_viewing
 from kohakuterrarium.core.incoming.ways import note_ways
-from kohakuterrarium.llm.message import content_parts_to_dicts, join_user_contents
-from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
+from kohakuterrarium.llm.message import (
+    Message,
+    content_parts_to_dicts,
+    create_message,
+    join_user_contents,
+    normalize_content_parts,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# What the creature has for the model besides results: answers of commands, and what
+# went to its named outputs. The ``pieces`` are in the context of the event.
+FEEDBACK = "feedback"
 
-def _to_serializable_content(content: Any) -> Any:
+
+def to_serializable_content(content: Any) -> Any:
     """Convert a user_input content payload into a JSON-serializable
     form for the WS sink + SQLite event store.
 
@@ -68,142 +79,108 @@ def _to_serializable_content(content: Any) -> Any:
     return content
 
 
+def _user_message(content: Any, metadata: dict[str, Any]) -> Message:
+    return create_message("user", normalize_content_parts(content), metadata=metadata)
+
+
 class AgentMidTurnMixin:
-    """Drain and fold queued events into an active agent turn."""
+    """Take events and the ends of calls into the running turn."""
 
-    @property
-    def has_pending_mid_turn_inputs(self) -> bool:
-        """Whether any event is queued on the inbox awaiting a turn.
-
-        This public probe keeps fairness checks independent of the private
-        inbox representation."""
-        return bool(self._event_inbox)
-
-    def holds_event_type(self, prefix: str) -> bool:
-        """Whether the running turn or the inbox holds an event type starting with ``prefix``."""
-        active = getattr(self, "_active_event_run", None) or []
-        if any(env.event.type.startswith(prefix) for env in active):
-            return True
-        return self._event_inbox.has_event(lambda ev: ev.type.startswith(prefix))
-
-    def edit_pending(self, pending_id: str, content: Any) -> bool:
-        """Rewrite a queued message before its envelope is claimed.
-
-        Returns ``False`` if the consumer has already claimed it.
-        """
-        return self._event_inbox.edit(pending_id, content)
-
-    def cancel_pending(self, pending_id: str) -> bool:
-        """Drop a queued or unsent message, ``False`` if already claimed."""
-        dropped = self.take_unsent(pending_id) is not None or self._drop_queued(
-            lambda event: pending_id_of(event) == pending_id
-        )
-        if dropped and pending_id.startswith(ANSWER_PREFIX):
-            self.output_router.widgets.questions.taken_back(pending_id)
-        return dropped
-
-    def withdraw_queued(self, correlation_id: str) -> bool:
-        """Drop a queued event by its correlation id; ``False`` once a turn has it."""
-        return self._drop_queued(
-            lambda event: (event.context or {}).get("correlation_id") == correlation_id
-        )
-
-    def _drop_queued(self, pred: Callable[[TriggerEvent], bool]) -> bool:
-        """Drop the queued events matching ``pred`` and tell who waits for them."""
-        removed = self._event_inbox.remove_where(pred)
-        if not removed:
-            return False
-        for envelope in removed:
-            envelope.resolve("rejected")
-            self._close_reply_capture(envelope.capture)
-        return True
-
-    def _claim_foldable(self, *, ending: bool = False) -> list[EventEnvelope]:
-        """Claim every queued event the running turn may take now.
-
-        Nothing joins the startup turn, a turn that is being stopped or that an edit is
-        about to discard, or one that makes way for a message that opens the next alone;
-        what arrived after a workspace move was asked for belongs to the new
-        workspace and waits for it, and what waited before a rerun was asked for
-        is answered after the rerun. What was set aside does not keep a turn going
-        that is ``ending``.
-        """
-        if self._is_closed_to_others():
-            return []
-        workspace = getattr(self, "workspace", None)
-        since = getattr(workspace, "move_requested_at", None)
-        return self._event_inbox.drain_foldable(
-            queued_before=since,
-            after=getattr(self, "_rerun_number", 0),
-            aside_alone=not ending,
-        )
-
-    def _claim_later(self) -> list[EventEnvelope]:
-        """Claim the channel messages for later, in a turn that takes nothing else."""
-        workspace = getattr(self, "workspace", None)
-        moves = getattr(workspace, "move_requested_at", None) is not None
-        if moves or self._is_closed_to_others():
-            return []
-        return self._event_inbox.take_aside(is_later)
-
-    def _is_closed_to_others(self) -> bool:
-        return bool(
-            not getattr(self, "_active_turn_open", True)
-            or self._interrupt_requested
-            or getattr(self, "_consumer_hold", None) is not None
-            or self._event_inbox.goes_alone
-        )
+    running_turn: RunningTurn | None
 
     def _join_claimed(self, claimed: list[EventEnvelope]) -> None:
         """Make claimed envelopes part of the running turn."""
-        tell_crossed(self, [envelope.event for envelope in claimed])
-        active_run = getattr(self, "_active_event_run", None)
-        if active_run is not None:
-            active_run.extend(claimed)
-        active_captures = getattr(self, "_active_event_captures", None)
-        if active_captures is not None:
-            for envelope in claimed:
-                capture = envelope.capture
-                if capture is None:
-                    continue
-                if isinstance(capture, ReplyCapture):
-                    self._attach_claimed_capture(capture)
-                elif capture not in active_captures:
-                    active_captures.append(capture)
-                    self.output_router.add_secondary(capture)
-        # A completion in this turn needs no follow-up turn of its own, so its
-        # output wiring is not deferred any longer.
-        owed = getattr(self, "_turn_dispatched_bg", None)
-        if owed is not None:
-            for envelope in claimed:
-                if envelope.event.type == EventType.TOOL_COMPLETE:
-                    owed.discard(envelope.event.job_id or "")
+        turn = self.running_turn
+        tell_crossed(self, [env.event for env in claimed])
+        turn.run.extend(claimed)
+        for env in claimed:
+            self._attach_capture(turn, env.capture)
+            # A completion in this turn needs no follow-up turn of its own, so its
+            # output wiring is not deferred any longer.
+            if env.event.type == EventType.TOOL_COMPLETE:
+                self._turn_dispatched_bg.discard(env.event.job_id or "")
 
-    async def _drain_mid_turn_pending_inputs(
-        self, controller: Controller, *, ending: bool = False
-    ) -> int:
-        """Take every waiting event into the running turn; return how many.
+    async def _write_joined(
+        self, turn: RunningTurn, heard: Heard, also: list[EventEnvelope]
+    ) -> list[Message]:
+        """The messages between two requests of a turn.
 
-        Events that arrive while others are being recorded are taken too. The turn is
-        ``ending`` when it has nothing else to go on with.
+        First what the creature tells itself, then what others said, what came
+        meanwhile by itself, and last what came of the calls that stand in the text of the answer.
         """
-        active_run = getattr(self, "_active_event_run", None)
-        working = active_run is None or self._answered_events < len(active_run)
-        folded = 0
-        await self._keep_waiting_given()
-        while claimed := self._claim_foldable(ending=ending and not folded):
-            self._join_claimed(claimed)
-            joined = await self._fold_claimed(controller, claimed, working=working)
-            folded += joined
-            # What comes next joins messages that are not answered yet.
-            working = working or joined > 0
+        fold = partial(self._fold_claimed, turn)
+        told = [env for env in heard.events if env.internal]
+        feedback = [env for env in told if env.event.type == FEEDBACK]
+        messages: list[Message] = []
+        for env in told:
+            if env.event.type != FEEDBACK:
+                messages += await fold([env], working=True)
+        claimed = [env for env in heard.events if not env.internal]
+        if claimed:
             await self._keep_waiting_given()
-        return folded
+            claimed += self._claim_late(turn, also)
+        joined: list[Message] = []
+        while claimed:
+            joined += await fold(claimed, working=heard.busy or bool(joined))
+            if any(env.event.type == EventType.USER_INPUT for env in claimed):
+                # What the user says gets an answer of its own.
+                turn.half_answer = []
+            await self._keep_waiting_given()
+            claimed = self._claim_late(turn, also)
+        messages += joined
+        pieces = [piece for env in feedback for piece in env.event.context["pieces"]]
+        if turn.stopping or turn.failure:
+            return [*messages, *self.results_in_text(heard.ended)]
+        return [*messages, *self._feedback(pieces, heard, goes_on=bool(messages))]
+
+    def _claim_late(
+        self, turn: RunningTurn, also: list[EventEnvelope]
+    ) -> list[EventEnvelope]:
+        """Have what waits now join the turn whose messages are written."""
+        late = [] if turn.stopping else self._claim(self._event_inbox.envelopes())
+        self._join_claimed(late)
+        for env in late:
+            env.taken = True
+        also += late
+        return late
+
+    def _feedback(
+        self, pieces: list[Piece], heard: Heard, *, goes_on: bool
+    ) -> list[Message]:
+        """What a model reads of the round that has ended, when it calls in its text.
+
+        That a call was started in the background is told along with something else;
+        it brings no request of its own.
+        """
+        in_text = [call for call in heard.moved if not call.call_id]
+        moved = [call for call in in_text if call.was_moved]
+        pieces = [*pieces, *(call.ending.block() for call in heard.ended)]
+        pieces += [call.word for call in moved]
+        if not pieces and not goes_on:
+            return []
+        begun = [call for call in in_text if not call.was_moved]
+        pieces += [call.word for call in begun]
+        if not pieces:
+            return []
+        ended = [call.job_id for call in heard.ended]
+        running = [call.job_id for call in (*moved, *begun)]
+        return self.controller.messages_of(
+            [
+                create_tool_complete_event(
+                    job_id="batch",
+                    content=joined_pieces(pieces),
+                    exit_code=0,
+                    error=None,
+                    jobs=ended,
+                    running=running,
+                )
+            ]
+        )
 
     async def _fold_claimed(
-        self, controller: Controller, claimed: list[EventEnvelope], *, working: bool
-    ) -> int:
-        """Append ``claimed`` to the conversation and show each event.
+        self, turn: RunningTurn, claimed: list[EventEnvelope], *, working: bool
+    ) -> list[Message]:
+        """The messages for ``claimed``, each of which is shown and recorded.
 
         The results of finished jobs are one message, what others said the next.
         """
@@ -214,34 +191,24 @@ class AgentMidTurnMixin:
         pairs = [(evt, c) for evt, c in pairs if c is not None and c != ""]
         if not pairs:
             await self._show_claimed(drained, record_inputs=False, contents=contents)
-            return 0
-        self._note_turn_events([evt for evt, _ in pairs])
-
+            return []
         joining = [evt for evt, _ in pairs]
+        self._note_turn_events(joining)
         recorded = [evt for evt in joining if evt.type in INPUT_TYPES]
         slips = attach_request_slips(joining, recorded, working=working)
         results, others = split_results(joining)
-        try:
-            if results:
-                self._append_results(controller, results, contents)
-            if others:
-                combined, starts = join_user_contents([contents[id(e)] for e in others])
-                controller.conversation.append(
-                    "user",
-                    combined,
-                    metadata={
-                        "origin_known": False,
-                        **inbound_metadata(others),
-                        **slips_metadata(event_slips(others, starts)),
-                    },
-                )
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.warning(
-                "Mid-turn input injection failed", error=str(exc), exc_info=True
-            )
-            return 0
-
-        kept = {id(evt) for evt, _ in pairs}
+        messages = []
+        if results:
+            messages.append(self._message_of_results(results, contents))
+        if others:
+            combined, starts = join_user_contents([contents[id(e)] for e in others])
+            metadata = {
+                "origin_known": False,
+                **inbound_metadata(others),
+                **slips_metadata(event_slips(others, starts)),
+            }
+            messages.append(_user_message(combined, metadata))
+        kept = {id(evt) for evt in joining}
         await self._show_claimed(
             [evt for evt in drained if evt.type not in INPUT_TYPES or id(evt) in kept],
             contents=contents,
@@ -252,37 +219,34 @@ class AgentMidTurnMixin:
         note_ways(self, joining)
         note_listening(self, joining)
         logger.info(
-            "Drained %d mid-turn folded event(s)",
-            len(drained),
+            "Events joined the running turn",
+            count=len(drained),
             turn_index=self._turn_index,
         )
-        return len(drained)
+        return messages
 
-    def _append_results(
-        self,
-        controller: Controller,
-        results: list[TriggerEvent],
-        contents: dict[int, Any],
-    ) -> None:
-        """Append the results of background jobs, and name the jobs that still run."""
+    def _message_of_results(
+        self, results: list[TriggerEvent], contents: dict[int, Any]
+    ) -> Message:
+        """The results of background jobs, with the names of the jobs that still run."""
         combined = join_user_contents([contents[id(evt)] for evt in results])[0]
         # A single completion arriving while siblings still run reads
         # as "the others failed" without explicit status.
-        hint = self._still_running(controller.conversation.get_messages())
+        hint = self._still_running(self.controller.conversation.get_messages())
         if hint and isinstance(combined, str):
             combined = f"{combined}\n\n{hint}"
         elif hint:
             combined = [*combined, {"type": "text", "text": f"\n\n{hint}"}]
-        message = controller.conversation.append(
-            "user",
+        message = _user_message(
             combined,
-            metadata={
+            {
                 "origin_known": False,
                 "delivered": True,
                 **tool_feedback_metadata(results),
             },
         )
         record_told(self, message, jobs=[evt.job_id for evt in results if evt.job_id])
+        return message
 
     async def _show_claimed(
         self,
@@ -340,7 +304,7 @@ class AgentMidTurnMixin:
     def _input_frame(self, evt: TriggerEvent) -> dict[str, Any]:
         """What clients need to show an input that joined and to unqueue it."""
         frame = {
-            "content": _to_serializable_content(self._resolve_injected_content(evt)),
+            "content": to_serializable_content(self._resolve_injected_content(evt)),
             "turn_index": self._turn_index,
             "branch_id": self._branch_id,
         }

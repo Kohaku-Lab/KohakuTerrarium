@@ -60,13 +60,22 @@ store/
 │   ├── then.py          team_then               the graph record of then; who cannot be told
 │   └── latecomers.py    meta_without            creatures that joined after a fork's cut are not in it
 └── records/             keyed record tables
-    ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
-    ├── conversation_rows.py ConversationRowsMixin  the same row by row, for a copy on another machine
+    ├── conversation/    what the model of a creature had, step by step
+    │   ├── conversation.py ConversationRecordsMixin  the newest one, state, rollups
+    │   ├── lines.py     Lines                   the rows of conversations: write, read, copy
+    │   ├── runs.py      RunLines                the same of sub-agents; a forked one begins with a row of its creature
+    │   ├── place.py     told, placed            the branch of a row, told by what differs from the one before
+    │   ├── rows.py      ConversationRowsMixin   the same row by row, for a copy on another machine
+    │   ├── key_order.py                         the order of keys in messages and events
+    │   ├── snapshot.py                          reads what an earlier KT saved in one piece
+    │   ├── segments.py  Segments                the same of a file of format 4: conversations in shared pieces
+    │   └── storage.py   ConversationTable       the newest one of each creature, however the file has it
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
     ├── limit_told.py                            the limit a creature last told the user of; a fork forgets it
-    ├── subagents.py     SubagentRecordsMixin
+    ├── subagents.py     SubagentRecordsMixin    what is known of each sub-agent
+    ├── run_facts.py     RunKey, line_of         how a run is named, and where its rows are
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
     ├── pearls.py        PearlChangesMixin       whether the log records that others changed a pearl
@@ -74,13 +83,7 @@ store/
     ├── state_rows.py    StateRowsMixin          tells of written rows; which go to a host's copy
     ├── artifacts.py     session-local binary artifacts
     ├── mentions.py                              words found in any record of the file
-    ├── rollup.py        denormalized per-turn summaries
-    ├── resume_point.py  clean empty-tail continuation publication
-    ├── snapshot.py      independent conversation checkpoints per branch lineage
-    ├── segments.py      Segments                conversations cut into shared pieces
-    ├── forked.py        carry_checkpoints       the checkpoints a fork takes along, cut at its point
-    ├── key_order.py                             the order of keys in messages and events
-    └── storage.py       ConversationTable       whole or segments, as the file has it
+    └── rollup.py        denormalized per-turn summaries
 ```
 
 ## Pseudo-class rules
@@ -114,8 +117,6 @@ beyond assembly (constructor ordering, cross-part glue).
 `_init_inherited` → open tables → restore counters → join record names (restores the event
 counters again if it joined any) → show the beginnings that buds share.
 Enrolment precedes any native open; a failed open discards partial handles.
-Writable construction consumes a previous clean continuation record after counter
-restoration; read-only construction does not consume it.
 
 The next event id is known from the last clean close without reading the events. The
 last event of each name is read all the same: events are committed before the counters
@@ -125,8 +126,8 @@ then all events are read for their ids.
 ## One file, one writer
 
 A session file has one writable store at a time. A store that writes keeps in
-memory how often each segment is used, the next event id and what is not committed
-yet; a second writable store on the same file knows none of that, and the saved
+memory the number of the last row of each conversation, the next event id and what is
+not committed yet; a second writable store on the same file knows none of that, and the saved
 conversation can be lost between the two. Whoever continues a session opens it with
 `writer_lock=True`, which refuses a second writer in any process. Everything else
 that writes to a file it does not run goes through `session/occupancy/`, and what
@@ -137,8 +138,8 @@ the present format, which keeps the digest.
 ## Damaged files
 
 A session opens with everything that can be read. The tables with rows of their own
-(`vault/lenient.py`) read a damaged row as absent and remember it; segments, branch
-paths and conversations are made again from the events where that is possible.
+(`vault/lenient.py`) read a damaged row as absent and remember it; branch paths
+and conversations are made again from the events where that is possible.
 `session/repair/` deals with a file that is damaged as a whole: `check.py` finds it,
 `mend.py` puts it aside as `<name>.damaged-<n>`, never deletes it, and makes a new
 one from its readable rows and the file of the older format. `older.py` keeps what
@@ -159,7 +160,7 @@ After a write that fails for its file (full disk, locked by another program) the
 stay in memory (`vault/held/`), so nothing else waits for SQLite's five seconds.
 Reads through the store see these rows; a second handle on the file does not.
 `HeldWrites` tries again every second. One commit takes the rows of all tables, or none:
-a checkpoint is never ahead of its events, nor its marks ahead of the conversation.
+a conversation is never ahead of its events.
 A table that cannot be written because of a damaged page is left out of it, and with
 branch paths, events or conversations also every table that may refer to them, so that
 events are saved as long as their own table takes them. One table keeps at most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
@@ -246,57 +247,77 @@ unambiguously; otherwise both histories remain separate. A writable open records
 the result in `meta["joined_names"]` and copies the newest state to the first
 name; a read-only open computes the same view and writes nothing.
 
-## Conversation checkpoints
+## Conversations
 
-A file of format 4 keeps conversations in the table `messages`
-(`records/conversation/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
-fewer when they are over 12 KB. `r:<agent>:<slot>` is one saved conversation: the
-segments it is made of, its unfinished end, and what a checkpoint records about
-it (path, watermark, compact counters). The row written last is the latest
-conversation, so it is not stored a second time. A save writes the segments that
-are new and one row, in one commit; it cuts only the groups of 32 that changed.
-Rows and segments no longer used are emptied in that commit. How often a segment
-is used is counted when the file is first written to and kept in memory.
+What the model of a creature has at a moment is a line of messages. Each change of it is
+one row `l:<creature>:<number>` in the table `messages` (`records/conversation/lines.py`),
+written by `session/output/line.py` in the commit of the events that led to it. A row is
+never changed, only emptied when the session forgets the creature; its number is not used
+again.
+
+| Field | What it says |
+| ----- | ------------ |
+| `of` | the row it goes on from, 0 for none |
+| `pieces` | the messages: `[from, to]` for some of the row it goes on from, else a message as it was given |
+| `path` | the branch it stands on, as runs `[first turn, last turn, branch]`, in the first row of 256 and in one that needs no other |
+| `turns` | in the others, where the branch is not that of the row it goes on from: how many of its turns stay, and the runs behind them |
+| `after` | the last event whose content is in it; what the log has behind that on the branch belongs behind the messages |
+| `upto` | the newest event that was known when it was written, where that is a later one; a fork takes the rows along that know nothing after its cut |
+| `compact`, `cutoff` | how often and when it was compacted (left out as `path` is), and the event at which it was emptied |
+| `sent`, `sent_at` | the prompt that the provider has, when that changed, and when it was sent last |
+
+An answer adds one short row, an edit names what stays by its place, a compaction writes
+its summary. A message is written once here, however many branches have it, and a row is no
+longer in a session with many edits (`records/conversation/place.py`).
+
+The rows are the one truth of what the model had. `session/conversation/line.py`
+(`SavedLines`) reads them, with the end of the log behind them:
+
+| Asked for | Answered with |
+| --------- | ------------- |
+| `newest` | the conversation to go on with, on the branch that is chosen |
+| `on` | the conversation at the end of a branch |
+| `up_to_question` | the conversation up to a question that is edited or asked again |
+
+A row counts once the log has an event of the version of the turn it stands in. A
+compaction, a rewind and `/clear` stand in the log in front of their row. Where such an
+event has no row behind it, an earlier KT went on with the session or the row is damaged,
+and the conversation is read from the log. So is one that is made of a damaged row; the
+others stay.
+`read_log_end` finds how much of the log is needed, so a long session does not read its
+whole log to go on.
+
+What was said in a sub-agent is kept in the same way, as rows `s:<job>:<number>`
+(`runs.py`), without a branch and an event; its metadata says `line` where the rows have
+another name than its job. The first row of a `/btw` and of any forked sub-agent has `from`
+in place of `of`: the creature, the number of a row of it and how many messages that has.
+They are read from there, so what is emptied in the creature is gone from the fork too.
+
+A copy of a run (`carry`: merge, fork, a run that is brought back) adds the rows that are
+missing; one that went on in another way gets rows of its own under a new name. In a file
+that does not have the creature, the first row holds the messages themselves.
+
+### Files without rows
+
+A session of an earlier KT has none, and neither has a creature whose rows are damaged.
+`session/conversation/older/` makes rows from its log and from what was saved beside it,
+as if they had been written at the time: at the conversion of a file of format 2 or 3, at
+the first opening for writing of one of format 4, and in memory for whoever only reads.
+Only the branch that goes on is worked out in full. Of each other branch what was saved of
+it becomes one row, and one that was not saved is read from the log when somebody goes
+there: the time grows with the length of the session, not with its edits on top.
+It is the only place that knows the rules of that time. Such a file keeps conversations as
+a whole: in the state `<agent>:branch_snapshots` and the table `conversation` (formats 2
+and 3), or in the rows `r:<agent>:<slot>` made of segments `c:<hash>` (format 4,
+`records/conversation/segments.py`). A converted file has none of these; in one of format 4
+they stay as they are and nothing reads them once there are rows.
+
+### The order of keys
 
 KohakuVault returns the keys of a dict in alphabetical order. The parts, tool calls and
 provider fields of a message go back to the provider, whose prompt cache applies
 only to the same bytes, so `records/conversation/key_order.py` saves their order beside them:
 the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
-places in the sorted keys, 0 when they are sorted. Segments and events are
+places in the sorted keys, 0 when they are sorted. Conversations and events are
 written with it and read without it, and `session/sync/` sends it to a mirror.
 A reader that does not know the field finds the values unchanged.
-
-Formats 2 and 3 keep whole conversations: one per checkpoint in the state
-`<agent>:branch_snapshots`, and the latest in the table `conversation`.
-`store.conversation` is a `ConversationTable` that reads and writes whichever
-form the file has. Such a file is written on only while it cannot be converted,
-which is while it runs; `session/migrations/v4/` converts it at the next opening.
-
-`save_branch_snapshot` saves a checkpoint and makes it the latest conversation.
-A caller that passes `content_sequence(agent)` as `sequence` lets
-the store recognise a state it has already written: the messages, branch and
-compact counters are equal and nothing but hook timing was recorded for the
-agent since. Such a save updates only the small marks. The record of what was
-written lives in memory and is dropped by any other checkpoint write. Code that
-writes checkpoint rows directly, such as the copy of one store into another,
-calls `checkpoints_replaced()`.
-
-## Clean continuation points
-
-`records/resume_point.py` stages metadata for the current ordinary text checkpoint.
-`lifecycle/handle.py` publishes it only after event flush and clean counter commit.
-No messages are duplicated in the continuation record. Any writable open removes
-the persisted record before exposing its tables for subsequent mutation.
-
-The incoming point and a staged replacement are valid only in the event index's
-current invalidation epoch. Bulk/raw history changes must restore counters or
-clear the branch index, as required for existing derived indexes. This also
-invalidates checkpoint authority, even when keys and logical event IDs do not
-change. Ordinary appends invalidate the point; same-or-earlier-turn hook timing
-can advance its physical position without changing the conversation watermark.
-
-`session/output/checkpoint.py` checks the supported state and installs a bound on
-occupied turns. A first ordinary input beyond that bound can allocate its branch
-without reconstructing historical branch maxima. Queries at or below the bound
-still use the normal complete index. Unsupported cases retain legacy restoration;
-this is not a general history index or arbitrary-tail reducer.

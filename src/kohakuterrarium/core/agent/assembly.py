@@ -37,10 +37,9 @@ from kohakuterrarium.core.agent.tools.project_subagents import (
 )
 from kohakuterrarium.core.recovery.budget import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
+from kohakuterrarium.core.agent.turn.course import AgentCourseMixin
 from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
 from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
-from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
-from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
 from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
@@ -77,9 +76,8 @@ class Agent(
     AgentPromptMixin,
     AgentExtensionsMixin,
     AgentInitMixin,
-    AgentEventLoopMixin,
+    AgentCourseMixin,
     AgentWaitingMixin,
-    AgentHandlersMixin,
     AgentCallEndsMixin,
     AgentEndingMixin,
     AgentMessagesMixin,

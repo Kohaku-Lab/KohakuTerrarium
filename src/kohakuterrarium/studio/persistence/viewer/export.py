@@ -9,9 +9,7 @@ import html as _html_lib
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.conversation.continuation import (
-    load_persisted_branch_view,
-)
+from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation

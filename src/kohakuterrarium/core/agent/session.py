@@ -43,7 +43,7 @@ from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
 )
-from kohakuterrarium.session.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.chosen import live_branch_path
 from kohakuterrarium.session.history.conversation_log import (
     ConversationRecord,
     read_conversation,
@@ -88,6 +88,12 @@ class AgentSessionMixin:
     def _resume_events_wait(self) -> bool:
         """Whether there is saved history to replay, without reading it."""
         return self._resume_events_loader is not None or bool(self._resume_events)
+
+    def _go_on_compacting(self, store: Any) -> None:
+        if self.compact_manager:
+            restore_compact_state_from_session(
+                self.compact_manager, store, self.config.name
+            )
 
     def _defer_resume_events(self, loader: Callable[[], list[dict]]) -> None:
         """Have ``loader`` supply the replayable history when it is first wanted."""
@@ -189,6 +195,7 @@ class AgentSessionMixin:
             self.controller.session_store = store
         if store is None:
             if self._session_output is not None:
+                self.controller.conversation.watch(None)
                 self.output_router.remove_secondary(self._session_output)
                 self._session_output.stop_watching()
                 self._session_output = None
@@ -196,6 +203,8 @@ class AgentSessionMixin:
             self._session_output is None
             or getattr(self._session_output, "_store", None) is not store
         ):
+            # Before the first row that this agent writes.
+            self._go_on_compacting(store)
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
                 self._session_output.stop_watching()
@@ -204,7 +213,9 @@ class AgentSessionMixin:
             )
             # Viewer frames carry the position the session output has reached.
             self.output_router.add_secondary(self._session_output, first=True)
+            self.controller.conversation.watch(self._session_output.line_changed)
         else:
+            self._go_on_compacting(store)
             self._session_output._capture_activity = capture_activity
             # A session merged or split off lists what its creatures ask, too.
             self.output_router.widgets.questions.look()
@@ -230,10 +241,6 @@ class AgentSessionMixin:
         load_known_files(self)
         if self.environment is not None:
             self.environment.team_notes.bind(store)
-        if self.compact_manager:
-            restore_compact_state_from_session(
-                self.compact_manager, store, self.config.name
-            )
         native_tool_options = getattr(self, "native_tool_options", None)
         if native_tool_options is not None:
             try:

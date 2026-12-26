@@ -121,6 +121,9 @@ class HostRecord:
     unended: dict[Subscription, str | None] = field(default_factory=dict)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
+    # Those that did not run when their worker went away, and whose team was resumed
+    # since: a list without them does not say that they ended.
+    expected: set[tuple[str, str]] = field(default_factory=set)
     # Graphs that a resume is starting on a worker: what it lists of them is not whole.
     adopting: set[tuple[str, str]] = field(default_factory=set)
     # Workers from before this host started that did not say yet what they run.
@@ -250,7 +253,12 @@ class HostRecord:
 
         A graph that a resume is still starting there does not run yet.
         """
-        now = self.creatures.get(node_id, ())
+        # One that is away is only expected there.
+        now = tuple(
+            one
+            for one in self.creatures.get(node_id, ())
+            if one.creature_id not in self.away
+        )
         if self.answered.get(node_id, 0) > asked.number:
             return now
         if isinstance(answer, BaseException):
@@ -258,9 +266,7 @@ class HostRecord:
         self.answered[node_id] = asked.number
         answer = tuple(o for o in answer if (node_id, o.graph_id) not in self.adopting)
         before = {o.creature_id for o in answer} | set(asked.known.get(node_id, ()))
-        # One that is away is only expected there.
-        others = before | self.away.keys()
-        return (*answer, *(o for o in now if o.creature_id not in others))
+        return (*answer, *(o for o in now if o.creature_id not in before))
 
     def listed_by(self, node_id: str, infos: Collection["CreatureInfo"]) -> None:
         """Take in the creatures of a node, and where those of ended graphs are now."""
@@ -326,7 +332,8 @@ class HostRecord:
         service: "MultiNodeTerrariumService",
         reports: Mapping[str, Collection[str]],
     ) -> None:
-        """Note which graphs ended with the process of their worker."""
+        """Note which graphs ended with the process of their worker, and which it is to
+        bring back although that ran on."""
         running = {(node, one) for node, runs in reports.items() for one in runs}
         self.awaited -= running
         self.returns.settle(running)
@@ -336,18 +343,26 @@ class HostRecord:
             self.processes[node] = now
             unseen = node in self.unseen
             self.unseen.discard(node)
-            if before == now or node == HOST_NODE:
+            expected = {one for one in self.expected if one[0] == node}
+            self.expected -= expected
+            runs_on = before == now
+            if node == HOST_NODE or runs_on and expected <= running:
                 continue
             left = {held for held in self.away.values() if held[0] == node}
             ended = {held for held in left if held[1] not in runs}
-            self.returns.cut_off |= ended
+            if runs_on:
+                ended &= expected
+            else:
+                self.returns.cut_off |= ended
             self.returns.settling.add(node)
             self.returns.left[node] = self.left.get(node, 0.0)
             self._keep_creatures(ended)
-            if not unseen:
+            if not unseen and not runs_on:
                 self.returns.asking |= ended
             for link in self.links:
                 ended = {end for end in link if end[0] == node and end[1] not in runs}
+                if runs_on:
+                    ended &= expected
                 if ended:
                     self.awaited |= ended
                     self.unheard |= self._bridges(service, link)
@@ -502,6 +517,7 @@ class HostRecord:
             if key[2] not in gone
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
+        self.expected = {end for end in self.expected if end[1] not in gone}
         self.returns.settle_graphs(gone)
         for notes in self.notes:
             notes.forget(gone)

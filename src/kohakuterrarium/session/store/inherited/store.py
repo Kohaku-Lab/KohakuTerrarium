@@ -30,7 +30,6 @@ class InheritedHistoryMixin:
     subagents: Any
     # Owned by the events part.
     _event_seq: dict[str, int]
-    _content_seq: dict[str, int]
     append_event: Callable[..., tuple[str, int]]
     _event_keys: EventKeyIndex
     _branch_maxima: BranchIndex
@@ -138,7 +137,7 @@ class InheritedHistoryMixin:
         }
         self._begun[agent] = begun
         self._wrap_inherited()
-        self._event_seq[agent] = self._content_seq[agent] = begun.before
+        self._event_seq[agent] = begun.before
         self._number_inherited_runs()
         for index in (self._event_keys, self._branch_maxima):
             index.forget(agent)

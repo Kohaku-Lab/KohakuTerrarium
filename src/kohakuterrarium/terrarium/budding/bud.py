@@ -15,7 +15,6 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.session.autosession as _autosession
 from kohakuterrarium.core.config.saved import saved_agent_config
-from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.file_note import BEGAN_AS_BUD, FILE_NOTE
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.types import is_guest
@@ -219,13 +218,11 @@ async def _taken(original: Creature, asked: BudAsked) -> tuple[Taken, Any]:
     boundary = await agent._session_output.last_boundary()
     store = agent.session_store
     before = await store.run(boundary.place)
-    carried = Conversation()
-    carried._messages = boundary.messages
     return (
         Taken(
             before,
             boundary.branch,
-            carried.snapshot_messages(),
+            boundary.conversation.snapshot_messages(),
             boundary.compact,
             boundary.is_open,
         ),

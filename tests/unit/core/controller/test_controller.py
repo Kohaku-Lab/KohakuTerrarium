@@ -22,7 +22,6 @@ from kohakuterrarium.core.conversation.elide import (
     TOOL_FEEDBACK_KIND,
 )
 from kohakuterrarium.core.events import (
-    TriggerEvent,
     create_tool_complete_event,
     create_user_input_event,
 )
@@ -34,6 +33,7 @@ from kohakuterrarium.parsing.events import (
 )
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.creatures.asked import asked
 
 # ── ControllerConfig / ControllerContext ─────────────────────────
 
@@ -74,16 +74,12 @@ class TestStaleToolResultElision:
         big = "X" * 2000
         # Simulate a crowded context window (78% of the 256k budget).
         env.controller._last_usage = {"prompt_tokens": 200_000}
-        await env.controller.push_event(
-            create_tool_complete_event("job1", "round1 output " + big)
+        await asked(
+            env.controller, create_tool_complete_event("job1", "round1 output " + big)
         )
-        async for _ in env.controller.run_once():
-            pass
-        await env.controller.push_event(
-            create_tool_complete_event("job2", "round2 output " + big)
+        await asked(
+            env.controller, create_tool_complete_event("job2", "round2 output " + big)
         )
-        async for _ in env.controller.run_once():
-            pass
 
         feedback = [
             m
@@ -100,16 +96,12 @@ class TestStaleToolResultElision:
         env.controller.config.elide_tool_results = False
         env.controller._last_usage = {"prompt_tokens": 200_000}
         big = "X" * 2000
-        await env.controller.push_event(
-            create_tool_complete_event("job1", "round1 output " + big)
+        await asked(
+            env.controller, create_tool_complete_event("job1", "round1 output " + big)
         )
-        async for _ in env.controller.run_once():
-            pass
-        await env.controller.push_event(
-            create_tool_complete_event("job2", "round2 output " + big)
+        await asked(
+            env.controller, create_tool_complete_event("job2", "round2 output " + big)
         )
-        async for _ in env.controller.run_once():
-            pass
 
         feedback = [
             m
@@ -122,12 +114,13 @@ class TestStaleToolResultElision:
     @pytest.mark.parametrize("mixed", [False, True])
     async def test_batched_completion_metadata_from_controller(self, mixed):
         env = TestAgentBuilder().with_llm_script(["ack"]).build()
-        env.controller.push_event_sync(create_tool_complete_event("job1", "first"))
-        env.controller.push_event_sync(create_tool_complete_event("job2", "second"))
+        events = [
+            create_tool_complete_event("job1", "first"),
+            create_tool_complete_event("job2", "second"),
+        ]
         if mixed:
-            env.controller.push_event_sync(create_user_input_event("follow up"))
-        async for _ in env.controller.run_once():
-            pass
+            events.append(create_user_input_event("follow up"))
+        await asked(env.controller, *events)
         messages = [
             m for m in env.controller.conversation.get_messages() if m.role == "user"
         ]
@@ -179,16 +172,12 @@ class TestErrorRecovery:
         env = TestAgentBuilder().with_llm(llm).build()
         env.controller.config.tool_format = tool_format
         env.controller._last_usage = {"prompt_tokens": 100}
-        await env.controller.push_event(create_user_input_event("first request"))
-        events = []
+        said: list[str] = []
+        env.controller.on_said = said.append
         with pytest.raises(ResponseStreamError):
-            async for event in env.controller.run_once():
-                events.append(event)
+            await asked(env.controller, create_user_input_event("first request"))
 
-        assert (
-            "".join(event.text for event in events if isinstance(event, TextEvent))
-            == "partial answer"
-        )
+        assert "".join(said) == "partial answer"
         assert env.controller._last_usage == {}
         incomplete = env.controller.conversation.get_last_assistant_message()
         assert incomplete is not None
@@ -197,9 +186,7 @@ class TestErrorRecovery:
             "response_outcome": ResponseStreamError().response_outcome
         }
 
-        await env.controller.push_event(create_user_input_event("continue"))
-        async for _ in env.controller.run_once():
-            pass
+        await asked(env.controller, create_user_input_event("continue"))
         assert any(
             message["role"] == "assistant" and message["content"] == "partial answer"
             for message in llm.last_messages
@@ -225,13 +212,11 @@ class TestErrorRecovery:
         controller = Controller(
             _FailingLLM(), ControllerConfig(tool_format=tool_format, ephemeral=True)
         )
-        await controller.push_event(create_user_input_event("hi"))
         with pytest.raises(type(error)) as caught:
-            async for _ in controller.run_once():
-                pass
+            await asked(controller, create_user_input_event("hi"))
         assert caught.value is error
         assert controller.conversation.get_last_assistant_message() is None
-        assert controller._completed_assistant_message is None
+        assert controller.answer is None
 
     @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
     @pytest.mark.parametrize("keep_text", [True, False])
@@ -248,10 +233,8 @@ class TestErrorRecovery:
         controller = Controller(
             _DecliningLLM(), ControllerConfig(tool_format=tool_format)
         )
-        await controller.push_event(create_user_input_event("request"))
         with pytest.raises(UnusableResponseError):
-            async for _ in controller.run_once():
-                pass
+            await asked(controller, create_user_input_event("request"))
         kept = controller.conversation.get_last_assistant_message()
         if not keep_text:
             assert kept is None
@@ -347,23 +330,17 @@ class TestPendingInjections:
         c = env.controller
         c.pinned.pin("persona", "user", "PIN")
         c._pending_injections = [{"role": "user", "content": "INJECTED"}]
-        await c.push_event(create_user_input_event("hi"))
-        async for _ in c.run_once():
-            pass
+        await asked(c, create_user_input_event("hi"))
         sent = env.llm.call_log[-1]
         assert sent[0]["role"] == "system"
         assert [m["content"] for m in sent[1:]] == ["PIN", "INJECTED", "hi"]
         assert not any(m.metadata.get("pinned") for m in c.conversation.get_messages())
         assert all("metadata" not in m for m in sent)
-        await c.push_event(create_user_input_event("next"))
-        async for _ in c.run_once():
-            pass
+        await asked(c, create_user_input_event("next"))
         contents = [m["content"] for m in env.llm.call_log[-1]]
         assert contents.count("PIN") == 1 and "INJECTED" not in contents
         c._pending_injections = [{"role": "user", "content": "LATER"}]
-        await c.push_event(create_user_input_event("last"))
-        async for _ in c.run_once():
-            pass
+        await asked(c, create_user_input_event("last"))
         # Everything the provider has read stays in front of it.
         later = [m["content"] for m in env.llm.call_log[-1]]
         assert later[: len(contents)] == contents and later[-2:] == ["LATER", "last"]
@@ -453,10 +430,11 @@ class TestNativeCompletion:
         assert request[-1]["role"] == "user"
         stored = env.controller.conversation.get_messages()[-2]
         assert stored.role == "user"
-        assert stored.content[-1] == parts[-1]
         if isinstance(parts[-1], ImagePart):
+            assert stored.content[-1] == parts[-1]
             assert request[-1]["content"][-1] == parts[-1].to_dict()
         else:
+            assert stored.content[-1].content == "attachment contents"
             assert "attachment contents" in request[-1]["content"][-1]["text"]
 
     @pytest.mark.parametrize(
@@ -475,9 +453,7 @@ class TestNativeCompletion:
         env = TestAgentBuilder().with_llm(llm).build()
         env.controller.config.tool_format = "native"
         env.controller.conversation.append("user", "original request")
-        await env.controller.push_event(event)
-        async for _ in env.controller.run_once():
-            pass
+        await asked(env.controller, event)
         assert [m for m in llm.call_log[-1] if m["role"] == "user"] == [
             {"role": "user", "content": "original request"}
         ]
@@ -496,8 +472,7 @@ class TestNativeCompletion:
         env = TestAgentBuilder().with_llm(_NativeScriptedLLM([(text, calls)])).build()
         env.controller.config.tool_format = "native" if native else "bracket"
         env.registry.register_tool(Renamed())
-        await env.controller.push_event(create_user_input_event("go"))
-        events = [event async for event in env.controller.run_once()]
+        events = await asked(env.controller, create_user_input_event("go"))
         (call,) = [event for event in events if isinstance(event, ToolCallEvent)]
         assert call.name == "search_history" and call.args["query"] == "x"
 
@@ -516,11 +491,9 @@ class TestNativeCompletion:
         env = TestAgentBuilder().with_llm(llm).build()
         env.controller.config.tool_format = "native"
         env.registry.register_tool(_DummyEchoTool())
-        await env.controller.push_event(create_user_input_event("go"))
-
         from kohakuterrarium.parsing import ToolCallEvent as TCE
 
-        events = [event async for event in env.controller.run_once()]
+        events = await asked(env.controller, create_user_input_event("go"))
         assistant = env.controller.conversation.get_messages()[-1]
         assert [call["id"] for call in assistant.tool_calls] == ["c1", "c2"]
         assert [
@@ -554,21 +527,6 @@ class _DummyEchoTool:
         from kohakuterrarium.modules.tool.base import ToolResult
 
         return ToolResult(output="ok")
-
-
-class TestTakeEvents:
-    async def test_events_stay_in_order_and_one_of_its_own_is_a_message_alone(self):
-        c = TestAgentBuilder().with_llm_script(["x"]).build().controller
-        for text, stackable in (("a", True), ("b", True), ("c", False), ("d", True)):
-            c.push_event_sync(TriggerEvent(type="x", content=text, stackable=stackable))
-        await c.take_left_events()
-        said = [m.content for m in c.conversation.get_messages() if m.role == "user"]
-        assert ["".join(ch for ch in s if ch in "abcd") for s in said] == [
-            "ab",
-            "c",
-            "d",
-        ]
-        assert not c.has_pending_events()
 
 
 # ── given.resolved when no executor (fallback path) ─────
@@ -612,10 +570,7 @@ class TestNativeCompletionStructuredImage:
         ]
         env = TestAgentBuilder().with_llm(llm).build()
         env.controller.config.tool_format = "native"
-        await env.controller.push_event(create_user_input_event("hi"))
-        events = []
-        async for evt in env.controller.run_once():
-            events.append(evt)
+        events = await asked(env.controller, create_user_input_event("hi"))
         assert any(isinstance(e, AssistantImageEvent) for e in events)
 
 
@@ -638,10 +593,7 @@ class TestTextCompletionStructuredImage:
         env.controller.llm.last_assistant_content_parts = [
             ImagePart(url="https://x/a.png"),
         ]
-        await env.controller.push_event(create_user_input_event("hi"))
-        events = []
-        async for evt in env.controller.run_once():
-            events.append(evt)
+        events = await asked(env.controller, create_user_input_event("hi"))
         # AssistantImageEvent emitted.
         assert any(isinstance(e, AssistantImageEvent) for e in events)
 
@@ -1054,7 +1006,7 @@ class TestFitContext:
         async def fit():
             conversation = env.controller.conversation
             fitted.append(conversation.get_last_message().content)
-            conversation._messages[1:-1] = []
+            conversation.rebuild([0, len(conversation) - 1])
 
         env.controller.fit_context = fit
         await env.inject("second")

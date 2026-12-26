@@ -116,8 +116,24 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
 | `utils.logging`：`suppress_logging`、`restore_logging`、`disable_colors` | 标准库的 `logging` 模块 |
 | `modules.subagent`：`InteractiveSubAgent`、`InteractiveOutput`、`ContextUpdate` | 没有替代品：子代理把结果回给调用它的生物 |
 | `llm.codex.auth.oauth_login` | 没有替代品；测试里要替换它时，给 `monkeypatch.setattr` 传 `raising=False` |
+| `core.conversation.sanitize` | 没有替代品：请求里的每个工具调用本来就都有回答 |
+| controller 的 `push_event` 和 `push_event_sync` | 插件里用 `context.inject_event(event)`，2.2 和 3.0 都能用；其他地方用 `agent.post_event(event)` |
 
 工具、插件、触发器或子代理的代码如果导入了已经删掉的东西，它会被跳过，生物照常启动。提示消息会说明代码用到了什么，3.0 里有新名字的也会给出。`kt validate` 把这种情况报为错误。
+
+消息进了对话之后就不再改变。直接给它的 `content` 或其他字段赋值会报错，错误信息里写着正确的写法。`change` 返回新的消息：
+
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
+```python
+# before
+message.content = "shorter"
+controller.push_event_sync(event)
+# after
+conversation.change(message, content="shorter")
+agent.post_event(event)  # 插件里用 context.inject_event(event)
+```
+
+hook 拿到的消息和 2.2 一样，是自己的一份字典，不用改。
 
 有两处不报错，但行为变了：
 

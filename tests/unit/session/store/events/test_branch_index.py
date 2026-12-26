@@ -137,15 +137,11 @@ def test_a_row_added_during_a_cold_scan_is_seen(store, watch, write_fails):
     [("before_write", False), ("after_write", True)],
     ids=["not-written", "written"],
 )
-@pytest.mark.parametrize("known", ["maxima", "last-turn"])
-def test_after_a_failed_write_the_rows_are_asked(store, watch, hook, written, known):
+def test_after_a_failed_write_the_rows_are_asked(store, watch, hook, written):
     """Whether the row reached the table is known only by reading it."""
     _add(store, 1, 1)
     _add(store, 1, 10, agent="b")
-    if known == "last-turn":
-        store._branch_maxima.restore_upper_turn("a", 1)
-    else:
-        assert store.max_branch_id("a", 1) == 1
+    assert store.max_branch_id("a", 1) == 1
     assert store.max_branch_id("a", 2) == 0
     assert store.max_branch_id("b", 1) == 10
     table = watch(store)

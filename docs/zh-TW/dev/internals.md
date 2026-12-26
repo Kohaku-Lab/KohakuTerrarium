@@ -40,18 +40,17 @@ Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前�
 
 一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進 agent 的 `EventInbox` (`core/incoming/inbox.py`)。每個 agent 有一個消費者 (`core/agent/turn/event_loop.py`)，以最前面的事件開啟輪次；`core/agent/turn/mid_turn.py` 在每個輪次邊界把等待中的事件併入執行中的輪次。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的輪次，只會擋住同一個發送者後來的事件。有一個待處理的工作區搬移時，在提出搬移之後才到的事件會留給新的資料夾。
+每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進 agent 的 `EventInbox` (`core/incoming/inbox.py`)。一個 agent 的迴圈 (`core/loop/host.py`) 以最前面的事件開啟輪次；一個輪次取哪些事件由 `core/agent/turn/choosing.py` 決定，`core/agent/turn/mid_turn.py` 在兩次請求之間寫下加入輪次的訊息。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的輪次，只會擋住同一個發送者後來的事件。有一個待處理的工作區搬移時，在提出搬移之後才到的事件會留給新的資料夾。
 
 事件在 client 的顯示內容放在 `event.notice` (`EventNotice`)，輪次取走事件時才發出。在那之前它屬於 `agent.waiting_events`，每次變動都以 `event_queue` activity 發布。每則不是使用者送來的訊息，在對話記錄裡只有一列 `inbound_message`：模型讀到的完整文字，加上顯示內容；`session/history/inbound.py:as_shown` 把它轉成 client 要畫的那一列。等待清單不寫入記錄，所以重播的順序與當時看到的一致。
 
-每一輪的流程在 `core/agent/turn/handlers.py:_run_controller_loop`：
+輪次中下一步做什麼，由函式庫 `karyo` 的核心決定，它沒有時鐘也沒有 task。`Loop` (`core/loop/host.py`) 站在它外面，讓生物做每一步；sub-agent 也用同一個迴圈（見 `core/loop/README.md`）。每一輪：
 
-1. 收集事件、建出這一輪的 context。
-2. 組 messages、從 LLM 串流。
-3. 串流進來時就邊剖析工具 / sub-agent / command 區塊。
-4. 每個偵測到的就透過 `asyncio.create_task` 派發：工具是**在串流過程中**啟動的，不是等 LLM 講完才跑。
-5. 串流結束後，`asyncio.gather` 等所有 direct 模式的完成。
-6. 把合併後的回饋事件推回去、決定要不要再跑一輪。
+1. 選出事件、記錄並顯示，寫成訊息 (`core/agent/turn/steps/opening.py`)。
+2. 問模型 (`core/agent/turn/steps/rounds.py`)，串流進來時就邊剖析工具 / sub-agent / command 區塊。
+3. 每個呼叫立刻以 `asyncio` task 啟動：工具是**在串流過程中**啟動的，不是等 LLM 講完才跑。
+4. 回答完整、direct 呼叫都結束後，按呼叫的順序寫下結果，以及佇列裡等待的事件。
+5. 還有東西要讀就再問一次，否則結束這一輪 (`core/agent/turn/steps/closing.py`)。
 
 細節參考 [concepts/modules/controller.md](../concepts/modules/controller.md) 與 [串流 parser 實作筆記](../concepts/impl-notes/stream-parser.md)。
 
@@ -67,10 +66,10 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 - **Background**：呼叫時設 `run_in_background=true`。Task 繼續跑，完成時發出未來的 `tool_complete` 事件。指令（`moves_to_background`）會先在輪次裡停留 `Executor.start_seconds`，讓模型讀到它怎麼啟動的。
 - **Stateful**：跨好幾輪保持開啟的工具。它結束時不會自己開始新的一輪。
 
-不變條件 (在 `core/agent/turn/handlers.py` 與 `core/jobs/executor.py` 裡強制)：
+不變條件 (在 `core/agent/tools/dispatch.py` 與 `core/jobs/executor.py` 裡強制)：
 
 - 工具在它的區塊被 parse 出來的那一刻就啟動，不是排隊等 LLM 講完。
-- 同一輪的多個工具會平行跑 (`asyncio.gather`)。
+- 同一輪的多個工具會平行跑。
 - 標記 `is_concurrency_safe = False` 的工具，其直接呼叫按同一次回答裡的順序執行（`core/jobs/call_order.py`），安全的工具仍然平行。背景的呼叫會等寫在它前面的，但不會擋住任何呼叫。
 - Provider-native 工具會告知供應商，但絕不經由工具執行器執行。
 - LLM 串流從不會因為工具執行而被卡住。
@@ -131,16 +130,16 @@ LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字�
 
 ### 2.1 對話持久化
 
-一段對話是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。較舊格式的檔案會在旁邊轉換成一個新檔 (`session/migrations/`)，原來的檔案不變。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)。搜尋索引是 `.kt-search` 裡單獨的檔案 (`session/search/beside.py`)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
+一段對話是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。較舊格式的檔案會在旁邊轉換成一個新檔 (`session/migrations/`)，原來的檔案不變。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (模型看到的內容，每次改變一列)。搜尋索引是 `.kt-search` 裡單獨的檔案 (`session/search/beside.py`)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
 
 寫入發生的時機：
 
 - 每次工具呼叫、文字 chunk、觸發器觸發、token 用量發出 (事件 log)，
-- 每一輪結束時 (conversation 快照)，
+- 對話每次改變時 (一列，記下留下哪些、新增哪些)，
 - 記憶改變時，
 - 頻道 send。
 
-Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversation 快照、還原記憶/state、還原觸發器、把事件重播給輸出模組 (拿來當 scrollback)、把 sub-agent 的對話再接回來。不可恢復的狀態 (開著的檔案、LLM 連線、TUI、asyncio task) 從 config 重建。
+Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 最新的對話、還原記憶/state、還原觸發器、把事件重播給輸出模組 (拿來當 scrollback)、把 sub-agent 的對話再接回來。不可恢復的狀態 (開著的檔案、LLM 連線、TUI、asyncio task) 從 config 重建。
 
 `session/search/index.py` + `session/search/models/embedding.py` 在事件 log 上提供 FTS5 與向量搜尋。Embedding 供應商：`model2vec`、`sentence-transformer`、`api`。向量跟事件區塊並排存，以便做混合搜尋。
 
@@ -272,7 +271,7 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 
 下面這些規則跨越上面的流程都適用。違反任何一條都會弄壞某個東西。
 
-- **一隻 agent 一個 `_processing_lock`。** 同時只會跑一個 LLM 輪次。在 `core/agent/turn/event_loop.py` 強制。
+- **一隻 agent 一次一個輪次。** 同時只會跑一個 LLM 輪次。由迴圈 (`core/loop/host.py`) 強制。
 - **工具平行派發。** 同一輪偵測到的所有工具會一起開始跑。一個一個派發是 bug。
 - **不安全工具的順序。** 標記為不可並行的工具，其直接呼叫必須保持同一次回答裡的順序，否則編輯會與寫在它後面的測試互相競爭。
 - **略過 provider-native 工具。** Provider-native 工具絕不能進入 executor 執行。

@@ -43,7 +43,7 @@ from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.base import BaseTrigger
-from kohakuterrarium.session.resume import branch as _resume_branch_mod
+from tests.helpers.sessions.older_conversations import save_checkpoint
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.resume.resume import resume_agent
@@ -126,7 +126,7 @@ class _SlowBackgroundTool(BaseTool):
     A ``BACKGROUND`` tool is promoted on dispatch — the turn ends
     immediately and the completion arrives later as its own
     ``tool_complete`` TriggerEvent, exercising the executor's
-    background path and ``_on_bg_complete`` routing.
+    background path.
     """
 
     @property
@@ -586,15 +586,7 @@ class TestProgCreatureJourney:
             bg_convo = _convo_text(agent)
             # The real background output reached the conversation.
             assert "bg-task-finished" in bg_convo
-            # Regression guard for B-fat2-core-1 (FIXED): a ``BACKGROUND``
-            # tool's completion was processed TWICE — once via the
-            # executor's ``_on_complete`` callback and again via the
-            # ``backgroundify`` handle's ``_on_backgroundify_complete`` —
-            # so the controller ran an extra follow-up turn (call_count
-            # climbed to 3 instead of 2). The fix suppresses the handle
-            # callback whenever the executor already delivers the
-            # completion. Expected: exactly 2 calls (dispatch + one
-            # follow-up).
+            # The end of the job is given once: the dispatch and one follow-up.
             for _ in range(500):
                 if bg_llm.call_count >= 2:
                     break
@@ -639,7 +631,7 @@ class TestProgCreatureJourney:
             # The agent survived the interrupt — still alive, no leftover
             # processing task.
             assert agent.is_running is True
-            assert agent._processing_task is None
+            assert not agent.is_processing
             # A fresh turn runs normally after the interrupt.
             out_recover = await _drain_chat(creature, "recovered ok")
             assert "recovered after interrupt" in out_recover
@@ -697,8 +689,10 @@ class TestProgCreatureJourney:
             "second recorded question",
         ]
         recorded_snapshot = record_store.load_conversation("pilot")
-        record_store.save_conversation("pilot", recorded_snapshot)
-        record_store.save_branch_snapshot(
+        # As an earlier KT saved it, and on a branch that there is not.
+        record_store.lines.remove("pilot")
+        save_checkpoint(
+            record_store,
             "pilot",
             recorded_snapshot,
             branch={"turn_index": 2, "branch_id": 2, "parent_branch_path": [(1, 1)]},
@@ -706,22 +700,7 @@ class TestProgCreatureJourney:
         )
         record_store.close()
 
-        replayed_histories = []
-        replay = _resume_branch_mod.replay_with_settled_tools
-
-        def observe_replay(events, **kwargs):
-            replayed_histories.append(len(events))
-            return replay(events, **kwargs)
-
-        with monkeypatch.context() as tracing:
-            tracing.setattr(
-                _resume_branch_mod, "replay_with_settled_tools", observe_replay
-            )
-            # Without the image check, which reads the history once more.
-            resumed_agent, resumed_store = resume_agent(
-                session_path, missing_images="ignore"
-            )
-        assert replayed_histories == [len(resumed_store.get_events("pilot"))]
+        resumed_agent, resumed_store = resume_agent(session_path)
         await resumed_agent.start()
         try:
             # The resumed conversation, rebuilt from the event log,

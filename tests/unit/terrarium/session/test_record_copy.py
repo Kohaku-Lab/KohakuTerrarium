@@ -6,11 +6,10 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle import tables
-from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 from tests.helpers.sessions.event_copy import copy_events_into
+from tests.helpers.sessions.saved_lines import conversation_on, save_on
 from tests.helpers.sessions.session_formats import store_whole
 
 
@@ -55,64 +54,36 @@ class TestAgentState:
         said = {n: dst.load_conversation(n)[0]["content"] for n in pads}
         assert said == {"alice": "src", "bob": "dst", "carol": "src"}
 
-    def test_a_checkpoint_the_copy_replaced_is_saved_again(self, stores):
-        src, dst = stores
-        branch = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
-
-        def save(store, text):
-            store.save_branch_snapshot(
-                "a",
-                [{"role": "user", "content": text}],
-                branch=branch,
-                watermark=0,
-                compact_state={"compact_count": 0, "last_compact_time": 0.0},
-                sequence=store.content_sequence("a"),
-            )
-            return store.load_conversation("a")
-
-        own = save(dst, "own")
-        theirs = save(src, "theirs")
-        _copy(src, dst, ["a"])
-        assert dst.load_conversation("a") == theirs
-        assert save(dst, "own") == own
-        assert dst.load_branch_snapshot("a", {1: 1})["messages"] == own
-
-    @pytest.mark.parametrize("whole", ["src", "dst"])
-    def test_conversations_change_to_the_form_of_the_file(self, tmp_path, whole):
-        paths = {n: tmp_path / f"{n}.kohakutr" for n in ("src", "dst")}
-        for path in paths.values():
-            with closing(SessionStore(path)) as store:
-                store.meta["format_version"] = FORMAT_VERSION
-        store_whole(paths[whole])
-        with (
-            closing(SessionStore(paths["src"])) as src,
-            closing(SessionStore(paths["dst"])) as dst,
-        ):
-            said = {}
+    @pytest.mark.parametrize("older", [False, True])
+    def test_every_branch_of_a_conversation_comes_with_its_place(self, tmp_path, older):
+        path = tmp_path / "src.kohakutr"
+        said = {}
+        with closing(SessionStore(path)) as src:
             for branch in (1, 2):
-                src.append_event("a", "text", {"content": "x"})
-                said[branch] = [{"role": "user", "content": f"branch {branch}"}] * 40
-                src.save_branch_snapshot(
-                    "a",
-                    said[branch],
-                    branch={
-                        "turn_index": 1,
-                        "branch_id": branch,
-                        "parent_branch_path": [],
-                    },
-                    watermark=src.max_event_id("a"),
-                )
+                place = {"turn_index": 1, "branch_id": branch}
+                src.append_event("a", "user_message", {"content": f"{branch}"}, **place)
+                result = src.append_event("a", "tool_result", {"output": "x"}, **place)
+                told = {**place, "result_event_id": result[1]}
+                question = {"role": "user", "content": f"{branch}", "metadata": told}
+                said[branch] = [question]
+                save_on(src, "a", said[branch], [(1, branch)], compact=(branch, 0.0))
+        if older:
+            store_whole(path)
+        with (
+            closing(SessionStore(path)) as src,
+            closing(SessionStore(tmp_path / "dst.kohakutr")) as dst,
+        ):
             dst.append_event("other", "text", {"content": "takes the first ids"})
+            save_on(dst, "a", [{"role": "user", "content": "of before"}], [])
             _copy(src, dst, ["a"])
-            assert (dst.conversation.segments is None) == (whole == "dst")
-            assert (src.conversation.segments is None) == (whole == "src")
-            copied, original = load_records(dst, "a"), load_records(src, "a")
-            assert [r["messages"] for r in copied] == [said[1], said[2]]
-            assert [r["watermark"] for r in original] == [1, 2]
-            assert [r["watermark"] for r in copied] == [
-                event["event_id"] for event in dst.get_events("a")
-            ]
-            assert dst.load_conversation("a") == said[2]
+            results = [e for e in dst.get_events("a") if e["type"] == "tool_result"]
+            for branch, event in zip((1, 2), results):
+                found = conversation_on(dst, "a", {1: branch})
+                [question] = found["messages"]
+                assert question["content"] == f"{branch}"
+                assert question["metadata"]["result_event_id"] == event["event_id"]
+                assert found["compact_state"]["compact_count"] == branch
+            assert dst.load_conversation("a")[0]["content"] == "2"
 
     def test_plugin_state_of_a_departed_creature_fills_gaps(self, stores):
         src, dst = stores
@@ -140,7 +111,6 @@ class TestAgentState:
         src.append_event("alice", "user_message", {"content": "hi"})
         src.state["alice:open_text"] = {"pieces": 1, "tail": "already"}
         src.state["alice:open_text:0"] = "an event"
-        src.state["resume:clean_checkpoint"] = {"alice": 1}
         # The former index itself lies in tables that are not copied.
         src.state["vec_dimensions"] = 64
         src.state["alice:indexed_events"] = 1
@@ -149,7 +119,6 @@ class TestAgentState:
         _copy(src, dst, ["alice"])
         assert dst.state.get("alice:open_text") is None
         assert dst.state.get("alice:open_text:0") is None
-        assert dst.state.get("resume:clean_checkpoint") is None
         assert dst.state.get("vec_dimensions") is None
         assert dst.state.get("alice:indexed_events") is None
         assert dst.state["embedding_config"] == {"provider": "model2vec"}
@@ -298,7 +267,11 @@ class TestSubagentRuns:
         for store, job in ((dst, "job-dst"), (src, "job-src")):
             run = store.next_subagent_run("alice", "explore")
             store.save_subagent(
-                "alice", "explore", run, {"job_id": job}, [{"role": "user"}]
+                "alice",
+                "explore",
+                run,
+                {"job_id": job},
+                [{"role": "user", "content": job}],
             )
         _copy(src, dst, ["alice"])
         _copy(src, dst, ["alice"])

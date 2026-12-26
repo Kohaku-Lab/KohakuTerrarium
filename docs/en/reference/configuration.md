@@ -96,7 +96,6 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `disable_provider_tools` | list[str] | `[]` | no | Leave out tools a creature gets by itself: the provider-native ones of the active backend and the MCP meta-tools. |
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `subagent_models`, `child_models` | dict[str,str] | `{}` | no | Models for sub-agents and for creatures it spawns. See [Per-creature model overrides](#per-creature-model-overrides). |
-| `sanitize_orphan_tool_calls` | bool | `true` | no | Drop orphan tool-call/tool-result fragments before sending history to the provider. |
 | `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
 
 ### Controller block
@@ -120,7 +119,7 @@ All fields may also be set at the top level for backward compatibility.
 | `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
-| `tool_doc_mode`, `background_jobs`, `mcp_tool_listing`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format`, `sanitize_orphan_tool_calls`, `pwd_guard` | | | Mirror top-level fields. |
+| `tool_doc_mode`, `background_jobs`, `mcp_tool_listing`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format`, `pwd_guard` | | | Mirror top-level fields. |
 
 Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-6.2-sol@reasoning=high` is stable.
 

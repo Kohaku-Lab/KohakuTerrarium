@@ -9,7 +9,7 @@ from kohakuterrarium.session.store.events.digest_store import (
 from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     CHECKPOINT_STATE,
-    forget_checkpoints,
+    forget_whole,
 )
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
@@ -37,7 +37,7 @@ def retarget_trigger(trigger: Any, later: str, head: str) -> Any:
     }
 
 
-def carry_state(state: Any, conversation: Any, joined: JoinedNames) -> None:
+def carry_state(state: Any, conversation: Any, lines: Any, joined: JoinedNames) -> None:
     """Copy each history's newest state to its head and drop what no longer fits.
 
     Rows saved under the later names stay where they are.
@@ -73,4 +73,5 @@ def carry_state(state: Any, conversation: Any, joined: JoinedNames) -> None:
             for key in map(key_text, scan_keys(state, f"{head}:")):
                 if key.startswith(digest_key(head)):
                     state.delete(key)
-            forget_checkpoints(state, conversation, head)
+            forget_whole(state, conversation, head)
+            lines.remove(head)

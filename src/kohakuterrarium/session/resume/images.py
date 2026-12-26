@@ -6,6 +6,7 @@ import warnings
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 from typing import Literal
 
 from kohakuterrarium.errors import SessionNotResumableError
@@ -15,9 +16,9 @@ from kohakuterrarium.session.conversation.media import (
     replace_missing_images,
     unavailable_images,
 )
-from kohakuterrarium.session.output.checkpoint import verified_text_checkpoint
 from kohakuterrarium.session.resume.count import RestoreCount
 from kohakuterrarium.session.resume.open import open_store_with_migration
+from kohakuterrarium.session.conversation.line import keep_line
 from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
@@ -89,11 +90,15 @@ class MissingResumeImagesWarning(UserWarning):
 @dataclass
 class _HistoryRepair:
     namespace: str
-    branch: dict
-    compact_state: dict | None
+    saved: dict
     messages: list[dict]
     issues: list[MissingHistoryImage]
     watermark: int
+
+    def named(self) -> list[Any]:
+        """What a confirmation of this repair is about."""
+        issues = [asdict(issue) for issue in self.issues]
+        return [self.namespace, self.messages, issues, self.watermark]
 
 
 def _namespaces(store: SessionStore) -> list[str]:
@@ -116,14 +121,12 @@ def _inspect_store(
         progress, {name: store.event_sequence(name) for name in names}
     )
     for namespace in names:
-        if verified_text_checkpoint(store, namespace) is not None:
-            continue
         saved = read[namespace] = SavedConversation(store, namespace, count)
         messages = saved.final_messages()
         if not unavailable_images(messages, session_path=store.path):
             continue
         # What may be replaced depends on turns a window leaves out.
-        events, selected, prepared = saved.log, saved.selected, saved.prepared
+        events, selected = saved.log, saved.selected
         tip = max(selected, default=0)
         found = inspect_history_images(
             messages,
@@ -138,19 +141,7 @@ def _inspect_store(
             plans.append(
                 _HistoryRepair(
                     namespace,
-                    {
-                        "turn_index": tip,
-                        "branch_id": selected[tip],
-                        "parent_branch_path": sorted(
-                            (t, b) for t, b in selected.items() if 0 < t < tip
-                        ),
-                        "context_cutoff_event_id": (
-                            prepared.get("context_cutoff_event_id", 0)
-                            if prepared
-                            else 0
-                        ),
-                    },
-                    prepared.get("compact_state") if prepared else None,
+                    saved.line,
                     messages,
                     found,
                     max(
@@ -166,7 +157,7 @@ def _inspect_store(
     token = None
     if plans:
         payload = json.dumps(
-            [store.meta.get("conversation_id"), [asdict(plan) for plan in plans]],
+            [store.meta.get("conversation_id"), [plan.named() for plan in plans]],
             sort_keys=True,
         )
         token = hashlib.sha256(payload.encode()).hexdigest()[:24]
@@ -188,8 +179,6 @@ def history_image_urls(path: str | Path) -> list[str]:
     urls: dict[str, None] = {}
     try:
         for namespace in _namespaces(store):
-            if verified_text_checkpoint(store, namespace) is not None:
-                continue
             for message in SavedConversation(store, namespace).final_messages():
                 urls.update(dict.fromkeys(_image_urls(message.get("content"))))
     finally:
@@ -253,13 +242,12 @@ def _apply_store_policy(
     ):
         raise MissingResumeImagesError(report)
     for plan in plans:
-        store.save_branch_snapshot(
+        keep_line(
+            store.lines,
             plan.namespace,
+            plan.saved,
             replace_missing_images(plan.messages, plan.issues),
-            branch=plan.branch,
-            watermark=plan.watermark,
-            compact_state=plan.compact_state,
-            preserve_other_paths=True,
+            after=plan.watermark,
         )
     store.flush()
     # The repair replaced what was read.

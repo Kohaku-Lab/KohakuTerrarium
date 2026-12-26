@@ -233,8 +233,8 @@ def running_jobs(agent: Any) -> list["JobStatus"]:
 
 def in_background(agent: Any, job_id: str) -> bool:
     """Whether a running job of ``agent`` goes on without its turn waiting for it."""
-    direct = getattr(agent, "_direct_job_meta", {}).get(job_id)
-    return direct is None or bool(direct.get("background"))
+    call = getattr(agent, "model_calls", {}).get(job_id)
+    return call is None or call.background
 
 
 def still_running(jobs: "list[JobStatus]") -> str:

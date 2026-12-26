@@ -2,6 +2,7 @@
 
 from contextlib import closing
 
+from tests.helpers.sessions.older_conversations import save_checkpoint
 from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.store import SessionStore
@@ -16,7 +17,7 @@ def _save(store, *texts):
         for role, content in (("user", text), ("assistant", f"re {text}"))
     ]
     [end] = store.event_ends().values()
-    store.save_branch_snapshot("own", messages, branch=None, watermark=end)
+    save_checkpoint(store, "own", messages, branch=None, watermark=end)
 
 
 def test_a_conversation_saved_while_it_is_read_is_not_told_as_the_older_one(tmp_path):

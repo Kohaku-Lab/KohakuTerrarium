@@ -10,14 +10,7 @@ from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
 )
-from kohakuterrarium.session.conversation.snapshot import replayed_compact_state
-
-
-def copy_conversation(conversation: Conversation) -> Conversation:
-    """Copy messages and metadata while retaining the runtime configuration."""
-    result = deepcopy(conversation)
-    result.config = conversation.config
-    return result
+from kohakuterrarium.session.conversation.replayed import replayed_compact_state
 
 
 @dataclass(frozen=True)
@@ -40,9 +33,7 @@ class PreparedHistorySource:
 
     @classmethod
     def capture(cls, agent: Any) -> "PreparedHistorySource":
-        return cls(
-            copy_conversation(agent.controller.conversation), *cls._coordinates(agent)
-        )
+        return cls(agent.controller.conversation.copy(), *cls._coordinates(agent))
 
     def is_current(self, agent: Any) -> bool:
         """Whether the agent still holds the history this source was captured from."""
@@ -76,13 +67,8 @@ class PreparedHistorySource:
             ),
         )
 
-    def adopt(self, agent: Any, *, copy: bool = True) -> Conversation:
-        """Install the prepared history and its coordinates on ``agent``.
-
-        ``copy=False`` hands over this source's own messages: the source is used up.
-        """
-        candidate = copy_conversation(self.conversation) if copy else self.conversation
-        agent.controller.conversation.adopt_contents(candidate)
+    def adopt(self, agent: Any) -> Conversation:
+        """Install the prepared history and its coordinates on ``agent``."""
         agent._turn_index = self.turn_index
         agent._branch_id = self.branch_id
         agent._parent_branch_path = list(self.parent_path)
@@ -91,6 +77,7 @@ class PreparedHistorySource:
         if manager is not None and self.compact_state is not None:
             manager._compact_count = self.compact_state["compact_count"]
             manager._last_compact_time = self.compact_state["last_compact_time"]
+        agent.controller.conversation.adopt_contents(self.conversation)
         return agent.controller.conversation
 
 
@@ -98,8 +85,9 @@ def prepare_branch_source(
     agent: Any, source: PreparedHistorySource, prepared: dict
 ) -> PreparedHistorySource:
     """Build a selected branch with existing retention and tool-elision rules."""
-    candidate = build_branch_conversation(source.conversation, prepared["messages"])
-    candidate = copy_conversation(candidate)
+    candidate = build_branch_conversation(
+        source.conversation, prepared["messages"], prepared
+    )
     config = getattr(agent.controller, "config", None)
     compact = getattr(agent, "compact_manager", None)
     if config is not None and getattr(config, "elide_tool_results", False):

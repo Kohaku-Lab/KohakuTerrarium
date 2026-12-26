@@ -16,7 +16,7 @@ def answered_in_own_chat(agent: Any) -> list[str]:
     if channels is None:
         return []
     last: dict[str, str] = {}
-    for envelope in agent._active_event_run or []:
+    for envelope in agent.running_turn.run if agent.running_turn else ():
         context = envelope.event.context or {}
         if envelope.event.type != EventType.CHANNEL_MESSAGE or envelope.withdrawn:
             continue

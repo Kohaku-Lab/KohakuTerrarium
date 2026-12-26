@@ -1,13 +1,13 @@
-"""LLM conversation orchestration for queued, multimodal agent events."""
+"""One request to a model, from the conversation to the message of its answer."""
 
 import asyncio
-from collections import deque
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 
 if TYPE_CHECKING:
+    from kohakuterrarium.core.loop.host import Loop
     from kohakuterrarium.llm.base import ToolSchema
 
 from kohakuterrarium.commands.base import Command, CommandResult
@@ -33,7 +33,7 @@ from kohakuterrarium.core.controller.plugins import (
 from kohakuterrarium.core.controller.messages import (
     begin_assistant,
     end_assistant,
-    record_incomplete_assistant,
+    incomplete_assistant,
     _merge_text_and_parts,
 )
 from kohakuterrarium.core.conversation.conversation import (
@@ -44,7 +44,6 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.controller.beside import message_marks
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
-    message_origin_metadata,
     message_slips,
     split_results,
     tool_feedback_metadata,
@@ -60,7 +59,11 @@ from kohakuterrarium.core.jobs.job import (
     still_running,
 )
 from kohakuterrarium.core.conversation.pinned import PinnedContext
-from kohakuterrarium.core.conversation.sanitize import _is_empty_content
+from kohakuterrarium.core.conversation.mend import (
+    call_names,
+    is_empty_content,
+    without_calls,
+)
 from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
@@ -74,6 +77,8 @@ from kohakuterrarium.llm.message import (
     ImagePart,
     Message,
     TextPart,
+    create_message,
+    normalize_content_parts,
 )
 from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.llm.stream.tool_progress import (
@@ -134,7 +139,6 @@ class ControllerConfig:
     tool_format: str | None = None
     # Compaction can separate native calls from results; providers must not see
     # either half of such an orphaned exchange.
-    sanitize_orphan_tool_calls: bool = True
     tool_doc_mode: str = DEFAULT_DOC_MODE
     background_jobs: bool = True
 
@@ -169,7 +173,7 @@ class ControllerContext:
 
 
 class Controller:
-    """Run queued events through an LLM and dispatch parsed actions."""
+    """Has a model answer the conversation, and writes the messages it reads."""
 
     def __init__(
         self,
@@ -189,9 +193,10 @@ class Controller:
         conv_config = ConversationConfig(
             max_messages=self.config.max_messages,
             keep_system=True,
-            sanitize_orphan_tool_calls=self.config.sanitize_orphan_tool_calls,
         )
-        self.conversation = Conversation(conv_config)
+        # The loop of the agent, whose turns change the conversation.
+        self.loop: "Loop | None" = None
+        self._conversation = Conversation(conv_config)
         self.pinned = PinnedContext()
 
         # Token usage tracking
@@ -206,16 +211,10 @@ class Controller:
 
         self.given = GivenFiles(self)
 
-        # What the next model call reads.
-        self._events: deque[TriggerEvent] = deque()
-
         # Parser state is rebuilt lazily because tools and sub-agents may be
         # registered after controller construction.
         self._parser_config: ParserConfig | None = None
         self._parser: StreamParser | None = None
-
-        # Interrupt flag: checked during LLM streaming
-        self._interrupted = False
 
         # The agent injects optional collaborators after all modules are built.
         self.plugins: Any = None
@@ -259,22 +258,22 @@ class Controller:
         # The tools in it that run at the provider.
         self.sent_native: list[Any] = []
         self._measured_prompt: Any = None
-        # Capture the Message returned by append, not a later conversation tail.
-        self._completed_assistant_message = None
+        # The answer to the last request, or what stays of one that broke off.
+        self.answer: Message | None = None
+        # Not set while the session knows an answer that the conversation has not.
+        self.answer_stands = asyncio.Event()
+        self.answer_stands.set()
+        # Hears each piece of the text of an answer as it comes.
+        self.on_said: Callable[[str], None] = lambda piece: None
 
         # Injections remain pending until the next round so every pre-LLM hook
         # receives the same augmented message list.
         self._pending_injections: list[dict] = []
-        # The error that ended the last model request, if one did, and whether
-        # the conversation holds the text that came before it.
+        # The error that ended the last model request, if one did.
         self.model_fault: Exception | None = None
-        self.answer_broke_off = False
-        # The text of the answer that is being written.
-        self._open_answer = ""
         # The length of the conversation when a request without any answer is sent
         # again as it was: its round has begun already.
         self.round_begun_at: int | None = None
-        self._message_origin: dict[str, Any] | None = None
 
         # Job store (shared with executor if provided)
         if executor:
@@ -406,24 +405,6 @@ class Controller:
         full_prompt = "\n\n".join(prompt_parts)
         self.conversation.append("system", full_prompt)
 
-    async def push_event(self, event: TriggerEvent) -> None:
-        """Give the next model call ``event`` to read."""
-        self.push_event_sync(event)
-
-    def push_event_sync(self, event: TriggerEvent) -> None:
-        """Push event synchronously (for callbacks)."""
-        self._events.append(event)
-        logger.debug("Event pushed", event_type=event.type)
-
-    def _collect_events(self) -> list[TriggerEvent]:
-        """Take the oldest event, with the ones behind it that share its message."""
-        if not self._events:
-            return []
-        events = [self._events.popleft()]
-        while self._events and events[-1].stackable and self._events[0].stackable:
-            events.append(self._events.popleft())
-        return events
-
     def _build_turn_context(
         self, events: list[TriggerEvent]
     ) -> tuple[str | list[ContentPart], str]:
@@ -446,7 +427,7 @@ class Controller:
         jobs = self.job_store.under_way()
         running = {job.job_id for job in jobs}
         messages = self.conversation.get_messages()
-        kept = any(message is self._jobs_told_after for message in reversed(messages))
+        kept = any(one.is_same(self._jobs_told_after) for one in reversed(messages))
         if (
             running <= self._jobs_told
             and kept
@@ -470,16 +451,26 @@ class Controller:
         kwargs["asks"] = self.asks and partial(self.asks, self.llm)
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
+    def stopped_answer(self, text: str, call_ids: list[str]) -> Message | None:
+        """What stays of an answer that was cut short after ``text`` and the calls of
+        ``call_ids``; None when that is nothing."""
+        if self.model_fault is not None:
+            return self.answer
+        if (answer := self.answer) is not None:
+            left = [name for name in call_names(answer) if name not in call_ids]
+            return without_calls(answer, left) if left else answer
+        return create_message("assistant", text) if text.strip() else None
+
+    async def _tell_answer(self) -> None:
+        if self.output_router is not None:
+            self.answer_stands.clear()
+        await end_assistant(self)
+
     async def _note_fault(self, content: str, exc: Exception) -> None:
         """Keep what an answer said before the request failed with ``exc``."""
-        self.model_fault, self._open_answer = exc, ""
-        self.answer_broke_off = await record_incomplete_assistant(self, content, exc)
-
-    def keep_stopped_answer(self) -> None:
-        """Keep what an answer said before the turn was stopped."""
-        said, self._open_answer = self._open_answer, ""
-        if said.strip():
-            self.conversation.append("assistant", said)
+        self.model_fault = exc
+        self.answer = incomplete_assistant(content, exc)
+        await self._tell_answer()
 
     async def _run_native_completion(
         self, messages: list[dict], tool_schemas: "list[ToolSchema]"
@@ -487,16 +478,15 @@ class Controller:
         """
         Run LLM in native tool-calling mode.
 
-        Streams text chunks as TextEvents, extracts native tool calls,
-        appends the assistant message (with tool_calls metadata) to
-        conversation, and yields ToolCallEvent/SubAgentCallEvent for
-        each native call.
+        Streams text chunks as TextEvents, makes the message of the answer
+        with its native tool calls, and yields ToolCallEvent/SubAgentCallEvent
+        for each of them.
         """
         assistant_content = ""
 
         self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
-        with time_llm_call(self.llm) as _t:
+        with time_llm_call(self.llm):
             try:
                 async with aclosing(
                     self._chat_with_recovery(
@@ -507,12 +497,9 @@ class Controller:
                     )
                 ) as stream:
                     async for chunk in stream:
-                        if self._interrupted:
-                            _t.status = "interrupted"
-                            break
                         assistant_content += chunk
-                        self._open_answer = assistant_content
                         if chunk:
+                            self.on_said(chunk)
                             yield TextEvent(text=chunk)
             except Exception as exc:
                 await self._note_fault(assistant_content, exc)
@@ -541,10 +528,9 @@ class Controller:
         # next request, including completions that contain no tool call.
         extra_fields = getattr(self.llm, "last_assistant_extra_fields", {}) or {}
         final_content = _merge_text_and_parts(assistant_content, structured_parts)
-        append_kwargs: dict = {"extra_fields": extra_fields}
         pending_native_events: list[ParseEvent] = []
 
-        calls, append_kwargs["extra_fields"] = read_native_calls(
+        calls, extra_fields = read_native_calls(
             native_calls, self.conversation, self.registry, extra_fields
         )
         known_subagents = set(self.registry.list_subagents())
@@ -562,18 +548,12 @@ class Controller:
                 fault=call.fault,
             )
             pending_native_events.append(self._settled(event))
-        if calls:
-            append_kwargs["tool_calls"] = [call.announced() for call in calls]
-
-        # Record the provider's complete call announcement before dispatching any
-        # execution event. Background handlers may append a tool placeholder as
-        # soon as the event is yielded, and provider protocols require that result
-        # to follow the assistant message which introduced its tool_call_id.
-        self._open_answer = ""
-        self._completed_assistant_message = self.conversation.append(
-            "assistant", final_content, **append_kwargs
+        self.answer = create_message(
+            "assistant",
+            normalize_content_parts(final_content),
+            extra_fields=extra_fields,
+            tool_calls=[call.announced() for call in calls] or None,
         )
-
         for event in pending_native_events:
             yield event
 
@@ -623,7 +603,7 @@ class Controller:
 
         self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
-        with time_llm_call(self.llm) as _t:
+        with time_llm_call(self.llm):
             try:
                 async with aclosing(
                     self._chat_with_recovery(
@@ -634,11 +614,8 @@ class Controller:
                     )
                 ) as stream:
                     async for chunk in stream:
-                        if self._interrupted:
-                            _t.status = "interrupted"
-                            break
                         assistant_content += chunk
-                        self._open_answer = assistant_content
+                        self.on_said(chunk)
 
                         for event in self._parser.feed(chunk):
                             if isinstance(event, CommandEvent):
@@ -646,6 +623,7 @@ class Controller:
                                     event
                                 )
                                 assistant_content += text
+                                self.on_said(text)
                                 yield result_event
                             elif isinstance(event, ToolCallEvent):
                                 calls += 1
@@ -667,6 +645,7 @@ class Controller:
                 if isinstance(event, CommandEvent):
                     text, result_event = await self._execute_command_inline(event)
                     assistant_content += text
+                    self.on_said(text)
                     yield result_event
                 elif isinstance(event, ToolCallEvent | SubAgentCallEvent):
                     yield self._settled(event)
@@ -738,7 +717,7 @@ class Controller:
         """The conversation as the present model gets it: with its pins, texts that fit
         its context, and each given file, picture and recording as that or as what stands
         for it. The results of its answer get the room that this leaves."""
-        await self.given.fit(self.conversation.get_messages())
+        await self.given.fit(self.conversation)
         if self.executor is not None:
             self.executor.answer_room = answer_room(self)
         messages = self.pinned.apply(
@@ -756,21 +735,16 @@ class Controller:
 
     async def run_once(self) -> AsyncIterator[ParseEvent]:
         """
-        Run one controller turn.
-
-        Collects pending events, runs LLM, and yields parse events.
+        Have the model answer the conversation as it stands.
 
         Yields:
-            ParseEvents as they are detected in the LLM output
+            ParseEvents as they are detected in the LLM output. ``answer`` has the
+            message then, which is not in the conversation yet.
         """
-        self.model_fault, self.answer_broke_off = None, False
-        self._open_answer, self.rewritten_answer = "", None
-        if not await self._take_events():
-            return
-
+        self.model_fault = self.answer = self.rewritten_answer = None
         if self.before_llm_request is not None:
             await self.before_llm_request()
-        await self.given.settle(self.conversation.get_messages())
+        await self.given.settle(self.conversation)
         if self.fit_context is not None:
             await self.fit_context()
         if self.before_send is not None:
@@ -802,7 +776,6 @@ class Controller:
             finally:
                 self._log_token_usage()
             structured = self._collect_structured_assistant_parts()
-            self._open_answer = self._last_assistant_content
             for part in structured:
                 if isinstance(part, ImagePart):
                     yield AssistantImageEvent(
@@ -812,51 +785,53 @@ class Controller:
                         source_name=part.source_name,
                         revised_prompt=getattr(part, "revised_prompt", None),
                     )
-            self._open_answer = ""
-            self._completed_assistant_message = self.conversation.append(
+            said = _merge_text_and_parts(self._last_assistant_content, structured)
+            self.answer = create_message(
                 "assistant",
-                _merge_text_and_parts(self._last_assistant_content, structured),
+                normalize_content_parts(said),
                 extra_fields=(
                     getattr(self.llm, "last_assistant_extra_fields", {}) or {}
                 ),
             )
 
-        record_prompt_usage(self, self._completed_assistant_message, self._last_usage)
+        record_prompt_usage(self, self.answer, self._last_usage)
 
-        # Post hooks run after conversation append because rewrites must update
-        # the canonical assistant message rather than only the streamed copy.
         if self.plugins:
             await run_post_llm_call_chain(self, messages)
-        await end_assistant(self)
+        await self._tell_answer()
 
-    async def take_left_events(self, but_for: frozenset[int] = frozenset()) -> None:
-        """Put all events that no request took into the conversation.
+    @property
+    def conversation(self) -> Conversation:
+        """What the model reads; a running turn goes on with one that is set here."""
+        return self._conversation
 
-        Events whose ``id()`` is in ``but_for`` are dropped.
+    @conversation.setter
+    def conversation(self, conversation: Conversation) -> None:
+        watcher = self._conversation.watcher
+        self._conversation.watch(None)
+        self._conversation = conversation
+        conversation.watch(watcher)
+        if self.loop is not None:
+            self.loop.join(conversation)
+
+    def messages_of(
+        self, events: list[TriggerEvent], origin: dict[str, Any] | None = None
+    ) -> list[Message]:
+        """The messages by which the model reads ``events``: one for all that are said
+        together, and one ahead of it for the results of jobs that came with them.
+
+        None for events that say nothing: the model goes on from what is there, as for
+        an answer that is made anew. ``origin`` is the turn and branch it is written on.
         """
-        self._events = deque(one for one in self._events if id(one) not in but_for)
-        while self.has_pending_events():
-            await self._take_events()
-
-    async def _take_events(self) -> bool:
-        """Collect the pending events into the conversation; false for none."""
-        events = self._collect_events()
-        if not events:
-            return False
-
-        logger.debug("Processing events", count=len(events))
-
-        origin = message_origin_metadata(self)
         results, others = split_results(events)
         # Results that came with something else are a message of their own.
         said = format_events_for_context(others) if results and others else ""
-        apart = not _is_empty_content(said)
+        apart = not is_empty_content(said)
         user_content, combined_text = self._build_turn_context(
             results if apart else events
         )
-        # Tool continuations and unedited regeneration reuse existing context;
-        # appending an empty user message would corrupt provider turn ordering.
-        skip_empty = (
+        # An empty user message would corrupt provider turn ordering.
+        says_nothing = (
             isinstance(user_content, str)
             and not combined_text.strip()
             and (self._is_native_mode or all(e.type == "tool_complete" for e in events))
@@ -866,29 +841,30 @@ class Controller:
             and not e.context.get("edited")
             for e in events
         )
-        if skip_empty:
-            return True
+        if says_nothing:
+            return []
+        written = []
         if apart:
-            told = self.conversation.append(
+            told = create_message(
                 "user",
-                user_content,
+                normalize_content_parts(user_content),
                 metadata={"origin_known": False, **tool_feedback_metadata(results)},
             )
             self._record_results(told, results, ahead=True)
+            written.append(told)
             events, user_content = others, said
-        msg = self.conversation.append(
-            "user",
-            user_content,
-            metadata=slips_metadata(message_slips(events, user_content)),
-        )
+        metadata = slips_metadata(message_slips(events, user_content))
         # Pure tool-feedback rounds are tagged so their results can
         # be elided once the round is no longer the latest.
         if all(e.type == EventType.TOOL_COMPLETE for e in events):
-            msg.metadata.update(tool_feedback_metadata(events))
-        msg.metadata.update(origin)
+            metadata |= tool_feedback_metadata(events)
+        metadata |= origin or {}
+        message = create_message(
+            "user", normalize_content_parts(user_content), metadata=metadata
+        )
         if results and not apart:
-            self._record_results(msg, results)
-        return True
+            self._record_results(message, results)
+        return [*written, message]
 
     def _record_results(
         self, message: Message, results: list[TriggerEvent], *, ahead: bool = False
@@ -932,10 +908,6 @@ class Controller:
     def get_job_status(self, job_id: str) -> JobStatus | None:
         """Get job status."""
         return self.job_store.get_status(job_id)
-
-    def has_pending_events(self) -> bool:
-        """Check if there are pending events."""
-        return bool(self._events)
 
     def flush(self) -> None:
         """

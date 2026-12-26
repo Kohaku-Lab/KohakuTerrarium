@@ -16,7 +16,7 @@ from starlette.types import Scope
 
 from kohakuterrarium.api.auth.gates.mcp_secret import MCPSecretPath
 from kohakuterrarium.api.mcp.delegation import call_delegation, delegation_tools
-from kohakuterrarium.core.jobs.backgroundify import PromotionResult
+from kohakuterrarium.core.jobs.waited import PromotionResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig

@@ -5,7 +5,6 @@ from typing import Any
 
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import split_version_id
-from kohakuterrarium.session.output.checkpoint import verified_text_checkpoint
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
 
 # Display-only legacy kinds were never part of the session history.
@@ -20,9 +19,6 @@ def close_left_open(store: Any, agent_name: str, waited_for: Collection[str]) ->
 
     ``waited_for`` are those that somebody still waits for (requires blocking).
     """
-    if verified_text_checkpoint(store, agent_name) is not None:
-        # The session ended with a finished turn of text alone.
-        return
     for question_id in store.open_questions(agent_name):
         if question_id in waited_for:
             continue
@@ -38,7 +34,7 @@ def close_left_open(store: Any, agent_name: str, waited_for: Collection[str]) ->
 def nothing_open(store: Any, agent_name: str) -> bool:
     """Whether the session is known to hold no open question, without its events."""
     return (
-        verified_text_checkpoint(store, agent_name) is not None
+        not store.open_questions(agent_name)
         and not store.open_questions_noted().get(agent_name)
         and not store.forked_at()
     )

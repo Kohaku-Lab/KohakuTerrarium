@@ -12,27 +12,12 @@ from kohakuterrarium.core.controller.plugins import (
     register_plugin_and_package_commands,
     run_post_llm_call_chain,
 )
+from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.parsing.patterns import ParserConfig
 
 # ── stubs ────────────────────────────────────────────────────────
-
-
-class _StubMessage:
-    def __init__(self, text: str):
-        self.content = text
-
-    def get_text_content(self) -> str:
-        return self.content
-
-
-class _StubConversation:
-    def __init__(self, last_text: str | None = ""):
-        self._last = _StubMessage(last_text) if last_text is not None else None
-
-    def get_last_assistant_message(self):
-        return self._last
 
 
 class _StubRouter:
@@ -52,7 +37,7 @@ class _StubController:
         model="m",
     ):
         self.plugins = plugins
-        self.conversation = _StubConversation(last_text)
+        self.answer = create_message("assistant", last_text)
         self._last_usage = usage or {}
         self.llm = types.SimpleNamespace(model=model)
         self.output_router = _StubRouter()
@@ -120,7 +105,7 @@ class TestRunPostLLMCallChain:
         c = _StubController(plugins=mgr, last_text="hello")
         await run_post_llm_call_chain(c, [])
         # Last message rewritten.
-        assert c.conversation._last.content == "HELLO"
+        assert c.answer.content == "HELLO"
         # Marker emitted.
         assert c.output_router.calls
         kind, msg, meta = c.output_router.calls[0]
@@ -136,7 +121,7 @@ class TestRunPostLLMCallChain:
         c = _StubController(plugins=mgr, last_text="hello")
         await run_post_llm_call_chain(c, [])
         # Boom's failure swallowed; second plugin still rewrites.
-        assert c.conversation._last.content == "rewritten"
+        assert c.answer.content == "rewritten"
         assert c.output_router.calls[0][2]["edited_by"] == ["ok"]
 
     async def test_plugin_returns_non_string_ignored(self):
@@ -149,7 +134,7 @@ class TestRunPostLLMCallChain:
         mgr = _StubPluginManager(plugins=[_BadPlugin()])
         c = _StubController(plugins=mgr, last_text="hello")
         await run_post_llm_call_chain(c, [])
-        assert c.conversation._last.content == "hello"
+        assert c.answer.content == "hello"
 
 
 # ── register_controller_command ──────────────────────────────────

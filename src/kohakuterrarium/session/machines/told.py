@@ -11,7 +11,7 @@ from hashlib import blake2b
 from typing import Any
 
 from kohakuterrarium.core.config.settings import SETTINGS, saved_settings
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     branch_view_state_key,
     normalize_branch_view,
     saved_branch_views,

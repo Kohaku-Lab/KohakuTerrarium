@@ -85,16 +85,6 @@ class CommandResult:
     answer_id: str = ""
 
 
-class _Running:
-    """``agent._processing_task`` as ktui reads it: done unless a turn is running."""
-
-    def __init__(self, agent: "RemoteAgent"):
-        self.agent = agent
-
-    def done(self) -> bool:
-        return not self.agent.processing
-
-
 class RemoteRouter:
     """The agent's output router: ktui's output sits in ``default_output``; replies to
     questions and approvals go back over the chat socket."""
@@ -231,7 +221,6 @@ class RemoteAgent:
         self.system_prompt = ""
         # its memory as last read, the newest note first
         self.remote_memory: dict[str, Any] = {"notes": [], "kept": None, "team": False}
-        self._processing_task = _Running(self)
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
         self._branch_id: int | None = None
@@ -255,6 +244,11 @@ class RemoteAgent:
 
     def _path(self, tail: str) -> str:
         return f"/api/sessions/{self.session.session_id}/creatures/{self.creature_id}/{tail}"
+
+    @property
+    def in_turn(self) -> bool:
+        """Whether a turn runs on the server."""
+        return self.processing
 
     @property
     def absence(self) -> Absence | None:

@@ -6,18 +6,11 @@ from inspect import unwrap
 
 from kohakuterrarium.core.agent.history import beside
 from kohakuterrarium.core.compact import branch as compact_branch
+from kohakuterrarium.session.conversation import line as line_module
 from kohakuterrarium.session.conversation import message_history
-from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
-from kohakuterrarium.session.history.replay import (
-    index_parent_paths,
-    resolve_selected_branches,
-)
-from kohakuterrarium.session.resume import window as window_module
-from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
-from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 
-_real = window_module.read_resume_window
+_real = line_module.read_log_end
 _real_compact = compact_branch._indexed_compact_inputs
 _real_turn_content = message_history._indexed_turn_content
 _real_beside = beside.prepare_beside
@@ -31,38 +24,25 @@ def _log(line: str) -> None:
             handle.write(line + "\n")
 
 
-def shadowed_read_resume_window(
-    store, namespace, *, replay, needs_replay, records=None
-):
-    """Run the windowed read, then fail the test if the whole log disagrees."""
-    window = _real(
-        store, namespace, replay=replay, needs_replay=needs_replay, records=records
-    )
+def shadowed_read_log_end(store, name, chosen=None):
+    """Read the end of the log, then fail the test if the whole log says otherwise."""
+    end = _real(store, name, chosen)
+    if end is None:
+        _log(f"full {name}")
+        return None
     try:
         # Read below ``get_events`` so scan-budget tests do not count this pass.
-        events = list(store._iter_events(namespace))
-        digest_of = getattr(store, "event_digest", None)
-        if callable(digest_of):
-            digest = digest_of(namespace)
-            view = load_persisted_branch_view(store, namespace)
-            if digest.regular:
-                expected = resolve_selected_branches(
-                    events, index_parent_paths(events), view
-                )
-                if digest.select(view) != expected:
-                    FAILURES.append(f"{namespace}: digest selection differs")
-        if window is None:
-            _log(f"full {namespace} events={len(events)}")
-            return window
-        _log(f"window {namespace} events={len(events)} skipped={window.skipped}")
-        full = prepare_saved_snapshot(store, namespace, events)
-        if full != window.prepared:
-            _log(f"DIFF full={full!r}")
-            _log(f"DIFF window={window.prepared!r}")
-            FAILURES.append(f"{namespace}: windowed checkpoint differs from whole log")
+        events = list(store._iter_events(name))
+        _log(f"end {name} events={len(events)} read={len(end.events)}")
+        whole = line_module.SavedLines(store, name, events).newest(chosen)
+        mine = line_module.SavedLines(store, name, end.events, end.pairs)
+        if (found := mine.newest(chosen)) != whole:
+            _log(f"DIFF whole={whole!r}")
+            _log(f"DIFF end={found!r}")
+            FAILURES.append(f"{name}: the end of the log differs from the whole")
     except Exception as exc:  # noqa: BLE001 - reported through FAILURES
-        FAILURES.append(f"{namespace}: shadow check raised {exc!r}")
-    return window
+        FAILURES.append(f"{name}: shadow check raised {exc!r}")
+    return end
 
 
 def shadowed_compact_inputs(store, agent_name, path, messages, keep_count):
@@ -168,7 +148,6 @@ async def shadowed_prepare_beside(agent, captured, prepare, /, *args, **kwargs):
             _log(f"prefix full {name}")
             return None
         events = list(store._iter_events(name))
-        given["records"] = load_records(store, name)
         try:
             mine = _outcome(
                 unwrap(prepare), agent, *args, events=part, **deepcopy(given)

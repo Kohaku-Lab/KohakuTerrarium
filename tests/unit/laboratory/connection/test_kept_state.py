@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
+from tests.helpers.sessions.saved_lines import save_on
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -106,7 +107,8 @@ async def test_a_conversation_never_comes_without_how_far_it_goes(tmp_path):
 
     def reaches(copy):
         said = copy.load_conversation("alice") or []
-        return len(said), copy.state.get("alice:snapshot_event_id", 0)
+        _, row = next(copy.lines.heads("alice"), (0, {"after": 0}))
+        return len(said), row["after"]
 
     async with laboratory("w1") as (host, worker):
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
@@ -114,7 +116,8 @@ async def test_a_conversation_never_comes_without_how_far_it_goes(tmp_path):
             said = []
             for number in range(1, 4):
                 said.append({"role": "user", "content": f"{number} " + "x" * 9000})
-                store.save_branch_snapshot("alice", said, branch=None, watermark=number)
+                store.append_event("alice", "user_message", {"content": said[-1]})
+                save_on(store, "alice", said, [])
                 seen = None
                 async with asyncio.timeout(20):
                     while seen != (number, number):

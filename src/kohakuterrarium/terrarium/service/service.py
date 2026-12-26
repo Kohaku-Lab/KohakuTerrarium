@@ -927,7 +927,7 @@ class LocalTerrariumService(
 
     async def stop_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent
-        if agent._interrupt_direct_job(job_id):
+        if agent.stop_awaited_call(job_id):
             return True
         if await agent.executor.cancel(job_id):
             return True

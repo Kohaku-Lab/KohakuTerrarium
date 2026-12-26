@@ -5,11 +5,11 @@ Modify past messages, regenerate responses, and replay conversation branches.
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
+from concurrent.futures import Future
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, TypeVar
 
-from kohakuterrarium.core.agent.lifecycle import wait_for_turn_completion
 from kohakuterrarium.core.agent.history.beside import (
     HistoryMovedError,
     look_up_beside,
@@ -40,9 +40,11 @@ from kohakuterrarium.core.agent.history.raw_history import (
 )
 from kohakuterrarium.core.given.files import keep_given
 from kohakuterrarium.core.incoming.startup_output import output_turn
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     persist_branch_view,
+)
+from kohakuterrarium.session.conversation.continuation import (
     require_no_active_compact,
     require_no_running_jobs,
     require_switch_admissible,
@@ -50,6 +52,7 @@ from kohakuterrarium.session.conversation.continuation import (
 )
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
     feedback_jobs,
@@ -78,12 +81,13 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
-from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
+from kohakuterrarium.llm.message import (
+    Message,
+    content_parts_to_dicts,
+    normalize_content_parts,
+)
 from kohakuterrarium.session.history.prefix_window import read_prefix_window
 from kohakuterrarium.session.history.replay import REWOUND_EVENT
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    save_agent_snapshot,
-)
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     append_user_event_pair,
@@ -413,14 +417,13 @@ class AgentMessagesMixin:
         )
         prev_content = await self._recorded_content(captured, in_place, source)
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
-        conv = source.adopt(self, copy=False)
-        conv.truncate_from(last_user + 1)
-        for message in joined:
-            conv.append_message(message)
-        self._branch_id = next_branch
-        question = self._move_turn_to_branch(
-            conv.get_messages(), last_user, source.branch_id
-        )
+        with self.controller.conversation.one_change():
+            conv = source.adopt(self)
+            conv.truncate_from(last_user + 1)
+            for message in joined:
+                conv.append_message(message)
+            self._branch_id = next_branch
+            question = self._move_turn_to_branch(conv, last_user, source.branch_id)
         logger.info(
             "Regenerating",
             dropped=len(behind) - len(joined),
@@ -443,7 +446,8 @@ class AgentMessagesMixin:
                 replaces=(source.turn_index, source.branch_id),
             )
             if question is not None:
-                question.metadata["event_id"] = event_id
+                asked = question.with_metadata(event_id=event_id)
+                conv.change(question, metadata=asked.metadata)
         opening = self._carry_opening_slips(conv.get_messages())
         messages = conv.get_messages()
         turn = messages[opening:]
@@ -476,32 +480,35 @@ class AgentMessagesMixin:
         return True
 
     def _move_turn_to_branch(
-        self, messages: list[Any], answered: int, old_branch: int
-    ) -> Any | None:
+        self, conversation: Conversation, answered: int, old_branch: int
+    ) -> Message | None:
         """Label the current turn's messages with the new branch.
 
         ``answered`` is the message the new reply answers. Returns the user's
         own message of the turn, when it is still there.
         """
         old = (self._turn_index, old_branch)
-        moved = [
-            message
-            for index, message in enumerate(messages)
-            if index == answered
-            or (message.metadata.get("turn_index"), message.metadata.get("branch_id"))
-            == old
-        ]
-        for message in moved:
-            message.metadata.update(
-                turn_index=self._turn_index, branch_id=self._branch_id
-            )
-            message.metadata.pop("event_id", None)
-        for message in filter(is_summary_message, messages):
-            told = compact_source_path_from_event(message.metadata) or set()
-            if old in told:
-                told = told - {old} | {(self._turn_index, self._branch_id)}
-                message.metadata["compact_source_path"] = sorted(map(list, told))
-        return next(filter(is_user_turn_message, moved), None)
+        new = (self._turn_index, self._branch_id)
+        moved: dict[int, Message] = {}
+        question = None
+        for index, message in enumerate(conversation.get_messages()):
+            metadata = message.metadata
+            place = (metadata.get("turn_index"), metadata.get("branch_id"))
+            if index == answered or place == old:
+                message = message.with_metadata(
+                    turn_index=new[0], branch_id=new[1], event_id=None
+                )
+                if question is None and is_user_turn_message(message):
+                    question = message
+            if is_summary_message(message):
+                told = compact_source_path_from_event(message.metadata) or set()
+                if old in told:
+                    path = sorted(map(list, told - {old} | {new}))
+                    message = message.with_metadata(compact_source_path=path)
+            if message.metadata is not metadata:
+                moved[index] = message
+        conversation.replace(moved)
+        return question
 
     async def edit_and_rerun(
         self,
@@ -755,11 +762,16 @@ class AgentMessagesMixin:
             if target_turn_index is not None and self.session_store is not None
             else max(source.branch_id, 1) + 1
         )
-        conv = source.adopt(self, copy=False)
-        replaced = conv.truncate_from(resolved_idx)[:1]
-        if target_turn_index is not None:
-            self._turn_index = target_turn_index
-        self._branch_id = next_branch
+        # Follow-ups on an earlier turn belong to the branch that is left.
+        with self.controller.conversation.one_change():
+            conv = source.adopt(self)
+            replaced = conv.truncate_from(resolved_idx)[:1]
+            if target_turn_index is not None:
+                self._turn_index = target_turn_index
+            self._branch_id = next_branch
+            path = getattr(self, "_parent_branch_path", None) or []
+            cur_path = [(t, b) for t, b in path if t < self._turn_index]
+            self._parent_branch_path = cur_path
         logger.info(
             "Edited and re-running",
             index=resolved_idx,
@@ -767,18 +779,8 @@ class AgentMessagesMixin:
             branch_id=self._branch_id,
         )
         # Emit user_input + user_message events for the new branch
-        # carrying the edited content. ``_process_event`` in
-        # ``agent_handlers`` skips its own append for rerun-flagged
-        # triggers, so this is the authoritative writer for the new
-        # branch's user-side events (we have the correct branch_id +
-        # parent_branch_path computed already, which the handler
-        # cannot replicate without re-reading the event log).
-        # Edit+rerun on an EARLIER turn drops every later-turn entry
-        # from the parent path — those follow-ups belong to a previous
-        # subtree and the new edit forks from this point.
-        cur_path = list(getattr(self, "_parent_branch_path", []))
-        cur_path = [(t, b) for (t, b) in cur_path if t < self._turn_index]
-        self._parent_branch_path = cur_path
+        # carrying the edited content. A turn that a rerun opens records
+        # none itself.
         carry_viewing(self, replaced)
         carry_ways(self, replaced)
         carry_listening(self, replaced)
@@ -807,10 +809,10 @@ class AgentMessagesMixin:
         self._branch_request_id = request_id
         return True
 
-    async def _record_rewind(self, turn: int | None, kept: int, removed: int) -> None:
+    def _record_rewind(self, turn: int | None, kept: int, removed: int) -> Future:
         """Note in the log which messages are no longer in the conversation."""
         turn_index, branch_id, path = output_turn(self)
-        await self.session_store.run(
+        return self.session_store.submit(
             self.session_store.append_event,
             self.config.name,
             REWOUND_EVENT,
@@ -826,20 +828,22 @@ class AgentMessagesMixin:
             await self._wait_for_history_finalization()
             self._ensure_history_mutation_idle()
             conv = self.controller.conversation
+            if (output := getattr(self, "_session_output", None)) is not None:
+                await output.drain()
             messages = list(conv.get_messages())
-            removed = conv.truncate_from(message_idx)
+            recorded = None
+            with conv.one_change():
+                removed = conv.truncate_from(message_idx)
+                if all(message.role == "system" for message in conv.get_messages()):
+                    self.context_emptied()
+                # The session has the event in front of the shorter conversation.
+                if removed and self.session_store:
+                    turn, kept = place_in_turn(messages, len(conv))
+                    recorded = self._record_rewind(turn, kept, len(removed))
             logger.info("Rewound", index=message_idx, dropped=len(removed))
-            if self.session_store:
+            if recorded is not None:
                 try:
-                    if removed:
-                        turn, kept = place_in_turn(messages, len(conv))
-                        await self._record_rewind(turn, kept, len(removed))
-                    save_agent_snapshot(
-                        self.session_store,
-                        self.config.name,
-                        self,
-                        conv.snapshot_messages(),
-                    )
+                    await asyncio.wrap_future(recorded)
                 except Exception as e:
                     logger.warning(
                         "Failed to save conversation after rewind",
@@ -864,12 +868,11 @@ class AgentMessagesMixin:
             await self._wait_for_history_finalization()
             self._ensure_history_mutation_idle()
             require_no_running_jobs(self)
-            self._ensure_no_claimed_input()
-            self._acquire_consumer_hold()
+            self._keep_way_clear()
             try:
                 return await select_branch(self, turn_index, branch_id)
             finally:
-                self._release_consumer_hold()
+                self._open_the_way()
 
     async def _switch_to_branch(self, path: dict[int, int]) -> None:
         """Install and persist the history of ``path`` for the input that asked.
@@ -878,12 +881,12 @@ class AgentMessagesMixin:
         queued; a refusal or failure leaves the live history as it was.
         """
         async with self._get_message_mutation_lock():
-            self._ensure_no_claimed_input()
-            self._acquire_consumer_hold()
+            self._ensure_history_mutation_idle(tolerate_queued_input=True)
+            self._keep_way_clear()
             try:
                 await self._on_steady_history(partial(self._install_branch, path))
             finally:
-                self._release_consumer_hold()
+                self._open_the_way()
 
     async def _install_branch(self, path: dict[int, int], *, in_place: bool) -> bool:
         captured = PreparedHistorySource.capture(self)
@@ -895,7 +898,7 @@ class AgentMessagesMixin:
             )
             require_switch_admissible(self, tolerate_queued_input=True)
         persist_branch_view(self.session_store, self.config.name, path)
-        source.adopt(self, copy=False)
+        source.adopt(self)
         return True
 
     def _get_message_mutation_lock(self) -> asyncio.Lock:
@@ -907,26 +910,20 @@ class AgentMessagesMixin:
         return lock
 
     async def _admit_history_mutation(self, *, tolerate_queued_input: bool) -> None:
-        """Refuse a busy agent, else park the event consumer in the same step.
+        """Refuse a busy agent, else let no turn open from the same step on.
 
         Input arriving afterwards stays queued until :meth:`_queue_rerun`
-        frees the consumer."""
+        opens the way."""
         await self._wait_for_history_finalization()
         self._ensure_history_mutation_idle(tolerate_queued_input=tolerate_queued_input)
         self._ensure_rerun_available(allow_running_jobs=tolerate_queued_input)
-        if not tolerate_queued_input:
-            self._ensure_no_claimed_input()
-        self._acquire_consumer_hold()
+        self._keep_way_clear()
 
     async def _wait_for_history_finalization(self) -> None:
         """Wait for cancellation or finalization, never for an actively generating turn."""
-        if (
-            getattr(self, "_interrupt_requested", False)
-            or getattr(self, "_processing_task", None) is None
-        ):
-            await wait_for_turn_completion(
-                self, getattr(self, "_turn_completion", None)
-            )
+        turn = self.running_turn
+        if turn is not None and (turn.stopping or turn.how):
+            await self.turn_ended(turn)
 
     def _ensure_history_mutation_idle(
         self, *, tolerate_queued_input: bool = False
@@ -936,16 +933,12 @@ class AgentMessagesMixin:
         ``tolerate_queued_input`` admits inbox-resident events (the clear flow
         re-queues them behind the rerun envelope it is about to install)."""
         require_no_active_compact(self)
-        processing_lock = getattr(self, "_processing_lock", None)
-        inbox = getattr(self, "_event_inbox", None)
-        turn_active = processing_lock is not None and processing_lock.locked()
-        input_pending = inbox is not None and len(inbox) > 0
-        if getattr(self, "_active_event_run", None) or turn_active:
+        if self.running_turn is not None:
             raise HistoryMutationConflictError(
                 "A turn is still running. Stop it, or wait until it has ended.",
                 code="turn_active",
             )
-        if input_pending and not tolerate_queued_input:
+        if self._event_inbox and not tolerate_queued_input:
             raise HistoryMutationConflictError(
                 "A message still waits for its turn. Try again after that.",
                 code="input_queued",
@@ -971,23 +964,13 @@ class AgentMessagesMixin:
         if not allow_running_jobs:
             require_no_running_jobs(self)
 
-    def _ensure_no_claimed_input(self) -> None:
-        """Reject while the consumer holds input it has drained but not started."""
-        consumer = getattr(self, "_consumer_task", None)
-        if consumer is None or consumer.done() or self._consumer_quiescent.is_set():
-            return
-        raise HistoryMutationConflictError(
-            "A message still waits for its turn. Try again after that.",
-            code="input_queued",
-        )
-
     async def _queue_rerun(
         self, mutation: Awaitable[bool], new_user_content: str | list = ""
     ) -> tuple[asyncio.Future, RerunBranch] | None:
-        """Run ``mutation``, put its rerun ahead of all input, free the consumer.
+        """Run ``mutation``, put its rerun ahead of all input, let turns open.
 
-        Returns ``None`` when the mutation found nothing to rerun. The consumer
-        is freed on every exit; a mutation that returned True without reaching
+        Returns ``None`` when the mutation found nothing to rerun. The way is
+        open after every exit; a mutation that returned True without reaching
         staging clears the request id it wrote."""
         mutated = False
         staged = False
@@ -1007,8 +990,7 @@ class AgentMessagesMixin:
         finally:
             if mutated and not staged:
                 self._branch_request_id = None
-            if self._consumer_hold is not None:
-                self._release_consumer_hold()
+            self._open_the_way()
 
     async def _finish_rerun(
         self, staged: tuple[asyncio.Future, RerunBranch] | None
@@ -1029,7 +1011,7 @@ class AgentMessagesMixin:
     ) -> asyncio.Future:
         """Enqueue the rerun at the inbox front and return its pending future.
 
-        Called while the consumer hold is set; the caller releases the hold and
+        Called while the way is kept clear; the caller opens it and
         then awaits the turn (via :meth:`_await_staged_rerun`). A stopped or
         paused agent raises instead of enqueueing into an inbox nobody drains."""
         if not getattr(self, "_running", True):
@@ -1043,14 +1025,8 @@ class AgentMessagesMixin:
                 code="paused",
             )
         event = self._build_rerun_event(new_user_content)
-        # A late notification can land between the clear flow's sweep and
-        # this staging call (the mutation awaits finalization in between):
-        # re-sweep right before the envelope takes the front slot.
-        floor = getattr(self, "_clear_discard_floor", None)
-        if floor is not None:
-            self._sweep_discarded_notifications(floor)
         fut = asyncio.get_running_loop().create_future()
-        self._event_inbox.put_front([EventEnvelope(event, future=fut)])
+        self._event_inbox.put(EventEnvelope(event, future=fut))
         return fut
 
     def _build_rerun_event(self, new_user_content: str | list = "") -> TriggerEvent:

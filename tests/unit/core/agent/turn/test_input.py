@@ -32,6 +32,17 @@ class Command:
         return UserCommandResult(consumed=True)
 
 
+class _Turns:
+    """Tells when no turn runs, which is as long as nobody holds ``lock``."""
+
+    def __init__(self, lock=None):
+        self.lock = lock or asyncio.Lock()
+
+    async def until_idle(self):
+        async with self.lock:
+            pass
+
+
 @pytest.mark.asyncio
 async def test_lines_reach_the_agent_at_once_and_commands_wait_for_idle():
     lines = asyncio.Queue()
@@ -57,7 +68,7 @@ async def test_lines_reach_the_agent_at_once_and_commands_wait_for_idle():
             await release.wait()
 
     agent = SimpleNamespace(
-        input=module, _running=True, _process_event=process, _processing_lock=lock
+        input=module, _running=True, _process_event=process, loop=_Turns(lock)
     )
     task = asyncio.create_task(drive_input(agent))
     try:
@@ -109,7 +120,7 @@ async def test_piped_lines_are_turns_of_their_own():
         input=module,
         _running=True,
         _process_event=process,
-        _processing_lock=asyncio.Lock(),
+        loop=_Turns(),
     )
     for line in ("one", "two", "three", ""):
         lines.put_nowait(line)
@@ -141,7 +152,7 @@ async def test_eof_during_deferred_command_does_not_drop_following_input():
         input=module,
         _running=True,
         _process_event=process,
-        _processing_lock=asyncio.Lock(),
+        loop=_Turns(),
     )
     task = asyncio.create_task(drive_input(agent))
     try:
@@ -169,9 +180,7 @@ async def test_deferred_exit_reaps_pending_reader():
     module.set_user_commands(
         {"exit": ExitCommand()}, UserCommandContext(input_module=module)
     )
-    agent = SimpleNamespace(
-        input=module, _running=True, _processing_lock=asyncio.Lock()
-    )
+    agent = SimpleNamespace(input=module, _running=True, loop=_Turns())
     await lines.put("/exit")
     await asyncio.wait_for(drive_input(agent), 10)
     assert module.exit_requested
@@ -192,7 +201,7 @@ async def test_failed_turn_cancels_pending_read_and_restores_waiter():
         input=module,
         _running=True,
         _process_event=fail,
-        _processing_lock=asyncio.Lock(),
+        loop=_Turns(),
     )
     await lines.put("main")
     with pytest.raises(ValueError, match="failed turn"):
@@ -223,7 +232,7 @@ async def test_startup_barrier_keeps_normal_input_queued_but_admits_btw():
         input=module,
         _running=True,
         _process_event=process,
-        _processing_lock=asyncio.Lock(),
+        loop=_Turns(),
         _fire_startup_trigger=startup,
         _startup_settled=settled,
     )
