@@ -21,7 +21,7 @@
       </template>
 
       <slot name="suggestions" />
-      <textarea ref="textarea" data-region-start :value="modelValue" rows="1" :placeholder="placeholder" :aria-label="label('message', {}, placeholder || 'Message')" :aria-autocomplete="ariaAutocomplete" :aria-expanded="ariaExpanded" :aria-controls="ariaControls" :aria-activedescendant="ariaActivedescendant" :role="inputRole" :disabled="disabled" @input="onInput" @keydown="onKeydown" @paste="onPaste" @focus="onFocus" @blur="onBlur" />
+      <textarea ref="textarea" data-region-start :enterkeyhint="screenKey" :value="modelValue" rows="1" :placeholder="placeholder" :aria-label="label('message', {}, placeholder || 'Message')" :aria-autocomplete="ariaAutocomplete" :aria-expanded="ariaExpanded" :aria-controls="ariaControls" :aria-activedescendant="ariaActivedescendant" :role="inputRole" :disabled="disabled" @input="onInput" @keydown="onKeydown" @paste="onPaste" @focus="onFocus" @blur="onBlur" />
       <slot name="after-input" />
 
       <button v-if="showAttachmentActions && hostAttach" type="button" class="kt-chat-composer__action--attach" :aria-label="label('attach', {}, 'Attach')" :title="label('attach', {}, 'Attach')" :disabled="disabled" @click="$emit('attach')"><slot name="more-icon">＋</slot></button>
@@ -61,7 +61,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 
 import { buildMessageParts, formatBytes } from "./chatAttachments.js"
-import { shouldSendOnEnter } from "../../../platform/keyboard/sendOnEnter.js"
+import { useSendKey } from "../../../platform/keyboard/send/useSendKey.js"
 import { useGivenFiles } from "./useGivenFiles.js"
 import { fitToText } from "../../../platform/keyboard/fitToText.js"
 import SpeakButton from "./SpeakButton.vue"
@@ -73,14 +73,13 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   allowInterruptWhenDisabled: { type: Boolean, default: false },
   compactMode: { type: Boolean, default: false },
-  // Null derives Enter behavior from compact/touch mode; a boolean overrides it.
+  // Whether Enter alone sends; null leaves it to the keyboard and to what was chosen on this device.
   sendOnEnter: { type: Boolean, default: null },
   showContextActions: { type: Boolean, default: true },
   contextActionsDisabled: { type: Boolean, default: false },
   showAttachmentActions: { type: Boolean, default: true },
   // One button that emits `attach`: the host asks what to attach and calls `addFiles`.
   hostAttach: { type: Boolean, default: false },
-  touch: { type: Boolean, default: false },
   managedSubmit: { type: Boolean, default: false },
   attachments: { type: Array, default: () => [] },
   maxAttachmentBytes: { type: Number, default: undefined },
@@ -99,6 +98,7 @@ const props = defineProps({
   inputRole: { type: String, default: undefined },
 })
 const emit = defineEmits(["update:modelValue", "submit", "interrupt", "update:attachments", "attach", "remove", "compact", "clear", "error", "input", "keydown", "focus", "blur", "paste", "drag-state"])
+const { screenKey, isSendKey } = useSendKey()
 const textarea = ref(null)
 const imageInput = ref(null)
 const fileInput = ref(null)
@@ -150,12 +150,9 @@ function onKeydown(event) {
   emit("keydown", event)
   if (event.defaultPrevented || props.disabled) return
   const pinned = props.sendOnEnter
-  const isCompact = pinned === null ? props.compactMode : !pinned
-  const isTouch = pinned === null ? props.touch : !pinned
-  if (shouldSendOnEnter(event, { isCompact, isTouch })) {
-    event.preventDefault()
-    submit()
-  }
+  if (!isSendKey(event, pinned === null ? null : pinned ? "send" : "line")) return
+  event.preventDefault()
+  submit()
 }
 async function submit() {
   if (props.disabled || !canSubmit.value) return

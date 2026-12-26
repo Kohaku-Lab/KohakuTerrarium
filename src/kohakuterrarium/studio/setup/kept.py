@@ -44,6 +44,13 @@ def view(provider: str) -> dict[str, Any]:
     return {"kept": kept.view(), "signing_in": bool(window and window.running)}
 
 
+def is_at_work() -> bool:
+    """Whether one of the programs is being installed, or waits for its login."""
+    if any(window.running for window in _windows.values()):
+        return True
+    return any(kept.busy for kept in map(kept_program, PROGRAMS.values()) if kept)
+
+
 async def look_for_newer(provider: str) -> None:
     """Ask the maker for a newer version, once a day; a slow answer comes with a later view."""
     await _known(provider)[1].look_for_newer(LOOK_SECONDS)
@@ -96,6 +103,7 @@ def signed_out(program: Program) -> None:
 __all__ = [
     "begin",
     "end_sign_in",
+    "is_at_work",
     "kept_program",
     "look_for_newer",
     "remove",

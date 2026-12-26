@@ -25,7 +25,7 @@ const covered = ref(0)
 const visible = ref(typeof window === "undefined" ? 0 : window.innerHeight)
 
 let initialized = false
-let tallest = { width: 0, height: 0 }
+let tallest = { width: 0, height: 0, outer: 0 }
 let bridged = false
 // The field that kept the focus when its keyboard was put away.
 let putAway = null
@@ -53,7 +53,10 @@ function measure(event) {
   const view = window.visualViewport
   const height = view ? view.height * view.scale : window.innerHeight
   visible.value = height
-  if (window.innerWidth !== tallest.width) tallest = { width: window.innerWidth, height: 0 }
+  // On Windows it is the user who makes a window lower, on Android its keyboard does.
+  const outer = /Win/.test(navigator.platform) ? window.outerHeight : 0
+  if (window.innerWidth !== tallest.width || outer !== tallest.outer)
+    tallest = { width: window.innerWidth, height: 0, outer }
   tallest.height = Math.max(tallest.height, height, window.innerHeight)
 
   const hidden = window.innerHeight - height
@@ -115,5 +118,5 @@ export function _resetSoftKeyboardForTests() {
   initialized = bridged = isOpen.value = false
   covered.value = 0
   putAway = null
-  tallest = { width: 0, height: 0 }
+  tallest = { width: 0, height: 0, outer: 0 }
 }

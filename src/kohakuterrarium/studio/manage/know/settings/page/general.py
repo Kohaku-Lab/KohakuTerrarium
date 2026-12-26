@@ -174,11 +174,13 @@ ENTRIES = (
         "display",
         "How large the whole page and its text are, in each browser its own. The layout for a "
         "computer, a tablet (the list on the left, what is open beside it) or a phone is there "
-        "too, chosen by the user on each device.",
+        "too, and whether Enter sends a message: by itself it does from a real keyboard and begins "
+        "a line on the one on the screen, Ctrl+Enter always sends. The user chooses both on each "
+        "device.",
         _display,
         "settings",
         host=False,
-        words=("font", "bigger", "smaller", "compact", "tablet"),
+        words=("font", "bigger", "smaller", "compact", "tablet", "enter"),
         write=page.DISPLAY,
         own=True,
     ),

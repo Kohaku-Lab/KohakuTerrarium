@@ -158,6 +158,9 @@ def test_going_back_lasts_until_something_newer_or_pinned_is_shipped(
     for _ in range(2):
         assert update_runner.adopt_newer_bundle().ok
         assert _active() == after
+    # who runs a setup program asks for its release
+    assert update_runner.adopt_newer_bundle(asked=True).ok
+    assert _active() == (after if pinned else shipped)
 
 
 def test_the_release_one_left_comes_from_the_feed_only_when_asked_for(feed):

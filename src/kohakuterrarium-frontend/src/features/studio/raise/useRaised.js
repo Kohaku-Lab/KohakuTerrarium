@@ -17,6 +17,8 @@ import { takeForKeeper } from "./begun"
 import { useRaising } from "./useRaising"
 
 const KEPT = "kt.studio.sides"
+// So often a save begins anew at once when somebody else has just written.
+const SAVES_AGAIN = 3
 const sides = new Map(Object.entries(readLocalJsonPref(KEPT, null) || {}))
 
 function keepSide(name, side) {
@@ -164,7 +166,7 @@ export function useRaised(name, { folder = name, moved, became }) {
   }
 
   /** Write the creature with what others wrote meanwhile; whether that worked. */
-  const save = () => inTurn(write)
+  const save = () => inTurn(() => write())
 
   function goOnAs(made) {
     saves.value = 0
@@ -187,7 +189,7 @@ export function useRaised(name, { folder = name, moved, became }) {
     return !!found?.moved_to
   }
 
-  async function write() {
+  async function write(again = SAVES_AGAIN) {
     if (!creature.dirty) return true
     if (creature.saving || differs.value) return false
     try {
@@ -200,6 +202,7 @@ export function useRaised(name, { folder = name, moved, became }) {
     if (!creature.dirty) return true
     const before = withoutLook()
     const res = await creature.save()
+    if (res?.changed && again) return write(again - 1)
     if (!res?.ok) return false
     if (withoutLook() !== before) saves.value += 1
     differs.value = false

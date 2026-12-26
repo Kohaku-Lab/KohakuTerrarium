@@ -1,5 +1,6 @@
 """A whole session that is stopped or ended while the machine that runs it is away."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -8,7 +9,12 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.deps import (
+    get_present_service,
+    get_service,
+    get_service_factory,
+    resolve_request_session_dir,
+)
 from kohakuterrarium.api.node import take_in
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
@@ -19,6 +25,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.manage.change import sessions
 from kohakuterrarium.studio.manage.change.subject import Subject
+from kohakuterrarium.studio.persistence.resume import running
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import stop_later
@@ -27,6 +34,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     put_back,
     resumed_on,
 )
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
@@ -38,6 +46,8 @@ pytestmark = pytest.mark.timeout(60)
 async def _page(one):
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: one.service
+    app.dependency_overrides[get_present_service] = lambda: one.service
+    app.dependency_overrides[get_service_factory] = lambda: lambda: one.service
     app.dependency_overrides[resolve_request_session_dir] = lambda: one.sessions
     app.include_router(ctl.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
@@ -146,6 +156,68 @@ async def test_it_stops_when_its_machine_is_back(tmp_path, monkeypatch, end, res
         )
         listed = {row["session_id"] for row in (await http.get("/active")).json()}
         assert listed == {other.graph_id}
+
+
+@pytest.mark.parametrize("when", ["noted", "being stopped", "stopped meanwhile"])
+async def test_one_that_is_resumed_as_its_machine_stops_it_runs(
+    tmp_path, monkeypatch, when
+):
+    """Whoever resumes it last wants it to run, however far the stop is."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
+        first = await _session(one, "first")
+        await one.service.list_creatures(nodes={"w1"})
+        session_id, group = first.graph_id, one.service.group
+        await wait_until(lambda: one.service.mirror.path_of(session_id).exists())
+        stop, begun, go_on = group.stop_session, asyncio.Event(), asyncio.Event()
+
+        async def slowly(*what):
+            begun.set()
+            await go_on.wait()
+            await stop(*what)
+
+        monkeypatch.setattr(group, "stop_session", slowly)
+        await one.leave()
+        assert (await http.delete(f"/active/{session_id}")).json()["waiting"]
+        if when == "noted":
+            go_on.set()
+            notes = one.service._record.removed_creatures
+            await notes.lock.acquire()
+        await one.come_back()
+        await wait_until(lambda: session_id in graph_homes(one.service), timeout=10)
+        if when != "noted":
+            await wait_until(begun.is_set, timeout=10)
+        if when == "stopped meanwhile":
+            read = running.get_session_async
+
+            async def late(service, graph_id):
+                await lifecycle.stop_session(service, graph_id)
+                return await read(service, graph_id)
+
+            monkeypatch.setattr(running, "called_off", _nothing_to_call_off)
+            monkeypatch.setattr(running, "get_session_async", late)
+        if when == "being stopped":
+            look = running.where_running
+
+            async def seen(*where):
+                found = await look(*where)
+                go_on.set()
+                return found
+
+            monkeypatch.setattr(running, "where_running", seen)
+        at = f"/sessions/{session_id}/resume"
+        answer = await http.post(at, json={"on_node": "w1"})
+        go_on.set()
+        assert answer.status_code == 200, answer.text
+        if when == "noted":
+            notes.lock.release()
+        await _is_done(one)
+        await one.service.list_creatures(nodes={"w1"})
+        (creature,) = one.engine.list_creatures()
+        assert creature.is_running and creature.graph_id == session_id
+
+
+async def _nothing_to_call_off(*_which):
+    return False
 
 
 @asynccontextmanager

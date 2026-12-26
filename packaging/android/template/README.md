@@ -10,7 +10,7 @@ Briefcase-generated tree between ``briefcase create android`` and
 ## What we drop in
 
 - ``app/src/main/res/mipmap-anydpi-v26/``, ``drawable*/kt_*`` — the
-  launcher icon with its amber ground and the shape in one colour for
+  launcher icon with its blue ground and the shape in one colour for
   themed icons, and the mark of the notification.  All but the two
   small XML files of the launcher icon are written by
   ``packaging/icons/make_icons.py``.

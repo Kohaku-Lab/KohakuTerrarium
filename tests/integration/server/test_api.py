@@ -580,6 +580,27 @@ class TestApiIntegration:
             assert str(broken) in answer["detail"] and wrong in answer["detail"]
             assert set(answer["said"]) == {"zh-TW", "zh-CN", "ja", "ko", "de"}
             assert all(str(broken) in said for said in answer["said"].values())
+        # A save made from files that somebody changed since is not written over them.
+        at = "/api/studio/creatures/wsbot"
+        own = workspace_dir / "creatures" / "wsbot"
+        for file, theirs in (
+            ("config.yaml", "name: wsbot\ntools: [read, write]\n"),
+            ("prompts/system.md", "Theirs.\n"),
+        ):
+            seen = client.get(at).json()["state"]
+            (own / file).write_text(theirs, "utf-8")
+            mine = {
+                "config": {"name": "wsbot", "tools": ["read"]},
+                "prompts": {"prompts/system.md": "Mine."},
+            }
+            resp = client.put(at, json={**mine, "seen": seen})
+            assert resp.status_code == 409
+            assert resp.json()["detail"]["code"] == "changed_meanwhile"
+            assert (own / file).read_text("utf-8") == theirs
+        read = client.get(at).json()
+        saved = client.put(at, json={**mine, "seen": read["state"]})
+        assert saved.status_code == 200 and saved.json()["config"]["tools"] == ["read"]
+        assert saved.json()["state"] == client.get(at).json()["state"] != read["state"]
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",

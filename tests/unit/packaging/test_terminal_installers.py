@@ -105,6 +105,16 @@ class TestInstallSh:
 
     def test_a_second_run_downloads_only_a_new_runtime(self, machine):
         terminal = machine.home / ".kohakuterrarium" / "runtime" / "terminal"
+        # An install of KT 2 may run right now: its files are not touched.
+        before = terminal / "python" / "bin" / "python3"
+        before.parent.mkdir(parents=True)
+        before.touch()
+
+        def runtimes():
+            """What each runtime holds, by its folder."""
+            marks = terminal.glob("*/bootstrap/marker")
+            return {mark.parents[1].name: mark.read_text() for mark in marks}
+
         first = machine()
         assert first.returncode == 0, first.stderr
         assert "Downloading" in first.stdout
@@ -112,21 +122,23 @@ class TestInstallSh:
             machine.home / "launcher.log"
         ).read_text(encoding="utf-8")
 
-        (terminal / "bootstrap" / "marker").write_text("refreshed by self-update")
+        (one,) = runtimes()
+        (terminal / one / "bootstrap" / "marker").write_text("refreshed by self-update")
         again = machine()
         assert again.returncode == 0, again.stderr
         assert "Downloading" not in again.stdout
         assert "already in place" in again.stdout
-        assert (terminal / "bootstrap" / "marker").read_text().startswith("refreshed")
+        assert runtimes() == {one: "refreshed by self-update"}
 
         repaired = machine(KT_TEST_BROKEN="1")
         assert "Downloading" in repaired.stdout
-        assert (terminal / "bootstrap" / "marker").read_text() == "one"
+        assert sorted(runtimes().values()) == ["one", "refreshed by self-update"]
 
         digest = machine.publish("two")
         assert "Downloading" in machine().stdout
-        assert (terminal / "bootstrap" / "marker").read_text() == "two"
-        assert (terminal / "archive.sha256").read_text().strip() == digest
+        assert len(runtimes()) == 3 and runtimes()[digest[:12]] == "two"
+        assert (terminal / digest[:12] / "archive.sha256").read_text().strip() == digest
+        assert before.is_file()
         assert sorted(p.name for p in terminal.parent.iterdir()) == ["terminal"]
 
     @pytest.mark.parametrize(
@@ -293,7 +305,8 @@ class TestInstallSh:
         result = machine()
         assert result.returncode == 1 and "checksum mismatch" in result.stderr
         runtime = machine.home / ".kohakuterrarium" / "runtime"
-        assert (runtime / "terminal/bootstrap/marker").read_text() == "one"
+        (marker,) = runtime.glob("terminal/*/bootstrap/marker")
+        assert marker.read_text() == "one"
         assert sorted(p.name for p in runtime.iterdir()) == ["terminal"]
 
 

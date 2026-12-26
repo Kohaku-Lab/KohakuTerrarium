@@ -319,12 +319,14 @@ public class KohakuHostService extends Service {
                 for (String[] pair : variables) {
                     environ.callAttr("__setitem__", pair[0], pair[1]);
                 }
+                CodeHost.begin(this);
                 py.getModule("kohakuterrarium.serving.android")
                     .callAttr("main");
             } catch (Throwable t) {
                 Log.e(TAG, "Python host crashed", t);
             } finally {
                 final Thread self = Thread.currentThread();
+                CodeHost.endAll();
                 main.post(() -> {
                     if (hostThread == self) hostDown = true;
                     hostOver();

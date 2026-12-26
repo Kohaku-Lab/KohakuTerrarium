@@ -20,16 +20,18 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 
 import LaterDialog from "@/design/dialog/LaterDialog.vue"
+import { MOD_KEY } from "@/platform/keyboard/keyNames"
+import { useSendKey } from "@/platform/keyboard/send/useSendKey"
 import { usePaletteStore } from "@/state/palette/palette"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The keys that work on this page now, opened with "?". */
 const { t } = useI18n()
 const palette = usePaletteStore()
+const { choice } = useSendKey()
 const open = ref(false)
 
-// Cmd on Mac, Ctrl elsewhere. Shown as the keycap label.
-const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
+const mod = MOD_KEY
 
 /** The commands of the palette that have a key: those of the session on screen, and those of extensions. */
 const commandGroups = computed(() => {
@@ -63,11 +65,7 @@ const groups = computed(() => [
   },
   {
     label: t("shortcuts.chat"),
-    rows: [
-      { desc: t("shortcuts.send"), keys: ["Enter"] },
-      { desc: t("shortcuts.newline"), keys: ["Shift", "Enter"] },
-      { desc: t("shortcuts.interrupt"), keys: ["Esc"] },
-    ],
+    rows: [...(choice.value === "line" ? [] : [{ desc: t("shortcuts.send"), keys: ["Enter"] }]), { desc: t("shortcuts.sendAlways"), keys: [mod, "Enter"] }, ...(choice.value === "line" ? [{ desc: t("shortcuts.newline"), keys: ["Enter"] }] : []), { desc: t("shortcuts.newline"), keys: ["Shift", "Enter"] }, { desc: t("shortcuts.interrupt"), keys: ["Esc"] }],
   },
 ])
 

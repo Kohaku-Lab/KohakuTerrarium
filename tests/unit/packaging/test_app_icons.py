@@ -122,12 +122,12 @@ def test_macos_finds_every_size_with_the_margin_of_its_grid(bundle):
 
 
 def _antlers(path: Path) -> list[tuple[float, float]]:
-    """Where the antlers are, as parts of the side from the middle: blue, in the upper third."""
+    """Where the antlers are, as parts of the side from the middle: light blue, in the upper third."""
     picture = Image.open(path).convert("RGBA").resize((216, 216))
     found = []
     for at in range(216 * 80):
         red, _, blue, alpha = picture.getpixel((at % 216, at // 216))
-        if alpha > 200 and blue - red > 60:
+        if alpha > 200 and blue > 190 and blue - red > 60:
             found.append((at % 216 / 216 - 0.5, at // 216 / 216 - 0.5))
     assert len(found) > 500, path.name
     return found
@@ -158,13 +158,16 @@ def test_what_a_system_colours_itself_is_a_shape_and_no_tile():
     assert len(marks) == 7
     for path in marks:
         alpha = Image.open(path).getchannel("A")
-        side = alpha.width
-        # The corners are empty, she is there, and her face has eyes.
-        assert not alpha.getpixel((0, 0)) and not alpha.getpixel((side - 1, 0)), path
-        assert ImageStat.Stat(alpha).mean[0] > 40, path
-        middle = alpha.crop((side // 3, side * 2 // 5, side * 2 // 3, side * 3 // 4))
-        low, high = middle.getextrema()
-        assert low < 100 and high > 200, path
+        shape = alpha.crop(alpha.getbbox())
+        # A tile would fill nearly all of its box.
+        assert 0.35 < ImageStat.Stat(shape).mean[0] / 255 < 0.8, path
+        # The sprout is cut out of the glass, which is whole around it.
+        wide, high = shape.size
+        jar = shape.crop((0, high * 6 // 10, wide, high))
+        rows = [jar.crop((0, y, wide, y + 1)).tobytes() for y in range(jar.height)]
+        middle = rows[len(rows) // 3][wide // 4 : wide * 3 // 4]
+        assert min(middle) < 60 and max(middle[:2] + middle[-2:]) > 200, path
+        assert min(rows[-len(rows) // 12 - 1][wide // 4 : wide * 3 // 4]) > 200, path
 
 
 def test_the_launcher_icon_of_android_has_its_three_layers():

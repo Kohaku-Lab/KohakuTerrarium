@@ -309,7 +309,7 @@ export default {
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone 和 iPad 的 Safari 只讓主畫面上的網頁傳送通知：按「分享」，選「加入主畫面」，再從那裡打開 KT。",
   "settings.prefs.notificationPermissionHint.app":
-    "Android App 還不能顯示通知。如果 KT 在電腦上執行、而且有 https 網址，用這支手機的 Chrome 打開那個網址，再從那裡打開通知。",
+    "Android App 還不會顯示通知。如果 KT 跑在電腦上、有 https 網址，用這支手機的 Chrome 打開它，在那裡打開通知。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 內不支援瀏覽器系統通知，請使用下方的桌面視窗提醒。",
   "settings.prefs.dynamicTitle": "視窗標題上的數字",

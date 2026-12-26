@@ -17,6 +17,7 @@ import yaml
 
 from kohakuterrarium.hosting.at_login import keeper
 from kohakuterrarium.hosting.at_login.entries import PREFIX, login_entries
+from kohakuterrarium.launcher.runtimes import is_replaced
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -145,13 +146,13 @@ class LoginStart:
         return [*entry[:1], *self.order().get("command", [])[:1]]
 
     def follow(self) -> bool:
-        """Have the entry start the KT that runs now, when the one it named is gone;
-        False when nothing had to change."""
+        """Have the entry start the KT that runs now, when the one it named is gone or
+        this one took its place; False when nothing had to change."""
         order = self.order()
         command = order.get("command", [])
         if not self.is_on() or "-m" not in command:
             return False
-        if all(os.path.exists(program) for program in self.programs()):
+        if all(os.path.exists(p) and not is_replaced(p) for p in self.programs()):
             return False
         environment = order.get("env", {})
         fresh = start_order(command[command.index("-m") + 2 :], environment)
