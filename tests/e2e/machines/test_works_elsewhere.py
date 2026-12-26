@@ -1,7 +1,7 @@
 """E2E journey: a creature that lives in ``kt serve`` works on another computer.
 
 The other computer is a second home on this one: the pasted line runs there, in a shell
-that knows nothing of KT, and calls the server over its real address. The model is scripted.
+that knows nothing of KT, and calls the server at the address the user names. The model is scripted.
 
 1. The user makes a line, the machine calls, and is in the list of places.
 2. A creature starts there. What it writes and runs is there, not here; the page reads the
@@ -72,8 +72,9 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
     kt = Kt(tmp_path / "server", SCRIPT)
     there = tmp_path / "shed"
     (there / "work").mkdir(parents=True)
-    with kt.serve("--host", "0.0.0.0") as server:
-        line = server.post("/api/places/calls", {"name": "shed"})["lines"][0]
+    with kt.serve() as server:
+        asked = {"name": "shed", "address": server.url}
+        line = server.post("/api/places/calls", asked)["lines"][0]
         bare = {"HOME": str(there), "PATH": os.environ["PATH"]}
         with open(tmp_path / "shed.log", "wb") as log:
             shed = subprocess.Popen(

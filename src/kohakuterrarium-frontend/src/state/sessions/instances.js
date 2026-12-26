@@ -243,8 +243,12 @@ export const useInstancesStore = defineStore("instances", {
     placeTold(id, name, told) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue
-        const at = instance.creatures.find((one) => one.name === name)?.works_at
-        if (at) Object.assign(at, told)
+        const creature = instance.creatures.find((one) => one.name === name)
+        if (!creature?.works_at) continue
+        Object.assign(creature.works_at, told)
+        const isOfSession = instance.pwd === creature.pwd
+        creature.pwd = creature.works_at.folder
+        if (isOfSession) instance.pwd = creature.pwd
       }
     },
 
@@ -409,7 +413,9 @@ function _mapSession(data) {
     config_name: data.name || primary.name || "session",
     creature_config_name: primary.config_name || "",
     config_ref: primary.config_ref || "",
-    pwd: data.pwd || "",
+    // Its folder is that of its first creature, also when that one works at another place.
+    pwd: (primary.works_at && primary.pwd) || data.pwd || "",
+    files_node: primary.files_node || sessionHome,
     status: "running",
     has_root: hasRoot,
     config_path: data.config_path || "",

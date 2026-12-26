@@ -22,6 +22,13 @@
         <button type="button" :class="MAIN" data-test="place-open-address" @click="openAddress">{{ t("worksAt.calls.open") }}</button>
       </div>
     </template>
+    <form v-if="types" class="flex flex-col gap-2" @submit.prevent="ask">
+      <PlaceField v-model="typed" mono :label="t('worksAt.calls.address')" placeholder="https://kt.example" :hint="t('worksAt.calls.address.hint')" test-id="place-call-address" />
+      <div>
+        <button type="submit" class="kt-v2-edge kt-v2-panel h-8 [@media(pointer:coarse)]:h-11 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 disabled:opacity-50" :disabled="!typed.trim()" data-test="place-call-address-use">{{ t("worksAt.calls.again") }}</button>
+      </div>
+    </form>
+    <button v-else-if="asked && !caller" type="button" class="self-start p-0 bg-transparent border-none kt-text-caption text-warm-500 underline underline-offset-2 hover:text-warm-700 dark:hover:text-warm-300" data-test="place-call-other" @click="types = true">{{ t("worksAt.calls.otherAddress") }}</button>
     <p v-if="error" class="m-0 kt-text-caption text-coral" role="alert">{{ error }}</p>
   </div>
 </template>
@@ -30,6 +37,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
+import PlaceField from "@/features/worksAt/PlaceField.vue"
 import { refusalText } from "@/features/worksAt/reasons"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CALLED, usePlacesStore } from "@/state/places/places"
@@ -50,8 +58,11 @@ const stays = ref(false)
 const state = ref("waiting")
 const caller = ref("")
 const error = ref("")
-/** The address opened for other devices reaches farther than the home network. */
-const line = computed(() => lines.value.find((one) => one.kind === "opened") || lines.value[0] || null)
+/** An address of this KT that it does not know of itself. */
+const types = ref(false)
+const typed = ref("")
+/** The server tells the address that reaches farthest first. */
+const line = computed(() => lines.value[0] || null)
 const isOver = computed(() => state.value === "over" && !caller.value)
 let timer = 0
 
@@ -60,7 +71,7 @@ async function ask() {
   state.value = "waiting"
   error.value = ""
   try {
-    lines.value = (await placesAPI.newCall()).lines
+    lines.value = (await placesAPI.newCall(typed.value.trim())).lines
     if (line.value) timer = setTimeout(look, LOOK_MS)
   } catch (err) {
     error.value = refusalText(err, t)

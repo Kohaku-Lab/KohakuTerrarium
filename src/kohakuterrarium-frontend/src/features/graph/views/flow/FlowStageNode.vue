@@ -18,7 +18,7 @@
           >
           <span class="flex-1" />
           <FullBadge :creature="c" data-words />
-          <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" always-show class="shrink-0" />
+          <SiteChip v-if="c.workNode || data.showHost" data-soft :node-id="c.workNode || c.hostId" always-show class="shrink-0" />
         </div>
         <div v-if="data.rooms?.length" class="flex items-center gap-1 min-w-0 mt-0.5 kt-graph-text-line" :title="`${t('graph.flow.roomHint')}\n${data.rooms.join(', ')}`">
           <span class="i-carbon-chat shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" />

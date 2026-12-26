@@ -1,6 +1,5 @@
 """A line through the user's own ``ssh``, with the keys and settings it has."""
 
-import asyncio
 import os
 import re
 import shutil
@@ -13,12 +12,8 @@ from kohakuterrarium.hypha.lines.line import START, last_words
 from kohakuterrarium.hypha.lines.program import ProgramLine
 from kohakuterrarium.hypha.place import Place
 
-# Whether KT may accept the key of an unknown server when the user says so on the page.
-# Without it, KT names the command that asks the user.
-ACCEPTS_HOSTS = False
 # An SSH config other than that of the user, as ``ssh -F`` takes it.
 CONFIG_ENV = "KT_SSH_CONFIG"
-_LOOK_S = 25.0
 _OPTIONS = {
     "BatchMode": "yes",
     "ClearAllForwardings": "yes",
@@ -35,7 +30,9 @@ _KEPT = (
     "COMSPEC PATHEXT PROGRAMDATA PROGRAMFILES USERPROFILE USERNAME USERDOMAIN "
     "HOMEDRIVE HOMEPATH APPDATA LOCALAPPDATA TEMP TMP TMPDIR XDG_RUNTIME_DIR"
 ).split()
-_KEY = re.compile(r"Server host key: (\S+) (SHA256:\S+)")
+# How ``ssh`` names the entry of a server whose key is another one than before.
+_CHANGED = re.compile(r"Host key for (\S+) has changed")
+_ENTRY_IN = re.compile(r"Offending \S+ key in (.+?):\d+")
 _REASONS = (
     ("HOST IDENTIFICATION HAS CHANGED", "host_changed"),
     ("Host key verification failed", "host_unknown"),
@@ -50,10 +47,11 @@ _REASONS = (
     ("Network is unreachable", "no_answer"),
 )
 _SAID = {
-    "host_changed": "{host} shows another key than before. If you did not set it up "
-    "anew, somebody may stand between; type the command below to read more",
-    "host_unknown": "Your computer does not know {host} yet. Type the command below "
-    "once in a terminal and say yes to its key",
+    "host_changed": "{host} shows another key than before. Either it was set up anew, or "
+    "somebody stands between and could read everything. Ask whoever runs it. Only if the "
+    "new key is right, remove the old one with the command below and try again",
+    "host_unknown": "This computer has not met {host} yet. Type the command below once "
+    "in a terminal, compare its fingerprint and say yes",
     "locked": "Your key for {host} is locked. Type the command below in a terminal, or "
     "add the key to your SSH agent",
     "login": "{host} does not let you in with a key. KT asks for no password: put your "
@@ -96,14 +94,35 @@ def explain(place: Place, said: str) -> LineError:
     """What ``ssh`` wrote, as a reason with the one command that helps."""
     code = next((code for sign, code in _REASONS if sign in said), "closed")
     target, port = place.ssh_target()
-    host = target.rpartition("@")[2]
+    host = host_of(place)
     typed = f"ssh {f'-p {port} ' if port else ''}{target}"
     if code == "closed":
         return LineError(last_words(said) or f"{host} closed the line", code)
-    if code == "login" and os.name != "nt":
+    if code == "host_changed":
+        typed = _removal(said, host, port)
+    elif code == "login" and os.name != "nt":
         typed = typed.replace("ssh ", "ssh-copy-id ", 1)
     do = "" if code in ("no_name", "no_answer") else typed
     return LineError(_SAID[code].format(host=host), code, do=do, host=host)
+
+
+def _removal(said: str, host: str, port: str) -> str:
+    """The command that forgets the former key of a server."""
+    named, file = _CHANGED.search(said), _ENTRY_IN.search(said)
+    entry = named[1] if named else f"[{host}]:{port}" if port else host
+    away = file is not None and Path(file[1]) != Path.home() / ".ssh" / "known_hosts"
+    where = f'-f "{file[1]}" ' if away else ""
+    return f'ssh-keygen {where}-R "{entry}"'
+
+
+def host_of(place: Place) -> str:
+    """The server of a login, as the user wrote it."""
+    return place.ssh_target()[0].rpartition("@")[2]
+
+
+def no_window() -> int:
+    """How a program starts on Windows without a console of its own."""
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 async def open_ssh(place: Place, run: str = START) -> ProgramLine:
@@ -113,33 +132,11 @@ async def open_ssh(place: Place, run: str = START) -> ProgramLine:
     )
 
 
-async def host_key(place: Place, *, accept: bool = False) -> str:
-    """The fingerprint that a server shows; with ``accept`` it is known from then on."""
-    strict = "accept-new" if accept else "yes"
-    process = await asyncio.create_subprocess_exec(
-        *command(place, extra={"StrictHostKeyChecking": strict, "LogLevel": "DEBUG1"}),
-        "true",
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        env=environment(),
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    try:
-        _, said = await asyncio.wait_for(process.communicate(), _LOOK_S)
-    except asyncio.TimeoutError:
-        process.kill()
-        await process.wait()
-        return ""
-    found = _KEY.search(said.decode("utf-8", "replace"))
-    return f"{found[1]} {found[2]}" if found else ""
-
-
 __all__ = [
-    "ACCEPTS_HOSTS",
     "CONFIG_ENV",
     "explain",
-    "host_key",
+    "host_of",
+    "no_window",
     "open_ssh",
     "program",
 ]

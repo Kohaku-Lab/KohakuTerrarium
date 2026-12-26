@@ -164,7 +164,7 @@ async def reach(text: str) -> None:
     user, lead = object(), lead_to(parse_place(text))
     lead.join(user)
     try:
-        await lead.get()
+        await lead.again()
     finally:
         lead.leave(user)
 

@@ -57,6 +57,11 @@ class Place:
         """What people read."""
         return self.name or self.target
 
+    @property
+    def named_folder(self) -> str:
+        """The folder as the user named it; ``~`` for the home there."""
+        return self.folder or "~"
+
     def at(self, folder: str) -> "Place":
         """The same place with another folder."""
         return replace(self, folder=folder)

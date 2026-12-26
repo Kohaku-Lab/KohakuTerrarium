@@ -46,7 +46,7 @@ from kohakuterrarium.api.caller.session_folders import (
     get_session_folders,
 )
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
-from kohakuterrarium.hypha.place import files_node
+from kohakuterrarium.hypha.place import Place, files_node, parse_place
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name
@@ -236,7 +236,9 @@ def _live_rows(
                 else session.pwd or str(meta.get("pwd") or "")
             )
         )
-        place = next(map(_place_of, session.creatures), "")
+        place = _place_of(next(iter(session.creatures), {}))
+        if place:
+            pwd = place.named_folder
         rows.append(
             {
                 "id": row_id,
@@ -255,7 +257,7 @@ def _live_rows(
                 "status": "running",
                 "is_live": True,
                 "pwd": pwd,
-                "place": place,
+                "place": place.base if place else "",
                 "pwd_exists": ((not pwd or is_dir(pwd)) if own and not place else None),
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
@@ -541,14 +543,20 @@ def _places_of(service: TerrariumService, row: dict[str, Any]) -> list[tuple[str
     if not row["is_live"]:
         return [place_of_row(one) for one in row["parts"]]
     members = [*row["creatures"], *absent_members(service, row["runtime_id"])]
-    return [
-        (files_node(one.get("home_node"), _place_of(one)), str(one.get("pwd") or ""))
-        for one in members
-    ]
+    return [_folder_of(one) for one in members]
 
 
-def _place_of(creature: dict[str, Any]) -> str:
-    return (creature.get("works_at") or {}).get("base", "")
+def _place_of(creature: dict[str, Any]) -> Place | None:
+    """The other place at which the tools of a creature work, if any."""
+    at = creature.get("works_at")
+    return parse_place(at["text"]) if at else None
+
+
+def _folder_of(creature: dict[str, Any]) -> tuple[str, str]:
+    """``(node, folder)`` of a creature, as files are asked for there."""
+    if place := _place_of(creature):
+        return files_node(creature.get("home_node"), place.base), place.named_folder
+    return str(creature.get("home_node") or ""), str(creature.get("pwd") or "")
 
 
 def build_open_rows_with_projects(

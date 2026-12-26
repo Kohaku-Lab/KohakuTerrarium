@@ -7,6 +7,7 @@ own way to the place is used.
 import asyncio
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field
 from kohakuterrarium.api.auth.dependencies import is_operator
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, get_service_factory
+from kohakuterrarium.api.remote_access.pages.link import web_origin
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.hypha.calling.desk import CODE_S, CallDesk
 from kohakuterrarium.hypha.calling.script import line_for
@@ -23,6 +25,7 @@ from kohakuterrarium.hypha.place import Place
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.network.host_api import is_loopback
 from kohakuterrarium.utils.network.lan_address import lan_address
 
 router = Router()
@@ -53,9 +56,11 @@ class NewContainer(BaseModel):
 
 
 class CallBody(BaseModel):
-    """What the machine that calls will be named; empty for its own name."""
+    """What the machine that calls will be named, empty for its own name; and an address
+    of this server that KT does not know of, such as that of a proxy before it."""
 
     name: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=300)
 
 
 def _not_limited(paths: HostPaths = Depends(get_host_paths)) -> None:
@@ -145,6 +150,10 @@ async def _ask(service: TerrariumService, do: str, node: str, **given: Any) -> A
         raise HTTPException(404, f"Unknown machine: {node}") from error
 
 
+def _named(place: Place, told: dict[str, Any]) -> dict[str, Any]:
+    return {**told, "place": {"base": place.base, "label": place.label}}
+
+
 @router.post("/check")
 async def check_place(
     body: PlaceText,
@@ -153,8 +162,7 @@ async def check_place(
 ) -> dict[str, Any]:
     """Whether a place answers: ``ok`` with ``about`` and ``ms``, or the ``reason``."""
     place = await found_place(body.text, paths)
-    told = await _ask(service, "check", body.node, text=place.text)
-    return {**told, "place": {"base": place.base, "label": place.label}}
+    return _named(place, await _ask(service, "check", body.node, text=place.text))
 
 
 @router.post("/know-host", dependencies=[Depends(_not_limited)])
@@ -165,7 +173,8 @@ async def know_host(
 ) -> dict[str, Any]:
     """Accept the key of a server, as :func:`check_place` told it."""
     place = await found_place(body.text, paths)
-    return await _ask(service, "know_host", body.node, text=place.text, key=body.key)
+    given = {"text": place.text, "key": body.key}
+    return _named(place, await _ask(service, "know_host", body.node, **given))
 
 
 @router.get("/containers", dependencies=[Depends(_not_limited)])
@@ -196,17 +205,28 @@ async def package_tools(
     return {"tools": found}
 
 
-def _addresses(request: Request) -> list[dict[str, str]]:
-    """Where a machine can reach this server now: the address opened for other devices,
-    and the port of this server when it listens on the network."""
-    found = []
+def _addresses(request: Request, typed: str) -> list[dict[str, str]]:
+    """Where a machine can reach this server now: the address the user ``typed``, the one
+    opened for other devices, the one the page is open at, and that in the home network
+    when the server listens there."""
+    found: dict[str, str] = {}
+    if typed:
+        if (own := web_origin(typed)) is None:
+            raise HTTPException(400, "This is no web address")
+        found[own] = "typed"
     if origin := request.app.state.remote_access.open_at:
-        found.append({"kind": "opened", "address": origin})
-    host, port = request.scope.get("server") or ("", None)
-    if host and not host.startswith("127.") and host not in ("::1", "localhost"):
-        host = lan_address() if host in ("0.0.0.0", "::") else host
-        found.append({"kind": "network", "address": f"http://{host}:{port}"})
-    return found
+        found.setdefault(origin, "opened")
+    page = web_origin(request.headers.get("origin", "")) or ""
+    if page and not is_loopback(urlsplit(page).hostname or ""):
+        found.setdefault(page, "page")
+    bound = getattr(request.app.state, "bound_host", "127.0.0.1")
+    if not is_loopback(bound):
+        host = lan_address() if bound in ("0.0.0.0", "::", "") else bound
+        port = (request.scope.get("server") or ("", 80))[1]
+        if host:
+            name = f"[{host}]" if ":" in host else host
+            found.setdefault(f"http://{name}:{port}", "network")
+    return [{"kind": kind, "address": address} for address, kind in found.items()]
 
 
 @router.post("/calls", dependencies=[Depends(_not_limited)])
@@ -219,7 +239,7 @@ async def new_call(
     an address ``lines`` is empty and the user opens one first."""
     desk: CallDesk = request.app.state.call_desk
     lines = []
-    for one in await asyncio.to_thread(_addresses, request):
+    for one in await asyncio.to_thread(_addresses, request, body.address):
         code = desk.new_code(one["address"], service, body.name)
         lines.append(
             {

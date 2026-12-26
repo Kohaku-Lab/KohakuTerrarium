@@ -197,6 +197,10 @@ class Hands(CarriedFiles):
         """Open a stream to a function of KT there."""
         return await (await self.link()).stream(do, **given)
 
+    async def environment(self) -> dict[str, str]:
+        """The environment that commands get there, as people may see it."""
+        return await self.ask("kohakuterrarium.utils.process.shown_env:shown_env")
+
     def transport(self) -> Any:
         """The transport of an ``httpx`` client whose requests go out over there."""
         return transport_of(self)

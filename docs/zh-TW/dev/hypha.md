@@ -42,15 +42,15 @@ executor ── hands.run_of(tool) ──► 這裡 │ 這裡，帶檔案過來
 
 ## 連線
 
-`Line` 是兩條位元組串流。`lines/ssh.py` 啟動使用者自己的 `ssh`，不問問題，也不轉送 agent、連接埠或 X；`lines/docker.py` 啟動 `docker exec`；`lines/called.py` 接收連過來的機器的 WebSocket。`lines/python.py` 在那邊找 Python 3.10 以上的版本，找不到就帶一份過去，用雜湊檢查，放在 `~/.cache/kohakuterrarium`。
+`Line` 是兩條位元組串流。`lines/ssh.py` 啟動使用者自己的 `ssh`，不問問題，也不轉送 agent、連接埠或 X；`lines/docker.py` 啟動 `docker exec`；`lines/called.py` 接收連過來的電腦的 WebSocket。`lines/python.py` 在那邊找 Python 3.10 以上的版本，找不到就帶一份過去，用雜湊檢查，放在 `~/.cache/kohakuterrarium`。
 
 每個 frame 是一段 JSON 開頭，後面接位元組（`frames.py`）。KT 可以要求那邊做任何事；那邊只能向 KT 要可以送過去的模組原始碼（`code.py`）。它送來的東西不會被當成請求，不能決定這裡寫到哪個路徑，大小也有限制。
 
-在同一個地點工作的生物共用一條連線，最後一隻離開後再開一分鐘。任一邊太久沒有聲音，另一邊就放棄：KT 等 45 秒，那邊等 60 秒，並結束還在為呼叫執行的程式。已經結束的指令所留下的程式不會被動到。
+在同一個地點工作的生物共用一條連線，最後一隻離開後再保持一分鐘。任一邊太久沒有聲音，另一邊就放棄：KT 等 45 秒，那邊等 60 秒，並結束還在為呼叫執行的程式。已經結束的指令所留下的程式不會被動到。
 
-## 自己連過來的機器
+## 自己連過來的電腦
 
-`/hand/<code>` 給出一個 shell 腳本，裡面有 `calling/caller.py`；腳本再對同一個入口開 WebSocket（`api/places/door.py`），這個入口在登入之前。這個碼五分鐘內能用一次；斷線的機器用一把只存在兩邊記憶體裡的 token 回來。從外面使用 KT 的入口只放行這些路徑，不會因此開放 KT 的其他路徑。
+`/hand/<code>` 給出一個 shell 腳本，裡面有 `calling/caller.py`；腳本再對同一個入口開 WebSocket（`api/places/door.py`），這個入口在登入之前。這個碼五分鐘內能用一次；斷線的電腦用一把只存在兩邊記憶體裡的 token 回來。從外面使用 KT 的入口只放行這些路徑，不會因此開放 KT 的其他路徑。
 
 ## 改東西時要看什麼
 

@@ -23,7 +23,7 @@ export const placesAPI = {
   packageTools: (configPath, node = "_host") =>
     get("/places/package-tools", { config_path: configPath, node }),
   /** The lines to paste, one for each address of this KT. */
-  newCall: (name = "") => post("/places/calls", { name }),
+  newCall: (address = "") => post("/places/calls", { address }),
   call: (code) => get(`/places/calls/${enc(code)}`),
   letGo: async (name) => (await api.delete(`/places/callers/${enc(name)}`)).data,
 

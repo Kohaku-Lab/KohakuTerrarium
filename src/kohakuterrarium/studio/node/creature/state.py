@@ -53,6 +53,8 @@ def _agent_working_dir(agent: Any) -> str:
     ``get_env`` and ``get_working_dir`` route through this helper so
     they can never report different paths for the same creature.
     """
+    if getattr(agent, "hands", None) is not None:
+        return agent.told_folder
     ws = getattr(agent, "workspace", None)
     if ws is None:
         return str(getattr(agent.executor, "_working_dir", ""))
@@ -91,7 +93,8 @@ def get_env(
     engine = as_engine(service)
     agent = _get_agent(engine, session_id, creature_id)
     pwd = _agent_working_dir(agent) or os.getcwd()
-    return {"pwd": str(pwd), "env": _redacted_env()}
+    is_here = getattr(agent, "hands", None) is None
+    return {"pwd": str(pwd), "env": _redacted_env() if is_here else {}}
 
 
 def get_system_prompt(

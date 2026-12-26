@@ -44,6 +44,8 @@ export default {
       "Ready: {system}, as {user}. There was no Python 3.10 or newer, so KT put one into its own folder there.",
     "worksAt.noFolder": "There is no folder {path} there.",
     "worksAt.makeFolder": "Make it",
+    "worksAt.meets":
+      "This computer meets {host} for the first time. This is the fingerprint it shows; compare it with the one your provider or administrator gives.",
     "worksAt.knowHost": "It is this server",
     "worksAt.newContainer": "New container",
     "worksAt.newContainer.hint":
@@ -67,6 +69,9 @@ export default {
     "worksAt.calls.again": "New line",
     "worksAt.calls.noAddress":
       "This KT has no address that another machine can reach. Open one first, in Settings under Phone and remote.",
+    "worksAt.calls.otherAddress": "Use another address of this KT",
+    "worksAt.calls.address": "Address of this KT",
+    "worksAt.calls.address.hint": "For a KT behind a proxy or a tunnel of your own.",
     "worksAt.calls.open": "Go there",
     "worksAt.packages": "Also use the tools of my packages",
     "worksAt.packages.hint": "They run on this computer: {tools}",
@@ -84,7 +89,10 @@ export default {
     "worksAt.why.host_unknown":
       "This computer has not met {host} yet. Connect once in a terminal and compare its fingerprint, then try again.",
     "worksAt.why.host_changed":
-      "{host} shows another key than before. It was set up anew, or somebody stands in between. Find out which before you go on.",
+      "{host} shows another key than before. Either it was set up anew, or somebody stands in between and could read everything. Ask whoever runs it. Only if the new key is right, remove the old one with this line in a terminal, then try again.",
+    "worksAt.why.host_differs":
+      "{host} shows another key now than the one you just saw. Find out why before you go on.",
+    "worksAt.why.closed": "The connection to {host} broke off: {detail}",
     "worksAt.why.no_name": "There is no computer called {host}. Check the spelling.",
     "worksAt.why.no_answer": "{host} does not answer. It may be off, or a network lies in between.",
     "worksAt.why.no_ssh": "This computer has no ssh program. Install OpenSSH, then try again.",
@@ -109,28 +117,28 @@ export default {
     "worksAt.livesOn": "住在",
     "worksAt.add": "新增伺服器或容器",
     "worksAt.more": "{name}：更多",
-    "worksAt.letGo": "中斷這台機器",
+    "worksAt.letGo": "中斷這台電腦",
     "worksAt.change": "改名稱或資料夾",
     "worksAt.remove": "移除…",
     "worksAt.container": "這台電腦上的容器",
-    "worksAt.calls": "自己連過來的機器",
+    "worksAt.calls": "自己連過來的電腦",
     "worksAt.name": "名稱",
     "worksAt.name.example": "例如：我的伺服器",
     "worksAt.folder": "資料夾",
     "worksAt.folderHome": "那邊的家目錄",
     "worksAt.forAccounts": "所有帳號都可以在這裡工作",
-    "worksAt.forAccounts.hint": "連不能在這台電腦執行指令的帳號也可以。用的是這個 KT 的登入。",
+    "worksAt.forAccounts.hint": "不能在這台電腦執行指令的帳號也能用。用的是這個 KT 的登入。",
     "worksAt.remove.title": "移除 {name}",
     "worksAt.remove.clean": "從這台伺服器移除",
     "worksAt.remove.clean.hint":
       "中斷連線，刪掉 KT 在那邊的資料夾 ~/.cache/kohakuterrarium。伺服器上沒有別的東西要清。",
     "worksAt.remove.container": "刪掉這個容器",
     "worksAt.remove.container.hint": "裡面的東西也會一起刪掉。",
-    "worksAt.remove.only": "只從清單拿掉",
+    "worksAt.remove.only": "只從清單移除",
     "worksAt.remove.only.hint": "那邊什麼都不會動。",
     "worksAt.way.server": "伺服器",
     "worksAt.way.container": "容器",
-    "worksAt.way.calls": "讓那台機器連過來",
+    "worksAt.way.calls": "讓那台電腦連過來",
     "worksAt.login": "伺服器",
     "worksAt.login.hint": "或 SSH 設定檔裡的名稱。登入用你自己的 SSH，KT 不會問密碼，也不碰私鑰。",
     "worksAt.test": "測試連線",
@@ -142,6 +150,7 @@ export default {
       "可以用了：{system}，使用者 {user}。那邊沒有 Python 3.10 以上的版本，KT 放了一份在自己的資料夾裡。",
     "worksAt.noFolder": "那邊沒有資料夾 {path}。",
     "worksAt.makeFolder": "建立這個資料夾",
+    "worksAt.meets": "這台電腦第一次連到 {host}。這是它顯示的指紋，請和主機商或管理者給的核對。",
     "worksAt.knowHost": "確認是這台",
     "worksAt.newContainer": "新容器",
     "worksAt.newContainer.hint":
@@ -152,19 +161,22 @@ export default {
     "worksAt.fetching": "準備中。第一次要下載，可能需要幾分鐘。",
     "worksAt.thereAlready": "已經有的容器",
     "worksAt.isOff": "沒有在執行",
-    "worksAt.failed": "容器沒有做成。",
+    "worksAt.failed": "容器建立失敗。",
     "worksAt.calls.about":
-      "給沒有 SSH 或在路由器後面的機器用。它只執行交給它的工作，看不到 KT 的對話、設定和金鑰。",
-    "worksAt.calls.paste": "在那台機器的終端機貼上這一行",
+      "給沒有 SSH 或在路由器後面的電腦用。它只執行交給它的工作，看不到 KT 的對話、設定和金鑰。",
+    "worksAt.calls.paste": "在那台電腦的終端機貼上這一行",
     "worksAt.calls.once": "只能用一次，5 分鐘內有效。",
     "worksAt.calls.stays":
-      "關掉終端機後也保持連線。那台機器會留一把連 KT 的金鑰，在這裡移除就失效。",
+      "關掉終端機後也保持連線。那台電腦會留一把連 KT 的金鑰，在這裡移除就失效。",
     "worksAt.calls.waiting": "等它連過來…",
     "worksAt.calls.here": "連上了：{name}",
     "worksAt.calls.over": "這一行已經過期了。",
     "worksAt.calls.again": "再產生一行",
     "worksAt.calls.noAddress":
-      "這個 KT 還沒有別台機器連得到的網址。請先在設定的「手機與遠端」打開一個。",
+      "這個 KT 還沒有別台電腦連得到的網址。請先在設定的「手機與遠端」打開一個。",
+    "worksAt.calls.otherAddress": "改用這個 KT 的其他網址",
+    "worksAt.calls.address": "這個 KT 的網址",
+    "worksAt.calls.address.hint": "KT 前面有你自己的代理或通道時用。",
     "worksAt.calls.open": "去打開",
     "worksAt.packages": "也使用我的套件裡的工具",
     "worksAt.packages.hint": "它們在這台電腦上執行：{tools}",
@@ -179,19 +191,21 @@ export default {
     "worksAt.why.locked": "你的金鑰有密碼保護，而且還沒交給 ssh-agent。請在終端機解鎖後再試。",
     "worksAt.why.host_unknown": "這台電腦第一次連到 {host}。請先在終端機連一次、核對指紋，再試。",
     "worksAt.why.host_changed":
-      "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截。請先查清楚再繼續。",
+      "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再到終端機用這一行刪掉舊的，然後重試。",
+    "worksAt.why.host_differs": "{host} 現在的金鑰和你剛才看到的不一樣。請先查清楚再繼續。",
+    "worksAt.why.closed": "和 {host} 的連線中斷了：{detail}",
     "worksAt.why.no_name": "找不到叫 {host} 的電腦。請檢查有沒有打錯。",
     "worksAt.why.no_answer": "{host} 沒有回應。可能沒開機，或中間的網路不通。",
     "worksAt.why.no_ssh": "這台電腦沒有 ssh 程式。請先安裝 OpenSSH 再試。",
     "worksAt.why.no_docker":
       "這台電腦沒有 Docker。請先安裝 Docker Desktop（Linux 裝 Docker）再回來。",
-    "worksAt.why.docker_off": "Docker 已安裝，但沒有在執行。請先開啟它再試。",
+    "worksAt.why.docker_off": "Docker 已安裝，但沒有在執行。請先啟動它再試。",
     "worksAt.why.no_container": "容器 {host} 已經不在了。",
     "worksAt.why.container_off": "容器 {host} 沒有在執行。請先啟動它再試。",
     "worksAt.why.no_python":
       "那邊沒有 Python 3.10 以上的版本，KT 也放不進去。請先安裝 python3 再試。",
     "worksAt.why.not_linux":
-      "這個方式只支援 Linux 和 macOS，不支援 Windows。Windows 請在那台電腦裝 KT，再到「設定 > 機器」連上。",
+      "這個方式只支援 Linux 和 macOS，不支援 Windows。Windows 請在那台電腦裝 KT，再到「設定 > 電腦」連上。",
     "worksAt.why.not_calling": "{host} 現在沒有連到 KT。請在那邊貼上新的一行，或重新啟動它。",
   },
   "zh-CN": {
@@ -199,7 +213,7 @@ export default {
     "worksAt.toolsThere": "只有工具在那边，KT 和密钥留在这里",
     "worksAt.movesThere": "整只生物搬过去，在那台电脑的 KT 里运行",
     "worksAt.toolsOnly": "只有工具在那边",
-    "worksAt.whole": "整只生物搬过去",
+    "worksAt.whole": "整只生物在那边运行",
     "worksAt.livesOn": "住在",
     "worksAt.add": "添加服务器或容器",
     "worksAt.more": "{name}：更多",
@@ -215,19 +229,19 @@ export default {
     "worksAt.forAccounts": "所有账号都可以在这里工作",
     "worksAt.forAccounts.hint": "连不能在这台电脑运行命令的账号也可以。用的是这个 KT 的登录。",
     "worksAt.remove.title": "移除 {name}",
-    "worksAt.remove.clean": "从这台服务器移除",
+    "worksAt.remove.clean": "同时从服务器上删除",
     "worksAt.remove.clean.hint":
       "断开连接，删掉 KT 在那边的文件夹 ~/.cache/kohakuterrarium。服务器上没有别的东西要清理。",
-    "worksAt.remove.container": "删掉这个容器",
-    "worksAt.remove.container.hint": "里面的东西也会一起删掉。",
-    "worksAt.remove.only": "只从列表拿掉",
+    "worksAt.remove.container": "删除这个容器",
+    "worksAt.remove.container.hint": "里面的东西也会一起删除。",
+    "worksAt.remove.only": "只从列表中移除",
     "worksAt.remove.only.hint": "那边什么都不会动。",
     "worksAt.way.server": "服务器",
     "worksAt.way.container": "容器",
     "worksAt.way.calls": "让那台机器连过来",
     "worksAt.login": "服务器",
     "worksAt.login.hint":
-      "或 SSH 配置文件里的名称。登录用你自己的 SSH，KT 不会问密码，也不碰私钥。",
+      "也可以填 SSH 配置文件里的名称。用你自己的 SSH 登录，KT 不会问密码，也不读你的私钥。",
     "worksAt.test": "测试连接",
     "worksAt.testing": "测试中…",
     "worksAt.addIt": "用这里",
@@ -237,6 +251,7 @@ export default {
       "可以用了：{system}，用户 {user}。那边没有 Python 3.10 以上的版本，KT 放了一份在自己的文件夹里。",
     "worksAt.noFolder": "那边没有文件夹 {path}。",
     "worksAt.makeFolder": "创建这个文件夹",
+    "worksAt.meets": "这台电脑第一次连到 {host}。这是它显示的指纹，请和主机商或管理者给的核对。",
     "worksAt.knowHost": "确认是这台",
     "worksAt.newContainer": "新容器",
     "worksAt.newContainer.hint":
@@ -246,8 +261,8 @@ export default {
     "worksAt.otherImage": "换一个镜像",
     "worksAt.fetching": "准备中。第一次要下载，可能需要几分钟。",
     "worksAt.thereAlready": "已有的容器",
-    "worksAt.isOff": "没有在运行",
-    "worksAt.failed": "容器没有做成。",
+    "worksAt.isOff": "未运行",
+    "worksAt.failed": "容器创建失败。",
     "worksAt.calls.about":
       "给没有 SSH 或在路由器后面的机器用。它只执行交给它的工作，看不到 KT 的对话、设置和密钥。",
     "worksAt.calls.paste": "在那台机器的终端粘贴这一行",
@@ -259,6 +274,9 @@ export default {
     "worksAt.calls.again": "再生成一行",
     "worksAt.calls.noAddress":
       "这个 KT 还没有别的机器连得到的网址。请先在设置的“手机与远程”打开一个。",
+    "worksAt.calls.otherAddress": "改用这个 KT 的其他网址",
+    "worksAt.calls.address": "这个 KT 的网址",
+    "worksAt.calls.address.hint": "KT 前面有你自己的代理或隧道时用。",
     "worksAt.calls.open": "去打开",
     "worksAt.packages": "也使用我的包里的工具",
     "worksAt.packages.hint": "它们在这台电脑上运行：{tools}",
@@ -273,13 +291,15 @@ export default {
     "worksAt.why.locked": "你的密钥有密码保护，而且还没交给 ssh-agent。请在终端解锁后再试。",
     "worksAt.why.host_unknown": "这台电脑第一次连到 {host}。请先在终端连一次、核对指纹，再试。",
     "worksAt.why.host_changed":
-      "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截。请先查清楚再继续。",
+      "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，看得到所有内容。请先问管理它的人。确定新密钥没问题，再到终端用这一行删掉旧的，然后重试。",
+    "worksAt.why.host_differs": "{host} 现在的密钥和你刚才看到的不一样。请先查清楚再继续。",
+    "worksAt.why.closed": "和 {host} 的连接断开了：{detail}",
     "worksAt.why.no_name": "找不到叫 {host} 的电脑。请检查有没有打错。",
     "worksAt.why.no_answer": "{host} 没有回应。可能没开机，或中间的网络不通。",
     "worksAt.why.no_ssh": "这台电脑没有 ssh 程序。请先安装 OpenSSH 再试。",
     "worksAt.why.no_docker":
       "这台电脑没有 Docker。请先安装 Docker Desktop（Linux 装 Docker）再回来。",
-    "worksAt.why.docker_off": "Docker 已安装，但没有在运行。请先打开它再试。",
+    "worksAt.why.docker_off": "Docker 装了，但没有在运行。请先启动它再试。",
     "worksAt.why.no_container": "容器 {host} 已经不在了。",
     "worksAt.why.container_off": "容器 {host} 没有在运行。请先启动它再试。",
     "worksAt.why.no_python":
@@ -332,6 +352,8 @@ export default {
       "使えます：{system}、ユーザー {user}。Python 3.10 以降がなかったため、KT が自分のフォルダーに置きました。",
     "worksAt.noFolder": "そこに {path} というフォルダーはありません。",
     "worksAt.makeFolder": "作る",
+    "worksAt.meets":
+      "このコンピューターは {host} に初めてつながります。これがその指紋です。提供元や管理者が示すものと比べてください。",
     "worksAt.knowHost": "このサーバーで合っている",
     "worksAt.newContainer": "新しいコンテナー",
     "worksAt.newContainer.hint":
@@ -355,6 +377,9 @@ export default {
     "worksAt.calls.again": "新しい行",
     "worksAt.calls.noAddress":
       "この KT には、ほかの機械から届くアドレスがまだありません。先に設定の「スマホとリモート」で開いてください。",
+    "worksAt.calls.otherAddress": "この KT の別のアドレスを使う",
+    "worksAt.calls.address": "この KT のアドレス",
+    "worksAt.calls.address.hint": "KT の前に自分のプロキシやトンネルがあるときに。",
     "worksAt.calls.open": "開きに行く",
     "worksAt.packages": "パッケージのツールも使う",
     "worksAt.packages.hint": "このコンピューターで動きます：{tools}",
@@ -373,7 +398,10 @@ export default {
     "worksAt.why.host_unknown":
       "このコンピューターは {host} に初めてつながります。ターミナルで一度つなぎ、指紋を確かめてから試してください。",
     "worksAt.why.host_changed":
-      "{host} のキーが以前と違います。入れ直されたか、誰かが間にいるかです。どちらか確かめてから続けてください。",
+      "{host} のキーが以前と違います。入れ直されたか、誰かが間にいてすべてを読めるかのどちらかです。管理している人に確かめてください。新しいキーが正しいときだけ、ターミナルでこの行を使って古いキーを消し、もう一度試してください。",
+    "worksAt.why.host_differs":
+      "{host} は今、さきほどと違うキーを示しています。理由が分かるまで続けないでください。",
+    "worksAt.why.closed": "{host} との接続が切れました：{detail}",
     "worksAt.why.no_name":
       "{host} というコンピューターは見つかりません。つづりを確かめてください。",
     "worksAt.why.no_answer":
@@ -436,6 +464,8 @@ export default {
       "쓸 수 있습니다: {system}, 사용자 {user}. Python 3.10 이상이 없어 KT가 자기 폴더에 하나 넣었습니다.",
     "worksAt.noFolder": "그곳에 {path} 폴더가 없습니다.",
     "worksAt.makeFolder": "만들기",
+    "worksAt.meets":
+      "이 컴퓨터는 {host}에 처음 연결합니다. 이것이 그 서버의 지문입니다. 제공업체나 관리자가 알려 준 것과 비교하세요.",
     "worksAt.knowHost": "이 서버가 맞음",
     "worksAt.newContainer": "새 컨테이너",
     "worksAt.newContainer.hint":
@@ -459,6 +489,9 @@ export default {
     "worksAt.calls.again": "새 줄",
     "worksAt.calls.noAddress":
       "이 KT에는 다른 기기가 닿을 수 있는 주소가 아직 없습니다. 먼저 설정의 ‘휴대전화와 원격’에서 여세요.",
+    "worksAt.calls.otherAddress": "이 KT의 다른 주소 사용",
+    "worksAt.calls.address": "이 KT의 주소",
+    "worksAt.calls.address.hint": "KT 앞에 직접 둔 프록시나 터널이 있을 때 씁니다.",
     "worksAt.calls.open": "열러 가기",
     "worksAt.packages": "내 패키지의 도구도 쓰기",
     "worksAt.packages.hint": "이 컴퓨터에서 실행됩니다: {tools}",
@@ -476,7 +509,10 @@ export default {
     "worksAt.why.host_unknown":
       "이 컴퓨터는 {host}에 처음 연결합니다. 터미널에서 한 번 연결해 지문을 확인한 뒤 다시 해 보세요.",
     "worksAt.why.host_changed":
-      "{host}의 키가 전과 다릅니다. 새로 설치했거나 누군가 중간에 있습니다. 어느 쪽인지 확인한 뒤 계속하세요.",
+      "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 터미널에서 이 줄로 옛 키를 지우고 다시 시도하세요.",
+    "worksAt.why.host_differs":
+      "{host}이(가) 지금 방금 본 것과 다른 키를 보여 줍니다. 이유를 알아본 뒤 계속하세요.",
+    "worksAt.why.closed": "{host}와(과)의 연결이 끊겼습니다: {detail}",
     "worksAt.why.no_name": "{host}라는 컴퓨터를 찾을 수 없습니다. 철자를 확인하세요.",
     "worksAt.why.no_answer":
       "{host}이(가) 응답하지 않습니다. 꺼져 있거나 중간 네트워크가 막혀 있을 수 있습니다.",
@@ -538,6 +574,8 @@ export default {
       "Bereit: {system}, als {user}. Python 3.10 oder neuer fehlte, darum hat KT eines in seinen eigenen Ordner dort gelegt.",
     "worksAt.noFolder": "Den Ordner {path} gibt es dort nicht.",
     "worksAt.makeFolder": "Anlegen",
+    "worksAt.meets":
+      "Dieser Computer begegnet {host} zum ersten Mal. Das ist der Fingerabdruck, den es zeigt; vergleiche ihn mit dem, den dein Anbieter oder Administrator nennt.",
     "worksAt.knowHost": "Es ist dieser Server",
     "worksAt.newContainer": "Neuer Container",
     "worksAt.newContainer.hint":
@@ -562,6 +600,9 @@ export default {
     "worksAt.calls.again": "Neue Zeile",
     "worksAt.calls.noAddress":
       "Dieses KT hat keine Adresse, die eine andere Maschine erreicht. Öffne zuerst eine, in den Einstellungen unter Handy und Fernzugriff.",
+    "worksAt.calls.otherAddress": "Eine andere Adresse dieses KT verwenden",
+    "worksAt.calls.address": "Adresse dieses KT",
+    "worksAt.calls.address.hint": "Für ein KT hinter einem eigenen Proxy oder Tunnel.",
     "worksAt.calls.open": "Dorthin",
     "worksAt.packages": "Auch die Werkzeuge meiner Pakete verwenden",
     "worksAt.packages.hint": "Sie laufen auf diesem Computer: {tools}",
@@ -580,7 +621,10 @@ export default {
     "worksAt.why.host_unknown":
       "Dieser Computer kennt {host} noch nicht. Verbinde dich einmal im Terminal, vergleiche den Fingerabdruck und versuche es dann erneut.",
     "worksAt.why.host_changed":
-      "{host} zeigt einen anderen Schlüssel als früher. Es wurde neu aufgesetzt, oder jemand steht dazwischen. Finde heraus, was zutrifft, bevor du weitermachst.",
+      "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, entferne den alten mit dieser Zeile in einem Terminal und versuche es dann erneut.",
+    "worksAt.why.host_differs":
+      "{host} zeigt jetzt einen anderen Schlüssel als den, den du gerade gesehen hast. Finde heraus, warum, bevor du weitermachst.",
+    "worksAt.why.closed": "Die Verbindung zu {host} ist abgebrochen: {detail}",
     "worksAt.why.no_name": "Es gibt keinen Computer namens {host}. Prüfe die Schreibweise.",
     "worksAt.why.no_answer":
       "{host} antwortet nicht. Es ist vielleicht aus, oder das Netz dazwischen lässt es nicht durch.",

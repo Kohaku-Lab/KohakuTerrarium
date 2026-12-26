@@ -9,7 +9,7 @@
         <span v-if="c.privileged" data-words class="kt-graph-text-line px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
         <GuestMark v-if="c.guest" data-words class="text-xs" />
         <span class="flex-1" />
-        <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" always-show class="shrink-0" />
+        <SiteChip v-if="c.workNode || data.showHost" data-soft :node-id="c.workNode || c.hostId" always-show class="shrink-0" />
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 kt-graph-text-line -mt-1">

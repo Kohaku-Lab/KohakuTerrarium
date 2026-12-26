@@ -91,7 +91,7 @@ const editor = useEditorStore()
 const fileMarks = useFileMarks(session)
 const treeEl = ref(null)
 const { t: it } = useI18n()
-const own = computed(() => ({ pwd: session.instance.value?.pwd || "", node: session.instance.value?.home_node || THIS_SERVER }))
+const own = computed(() => ({ pwd: session.instance.value?.pwd || "", node: session.instance.value?.files_node || THIS_SERVER }))
 const keyOf = (folder) => fileKey(folder.node, folder.pwd)
 const folders = computed(() => workFolders(session.instance.value).filter((folder) => folder.pwd))
 // The folder the user chose; the session's own until then, and when nobody works there any more.

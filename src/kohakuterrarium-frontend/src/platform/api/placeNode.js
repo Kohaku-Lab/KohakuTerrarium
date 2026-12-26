@@ -4,6 +4,8 @@
  * reaches the place.
  */
 
+import { shallowReactive } from "vue"
+
 const SIGN = "at:"
 
 export const placeNode = (home, place) => `${SIGN}${home || "_host"}/${place}`
@@ -23,7 +25,7 @@ export function nodeParams(node) {
   return node && node !== "_host" ? { node } : {}
 }
 
-const labels = new Map()
+const labels = shallowReactive(new Map())
 
 /** Have `place` shown as `label` wherever only its node is known. */
 export const labelPlace = (place, label) => void labels.set(place, label)

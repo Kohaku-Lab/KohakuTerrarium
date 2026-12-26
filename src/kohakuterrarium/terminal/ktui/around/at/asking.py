@@ -59,9 +59,17 @@ class AskPlaces:
     async def check(self, text: str) -> dict[str, Any]:
         """Whether a place answers: ``ok`` and ``about``, or the ``reason``."""
         if self._kt.session is None:
-            return await self._here("check", text=text)
+            place = await asyncio.to_thread(SavedPlaces().find, text)
+            return await self._here("check", text=place.written)
         asked = {"text": text, "node": self._node}
         return await self._kt.post("/api/places/check", asked, REACH_S)
+
+    async def know_host(self, text: str, key: str) -> dict[str, Any]:
+        """Know a server by the key that the user saw; what :meth:`check` says then."""
+        if self._kt.session is None:
+            return await self._here("know_host", text=text, key=key)
+        asked = {"text": text, "node": self._node, "key": key}
+        return await self._kt.post("/api/places/know-host", asked, REACH_S)
 
     async def save(self, text: str, name: str, *, made_here: bool = False) -> None:
         if self._kt.session is None:

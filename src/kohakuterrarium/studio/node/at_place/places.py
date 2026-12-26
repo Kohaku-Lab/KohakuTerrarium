@@ -11,8 +11,9 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import ConfigError, KTError, NotFoundError
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines import docker, ssh
+from kohakuterrarium.hypha.lines import docker
 from kohakuterrarium.hypha.lines.called import CALLERS, CalledLine
+from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
 from kohakuterrarium.hypha.place import CONTAINER, SSH, parse_place
 from kohakuterrarium.hypha.pool import lead_to
 from kohakuterrarium.hypha.works import silent
@@ -47,8 +48,8 @@ async def check(service: Any, *, text: str) -> dict[str, Any]:
         return {"ok": True, "about": about, "ms": round(took)}
     except LineError as error:
         reason = error.payload()
-        if error.code == "host_unknown" and ssh.ACCEPTS_HOSTS and place.kind == SSH:
-            reason["key"] = await ssh.host_key(place)
+        if error.code == "host_unknown" and place.kind == SSH:
+            reason["key"] = await host_key(place)
         return {"ok": False, "reason": reason}
     except asyncio.TimeoutError:
         said = f"{place.label} did not answer within {ANSWERS_S:g} s"
@@ -61,11 +62,10 @@ async def check(service: Any, *, text: str) -> dict[str, Any]:
 async def know_host(service: Any, *, text: str, key: str) -> dict[str, Any]:
     """Accept the key of a server that the user has seen; another one is refused."""
     place = parse_place(text)
-    if not ssh.ACCEPTS_HOSTS:
-        raise ConfigError("Accept the key of this server in a terminal")
-    if not key or await ssh.host_key(place) != key:
-        raise ConfigError("The server shows another key than the one you saw")
-    await ssh.host_key(place, accept=True)
+    try:
+        await accept_host(place, key)
+    except LineError as error:
+        return {"ok": False, "reason": error.payload()}
     return await check(service, text=text)
 
 

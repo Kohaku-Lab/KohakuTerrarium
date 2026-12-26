@@ -9,11 +9,11 @@
       </p>
     </template>
     <template v-else>
-      <p class="m-0 flex items-start gap-2 text-coral-shadow dark:text-coral-light break-words" data-test="place-why"><span class="i-carbon-warning mt-0.5 shrink-0" />{{ reasonText(told.reason, t, told.place.label) }}</p>
+      <p class="m-0 flex items-start gap-2 break-words" :class="told.reason.key ? 'text-warm-700 dark:text-warm-200' : 'text-coral-shadow dark:text-coral-light'" data-test="place-why"><span class="mt-0.5 shrink-0" :class="told.reason.key ? 'i-carbon-fingerprint-recognition' : 'i-carbon-warning'" />{{ told.reason.key ? t("worksAt.meets", { host: told.reason.host }) : reasonText(told.reason, t, told.place.label) }}</p>
       <template v-if="told.reason.key">
         <code class="font-mono kt-text-code break-all text-warm-700 dark:text-warm-200">{{ told.reason.key }}</code>
         <div>
-          <button type="button" :class="SMALL" :disabled="busy" data-test="place-know-host" @click="$emit('know', told.reason.key)">{{ t("worksAt.knowHost") }}</button>
+          <button type="button" class="h-8 [@media(pointer:coarse)]:h-11 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="busy" data-test="place-know-host" @click="$emit('know', told.reason.key)">{{ t("worksAt.knowHost") }}</button>
         </div>
       </template>
       <CommandLine v-else-if="told.reason.do" :command="told.reason.do" />

@@ -7,6 +7,7 @@ from kohakutui.ui import Picker
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.errors import LineError, PlaceTextError
 from kohakuterrarium.hypha.place import CALLED, CONTAINER, parse_place
+from kohakuterrarium.hypha.words import MEETS
 from kohakuterrarium.terminal.ktui.around.at.asking import AskPlaces
 from kohakuterrarium.terminal.ktui.around.reading import read
 from kohakuterrarium.terminal.ktui.format import literal
@@ -48,7 +49,11 @@ async def choose_place(shell: "KtuiShell", typed: str = "") -> None:
                 await ask.let_packages(not now.get("packages"))
                 await _follow(shell, entry)
             case "again":
-                await _told(shell, await ask.again())
+                now = place_of(entry.agent) or {}
+                if (await _checked(shell, ask, now["base"]))["ok"]:
+                    await _told(shell, await ask.again())
+                else:
+                    await _told(shell, now)
                 await _follow(shell, entry)
     except (RemoteError, KTError, RuntimeError, OSError, ValueError) as exc:
         await _why(shell, exc)
@@ -108,7 +113,7 @@ async def _add(shell: "KtuiShell", entry: "Entry", ask: AskPlaces) -> None:
         text, name = values["text"].strip(), values["name"].strip()
         try:
             place = parse_place(text)
-            told = await ask.check(text)
+            told = await _checked(shell, ask, text)
             if not told["ok"]:
                 return {"text": _reason(told["reason"])}
             folder = told["about"].get("folder")
@@ -145,9 +150,28 @@ async def _make(shell: "KtuiShell", entry: "Entry", ask: AskPlaces) -> None:
     await _go(shell, entry, ask, name)
 
 
+async def _checked(shell: "KtuiShell", ask: AskPlaces, text: str) -> dict[str, Any]:
+    """Whether a place answers; the user is asked once about a server that is new."""
+    told = await ask.check(text)
+    reason = told.get("reason") or {}
+    if not (key := reason.get("key")):
+        return told
+    items = [
+        {"label": say("It is this server"), "detail": key, "value": key},
+        {"label": say("Not now"), "value": ""},
+    ]
+    title = say(MEETS, host=reason["host"])
+    if not await shell.panel(Picker(items=items, title=title)):
+        return told
+    return await ask.know_host(text, key)
+
+
 async def _go(shell: "KtuiShell", entry: "Entry", ask: AskPlaces, text: str) -> None:
     if text:
         shell.app.notify(say("connecting…"), "info")
+        if not (told := await _checked(shell, ask, text))["ok"]:
+            await _show(shell, told["reason"])
+            return
     facts = await ask.work_at(text)
     await _follow(shell, entry)
     if facts is None:
@@ -172,6 +196,15 @@ async def _follow(shell: "KtuiShell", entry: "Entry") -> None:
     shell.refresh()
 
 
+async def _show(shell: "KtuiShell", reason: dict[str, Any]) -> None:
+    """Say why there is no line, with the command that helps."""
+    if reason.get("do"):
+        await read(shell, say("Where it works"), _reason(reason))
+    else:
+        said = said_by_server(reason["message"])
+        shell.app.notify(said, "error", ttl=REASON_S)
+
+
 async def _told(shell: "KtuiShell", facts: dict[str, Any]) -> None:
     if facts["state"] == "lost" and facts["reason"]:
         await read(shell, say("Where it works"), _reason(facts["reason"]))
@@ -182,8 +215,8 @@ async def _why(shell: "KtuiShell", error: BaseException) -> None:
     reason = error.payload() if isinstance(error, LineError) else None
     if isinstance(error, RemoteError):
         reason = error.problem
-    if reason and reason.get("do"):
-        await read(shell, say("Where it works"), _reason(reason))
+    if reason and reason.get("message"):
+        await _show(shell, reason)
     else:
         shell.app.notify(reason_of(error), "error", ttl=REASON_S)
 

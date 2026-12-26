@@ -31,11 +31,12 @@ DTOs vs live objects:
 
 import uuid
 from collections.abc import AsyncIterator, Collection
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.core.jobs.job import in_background, running_jobs
+from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.attention.hearers import tell_listeners
 from kohakuterrarium.terrarium.creature.status_read import status_read
@@ -1046,13 +1047,21 @@ class LocalTerrariumService(
         return _agent_triggers(self._agent(creature_id))
 
     async def get_env(self, creature_id: str) -> dict[str, Any]:
-        return _agent_env(self._agent(creature_id))
+        agent = self._agent(creature_id)
+        found = _agent_env(agent)
+        if (hands := getattr(agent, "hands", None)) is not None:
+            with suppress(LineError):
+                found["env"] = await hands.environment()
+        return found
 
     async def get_system_prompt(self, creature_id: str) -> dict[str, str]:
         return _agent_system_prompt(self._agent(creature_id))
 
     async def get_working_dir(self, creature_id: str) -> str:
-        return _agent_working_dir(self._agent(creature_id))
+        agent = self._agent(creature_id)
+        if getattr(agent, "hands", None) is not None:
+            return agent.told_folder
+        return _agent_working_dir(agent)
 
     async def set_working_dir(self, creature_id: str, new_path: str) -> str:
         creature = self._engine.get_creature(creature_id)

@@ -18,6 +18,8 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { projectsAPI, sessionAPI } from "@/platform/api/api"
+import { placeOf } from "@/platform/api/placeNode"
+import { usePlacesStore } from "@/state/places/places"
 import { translate } from "@/platform/i18n/i18n"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { followKinds } from "@/platform/ws/serverChanges/useServerChanged"
@@ -153,6 +155,7 @@ export const useProjectsStore = defineStore("projects", {
           this.loaded = true
           this.error = ""
           this._reconcileSessions()
+          if (this.projects.some((p) => placeOf(p.node))) usePlacesStore().learn()
           return true
         } catch (err) {
           if (generation === this._generation) this.error = apiErrorDetail(err)

@@ -121,11 +121,11 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `GET /api/places` | `{places, callers, image}`：存過的地點、自己連過來的機器，以及新容器用的映像檔。 |
+| `GET /api/places` | `{places, callers, image}`：存過的地點、自己連過來的電腦，以及新容器用的映像檔。 |
 | `POST /api/places`, `DELETE /api/places/{name}` | 儲存地點：`{name, text, for_accounts?, made_here?}`；網址參數 `was` 是要改的那一筆。從清單拿掉；加 `clean=true` 會先清掉 KT 在那邊留下的東西。 |
 | `POST /api/places/check` | 地點有沒有回應：送 `{text}`，得到 `{ok: true, about, ms}`，或帶 `code` 的 `{ok: false, reason}`。 |
 | `GET \| POST /api/places/containers` | 這台電腦的容器；用 `{image?}` 做一個新的，是一件背景工作。 |
-| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | 給要自己連過來的機器貼上的那一行；它用過了沒有；中斷這樣的機器。 |
+| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | 給要自己連過來的電腦貼上的那一行；它用過了沒有；中斷這樣的電腦。 |
 | `GET /api/places/package-tools` | 某個 config（`config_path`）裡，要打開 `package_tools_here` 才能在別處用的工具。 |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | 讓執行中的生物去某個地點工作：`{works_at, folder?, package_tools_here?}`；`works_at` 留空就回到這裡。`POST …/place/again` 重新連線。 |
 

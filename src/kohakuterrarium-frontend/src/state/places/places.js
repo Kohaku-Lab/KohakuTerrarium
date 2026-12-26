@@ -67,6 +67,10 @@ export const usePlacesStore = defineStore("places", {
         this.known = true
       }
     },
+    /** The names of the places, asked once. */
+    learn() {
+      if (!this.known) this.refresh()
+    },
     async save(place, was = "") {
       const saved = await placesAPI.save(place, was)
       await this.refresh()

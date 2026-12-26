@@ -6,7 +6,7 @@
     <PlaceCheck :told="told" :error="error" :busy="busy" @know="know" @make-folder="makeFolder" />
     <div class="flex flex-wrap items-center justify-end gap-2">
       <button type="button" class="kt-v2-edge kt-v2-panel h-8 [@media(pointer:coarse)]:h-11 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 disabled:opacity-50" :disabled="!login.trim() || busy" data-test="place-test" @click="check(text)">{{ t(busy ? "worksAt.testing" : "worksAt.test") }}</button>
-      <button type="submit" class="h-8 [@media(pointer:coarse)]:h-11 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!login.trim() || busy" data-test="place-save">{{ t(isKnownBad ? "worksAt.addAnyway" : "worksAt.addIt") }}</button>
+      <button type="submit" :class="isAsked ? 'kt-v2-edge kt-v2-panel border text-warm-700 dark:text-warm-200 hover:border-iolite/50' : 'bg-iolite text-white hover:bg-iolite-shadow'" class="h-8 [@media(pointer:coarse)]:h-11 px-4 rounded-lg kt-text-body disabled:opacity-50" :disabled="!login.trim() || busy" data-test="place-save">{{ t(isKnownBad ? "worksAt.addAnyway" : "worksAt.addIt") }}</button>
     </div>
   </form>
 </template>
@@ -47,11 +47,13 @@ const suggested = computed(
       .split(".")[0],
 )
 const isKnownBad = computed(() => !!told.value && (!told.value.ok || told.value.about.folder?.exists === false))
+/** Whether the question about a new server stands, whose answer goes before all else. */
+const isAsked = computed(() => !!told.value?.reason?.key)
 watch(text, forget)
 
 async function add() {
   if (!login.value.trim() || busy.value) return
-  if (!isKnownBad.value && !(await check(text.value))) return
+  if (!told.value && !(await check(text.value))) return
   try {
     const saved = await places.save({ text: text.value, name: name.value.trim() || suggested.value })
     emit("added", { place: saved.name, folder: saved.folder })

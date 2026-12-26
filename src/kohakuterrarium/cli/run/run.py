@@ -35,6 +35,7 @@ from kohakuterrarium.cli.notes import (
     warn,
 )
 from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
+from kohakuterrarium.cli.run.reaching import reach_or_ask
 from kohakuterrarium.cli.run.recipe_terminal import (
     let_person_talk,
     person_at_terminal,
@@ -48,7 +49,6 @@ from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.pool import reach
 from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
@@ -296,7 +296,7 @@ async def _run(
     approvals = TerminalApprovals(io_mode)
     choose_login_of(llm)
     if placed.get("works_at"):
-        await reach(placed["works_at"])
+        await reach_or_ask(placed["works_at"])
 
     # Resolve node-local Drive settings once; absent or disabled settings keep
     # the engine Drive-free.

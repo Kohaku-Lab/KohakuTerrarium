@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.hypha.errors import PlaceTextError
-from kohakuterrarium.hypha.place import parse_place
+from kohakuterrarium.hypha.place import Place, parse_place
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
@@ -63,17 +63,17 @@ def _worker_of(meta: dict[str, Any]) -> str:
     return "" if node == "_host" else node
 
 
-def _place_in(meta: dict[str, Any]) -> str:
-    """The other place at which the tools of its first creature work, "" for none."""
+def _place_in(meta: dict[str, Any]) -> Place | None:
+    """The other place at which the tools of its first creature work, if any."""
     graph = meta.get(MANIFEST_KEY)
     there = graph.get("creatures") if isinstance(graph, dict) else None
     first = next((one for one in there or () if isinstance(one, dict)), {})
     config = first.get("config_snapshot")
     text = config.get("works_at") if isinstance(config, dict) else None
     try:
-        return parse_place(text).base if text else ""
+        return parse_place(text) if text else None
     except PlaceTextError:
-        return ""
+        return None
 
 
 # Bump for any stored or FTS schema change; the derived sidecar is rebuilt on
@@ -100,7 +100,7 @@ def _place_in(meta: dict[str, Any]) -> str:
 # Version 21 has the words of a session only in the table of what was said.
 # Version 23 has the creature that Studio raised in a session.
 # Version 24 has who gave a session, and the answer to a question by its option alone.
-# Version 25 has the other place at which its tools work.
+# Version 25 has the other place at which its tools work, and the folder there.
 SCHEMA_VERSION = 25
 
 # The kind of a keeper that raises creatures (``studio/raising/``).
@@ -316,6 +316,8 @@ class SessionIndexEntry:
         exchange = exchange or {}
         primary = primary_agent(meta)
         successor = merged_into(meta)
+        place = _place_in(meta)
+        folder = str(meta.get(PENDING_KEY) or meta.get("pwd") or "")
         forked_raw = meta.get("forked_children") or []
         forked_children = [
             c.get("session_id") if isinstance(c, dict) else c
@@ -330,14 +332,14 @@ class SessionIndexEntry:
             preview=str(preview or ""),
             config_path=str(meta.get("config_path", "") or ""),
             agents=list(meta.get("agents") or []),
-            pwd=str(meta.get(PENDING_KEY) or meta.get("pwd") or ""),
+            pwd=place.named_folder if place else folder,
             config_type=str(meta.get("config_type", "unknown") or "unknown"),
             status=str(meta.get("status", "") or ""),
             last_active=str(meta.get("last_active", "") or ""),
             created_at=str(meta.get("created_at", "") or ""),
             format_version=int(meta.get("format_version", 1) or 1),
             node_id=_worker_of(meta),
-            place=_place_in(meta),
+            place=place.base if place else "",
             terrarium_name=str(meta.get("terrarium_name", "") or ""),
             conversation_open=bool(meta.get("conversation_open", False)),
             conversation_id=(

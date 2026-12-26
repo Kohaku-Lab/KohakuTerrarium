@@ -27,6 +27,7 @@
           <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @left="$emit('close')" />
 
           <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
+          <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
 
           <WakesNext v-if="told.wakes_at" :at="told.wakes_at" />
 
@@ -35,8 +36,6 @@
             <ConfigPicker v-model="configPath" :kind="kind" :on-node="onNode" site-required class="flex-1" @left="$emit('close')" />
           </div>
           <LocalPathField v-if="!given" :on-node="onNode" v-model="configPath" :label="t(kind === 'creature' ? 'lab.new.localConfig' : 'lab.new.localRecipe')" :placeholder="kind === 'creature' ? '/path/to/folder · @pkg/creatures/name' : '/path/to/folder · @pkg/terrariums/name'" :browse-label="t('lab.new.browse')" test-id="new-config-path" />
-
-          <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
 
           <div v-if="!silent && !given" class="flex flex-wrap items-center gap-2 kt-text-body">
             <span class="text-warm-500">{{ t("lab.new.openAfter") }}</span>

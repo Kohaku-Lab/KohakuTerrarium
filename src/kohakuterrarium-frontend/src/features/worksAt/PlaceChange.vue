@@ -48,7 +48,8 @@ async function save() {
   error.value = ""
   try {
     const text = placeText(props.place.base, folder.value.trim())
-    const saved = await places.save({ text, name: name.value.trim(), for_accounts: forAccounts.value }, props.place.name)
+    const kept = { made_here: !!props.place.saved.made_here, for_accounts: forAccounts.value }
+    const saved = await places.save({ text, name: name.value.trim(), ...kept }, props.place.name)
     emit("renamed", { was: props.place.id, id: saved.name })
     emit("close")
   } catch (err) {
