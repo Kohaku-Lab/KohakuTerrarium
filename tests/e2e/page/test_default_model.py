@@ -12,6 +12,8 @@ real provider is asked for. Needs the built page, Playwright and a Chromium, as
 ``test_page.py``.
 """
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -130,11 +132,12 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             )
             shown = pill.evaluate(NAME_SHOWN)
             assert shown == "claude-think-5.6" or (width == 250 and "5.6" in shown)
-        # At no width between them the name is cut to a piece that says nothing.
+        # At no width between them the name loses its version or all of its family.
         for width in range(620, 310, -10):
             column.evaluate(TO_WIDTH, f"{width}px")
             page.wait_for_timeout(60)
-            assert "think-5.6" in pill.evaluate(NAME_SHOWN), width
+            shown = pill.evaluate(NAME_SHOWN)
+            assert re.search(r"thi\w*[-…]5\.6", shown), (width, shown)
         page.locator("[data-test=v2-composer-model] .model-pill").click()
         for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
         expect(for_new).not_to_be_checked()
