@@ -1,4 +1,4 @@
-/** Writes what was changed by hand soon after it, so that nobody has to save. */
+/** Writes what was changed by hand soon after it, or as the page is left, so that nobody has to save. */
 
 import { onBeforeUnmount, watch } from "vue"
 
@@ -40,5 +40,9 @@ export function useAutosave(raised) {
       else if (canPass(creature.refusal)) saveIn(AGAIN_MS)
     },
   )
-  onBeforeUnmount(() => clearTimeout(timer))
+  onBeforeUnmount(() => {
+    clearTimeout(timer)
+    if (creature.dirty && !creature.saving && !raised.differs.value)
+      void creature.save({ leaving: true })
+  })
 }
