@@ -12,6 +12,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
@@ -205,6 +206,14 @@ final class AtHand {
                 break;
             case "nfcSettings":
                 activity.startActivity(new Intent(Settings.ACTION_NFC_SETTINGS));
+                break;
+            case "permits":
+                return Permits.told(activity).put("notifications", "granted".equals(mayNotify()));
+            case "permitSettings":
+                activity.startActivity(new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", activity.getPackageName(), null)
+                ));
                 break;
             case "tilt":
                 activity.runOnUiThread(() -> tilt.want(given.optBoolean("on")));

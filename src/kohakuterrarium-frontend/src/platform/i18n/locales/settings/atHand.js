@@ -1,6 +1,16 @@
 // Settings in the app of a phone: its notifications, and KT outside of its page.
 export default {
   en: {
+    "phone.permits": "What Android lets KT use",
+    "phone.permits.hint":
+      "Android asks when a creature or you first need it. Every creature on this phone that runs code can then use it.",
+    "phone.permits.yes": "{what}: allowed",
+    "phone.permits.no": "{what}: not allowed",
+    "phone.permits.notifications": "Notifications",
+    "phone.permits.camera": "Camera",
+    "phone.permits.microphone": "Microphone",
+    "phone.permits.location": "Location",
+    "phone.permits.change": "Change in Android",
     "settings.push.appHint":
       "For questions of your creatures, finished work and results of Gems. Also while the app is closed. The text is encrypted on its way, and a locked phone shows only what you allow in Android's settings.",
     "settings.push.appDenied":
@@ -57,6 +67,16 @@ export default {
     "phone.tag.openSettings": "Open settings",
   },
   "zh-TW": {
+    "phone.permits": "Android 允許 KT 使用的功能",
+    "phone.permits.hint":
+      "你或生物第一次用到時，Android 會問你。允許之後，這支手機上每一隻會執行程式碼的生物都能用。",
+    "phone.permits.yes": "{what}：已允許",
+    "phone.permits.no": "{what}：未允許",
+    "phone.permits.notifications": "通知",
+    "phone.permits.camera": "相機",
+    "phone.permits.microphone": "麥克風",
+    "phone.permits.location": "位置",
+    "phone.permits.change": "到 Android 設定更改",
     "settings.push.appHint":
       "生物有問題、工作做完、Gems 有結果時通知你，App 關著也會通知。內容傳送時全程加密；手機鎖著時，只顯示你在 Android 設定裡允許的內容。",
     "settings.push.appDenied": "Android 目前不讓這個 App 顯示通知。點按鈕到 Android 的設定裡打開。",
@@ -107,6 +127,16 @@ export default {
     "phone.tag.openSettings": "打開設定",
   },
   "zh-CN": {
+    "phone.permits": "Android 允许 KT 使用的功能",
+    "phone.permits.hint":
+      "你或生物第一次用到时，Android 会询问你。允许之后，这部手机上每一只会运行代码的生物都能使用。",
+    "phone.permits.yes": "{what}：已允许",
+    "phone.permits.no": "{what}：未允许",
+    "phone.permits.notifications": "通知",
+    "phone.permits.camera": "相机",
+    "phone.permits.microphone": "麦克风",
+    "phone.permits.location": "位置",
+    "phone.permits.change": "到 Android 设置中更改",
     "settings.push.appHint":
       "生物有问题、工作完成、Gems 有结果时通知你，应用关闭时也会通知。内容传输时全程加密；手机锁定时显示多少，由 Android 的设置决定。",
     "settings.push.appDenied":
@@ -158,6 +188,16 @@ export default {
     "phone.tag.openSettings": "打开设置",
   },
   ja: {
+    "phone.permits": "Android が KT に許可しているもの",
+    "phone.permits.hint":
+      "あなたや生き物が初めて使うときに Android が確認します。許可すると、このスマートフォンでコードを実行するすべての生き物が使えます。",
+    "phone.permits.yes": "{what}：許可済み",
+    "phone.permits.no": "{what}：未許可",
+    "phone.permits.notifications": "通知",
+    "phone.permits.camera": "カメラ",
+    "phone.permits.microphone": "マイク",
+    "phone.permits.location": "位置情報",
+    "phone.permits.change": "Android の設定で変更",
     "settings.push.appHint":
       "生き物からの質問、終わった作業、Gems の結果をお知らせします。アプリを閉じていても届きます。内容は暗号化して送られ、ロック中にどこまで表示するかは Android の設定で決まります。",
     "settings.push.appDenied":
@@ -214,6 +254,16 @@ export default {
     "phone.tag.openSettings": "設定を開く",
   },
   ko: {
+    "phone.permits": "Android가 KT에 허용한 기능",
+    "phone.permits.hint":
+      "당신이나 생물이 처음 필요로 할 때 Android가 묻습니다. 허용하면 이 휴대전화에서 코드를 실행하는 모든 생물이 쓸 수 있습니다.",
+    "phone.permits.yes": "{what}: 허용됨",
+    "phone.permits.no": "{what}: 허용 안 됨",
+    "phone.permits.notifications": "알림",
+    "phone.permits.camera": "카메라",
+    "phone.permits.microphone": "마이크",
+    "phone.permits.location": "위치",
+    "phone.permits.change": "Android 설정에서 변경",
     "settings.push.appHint":
       "생물의 질문, 끝난 작업, Gems의 결과를 알려 줍니다. 앱이 닫혀 있어도 옵니다. 내용은 암호화되어 전달되며, 잠긴 휴대폰에 얼마나 보일지는 Android 설정이 정합니다.",
     "settings.push.appDenied":
@@ -268,6 +318,16 @@ export default {
     "phone.tag.openSettings": "설정 열기",
   },
   de: {
+    "phone.permits": "Was Android KT erlaubt",
+    "phone.permits.hint":
+      "Android fragt, wenn du oder eine Kreatur es zum ersten Mal braucht. Danach kann es jede Kreatur auf diesem Telefon nutzen, die Code ausführt.",
+    "phone.permits.yes": "{what}: erlaubt",
+    "phone.permits.no": "{what}: nicht erlaubt",
+    "phone.permits.notifications": "Benachrichtigungen",
+    "phone.permits.camera": "Kamera",
+    "phone.permits.microphone": "Mikrofon",
+    "phone.permits.location": "Standort",
+    "phone.permits.change": "In Android ändern",
     "settings.push.appHint":
       "Bei Fragen deiner Kreaturen, fertiger Arbeit und Ergebnissen von Gems, auch wenn die App geschlossen ist. Der Text wird verschlüsselt übertragen; wie viel ein gesperrtes Handy zeigt, bestimmen die Einstellungen von Android.",
     "settings.push.appDenied":

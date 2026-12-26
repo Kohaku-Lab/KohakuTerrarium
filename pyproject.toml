@@ -392,6 +392,9 @@ android_manifest_extra_content = """
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -399,6 +402,10 @@ android_manifest_extra_content = """
 <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 <uses-feature android:name="android.hardware.nfc" android:required="false" />
 <uses-feature android:name="android.hardware.camera" android:required="false" />
+<uses-feature android:name="android.hardware.microphone" android:required="false" />
+<uses-feature android:name="android.hardware.location" android:required="false" />
+<uses-feature android:name="android.hardware.location.gps" android:required="false" />
+<uses-feature android:name="android.hardware.location.network" android:required="false" />
 <queries>
     <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
 </queries>
@@ -442,6 +449,12 @@ android_manifest_application_extra_content = """
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
     </intent-filter>
 </receiver>
+<activity
+    android:name="org.kohaku.terrarium.PermitActivity"
+    android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
+    android:excludeFromRecents="true"
+    android:exported="false"
+    android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 <activity
     android:name="org.kohaku.terrarium.TagActivity"
     android:exported="true"

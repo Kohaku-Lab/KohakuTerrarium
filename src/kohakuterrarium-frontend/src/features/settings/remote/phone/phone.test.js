@@ -14,6 +14,7 @@ vi.mock("@/features/settings/lab/joining/api", () => ({
 }))
 
 import MemberRow from "./MemberRow.vue"
+import PermitRows from "./PermitRows.vue"
 import TagRow from "./TagRow.vue"
 import { useClusterStore } from "@/state/machines/cluster"
 
@@ -125,4 +126,24 @@ it("stops to listen when the page is left", async () => {
   page.unmount()
   page = null
   expect(app.asked.at(-1)[0]).toBe("tagEnd")
+})
+
+it("shows what Android allows, also after the user changed it there, and only on the KT of the phone", async () => {
+  let allowed = { notifications: true, camera: false, microphone: false, location: false }
+  const place = { phone: window.location.origin }
+  window.KohakuBridge = {
+    place: () => JSON.stringify(place),
+    hand: (what) => JSON.stringify(what === "permits" ? allowed : {}),
+  }
+  await show(PermitRows)
+  const granted = (what) => page.find(`[data-test=phone-permit-${what}]`).attributes("data-granted")
+  expect([granted("notifications"), granted("microphone")]).toEqual(["true", "false"])
+  allowed = { ...allowed, microphone: true }
+  window.dispatchEvent(new Event("focus"))
+  await flushPromises()
+  expect(granted("microphone")).toBe("true")
+  page.unmount()
+  place.phone = "http://127.0.0.1:9"
+  await show(PermitRows)
+  expect(page.find("[data-test=phone-permits]").exists()).toBe(false)
 })
