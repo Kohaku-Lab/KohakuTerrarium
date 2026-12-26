@@ -1,9 +1,11 @@
-"""``place.*``: the files of the place a creature works at, for the page."""
+"""``place.*``: the files of a place where creatures work, for the page."""
 
 from collections.abc import AsyncIterator
 from typing import Any
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
+from kohakuterrarium.hypha.place import parse_place
+from kohakuterrarium.hypha.pool import lead_to
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -17,6 +19,22 @@ WAYS = frozenset(
 PIECE = 256 * 1024
 
 
+class AtText:
+    """The line to a place that is named by its text, for as long as it is looked at."""
+
+    def __init__(self, text: str) -> None:
+        self._lead = lead_to(parse_place(text))
+
+    async def ask(self, do: str, **given: Any) -> Any:
+        """As :meth:`Hands.ask`; the line stays open a while after the last question."""
+        user = object()
+        self._lead.join(user)
+        try:
+            return await (await self._lead.get()).ask(do, **given)
+        finally:
+            self._lead.leave(user)
+
+
 async def ask_page(hands: Any, do: str, **given: Any) -> Any:
     """One of the functions of ``there/page.py``; a line that is not there is told as an
     error of files."""
@@ -26,13 +44,6 @@ async def ask_page(hands: Any, do: str, **given: Any) -> Any:
         raise
     except KTError as error:
         raise WorkspaceFileError("away", str(error)) from None
-
-
-def _hands(service: LocalTerrariumService, creature_id: str) -> Any:
-    hands = service.engine.get_creature(creature_id).agent.hands
-    if hands is None:
-        raise WorkspaceFileError("missing", "This creature works on its own computer.")
-    return hands
 
 
 async def save(
@@ -73,12 +84,12 @@ async def _sent(port: NodePort) -> AsyncIterator[bytes]:
 
 @node_op("place.files")
 async def place_files(
-    service: LocalTerrariumService, *, creature_id: str, do: str, given: dict[str, Any]
+    service: LocalTerrariumService, *, place: str, do: str, given: dict[str, Any]
 ) -> Any:
-    """List, read or change files of the place ``creature_id`` works at."""
+    """List, read or change files of ``place``, as the machine of this node reaches it."""
     if do not in WAYS:
         raise ValueError(f"no such way to ask for files: {do}")
-    return await ask_page(_hands(service, creature_id), do, **given)
+    return await ask_page(AtText(place), do, **given)
 
 
 @node_stream("place.upload")
@@ -86,13 +97,12 @@ async def place_upload(
     service: LocalTerrariumService,
     port: NodePort,
     *,
-    creature_id: str,
+    place: str,
     path: str,
     replace: bool,
 ) -> None:
     """Save the bytes of the ``data`` frames as ``path`` there once ``end`` arrives."""
-    hands = _hands(service, creature_id)
-    await port.send(await save(hands, path, _sent(port), replace=replace))
+    await port.send(await save(AtText(place), path, _sent(port), replace=replace))
 
 
-__all__ = ["PAGE", "WAYS", "ask_page", "place_files", "place_upload", "save"]
+__all__ = ["PAGE", "WAYS", "AtText", "ask_page", "place_files", "place_upload", "save"]

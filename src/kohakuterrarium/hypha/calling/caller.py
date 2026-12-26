@@ -161,8 +161,12 @@ def main():
             told = True
             time.sleep(AGAIN_S)
             continue
-        said = "again" if told else "Creatures there can work here now"
-        print(f"Connected to {where}. {said}. Ctrl+C ends it.", flush=True)
+        said = " again" if told else ""
+        print(
+            f"Connected to {where}{said}. Creatures there can work here now. "
+            "Ctrl+C ends it.",
+            flush=True,
+        )
         seen, told = time.monotonic(), True
         if carried(line, file) == LET_GO:
             print("KT let this computer go.")

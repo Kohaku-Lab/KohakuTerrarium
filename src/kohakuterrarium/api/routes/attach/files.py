@@ -3,7 +3,7 @@
 The handlers delegate filesystem policy and behavior to the Studio attachment
 layer while preserving the URL shapes expected by existing frontend callers.
 ``node`` names the machine that holds the files; without it they are this server's.
-``at`` names a creature: the files are those of the place it works at.
+With ``place`` they are those of another place where creatures of that machine work.
 """
 
 import asyncio
@@ -21,6 +21,7 @@ from kohakuterrarium.api.caller.conversation_media import (
     get_conversation_media,
 )
 from kohakuterrarium.api.deps import get_service_factory
+from kohakuterrarium.api.places.routes import place_for
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
 from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
@@ -115,14 +116,15 @@ Files = _FilesHere | NodeFiles
 
 def get_files(
     node: str = HOST_NODE,
-    at: str = "",
+    place: str = "",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
 ) -> Files:
-    """The files of the machine a request names, or those ``at`` the place where a
-    creature works."""
-    if at:
-        return PlaceFiles(service(), at)
+    """The files of the machine a request names, or of a ``place`` where its creatures
+    work."""
+    if place:
+        found = place_for(place, paths)
+        return PlaceFiles(service(), node, found.text)
     if node == HOST_NODE:
         return _FilesHere(paths)
     return NodeFiles(service(), node, private_closed=not paths.everything)

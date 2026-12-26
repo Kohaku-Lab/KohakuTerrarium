@@ -141,7 +141,9 @@ class Hand:
                 self.out.put({"id": number, "bytes": True}, result)
             elif isinstance(result, dict) and isinstance(result.get("data"), bytes):
                 facts = {key: one for key, one in result.items() if key != "data"}
-                self.out.put({"id": number, "result": facts, "data": True}, result["data"])
+                self.out.put(
+                    {"id": number, "result": facts, "data": True}, result["data"]
+                )
             else:
                 self.out.put({"id": number, **answer})
             await self.out.room()

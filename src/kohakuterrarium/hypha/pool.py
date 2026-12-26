@@ -79,6 +79,11 @@ class Lead:
         loop = asyncio.get_running_loop()
         self._closing = loop.call_later(IDLE_S, self._close_soon)
 
+    @property
+    def is_used(self) -> bool:
+        """Whether somebody works over the line."""
+        return bool(self._users)
+
     def _close_soon(self) -> None:
         if not self._users and self.link is not None:
             asyncio.ensure_future(self.end())
@@ -159,6 +164,13 @@ async def end_all() -> None:
     await asyncio.gather(*(lead.end() for lead in leads), return_exceptions=True)
 
 
+async def end_unused() -> None:
+    """Close the lines that no creature works over any more."""
+    for lead in list(_leads.get(asyncio.get_running_loop(), {}).values()):
+        if not lead.is_used and lead.link is not None:
+            await lead.end()
+
+
 __all__ = [
     "CONNECTED",
     "CONNECTING",
@@ -166,6 +178,7 @@ __all__ = [
     "OFF",
     "Lead",
     "end_all",
+    "end_unused",
     "lead_to",
     "open_link",
 ]

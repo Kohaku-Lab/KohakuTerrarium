@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Any, Protocol
 
+from kohakuterrarium.hypha.pool import end_unused
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
@@ -229,7 +230,12 @@ class HostNode:
             self.parts.close()
         for close in (self.mirror.close, *(one.detach for one in self._adapters)):
             _try_to(close)
-        for stop in (self.service.shutdown, self._stop_creatures, self.laboratory.stop):
+        for stop in (
+            self.service.shutdown,
+            self._stop_creatures,
+            end_unused,
+            self.laboratory.stop,
+        ):
             try:
                 await stop()
             except Exception:

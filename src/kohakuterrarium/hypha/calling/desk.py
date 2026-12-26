@@ -3,7 +3,8 @@
 import secrets
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 CODE_S = 300.0
 # How long a caller that was cut off may come back.
@@ -11,12 +12,16 @@ AGAIN_S = 24 * 3600.0
 
 
 @dataclass
-class _Code:
-    ends: float
+class Entry:
+    """One machine that was let in, or waits to be: ``service`` gives the KT whose
+    creatures may work there, ``name`` is what it is called once it is known."""
+
     address: str
-    name: str
+    service: Callable[[], Any]
+    ends: float
+    name: str = ""
+    token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     used: bool = False
-    token: str = ""
 
 
 class CallDesk:
@@ -24,65 +29,47 @@ class CallDesk:
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._codes: dict[str, _Code] = {}
-        # By token: the name of the machine, and when it was last seen.
-        self._tokens: dict[str, tuple[str, float]] = {}
+        self._codes: dict[str, Entry] = {}
+        self._tokens: dict[str, Entry] = {}
 
-    def new_code(self, address: str, name: str = "") -> str:
+    def new_code(self, address: str, service: Callable[[], Any], name: str = "") -> str:
         """A code for one machine that calls at ``address`` and is then called ``name``."""
         now = self._clock()
         self._codes = {key: one for key, one in self._codes.items() if one.ends > now}
         code = secrets.token_urlsafe(18)
-        self._codes[code] = _Code(now + CODE_S, address, name)
+        self._codes[code] = Entry(address, service, now + CODE_S, name)
         return code
 
-    def knows(self, code: str) -> bool:
-        """Whether ``code`` can still bring a machine in, or already did."""
+    def read(self, code: str) -> Entry | None:
+        """What ``code`` stands for; None for one that has run out."""
         found = self._codes.get(code)
-        return found is not None and found.ends > self._clock()
+        return found if found is not None and found.ends > self._clock() else None
 
     def state(self, code: str) -> str:
         """``waiting``, ``used`` or ``over``, for who shows the code."""
         found = self._codes.get(code)
         if found is not None and found.used:
             return "used"
-        return "waiting" if self.knows(code) else "over"
+        return "waiting" if self.read(code) else "over"
 
-    def address_of(self, code: str) -> str:
-        """Where the machine calls that gets the script for ``code``."""
-        found = self._codes.get(code)
-        return found.address if found else ""
-
-    def name_of(self, code: str) -> str:
-        """The name of the machine that used ``code``; empty before that."""
-        found = self._codes.get(code)
-        return self._tokens.get(found.token, ("", 0))[0] if found else ""
-
-    def let_in(self, key: str) -> tuple[str, str] | None:
-        """The name for a machine that brings a code or a token, and its token from now
-        on; None when it brings neither."""
-        now = self._clock()
-        if self.knows(key) and not self._codes[key].used:
-            code = self._codes[key]
-            code.used = True
-            token = code.token = secrets.token_urlsafe(24)
-            self._tokens[token] = (code.name, now)
-            return code.name, token
-        name, seen = self._tokens.get(key, ("", 0.0))
-        if key not in self._tokens or now - seen > AGAIN_S:
-            return None
-        return name, key
+    def let_in(self, key: str) -> Entry | None:
+        """The entry of a machine that brings a code or its token; None for neither."""
+        entry = self.read(key)
+        if entry is not None and not entry.used:
+            entry.used = True
+            self._tokens[entry.token] = entry
+            return entry
+        entry = self._tokens.get(key)
+        return entry if entry is not None and entry.ends > self._clock() else None
 
     def called(self, token: str, name: str) -> None:
         """The machine with ``token`` is called ``name`` and is here now."""
-        if token in self._tokens:
-            self._tokens[token] = (name, self._clock())
+        if (entry := self._tokens.get(token)) is not None:
+            entry.name, entry.ends = name, self._clock() + AGAIN_S
 
     def forget(self, name: str) -> None:
         """A machine may not come back."""
-        gone = [token for token, (called, _) in self._tokens.items() if called == name]
-        for token in gone:
-            del self._tokens[token]
+        self._tokens = {k: one for k, one in self._tokens.items() if one.name != name}
 
 
-__all__ = ["CODE_S", "CallDesk"]
+__all__ = ["CODE_S", "CallDesk", "Entry"]

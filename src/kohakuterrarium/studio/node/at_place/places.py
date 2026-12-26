@@ -11,13 +11,14 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import ConfigError, KTError, NotFoundError
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines import docker, ssh
-from kohakuterrarium.hypha.lines.called import CALLERS
+from kohakuterrarium.hypha.lines.called import CALLERS, CalledLine
 from kohakuterrarium.hypha.place import CONTAINER, SSH, parse_place
 from kohakuterrarium.hypha.pool import lead_to
 from kohakuterrarium.hypha.works import silent
 from kohakuterrarium.studio.node.at_place.files import PAGE
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
+from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.session.observers import announce_change
 
 ANSWERS_S = 60.0
@@ -84,18 +85,6 @@ async def new_container(
         return {"text": (await docker.new_container(image, say)).text}
     except LineError as error:
         raise ConfigError(str(error)) from error
-
-
-@node_op("places.browse")
-async def browse(service: Any, *, text: str, path: str | None = None) -> dict[str, Any]:
-    """The folders in ``path`` at a place, before a creature works there."""
-    lead, user = lead_to(parse_place(text)), object()
-    lead.join(user)
-    try:
-        link = await asyncio.wait_for(lead.again(), ANSWERS_S)
-        return await link.ask(f"{PAGE}:browse", path=path)
-    finally:
-        lead.leave(user)
 
 
 @node_op("places.clean")
@@ -183,14 +172,58 @@ async def callers(service: Any) -> list[str]:
     return CALLERS.names()
 
 
+@node_op("places.let_go")
+async def let_go(service: Any, *, name: str) -> list[str]:
+    """End the line of a machine that calls for good; those that still call."""
+    if (line := CALLERS.line_of(name)) is not None:
+        await line.let_go()
+        CALLERS.drop(line)
+    return CALLERS.names()
+
+
+class _Pipe:
+    """What a line writes to the machine that called, through the server."""
+
+    def __init__(self, port: NodePort) -> None:
+        self._port = port
+
+    async def send(self, data: bytes) -> None:
+        await self._port.send({"data": data})
+
+    async def close(self, code: int) -> None:
+        self._port.put_nowait({"close": code})
+
+
+@node_stream("places.lend")
+async def lend(service: Any, port: NodePort, *, name: str, again: bool) -> None:
+    """A machine that called the server lends its hands to the creatures of this node,
+    ``again`` when it comes back."""
+    line = CalledLine(name, _Pipe(port))
+    port.ready({"name": CALLERS.add(line, again=again)})
+
+    async def bring() -> None:
+        while "data" in (frame := await port.receive()):
+            line.feed(frame["data"])
+
+    coming, over = asyncio.create_task(bring()), asyncio.create_task(line.over.wait())
+    try:
+        await asyncio.wait({coming, over}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        coming.cancel()
+        over.cancel()
+        line.end()
+        CALLERS.drop(line)
+
+
 __all__ = [
     "again",
-    "browse",
     "callers",
     "check",
     "clean",
     "containers",
     "know_host",
+    "lend",
+    "let_go",
     "let_package_tools",
     "new_container",
     "package_tools",

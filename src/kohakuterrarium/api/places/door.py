@@ -1,18 +1,20 @@
 """The door for machines that call: ``/hand/<code>`` and the line behind it."""
 
+import asyncio
 import re
-from typing import Any
 
 from starlette.datastructures import QueryParams
 from starlette.responses import FileResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.calling.desk import CallDesk
 from kohakuterrarium.hypha.calling.script import script_for
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines.called import CALLERS, CalledLine
 from kohakuterrarium.hypha.lines.line import NoPythonError
 from kohakuterrarium.hypha.lines.python import archive
+from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
+from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -23,25 +25,6 @@ _LINE = re.compile(r"/hand/([\w-]{16,64})/line")
 _PYTHON = re.compile(r"/hand/([\w-]{16,64})/python/(\w{1,20})/(\w{1,20})/(gnu|musl)")
 _OVER = "echo 'This line has run out. Copy a new one from KohakuTerrarium.'; exit 1\n"
 _NOT_IN_A_NAME = re.compile(r"[^A-Za-z0-9_.-]+")
-
-
-class _Pipe:
-    """What a line writes to a caller."""
-
-    def __init__(self, send: Send) -> None:
-        self._send = send
-        self._closed = False
-
-    async def send(self, data: bytes) -> None:
-        await self._send({"type": "websocket.send", "bytes": data})
-
-    async def close(self, code: int) -> None:
-        if not self._closed:
-            self._closed = True
-            try:
-                await self._send({"type": "websocket.close", "code": code})
-            except (OSError, RuntimeError):
-                pass
 
 
 class HandDoor:
@@ -64,10 +47,10 @@ class HandDoor:
             return Response(status_code=405)
         path = scope["path"]
         if found := _FETCH.fullmatch(path):
-            address = self._desk.address_of(found[1])
-            if self._desk.state(found[1]) != "waiting":
+            entry = self._desk.read(found[1])
+            if entry is None or entry.used:
                 return PlainTextResponse(_OVER)
-            return PlainTextResponse(script_for(address, found[1]))
+            return PlainTextResponse(script_for(entry.address, found[1]))
         found = _PYTHON.fullmatch(path)
         if found is None or self._desk.state(found[1]) != "waiting":
             return Response(status_code=404)
@@ -84,30 +67,49 @@ class HandDoor:
             logger.warning("A machine called with a code that is not valid")
             await send({"type": "websocket.close", "code": 4404})
             return
-        name, token = entry
-        again = found[1] == token
+        again = found[1] == entry.token
         asked = QueryParams(scope.get("query_string", b"")).get("name", "")
-        name = name or _NOT_IN_A_NAME.sub("-", asked).strip("-.")[:40] or "computer"
-        line = CalledLine(name, _Pipe(send))
-        called = CALLERS.add(line, again=again)
-        self._desk.called(token, called)
-        headers = [(b"x-kt-again", token.encode())]
-        await send({"type": "websocket.accept", "headers": headers})
-        logger.info("A machine calls", machine=called)
+        name = entry.name or _NOT_IN_A_NAME.sub("-", asked).strip("-.")[:40]
+        lent = {"name": name or "computer", "again": again}
         try:
-            await self._carry(line, receive)
-        finally:
-            line.end()
-            CALLERS.drop(line)
-            logger.info("A machine calls no more", machine=called)
+            stream = await entry.service().node_stream(
+                "places.lend", lent, node=HOST_NODE
+            )
+        except KTError as error:
+            logger.warning("A machine could not lend its hands", error=str(error))
+            await send({"type": "websocket.close", "code": 1013})
+            return
+        name = stream.setup["name"]
+        self._desk.called(entry.token, name)
+        headers = [(b"x-kt-again", entry.token.encode())]
+        logger.info("A machine calls", machine=name)
+        async with stream:
+            await send({"type": "websocket.accept", "headers": headers})
+            coming = asyncio.create_task(self._bring(receive, stream))
+            try:
+                await self._take(stream, send)
+            finally:
+                coming.cancel()
+        logger.info("A machine calls no more", machine=name)
 
-    async def _carry(self, line: CalledLine, receive: Receive) -> None:
-        while not line.over.is_set():
-            message: dict[str, Any] = await receive()
-            if message["type"] == "websocket.disconnect":
-                return
+    async def _bring(self, receive: Receive, stream: NodeStream) -> None:
+        """Hand what the machine sends to the node."""
+        while (message := await receive())["type"] != "websocket.disconnect":
             if data := message.get("bytes"):
-                line.feed(data)
+                await stream.send({"data": data})
+        await stream.send({"gone": True})
+
+    async def _take(self, stream: NodeStream, send: Send) -> None:
+        """Send the machine what the node has for it, until one of them ends."""
+        code = 1001
+        try:
+            async for frame in stream:
+                if data := frame.get("data"):
+                    await send({"type": "websocket.send", "bytes": data})
+                code = frame.get("close", code)
+            await send({"type": "websocket.close", "code": code})
+        except (OSError, RuntimeError, KTError) as error:
+            logger.info("The line of a machine broke", error=str(error))
 
 
 __all__ = ["DOOR", "HandDoor"]

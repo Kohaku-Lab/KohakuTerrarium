@@ -5,6 +5,7 @@ own way to the place is used.
 """
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import Depends, HTTPException, Request
@@ -12,12 +13,11 @@ from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.dependencies import is_operator
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service, get_service_factory
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.hypha.calling.desk import CODE_S, CallDesk
 from kohakuterrarium.hypha.calling.script import line_for
 from kohakuterrarium.hypha.errors import PlaceTextError
-from kohakuterrarium.hypha.lines.called import CALLERS
 from kohakuterrarium.hypha.lines.docker import IMAGE
 from kohakuterrarium.hypha.place import Place
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
@@ -42,7 +42,6 @@ class PlaceText(BaseModel):
 
     text: str = Field(max_length=500)
     node: str = HOST_NODE
-    path: str | None = None
     key: str = ""
 
 
@@ -64,7 +63,9 @@ def _not_limited(paths: HostPaths = Depends(get_host_paths)) -> None:
         raise HTTPException(403, "Your account may not change the places")
 
 
-def _found(text: str, paths: HostPaths) -> Place:
+def place_for(text: str, paths: HostPaths) -> Place:
+    """The place ``text`` names for a caller; 400 for none, 403 for a closed one
+    (blocking)."""
     try:
         place = SavedPlaces().find(text)
     except PlaceTextError as error:
@@ -75,8 +76,8 @@ def _found(text: str, paths: HostPaths) -> Place:
 
 
 async def found_place(text: str, paths: HostPaths) -> Place:
-    """The place ``text`` names for a caller; 400 for none, 403 for a closed one."""
-    return await asyncio.to_thread(_found, text, paths)
+    """:func:`place_for` on the event loop."""
+    return await asyncio.to_thread(place_for, text, paths)
 
 
 async def chosen_place(text: str | None, paths: HostPaths) -> str | None:
@@ -87,15 +88,18 @@ async def chosen_place(text: str | None, paths: HostPaths) -> str | None:
 
 @router.get("")
 async def list_places(
-    paths: HostPaths = Depends(get_host_paths), operator: bool = Depends(is_operator)
+    paths: HostPaths = Depends(get_host_paths),
+    operator: bool = Depends(is_operator),
+    service: TerrariumService = Depends(get_service),
 ) -> dict[str, Any]:
     """The saved places, the machines that call, and the image of a new container."""
     saved = [one.to_dict() for one in await asyncio.to_thread(SavedPlaces().all)]
     if paths.limited:
         saved = [one for one in saved if one["for_accounts"]]
+    calling = [] if paths.limited else await _ask(service, "callers", HOST_NODE)
     return {
         "places": saved,
-        "callers": [] if paths.limited else CALLERS.names(),
+        "callers": calling,
         "image": IMAGE,
         "may_change": not paths.limited,
         "may_open": operator,
@@ -164,17 +168,6 @@ async def know_host(
     return await _ask(service, "know_host", body.node, text=place.text, key=body.key)
 
 
-@router.post("/browse")
-async def browse_place(
-    body: PlaceText,
-    service: TerrariumService = Depends(get_service),
-    paths: HostPaths = Depends(get_host_paths),
-) -> dict[str, Any]:
-    """The folders at a place, for choosing one before a creature works there."""
-    place = await found_place(body.text, paths)
-    return await _ask(service, "browse", body.node, text=place.text, path=body.path)
-
-
 @router.get("/containers", dependencies=[Depends(_not_limited)])
 async def list_containers(
     node: str = HOST_NODE, service: TerrariumService = Depends(get_service)
@@ -217,13 +210,17 @@ def _addresses(request: Request) -> list[dict[str, str]]:
 
 
 @router.post("/calls", dependencies=[Depends(_not_limited)])
-async def new_call(body: CallBody, request: Request) -> dict[str, Any]:
+async def new_call(
+    body: CallBody,
+    request: Request,
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
+) -> dict[str, Any]:
     """The line to paste into a terminal of another computer, for each address; without
     an address ``lines`` is empty and the user opens one first."""
     desk: CallDesk = request.app.state.call_desk
     lines = []
     for one in await asyncio.to_thread(_addresses, request):
-        code = desk.new_code(one["address"], body.name)
+        code = desk.new_code(one["address"], service, body.name)
         lines.append(
             {
                 **one,
@@ -239,17 +236,18 @@ async def new_call(body: CallBody, request: Request) -> dict[str, Any]:
 async def read_call(code: str, request: Request) -> dict[str, Any]:
     """Whether a machine used the code: ``waiting``, ``used`` with its ``name``, ``over``."""
     desk: CallDesk = request.app.state.call_desk
-    return {"state": desk.state(code), "name": desk.name_of(code)}
+    entry = desk.read(code)
+    return {"state": desk.state(code), "name": entry.name if entry else ""}
 
 
 @router.delete("/callers/{name}", dependencies=[Depends(_not_limited)])
-async def let_go(name: str, request: Request) -> dict[str, Any]:
+async def let_go(
+    name: str, request: Request, service: TerrariumService = Depends(get_service)
+) -> dict[str, Any]:
     """Let a machine that calls go; it does not come back by itself."""
     desk: CallDesk = request.app.state.call_desk
     desk.forget(name)
-    if (line := CALLERS.line_of(name)) is not None:
-        await line.let_go()
-    return {"callers": [one for one in CALLERS.names() if one != name]}
+    return {"callers": await _ask(service, "let_go", HOST_NODE, name=name)}
 
 
-__all__ = ["chosen_place", "found_place", "router"]
+__all__ = ["chosen_place", "found_place", "place_for", "router"]

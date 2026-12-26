@@ -284,18 +284,18 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.at_place.places": (
         (
             "places.again",
-            "places.browse",
             "places.callers",
             "places.check",
             "places.clean",
             "places.containers",
             "places.know_host",
+            "places.let_go",
             "places.let_package_tools",
             "places.new_container",
             "places.package_tools",
             "places.work_at",
         ),
-        (),
+        ("places.lend",),
     ),
     "kohakuterrarium.studio.node.attach.screen": (
         (),

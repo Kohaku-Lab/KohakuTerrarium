@@ -29,6 +29,7 @@ class CalledLine:
         self._out: deque[bytes] = deque()
         self._sending = asyncio.Lock()
         self.over = asyncio.Event()
+        self._told = False
 
     def feed(self, data: bytes) -> None:
         """Bytes of the machine."""
@@ -66,8 +67,10 @@ class CalledLine:
 
     async def let_go(self, code: int = LET_GO) -> None:
         """End the line with ``code``, which tells the machine whether to come back."""
-        self.over.set()
-        await self._pipe.close(code)
+        if not self._told:
+            self._told = True
+            self.over.set()
+            await self._pipe.close(code)
 
     async def why(self) -> LineError:
         return LineError(f"{self.name} does not call any more", "not_calling")

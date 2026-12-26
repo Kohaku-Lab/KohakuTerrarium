@@ -110,25 +110,24 @@ class NodeFiles:
 
 
 class PlaceFiles(NodeFiles):
-    """The files of the place that ``creature`` works at, asked through its machine."""
+    """The files of ``place``, where creatures of ``node`` work, asked through it."""
 
-    def __init__(self, service: "TerrariumService", creature: str) -> None:
-        super().__init__(service, creature, private_closed=False)
+    def __init__(self, service: "TerrariumService", node: str, place: str) -> None:
+        super().__init__(service, node, private_closed=False)
+        self._place = place
 
     async def _call(self, name: str, **args: Any) -> Any:
         args.pop("private_closed", None)
-        asked = {"creature_id": self._node, "do": name, "given": args}
-        with readable_refusals("that machine"):
-            return await self._service.node_call(
-                "place.files", asked, creature=self._node
-            )
+        asked = {"place": self._place, "do": name, "given": args}
+        with readable_refusals(self._node):
+            return await self._service.node_call("place.files", asked, node=self._node)
 
     async def upload(
         self, path: str, chunks: AsyncIterator[bytes], *, replace: bool
     ) -> dict[str, Any]:
-        args = {"creature_id": self._node, "path": path, "replace": replace}
+        args = {"place": self._place, "path": path, "replace": replace}
         return await send_upload(
-            self._service, "place.upload", args, chunks, creature=self._node
+            self._service, "place.upload", args, chunks, node=self._node
         )
 
 

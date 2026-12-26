@@ -34,7 +34,6 @@ from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
-end_all = deferred("kohakuterrarium.hypha.pool:end_all")
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
@@ -126,7 +125,6 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     mode: AccountMode = app.state.account_mode
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
-    parts.stops_with("lines to other places", end_all)
     parts.stops_with("node", stop_shared)
     await mode.open()
     parts.stops_with("machines", app.state.joining.stop)
