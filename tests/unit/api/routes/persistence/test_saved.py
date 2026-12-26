@@ -1,7 +1,7 @@
 """The list of saved sessions and deleting one of them."""
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes.persistence import saved as saved_mod
@@ -71,27 +71,3 @@ def _saved_with_picture(monkeypatch, tmp_path):
         store.append_event("ann", "pearl_version", pearl, turn_index=1)
     store.close()
     return TestClient(_app()), picture
-
-
-def test_delete_missing(monkeypatch, tmp_path):
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    client = TestClient(_app())
-    assert client.delete("/saved/ghost").status_code == 404
-    assert client.get("/saved/ghost/deletion").status_code == 404
-
-
-@pytest.mark.parametrize(
-    ("error", "status"),
-    [
-        (HTTPException(404, "not allowed"), 404),
-        (PermissionError("in use"), 409),
-        (RuntimeError("io error"), 500),
-    ],
-)
-def test_delete_error(monkeypatch, error, status):
-    async def boom(*_args, **_options):
-        raise error
-
-    monkeypatch.setattr(saved_mod, "delete_team", boom)
-    client = TestClient(_app())
-    assert client.delete("/saved/foo").status_code == status

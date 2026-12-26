@@ -1,4 +1,4 @@
-"""The screen's socket through the real app: the right creature, pictures as bytes."""
+"""The sockets of a screen and a terminal: the right creature, pictures as bytes."""
 
 from types import SimpleNamespace
 
@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.ws import screen as module
+from kohakuterrarium.api.ws import pty, screen
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 
 
@@ -60,7 +60,8 @@ def service():
 @pytest.fixture
 def app(service):
     app = FastAPI()
-    app.include_router(module.router)
+    app.include_router(screen.router)
+    app.include_router(pty.router)
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[require_unlimited] = lambda: None
     return app
@@ -78,8 +79,9 @@ def test_the_state_and_the_pictures_of_the_sessions_creature_arrive(app, service
     ]
 
 
-def test_another_sessions_creature_is_not_shown(app, service):
-    url = "/ws/sessions/g2/creatures/alice/screen"
+@pytest.mark.parametrize("what", ["screen", "pty"])
+def test_another_sessions_creature_is_not_shown(app, service, what):
+    url = f"/ws/sessions/g2/creatures/alice/{what}"
     with TestClient(app).websocket_connect(url) as socket:
         assert "not found" in socket.receive_json()["data"]
     assert service.opened == []

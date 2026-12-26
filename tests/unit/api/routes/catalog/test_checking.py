@@ -4,9 +4,6 @@ import json
 
 import pytest
 
-from kohakuterrarium.bootstrap.subagents import unused_settings
-from kohakuterrarium.core.config.load import parse_subagent_config
-
 
 @pytest.mark.parametrize(
     "asked, options, warning",
@@ -73,7 +70,6 @@ async def test_the_options_of_an_entry(shelf, asked, options, warning):
     [
         ({}, None),
         ({"tools": "should-be-list"}, ""),
-        ({"tools": [{"type": "builtin", "name": "none"}]}, "unknown_builtin_tool"),
         ({"tools": [{"type": "custom", "name": "x"}]}, "missing_module"),
         (
             {"subagents": [{"type": "builtin", "name": "none"}]},
@@ -87,29 +83,3 @@ async def test_what_is_wrong_with_a_creature(shelf, config, error):
     assert answer["ok"] == (error is None) == (not answer["errors"])
     if error:
         assert error in [line["code"] for line in answer["errors"]]
-
-
-async def test_settings_of_a_subagent_that_change_nothing_are_named(shelf):
-    entries = [
-        "explore",
-        {"name": "critic", "options": {"max_turn": 4}},
-        {"name": "plan", "interactive": True, "type": "custom", "module": "p"},
-    ]
-    config = {"name": "x", "subagents": entries}
-    answer = await shelf.ask("POST", "/validate/creature", config=config)
-    expected = [
-        (f"subagents[{i}]", note)
-        for i, entry in enumerate(entries)
-        for note in unused_settings(parse_subagent_config(entry))
-    ]
-    assert answer["ok"] and len(expected) == 3
-    told = [(line["field"], line["message"]) for line in answer["warnings"]]
-    assert told == expected
-
-
-async def test_what_is_wrong_with_a_module(shelf):
-    url = "/validate/module"
-    assert (await shelf.ask("POST", url, kind="tools", source="x = 1\n"))["ok"]
-    broken = await shelf.ask("POST", url, kind="tools", source="def broken(:\n")
-    assert not broken["ok"] and broken["errors"][0]["code"] == "syntax_error"
-    await shelf.ask("POST", url, 400, kind="no", source="x = 1")

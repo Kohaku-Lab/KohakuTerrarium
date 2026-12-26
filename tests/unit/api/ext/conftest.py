@@ -7,6 +7,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -195,8 +196,6 @@ def l4_users(tmp_path, monkeypatch, reset_service):
     with connection() as conn:
         user_a = create_user(conn, "alice", "pw-a", role="admin", bcrypt_rounds=4)
         user_b = create_user(conn, "bob", "pw-b", role="user", bcrypt_rounds=4)
-    from kohakuterrarium.api.app import create_app
-
     app = create_app()
     app.state.auth_config = AuthConfig(
         multi_user="required", registration="invite_only", bcrypt_rounds=4
