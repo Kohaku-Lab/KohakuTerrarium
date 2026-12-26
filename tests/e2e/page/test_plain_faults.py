@@ -11,6 +11,10 @@ Then they open a session: the tab they are on has one colour with what lies
 under it, however wide the column at the left is, and in no width of the window
 does the bar change by itself or cut the name.
 
+At a computer they choose the layout of a tablet in the settings: the list stays beside what
+is open, a mouse and the keys reach all of it, also after the page is loaded again. On a phone
+the same choice is one column until the phone is turned.
+
 On a tablet they choose the layout of the desktop: in the sidebar, the lab, the tabs,
 the menus and the rows of the tools there is nothing too small for a finger, and what
 a mouse gets by a right-click has a button.
@@ -229,6 +233,90 @@ TOO_SMALL = """(part) => {
   }
   return small
 }"""
+
+
+def test_the_layout_of_a_tablet_can_be_chosen_everywhere(tmp_path, browser):
+    creature = tmp_path / "clerk"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\n", encoding="utf-8"
+    )
+    with Kt(tmp_path, [{"response": "I am here."}]).serve() as server:
+        started = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(creature)},
+        )
+        row = f"[data-test=lab-session-{started['session_id']}]"
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900}, locale="en-US"
+        )
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings/appearance")
+        layout = page.locator("[data-test=settings-layout]")
+        layout.get_by_role("button", name="Tablet").click()
+
+        # The settings stay open, the list of sessions stands beside them.
+        listed = page.locator("[data-test=touch-list]")
+        listed.wait_for()
+        page.locator("[data-test=touch-nav-dashboard]").click()
+        page.locator(row).click()
+        page.locator("textarea:visible").fill("Hello")
+        page.keyboard.press("Enter")
+        page.get_by_text("I am here.").first.wait_for()
+        page.locator(row).click(button="right")
+        page.locator("[role=dialog]").wait_for()
+        page.keyboard.press("Escape")
+        page.locator("[role=dialog]").wait_for(state="detached")
+
+        grip = page.locator("[data-test=touch-list-grip]")
+        before = listed.bounding_box()["width"]
+        grip.focus()
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        wider = listed.bounding_box()["width"]
+        assert wider > before
+        page.keyboard.press("Control+k")
+        page.keyboard.type("Open Terminal")
+        page.get_by_text("Open Terminal").last.wait_for()
+        page.keyboard.press("Escape")
+        page.locator("[data-test=palette-input]").wait_for(state="hidden")
+
+        # The window that closed takes its step out of the history first.
+        page.wait_for_timeout(300)
+        page.reload()
+        listed.wait_for()
+        assert listed.bounding_box()["width"] == wider
+        assert not page.locator(".kt-macro-shell").count()
+        context.close()
+
+        phone = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        page = phone.new_page()
+        page.set_default_timeout(SHOWN)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings/appearance")
+        layout = page.locator("[data-test=settings-layout]")
+        usual = layout.inner_text()
+        layout.get_by_role("button", name="Tablet").tap()
+        page.wait_for_function(
+            "(was) => document.querySelector('[data-test=settings-layout]').innerText !== was",
+            arg=usual,
+        )
+        assert not page.locator("[data-test=touch-list]").count()
+        page.set_viewport_size({"width": 844, "height": 390})
+        page.locator("[data-test=touch-list]").wait_for()
+        assert layout.inner_text() == usual
+        page.locator("[data-test=phone-layout-return-icon]").tap()
+        page.locator("[data-test=touch-list]").wait_for(state="detached")
+        phone.close()
+    assert errors == []
 
 
 def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):

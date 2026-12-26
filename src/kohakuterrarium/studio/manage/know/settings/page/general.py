@@ -173,11 +173,12 @@ ENTRIES = (
         "appearance",
         "display",
         "How large the whole page and its text are, in each browser its own. The layout for a "
-        "computer or a phone is there too, chosen by the user on each device.",
+        "computer, a tablet (the list on the left, what is open beside it) or a phone is there "
+        "too, chosen by the user on each device.",
         _display,
         "settings",
         host=False,
-        words=("font", "bigger", "smaller", "compact"),
+        words=("font", "bigger", "smaller", "compact", "tablet"),
         write=page.DISPLAY,
         own=True,
     ),

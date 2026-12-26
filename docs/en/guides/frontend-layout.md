@@ -118,6 +118,8 @@ Order, project and the machine to resume on are behind the button beside the sea
 list down reads it again.
 
 A tablet shows two columns: the lists with the bar of pages on the left, the open page on the right.
+This layout can be chosen on every device (Settings, Appearance), on a computer with a mouse too, where
+the edge between the columns can be moved. A phone shows one column until it is turned on its side.
 **Studio** is in the bar on both. What is open there has the whole screen, and the way back is at the
 top left.
 

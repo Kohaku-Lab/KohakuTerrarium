@@ -211,6 +211,10 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
   for anything that reads or sets that picture.
 - `useShellKind` lays the page out for the room it has. Which of the two sizes counts, that of a phone or that of a
   desktop (`phoneSized`), follows from the screen alone, or the choice would change itself.
+- The touch shell does not mean a finger. The user may choose it anywhere (`tablet`: two columns from 640 px on, 320 for
+  each; `compact`: always one). Ask `columns` for the room, `byFinger` for the keyboard on the screen, and
+  `pointer: coarse` for the size of what is pressed. What a finger does by holding or pulling, a mouse needs too: a
+  right-click, a button.
 - A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
   without their names (`useWordsFit`).
 - In the row below the message the name of the model is cut last: the options of the model, the words of the other

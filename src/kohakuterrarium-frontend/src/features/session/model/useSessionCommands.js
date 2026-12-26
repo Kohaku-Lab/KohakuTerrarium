@@ -24,7 +24,12 @@ const TOOLS = [
 
 let shells = 0
 
-export function useSessionCommands(ctx, { phone }) {
+/**
+ * The commands of a session: its pages, whom to invite and, but on a `phone` with one column, its
+ * tools. `touch` says whether the pages are those of the touch shell, `keys` whether Ctrl and a
+ * digit open them.
+ */
+export function useSessionCommands(ctx, { phone, touch = phone, keys = () => !phone.value }) {
   const t = useV2T()
   const palette = usePaletteStore()
   const access = useAccessStore()
@@ -43,11 +48,11 @@ export function useSessionCommands(ctx, { phone }) {
 
   const commands = computed(() => {
     if (!ctx.focused.value) return []
-    const tabs = sessionTabs(phone.value).map((tab, i) => ({
+    const tabs = sessionTabs(touch.value).map((tab, i) => ({
       id: `tab:${tab.id}`,
       label: t("command.tab", { name: t(`tab.${tab.id}`) }),
       icon: tab.icon,
-      shortcut: phone.value ? "" : `Ctrl+${i + 1}`,
+      shortcut: keys() ? `Ctrl+${i + 1}` : "",
       handler: () => ctx.setTab(tab.id),
     }))
     const invite = {

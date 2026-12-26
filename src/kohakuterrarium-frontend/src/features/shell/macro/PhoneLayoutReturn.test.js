@@ -34,6 +34,25 @@ describe("PhoneLayoutReturn", () => {
     expect(bar(w).exists()).toBe(false)
   })
 
+  it("leads back from the tablet's layout where a phone's would be, also as a button alone", async () => {
+    resize(700)
+    const { setOverride, columns } = useDensity()
+    setOverride("tablet")
+    const w = mount(PhoneLayoutReturn)
+    const button = mount(PhoneLayoutReturn, { props: { icon: true } })
+    expect([bar(w).exists(), button.find("button").exists()]).toEqual([true, true])
+    resize(390)
+    await w.vm.$nextTick()
+    expect(bar(w).exists()).toBe(false)
+    resize(1400)
+    await w.vm.$nextTick()
+    expect([bar(w).exists(), columns.value]).toEqual([false, 2])
+    resize(700)
+    await w.vm.$nextTick()
+    await button.get("button").trigger("click")
+    expect([columns.value, bar(w).exists()]).toEqual([1, false])
+  })
+
   it("is absent on a desktop, pinned or not, and on an unpinned phone", async () => {
     resize(1400)
     const w = mount(PhoneLayoutReturn)
