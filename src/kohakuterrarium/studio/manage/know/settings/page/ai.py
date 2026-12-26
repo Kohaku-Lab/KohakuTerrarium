@@ -23,7 +23,7 @@ from kohakuterrarium.llm.voice.choice import usual as usual_voice
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.identity.llm.default import get_default
-from kohakuterrarium.studio.identity.llm.voice import local_models, words_of
+from kohakuterrarium.studio.identity.llm.voice import local_models
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
@@ -140,17 +140,13 @@ def _picture_models(here: Here) -> list[str]:
     ]
 
 
-def _voice(here: Here) -> str:
+def _voice_model(here: Here) -> str:
     chosen, usual_one = get_voice_model(), usual_voice()
     if chosen:
-        said = f"{chosen} writes down what the user says"
-    elif usual_one:
-        said = f"none chosen, so {usual_one} writes down what the user says"
-    else:
-        said = "no model for speech yet"
-    words = len(words_of(here.reach.user_id))
-    read = here.prefs.get(voice.READ_KEY) or "spoken"
-    return f"{said}; words of the user: {words}; answers read aloud: {read}"
+        return f"{chosen} writes down what the user says"
+    if usual_one:
+        return f"none chosen, so {usual_one} writes down what the user says"
+    return "no model for speech yet"
 
 
 def _voice_models(here: Here) -> list[str]:
@@ -335,18 +331,14 @@ ENTRIES = (
     ),
     setting(
         "models",
-        "voice",
-        "The model that writes down what the user says with the microphone of the message "
-        "box, names they say often, and whether answers are read aloud.",
-        _voice,
+        "voice-model",
+        "The model that writes down what people say with the microphone of a message box.",
+        _voice_model,
         "voice",
         more=_voice_models,
-        words=(
-            *("speech", "microphone", "dictate", "dictation", "speak", "whisper"),
-            *("read aloud", "listen", "transcribe", "spoken"),
-        ),
+        words=("speech", "microphone", "dictation", "whisper", "transcribe"),
         matters_in=("cost",),
-        write=voice.VOICE,
+        write=voice.MODEL,
     ),
     setting(
         "mcp",

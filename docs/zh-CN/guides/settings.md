@@ -28,7 +28,7 @@ KT 在你的设备上长什么样、怎么提醒你、文件放在哪里，以�
 | 日志文件保留多久 | 设置 → **文件** → **日志文件** | `ctrl+k` → **日志文件** | `kt config logs set keep_days <days>` |
 | 压缩闲置的对话 | 设置 → **模型** → **闲置时压缩** | `ctrl+k` → **闲置时压缩** | `kt config compaction set when_idle <tokens>` |
 | 由哪个模型画图 | 设置 → **模型** → **画图用的模型** | `ctrl+k` → **画图用的默认模型** | `kt config pictures set model <name>` |
-| 在输入框用说的、把回答读出来（[语音](voice.md)） | 设置 → **模型** → **语音** | | `kt config voice` |
+| 在输入框用说的、把回答读出来（[语音](voice.md)） | 设置 → **语音** | | `kt config voice` |
 | 看 KT 用了哪些文件夹 | 设置 → **文件** → **文件位置** | | `kt config path` |
 | 查看并删除已删对话留下的文件，以及升级后剩下的旧记录文件 | 设置 → **文件** | `/space` | |
 | 查看并删除 KT 自己已经不用的旧版本和库 | 设置 → **文件** | | |

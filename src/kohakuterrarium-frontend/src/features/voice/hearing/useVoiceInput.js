@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from
 
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { voiceAPI } from "@/platform/api/voice"
-import { dropRecording, keepRecording, keptRecording } from "@/features/voice/hearing/keep"
+import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
 import { lookForModel } from "@/features/voice/hearing/model"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
 import { joined, secondsOf, toWav } from "@/features/voice/microphone/sound"

@@ -5,10 +5,14 @@ documentation, the program that hears on this computer is one of the test.
 """
 
 import json
+import subprocess
+import sys
 import time
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 
+import psutil
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -21,6 +25,8 @@ from kohakuterrarium.llm.voice.local.place import PLACE
 from kohakuterrarium.cli import main
 from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.install import install_package
+from kohakuterrarium.studio.identity.llm.voice import change_words
+from kohakuterrarium.studio.voice.heard import write_down
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from tests.helpers.models.voice_server import (
     GROQ,
@@ -222,7 +228,7 @@ def test_a_package_hears_and_speaks(client: TestClient, tmp_path: Path):
 
 
 ENGINE = """
-import os
+import os, time
 from pathlib import Path
 
 class TranscribeError(Exception): pass
@@ -240,9 +246,11 @@ class Model:
     def run(self, samples, language=None, vocabulary=None):
         if vocabulary and "die" in vocabulary:
             os._exit(3)
+        if vocabulary and "sleep" in vocabulary:
+            time.sleep(60)
         if language == "xx":
             raise UnsupportedRequest("xx")
-        self.text = f"{self.path.stem} {language} {len(samples)} {os.getpid()}"
+        self.text = f"{self.path.stem} {language} {len(samples)} {len(vocabulary or ())} {os.getpid()}"
         return self
 """
 
@@ -285,12 +293,56 @@ def test_a_model_of_this_computer(
     assert "ended by itself" in refused["message"]
     assert pid() != second
 
+    # Two accounts share the process and nothing of what they say.
+    change_words(["Zebra", "Quagga"], user_id=7)
+    ear = f"this-computer/{name}"
+    of = {
+        user: client.portal.call(
+            partial(write_down, speech(1.0), user_id=user, model=ear)
+        )["text"].split()
+        for user in (7, 8)
+    }
+    assert int(of[7][-2]) == int(of[8][-2]) + 2 and of[7][-1] == of[8][-1]
+
     client.put(VOICE, json={"model": f"this-computer/{name}"})
     ears.end()
     left = client.delete(f"{VOICE}/local/{name}").json()["local"]
     assert left[0]["status"] == "absent"
     assert client.get(VOICE).json()["model"] == ""
     assert client.get(VOICE).json()["usual"] == f"this-computer/{other}"
+
+
+SPEAKS_AND_DIES = """
+import asyncio, os, sys, threading
+from pathlib import Path
+import numpy as np
+from kohakuterrarium.llm.voice.local.process import Ears
+
+def hear(words):
+    sound = np.zeros(1600, dtype="<f4")
+    return asyncio.run(ears.hear(Path(sys.argv[1]), Path("m"), sound, words, ""))
+
+ears = Ears()
+print(hear([]).split()[-1], flush=True)
+threading.Thread(target=hear, args=(["sleep"],), daemon=True).start()
+threading.Event().wait(0.5)
+os._exit(1)
+"""
+
+
+def test_the_process_ends_with_kt_however_that_ends(tmp_path: Path):
+    engine = tmp_path / "engine" / "transcribe_cpp"
+    engine.mkdir(parents=True)
+    (engine / "__init__.py").write_text(ENGINE, encoding="utf-8")
+    # It dies while a recording is being written down.
+    kt = subprocess.run(
+        [sys.executable, "-c", SPEAKS_AND_DIES, str(engine.parent)],
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=60,
+    )
+    pid = int(kt.stdout)
+    wait_until_sync(lambda: not psutil.pid_exists(pid), what="the model to end")
 
 
 def test_a_download_that_is_wrong_is_told_and_not_used(
