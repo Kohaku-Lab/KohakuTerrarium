@@ -12,7 +12,7 @@ from tests.unit.laboratory.connection.group.test_group_changes_across import say
 
 pytestmark = pytest.mark.timeout(60)
 
-# For everyone, so that whoever hears it reads it at once.
+# For everyone, so that whoever still hears it reads it at once.
 AFTER_IT = "@all after it"
 
 
@@ -127,7 +127,8 @@ async def test_who_has_no_line_left_goes_on_alone(how):
         assert record_of(service).team_of(service, tom.graph_id) == team
         assert record_of(service).team_of(service, lea.graph_id) == {lea.graph_id}
         assert await _told(service) == team
-        await say(tom, "plan", AFTER_IT)
+        # The only listener that is left reads at once what names nobody.
+        await say(tom, "plan", "after it")
         await wait_until(lambda: "after it" in read_by(out), timeout=10)
         assert "after it" not in read_by(lea)
 

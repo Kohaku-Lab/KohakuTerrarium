@@ -72,6 +72,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_content,
     unpack_creature_build_input,
 )
+from kohakuterrarium.terrarium.attention.hearers import tell_listeners
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
@@ -87,6 +88,7 @@ logger = get_logger(__name__)
 
 # How long a message waits for the host to say what a model costs.
 PRICE_WAIT_S = 3.0
+_CHANGES_LISTENERS = {"connect", "disconnect", "start_creature", "wire_creature"}
 
 
 class _NotHostedHere(KeyError):
@@ -156,7 +158,10 @@ class TerrariumRuntimeAdapter:
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
             with received(msg.type, msg.body or {}) as type_:
-                return await self._handle(replace(msg, type=type_))
+                answer = await self._handle(replace(msg, type=type_))
+                if type_ in _CHANGES_LISTENERS:
+                    await tell_listeners(self._engine)
+                return answer
         except _NotHostedHere as e:
             # Catch the routing sentinel before its KeyError base class.
             return {"error": {"kind": "creature_not_hosted", "message": error_text(e)}}

@@ -37,6 +37,7 @@ from typing import Any, Protocol, runtime_checkable
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.core.jobs.job import in_background, running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.terrarium.attention.hearers import tell_listeners
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
@@ -747,6 +748,7 @@ class LocalTerrariumService(
 
     async def start_creature(self, creature_id: str) -> None:
         await self._engine.start(creature_id)
+        await tell_listeners(self._engine)
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         await self._engine.stop(creature_id)
@@ -857,9 +859,11 @@ class LocalTerrariumService(
         channel: str | None = None,
         into: str | None = None,
     ) -> ConnectionResult:
-        return await self._engine.connect(
+        done = await self._engine.connect(
             sender_id, receiver_id, channel=channel, into=into
         )
+        await tell_listeners(self._engine)
+        return done
 
     async def disconnect(
         self,
@@ -869,9 +873,11 @@ class LocalTerrariumService(
         channel: str | None = None,
         heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
-        return await self._engine.disconnect(
+        done = await self._engine.disconnect(
             sender_id, receiver_id, channel=channel, heard_elsewhere=heard_elsewhere
         )
+        await tell_listeners(self._engine)
+        return done
 
     # === Interaction ===
 
@@ -1168,6 +1174,7 @@ class LocalTerrariumService(
             edge = (channel, direction)
             member = _member_to_wire(self._engine, graph_id, creature_id, *edge)
             await _unwire_creature(self._engine, member.creature_id, *edge)
+            await tell_listeners(self._engine)
             return
         if join:
             graph_id = await self._engine.join_channel_graph(
@@ -1177,6 +1184,7 @@ class LocalTerrariumService(
             self._engine, graph_id, creature_id, channel, direction
         )
         await self._engine.checkpoint_graph(graph_id)
+        await tell_listeners(self._engine)
 
     async def list_output_wiring(self, creature_id: str) -> list[dict[str, Any]]:
         try:
