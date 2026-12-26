@@ -24,7 +24,8 @@ generated APK / AAB / Briefcase build outputs live under
 | `fetch_sandbox.py` | CI script: downloads each artifact, verifies SHA256, extracts (tarballs) or copies (direct), lays out `bin/<abi>/<name>`.  Emits `bin/manifest.json` for the runtime extraction helper. |
 | `programs/` | How the loader, bash and git are built, and why a phone needs them: `programs/README.md`. |
 | `bin/` (gitignored) | CI-populated.  Do not commit. |
-| `template/` | The Java of the app and the resources it needs: the WebView activity with what a WebView leaves to its app (choosing and saving files, Back, the colour of the bars), which KohakuTerrarium it shows (the one on the phone, or the page of a computer), and the foreground service.  `postcreate.py` copies them in. |
+| `template/` | The Java of the app and the resources it needs: the WebView activity with what a WebView leaves to its app (choosing and saving files, Back, the colour of the bars), which KohakuTerrarium it shows (the one on the phone, or the page of a computer), the foreground service, and KohakuTerrarium outside of its page: notifications, sharing, home screen, quick settings.  `postcreate.py` copies them in. |
+| `libraries/` | The licences of the Java libraries of others, which the app shows. |
 | `trial.py` | Makes the app "KT 測試": an id, a name and a version code of its own, so that it stands beside an installed KT, and an icon on green instead of amber. |
 | `device-checks.md` | What to try on a real phone before an APK is released. |
 

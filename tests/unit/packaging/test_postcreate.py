@@ -1,5 +1,6 @@
 """``postcreate.py``: what it makes of the Android project Briefcase generates."""
 
+import json
 import re
 
 import pytest
@@ -87,6 +88,11 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
     # and nothing is in the app twice.
     others = {"manifest.json", "licences.json", "arm64-v8a/busybox"}
     assert _files(main / "assets/sandbox/bin") == others
+    # The app shows the licences of its programs and of each Java library it is built with.
+    texts = json.loads((main / "assets/sandbox/bin/licences.json").read_text("utf-8"))
+    named = {one["name"]: one["text"] for one in texts}
+    assert named["bash"] == "GPL"
+    assert "Apache License" in named["connector"]
 
 
 @pytest.mark.parametrize("listed", [None, '[{"name": "bash", "text": " "}]'])

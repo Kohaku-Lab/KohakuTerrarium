@@ -353,6 +353,12 @@ build_gradle_dependencies = [
     "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
     # Runs a script before those of a page: PageBridge.java.
     "androidx.webkit:webkit:1.12.1",
+    # Messages while the app does not run, over Google's service or an app such as ntfy:
+    # PushDoor.java.
+    "org.unifiedpush.android:connector:3.3.6",
+    "org.unifiedpush.android:embedded-fcm-distributor:3.1.0",
+    # Google's screen for a QR code, which needs no camera permission: AtHand.java.
+    "com.google.android.gms:play-services-code-scanner:16.1.0",
 ]
 # minSdk 26 (Android 8.0): MainActivity uses APIs (Files.readAllBytes,
 # String.join, startForegroundService) that need 26 without desugaring.
@@ -385,8 +391,12 @@ android_manifest_extra_content = """
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.CAMERA" />
 <uses-feature android:name="android.hardware.camera" android:required="false" />
+<queries>
+    <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+</queries>
 """
 # Fully-qualified class name required: Briefcase's generated applicationId
 # differs from our org.kohaku.terrarium namespace, so a relative `.` name
@@ -396,6 +406,60 @@ android_manifest_application_extra_content = """
     android:name="org.kohaku.terrarium.KohakuHostService"
     android:exported="false"
     android:foregroundServiceType="dataSync" />
+<service
+    android:name="org.kohaku.terrarium.PushDoor"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+    </intent-filter>
+</service>
+<service
+    android:name="org.kohaku.terrarium.Errands"
+    android:exported="false"
+    android:permission="android.permission.BIND_JOB_SERVICE" />
+<receiver
+    android:name="org.kohaku.terrarium.AnswerReceiver"
+    android:exported="false" />
+<activity
+    android:name="org.kohaku.terrarium.ShareActivity"
+    android:exported="true"
+    android:excludeFromRecents="true"
+    android:label="@string/give_to_kt"
+    android:taskAffinity=""
+    android:theme="@android:style/Theme.NoDisplay">
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="*/*" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="android.intent.action.PROCESS_TEXT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+    </intent-filter>
+</activity>
+<receiver
+    android:name="org.kohaku.terrarium.Widget"
+    android:exported="true"
+    android:label="KohakuTerrarium">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/kt_widget" />
+</receiver>
+<service
+    android:name="org.kohaku.terrarium.Tile"
+    android:exported="true"
+    android:icon="@drawable/kt_notice"
+    android:label="@string/tile"
+    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+    </intent-filter>
+</service>
 """
 # ktconnect:// deep-link intent filter on the main activity.
 android_manifest_activity_extra_content = """
@@ -405,6 +469,9 @@ android_manifest_activity_extra_content = """
     <category android:name="android.intent.category.BROWSABLE" />
     <data android:scheme="ktconnect" />
 </intent-filter>
+<meta-data
+    android:name="android.app.shortcuts"
+    android:resource="@xml/shortcuts" />
 """
 # singleTop so a ktconnect:// link re-enters the running activity via
 # onNewIntent instead of starting a second Python boot.

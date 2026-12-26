@@ -45,6 +45,8 @@
  *   ``KohakuBridge.ground(colour)`` the ground of its bar, see ``Look``
  *   ``KohakuBridge.saveBegin``, ``.savePart``, ``.saveEnd``, ``.saveUrl``
  *                                   a file for Downloads, see ``Saves``
+ *   ``KohakuBridge.hand(what, json)``
+ *                                   the rest of the phone, see ``AtHand``
  *   ``KohakuBridge.licences()``     the programs in the app, as JSON
  *   ``ktapp://computer?url=&name=`` open the page of a computer
  *   ``ktapp://phone?show=``         back to the KT on this phone, with
@@ -64,6 +66,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -120,6 +123,7 @@ public class MainActivity extends Activity {
     private Look look;
     private Saves saves;
     private FilePicker files;
+    private AtHand atHand;
     private PermissionRequest cameraRequest;
     // Stands before the status while the phone starts because a computer is lost.
     private String lostNote = "";
@@ -151,6 +155,21 @@ public class MainActivity extends Activity {
         saves = new Saves(this, places);
         files = new FilePicker(this);
 
+        atHand = new AtHand(this, new AtHand.Page() {
+            @Override
+            public void goTo(String kt) {
+                if (Kt.PHONE.equals(kt)) openPhone("");
+                else if (!places.isAtComputer() || !kt.equals(places.computer())) {
+                    openComputer(kt, null);
+                }
+            }
+
+            @Override
+            public void run(String script) {
+                if (!destroyed && webView != null) webView.evaluateJavascript(script, null);
+            }
+        });
+
         setupUi();
 
         probeThread = new HandlerThread("kt-host-probe");
@@ -158,12 +177,15 @@ public class MainActivity extends Activity {
         probeHandler = new Handler(probeThread.getLooper());
 
         handleConnectIntent(getIntent());
-        if (places.isAtComputer()) loadComputer(places.computer());
+        // One that is made anew after the system ended it has done this already.
+        if (savedInstanceState == null) atHand.take(getIntent());
+        if (places.isAtComputer() && !pageMoves) loadComputer(places.computer());
     }
 
     @Override
     protected void onStart() {
         super.onStart();
+        atHand.inFront(true);
         if (!places.isAtComputer()) beginPhone();
     }
 
@@ -180,6 +202,7 @@ public class MainActivity extends Activity {
         probeHandler.removeCallbacksAndMessages(null);
         // The system may end the app any time now.
         CookieManager.getInstance().flush();
+        atHand.inFront(false);
         super.onStop();
     }
 
@@ -188,6 +211,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleConnectIntent(intent);
+        atHand.take(intent);
     }
 
     @Override
@@ -206,7 +230,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int asked, int result, Intent data) {
-        if (!files.onResult(asked, result, data)) super.onActivityResult(asked, result, data);
+        if (files.onResult(asked, result, data) || atHand.onResult(asked, result, data)) return;
+        super.onActivityResult(asked, result, data);
     }
 
     @Override
@@ -279,6 +304,22 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return request.isForMainFrame()
                     && leavesPage(view.getUrl(), request.getUrl(), request.isRedirect());
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(
+                WebView view, WebResourceRequest request
+            ) {
+                Uri asked = request.getUrl();
+                return places.isOwn(asked.toString()) ? Given.answer(MainActivity.this, asked) : null;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) {
+                super.onPageStarted(view, url, icon);
+                atHand.arrived(
+                    places.isPhone(url) ? Kt.PHONE : places.isOwn(url) ? places.computer() : ""
+                );
             }
 
             @Override
@@ -568,6 +609,7 @@ public class MainActivity extends Activity {
         boolean allowed = answers.length > 0
             && answers[0] == PackageManager.PERMISSION_GRANTED;
         if (code == FilePicker.CAMERA_ASKED) files.onCamera(allowed);
+        atHand.onAsked(code);
         if (code != CAMERA_ASKED || cameraRequest == null) return;
         if (allowed) grantCamera(cameraRequest);
         else cameraRequest.deny();
@@ -669,7 +711,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void forgetComputer(String word, String address) {
-            ask(word, () -> places.forget(address));
+            ask(word, () -> {
+                String kt = Places.originOf(address);
+                places.forget(address);
+                if (!Kt.isKnown(MainActivity.this, kt)) return;
+                PushDoor.end(MainActivity.this, kt);
+                People.forget(MainActivity.this, kt);
+                Kt.forget(MainActivity.this, kt);
+            });
         }
 
         @JavascriptInterface
@@ -698,6 +747,12 @@ public class MainActivity extends Activity {
             } catch (IOException e) {
                 return "[]";
             }
+        }
+
+        /** Everything the page wants of the rest of the phone: see AtHand. */
+        @JavascriptInterface
+        public String hand(String word, String what, String json) {
+            return pageBridge.isPage(word) ? atHand.hand(what, json) : "{}";
         }
 
         @JavascriptInterface

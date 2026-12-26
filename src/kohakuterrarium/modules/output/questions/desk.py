@@ -21,6 +21,7 @@ from kohakuterrarium.modules.output.questions.model import (
     may_answer_hint,
     named,
     read_answer,
+    short_answers,
     split_version_id,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -44,6 +45,12 @@ class OpenQuestion:
     @property
     def question_id(self) -> str:
         return split_version_id(self.id)[0]
+
+
+def _choices(question: OpenQuestion) -> dict[str, Any]:
+    """What its row says of how it can be answered without its card."""
+    choices = short_answers(question.id, question.spec)
+    return {} if choices is None else {"choices": choices}
 
 
 @dataclass
@@ -183,6 +190,7 @@ class QuestionDesk:
                 "wait": self._waits(one.id),
                 "asked_at": self._time_of(one),
                 **({"for_user": True} if is_proposal(one.spec) else {}),
+                **_choices(one),
                 **({"said": self._said[one.id]} if one.id in self._said else {}),
             }
             for one in found

@@ -157,6 +157,26 @@ that the camera shows and the app does not read.
 | Open a session, a file in it, and go Back three times | Each step goes back one page; only the first page leaves KT |
 | Settings, **Version and updates**, "Programs in this app", **Licences** | Each program with the text of its licence |
 
+## 7. Notifications, sharing and the home screen
+
+Once with the KT of a computer on the page and once with **Run on this phone**.  The model must be able to use tools.
+
+| Do | You must see |
+|---|---|
+| Settings, **Notifications**, switch them on | Android asks once; four more switches appear below |
+| Ask a creature: *"Ask me with the tool ask whether the shed gets amber or moss green."* Then leave KT and lock the phone | A notification with the face of the creature, the question and both options |
+| Press an option without opening KT | "Sent" beside it, then it goes away; the creature goes on with that answer |
+| The same once more, but write the answer in the notification | The same |
+| Swipe KT away, wait ten minutes, ask from the computer | The notification comes all the same |
+| End KT on the computer, press an option, start KT again | "Is sent as soon as your computer can be reached"; within some minutes the creature has it |
+| Give a creature work of two minutes and leave KT | After twenty seconds a silent note says who works; it becomes the answer |
+| In the gallery share a picture with KT, choose a creature | The picture stands above its message field; nothing was sent |
+| Mark text in the browser, "…", **Give to KohakuTerrarium** | The text stands in the message field |
+| Settings, **Phone and remote**, add the widget, a creature and the tile | Each works from the home screen, also after a restart of the phone |
+| Press the microphone in the message field and speak | The words stand in the field |
+
+Wrong: a notification of something that is already answered, two for one question, or one while its conversation is open.
+
 ## What to write down
 
 The model of the phone, its Android version, the version of KT, and for each check: right,
