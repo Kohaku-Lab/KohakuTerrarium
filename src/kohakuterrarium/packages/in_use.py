@@ -94,7 +94,7 @@ def _time_of(path: Path) -> int:
 def _loaded_files() -> dict[str, set[str]]:
     """The files of loaded modules of packages, by package."""
     folders = _folders()
-    starts = tuple(os.path.normcase(f"{one}{os.sep}") for one in folders)
+    starts = tuple(os.path.normcase(os.path.normpath(one)) + os.sep for one in folders)
     found: dict[str, set[str]] = {}
     for module in list(sys.modules.values()):
         file = getattr(module, "__file__", None)
