@@ -12,7 +12,7 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.errors import AgentNotRunningError, HistoryMutationConflictError
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     load_persisted_branch_view,
     persist_branch_view,

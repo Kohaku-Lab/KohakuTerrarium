@@ -24,13 +24,18 @@ from kohakuterrarium.session.history.raw import (
 from kohakuterrarium.session.store import SessionStore
 
 
-class _Store:
-    def __init__(self, events):
-        self.events = events
+@pytest.fixture(autouse=True)
+def _folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
 
-    def get_events(self, agent_name):
-        assert agent_name == "worker"
-        return self.events
+
+def _store(events):
+    """A session with exactly ``events``."""
+    store = SessionStore("s.kohakutr")
+    for seq, event in enumerate(events):
+        store.events[f"worker:e{seq:06d}"] = event
+    store.close(update_status=False)
+    return SessionStore("s.kohakutr", read_only=True)
 
 
 def _event(event_id, event_type, *, turn=None, content="", path=None):
@@ -53,7 +58,7 @@ def _agent(events, *, conversation_config=None):
     conversation.append("system", "current runtime prompt")
     conversation.append("user", "compacted context that must be discarded")
     return SimpleNamespace(
-        session_store=_Store(events),
+        session_store=_store(events),
         config=SimpleNamespace(name="worker"),
         controller=SimpleNamespace(conversation=conversation),
         _turn_index=9,
@@ -571,7 +576,7 @@ def test_a_target_the_conversation_holds_needs_no_whole_log(tmp_path, case):
     if case == "recorded twice":
         events.append({**events[-1], "event_id": 6})
     recorded = {event["event_id"]: event for event in events}
-    store = agent.session_store = SessionStore(tmp_path / "s.kohakutr")
+    store = agent.session_store = SessionStore(tmp_path / "own.kohakutr")
     try:
         for number in range(1, max(recorded) + 1):
             event = recorded.get(number) or _event(number, "text_chunk", turn=1)

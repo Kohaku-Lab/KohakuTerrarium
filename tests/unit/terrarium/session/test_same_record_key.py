@@ -8,7 +8,6 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.files import newest_sessions
-from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
 from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
@@ -61,17 +60,6 @@ def _record(store, key, owner):
         turn_index=3,
         branch_id=1,
     )
-    store.save_branch_snapshot(
-        key,
-        [{"role": "user", "content": f"{owner} past", "metadata": {"compacted": True}}],
-        branch={
-            "turn_index": 3,
-            "branch_id": 1,
-            "parent_branch_path": [(1, 1), (2, 1)],
-        },
-        watermark=store.max_event_id(key),
-        compact_state={"compact_count": 1, "last_compact_time": 5.0},
-    )
     store.state[f"{key}:scratchpad"] = {"owner": owner}
     store.state[f"{key}:triggers"] = [
         {
@@ -94,8 +82,8 @@ def _assert_records(store, key, owner, notes):
     assert compact["summary"] == f"{owner} past"
     assert compact["replaced_from_event_id"] == asked[0]
     assert asked[1] < compact["replaced_to_event_id"] < asked[2]
-    checkpoint = prepare_saved_snapshot(store, key, events)
-    assert checkpoint["messages"][0]["content"] == f"{owner} past"
+    kept = [m["content"] for m in store.load_conversation(key) if m["role"] == "user"]
+    assert f"{owner} past" in kept
     assert store.state[f"{key}:scratchpad"] == {"owner": owner}
     [trigger] = store.state[f"{key}:triggers"]
     assert trigger["trigger_id"] == f"channel_{key}_news"
@@ -137,6 +125,8 @@ async def test_both_histories_survive_with_everything_recorded_meanwhile(
             creature = engine.get_creature(creature_id)
             assert record_key(creature) == "alice"
             _record(_store(engine, creature_id), "alice", creature_id)
+            creature = engine.get_creature(creature_id)
+            creature.agent.controller.conversation.append("user", f"{creature_id} past")
             notes[creature_id] = [f"{creature_id}-{i}" for i in range(ROWS)]
         kept = _store(engine, "first")
 
@@ -178,6 +168,8 @@ async def test_an_id_that_is_a_record_key_on_the_other_side_is_not_reused(tmp_pa
         await _add(engine, "alice", "alice")
         for creature_id in ("first", "alice"):
             _record(_store(engine, creature_id), "alice", creature_id)
+            creature = engine.get_creature(creature_id)
+            creature.agent.controller.conversation.append("user", f"{creature_id} past")
         await engine.connect("first", "alice", channel="team")
         first, second = (engine.get_creature(c) for c in ("first", "alice"))
         assert (record_key(first), record_key(second)) == ("alice", "alice_2")
@@ -241,6 +233,8 @@ async def test_a_creature_removed_during_the_copy_leaves_its_history_apart(
         )
         for creature_id in ("first", "second"):
             _record(_store(engine, creature_id), "alice", creature_id)
+            creature = engine.get_creature(creature_id)
+            creature.agent.controller.conversation.append("user", f"{creature_id} past")
         hold = _Hold(monkeypatch)
         merge = asyncio.create_task(engine.connect("first", "bob", channel="team"))
         await hold.wait()

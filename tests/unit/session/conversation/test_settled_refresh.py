@@ -8,9 +8,9 @@ import pytest
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.conversation.settled_refresh import (
+    needs_saved_results,
     prepare_mutation_prefix,
 )
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -23,8 +23,6 @@ from kohakuterrarium.session.store import SessionStore
         (True, False, "same-turn"),
         (True, True, "bounded"),
         (True, False, "untagged"),
-        (True, False, "missing"),
-        (True, False, "smallest-limit"),
     ],
 )
 def test_refresh_pending_prefix_from_saved_structured_result(
@@ -136,23 +134,10 @@ def test_refresh_pending_prefix_from_saved_structured_result(
         target = conv.get_messages()[target_index]
         if scenario == "untagged":
             conv.change(target, metadata={})
-        elif scenario == "missing":
-            lost = target.with_metadata(turn_index=99).metadata
-            conv.change(target, metadata=lost)
-        if scenario == "smallest-limit":
-            conv.append("system", "second system")
-            conv.config.max_messages = 1
         original = conv.to_messages(include_metadata=True)
         if scenario == "bounded":
             agent._turn_index = 11
             agent._parent_branch_path = [(turn, 1) for turn in range(1, 11)]
-        if settled and scenario in {"untagged", "missing"}:
-            with pytest.raises(ConflictError):
-                prepare_mutation_prefix(
-                    agent, PreparedHistorySource.capture(agent), target_index
-                )
-            assert conv.to_messages(include_metadata=True) == original
-            return
         source = PreparedHistorySource.capture(agent)
         prepared, index = prepare_mutation_prefix(agent, source, target_index)
         assert conv.to_messages(include_metadata=True) == original
@@ -161,11 +146,6 @@ def test_refresh_pending_prefix_from_saved_structured_result(
         prepared.adopt(agent)
         assert conv.to_messages(include_metadata=True) == expected
         assert conv.get_messages()[index].get_text_content() == "later"
-        if scenario == "smallest-limit":
-            # The limit leaves the target itself, and no half of the tool round.
-            others = [m for m in conv.get_messages() if m.role != "system"]
-            assert [m.get_text_content() for m in others] == ["later"]
-            return
         tool = next(
             message for message in conv.get_messages() if message.role == "tool"
         )
@@ -185,8 +165,8 @@ def test_plain_prefix_and_unpersisted_history_need_no_store_read():
         controller=SimpleNamespace(conversation=conv), session_store=None
     )
     source = PreparedHistorySource(conv, 0, 0, (), 0, None)
-    assert prepare_mutation_prefix(agent, source, 0) == (source, 0)
+    assert not needs_saved_results(agent, source, 0)
     conv.append("assistant", "answer")
-    assert prepare_mutation_prefix(agent, source, 1) == (source, 1)
+    assert not needs_saved_results(agent, source, 1)
     agent.session_store = object()
-    assert prepare_mutation_prefix(agent, source, 0) == (source, 0)
+    assert not needs_saved_results(agent, source, 1)

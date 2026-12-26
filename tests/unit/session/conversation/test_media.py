@@ -10,7 +10,7 @@ import pytest
 
 from kohakuterrarium.errors import ConflictError, MediaReferenceError
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.conversation import media
 from kohakuterrarium.session.conversation.media import (
@@ -23,9 +23,7 @@ from kohakuterrarium.llm.media.reference import (
 )
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.conversation.build import build_conversation
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    save_agent_snapshot,
-)
+from tests.helpers.sessions.saved_lines import conversation_on, save_on
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.creatures.at_work import at_work
@@ -65,11 +63,11 @@ async def history_agent(tmp_path):
         )
         store.append_event("media", "processing_end", {}, turn_index=turn, branch_id=1)
     messages.append(image_message(url, turn=2))
-    agent.controller.conversation = build_conversation(messages)
     agent._turn_index = 2
     agent._branch_id = 1
     agent._parent_branch_path = [(1, 1)]
-    save_agent_snapshot(store, "media", agent, messages)
+    agent.controller.conversation = build_conversation(messages)
+    await agent._session_output.drain()
     yield agent
     await agent.stop()
     store.close()
@@ -175,22 +173,13 @@ async def test_other_branch_checkpoint_and_original_events_preserved(history_age
         turn_index=1,
         branch_id=2,
     )
-    store.save_branch_snapshot(
-        "media",
-        sibling,
-        branch={
-            "turn_index": 1,
-            "branch_id": 2,
-            "parent_branch_path": [],
-        },
-        watermark=store.max_event_id("media"),
-    )
-    before = store.load_branch_snapshot("media", {1: 2})
+    save_on(store, "media", sibling, [(1, 2)])
+    before = conversation_on(store, "media", {1: 2})
     _, token = await repair_history_images(agent)
     await repair_history_images(agent, token)
-    assert store.load_branch_snapshot("media", {1: 2}) == before
+    assert conversation_on(store, "media", {1: 2}) == before
     assert "Historical image unavailable" in str(
-        store.load_branch_snapshot("media", {1: 1, 2: 1})
+        conversation_on(store, "media", {1: 1, 2: 1})
     )
     persist_branch_view(store, "media", {1: 2})
     inject_saved_state(agent, store, "media")
@@ -203,20 +192,6 @@ async def test_other_branch_checkpoint_and_original_events_preserved(history_age
     assert "Historical image unavailable" in str(
         agent.controller.conversation.to_messages()
     )
-
-
-async def test_snapshot_failure_does_not_adopt_repair(history_agent, monkeypatch):
-    agent = history_agent
-    _, token = await repair_history_images(agent)
-    before = agent.controller.conversation.snapshot_messages()
-
-    def fail(*args, **kwargs):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(agent.session_store, "save_branch_snapshot", fail)
-    with pytest.raises(OSError, match="disk full"):
-        await repair_history_images(agent, token)
-    assert agent.controller.conversation.snapshot_messages() == before
 
 
 @pytest.mark.parametrize("feedback", [False, True])

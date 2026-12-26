@@ -499,46 +499,6 @@ class TestStored:
             new.close()
         assert read[-1] == (new, {"new"})
 
-    async def test_a_call_that_still_runs_is_in_the_checkpoint(self, store):
-        conv = _conversation()
-        conv.append("assistant", "", tool_calls=[_call("running")])
-        await _compact(_manager(conv, store=store, agent=_agent()))
-        saved = store.load_conversation("alice")
-        assert saved[-1]["tool_calls"][0]["id"] == "running"
-
-    @pytest.mark.parametrize("then", ["cancelled", "failed", "sealed", "saved"])
-    async def test_it_is_told_complete_before_its_checkpoint_is_written(
-        self, monkeypatch, store, then
-    ):
-        conv, plugins = _conversation(), _Plugins()
-        manager = _manager(conv, store=store, agent=_agent(), plugins=plugins)
-        writing, release, run = asyncio.Event(), asyncio.Event(), store.run
-
-        async def held(function, *args, **kwargs):
-            if "compact_complete" in manager._output_router.kinds:
-                writing.set()
-                await release.wait()
-                if then == "failed":
-                    raise OSError("disk full")
-            return await run(function, *args, **kwargs)
-
-        monkeypatch.setattr(store, "run", held)
-        assert manager.trigger_compact()
-        await asyncio.wait_for(writing.wait(), 3)
-        assert manager._output_router.ends == _DONE and manager.is_compacting
-        # Its change is made: an edit waits for it, only a stop breaks it off.
-        assert await manager.cancel_compaction() is False
-        if then == "cancelled":
-            await manager.cancel()
-        if then == "sealed":
-            conv.seal()
-        release.set()
-        await manager.wait_for_current()
-        assert manager._output_router.ends == _DONE
-        assert "SUMMARY" in conv.get_messages()[1].content
-        assert (store.load_conversation("alice") is not None) is (then == "saved")
-        assert not manager.is_compacting
-
 
 async def test_a_summary_that_outlives_the_shutdown_changes_nothing(store):
     """The writer swallows the stop, and ends when the conversation is sealed."""
@@ -563,14 +523,12 @@ async def test_a_summary_that_outlives_the_shutdown_changes_nothing(store):
     release.set()
     await asyncio.wait_for(stopping, 3)
     assert conv.snapshot_messages() == before
-    assert store.load_conversation("alice") is None
     assert manager._output_router.ends == [("compact_skipped", "sealed")]
 
     conv.unseal()
     manager._llm = _Writer("FRESH")
     await _compact(manager)
     assert "FRESH" in conv.get_messages()[1].content
-    assert store.load_conversation("alice") is not None
 
 
 async def test_who_waits_for_one_is_stopped_alone_and_let_go_at_its_end():

@@ -11,7 +11,7 @@ import kohakuterrarium.builtins.tools.search_history as memory_tool
 import kohakuterrarium.session.search.navigation as navigation
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.search.source_events import sourced_events

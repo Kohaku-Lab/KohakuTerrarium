@@ -41,7 +41,7 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
-from kohakuterrarium.session.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.chosen import live_branch_path
 from kohakuterrarium.core.conversation.pinned import pin_message
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.output.event import UIReply

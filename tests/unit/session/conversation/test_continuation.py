@@ -15,21 +15,20 @@ from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.core.agent.history import beside
 from kohakuterrarium.core.agent.history import messages as history_messages
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.conversation.continuation import (
-    continue_on_branch,
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     load_persisted_branch_view,
     persist_branch_view,
     selected_branch_view,
+)
+from kohakuterrarium.session.conversation.continuation import (
+    continue_on_branch,
     selected_history,
 )
 from kohakuterrarium.core.jobs.job import USER_STOPPED, JobState
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.session.resume.resume import resume_agent
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    save_agent_snapshot,
-)
 
 import tests.helpers.protocols.history_protocol as history_protocol
 from tests.helpers.protocols.edge_cover import edge_cover
@@ -535,7 +534,6 @@ async def test_history_model_suppressed_cancellation(tmp_path, monkeypatch, laun
         "finish_job",
         "begin_consumption",
         "apply_summary",
-        "cancel_compact",
         "end_consumption",
     )
     await exercise_history_trace(
@@ -1093,9 +1091,9 @@ async def _record_background_turn(agent, text="BG"):
         branch_id=branch,
         parent_branch_path=[list(pair) for pair in parents],
     )
-    agent.controller.conversation.append("assistant", text)
     agent._parent_branch_path = parents
     agent._turn_index, agent._branch_id = turn, branch
+    agent.controller.conversation.append("assistant", text)
 
 
 async def _clear(agent):
@@ -1336,12 +1334,9 @@ async def test_selecting_keeps_a_compacted_branch_compacted(tmp_path):
     users = [at for at, m in enumerate(conversation.get_messages()) if m.role == "user"]
     told = {"compact_summary": True, "compact_source_path": [[1, 1]]}
     written = create_message("assistant", summary, metadata=told)
-    conversation.rebuild([0, written, *range(users[1], len(conversation))])
     agent.compact_manager._compact_count = 1
+    conversation.rebuild([0, written, *range(users[1], len(conversation))])
     await agent._session_output.drain()
-    save_agent_snapshot(
-        agent.session_store, "alice", agent, conversation.snapshot_messages()
-    )
     compacted = _non_system(agent)
     assert compacted[0] == ("assistant", summary)
     await agent.regenerate_last_response()

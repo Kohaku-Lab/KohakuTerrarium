@@ -12,11 +12,11 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     load_persisted_branch_view,
-    require_no_running_jobs,
 )
+from kohakuterrarium.session.conversation.continuation import require_no_running_jobs
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent
@@ -37,7 +37,7 @@ class HistoryState:
 
     @property
     def compact_active(self) -> bool:
-        return self.compact in {"summarizing", "flushing"}
+        return self.compact == "summarizing"
 
     @property
     def may_switch(self) -> bool:
@@ -48,7 +48,7 @@ class HistoryState:
         if self.compact == "idle":
             return []
         events = [("compact_start", 1)]
-        if self.compact in {"flushing", "complete"}:
+        if self.compact == "complete":
             events.append(("compact_complete", 1))
         elif self.compact == "skipped":
             events.append(("compact_skipped", 1))
@@ -72,11 +72,8 @@ def successors(state: HistoryState) -> dict[str, HistoryState]:
         transitions["start_compact"] = replace(state, compact="summarizing")
         transitions["cancel_before_entry"] = replace(state, compact="skipped")
     if state.compact == "summarizing":
-        transitions["apply_summary"] = replace(state, compact="flushing")
+        transitions["apply_summary"] = replace(state, compact="complete")
         transitions["cancel_compact"] = replace(state, compact="skipped")
-    if state.compact == "flushing":
-        transitions["finish_flush"] = replace(state, compact="complete")
-        transitions["cancel_compact"] = replace(state, compact="complete")
     return transitions
 
 
@@ -179,12 +176,10 @@ class _Runtime:
         self.launch = launch
         self.tool = _Work(launch, suppress_cancel)
         self.provider, self.summarizer = _Provider(launch), _Summarizer()
-        self.flush_entered, self.flush_release = asyncio.Event(), asyncio.Event()
         self.job_id = None
         self.tasks = []
         self.agent = None
         self.compact_task = None
-        self.flush_seen = False
         self.released = False
 
     async def prepare(self, engine, tmp_path, patch):
@@ -198,26 +193,12 @@ class _Runtime:
             start=False,
         )
         agent = self.agent = creature.agent
-        original_run = agent.session_store.run
-
-        async def store_run(function, *args, **kwargs):
-            if (
-                manager.is_compacting
-                and manager._compact_count == 1
-                and not self.flush_seen
-            ):
-                self.flush_seen = True
-                self.flush_entered.set()
-                await self.flush_release.wait()
-            return await original_run(function, *args, **kwargs)
-
         await creature.start()
         manager = self.manager = agent.compact_manager
         manager.config.enabled = False
         manager.config.keep_recent_turns = 2
         manager._llm = self.summarizer
         agent.controller.config.include_job_status = False
-        patch.setattr(agent.session_store, "run", store_run)
         await creature.run("BRANCH_A", timeout=8)
         assert await agent.edit_and_rerun(1, "BRANCH_B")
         for text in ("B_MIDDLE", "B_TAIL"):
@@ -266,9 +247,6 @@ class _Runtime:
                     await _wait(self.summarizer.entered.wait())
             case "apply_summary":
                 self.summarizer.release.set()
-                await _wait(self.flush_entered.wait())
-            case "finish_flush":
-                self.flush_release.set()
                 await _wait(asyncio.shield(self.compact_task))
             case "cancel_compact":
                 await self.manager.cancel()
@@ -298,9 +276,7 @@ class _Runtime:
         agent = self.agent
         await agent._session_output.drain()
         assert self.manager.is_compacting == state.compact_active
-        assert self.manager._compact_count == int(
-            state.compact in {"flushing", "complete"}
-        )
+        assert self.manager._compact_count == int(state.compact == "complete")
         events = agent.session_store.get_events("model")
         lifecycle = [
             (e["type"], e["round"])
@@ -371,11 +347,7 @@ class _Runtime:
     async def release(self):
         if self.released:
             return
-        for event in (
-            self.tool.release,
-            self.summarizer.release,
-            self.flush_release,
-        ):
+        for event in (self.tool.release, self.summarizer.release):
             event.set()
         if self.tasks:
             await _wait(asyncio.gather(*self.tasks, return_exceptions=True))

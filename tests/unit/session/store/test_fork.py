@@ -10,7 +10,7 @@ import pytest
 from kohakuterrarium.llm.media.stored import artifacts_dir_for
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session import run_state, unread_mail
-from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     replay_conversation,

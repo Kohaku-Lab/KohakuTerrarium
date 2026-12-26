@@ -5,12 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.session.conversation import snapshot as snapshot_history
-from kohakuterrarium.session.conversation.message_history import (
+from tests.helpers.sessions.older_conversations import save_checkpoint
+from kohakuterrarium.session.conversation.older import checkpoint as snapshot_history
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation.older.checkpoint import prepare_snapshot
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.session.store import SessionStore
 
@@ -201,7 +202,8 @@ def _prepare(
 
 
 def _save_branch_msgs_a(store: SessionStore) -> None:
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(_MSGS_A),
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -234,7 +236,8 @@ def _save_cutoff_ack_snapshot(store: SessionStore, pending: bool) -> None:
         if pending
         else []
     )
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         ack,
         branch={
@@ -263,7 +266,8 @@ def base_events() -> list[dict]:
 
 @pytest.fixture
 def cleared_context(store: SessionStore) -> tuple[SessionStore, list[dict], list[dict]]:
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(_RETAINED_CUTOFF_MESSAGES),
         branch={
@@ -402,7 +406,8 @@ def test_prepare_snapshot_same_turn_late_invalidation_and_replay_fallback(
 
 
 def test_prepare_snapshot_cleared_system_accepted(store: SessionStore) -> None:
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         _EMPTY_SYSTEM,
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -414,7 +419,8 @@ def test_prepare_snapshot_cleared_system_accepted(store: SessionStore) -> None:
 
 
 def test_prepare_snapshot_cleared_exact_empty_accepted(store: SessionStore) -> None:
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         [],
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -436,7 +442,8 @@ def test_clear_covers_only_a_background_turn_opened_after_it(
         "parent_branch_path": [[1, 1]],
     }
     events = [*copy.deepcopy(_EVENTS[:2]), background]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         _EMPTY_SYSTEM,
         branch={
@@ -464,7 +471,8 @@ def test_clear_covers_a_history_without_user_messages(store: SessionStore) -> No
         "parent_branch_path": [],
     }
     asked = {**_EVENTS[2], "event_id": 2, "parent_branch_path": [[1, 1]]}
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         _EMPTY_SYSTEM,
         branch={
@@ -487,7 +495,8 @@ def test_prepare_snapshot_cleared_foreign_message_rejected(store: SessionStore) 
             "metadata": {"turn_index": 2, "branch_id": 2},
         }
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         foreign,
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -499,7 +508,8 @@ def test_prepare_snapshot_cleared_foreign_message_rejected(store: SessionStore) 
 def test_prepare_snapshot_cleared_cross_branch_prefix_rejected(
     store: SessionStore,
 ) -> None:
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         _EMPTY_SYSTEM,
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -538,7 +548,8 @@ def test_prepare_snapshot_cache_miss_preserves_compatible_boundary(
     cleared_context, before_turn
 ):
     store, events, retained = cleared_context
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         [
             {
@@ -629,7 +640,8 @@ def test_prepare_snapshot_summary_lineage_matrix(
             "metadata": {"turn_index": 2, "branch_id": 1},
         },
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         msgs,
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -694,7 +706,8 @@ _TRIGGER_TURN_MSGS = [
 def test_checkpoint_through_a_trigger_opened_turn_is_restored(
     store: SessionStore,
 ) -> None:
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(_TRIGGER_TURN_MSGS),
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -811,7 +824,8 @@ def test_checkpoint_keeps_only_results_its_summary_replaced(
         *head,
         *_TURN_TWO,
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(checkpoint),
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": _COMPACTED_PATH},

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.sessions.older_conversations import save_checkpoint
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.core.conversation.settled_identity import (
@@ -12,8 +13,8 @@ from kohakuterrarium.core.conversation.settled_identity import (
     result_identities,
 )
 from kohakuterrarium.core.conversation.slips import placed_slips
-from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.conversation.older.checkpoint import prepare_snapshot
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
@@ -115,7 +116,8 @@ def test_background_result_delivered_in_checkpoint_keeps_it(
     store: SessionStore, delivered: bool, resume: bool, accepted: bool
 ) -> None:
     messages = _background_messages(delivered)
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(messages),
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -150,7 +152,8 @@ def test_continued_checkpoint_repairs_settled_slot_and_keeps_pre_turn_context(
         *_background_messages(False),
     ]
     state = {"compact_count": 1, "last_compact_time": 12.5}
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -213,7 +216,8 @@ def test_continued_checkpoint_rejects_repair_evidence_in_replayed_tail(
         result,
         _event(6, "text", 2, [[1, 1]], content="unfinished second turn"),
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -251,7 +255,8 @@ def test_existing_final_result_prevents_duplicate_checkpoint_repair(
     for event in events[1:3]:
         event["call_id"] = job
         event["tool_call_id"] = "provider-bg"
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -306,7 +311,8 @@ def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store, other_sta
             4,
             {**events[2], "event_id": 5, "call_id": "other", "output": "other result"},
         )
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -334,7 +340,8 @@ def test_checkpoint_repair_checks_provider_claims_on_selected_branch(
     if other_job:
         claim["call_id"] = other_job
     events.append(claim)
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -375,7 +382,8 @@ def test_checkpoint_repair_keeps_provider_id_reused_after_clear(store):
         _event(6, "tool_result", 2, [[1, 1]], call_id="bg", output="tunnel up"),
         _event(7, "text", 2, [[1, 1]], content="tunnel is up"),
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={
@@ -432,7 +440,8 @@ def test_pending_repair_requires_complete_untruncated_lineage(store, mode):
             events.append(
                 _event(5, "user_message", 2, [[1, 1]], content="continued second turn")
             )
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={
@@ -458,7 +467,8 @@ def test_exact_checkpoint_keeps_pre_turn_peer_messages(store, marker):
         _user("resume work", 1),
         {"role": "assistant", "content": "latest work"},
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -494,7 +504,8 @@ def test_completed_slot_in_a_later_turn_keeps_its_checkpoint(store):
         }
         for event in _BACKGROUND_EVENTS
     )
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -515,7 +526,8 @@ def test_unknown_origin_checkpoint_is_not_reused_on_divergence(store, mode):
         _user("original input", 1),
         {"role": "assistant", "content": "original answer"},
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -591,7 +603,8 @@ def test_pending_result_repair_requires_unambiguous_checkpoint_evidence(
                 compact_result_event_ids=[3],
             )
         )
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -635,7 +648,8 @@ def test_unselected_userless_turn_does_not_break_an_exact_match(
         _user("u3", 3),
         {"role": "assistant", "content": "a3"},
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(messages),
         branch={
@@ -679,7 +693,8 @@ def test_checkpoint_continued_by_later_turns_keeps_its_prefix(
         _user("[Channel 'assets' from opus]: note", origin_known=False),
         {"role": "assistant", "content": "a1"},
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(messages),
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -772,7 +787,8 @@ def test_checkpoint_saved_mid_turn_keeps_its_summary(store, watermark, saved):
         messages += [_reply(call), _result(call)]
     if watermark == 18:
         messages.pop()
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(messages),
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -796,7 +812,8 @@ def test_mid_turn_checkpoint_without_round_starts_is_replayed(store):
         _event(2, "text", 1, content="first"),
         _event(3, "text", 1, content="second"),
     ]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         [_SUMMARY, _user("go", 1)],
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -826,7 +843,8 @@ def test_repeated_replies_do_not_move_the_cut(store, finished):
     messages = [_SUMMARY, _user("go", 1), reply, results[0]]
     if finished:
         messages += [reply, results[1]]
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(messages),
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -841,7 +859,8 @@ def test_repeated_replies_do_not_move_the_cut(store, finished):
 
 
 def _mid_turn(store, messages, watermark, events):
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         copy.deepcopy(messages),
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -951,7 +970,8 @@ def test_input_recorded_before_the_checkpoint_is_kept_once(store, answered, held
     messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b")]
     if held:
         messages.append(_user("next", 2))
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": parent},
@@ -968,7 +988,7 @@ def test_input_recorded_before_the_checkpoint_is_kept_once(store, answered, held
 def test_a_slip_recorded_after_the_checkpoint_joins_the_saved_message(store):
     messages = [_user("go", 1)]
     branch = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
-    store.save_branch_snapshot("alice", messages, branch=branch, watermark=1)
+    save_checkpoint(store, "alice", messages, branch=branch, watermark=1)
     events = [
         _event(1, "user_message", 1, content="go"),
         _event(2, "slip", 1, slip_id="s1", source="notes", slip_text="a note"),
@@ -997,7 +1017,8 @@ def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
     messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b")]
     if held:
         messages.append(_user(text, 1, kind="inbound_message"))
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},

@@ -12,20 +12,15 @@ import pytest
 
 import kohakuterrarium.core.agent.history.compact as compact_mod
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.session.conversation.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay,
-)
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.chosen import selected_branch_view
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import TargetUserMessageLineageError
 from kohakuterrarium.session.resume import images
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.readonly.live import LiveReadView
-from kohakuterrarium.session.resume.window import read_resume_window
+from kohakuterrarium.session.conversation.line import read_log_end
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 from tests.helpers.sessions.shown_turns import assert_index_shows_the_same
@@ -148,6 +143,13 @@ def _busy(agent: Agent) -> bool:
     return bool(jobs.get_running_jobs() or jobs.get_pending_jobs())
 
 
+def _heard(message) -> tuple:
+    """What the model reads of ``message``."""
+    if message.role == "system":
+        return ("system",)
+    return message.role, message.content, message.tool_calls, message.tool_call_id
+
+
 async def _settle(agent: Agent) -> None:
     """Release the background tool and let its result reach the conversation."""
     agent.slow_tool.release.set()
@@ -166,6 +168,7 @@ def _cut_off_a_turn(path) -> None:
         selected = store.event_digest(NAME).select(None)
         lineage = [[t, b] for t, b in sorted(selected.items()) if t > 0 and b > 0]
         turn = max(selected, default=0) + 1
+        branch = store.max_branch_id(NAME, turn) + 1
         for kind, data in (
             ("user_input", {"content": "question cut off"}),
             ("user_message", {"content": "question cut off"}),
@@ -177,7 +180,7 @@ def _cut_off_a_turn(path) -> None:
                 kind,
                 dict(data),
                 turn_index=turn,
-                branch_id=1,
+                branch_id=branch,
                 parent_branch_path=lineage,
             )
     finally:
@@ -189,15 +192,6 @@ async def _compact(agent: Agent) -> None:
     manager._llm = ScriptedLLM(["a summary"])
     if manager.trigger_compact():
         await manager.wait_for_current()
-
-
-def _window(store: SessionStore):
-    return read_resume_window(
-        store,
-        NAME,
-        replay=replay_with_settled_tools,
-        needs_replay=snapshot_needs_settled_tool_replay,
-    )
 
 
 async def test_resume_after_compaction_reads_only_the_unreplaced_events(tmp_path):
@@ -213,10 +207,9 @@ async def test_resume_after_compaction_reads_only_the_unreplaced_events(tmp_path
     store = SessionStore(str(path))
     try:
         total = len(store.get_events(NAME))
-        window = _window(store)
-        assert window is not None
-        assert window.skipped > total // 2
-        assert len(window.events) < total // 2
+        end = read_log_end(store, NAME)
+        assert end.skipped > total // 2
+        assert len(end.events) < total // 2
         resumed = await _agent()
         inject_saved_state(resumed, store, NAME)
         restored = resumed.controller.conversation.snapshot_messages(
@@ -257,6 +250,7 @@ async def test_compaction_reads_no_whole_log(tmp_path, monkeypatch):
         reads = _count_whole_reads(store, monkeypatch)
         await _compact(agent)
         assert reads == []
+        await agent._session_output.drain()
         summaries = [
             e for e in store._iter_events(NAME) if e.get("type") == "compact_complete"
         ]
@@ -265,10 +259,8 @@ async def test_compaction_reads_no_whole_log(tmp_path, monkeypatch):
             summaries[0]["replaced_to_event_id"]
             > summaries[0]["replaced_from_event_id"]
         )
-        watermark = load_records(store, NAME)[-1]["watermark"]
-        # Taken when the checkpoint was written; a few closing events follow it.
-        assert summaries[0]["replaced_to_event_id"] < watermark
-        assert watermark <= store.agent_max_event_id(NAME)
+        _, row = next(store.lines.heads(NAME))
+        assert row["after"] == summaries[0]["event_id"]
     finally:
         await _close(agent, store)
 
@@ -366,7 +358,7 @@ async def test_image_check_reads_the_whole_log_only_for_a_missing_image(
         reads = _count_whole_reads(store, monkeypatch)
         report, plans, read = images._inspect_store(store)
         assert (report.issues, plans, reads) == ((), [], [])
-        assert read[NAME].window is not None
+        assert read[NAME].end is not None
         assert part in read[NAME].final_messages()[-2]["content"]
         picture.unlink()
         report, plans, _ = images._inspect_store(store)
@@ -378,7 +370,7 @@ async def test_image_check_reads_the_whole_log_only_for_a_missing_image(
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed):
+async def test_random_sessions_go_on_with_what_the_model_had(tmp_path, seed):
     rng = random.Random(seed)
     path = tmp_path / "s.kohakutr"
     agent, store = await _open(path, fresh=True)
@@ -415,10 +407,14 @@ async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed)
                 except TargetUserMessageLineageError:
                     pass
         else:
+            goes_on = op == "cut" or _busy(agent)
+            had = agent.controller.conversation.get_messages()
             await _close(agent, store)
             if op == "cut":
                 _cut_off_a_turn(path)
             agent, store = await _open(path)
+            has = agent.controller.conversation.get_messages()
+            assert goes_on or [_heard(m) for m in has] == [_heard(m) for m in had]
     await _close(agent, store)
     agent, store = await _open(path)
     await agent.run("question after the last resume")

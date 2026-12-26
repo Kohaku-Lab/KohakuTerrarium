@@ -12,8 +12,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.resume.resume import resume_agent
 from tests.helpers.protocols.resumed_context import assert_same_history
 
-_ACTIVE = {"created", "summarizing", "flushing"}
-_COMPLETE = {"flushing", "complete"}
+_ACTIVE = {"created", "summarizing"}
 _KINDS = {"compact_start", "compact_complete", "compact_skipped"}
 
 
@@ -29,14 +28,14 @@ class CompactState:
 
     @property
     def completed(self) -> int:
-        return sum(phase in _COMPLETE for phase in self.attempts)
+        return self.attempts.count("complete")
 
     @property
     def lifecycle(self) -> list[tuple[str, int]]:
         events, completed = [], 0
         for phase in self.attempts:
             events.append(("compact_start", completed + 1))
-            if phase in _COMPLETE:
+            if phase == "complete":
                 completed += 1
                 events.append(("compact_complete", completed))
             elif phase.startswith("skipped"):
@@ -53,15 +52,9 @@ def compact_successors(state: CompactState) -> dict[str, CompactState]:
     transitions = {}
     if phase == "created":
         transitions["enter"] = CompactState(phases[:-1] + ("summarizing",))
-    elif phase == "summarizing":
-        transitions["apply"] = CompactState(phases[:-1] + ("flushing",))
     else:
-        transitions["flush"] = CompactState(phases[:-1] + ("complete",))
-    outcome = {
-        "created": "skipped_unentered",
-        "summarizing": "skipped_entered",
-        "flushing": "complete",
-    }[phase]
+        transitions["apply"] = CompactState(phases[:-1] + ("complete",))
+    outcome = "skipped_unentered" if phase == "created" else "skipped_entered"
     ended = phases[:-1] + (outcome,)
     transitions["cancel"] = CompactState(ended)
     if phase != "created":
@@ -83,7 +76,6 @@ class _Attempt:
         self.number = number
         self.task = None
         self.entered, self.summary_release = asyncio.Event(), asyncio.Event()
-        self.flushing, self.flush_release = asyncio.Event(), asyncio.Event()
         self.provider = ScriptedLLM([generation(number)])
         self.calls = 0
 
@@ -134,24 +126,13 @@ class _CompactRuntime:
             self.agent.controller.conversation.to_messages()
         )
         original_notify = self.agent.output_router.notify_activity
-        original_run = self.agent.session_store.run
 
         def notify(kind, message, metadata=None):
             if kind in _KINDS:
                 self.events.append((kind, metadata["round"]))
             return original_notify(kind, message, metadata=metadata)
 
-        async def store_run(function, *args, **kwargs):
-            attempt = next(
-                (a for a in self.attempts if a.task is asyncio.current_task()), None
-            )
-            if attempt and self.events[-1][0] == "compact_complete":
-                attempt.flushing.set()
-                await attempt.flush_release.wait()
-            return await original_run(function, *args, **kwargs)
-
         patch.setattr(self.agent.output_router, "notify_activity", notify)
-        patch.setattr(self.agent.session_store, "run", store_run)
 
     def start(self):
         attempt = _Attempt(len(self.attempts) + 1)
@@ -213,9 +194,6 @@ class _CompactRuntime:
                 await _wait(self.attempts[-1].entered.wait())
             case "apply":
                 self.attempts[-1].summary_release.set()
-                await _wait(self.attempts[-1].flushing.wait())
-            case "flush":
-                self.attempts[-1].flush_release.set()
                 await _wait(self.manager.wait_for_current())
             case "cancel" | "cancel_pair" | "cancel_handoff" | "cancel_pair_handoff":
                 await self.cancel(pair="pair" in action, handoff="handoff" in action)
@@ -250,7 +228,7 @@ class _CompactRuntime:
         else:
             assert manager._round is None, "settled reference"
         completed = [
-            i + 1 for i, phase in enumerate(state.attempts) if phase in _COMPLETE
+            i + 1 for i, phase in enumerate(state.attempts) if phase == "complete"
         ]
         messages = self.agent.controller.conversation.to_messages()
         expected = self.original_messages
@@ -283,7 +261,6 @@ class _CompactRuntime:
             return
         for attempt in self.attempts:
             attempt.summary_release.set()
-            attempt.flush_release.set()
         tasks = [a.task for a in self.attempts if a.task is not None] + self.cancellers
         if tasks:
             await _wait(asyncio.gather(*tasks, return_exceptions=True))

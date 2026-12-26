@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.conversation.older.checkpoint import prepare_snapshot
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
 )
 

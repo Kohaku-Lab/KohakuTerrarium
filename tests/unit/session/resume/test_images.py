@@ -4,7 +4,7 @@ import warnings
 
 import pytest
 
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
@@ -97,39 +97,6 @@ def test_confirm_rechecks_and_saves_only_replacements(saved):
         store.close()
 
 
-def test_repair_checkpoint_write_preserves_its_descendant(saved):
-    path, _ = saved
-    descendant = [{"role": "assistant", "content": "Only in the descendant snapshot"}]
-    store = SessionStore(path)
-    try:
-        write_turn(store, "later", 2)
-        store.save_branch_snapshot(
-            "alice",
-            descendant,
-            branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [(1, 1)]},
-            watermark=store.max_event_id("alice"),
-        )
-        store.save_branch_snapshot(
-            "alice",
-            [{"role": "assistant", "content": "Repaired ancestor"}],
-            branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
-            watermark=store.max_event_id("alice"),
-            preserve_other_paths=True,
-        )
-    finally:
-        store.close(update_status=False)
-    store = SessionStore.open_readonly(path)
-    try:
-        assert (
-            store.load_branch_snapshot("alice", {1: 1, 2: 1})["messages"] == descendant
-        )
-        assert store.load_branch_snapshot("alice", {1: 1})["messages"] == [
-            {"role": "assistant", "content": "Repaired ancestor"}
-        ]
-    finally:
-        store.close()
-
-
 def test_restored_files_make_confirmation_a_noop(saved):
     path, original = saved
     report = inspect_resume_images(path)
@@ -141,7 +108,8 @@ def test_restored_files_make_confirmation_a_noop(saved):
     assert not inspect_resume_images(path).issues
     store = SessionStore.open_readonly(path)
     try:
-        assert store.load_conversation("alice") is None
+        [message] = store.load_conversation("alice")
+        assert [part["type"] for part in message["content"]] == ["image_url"] * 2
     finally:
         store.close()
 
@@ -230,6 +198,8 @@ async def test_a_missing_image_is_reported_by_the_one_read(resumable, monkeypatc
     assert told(warned) == [expected]
     assert parts[0] == image_part(original.as_uri())
     assert reads == ["alice"]
+    # The conversation of the creature begins with its prompt now.
+    expected = inspect_resume_images(path)
     reads.clear()
     with pytest.raises(MissingResumeImagesError) as refused:
         await resumed_parts(path, missing_images="error")

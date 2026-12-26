@@ -14,7 +14,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
 )
 from kohakuterrarium.session.store import SessionStore

@@ -43,7 +43,7 @@ from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.base import BaseTrigger
-from kohakuterrarium.session.resume import branch as _resume_branch_mod
+from tests.helpers.sessions.older_conversations import save_checkpoint
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.resume.resume import resume_agent
@@ -689,8 +689,10 @@ class TestProgCreatureJourney:
             "second recorded question",
         ]
         recorded_snapshot = record_store.load_conversation("pilot")
-        record_store.save_conversation("pilot", recorded_snapshot)
-        record_store.save_branch_snapshot(
+        # As an earlier KT saved it, and on a branch that there is not.
+        record_store.lines.remove("pilot")
+        save_checkpoint(
+            record_store,
             "pilot",
             recorded_snapshot,
             branch={"turn_index": 2, "branch_id": 2, "parent_branch_path": [(1, 1)]},
@@ -698,22 +700,7 @@ class TestProgCreatureJourney:
         )
         record_store.close()
 
-        replayed_histories = []
-        replay = _resume_branch_mod.replay_with_settled_tools
-
-        def observe_replay(events, **kwargs):
-            replayed_histories.append(len(events))
-            return replay(events, **kwargs)
-
-        with monkeypatch.context() as tracing:
-            tracing.setattr(
-                _resume_branch_mod, "replay_with_settled_tools", observe_replay
-            )
-            # Without the image check, which reads the history once more.
-            resumed_agent, resumed_store = resume_agent(
-                session_path, missing_images="ignore"
-            )
-        assert replayed_histories == [len(resumed_store.get_events("pilot"))]
+        resumed_agent, resumed_store = resume_agent(session_path)
         await resumed_agent.start()
         try:
             # The resumed conversation, rebuilt from the event log,

@@ -10,7 +10,7 @@ import kohakuterrarium.core.agent.history.messages as agent_messages_module
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.session.conversation.build import build_conversation
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
@@ -479,14 +479,13 @@ class TestReloadConversationUnderBranchView:
         assert announced_ids == {"branch_1_call"}
         assert result_ids == {"branch_1_call"}
 
-    async def test_does_not_mark_unfinished_tool_interrupted_during_live_replay(
-        self, agent
-    ):
+    async def test_a_call_that_a_kill_cut_off_has_an_answer(self, agent):
+        """No branch is opened while a job runs, and a model wants every call answered."""
         agent._apply_user_input("keep running")
         agent.session_store.append_event(
             "alice",
             "tool_call",
-            {"name": "bash", "call_id": "still_running", "args": {}},
+            {"name": "bash", "call_id": "cut_off", "args": {}},
             turn_index=1,
             branch_id=1,
         )
@@ -500,8 +499,9 @@ class TestReloadConversationUnderBranchView:
             if message.role == "assistant"
             for call in message.tool_calls
         }
-        assert announced_ids == {"still_running"}
-        assert all(message.role != "tool" for message in messages)
+        assert announced_ids == {"cut_off"}
+        [answer] = [message for message in messages if message.role == "tool"]
+        assert answer.tool_call_id == "cut_off" and "Interrupted" in answer.content
 
 
 def _sent(messages):

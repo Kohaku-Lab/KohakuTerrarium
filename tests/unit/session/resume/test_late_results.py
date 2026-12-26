@@ -2,15 +2,18 @@
 
 import pytest
 
+from tests.helpers.sessions.older_conversations import save_whole
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import create_tool_complete_event
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
 )
-from kohakuterrarium.session.resume.branch import snapshot_needs_settled_tool_replay
+from kohakuterrarium.session.conversation.older.tagging import (
+    snapshot_needs_settled_tool_replay,
+)
 from kohakuterrarium.session.resume.resume import inject_saved_state
 
 # The answer of older versions to a call that goes on in the background.
@@ -105,7 +108,8 @@ def test_a_snapshot_is_replayed_only_when_it_lacks_the_result(
     output = content if final and not elided else "RESULT"
     calls = start_and_leave(store, output)
     result = {"role": "tool", "tool_call_id": "b1", "name": "slowbg"}
-    store.save_conversation(
+    save_whole(
+        store,
         "alice",
         [
             {"role": "user", "content": "start bg"},
@@ -149,7 +153,7 @@ def test_results_given_as_a_user_message_count_when_marked(
             content = f"head\n… {ELISION_MARKER} — 400 chars dropped"
         snapshot.append({"role": "user", "content": content, "metadata": metadata})
     snapshot.append({"role": "assistant", "content": "ONLY IN THE SNAPSHOT"})
-    store.save_conversation("alice", snapshot)
+    save_whole(store, "alice", snapshot)
     creature = bare_creature()
     inject_saved_state(creature, store, "alice")
     if kind == "typed-by-the-user":
@@ -252,7 +256,7 @@ def test_a_replayed_result_is_shortened_when_the_context_is_crowded(
     store, bare_creature
 ):
     start_and_leave(store, "payload " * 3000)
-    store.save_conversation("alice", [{"role": "user", "content": "stale"}])
+    save_whole(store, "alice", [{"role": "user", "content": "stale"}])
     store.state["alice:snapshot_branch"] = {
         "turn_index": 2,
         "branch_id": 1,

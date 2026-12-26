@@ -36,7 +36,6 @@ from typing import Callable
 import pytest
 from PIL import Image
 
-import kohakuterrarium.session.conversation.message_history as branch_history
 import kohakuterrarium.core.compact.writing as compact_writing
 import kohakuterrarium.core.agent.tools.dispatch as tools_dispatch
 import kohakuterrarium.core.jobs.call_order as call_order
@@ -51,7 +50,8 @@ from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.compact.words import with_words
 from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.history.settled import replay_with_settled_tools
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     load_persisted_branch_view,
     persist_branch_view,
@@ -93,8 +93,6 @@ from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.profiles.compaction.model import set_compact_model
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 from kohakuterrarium.session.pearls.record import image_pearl_id
-from kohakuterrarium.session.resume import resume as resume_history
-from kohakuterrarium.session.resume import branch as resume_branch
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.modules.user_command.base import UserCommandContext
@@ -130,6 +128,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 
+from tests.helpers.sessions.saved_lines import conversation_on
 from tests.helpers.protocols.compact_protocol import exercise_compact_trace
 from tests.helpers.waiting import wait_until
 from tests.helpers.protocols.history_protocol import exercise_history_trace
@@ -1268,7 +1267,7 @@ async def _exercise_assistant_media_history(tmp_path):
         assistant_events = copy.deepcopy(
             assistant_agent.session_store.get_events("assistantmedia")
         )
-        raw_original = branch_history.replay_with_settled_tools(
+        raw_original = replay_with_settled_tools(
             assistant_events, branch_view=assistant_original
         )
         assert (
@@ -1277,7 +1276,7 @@ async def _exercise_assistant_media_history(tmp_path):
             )
             == original_message
         )
-        raw_sibling = branch_history.replay_with_settled_tools(
+        raw_sibling = replay_with_settled_tools(
             assistant_events, branch_view=assistant_sibling
         )
         assert (
@@ -1327,7 +1326,7 @@ async def _exercise_assistant_media_history(tmp_path):
         )
         assert final["content"] == "streamed_A\nstructured_A\ntail_A [reviewed]"
         rewritten_events = rewritten.agent.session_store.get_events("rewrittenmedia")
-        assert branch_history.replay_with_settled_tools(rewritten_events)[-1] == final
+        assert replay_with_settled_tools(rewritten_events)[-1] == final
         canonical = next(
             event for event in rewritten_events if event["type"] == "assistant_message"
         )
@@ -2520,29 +2519,10 @@ class TestCoreIntegration:
             # usage still high fires another compaction (cooldown is 0s),
             # proving the compact path is re-entrant within a session.
             count_after_first = agent.compact_manager._compact_count
+            await store.run(lambda: None)
             event_offset = len(compact_events())
-            entered, release = asyncio.Event(), asyncio.Event()
-            real_run = store.run
-
-            async def gated_flush(function, *args, **kwargs):
-                if (
-                    manager.is_compacting
-                    and manager._compact_count == count_after_first + 1
-                ):
-                    entered.set()
-                    await release.wait()
-                return await real_run(function, *args, **kwargs)
-
-            with monkeypatch.context() as patch:
-                patch.setattr(store, "run", gated_flush)
-                answered(agent, 5000)
-                try:
-                    await asyncio.wait_for(entered.wait(), 3)
-                    assert manager.is_compacting
-                    await manager.cancel()
-                finally:
-                    release.set()
-                    await manager.wait_for_current()
+            answered(agent, 5000)
+            await manager.wait_for_current()
             await store.run(lambda: None)
             assert [
                 (e["type"], e["round"]) for e in compact_events()[event_offset:]
@@ -2625,6 +2605,7 @@ class TestCoreIntegration:
                 assert manager.trigger_compact()
                 await manager.wait_for_current()
                 assert manager._compact_count == before + 1
+                await store.run(lambda: None)
                 ended = compact_events()[-1]
                 assert ended["summary"].startswith("CHEAP") is chosen_works
                 if chosen_works:
@@ -2670,15 +2651,12 @@ class TestCoreIntegration:
         for mode, prefix in (
             ("pre-entry", ("start", "cancel_handoff")),
             ("summarizing", ("start", "enter", "cancel_handoff")),
-            ("flushing", ("start", "enter", "apply", "cancel_handoff")),
-            ("two-waiters", ("start", "enter", "apply", "cancel_pair_handoff")),
+            ("two-waiters", ("start", "enter", "cancel_pair_handoff")),
         ):
             await exercise_compact_trace(
                 agent.config.agent_path / f"ownership-{mode}",
                 monkeypatch,
-                prefix
-                + (() if mode == "two-waiters" else ("enter",))
-                + ("apply", "flush"),
+                prefix + (() if mode == "two-waiters" else ("enter",)) + ("apply",),
                 resume=True,
             )
 
@@ -2879,6 +2857,9 @@ class TestCoreIntegration:
                     assert fit_llm.last_messages[-1]["content"] == "edited"
 
                     # A history that fits is sent as it is.
+                    await manager.wait_for_current()
+                    await fit.run("one more", timeout=5)
+                    await manager.wait_for_current()
                     summaries = summarizer.call_count
                     before = fit_llm.last_messages
                     await fit.run("short follow-up", timeout=5)
@@ -4154,8 +4135,8 @@ class TestCoreIntegration:
                 await agent._session_output.drain()
                 saved_user = next(
                     message
-                    for message in store.load_branch_snapshot(
-                        agent.config.name, {1: branch}
+                    for message in conversation_on(
+                        store, agent.config.name, {1: branch}
                     )["messages"]
                     if message["role"] == "user"
                 )
@@ -4910,7 +4891,7 @@ class TestCoreIntegration:
                 assert "background-finished" in str(switch_llm.last_messages)
                 assert "summary SIBLING" not in str(switch_llm.last_messages)
                 raw_before = list(store.get_events("settled"))
-                sibling_checkpoint = store.load_branch_snapshot("settled", sibling_view)
+                sibling_checkpoint = conversation_on(store, "settled", sibling_view)
                 if notify:
                     ledger = ledger_for(switch_agent)
                     ledger.add({"prompt_tokens": 5000, "completion_tokens": 50})
@@ -4959,7 +4940,7 @@ class TestCoreIntegration:
                     assert prefix(fresh_llm.last_messages) == expected_provider
                     assert fresh_agent.compact_manager._compact_count == 0
                     assert (
-                        fresh_store.load_branch_snapshot("settled", sibling_view)[
+                        conversation_on(fresh_store, "settled", sibling_view)[
                             "messages"
                         ]
                         == sibling_checkpoint["messages"]
@@ -5042,7 +5023,6 @@ class TestCoreIntegration:
                     "finish_job",
                     "begin_consumption",
                     "apply_summary",
-                    "cancel_compact",
                     "end_consumption",
                 ),
                 suppress_cancel=True,
@@ -5193,8 +5173,8 @@ class TestCoreIntegration:
                 )
                 compact_path = agent.session_store.path
                 raw_before_resume = list(raw)
-                capture_checkpoint = agent.session_store.load_branch_snapshot(
-                    "compactcold", dict(live_branch_path(agent))
+                capture_checkpoint = conversation_on(
+                    agent.session_store, "compactcold", dict(live_branch_path(agent))
                 )
                 checkpoint_summary = next(
                     message
@@ -5205,7 +5185,8 @@ class TestCoreIntegration:
                     checkpoint_summary["metadata"]["compact_source_path"]
                     == expected_source
                 )
-                assert compact_event["event_id"] <= capture_checkpoint["watermark"]
+                _, row = next(agent.session_store.lines.heads("compactcold"))
+                assert row["after"] >= compact_event["event_id"]
             finally:
                 compact_bg.release.set()
 
@@ -5220,31 +5201,10 @@ class TestCoreIntegration:
                 "switch A reply",
             ]
         )
-        replayed_ids = []
-        original_replay = branch_history.replay_with_settled_tools
-
-        def observe_replay(events, **kwargs):
-            replayed_ids.extend(evt["event_id"] for evt in events if "event_id" in evt)
-            return original_replay(events, **kwargs)
-
-        # With only the captured checkpoint, cold restore must not replay its prefix.
-        with monkeypatch.context() as observation:
-            observation.setattr(
-                branch_history, "replay_with_settled_tools", observe_replay
-            )
-            observation.setattr(
-                resume_history, "replay_with_settled_tools", observe_replay
-            )
-            observation.setattr(
-                resume_branch, "replay_with_settled_tools", observe_replay
-            )
-            restored, restored_store = resume_agent(
-                compact_path, io_mode="plain", llm=resumed_llm
-            )
+        restored, restored_store = resume_agent(
+            compact_path, io_mode="plain", llm=resumed_llm
+        )
         try:
-            assert all(
-                event_id > capture_checkpoint["watermark"] for event_id in replayed_ids
-            )
             await restored.start()
             restored.controller.config.include_job_status = False
             await restored.inject_input("after reopen")
@@ -5274,7 +5234,7 @@ class TestCoreIntegration:
                 for evt in appended
                 if evt["type"] == "user_message" and evt["content"] == "after reopen"
             )
-            assert tail["event_id"] > capture_checkpoint["watermark"]
+            assert tail["event_id"] > compact_event["event_id"]
             assert compact_event["turn_index"] < tail["turn_index"]
             assert tail["event_id"] not in {
                 event["event_id"] for event in raw_before_resume
@@ -5330,7 +5290,6 @@ class TestCoreIntegration:
                     "compact_source_path": compact_event["compact_source_path"],
                     "compact_event_id": compact_event["event_id"],
                     "compact_turn": compact_event["turn_index"],
-                    "checkpoint_watermark": capture_checkpoint["watermark"],
                     "target_event_id": tail["event_id"],
                     "target_turn": tail["turn_index"],
                     "expected_request": expected_request,
@@ -5382,8 +5341,8 @@ class TestCoreIntegration:
                     ] == [target_content, "back to mutation"]
                     selected_view = dict(live_branch_path(restored))
                     await restored.stop()
-                    checkpoint = restored_store.load_branch_snapshot(
-                        "compactcold", selected_view
+                    checkpoint = conversation_on(
+                        restored_store, "compactcold", selected_view
                     )
                     assert any(
                         message["role"] == "user"
@@ -5483,26 +5442,7 @@ class TestCoreIntegration:
             await restored.stop()
             await restored.start()
             assert restored.compact_manager._compact_count == 0
-            checkpoint = restored_store.load_branch_snapshot(
-                "compactcold", original_view
-            )
-            prepared_snapshots = []
-            original_prepare = branch_history.prepare_snapshot
-
-            def observe_prepare(*args, **kwargs):
-                prepared = original_prepare(*args, **kwargs)
-                prepared_snapshots.append(copy.deepcopy(prepared))
-                return prepared
-
-            with monkeypatch.context() as observation:
-                observation.setattr(branch_history, "prepare_snapshot", observe_prepare)
-                await restored.inject_input("switch A", branch_view=original_view)
-            # Preparation may replay tails for non-winning sibling candidates.
-            # Assert the adopted checkpoint, not the aggregate speculative work.
-            assert len(prepared_snapshots) == 1
-            assert prepared_snapshots[0]["messages"] == checkpoint["messages"]
-            assert prepared_snapshots[0]["compact_state"] == checkpoint["compact_state"]
-            assert prepared_snapshots[0]["selected"] == original_view
+            await restored.inject_input("switch A", branch_view=original_view)
             assert resumed_llm.last_messages[: len(model_prefix)] == model_prefix
             assert prefix(resumed_llm.last_messages) == compacted + [
                 ("user", "after reopen"),
@@ -5556,7 +5496,7 @@ class TestCoreIntegration:
             )
             assert [
                 m["content"]
-                for m in retained_store.load_branch_snapshot("compactcold", {1: 2})[
+                for m in conversation_on(retained_store, "compactcold", {1: 2})[
                     "messages"
                 ]
                 if m["role"] == "user"

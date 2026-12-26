@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.resume.branch import (
+from kohakuterrarium.session.conversation.older.tagging import (
     backfill_turn_metadata,
     snapshot_has_turn_metadata,
     snapshot_mismatches_path,

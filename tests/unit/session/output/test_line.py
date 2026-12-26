@@ -1,0 +1,109 @@
+"""The rows of a conversation that goes on, and what a resume makes of them."""
+
+import asyncio
+from contextlib import closing
+
+import pytest
+
+from kohakuterrarium import Terrarium
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.session.store import SessionStore
+from tests.unit.session.readonly.files import damage
+
+QUESTIONS = [f"question {number}" for number in range(8)]
+
+
+async def _creature(engine, tmp_path):
+    creature = await engine.add_creature(
+        AgentConfig(name="a", system_prompt="plain"),
+        llm=ScriptedLLM(["an answer"]),
+        session=tmp_path / "s.kohakutr",
+    )
+    creature.agent.compact_manager.config.enabled = False
+    creature.agent.compact_manager.config.keep_recent_turns = 2
+    return creature.agent
+
+
+def _said(agent):
+    messages = agent.controller.conversation.get_messages()
+    return [(m.role, m.content) for m in messages if m.role != "system"]
+
+
+def _saved(store):
+    messages = store.lines.read("a").messages
+    return [(m["role"], m["content"]) for m in messages if m["role"] != "system"]
+
+
+async def _resumed(tmp_path):
+    llm = ScriptedLLM(["later"])
+    async with await Terrarium.resume(tmp_path / "s.kohakutr", llm=llm) as engine:
+        [creature] = engine
+        return _said(creature.agent)
+
+
+async def test_a_step_that_the_file_did_not_take_leaves_no_hole(tmp_path, monkeypatch):
+    async with Terrarium() as engine:
+        agent = await _creature(engine, tmp_path)
+        await agent.run(QUESTIONS[0])
+        await agent._session_output.drain()
+        lines, failed = agent.session_store.lines, []
+        add = lines.add
+
+        def refuses_once(name, row):
+            if not failed:
+                failed.append(row)
+                raise OSError("no room")
+            return add(name, row)
+
+        monkeypatch.setattr(lines, "add", refuses_once)
+        for text in QUESTIONS[1:3]:
+            await agent.run(text)
+        said = _said(agent)
+        await agent._session_output.drain()
+        assert failed
+        assert _saved(agent.session_store) == said
+    assert await _resumed(tmp_path) == said
+
+
+@pytest.mark.parametrize("change", ["compacted", "cleared"])
+async def test_what_lies_before_a_new_beginning_is_not_needed(tmp_path, change):
+    """So a session that was compacted often opens as fast as a short one."""
+    async with Terrarium() as engine:
+        agent = await _creature(engine, tmp_path)
+        for text in QUESTIONS:
+            await agent.run(text)
+        before = agent.session_store.lines.last("a")
+        if change == "compacted":
+            agent.compact_manager._llm = ScriptedLLM(["what was said"])
+            assert agent.compact_manager.trigger_compact()
+            await agent.compact_manager.wait_for_current()
+        else:
+            await agent.rewind_to(1)
+        await agent.run("one more")
+        said = _said(agent)
+    for number in range(1, before + 1):
+        damage(tmp_path / "s.kohakutr", "messages", f"l:a:{number:08d}")
+    with closing(SessionStore(tmp_path / "s.kohakutr")) as store:
+        assert _saved(store) == said
+    assert await _resumed(tmp_path) == said
+
+
+async def test_half_an_answer_is_told_once_after_a_restart(tmp_path):
+    began = asyncio.Event()
+
+    class BreaksOff(ScriptedLLM):
+        async def chat(self, messages, **kwargs):
+            yield "half"
+            began.set()
+            await asyncio.Event().wait()
+
+    async with Terrarium() as engine:
+        agent = await _creature(engine, tmp_path)
+        await agent.run(QUESTIONS[0])
+        agent.llm = agent.controller.llm = BreaksOff()
+        running = asyncio.create_task(agent.run(QUESTIONS[1]))
+        await asyncio.wait_for(began.wait(), 5)
+    await asyncio.gather(running, return_exceptions=True)
+    said = [text for _, text in await _resumed(tmp_path)]
+    assert said[-2:] == [QUESTIONS[1], "half"]

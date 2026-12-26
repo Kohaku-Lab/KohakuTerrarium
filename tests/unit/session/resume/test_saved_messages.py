@@ -3,7 +3,8 @@
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from tests.helpers.sessions.older_conversations import save_checkpoint, save_whole
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.store import SessionStore
 
@@ -37,7 +38,7 @@ def user(text, turn=None, branch=1):
 
 def save(store, snapshot, watermark=None, branch=None):
     if snapshot is not None:
-        store.save_conversation("alice", snapshot)
+        save_whole(store, "alice", snapshot)
     if watermark is not None:
         store.state["alice:snapshot_event_id"] = watermark
     if branch is not None:
@@ -133,8 +134,8 @@ def test_a_checkpoint_of_the_chosen_branch_is_used(store, resumed, damaged):
     record(store, asked("branch 1"), asked("branch 2", 1, 2))
     store.meta["format_version"] = 3
     messages = [user("branch 1", 1), {"role": "assistant", "content": "kept only here"}]
-    store.save_branch_snapshot(
-        "alice", messages, branch={"turn_index": 1, "branch_id": 1}, watermark=2
+    save_checkpoint(
+        store, "alice", messages, branch={"turn_index": 1, "branch_id": 1}, watermark=2
     )
     if damaged:
         key = "alice:branch_snapshots"
@@ -171,7 +172,14 @@ def test_without_a_usable_checkpoint_the_log_is_replayed(store, resumed, records
 def test_a_conversation_that_was_emptied_stays_empty(store, resumed):
     record(store, ("plugin_hook_timing", {}, 1, 1, ()))
     save(store, [user("old", 1)], 1)
-    store.conversation.segments.save("alice", [user("old", 1)], path=[[1, 1]])
+    # A checkpoint that lacks what one says cannot be used.
+    store.messages["r:alice:000009"] = {
+        "path": [[1, 1]],
+        "at": 9,
+        "held": True,
+        "parts": [[user("old", 1)]],
+        "count": 1,
+    }
     # An empty conversation is looked up in the log once more.
     assert resumed(times=2).shown == []
 
@@ -179,7 +187,8 @@ def test_a_conversation_that_was_emptied_stays_empty(store, resumed):
 @pytest.mark.parametrize("why", ["compacted-since", "newer-than-the-log"])
 def test_a_refused_checkpoint_does_not_come_back_as_the_snapshot(store, resumed, why):
     record(store, asked("raw user"), answered("raw answer"))
-    store.save_branch_snapshot(
+    save_checkpoint(
+        store,
         "alice",
         [user("saved user", 1), {"role": "assistant", "content": "saved answer"}],
         branch={"turn_index": 1, "branch_id": 1},

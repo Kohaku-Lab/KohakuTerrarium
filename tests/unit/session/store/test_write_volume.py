@@ -31,24 +31,14 @@ def test_metadata_is_written_in_one_commit(store):
 
 
 def test_turn_state_is_written_in_few_commits(store):
-    messages = [{"role": "user", "content": "hi"}]
-    branch = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
     store.save_state("a", scratchpad={}, turn_count=1, compact_count=0)
-    store.save_branch_snapshot("a", messages, branch=branch, watermark=1)
-    snapshot = _frames_of(
-        store,
-        lambda: store.save_branch_snapshot("a", messages, branch=branch, watermark=2),
-    )
     state = _frames_of(
         store,
         lambda: store.save_state(
             "a", scratchpad={"k": "v"}, turn_count=2, token_usage={}, triggers=[]
         ),
     )
-    assert snapshot <= 6
     assert state <= 2
-    assert store.load_conversation("a") == messages
-    assert store.state["a:snapshot_event_id"] == 2
     assert store.state["a:compact_count"] == 0
     assert store.load_turn_count("a") == 2
     assert store.load_scratchpad("a") == {"k": "v"}
