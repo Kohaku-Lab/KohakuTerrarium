@@ -419,7 +419,9 @@ def test_what_ends_unanswered_goes_from_the_phone(tmp_path, browser):
 
 def test_a_question_is_answered_from_its_notification(tmp_path):
     """The app of a phone has no page open: it answers with what the message brought, and
-    whoever comes second is told so. A session that sleeps goes on for its answer."""
+    whoever comes second is told so. That the turn which asked has ended is not told beside
+    the question, but the end of what the answer began is. A session that sleeps goes on
+    for its answer."""
     picks = '[/ask]\n@@title=Which colour?\n@@options=["Red", "Blue"]\n[ask/]'
     script = [
         {"match": "Paint the shed", "response": picks},
@@ -436,12 +438,13 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
         with kt.serve() as server:
             server.post("/api/setup/approvals", {"choice": "free"})
             for device in (phone, tablet):
-                wants = {"answers": True, "preview": True} if device is phone else {}
+                wants = {"answers": True, "preview": True, "ended": True}
+                if device is tablet:
+                    wants = {"ended": False}
                 body = {
                     "endpoint": device.endpoint,
                     "keys": device.keys,
                     "key": server.get("/api/push")["key"],
-                    "ended": False,
                     **wants,
                 }
                 server.http.put("/api/push/devices", json=body).raise_for_status()
@@ -455,13 +458,28 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
                 chat = f"/api/sessions/{session}/creatures/{one}/input"
                 server.post(chat, {"content": words, "event_id": words})
 
-            def sent(what: str) -> dict:
-                """The next message of the phone about ``what``; the tablet gets one too."""
-                came = [service.next(), service.next()]
-                (mine,) = [one for one in came if phone.endpoint.endswith(one.path)]
-                message = json.loads(phone.read(mine.body))
-                assert message["do"] == what
-                return message
+            ends = []
+
+            def sent(what: str, count: int = 2) -> dict:
+                """The next message of the phone about a question; the tablet gets one too.
+
+                Those about the end of a turn go to ``ends``."""
+                mine = {}
+                while count:
+                    came = service.next()
+                    if not phone.endpoint.endswith(came.path):
+                        count -= 1
+                        continue
+                    message = json.loads(phone.read(came.body))
+                    if message["id"].startswith("ended:"):
+                        ends.extend(
+                            [message["says"]] if message["do"] == "show" else []
+                        )
+                        count -= what == "end"
+                        continue
+                    assert message["do"] == what
+                    mine, count = message, count - 1
+                return mine
 
             def answer(message: dict, at: float, **values) -> str:
                 body = {"action": "submit", "values": values, "ts": at}
@@ -486,6 +504,8 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
             assert sent("close")["id"] == asked["id"]
             wait_until_sync(lambda: "Blue it is." in said(), what="its words")
             assert server.get("/api/push/now")["waits"] == []
+            sent("end", 1)
+            assert ends == ["Blue it is."]
 
             say("Paint the fence")
             asked = sent("show")
@@ -500,6 +520,7 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
             session = runs["session_id"]
             wait_until_sync(lambda: "Green it is." in said(), what="its words")
             assert answer(asked, 4.0, text="No, blue") == "over"
+            assert "I asked." not in ends
 
 
 def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
