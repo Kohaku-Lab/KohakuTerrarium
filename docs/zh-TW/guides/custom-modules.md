@@ -510,6 +510,65 @@ class MyChat(ChatApp):
 
 `kohakuterrarium.testing.chat_app` 給一個記憶體聊天應用供測試。
 
+## 語音服務
+
+把使用者講的話轉成文字的服務、把文字念出來的服務，或兩者都行。麥克風、設定裡的選單、要一起送的名字、切開太長的錄音、朗讀的排隊，都由 KT 處理；你的類別只要去問它的服務。使用者看到的樣子：[語音](voice.md)。
+
+```yaml
+# kohaku.yaml
+voice_services:
+  - name: my-voice
+    title: My Voice
+    module: my_pack.voice
+    class: MyVoice
+```
+
+```python
+# my_pack/voice.py
+import httpx
+
+from kohakuterrarium.llm.voice.service import VoiceError, VoiceModel, VoiceService
+
+
+class MyVoice(VoiceService):
+    longest_s = 60.0
+
+    def models(self, caller):
+        return [VoiceModel("fast", "My fast model", ready=bool(my_key()), note="needs a key")]
+
+    async def hear(self, heard):
+        async with httpx.AsyncClient(timeout=60) as client:
+            answer = await client.post(
+                "https://voice.example.com/hear",
+                headers={"Authorization": f"Bearer {my_key()}"},
+                params={"model": heard.model, "language": heard.language},
+                files={"file": heard.sound.data},
+                data={"words": "\n".join(heard.words)},
+            )
+        if answer.status_code == 401:
+            raise VoiceError("My Voice does not accept the key.", "bad_key")
+        return answer.json()["text"]
+
+    def voices(self, caller):
+        return [VoiceModel("calm", "Calm", language="en")]
+
+    async def say(self, text, voice, language, caller):
+        ...  # the bytes of a WAV, MP3, Ogg or FLAC file
+```
+
+| `heard` 的欄位 | 是什麼 |
+|---|---|
+| `sound.data` | 錄音的 WAV 檔：16 kHz、單聲道、16 bit。`sound.samples` 是裡面的數值，`sound.seconds` 是長度。 |
+| `model` | 選中的模型的 `id`。 |
+| `words` | 可能會講到的名字，最可能的排前面，最多 200 個。服務收什麼格式就照那個格式給：名字寫得對不對就看它。 |
+| `language` | 講的語言，例如 `zh-TW`；空字串表示要服務自己判斷。每種語言裡都可能夾英文。 |
+| `caller` | 是誰的 KT，給每個帳號各有金鑰的服務用：`caller.user_id`。 |
+
+- 超過 `longest_s` 的錄音會切成幾段送來，切在沒人講話的地方。
+- 使用者自己能解決的問題，用 `VoiceError(文字, 代碼)` 丟出來：`no_key`、`bad_key`、`too_many`、`too_long`、`unreachable`。錄音會留著，可以再試一次。
+- 服務寫什麼就傳回什麼：中英文之間的空格、照頁面轉繁體或簡體，KT 會處理。
+- `models` 和 `voices` 在執行緒裡跑，可以讀檔案，但不要在裡面發送請求。
+
 ## sub-agent
 
 sub-agent 用 `SubAgentConfig` 描述，很少要自己繼承 `SubAgent`。通常寫一個 Python 模組放一個設定物件：

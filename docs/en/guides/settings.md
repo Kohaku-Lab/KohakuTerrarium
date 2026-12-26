@@ -30,6 +30,7 @@ a guide of its own, listed at the end.
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | Compact idle conversations | Settings → **Models** → **Compact while idle** | `ctrl+k` → **Compact while idle** | `kt config compaction set when_idle <tokens>` |
 | Which model draws | Settings → **Models** → **Model for pictures** | `ctrl+k` → **Default model for pictures** | `kt config pictures set model <name>` |
+| Speaking into the message box, reading aloud ([Voice](voice.md)) | Settings → **Models** → **Voice** | | `kt config voice` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
 | See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |

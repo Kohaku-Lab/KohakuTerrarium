@@ -68,6 +68,7 @@ KohakuTerrarium 是用來做 agent 的框架：agent 會自己決定下一步、
 - [畫布](guides/canvas.md)：看、比較、保存生物做出來的網頁、文件、程式碼和圖片。
 - [提案](guides/proposals.md)：回答生物的問題、看它交出來的東西、指出要改的地方。
 - [貼圖](guides/stickers.md)：傳貼圖、讓 Gems 用貼圖回你，以及自己做貼圖包。
+- [語音](guides/voice.md)：在輸入框用講的（也可以用自己電腦上的模型），回答也能念出來。
 - [工作紀錄與恢復](guides/sessions.md)：`.kohakutr` 檔案裡有什麼、怎麼接著做、怎麼回頭看對話。
 - [歷史搜尋](guides/history-search.md)：用關鍵字或意思搜以前的對話。
 

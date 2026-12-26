@@ -28,6 +28,7 @@ KT 在你的裝置上長什麼樣子、什麼時候提醒你、檔案放在哪�
 | log 保留多久 | 設定 → **檔案** → **log 檔案** | `ctrl+k` → **log 檔案** | `kt config logs set keep_days <天數>` |
 | 壓縮閒置的對話 | 設定 → **模型** → **閒置時壓縮** | `ctrl+k` → **閒置時壓縮** | `kt config compaction set when_idle <token 數>` |
 | 由哪個模型畫圖 | 設定 → **模型** → **畫圖用的模型** | `ctrl+k` → **畫圖用的預設模型** | `kt config pictures set model <name>` |
+| 在輸入框用講的、把回答念出來（[語音](voice.md)） | 設定 → **模型** → **語音** | | `kt config voice` |
 | 查看 KT 使用的資料夾 | 設定 → **檔案** → **檔案位置** | | `kt config path` |
 | 看、刪掉已刪除對話留下的檔案，以及升級後留下的舊紀錄檔 | 設定 → **檔案** | `/space` | |
 | 看、刪掉 KT 自己不再用的舊版本和函式庫 | 設定 → **檔案** | | |

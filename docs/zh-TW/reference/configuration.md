@@ -953,6 +953,9 @@ last_pictures: 2               # 選用：最近幾張圖片一起送；不寫�
 picture_models:                # 選用：你自己加的模型，依供應商；值是格式
   my-relay:
     some-painter: gemini       # 或 openai
+voice_model: groq/whisper-large-v3-turbo     # 選用：語音輸入用的模型；不寫：用現有的第一個
+voice_models:                  # 選用：你自己加的語音輸入模型，依供應商
+  my-server: [whisper-1]
 compact_when_idle: 100000      # 選用：從這麼多 token 起壓縮閒置的對話；0 或不寫：從不
 
 # 選用：依 subagent 最終名稱精確匹配的預設模型 selector。
@@ -1271,6 +1274,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用程式)。 |
+| `voice_services` | list | `[{name, title?, module, class}]`：聽使用者講話或朗讀的[服務](../guides/custom-modules.md#語音服務) |
 | `stickers` | list | `[{name, path}]`：[貼圖包](../guides/stickers.md#自己的貼圖包)，各是有 `stickers.json` 的資料夾。 |
 | `llm_backends` | list | 加入一種 `backend_type` 的 [LLM 後端](../guides/packages.md#自訂-llm-後端llm_backends)。 |
 | `ui` | dict | 網頁介面的部分。見 [UI 擴充](../guides/ui-extensions.md)。 |

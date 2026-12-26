@@ -316,6 +316,14 @@ tags:
 | `POST /api/stickers/match` | The key of the sticker for each mark of a Gems with the figure `look`. | `{look, words*}` |
 | `GET /api/stickers/{pack}/{sticker}` |  |  |
 
+## 语音
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `POST /api/voice/hear` | Write a recording down: `text`, and the `model` that heard it. |  |
+| `POST /api/voice/say` | A text as a sound file, in the voice of a package. | `{text*, voice*, language}` |
+| `GET /api/voice/voices` | The voices that packages bring, beside those of the browser. |  |
+
 ## 共生者
 
 | Route | Purpose | Takes |
@@ -377,7 +385,7 @@ tags:
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
-| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
@@ -540,6 +548,15 @@ tags:
 | `PUT /api/settings/spawn` | Store `first` and/or `ratio`; null brings a default back. |  |
 | `GET /api/settings/ui-prefs` | Return preferences from the current user or shared store. |  |
 | `POST /api/settings/ui-prefs` | Persist preferences to the current user or shared store. | `{values}` |
+| `GET /api/settings/voice` | The chosen model, empty while the `usual` one hears, every model there is, those for this computer with their downloads, and the user's own `words`. |  |
+| `PUT /api/settings/voice` | Choose the model; null for the usual one. | `{model}` |
+| `GET /api/settings/voice/local` | The models for this computer, and how far a download is. |  |
+| `DELETE /api/settings/voice/local/{name}` | Delete a model, or with `stop` only break off its download. | `?stop` |
+| `POST /api/settings/voice/local/{name}` | Begin to download a model; the list tells how far it is and how it ended. |  |
+| `DELETE /api/settings/voice/models` | Take a model that the user added out of the list. | `?provider*, model*` |
+| `POST /api/settings/voice/models` | Add a model to a provider. | `{provider*, model*}` |
+| `POST /api/settings/voice/services` | Keep the key of a service that KT offers for speech. | `{service*, key*}` |
+| `PUT /api/settings/voice/words` | Keep the names the user says, for this account. | `{words*}` |
 
 ## 首次设置
 
@@ -813,7 +830,7 @@ tags:
 | `POST /api/studio/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
 | `GET /api/studio/creatures/{name}` |  |  |
-| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |

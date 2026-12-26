@@ -741,6 +741,21 @@ kt config pictures add <provider> <model> [--format openai|gemini]
 kt config pictures delete <provider> <model>
 ```
 
+### `kt config voice`
+
+Show or choose [the model that writes down what you say](../guides/voice.md) in the message boxes of the page and
+the app, and the names you say often. `list` shows the models you can use (`✓`), your own ones and the chosen one
+(`*`), `--all` every one. `words` adds to your list, or takes out with `--remove`. `download` gets a model for this
+computer; stopped with `Ctrl+C` it goes on the next time.
+
+```
+kt config voice list [--all]
+kt config voice {show | set <provider/model|default>}
+kt config voice add <provider> <model>
+kt config voice words [--remove] [<word> …]
+kt config voice {download | delete} <name>
+```
+
 ### `kt config logs`
 
 Show or set after how many days KT deletes its own log files
@@ -1403,6 +1418,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `KT_LOG_STDERR` | `1` writes the log of any KT program to stderr too. |
 | `KT_KTUI_RENDERER` | Layout of ktui: `inline`, `hybrid` or `fullscreen`. A flag goes before it, the remembered layout after it. |
 | `KT_SESSION_SUMMARY_SOURCE` | Where the one-line summaries of sessions come from: `llm`, `compaction`, `heuristic` or `off`. Goes before the choice in Settings. |
+| `KT_VOICE_BACKEND` | `cpu` keeps the [models that hear on this computer](../guides/voice.md#the-model) off the graphics card. |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` lets a [sandbox](builtin-plugins.md) that is locked be loosened. |
 | `KT_CREATURES_DIRS`, `KT_TERRARIUMS_DIRS` | Server processes: more folders to look for creatures and recipes in, separated by commas. |
 | `KT_MARKETPLACE_SOURCES`, `KT_MARKETPLACE_CACHE_TTL` | Sources of the marketplace, separated by commas, and how many seconds their lists are kept (default `3600`). See [Packages](../guides/packages.md). |

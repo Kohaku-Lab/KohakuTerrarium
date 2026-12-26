@@ -976,6 +976,9 @@ last_pictures: 2               # optional: how many of the last pictures go alon
 picture_models:                # optional: models of your own, by provider; the value is the format
   my-relay:
     some-painter: gemini       # or openai
+voice_model: groq/whisper-large-v3-turbo     # 可选：语音输入用的模型；不写：用现有的第一个
+voice_models:                  # 可选：你自己添加的语音输入模型，按供应商
+  my-server: [whisper-1]
 compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
@@ -1298,6 +1301,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，按包里的名字解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：联系 Gems 用的[聊天软件](../guides/custom-modules.md#聊天应用)。 |
+| `voice_services` | list | `[{name, title?, module, class}]`：听用户说话或朗读的[服务](../guides/custom-modules.md#语音服务) |
 | `stickers` | list | `[{name, path}]`：[贴纸包](../guides/stickers.md#自己的贴纸包)，每个是带 `stickers.json` 的文件夹。 |
 | `llm_backends` | list | 增加 `backend_type` 的 [LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)。 |
 | `ui` | dict | 网页界面的部分。见 [UI 扩展](../guides/ui-extensions.md)。 |

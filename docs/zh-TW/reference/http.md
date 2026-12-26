@@ -1008,6 +1008,27 @@ Response：`{"status": "deleted", "name"}`。
 
 移除你加的模型：`?provider=&model=`。
 
+#### `GET /api/settings/voice`
+
+`{"model", "usual", "words", "models", "local", "offered", "providers"}`。`model` 是語音輸入用的模型，寫成 `provider/model`；空字串表示用 `usual`。`words` 是這個帳號的詞。`local` 是這台電腦用的模型，有 `status`（`absent`、`fetching`、`ready`）、已下載的 `done`（總共 `size` 位元組）、`licence` 和 `fault`；這種電腦不能跑時是空的。`offered` 是只差一組金鑰的服務。
+
+#### `PUT /api/settings/voice`
+
+- Body：`{"model"}`；`null` 表示用預設的。供應商不存在時傳回 400。
+- `PUT /api/settings/voice/words` 儲存這個帳號的 `{"words"}`。
+- `POST | DELETE /api/settings/voice/models` 加入或移除自己的模型：`{"provider", "model"}`。
+- `POST /api/settings/voice/services` 儲存上述服務的金鑰：`{"service", "key"}`。
+- `POST /api/settings/voice/local/{name}` 開始下載，`DELETE` 刪除模型，加上 `?stop=true` 則只停止下載。`GET /api/settings/voice/local` 傳回進度。
+
+#### `POST /api/voice/hear`
+
+把錄音轉成文字。Body 是一行 JSON：`{"names", "folder", "language"}`，都可以不寫，後面接 WAV 檔：16 kHz、單聲道、16 bit。錄音不會保存。
+
+- 回應：`{"text", "model", "name"}`。
+- 失敗時有 `detail: {"code", "message"}`：409 `no_model`、`no_key`、`bad_key`、`failed`；413 `too_long`；422 `silent`；429 `too_many`；502 `unreachable`。
+
+`GET /api/voice/voices` 列出套件的聲音；`POST /api/voice/say` 收 `{"text", "voice", "language"}`，傳回聲音檔。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
