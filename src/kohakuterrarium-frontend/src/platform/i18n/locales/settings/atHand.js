@@ -46,6 +46,7 @@ export default {
     "phone.member.connected": "Connected as {name}.",
     "phone.member.tries": "Not connected: {why}. It is tried again by itself.",
     "phone.member.failed": "Stopped: {why}. Switch it off and on to try again.",
+    "phone.member.parted": "Disconnected at the computer. Switch it off and on to connect again.",
     "phone.member.refused":
       "The computer did not give a pass code. Only who manages KT there can switch this on.",
     "phone.tag": "Write an NFC tag (experimental)",
@@ -107,6 +108,7 @@ export default {
     "phone.member.connected": "已連上，名稱是 {name}。",
     "phone.member.tries": "還沒連上：{why}。會自動再試。",
     "phone.member.failed": "已停止：{why}。關掉再打開就會重試。",
+    "phone.member.parted": "電腦那邊中斷了這支手機的連線。關掉再打開就會重新連線。",
     "phone.member.refused": "拿不到電腦的通行碼。只有管理那台電腦上 KT 的人能打開這個開關。",
     "phone.tag": "寫入 NFC 貼紙（實驗功能）",
     "phone.tag.hint":
@@ -168,6 +170,7 @@ export default {
     "phone.member.connected": "已连接，名称是 {name}。",
     "phone.member.tries": "还没连上：{why}。会自动重试。",
     "phone.member.failed": "已停止：{why}。关闭再打开即可重试。",
+    "phone.member.parted": "电脑那边断开了这部手机。关闭再打开就会重新连接。",
     "phone.member.refused": "没拿到电脑的通行码。只有那台电脑上 KT 的管理员能打开这个开关。",
     "phone.tag": "写入 NFC 标签（实验功能）",
     "phone.tag.hint":
@@ -233,6 +236,7 @@ export default {
     "phone.member.connected": "{name} としてつながっています。",
     "phone.member.tries": "つながっていません: {why}。自動でもう一度試します。",
     "phone.member.failed": "停止しました: {why}。オフにしてからオンにすると、もう一度試します。",
+    "phone.member.parted": "コンピューター側で切断されました。オフにしてからオンにすると、もう一度つながります。",
     "phone.member.refused":
       "コンピューターから参加コードをもらえませんでした。オンにできるのは、そこの KT を管理している人だけです。",
     "phone.tag": "NFC タグに書き込む（実験的）",
@@ -297,6 +301,7 @@ export default {
     "phone.member.connected": "{name}(으)로 연결되었습니다.",
     "phone.member.tries": "연결되지 않음: {why}. 자동으로 다시 시도합니다.",
     "phone.member.failed": "멈춤: {why}. 껐다가 켜면 다시 시도합니다.",
+    "phone.member.parted": "컴퓨터 쪽에서 연결을 끊었습니다. 껐다가 켜면 다시 연결됩니다.",
     "phone.member.refused":
       "컴퓨터가 참여 코드를 주지 않았습니다. 그쪽 KT를 관리하는 사람만 켤 수 있습니다.",
     "phone.tag": "NFC 태그 쓰기(실험 기능)",
@@ -365,6 +370,7 @@ export default {
     "phone.member.tries": "Nicht verbunden: {why}. Es wird von selbst wieder versucht.",
     "phone.member.failed":
       "Angehalten: {why}. Schalte es aus und wieder ein, um es noch einmal zu versuchen.",
+    "phone.member.parted": "Am Computer getrennt. Schalte es aus und wieder ein, um es wieder zu verbinden.",
     "phone.member.refused":
       "Der Computer hat keinen Beitrittscode gegeben. Einschalten kann das nur, wer KT dort verwaltet.",
     "phone.tag": "NFC-Tag beschreiben (experimentell)",

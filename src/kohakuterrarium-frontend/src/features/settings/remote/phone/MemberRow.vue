@@ -40,6 +40,7 @@ const note = computed(() => {
   }
   if (told.value.state === "connected") return t("phone.member.connected", { name: told.value.name })
   if (told.value.state === "failed") return t("phone.member.failed", { why: told.value.why })
+  if (told.value.state === "parted") return t("phone.member.parted")
   return told.value.why ? t("phone.member.tries", { why: told.value.why }) : t("phone.member.starting")
 })
 const tone = computed(() => {
