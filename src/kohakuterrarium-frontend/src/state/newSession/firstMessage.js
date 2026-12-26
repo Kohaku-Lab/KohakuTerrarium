@@ -12,10 +12,13 @@ import { nextTick, shallowReactive, watch } from "vue"
 const waiting = shallowReactive(new Map())
 const isTouch = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches)
 
-/** Leave `{ text, attachments }` for the chat of session `id`; `onTaken` runs once the chat has it. */
-export function leaveFirstMessage(id, { text, attachments = [], onTaken, send = true }) {
+/** Leave `{ text, attachments }` for the chat of session `id`; `onTaken` runs once the chat has it, `spoken` says that the text was. */
+export function leaveFirstMessage(
+  id,
+  { text, attachments = [], onTaken, send = true, spoken = false },
+) {
   if (id && (text.trim() || attachments.length))
-    waiting.set(id, { text, attachments, onTaken, send })
+    waiting.set(id, { text, attachments, onTaken, send, spoken })
 }
 
 /** The id under which a message waits for `chat`'s session, or null. */
@@ -29,13 +32,14 @@ export function useFirstMessage({ chat, tabKey, composer }) {
       chat._historyLoaded && chat.wsStatus === "open" && tabKey.value ? firstMessageOf(chat) : null,
     async (id) => {
       if (!id) return
-      const { text, attachments, onTaken, send } = waiting.get(id)
+      const { text, attachments, onTaken, send, spoken } = waiting.get(id)
       waiting.delete(id)
       const { inputText, attachments: files } = composer
       const begun = { text: inputText.value, files: files.value }
       inputText.value = text
       files.value = attachments
       onTaken?.()
+      if (spoken) composer.noteSpoken?.()
       await nextTick()
       // The composer sends what it holds now; what was begun may follow at once.
       const sending = send && composer.send({ handed: true })

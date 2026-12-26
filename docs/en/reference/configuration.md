@@ -1327,6 +1327,9 @@ last_pictures: 2               # optional: how many of the last pictures go alon
 picture_models:                # optional: models of your own, by provider; the value is the format
   my-relay:
     some-painter: gemini       # or openai
+voice_model: groq/whisper-large-v3-turbo     # optional: the model that writes down what you say; absent: the first that is there
+voice_models:                  # optional: models of your own for that, by provider
+  my-server: [whisper-1]
 compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
@@ -1768,6 +1771,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
+| `voice_services` | list | `[{name, title?, module, class}]`: [services](../guides/custom-modules.md#voice-services) that hear what the user says or read aloud |
 | `stickers` | list | `[{name, path}]`: [sticker packs](../guides/stickers.md#a-pack-of-your-own), each the folder with its `stickers.json`. |
 | `llm_backends` | list | [LLM backends](../guides/packages.md#custom-llm-backends-llm_backends) that add a `backend_type`. |
 | `ui` | dict | Parts of the web page. See [UI extensions](../guides/ui-extensions.md). |

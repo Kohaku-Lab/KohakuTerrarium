@@ -25,6 +25,7 @@ tags:
 | 選擇預設模型 | 設定 → **模型** → **預設模型** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 換正在跑的生物的模型 | 聊天裡的模型名稱 | `/model` | |
 | 選擇[畫圖用的模型](#畫圖用的模型) | 設定 → **模型** → **畫圖用的模型**；只改一段對話：模型選單裡的**圖片** | `ctrl+k` → **畫圖用的預設模型** | `kt config pictures set model <name>`；`kt run` 裡用 `/model pictures` |
+| 選擇[語音輸入](voice.md)用的模型 | 設定 → **模型** → **語音** | | `kt config voice set <name>` |
 | 只有這一次用別的模型啟動 | | | `kt ui`、`kt run` 或 `kt resume` 加 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會真的送一個請求 |
 

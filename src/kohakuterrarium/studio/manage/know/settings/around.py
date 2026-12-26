@@ -43,6 +43,7 @@ KINDS = {
     "llm_presets": "models",
     "llm_backends": "providers",
     "chat_apps": "chat apps",
+    "voice_services": "services for speech",
 }
 
 

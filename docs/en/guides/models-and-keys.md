@@ -27,6 +27,7 @@ is already there.
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
 | Choose [the model that draws](#the-model-that-draws) | Settings → **Models** → **Model for pictures**; for one chat **Pictures** in its model picker | `ctrl+k` → **Default model for pictures** | `kt config pictures set model <name>`; in `kt run` `/model pictures` |
+| Choose the model that writes down [what you say](voice.md) | Settings → **Models** → **Voice** | | `kt config voice set <name>` |
 | Start with another model once | | | `--llm <name>` with `kt ui`, `kt run` or `kt resume` |
 | Check that it works | | | `kt doctor`, or `kt doctor --ping` for one real request |
 

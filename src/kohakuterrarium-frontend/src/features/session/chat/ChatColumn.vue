@@ -94,6 +94,7 @@ import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/files/reference/fileDrag"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
+import { useReadAnswers } from "@/features/session/chat/useReadAnswers"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/canvas/conversationFiles"
@@ -240,6 +241,7 @@ const processingLabel = computed(() => {
 })
 
 const { creatureIn } = useSessionNames()
+useReadAnswers(chat)
 useSpokenChat({
   scope: () => scopeOfStoreId(chat.$id) || "default",
   tabKey: () => tabKey.value,
@@ -367,7 +369,7 @@ useDesktopFileDrop(columnEl, {
 function onGlobalKeydown(e) {
   if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) {
     e.preventDefault()
-    chat.interrupt(tabKey.value)
+    composer.interrupt()
   }
 }
 
