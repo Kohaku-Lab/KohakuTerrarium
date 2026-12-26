@@ -258,8 +258,8 @@ class Settings:
                     "label": say("Default model for pictures"),
                     "detail": default_words(told),
                     "value": "model:pictures",
-                    # the name it has on the web page
-                    "words": say("Model for pictures"),
+                    # the name it has on the web page, and the earlier one
+                    "words": f"{say('Model for pictures')} {say('Model for images')}",
                     "group": "models",
                 }
             )

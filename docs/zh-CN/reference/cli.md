@@ -580,7 +580,7 @@ kt config compaction {show | set model <provider/name|default> | set when_idle <
 
 ### `kt config pictures`
 
-显示或设置所有生物用的[画图的模型](../guides/models-and-keys.md#画图的模型)，以及最近的图片每次一起发几张。`list` 列出你能用的模型（`✓`）、你自己添加的，和选中的那个（`*`）；`--all` 列出全部。`add` 把列表里没有的模型添加到你的某个供应商下面。
+显示或设置所有生物[画图用的模型](../guides/models-and-keys.md#画图用的模型)，以及最近的图片每次一起发几张。`list` 列出你能用的模型（`✓`）、你自己添加的，和选中的那个（`*`）；`--all` 列出全部。`add` 把列表里没有的模型添加到你的某个供应商下面。
 
 ```
 kt config pictures list [--all]

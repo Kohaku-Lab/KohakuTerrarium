@@ -297,7 +297,7 @@ def draws(shell: "KtuiShell") -> list[Entry]:
             about=now,
             kind=say("creature"),
             action=f"draws:{entry.creature.creature_id}",
-            words=f"{say('Model for pictures')} pictures images draw image_gen model",
+            words=f"{say('Model for pictures')} {say('Model for images')} pictures images draw image_gen model",
         )
     ]
 

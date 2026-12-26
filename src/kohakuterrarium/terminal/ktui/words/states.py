@@ -284,9 +284,16 @@ WORDS = {
         "기본 모델과 추가한 모델",
         "Standardmodelle und eigene Modelle",
     ),
-    "Model for pictures": (
+    "Model for images": (
         "圖片用的模型",
         "图片用的模型",
+        "画像に使うモデル",
+        "이미지에 쓰는 모델",
+        "Modell für Bilder",
+    ),
+    "Model for pictures": (
+        "畫圖用的模型",
+        "画图用的模型",
         "画像に使うモデル",
         "이미지에 쓰는 모델",
         "Modell für Bilder",

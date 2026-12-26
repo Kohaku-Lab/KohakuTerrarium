@@ -276,8 +276,8 @@ WORDS = {
         "Das Modell für die Verdichtung",
     ),
     "The model for pictures": (
-        "圖片用的模型",
-        "图片用的模型",
+        "畫圖用的模型",
+        "画图用的模型",
         "画像に使うモデル",
         "이미지에 쓰는 모델",
         "Das Modell für Bilder",

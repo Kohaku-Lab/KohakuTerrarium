@@ -36,7 +36,7 @@ export default {
   },
   "zh-TW": {
     "pictureModel.pictures": "圖片",
-    "pictureModel.title": "圖片用的模型",
+    "pictureModel.title": "畫圖用的模型",
     "pictureModel.hint": "生物畫圖或改圖時用它。個別對話可以在自己的模型選單裡另選一個。",
     "pictureModel.signedIn": "你已經登入的服務",
     "pictureModel.nothing": "還沒有",
@@ -68,7 +68,7 @@ export default {
   },
   "zh-CN": {
     "pictureModel.pictures": "图片",
-    "pictureModel.title": "图片用的模型",
+    "pictureModel.title": "画图用的模型",
     "pictureModel.hint": "生物画图或改图时用它。每个对话也可以在自己的模型菜单里另选一个。",
     "pictureModel.signedIn": "你已经登录的服务",
     "pictureModel.nothing": "还没有",
