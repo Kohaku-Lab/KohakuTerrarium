@@ -5,6 +5,7 @@ import mmap
 import os
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +114,27 @@ def _drop_hooks(settings: dict[str, Any], label: str) -> bool:
     if not hooks:
         settings.pop("hooks", None)
     return found
+
+
+def renew_hook(file: Path, label: str, is_past: Callable[[str], bool]) -> None:
+    """Have the hooks of the seat ``label`` run this Python and this program, where
+    ``is_past`` says so of the ones they name."""
+    mine, changed = ["--as", label, "hear"], False
+    try:
+        settings = _read_settings(file)
+        groups = [one for event in settings.get("hooks", {}).values() for one in event]
+        for hook in (one for group in groups for one in group["hooks"]):
+            args = hook.get("args") or []
+            if args[-3:] != mine:
+                continue
+            if is_past(hook["command"]):
+                hook["command"], changed = sys.executable, True
+            if is_past(args[2]):
+                args[2], changed = itself(), True
+        if changed:
+            _write_settings(file, settings)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+        return
 
 
 def unhook(file: Path, label: str) -> None:

@@ -160,22 +160,53 @@ def test_the_environment_says_whether_the_app_ships_python(
     assert shims.bundled_runtime() == found
 
 
-def test_a_wrapper_hands_on_the_words_the_environment_and_the_exit_code(
-    bin_dir, tmp_path
-):
-    bootstrap = tmp_path / "bootstrap"
+def _stand_in_launcher(bootstrap, code: str) -> str:
+    """A launcher in the folder ``bootstrap`` that runs ``code``."""
     package = bootstrap / "kohakuterrarium" / "launcher"
     package.mkdir(parents=True)
     for folder in (package, package.parent):
         (folder / "__init__.py").touch()
-    (package / "__main__.py").write_text(
+    (package / "__main__.py").write_text(code, encoding="utf-8")
+    return str(bootstrap)
+
+
+def test_a_command_that_is_open_while_it_is_written_anew_ends_as_ever(
+    bin_dir, tmp_path
+):
+    """An installer runs beside it. ``cmd`` reads on in the file at the place it was."""
+    code = "print(1, flush=True); input(); raise SystemExit(7)"
+    old, new = (
+        (sys.executable, _stand_in_launcher(tmp_path / name, code))
+        for name in ("a", "a much longer folder")
+    )
+    plan = bin_dir(system=SYSTEM, runtime=old)
+    shims.apply_plan(plan)
+    kt = shims.shim_path(plan, "kt")
+    with subprocess.Popen(
+        [str(kt)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=SYSTEM == "Windows",
+    ) as program:
+        assert program.stdout.readline().strip() == b"1"
+        shims.apply_plan(bin_dir(system=SYSTEM, runtime=new))
+        assert new[1] in kt.read_text(encoding="utf-8")
+        assert program.communicate(b"\n", timeout=60)[1] == b""
+    assert program.returncode == 7
+
+
+def test_a_wrapper_hands_on_the_words_the_environment_and_the_exit_code(
+    bin_dir, tmp_path
+):
+    bootstrap = _stand_in_launcher(
+        tmp_path / "bootstrap",
         "import json, os, sys\n"
         "print(json.dumps([sys.argv[1:], os.environ['PYTHONPATH'],"
         " os.environ['PYTHONNOUSERSITE']]))\n"
         "raise SystemExit(7)\n",
-        encoding="utf-8",
     )
-    plan = bin_dir(system=SYSTEM, runtime=(sys.executable, str(bootstrap)))
+    plan = bin_dir(system=SYSTEM, runtime=(sys.executable, bootstrap))
     shims.apply_plan(plan)
     done = subprocess.run(
         [str(shims.shim_path(plan, "kt-cli")), "run", "--flag", "two words"],
@@ -186,4 +217,4 @@ def test_a_wrapper_hands_on_the_words_the_environment_and_the_exit_code(
     )
     words, path, no_user_site = json.loads(done.stdout.splitlines()[-1])
     assert words == ["cli", "run", "--flag", "two words"]
-    assert (path, no_user_site, done.returncode) == (str(bootstrap), "1", 7)
+    assert (path, no_user_site, done.returncode) == (bootstrap, "1", 7)

@@ -369,12 +369,75 @@ jobs:
           name: terminal-runtime-${{ matrix.plat }}
           path: dist/terminal/
 
+  # ── `kt` for winget: the terminal runtime and one release in a setup program ──
+  build-terminal-setup:
+    needs: [meta, build-release-tree, build-terminal-runtime]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-tree-win-x64-cp313
+          path: release-tree/
+      - uses: actions/download-artifact@v4
+        with:
+          name: terminal-runtime-win-x64
+          path: terminal-runtime/
+
+      - name: Build the setup program
+        shell: pwsh
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { choco install nsis -y --no-progress }
+          python packaging/terminal/build_setup.py --version "${{ needs.meta.outputs.version }}" `
+            --runtime terminal-runtime/kt-runtime-win-x64.zip `
+            --release-tree release-tree --out dist/terminal-setup --makensis $makensis
+          if ($LASTEXITCODE -ne 0) { throw "no setup program" }
+
+      # Twice, the second time over a server that runs, which has to go on.
+      - name: Install, run and remove it
+        shell: pwsh
+        env:
+          KT_CONFIG_DIR: ${{ runner.temp }}\kt home
+        run: |
+          $setup = (Get-Item dist/terminal-setup/*.exe).FullName
+          $kt = "$env:LOCALAPPDATA\KohakuTerrarium\bin\kt.cmd"
+          $entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\KohakuTerrarium-terminal"
+          function Invoke-Program($program) {
+            $run = Start-Process $program /S -Wait -PassThru
+            if ($run.ExitCode -ne 0) { throw "$program ended with $($run.ExitCode)" }
+          }
+          Invoke-Program $setup
+          & $kt --version
+          if ($LASTEXITCODE -ne 0) { throw "kt does not start" }
+          & $kt serve start --port 8123
+          Invoke-Program $setup
+          $state = Get-Content "$env:KT_CONFIG_DIR\run\web.json" -Raw | ConvertFrom-Json
+          Invoke-WebRequest "$($state.url)/healthz" -UseBasicParsing | Out-Null
+          Invoke-Program (Get-ItemProperty $entry).UninstallString.Trim('"')
+          for ($i = 0; $i -lt 180 -and (Test-Path "$env:KT_CONFIG_DIR\runtime\terminal"); $i++) { Start-Sleep 1 }
+          if ((Test-Path $kt) -or (Test-Path $entry) -or (Test-Path "$env:KT_CONFIG_DIR\runtime\terminal")) {
+            throw "something of kt is left"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terminal-setup-win-x64
+          path: dist/terminal-setup/
+
   # ── Gate: every build the release needs ────────────────────────────
   # Every publishing job needs this one, so a build that failed or got no
   # runner leaves nothing published. The macOS builds are not among them: see
   # the last section of this file.
   release-ready:
-    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri, build-linux-packages, package-indexes]
+    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-terminal-setup, build-desktop-tauri, build-linux-packages, package-indexes]
     runs-on: ubuntu-latest
     steps:
       - run: echo "every platform of ${VERSION} but macOS is built" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -743,7 +806,7 @@ jobs:
   # (publish-package-indexes). A dry run signs with a key of its own and goes
   # through install, upgrade and removal with it; the real key is only checked.
   package-indexes:
-    needs: [meta, build-linux-packages, build-desktop-tauri]
+    needs: [meta, build-linux-packages, build-desktop-tauri, build-terminal-setup]
     runs-on: ubuntu-24.04
     outputs:
       signed: ${{ steps.key.outputs.signed }}
@@ -771,6 +834,10 @@ jobs:
         with:
           path: assets
           name: desktop-tauri-win-x64
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          name: terminal-setup-win-x64
 
       - name: Install the tools
         run: |
@@ -993,6 +1060,10 @@ jobs:
           pattern: desktop-tauri-{linux,win}-*
       - uses: actions/download-artifact@v4
         with:
+          path: all-artifacts/terminal-setup
+          name: terminal-setup-win-x64
+      - uses: actions/download-artifact@v4
+        with:
           path: all-artifacts/linux-packages
           name: linux-packages
 
@@ -1005,8 +1076,8 @@ jobs:
           find all-artifacts/release-tree-* -type f -exec cp {} release/ \;
           # Desktop installers
           find all-artifacts/desktop-* -type f -exec cp {} release/ \;
-          # Packages for apt and dnf
-          find all-artifacts/linux-packages -type f -exec cp {} release/ \;
+          # Packages for apt and dnf, and the setup program of kt for Windows
+          find all-artifacts/linux-packages all-artifacts/terminal-setup -type f -exec cp {} release/ \;
           # The shell's updater reads this from the latest stable release; a
           # nightly carries one too so the signed path can be tried against it.
           if compgen -G "release/*.sig" > /dev/null; then
@@ -1151,7 +1222,7 @@ jobs:
         with:
           name: package-indexes
           path: out/
-      - name: Open the pull request at winget-pkgs
+      - name: Open the pull requests at winget-pkgs
         shell: pwsh
         env:
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
@@ -1161,10 +1232,13 @@ jobs:
             exit 0
           }
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          $package = Get-ChildItem out/winget -Directory
-          $version = Get-ChildItem $package.FullName -Directory
-          .\wingetcreate.exe submit --no-open --prtitle "$($package.Name) $($version.Name)" $version.FullName
-          if ($LASTEXITCODE -ne 0) { throw "winget refused $($package.Name)" }
+          $refused = @()
+          foreach ($package in Get-ChildItem out/winget -Directory) {
+            $version = Get-ChildItem $package.FullName -Directory
+            .\wingetcreate.exe submit --no-open --prtitle "$($package.Name) $($version.Name)" $version.FullName
+            if ($LASTEXITCODE -ne 0) { $refused += $package.Name }
+          }
+          if ($refused) { throw "winget refused $refused" }
 
   # ── Android (signed APK + AAB, added to the release) ───────────────
   # Runs after the release exists and does not gate it.

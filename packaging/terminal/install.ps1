@@ -3,7 +3,8 @@
 #   irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 #
 # Installs, for this user only (no admin rights):
-#   %USERPROFILE%\.kohakuterrarium\runtime\terminal\   a Python of its own and the launcher
+#   %USERPROFILE%\.kohakuterrarium\runtime\terminal\   a Python of its own and the launcher,
+#                                                      each version in its own folder
 #   %USERPROFILE%\.kohakuterrarium\runtime\versions\   the release, shared with the desktop app
 #   %LOCALAPPDATA%\KohakuTerrarium\bin\                kt, kt-ui, kt-cli, kt-tui, kt-link (put on PATH)
 #
@@ -47,7 +48,7 @@ function Install-KohakuTerrarium {
     $name = "kt-runtime-$platform.zip"
     New-Item -ItemType Directory -Force -Path $runtime | Out-Null
 
-    # downloaded and unpacked beside the runtime (same drive), swapped in once complete
+    # downloaded and unpacked beside the runtimes (same drive), moved there once complete
     $staging = Join-Path $runtime "terminal.new"
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
     New-Item -ItemType Directory -Path $staging | Out-Null
@@ -55,7 +56,10 @@ function Install-KohakuTerrarium {
         $sums = (Get-KtFile "$base/$name.sha256").Content
         if ($sums -is [byte[]]) { $sums = [System.Text.Encoding]::UTF8.GetString($sums) }
         $wanted = ($sums.Trim() -split "\s+")[0].ToLower()
-        if (Test-KtRuntime $terminal $wanted) {
+        New-Item -ItemType Directory -Force -Path $terminal | Out-Null
+        $own = Get-ChildItem $terminal -Directory | ForEach-Object { $_.FullName } |
+            Where-Object { Test-KtRuntime $_ $wanted } | Select-Object -First 1
+        if ($own) {
             Write-Host "The KohakuTerrarium runtime is already in place."
         } else {
             Write-Host "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
@@ -75,27 +79,17 @@ function Install-KohakuTerrarium {
             Expand-KtArchive $archive $staging
             [System.IO.File]::WriteAllText((Join-Path $fresh $KtRecord), $wanted)
 
-            $old = Join-Path $runtime "terminal.old"
-            Get-ChildItem $runtime -Filter "terminal.old*" |
-                Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            # what still runs from an earlier runtime keeps its folder
-            if (Test-Path $old) { $old += "-" + [guid]::NewGuid().ToString("N").Substring(0, 8) }
-            $had = Test-Path $terminal
-            if ($had) { Rename-Item $terminal (Split-Path -Leaf $old) }
-            try {
-                Move-Item $fresh $terminal
-            } catch {
-                if ($had) { Rename-Item $old "terminal" }  # the previous runtime stays
-                throw
-            }
-            if ($had) { Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue }
+            # earlier ones stay: KT deletes them once nothing runs from them
+            $own = Join-Path $terminal $wanted.Substring(0, 12)
+            if (Test-Path $own) { $own += "-" + [guid]::NewGuid().ToString("N").Substring(0, 8) }
+            Move-Item $fresh $own
         }
     } finally {
         Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue
     }
 
-    $python = Join-Path $terminal "python\python.exe"
-    $bootstrap = Join-Path $terminal "bootstrap"
+    $python = Join-Path $own "python\python.exe"
+    $bootstrap = Join-Path $own "bootstrap"
     $names = @("PYTHONPATH", "PYTHONNOUSERSITE", "KT_PYTHON", "KT_BOOTSTRAP_DIR", "KT_LAUNCHER_TERMINAL")
     $saved = @{}
     foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n, "Process") }
@@ -106,22 +100,19 @@ function Install-KohakuTerrarium {
         $env:KT_BOOTSTRAP_DIR = $bootstrap
         $env:KT_LAUNCHER_TERMINAL = "1"
 
-        Write-Host "Installing the newest $channel release..."
-        $install = @("-m", "kohakuterrarium.launcher", "--install", "--channel", $channel)
-        if ($env:KT_FEED_URL) { $install += @("--feed-url", $env:KT_FEED_URL) }
-        & $python @install
-        if ($LASTEXITCODE -ne 0) { throw "the release did not install (see above)" }
-
         $bin = Join-Path $env:LOCALAPPDATA "KohakuTerrarium\bin"
         if ($env:KT_NO_MODIFY_PATH) {
             Write-Host "PATH left as it is (KT_NO_MODIFY_PATH): add $bin to use the commands."
-        } else {
-            Add-UserPath $bin
         }
         if (($env:Path -split ";") -notcontains $bin) { $env:Path = "$env:Path;$bin" }
 
-        & $python -m kohakuterrarium.launcher shims install | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "the kt commands were not created" }
+        # the same last step as in setup.nsi: the release, the kt commands, PATH, and
+        # what remembers the runtime before
+        Write-Host "Installing the newest $channel release..."
+        $install = @("-m", "kohakuterrarium.launcher", "--install", "--channel", $channel, "--add-commands")
+        if ($env:KT_FEED_URL) { $install += @("--feed-url", $env:KT_FEED_URL) }
+        & $python @install | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "KohakuTerrarium did not install (see above)" }
     } finally {
         foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $saved[$n], "Process") }
     }
@@ -229,21 +220,6 @@ function Expand-KtArchive([string] $archive, [string] $dir) {
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $dir)
-}
-
-function Add-UserPath([string] $dir) {
-    # the raw value: entries like %USERPROFILE%\x stay as written, the value stays expandable
-    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
-    try {
-        $raw = [string] $key.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-        $entries = @($raw -split ";" | Where-Object { $_ })
-        if ($entries -contains $dir) { return }
-        $key.SetValue("Path", (($entries + $dir) -join ";"), [Microsoft.Win32.RegistryValueKind]::ExpandString)
-    } finally { $key.Close() }
-    # new terminals see it: setting a user variable through .NET tells Windows it changed
-    [Environment]::SetEnvironmentVariable("KT_INSTALL_PATH_CHANGED", "1", "User")
-    [Environment]::SetEnvironmentVariable("KT_INSTALL_PATH_CHANGED", $null, "User")
-    Write-Host "Added $dir to your PATH."
 }
 
 Install-KohakuTerrarium

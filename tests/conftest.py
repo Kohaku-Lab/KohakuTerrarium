@@ -101,6 +101,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     install_llm_seam,
 )
 from kohakuterrarium.hosting.at_login import entries as login_entries  # noqa: E402
+from kohakuterrarium.launcher import listing  # noqa: E402
 from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process.fd_limit import raise_fd_limit  # noqa: E402
@@ -539,9 +540,11 @@ def _no_real_user_path(protection):
 
 @pytest.fixture(autouse=True)
 def login_registry(protection):
-    """What starts at the login of whoever runs the tests is neither read nor written."""
+    """What starts at the login of whoever runs the tests, and the list of their apps, is
+    neither read nor written."""
     fake = FakeWinreg()
     protection.setattr(login_entries, "winreg", fake)
+    protection.setattr(listing, "winreg", fake)
     return fake
 
 

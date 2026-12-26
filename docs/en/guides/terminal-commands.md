@@ -35,7 +35,7 @@ own:
 
 | What | Where |
 |---|---|
-| A Python and the launcher, for the terminal | `~/.kohakuterrarium/runtime/terminal/` |
+| A Python and the launcher, for the terminal; each version of them in its own folder | `~/.kohakuterrarium/runtime/terminal/` |
 | The release itself (the desktop app uses the same trees) | `~/.kohakuterrarium/runtime/versions/` |
 | `kt`, `kt-ui`, `kt-cli`, `kt-tui`, `kt-link` | `~/.local/bin/` (Windows: `%LOCALAPPDATA%\KohakuTerrarium\bin\`) |
 
@@ -217,6 +217,6 @@ off to remove both. The wrappers run the app's bundled interpreter and release, 
 commands follow the app's updates. On Windows, uninstalling the app removes them, their
 PATH entry and the workers it starts at login; commands of a one-line install stay as
 they are. `kt shims install` / `uninstall` do the same without
-touching PATH.
+touching PATH; `kt shims install --add-to-path` adds it.
 
 `kt doctor` reports your shim status alongside its other checks.
