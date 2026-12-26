@@ -1000,6 +1000,23 @@ export function _convertHistory(messages, options = {}) {
 }
 
 /**
+ * Tells whether a record without event ids has changed. It holds the lengths of the texts,
+ * not the texts: those are megabytes in a long session.
+ */
+function _physicalFingerprint(events) {
+  return JSON.stringify(
+    events
+      .filter((evt) => !evt?._optimistic)
+      .map((evt) => [
+        evt?.type,
+        evt?.turn_index,
+        evt?.branch_id,
+        typeof evt?.content === "string" ? evt.content.length : 0,
+      ]),
+  )
+}
+
+/**
  * Replay ordered event list to reconstruct chat view.
  *
  * Returns { messages, pendingJobs } where pendingJobs is a map of
@@ -5290,17 +5307,7 @@ const _chatStoreOptions = {
       if (expected?.baselineFromCache && !Object.hasOwn(next, "baselineMaxEventId")) {
         const physical = (this.eventsByTab[tab] || []).filter((evt) => !evt?._optimistic)
         next.baselineMaxEventId = this._maxEventId(physical)
-        // Length, not content: the fingerprint only needs to detect that
-        // the physical log advanced; stringifying full content
-        // re-serializes megabytes on branch-heavy tabs.
-        next.baselinePhysicalFingerprint = JSON.stringify(
-          physical.map((evt) => [
-            evt?.type,
-            evt?.turn_index,
-            evt?.branch_id,
-            typeof evt?.content === "string" ? evt.content.length : 0,
-          ]),
-        )
+        next.baselinePhysicalFingerprint = _physicalFingerprint(physical)
       }
       this._branchResyncPendingByTab[tab] = next
     },
@@ -6358,12 +6365,7 @@ const _chatStoreOptions = {
         if (pending.baselineMaxEventId != null) {
           complete = fetchedMax != null && fetchedMax > pending.baselineMaxEventId
         } else {
-          const physicalFingerprint = JSON.stringify(
-            events
-              .filter((evt) => !evt?._optimistic)
-              .map((evt) => [evt?.type, evt?.turn_index, evt?.branch_id, evt?.content]),
-          )
-          complete = physicalFingerprint !== pending.baselinePhysicalFingerprint
+          complete = _physicalFingerprint(events) !== pending.baselinePhysicalFingerprint
         }
       }
       return complete
