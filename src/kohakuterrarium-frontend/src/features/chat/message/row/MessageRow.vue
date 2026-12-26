@@ -760,8 +760,8 @@ const waitingPhaseLabel = computed(() => {
     width: 100%;
   }
 }
-/* An enlarged page on a phone has no room beside five buttons: the arrow to the newest message keeps its own. */
-@media (pointer: coarse) and (max-width: 299px) {
+/* An enlarged page on a phone has no room beside six buttons: the arrow to the newest message keeps its own. */
+@media (pointer: coarse) and (max-width: 309px) {
   .chat-msg-actions {
     gap: 13px;
     padding-right: 3.25rem;
