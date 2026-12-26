@@ -1,0 +1,136 @@
+/* A picture of the README. Its ground is transparent: it stands on the page of GitHub. */
+html,
+body {
+  margin: 0;
+  background: transparent;
+}
+
+body {
+  position: relative;
+  width: var(--w);
+  height: calc(var(--h) + var(--foot));
+  overflow: hidden;
+  color: var(--kg-text);
+}
+
+#stage {
+  position: absolute;
+  inset: 0 0 var(--foot);
+}
+
+#stage.captioned {
+  bottom: calc(34px + var(--foot));
+}
+
+#caption {
+  position: absolute;
+  right: 0;
+  bottom: var(--foot);
+  left: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 28px;
+  text-align: center;
+}
+
+.water {
+  animation: none;
+}
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sheet .line {
+  fill: none;
+  stroke: var(--kg-line-strong);
+  stroke-width: 1.5;
+}
+
+/* From a name to its part: seen on the figure as well as beside it. */
+.sheet .lead {
+  fill: none;
+  stroke: #8f867b;
+  stroke-width: 1.5;
+}
+
+[data-theme='dark'] .sheet .lead {
+  stroke: #857d75;
+}
+
+.sheet .arrow {
+  fill: none;
+  stroke: var(--kg-muted);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheet .end {
+  fill: var(--kg-text);
+  stroke: var(--kg-canvas);
+  stroke-width: 1.5;
+}
+
+.word {
+  position: absolute;
+  width: max-content;
+  transform: translate(-50%, 0);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.word.left {
+  transform: translate(-100%, -50%);
+  text-align: right;
+}
+
+.word.right {
+  transform: translate(0, -50%);
+  text-align: left;
+}
+
+.word b {
+  display: block;
+  font-size: 16px;
+}
+
+.word span {
+  display: block;
+  color: var(--kg-muted);
+  font-size: 14px;
+}
+
+.word .own {
+  color: var(--kg-ink-iolite);
+  font-weight: 600;
+}
+
+#stage > .kc {
+  position: absolute;
+}
+
+.figure .pose {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.world:not(.narrow) .w-say {
+  max-width: none;
+  white-space: nowrap;
+}
+
+.tall .word b {
+  font-size: 14.5px;
+}
+
+.tall .word span,
+.w-say .who {
+  font-size: 13.5px;
+}

@@ -1,0 +1,5 @@
+name: clerk
+base_config: "@kt-biome/creatures/general"
+system_prompt_file: prompts/system.md
+input: { type: none }
+output: { type: none }

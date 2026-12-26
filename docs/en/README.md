@@ -30,6 +30,10 @@ These docs are split into four stacks: tutorials (guided), guides (task-oriented
 
 Step-by-step learning paths.
 
+- [Start here](tutorials/start-here.md)
+- [A creature from scratch](tutorials/creature-from-scratch.md)
+- [Where a behaviour belongs](tutorials/thinking-in-modules.md)
+- [First trigger](tutorials/first-trigger.md)
 - [First Creature](tutorials/first-creature.md)
 - [First Terrarium](tutorials/first-terrarium.md)
 - [First Python Embedding](tutorials/first-python-embedding.md)

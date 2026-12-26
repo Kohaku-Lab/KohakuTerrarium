@@ -1,0 +1,77 @@
+/** The story of the front page in five scenes: one session, and for one question a second one beside it. */
+import { GROW, LOOK, along, change, says, scene, sends, wires } from '../../graph/beats.js'
+import { TALL, WIDE } from './places.mjs'
+
+export const LEVEL = { wide: 0.42, own: 0.18, tall: 0.285 }
+
+/** Moves the team to its places in `spots`. */
+const gather = (w, spots) => ['root', 'tasks', 'swe', 'reviewer', 'feedback'].forEach((id) => w.move(id, spots[id]))
+
+const team = ({ alone, bends }) => (w) => {
+  w.creature('root', alone.root, { land: true })
+  w.creature('swe', alone.swe)
+  w.creature('reviewer', alone.reviewer)
+  w.channel('tasks', alone.tasks)
+  w.channel('feedback', alone.feedback)
+  w.edge('root', 'tasks', 'send')
+  w.edge('tasks', 'swe', 'listen')
+  w.edge('swe', 'reviewer', 'wire', { bend: bends.wire })
+  w.edge('reviewer', 'feedback', 'send')
+  w.edge('feedback', 'swe', 'listen')
+}
+
+/** A scene lasts 8 to 16 seconds. `t` gives the words. */
+export function story(tall, t) {
+  const at = tall ? TALL : WIDE
+  const { alone, grown, beside, bends } = at
+  const state = (id, value) => (w) => w.state(id, value)
+  return [
+    scene(t('scene.work'), [
+      along((w) => { team(at)(w); w.state('root', 'working') }, says('root', t('say.ask'), t('you'))),
+      sends('root', 'tasks'),
+      along((w) => { w.state('swe', 'working'); w.state('root', 'idle') }, wires('swe', 'reviewer')),
+      along((w) => { w.state('reviewer', 'working'); w.state('swe', 'idle') }, says('reviewer', t('say.no'))),
+      sends('reviewer', 'feedback'),
+    ], { call: 'send_channel' }),
+    scene(t('scene.spawn'), [
+      along(state('swe', 'working'), wires('swe', 'reviewer')),
+      along(state('swe', 'idle'), says('reviewer', t('say.more'))),
+      change((w) => {
+        gather(w, grown)
+        w.creature('tester', grown.tester, { from: 'reviewer' })
+        w.edge('reviewer', 'tester', 'parent', { bend: bends.child })
+      }),
+      change((w) => w.edge('tester', 'reviewer', 'wire', { bend: bends.answer }), GROW + 0.7),
+    ], { call: 'group_add_node' }),
+    scene(t('scene.leave'), [
+      change((w) => { w.state('tester', 'working'); w.helpers('tester', { commands: 1 }); w.state('reviewer', 'idle') }, 2.4),
+      along((w) => w.helpers('tester'), says('tester', t('say.tested'))),
+      wires('tester', 'reviewer'),
+      change((w) => { w.state('tester', 'idle'); w.state('reviewer', 'working') }, 1),
+      change((w) => { w.move('tester', alone.reviewer); w.cut('tester'); gather(w, alone) }, GROW + LOOK),
+    ], { call: 'group_remove_node' }),
+    scene(t('scene.join'), [
+      change((w) => {
+        gather(w, beside)
+        w.creature('researcher', beside.researcher, { state: 'working' })
+        w.helpers('researcher', { subagents: 2 })
+        w.creature('critic', beside.critic)
+        w.edge('researcher', 'critic', 'wire', { bend: bends.next })
+      }, GROW + LOOK),
+      change((w) => {
+        w.channel('docs', beside.docs)
+        w.edge('reviewer', 'docs', 'both')
+        w.edge('researcher', 'docs', 'both')
+      }),
+      says('reviewer', t('say.which')),
+      sends('reviewer', 'docs'),
+    ], { call: 'group_channel wire' }),
+    scene(t('scene.part'), [
+      along((w) => w.helpers('researcher'), says('researcher', t('say.rfc'))),
+      sends('researcher', 'docs'),
+      change((w) => w.cut('docs')),
+      change((w) => { w.cut('researcher'); w.cut('critic'); gather(w, alone); w.state('reviewer', 'idle') }),
+      along(state('root', 'waiting'), says('root', t('say.done'))),
+    ], { call: 'group_channel delete' }),
+  ]
+}

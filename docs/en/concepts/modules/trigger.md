@@ -38,8 +38,10 @@ A trigger implements:
 
 - an async `wait_for_trigger()` that returns the next `TriggerEvent`, or `None`;
 - `to_resume_dict()` / `from_resume_dict()` so the trigger can be
-  persisted and restored across sessions;
-- a `trigger_id` for addressability (so tools can list / cancel it).
+  persisted and restored across sessions.
+
+The trigger manager knows each trigger by a `trigger_id` (its `name` in the
+config, if it has one), so that it can be listed and cancelled.
 
 The trigger manager starts one background task per registered trigger.
 Each task calls `wait_for_trigger()` in a loop and queues every event at once, also while a

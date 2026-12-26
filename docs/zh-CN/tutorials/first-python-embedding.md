@@ -13,21 +13,25 @@ tags:
 
 **做完之后：** 一段最小的脚本：用 `Agent.build` 构建 Agent，用 `run` / `run_stream` 一轮轮地驱动它并拿到带类型的结果，用 `@kt.tool` 塞给它一个自定义工具，在 `Terrarium` 里托管生物并存成记录文件，用 `SessionReader` 把记录读回来，再接着做下去。
 
-**前提：** 看过[第一只生物](first-creature.md)。需要装好这个包，让你能 `import kohakuterrarium`。
+**前提：** Python 3.12 及以上，看得懂 `async` / `await`。
 
 在这个框架里，Agent 不是一份配置，而是一个 Python 对象。配置只是描述它；`Agent.build(...)` 造出一个归你所有的对象。这套思路见 [Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。
 
-## 第 1 步：以可编辑模式安装
+## 第 1 步：安装
 
-目标：在你的 venv 里能导入 `kohakuterrarium`。
+目标：你的程序能 `import kohakuterrarium`，并且有一个会回答的模型。
 
-在仓库根目录：
+在你的程序所用的 Python 环境里执行：
 
 ```bash
-uv pip install -e .[dev]
+pip install kohakuterrarium
+kt setup                 # connect a model
+kt install @kt-biome     # the creature used below
 ```
 
-`[dev]` 这组可选依赖带上了之后可能用到的测试辅助工具。
+一行命令安装的那一份用的是它自己的环境，你的程序 `import` 不到。
+
+要改 KohakuTerrarium 本身，就改装源码：在仓库根目录执行 `uv pip install -e ".[dev]"`。
 
 <a id="第-2-步一个-agent一个轮次"></a>
 
@@ -149,6 +153,8 @@ asyncio.run(main())
 ## 第 5 步：交给引擎托管，带记录文件
 
 目标：每只生物有自己的工作目录，还有一个可以接着做的记录文件，而你不用写任何持久化的样板代码。
+
+在脚本旁边建一个 `workdir` 文件夹，放一个文件进去。
 
 ```python
 import asyncio

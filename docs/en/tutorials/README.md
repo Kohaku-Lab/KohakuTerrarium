@@ -18,6 +18,20 @@ Tutorials are the bridge: a concrete build that makes one idea click.
 
 ## Order
 
+Not sure where to begin? [Start here](start-here.md): use it, build your
+own, or put it into your program.
+
+Build a creature yourself and learn what each part does:
+
+1. [A creature from scratch](creature-from-scratch.md): begin with a file
+   that has only a name and instructions, and add one thing at a time.
+2. [Where a behaviour belongs](thinking-in-modules.md): what the model may
+   decide, and what has to happen every time.
+3. [First trigger](first-trigger.md): wake a creature when there is a new
+   file.
+
+Or go through one capability at a time:
+
 1. [First Creature](first-creature.md): install, log in, run, resume,
    customise, add a tool. The single-agent loop end-to-end.
 2. [First Terrarium](first-terrarium.md): wire two creatures together

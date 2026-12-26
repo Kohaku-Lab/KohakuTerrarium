@@ -47,6 +47,9 @@ kt ui examples/terrariums/<name>
 
 | 生態瓶 | 怎麼合作 | 生物 |
 |---|---|---|
+| `living_graph` | 工作需要時多生幾隻，做完就讓它們離開 | `root`，和它為工作生出的生物 |
+| `another_machine` | 一隻在這台電腦，另一隻在別台 | `root`，和它在那台生出的一隻 |
+| `hand_in` | 反覆修改，最後由你決定要不要 | writer、checker |
 | `novel_terrarium` | 一個接一個，最後一隻可以把意見送回開頭 | brainstorm → planner → writer |
 | `code_review_team` | 反覆修改，通過審查才結束 | developer、reviewer、tester |
 | `research_assistant` | 一隻分配工作，其他的向它回報 | coordinator、searcher、analyst |

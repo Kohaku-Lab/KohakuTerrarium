@@ -1,0 +1,98 @@
+/* A moment on one device at a time: each cut-out keeps its own size. */
+.scene {
+  margin: 0;
+}
+
+.scene > .bar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-bottom: 8px;
+}
+
+.scene .choose {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-code);
+}
+
+.scene .bar button {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--kg-radius-control) - 3px);
+  background: none;
+  color: var(--kg-text-2);
+  font: 500 var(--kg-fs-caption) var(--kg-font-sans);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .scene .bar button:not([aria-pressed="true"]):hover {
+    background: var(--kg-press);
+  }
+}
+
+.scene .bar button:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 1px;
+}
+
+.scene .choose [aria-pressed="true"] {
+  background: var(--kg-text);
+  color: var(--kg-canvas);
+}
+
+.scene [data-kind] {
+  display: none;
+}
+
+.scene[data-show="computer"] [data-kind="computer"],
+.scene[data-show="tablet"] [data-kind="tablet"],
+.scene[data-show="phone"] [data-kind="phone"],
+.scene[data-show="terminal"] [data-kind="terminal"],
+.scene:not([data-show]) [data-kind="computer"] {
+  display: block;
+}
+
+@media (max-width: 719px) {
+  .scene .bar button {
+    min-width: 44px;
+    min-height: 40px;
+  }
+}
+
+/* Until the script has read the visitor's choice: their own device, or the one the scene is about. */
+@media (max-width: 719px), (pointer: coarse) and (max-height: 500px) {
+  .scene:not([data-show])[data-kinds~="phone"] [data-kind="computer"] {
+    display: none;
+  }
+
+  .scene:not([data-show]) [data-kind="phone"] {
+    display: block;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 720px) and (min-height: 500.02px) {
+  .scene:not([data-show], [data-first])[data-kinds~="tablet"] [data-kind="computer"] {
+    display: none;
+  }
+
+  .scene:not([data-show], [data-first]) [data-kind="tablet"] {
+    display: block;
+  }
+}
+
+.scene[data-first="phone"]:not([data-show]) [data-kind="computer"] {
+  display: none;
+}
+
+.scene[data-first="phone"]:not([data-show]) [data-kind="phone"] {
+  display: block;
+}

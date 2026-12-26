@@ -1,4 +1,4 @@
-"""Pin how many macOS jobs each kind of CI run asks for."""
+"""Pin which jobs each kind of CI run asks for."""
 
 import json
 from pathlib import Path
@@ -51,6 +51,25 @@ def test_macos_shell_job_follows_the_changed_files(event, changed, macos):
     assert {"windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm"} <= set(systems)
 
 
+@pytest.mark.parametrize(
+    ("event", "changed", "runs"),
+    [
+        ("pull_request", ["site/src/words/home.mjs"], True),
+        ("pull_request", ["README.md", "docs/en/guides/mcp.md"], True),
+        ("pull_request", ["src/kohakuterrarium/core/events.py"], True),
+        ("pull_request", ["art/creatures/body.mjs"], True),
+        ("pull_request", ["scripts/ci_matrix.py"], True),
+        ("pull_request", ["src/kohakuterrarium-frontend/src/App.vue"], False),
+        ("pull_request", ["tests/unit/site/a.py", ""], False),
+        ("pull_request", None, True),
+        ("push", ["README.md"], True),
+        ("schedule", None, True),
+    ],
+)
+def test_website_job_follows_the_changed_files(event, changed, runs):
+    assert ci_matrix.touches(event, changed, ci_matrix.SITE_PATHS) is runs
+
+
 @pytest.mark.parametrize("listed", [True, False])
 def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
     changed = tmp_path / "changed.txt"
@@ -61,8 +80,9 @@ def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
     values = {name: json.loads(value) for name, value in told.items()}
     first = {"os": "macos-latest", "python-version": "3.13", "part": "1-of-3"}
     assert first in values["tests"]
-    # An unreadable list of changes keeps the macOS shell job.
+    # An unreadable list of changes keeps every optional job.
     assert ("macos-latest" in values["shells"]) is not listed
+    assert values["site"] is not listed
 
 
 def test_a_run_on_our_own_mac_brings_no_other_system(outputs):
@@ -76,7 +96,7 @@ def test_a_run_on_our_own_mac_brings_no_other_system(outputs):
         "jobs"
     ]
     others = [
-        name for name, job in jobs.items() if job.get("if") != "${{ !inputs.mac }}"
+        name for name, job in jobs.items() if "!inputs.mac" not in job.get("if", "")
     ]
     assert others == ["plan", "test", "desktop-shell"]
 

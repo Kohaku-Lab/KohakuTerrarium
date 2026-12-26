@@ -1,0 +1,110 @@
+/* A figure leans on the lower edge of its square; a loop may be larger than that. */
+.figure {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  user-select: none;
+}
+
+.figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.figure canvas {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.animal {
+  display: block;
+  flex: none;
+  background-repeat: no-repeat;
+}
+
+/* What a figure leans on: the card of its creature, as in the graph of KT. */
+.stand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: 10px;
+  background: var(--kg-card);
+  white-space: nowrap;
+}
+
+/* The state of a creature, in the signs of KT (`design/signs.js` and `creatureStatus.js` of its page). */
+.dot-state {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--kg-mark-aquamarine);
+  border-radius: 50%;
+}
+
+.dot-state:is([data-state="working"], [data-state="working"] *) {
+  background: var(--kg-mark-aquamarine);
+}
+
+/* The question mark of KT, which is Carbon's `help`. */
+.dot-state:is([data-state="waiting"], [data-state="waiting"] *) {
+  width: 14px;
+  height: 14px;
+  margin: -3px;
+  border: 0;
+  border-radius: 0;
+  background: var(--kg-mark-amber);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 2a14 14 0 1 0 14 14A14 14 0 0 0 16 2m0 26a12 12 0 1 1 12-12a12 12 0 0 1-12 12"/><circle cx="16" cy="23.5" r="1.5"/><path d="M17 8h-1.5a4.49 4.49 0 0 0-4.5 4.5v.5h2v-.5a2.5 2.5 0 0 1 2.5-2.5H17a2.5 2.5 0 0 1 0 5h-2v4.5h2V17a4.5 4.5 0 0 0 0-9"/></svg>') center / contain;
+}
+
+.gems {
+  display: block;
+  flex: none;
+}
+
+.gems .string {
+  fill: none;
+  stroke: var(--kg-line-strong);
+  stroke-width: 1.5;
+}
+
+.gem .cut {
+  fill: color-mix(in oklab, var(--kg-muted) 55%, var(--kg-card));
+  stroke: var(--kg-card);
+  stroke-width: 1.2;
+}
+
+.gem .facet {
+  fill: none;
+  stroke: color-mix(in oklab, var(--kg-text) 45%, transparent);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
+.gem.own .cut {
+  fill: var(--kg-mark-iolite);
+}
+
+.gem.own .facet {
+  stroke: rgb(255 255 255 / 0.62);
+}
+
+.gem.gone .cut {
+  fill: var(--kg-card);
+  stroke: var(--kg-muted);
+  stroke-dasharray: 2 2;
+}
+
+.gem.gone .facet {
+  display: none;
+}
