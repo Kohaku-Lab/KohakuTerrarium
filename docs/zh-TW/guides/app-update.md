@@ -41,6 +41,7 @@ tags:
     │   └── 3.0.1/
     ├── terminal/                   ← 終端機裡的 `kt` 用：Python 和啟動器，
     │   └── 1f937e488cbe/              每個版本各放一個資料夾
+    ├── package/                    ← 用 Homebrew 裝的 `kt`：每個版本各帶自己的 Python
     └── manifest-cache/             ← 各頻道最近一次的清單
 ```
 

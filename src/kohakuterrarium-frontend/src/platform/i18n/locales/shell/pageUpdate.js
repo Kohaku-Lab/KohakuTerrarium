@@ -36,11 +36,10 @@ export default {
     "update.unsaved.studio": "Studio 中的變更",
     "update.unsaved.drives": "Drive 設定",
     "update.unsaved.form": "表單中的文字",
-    "replaced.newer": "KT {version} is installed. Restart KT to use it.",
-    "replaced.harmed":
-      "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
-    "replaced.gone": "KT was removed from this computer. The one that still runs here can fail.",
-    "replaced.restart": "Restart KT",
+    "replaced.newer": "KT {version} 已經裝好了。重新啟動 KT 就能使用。",
+    "replaced.harmed": "更新把執行中這個 KT 的檔案換掉了。重新啟動之前，有些功能可能會失敗。",
+    "replaced.gone": "KT 已經從這台電腦移除。還在執行的這一個可能會出錯。",
+    "replaced.restart": "重新啟動 KT",
   },
   "zh-CN": {
     "update.updated": "KT 已更新",
@@ -57,11 +56,10 @@ export default {
     "update.unsaved.studio": "Studio 中的更改",
     "update.unsaved.drives": "Drive 设置",
     "update.unsaved.form": "表单中的文字",
-    "replaced.newer": "KT {version} is installed. Restart KT to use it.",
-    "replaced.harmed":
-      "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
-    "replaced.gone": "KT was removed from this computer. The one that still runs here can fail.",
-    "replaced.restart": "Restart KT",
+    "replaced.newer": "KT {version} 已经装好了，重启 KT 就能用上。",
+    "replaced.harmed": "更新替换了这里正在运行的 KT 的文件。重启之前，部分功能可能出错。",
+    "replaced.gone": "KT 已经从这台电脑上卸载。这里还在运行的这一份可能出错。",
+    "replaced.restart": "重启 KT",
   },
   ja: {
     "update.updated": "KT が更新されました",
