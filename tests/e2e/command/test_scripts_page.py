@@ -182,7 +182,7 @@ def test_the_scripts_of_the_page_do_what_it_says(kt):
     ran(*review)
 
     # What cron gives a program: hardly a path, no variable of the shell, no terminal.
-    kept = ("HOME", "KT_CONFIG_DIR", "KT_TEST_LLM_SCRIPT", "PYTHONPATH")
+    kept = ("HOME", "KT_CONFIG_DIR", "KT_TEST_LLM_SCRIPT", "PYTHONPATH", "LC_ALL")
     cron = {name: kt.env[name] for name in kept} | {"PATH": "/usr/bin:/bin"}
     nightly = ("sh", str(kt.home / "bin" / "nightly.sh"))
     done = ran(*nightly, env=cron)

@@ -42,6 +42,7 @@ from kohakuterrarium.studio.persistence.session_index.store import (
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import refused
 
 logger = get_logger(__name__)
 
@@ -157,6 +158,7 @@ def _first_look(instance: SessionIndex, *, full: bool, behind: bool = False) -> 
             instance._startup_reconciled = True
     except Exception:
         logger.exception("session index startup reconcile failed; serving stale data")
+        refused(instance.path)
     finally:
         instance.reading = None
 

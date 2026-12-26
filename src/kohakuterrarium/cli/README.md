@@ -42,7 +42,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `serve/serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
 | `serve/on_demand.py` | The same server started in the background when none runs (`kt ui --daemon`); it stops itself once unused |
 | `config/`        | `kt config` command group (`config.py`): unified LLM profile / backend / API-key / MCP management (+ interactive `prompts.py`) |
-| `identity/`      | Settings backends behind `kt config`: `llm`, `keys`, `mcp`, `codex`, `backend`, `drive`, `settings`                    |
+| `identity/`      | Settings backends behind `kt config`: `llm`, `keys`, `mcp`, `codex`, `backend`, `drive`, `pictures`, `settings`        |
 | `extension/`     | `kt extension list` / `info` / `new` (`extension.py`): inspect installed package extension modules; `scaffold.py` generates packages |
 | `admin/`         | Auth-layer administration (`admin.py`: admin token, users) (+ `qr.py`)                                                   |
 | `terminal/select/`        | Shared selection logic for interactive commands, with CLI and TUI front ends (`cli.py`, `tui.py`, `args.py`)             |

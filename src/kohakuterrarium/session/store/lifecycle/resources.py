@@ -172,8 +172,8 @@ class StoreResourceMixin:
         # Closers of what else is open on the session file itself.
         self._in_file_closers: list[Callable[[], None]] = []
         self._hold = FileHold(self._path)
-        register_open_store(self._path, self)
         try:
+            register_open_store(self._path, self)
             self._resource_lease = acquire_legacy(self._path, "open")
             if writer_lock:
                 self._writer_lock = acquire_writer_lock(self._path)

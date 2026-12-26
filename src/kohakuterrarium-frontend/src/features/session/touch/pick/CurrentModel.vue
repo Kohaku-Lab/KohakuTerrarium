@@ -9,8 +9,8 @@
     </div>
 
     <div v-for="g in groups" :key="g.name" class="px-4 pt-3">
-      <h4 :class="CAP">{{ g.name }}</h4>
-      <Segments :model-value="pick.selections[g.name] || ''" :options="g.options.map((o) => ({ id: o, label: o }))" :label="g.name" :disabled="busy" :test-id="`model-var-${g.name}`" @update:model-value="toggle(g.name, $event)" />
+      <h4 :class="CAP">{{ optionTitle(g.name, t) }}</h4>
+      <Segments :model-value="pick.selections[g.name] || ''" :options="g.options.map((o) => ({ id: o, label: o }))" :label="optionTitle(g.name, t)" :disabled="busy" :test-id="`model-var-${g.name}`" @update:model-value="toggle(g.name, $event)" />
     </div>
 
     <template v-if="entry && !clash">
@@ -41,6 +41,7 @@ import { computed, ref, watch } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import { buildSelector, keepOffered, parseSelector, variationGroups } from "@/features/session/model/phone/modelPick"
+import { optionTitle } from "@/features/models/named/optionWords"
 import { providerName } from "@/features/models/inventory/providerName"
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { contextText, formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"

@@ -1,6 +1,6 @@
 ---
 title: 第一個套件
-summary: 一個資料夾，裡面有一個工具、一個有設定的外掛、一個技能，和一隻用上它們的生物。安裝、修改、再試一次。
+summary: 一個資料夾，裡面有一個工具、一個有設定的外掛、一個 skill，和一隻用上它們的生物。安裝、修改、再試一次。
 tags:
   - tutorials
   - package
@@ -11,7 +11,7 @@ tags:
 
 **問題：** 你的工具和外掛在一隻生物上能用了，現在想讓別的生物、別的專案或別人也能用。把檔案複製到每隻生物旁邊不是辦法。
 
-**完成狀態：** 一個套件 `shopkit`，裡面有一個工具、一個看著這個工具的呼叫並且有設定的外掛、一個技能，和一隻用上它們的生物。它已經安裝好，你也知道改過之後要做什麼。
+**完成狀態：** 一個套件 `shopkit`，裡面有一個工具、一個看著這個工具的呼叫並且有設定的外掛、一個 skill，和一隻用上它們的生物。它已經安裝好，你也知道改過之後要做什麼。
 
 **先決條件：** 已經連接模型（`kt setup`），也看過[第一個自訂工具](first-custom-tool.md)和[第一個外掛](first-plugin.md)。
 
@@ -146,13 +146,13 @@ class OrderLimit(BasePlugin):
         return None
 ```
 
-- `option_schema()` 描述有哪些設定。KT 會依照它檢查每個值，網頁也會在工作階段的**設定** → **工具與外掛**裡連同 `doc` 一起顯示。
+- `option_schema()` 描述有哪些設定。KT 會依照它檢查每個值，網頁也會在對話的**設定** → **工具與外掛**裡連同 `doc` 一起顯示。
 - 設定檔的 `options:` 會成為 `__init__` 的參數。`set_options` 檢查這些值，再放進 `self.options`。
 - hook 每次呼叫時才讀 `self.options`，所以生物執行中改的值，下一次呼叫就生效。
 
-## 步驟 5：技能
+## 步驟 5：skill
 
-工具負責做事，技能說明事情怎麼做。技能是一個放著 `SKILL.md` 的資料夾，這裡是 `shopkit/skills/plant-care/`：
+工具負責做事，skill 說明事情怎麼做。skill 是一個放著 `SKILL.md` 的資料夾，這裡是 `shopkit/skills/plant-care/`：
 
 `shopkit/skills/plant-care/SKILL.md`：
 
@@ -168,7 +168,7 @@ description: How our plants are kept alive. Use it when a customer asks about ca
 End with the offer to put plants aside.
 ```
 
-模型隨時看得到的只有技能的名稱和 `description`，所以什麼時候該用要寫在那裡。其餘內容需要時才會讀。資料夾裡的其他檔案，例如表格或腳本，可以在內文裡用相對於這個資料夾的路徑提到。
+模型隨時看得到的只有 skill 的名稱和 `description`，所以什麼時候該用要寫在那裡。其餘內容需要時才會讀。資料夾裡的其他檔案，例如表格或腳本，可以在內文裡用相對於這個資料夾的路徑提到。
 
 ## 步驟 6：生物
 
@@ -195,7 +195,7 @@ skills:
 
 `type: package` 的意思是：到已安裝套件的 manifest 裡找這個名稱。沒有寫的話，工具只會在內建工具裡找。
 
-套件的技能預設是關的，生物在 `skills:` 寫上名稱才會打開。
+套件的 skill 預設是關的，生物在 `skills:` 寫上名稱才會打開。
 
 `shopkit/creatures/clerk/prompts/system.md`：
 
@@ -227,7 +227,7 @@ kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
 kt ui @shopkit/creatures/clerk
 ```
 
-在那裡，KT 會在呼叫之前問「允許工具 reserve？」，選**允許一次**。在網頁上，這隻生物在**新工作階段**裡。
+在那裡，KT 會在呼叫之前問「允許工具 reserve？」，選**允許一次**。在網頁上，這隻生物在**新對話**裡。
 
 ## 步驟 8：不用模型就能測試
 
@@ -277,9 +277,9 @@ __pycache__/
 
 | 改了 | 從什麼時候生效 |
 |---|---|
-| `config.yaml`、提示詞 | 下一個使用這隻生物的工作階段 |
-| Python 程式碼、`kohaku.yaml` | KT 的程序下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己程序的伺服器，也可以用「設定」→**行為**→**重新啟動生物** |
-| **工具與外掛**裡的設定 | 這個工作階段的下一次呼叫 |
+| `config.yaml`、提示詞 | 下一個使用這隻生物的對話 |
+| Python 程式碼、`kohaku.yaml` | KT 的 process 下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己 process 的伺服器，也可以用「設定」→**行為**→**重新啟動生物** |
+| **工具與外掛**裡的設定 | 這段對話的下一次呼叫 |
 
 沒有 `-e` 時，`kt install` 會複製一份：每次修改後都要重新安裝。
 
@@ -294,7 +294,7 @@ __pycache__/
 | `已安裝的套件都沒有「reserv」這個工具；你是不是要寫 reserve？` | 設定檔裡的名稱和 manifest 的不同 |
 | `… 裡沒有 Python 模組 shopkit.tool` | manifest 的 `module` 和資料夾對不上 |
 | `shopkit.tools.reserve 需要 Python 模組 rapidfuzz，但沒有安裝 …` | 少了一個函式庫，見下文 |
-| `` 外掛「order_limit」有個方法 `pre_tool_exec`，但 KT 沒有這個掛鉤 … `` | hook 的名稱打錯了 |
+| `` 外掛「order_limit」有個方法 `pre_tool_exec`，但 KT 沒有這個 hook … `` | hook 的名稱打錯了 |
 | `外掛「order_limit」在 pre_tool_execute 出錯，所以沒有起作用：…` | hook 丟出了 `PluginBlockError` 以外的錯誤。那次呼叫照常執行，沒有經過它 |
 | `` ReserveTool._execute 的 `output` 是 coroutine；少了一個 `await` `` | 工具裡少了一個 `await` |
 

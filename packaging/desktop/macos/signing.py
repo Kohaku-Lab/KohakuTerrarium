@@ -19,18 +19,22 @@ Usage::
     python signing.py check
     python signing.py tree <directory>
     python signing.py package --app <app> --dmg <file to write>
+        [--waiting <directory>] [--minutes <for Apple>]
     python signing.py verify <app> [--notarized]
     python signing.py harden <app>
+    python signing.py clean
 """
 
 import argparse
 import base64
 import binascii
+import hashlib
 import json
 import os
 import plistlib
 import re
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -41,6 +45,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+try:
+    import pwd
+except ImportError:  # Windows, where the tests drive a model of the Mac's tools
+    pwd = None
+
 HERE = Path(__file__).resolve().parent
 APP_ENTITLEMENTS = HERE / "app.entitlements"
 PYTHON_ENTITLEMENTS = HERE / "python.entitlements"
@@ -48,13 +57,26 @@ APP_ID = "com.kohaku.terrarium"
 PYTHON_BIN = Path("Contents", "Resources", "python", "bin")
 
 CERTIFICATE_KIND = "Developer ID Application"
+# Apple's certificates between a Developer ID and Apple's root, which macOS has itself, from
+# https://www.apple.com/certificateauthority/ with their SHA-256. A new Mac does not have them.
+INTERMEDIATES = {
+    HERE
+    / "apple/DeveloperIDCA.cer": "7afc9d01a62f03a2de9637936d4afe68090d2de18d03f29c88cfb0b1ba63587f",
+    HERE
+    / "apple/DeveloperIDG2CA.cer": "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a",
+}
 CERTIFICATE = ("APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD")
 API_KEY = ("APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID")
 APPLE_ACCOUNT = ("APPLE_ID", "APPLE_APP_PASSWORD", "APPLE_TEAM_ID")
 
 RENEW_WITHIN = 30 * 24 * 3600
-NOTARY_TIMEOUT = "2h"
+# For the app and the image together, and between two questions after a lost connection.
+NOTARY_MINUTES = 120
+PAUSE = 60
 BATCH = 40
+
+# The temporary folders for the certificate and its keychain, the key, and the upload.
+SIGNING, NOTARY, UPLOAD = "kt-signing-", "kt-notary-", "kt-notarize-"
 
 Run = Callable[[list[str]], subprocess.CompletedProcess]
 
@@ -64,7 +86,12 @@ class SigningError(Exception):
 
 
 def run_tool(command: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(command, capture_output=True, text=True)
+    env = dict(os.environ)
+    if command[0] in ("security", "codesign"):
+        # The service of macOS that looks for the chain of a certificate reads the list of
+        # keychains in the home of the account, also where HOME names another folder.
+        env["HOME"] = pwd.getpwuid(os.getuid()).pw_dir
+    return subprocess.run(command, capture_output=True, text=True, env=env)
 
 
 def checked(run: Run, command: list[str], doing: str) -> str:
@@ -286,6 +313,44 @@ def find_identity(run: Run, keychain: Path) -> str:
     )
 
 
+def import_intermediates(run: Run, keychain: Path) -> None:
+    """Put Apple's intermediate certificates beside ours, before a file that may hold them too."""
+    for path, digest in INTERMEDIATES.items():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise SigningError(
+                f"{path.name} is not the certificate that Apple published"
+            )
+        checked(
+            run,
+            ["security", "import", str(path), "-k", str(keychain)],
+            f"importing {path.name}",
+        )
+
+
+def try_to_sign(signer: Signer, scratch: Path) -> None:
+    """Sign a small file before anything else, so that what is missing has a name.
+
+    ``security`` calls a certificate valid whose chain ``codesign`` cannot build.
+    """
+    small = scratch / "small.txt"
+    small.write_text("small", encoding="ascii")
+    command = ["codesign", "--force", "--sign", signer.identity, "--timestamp=none"]
+    done = signer.run([*command, "--keychain", str(signer.keychain), str(small)])
+    said = f"{done.stdout or ''}\n{done.stderr or ''}".strip()
+    if done.returncode == 0:
+        return
+    if "unable to build chain" in said:
+        read = ["openssl", "x509", "-in", str(scratch / "certificate.pem"), "-noout"]
+        issuer = (signer.run([*read, "-issuer"]).stdout or "").strip()
+        raise SigningError(
+            "nothing was signed: macOS finds no way from the certificate to a root it knows. "
+            f"The certificate above it is missing or not found ({issuer})\n{said}"
+        )
+    raise SigningError(
+        f"nothing was signed: codesign cannot use the certificate\n{said}"
+    )
+
+
 def warn_before_expiry(run: Run, keychain: Path, scratch: Path) -> None:
     """Say so in the log when the certificate ends within ``RENEW_WITHIN``."""
     pem = scratch / "certificate.pem"
@@ -313,21 +378,22 @@ def warn_before_expiry(run: Run, keychain: Path, scratch: Path) -> None:
         print(f"[signing] the Developer ID certificate is valid until {end}")
 
 
+def listed_keychains(run: Run) -> list[str]:
+    """The keychains in which macOS looks for this user, in their order."""
+    command = ["security", "list-keychains", "-d", "user"]
+    return re.findall(r'"([^"]+)"', checked(run, command, "listing keychains"))
+
+
 @contextmanager
 def developer_id(run: Run, account: Account) -> Iterator[Signer]:
     """A signer with the owner's certificate, in a keychain that exists only meanwhile."""
-    with tempfile.TemporaryDirectory(prefix="kt-signing-") as folder:
+    with tempfile.TemporaryDirectory(prefix=SIGNING) as folder:
         scratch = Path(folder)
         keychain = scratch / "signing.keychain-db"
         lock = secrets.token_hex(24)
         p12 = scratch / "certificate.p12"
         p12.write_bytes(account.certificate)
-        before = re.findall(
-            r'"([^"]+)"',
-            checked(
-                run, ["security", "list-keychains", "-d", "user"], "listing keychains"
-            ),
-        )
+        before = listed_keychains(run)
 
         def security(*arguments: str) -> None:
             checked(run, ["security", *arguments], f"security {arguments[0]}")
@@ -336,6 +402,7 @@ def developer_id(run: Run, account: Account) -> Iterator[Signer]:
         try:
             security("set-keychain-settings", "-u", "-t", "21600", str(keychain))
             security("unlock-keychain", "-p", lock, str(keychain))
+            import_intermediates(run, keychain)
             security(
                 *("import", str(p12), "-f", "pkcs12", "-P", account.password),
                 *("-T", "/usr/bin/codesign", "-k", str(keychain)),
@@ -348,10 +415,32 @@ def developer_id(run: Run, account: Account) -> Iterator[Signer]:
             security("list-keychains", "-d", "user", "-s", *before, str(keychain))
             identity = find_identity(run, keychain)
             warn_before_expiry(run, keychain, scratch)
-            yield Signer(run, identity, keychain, hardened=True)
+            signer = Signer(run, identity, keychain, hardened=True)
+            try_to_sign(signer, scratch)
+            yield signer
         finally:
             run(["security", "list-keychains", "-d", "user", "-s", *before])
             run(["security", "delete-keychain", str(keychain)])
+
+
+def clean(run: Run) -> None:
+    """Remove what a build that was cut off left: certificate, keychain, key and upload."""
+    listed = listed_keychains(run)
+    others = [one for one in listed if not Path(one).parent.name.startswith(SIGNING)]
+    if others != listed:
+        command = ["security", "list-keychains", "-d", "user", "-s", *others]
+        checked(run, command, "putting the list of keychains back")
+    scratch = Path(tempfile.gettempdir())
+    left = [
+        path
+        for kind in (SIGNING, NOTARY, UPLOAD)
+        for path in sorted(scratch.glob(f"{kind}*"))
+    ]
+    for folder in left:
+        for keychain in folder.glob("*.keychain-db"):
+            run(["security", "delete-keychain", str(keychain)])
+        shutil.rmtree(folder)
+    print(f"[signing] removed {len(left)} folders of a build that was cut off")
 
 
 # Notarizing
@@ -367,7 +456,7 @@ def notary_login(notary: Mapping[str, str]) -> Iterator[list[str]]:
             *("--team-id", notary["APPLE_TEAM_ID"]),
         ]
         return
-    with tempfile.TemporaryDirectory(prefix="kt-notary-") as folder:
+    with tempfile.TemporaryDirectory(prefix=NOTARY) as folder:
         key = Path(folder) / "key.p8"
         key.touch(mode=0o600)
         key.write_text(
@@ -380,45 +469,117 @@ def notary_login(notary: Mapping[str, str]) -> Iterator[list[str]]:
         ]
 
 
-def submit(run: Run, notary: Mapping[str, str], file: Path) -> None:
-    """Have Apple check ``file``; an error carries the list of what Apple objects to."""
-    tool = ["xcrun", "notarytool"]
-    with notary_login(notary) as login:
-        done = run(
-            [
-                *(*tool, "submit", str(file), *login),
-                *("--wait", "--timeout", NOTARY_TIMEOUT, "--output-format", "json"),
-            ]
-        )
+@dataclass
+class Notary:
+    """Apple's notary service: what it is asked with, and how long it may take in all."""
+
+    run: Run
+    account: Mapping[str, str]
+    minutes: float
+
+    def __post_init__(self) -> None:
+        self.until = time.monotonic() + self.minutes * 60
+
+    def ask(self, *command: str) -> tuple[dict, str]:
+        """What notarytool answers, and what it says when that is no answer."""
+        with notary_login(self.account) as login:
+            asked = ["xcrun", "notarytool", *command, *login, "--output-format", "json"]
+            done = self.run(asked)
         try:
             answer = json.loads(done.stdout or "")
         except ValueError:
             answer = {}
-        submission, status = answer.get("id", ""), answer.get("status", "")
-        if status == "Accepted":
-            print(f"[signing] Apple accepted {file.name} ({submission})")
+        return answer, (done.stderr or "").strip() or answer.get("message", "")
+
+    def submit(self, file: Path) -> str:
+        """Send ``file`` to Apple and return the number under which it is there."""
+        answer, said = self.ask("submit", str(file), "--no-wait")
+        if not answer.get("id"):
+            raise SigningError(f"Apple did not take {file.name}\n{said}")
+        return answer["id"]
+
+    def wait(self, submission: str, name: str) -> None:
+        """Until Apple has accepted it; an error carries the list of what Apple objects to."""
+        print(f"[signing] waiting for Apple to check {name} ({submission})")
+        while True:
+            left = max(1, round(self.until - time.monotonic()))
+            answer, said = self.ask("wait", submission, "--timeout", f"{left}s")
+            status = answer.get("status", "")
+            if status == "Accepted":
+                print(f"[signing] Apple accepted {name} ({submission})")
+                return
+            if status in ("Invalid", "Rejected"):
+                with notary_login(self.account) as login:
+                    log = ["xcrun", "notarytool", "log", submission, *login]
+                    said = self.run(log).stdout or said
+                raise Refused(
+                    f"Apple did not notarize {name}: {status} "
+                    f"(submission {submission})\n{said}"
+                )
+            if time.monotonic() + PAUSE >= self.until:
+                raise SigningError(
+                    f"Apple has not answered for {name} within {self.minutes:g} minutes "
+                    f"(submission {submission}). It goes on checking: re-run the failed "
+                    f"jobs of this run later, and they go on from there.\n{said}"
+                )
+            time.sleep(PAUSE)
+
+
+class Refused(SigningError):
+    """Apple's answer is no, and stays so for this file."""
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """What is at Apple, kept in a folder, so that a later run goes on instead of anew.
+
+    ``state.json`` says which file waits (``app`` or ``dmg``) and under which number.
+    """
+
+    run: Run
+    folder: Path | None
+
+    def state(self) -> dict[str, str]:
+        file = self.folder and self.folder / "state.json"
+        return json.loads(file.read_text("utf-8")) if file and file.is_file() else {}
+
+    def _write(self, state: dict[str, str]) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / "state.json").write_text(json.dumps(state), "utf-8")
+
+    def keep(self, file: str, submission: str, app: Path, dmg: Path) -> None:
+        if self.folder is None:
             return
-        said = (done.stderr or "").strip() or answer.get("message", "")
-        if status in ("Invalid", "Rejected"):
-            said = run([*tool, "log", submission, *login]).stdout or said
-        raise SigningError(
-            f"Apple did not notarize {file.name}: {status or 'no answer'} "
-            f"(submission {submission or 'none'})\n{said}"
-        )
+        self._write({"file": file, "submission": submission})
+        pack(self.run, app, self.folder / "app.zip")
+        if file == "dmg":
+            shutil.copy2(dmg, self.folder / "image.dmg")
+
+    def restore(self, app: Path, dmg: Path) -> None:
+        shutil.rmtree(app, ignore_errors=True)
+        app.parent.mkdir(parents=True, exist_ok=True)
+        packed = self.folder / "app.zip"
+        command = ["ditto", "-x", "-k", str(packed), str(app.parent)]
+        checked(self.run, command, "unpacking the app that waited")
+        check_seal(self.run, app)
+        if self.state()["file"] == "dmg":
+            dmg.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self.folder / "image.dmg", dmg)
+
+    def forget(self) -> None:
+        """Nothing waits; an empty state also takes the place of an older one that was kept."""
+        if self.folder is not None:
+            shutil.rmtree(self.folder, ignore_errors=True)
+            self._write({})
 
 
-def notarize(run: Run, notary: Mapping[str, str], target: Path) -> None:
-    """Notarize an app or a disk image and attach the ticket to it."""
-    with tempfile.TemporaryDirectory(prefix="kt-notarize-") as folder:
-        upload = target
-        if target.is_dir():
-            upload = Path(folder) / f"{target.stem}.zip"
-            checked(
-                run,
-                ["ditto", "-c", "-k", "--keepParent", str(target), str(upload)],
-                "packing the app for Apple",
-            )
-        submit(run, notary, upload)
+def pack(run: Run, app: Path, file: Path) -> None:
+    command = ["ditto", "-c", "-k", "--keepParent", str(app), str(file)]
+    checked(run, command, "packing the app for Apple")
+
+
+def staple(run: Run, target: Path) -> None:
+    """Attach Apple's ticket, so that a Mac without a network finds it."""
     retried(run, ["xcrun", "stapler", "staple", str(target)], "attaching the ticket")
     checked(run, ["xcrun", "stapler", "validate", str(target)], "checking the ticket")
 
@@ -438,18 +599,53 @@ def build_dmg(run: Run, app: Path, dmg: Path) -> None:
     )
 
 
-def package(run: Run, account: Account | None, app: Path, dmg: Path) -> None:
-    """Sign ``app`` and write the disk image that carries it."""
+def package(
+    run: Run,
+    account: Account | None,
+    app: Path,
+    dmg: Path,
+    folder: Path | None = None,
+    minutes: float = NOTARY_MINUTES,
+) -> None:
+    """Sign ``app`` and write the disk image that carries it.
+
+    ``folder`` holds what waited for Apple when an earlier run ended, and gets what waits
+    when this one does. The app and the image have ``minutes`` together.
+    """
     if account is None:
         sign_app(Signer(run), app)
         build_dmg(run, app, dmg)
         return
+    waiting = Waiting(run, folder)
+    notary = Notary(run, account.notary, minutes)
     with developer_id(run, account) as signer:
-        sign_app(signer, app)
-        notarize(run, account.notary, app)
-        build_dmg(run, app, dmg)
-        signer.sign([dmg], identifier=f"{APP_ID}.dmg")
-        notarize(run, account.notary, dmg)
+        at_apple = waiting.state()
+        try:
+            if at_apple:
+                print(f"[signing] going on with the {at_apple['file']} that waited")
+                waiting.restore(app, dmg)
+            else:
+                sign_app(signer, app)
+            if at_apple.get("file") != "dmg":
+                number = at_apple.get("submission")
+                if not number:
+                    with tempfile.TemporaryDirectory(prefix=UPLOAD) as scratch:
+                        upload = Path(scratch) / f"{app.stem}.zip"
+                        pack(run, app, upload)
+                        number = notary.submit(upload)
+                    waiting.keep("app", number, app, dmg)
+                notary.wait(number, app.name)
+                staple(run, app)
+                build_dmg(run, app, dmg)
+                signer.sign([dmg], identifier=f"{APP_ID}.dmg")
+                at_apple = {"submission": notary.submit(dmg)}
+                waiting.keep("dmg", at_apple["submission"], app, dmg)
+            notary.wait(at_apple["submission"], dmg.name)
+            staple(run, dmg)
+        except Refused:
+            waiting.forget()
+            raise
+        waiting.forget()
 
 
 def tree(run: Run, account: Account | None, root: Path) -> None:
@@ -501,6 +697,8 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
     pack = commands.add_parser("package", help="sign the app and build its disk image")
     pack.add_argument("--app", type=Path, required=True)
     pack.add_argument("--dmg", type=Path, required=True)
+    pack.add_argument("--waiting", type=Path, help="what waits for Apple between runs")
+    pack.add_argument("--minutes", type=float, default=NOTARY_MINUTES)
     each = commands.add_parser("verify", help="check an installed app after it has run")
     each.add_argument("path", type=Path)
     each.add_argument("--notarized", action="store_true")
@@ -509,6 +707,7 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
         help="sign ad hoc with the hardened runtime, to try it without an account",
     )
     each.add_argument("path", type=Path)
+    commands.add_parser("clean", help="remove what a build that was cut off left")
     args = parser.parse_args(argv)
 
     match args.command:
@@ -517,15 +716,20 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
         case "tree":
             tree(run, read_account(os.environ), args.path)
         case "package":
-            package(run, read_account(os.environ), args.app, args.dmg)
+            account = read_account(os.environ)
+            package(run, account, args.app, args.dmg, args.waiting, args.minutes)
         case "verify":
             verify(run, args.path, args.notarized)
         case "harden":
             sign_app(Signer(run, hardened=True), args.path)
+        case "clean":
+            clean(run)
     return 0
 
 
 if __name__ == "__main__":
+    # The log of the workflow gives each line its time only when it comes at once.
+    sys.stdout.reconfigure(line_buffering=True)
     try:
         sys.exit(main())
     except SigningError as error:

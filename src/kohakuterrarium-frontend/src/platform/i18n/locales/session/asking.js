@@ -43,7 +43,7 @@ export default {
     "asking.settings": "照设置",
     "asking.settingsAsk": "设置里是：先问我",
     "asking.settingsFree": "设置里是：都不问",
-    "asking.whoseHere": "在这个对话选的",
+    "asking.whoseHere": "在这个对话里选的",
     "asking.whoseSettings": "照设置",
     "asking.whoseStart": "从启动时就这样，和现在的设置不同",
     "asking.failed": "没有改成：{error}",

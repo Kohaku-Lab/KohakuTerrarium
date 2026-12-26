@@ -212,10 +212,10 @@ def test_a_look_that_is_cancelled_keeps_the_file(
         raise asyncio.CancelledError
 
     monkeypatch.setattr(run_end.RunEnd, "_looks_unused", cancelled)
-    with pytest.raises((asyncio.CancelledError, KeyboardInterrupt)):
-        _run(monkeypatch, creature, _nothing)
+    _run(monkeypatch, creature, _nothing)
     assert len(list(sessions.glob("*.kohakutr"))) == 1
-    assert "Session saved" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "Session saved" in said and "Interrupted" in said
 
 
 def test_a_mere_start_fills_no_table_that_counts_as_use(

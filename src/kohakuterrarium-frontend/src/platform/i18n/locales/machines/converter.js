@@ -31,7 +31,7 @@ export default {
   "zh-TW": {
     "converter.title": "聲音與影片",
     "converter.hint":
-      "開啟你給生物的各種聲音與影片、剪短太長的，並從影片擷取圖片。模型能直接接收的（例如 WAV 和 MP3）不需要它。",
+      "打開你給生物的各種聲音和影片、剪短太長的，並從影片擷取圖片。模型能直接接收的（例如 WAV 和 MP3）不需要它。",
     "converter.row": "所有格式",
     "converter.uses.fetched": "已經準備好了。",
     "converter.uses.installed": "使用這個安裝裡的 PyAV。",
@@ -54,7 +54,7 @@ export default {
     "chat.fileNote.needsConverter":
       "生物沒有聽到或看到 {names}：它所在的電腦上沒有能開啟它的元件。",
     "chat.fileNote.needsConverterBy":
-      "子代理 {agent} 沒有聽到或看到 {names}：它所在的電腦上沒有能開啟它的元件。",
+      "sub-agent {agent} 沒有聽到或看到 {names}：它所在的電腦上沒有能開啟它的元件。",
   },
   "zh-CN": {
     "converter.title": "声音和视频",

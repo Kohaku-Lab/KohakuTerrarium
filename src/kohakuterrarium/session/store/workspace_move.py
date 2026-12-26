@@ -39,8 +39,9 @@ def commit_workspace_move(
             for name, note in notes.items()
         ]
         with store.as_one():
-            store.events.put_many(events)
+            # The notices last: none stays of a move that the metadata refuses.
             store.meta.put_many(list(updates.items()))
+            store.events.put_many(events)
         for key, event in events:
             try:
                 store.finish_workspace_move(key, event)

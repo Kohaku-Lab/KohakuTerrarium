@@ -42,8 +42,8 @@ export default {
     "settings.mcp.try": "测试",
     "settings.mcp.starting": "正在启动。第一次启动时可能要先下载，会花几分钟。",
     "settings.mcp.connecting": "连接中…",
-    "settings.mcp.cwd": "文件夹",
-    "settings.mcp.cwdHint": "程序在哪里运行。留空：使用它的生物的工作文件夹。",
+    "settings.mcp.cwd": "运行目录",
+    "settings.mcp.cwdHint": "程序在哪个目录里运行。留空：使用它的生物的工作目录。",
     "settings.mcp.connectTimeoutHint":
       "最多等它响应几秒。留空：一轮先等 20 秒就继续，等它响应后工具才会出现。",
   },

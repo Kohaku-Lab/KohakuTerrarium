@@ -19,7 +19,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.nodes.scopes import user_id_for_session_dir
 from kohakuterrarium.api.restore.boot import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import get_present_service
-from kohakuterrarium.api.answers.errors import said_in_all
+from kohakuterrarium.session.reasons import said_in_all
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
@@ -98,7 +98,7 @@ def _rows_of_host(shown: Callable[[str], bool]) -> list[dict]:
 
 
 def failed_on_workers(service: Any) -> list[dict]:
-    """The rows of worker sessions that did not come back, with their machine."""
+    """The rows of the sessions that did not come back to a machine or their team."""
     if service is None:
         return []
     return [
@@ -131,6 +131,9 @@ async def restore_state(
     shown: Callable[[str], bool] = Depends(shown_paths),
     service: Any = Depends(get_present_service),
 ) -> dict:
+    missed = failed_on_workers(service)
+    known = {path_key(row["path"]) for row in missed}
+    here = await asyncio.to_thread(_rows_of_host, shown)
     return {
         "enabled": auto_resume_enabled(),
         "running": is_restoring(request.app),
@@ -140,8 +143,8 @@ async def restore_state(
             if shown(outcome.get("path") or "")
         ],
         "rows": [
-            *await asyncio.to_thread(_rows_of_host, shown),
-            *failed_on_workers(service),
+            *(row for row in here if path_key(row["path"] or "") not in known),
+            *missed,
         ],
     }
 

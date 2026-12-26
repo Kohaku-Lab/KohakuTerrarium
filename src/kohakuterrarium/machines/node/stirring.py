@@ -8,8 +8,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.browser.program.here import PROGRAM
-from kohakuterrarium.computer import settings as computer
 from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.backends import profiles_path
@@ -18,7 +16,11 @@ from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent
 from kohakuterrarium.terrarium.service.limited import unlimited_type
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+browser = deferred_module("kohakuterrarium.browser.program.here")
+computer = deferred_module("kohakuterrarium.computer.settings")
 
 logger = get_logger(__name__)
 
@@ -177,7 +179,7 @@ class Stirring:
         engine.on_event.append(self._event)
         # What the status of creatures reads: files, and folders of fetched programs.
         read = (computer.settings_path(), profiles_path())
-        fetched = (PROGRAM.folder, CONVERTER.folder)
+        fetched = (browser.PROGRAM.folder, CONVERTER.folder)
         self.follow(dict.fromkeys((*read, *fetched), _nothing))
 
     def follow(self, files: Mapping[Path, Callable[[], None]]) -> None:

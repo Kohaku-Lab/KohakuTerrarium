@@ -68,6 +68,7 @@ import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
 import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import { railCollapsed } from "@/design/split/useRailWidth"
+import { ownScreen } from "@/platform/device/pageZoom"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 import { byKeys } from "@/platform/keyboard/focus/stops"
@@ -140,7 +141,7 @@ function readView() {
 
 function readPreviews() {
   const saved = readLocalPref(PREVIEWS_KEY)
-  return saved ? saved === "on" : window.innerHeight >= LOW_WINDOW
+  return saved ? saved === "on" : ownScreen().height >= LOW_WINDOW
 }
 
 function togglePreviews() {

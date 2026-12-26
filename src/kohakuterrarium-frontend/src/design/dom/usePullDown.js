@@ -1,5 +1,7 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
+import { ownPx } from "@/platform/device/pageZoom"
+
 /** How far the list has to come down, in px, before letting go starts the refresh. */
 export const PULL = 56
 const FURTHEST = 88
@@ -39,7 +41,7 @@ export function usePullDown(scroller, refresh) {
     }
     pulling = true
     if (event.cancelable) event.preventDefault()
-    pulled.value = Math.min(FURTHEST, Math.max(0, down * DRAG))
+    pulled.value = Math.min(FURTHEST, Math.max(0, ownPx(down) * DRAG))
   }
 
   async function onEnd(event) {

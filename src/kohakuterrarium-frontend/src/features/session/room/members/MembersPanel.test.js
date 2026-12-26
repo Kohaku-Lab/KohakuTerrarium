@@ -28,8 +28,10 @@ it("is as wide as its left edge is dragged, also the next time, and a double cli
   panel(wrapper).getBoundingClientRect = () => ({ left: 760, right: 1000 })
   const grip = wrapper.get("[data-test=channel-members-grip]")
   await grip.trigger("pointerdown", { pointerId: 1 })
-  document.dispatchEvent(new MouseEvent("pointermove", { clientX: 650 }))
-  document.dispatchEvent(new MouseEvent("pointerup"))
+  document.dispatchEvent(
+    new PointerEvent("pointermove", { pointerId: 1, clientX: 650, bubbles: true }),
+  )
+  document.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }))
   await wrapper.vm.$nextTick()
   expect(panel(wrapper).style.width).toBe("350px")
 

@@ -27,6 +27,7 @@ from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import ExecutionMode
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.guest.talk import answer_text
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
@@ -239,9 +240,11 @@ async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
 @pytest.mark.parametrize("background", [False, True])
 @pytest.mark.parametrize("tool_format", ["native", "bracket"])
 async def test_after_a_kill_the_model_knows_every_call_and_its_end(
-    tmp_path, tool_format, background
+    tmp_path, tool_format, background, monkeypatch
 ):
     """A tool and a sub-agent ended, then the process was killed in the next answer."""
+    # What may wait for the next common commit is not in the file yet.
+    monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 60)
 
     @kt_tool
     async def echo(msg: str) -> str:
@@ -275,11 +278,12 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
         store = agent.session_store
 
         def ended():
-            store.flush()
             kinds = [event["type"] for event in store.get_events("alice")]
             return {"tool_result", "subagent_result"} <= set(kinds)
 
         await wait_until(lambda: ended() and llm.call_count >= 3, timeout=30)
+        # The writer has done what the results were handed in for.
+        await store.run(lambda: None)
         copy_of_live(tmp_path / "sessions", copy)
         agent.interrupt()
         await turn

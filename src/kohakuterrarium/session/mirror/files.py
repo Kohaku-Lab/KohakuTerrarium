@@ -1,5 +1,6 @@
 """The files of the mirrors a host keeps, and which of them are open."""
 
+import asyncio
 from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
@@ -11,6 +12,7 @@ from kohakuterrarium.core.memory.team.board import keep_from_events
 from kohakuterrarium.session.machines.parts import PARTS_FOLDER, is_part
 from kohakuterrarium.session.mirror.late import LateMessages
 from kohakuterrarium.session.mirror.left_open import Unused
+from kohakuterrarium.session.occupancy.registry import is_replaced
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_state import read_lifecycle
@@ -26,6 +28,9 @@ SAVED_PATHS_FILE = "continued.json"
 
 # Waiting events the mirror writes at once.
 _WRITE_BATCH = 256
+
+# Between two looks whether a mirror is mended.
+_LOOK_SECONDS = 0.05
 
 
 class MirrorFilesMixin:
@@ -78,6 +83,11 @@ class MirrorFilesMixin:
         self.release(session_id)
         self._deleted.discard(session_id)
         self._saved_paths.add(session_id, path)
+
+    async def _until_mended(self, session_id: str) -> None:
+        """Wait while the damaged mirror of a session is mended, which nobody may open then."""
+        while is_replaced(self.path_of(session_id)):
+            await asyncio.sleep(_LOOK_SECONDS)
 
     def store_for(self, session_id: str) -> SessionStore:
         """Return the mirror store for ``session_id``, opening it lazily.

@@ -173,7 +173,7 @@ class ExternalTurnMixin:
         messages = self._mirrored(events)
         await self.refresh_kept_notes()
         self.settle_system_prompt()
-        self._inputs = self._with_slips(inputs)
+        self._inputs = inputs
         return messages
 
     def choose_events(
@@ -247,6 +247,7 @@ class ExternalTurnMixin:
 
     async def _drive_external_turn(self, turn: RunningTurn) -> None:
         await self._ensure_harness_ready()
+        self._inputs = self._with_slips(self._inputs)
         await self._apply_pending_model()
         self.open_system_prompt()
         await self._prompt_taken()

@@ -9,6 +9,7 @@ from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium.multi_node import late
+from kohakuterrarium.terrarium.multi_node.channels import edits
 from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.machines.two_workers import two_workers
 from tests.helpers.waiting import wait_until
@@ -58,6 +59,30 @@ async def test_a_host_started_again_still_has_the_worker_delete_it(
         assert not record.deleted_channels
         assert {key[3] for key in record.subscriptions} == set(others)
         assert len(record.links) == len(others)
+
+
+async def test_a_team_is_apart_for_whoever_asks_while_it_is_deleted(
+    tmp_path, monkeypatch
+):
+    """Two take the worker in at once; the one that comes second waits for the first."""
+    begun, settle = asyncio.Event(), edits.settle
+
+    async def slowly(*args, **options):
+        begun.set()
+        await asyncio.sleep(0.3)
+        return await settle(*args, **options)
+
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        here, there = await _team(one, "aside")
+        await _joined(one)
+        await one.leave()
+        await one.service.remove_channel(here, "aside")
+        monkeypatch.setattr(edits, "settle", slowly)
+        await one.come_back()
+        await asyncio.wait_for(begun.wait(), 10)
+        await learn_sessions(one.service, "w1")
+        assert "aside" not in one.engine.get_graph(there).channels
+        assert one.service._record.team_of(one.service, here) == {here}
 
 
 async def test_a_new_channel_of_that_name_is_left_alone(tmp_path, monkeypatch):

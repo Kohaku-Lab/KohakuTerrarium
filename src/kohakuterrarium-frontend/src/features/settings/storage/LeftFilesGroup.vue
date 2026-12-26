@@ -20,6 +20,7 @@ import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { leftFilesAPI } from "@/features/settings/storage/leftFilesApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 import { relativeTime } from "@/platform/time/relativeTime"
 import "@/platform/i18n/settingsTexts"
 
@@ -38,7 +39,7 @@ const items = computed(() => left.value.items.map((item) => ({ id: item.id, name
 
 const ask = computed(() => {
   const shown = left.value.items.some((item) => item.maybe_shown)
-  return [t("settings.left.ask", { what: amount(left.value) }), shown && t("settings.left.maybe")].filter(Boolean).join(" ")
+  return sentences(t("settings.left.ask", { what: amount(left.value) }), shown && t("settings.left.maybe"))
 })
 
 function linesOf(item) {

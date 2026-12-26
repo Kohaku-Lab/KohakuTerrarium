@@ -2,7 +2,7 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     " ↑↓ choose  Space look inside  Enter go there  Esc close": (
-        " ↑↓ 選擇  空白鍵 看一眼  Enter 過去  Esc 關閉",
+        " ↑↓ 選擇  空白鍵 查看  Enter 過去  Esc 關閉",
         " ↑↓ 选择  空格 看一眼  Enter 过去  Esc 关闭",
         " ↑↓ 選択  スペース のぞく  Enter 移動  Esc 閉じる",
         " ↑↓ 선택  스페이스 살펴보기  Enter 이동  Esc 닫기",

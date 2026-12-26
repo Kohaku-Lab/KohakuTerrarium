@@ -21,6 +21,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Whether idle conversations are compacted before the cache of their model runs out, and from how many tokens on. */
+const emit = defineEmits(["settled"]) // it is known whether the row is there
 const { t } = useI18n()
 const tokens = ref(0)
 const stored = ref(0)
@@ -58,6 +59,9 @@ async function load() {
     /* A server without the setting shows none. */
   }
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  emit("settled")
+})
 useServerChanged(["settings"], load)
 </script>

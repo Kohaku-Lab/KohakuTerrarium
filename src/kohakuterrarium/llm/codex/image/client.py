@@ -66,11 +66,11 @@ def image_request(
     )
     if gif is not None:
         body["output_format"] = "gif"
-        body.update(_gif_options(gif))
+        body.update(gif_options(gif))
     return body
 
 
-def _gif_options(gif: dict[str, int]) -> dict[str, int]:
+def gif_options(gif: dict[str, int]) -> dict[str, int]:
     options: dict[str, int] = {}
     for key, (low, high) in (
         ("frame_count", GIF_FRAMES),

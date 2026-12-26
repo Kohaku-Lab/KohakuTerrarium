@@ -50,8 +50,12 @@ over to `studio/attach/` or to the service.
   connected, or a request is worked on, nobody can tell and every beat reads.
 - A finding is the stamp and the marks it stands for, one value (`Found`). What gives a list
   something it knew before, because another window has just read it or a process does not
-  answer in time, calls `found_at` (`utils/timing/found_at.py`): such a finding has no marks,
-  and the next beat reads again.
+  answer in time, calls `found_at` (`utils/timing/found_at.py`): such a finding has no
+  marks, and the next beat reads again.
+- What gives something in place of a file it could not read calls `refused` there
+  (`open_to_read` and `read_all` do it by themselves). Its list is read again on the next
+  beats, and after half a minute ever more seldom while the file stays as it is, so that one
+  that is never readable costs nothing at rest.
 - A new list that pages show gets a kind there, read by the function its route uses. The
   stamp must be the same for the same content, also after a restart of the server: a page
   that comes back reads only the lists with another stamp.

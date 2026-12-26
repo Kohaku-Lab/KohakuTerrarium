@@ -1,5 +1,7 @@
 """``api/routes/persistence/lists/kept.py``: which rows of the list are a Gem's own."""
 
+import math
+
 import pytest
 
 from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
@@ -11,6 +13,7 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import tracking
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.timing.found_at import reading
 
 from tests.helpers.sessions.old_sessions import OLD_FORMAT
 
@@ -104,3 +107,23 @@ def test_a_kept_session_that_goes_on_in_a_new_file_is_read_again(save):
     assert kept_names(folder, but={session_key(folder / "gem.kohakutr-v4")}) == {}
     save("own", "gem", version=FORMAT_VERSION)
     assert kept_names(folder) == {}, "in its new file it was joined with the user's"
+
+
+def test_a_kept_file_that_somebody_holds_is_looked_at_again(save, monkeypatch):
+    folder = save("own", "gem", gem=True)
+    tracking.keep(str(folder / "to_come.kohakutr"), RUBY)
+    real, held = SessionReadView.__init__, True
+
+    def open_if_free(self, *args, **kwargs):
+        if held:
+            raise OSError("database is locked")
+        real(self, *args, **kwargs)
+
+    monkeypatch.setattr(SessionReadView, "__init__", open_if_free)
+    seen = []
+    for held in (True, False):
+        with reading() as this:
+            names = kept_names(folder)
+        assert names == {"gem": RUBY, "to_come": RUBY}
+        seen.append(this.again_at < math.inf)
+    assert seen == [True, False]

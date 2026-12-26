@@ -9,6 +9,7 @@ from kohakuterrarium.llm.profiles.removal import (
     CHILD,
     COMPACT,
     DEFAULT,
+    PICTURES,
     SUBAGENT,
     DeletedProvider,
     ModelUse,
@@ -33,6 +34,7 @@ _WHAT = {
     SUBAGENT: "The model of the sub-agent {name}",
     CHILD: "The model of child creatures ({name})",
     COMPACT: "The model for compactions",
+    PICTURES: "The model for pictures",
     SUMMARY: "The model of the session summaries",
     GEM: "The model of {name} (Gems)",
     PLUGIN: "A model of the plugin {name}",
@@ -97,10 +99,11 @@ def told(deleted: DeletedProvider, say: Callable[..., str] = english) -> list[st
 
 def _told_use(use: ModelUse, deleted: DeletedProvider, say: Callable[..., str]) -> str:
     cleared = bool(deleted.presets) and use.kind in (DEFAULT, SUBAGENT, CHILD, COMPACT)
+    cleared = cleared or use.kind == PICTURES
     what = say(_WHAT[use.kind], name=use.name)
     if not cleared:
         said = "{what} is {model}, which does not work now: choose another one."
-    elif use.kind == DEFAULT:
+    elif use.kind in (DEFAULT, PICTURES):
         said = "{what} was {model}: choose another one."
     else:
         said = "{what} was {model}: it follows the creature's again."

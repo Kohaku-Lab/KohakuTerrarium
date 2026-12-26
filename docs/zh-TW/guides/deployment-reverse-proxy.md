@@ -1,6 +1,6 @@
 ---
 title: 反向代理與 TLS
-summary: 用 nginx 或 Cloudflare Tunnel 讓 KT 的伺服器有加密的公開位址。
+summary: 用 nginx 或 Cloudflare Tunnel 給 KT 伺服器一個加密的公開位址。
 tags:
   - guides
   - deployment
@@ -11,14 +11,14 @@ tags:
 
 # 反向代理與 TLS 部署
 
-KohakuTerrarium 的伺服器本身不加密。只在自己信任的區域網路裡用沒有關係，除此之外都應該在前面放一個反向代理，由它處理 TLS，也由它決定哪個網域送到哪裡。
+KohakuTerrarium 伺服器本身不加密。只在自己信任的區域網路用沒關係，其他情況都應該在前面放一個反向代理，由它處理 TLS，也由它決定哪個網域送到哪裡。
 
 這一頁有兩種做法：
 
-1. **nginx**：TLS 憑證由你自己管理（Let's Encrypt 和 `certbot`）。
-2. **Cloudflare Tunnel**：加密交給 Cloudflare，你的機器不必對外開放任何連接埠。
+1. **nginx**：TLS 憑證自己管（Let's Encrypt 和 `certbot`）。
+2. **Cloudflare Tunnel**：加密交給 Cloudflare，你的電腦完全不用開對外的連接埠。
 
-兩種都可以，選你熟悉的。
+兩種都行，挑你熟的。
 
 <a id="你要代理的內容"></a>
 
@@ -31,11 +31,11 @@ KohakuTerrarium 的伺服器本身不加密。只在自己信任的區域網路�
 | `8001` | Studio Web UI + REST + chat WebSocket | `/`、`/api/*`、`/ws/*`、`/healthz`、`/readyz` |
 | `8100` | worker 連線（WebSocket） | `/lab`（每個請求都會升級成 WebSocket） |
 
-每台 worker 和主機之間是**一條一直開著的 WebSocket**。所以代理要：
+每台 worker 和主機之間是**一條一直開著的 WebSocket**。所以 proxy 要：
 
-- 轉送 `Connection` 和 `Upgrade` 標頭（WebSocket 的一般做法）。
-- 不要緩衝回應，收到什麼就馬上送出去。
-- 不要在 `/lab` 設定逾時，連線開著好幾天是正常的。
+- 轉送 `Connection` 和 `Upgrade` 標頭（WebSocket 的常見做法）。
+- 不要緩衝回應，收到什麼馬上送出去。
+- `/lab` 不要設逾時，連線開好幾天很正常。
 
 <a id="方案-1nginx"></a>
 
@@ -131,9 +131,9 @@ certbot 會自己安排續期。
 
 <a id="限制-studio-僅-vpn-存取"></a>
 
-### 網頁只給 VPN 使用
+### 網頁只給 VPN 用
 
-沒有設定[登入](authentication.md)時，連得到 `8001` 的人都看得到網頁，而且 KT 會拒絕送到公開主機名稱的請求。如果由代理決定誰能進來，請執行 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。建議這樣做：`/` 和 `/api/*` 只讓 WireGuard 或 Tailscale 連（或用 `allow … deny all;` 限定固定 IP），`/lab` 對外開放給 worker。兩者可以放在同一個 `server { }` 裡，只要 `location` 分開寫：
+沒設[登入](authentication.md)時，連得到 `8001` 的人都看得到網頁，而且 KT 會拒絕送到公開主機名稱的請求。讓 proxy 決定誰能進來的話，請跑 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。建議這樣做：`/` 和 `/api/*` 只讓 WireGuard 或 Tailscale 連（或用 `allow … deny all;` 限固定 IP），`/lab` 對外開給 worker。兩種可以寫在同一個 `server { }`，`location` 分開就好：
 
 ```nginx
 location / {
@@ -149,17 +149,17 @@ location / {
 
 ## 做法 2：Cloudflare Tunnel
 
-用 Cloudflare Tunnel 時，你的機器不必對外開放任何連接埠：`cloudflared` 從你的機器連到 Cloudflare，請求再經過這條連線送進來。
+用 Cloudflare Tunnel 時，你的電腦不用開任何對外連接埠：`cloudflared` 從你的電腦連到 Cloudflare，請求沿著這條連線送進來。
 
 ```bash
 # 1. 登入
 cloudflared tunnel login
 cloudflared tunnel create kt-host
-# 2. 把網域指到這條通道
+# 2. 把網域指到這條 tunnel
 cloudflared tunnel route dns kt-host kt.example.com
 ```
 
-通道的設定（`/etc/cloudflared/config.yml`）：
+tunnel 的設定（`/etc/cloudflared/config.yml`）：
 
 ```yaml
 tunnel: kt-host
@@ -183,8 +183,8 @@ sudo systemctl enable --now cloudflared
 
 ### 注意事項
 
-- Cloudflare 的 DNS 紀錄要打開橘色雲朵（proxied），WebSocket 才能用。灰色雲朵（DNS-only）不會經過通道。
-- 免費方案的 WebSocket 閒置 100 秒就會被斷開。worker 會自己連回來，但日誌裡偶爾會有 `connection reset by peer`。不能接受的話，用付費方案或做法 1。
+- Cloudflare 的 DNS 紀錄要打開橘色雲朵（proxied），WebSocket 才能用。灰色雲朵（DNS-only）不會走 tunnel。
+- 免費方案的 WebSocket 閒置 100 秒就會被斷。worker 會自己重連，但 log 裡偶爾有 `connection reset by peer`。受不了的話用付費方案或做法 1。
 
 <a id="驗證"></a>
 
@@ -207,15 +207,15 @@ curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websock
 
 ## 安全檢查清單
 
-- [x] 只用 HTTPS：HTTP 一律用 `301` 轉過去。
-- [x] TLS 1.2 以上，最好是 1.3，並關掉過時的加密方式。
-- [x] 確定沒有頁面還用到 HTTP 之後，再打開 HSTS（`Strict-Transport-Security`），certbot 的 `--hsts` 可以直接加上。
-- [x] 網頁（連接埠 `8001` 的 `/` 和 `/api/*`）只讓信任的網路連，或在前面加上會要求登入的代理。
-- [x] `/lab` 只讓 worker 的機器連得到；知道它們的對外 IP 時，依 IP 限制。
-- [x] 用 Cloudflare 時，在 `/lab` 關掉 Bot Fight Mode，不然 worker 的連線會被當成機器人擋下。
+- [x] 只用 HTTPS：HTTP 一律 `301` 轉過去。
+- [x] TLS 1.2 以上、最好 1.3，關掉過時的加密方式。
+- [x] 確定沒有頁面還用 HTTP 後再開 HSTS（`Strict-Transport-Security`），certbot 的 `--hsts` 可以直接加。
+- [x] 網頁（`8001` 的 `/` 和 `/api/*`）只讓信任的網路連，或前面加一層要登入的 proxy。
+- [x] `/lab` 只讓 worker 那幾台連得到；知道它們的對外 IP 就按 IP 限制。
+- [x] 用 Cloudflare 時在 `/lab` 關掉 Bot Fight Mode，不然 worker 連線會被當機器人擋掉。
 
 ## 另請參閱
 
-- [用 Docker 部署](deployment-docker.md)：代理後面的服務，用容器執行。
-- [用 systemd 部署](deployment-systemd.md)：代理後面的服務，直接裝在系統上。
-- [使用多台機器](laboratory.md)：主機和 worker 怎麼用。
+- [用 Docker 部署](deployment-docker.md)：proxy 後面的服務跑在 container 裡。
+- [用 systemd 部署](deployment-systemd.md)：proxy 後面的服務直接裝在系統上。
+- [使用多台電腦](laboratory.md)：主機和 worker 怎麼用。

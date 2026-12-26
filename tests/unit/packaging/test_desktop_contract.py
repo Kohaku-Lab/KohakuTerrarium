@@ -4,12 +4,20 @@ Each case reads both sides, so a name changed on one of them fails here instead
 of in an installed app.
 """
 
+import argparse
 import json
+import os
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.cli import open_in_app
+from kohakuterrarium.cli.commands import COMMANDS
+from kohakuterrarium.cli.parser.server import add_run_server, add_serve_subparser
+from kohakuterrarium.cli.serve.serve import KEPT_OPTIONS
 from kohakuterrarium.hosting import desktop_launch
 from kohakuterrarium.hosting import ending
 from kohakuterrarium.hosting.at_login.server import ServerStart
@@ -275,6 +283,126 @@ def test_the_installer_knows_what_starts_at_login_from_the_app(kind):
     assert re.search(removes, f"{kind.PREFIX}0123456789ab")
 
 
+def test_setup_ends_the_server_that_runs_from_the_app():
+    """One it does not know holds the files open, and setup cannot replace them."""
+    script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
+    ends = script.split("function Stop-Server")[1]
+    name = re.search(r"CommandLine -match '([^']+)'", ends)[1]
+    assert COMMANDS[name].runs == "serve.serve:run_server_internal"
+
+
+def _installer(code: str, folder: Path, case: Path) -> str:
+    """What PowerShell writes when ``code`` runs among the functions of installer.ps1."""
+    env = {
+        **os.environ,
+        "KT_INSTALLER": str(TAURI / "installer.ps1"),
+        "KT_REMOVAL": str(ROOT / "src/kohakuterrarium/launcher/removal.ps1"),
+        "KT_CASE": str(case),
+        "KT_APP_PYTHON": str(folder / "app" / "python") + "\\",
+    }
+    load = ". ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_INSTALLER)))\n"
+    ran = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", load + code],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert ran.returncode == 0 and not ran.stderr, ran.stderr
+    return ran.stdout
+
+
+def test_setup_knows_the_servers_it_starts_again():
+    """A name of ours it does not know is no error: that server just stays away."""
+    script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
+    hooks = (TAURI / "nsis-hooks.nsh").read_text(encoding="utf-8")
+    asked = set(re.findall(r'!insertmacro KT_(?:RUN|ASK) "([a-z-]+)"', hooks))
+    known = set(re.findall(r"^    '([a-z-]+)' \{", script, re.M))
+    assert asked <= known, asked - known
+    assert "__serve-at-login" in script and "__serve-at-login" in COMMANDS
+    parser = argparse.ArgumentParser()
+    add_run_server(parser.add_subparsers())
+    line = "__run-server --state-path web.json --idle-exit 5"
+    args = parser.parse_args(line.split())
+    assert (args.state_path, args.idle_exit) == ("web.json", 5)
+    assert "--state-path " in script and " --idle-exit " in script
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
+@pytest.mark.parametrize("version", [2, 3])
+def test_setup_starts_a_server_with_the_options_it_had(version, tmp_path):
+    """The release that starts it can be another KT, so nothing but options is handed on."""
+    asked = {
+        "host": "0.0.0.0",
+        "port": 8106,
+        "dev": True,
+        "log_level": "WARNING",
+        "mode": "lab-host",
+        "lab_bind": "127.0.0.1:8111",
+        "lab_token": "a-token",
+        "home_dir": "C:\\a folder\\kt",
+        "no_resume": True,
+    }
+    assert set(asked) == set(KEPT_OPTIONS)
+    if version == 2:
+        asked = {name: asked[name] for name in ("host", "port", "dev", "log_level")}
+        state = asked | {"url": "http://0.0.0.0:8106", "cwd": "C:\\"}
+    else:
+        state = {"home": "C:\\kt", "port": 8107, "given": asked}
+    (tmp_path / "web.json").write_text(json.dumps(state), encoding="utf-8")
+    code = "Get-Options ([IO.File]::ReadAllText($env:KT_CASE) | ConvertFrom-Json)"
+    options = _installer(code, tmp_path, tmp_path / "web.json").split("\n")
+    parser = argparse.ArgumentParser()
+    add_serve_subparser(parser.add_subparsers())
+    words = [one.strip('"') for one in options if one]
+    args = vars(parser.parse_args(["serve", "start", *words]))
+    assert {name: args[name] for name in asked} == asked
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
+def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path):
+    """Every account of the computer reads that log; the box on the desktop says more."""
+    lines = [
+        "-m kohakuterrarium run secret/creature --llm secret",
+        "-m kohakuterrarium.launcher worker --token secret",
+        '-m kohakuterrarium "secret words of a prompt"',
+        "-m kohakuterrarium --token secret run",
+        "-m kohakuterrarium Secret",
+        "-m kohakuterrarium",
+        "C:\\work\\secret.py",
+    ]
+    (tmp_path / "lines.json").write_text(json.dumps(lines), encoding="utf-8")
+    code = """
+        $id = 900000000  # no process has it
+        $lines = [IO.File]::ReadAllText($env:KT_CASE) | ConvertFrom-Json
+        $open = foreach ($line in $lines) {
+            $id++
+            $one = @{ ProcessId = $id; Name = 'python.exe'; CommandLine = "python.exe $line" }
+            [pscustomobject] @{ Process = [pscustomobject] $one; Inner = $false }
+        }
+        function Find-Open { $open }
+        function Stop-Process { }
+        $first, $second = $open[0..3], $open[4..6]
+        $open = $first; Stop-Open
+        $open = $second; Stop-Open
+        '--'
+        Get-Open $first
+    """
+    said = _installer(code, tmp_path, tmp_path / "lines.json")
+    logged, shown = said.split("--\n", 1)[0], said.rsplit("--\n", 1)[1]
+    assert re.findall(r"^(.+?)  \(process \d+\)$", logged, re.M) == [
+        "kt run",
+        "kt worker",
+        "kt",
+        "kt",
+        "kt",
+        "kt",
+        "python.exe",
+    ]
+    assert "secret" not in logged.lower()
+    assert "kt run secret/creature --llm secret  (process 900000001)" in shown
+
+
 def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
     """Under another name the .msi installs into the folder of a removed setup.exe."""
     conf = _json("tauri.conf.json")
@@ -306,13 +434,45 @@ def test_an_uninstaller_is_told_that_the_other_installer_takes_its_place():
     assert given[-1].startswith("_?=")
 
 
+def _bundler() -> str:
+    tools = (ROOT / "src/kohakuterrarium-frontend/package.json").read_text("utf-8")
+    return json.loads(tools)["devDependencies"]["@tauri-apps/cli"]
+
+
 def test_the_words_of_the_installer_are_those_of_the_bundler_in_use():
     """A newer bundler may ask for words that this copy of its file does not have."""
     windows = _json("tauri.conf.json")["bundle"]["windows"]
     words = TAURI / windows["nsis"]["customLanguageFiles"]["English"]
-    tools = (ROOT / "src/kohakuterrarium-frontend/package.json").read_text("utf-8")
-    bundler = json.loads(tools)["devDependencies"]["@tauri-apps/cli"]
-    assert f"@tauri-apps/cli {bundler}," in words.read_text(encoding="utf-8")
+    assert f"@tauri-apps/cli {_bundler()}," in words.read_text(encoding="utf-8")
+
+
+def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
+    """A hook its template does not insert is left out of setup.exe without a word.
+
+    ``nsis/installer-<version>.nsi`` is crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi
+    of the tag tauri-cli-v<version>; another bundler needs its own.
+    """
+    kept = ROOT / f"tests/unit/packaging/nsis/installer-{_bundler()}.nsi"
+    template = kept.read_text(encoding="utf-8")
+    nsis = _json("tauri.conf.json")["bundle"]["windows"]["nsis"]
+    ours = (TAURI / nsis["installerHooks"]).read_text(encoding="utf-8")
+    ours += (TAURI / nsis["customLanguageFiles"]["English"]).read_text(encoding="utf-8")
+
+    macros = set(re.findall(r"^!macro (\w+)", ours, re.M))
+    assert macros <= set(re.findall(r"!insertmacro (\w+)", ours + template))
+    functions = set(re.findall(r"^ *Function (\S+)", ours + template, re.M))
+    assert set(re.findall(r"^ *Call (\w+)", ours, re.M)) <= functions
+
+    declared = set(re.findall(r"^Var (\w+)", ours + template, re.M))
+    built_in = {"INSTDIR", "PLUGINSDIR", "SYSDIR", "TEMP", "HWNDPARENT"}
+    registers = {f"{kind}{number}" for kind in ("", "R") for number in range(10)}
+    used = set(re.findall(r"(?<!\$)\$(\w+)", re.sub(r"\$\\[rnt]", " ", ours)))
+    assert used <= declared | built_in | registers
+
+    find = re.search(
+        r"^Function FindWixInstall$(.*?)^FunctionEnd", template, re.M | re.S
+    )
+    assert re.findall(r"StrCpy (\S+) \"SOFTWARE", find[1]) == ["$R6"]
 
 
 def test_every_package_names_a_manager_the_launcher_knows():

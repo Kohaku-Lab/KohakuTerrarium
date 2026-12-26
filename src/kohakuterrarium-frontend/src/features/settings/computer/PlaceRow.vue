@@ -25,6 +25,7 @@ import PlaceFacts from "@/features/settings/computer/PlaceFacts.vue"
 import SeatPart from "@/features/settings/computer/SeatPart.vue"
 import { stageText } from "@/features/settings/computer/stageText"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 
 /** One place: what kind of computer it is, what it still needs or could get, and its switch. */
 /** `first`: the place to begin with has the filled button. */
@@ -52,12 +53,12 @@ const status = computed(() => {
   const gigabytes = ((size || 0) / 1000).toFixed(1)
   if (now === "ready") {
     const newer = reason && t(`computer.reason.${reason}`, { size: gigabytes })
-    return [newer, shared && t("computer.shared"), !walled && t("computer.unwalled"), HEARS_WITH_MORE.has(deaf) && t(`computer.deaf.${deaf}`), failed.value && t("computer.failed", { detail: stageText(detail, t) })].filter(Boolean).join(" ")
+    return sentences(newer, shared && t("computer.shared"), !walled && t("computer.unwalled"), HEARS_WITH_MORE.has(deaf) && t(`computer.deaf.${deaf}`), failed.value && t("computer.failed", { detail: stageText(detail, t) }))
   }
-  if (now === "setting_up") return [!asks.value && t("computer.settingUp"), stageText(detail, t)].filter(Boolean).join(" ")
+  if (now === "setting_up") return sentences(!asks.value && t("computer.settingUp"), stageText(detail, t))
   if (failed.value) return t("computer.failed", { detail: stageText(detail, t) })
   const said = t(`computer.reason.${reason}`, { size: gigabytes })
-  return TELLS_HOW.has(reason) ? `${said} ${detail}` : said
+  return TELLS_HOW.has(reason) ? sentences(said, detail) : said
 })
 const tone = computed(() => {
   if (failed.value) return "error"

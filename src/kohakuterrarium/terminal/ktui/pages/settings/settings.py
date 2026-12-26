@@ -394,6 +394,8 @@ class SettingsPage:
                 self._start(open_time(self.shell, entry, which))
             case "asks":
                 self._start(self.shell.asks.choose(entry, which))
+            case "draws":
+                self._start(self.shell.draws.open(entry))
             case "use":
                 self._start(settings.use_model(entry, which))
             case "offer":

@@ -174,10 +174,27 @@ describe("the browser in the settings", () => {
     expect(logins()).toContain("Microsoft Edge")
   })
 
+  it("says that the user's own Edge does not open where the system takes both for one app", async () => {
+    const said = () => wrapper.find("[data-test='browser-program']").text()
+    const alone = async (more) => {
+      serve({ ...READY, uses: "msedge", chromium: false, there: ["msedge"], ...more })
+      await open()
+      return said()
+    }
+    const plain = await alone({ one_app: false })
+    const clashing = await alone({ one_app: true })
+    expect(clashing.length).toBeGreaterThan(plain.length)
+    expect(clashing).toContain("Microsoft Edge")
+    expect(await alone({ uses: "chromium", chromium: true, one_app: true })).toBe(
+      await alone({ uses: "chromium", chromium: true, one_app: false }),
+    )
+  })
+
   it.each([
     [{ uses: "msedge" }, ["set-up", "chromium"]],
     [{ uses: "chrome", status: "ready", small_mb: 0 }, ["chromium", "sign-in", "sign-in-here"]],
     [{ ...READY, newer: true }, ["newer", "sign-in", "sign-in-here"]],
+    [{ uses: "msedge", one_app: true }, ["chromium", "set-up"]],
     [{ status: "not_here" }, []],
   ])("offers what the computer lacks: %j", async (program, offered) => {
     serve(program)

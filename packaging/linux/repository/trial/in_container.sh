@@ -50,10 +50,12 @@ case $package in
                 "$home/python/bin/python3" -m kohakuterrarium.launcher "$@"
         } ;;
 esac
+# what KT says of itself, one space between a name and its value
+told() { kt --version | tr -s ' '; }
 runs() {
-    local said; said=$(kt --version)
+    local said; said=$(told)
     echo "$said"
-    holds "$said"$'\n' "version:      $1"$'\n' || fail "KT is not $1"
+    holds "$said"$'\n' "version: $1"$'\n' || fail "KT is not $1"
 }
 # whether KT finds the Python library that a package of KT brought
 library() {
@@ -78,7 +80,7 @@ add_source
 refresh
 install "$package"
 runs "$version"
-holds "$(kt --version)" "install:      $manager package $package" || fail "KT does not know who installed it"
+holds "$(told)" "install: $manager package $package" || fail "KT does not know who installed it"
 
 step "the server"
 start=$(date +%s)

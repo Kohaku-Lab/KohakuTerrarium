@@ -43,6 +43,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.logging import LOG_NAME
+from kohakuterrarium.utils.process import identity
 from tests.helpers.machines.slow_start import SlowCreature
 from tests.helpers.machines.lab_sockets import Wire, join
 from tests.helpers.machines.two_workers import read_by
@@ -213,6 +214,12 @@ def _until(check, seconds=30):
         assert time.monotonic() < end, "it does not happen"
         time.sleep(0.05)
     return found
+
+
+def _ended(pid):
+    """Tells whether the process that has this id now has ended; another may get the id."""
+    its = identity.identity(pid)
+    return lambda: identity.match(pid, its, None).ended
 
 
 def _read_until(ws, kind):
@@ -494,7 +501,8 @@ class TestNodeProcessIntegration:
                 assert client.post("/api/node/restart").status_code == 200
                 _until(lambda: get("/api/node")["state"] == "ready")
             first_pid = keeper.status.pid
-            assert psutil.pid_exists(first_pid)
+            first_ended = _ended(first_pid)
+            assert not first_ended()
 
             # A session is started, talked to and watched like any other.
             lists = ("open_sessions", "active_sessions", "runtime_graph")
@@ -670,9 +678,7 @@ class TestNodeProcessIntegration:
                 with _heard_at_once(client, "node"):
                     assert client.post("/api/node/restart").status_code == 200
                     _until(lambda: get("/api/node")["state"] == "ready")
-                assert keeper.status.pid != first_pid and not psutil.pid_exists(
-                    first_pid
-                )
+                assert keeper.status.pid != first_pid and first_ended()
                 assert get("/api/node")["crashes"] == 0
                 _until(lambda: turn_of(sid).get("state") is not None)
                 # What came back is no longer listed as stopped with the server.
@@ -853,9 +859,9 @@ class TestNodeProcessIntegration:
                 _read_until(ws, "text")
                 ws.send_json({"type": "input", "content": "p.s.", "event_id": "p8"})
                 _read_until(ws, "input_queued")
-            last_pid = keeper.status.pid
+            last_ended = _ended(keeper.status.pid)
             world("your p.s. came")
-        _until(lambda: not psutil.pid_exists(last_pid))
+        _until(last_ended)
 
         # The server comes back. The user opens the session, and sends the message.
         file = tmp_path / "sessions" / f"{saved}.kohakutr"
@@ -998,9 +1004,10 @@ class TestNodeProcessIntegration:
                 # A page that is open and says nothing keeps it.
                 time.sleep(2.5)
                 pid = hers.keeper.status.pid
+                ended = _ended(pid)
                 assert hers.keeper.status.state == "ready"
             _until(lambda: hers.keeper.status.state == "asleep")
-            _until(lambda: not psutil.pid_exists(pid))
+            _until(ended)
             # It is no work, and nobody else wakes it.
             assert not ann.portal.call(sessions_at_work, app.state)
             assert hers.keeper.status.state == "asleep"
@@ -1086,14 +1093,15 @@ class TestNodeProcessIntegration:
 
             # The process of an account ends with its being active, and is there again,
             # with its sessions, before anybody asks for it.
-            account, pid = f"/api/auth/users/{his_id}", his.keeper.status.pid
+            account = f"/api/auth/users/{his_id}"
+            ended = _ended(his.keeper.status.pid)
             # A look at the Gems of both, which began before, does not bring it back.
             _until(lambda: not looking.is_set())
             held.set()
             look = ann.portal.start_task_soon(app.state.gem_keeper.tend)
             assert looking.wait(20)
             assert ann.patch(account, json={"is_active": False}).status_code == 200
-            _until(lambda: not psutil.pid_exists(pid))
+            _until(ended)
             held.clear()
             look.result(20)
             # Nor does the next one, which parts from them, find anything wrong.

@@ -512,8 +512,8 @@ Tool types:
 Provider-native tools are auto-injected from the active backend's
 `provider_native_tools` declaration. The creature does not need to list
 such a tool under `tools:` unless it wants to override per-tool knobs.
-The shipped example is `image_gen` for Codex-backed creatures (an ordinary tool
-the Codex backend offers).
+The shipped example is `image_gen` for creatures on a ChatGPT or Grok subscription (an
+ordinary tool those backends offer).
 
 Shorthand:
 
@@ -1321,6 +1321,11 @@ version: 3
 default_model: <preset name>
 
 compact_model: <preset name>   # optional: model for compaction
+picture_model: gemini/gemini-nano-banana-3   # optional: the model that draws; absent: the service with a sign-in or a key
+last_pictures: 2               # optional: how many of the last pictures go along; absent: the creature decides
+picture_models:                # optional: models of your own, by provider; the value is the format
+  my-relay:
+    some-painter: gemini       # or openai
 compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
@@ -1355,7 +1360,7 @@ presets:
     max_context: int           # default 256000
     max_output: int            # default 65536
     temperature: float         # optional
-    reasoning_effort: str      # none | minimal | low | medium | high | xhigh
+    reasoning_effort: str      # none | minimal | low | medium | high | xhigh | max
     service_tier: str          # priority | flex
     extra_body: dict
     retry_policy: dict         # optional; see OpenAI-compatible retries
@@ -1442,7 +1447,7 @@ presets:
 and moves tool-result images to a user message; `anthropic` applies
 Anthropic cache markers to Chat Completions; `opencode-go` enables Go session
 routing. These settings do not change credentials or select a native client.
-In Settings, choose **Auto-detect** on a backend or **Inherit** on a preset to
+In Settings, choose **Auto-detect** on a backend or **Inherit from provider** on a preset to
 remove the explicit choice.
 
 Two optional marks say how plugins may use a model beside a creature

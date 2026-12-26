@@ -1,6 +1,7 @@
 """A caller watches a folder on any machine under the rule of reading its files."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +26,9 @@ class _Client:
 
     async def close(self, *_):
         self.frames.put_nowait({"type": "closed"})
+
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
 
     async def send_json(self, frame):
         self.frames.put_nowait(frame)

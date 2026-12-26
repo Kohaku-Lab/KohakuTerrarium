@@ -29,6 +29,9 @@ export function fileNoteText(t, note, machine = "") {
     return note.folder ? `${began}\n${t("chat.fileNote.budWorksIn", note)}` : began
   }
   if (note.kind === "cut_off") return t("node.turnCutOff")
+  if (note.kind === "new_conversation" && note.told) {
+    return t(note.cut ? "chat.fileNote.newWithTextCut" : "chat.fileNote.newWithText")
+  }
   if (note.kind === "new_conversation") {
     return t(note.elsewhere ? "chat.fileNote.newElsewhere" : "chat.fileNote.newConversation")
   }

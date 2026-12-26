@@ -33,6 +33,7 @@ from websockets.sync.client import connect
 
 from kohakuterrarium.session.history.inbound import as_shown
 
+from tests.e2e._words import started, telling
 from tests.helpers.network.ports import free_port
 
 pytestmark = pytest.mark.timeout(240)
@@ -107,9 +108,8 @@ class _Server:
             "KT_TEST_LLM_SCRIPT": str(script),
             "KT_AUTO_RESUME": "1" if auto_resume else "0",
         }
-        self.log = open(
-            root / f"server-{self.port}.log", "w", encoding="utf-8"
-        )  # noqa: SIM115
+        log = root / f"server-{self.port}.log"
+        self.log = open(log, "w", encoding="utf-8")  # noqa: SIM115
         self.proc = subprocess.Popen(
             [
                 sys.executable,
@@ -121,10 +121,11 @@ class _Server:
                 "--port",
                 str(self.port),
             ],
-            env=env,
+            env=telling(log, env),
             stdout=self.log,
             stderr=subprocess.STDOUT,
         )
+        started(self.proc, "the server", log)
         self.base = f"http://127.0.0.1:{self.port}"
         self.client = httpx.Client(base_url=self.base, timeout=60)
         deadline = time.monotonic() + 90

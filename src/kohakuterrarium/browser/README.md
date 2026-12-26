@@ -239,7 +239,7 @@ the thread ends: that object belongs to the loop and its child watcher.
 ## The kept browser
 
 `kept/` holds the logins of one account in `<account or config>/browser/kept/<program>`
-and runs at most one browser on them.
+and runs at most one browser on them, and at most one beside it.
 
 - Sessions do not know about it: `KeptDriver.launch` gives a session a `Lease`, which
   has the methods of a browser and shows only the session's own tabs. `Routing`
@@ -259,9 +259,15 @@ and runs at most one browser on them.
   that starts later takes over a window that is still open, and ends a driven browser
   that an ended run left.
 - `open_window` shows a `KeptWindow` on the desktop for the computer tools. The browser
-  runs with windows from then on, so one without them starts again first; the tabs
-  of sessions are minimized windows meanwhile. `fresh` windows get an empty browser of
-  their own. A dialog of a page is drawn and answered there.
+  on the kept logins runs with windows from then on, so one without them ends first.
+  `fresh` windows get an empty browser of their own. A dialog of a page is drawn and
+  answered there.
+- Sessions never have tabs in a browser with windows, as a click brings its tab to the
+  front of the desktop. While one is open they work in one without windows `beside` it,
+  on a profile that is thrown away. `SameLogins` carries each cookie that changes in one
+  over to the other every few seconds, at each new session and at the end of either; what
+  a website keeps elsewhere than in cookies stays where it is. The browser beside ends with
+  its last session, and its logins are in the kept profile by then.
 - A file lock holds the folder. Another KohakuTerrarium that finds it held gives its
   sessions a browser of their own without the logins, and says so in the next result.
 - One browser has one network policy, the default one. Its proxy cannot tell the
@@ -283,7 +289,7 @@ anything for a model:
 | `launch`, `protocol`, `driver` | the launch plan, the driver protocol, its Playwright implementation |
 | `processes` | ending a browser's whole process tree when it no longer answers, and seeing that it ended |
 | `program/` | finding and fetching what a browser needs |
-| `kept/` | the one browser with the logins of an account, shared by its sessions |
+| `kept/` | the browser with the logins of an account, shared by its sessions, and the one beside it while that shows windows |
 | `profiles` | one browser per persistent profile: a launch waits for the last browser on it to be known gone, or refuses |
 | `masked` | which fields of a page show dots: the type `password`, or a text drawn as dots |
 | `settle`, `tabs`, `tasks` | settling after a load or action, the tab registry, background futures |

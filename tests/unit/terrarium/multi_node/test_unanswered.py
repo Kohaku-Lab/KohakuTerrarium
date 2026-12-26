@@ -23,9 +23,10 @@ from kohakuterrarium.machines.answers.terrarium.runtime import (
 )
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.multi_node.routing import resolve_graph_home
+from kohakuterrarium.terrarium.multi_node.soon import list_soon
 
 SILENT = "wörker, 2"
 
@@ -83,6 +84,7 @@ async def test_the_lists_show_the_other_nodes_and_name_the_silent_one(cluster, c
             }
             assert answer.headers["X-KT-Unanswered-Nodes"] == "w%C3%B6rker%2C%202"
         assert [r["status"] for r in rows] == ["online", "online", "unreachable"]
+        assert [r["creatures"] for r in rows] == [0, 1, None]
         assert rows[2]["error"] == (
             f"node {SILENT!r} does not offer 'terrarium.runtime'"
         )
@@ -104,6 +106,23 @@ async def test_the_lists_show_the_other_nodes_and_name_the_silent_one(cluster, c
         rows = (await client.get("/nodes")).json()["nodes"]
         assert [r["status"] for r in rows] == ["online"] * 3
         await late.shutdown()
+
+
+async def test_all_machines_are_asked_at_once(cluster, monkeypatch):
+    service, engine, silent = cluster
+    await engine.add_creature(AgentConfig(name="alice"))
+    late = Terrarium()
+    TerrariumRuntimeAdapter(late, silent)
+    together, listed = asyncio.Barrier(3), LocalTerrariumService.list_creatures
+
+    async def when_all_are_asked(self):
+        await together.wait()
+        return await listed(self)
+
+    monkeypatch.setattr(LocalTerrariumService, "list_creatures", when_all_are_asked)
+    found, late_ones = await list_soon(service)
+    assert ([one.name for one in found], late_ones) == (["alice"], set())
+    await late.shutdown()
 
 
 async def test_a_departed_worker_is_not_named(cluster):

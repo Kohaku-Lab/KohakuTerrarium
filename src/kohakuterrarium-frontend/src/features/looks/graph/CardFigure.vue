@@ -27,8 +27,9 @@ function stand(who, at) {
 
 <script setup>
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch, watchPostEffect } from "vue"
-import { useNode, useVueFlow } from "@vue-flow/core"
+import { useNode } from "@vue-flow/core"
 
+import { useOwnFlow } from "@/design/dom/ownFlow"
 import { shownStatus } from "@/state/sessions/members/creatureStatus"
 import { figureOfGem, gemOfCreature } from "@/state/gems/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
@@ -114,7 +115,7 @@ const figure = ref(null)
 watch(figure, () => (onHer.value = false))
 // So are the words of a port the pointer is on.
 const onPort = ref(false)
-const { getEdges, getNodes, viewport } = useVueFlow()
+const { getEdges, getNodes, viewport } = useOwnFlow()
 const size = computed(() => sizeAt(viewport.value.zoom))
 const animals = computed(() => Math.round(end.value.size * 0.36))
 // What she may need, the most first: with her helpers, without them, without her strong loop, only her still picture.

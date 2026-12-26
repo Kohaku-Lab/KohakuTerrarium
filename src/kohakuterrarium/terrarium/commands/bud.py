@@ -7,6 +7,7 @@ from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.builtins.user_commands.stop import _resolve_target
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.profiles.access import supports_becoming_two
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -52,6 +53,9 @@ class BudCommand(BaseUserCommand):
     description = "Let this creature become two: the second goes on with the same past"
     layer = CommandLayer.AGENT
     needs_engine = True
+
+    def is_offered(self, agent: Any) -> bool:
+        return supports_becoming_two(agent)
 
     async def _execute(
         self, args: str, context: UserCommandContext

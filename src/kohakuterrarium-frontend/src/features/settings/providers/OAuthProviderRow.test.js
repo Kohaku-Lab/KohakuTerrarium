@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import ElementPlus from "element-plus"
 vi.mock("@/platform/api/api", () => ({
@@ -16,6 +17,7 @@ function row(type, props = {}) {
 }
 describe("OAuth provider actions and status", () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     settingsAPI.getGrokStatus.mockResolvedValue({
       authenticated: true,

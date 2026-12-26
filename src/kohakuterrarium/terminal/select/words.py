@@ -11,7 +11,7 @@ WORDS: Table = {
         "Hier gibt es noch keine Kreatur.",
     ),
     "Get some: {command}": (
-        "取得一些：{command}",
+        "裝幾隻現成的：{command}",
         "获取一些：{command}",
         "入手するには：{command}",
         "가져오기: {command}",

@@ -108,7 +108,7 @@ function openViewer(picture, { ownSize, onSave, large = false, hasPoints = true 
   overlay.style.cssText =
     "position:fixed;inset:0;z-index:10000;outline:none;display:flex;flex-direction:column;" +
     "align-items:center;gap:12px;box-sizing:border-box;background:rgba(0,0,0,.82);" +
-    "padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));"
+    "padding:max(16px,env(safe-area-inset-top) / var(--kt-zoom,1)) 16px max(16px,env(safe-area-inset-bottom) / var(--kt-zoom,1));"
 
   const stage = document.createElement("div")
   stage.style.cssText =

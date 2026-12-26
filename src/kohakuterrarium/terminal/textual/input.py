@@ -11,6 +11,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
+from kohakuterrarium.modules.user_command.offered import offered_to
 from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.textual.session import TUISession
 from kohakuterrarium.terminal.textual.widgets import ChatInput
@@ -44,8 +45,9 @@ class TUIInput(BaseInputModule):
     def set_user_commands(self, commands: dict, context: Any) -> None:
         """Register commands and refresh live completion hints."""
         super().set_user_commands(commands, context)
-        all_names: list[str] = list(commands.keys())
-        for cmd in commands.values():
+        offered = offered_to(getattr(context, "agent", None), commands)
+        all_names: list[str] = list(offered)
+        for cmd in offered.values():
             all_names.extend(getattr(cmd, "aliases", []))
         self._command_hint_names = sorted(set(all_names))
         # Native modal screens require direct access to the live agent.

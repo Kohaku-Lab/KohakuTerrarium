@@ -9,7 +9,7 @@ import threading
 from collections.abc import Iterable
 from pathlib import Path
 
-from kohakuterrarium.utils.file.atomic import open_to_read
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -56,8 +56,7 @@ def deleted_among(session_dir: Path, session_ids: Iterable[str]) -> set[str]:
 
 def _noted(path: Path) -> set[str]:
     try:
-        with open_to_read(path, encoding="ascii") as file:
-            return set(file.read().split())
+        return set(read_all(path, encoding="ascii").split())
     except FileNotFoundError:
         return set()
 

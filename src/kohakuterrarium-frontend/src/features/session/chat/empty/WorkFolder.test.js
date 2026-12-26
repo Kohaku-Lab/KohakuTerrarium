@@ -5,7 +5,10 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
-const api = vi.hoisted(() => ({ setWorkingDir: vi.fn() }))
+const api = vi.hoisted(() => ({
+  setWorkingDir: vi.fn(),
+  listTriggers: async () => [],
+}))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   terrariumAPI: api,

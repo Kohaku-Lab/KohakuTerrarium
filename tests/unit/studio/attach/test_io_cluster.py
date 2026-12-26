@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.studio.attach.io_cluster`."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -83,6 +84,9 @@ class _Socket:
         self._frames = list(frames)
         self.sent = []
         self.closed = None
+
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
 
     async def send_json(self, frame):
         self.sent.append(frame)

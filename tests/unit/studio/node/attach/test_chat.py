@@ -33,6 +33,9 @@ class _FakeWebSocket:
             raise RuntimeError("disconnect")
         return self._frames.pop(0)
 
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
+
     async def send_json(self, data):
         self.sent.append(data)
 
@@ -259,6 +262,9 @@ class _JsonStrictWebSocket:
     def __init__(self, *, fail_on_type=None):
         self.fail_on_type = fail_on_type
         self.sent = []
+
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
 
     async def send_json(self, data):
         if data.get("type") == self.fail_on_type:

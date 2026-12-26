@@ -125,8 +125,9 @@ class TestWriteGrants:
         grants = landlock.write_grants(profile, workspace, write_allow=[str(home)])
         assert grants == ["/dev"]
 
-    def test_a_workspace_inside_the_deny_list_gets_nothing(self, tree):
+    def test_a_workspace_inside_the_deny_list_gets_nothing(self, tree, monkeypatch):
         _, home = tree
+        monkeypatch.setattr(roots, "RUNNER_CACHES", {})
         profile = _profile(fs_deny=(str(home),))
         grants = landlock.write_grants(profile, home / "config")
         assert grants == ["/dev"]

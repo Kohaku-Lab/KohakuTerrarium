@@ -168,9 +168,9 @@ def leave_to_user(store: Any, agent: str, cut_by: dict[str, Any] | None = None) 
     ``crashed`` when only the process of the creatures ended.
     The next turn starts a new record without the note.
     """
-    record = read_run(store, agent)
-    if record is None or is_frozen(store):
+    if is_frozen(store):
         return
+    record = read_run(store, agent) or {"state": IDLE}
     record.pop("cut_by", None)
     known = {"cut_by": cut_by} if cut_by else {}
     store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True, **known}

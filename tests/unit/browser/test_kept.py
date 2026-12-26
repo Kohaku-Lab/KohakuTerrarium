@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.browser.driver.launch import LaunchPlan
+from kohakuterrarium.browser.kept import window as window_module
 from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import is_open
 from kohakuterrarium.browser.kept.window import Window
@@ -116,6 +117,49 @@ async def test_a_lock_of_another_time_names_a_process_that_is_another_one(tmp_pa
     assert await start(kept) == ("chrome", "")
     # with it there, Chromium takes the profile for one that is open elsewhere
     assert not lock.is_symlink()
+
+
+@pytest.mark.parametrize(
+    ("pages", "ends"),
+    [
+        pytest.param([0, 4, 1, 1, 1], True, id="closed"),
+        pytest.param([0, 0, 1, 1, 1, 1, 1], False, id="still-starting"),
+        pytest.param([3, 1, 1, 3, 1, 1, 3], False, id="between-two-pages"),
+    ],
+)
+async def test_the_closed_window_of_a_browser_that_runs_on_ends_it(
+    monkeypatch, pages, ends
+):
+    """On a Mac the red button closes the window and not the browser."""
+    program = await asyncio.to_thread(
+        subprocess.Popen,
+        [sys.executable, "-c", "import sys; sys.stdin.read()"],
+        stdin=subprocess.PIPE,
+    )
+    looks, seen = iter(pages), asyncio.Event()
+
+    def counted(_browser: int) -> int:
+        if (found := next(looks, None)) is None:
+            loop.call_soon_threadsafe(seen.set)
+            return pages[-1] if ends else 3
+        return found
+
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(window_module, "OUTLIVES_WINDOWS", True)
+    monkeypatch.setattr(window_module, "LOOK_S", 0.01)
+    monkeypatch.setattr(window_module, "_page_processes", counted)
+    window = Window(program)
+    waiting = asyncio.create_task(window.closed())
+    try:
+        if ends:
+            await asyncio.wait_for(waiting, 30)
+        else:
+            await asyncio.wait_for(seen.wait(), 30)
+        assert window.open() is not ends
+    finally:
+        waiting.cancel()
+        program.kill()
+        await asyncio.to_thread(program.wait)
 
 
 async def test_a_browser_that_follows_the_window_at_once_keeps_the_logins(

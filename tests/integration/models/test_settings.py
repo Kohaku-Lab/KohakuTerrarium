@@ -98,8 +98,8 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
     wrong = client.put(summary, json={"every_n_turns": 0})
     assert wrong.status_code == 400
     assert _done(client.get(summary))["every_n_turns"] == 3
-    default = f"{SETTINGS}/module-defaults/tool/image_gen"
-    _done(client.put(default, json={"values": {"model": "acme/large"}}))
+    pictures = f"{SETTINGS}/pictures"
+    _done(client.put(pictures, json={"model": "acme/painter"}))
     (tmp_path / "jewel").mkdir()
     (tmp_path / "jewel" / "config.yaml").write_text(CREATURE, encoding="utf-8")
     gem = {"name": "Ruby", "creature": str(tmp_path / "jewel"), "model": "acme/small"}
@@ -110,7 +110,7 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
         ("default", "", "acme/large"),
         ("compact", "", "acme/small"),
         ("summary", "", "acme/small"),
-        ("tool", "image_gen", "acme/large"),
+        ("pictures", "", "acme/painter"),
         ("gem", "Ruby", "acme/small"),
     }
     told = _done(client.delete(f"{SETTINGS}/backends/acme"))
@@ -134,8 +134,10 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
     _done(client.post(f"{SETTINGS}/keys", json={"provider": "acme", "key": "k-1234"}))
 
     # Deleted with them, in the terminal: what is kept elsewhere is told too.
+    assert _done(client.get(pictures))["model"] == ""
+    _done(client.put(pictures, json={"model": "acme/painter"}))
     said = kt("config", "provider", "delete", "acme", "--presets")
-    for name in ("acme/large", "acme/small", "image_gen", "summaries"):
+    for name in ("acme/large", "acme/small", "acme/painter", "summaries"):
         assert name in said
     assert presets() == {"openai/mine"}
     assert _done(client.get(f"{SETTINGS}/compact-model"))["compact_model"] == ""
@@ -304,6 +306,25 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
     assert "150000" in kt("config", "compaction", "show")
     kt("config", "compaction", "set", "when_idle", "off")
     assert _done(client.get(idle))["tokens"] == 0
+    # The model that draws, chosen in the terminal as on the page.
+    drawing = f"{SETTINGS}/pictures"
+    _provider(client)
+    kt("config", "pictures", "add", "acme", "painter-x", "--format", "gemini")
+    assert "acme/painter-x" in kt("config", "pictures", "list")
+    kt("config", "pictures", "set", "model", "acme/painter-x")
+    kt("config", "pictures", "set", "last_pictures", "3")
+    now = _done(client.get(drawing))
+    assert (now["model"], now["last_pictures"]) == ("acme/painter-x", 3)
+    [own] = [one for one in now["models"] if one["own"]]
+    assert own["format"] == "gemini"
+    for field, wrong in (("model", "no/such"), ("last_pictures", "17")):
+        kt("config", "pictures", "set", field, wrong, ends=1)
+    assert "acme/painter-x" in kt("config", "pictures")
+    kt("config", "pictures", "delete", "acme", "painter-x")
+    kt("config", "pictures", "delete", "acme", "painter-x", ends=1)
+    kt("config", "pictures", "set", "last_pictures", "default")
+    now = _done(client.get(drawing))
+    assert (now["model"], now["last_pictures"]) == ("", -1)
     # A file that somebody broke by hand is said, and is not written over.
     broken = home / "drive-settings.yaml"
     broken.write_text("runtime: [", encoding="utf-8")

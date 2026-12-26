@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.hosting.records import write_json
-from kohakuterrarium.utils.file.atomic import open_to_read
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 _LOCK_SECONDS = 5
@@ -26,7 +26,7 @@ class SharedFile:
         """The content if it is new, empty without a file; None when it is the same.
 
         Raises ``ValueError`` once for a file that makes no sense, and ``OSError``
-        as long as it cannot be opened.
+        as long as it cannot be read.
         """
         try:
             stat = self._path.stat()
@@ -38,8 +38,7 @@ class SharedFile:
             return None
         text = None
         if stamp is not None:
-            with open_to_read(self._path, encoding="utf-8") as file:
-                text = file.read()
+            text = read_all(self._path, encoding="utf-8")
         self._was_read, self._stamp = True, stamp
         if text is None:
             return {}

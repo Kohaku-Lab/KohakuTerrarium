@@ -477,7 +477,7 @@ answer nothing is said, and nothing is installed by itself. A package that is be
 
 - The first page: one line with the names of all of them and **Update all**. **Not now** puts it away until
   something else is newer. ktui, `kt run` and `kt resume` name them once a day; `kt update --all` updates them.
-- **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
+- **Library** → **Installed**: "0.4.8 is available" in its row, with **Update** beside it.
 - The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
   package. When it cannot show the provider's own list of models yet, the line says that a
   newer version may bring it.

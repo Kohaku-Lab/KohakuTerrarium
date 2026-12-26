@@ -32,7 +32,7 @@ WORDS = {
         "+ ein anderer Server",
     ),
     "a base URL of your own": (
-        "你自己的基底 URL",
+        "自訂的 base URL",
         "你自己的基础 URL",
         "自分のベース URL",
         "직접 쓰는 기본 URL",
@@ -77,7 +77,7 @@ WORDS = {
     ),
     "Price": ("價格", "价格", "価格", "가격", "Preis"),
     "input / output / cached input / writing to the cache, dollars per million": (
-        "輸入 / 輸出 / 快取的輸入 / 寫入快取，每百萬 Token 的美元",
+        "每百萬 token 的美元：輸入 / 輸出 / 快取讀取 / 快取寫入",
         "输入 / 输出 / 缓存的输入 / 写入缓存，每百万 Token 的美元",
         "入力 / 出力 / キャッシュ済みの入力 / キャッシュへの書き込み、100 万トークンあたりのドル",
         "입력 / 출력 / 캐시된 입력 / 캐시에 쓰기, 토큰 백만 개당 달러",
@@ -149,7 +149,7 @@ WORDS = {
     ),
     "Name": ("名稱", "名称", "名前", "이름", "Name"),
     "unique id, no spaces": (
-        "唯一的識別名稱，不含空格",
+        "唯一的 ID，不能有空格",
         "唯一的标识，不含空格",
         "重複しない識別名、空白なし",
         "고유한 식별 이름, 공백 없이",
@@ -162,7 +162,7 @@ WORDS = {
         "백엔드 종류",
         "Backend-Typ",
     ),
-    "Base URL": ("基底 URL", "基础 URL", "ベース URL", "기본 URL", "Basis-URL"),
+    "Base URL": ("Base URL", "基础 URL", "ベース URL", "기본 URL", "Basis-URL"),
     "API key variable": (
         "API 金鑰變數",
         "API 密钥变量",
@@ -214,7 +214,7 @@ WORDS = {
     ),
     "delete the provider and its {n} models too": (
         "供應商和它的 {n} 個模型一併刪除",
-        "供应商和它的 {n} 个模型一并删除",
+        "删除供应商和它的 {n} 个模型",
         "プロバイダーとモデル {n} 件を削除",
         "제공자와 모델 {n}개 모두 삭제",
         "Anbieter und seine {n} Modelle löschen",
@@ -241,7 +241,7 @@ WORDS = {
         "Gelöschte Modelle: {names}",
     ),
     "Models without a provider now: {names}. They work again when a provider named {provider} is added.": (
-        "現在沒有供應商的模型：{names}。加入名為 {provider} 的供應商後就能繼續使用。",
+        "現在沒有供應商的模型：{names}。加一個叫 {provider} 的供應商就能繼續用。",
         "现在没有供应商的模型：{names}。添加名为 {provider} 的供应商后就能继续使用。",
         "プロバイダーがなくなったモデル：{names}。{provider} という名前のプロバイダーを追加するとまた使えます。",
         "이제 제공자가 없는 모델: {names}. {provider}(이)라는 제공자를 추가하면 다시 쓸 수 있습니다.",
@@ -255,19 +255,27 @@ WORDS = {
         "Das Standardmodell",
     ),
     "The model of the sub-agent {name}": (
-        "子代理 {name} 的模型",
+        "sub-agent {name} 的模型",
         "子代理 {name} 的模型",
         "サブエージェント {name} のモデル",
         "하위 에이전트 {name}의 모델",
         "Das Modell des Sub-Agenten {name}",
     ),
     "The model of child creatures ({name})": (
-        "子生物的模型（{name}）",
-        "子生物的模型（{name}）",
+        "幫手的模型（{name}）",
+        "帮手生物的模型（{name}）",
         "子クリーチャーのモデル（{name}）",
         "자식 크리처의 모델({name})",
         "Das Modell der Kind-Kreaturen ({name})",
     ),
+    # the options of a model
+    "Reasoning": ("推理", "推理", "推論", "추론", "Denkaufwand"),
+    "Effort": ("強度", "强度", "強さ", "강도", "Aufwand"),
+    "Speed": ("速度", "速度", "速度", "속도", "Tempo"),
+    "Mode": ("模式", "模式", "モード", "모드", "Modus"),
+    "Thinking": ("思考", "思考", "思考", "사고", "Denken"),
+    "Cache": ("快取", "缓存", "キャッシュ", "캐시", "Cache"),
+    "Context": ("context", "上下文", "コンテキスト", "컨텍스트", "Kontext"),
     "The model for compactions": (
         "壓縮用的模型",
         "压缩用的模型",
@@ -275,9 +283,16 @@ WORDS = {
         "압축에 쓰는 모델",
         "Das Modell für die Verdichtung",
     ),
+    "The model for pictures": (
+        "畫圖用的模型",
+        "画图用的模型",
+        "画像に使うモデル",
+        "이미지에 쓰는 모델",
+        "Das Modell für Bilder",
+    ),
     "The model of the session summaries": (
-        "工作階段摘要的模型",
-        "会话摘要的模型",
+        "對話摘要的模型",
+        "对话摘要的模型",
         "セッションの要約のモデル",
         "세션 요약의 모델",
         "Das Modell der Sitzungszusammenfassungen",
@@ -304,7 +319,7 @@ WORDS = {
         "Ein Modell des Werkzeugs {name}",
     ),
     "{what} is {model}, which does not work now: choose another one.": (
-        "{what}是 {model}，現在不能用：請另選一個。",
+        "{what}是 {model}，現在不能用：請換一個。",
         "{what}是 {model}，现在不能用：请另选一个。",
         "{what}は {model} ですが、今は使えません。別のものを選んでください。",
         "{what}은(는) {model}인데 지금은 쓸 수 없습니다. 다른 모델을 고르세요.",
@@ -318,7 +333,7 @@ WORDS = {
         "{what} war {model}: Wähle ein anderes.",
     ),
     "{what} was {model}: it follows the creature's again.": (
-        "{what}原本是 {model}：改回使用生物自己的模型。",
+        "{what}原本是 {model}：改回跟生物用同一個。",
         "{what}原来是 {model}：改回使用生物自己的模型。",
         "{what}は {model} でした。クリーチャー自身のモデルに戻ります。",
         "{what}은(는) {model}이었습니다. 다시 크리처의 모델을 씁니다.",
@@ -326,7 +341,7 @@ WORDS = {
     ),
     # models
     "{provider} returned no models": (
-        "{provider} 沒有傳回模型",
+        "{provider} 沒有回傳任何模型",
         "{provider} 未返回模型",
         "{provider} はモデルを返しませんでした",
         "{provider}이(가) 모델을 반환하지 않았습니다",
@@ -426,7 +441,7 @@ WORDS = {
         "wie der Anbieter es nennt",
     ),
     "Context window": (
-        "上下文大小",
+        "context 大小",
         "上下文大小",
         "コンテキストの大きさ",
         "컨텍스트 크기",
@@ -512,14 +527,14 @@ WORDS = {
         "{provider} · alle",
     ),
     "{size} context": (
-        "上下文 {size}",
+        "context {size}",
         "上下文 {size}",
         "コンテキスト {size}",
         "컨텍스트 {size}",
         "Kontext {size}",
     ),
     "{size} of {window} context": (
-        "{size} / {window} 上下文",
+        "context {size} / {window}",
         "{size} / {window} 上下文",
         "コンテキスト {size} / {window}",
         "컨텍스트 {size} / {window}",
@@ -576,7 +591,7 @@ WORDS = {
         "keine Modelle eingerichtet",
     ),
     "the saved models changed meanwhile: choose again": (
-        "儲存的模型剛剛有變動：請重新選擇",
+        "儲存的模型剛剛變了：請重新選",
         "保存的模型刚刚有变动：请重新选择",
         "保存済みのモデルが変わりました。選び直してください",
         "저장된 모델이 그사이 바뀌었습니다. 다시 고르세요",
@@ -625,7 +640,7 @@ WORDS = {
     "Headers": ("標頭", "标头", "ヘッダー", "헤더", "Header"),
     "the working folder if empty": (
         "留空就用工作資料夾",
-        "留空就用工作文件夹",
+        "留空就用工作目录",
         "空なら作業フォルダー",
         "비우면 작업 폴더",
         "leer: der Arbeitsordner",
@@ -638,7 +653,7 @@ WORDS = {
         "braucht die Form {example}",
     ),
     "paste what its README gives": (
-        "貼上它的 README 給的內容",
+        "貼上 README 裡給的內容",
         "粘贴它的 README 给的内容",
         "README にある内容を貼り付ける",
         "README에 있는 내용 붙여 넣기",
@@ -823,14 +838,14 @@ WORDS = {
         "Adresse kopieren",
     ),
     "Use a code": (
-        "使用代碼",
-        "使用代码",
+        "改用代碼",
+        "使用验证码",
         "コードを使う",
         "코드 사용",
         "Einen Code benutzen",
     ),
     "On any device: open {url} and enter **{code}**.": (
-        "在任何裝置上：開啟 {url} 並輸入 **{code}**。",
+        "在任何裝置上打開 {url}，輸入 **{code}**。",
         "在任何设备上：打开 {url} 并输入 **{code}**。",
         "どのデバイスでも：{url} を開いて **{code}** を入力してください。",
         "아무 기기에서나 {url}을 열고 **{code}**를 입력하세요.",
@@ -858,8 +873,8 @@ WORDS = {
         "Wartet, bis du dort fertig bist · esc bricht ab",
     ),
     "Continue only if you started this sign-in in KohakuTerrarium. If a website or another person gave you this code, cancel.": (
-        "只有在你自己從 KohakuTerrarium 開始這次登入時才繼續。如果這個代碼是某個網站或別人給你的，請取消。",
-        "只有在你自己从 KohakuTerrarium 开始这次登录时才继续。如果这个代码是某个网站或别人给你的，请取消。",
+        "這次登入是你自己在 KohakuTerrarium 開始的，才繼續。如果代碼是別人或某個網站給你的，請取消。",
+        "只有在这次登录是你自己从 KohakuTerrarium 发起时才继续。如果这个验证码是某个网站或别人给你的，请取消。",
         "KohakuTerrarium で自分が始めたログインの場合だけ続けてください。このコードをウェブサイトや他の人から渡された場合は、キャンセルしてください。",
         "KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
         "Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",

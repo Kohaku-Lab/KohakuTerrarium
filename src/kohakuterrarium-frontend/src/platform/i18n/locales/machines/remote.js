@@ -15,20 +15,20 @@ export default {
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「手機與遠端」；如果網址變了，請掃描新的 QR code。",
     "remote.refused.unknownPage":
-      "這個 KT 不認得網站 {page}。如果是你自己的代理通到這裡，請在那台電腦的「設定 > 手機與遠端」按「我已自行保護」，或設定登入。",
+      "這個 KT 不認得網站 {page}。如果是你自己的 proxy 通到這裡，請在那台電腦的「設定 > 手機與遠端」按「我已自行保護」，或要求登入。",
     "remote.refused.foreignPage": "這個請求來自其他網頁，已被拒絕。",
     "remote.refused.loginNeeded": "登入後才能看到這裡。",
-    "remote.refused.adminNeeded": "這需要管理員權杖。",
+    "remote.refused.adminNeeded": "這需要管理員 token。",
   },
   "zh-CN": {
-    "remote.silent": "KT 没有回应，这一页会再试。",
+    "remote.silent": "KT 没有响应，这一页会自动重试。",
     "remote.addressClosed":
       "这个网址已关闭。要继续使用，请在电脑上重新打开“手机与远程”；如果网址变了，请扫描新的二维码。",
     "remote.refused.unknownPage":
-      "这个 KT 不认识网站 {page}。如果是你自己的代理通到这里，请在那台电脑的“设置 > 手机与远程”按“我已自行保护”，或设置登录。",
+      "这个 KT 不认识网站 {page}。如果是你自己的反向代理通到这里，请在那台电脑的“设置 > 手机与远程”按“我已自行保护”，或设置登录。",
     "remote.refused.foreignPage": "这个请求来自其他网页，已被拒绝。",
     "remote.refused.loginNeeded": "登录后才能看到这里。",
-    "remote.refused.adminNeeded": "这需要管理员令牌。",
+    "remote.refused.adminNeeded": "需要管理员 Token。",
   },
   ja: {
     "remote.silent": "KT が応答しません。このページが自動で接続し直します。",

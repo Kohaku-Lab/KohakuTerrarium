@@ -324,7 +324,7 @@ frontend's connection state machine discovers what's enabled.
 
 - **A worker is missing** from `/api/nodes` → check the worker
   container logs for `This worker lacks:`
-  (no token) or `connection refused` (wrong `KT_HOST_URL`).
+  (the host address, the token or the name) or `connection refused` (wrong `KT_HOST_URL`).
 - **Host logs show repeated `rejecting client: auth failed`** → worker tokens diverge
   from the host's. Re-generate, re-distribute the file secret.
 - **`/healthz` returns 200 but `/readyz` returns 503** → host is

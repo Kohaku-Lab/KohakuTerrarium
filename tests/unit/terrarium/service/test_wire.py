@@ -97,7 +97,7 @@ class TestCreatureInfoRoundTrip:
                 "is_privileged": False,
             }
         )
-        assert out.capabilities == {"history_edit": True}
+        assert out.capabilities == {"history_edit": True, "become_two": True}
 
 
 # ── GraphTopology round-trip ────────────────────────────────────

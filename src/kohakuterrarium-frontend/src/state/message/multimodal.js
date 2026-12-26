@@ -16,6 +16,8 @@
  * sidebar / dashboard / search hits.
  */
 
+import { answeredIn } from "@/state/message/answered"
+
 const DEFAULT_LIMIT = 200
 
 /** Best-effort flat preview of an event's ``content`` field. */
@@ -64,6 +66,7 @@ function _renderPart(part) {
   const kind = part.type || ""
   if (kind === "text") return String(part.text ?? "")
   if (kind === "image_url" || kind === "image") return "[image]"
+  if (answeredIn(part)) return ""
   if (kind === "file") return `[file${part.name ? ":" + part.name : ""}]`
   return `[${kind || "attachment"}]`
 }

@@ -63,7 +63,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { TIMELINE_LANES, TIMELINE_MODES, formatTimelineDuration, rasterizeTimelineGeometry, rasterizeTurnBoundaries, summarizeTimelineColumn } from "@/features/history/viewer/trace/traceTimeline"
+import { ownPx } from "@/platform/device/pageZoom"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
@@ -105,7 +107,7 @@ onMounted(() => {
     trackWidth.value = entries[0]?.contentRect?.width || 0
   })
   resizeObserver.observe(trackEl.value)
-  trackWidth.value = trackEl.value.getBoundingClientRect().width
+  trackWidth.value = trackEl.value.clientWidth
   trackEl.value.addEventListener("wheel", onWheel, { passive: false })
   updateSelectionPreview(props.range)
 })
@@ -248,7 +250,7 @@ function minimapRecenter(event) {
 function onMinimapPointerDown(event) {
   if (!viewport.value) return
   minimapDragging.value = true
-  minimapEl.value?.setPointerCapture?.(event.pointerId)
+  holdPointer(event)
   minimapRecenter(event)
 }
 
@@ -369,7 +371,7 @@ function timeAt(fraction) {
 
 function laneAt(event, rect = trackEl.value?.getBoundingClientRect()) {
   if (!rect || rect.height <= 0) return null
-  return Math.max(0, Math.min(TIMELINE_LANES.length - 1, Math.floor((event.clientY - rect.top) / LANE_HEIGHT_PX)))
+  return Math.max(0, Math.min(TIMELINE_LANES.length - 1, Math.floor(ownPx(event.clientY - rect.top) / LANE_HEIGHT_PX)))
 }
 
 function spanAtPoint(event) {
@@ -392,7 +394,7 @@ function onPointerDown(event) {
   if (event.button === 2) {
     panState = { anchorClientX: event.clientX, anchorStart: domain.value.start, moved: false }
     panning.value = true
-    trackEl.value?.setPointerCapture?.(event.pointerId)
+    holdPointer(event)
     return
   }
   if (event.button !== 0) return
@@ -400,7 +402,7 @@ function onPointerDown(event) {
   dragState = { anchorTime: t2, anchorClientX: event.clientX }
   dragStateActive.value = true
   updateSelectionPreview({ start: t2, end: t2 })
-  trackEl.value?.setPointerCapture?.(event.pointerId)
+  holdPointer(event)
 }
 
 function onPointerMove(event) {
@@ -417,7 +419,7 @@ function flushPointerMove() {
   const rect = trackEl.value?.getBoundingClientRect()
   if (rect && rect.width > 0 && hoverLineEl.value) {
     const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width)
-    hoverLineEl.value.style.transform = `translate3d(${x}px, 0, 0)`
+    hoverLineEl.value.style.transform = `translate3d(${ownPx(x)}px, 0, 0)`
     if (!hovering.value) hovering.value = true
   }
   updateBucketTooltip(event, rect)

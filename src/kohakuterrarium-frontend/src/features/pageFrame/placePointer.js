@@ -7,11 +7,12 @@
  * `onPlace` gets `{element, text, label, box, of}`: where the element stands
  * in the page, its text, a short name, and for an area (or a point on a
  * picture) its box as shares of the width and height of what `of` names.
- * With `blocks`, a selector, only elements that match it are taken.
+ * With `blocks`, a selector, only elements that match it are taken. `own` turns pixels of the
+ * screen into those of the page.
  *
  * The app frame gets this function as text, so it uses nothing outside itself.
  */
-export function placePointer(root, { onPlace, onCancel, blocks = "" }) {
+export function placePointer(root, { onPlace, onCancel, blocks = "", own = (px) => px }) {
   const DRAG_PX = 6
   const QUIET_MS = 400
   const doc = root.ownerDocument
@@ -126,10 +127,10 @@ export function placePointer(root, { onPlace, onCancel, blocks = "" }) {
       doc.body.appendChild(mark)
     }
     Object.assign(mark.style, {
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${width}px`,
-      height: `${height}px`,
+      left: `${own(left)}px`,
+      top: `${own(top)}px`,
+      width: `${own(width)}px`,
+      height: `${own(height)}px`,
     })
   }
 

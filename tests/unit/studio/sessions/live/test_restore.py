@@ -156,10 +156,14 @@ async def test_restore_row_resolves_its_own_target(tmp_path):
     registry = live_sessions()
     missing = tmp_path / "missing.kohakutr"
     row = registry.add(missing, session_id="m", session_dir="", boot_id="earlier")
-    assert (await restore_row(object(), row))["status"] == "missing"
-    assert registry.get(missing) is None
+    # An empty folder is one with nothing mounted: its drive may come back.
+    outcome = await restore_row(object(), row)
+    assert (outcome["status"], outcome["away"]) == ("failed", True)
+    assert registry.get(missing) is not None
     broken = tmp_path / "broken.kohakutr"
     broken.write_bytes(b"junk")
+    assert (await restore_row(object(), row))["status"] == "missing"
+    assert registry.get(missing) is None
     row = registry.add(broken, session_id="b", session_dir="", boot_id="earlier")
     outcome = await restore_row(object(), row)
     assert outcome["status"] == "failed"

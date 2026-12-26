@@ -1,7 +1,8 @@
 /**
  * How far an element reaches up from the bottom edge of its host, as a
  * CSS custom property: `{ [name]: "<px>px" }`, or null while either element
- * is absent or the element does not reach above the host's bottom. Re-measured
+ * is absent or the element does not reach above the host's bottom. A host that is
+ * kept out of sight keeps it. Re-measured
  * when the host or the element resizes, or when `moved`, a ref, changes. With
  * `beside`, an element ref, it
  * counts only while the element spans part of that element's width: the chat
@@ -18,6 +19,7 @@ export function useBottomFootprint(hostEl, el, name, { beside = null, moved = nu
   function measure() {
     const host = hostEl.value
     const target = el.value
+    if (host?.isConnected === false) return
     if (!host || !target || (beside && !overlapsHorizontally(target, beside.value))) {
       footprint.value = 0
       return

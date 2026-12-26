@@ -1,6 +1,6 @@
 ---
 title: 有期限的關閉
-summary: Agent.stop 如何用一個共用期限限制呼叫方的等待、讓一般取消保持冪等，並如實回報被強制或被放棄的工作。
+summary: agent.stop 如何用一個共用期限限制呼叫方的等待、讓一般取消保持冪等，並如實回報被強制或被放棄的工作。
 tags:
   - concepts
   - impl-notes
@@ -24,7 +24,7 @@ tags:
 `await agent.stop(grace=None, force=False)` 回傳一份 `ShutdownReport`。
 
 - **沒有 `grace`：** 無限期等待合作式的結清。這是預設。清理階段直接在原處等待，所以進行中的輪次在被取消之前不會再往前走。
-- **`grace=<秒數>`：** 設定一個單調時鐘的期限，由所有階段共用（外掛、處理中的 task、輪次鎖、消費者、MCP、工具 job、子代理、中斷的收尾函式、觸發器、輸入、壓縮、輸出、供應商）。後來的請求可以把它提前，但不會重設或延後。等待使用 `asyncio.wait(timeout=...)`，到期就返回，不取消任何東西。
+- **`grace=<秒數>`：** 設定一個單調時鐘的期限，由所有階段共用（外掛、處理中的 task、輪次鎖、消費者、MCP、工具 job、sub-agent、中斷的收尾函式、觸發器、輸入、壓縮、輸出、供應商）。後來的請求可以把它提前，但不會重設或延後。等待使用 `asyncio.wait(timeout=...)`，到期就返回，不取消任何東西。
 - **期限到了：** 未結清的工作是被*放棄*，而不是再取消一次。後面的每個清理階段仍會開始，讓資源可以釋放，但不等待它們。呼叫會拋出帶著報告的 `ShutdownIncompleteError`（一種 `TimeoutError`）。
 - **`force=True`：** 明確、具破壞性的升級。期限到時仍在執行的工作（不含清理階段）會再收到一次 `cancel()`，並多得一段時間（`FORCE_SETTLE_SECONDS`，1 秒）。`force` 需要有期限。強制關閉永遠不會回報為已結清，即使每個 task 都已結束。
 - **重複或同時的呼叫**會併入進行中的關閉。一般的重複呼叫不會升級。第二個呼叫方的 `stop(grace=g)` 會為沒有期限的進行中關閉加上期限。關閉不完整之後的 `stop(force=True)` 會對被放棄的工作升級。
@@ -38,13 +38,13 @@ tags:
 | `timed_out` / `expired_stage` | 期限已過，以及在哪個階段。 |
 | `forced` | 使用了升級的取消。 |
 | `abandoned` | 關閉不再等待的項目標籤（`processing`、`job:<id>`、`subagent:<id>`、`finalizer:<name>`、`stage:<name>`）。 |
-| `errors` | 關閉供應商時的失敗。結清被停止的 job 時的失敗會寫入日誌。 |
+| `errors` | 關閉供應商時的失敗。結清被停止的 job 時的失敗會寫入 log。 |
 
 `settled=False, terminated=True` 表示強制關閉已完成。`terminated=False` 表示呼叫已返回，但工作可能還在執行。在期限內返回不代表工作已經結束。
 
 ### 遲來的寫入
 
-期限第一次到期時，agent 在返回之前撤銷它的出口：`OutputRouter.revoke()` 丟棄之後的事件（也涵蓋作為路由器次要輸出的工作階段輸出），`Conversation.seal()` 讓每次改動都拋出 `ConversationSealedError`。被放棄的工作之後才完成時，不能改變歷史或輸出。它的失敗會寫入日誌。
+期限第一次到期時，agent 在返回之前撤銷它的出口：`OutputRouter.revoke()` 丟棄之後的事件（也涵蓋作為 router 次要輸出的對話輸出），`Conversation.seal()` 讓每次改動都拋出 `ConversationSealedError`。被放棄的工作之後才完成時，不能改變歷史或輸出。它的失敗會寫入 log。
 
 被放棄的工作還活著時，`start()` 拒絕重新啟動（`ConflictError`）。全部結束之後，`start()` 會重新打開這些出口。
 
@@ -65,8 +65,7 @@ tags:
 
 ## 程式碼中的位置
 
-- `src/kohakuterrarium/core/agent/shutdown.py`: `ShutdownDeadline`,
-  `ShutdownState`, `ShutdownReport`.
+- `src/kohakuterrarium/core/agent/shutdown.py`: `ShutdownDeadline`, `ShutdownState`, `ShutdownReport`.
 - `src/kohakuterrarium/core/agent/lifecycle.py`: `stop()`與它的各個階段.
 - `src/kohakuterrarium/modules/output/router/router.py`: `revoke` / `restore`.
 - `src/kohakuterrarium/core/conversation/conversation.py`: `seal` / `unseal`.

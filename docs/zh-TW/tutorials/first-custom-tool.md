@@ -99,7 +99,7 @@ class WordCountTool(BaseTool):
 - `parameters` 是符合 JSON Schema 的 dict，模型靠它知道要填哪些參數。
 - `_execute` 是 async，回傳 `ToolResult`。`output` 是一段文字；要帶圖片之類的內容時，給一串 `ContentPart`。
 - `changes_nothing = True` 表示工具只讀取或計算。沒寫的話，KT 每次執行前都會[先問你](../guides/asking-before-changes.md)。
-- 工具要用到工作資料夾、工作階段或記憶時，在類別上寫 `needs_context = True`，`_execute` 就會收到 `context`。它有哪些內容，看[工具](../concepts/modules/tool.md)。
+- 工具要用到工作資料夾、對話或記憶時，在類別上寫 `needs_context = True`，`_execute` 就會收到 `context`。它有哪些內容，看[工具](../concepts/modules/tool.md)。
 
 ## 步驟 3：把它接進生物設定
 
@@ -148,7 +148,7 @@ kt ui creatures/tutorial-creature
 > Count the words in "hello world foo bar"
 ```
 
-它會用 `text="hello world foo bar"` 呼叫 `wordcount`，然後顯示結果（`4 words`）。離開時和平常一樣會寫出恢復用的指令。要重複試的話，每次都開新的工作階段；只想試一次、不留下紀錄，加上 `--no-session`。
+它會用 `text="hello world foo bar"` 呼叫 `wordcount`，然後顯示結果（`4 words`）。離開時和平常一樣會寫出恢復用的指令。要重複試的話，每次都開新對話；只想試一次、不留下紀錄，加上 `--no-session`。
 
 ## 步驟 5：選對執行模式
 
@@ -157,12 +157,12 @@ kt ui creatures/tutorial-creature
 | 模式 | 何時使用 | 內建範例 |
 |---|---|---|
 | `DIRECT` | 很快就有結果。模型等到結果出來才繼續。 | `wordcount`、`read`、`grep` |
-| `BACKGROUND` | 要跑一段時間。模型先拿到工作的代號繼續做別的，結果稍後以事件送來。 | 跑很久的 `bash`、子代理 |
+| `BACKGROUND` | 要跑一段時間。模型先拿到工作的代號繼續做別的，結果稍後以事件送來。 | 跑很久的 `bash`、sub-agent |
 | `STATEFUL` | 要來回好幾次：工具交出一部分，agent 回應，工具再接著做。 | 一步一步問的精靈、REPL |
 
 預設是 `DIRECT`，所以範例也可以不寫 `execution_mode`。要跑好幾分鐘的工具請寫 `BACKGROUND`。套件如果還要能在 KT 2.x 上用，請在每個工具裡寫明模式：那裡的預設是 `BACKGROUND`。
 
-模型一寫完呼叫，工具就開始跑，不用等整段回答結束；好幾個 `DIRECT` 工具會同時跑。細節在[工具：我們怎麼實作它](../concepts/modules/tool.md#我們怎麼實作它)。
+模型一寫完呼叫，工具就開始跑，不用等整段回答結束；好幾個 `DIRECT` 工具會同時跑。細節在[工具：怎麼實作的](../concepts/modules/tool.md#怎麼實作的)。
 
 ## 步驟 6：用 ScriptedLLM 測試它（選用）
 
@@ -210,5 +210,5 @@ asyncio.run(test_wordcount())
 ## 接下來讀什麼
 
 - [工具](../concepts/modules/tool.md)：工具還能是什麼，例如送訊息、保存狀態，或包住另一隻 agent。
-- [自訂模組](../guides/custom-modules.md)：工具、子代理、觸發器和輸出一起看。
+- [自訂模組](../guides/custom-modules.md)：工具、sub-agent、觸發器和輸出一起看。
 - [第一個外掛](first-plugin.md)：想改的事發生在模組和模組之間，而不是某一個模組裡面。

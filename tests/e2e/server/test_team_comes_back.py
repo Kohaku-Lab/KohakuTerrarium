@@ -164,6 +164,7 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
 
     with kt.serve(port=port) as server:
         _until(lambda: _team(server)[1].keys() == set(NAMES), "the team once more")
+        _until(lambda: _to_go_on(server), "what was cut off")
         [cut] = _to_go_on(server)
         assert cut["creatures"] == ["writer"]
         assert "Noted." not in _said(server, "writer")

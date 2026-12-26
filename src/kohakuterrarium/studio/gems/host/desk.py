@@ -1,6 +1,7 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
 import asyncio
+from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -41,6 +42,24 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DID_KEPT = 200
+UNKNOWN_PROJECTS = "- not known: KT could not look; kt_look(at='projects') lists them"
+UNKNOWN_SESSIONS = "Not known, nor what is new in the sessions: KT could not look."
+
+
+@dataclass
+class Around:
+    """What a Gems is told of KT as it wakes, in words.
+
+    ``runs`` and ``sessions``: what runs, and the sessions with something new;
+    ``projects`` has the lines about the projects. ``whole`` is false when KT could not
+    look; ``silent`` has the machines that did not answer, and since when.
+    """
+
+    runs: str = ""
+    sessions: str = ""
+    projects: list[str] = field(default_factory=list)
+    silent: dict[str, float] = field(default_factory=dict)
+    whole: bool = True
 
 
 class Desk:
@@ -166,29 +185,34 @@ class Desk:
             if began:
                 self.loose_since = datetime.fromisoformat(began).timestamp()
 
-    async def around(self, since: float) -> tuple[str, str]:
-        """What runs, and the sessions with something new after ``since``; empty if unknown."""
+    async def look_around(self, since: float) -> Around:
+        """What goes on in KT and what is new in it after ``since``.
+
+        Of a machine that could not be asked at the looks before, all that is new since.
+        """
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
-        try:
-            with clock_of(zone_of(self._gem.settings.timezone)):
-                return await self._manage.glance(caller, since)
-        except Exception as exc:  # noqa: BLE001 - it can still look by itself
-            logger.warning("What goes on in KT is not known", error=str(exc))
-            return "", ""
+        first, silent = self._gem.looks_after, self._gem.state.silent
+        found = Around()
+        with clock_of(zone_of(self._gem.settings.timezone)):
+            try:
+                changed = await self._manage.changed(first, since, silent)
+                found.projects = changed.lines()
+                found.silent = {at: silent.get(at, since) for at in changed.silent}
+            except Exception as exc:  # noqa: BLE001 - it can still look by itself
+                logger.warning("The projects were not looked at", error=str(exc))
+                found.projects, found.whole = [UNKNOWN_PROJECTS], False
+            back = {at: when for at, when in silent.items() if at not in found.silent}
+            try:
+                told = await self._manage.glance(caller, since, back)
+                found.runs, found.sessions = told
+            except Exception as exc:  # noqa: BLE001 - it can still look by itself
+                logger.warning("What goes on in KT is not known", error=str(exc))
+                found.runs, found.sessions, found.whole = UNKNOWN_SESSIONS, "", False
+        return found
 
     async def language(self) -> str:
         """The language in which KT speaks to the user."""
         return await asyncio.to_thread(language_of, self._manage.reach.user_id)
-
-    async def changed(self, since: float) -> list[str]:
-        """What was committed and written in the projects after ``since``, line by line."""
-        try:
-            with clock_of(zone_of(self._gem.settings.timezone)):
-                changed = await self._manage.changed(self._gem.looks_after, since)
-                return changed.lines()
-        except Exception as exc:  # noqa: BLE001 - it can still look by itself
-            logger.warning("What changed in the projects is not known", error=str(exc))
-            return []
 
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
@@ -356,4 +380,4 @@ class Desk:
             self._watcher.follow(item.session_path, always=True, view=session)
 
 
-__all__ = ["Desk"]
+__all__ = ["Around", "Desk"]

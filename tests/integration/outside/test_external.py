@@ -21,9 +21,11 @@ from kohakuterrarium.errors import (
     ExternalCreatureUnsupportedError,
     ModelSelectionRestrictedError,
 )
+from kohakuterrarium.studio.persistence.fork import fork_session_handler
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 from tests.unit._fakes.package_backend import (
+    HARNESS_SOURCE,
     echo_backend,
     install_backend_package,
     install_harness_package,
@@ -224,3 +226,74 @@ class TestExternalIntegration:
             history = [m["content"] for m in again.conversation_history]
             assert "long job" in history and "after resume" in history
         assert agent.calls[-1] == "close"
+
+
+COPIES = HARNESS_SOURCE + """
+
+class Copies(ScriptedExternalCreature):
+    pass
+
+
+class Refuses(ScriptedExternalCreature):
+    async def fork_harness(self, state, place):
+        raise LookupError("no such message")
+
+
+class CannotCopy(ScriptedExternalCreature):
+    interfaces = ScriptedExternalCreature.interfaces - {"fork"}
+"""
+
+
+@pytest.mark.parametrize("program", ["Copies", "Refuses", "CannotCopy"])
+@pytest.mark.parametrize("turn", [2, 3], ids=["earlier answer", "last answer"])
+async def test_a_copy_of_the_session_has_a_conversation_of_its_own(
+    kt_home, tmp_path, program, turn
+):
+    """The program copies its conversation as far as the session goes, or is given the text
+    and the chat says so. The original goes on with its own beside it."""
+    install_harness_package(kt_home, source=COPIES, creature_class=program)
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+
+    async def notes_of(engine, creature) -> list[dict]:
+        store = engine._session_stores[creature.graph_id]
+        await store.run(store.flush)
+        events = store.get_events("ext")
+        return [e for e in events if e.get("kind") == "new_conversation"]
+
+    async with Terrarium(pwd=str(tmp_path), session_dir=str(sessions)) as engine:
+        config = _config("ext", tmp_path, llm_profile="fakeh/h-1")
+        first = await engine.add_creature(config, creature_id="ext")
+        for said in ("plum", "pear", "fig"):
+            await first.agent.run(said)
+        store = engine._session_stores[first.graph_id]
+        made = await fork_session_handler(
+            Path(store.path), at_turn=turn, agent="ext", store=store
+        )
+        async with await Terrarium.resume(made["path"]) as other:
+            copy = other.get_creature("ext")
+            assert "restore" not in copy.agent.calls
+            await copy.agent.run("go on")
+            [[asked]] = copy.agent.received
+            notes = await notes_of(other, copy)
+            if program == "Copies":
+                assert copy.agent.forked == ({"counter": 3}, f"after {turn}")
+                assert (asked.text, notes) == ("go on", [])
+            else:
+                before, _, new = asked.text.rpartition("\n\n")
+                assert new == "go on"
+                assert ("[you]: echo: pear" in before) and ("fig" in before) is (
+                    turn == 3
+                )
+                [note] = notes
+                assert note["told"] and not note["cut"]
+            counter = copy.agent.counter
+        await first.agent.run("quince")
+        assert first.agent.counter == 4 and await notes_of(engine, first) == []
+
+        async with await Terrarium.resume(made["path"]) as later:
+            copy = later.get_creature("ext")
+            await copy.agent.run("and on")
+            assert copy.agent.restored == {"counter": counter}
+            assert copy.agent.received[0][0].text == "and on"
+            assert len(await notes_of(later, copy)) == (program != "Copies")

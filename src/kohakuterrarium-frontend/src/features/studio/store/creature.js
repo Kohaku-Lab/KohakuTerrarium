@@ -3,6 +3,7 @@ import { computed, ref } from "vue"
 
 import { creatureAPI, validateAPI } from "@/features/studio/store/api"
 import { joined } from "@/features/studio/store/joined"
+import { same } from "@/features/studio/raise/anatomy/draft"
 
 /**
  * Studio creature editor store.
@@ -101,8 +102,9 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(null)
-  /** Why the last save failed; the draft is still there. */
-  const refusal = ref(null)
+  const failure = ref(null)
+  // What was sent to be written, and nobody knows whether it was.
+  let unanswered = []
   const validationErrors = ref([])
   const validationWarnings = ref([])
 
@@ -117,6 +119,9 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     if (!equalDeep(saved.value.prompts, draft.value.prompts)) return true
     return false
   })
+
+  /** Why the last save failed, while there is something to save. */
+  const refusal = computed(() => (dirty.value ? failure.value : null))
 
   const config = computed(() => draft.value?.config ?? {})
   const prompts = computed(() => draft.value?.prompts ?? {})
@@ -227,7 +232,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     name.value = creatureName
     loading.value = true
     error.value = null
-    refusal.value = null
+    forgetSaves()
     validationErrors.value = []
     validationWarnings.value = []
     try {
@@ -244,10 +249,16 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     }
   }
 
+  function forgetSaves() {
+    failure.value = null
+    unanswered = []
+  }
+
   /**
    * Take over what others wrote into the files since. Changes made here stay on top; where
    * both changed the same thing nothing is taken and the answer is "differs", unless `mine`
-   * says that what is here counts. "same" when nothing was written.
+   * says that what is here counts. "same" when nothing was written. A save from here that was
+   * written without an answer is not a change of others.
    */
   async function refresh({ mine = false } = {}) {
     const [of, folder] = [name.value, saved.value?.path]
@@ -264,8 +275,10 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
       saved.value = fresh
       return "same"
     }
-    if (dirty.value) {
-      const { config, prompts, clash } = joined(...[saved, draft].map((one) => one.value), fresh)
+    const own = unanswered.find((sent) => same(sent, contentOf(fresh)))
+    if (own) forgetSaves()
+    if (dirty.value || own) {
+      const { config, prompts, clash } = joined(own || saved.value, draft.value, fresh)
       if (clash && !mine) return "differs"
       saved.value = fresh
       draft.value = cloneJSON({ ...fresh, config, prompts })
@@ -282,6 +295,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     const fresh = withNamedEntries(copy)
     const { config, prompts } = joined(saved.value, draft.value, fresh)
     clearLocalDraft()
+    forgetSaves()
     name.value = fresh.name
     saved.value = fresh
     draft.value = cloneJSON({ ...fresh, config, prompts })
@@ -295,7 +309,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     draft.value = null
     name.value = ""
     error.value = null
-    refusal.value = null
+    forgetSaves()
     validationErrors.value = []
     validationWarnings.value = []
   }
@@ -491,7 +505,6 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   async function save() {
     if (!draft.value || !name.value) return { ok: false, errors: [] }
     saving.value = true
-    refusal.value = null
     validationErrors.value = []
     validationWarnings.value = []
     const [of, folder] = [name.value, saved.value?.path]
@@ -505,11 +518,14 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
       if (elsewhere()) return { ok: false, errors: [] }
       validationWarnings.value = res?.warnings || []
       if (!res?.ok) {
+        failure.value = null
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
       }
+      unanswered.push(sent)
       const fresh = withNamedEntries(await creatureAPI.save(of, { ...sent, prompts, removed }))
       if (elsewhere()) return { ok: true }
+      forgetSaves()
       const typed = !equalDeep(sent, contentOf(draft.value))
       saved.value = fresh
       // Edited during the save: those edits stay, unsaved.
@@ -520,7 +536,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
       }
       return { ok: true }
     } catch (e) {
-      if (!elsewhere()) refusal.value = e
+      if (!elsewhere()) failure.value = e
       return { ok: false, error: e }
     } finally {
       saving.value = false
@@ -531,7 +547,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     if (!saved.value) return
     draft.value = cloneJSON(saved.value)
     clearLocalDraft()
-    refusal.value = null
+    failure.value = null
     validationErrors.value = []
     validationWarnings.value = []
   }

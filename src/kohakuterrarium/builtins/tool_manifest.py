@@ -29,7 +29,6 @@ TOOL_MODULES = {
     "glob": ("builtins.tools.files.glob", "GlobTool"),
     "multi_edit": ("builtins.tools.files.multi_edit", "MultiEditTool"),
     "grep": ("builtins.tools.files.grep", "GrepTool"),
-    "grok_image_gen": ("builtins.tools.media.grok_image_gen", "GrokImageGenTool"),
     "notebook_edit": ("builtins.tools.notebook.edit", "NotebookEditTool"),
     "notebook_read": ("builtins.tools.notebook.read", "NotebookReadTool"),
     "image_gen": ("builtins.tools.media.image_gen", "ImageGenTool"),

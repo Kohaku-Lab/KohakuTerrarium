@@ -3,8 +3,8 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # Why something was not done
     "the desktop app answers no page but its own window": (
-        "桌面程式只回應自己的視窗",
-        "桌面应用只回应自己的窗口",
+        "桌面 app 只回應自己的視窗",
+        "桌面应用只响应它自己的窗口",
         "デスクトップアプリは自分のウィンドウにしか応答しません",
         "데스크톱 앱은 자기 창에만 응답합니다",
         "die Desktop-App antwortet nur ihrem eigenen Fenster",
@@ -88,7 +88,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "ngrok refused; see the code at https://ngrok.com/docs/errors": (
         "ngrok 拒絕了；到 https://ngrok.com/docs/errors 查代碼",
-        "ngrok 拒绝了；到 https://ngrok.com/docs/errors 查代码",
+        "ngrok 拒绝了；到 https://ngrok.com/docs/errors 查错误代码",
         "ngrok に拒否されました。コードは https://ngrok.com/docs/errors で調べられます",
         "ngrok이 거부했습니다. 코드는 https://ngrok.com/docs/errors 에서 확인하세요",
         "ngrok hat abgelehnt; den Code erklärt https://ngrok.com/docs/errors",
@@ -102,7 +102,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "this KT has a login or is protected by you, so no page needs a code": (
         "這個 KT 有登入，或由你自己保護，所以網頁不需要代碼",
-        "这个 KT 有登录，或由你自己保护，所以网页不需要代码",
+        "这个 KT 设了登录，或由你自己保护，所以网页不需要配对码",
         "この KT はログインか自分の仕組みで保護されているため、ページにコードは要りません",
         "이 KT는 로그인이 있거나 직접 보호하고 있어 페이지에 코드가 필요 없습니다",
         "dieses KT hat eine Anmeldung oder wird von dir geschützt, also braucht keine Seite einen Code",
@@ -116,7 +116,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "there is no cloudflared for this computer": (
         "這種電腦沒有 cloudflared 可用",
-        "这种电脑没有 cloudflared 可用",
+        "这种电脑没有可用的 cloudflared",
         "このコンピューター用の cloudflared はありません",
         "이 컴퓨터용 cloudflared가 없습니다",
         "für diesen Computer gibt es kein cloudflared",
@@ -171,14 +171,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "die Einrichtung ist fehlgeschlagen; siehe `{command}`",
     ),
     "the tunnel program ended": (
-        "通道程式結束了",
+        "tunnel 程式結束了",
         "隧道程序结束了",
         "トンネルのプログラムが終了しました",
         "터널 프로그램이 끝났습니다",
         "das Tunnelprogramm ist zu Ende gegangen",
     ),
     "the tunnel gave no address; see `{command}`": (
-        "通道沒有給出位址；請看 `{command}`",
+        "tunnel 沒有給出位址；請看 `{command}`",
         "隧道没有给出地址；请看 `{command}`",
         "トンネルのアドレスが得られませんでした。`{command}` を確認してください",
         "터널이 주소를 주지 않았습니다. `{command}`을(를) 보세요",
@@ -186,7 +186,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT could not reach its own address": (
         "KT 連不到自己的位址",
-        "KT 连不到自己的地址",
+        "KT 连不上自己的地址",
         "KT が自分のアドレスにつながりませんでした",
         "KT가 자기 주소에 연결하지 못했습니다",
         "KT hat seine eigene Adresse nicht erreicht",
@@ -207,7 +207,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "the server answered {code}": (
         "伺服器回答 {code}",
-        "服务器回答 {code}",
+        "服务器返回 {code}",
         "サーバーの応答は {code} でした",
         "서버가 {code}(으)로 답했습니다",
         "der Server hat mit {code} geantwortet",
@@ -249,8 +249,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Erlaubt: Anfragen aus dem Internet erreichen dieses KT ohne Anmeldung.",
     ),
     "Your own tunnel or proxy decides who gets in. Undo: {command}": (
-        "誰能進來由你自己的通道或代理伺服器決定。取消：{command}",
-        "谁能进来由你自己的隧道或代理服务器决定。取消：{command}",
+        "誰能進來由你自己的 tunnel 或 reverse proxy 決定。取消：{command}",
+        "谁能进来由你自己的隧道或反向代理决定。取消：{command}",
         "誰が入れるかは自分のトンネルやプロキシが決めます。取り消すには: {command}",
         "누가 들어올지는 내 터널이나 프록시가 정합니다. 취소하려면: {command}",
         "Wer hineinkommt, entscheidet dein eigener Tunnel oder Proxy. Zurücknehmen: {command}",
@@ -278,7 +278,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The server does not answer: {error}": (
         "伺服器沒有回應：{error}",
-        "服务器没有回应：{error}",
+        "服务器没有响应：{error}",
         "サーバーが応答しません：{error}",
         "서버가 응답하지 않습니다: {error}",
         "Der Server antwortet nicht: {error}",
@@ -342,21 +342,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Or enter this code there: {code}": (
         "或在那裡輸入這個代碼：{code}",
-        "或在那里输入这个代码：{code}",
+        "或在那里输入这个配对码：{code}",
         "または、そこでこのコードを入力してください：{code}",
         "또는 거기서 이 코드를 입력하세요: {code}",
         "Oder dort diesen Code eingeben: {code}",
     ),
     "The code is valid for 5 minutes and for one device.": (
         "代碼 5 分鐘內有效，只能給一個裝置用。",
-        "代码 5 分钟内有效，只能给一个设备用。",
+        "配对码 5 分钟内有效，只能给一台设备用。",
         "コードは 5 分間、1 台だけ有効です。",
         "코드는 5분 동안 기기 한 대에만 유효합니다.",
         "Der Code gilt 5 Minuten und für ein Gerät.",
     ),
     "The code has expired. Run the command again for a new one.": (
         "代碼已經失效。再執行一次就有新的。",
-        "代码已经失效。再执行一次就有新的。",
+        "配对码已经过期。重新执行一次就有新的。",
         "コードの期限が切れました。もう一度実行すると新しいものが出ます。",
         "코드가 만료되었습니다. 명령을 다시 실행하면 새 코드가 나옵니다.",
         "Der Code ist abgelaufen. Führe den Befehl noch einmal aus, dann gibt es einen neuen.",
@@ -399,7 +399,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     # A page of another website
     "On the page of the other KohakuTerrarium, add this one as a server and enter this code:": (
         "在另一個 KohakuTerrarium 的網頁上，把這一個加成伺服器，並輸入這個代碼：",
-        "在另一个 KohakuTerrarium 的网页上，把这一个加成服务器，并输入这个代码：",
+        "在另一个 KohakuTerrarium 的网页上，把这一个添加为服务器，并输入这个配对码：",
         "もう一方の KohakuTerrarium のページで、これをサーバーとして追加し、次のコードを入力してください：",
         "다른 KohakuTerrarium 페이지에서 이곳을 서버로 추가하고 이 코드를 입력하세요:",
         "Füge auf der Seite des anderen KohakuTerrarium dieses hier als Server hinzu und gib den Code ein:",
@@ -420,7 +420,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The code is valid for 5 minutes and for one page.": (
         "代碼 5 分鐘內有效，只能給一個網頁用。",
-        "代码 5 分钟内有效，只能给一个网页用。",
+        "配对码 5 分钟内有效，只能给一个网页用。",
         "コードは 5 分間、1 ページだけ有効です。",
         "코드는 5분 동안 페이지 하나에만 유효합니다.",
         "Der Code gilt 5 Minuten und für eine Seite.",
@@ -583,7 +583,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "인터넷 요청이 로그인 없이 이 KT에 닿습니다(allow-public).",
         "Anfragen aus dem Internet erreichen dieses KT ohne Anmeldung (allow-public).",
     ),
-    "a tunnel": ("某個通道", "某个隧道", "トンネル", "터널", "einen Tunnel"),
+    "a tunnel": ("某個 tunnel", "某个隧道", "トンネル", "터널", "einen Tunnel"),
     "A request from the internet through {name} was refused: KT has no login.": (
         "拒絕了一個經由 {name} 的網際網路請求：KT 沒有登入。",
         "拒绝了一个经由 {name} 的互联网请求：KT 没有登录。",

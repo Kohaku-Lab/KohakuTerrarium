@@ -107,9 +107,9 @@ class SessionMirrorWriter(
                 session_id,
             )
             return None
-        if msg.type in ("meta", "event") and not self._may_write(
-            session_id, msg.sender_node
-        ):
+        if msg.type not in ("meta", "event"):
+            await self._until_mended(session_id)
+        elif not self._may_write(session_id, msg.sender_node):
             return None
         if (
             is_part(session_id)

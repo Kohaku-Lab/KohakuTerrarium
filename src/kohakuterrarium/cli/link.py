@@ -67,6 +67,8 @@ def _request(
         detail = answer.json()["detail"]
     except (ValueError, KeyError, TypeError):
         detail = say("the server answered {code}", code=answer.status_code)
+    if isinstance(detail, dict):
+        detail = detail.get("message") or detail
     raise _Failed(str(detail))
 
 

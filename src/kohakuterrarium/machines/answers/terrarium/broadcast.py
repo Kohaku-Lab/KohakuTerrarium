@@ -176,6 +176,10 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         """Somebody here may listen, be called or be active otherwise than before."""
         self._listeners.look()
 
+    async def tell_listeners(self) -> None:
+        """Return once the peers know who listens here now, or are late."""
+        await self._listeners.tell_now()
+
     def listeners_elsewhere(self, graph_id: str, channel: str) -> list[Listener]:
         """Who hears a channel of a graph on other machines. Of a machine that is out of
         reach nobody is active."""

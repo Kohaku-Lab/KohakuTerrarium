@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.format import (
     clock,
     headed,
@@ -122,9 +123,9 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
         parts = [entry.view.name, state(shell, entry)[2]]
         if (away := absence_of(entry.creature)) is not None:
-            parts += [say("on {machine}", machine=away.machine)] + (
-                [away.later] if away.later else []
-            )
+            if away.machine != HOST_NODE:
+                parts.append(say("on {machine}", machine=away.machine))
+            parts += [away.later] if away.later else []
         elif guest_of(entry.creature) is not None:
             parts.append(say(OUTSIDE))
         else:
@@ -182,7 +183,9 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     entry = shell.entries[cid]
     if (away := absence_of(entry.creature)) is not None:
-        rows = [(say("state"), str(away)), (say("machine"), away.machine)]
+        rows = [(say("state"), str(away))]
+        if away.machine != HOST_NODE:
+            rows.append((say("machine"), away.machine))
         rows += [(say("then"), away.later)] if away.later else []
         rows += [(say("reason"), away.failed)] if away.failed else []
         return rows + _wired(team, cid) + _origin(shell, team, cid)

@@ -1,5 +1,5 @@
 /**
- * Chunk names by when code is needed, for `advancedChunks` groups.
+ * Chunk names by when code is needed, for `codeSplitting` groups.
  *
  * - `startup`: what index.html needs before the first screen;
  * - `utilities`: the global sheets of main.js, which come after every
@@ -174,7 +174,11 @@ export function viewStages(ids, getModuleInfo) {
 /** Vite plugin that names the modules once they are all known; `group` goes last in the chunk groups. */
 export function viewChunks() {
   let stage = () => null
-  const only = (name) => (id) => (stage(id) === name ? name : null)
+  const group = (name, priority) => ({
+    name: (id) => (stage(id) === name ? name : null),
+    debugName: name,
+    priority,
+  })
   return {
     plugin: {
       name: "kt-view-chunks",
@@ -185,26 +189,26 @@ export function viewChunks() {
     },
     // A group also takes what its modules import, so the earlier stage comes first.
     groups: [
-      { name: only("utilities"), priority: 6 },
-      { name: only("element-plus"), priority: 5 },
-      { name: only("startup"), priority: 3 },
-      { name: only("element-dialogs"), priority: 2.9 },
-      { name: only("element-pages"), priority: 2.85 },
-      { name: only("element-page-parts"), priority: 2.75 },
-      { name: only("element-session"), priority: 2.8 },
-      { name: only("element-views"), priority: 1.5 },
-      { name: only("styles-session"), priority: 2.7 },
-      { name: only("styles-views"), priority: 2.7 },
-      { name: only("soon"), priority: 2.65 },
-      { name: only("dialogs"), priority: 2.6 },
-      { name: only("touch"), priority: 2.5 },
-      { name: only("desk-parts"), priority: 2.5 },
-      { name: only("desk"), priority: 2.45 },
-      { name: only("pages"), priority: 2.4 },
-      { name: only("page-parts"), priority: 2.3 },
-      { name: only("session"), priority: 2 },
-      { name: only("touch-session"), priority: 1.8 },
-      { name: only("views"), priority: 1 },
+      group("utilities", 6),
+      group("element-plus", 5),
+      group("startup", 3),
+      group("element-dialogs", 2.9),
+      group("element-pages", 2.85),
+      group("element-page-parts", 2.75),
+      group("element-session", 2.8),
+      group("element-views", 1.5),
+      group("styles-session", 2.7),
+      group("styles-views", 2.7),
+      group("soon", 2.65),
+      group("dialogs", 2.6),
+      group("touch", 2.5),
+      group("desk-parts", 2.5),
+      group("desk", 2.45),
+      group("pages", 2.4),
+      group("page-parts", 2.3),
+      group("session", 2),
+      group("touch-session", 1.8),
+      group("views", 1),
     ],
   }
 }

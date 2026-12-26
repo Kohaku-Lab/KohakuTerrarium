@@ -1,6 +1,6 @@
 /** Pure helpers of the Models section: which model a record is, whose it is, copies and display. */
 
-import { formatContext } from "@/features/models/inventory/contextLength"
+import { optionLine, optionWords } from "@/features/models/named/optionWords"
 
 /** `provider/name`, the identity of a preset. */
 export function presetKey(preset) {
@@ -13,18 +13,11 @@ export const providerOf = (preset) => preset.provider || preset.login_provider |
 /** The identity in a selector `provider/name[@variations]`. */
 export const keyOfSelector = (selector) => String(selector || "").split("@", 1)[0]
 
-/** The options in a selector as they are read: "reasoning=high, context=400k". */
-export function optionsText(selector) {
+/** The options in a selector of `preset` as they are read: "Reasoning high · Context 400k". */
+export function optionsText(selector, preset, t) {
   const options = String(selector || "").split("@")[1]
-  if (!options) return ""
-  return options
-    .split(",")
-    .map((option) => {
-      const [group, value] = option.split("=")
-      const size = group === "context" && formatContext(value)
-      return size ? `context=${size}` : option
-    })
-    .join(", ")
+  const chosen = (options || "").split(",").map((option) => option.split("="))
+  return optionLine(optionWords(Object.fromEntries(chosen.filter(([, value]) => value)), preset, t))
 }
 
 /** "changed" for a built-in model the user changed, "yours" for one they added, "" for the others. */

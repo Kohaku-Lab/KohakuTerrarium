@@ -21,6 +21,8 @@ LISTENERS = "listeners"
 # Changes that come together are told once; what did not arrive is told again.
 TOGETHER_SECONDS = 0.2
 RETRY_SECONDS = 10.0
+# So long who changes the listeners waits for the peers to know it.
+KNOWN_SECONDS = 1.0
 
 # (peer, graph of the one that speaks, channel)
 Key = tuple[str, str, str]
@@ -44,6 +46,9 @@ class PeerListeners:
         self._told: dict[Key, list[dict[str, Any]] | None] = {}
         self._changed = False
         self._task: asyncio.Task | None = None
+        self._telling: set[asyncio.Task] = set()
+        # What is told later is newer.
+        self._in_order = asyncio.Lock()
 
     # -- telling ------------------------------------------------------------
 
@@ -64,9 +69,19 @@ class PeerListeners:
                 return
             self._task = loop.create_task(self._run())
 
+    async def tell_now(self) -> None:
+        """Return once the peers know who listens; one that is late hears it by itself."""
+        if not any(True for _ in self._heard()):
+            return
+        self.look()
+        telling = asyncio.create_task(self._tell_all())
+        self._telling.add(telling)
+        telling.add_done_callback(self._telling.discard)
+        await asyncio.wait({telling}, timeout=KNOWN_SECONDS)
+
     def close(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
+        for task in (*self._telling, *([self._task] if self._task else [])):
+            task.cancel()
 
     async def _run(self) -> None:
         wait = TOGETHER_SECONDS
@@ -79,6 +94,10 @@ class PeerListeners:
 
     async def _tell_all(self) -> bool:
         """Tell every peer what it does not know yet; whether all of it arrived."""
+        async with self._in_order:
+            return await self._tell_new()
+
+    async def _tell_new(self) -> bool:
         now = {}
         for key, graphs in self._heard():
             now[key] = [

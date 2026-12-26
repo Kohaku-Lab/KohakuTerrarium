@@ -6,6 +6,8 @@ import SessionBar from "./SessionBar.vue"
 import { awayInstance } from "@/state/sessions/members/creatures"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
 import { clearStatusItems, registerStatusItem } from "@/ext/kinds/panels/statusItems"
+import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
+import { useConversationsStore } from "@/state/sessions/conversations"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -45,7 +47,7 @@ it("folds the tabs to icons where their labels do not fit, but the chosen one", 
     },
   )
   layOut(805)
-  const { wrapper } = mountInSession(SessionBar)
+  const { wrapper, ctx } = mountInSession(SessionBar)
   await nextTick()
   const folded = () =>
     wrapper.findAll("[role=tab]").filter((tab) => tab.find("[data-tab-label]").classes("w-0"))
@@ -62,6 +64,25 @@ it("folds the tabs to icons where their labels do not fit, but the chosen one", 
   await nextTick()
   expect(folded()).toHaveLength(0)
   expect(wrapper.get("[data-test=v2-tab-graph]").attributes("title")).toBeUndefined()
+
+  // Where the chat is not shown, who waits for the user is named beside them and needs 144 more.
+  _resetWaitingForTests()
+  const asks = [{ creature: "worker", tool: "bash", text: "ls", count: 1 }]
+  useConversationsStore().rows = [
+    { runtime_id: "g1", is_live: true, waiting: ["worker"], asks, _receivedAt: 5 },
+  ]
+  await nextTick()
+  expect(folded()).toHaveLength(0)
+  ctx.setTab("graph")
+  await nextTick()
+  expect(wrapper.get("[data-test=waiting-line]").text()).toContain("ls")
+  expect(folded()).toHaveLength(5)
+  vi.restoreAllMocks()
+  layOut(950)
+  measure()
+  await nextTick()
+  expect(folded()).toHaveLength(0)
+  _resetWaitingForTests()
   vi.unstubAllGlobals()
 })
 

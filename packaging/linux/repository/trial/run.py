@@ -141,7 +141,7 @@ def try_one(args, name: str, repo: list, versions: Path, image: str, package: st
     server = f"{name}-server"
     trial = f"{HERE}/trial"
     docker(
-        *("run", "-d", "--rm", "--name", server, "--network", name, *repo),
+        *("run", "-d", "--name", server, "--network", name, *repo),
         *("--network-alias", "site.test", "--network-alias", "github.test"),
         *("-v", f"{name}:/srv:ro", "python:3.13-alpine"),
         *("python", f"{trial}/serve.py", "now", f"{HERE}/redirects.txt"),
@@ -159,7 +159,8 @@ def try_one(args, name: str, repo: list, versions: Path, image: str, package: st
             stderr=subprocess.STDOUT,
         )
     finally:
-        docker("stop", "-t", "1", server, stdout=subprocess.DEVNULL)
+        # Gone when this returns, which --rm does not promise: the next one has its name.
+        docker("rm", "-f", server, stdout=subprocess.DEVNULL)
     said = done.stdout.decode(errors="replace")
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)

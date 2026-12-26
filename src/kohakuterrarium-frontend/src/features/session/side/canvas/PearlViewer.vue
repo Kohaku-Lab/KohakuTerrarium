@@ -37,6 +37,7 @@ import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import CodeFileView from "@/features/files/CodeFileView.vue"
 import PictureView from "@/features/pictures/PictureView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
+import { ownPx } from "@/platform/device/pageZoom"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { openImageLightbox } from "@/platform/links/imageLightbox"
@@ -140,7 +141,7 @@ let pointer = null
 const onPlace = (raw) => emit("pointed", readPlace(raw && props.pearl.kind === "image" ? { box: raw.box, of: raw.of } : raw))
 onMounted(() => {
   const blocks = TAKES[props.pearl.kind]
-  if (blocks) pointer = placePointer(root.value, { blocks, onPlace, onCancel: () => emit("pointed", null) })
+  if (blocks) pointer = placePointer(root.value, { blocks, own: ownPx, onPlace, onCancel: () => emit("pointed", null) })
 })
 watch(
   () => props.pointing && !(props.source && props.pearl.kind === "doc"),

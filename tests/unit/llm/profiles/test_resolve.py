@@ -27,7 +27,7 @@ from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.unit._fakes.package_backend import echo_backend, install_backend_package
 
-GROK_TOOLS = ["grok_image_gen", "video_gen"]
+GROK_TOOLS = ["image_gen", "video_gen"]
 OPUS = "anthropic/claude-opus-4.7"
 
 

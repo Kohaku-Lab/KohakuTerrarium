@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { setPageZoom } from "./pageZoom"
 import { useDensity } from "./useDensity"
 import { _resetShellKindForTests, shellFor, useShellKind } from "./useShellKind"
 
@@ -48,6 +49,7 @@ describe("useShellKind", () => {
     vi.unstubAllGlobals()
     window.innerWidth = 1400
     window.innerHeight = 800
+    setPageZoom(1)
     _resetShellKindForTests()
   })
 
@@ -62,6 +64,23 @@ describe("useShellKind", () => {
     const { compact, columns } = start(true, 1180, 820)
     resize(1180, 420)
     expect([compact.value, columns.value]).toEqual([true, 2])
+  })
+
+  it.each([
+    ["a tablet", true, 1024, 768, 1.5, "touch", 1, true],
+    ["a tablet, a little larger", true, 1024, 768, 1.3, "touch", 2, true],
+    ["a desktop window", false, 1280, 900, 2, "touch", 1, false],
+    ["a desktop window, a little larger", false, 1280, 900, 1.5, "desktop", 1, false],
+    ["a phone made smaller", true, 430, 932, 0.6, "touch", 1, true],
+    ["a narrow window made smaller", false, 600, 900, 0.6, "touch", 1, true],
+  ])("lays %s out for the room its page has", (...given) => {
+    const [, coarse, width, height, zoom, ...expected] = given
+    const { kind, columns, phoneSized } = start(coarse, width, height)
+    // Which size of the page counts does not change with that size.
+    const before = phoneSized.value
+    setPageZoom(zoom)
+    expect([kind.value, columns.value, phoneSized.value]).toEqual(expected)
+    expect(phoneSized.value).toBe(before)
   })
 
   it("follows a mouse being plugged in", () => {

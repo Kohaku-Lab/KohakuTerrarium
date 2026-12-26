@@ -21,7 +21,7 @@ export default {
     "cluster.login.gone": "它的檔案不見了。關掉再打開一次就好。",
   },
   "zh-CN": {
-    "cluster.login.header": "登录后自动连回来",
+    "cluster.login.header": "开机登录时自动连接",
     "cluster.login.choose": "每次登录那台电脑时，自己连回来",
     "cluster.login.chosen":
       "会立刻连上并在后台运行，不需要开着终端。在 Linux 上，注销时它会结束；命令会打印让它继续运行的方法。",

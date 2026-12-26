@@ -67,7 +67,7 @@ def add_serve_subparser(subparsers) -> None:
     restart_parser.add_argument("--lab-token")
     restart_parser.add_argument("--home-dir")
     restart_parser.add_argument("-f", "--foreground", action="store_true")
-    restart_parser.add_argument("--no-resume", action="store_true")
+    restart_parser.add_argument("--no-resume", action="store_true", default=None)
 
     status_parser = serve_sub.add_parser("status", help="Whether it runs, and where")
     at_login = serve_sub.add_parser(

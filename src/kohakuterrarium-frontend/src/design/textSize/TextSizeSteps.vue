@@ -1,5 +1,5 @@
 <template>
-  <div class="inline-flex items-center gap-0.5 text-warm-600 dark:text-warm-300" role="group" :aria-label="name" :data-test="`text-size-steps-${place}`">
+  <div class="inline-flex flex-wrap items-center gap-0.5 text-warm-600 dark:text-warm-300" role="group" :aria-label="name" :data-test="`text-size-steps-${place}`">
     <button type="button" class="kt-text-step" :disabled="!canResize(place, -1)" :title="t('textSize.smaller')" :aria-label="t('textSize.smaller')" data-test="text-size-smaller" @click="resizeText(place, -1)"><span class="i-carbon-subtract" /></button>
     <output class="w-10 text-center font-mono kt-text-caption" data-test="text-size-now">{{ Math.round(textSize(place) * 100) }}%</output>
     <button type="button" class="kt-text-step" :disabled="!canResize(place, 1)" :title="t('textSize.larger')" :aria-label="t('textSize.larger')" data-test="text-size-larger" @click="resizeText(place, 1)"><span class="i-carbon-add" /></button>

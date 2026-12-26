@@ -103,6 +103,7 @@ import { busModel, nextMembership } from "@/features/graph/model/layout/place/bu
 import { lineWords } from "@/features/graph/model/line"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
+import { ownPx } from "@/platform/device/pageZoom"
 import { enterPage } from "@/platform/keyboard/focus/regions"
 
 const nameOfModel = useModelNames()
@@ -205,7 +206,8 @@ const { card, subject, show, close: closeCard, ask } = usePlaceCard(props.view)
 /** The card of a line, group or question at a point of the window, else in the middle. */
 function showCard(at, { id = null, request = null } = {}) {
   const { left, top, width, height } = rootEl.value.getBoundingClientRect()
-  show(at ? { x: at.x - left, y: at.y - top } : { x: width / 2, y: height / 3 }, { id, request })
+  const [x, y] = at ? [at.x - left, at.y - top] : [width / 2, height / 3]
+  show({ x: ownPx(x), y: ownPx(y) }, { id, request })
 }
 
 function openLine(event, id) {

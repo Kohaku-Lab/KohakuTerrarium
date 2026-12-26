@@ -6,7 +6,7 @@ export default {
       "Your message says which file and marked lines you are looking at, once, and again only when that changed.",
   },
   "zh-TW": {
-    "settings.workspace.openFile": "讓生物知道開著哪個檔案",
+    "settings.workspace.openFile": "讓生物知道你開著哪個檔案",
     "settings.workspace.openFileHint":
       "訊息會附上你正在看的檔案和標記的行。只附一次，有變動才會再附上。",
   },

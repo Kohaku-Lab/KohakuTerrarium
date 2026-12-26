@@ -1,6 +1,7 @@
 /** Agents outside KT that take part in a session (Symbionts): invite them, list them, take them out. */
 
 import api from "@/platform/api/api"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 
 const base = (sessionId) => `/sessions/${encodeURIComponent(sessionId)}/guests`
 
@@ -20,6 +21,12 @@ export const guestsAPI = {
   async remove(sessionId, guestId) {
     return (await api.delete(`${base(sessionId)}/${encodeURIComponent(guestId)}`)).data
   },
+}
+
+/** Why something with a guest failed; `t` gives it in the language of the page where it can. */
+export function guestErrorText(t, err) {
+  if (err?.response?.data?.detail?.code === "not_running") return t("chat.conflict.not_running")
+  return apiErrorDetail(err)
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])

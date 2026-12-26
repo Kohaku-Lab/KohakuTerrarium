@@ -23,6 +23,7 @@ import { onBeforeUnmount, ref, watch } from "vue"
 
 import { useNotificationsStore } from "@/state/attention/notifications"
 import { aboveBars } from "@/features/pointing/where"
+import { ownPx, ownRect } from "@/platform/device/pageZoom"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -40,7 +41,7 @@ function follow() {
   frame = notifications.toasts.length ? requestAnimationFrame(follow) : 0
   const { left, right } = stack.value.getBoundingClientRect()
   const bars = [...document.querySelectorAll("[data-bottom-bar]")].map((bar) => bar.getBoundingClientRect()).filter((bar) => bar.left < right && bar.right > left)
-  bottom.value = `calc(${aboveBars(bars, window.innerHeight - covered.value)} + ${covered.value}px)`
+  bottom.value = `calc(${aboveBars(bars.map(ownRect), ownPx(window.innerHeight - covered.value))} + ${ownPx(covered.value)}px)`
 }
 
 watch(

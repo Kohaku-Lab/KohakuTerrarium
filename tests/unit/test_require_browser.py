@@ -1,4 +1,4 @@
-"""``KT_TEST_REQUIRE_BROWSER=1`` turns a skip for want of Playwright or Chromium into a failure."""
+"""``KT_TEST_REQUIRE_BROWSER=1`` turns a skip for want of Playwright or a browser into a failure."""
 
 import pytest
 
@@ -9,6 +9,7 @@ from tests.helpers.browser.site import (
 )
 
 NO_CHROMIUM = "no Chromium for Playwright: Executable doesn't exist at /x/chrome"
+NO_WEBKIT = "no WebKit for Playwright: Executable doesn't exist at /x/pw_run.sh"
 NO_PLAYWRIGHT = "could not import 'playwright.async_api': No module named 'playwright'"
 
 
@@ -19,7 +20,9 @@ def skipped(reason: str, when: str = "call") -> pytest.TestReport:
     )
 
 
-@pytest.mark.parametrize("reason", [NO_CHROMIUM, NO_PLAYWRIGHT, PAGE_NOT_BUILT])
+@pytest.mark.parametrize(
+    "reason", [NO_CHROMIUM, NO_WEBKIT, NO_PLAYWRIGHT, PAGE_NOT_BUILT]
+)
 @pytest.mark.parametrize("when", ["setup", "call"])
 def test_a_browser_skip_fails_when_the_browser_is_required(reason, when):
     report = skipped(f"Skipped: {reason}", when)

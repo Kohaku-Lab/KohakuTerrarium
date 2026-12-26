@@ -19,6 +19,7 @@ import ConversationError from "@/features/chat/column/ConversationError.vue"
 import SavedHead from "@/features/history/viewer/SavedHead.vue"
 import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
+import { GO_TO_ANSWERED } from "@/features/chat/message/messageActions"
 import { useChatStore } from "@/features/chat/store/chat"
 import { provideSavedFiles } from "@/features/history/viewer/saved/savedFiles"
 import { provideSavedPearls } from "@/features/history/viewer/saved/savedPearls"
@@ -63,6 +64,7 @@ provideSavedPearls({ session, creature, rows: () => chat.messagesByTab?.[chat.ac
 const tabKey = computed(() => chat.activeTab || null)
 const conversation = useConversation({ chat, tabKey, instanceId: computed(() => props.scope), saved: true })
 const { openAt, viewportEl, hasOlderHistory: hasOlder } = conversation.viewport
+provide(GO_TO_ANSWERED, (answered) => (chat.landing = { tab: chat.activeTab, answered }))
 const seeking = useLanding({ chat, tabKey, openAt, viewportEl, hasOlder })
 
 const rows = computed(() =>

@@ -37,9 +37,11 @@ describe("RailPane scroll layout", () => {
           .classes()
           .some((c) => /cursor/.test(c)),
       ).toBe(false)
-      await handle.trigger("pointerdown", { clientX: 240 })
-      document.dispatchEvent(new MouseEvent("pointermove", { clientX: 276 }))
-      document.dispatchEvent(new MouseEvent("pointerup"))
+      await handle.trigger("pointerdown", { pointerId: 1, clientX: 240 })
+      document.dispatchEvent(
+        new PointerEvent("pointermove", { pointerId: 1, clientX: 276, bubbles: true }),
+      )
+      document.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }))
       await w.vm.$nextTick()
       expect(w.element.style.width).toBe("276px")
       expect(localStorage.getItem(widthKey)).toBe("276")

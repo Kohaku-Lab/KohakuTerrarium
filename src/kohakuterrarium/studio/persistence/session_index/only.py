@@ -21,7 +21,8 @@ class Only:
     """Sessions last active from ``since`` on and before ``until``, with one ``creature``.
 
     Times are seconds since 1970. ``names`` has the only ones to take, ``without`` those to
-    leave out. Those that Studio began come only with ``studio``.
+    leave out. Those that Studio began come only with ``studio``. ``earlier`` has machines,
+    each with a time before ``since`` from which on its sessions count.
     """
 
     since: float | None = None
@@ -30,6 +31,7 @@ class Only:
     without: frozenset[str] = field(default_factory=frozenset)
     names: frozenset[str] | None = None
     studio: bool = False
+    earlier: tuple[tuple[str, float], ...] = ()
 
     def takes(self, row: dict[str, Any]) -> bool:
         """Whether a listed row is one of them."""
@@ -42,7 +44,8 @@ class Only:
         if self.since is None and self.until is None:
             return True
         at = moment(row.get("last_active"))
-        return at is not None and (self.since or 0) <= at < (self.until or float("inf"))
+        since = dict(self.earlier).get(str(row.get("node_id") or ""), self.since)
+        return at is not None and (since or 0) <= at < (self.until or float("inf"))
 
 
 EVERYTHING = Only()

@@ -13,7 +13,10 @@ import TouchShell from "./TouchShell.vue"
 import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 
 const isOpen = ref(false)
-vi.mock("@/platform/device/useSoftKeyboard", () => ({ useSoftKeyboard: () => ({ isOpen }) }))
+const visible = ref(800)
+vi.mock("@/platform/device/useSoftKeyboard", () => ({
+  useSoftKeyboard: () => ({ isOpen, visible }),
+}))
 
 vi.mock("@/platform/api/api", () => ({ sessionAPI: { listOpen: vi.fn(async () => []) } }))
 
@@ -49,13 +52,14 @@ afterEach(async () => {
 })
 
 it.each([
-  ["on its side", 844, 390, false],
-  ["upright", 390, 844, true],
-])("with the keyboard up, a phone %s shows the header: %s", async (_name, width, height, shown) => {
+  ["on its side", 844, 390, 170, false],
+  ["upright", 390, 844, 520, true],
+])("with the keyboard up, a phone %s: the header", async (_name, width, height, left, shown) => {
   byFinger()
   useTabsStore().openTab({ kind: "settings", id: "settings" })
   start(width, height)
   expect(header().isVisible()).toBe(true)
+  visible.value = left
   isOpen.value = true
   await nextTick()
   expect(header().isVisible()).toBe(shown)

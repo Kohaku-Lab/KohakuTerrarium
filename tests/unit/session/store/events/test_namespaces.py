@@ -115,7 +115,7 @@ def test_merged_and_split_files_know_their_namespaces(store, open_store, tmp_pat
 
 
 @pytest.mark.parametrize("rows_before", [0, 2])
-def test_a_deleted_row_leaves_no_namespace_behind(store, monkeypatch, rows_before):
+def test_a_move_that_fails_leaves_no_namespace_behind(store, monkeypatch, rows_before):
     _write(store, "mover", "mover:explorer", rows=rows_before)
 
     def full(_rows):

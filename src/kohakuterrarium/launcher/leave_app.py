@@ -2,7 +2,8 @@
 
 KT then ends its server and removes what it downloaded and what it added to this computer;
 sessions and settings stay. While ``setup.exe`` puts another KT in the place of this one it
-only ends the server. Words after the file are run as a ``kt`` command instead.
+only ends the server. Words after the file are run as a ``kt`` command instead,
+in the folder that ``KT_START_IN`` names.
 """
 
 import ctypes
@@ -45,7 +46,7 @@ def main() -> int:
     return subprocess.call(
         [python, "-m", "kohakuterrarium.launcher", *words],
         env={**os.environ, **app},
-        cwd=Path.home(),
+        cwd=os.environ.get("KT_START_IN") or Path.home(),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

@@ -66,10 +66,10 @@ def team_then(
 
     Where it was several teams that became one later, it is that of ``who``.
     ``at_event_id``, the event that ends the cut, says which of the changes in that very
-    moment came before it, unless files were copied into this one: their ids are of others.
+    moment came before it. A change from before files were copied into this one names an
+    event of another file, and counts as earlier.
     """
-    if source.meta.get("merged_at") or source.meta.get("split_at"):
-        at_event_id = None
+    copied_at = max(source.meta.get("merged_at") or 0, source.meta.get("split_at") or 0)
     present = source.meta.get(MANIFEST_KEY)
     present = dict(present) if isinstance(present, Mapping) else None
     rows = {
@@ -91,7 +91,11 @@ def team_then(
     for _key, step in steps:
         if step["ts"] < moment or (
             step["ts"] == moment
-            and (at_event_id is None or step.get("event", 0) < at_event_id)
+            and (
+                at_event_id is None
+                or step["ts"] < copied_at
+                or step.get("event", 0) < at_event_id
+            )
         ):
             break
         undone += 1

@@ -19,7 +19,9 @@ from pathlib import Path
 from local_server import LocalServer
 from report import Report, only_on_a_runner, photograph
 
-APP = Path("/Applications/KohakuTerrarium.app")
+# Where the app goes: a Mac of our own has the app of its owner in /Applications.
+APPS = Path(os.environ.get("KT_TRIAL_APPS", "/Applications"))
+APP = APPS / "KohakuTerrarium.app"
 RESOURCES = APP / "Contents" / "Resources"
 AGENTS = Path.home() / "Library" / "LaunchAgents"
 REPOSITORY = Path(__file__).parents[2]
@@ -90,12 +92,15 @@ class Trial:
         return said(python, "-m", launcher, *words, check=check, env=environment)
 
     async def install_from_the_dmg(self):
-        volume = "/Volumes/KohakuTerrarium"
+        volume = self.report.folder / "volume"
+        volume.mkdir(exist_ok=True)
+        APPS.mkdir(parents=True, exist_ok=True)
         said("xattr", "-w", "com.apple.quarantine", DOWNLOADED, self.old)
         said("hdiutil", "attach", self.old, "-mountpoint", volume, "-nobrowse")
         listed = said("ls", "-la", volume)
         said("ditto", f"{volume}/{APP.name}", APP)
         said("hdiutil", "detach", volume)
+        volume.rmdir()
         assert version() == self.first, version()
         return listed
 

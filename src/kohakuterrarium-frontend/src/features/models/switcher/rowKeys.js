@@ -1,5 +1,7 @@
 /** The list of the model picker by keyboard: one Tab stop, the arrow keys move in it. */
 
+import { ownPx } from "@/platform/device/pageZoom"
+
 const rowsOf = (list) => [...(list?.querySelectorAll(".model-row") || [])]
 const chosenOf = (list) => list?.querySelector(".model-row.is-active")
 
@@ -35,5 +37,5 @@ export function showChosen(list) {
   if (!row) return
   const [inner, outer] = [row.getBoundingClientRect(), list.getBoundingClientRect()]
   if (inner.top >= outer.top && inner.bottom <= outer.bottom) return
-  list.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2
+  list.scrollTop += ownPx(inner.top - outer.top - (outer.height - inner.height) / 2)
 }

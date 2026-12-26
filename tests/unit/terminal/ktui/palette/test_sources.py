@@ -1,15 +1,19 @@
 """Unit tests for :mod:`kohakuterrarium.terminal.ktui.palette.sources`."""
 
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
 
 import kohakuterrarium.terminal.ktui.palette.sources as sources
+from kohakuterrarium.terminal.ktui.palette.rank import found
 from kohakuterrarium.terminal.ktui.settings.kept import Kept
 from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
 from kohakuterrarium.terminal.ktui.settings.settings import Settings
 from kohakuterrarium.terminal.ktui.view.state import Job
+from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.utils.wording.language import LANGUAGES, prefer
 
 PRESETS = [
     {"name": "gpt-6-luna", "provider": "openai", "model": "gpt-6-luna"},
@@ -149,6 +153,42 @@ def test_inline_has_no_pages():
 def test_a_setting_is_gone_to_by_its_own_name(mode, name, action):
     [found] = [e for e in sources.entries(_shell(mode=mode)) if e.name == name]
     assert found.action == action
+
+
+@pytest.fixture
+def spoken():
+    yield prefer
+    prefer(None)
+
+
+@pytest.mark.parametrize("mode", ["fullscreen", "inline"])
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_no_two_entries_have_one_name_in_any_language(language, mode, spoken):
+    """Nobody can tell what two of one name do; each leads to a place of its own."""
+    spoken(language)
+    shell = _shell(mode)
+    shell.draws = SimpleNamespace(words=lambda entry: "as in Settings")
+    screens = {"type": "plugin", "name": "browser", "group": "screens"}
+    shell.chrome.pages.settings.modules.loaded["id-coder"].append(screens)
+    listed = sources.entries(shell)
+    actions = {entry.action for entry in listed}
+    assert {"draws:id-coder", "plugins:screens", "web:settings/computer"} <= actions
+    assert [
+        n for n, times in Counter(e.name for e in listed).items() if times > 1
+    ] == []
+    assert len(actions) == len(listed)
+
+
+@pytest.mark.parametrize(("language", "word"), [("en", "model"), ("zh-TW", "模型")])
+def test_the_model_of_the_creature_on_screen_is_found_first(language, word, spoken):
+    spoken(language)
+    shell = _shell()
+    shell.draws = SimpleNamespace(words=lambda entry: "as in Settings")
+    listed = sources.entries(shell)
+    assert found(listed, word)[0].action == "settings:model"
+    # as the web page calls what draws
+    draws = {e.action for e in found(listed, say("Model for pictures"))}
+    assert draws == {"draws:id-coder", "settings:models/model:pictures"}
 
 
 def test_a_source_that_fails_leaves_the_others():

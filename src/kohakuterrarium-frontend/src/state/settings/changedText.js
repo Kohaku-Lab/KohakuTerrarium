@@ -25,6 +25,8 @@ export const LABELS = {
   "notifications.badge_icon": "settings.prefs.faviconBadge",
   "notifications.window": "settings.prefs.desktopAttention",
   "models.default": "settings.changed.defaultModel",
+  "picture-model.model": "pictureModel.title",
+  "picture-model.last_pictures": "pictureModel.last",
   "compaction-model.model": "compactModel.title",
   "compaction-model.when_idle": "compactIdle.title",
   "session-summary.source": "settings.sessionSummary.source",
@@ -173,7 +175,10 @@ export function changedText(entry, t) {
       const id = `${entry.setting}.${key}`
       const own = LABELS[id] ? t(LABELS[id]) : name
       const label = LABELS[id] ? [...new Set([owner, own])].filter(Boolean).join(" · ") : name
-      return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
+      return t("common.fact", {
+        label,
+        value: `${valueText(id, was, t)} → ${valueText(id, now, t)}`,
+      })
     })
-    .join("; ")
+    .join(t("settings.changed.join"))
 }

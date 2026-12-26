@@ -76,6 +76,8 @@ def note_start() -> None:
         return
     try:
         (version_dir(version) / STARTED).touch()
+    except FileNotFoundError:
+        return  # the command removed the release it ran from
     except OSError as e:
         get_logger().warning("keeping: cannot note the start of %s: %s", version, e)
 

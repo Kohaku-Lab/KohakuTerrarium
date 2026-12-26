@@ -16,10 +16,8 @@ SORRY: dict[str, str] = {
 LIMIT: dict[str, str] = {
     "en": "⏸️ My money limit of ${limit} is reached, so I have stopped. Write /more "
     "here and I go on with ${more} more.",
-    "zh-TW": "⏸️ 我的金額上限 ${limit} 已到，所以先停下來了。在這裡回 /more，"
-    "我就能再用 ${more} 繼續。",
-    "zh-CN": "⏸️ 我的金额上限 ${limit} 已到，所以先停下来了。在这里回 /more，"
-    "我就能再用 ${more} 继续。",
+    "zh-TW": "⏸️ 我的金額上限 ${limit} 用完了，所以先停下來。在這裡回 /more，我就能再用 ${more} 繼續。",
+    "zh-CN": "⏸️ 我的花费上限 ${limit} 到了，所以先停下来。在这里回 /more，我再用 ${more} 继续。",
     "ja": "⏸️ 金額の上限 ${limit} に達したので止まりました。ここに /more と書くと、"
     "あと ${more} 使って続けます。",
     "ko": "⏸️ 금액 한도 ${limit}에 도달해서 멈췄습니다. 여기에 /more라고 쓰면 "

@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import current_tool_names
 
 logger = get_logger(__name__)
 
@@ -37,8 +38,9 @@ def sync_provider_tools(agent: Any) -> None:
 
     llm = getattr(agent, "llm", None)
     provider = getattr(llm, "provider_name", "") if llm else ""
-    offered = set(getattr(llm, "provider_native_tools", ()) if llm else ())
-    offered.difference_update(agent.config.disable_provider_tools or ())
+    offered = getattr(llm, "provider_native_tools", None) if llm else None
+    offered = set(current_tool_names(offered or ()))
+    offered -= set(current_tool_names(agent.config.disable_provider_tools or ()))
     automatic = set(getattr(agent, "_auto_provider_tools", set()))
 
     stale = automatic - offered

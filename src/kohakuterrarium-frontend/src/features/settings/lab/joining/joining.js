@@ -49,7 +49,8 @@ export const useJoiningStore = defineStore("joining", () => {
   )
 
   async function readToken() {
-    token.value = await joiningAPI.token(account.value).catch(() => "")
+    const found = await joiningAPI.token(account.value).catch(() => "")
+    token.value = isOn.value ? found : ""
   }
 
   async function take(next) {
@@ -95,8 +96,9 @@ export const useJoiningStore = defineStore("joining", () => {
       asked++
       const next = await joiningAPI.change(values)
       asked++
-      await take(next)
-      await useClusterStore().hydrate()
+      // The code and the machines may be long in coming: the switch is free without them.
+      void take(next)
+      void useClusterStore().hydrate()
     })
 
   /** Have the pass code for `command`, also where the admin token is asked for first. */

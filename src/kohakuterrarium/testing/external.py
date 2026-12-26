@@ -51,6 +51,7 @@ class ScriptedExternalCreature(ExternalCreature):
         self.calls: list[str] = []
         self.models: list[tuple[str, dict[str, Any]]] = []
         self.restored: dict[str, Any] | None = None
+        self.forked: tuple[dict[str, Any], str] | None = None
         self.prompts: list[str] = []
         self.counter = 0
         self._gate: asyncio.Event | None = None
@@ -165,6 +166,14 @@ class ScriptedExternalCreature(ExternalCreature):
         self.calls.append("restore")
         self.restored = dict(state)
         self.counter = int(state.get("counter", 0))
+
+    def harness_place(self) -> str:
+        return f"after {self.counter}"
+
+    async def fork_harness(self, state: dict[str, Any], place: str) -> None:
+        self.calls.append("fork")
+        self.forked = dict(state), place
+        self.counter = int(place.rpartition(" ")[2])
 
     async def set_model(self, model: str, options: dict[str, Any]) -> None:
         self.models.append((model, dict(options)))

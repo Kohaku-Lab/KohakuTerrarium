@@ -90,7 +90,8 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
   (`studio/node/process.py`), and by every worker (`studio/sessions/cluster/host_settings.py`).
 
 - **A turn that a restart cut off** (a crash, an update, a node process that ended) waits only when KT does not go on
-  with it by itself. It does after an end in order, never after a crash (`left_in_order` in `studio/sessions/live/run_classes.py`). `cut_off` has one entry for each restart, `{id, creatures, at, crashed}`: a team is one row, and `id` names
+  with it by itself. It does after an end in order, never after a crash (`left_in_order` in `studio/sessions/live/run_classes.py`).
+  The turn of a Drive waits only once it is known that the Drive does not give the work again. `cut_off` has one entry for each restart, `{id, creatures, at, crashed}`: a team is one row, and `id` names
   the restart, so it is the same in every session. `crashed` says that only the node process ended while its server went
   on; the server notes that in the live list at that moment (`crashed` in `studio/sessions/live/after_start.py`), and every
   place then says "the creatures' process ended" and not "KT restarted". A notification goes by the id: one for one restart, with the number

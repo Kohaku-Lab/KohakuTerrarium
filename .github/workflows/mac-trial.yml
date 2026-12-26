@@ -9,8 +9,12 @@ on:
       part:
         description: "What to try"
         type: choice
-        options: [all, programs, app, tutorials]
+        options: [all, programs, app, tutorials, browser, signing, signing cut off, signing late]
         default: all
+      mac:
+        description: "Label of a Mac of our own for app and signing; empty: GitHub's Macs"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -69,6 +73,40 @@ jobs:
           name: programs-${{ matrix.os }}
           path: trial/
 
+  browser:
+    if: inputs.part == 'all' || inputs.part == 'browser'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          pip install -e ".[dev,browser-use]"
+          python -m playwright install chromium
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
+
+      - name: See what a user sees of a creature's browser
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python scripts/mac_trial/hidden_browser.py --out trial
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.os }}
+          path: trial/hidden-browser/
+
   tutorials:
     if: inputs.part == 'all' || inputs.part == 'tutorials'
     runs-on: macos-15
@@ -99,9 +137,47 @@ jobs:
           name: tutorials
           path: trial/tutorials/
 
+  # The way of the two signing jobs of release.yml, with a certificate made for the run.
+  signing:
+    if: inputs.part == 'all' || startsWith(inputs.part, 'signing')
+    runs-on: ${{ inputs.mac || 'macos-15' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python
+        with:
+          python-version: "3.13"
+      - name: Sign, and be cut off while signing
+        if: inputs.part == 'all' || inputs.part == 'signing'
+        run: python scripts/mac_trial/signing.py
+      # For somebody who cancels the run, or ends the runner, in the middle of it.
+      - name: Stay in the middle of signing
+        if: inputs.part == 'signing cut off'
+        run: python scripts/mac_trial/signing.py --stay
+      # The first attempt fails, as Apple does not answer; "Re-run failed jobs" goes on.
+      - uses: actions/download-artifact@v4
+        if: inputs.part == 'signing late'
+        with:
+          pattern: macos-at-apple
+          path: at-apple
+          merge-multiple: true
+      - name: Sign, with an answer of Apple's that comes late
+        if: inputs.part == 'signing late'
+        run: python scripts/mac_trial/signing.py --late at-apple
+      - name: Remove what signing left
+        if: always()
+        run: python packaging/desktop/macos/signing.py clean
+      - name: Keep what is at Apple
+        uses: actions/upload-artifact@v4
+        if: always() && hashFiles('at-apple/state.json') != ''
+        with:
+          name: macos-at-apple
+          path: at-apple/
+          overwrite: true
+
   app:
     if: inputs.part == 'all' || inputs.part == 'app'
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 150
     env:
       COPYFILE_DISABLE: "1"
@@ -111,7 +187,7 @@ jobs:
         with:
           submodules: true
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
 
@@ -124,6 +200,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packaging/desktop/src-tauri
+          # A release reads this cache: it holds only what GitHub's machines built.
+          save-if: ${{ !inputs.mac }}
 
       - name: Prepare
         run: |

@@ -20,6 +20,9 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     by_presence,
     expect_members,
     is_missed,
+    keep_unread,
+    may_return,
+    note_unread,
     one_team_at_a_time,
     rejoins_teams,
     stays_away,
@@ -51,6 +54,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster import (
     ClusterMember,
     graph_of,
     home_of,
+    is_unreadable,
     members_to_resume,
     place_of,
     read_saved_cluster_members as _read_saved_cluster_members,
@@ -86,6 +90,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
 )
 from kohakuterrarium.api.routes.persistence.resume.request import (
     canonical_resume_path,
+    path_to_open,
     partial_dirty as _partial_dirty,
     resume_intent as _resume_intent,
 )
@@ -112,6 +117,7 @@ from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.machines.unanswered import cut_short
+from kohakuterrarium.session.repair.damage import shows_damage
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
     IdClaim,
@@ -213,9 +219,9 @@ async def _preflight(
     path, session_dir = await read_local_preflight(folders.locate, session_name)
     if path is None:
         raise HTTPException(status_code=404, detail="Session not found")
-    path = await read_local_preflight(canonical_resume_path, path, session_dir)
+    path, is_other = await read_local_preflight(path_to_open, path, session_dir)
     requested_members = req.members if req is not None and req.members else None
-    on_node = _chosen_node(req)
+    on_node = None if is_other else _chosen_node(req)
     saved_members = await asyncio.to_thread(_read_saved_cluster_members, path)
     primary_sid = await asyncio.to_thread(
         _read_saved_session_id, path
@@ -269,14 +275,21 @@ async def _preflight(
             replacements = (req.member_workspace_overrides or {}).get(member.sid)
             member_pwd = (req.member_pwd_overrides or {}).get(member.sid)
             folder = member_pwd or req.pwd
-            if member.on_node == HOST_NODE:
-                result = await preflight_here(
-                    work, saved_path, pwd=folder, overrides=replacements
-                )
-            else:
-                result = await _worker_preflight(
-                    work, service, saved_path, member.on_node, folder, replacements
-                )
+            try:
+                if member.on_node == HOST_NODE:
+                    result = await preflight_here(
+                        work, saved_path, pwd=folder, overrides=replacements
+                    )
+                else:
+                    result = await _worker_preflight(
+                        work, service, saved_path, member.on_node, folder, replacements
+                    )
+            except Exception as exc:
+                if member.sid == primary_sid or not shows_damage(exc):
+                    raise
+                # The others open without it, and the team says why.
+                absent.append(member)
+                continue
             results.append({"sid": member.sid, "on_node": member.on_node, **result})
         # A resume names every member; those that are away have nothing to ask for.
         away = [{"sid": one.sid, "on_node": one.on_node} for one in absent]
@@ -357,7 +370,13 @@ async def resume_session(
             status_code=422,
             detail="pwd and workspace_overrides are mutually exclusive",
         )
-    path, session_dir, key = await when_open(lambda: _locate(folders, session_name))
+    path, session_dir, key, is_other = await when_open(
+        lambda: _locate(folders, session_name)
+    )
+    if is_other:
+        # The machine that was named is that of the one that cannot be read.
+        named = body.model_dump(exclude_unset=True, exclude={"on_node"})
+        body = ResumeRequest(**named)
     intent = _resume_intent(body)
 
     async def resumed():
@@ -391,16 +410,19 @@ async def resume_session(
     return await answer_operation(flight)
 
 
-async def _locate(folders: SessionFolders, session_name: str) -> tuple[Path, Path, str]:
-    """The file to resume, its session folder and the key its resumes share."""
+async def _locate(
+    folders: SessionFolders, session_name: str
+) -> tuple[Path, Path, str, bool]:
+    """The file to resume, its session folder, the key its resumes share, and whether it
+    is another one of the team."""
     path, session_dir = await asyncio.to_thread(folders.locate, session_name)
     if path is None:
         raise HTTPException(
             status_code=404, detail=f"Session {session_name!r} not found"
         )
-    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    path, is_other = await asyncio.to_thread(path_to_open, path, session_dir)
     key = await asyncio.to_thread(session_coordination_key, path, session_dir)
-    return path, session_dir, key
+    return path, session_dir, key, is_other
 
 
 async def _resume_session(
@@ -432,7 +454,18 @@ async def _resume_session(
         if answer is not None:
             return answer
     chosen = _chosen_node(req)
-    requested, saved, primary_sid = await _team_of(path, req, chosen, session_dir)
+    try:
+        team = await _team_of(path, req, chosen, session_dir)
+    except HTTPException as exc:
+        if not is_unreadable(exc):
+            raise
+        # Whoever deletes it is waited for.
+        async with one_resume(path):
+            if not await asyncio.to_thread(path.is_file):
+                gone = f"Session {session_name!r} not found"
+                raise HTTPException(status_code=404, detail=gone) from exc
+            team = await _team_of(path, req, chosen, session_dir)
+    requested, saved, primary_sid = team
     members = members_to_resume(
         requested, saved, primary_sid=primary_sid, on_node=chosen
     )
@@ -457,26 +490,45 @@ async def _resume_session(
                 {},
             )
     service = service_factory()
+    unread: dict[Place, tuple[Path, Exception]] = {}
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
         with record_of(service).gathers():
-            answer = await _resume_team(
-                session_name,
-                request,
-                req,
-                path,
-                session_dir,
-                service,
-                work,
-                members,
-                saved,
-                primary_sid,
-                on_node,
-                chosen,
-                by_itself,
-                left_out,
-                due,
-            )
+            while True:
+                try:
+                    answer = await _resume_team(
+                        session_name,
+                        request,
+                        req,
+                        path,
+                        session_dir,
+                        service,
+                        work,
+                        members,
+                        saved,
+                        primary_sid,
+                        on_node,
+                        chosen,
+                        by_itself,
+                        {*left_out, *unread},
+                        due,
+                    )
+                    break
+                except Exception as exc:
+                    # The others open without a member whose file cannot be read.
+                    member = failed_member(exc)
+                    if by_itself or member is None or not shows_damage(exc):
+                        raise
+                    if member.sid == primary_sid or place_of(member) in unread:
+                        raise
+                    file = await asyncio.to_thread(
+                        resolve_session_path_in, member.file or member.sid, session_dir
+                    )
+                    unread[place_of(member)] = file or path, exc
+            if unread:
+                answer["absent"] = await note_unread(
+                    service, answer["instance_id"], unread
+                )
         # What the first members hear waited for the others.
         if record_of(service).unheard:
             await hear_again(service)
@@ -591,6 +643,7 @@ async def _resume_who_is_there(
             return {}
     else:
         there = await without_ended(there, running, path, file_of)
+        there = [o for o in there if o.sid in running or place_of(o) not in left_out]
         if not running:
             notes.withdraw_sessions({graph_of(one) for one in absent})
     if there and home_of(there, primary_sid) is None:
@@ -624,6 +677,9 @@ async def _resume_who_is_there(
                 session_dir,
                 resumed=[one["sid"] for one in answer.get("cluster_members", ())],
             )
+    known = {one.sid for one in (*there, *absent)}
+    if left := [one for one in members if one.sid not in known]:
+        await keep_unread(service, answer["instance_id"], left, file_of)
     if absent:
         # The team is called after its first part, also after an absent one.
         lead = sid_to_primary(service).get(answer["instance_id"])
@@ -789,6 +845,14 @@ async def _rejoin_team(
         places = await _running_places(service, members, session_dir)
         given_up = returns.given_up & {place_of(one) for one in members}
         keep_in_team(service, missed.keys() | given_up, places)
+        places_of_files = dict(files.values())
+        unread = {
+            place: (places_of_files[place], exc)
+            for place, exc in missed.items()
+            if place[0] == HOST_NODE and place in places_of_files and shows_damage(exc)
+        }
+        if unread and places:
+            await note_unread(service, min(places)[1], unread)
     return missed
 
 
@@ -835,7 +899,7 @@ async def _still_missing(
         path = await asyncio.to_thread(
             resolve_session_path_in, one.file or one.sid, session_dir
         )
-        if path is None or not await stays_away(service, path, one.on_node):
+        if path is None or await may_return(service, path, one.on_node):
             missing.append(place_of(one))
     return missing
 
@@ -1069,10 +1133,10 @@ async def _resume_with_workers(
             [],
             records=records,
         )
-        if rollback_errors or isinstance(exc, RemoteMirrorRollbackError):
-            raise _partial_dirty(exc, rollback_errors) from exc
         if isinstance(exc, asyncio.CancelledError):
             raise
+        if rollback_errors or isinstance(exc, RemoteMirrorRollbackError):
+            raise _partial_dirty(exc, rollback_errors) from exc
         raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 
     resumed_creatures: list[dict] = [
@@ -1098,8 +1162,8 @@ async def _resume_with_workers(
     if callable(list_creatures):
         try:
             roster = await list_creatures(nodes={on_node})
-        except asyncio.CancelledError as exc:
-            rollback_errors = await rollback_cluster_resume(
+        except asyncio.CancelledError:
+            await rollback_cluster_resume(
                 service,
                 {"single": (sid, meta, on_node)},
                 [],
@@ -1108,8 +1172,6 @@ async def _resume_with_workers(
                 [controller_snapshot],
                 records=records,
             )
-            if rollback_errors:
-                raise _partial_dirty(exc, rollback_errors) from exc
             raise
         except Exception:  # pragma: no cover - defensive
             roster = ()
@@ -1151,9 +1213,11 @@ async def _resume_with_workers(
             [controller_snapshot],
             records=records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors or isinstance(exc, RemoteMirrorRollbackError):
             raise _partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 

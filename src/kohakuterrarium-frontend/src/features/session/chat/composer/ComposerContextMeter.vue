@@ -49,10 +49,8 @@ const title = computed(() => {
 .kt-v2-ctx:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
-@container (max-width: 30rem) {
-  .kt-v2-ctx__figures {
-    display: none;
-  }
+[data-gone~="figures"] .kt-v2-ctx__figures {
+  display: none;
 }
 /* Beside an open side there is room for the model only; the dock shows the fill too. */
 @container (max-width: 18rem) {

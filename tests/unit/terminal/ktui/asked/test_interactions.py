@@ -463,8 +463,10 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
         screen = _screen(shell)
         assert path in screen and "more line" not in screen
         shell.interactions.open_current()
-        await wait_until(lambda: "Always allow" in _screen(shell), what="the answers")
-        assert _screen(shell).count(prompt) == 2
+        await wait_until(
+            lambda: _screen(shell).count(prompt) == 2, what="the dialog and the notice"
+        )
+        assert "Always allow" in _screen(shell)
     finally:
         shell.interactions.close()
         app.stop()

@@ -220,7 +220,8 @@ Change a message of the user and answer it, as a new branch. Body:
 - A refused change returns 409 with `detail: {"code", "message"}`.
 - The answer is that of `regenerate`, and the rules above hold there too.
   A creature whose `capabilities` say `history_edit: false`, such as an external
-  harness, can do neither.
+  harness, can do neither. `become_two: false` there says that it cannot
+  [become two](../guides/become-two.md).
 
 #### `POST {creature}/messages/{msg_idx}/rewind`
 
@@ -249,6 +250,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/model` | Switch the model: `{model}`. |
+| `GET \| PUT {creature}/pictures` | [The model that draws](#get-apisettingspictures): `{model, last_pictures}`; `null` follows the config or the setting, and what is not named stays. Answers `{has}`, for a creature with the tool also `model`, `name`, `works`, `whose` (`here`, `creature`, `settings`, `nobody`), `last_pictures`, `last_whose` and `references`. |
 | `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
@@ -1299,7 +1301,7 @@ Return metadata for every provider-native built-in tool:
 #### `POST /api/settings/backends`
 
 - Body: `BackendRequest` (`name`, `backend_type` default `"openai"`,
-  `base_url`, `api_key_env`, `provider_name`, `provider_native_tools`).
+  `base_url`, `api_key_env`, `provider_name`, `provider_native_tools`, `api_dialect`, `parallel`).
 - Response: `{"status": "saved", "name"}`.
 
 #### `PUT /api/settings/backends/{name}/outage`
@@ -1373,6 +1375,27 @@ never, and the number that the switch on the page sets.
 - Body: `{"tokens": 150000}`; `0` turns it off.
 - Response: as from `GET`.
 - 400 for what is no whole number from 0 on.
+
+#### `GET /api/settings/pictures`
+
+`{"model", "last_pictures", "usual", "models", "providers"}`. `model` is the default model that
+draws, `provider/model`, empty while `usual` draws; `last_pictures` is `-1` while the creature
+decides. `models` lists every one with `available`, `format` and what it can do.
+
+#### `PUT /api/settings/pictures`
+
+- Body: `{"model", "last_pictures"}`; what is not named stays, `null` takes it back.
+- Response: as from `GET`. 400 for a provider that does not exist or a number over 16.
+
+#### `POST /api/settings/pictures/models`
+
+- Body: `{"provider", "model", "format"}`; `format` is `openai`, `gemini` or empty for the usual
+  one of the provider.
+- Response: the row of the model as in `models`.
+
+#### `DELETE /api/settings/pictures/models`
+
+Removes a model that was added: `?provider=&model=`.
 
 #### `GET /api/settings/models`
 
@@ -1925,6 +1948,12 @@ points at on the canvas. Its `content` is the JSON object
 every field of `place` is optional, and `box` holds shares of the width and height
 from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 
+The same kind of part, first in the message, says which earlier message of the chat it answers:
+`{"target": "message", "by": "creature"|"user", "turn", "text", "chosen", "name", "files", "tools", "after"}`.
+`text` is how that message begins (160 characters are enough), or with `chosen: true` the part of it that is meant.
+All but `target` and `by` are optional: `name` is another person who wrote it, `files` and `tools` name what is in one
+without words, `after` is how the user's message before it begins. The model reads one line made of it.
+
 ### `ScratchpadPatch`
 
 | Field | Type | Required |
@@ -1947,12 +1976,22 @@ from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 | `name` | str | yes | |
 | `model` | str | yes | |
 | `provider` | str | no | `""` |
+| `create_only` | bool | no | `false`: an existing preset of the name is overwritten |
+| `catalog_model_id` | str \| None | no | the original model ID of a `create_only` save from discovery |
 | `max_context` | int | no | `128000` |
 | `max_output` | int | no | `16384` |
+| `context_window` | int \| None | no | |
 | `temperature` | float \| None | no | |
 | `reasoning_effort` | str | no | `""` |
 | `service_tier` | str | no | `""` |
 | `extra_body` | dict \| None | no | |
+| `provider_native_tools` | list[str] \| None | no | |
+| `api_dialect` | str \| None | no | left out: keeps what is saved; `null` or `""`: none of its own |
+| `variation_groups` | dict | no | `{}` |
+| `context_aliases` | dict[str, int] | no | `{}` |
+| `background` | bool \| None | no | `null`: keeps what is saved |
+| `takes` | list[str] \| None | no | what the model gets beside text; `null`: KT finds out; left out: keeps what is saved |
+| `price` | dict \| None | no | US dollars for a million tokens (`input`, `output`, `cached`, `cache_write`); `null`: the price KT knows; left out: keeps what is saved |
 
 ### `BackendRequest`
 
@@ -1964,6 +2003,8 @@ from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 | `api_key_env` | str or null | no | `null`: keeps what is saved, unless `backend_type` changes |
 | `provider_name` | str | no | `""` |
 | `provider_native_tools` | list[str] | no | `[]` |
+| `api_dialect` | str \| None | no | left out: keeps what is saved; `null` or `""`: none of its own |
+| `parallel` | bool \| None | no | `null`: keeps what is saved |
 
 ### `DefaultModelRequest`
 
@@ -1986,9 +2027,10 @@ from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 
 ### `UninstallRequest`
 
-| Field | Type | Required |
-|---|---|---|
-| `name` | str | yes |
+| Field | Type | Required | Default |
+|---|---|---|---|
+| `name` | str | yes | |
+| `on_node` | str | no | `"_host"`, the host |
 
 ### `MCPServerRequest`
 

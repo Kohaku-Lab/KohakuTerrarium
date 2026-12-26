@@ -7,6 +7,7 @@ import UnoCSS from "unocss/vite"
 import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
+import { pageScreen } from "./scripts/postcss-page-screen.mjs"
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
 import { elementSelectors } from "./scripts/vite-element-selectors.mjs"
@@ -47,7 +48,7 @@ const isShared = (id) => /vite\/preload-helper|\/i18n\/counted\.js/.test(id.repl
 const views = viewChunks()
 const CHUNK_GROUPS = [
   { name: "preload-helper", test: isShared, priority: 22 },
-  { name: textsChunk, priority: 21 },
+  { name: textsChunk, debugName: "texts", priority: 21 },
   {
     name: "vue-vendor",
     test: (id) => notCompiler(id) && /node_modules\/(vue|pinia)/.test(id),
@@ -68,6 +69,7 @@ const FILE_NAMES = {
 }
 
 export default defineConfig({
+  css: { postcss: { plugins: [pageScreen()] } },
   plugins: [
     vue(),
     UnoCSS(),
@@ -125,10 +127,14 @@ export default defineConfig({
   build: {
     outDir: "../kohakuterrarium/web_dist",
     emptyOutDir: true,
+    // How much a page loads at its start is measured by scripts/check-startup-assets.mjs.
+    chunkSizeWarningLimit: 5000,
     rollupOptions: {
+      // Imports that wait only to break a circle, and a report of times, are no news of a build.
+      checks: { ineffectiveDynamicImport: false, bundlerTimings: false },
       output: {
         ...FILE_NAMES,
-        advancedChunks: { groups: CHUNK_GROUPS },
+        codeSplitting: { groups: CHUNK_GROUPS },
       },
     },
   },

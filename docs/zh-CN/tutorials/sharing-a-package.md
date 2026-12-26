@@ -1,6 +1,6 @@
 ---
 title: 分享包
-summary: 用 git 地址把包给别人、发布下一个版本，并上架到市场。
+summary: 用一个 git 地址把包给别人，发布它的下一个版本，再上架到市场。
 tags:
   - tutorials
   - package
@@ -9,29 +9,29 @@ tags:
 
 # 分享包
 
-**问题：** 你已经[自己动手](first-package.md)或[在 Studio](first-package-in-studio.md) 做好了一个包，想让别人也拿得到，之后的新版本也一样。
+**问题：** 你做了一个包，不管是[手写的](first-package.md)还是[在 Studio 里做的](first-package-in-studio.md)，现在想让别人拿到它，以后的新版本也能拿到。
 
-**结果：** 任何人都能用地址安装 `plant-shop`，更新时不会弄丢自己的修改；你愿意的话，也能在市场里找到它。
+**做完之后：** 任何人都能从它的地址安装 `plant-shop`，能收到你的更新又不丢自己的改动；你愿意的话，在市场里也能搜到它。
 
-**先备条件：** 上面任一篇教程做出来的文件夹 `plant-shop`，还有 Git 和 GitHub 账号。第 1 到 4 步用其他 git 服务器也可以。
+**前提：** 上面两篇教程之一做出来的 `plant-shop` 文件夹，以及 Git 和一个 GitHub 账号。第 1 到 4 步换任何别的 git 服务器也一样。
 
-只给一个朋友的话，把文件夹压成 zip 文件就够了：对方在**资源库** → **从来源安装**选这个文件。不过这样没有更新。
+只给一个朋友的话，把文件夹打成 zip 就够了：对方在**资源库** → **从来源安装**里选这个文件。不过这样没有更新。
 
-## 第 1 步：当一次什么都没有的人
+## 第 1 步：用一个什么都没有的环境试一次
 
-你的电脑上什么都已经有了。用一个空的 KT，就知道陌生人会拿到什么：
+你电脑上什么都现成的。换一个空的 KT，才能看到陌生人拿到的是什么：
 
 ```bash
-export KT_CONFIG_DIR=/tmp/empty-kt        # PowerShell：$env:KT_CONFIG_DIR = "C:\empty-kt"
+export KT_CONFIG_DIR=/tmp/empty-kt        # PowerShell: $env:KT_CONFIG_DIR = "C:\empty-kt"
 kt install ./plant-shop
 kt validate @plant-shop
 ```
 
-`kt install` 会说陌生人缺了什么：你自己项目里的文件（`@/…`）、别的包，或装不上的库。`kt validate` 会加载每个部分、组装每只生物，不需要模型，并说明哪个文件的哪一行有问题。做完就把这个终端关掉。
+`kt install` 会告诉你陌生人会缺什么：你自己项目里的某个文件（`@/…`）、另一个包、装不上的库。`kt validate` 把每个部分都加载一遍，构建每只生物，不需要模型，出错的地方连文件和行号一起报出来。做完把这个终端关掉。
 
 ## 第 2 步：说明它是什么
 
-`plant-shop/kohaku.yaml` 的开头，是别人安装之前会看到的：
+`plant-shop/kohaku.yaml` 的开头几行，是别人安装前看到的内容：
 
 ```yaml
 name: plant-shop
@@ -40,13 +40,13 @@ description: A clerk that reserves plants.
 framework: ">=3.0,<4.0"
 ```
 
-`framework` 写的是你试过的 KohakuTerrarium 版本。用其他版本也装得上，只是会提醒你还没试过。
+`framework` 写的是你实际试过的 KohakuTerrarium 版本。在别的版本上照样能装，只是会提示你没在上面试过。
 
-再加一份 `README.md`，以及说明别人能怎么使用的 `LICENSE`。文件夹里不要放任何密钥：每个人用自己的。
+再加一个 `README.md`，和一个说明别人可以怎么用它的 `LICENSE`。文件夹里不放任何密钥：各人用各人的。
 
 ## 第 3 步：给它一个地址
 
-在 GitHub 上建立一个空的公开仓库，然后：
+在 GitHub 上建一个空的公开仓库，然后：
 
 ```bash
 cd plant-shop
@@ -58,16 +58,16 @@ git remote add origin https://github.com/you/plant-shop.git
 git push -u origin main --tags
 ```
 
-别人需要的就只有这个地址，填在**资源库** → **从来源安装**，或在终端运行：
+别人需要的就这些，在**资源库** → **从来源安装**里填地址，或者在终端里：
 
 ```bash
 kt install https://github.com/you/plant-shop.git
 kt run @plant-shop/creatures/clerk
 ```
 
-## 第 4 步：下一个版本
+## 第 4 步：发下一个版本
 
-改好之后，把版本写成 `version: "0.2.0"`，然后：
+改点东西，写上 `version: "0.2.0"`，然后：
 
 ```bash
 git commit -am "Reserve several plants at once"
@@ -75,14 +75,14 @@ git tag v0.2.0
 git push origin main --tags
 ```
 
-别人在包上按**更新**，或运行 `kt update plant-shop`。他们在自己那份里改过的东西（例如另一段提示词）会留着；你也改了同一个文件时，用你的，他们的会另外收好，更新时会说放在哪里。
+别人在包上点**更新**，或者运行 `kt update plant-shop`。他们在自己那份里改过的东西（比如换了提示词）会保留；如果你也改了同一个文件，以你的为准，他们的那份另存起来，更新时会告诉他们放在哪儿。
 
 ## 第 5 步：上架到市场
 
-上架之后，它会出现在**资源库** → **浏览**，只要 `kt install @plant-shop` 就能安装。市场 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 GitHub 上的一份清单；包还是放在你自己的仓库，而且必须是 GitHub 上公开的仓库。
+上架之后，它会出现在**资源库** → **浏览**里，一条 `kt install @plant-shop` 就能装。市场 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 GitHub 上的一份清单；你的包仍然放在你自己的仓库里，而且必须是 GitHub 上的公开仓库。
 
 1. Fork TerrariumMarket。
-2. 加上 `entries/plant-shop/entry.yaml`：
+2. 添加 `entries/plant-shop/entry.yaml`：
 
    ```yaml
    name: plant-shop
@@ -97,30 +97,30 @@ git push origin main --tags
        released: "2027-01-15"
    ```
 
-3. 加上 `entries/plant-shop/README.md`，写长一点的介绍。
-4. 用 Node.js 重新生成清单。它会把你的条目写进 `registry.yaml`，没有做的话，第 5 步的检查不会通过：
+3. 添加 `entries/plant-shop/README.md`，写一段更详细的介绍。
+4. 用 Node.js 重新生成清单。它会把你的条目写进 `registry.yaml`，不做这步，第 5 步里的检查会失败：
 
    ```bash
    npm install
    npm run build-index
    ```
 
-5. 提交这三个文件，开一个 pull request。检查会自动看条目的格式，其他的由维护者看过再合并。
+5. 提交这三个文件，开一个 pull request。有一项检查会看条目的格式，其余部分由维护者审过后合并。
 
-条目要这样写：
+条目里要这样写：
 
-| 条目里的 | 必须是 |
+| 条目里的项 | 要求 |
 |---|---|
-| 文件夹名称、`name` | 你的 `kohaku.yaml` 里的 `name`：3 到 40 个小写字母、数字、`-`、`_`，字母开头 |
+| 文件夹名、`name` | 就是你 `kohaku.yaml` 里的 `name`：3 到 40 个小写字母、数字、`-` 和 `_`，以字母开头 |
 | `description` | 10 到 200 个字符 |
-| `tags` | 1 到 8 个，其中一个是 `creatures`、`terrariums`、`plugins` 或 `tools` |
-| `author` | 你的 GitHub 名称 |
-| `license` | [SPDX 名称](https://spdx.org/licenses/)，例如 `MIT` |
-| `versions` | 已经存在的 tag，最新的放最前面；那个 tag 的 `kohaku.yaml` 要有相同的 `version` 和 `framework` |
+| `tags` | 1 到 8 个，其中要有 `creatures`、`terrariums`、`plugins`、`tools` 之一 |
+| `author` | 你的 GitHub 用户名 |
+| `license` | 一个 [SPDX 名称](https://spdx.org/licenses/)，例如 `MIT` |
+| `versions` | 实际存在的 tag，最新的排最前；那个 tag 下的 `kohaku.yaml` 里 `version` 和 `framework` 要一致 |
 
-出下一个版本时，再开一个 pull request，把新的 tag 加在 `versions` 最上面。要收回某个版本，就在它下面写 `yanked: true`：除非有人指名要那个版本，否则不会再装到它。
+发下一个版本时，再开一个 pull request，在 `versions` 最上面加一个 tag。要撤回某个版本，在它下面写 `yanked: true`：之后除非有人明确指定这个版本，否则不会再有人装到它。
 
-## 接下来
+## 接下来看什么
 
-- [包](../guides/packages.md)：需要的其他包、Python 库，以及自己的市场。
+- [包](../guides/packages.md)：你的包依赖的其他包、Python 库，以及自建市场。
 - [TerrariumMarket 的规则](https://github.com/Kohaku-Lab/TerrariumMarket/blob/main/CONTRIBUTING.md)。

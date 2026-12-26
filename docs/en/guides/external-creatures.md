@@ -83,6 +83,8 @@ activity and session records a normal turn produces.
 | `async interrupt_turn()` | `interrupt` | the user interrupts the running turn |
 | `harness_state() -> dict` | `resume` | after every turn and on stop; saved in the session |
 | `async restore_harness(state)` | `resume` | before the first turn of a resumed session, on the machine that saved the state; raises when it cannot go on with it |
+| `harness_place() -> str` | `fork` | with `harness_state()`: where the harness's conversation stands after this turn, `""` when it cannot say |
+| `async fork_harness(state, place)` | `fork` | when a copy of the session opens for the first time (the branch button under an answer, `/fork`), instead of `restore_harness`: go on in a copy of the conversation of `state`, cut after `place`, and leave the conversation itself alone; raises when no such copy can be made |
 | `async set_model(model, options)` | `model` | before the next turn after a model switch |
 | `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` is a new text: before the first turn, after the harness compacted (`compact_done`), after `update_system_prompt(replace=True)`, for another model, when no saved state was restored, and with a change after a day without a turn |
 
@@ -112,6 +114,7 @@ part of KT keeps working unchanged.
 | `approvals` | `host.request_approval()` | no approval round-trips |
 | `interrupt` | `interrupt_turn()` asks the harness to stop | interrupt only marks the turn and cancels the KT tool calls it awaits; the turn ends when the harness ends |
 | `resume` | harness state saved and restored; on another machine, or when `restore_harness` raises, a new conversation begins and the chat says so (`resumes_anywhere = True` on the class: the state is valid on every machine) | a resumed session starts a fresh harness; the session history is still shown |
+| `fork` | a copy of a session gets a copy of the harness's conversation, cut where the copy begins | the copy begins a new conversation, which is given what was said before as text; the chat says so. The same happens where no place is known, on another machine, or when `fork_harness` raises |
 | `model` | an allowed switch goes to `set_model()` | model switch is refused with a clear message |
 | `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports. `prompt_tokens` is all input of the round, the cached part included; `context_used` is how full the context is | no usage updates |
 | `activity` | `host.emit_activity()` shows built-in tool calls | built-in tool calls are not shown |
@@ -123,7 +126,8 @@ part of KT keeps working unchanged.
 Always true for an external creature: KT compaction is off (`/compact` answers
 "Compaction not configured."), and LLM-level plugin hooks (`pre_llm_call`,
 `post_llm_call`) never fire, because no KT model call happens. It cannot
-[become two](become-two.md), because KT has only a part of its conversation.
+[become two](become-two.md), because KT has only a part of its conversation; no
+interface offers it.
 
 ## Host services
 

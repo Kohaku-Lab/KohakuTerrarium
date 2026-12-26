@@ -52,7 +52,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.refused": "{service} 没有接受这次登录。",
         "cause.unreachable": "KohakuTerrarium 连不上 {service}。",
         "cause.not_saved": "登录信息无法存到这台电脑。",
-        "cause.code_off": "{service} 在这里不提供用代码登录。请改用浏览器。",
+        "cause.code_off": "{service} 在这里不支持用验证码登录。请改用浏览器。",
         "cause.replaced": "另一次登录取代了这一次。",
     },
     "ja": {

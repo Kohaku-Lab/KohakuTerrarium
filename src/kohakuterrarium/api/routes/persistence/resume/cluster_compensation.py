@@ -13,6 +13,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     rollback_remote_workspace_meta,
 )
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
@@ -23,6 +24,9 @@ from kohakuterrarium.terrarium.multi_node.record import (
     put_back,
 )
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 _MISSING = object()
 
@@ -88,7 +92,16 @@ async def _undo_here(
     return errors
 
 
-async def rollback_cluster_resume(
+async def rollback_cluster_resume(service: Any, *args: Any, **kwargs: Any) -> list[str]:
+    """Undo a resume that failed; what could not be undone is logged and given.
+
+    Goes to its end also when the caller is cancelled, who is cancelled after it. Takes
+    what :func:`_undo` takes.
+    """
+    return await finish_owned(_undo(service, *args, **kwargs))
+
+
+async def _undo(
     service,
     resumed: dict[str, tuple[str, dict, str]],
     registered_session_ids: list[str],
@@ -170,6 +183,8 @@ async def rollback_cluster_resume(
             links.pop(new_sid, None)
     for one in kept:
         put_back(service, one.held)
+    if errors:
+        logger.warning("a resume was not undone whole", errors=errors)
     return errors
 
 

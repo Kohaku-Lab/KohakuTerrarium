@@ -37,7 +37,7 @@ from kohakuterrarium.cli.session_file import (
     session_dir,
     shown_title,
 )
-from kohakuterrarium.cli.stopped import StoppedRun
+from kohakuterrarium.cli.stopped import STOPPED, StoppedRun
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
@@ -244,7 +244,7 @@ def resume_cli(
                 path, resolved_pwd, llm, io_mode, missing_images, task, all_parts
             )
             result = asyncio.run(watched(stopped.ends_with(run)))
-    except KeyboardInterrupt:
+    except STOPPED:
         result = stopped.told()
         if not by_script:
             return result
@@ -280,7 +280,7 @@ def _in_server(stopped: StoppedRun, work: Callable[[], int | None]) -> int | Non
     try:
         with stopped.watched():
             return work()
-    except KeyboardInterrupt:
+    except STOPPED:
         return stopped.told()
 
 

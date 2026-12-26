@@ -11,6 +11,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     ui_list,
 )
+from kohakuterrarium.modules.user_command.offered import offered_to
 
 # A key and what it does; a heading has no key, and None is an empty line.
 _CLI_KEYS = (
@@ -92,6 +93,7 @@ class HelpCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         registry = context.extra.get("command_registry", {})
+        registry = offered_to(context.agent, registry)
 
         lines = [say("Available commands:"), ""]
         items = []

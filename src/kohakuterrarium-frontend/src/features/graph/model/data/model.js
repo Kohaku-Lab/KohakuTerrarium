@@ -74,6 +74,8 @@ function normalizeCreature(raw, { sessionId, sessionHost, hasRoot, asks }) {
     privileged: !!(raw.is_privileged || raw.is_root),
     // An agent outside KT: `{last_seen, waiting}`, else null.
     guest: raw.guest || null,
+    // `{history_edit, become_two}`: what KT can do with its conversation.
+    capabilities: raw.capabilities || null,
     look: raw.look || "",
     // `{subagents, commands}`: how many work for it now.
     helpers: raw.helpers || null,

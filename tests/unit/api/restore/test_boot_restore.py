@@ -294,6 +294,8 @@ def test_retry_needs_a_row_and_a_hosting_service_then_records_the_outcome(
     tmp_path, monkeypatch
 ):
     client, app = _client(tmp_path)
+    # The folder is there: it has another session.
+    (tmp_path / "other.kohakutr").touch()
     missing = client.post(
         "/api/sessions/restore-state/retry",
         json={"path": str(tmp_path / "none.kohakutr")},

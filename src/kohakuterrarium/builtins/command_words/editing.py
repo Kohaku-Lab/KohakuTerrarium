@@ -11,7 +11,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The editor ended with an error ({code}). Nothing was changed.": (
         "編輯器結束時出錯（{code}）。什麼都沒有改。",
-        "编辑器结束时出错（{code}）。什么都没有改。",
+        "编辑器出错退出（{code}）。什么都没有改。",
         "エディターがエラーで終わりました（{code}）。何も変えていません。",
         "편집기가 오류로 끝났습니다({code}). 아무것도 바뀌지 않았습니다.",
         "Der Editor endete mit einem Fehler ({code}). Nichts wurde geändert.",

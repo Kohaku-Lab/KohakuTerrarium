@@ -1,8 +1,11 @@
 """Readings of the open conversations that overlap."""
 
 import asyncio
+import math
 
 from kohakuterrarium.api.routes.persistence.lists.open_list import OpenList
+from kohakuterrarium.utils.file.look import Look, is_dir, one_look
+from kohakuterrarium.utils.timing.found_at import moment, reading
 
 
 def _row(name, **more):
@@ -30,6 +33,38 @@ async def test_who_asks_while_it_is_read_shares_the_next_reading():
     await asyncio.gather(first, *others)
     assert [row["id"] for row in opened.since("")["rows"]] == ["a", "b"]
     assert len(readings) == 2
+
+
+async def test_a_shared_reading_looks_at_the_disk_itself(tmp_path):
+    """It is told as of its own moment, not as of what the first who asked had seen."""
+    folder, go_on, opened = tmp_path / "work", asyncio.Event(), OpenList()
+    folder.mkdir()
+
+    async def read():
+        return [_row("a", there=is_dir(folder))]
+
+    async def read_slowly():
+        await go_on.wait()
+        return await read()
+
+    async def ask_after_a_look():
+        with one_look(Look()):
+            assert is_dir(folder)
+            await opened.refresh(read)
+
+    before = asyncio.create_task(opened.refresh(read_slowly))
+    await asyncio.sleep(0)
+    first = asyncio.create_task(ask_after_a_look())
+    await asyncio.sleep(0)
+    folder.rmdir()
+    gone_at = moment()
+    with reading() as this:
+        second = asyncio.create_task(opened.refresh(read))
+        await asyncio.sleep(0)
+        go_on.set()
+        await asyncio.gather(before, first, second)
+    assert opened.rows == [_row("a", there=False)]
+    assert gone_at <= this.as_of < math.inf
 
 
 async def test_a_reading_that_failed_is_told_and_the_next_one_goes_on():

@@ -34,6 +34,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import http from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { probeHost } from "@/platform/hosts/probe"
+import { isLeaving } from "@/platform/navigation/touchHistory"
 import { forgetUnsentWork } from "@/platform/prefs/unsentWork"
 
 /** What a host asks for; the answer is being typed while one of these is its status. */
@@ -161,9 +162,10 @@ export const useAuthStore = defineStore("auth", {
     },
 
     /** Whether a login is asked for over the page, on a host that also works without one. While
-     *  it is not known whether this is one, no form comes: the gate would put its own in its place. */
+     *  it is not known whether this is one, no form comes: the gate would put its own in its place.
+     *  Nor does one on a page that is being loaded again. */
     asksOverPage() {
-      return !!this.pendingLoginPrompt && !this.gate && !this.learning
+      return !!this.pendingLoginPrompt && !this.gate && !this.learning && !isLeaving.value
     },
 
     /** The logged-in user for the active host, or ``null``.  Remote

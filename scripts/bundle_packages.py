@@ -11,23 +11,32 @@ import json
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / "packaging" / "bundled-packages.json"
 TARGET = ROOT / "src" / "kohakuterrarium" / "bundled_packages"
+# How long to wait before the repository is asked again, once it did not answer.
+PAUSES_SECONDS = (10, 60)
 LEFT_OUT = shutil.ignore_patterns(".git*", "tests", "__pycache__", "*.pyc")
 
 
 def fetch(pin: dict[str, str], checkout: Path) -> None:
     """Fetch exactly the pinned commit into ``checkout``."""
     checkout.mkdir()
-    for command in (
-        ["init", "--quiet"],
-        ["fetch", "--quiet", "--depth", "1", pin["repository"], pin["commit"]],
-        ["checkout", "--quiet", "FETCH_HEAD"],
-    ):
-        subprocess.run(["git", *command], cwd=checkout, check=True)
+
+    def git(*command: str, check: bool = True) -> bool:
+        done = subprocess.run(["git", *command], cwd=checkout, check=check)
+        return done.returncode == 0
+
+    git("init", "--quiet")
+    wanted = ("--depth", "1", pin["repository"], pin["commit"])
+    for pause in (*PAUSES_SECONDS, None):
+        if git("fetch", "--quiet", *wanted, check=pause is None):
+            break
+        time.sleep(pause)
+    git("checkout", "--quiet", "FETCH_HEAD")
 
 
 def bundle(pins: dict[str, dict[str, str]], target: Path) -> None:

@@ -1,20 +1,19 @@
 ---
-title: HTTP 路由
-summary: 伺服器的每個路由、用途，以及它接受的欄位。
+title: HTTP route
+summary: 伺服器的每個 route、用途和它收哪些欄位。
 tags:
   - reference
   - http
   - api
 ---
 
-# HTTP 路由
+# HTTP route
 
-伺服器會回答的每個位址。怎麼使用、回答的內容、聊天協定與慣例，見 [HTTP API](http.md)。
+伺服器會回應的每個位址。怎麼用、回什麼、聊天協定和慣例看 [HTTP API](http.md)。
 
-這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要修改時，請改路由的 docstring，
-不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）與 JSON 內容的欄位；`*` 表示必填。執行中的伺服器在 `/docs` 顯示型別。
+這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要改請改 route 的 docstring，不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）和 JSON 內容的欄位；`*` 表示必填。跑著的伺服器在 `/docs` 顯示型別。
 
-## 執行中的工作階段
+## 執行中的對話
 
 | Route | Purpose | Takes |
 |---|---|---|
@@ -123,11 +122,13 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/errors` | Tell the creature with its next request what failed in the page the user has open. | `{errors*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/pictures` | Whether the creature `has` the picture tool, which `model` draws and `whose` choice that is: made `here`, by the `creature`'s config, in `settings`, or by `nobody`; `last_pictures` go along with a request, -1 when the creature decides. |  |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/pictures` | Set what is given; null for `model` or `last_pictures` follows the settings. | `{model, last_pictures}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/plugins` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/plugins/{plugin_name}/toggle` |  | `{enabled}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/promote/{job_id}` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/regenerate` |  | `{turn_index, branch_view, request_id, target, on_busy}` |
-| `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while its machine is away, the notes this server has. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while it cannot answer, the notes its session file has. |  |
 | `PATCH /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  | `{updates*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/shell-lines` | Start a line; the `machine` and the `folder` it runs in. | `{id*, line*}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | End the line and what it started. |  |
@@ -172,7 +173,7 @@ tags:
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | Remove a Drive's assignee with graph authority. | `{expected_revision*, idempotency_key}` |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/wake` | Re-arm pursuit for a Drive within the session graph. | `{expected_revision, idempotency_key}` |
 
-## 工作階段的訪客
+## 對話的訪客
 
 | Route | Purpose | Takes |
 |---|---|---|
@@ -183,7 +184,7 @@ tags:
 | `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{privileged, at}` |
 | `DELETE /api/sessions/{session_id}/guests/{guest_id}` | Take back an invitation or a key; a guest that is here leaves at once. |  |
 
-## 已保存的工作階段
+## 存下的對話
 
 | Route | Purpose | Takes |
 |---|---|---|
@@ -523,6 +524,10 @@ tags:
 | `GET /api/settings/native-tools` | Return metadata for every provider-native built-in tool. |  |
 | `GET /api/settings/node` | Whether creatures run in a process of their own, and what decides it. |  |
 | `PUT /api/settings/node` | Store the values given; null brings a default back. |  |
+| `GET /api/settings/pictures` | The default model, empty while the `usual` one draws, how many of the last pictures go along, and every picture model with what it can do. |  |
+| `PUT /api/settings/pictures` | Store what is given; null for the usual model, or for as each creature decides. | `{model, last_pictures}` |
+| `DELETE /api/settings/pictures/models` | Take a model that the user added out of the list. | `?provider*, model*` |
+| `POST /api/settings/pictures/models` | Add a model to a provider; `format` is `openai`, `gemini` or empty for its usual. | `{provider*, model*, format}` |
 | `GET /api/settings/prices` | What a million tokens of one model cost, and whether a subscription pays. | `?model*` |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
 | `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background, takes, price}` |
@@ -569,7 +574,7 @@ tags:
 | `POST /api/audit/ask` | Have new sessions ask before creatures change something. | `{node}` |
 | `POST /api/audit/forget` | Ask about a tool again that its session always allows. | `{node, creature*, tool*}` |
 
-## 帳戶與權杖
+## 帳號與 token
 
 | Route | Purpose | Takes |
 |---|---|---|
@@ -647,7 +652,7 @@ tags:
 | `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
 | `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
 
-## 機器
+## 電腦
 
 | Route | Purpose | Takes |
 |---|---|---|

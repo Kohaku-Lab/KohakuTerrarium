@@ -12,6 +12,9 @@ from kohakuterrarium.cli.words import say
 from kohakuterrarium.hosting.ending import end_command_soon
 
 INTERRUPTED = 130
+# What Ctrl+C raises: ``asyncio.run`` lets the second through when it comes just as a
+# loop begins.
+STOPPED = (KeyboardInterrupt, asyncio.CancelledError)
 # ``timeout``, ``docker stop``, systemd and a cancelled CI job; a terminal that closes;
 # Ctrl+Break.
 _ASK_TO_END = ("SIGTERM", "SIGHUP", "SIGBREAK")
@@ -76,4 +79,4 @@ class StoppedRun:
         return self._code
 
 
-__all__ = ["INTERRUPTED", "StoppedRun"]
+__all__ = ["INTERRUPTED", "STOPPED", "StoppedRun"]

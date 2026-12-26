@@ -96,7 +96,13 @@ def _read(file):
 def _write_line(page, old: str, new: str) -> None:
     """Write ``new`` in place of the line of the code editor that has ``old``."""
     editor = page.locator(".monaco-editor:visible").first
-    editor.locator(".view-line", has_text=old).click(timeout=SHOWN)
+    line = editor.locator(".view-line", has_text=old)
+    # The editor draws only the lines that are in view, and wraps by the width of the font.
+    editor.hover()
+    while not line.count():
+        page.mouse.wheel(0, 200)
+        page.wait_for_timeout(50)
+    line.click(timeout=SHOWN)
     page.keyboard.press("ControlOrMeta+L")
     # The editor begins the line after it by itself.
     page.keyboard.insert_text(f"{new}\n")

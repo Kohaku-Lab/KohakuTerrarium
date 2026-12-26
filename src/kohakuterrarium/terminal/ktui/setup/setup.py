@@ -491,7 +491,9 @@ class Setup:
         kept = KeptInput(entry.creature, pending_id)
         kept.entry = {"content": plain_content(content)}
         run_detached(kept.leave_unsent())
-        entry.view.queue(pending_id, said, len(carried(content).get("files", ())))
+        beside = carried(content)
+        files = len(beside.get("files", ()))
+        entry.view.queue(pending_id, said, files, beside.get("quote"))
         self._shell.app.notify(self._text("ktui.held"), "info")
         return True
 

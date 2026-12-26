@@ -131,4 +131,6 @@ async def unload_session_graph(engine: "Terrarium", graph_id: str) -> tuple[str,
                 graph_id=graph_id,
             )
         )
+    if store is not None:
+        await store.end_work()
     return creature_ids

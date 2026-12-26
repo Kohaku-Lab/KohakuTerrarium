@@ -1,6 +1,8 @@
 """Which browser a launch tries, with which arguments, on which event loop."""
 
 import asyncio
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +13,7 @@ from kohakuterrarium.browser.driver.launch import (
 )
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.program.installed import program_of
 
 PROXY = "http://127.0.0.1:4567"
 BUNDLED = Candidate("bundled chromium")
@@ -48,6 +51,21 @@ def test_the_browsers_a_launch_tries(options, bundled_only, expected):
     chosen = BrowserOptions.from_mapping(options)
     plan = plan_launch(chosen, PROXY, bundled_only=bundled_only)
     assert plan.candidates == expected
+
+
+def test_a_browser_only_this_user_of_the_mac_has_is_found(tmp_path, monkeypatch):
+    """Playwright knows only the Applications of all users."""
+    app = tmp_path / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    app.parent.mkdir(parents=True)
+    app.touch()
+    # Whatever this computer has for all users.
+    monkeypatch.setattr(Path, "is_file", lambda path: path == app)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert program_of("chrome") == app
+    chosen = BrowserOptions.from_mapping({"channel": "chrome"})
+    [candidate] = plan_launch(chosen, PROXY).candidates
+    assert candidate == Candidate("channel chrome", str(app), "chrome")
 
 
 def test_no_traffic_of_the_browser_goes_past_the_proxy():

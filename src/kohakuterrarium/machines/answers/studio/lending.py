@@ -5,9 +5,9 @@ creature or change its model, and only a login that request uses. What a creatur
 needs is named by the request, or by a config that lies on the worker; the host
 cannot read the latter, so such a request gives out few logins, whichever they are.
 
-The models for compactions and for the summaries of sessions serve every creature and the
-default model each one that names none, so their logins go to each worker the host has run
-something, also when the model is chosen later.
+The models for compactions, for pictures and for the summaries of sessions serve every
+creature and the default model each one that names none, so their logins go to each worker
+the host has run something, also when the model is chosen later.
 """
 
 from collections import OrderedDict
@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from kohakuterrarium.laboratory._internal.app.rights import OpenRequest
+from kohakuterrarium.llm.pictures.choice import get_picture_model, usual
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.machines.profile_record import profile_record
@@ -61,6 +62,10 @@ def _recipe_selectors(body: dict[str, Any]) -> list[str] | None:
     return None if models is None else [*models, body.get("llm") or ""]
 
 
+def _picture_selectors(body: dict[str, Any]) -> list[str]:
+    return [(body.get("args") or {}).get("model") or ""]
+
+
 # Requests that make a worker build a model, and the selectors each names; None
 # when only the worker can read them. A node operation goes by its own name.
 LOGIN_REQUESTS: dict[tuple[str, str], Callable[[dict[str, Any]], list[str] | None]] = {
@@ -69,6 +74,7 @@ LOGIN_REQUESTS: dict[tuple[str, str], Callable[[dict[str, Any]], list[str] | Non
     ("terrarium.runtime", "apply_recipe"): _recipe_selectors,
     ("terrarium.runtime", "switch_model"): lambda body: [body.get("model") or ""],
     ("terrarium.session", "resume"): lambda body: list(body.get("models") or ()),
+    ("terrarium.node", "pictures.choose_for_one"): _picture_selectors,
 }
 
 
@@ -121,6 +127,7 @@ class LoginLending:
                 get_compact_model(),
                 get_default_model(),
                 load_settings().model,
+                get_picture_model() or usual(),
             )
         )
         if not shared and not self._used(node_id, provider):

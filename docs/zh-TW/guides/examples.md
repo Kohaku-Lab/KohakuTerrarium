@@ -8,9 +8,9 @@ tags:
 
 # 範例
 
-`examples/` 裡的東西都能直接執行：單隻的生物、生態瓶、外掛、可以安裝的套件，還有使用 KT 的 Python 程式。找一個和你想做的最像的，複製下來改。
+`examples/` 裡的東西都能直接跑：單隻生物、生態瓶、外掛、可安裝的套件，還有用 KT 的 Python 程式。挑一個最像你要做的事的，複製下來改。
 
-有些範例刻意做得和一般的 agent 很不一樣，原因見[適用範圍](../concepts/boundaries.md)。
+有些範例故意做得跟一般 agent 很不一樣，原因見[適用範圍](../concepts/boundaries.md)。
 
 <a id="examplesagent-apps獨立生物"></a>
 
@@ -24,13 +24,13 @@ kt run examples/agent-apps/<name>
 
 | 生物 | 做法 | 看得到什麼 |
 |---|---|---|
-| `bounded_agent` | 繼承 | `kt-biome` 的 `swe` 加上自己的上限：`max_iterations`，和它的子代理共用 |
+| `bounded_agent` | 繼承 | `kt-biome` 的 `swe` 加上自己的上限：`max_iterations`，和它的 sub-agent 共用 |
 | `discord_bot` | 群組聊天機器人 | 自訂的 Discord 輸入、輸出、工具，以及自己帶觸發器的外掛；需要 `discord.py`，見它的 README |
-| `planner_agent` | 計劃、執行、檢討 | 分別負責計劃、執行和審查的子代理 |
+| `planner_agent` | 計劃、執行、檢討 | 分別負責計劃、執行和審查的 sub-agent |
 | `monitor_agent` | 由觸發器叫醒 | `input: none`、計時器，以及發出警報的自訂工具 |
 | `conversational` | 用說的對話 | 自訂的輸入與輸出；在終端機就能執行，換一段設定就改用 Whisper 聽寫 |
-| `rp_agent` | 角色扮演 | 角色寫在自己的檔案裡、一啟動就開口的觸發器、下次的工作階段也還在的記憶 |
-| `compact_test` | 測試壓縮 | 上下文很小又會自動壓縮，很快就能看到壓縮是怎麼進行的 |
+| `rp_agent` | 角色扮演 | 角色寫在自己的檔案裡、一啟動就開口的觸發器、下次的對話也還在的記憶 |
+| `compact_test` | 測試壓縮 | context 很小又會自動壓縮，很快就能看到壓縮是怎麼進行的 |
 | `web_tester` | 在瀏覽器裡測試 | `browser` 外掛只准連到 `localhost`，檢查你電腦上的網頁應用程式；見[瀏覽器](browser.md) |
 
 它們使用你的預設模型；`--llm NAME` 可以改用別的。`bounded_agent` 是從 `kt-biome` 的生物改來的，要先執行 `kt install @kt-biome`。
@@ -81,8 +81,8 @@ kt ui examples/terrariums/<name>
 
 | 套件 | 做法 | 看得到什麼 |
 |---|---|---|
-| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 有自己的設定頁，浮在整個介面上 | 每個使用者有自己的圖庫、可以匯入 Codex V1/V2 的寵物、知道你在看哪個工作階段、拖曳、滑過和點擊時會動 |
-| [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 有自己的設定，浮在整個介面上 | 跟著工作階段的進度動作的 Live2D 夥伴 |
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 有自己的設定頁，浮在整個介面上 | 每個使用者有自己的圖庫、可以匯入 Codex V1/V2 的寵物、知道你在看哪段對話、拖曳、滑過和點擊時會動 |
+| [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 有自己的設定，浮在整個介面上 | 跟著對話的進度動作的 Live2D 夥伴 |
 
 相關指南：[套件](packages.md)、[UI 擴充](ui-extensions.md)。
 
@@ -113,8 +113,7 @@ kt ui examples/terrariums/<name>
 
 ## `examples/scripts/`：在腳本裡用 `kt run`
 
-從變更寫出提交訊息、每晚一份報告、一整個資料夾的檔案、在 CI 裡審查，還有把回答當 JSON 讀的 Python。
-每個檔案做什麼，看[清單](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[腳本裡的 KT](scripts.md)。
+從變更寫出提交訊息、每晚一份報告、一整個資料夾的檔案、在 CI 裡審查，還有把回答當 JSON 讀的 Python。每個檔案做什麼，看[清單](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[腳本裡的 KT](scripts.md)。
 
 <a id="新讀者建議閱讀順序"></a>
 

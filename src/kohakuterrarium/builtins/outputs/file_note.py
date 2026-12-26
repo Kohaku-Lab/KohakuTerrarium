@@ -269,6 +269,23 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     "it began a new one here. It does not know what was said before."
                 )
             ]
+        case "new_conversation" if note.get("told") and note["cut"]:
+            said = [
+                say(
+                    "The program that runs this creature could not copy its "
+                    "conversation up to here, so it began a new one. It was given "
+                    "what was said before as text, without what its tools returned, "
+                    "and without the beginning, which was too long."
+                )
+            ]
+        case "new_conversation" if note.get("told"):
+            said = [
+                say(
+                    "The program that runs this creature could not copy its "
+                    "conversation up to here, so it began a new one. It was given "
+                    "what was said before as text, without what its tools returned."
+                )
+            ]
         case "new_conversation":
             said = [
                 say(

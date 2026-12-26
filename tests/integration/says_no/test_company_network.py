@@ -3,6 +3,7 @@
 import hashlib
 import json
 import subprocess
+from importlib.util import find_spec
 
 import pytest
 import yaml
@@ -208,7 +209,8 @@ def test_the_doctor_asks_the_mirrors_of_a_network_and_not_what_they_replace(
 ):
     monkeypatch.setenv("HTTPS_PROXY", f"http://ann:p%40ss@{network.address}")
     monkeypatch.setenv("SSL_CERT_FILE", str(network.authority))
-    monkeypatch.setenv("PIP_INDEX_URL", "https://files.example/simple")
+    mirror = "PIP_INDEX_URL" if find_spec("pip") else "UV_DEFAULT_INDEX"
+    monkeypatch.setenv(mirror, "https://files.example/simple")
     chosen = settings.load()
     chosen.feed = FeedConfig(kind="custom", url="https://feed.example")
     settings.save(chosen)

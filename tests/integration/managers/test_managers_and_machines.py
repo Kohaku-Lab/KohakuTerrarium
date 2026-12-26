@@ -338,8 +338,19 @@ async def _files_there(shop):
     assert " on w1 (" in told and "written page.html (" in told
     await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
     assert "page.html" not in await _look(shop)
+    # What is written there while it cannot be asked is told when it is back, once.
     async with shop.away():
         assert " on w1 (cannot be asked now)" in await _look(shop)
+        await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+        page.write_text("newer", "utf-8")
+        now = shop.life.clock.now()
+        os.utime(page, (now, now))
+        await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+        assert " on w1 (cannot be asked now)" in await _look(shop)
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "written page.html (" in await _look(shop)
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "page.html" not in await _look(shop)
 
 
 async def _look(shop) -> str:

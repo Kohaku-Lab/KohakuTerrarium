@@ -26,6 +26,7 @@ RUNTIME = {
     "network.egress",
     "errors",
     "kept",
+    "kept.beside",
     "kept.browser",
     "kept.driver",
     "kept.folder",

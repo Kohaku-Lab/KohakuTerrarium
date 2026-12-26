@@ -8,10 +8,12 @@ into Playwright calls with :meth:`LaunchPlan.launch_kwargs` and
 import asyncio
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.program.installed import CHANNELS, program_of
 
 LAUNCH_TIMEOUT_S = 60.0
 LOOPBACK_BYPASS_ARG = "--proxy-bypass-list=<-loopback>"
@@ -20,7 +22,6 @@ NETWORK_ARGS = (
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     LOOPBACK_BYPASS_ARG,
 )
-SYSTEM_CHANNELS = ("chrome", "msedge")
 
 
 @dataclass(frozen=True)
@@ -97,9 +98,18 @@ def candidates_for(
     if options.executable_path:
         return (Candidate("executable_path", executable_path=options.executable_path),)
     if options.channel:
-        return (Candidate(f"channel {options.channel}", channel=options.channel),)
-    system = tuple(Candidate(f"system {c}", channel=c) for c in SYSTEM_CHANNELS)
-    return (BUNDLED,) + system
+        return (_installed("channel", options.channel),)
+    return (BUNDLED, *(_installed("system", channel) for channel in CHANNELS))
+
+
+def _installed(kind: str, channel: str) -> Candidate:
+    """``channel``, with its program where Playwright itself does not look for it."""
+    own = None
+    if sys.platform == "darwin" and channel in CHANNELS:
+        program = program_of(channel)
+        if program is not None and program.is_relative_to(Path.home()):
+            own = str(program)
+    return Candidate(f"{kind} {channel}", own, channel)
 
 
 def plan_launch(

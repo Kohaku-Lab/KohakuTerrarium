@@ -11,6 +11,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowRef, watch } from "vue"
 
+import { ownRect } from "@/platform/device/pageZoom"
+
 /** The lines behind a stage, drawn from where its boxes are. `measure(boxOf, stage)` answers with lines of `ways.js`. */
 const props = defineProps({
   /** The element of the stage. */
@@ -29,10 +31,10 @@ function draw() {
   const { stage } = props
   if (!stage?.clientWidth) return
   // Without the scale of an entrance that is still playing.
-  const all = stage.getBoundingClientRect()
+  const all = ownRect(stage.getBoundingClientRect())
   const boxOf = (el, more = {}) => {
     if (!el) return null
-    const box = el.getBoundingClientRect()
+    const box = ownRect(el.getBoundingClientRect())
     const [l, r, t, b] = [box.left - all.left, box.right - all.left, box.top - all.top, box.bottom - all.top]
     return { l, r, t, b, x: Math.round((l + r) / 2), y: Math.round((t + b) / 2), ...more }
   }

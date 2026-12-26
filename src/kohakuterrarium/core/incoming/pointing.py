@@ -1,18 +1,24 @@
-"""What the user points at, in a pearl or a file, as the model reads it.
+"""What the user points at, in a pearl, a file or the chat, as the model reads it.
 
 A client sends it as a file part of the message, with ``POINTING_MIME`` and a JSON
 object as its content. For a pearl: ``pearl_id``, ``title``, ``kind``, ``version`` and
 ``place``. For a file: ``target`` ``"file"``, ``path``, ``machine`` when it is not the
 creature's, ``unsaved``, and ``place`` with ``lines``, their ``text``, whether that is
-``cut``, and ``diff`` when it is a change with signs before its lines. What stands in
-a place reaches the model as untrusted text.
+``cut``, and ``diff`` when it is a change with signs before its lines. For an earlier
+message of the chat see ``utils/wording/answered.py``. What stands in a place reaches the
+model as untrusted text.
 """
 
 import json
 import re
 from typing import Any
 
-POINTING_MIME = "application/vnd.kt.pointing+json"
+from kohakuterrarium.utils.wording.answered import (
+    POINTING_MIME,
+    TARGET,
+    told_answered,
+)
+
 # The most characters of each field of a place.
 _PLACE_FIELDS = {"element": 300, "text": 800}
 _MAX_NAME = 200
@@ -37,6 +43,8 @@ def pointing_text(content: str | None) -> str:
         return "[canvas] The user points at something that could not be read."
     if said.get("target") == "file":
         return _file_text(said)
+    if said.get("target") == TARGET:
+        return told_answered(said)
     place = said.get("place")
     place = place if isinstance(place, dict) else {}
     head = "[canvas] The user points at one place in"

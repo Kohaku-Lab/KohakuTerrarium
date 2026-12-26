@@ -1,6 +1,6 @@
 ---
 title: 第一个自定义工具
-summary: 写一个 Python 工具，接到生物的配置文件，让模型能调用它。
+summary: 写一个 Python 工具，注册它，再接进生物的配置。
 tags:
   - tutorials
   - tool
@@ -9,19 +9,19 @@ tags:
 
 # 第一个自定义工具
 
-**问题：** 你的 Agent 要做一件内置工具做不到的事，所以你想给它一个能调用的新函数。
+**问题：** 你的 Agent 缺一项能力，内置工具里没有。你想给它一个 LLM 能调用的新函数。
 
-做完之后，你的生物文件夹里会有一个自己写的工具（`BaseTool` 的子类）；在 `config.yaml` 里写上它，模型需要时就会调用。
+**做完之后：** 生物文件夹里有一个 `BaseTool` 子类，在 `config.yaml` 里接好，运行时加载，LLM 需要时就调用它。
 
-**先决条件：** [第一只生物](first-creature.md)。你已经有一个自己的生物文件夹。
+**前提：** 看过[第一只生物](first-creature.md)，有一个属于你自己的生物文件夹。
 
-例子是很简单的 `wordcount`，数一段文字有几个词。要看的是工具长什么样子，不是它做了什么。工具还*能*做哪些事，看[工具](../concepts/modules/tool.md)。
+这里的示例工具 `wordcount` 很简单，数一数字符串里有几个词。重点是工具长什么样，不是它里面的逻辑。工具除了简单函数还*能*是什么，见[工具](../concepts/modules/tool.md)。
 
 <a id="第-1-步选择目录"></a>
 
 ## 第 1 步：选一个文件夹
 
-建一只生物文件夹 `creatures/tutorial-creature/`，工具的代码和配置文件放在一起：
+建一个生物文件夹来放这个工具，这里叫 `creatures/tutorial-creature/`。工具源码和配置放在一起：
 
 ```text
 creatures/tutorial-creature/
@@ -32,14 +32,14 @@ creatures/tutorial-creature/
     wordcount.py
 ```
 
-创建文件夹：
+建目录：
 
 ```bash
 mkdir -p creatures/tutorial-creature/prompts
 mkdir -p creatures/tutorial-creature/tools
 ```
 
-## 第 2 步：编写工具
+## 第 2 步：写工具
 
 `creatures/tutorial-creature/tools/wordcount.py`：
 
@@ -95,15 +95,15 @@ class WordCountTool(BaseTool):
         )
 ```
 
-重点：
+要点：
 
-- 继承 `BaseTool`，写好 `tool_name`、`description` 和 `_execute`。外面调用的是 `BaseTool` 的 `execute`：它已经包好 try/except，出错时会返回 `ToolResult(error=...)`。
-- `parameters` 是符合 JSON Schema 的 dict，模型靠它知道要填哪些参数。
-- `_execute` 是 async，返回 `ToolResult`。`output` 是一段文字；要带图片之类的内容时，给一串 `ContentPart`。
-- `changes_nothing = True` 表示工具只读取或计算。没写的话，KT 每次执行前都会[先问你](../guides/asking-before-changes.md)。
-- 工具要用到工作文件夹、会话或记忆时，在类上写 `needs_context = True`，`_execute` 就会收到 `context`。它有哪些内容，看[工具](../concepts/modules/tool.md)。
+- 继承 `BaseTool`，实现 `tool_name`、`description` 和 `_execute`。`BaseTool` 上公开的 `execute` 包装已经做好了 try/except，出异常时返回 `ToolResult(error=...)`。
+- `parameters` 是一个兼容 JSON Schema 的 dict，控制器用它生成 LLM 看到的工具 schema。
+- `_execute` 是 async 的，返回 `ToolResult`。`output` 可以是字符串；多模态结果则用一组 `ContentPart`。
+- `changes_nothing = True` 表示这个工具只读取或计算。不写的话，KT 每次调用前都会[先问你](../guides/asking-before-changes.md)。
+- 工具如果需要工作目录、对话或记忆，在类上设 `needs_context = True`，并让 `_execute` 接收 `context` 关键字参数。完整的 `ToolContext` 接口见[工具](../concepts/modules/tool.md)。
 
-## 第 3 步：把它接入生物配置
+## 第 3 步：接进生物配置
 
 `creatures/tutorial-creature/config.yaml`：
 
@@ -121,13 +121,13 @@ tools:
     class: WordCountTool
 ```
 
-每个字段的意思：
+各字段的作用：
 
-- `type: custom`：从你的 Python 文件加载（另外两种是 `builtin` 和 `package`）。
-- `module`：`.py` 文件的路径，从生物的文件夹（`creatures/tutorial-creature/`）算起。
-- `class`：文件里那个类的名称。
+- `type: custom`：从本地 Python 文件加载（另外两种是 `builtin` 和 `package`）。
+- `module`：`.py` 文件的路径，相对于 Agent 文件夹（`creatures/tutorial-creature/`）解析。
+- `class`：那个模块里的类。
 
-`tools:` 会加在继承来的列表后面，所以 `general` 原本的工具都还在，只是多了 `wordcount`。
+`tools:` 是在继承来的列表上追加，所以 `general` 原有的工具全都保留，另外多出一个 `wordcount`。
 
 `creatures/tutorial-creature/prompts/system.md`：
 
@@ -138,37 +138,37 @@ You are a helpful assistant for text experiments. When a user asks
 about word counts, prefer the `wordcount` tool.
 ```
 
-## 第 4 步：运行并试用
+## 第 4 步：跑起来试试
 
 ```bash
 kt ui creatures/tutorial-creature
 ```
 
-对它说：
+给它发：
 
 ```text
 > Count the words in "hello world foo bar"
 ```
 
-它会用 `text="hello world foo bar"` 调用 `wordcount`，然后显示结果（`4 words`）。离开时和平常一样会写出恢复用的命令。要重复试的话，每次都开新的会话；只想试一次、不留下记录，加上 `--no-session`。
+控制器应该带着 `text="hello world foo bar"` 调用 `wordcount`，并把结果（`4 words`）呈现出来。退出时，`kt` 照常打印继续对话的提示。想稳定复现触发过程，就开一个新对话（只跑一次、不留记录，加 `--no-session`）。
 
-## 第 5 步：选择正确的执行模式
+## 第 5 步：选对执行模式
 
-工具有三种执行模式，差别在模型等不等结果：
+工具有三种执行模式：
 
-| 模式 | 何时使用 | 内置示例 |
+| 模式 | 什么时候用 | 内置例子 |
 |---|---|---|
-| `DIRECT` | 很快就有结果。模型等到结果出来才继续。 | `wordcount`、`read`、`grep` |
-| `BACKGROUND` | 要跑一段时间。模型先拿到任务的代号继续做别的，结果稍后以事件送来。 | 跑很久的 `bash`、子代理 |
-| `STATEFUL` | 要来回好几次：工具交出一部分，Agent 回应，工具再接着做。 | 一步一步问的向导、REPL |
+| `DIRECT` | 快、纯计算、这一轮内就能做完。结果等到手了才发起下一次 LLM 调用。 | `wordcount`、`read`、`grep` |
+| `BACKGROUND` | 耗时长（几秒以上）。返回一个任务句柄，结果稍后以事件送到，LLM 可以接着干别的。 | `bash`（长命令）、子代理 |
+| `STATEFUL` | 多轮交互。工具交出一步，Agent 做出反应，工具再交出下一步。 | 带状态的向导、REPL |
 
-默认是 `DIRECT`，所以示例也可以不写 `execution_mode`。要跑好几分钟的工具请写 `BACKGROUND`。包如果还要能在 KT 2.x 上用，请在每个工具里写明模式：那里的默认是 `BACKGROUND`。
+`DIRECT` 是默认值，所以示例里不写 `execution_mode` 也行。要跑几分钟的工具写明 `BACKGROUND`。KT 2.x 里默认是 `BACKGROUND`：还要支持 2.x 的包，每个工具都把模式写出来。
 
-模型一写完调用，工具就开始跑，不用等整段回答结束；好几个 `DIRECT` 工具会同时跑。细节在[工具：我们怎么实现它](../concepts/modules/tool.md#我们怎么实现它)。
+执行流水线见[工具：我们怎么实现它](../concepts/modules/tool.md#我们怎么实现它)。流式输出里，结束标记一解析出来工具就启动；多个 `DIRECT` 工具通过 `asyncio.gather` 并行执行。
 
-## 第 6 步：使用 ScriptedLLM 测试它（可选）
+## 第 6 步：用 ScriptedLLM 测试（可选）
 
-单元测试里可以换成照脚本说话的模型，每次结果都一样。`kohakuterrarium.testing` 已经准备好需要的东西：
+单元测试里，可以用一个结果确定的 LLM 来驱动控制器。`kohakuterrarium.testing` 包提供了这些辅助工具：
 
 ```python
 import asyncio
@@ -198,19 +198,19 @@ async def test_wordcount() -> None:
 asyncio.run(test_wordcount())
 ```
 
-脚本的回复是纯文本，所以测试把 `tool_format` 设为 `bracket`：工具调用就是 `[/name]{json}[name/]` 这种文本。生物本身仍使用默认的 `native`。
+脚本回复是纯文本，所以测试把 `tool_format` 设成 `bracket`：这样工具调用就是 `[/name]{json}[name/]` 形式的文本。生物本身仍用默认的 `native`。
 
-另外还有 `OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder`，都在 `src/kohakuterrarium/testing/`。
+`OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder` 见 `src/kohakuterrarium/testing/`。
 
 ## 你学到了什么
 
-- 工具就是 `BaseTool` 的子类，要有 `tool_name`、`description`、`parameters` 和 `_execute`。
-- 在 `config.yaml` 的 `tools:` 里写 `type: custom`、`module:` 和 `class:`，生物就有了它。
-- 很快做完的用 `DIRECT`，要跑很久的用 `BACKGROUND`。
-- 测试时用 `ScriptedLLM`，从头到尾每次都一样。
+- 工具是一个 `BaseTool` 子类，带 `tool_name`、`description`、`parameters` 和 `_execute`。
+- `config.yaml` 里的 `tools:` 用 `type: custom`、`module:`、`class:` 把它接上。
+- 执行模式很重要：快而纯的活用 `DIRECT`，耗时的活用 `BACKGROUND`。
+- 有了 `ScriptedLLM`，测试能把整个流程确定性地跑一遍。
 
 ## 接下来读什么
 
-- [工具](../concepts/modules/tool.md)：工具还能是什么，例如发消息、保存状态，或包住另一只 Agent。
-- [自定义模块](../guides/custom-modules.md)：工具、子代理、触发器和输出一起看。
-- [第一个插件](first-plugin.md)：想改的事发生在模块和模块之间，而不是某一个模块里面。
+- [工具](../concepts/modules/tool.md)：工具还*能*是什么（消息总线、状态句柄、Agent 包装器等）。
+- [自定义模块指南](../guides/custom-modules.md)：工具、子代理、触发器和输出放在一起讲。
+- [第一个插件](first-plugin.md)：你想要的行为发生在模块之间的接缝上、而不在某个模块内部时看它。

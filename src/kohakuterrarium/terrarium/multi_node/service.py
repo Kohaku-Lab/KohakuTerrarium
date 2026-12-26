@@ -1127,7 +1127,7 @@ class MultiNodeTerrariumService(
             return []
         return await self.service_for(node_id).session_attach_policies(session_id)
 
-    async def runtime_graph_snapshot(self) -> dict[str, Any]:
+    async def runtime_graph_snapshot(self, *, now: bool = False) -> dict[str, Any]:
         """Fan-out across workers, then fold cross-linked engine graphs
         into cluster graphs so the UI sees ONE graph per logical group.
 
@@ -1147,8 +1147,11 @@ class MultiNodeTerrariumService(
 
         The "Lab makes N terrariums look like 1" UX invariant: a user
         who wires a channel cross-node sees one graph, not two.
+
+        It is for what is shown; who decides something from it says ``now``, and late
+        machines are waited for.
         """
-        engine_graphs, version = await runtime_graph_snapshot_fanout(self)
+        engine_graphs, version = await runtime_graph_snapshot_fanout(self, now=now)
         clustered = self._fold_clusters(engine_graphs)
 
         lookup = self._runtime_graph_meta_lookup

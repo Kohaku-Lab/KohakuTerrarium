@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-# xAI counts dollars in ticks.
+# xAI counts dollars in ticks; OpenRouter says them as ``cost``.
 _TICKS = 10_000_000_000
 
 # Called with the answer of a service, as soon as it has made something.
@@ -26,10 +26,11 @@ class MediaMade:
     @property
     def told_dollars(self) -> float | None:
         """The dollars the service itself names, if it does."""
-        ticks = self.usage.get("cost_in_usd_ticks")
-        if isinstance(ticks, bool) or not isinstance(ticks, (int, float)):
-            return None
-        return ticks / _TICKS if ticks > 0 else None
+        for name, parts in (("cost_in_usd_ticks", _TICKS), ("cost", 1)):
+            told = self.usage.get(name)
+            if type(told) in (int, float) and told > 0:
+                return told / parts
+        return None
 
 
 def usage_in(answer: Mapping[str, Any]) -> Mapping[str, Any]:

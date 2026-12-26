@@ -138,6 +138,11 @@ class IdentityCache:
             self._ask_summary_at = time.monotonic() + self._profile_ttl
             raise
 
+    async def get_pictures(self, selector: str, own_provider: str) -> dict[str, Any]:
+        """The host's choice for pictures now, or ``selector`` with what it needs."""
+        body = {"selector": selector, "own_provider": own_provider}
+        return await self._request("get_pictures", body)
+
     async def get_default_model(self) -> str:
         """The host's default model now, ``""`` without one."""
         body = await self._request("get_default_model", {})

@@ -2,7 +2,6 @@
 
 import os
 import secrets
-import socket
 import subprocess
 import time
 from contextlib import nullcontext, suppress
@@ -163,27 +162,7 @@ def next_start(
     saved, _ = store.read_configuration()
     if saved is not None and not temporary:
         return saved, True
-    port = saved.port if saved else 8765
-    return store.temporary(port if _is_free(port) else _free_port()), False
-
-
-def _is_free(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        if os.name == "nt":
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        else:
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            probe.bind(("127.0.0.1", port))
-        except OSError:
-            return False
-    return True
-
-
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    return store.temporary(), False
 
 
 def _seconds(wait: float | None, record: Endpoint) -> float:

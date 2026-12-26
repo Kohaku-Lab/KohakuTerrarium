@@ -33,7 +33,9 @@ from kohakuterrarium.computer.places.protocol import READY, Desk
 
 HERE = Path(__file__).parent
 CHINESE = "琥珀生態瓶 Grüße 你好，世界"
-TEXTEDIT = "TextEdit"
+TEXTEDIT, TERMINAL = "TextEdit", "Terminal.app"
+# What macOS calls them in English and in Traditional Chinese.
+SAVE, UNNAMED = ("Save", "儲存"), ("Untitled", "未命名")
 RATE = 48_000
 WAYS = math.sin, math.cos
 # From the top of a window of TextEdit to the middle of its first line.
@@ -426,9 +428,12 @@ class Trial:
 
     async def _panel(self, name: str):
         """An Open panel of the program at work, with all that is in it written down."""
+        before = {window.id for window in await self.screen.windows()}
         await self.do("key", keys="cmd+o")
         await asyncio.sleep(2)
-        panel = await self.window("Open")
+        there = await self.screen.windows()
+        panel = next((w for w in there if w.id not in before), None)
+        assert panel, there
         shown = next(w for w in self.api.windows() if str(w.id) == panel.id)
         self._write_parts(f"parts-{name}", of_program(shown.process))
         await self.pictures(name)
@@ -441,8 +446,8 @@ class Trial:
         panel, _ = await self._panel("open-panel")
         said = await self.do("key", keys="escape")
         await asyncio.sleep(1)
-        left = [w.title for w in await self.screen.windows()]
-        assert "Open" not in left, (said, left)
+        left = [w.id for w in await self.screen.windows()]
+        assert panel.id not in left, (said, left)
         return panel, left
 
     async def opens_from_a_dialog(self):
@@ -471,8 +476,8 @@ class Trial:
             await asyncio.sleep(2)
             return said, line, await self.window("other.txt")
         finally:
-            if any(w.title == "Open" for w in await self.screen.windows()):
-                await self.screen.show("Open")
+            if any(w.id == panel.id for w in await self.screen.windows()):
+                await self.screen.show(panel.title)
                 await self.do("key", keys="escape")
 
     async def saves_a_new_document(self):
@@ -491,7 +496,7 @@ class Trial:
         words = (
             [line.text for line in await self.screen.words(inside)]
             if (self.reads_words)
-            else ["Save"]
+            else [SAVE[0]]
         )
         named = await self.do("type", text="trial-named")
         await self.pictures("save-panel-with-a-name")
@@ -500,7 +505,7 @@ class Trial:
         places = (self.folder, *(Path.home() / one for one in ("Documents", "Desktop")))
         files = [str(f) for one in places for f in one.glob("trial-named*")]
         assert files, (named, saved, await self.screen.windows())
-        assert any("Save" in word for word in words), words
+        assert any(one in word for word in words for one in SAVE), words
         return files, named, saved, words
 
     async def live(self):
@@ -538,10 +543,12 @@ class Trial:
             f"2> {self.report.folder / 'ktui-errors.txt'}\n"
         )
         start.chmod(0o755)
+        before = {w.id for w in self.api.windows()}
         subprocess.run(["/usr/bin/open", "-a", "Terminal", start], check=True)
         await asyncio.sleep(12)
         others = await self.screen.others()
-        theirs = [w for w in self.api.windows() if "Terminal" in w.owner]
+        new = [w for w in self.api.windows() if w.id not in before and w.layer == 0]
+        theirs = [w for w in new if TERMINAL in self.api.path(w.process)]
         assert theirs, others
         assert await self.screen.show(theirs[0].title), (theirs, others)
         await asyncio.sleep(3)
@@ -570,7 +577,8 @@ class Trial:
         after = [(w.owner, w.title) for w in self.api.windows() if w.layer == 0]
         assert any("letter" in title for _, title in after), after
         assert not any("Small window" in title for _, title in after), after
-        assert any("Untitled" in title for _, title in after), (before, after)
+        unnamed = [title for _, title in after if any(one in title for one in UNNAMED)]
+        assert unnamed, (before, after)
         await self.pictures("asks-about-the-unsaved-one")
         return {"before": before, "after": after, "s": time.monotonic() - began}
 

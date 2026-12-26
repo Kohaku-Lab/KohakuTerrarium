@@ -7,6 +7,7 @@ actions against that creature, and ignore sibling updates until their tab is act
 import weakref
 from typing import Any
 
+from kohakuterrarium.modules.user_command.offered import offered_to
 from kohakuterrarium.terminal.textual.widgets import ChatInput, SessionInfoPanel
 from kohakuterrarium.utils.logging import get_logger
 
@@ -60,7 +61,7 @@ class TabModelRegistryMixin:
         target = tab or self.get_active_tab()
         agent = self.agent_for_tab(target)
         lister = getattr(agent, "list_user_commands", None)
-        commands = lister() if callable(lister) else {}
+        commands = offered_to(agent, lister()) if callable(lister) else {}
         self.set_command_hints(commands, target=target)
 
     def watch_command_agent(self, target: str, agent: Any) -> None:

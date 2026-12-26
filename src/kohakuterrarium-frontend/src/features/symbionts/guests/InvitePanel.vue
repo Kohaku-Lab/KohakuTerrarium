@@ -56,7 +56,7 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { guestsAPI, isLoopback } from "@/features/symbionts/guests/guestsApi"
+import { guestErrorText, guestsAPI, isLoopback } from "@/features/symbionts/guests/guestsApi"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 
@@ -97,8 +97,6 @@ const openInvitations = ref(0)
 const address = computed(() => hosts.activeBaseURL || pageOrigin())
 const expires = computed(() => dateText(new Date((made.value?.expires_at || 0) * 1000), CLOCK))
 
-const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
-
 // Where the invitation leads: a session's id, or "" for the whole KT.
 const target = computed(() => (wholeKt.value ? "" : props.sessionId))
 
@@ -113,13 +111,15 @@ async function listed(place) {
 
 async function refresh() {
   const place = target.value
+  // One that is made while the list comes is not in it.
+  const known = made.value
   const { rows, invitations } = await listed(place)
   if (place !== target.value) return
   const who = (all) => all.map((g) => `${g.id}:${g.here}`).join()
   const before = who(guests.value)
   guests.value = rows
   openInvitations.value = invitations.length
-  if (made.value && !invitations.some((i) => i.guest_id === made.value.guest_id)) {
+  if (known && made.value === known && !invitations.some((i) => i.guest_id === known.guest_id)) {
     joined.value = rows.find((row) => row.id === made.value.guest_id) || null
     made.value = null
   }
@@ -133,9 +133,9 @@ async function attempt(work) {
   error.value = ""
   try {
     await work()
-    await refresh()
+    refresh().catch(() => {})
   } catch (err) {
-    error.value = errorText(err)
+    error.value = guestErrorText(t, err)
   } finally {
     busy.value = false
   }

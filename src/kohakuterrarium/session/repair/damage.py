@@ -23,6 +23,8 @@ _known: dict[str, tuple[FileMark | None, str]] = {}
 def shows_damage(error: BaseException | None) -> bool:
     """Whether a read failed because the file is damaged, also behind other errors."""
     while error is not None:
+        if isinstance(error, SessionDamagedError):
+            return True
         if is_file_damage(error) or is_corruption(error):
             return True
         error = error.__cause__

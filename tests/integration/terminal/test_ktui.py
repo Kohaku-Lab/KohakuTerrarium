@@ -730,9 +730,27 @@ class Watch(BasePlugin):
 """
 
 
+@contextlib.contextmanager
+def _records_held(session: RemoteSession) -> Iterator[None]:
+    """The server does not answer what is asked of its records until this ends."""
+    answered, viewed = asyncio.Event(), session.viewed
+
+    async def late(view: str, **params) -> dict:
+        await answered.wait()
+        return await viewed(view, **params)
+
+    session.viewed = late
+    try:
+        yield
+    finally:
+        session.viewed = viewed
+        answered.set()
+
+
 async def _read_records(shell: KtuiShell, app: App) -> None:
     """The Debug page: a call with its result among the events, as text and as JSON, only the
-    calls, then the log following its newest line. Ends in the conversation."""
+    calls, then the log following its newest line. A server that is slow with its records is
+    waited for, and loses nothing that was typed. Ends in the conversation."""
 
     async def says(*words: str) -> None:
         def there() -> bool:
@@ -782,15 +800,20 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     await says("you     print please")
     app.inject({"key": "w"})
     await says("whose records", "watch · watcher")
-    app.inject({"text": "watcher"}, {"key": "enter"})
+    with _records_held(shell.engine.session):
+        app.inject({"text": "watcher"}, {"key": "enter"})
+        await says("watch · watcher", "reading the records…")
     await says("you     A PELICAN landed", "jot  gulls")
     app.inject({"key": "right"})
     await says("WATCH the shore.")
     app.inject({"key": "right"})
     await says("JOTTED gulls")
-    app.inject({"key": "w"})
-    await says("whose records", "watch · watcher")
-    app.inject({"text": "alice"}, {"key": "enter"})
+    with _records_held(shell.engine.session):
+        app.inject({"key": "w"})
+        await says("whose records")
+        app.inject({"text": "alice"}, {"key": "enter"})
+        await says("> alice", "reading the records…")
+        await _settled()
     await says("command", "took")
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
@@ -1713,8 +1736,9 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             await _until(lambda: "row1? · 1 of 4" in screen(), "the first")
             app.inject({"key": "enter"})
+            # it is announced a moment before its dialog is drawn
             await _until(lambda: "row2? · 2 of 4" in screen(), "the second")
-            assert "› ✗  Deny" in screen()
+            await _until(lambda: "› ✗  Deny" in screen(), "its dialog")
             app.inject({"key": "down"}, {"key": "enter"}, {"text": "y"})
             app.sync()
             await asyncio.sleep(0.1)
@@ -1739,8 +1763,8 @@ class TestKtuiWorkflow:
             # one that arrives soon after an answer follows it too, on Deny
             monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 600)
             soon = approval("soon-1", "Allow tool: soon1?")
-            await _until(lambda: "soon1?" in screen(), "it opened by itself")
-            assert "› ✗  Deny" in screen()
+            await _until(lambda: "soon1?" in screen(), "it is announced")
+            await _until(lambda: "› ✗  Deny" in screen(), "it opened by itself")
             app.inject({"key": "enter"})
             assert (await asyncio.wait_for(soon, 10)).action_id == "deny"
             # not once something was typed, also when the input is empty again
@@ -3133,7 +3157,7 @@ class TestKtuiWorkflow:
         await _until(lambda: shell.chrome.page == "graph", "the Graph page")
         app.inject({"key": "alt+1"})
         await _until(lambda: shell.chrome.chatting, "the chat again")
-        assert "/graph" not in screen()
+        await _until(lambda: "/graph" not in screen(), "an empty input")
         await _type(app, "/greet bob")
         await _until(lambda: "bob is greeted" in screen(), "the skill at work")
         assert screen().count("/greet bob") == 1 and "Say hello" not in screen()
@@ -3497,6 +3521,28 @@ async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     await _until(lambda: again in "\n".join(app.screen()), again)
 
 
+# What the model reads of the message that is answered.
+TOLD = 'your message: "Back at the end.", written after "Are you there?"'
+
+
+async def _answer_the_last(app: App, shell: KtuiShell) -> None:
+    """The last reply is picked and answered; the answer keeps the quote when it is edited."""
+    await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    for taken_off in (True, False):
+        app.inject({"key": "ctrl+up"}, {"key": "a"})
+        await _until(lambda: "solo ↳ Back at the end." in screen(), "what is answered")
+        if taken_off:
+            app.inject({"key": "esc"})
+            await _until(lambda: "↳" not in screen(), "nothing answered")
+    await _type(app, "Really?")
+    await _until(lambda: "Yes, really." in screen(), "the reply to the answer")
+    assert "↳ solo: Back at the end." in screen() and "solo ↳" not in screen()
+    await _edit(app, shell, "Really?", " Truly?")
+    await _until(lambda: "Truly so." in screen(), "the reply to the edited answer")
+    assert "↳ solo: Back at the end." in screen()
+
+
 async def _fill_channel(engine: Terrarium, graph_id: str) -> None:
     await engine.add_channel(graph_id, "news")
     for n in range(30):
@@ -3527,7 +3573,7 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     assert await _up_to(app, "Question 0.") == list(range(30))
     assert mark not in screen()
     await _type(app, "Now I know.")
-    await _until(lambda: "Now I know." in screen(), "a message sent there")
+    await _until(lambda: "› Now I know." in screen(), "a message sent there")
     # what was decided in it, and what was said, is found again
     app.inject({"key": "ctrl+up"}, {"key": "d"})
     await _until(lambda: "✓ decision" in screen(), "the mark")
@@ -3578,6 +3624,8 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         ScriptEntry("Through the gate."),
         ScriptEntry("Another way."),
         ScriptEntry("Back at the end."),
+        ScriptEntry("Yes, really.", match=TOLD),
+        ScriptEntry("Truly so.", match=TOLD),
     ]
     engine = await Terrarium.resume(path)
     (solo,) = engine.list_creatures()
@@ -3658,6 +3706,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         # what is sent from further up is shown, with its answer
         await _type(app, "Are you there?")
         await _until(lambda: "Back at the end." in screen(), "the end after sending")
+        await _answer_the_last(app, shell)
         await _read_channel_back(app, shell)
 
         # Inline the scrollback gets the last messages, and on /older all of them.

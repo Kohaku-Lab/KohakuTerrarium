@@ -25,7 +25,7 @@ class TestGetStatusBranches:
         agent = _FakeAgent()
         c = Creature(creature_id="c", name="alice", agent=agent)
         out = c.get_status()
-        assert out["capabilities"] == {"history_edit": True}
+        assert out["capabilities"] == {"history_edit": True, "become_two": True}
 
     def test_status_external_without_interface_has_no_history_edit(self):
         agent = _FakeAgent()
@@ -34,7 +34,7 @@ class TestGetStatusBranches:
             agent.supports = lambda interface: interface != "history_edit"
             c = Creature(creature_id="c", name="alice", agent=agent)
             out = c.get_status()
-            assert out["capabilities"] == {"history_edit": False}
+            assert out["capabilities"] == {"history_edit": False, "become_two": False}
         finally:
             del type(agent).is_external_creature
 
@@ -45,7 +45,7 @@ class TestGetStatusBranches:
             agent.supports = lambda interface: interface == "history_edit"
             c = Creature(creature_id="c", name="alice", agent=agent)
             out = c.get_status()
-            assert out["capabilities"] == {"history_edit": True}
+            assert out["capabilities"] == {"history_edit": True, "become_two": False}
         finally:
             del type(agent).is_external_creature
 

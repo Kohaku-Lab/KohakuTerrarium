@@ -14,8 +14,11 @@
  *          @pointerup="onPointerUp" @pointercancel="onPointerCancel">
  *
  * Works with PointerEvent (which the WebView fires on touch), so we
- * don't need separate touch+mouse handlers.
+ * don't need separate touch+mouse handlers. The click that ends the
+ * press is dropped, so it does not close what the press opened.
  */
+
+import { swallowClick } from "./swallowClick.js"
 
 export function useLongPress(callback, options = {}) {
   const delay = options.delay ?? 500
@@ -38,6 +41,7 @@ export function useLongPress(callback, options = {}) {
     _cancel()
     timerId = setTimeout(() => {
       timerId = null
+      swallowClick()
       try {
         callback(event)
       } catch (_err) {

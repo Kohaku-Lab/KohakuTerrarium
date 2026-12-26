@@ -28,6 +28,7 @@ a guide of its own, listed at the end.
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | Compact idle conversations | Settings → **Models** → **Compact while idle** | `ctrl+k` → **Compact while idle** | `kt config compaction set when_idle <tokens>` |
+| Which model draws | Settings → **Models** → **Model for pictures** | `ctrl+k` → **Default model for pictures** | `kt config pictures set model <name>` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
 | See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
@@ -69,6 +70,11 @@ all, or only some: **Figure in the chat** is the one on the message box, which c
 **None**, and **Faces in lists** are those in lists, on tabs and beside messages. The figure
 has the same choice itself: right-click it, or keep a finger on it, and pick **Hide it here**.
 
+Drag the figure with the mouse or a finger to where it is not in your way: along the message
+box, or into the free space beside it, where it covers no text. It stays there in every chat on
+this device. Its menu has **Move left**, **Move right** and **Back to its place**. It still makes
+way for an open window and comes back afterwards.
+
 A creature gets one at random and keeps it. To choose another, right-click the figure on
 the message box, or keep a finger on it, and pick **Change look**. The same entry is in the
 menu of the creature in the list and on its card in the graph, behind its face above the
@@ -86,7 +92,7 @@ The settings are files in `~/.kohakuterrarium/`, or in the folder that
 Sessions are in `sessions/` below it, logs in `logs/`. KT keeps its log
 files for 30 days, or as long as you set. Deleting old log files never touches a session.
 
-## The Check page
+## The Security check page
 
 It lists what other people or devices could reach, and what happens without a question
 to you: a server open to the network without a login, tools you always allow, a machine

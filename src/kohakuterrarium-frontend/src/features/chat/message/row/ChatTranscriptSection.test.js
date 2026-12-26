@@ -31,6 +31,17 @@ function findVNode(vnode, className) {
 }
 
 describe("ChatTranscriptSection", () => {
+  it("counts in the working line without emptying it", async () => {
+    const wrapper = mount(ChatTranscriptSection, {
+      props: { messages: [], processing: true, processingLabel: "10 s", renderMessage: renderer },
+    })
+    const line = wrapper.find(".kt-transcript-processing__label")
+    const words = line.element.firstChild
+    await wrapper.setProps({ processingLabel: "11 s" })
+    expect(line.text()).toBe("11 s")
+    expect(line.element.firstChild).toBe(words)
+  })
+
   it("preserves explicit-id vnode identity across replacement and disambiguates duplicates", async () => {
     const mounted = vi.fn()
     const unmounted = vi.fn()

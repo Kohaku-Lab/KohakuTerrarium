@@ -16,6 +16,7 @@ from kohakuterrarium.studio.node.sessions.known import describe
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.utils.file.atomic import write_atomic
 from tests.helpers.waiting import wait_until
 
 
@@ -171,7 +172,7 @@ async def test_a_node_at_rest_reads_nothing_again(monkeypatch, tmp_path):
 
         # What another process sets is taken up, and everything is read again.
         rest = await watched.rests()
-        setting.write_text("{}", encoding="utf-8")
+        write_atomic(setting, b"{}")
         await wait_until(lambda: watched.read > rest[0], what="the changed setting")
         assert taken_up == [1]
     finally:

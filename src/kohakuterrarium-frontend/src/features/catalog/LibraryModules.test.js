@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const list = vi.hoisted(() => vi.fn())
@@ -31,6 +32,7 @@ const MODULES = [
 ]
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   list.mockReset().mockResolvedValue(MODULES)
 })
 

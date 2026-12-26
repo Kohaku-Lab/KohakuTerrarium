@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _resetSoftKeyboardForTests, useSoftKeyboard } from "./useSoftKeyboard"
 
-const covered = () => document.documentElement.style.getPropertyValue("--kt-keyboard")
+/** As the screen measures it; the property divides it by the size of the page. */
+const covered = () =>
+  document.documentElement.style.getPropertyValue("--kt-keyboard").match(/^calc\((\d+px) \//)[1]
 let field
 let view
 

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from kohakuterrarium.modules.user_command.offered import offered_to
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.wording.language import other_languages
@@ -88,9 +89,9 @@ def _command_origin(provenance: Any) -> str | None:
 def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
     """The commands and skills a client offers for a creature.
 
-    Without the commands that a limited account cannot run.
+    Without the commands that a limited account cannot run, or that this one has no use for.
     """
-    commands = agent.list_user_commands()
+    commands = offered_to(agent, agent.list_user_commands())
     provenance = getattr(agent, "_user_command_provenance", {}) or {}
     command_entries = tuple(
         RuntimeCommand(

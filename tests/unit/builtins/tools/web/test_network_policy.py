@@ -4,13 +4,15 @@ Every call passes a real ``SandboxPlugin`` the way the executor calls a tool;
 the transport records each request and answers it, so nothing leaves the process.
 """
 
+from types import SimpleNamespace
+
 import httpx
 import pytest
 
 from kohakuterrarium.browser.errors import NavigationBlockedError
 from kohakuterrarium.builtins.plugins.sandbox import plugin as sandbox_plugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
-from kohakuterrarium.builtins.tools.media.grok_image_gen import GrokImageGenTool
+
 from kohakuterrarium.builtins.tools.media.image_gen import ImageGenTool
 from kohakuterrarium.builtins.tools.media.video_gen import VideoGenTool
 from kohakuterrarium.builtins.tools.web import ddgs_package
@@ -18,7 +20,7 @@ from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.page import ways
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
 from kohakuterrarium.llm.codex.web_search import CodexSearchOperationalError
-from kohakuterrarium.llm.message import ImagePart
+
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
@@ -252,24 +254,23 @@ async def test_a_redirect_of_the_search_page_is_judged(web, tmp_path):
 
 
 class _Images:
-    """An image service that records whether it was asked."""
-
-    base_url = "https://images.example/v1"
+    """A video service that records whether it was asked."""
 
     def __init__(self):
         self.asked = 0
 
     async def generate(self, *args, **kwargs):
         self.asked += 1
-        return [ImagePart(url="data:image/png;base64,iVBORw0KGgo=")]
 
 
-async def test_image_gen_needs_the_host_of_the_service_it_uses(tmp_path):
-    client = _Images()
-    tool = ImageGenTool(client=client)
+async def test_image_gen_needs_the_host_of_the_service_it_uses(tmp_path, web):
+    web.answer = lambda _: httpx.Response(200, json={"data": [{"b64_json": "iVBO"}]})
+    endpoint = ("https://images.example/v1", "sk-1")
+    painter = SimpleNamespace(llm=SimpleNamespace(image_endpoint=endpoint))
+    tool = ImageGenTool()
     sandbox = SandboxPlugin(network_allowlist=["example.com"])
-    result = await _call(tool, {"prompt": "a cat"}, tmp_path, sandbox)
-    assert client.asked == 0
+    result = await _call(tool, {"prompt": "a cat"}, tmp_path, sandbox, painter)
+    assert not web.asked
     assert "'images.example' not allowlisted" in result.error
 
     for sandbox in (
@@ -277,18 +278,20 @@ async def test_image_gen_needs_the_host_of_the_service_it_uses(tmp_path):
         SandboxPlugin(),
         SandboxPlugin(network_allowlist=["images.example"]),
     ):
-        result = await _call(tool, {"prompt": "a cat"}, tmp_path, sandbox)
+        result = await _call(tool, {"prompt": "a cat"}, tmp_path, sandbox, painter)
         assert result.error is None
-    assert client.asked == 3
+    assert web.asked == ["images.example"] * 3
 
 
-@pytest.mark.parametrize("tool_class", [GrokImageGenTool, VideoGenTool])
-async def test_the_xai_tools_need_the_xai_host(tmp_path, tool_class):
+async def test_the_xai_tools_need_the_xai_host(tmp_path):
     client = _Images()
     sandbox = SandboxPlugin(network_allowlist=["example.com"])
     with pytest.raises(PluginBlockError, match="'api.x.ai' not allowlisted"):
-        await _call(tool_class(client=client), {"prompt": "x"}, tmp_path, sandbox)
+        await _call(VideoGenTool(client=client), {"prompt": "x"}, tmp_path, sandbox)
     assert client.asked == 0
+    drawn = ImageGenTool(ToolConfig(extra={"model": "grok-imagine-image"}))
+    result = await _call(drawn, {"prompt": "x"}, tmp_path, sandbox)
+    assert "'api.x.ai' not allowlisted" in result.error
 
 
 async def test_a_page_whose_script_leads_to_a_refused_address_is_refused(

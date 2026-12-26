@@ -217,7 +217,7 @@ class TestApiSettingsJourney:
         }
         grok = next(b for b in baseline if b["name"] == "grok-subscription")
         assert grok["backend_type"] == "grok-subscription"
-        assert grok["provider_native_tools"] == ["grok_image_gen", "video_gen"]
+        assert grok["provider_native_tools"] == ["image_gen", "video_gen"]
         assert "acme" not in baseline_names
 
         # Create a custom backend (frontend: settingsAPI.saveBackend).

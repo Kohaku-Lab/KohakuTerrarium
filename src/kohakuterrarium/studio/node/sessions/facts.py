@@ -56,15 +56,19 @@ def _comes_back(engine: Any, graph_id: str) -> bool:
 
 def _fact(engine: Any, graph_id: str, store: Any, comes_back: bool) -> dict[str, Any]:
     fact: dict[str, Any] = {"path": None, "key": None, "meta": {}, "move": None}
-    fact["comes_back"] = comes_back
+    fact |= {"comes_back": comes_back, "unread": False}
     if store is not None:
         fact["path"] = str(store.path)
         fact["key"] = _key_of(store)
+        unread: list[Any] = []
         try:
-            known = dict(read_values(store.meta, _META, what="meta key"))
+            known = dict(
+                read_values(store.meta, _META, what="meta key", unreadable=unread)
+            )
             fact["meta"] = {key: known.get(key) for key in _META}
+            fact["unread"] = bool(unread)
         except Exception:  # noqa: BLE001 - the row is shown without its metadata
-            fact["meta"] = {}
+            fact["unread"] = True
     move = _move.live_move_state(engine, graph_id)
     if move is not None:
         fact["move"] = {"pwd": move.pwd, "pending": move.pending, "error": move.error}
@@ -86,7 +90,8 @@ async def bridges(service: Any) -> list[dict[str, Any]]:
 async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     """Per graph: the session file, its metadata and a workspace move under way.
 
-    ``comes_back`` says that a session without a file is still being resumed.
+    ``comes_back`` says that a session without a file is still being resumed,
+    ``unread`` that some of its metadata could not be read now.
     """
     engine = service.engine
     stores = _open_stores(engine)

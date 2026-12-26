@@ -32,7 +32,7 @@ from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
+from kohakuterrarium.terrarium.spawn.cut_off import go_up, tell_creator
 from kohakuterrarium.terrarium.wiring.wiring import install_output_wiring_resolver
 from kohakuterrarium.utils.logging import get_logger
 
@@ -347,12 +347,14 @@ def _cut_by(
     """The restart, {id, at}, for whose cut-off turn the user is to be asked, if any;
     with ``crashed`` as :func:`apply_run_classes` has it.
 
-    One that was left to the user before counts only when it did then.
+    One that was left to the user before counts only when it did then, and for the
+    restart of that time, also when it only had something to read.
     """
     if not restart:
         return None
-    if verdict == LEFT_TO_USER:
-        return (record or {}).get("cut_by")
+    known = (record or {}).get("cut_by")
+    if verdict == LEFT_TO_USER or (known and verdict == run_state.IDLE):
+        return known
     at = (record or {}).get("last_beat") or time.time()
     return {"id": restart, "at": at, **({"crashed": True} if crashed else {})}
 
@@ -446,19 +448,23 @@ async def apply_run_classes(
             shown = slip.text if slip else ""
             told = GO_ON if slip else CONTINUE_NUDGE
             creature.cut_off = CutOff(told, shown, crashed=crashed)
+            drives = engine.drives if cut_off and store else None
+            comes_back = None
+            if drives and await store.run(_is_of_a_drive, store, key):
+                comes_back = partial(drives.delivers_to, creature)
             if creature.paused or (nudge and verdict != LEFT_TO_USER):
-                drives = engine.drives if cut_off and store else None
-                if drives and await store.run(_is_of_a_drive, store, key):
-                    creature.go_on(unless=partial(drives.delivers_to, creature))
-                else:
-                    creature.go_on()
+                creature.go_on(unless=comes_back)
             else:
                 by = _cut_by(record, verdict, restart, crashed)
                 did = bool(by.get("crashed")) if by else crashed
                 stands = replace(creature.cut_off, restart=by, crashed=did)
-                creature.stand_cut_off(stands)
                 if store is not None:
                     await store.run(run_state.leave_to_user, store, key, by)
+                if comes_back is None:
+                    creature.stand_cut_off(stands)
+                else:
+                    tells = partial(go_up, engine, creature, True)
+                    creature.stand_unless(stands, comes_back, tells)
         await put_back(creature, waiting, send=send_inputs)
     for creature_id in list(graph.creature_ids if graph else ()):
         creature = engine._creatures.get(creature_id)

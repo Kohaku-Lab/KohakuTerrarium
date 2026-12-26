@@ -272,7 +272,11 @@ async def close_emptied_session(engine: "Terrarium", graph_id: str) -> None:
     if graph_id not in engine._owned_sessions:
         return
     engine._owned_sessions.discard(graph_id)
-    engine._retired_stores.append(partial(_close_emptied, stores.pop(graph_id)))
+    store = stores.pop(graph_id)
+    try:
+        await store.end_work()
+    finally:
+        engine._retired_stores.append(partial(_close_emptied, store))
     if not engine._topology_lock.locked():
         await close_retired(engine)
 
@@ -550,6 +554,8 @@ async def close_attached_stores(engine: "Terrarium") -> None:
     """
     async with engine._topology_lock:
         await drain_retired(engine)
+        stores = list(engine._session_stores.values())
+        await asyncio.gather(*(store.end_work() for store in stores))
         closing = [
             asyncio.to_thread(
                 _close_attached, gid, store, gid in engine._owned_sessions

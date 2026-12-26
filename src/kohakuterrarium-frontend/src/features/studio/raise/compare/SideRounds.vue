@@ -8,7 +8,7 @@
     <component :is="() => drawn(round, at)" />
     <div v-if="working && at === rounds.length - 1" class="kt-transcript-processing !p-0" :class="{ 'is-still': outage.line.value, 'is-quiet': !outage.line.value && silence.line.value }">
       <span :class="asks ? ASKS_SIGN : 'kt-transcript-processing__dot'" aria-hidden="true" />
-      <span class="kt-transcript-processing__label">{{ workingLine }}</span>
+      <span class="kt-transcript-processing__label"><SteadyText :text="workingLine" /></span>
       <span class="kt-transcript-processing__actions">
         <button v-for="action in actions" :key="action.label" type="button" class="kt-transcript-processing__action" @click="action.run()">{{ action.label }}</button>
       </span>
@@ -22,6 +22,7 @@ import { computed, h, reactive, watch } from "vue"
 import "@/features/chat/message/row/chat-transcript-section.css"
 import { ASKS_SIGN } from "@/design/signs"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
+import { SteadyText } from "@/design/dom/SteadyText"
 import { provideMessageEditDrafts } from "@/features/chat/message/row/messageEditDrafts"
 import { contentToText } from "@/features/chat/message/useMessageRowActions"
 import { summarizeBatch } from "@/features/chat/tools/chatToolGrouping"

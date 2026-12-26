@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="modelValue" :title="t('settings.models.add')" width="min(35rem, 94vw)" @update:model-value="emit('update:modelValue', $event)">
+  <el-dialog :model-value="modelValue" :title="t('settings.models.add')" width="min(35rem, 94%)" @update:model-value="emit('update:modelValue', $event)">
     <div class="flex flex-col gap-3" data-control="model.found">
       <div class="flex items-end gap-2">
         <label class="flex flex-col gap-1 flex-1 min-w-0" data-control="model.from"

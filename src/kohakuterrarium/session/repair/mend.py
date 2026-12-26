@@ -19,7 +19,7 @@ from kohakuterrarium.session.building import (
 from kohakuterrarium.session.files import version_in_name
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.migrations.v4.migrate import convert_copy
-from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.occupancy.registry import live_store_for, replacing
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.check import (
     is_corruption,
@@ -59,7 +59,7 @@ from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
 from kohakuterrarium.session.vault.library import open_table
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.session.vault.whole import require_whole
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import remove_file, replace_file
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.logging import get_logger
@@ -67,10 +67,10 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 ASIDE = ".damaged-"
-_REPLACE_TRIES = 5
 # How many seconds a repair by another program is waited for, and its first file.
 _MEND_WAIT = 60.0
 _MEND_START = 1.0
+_PAUSE = 0.05
 
 
 def mend_if_broken(path: Path, *, thorough: bool = False) -> bool:
@@ -80,7 +80,8 @@ def mend_if_broken(path: Path, *, thorough: bool = False) -> bool:
     still be read, and what the file of an older format beside it has. ``thorough``
     has SQLite look through all of a file that is not in use here, else only its start
     and length are looked at. Only what SQLite itself calls damaged is replaced; a
-    file of which nothing can be read, without an older one, stays as it is.
+    file of which nothing can be read, without an older one, stays as it is, and so
+    does one that a store of this process has open; none opens it meanwhile.
     """
     mark = file_mark(path)
     if mark is None or not path.is_file():
@@ -92,21 +93,38 @@ def mend_if_broken(path: Path, *, thorough: bool = False) -> bool:
             broken = looks_broken(path)
         if not broken or (not is_database(path) and sound_older_file(path) is None):
             return False
-        lock = _lock_to_mend(path, mark)
-        if lock is None:
-            return True
-        try:
-            if not is_damaged(path):
-                return file_mark(path) != mark
-            return _mend(path)
-        finally:
-            release_writer_lock(lock)
+        while True:
+            with replacing(path, lambda: not _is_mended(path, mark)) as alone:
+                if alone:
+                    return _mend_locked(path, mark)
+            if _is_mended(path, mark):
+                return True
+            if live_store_for(path) is not None:
+                return False
+            time.sleep(_PAUSE)
     except sqlite3.Error as exc:
         if is_corruption(exc):
             raise
         # Whoever opens the file next meets the same error and tells of it.
         logger.warning("Session file not looked at", path=str(path), error=str(exc))
         return False
+
+
+def _is_mended(path: Path, mark: FileMark) -> bool:
+    """Whether somebody else has put a whole file there since ``mark``."""
+    return file_mark(path) != mark and not looks_broken(path)
+
+
+def _mend_locked(path: Path, mark: FileMark) -> bool:
+    lock = _lock_to_mend(path, mark)
+    if lock is None:
+        return True
+    try:
+        if not is_damaged(path):
+            return file_mark(path) != mark
+        return _mend(path)
+    finally:
+        release_writer_lock(lock)
 
 
 def _lock_to_mend(path: Path, mark: FileMark) -> FileLock | None:
@@ -116,12 +134,12 @@ def _lock_to_mend(path: Path, mark: FileMark) -> FileLock | None:
         try:
             return acquire_writer_lock(str(path))
         except SessionLockedError:
-            if file_mark(path) != mark and not looks_broken(path):
+            if _is_mended(path, mark):
                 return None
             limit = _MEND_WAIT if is_being_built(path) else _MEND_START
             if time.monotonic() - start > limit:
                 raise
-        time.sleep(0.05)
+        time.sleep(_PAUSE)
 
 
 def _mend(path: Path) -> bool:
@@ -273,34 +291,27 @@ def _swap(building: Path, path: Path, aside: Path) -> None:
     """Put ``building`` in the place of ``path``, which goes on as ``aside``.
 
     A session file lies at ``path`` at every moment. The damaged file's write-ahead
-    data goes with it, so that it is never applied to the new one.
+    data goes with it, so that it is never applied to the new one. Whoever is just
+    reading the damaged one is waited for.
     """
     fold_in(building)
     require_whole(building)
     wal, kept_wal = wal_path(path), wal_path(aside)
     _keep(path, aside)
-    if wal.exists():
-        _keep(wal, kept_wal)
-        wal.unlink()
+    moved = False
     try:
-        _replace(building, path)
+        if wal.exists():
+            _keep(wal, kept_wal)
+            remove_file(wal)
+            moved = True
+        replace_file(building, path)
     except BaseException:
-        if kept_wal.exists():
+        if moved:
             replace_file(kept_wal, wal)
+        else:
+            kept_wal.unlink(missing_ok=True)
         aside.unlink()
         raise
-
-
-def _replace(file: Path, target: Path) -> None:
-    """Replace ``target``, which a reader may be just leaving."""
-    for attempt in range(1, _REPLACE_TRIES + 1):
-        try:
-            os.replace(file, target)
-            return
-        except PermissionError:
-            if attempt == _REPLACE_TRIES:
-                raise
-            time.sleep(0.05 * attempt)
 
 
 def _keep(file: Path, name: Path) -> None:

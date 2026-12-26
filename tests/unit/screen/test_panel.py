@@ -413,7 +413,21 @@ def _is_sound(frame) -> bool:
 
 async def test_a_desk_is_heard_only_while_the_user_wants_it(place, session):
     await session.look()
-    place.desktop.plays = lambda seconds: b"\1\0" * 100
+    played = 0
+
+    def plays(seconds):
+        nonlocal played
+        played += 1
+        return b"\1\0" * 100
+
+    async def later(pieces):
+        """Until so many pieces more have played there."""
+        end = played + pieces
+        async with asyncio.timeout(10):
+            while played < end:
+                await asyncio.sleep(0.005)
+
+    place.desktop.plays = plays
     async with opened(session) as client:
         assert (await client.until(state(running=True)))["deaf"] == ""
         await asyncio.sleep(0.05)
@@ -421,11 +435,11 @@ async def test_a_desk_is_heard_only_while_the_user_wants_it(place, session):
         client.say(type="sound", on=True)
         assert (await client.until(_is_sound))["pcm"] == b"\1\0" * 100
         # one who does not say that it arrived gets no heap of late sound
-        await asyncio.sleep(0.2)
+        await later(panel.SOUND_AHEAD + 5)
         there = sum(map(_is_sound, client.frames))
         assert there == panel.SOUND_AHEAD
         client.say(type="heard")
-        await asyncio.sleep(0.05)
+        await later(5)
         assert sum(map(_is_sound, client.frames)) == there + 1
         client.say(type="sound", on=False)
         async with asyncio.timeout(5):

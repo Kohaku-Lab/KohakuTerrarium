@@ -22,6 +22,8 @@ export default {
     "browser.program.failed": "It did not work: {detail}. What has arrived is kept.",
     "browser.program.lacks":
       "Chromium needs system libraries that are missing. An administrator gets them with: {command}",
+    "browser.program.oneApp":
+      "While a creature uses it, your own {name} does not open: a click on its icon does nothing, and links can end up in the creature's browser, because macOS takes both for one app. Chromium has no such clash.",
     "browser.program.newer": "A newer version is available.",
     "browser.program.update": "Update",
     "browser.program.goOn": "Go on",
@@ -223,6 +225,8 @@ export default {
     "browser.program.starting": "正在開始。",
     "browser.program.failed": "沒有成功：{detail}。已經下載的部分會留著。",
     "browser.program.lacks": "Chromium 缺少系統程式庫。請管理員執行：{command}",
+    "browser.program.oneApp":
+      "生物在用 {name} 的時候，你自己的會打不開：點圖示沒反應，連結還可能跑到生物的瀏覽器裡。這是因為 macOS 把兩邊當成同一個 App，改用 Chromium 就沒這個問題。",
     "browser.program.newer": "有較新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "繼續",
@@ -270,7 +274,7 @@ export default {
       "你要求時，生物才會用你的視窗；你在裡面工作時它會等。有你的視窗的程式，它絕不會結束。",
     "computer.mac.fact.sound":
       "macOS 14.2 以上，生物聽得到它開啟的程式播放的聲音。你也在用的程式，它聽不到。第一次使用時，macOS 可能會問你是否允許。",
-    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在工作階段停止後會留著，並且問你。",
+    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在對話停止後會留著，並問你。",
     "computer.mac.allow": "macOS 要你允許 {app}：在「系統設定」>「隱私權與安全性」裡有兩個開關。",
     "computer.mac.accessibility": "輔助使用",
     "computer.mac.accessibility.for": "用來點擊、按鍵和選單",
@@ -287,7 +291,7 @@ export default {
     "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
     "computer.background.fact.sound":
       "生物聽得到自己的程式播放的聲音，Microsoft Store 的應用程式也可以。你也在用的程式，它聽不到。",
-    "computer.background.fact.unsaved": "工作階段停止時，有內容還沒儲存的程式會繼續開著。",
+    "computer.background.fact.unsaved": "對話停止時，有內容還沒儲存的程式會繼續開著。",
     "computer.seat.facts": "要先知道的事",
     "computer.seat.fact.account":
       "它沒有跟你隔離：用的是你的 Windows 帳號，生物碰得到你的檔案、你的程式和你登入過的網站。想要隔離的地方，請用 Linux 桌面。",
@@ -349,7 +353,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動工作階段。",
+      "可以用，但生物在那裡讀不到文字：缺 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動對話。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
@@ -388,11 +392,11 @@ export default {
     "computer.new.network.hint": "桌面上的程式可以連網。",
     "computer.new.project_folder": "專案資料夾",
     "computer.new.project_folder.hint":
-      "桌面上看得到工作階段的工作資料夾，在那裡修改會直接改到真正的檔案。",
+      "桌面上看得到對話的工作資料夾，在那裡改就是改到真正的檔案。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面會一直保留裡面的程式和檔案，直到刪除為止。",
     "computer.desks.running": "執行中",
-    "computer.desks.unknown": "工作階段 {id}",
+    "computer.desks.unknown": "對話 {id}",
     "computer.desks.confirm": "要刪除這個桌面和裡面的檔案嗎？",
   },
   "zh-CN": {
@@ -413,6 +417,8 @@ export default {
     "browser.program.starting": "正在开始。",
     "browser.program.failed": "没有成功：{detail}。已经下载的部分会保留。",
     "browser.program.lacks": "Chromium 缺少系统库。请管理员运行：{command}",
+    "browser.program.oneApp":
+      "生物在用 {name} 的时候，你自己的会打不开：点图标没反应，链接还可能跑到生物的浏览器里。这是因为 macOS 把两边当成同一个应用，改用 Chromium 就没这个问题。",
     "browser.program.newer": "有较新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "继续",
@@ -438,7 +444,7 @@ export default {
     "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
     "computer.places.hint":
-      "生物在这里有屏幕，用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
+      "生物在这些屏幕上用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，默认用最先开的那个。",
     "computer.place.linux.docker.hint":
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
@@ -460,7 +466,7 @@ export default {
       "你要求时，生物才会用你的窗口；你在里面工作时它会等。有你的窗口的程序，它绝不会退出。",
     "computer.mac.fact.sound":
       "macOS 14.2 及以上，生物听得到它打开的程序播放的声音。你也在用的程序，它听不到。第一次使用时，macOS 可能会问你是否允许。",
-    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在会话停止后会留着，并且问你。",
+    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在对话停止后会留着，并且问你。",
     "computer.mac.allow": "macOS 要你允许 {app}：在“系统设置”>“隐私与安全性”里有两个开关。",
     "computer.mac.accessibility": "辅助功能",
     "computer.mac.accessibility.for": "用来点击、按键和菜单",
@@ -477,7 +483,7 @@ export default {
     "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
     "computer.background.fact.sound":
       "生物听得到自己的程序播放的声音，Microsoft Store 的应用也可以。你也在用的程序，它听不到。",
-    "computer.background.fact.unsaved": "会话停止时，有内容还没保存的程序会继续开着。",
+    "computer.background.fact.unsaved": "对话停止时，有内容还没保存的程序会继续开着。",
     "computer.seat.facts": "需要知道的事",
     "computer.seat.fact.account":
       "它没有与你隔离：用的是你的 Windows 账号，生物能访问你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
@@ -539,7 +545,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新启动会话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开一个对话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
@@ -577,12 +583,11 @@ export default {
     "computer.new.network": "网络",
     "computer.new.network.hint": "桌面上的程序可以联网。",
     "computer.new.project_folder": "项目文件夹",
-    "computer.new.project_folder.hint":
-      "桌面上看得到会话的工作文件夹，在那里修改会直接改到真正的文件。",
+    "computer.new.project_folder.hint": "桌面上能看到对话的工作目录，在那里修改会直接改到原文件。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面会一直保留里面的程序和文件，直到删除为止。",
     "computer.desks.running": "运行中",
-    "computer.desks.unknown": "会话 {id}",
+    "computer.desks.unknown": "对话 {id}",
     "computer.desks.confirm": "要删除这个桌面和里面的文件吗？",
   },
   ja: {
@@ -607,6 +612,8 @@ export default {
       "うまくいきませんでした：{detail}。ダウンロード済みの分は残っています。",
     "browser.program.lacks":
       "Chromium に必要なシステムライブラリがありません。管理者が次を実行してください：{command}",
+    "browser.program.oneApp":
+      "クリーチャーが使っている間、自分の {name} は開きません。macOS が両方を同じアプリとみなすため、アイコンを押しても反応せず、リンクがクリーチャーのブラウザーで開くことがあります。Chromium ならこの問題はありません。",
     "browser.program.newer": "新しいバージョンがあります。",
     "browser.program.update": "更新",
     "browser.program.goOn": "続ける",
@@ -817,6 +824,8 @@ export default {
     "browser.program.failed": "실패했습니다: {detail}. 받은 부분은 남아 있습니다.",
     "browser.program.lacks":
       "Chromium에 필요한 시스템 라이브러리가 없습니다. 관리자가 다음 명령으로 설치할 수 있습니다: {command}",
+    "browser.program.oneApp":
+      "크리처가 쓰는 동안 내 {name}은(는) 열리지 않습니다. macOS가 둘을 같은 앱으로 보기 때문에 아이콘을 눌러도 반응이 없고, 링크가 크리처의 브라우저에서 열릴 수 있습니다. Chromium에서는 이런 일이 없습니다.",
     "browser.program.newer": "새 버전이 있습니다.",
     "browser.program.update": "업데이트",
     "browser.program.goOn": "계속",
@@ -1024,6 +1033,8 @@ export default {
       "Es hat nicht geklappt: {detail}. Was angekommen ist, bleibt erhalten.",
     "browser.program.lacks":
       "Chromium fehlen Bibliotheken des Systems. Ein Administrator holt sie mit: {command}",
+    "browser.program.oneApp":
+      "Solange eine Kreatur ihn benutzt, öffnet sich dein eigener {name} nicht: Ein Klick auf das Symbol bewirkt nichts, und Links können im Browser der Kreatur landen, weil macOS beide für eine App hält. Mit Chromium passiert das nicht.",
     "browser.program.newer": "Es gibt eine neuere Version.",
     "browser.program.update": "Aktualisieren",
     "browser.program.goOn": "Weitermachen",

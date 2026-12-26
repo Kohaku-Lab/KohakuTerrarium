@@ -136,29 +136,35 @@ async def pearl_picture(reference: str, context: Any) -> tuple[str, str]:
     return url, hashlib.sha256(kept.content).hexdigest()
 
 
+def last_images(messages: Iterable[Any], count: int) -> list[str]:
+    """The recorded URLs of up to ``count`` conversation images, newest first.
+
+    Looks through user messages and tool results.
+    """
+    found: list[str] = []
+    for message in reversed(list(messages)):
+        content = message.to_dict().get("content")
+        for part in reversed(content if isinstance(content, list) else ()):
+            if len(found) >= count:
+                return found
+            if url := _image_url(part):
+                found.append(url)
+    return found
+
+
 def recent_image_references(
     messages: Iterable[Any],
     count: int,
     *,
     none_hint: str = "Pass referenced_image_paths or ask the user to attach them.",
 ) -> list[str]:
-    """The recorded URLs of the last ``count`` conversation images, newest first.
+    """:func:`last_images`, all ``count`` of them; raises when there are fewer.
 
-    Looks through user messages and tool results. ``none_hint`` ends the error
-    raised when the conversation has no image.
+    ``none_hint`` ends the error raised when the conversation has no image.
     """
-    found: list[str] = []
-    for message in reversed(list(messages)):
-        content = message.to_dict().get("content")
-        if not isinstance(content, list):
-            continue
-        for part in reversed(content):
-            url = _image_url(part)
-            if url is None:
-                continue
-            found.append(url)
-            if len(found) == count:
-                return found
+    found = last_images(messages, count)
+    if len(found) == count:
+        return found
     if not found:
         raise ImageInputError(
             f"the conversation holds no images to edit ({count} requested). {none_hint}"
@@ -183,4 +189,4 @@ def inline_url(url: str) -> str:
     resolved = resolve_artifact_url(url)
     if resolved.startswith(("data:image/", "https://")):
         return resolved
-    raise ImageInputError(f"a conversation image could not be loaded: {url}")
+    raise ImageInputError(f"an image could not be loaded: {url}")

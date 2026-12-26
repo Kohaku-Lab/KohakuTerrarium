@@ -1,6 +1,7 @@
 """A browser page at a creature's chat, without the browser."""
 
 import asyncio
+import json
 
 from fastapi import WebSocketDisconnect
 
@@ -18,6 +19,9 @@ class ChatPage:
         self._serving = asyncio.create_task(
             attach_io(self, service, info.graph_id, info.creature_id, groups=groups)
         )
+
+    async def send_text(self, text) -> None:
+        await self.send_json(json.loads(text))
 
     async def send_json(self, frame) -> None:
         self.messages += 1

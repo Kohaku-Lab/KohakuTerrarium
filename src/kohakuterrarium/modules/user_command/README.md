@@ -19,7 +19,7 @@ without importing frontend code. No runtime, no registry; those live in
 | `__init__.py` | Package marker (intentionally empty: consumers import from `.base`)                                                                                                                 |
 | `base.py`     | `UserCommand` protocol, `BaseUserCommand` abstract class, `CommandLayer` enum, `UserCommandContext`, `UserCommandResult`, `parse_slash_command`, and the `ui_*` payload constructors |
 | `aggregate.py` | the commands of the built-in set, packages, plugins and skills in one list, and which wins when two have one name |
-| `offered.py` | commands that a part above the built-in ones brings along (`terrarium/commands/`) |
+| `offered.py` | commands that a part above the built-in ones brings along (`terrarium/commands/`), and which commands a list for one creature shows |
 
 ## Dependency direction
 

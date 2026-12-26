@@ -84,7 +84,7 @@ class TestTheFile:
         ("kimi-code", "anthropic", "https://api.kimi.com/coding/", []),
         ("glm-coding", "anthropic", "https://open.bigmodel.cn/api/anthropic", []),
         ("codex", "codex", None, ["image_gen"]),
-        ("grok-subscription", "grok-subscription", "", ["grok_image_gen", "video_gen"]),
+        ("grok-subscription", "grok-subscription", "", ["image_gen", "video_gen"]),
     ],
 )
 def test_the_providers_kt_knows(name, kind, address, tools):

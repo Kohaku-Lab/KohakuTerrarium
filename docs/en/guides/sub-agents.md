@@ -332,8 +332,7 @@ Budget plugins are instantiated per run. Their model/tool accounting is separate
 from the optional legacy parent iteration pool. At runtime, `budget_allocation`
 selects an isolated legacy allocation; otherwise `budget_inherit: true` can
 reuse the parent's iteration pool. A shared pool can stop a child earlier than
-its own limits. For builtin overrides, use the supported `plugins`, `max_turns`,
-and `timeout` options rather than assuming every config field is overlaid.
+its own limits.
 
 For custom agents requiring longer contexts, opt into compaction explicitly:
 

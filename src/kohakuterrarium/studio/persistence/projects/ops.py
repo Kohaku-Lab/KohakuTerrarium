@@ -71,7 +71,7 @@ def build_view(
     as empty (found projects only) instead of raising.
     """
     try:
-        document = load_document(user_id)
+        document = load_document(user_id, to_show=True)
         return _viewer(index, live)(document)
     except ProjectsFileError as exc:
         if strict:
@@ -120,7 +120,7 @@ def list_projects(
 ) -> dict[str, Any]:
     """``{"projects": [...], "unassigned": {...}}`` for the projects list."""
     view_of = _viewer(index, live)
-    document = load_document(user_id)
+    document = load_document(user_id, to_show=True)
     if not document.get("order_initialized"):
 
         def freeze(doc: dict[str, Any]) -> dict[str, Any]:
@@ -420,7 +420,9 @@ def get_session_order(
     live: LiveLocations = (),
 ) -> dict[str, list[str]]:
     """Return the project's session order, initializing it from saved sessions."""
-    stored = _stored_session_order(_find_record(load_document(user_id), pid))
+    stored = _stored_session_order(
+        _find_record(load_document(user_id, to_show=True), pid)
+    )
     if stored is not None:
         return {"order": stored}
     return _write_session_order(index, pid, None, user_id=user_id, live=live)

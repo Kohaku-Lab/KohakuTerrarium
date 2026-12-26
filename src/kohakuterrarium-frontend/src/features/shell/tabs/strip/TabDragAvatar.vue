@@ -12,6 +12,7 @@ import { computed } from "vue"
 
 import { avatarPlacement } from "@/features/shell/tabs/strip/tabStripLayout"
 import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
+import { ownPx } from "@/platform/device/pageZoom"
 
 const drag = useSplitDrag()
 const avatar = computed(() => drag.avatar.value)
@@ -24,10 +25,10 @@ const style = computed(() => {
   if (!current) return {}
   const spot = avatarPlacement({ x: current.x, y: current.y }, { x: current.grabX, y: current.grabY }, { width: current.width, height: current.height }, drag.stripHover.value?.row ?? null)
   return {
-    left: `${spot.left}px`,
-    top: `${spot.top}px`,
-    width: `${current.width}px`,
-    height: `${current.height}px`,
+    left: `${ownPx(spot.left)}px`,
+    top: `${ownPx(spot.top)}px`,
+    width: `${ownPx(current.width)}px`,
+    height: `${ownPx(current.height)}px`,
   }
 })
 </script>

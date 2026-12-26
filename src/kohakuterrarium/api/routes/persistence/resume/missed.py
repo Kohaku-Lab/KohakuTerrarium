@@ -72,11 +72,16 @@ def still_saved(
 
 
 def keep_in_team(
-    service: Any, missed: Collection[Place], running: Collection[Place]
+    service: Any,
+    missed: Collection[Place],
+    running: Collection[Place],
+    *,
+    here_too: bool = False,
 ) -> None:
-    """Have sessions that did not come back stay in the team of those that run."""
+    """Have sessions of workers, and with ``here_too`` those of this computer, that did
+    not come back stay in the team of those that run."""
     record = record_of(service)
-    others = [place for place in missed if place[0] != HOST_NODE]
+    others = [place for place in missed if here_too or place[0] != HOST_NODE]
     if not running or not others:
         return
     beside = sorted(running)[0]

@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.channel import quote_of
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.profiles.access import creature_capabilities
 from kohakuterrarium.terminal.ktui.format import said_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
@@ -46,6 +47,14 @@ def bud_of(creature: Any) -> dict[str, str] | None:
     if hasattr(creature, "bud_of"):
         return creature.bud_of
     return here_bud_of(creature)
+
+
+def may_become_two(creature: Any) -> bool:
+    """Whether to offer it: not where another program keeps the conversation."""
+    told = getattr(creature, "capabilities", None)
+    if told is None:
+        told = creature_capabilities(creature.agent)
+    return told["become_two"]
 
 
 def _service(shell: "KtuiShell") -> Any:
@@ -186,4 +195,4 @@ def _answers(entry: Any) -> list[dict[str, str]]:
     ]
 
 
-__all__ = ["become_two", "bud_of", "take_back"]
+__all__ = ["become_two", "bud_of", "may_become_two", "take_back"]

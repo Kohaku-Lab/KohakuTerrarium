@@ -145,17 +145,16 @@ class Question(Detail):
         return " · ".join(parts)
 
     async def _fill(self, spec: dict[str, Any]) -> None:
-        now = await since_asked(self.pending.id, self.pending.view, self.shell)
-        if now is not None:
-            self.doc.add(now)
-        for part in await whole(
-            spec, self.pending.view, self.shell, self.pending.former
-        ):
-            self.doc.add(part)
-        self._said = 0
-        self.refresh()
-        labels = [label for _, label in answers(spec, clipped=False)]
-        self._name_answers(labels)
+        pending = self.pending
+        now = await since_asked(pending.id, pending.view, self.shell)
+        parts = await whole(spec, pending.view, self.shell, pending.former)
+        with self.shell.app.batch():
+            for part in ([] if now is None else [now]) + parts:
+                self.doc.add(part)
+            self._said = 0
+            self.refresh()
+            labels = [label for _, label in answers(spec, clipped=False)]
+            self._name_answers(labels)
         if self.shell.chrome.reads(f"ask:{self.pending.id}"):
             self.shell.app.scroll_to(top=True)
 

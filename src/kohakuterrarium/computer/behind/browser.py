@@ -48,14 +48,9 @@ class DeskBrowser:
         opens = self.opens
         if opens is None:
             raise PlaceUnavailableError("it was closed in the settings")
-        waiting = True
 
         @asynccontextmanager
         async def around() -> AsyncIterator[None]:
-            # the browser enters it again for windows of others
-            if not waiting:
-                yield
-                return
             await self._hand.ask("opening")
             came = False
             try:
@@ -65,12 +60,7 @@ class DeskBrowser:
                 await self._hand.ask("opened", came=came)
 
         downloads = self._folder / DOWNLOADS
-        try:
-            window = await opens(
-                address, tuple(bounds), around=around, downloads=downloads
-            )
-        finally:
-            waiting = False
+        window = await opens(address, tuple(bounds), around=around, downloads=downloads)
         self._windows.append(window)
         return IS_OPEN.format(logins=STARTS_EMPTY if opens.fresh else KEEPS_LOGINS)
 

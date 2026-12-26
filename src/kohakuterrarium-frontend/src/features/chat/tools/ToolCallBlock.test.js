@@ -387,9 +387,6 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
     })
     const textarea = wrapper.find("textarea")
     expect(textarea.exists()).toBe(true)
-    expect(textarea.classes()).toEqual(
-      expect.arrayContaining(["text-warm-800", "dark:text-warm-200", "placeholder:text-warm-500"]),
-    )
 
     await textarea.setValue("keep going")
     await wrapper

@@ -1,106 +1,106 @@
 ---
 title: 组合一个 Agent
-summary: 六只生物模块如何在运行时通过单一 TriggerEvent 信封互动。
+summary: 生物的六个模块在运行时怎么靠同一种 TriggerEvent 信封互动。
 tags:
   - concepts
   - foundations
   - runtime
 ---
 
-# 组合 Agent
+# 组合一个 Agent
 
-[什么是 Agent](what-is-an-agent.md) 介绍了六个模块。本页要说明它们实际上如何拼成一只正在运作的生物。
+[什么是 Agent](what-is-an-agent.md) 介绍了六个模块。这一页讲它们实际怎么拼成一只跑起来的生物。
 
-## 单一信封：`TriggerEvent`
+## 同一种信封：`TriggerEvent`
 
-所有来自控制器外部的东西，都会以 `TriggerEvent` 的形式进来：
+控制器外面来的一切，都以 `TriggerEvent` 的形式到达：
 
-- 用户输入文字 → `TriggerEvent(type="user_input", content=...)`
-- 计时器触发 → `TriggerEvent(type="timer", ...)`
-- 工具执行完成 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
+- 用户打字 → `TriggerEvent(type="user_input", content=...)`
+- 定时器到点 → `TriggerEvent(type="timer", ...)`
+- 工具跑完 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
 - 子代理返回 → `TriggerEvent(type="tool_complete", ...)`
 - 频道消息 → `TriggerEvent(type="channel_message", ...)`
 - 上下文注入 → `TriggerEvent(type="context_update", ...)`
-- 错误 → `TriggerEvent(type="error", stackable=False, ...)`
+- 出错 → `TriggerEvent(type="error", stackable=False, ...)`
 
-所有事情共享一个信封。控制器不需要为每一种来源各写一条不同的程序路径；它只要问：“我这一轮拿到了哪些事件？”这就是整个架构上的简化。
+所有东西装进同一种信封。控制器不用给每种来源单写一条代码路径，它只问：“这一轮我手上有哪些事件？”架构上的简化就在这里。
 
 ## 事件队列
 
 ```
-  +-----------+  +---------+  +-----------+  +----------+
-  | input.get |  | trigger |  | tool done |  | sub done |
-  +-----+-----+  +----+----+  +-----+-----+  +-----+----+
-  \  \  /  /
-  \  \  /  /
-  +------------ event queue ------------+
-  |
-  v
-  +------------+
-  | Controller |
-  +------------+
+        +-----------+  +---------+  +-----------+  +----------+
+        | input.get |  | trigger |  | tool done |  | sub done |
+        +-----+-----+  +----+----+  +-----+-----+  +-----+----+
+              \             \             /             /
+               \             \           /             /
+                +------------ event queue ------------+
+                              |
+                              v
+                        +------------+
+                        | Controller |
+                        +------------+
 ```
 
-每一个唤醒来源都会把事件推进同一个队列。多个“同时”到达的事件可以是 **stackable** 的：控制器会把它们合并成同一轮的用户消息，因此一波活动高峰不会直接变成一波 LLM 调用高峰。
+每个唤醒来源都往同一个队列推事件。“同时”到达的多个事件可以是**可合并的**（stackable）：控制器把它们并成一轮里的一条用户消息，一波事件就不会变成一波 LLM 调用。
 
-不可堆叠的事件（错误、优先信号）会打断这个批次。它们会在自己的轮次里单独处理。
+不可合并的事件（错误、优先信号）会打断批次，单独占一轮处理。
 
-事件一产生就进入队列，一轮进行中也一样。运行中的轮次会在每个工具轮次的边界（工具返回之后、下一次 LLM 调用之前）取走等待中的事件。在那之前，客户端会把它列为等待中；它在对话里出现的位置，就是轮次取走它的位置，不会插进还在书写的回复中间。
+事件一产生就进队列，有轮次在跑时也一样。正在跑的轮次在每个轮次边界取走等着的事件：工具返回之后、下一次 LLM 调用之前。在那之前，客户端把它显示为“等待中”；它在对话里出现的位置，就是这一轮取走它的地方，绝不会插进还没写完的回复中间。
 
-## 一轮的流程，逐步拆开
+## 一轮是怎么走的
 
 ```
   +---- collect events from queue (batch stackable)
   |
-  |  +- build turn context (job status + event content, multimodal-aware)
+  |   +- build turn context (job status + event content, multimodal-aware)
   |
-  |  +- call LLM in streaming mode
+  |   +- call LLM in streaming mode
   |
-  |  during stream:
-  |  - text chunks -> output
-  |  - tool blocks detected -> asyncio.create_task(run tool)
-  |  - sub-agent blocks detected -> asyncio.create_task(run sub)
-  |  - framework commands (info, jobs, wait) -> inline
+  |       during stream:
+  |         - text chunks -> output
+  |         - tool blocks detected -> asyncio.create_task(run tool)
+  |         - sub-agent blocks detected -> asyncio.create_task(run sub)
+  |         - framework commands (info, jobs, wait) -> inline
   |
-  |  +- await direct-mode tools + sub-agents
+  |   +- await direct-mode tools + sub-agents
   |
-  |  +- feed their results back as new events
+  |   +- feed their results back as new events
   |
-  |  +- decide: loop or break
+  |   +- decide: loop or break
   +---- back to event queue
 ```
 
-有几个值得注意的不变条件：
+几个值得注意的不变条件：
 
-1. **工具会立刻开始**。 工具区块一解析完成（远在 LLM 还没说完之前），我们就会把它派发成一个新 task。同一轮里的多个工具会平行执行。详见 [串流剖析器](../impl-notes/stream-parser.md)。
-2. **同一时间只会有一轮 LLM**。 每只生物各自有一把 lock，保证控制器不会被重入。触发器可以自由触发，但它们只会进队列。
-3. **direct / background / stateful** 是派发模式，不是三套分离系统。参见 [工具 (Tool)](../modules/tool.md)。
+1. **工具立即启动。** 工具块一解析完（这时 LLM 离说完还早），就派发成一个新任务。同一轮里的多个工具并行跑。细节见[流式解析器](../impl-notes/stream-parser.md)。
+2. **同一时间只有一个 LLM 轮次。** 每只生物一把锁，保证控制器不会被重入。触发器随时能触发，但只是排队。
+3. **direct、background、stateful** 是派发模式，不是三套系统。见[工具](../modules/tool.md)。
 
-## 其他模块放在哪里
+## 其他模块在哪
 
-- **输入 (Input)** 会把事件推进队列；除此之外它本身没有变。
-- **触发器 (Trigger)** 各自拥有一个背景 task，当条件成立时就把事件推进队列。
-- **工具与子代理** 通过 executor / sub-agent manager 执行。它们完成后会变成新的事件，循环就这样闭合。
-- **输出 (Output)** 消费控制器产生的文字与工具活动串流，并把它送往一个或多个 sink（stdout、TTS、Discord，或任何你配置的目的地）。
+- **输入**往队列里推事件，此外没什么特别。
+- **触发器**各自有一个后台任务，条件满足时往队列推事件。
+- **工具和子代理**经执行器或子代理管理器运行。它们完成后又成为新事件，循环就闭合了。
+- **输出**消费控制器的文字和工具活动流，送到一个或多个输出端（stdout、TTS、Discord，你配什么就是什么）。
 
-## 在这个层级，概念文件有涵盖与没涵盖什么
+## 概念文档在这一层讲什么、不讲什么
 
-本页是架构总览。每个模块更深入的故事，都在各自的模块文件里：
+这一页是架构总览。每个模块深入的内容在它自己的文档里：
 
-- [控制器](../modules/controller.md)：循环本身
+- [控制器](../modules/controller.md)：那个循环
 - [输入](../modules/input.md)：第一个触发器
-- [触发器](../modules/trigger.md)：从世界到 Agent 的唤醒
-- [输出](../modules/output.md)：从 Agent 到世界
+- [触发器](../modules/trigger.md)：外界唤醒 Agent
+- [输出](../modules/output.md)：Agent 向外界交付内容
 - [工具](../modules/tool.md)：Agent 的手
-- [子代理](../modules/sub-agent.md)：受上下文范围限制的委派者
+- [子代理](../modules/sub-agent.md)：有自己上下文的帮手
 
-另外有两个横切性的部分，适合放在独立章节，而不是压在某一个模块上：
+还有两个横跨多个模块的部分单独成篇，而不是挂在某一个模块下面：
 
-- [频道](../modules/channel.md)：工具、触发器与生态瓶共同分享的通讯基底。
-- [会话与环境](../modules/session-and-environment.md)：私有状态与共享状态的切分。
+- [频道](../modules/channel.md)：工具、触发器和生态瓶共用的通信底层。
+- [Session 与 Environment](../modules/session-and-environment.md)：私有状态和共享状态怎么分。
 
 ## 延伸阅读
 
-- [Agent 作为 Python 对象](../python-native/agent-as-python-object.md)：这张图在嵌入式使用时，如何映射回一般 Python。
-- [串流剖析器](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停止之前就开始执行。
-- [提示词聚合](../impl-notes/prompt-aggregation.md)：驱动这个循环的系统提示词是怎么建出来的。
+- [Agent 作为 Python 对象](../python-native/agent-as-python-object.md)：嵌进代码里用时，这张图怎么对应到普通的 Python。
+- [流式解析器](../impl-notes/stream-parser.md)：为什么工具在 LLM 说完之前就启动。
+- [提示词聚合](../impl-notes/prompt-aggregation.md)：驱动这个循环的系统提示词是怎么拼出来的。

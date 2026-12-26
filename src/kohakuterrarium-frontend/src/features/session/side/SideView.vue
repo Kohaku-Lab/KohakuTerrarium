@@ -22,6 +22,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
 import HelperMark from "@/features/looks/helpers/HelperMark.vue"
 import MembersPanel from "@/features/session/room/members/MembersPanel.vue"
@@ -85,7 +86,7 @@ const clamp = (v) => Math.max(MIN_PCT, Math.min(MAX_PCT, v))
 const widthPct = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || USUAL_PCT))
 const widgetPx = ref(Math.max(MIN_WIDGET_PX, Number(readLocalPref(WIDGET_WIDTH_KEY)) || USUAL_WIDGET_PX))
 const dragging = ref(false)
-let stopDrag = () => {}
+let letGo = () => {}
 
 function save() {
   if (isPinnedWidget.value) writeLocalPref(WIDGET_WIDTH_KEY, String(widgetPx.value))
@@ -101,35 +102,24 @@ const panelEl = ref(null)
 const mostWidgetPx = () => Math.max(MIN_WIDGET_PX, ((panelEl.value?.parentElement?.offsetWidth || Infinity) * MAX_PCT) / 100)
 const grip = computed(() => sideGrip({ grows: "left", set: setWidth, reset, ...(isPinnedWidget.value ? { now: widgetPx.value, min: MIN_WIDGET_PX, max: Math.min(mostWidgetPx(), 4000) } : { now: widthPct.value, min: MIN_PCT, max: MAX_PCT, step: 2 }) }))
 
-// Pointer capture keeps the drag on the grip even over iframes (HTML artifacts) and ends it on cancel.
 function startDrag(e) {
-  const grip = e.currentTarget
-  const host = grip.parentElement?.parentElement
+  const host = e.currentTarget.parentElement?.parentElement
   if (!host) return
   e.preventDefault()
   dragging.value = true
-  grip.setPointerCapture?.(e.pointerId)
   const rect = host.getBoundingClientRect()
   const pinned = isPinnedWidget.value
-  const onMove = (ev) => {
-    const share = (rect.right - ev.clientX) / rect.width
-    if (pinned) widgetPx.value = Math.round(Math.max(MIN_WIDGET_PX, Math.min(MAX_PCT / 100, share) * host.offsetWidth))
-    else widthPct.value = clamp(share * 100)
-  }
-  const onUp = () => {
-    dragging.value = false
-    save()
-    stopDrag()
-  }
-  stopDrag = () => {
-    document.removeEventListener("pointermove", onMove)
-    document.removeEventListener("pointerup", onUp)
-    document.removeEventListener("pointercancel", onUp)
-    stopDrag = () => {}
-  }
-  document.addEventListener("pointermove", onMove)
-  document.addEventListener("pointerup", onUp)
-  document.addEventListener("pointercancel", onUp)
+  letGo = holdPointer(e, {
+    move(ev) {
+      const share = (rect.right - ev.clientX) / rect.width
+      if (pinned) widgetPx.value = Math.round(Math.max(MIN_WIDGET_PX, Math.min(MAX_PCT / 100, share) * host.offsetWidth))
+      else widthPct.value = clamp(share * 100)
+    },
+    end() {
+      dragging.value = false
+      save()
+    },
+  })
 }
 
 function unpin() {
@@ -138,5 +128,5 @@ function unpin() {
   ctx.openWidget(id)
 }
 
-onBeforeUnmount(() => stopDrag())
+onBeforeUnmount(() => letGo())
 </script>

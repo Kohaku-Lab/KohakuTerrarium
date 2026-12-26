@@ -79,6 +79,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import current_tool_names
 from kohakuterrarium.utils.wording.language import system_language
 
 get_builtin_user_command = deferred(
@@ -168,10 +169,10 @@ class AgentInitMixin:
         if not offered:
             return
 
-        disabled = set(self.config.disable_provider_tools or ())
+        disabled = set(current_tool_names(self.config.disable_provider_tools or ()))
         existing = set(self.registry.list_tools())
 
-        for name in sorted(offered):
+        for name in sorted(current_tool_names(offered)):
             if name in disabled:
                 logger.debug(
                     "provider_native_tool_opted_out",

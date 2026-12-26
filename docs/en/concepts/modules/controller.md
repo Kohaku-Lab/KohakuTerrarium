@@ -47,7 +47,7 @@ loop:
     loop or break
 ```
 
-Three design choices worth naming:
+Some design choices worth naming:
 
 - **One turn at a time.** Only one LLM turn runs per creature.
   Triggers fire freely, but they enqueue rather than interrupt.

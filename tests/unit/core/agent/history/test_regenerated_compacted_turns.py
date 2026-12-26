@@ -56,7 +56,11 @@ async def test_a_summary_of_what_came_before_the_answer_stays(tmp_path, store):
 
 
 async def test_messages_a_summary_swallowed_with_the_answer_return(tmp_path, store):
-    """The summary tells of the answer that is taken back, so the log is read."""
+    """The summary tells of the answer that is taken back, so the log is read.
+
+    Each returns once and in order, as one message or several: that depends on whether
+    the tool ended before the user's words came, which let it go on in the background.
+    """
     long = "words " * 4000
     script = ["hello", "early", CALL_GATE, f"first {long}", "THE SUMMARY", "second"]
     async with queued_turns(tmp_path, script, store=store) as turns:
@@ -71,14 +75,14 @@ async def test_messages_a_summary_swallowed_with_the_answer_return(tmp_path, sto
         assert without_words(live(turns)[0][1]) == SUMMARY
         await again(turns)
         assert live(turns) == saved(store)
-        assert live(turns) == [
-            ("user", "hi"),
-            ("assistant", "hello"),
-            ("user", "question"),
-            ("assistant", "early"),
-            ("user", f"{NOTE}\n\n[direct from ann] note\n\nand this"),
-            ("assistant", "second"),
-        ]
+        *before, early, second = live(turns)[:4] + live(turns)[-1:]
+        assert before == [("user", "hi"), ("assistant", "hello"), ("user", "question")]
+        assert (early, second) == (("assistant", "early"), ("assistant", "second"))
+        returned = live(turns)[4:-1]
+        assert {role for role, _text in returned} == {"user"}
+        texts = "\n\n".join(text for _role, text in returned).split("\n\n")
+        messages = [text for text in texts if not text.startswith("[Tool gate_")]
+        assert messages == [NOTE, "[direct from ann] note", "and this"]
 
 
 async def test_the_question_of_a_swallowed_answer_is_asked_once(tmp_path, store):

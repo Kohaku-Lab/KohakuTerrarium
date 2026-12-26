@@ -82,6 +82,7 @@ than 15 minutes.
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
 | `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. What is queued goes on waiting. `ctrl+s` in an empty input sends the last queued message now. |
+| `ctrl+↑`, then `a` | In full screen: pick a message, yours or the creature's, and answer it. Your next message quotes how it begins; `esc` takes the quote off. `ctrl+f` finds the message it came from. |
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |

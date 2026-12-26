@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="modelValue" :title="dialogTitle" width="min(560px, 92vw)" @update:model-value="$emit('update:modelValue', $event)" @closed="onClosed">
+  <el-dialog :model-value="modelValue" :title="dialogTitle" width="min(560px, 92%)" @update:model-value="$emit('update:modelValue', $event)" @closed="onClosed">
     <!-- Stale-edit conflict banner (revision-aware compare) -->
     <div v-if="conflict" class="mb-3 rounded border-l-3 border-l-amber bg-amber/10 px-3 py-2 kt-text-caption">
       <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light font-medium"><span class="i-carbon-warning" /> {{ t("edit.changed") }}</div>

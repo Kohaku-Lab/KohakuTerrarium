@@ -80,6 +80,8 @@ class DebugPage:
         # the agent beside a creature that is shown in its place, and what it did
         self.run: Run | None = None
         self._run_events: list[dict] = []
+        # whether what is recorded has come: of that agent, and of the creature
+        self._run_is_read = self._is_read = True
         self._runs: list[Run] = []
         self._reading: asyncio.Task | None = None
         self._run_due = 0.0
@@ -146,11 +148,22 @@ class DebugPage:
     def _read_history(self) -> None:
         """A session in a server: its events are the ones last asked for."""
         ask = getattr(self.entry().agent, "refresh_events", None)
+        self._is_read = ask is None
         if ask is not None:
-            self.shell.spawn(self._asked(ask))
+            self.shell.spawn(self._history_read(self.target, ask))
+
+    async def _history_read(self, target: str, ask: Any) -> None:
+        async def read() -> None:
+            try:
+                await ask()
+            finally:
+                if self.target == target:
+                    self._is_read = True
+
+        await self._asked(read)
 
     def _show_run(self, run: Run | None) -> None:
-        self.run, self._run_events = run, []
+        self.run, self._run_events, self._run_is_read = run, [], False
         self._run_due = 0.0
 
     async def _find_runs(self) -> list[Run]:
@@ -175,7 +188,7 @@ class DebugPage:
             logger.debug("record beside a creature not read", error=str(exc))
             return
         if self.run is run:
-            self._run_events = events
+            self._run_events, self._run_is_read = events, True
 
     async def _asked(self, ask: Any) -> None:
         try:
@@ -195,7 +208,7 @@ class DebugPage:
         if self.run is not None and self.view in OF_A_CREATURE:
             self._follow_run()
         try:
-            version = self._newest()
+            version = self._newest(), self._is_read
             if version == self._version:
                 return False
             groups = self._records()
@@ -210,7 +223,7 @@ class DebugPage:
         """Changes when the view has something new."""
         agent = self.entry().agent
         if self.run is not None and self.view in OF_A_CREATURE:
-            return self.view, self.run.id, len(self._run_events)
+            return self.view, self.run.id, len(self._run_events), self._run_is_read
         match self.view:
             case "logs":
                 path = self._server_log()
@@ -234,14 +247,19 @@ class DebugPage:
                 records = event_records(self._events())
             case _:
                 records = call_records(self._events())
-        empty = {EVENTS: say("no events recorded"), TRACE: say("no tool calls yet")}
-        return [
-            (
-                self._heading(),
-                records
-                or [Record("none", text=say(empty.get(self.view, say("it is empty"))))],
-            )
-        ]
+        return [(self._heading(), records or [Record("none", text=self._nothing())])]
+
+    def _nothing(self) -> str:
+        """Why a view of a creature lists nothing."""
+        here = self.view == PROMPT or self._is_read
+        if not (here if self.run is None else self._run_is_read):
+            return say("reading the records…")
+        match self.view:
+            case "events":
+                return say("no events recorded")
+            case "trace":
+                return say("no tool calls yet")
+        return say("it is empty")
 
     def _heading(self) -> str:
         if self.view not in OF_A_CREATURE:

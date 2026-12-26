@@ -3,10 +3,8 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "KohakuTerrarium {version} needs another Python than the one installed here. "
     "Install it from {site} over this one: sessions, settings and packages stay.": (
-        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
-        "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
-        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} "
-        "直接安装在现有的上面；会话、设置和包都会保留。",
+        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} 直接安裝在現有的上面；紀錄、設定和套件都會保留。",
+        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} 下载并直接覆盖安装；对话记录、设置和包都会保留。",
         "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
         "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
         "KohakuTerrarium {version}에는 여기에 설치된 것과 다른 Python이 필요합니다. "
@@ -160,21 +158,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No source answered. Packages in stored lists: {count}": (
         "沒有任何來源回應。先前存下的清單裡有 {count} 個套件",
-        "没有任何来源回应。之前存下的列表里有 {count} 个包",
+        "没有任何来源响应。之前存下的列表里有 {count} 个包",
         "どの取得元からも応答がありません。保存済みの一覧のパッケージ数：{count}",
         "응답한 출처가 없습니다. 저장된 목록의 패키지 수: {count}",
         "Keine Quelle hat geantwortet. Pakete in den gespeicherten Listen: {count}",
     ),
     "{source} did not answer. Its stored list of {time} is used.": (
         "{source} 沒有回應，改用 {time} 存下的清單。",
-        "{source} 没有回应，改用 {time} 存下的列表。",
+        "{source} 没有响应，改用 {time} 存下的列表。",
         "{source} から応答がありません。{time} に保存した一覧を使います。",
         "{source}이(가) 응답하지 않습니다. {time}에 저장한 목록을 씁니다.",
         "{source} hat nicht geantwortet. Benutzt wird die gespeicherte Liste vom {time}.",
     ),
     "{source} did not answer, and no list of it is stored.": (
         "{source} 沒有回應，也沒有存下的清單。",
-        "{source} 没有回应，也没有存下的列表。",
+        "{source} 没有响应，也没有存下的列表。",
         "{source} から応答がなく、保存済みの一覧もありません。",
         "{source}이(가) 응답하지 않고 저장된 목록도 없습니다.",
         "{source} hat nicht geantwortet, und eine gespeicherte Liste gibt es nicht.",
@@ -218,13 +216,13 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "subagents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agents",
     ),
-    "skills": ("技能", "技能", "スキル", "스킬", "Skills"),
+    "skills": ("skill", "技能", "スキル", "스킬", "Skills"),
     "io": ("輸入與輸出", "输入与输出", "入出力", "입출력", "Ein- und Ausgabe"),
     "commands": ("指令", "命令", "コマンド", "명령", "Befehle"),
     "user_commands": (
@@ -271,7 +269,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "model": ("模型", "模型", "モデル", "모델", "Modell"),
     "tools": ("工具", "工具", "ツール", "도구", "Werkzeuge"),
     "sub-agents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",

@@ -26,7 +26,7 @@ export default {
     "vscode.away": "这个 KohakuTerrarium 在别的电脑或系统上运行，所以无法在这里打开它的文件。",
     "vscode.away.start": "在这里启动一个",
     "vscode.app.runs": "这是桌面应用的 KohakuTerrarium，退出应用时它也会结束。",
-    "vscode.app.gone": "KohakuTerrarium 应用没有回应。它恢复后，这里会自动继续。",
+    "vscode.app.gone": "KohakuTerrarium 应用没有响应。它恢复后，这里会自动继续。",
     "vscode.update.kt": "KohakuTerrarium {version} 少了一些功能，更新 KohakuTerrarium 就能用。",
     "vscode.update.extension":
       "KohakuTerrarium {version} 比这个扩展新。在 VS Code 里更新扩展，缺少的部分就能用。",

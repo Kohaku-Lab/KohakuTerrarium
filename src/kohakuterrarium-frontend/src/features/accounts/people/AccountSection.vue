@@ -11,7 +11,7 @@
           <el-tag size="small" :type="user?.role === 'admin' ? 'warning' : 'info'" effect="plain">
             {{ t(user?.role === "admin" ? "kinds.admin" : "kinds.user") }}
           </el-tag>
-          <span>{{ t("auth.account.lastLogin") }}: {{ formatTs(user?.last_login_at) }}</span>
+          <span>{{ t("common.fact", { label: t("auth.account.lastLogin"), value: formatTs(user?.last_login_at) }) }}</span>
         </div>
       </div>
       <el-button size="small" plain @click="onLogout">
@@ -94,7 +94,7 @@
           <span class="i-carbon-api text-warm-400 shrink-0" aria-hidden="true" />
           <span class="flex-1 min-w-0">
             <span class="block truncate text-warm-700 dark:text-warm-300 kt-text-body">{{ tok.name }}</span>
-            <span class="block kt-text-caption text-warm-400"> {{ t("auth.account.created") }}: {{ formatTs(tok.created_at) }} · {{ t("auth.account.lastUsed") }}: {{ formatTs(tok.last_used_at) }} </span>
+            <span class="block kt-text-caption text-warm-400"> {{ t("common.fact", { label: t("auth.account.created"), value: formatTs(tok.created_at) }) }} · {{ t("common.fact", { label: t("auth.account.lastUsed"), value: formatTs(tok.last_used_at) }) }} </span>
           </span>
           <el-button size="small" text type="danger" @click="onRevoke(tok)">
             {{ t("auth.account.revoke") }}

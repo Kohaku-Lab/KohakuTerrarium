@@ -24,10 +24,16 @@ def _record(home, exe):
 
 @pytest.fixture
 def launched(monkeypatch):
+    """What was started as the app. KT asks ``/bin/ps`` on macOS, and that goes on for real."""
     calls = []
-    monkeypatch.setattr(
-        subprocess, "Popen", lambda argv, **kwargs: calls.append((argv, kwargs))
-    )
+    real = subprocess.Popen
+
+    def popen(argv, *args, **kwargs):
+        if argv[0] == "/bin/ps":
+            return real(argv, *args, **kwargs)
+        calls.append((argv, kwargs))
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
     return calls
 
 

@@ -84,6 +84,10 @@ RENEWED = """async (given) => {
   await done
   return key
 }"""
+# Whether the page knows this browser by one of these ids.
+KNOWN_AS = """(ids) => Object.entries(localStorage).some(
+  ([key, kept]) => key.startsWith("kt.push.") && ids.includes(JSON.parse(kept)?.id)
+)"""
 PUSHED = """async (text) => {
   const event = new PushEvent("push", { data: text })
   let done
@@ -274,6 +278,12 @@ def test_a_closed_phone_hears_what_waits(tmp_path, browser):
             )
             shown = worker.evaluate(PUSHED, json.dumps(result))
             (notice,) = [one for one in shown if one["data"]["id"] == result["id"]]
+            # The page learns the address its browser got while it was closed; until then
+            # the server does not know that it is this device which has it in front.
+            page.goto(f"{server.url}/?open=lab")
+            page.wait_for_function(
+                KNOWN_AS, arg=[one["id"] for one in devices()], timeout=SHOWN
+            )
             page.goto(notice["data"]["page"])
             page.get_by_text("tulips").first.wait_for(timeout=SHOWN)
             # Opened on one, it goes away on the other.
@@ -585,7 +595,9 @@ def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
 
             def bob_taps(gave: str, title: str) -> None:
                 """The phone shows one notification of what Ann gave, and leads there."""
-                message = json.loads(mine.read(service.next().body))
+                message = {"do": "close"}
+                while message["do"] == "close":
+                    message = json.loads(mine.read(service.next().body))
                 worker.evaluate("self.shown = []")
                 shown = worker.evaluate(PUSHED, json.dumps(message))
                 assert [(one["title"], one["body"]) for one in shown] == [(gave, title)]

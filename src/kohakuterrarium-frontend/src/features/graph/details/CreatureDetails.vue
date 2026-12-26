@@ -13,7 +13,7 @@
     </div>
 
     <ReturnFailed v-if="creature.notBack" :failed="creature.notBack">
-      <p class="m-0 kt-text-caption font-medium text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: creature.name, machine: creature.hostId }) }}</p>
+      <p class="m-0 kt-text-caption font-medium text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: creature.name, machine: machineName(creature.hostId, t) }) }}</p>
     </ReturnFailed>
 
     <p v-if="creature.guest" class="kt-text-caption text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
@@ -92,6 +92,7 @@
 import { computed, ref, watch } from "vue"
 
 import { offeredAction } from "@/state/machines/absent"
+import { machineName } from "@/state/machines/machineName"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"

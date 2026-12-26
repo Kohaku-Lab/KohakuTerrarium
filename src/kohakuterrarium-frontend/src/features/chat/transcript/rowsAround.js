@@ -20,7 +20,7 @@ import {
   captureReadingAnchor,
   restoreReadingAnchor,
 } from "@/features/chat/transcript/readingAnchor"
-import { cssZoom } from "@/platform/textSize/cssZoom"
+import { cssZoom, moveView } from "@/platform/textSize/cssZoom"
 
 // What is mounted on each side of a row the view goes to, and at a time after that.
 const FIRST = { unitBudget: 40, messageLimit: 6 }
@@ -91,7 +91,7 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     const row = nodeOf(el, id)
     if (!row) return false
     const at = row.getBoundingClientRect().top - el.getBoundingClientRect().top
-    el.scrollTop += at / cssZoom(el) - offset
+    moveView(el, at / cssZoom(el) - offset)
     moved(el)
     return true
   }

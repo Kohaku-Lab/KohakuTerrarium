@@ -7,6 +7,7 @@ import pytest
 
 from kohakuterrarium.cli import main
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.utils.config_dir import config_path
 from tests.helpers.packages.market import offers
 
 BIOME = {
@@ -60,7 +61,7 @@ def test_sources_are_added_searched_and_removed(kt, tmp_path):
     # Nobody answers there any more: what it said last is still found.
     assert "kt-biome" in kt("search")[1]
     # A refresh then does not pass for one, and tells how old the stored list is.
-    [store] = tmp_path.glob("**/marketplace/cache.json")
+    store = config_path() / "marketplace" / "cache.json"
     kept = json.loads(store.read_text(encoding="utf-8"))
     kept["sources"][address]["fetched_at"] = datetime(2026, 1, 2, 3, 4).timestamp()
     store.write_text(json.dumps(kept), encoding="utf-8")

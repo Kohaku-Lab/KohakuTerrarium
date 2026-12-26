@@ -3,8 +3,8 @@
 import asyncio
 import time
 import weakref
-from collections.abc import Awaitable
-from contextlib import nullcontext
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -17,19 +17,24 @@ from kohakuterrarium.browser.driver.launch import (
 from kohakuterrarium.browser.driver.processes import kill_tree
 from kohakuterrarium.browser.driver.profiles import claim_profile
 from kohakuterrarium.browser.driver.protocol import Driver, EventSink, PageDriver
-from kohakuterrarium.browser.errors import BrowserUnavailableError
+from kohakuterrarium.browser.errors import BrowserError, BrowserUnavailableError
+from kohakuterrarium.browser.kept.beside import Beside
 from kohakuterrarium.browser.kept.folder import (
     Holder,
     KeptFolder,
     folder_of,
     is_open,
 )
-from kohakuterrarium.browser.kept.run import Around, Lease, Run
+from kohakuterrarium.browser.kept.run import Lease, Run, within
 from kohakuterrarium.browser.kept.shown import Bounds, KeptWindow
 from kohakuterrarium.browser.kept.window import Window, open_window
 from kohakuterrarium.browser.network.policy import ReachNow
 from kohakuterrarium.browser.program.here import CHROMIUM, NAMES, PROGRAM
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+Around = Callable[[], AbstractAsyncContextManager[Any]]
 
 SIGNING_IN = (
     "the user is signing in to websites in the browser right now; "
@@ -48,7 +53,8 @@ STILL_OPEN = (
 LINGER_S = 3.0
 LINGER_POLL_S = 0.1
 WINDOW_TIMEOUT_S = 15.0
-DEFAULT_BOUNDS = (80, 80, 1280, 900)
+# How often a login in a window is carried to the sessions, and the reverse.
+EVEN_OUT_S = 3.0
 
 
 class KeptElsewhereError(BrowserUnavailableError):
@@ -56,7 +62,11 @@ class KeptElsewhereError(BrowserUnavailableError):
 
 
 class KeptBrowser:
-    """The kept logins of one account and the one browser that runs on them."""
+    """The kept logins of one account and the browser that runs on them.
+
+    While that one shows windows, sessions work in another one beside it, as a page in
+    a window comes to the front of the desktop when it is clicked.
+    """
 
     def __init__(self, root: Path, driver: Driver, programs: Any = PROGRAM) -> None:
         self.folder = KeptFolder(root)
@@ -66,6 +76,7 @@ class KeptBrowser:
         # one start or end at a time
         self._turn = asyncio.Lock()
         self._run: Run | None = None
+        self._beside: Beside | None = None
         self._window: Window | None = None
         # Logins that a browser forgets when it closes, kept while this process runs.
         self._passing: dict[str, list[dict]] = {}
@@ -82,6 +93,10 @@ class KeptBrowser:
     @property
     def running(self) -> bool:
         return self._run is not None and self._run.alive()
+
+    @property
+    def _showing(self) -> bool:
+        return self.running and self._run.shown
 
     # ── for sessions ─────────────────────────────────────────────────
 
@@ -106,17 +121,30 @@ class KeptBrowser:
         async with self._turn:
             if self.signing_in:
                 raise BrowserUnavailableError(SIGNING_IN)
-            if not self.running:
-                await self._end()
-                self._run = await self._start(plan.viewport, plan.timeout_s)
-            run = self._run
+            run = await self._for_sessions(plan)
             lease = Lease(run, sink, plan.viewport, self._left, reach)
             if not run.reach().own_servers:
                 await run.proxy.rejudge()
-            if len(run.leases) == 1 and not run.shown:
+            if len(run.leases) == 1:
                 for page in run.routing.unowned():
                     run.routing.give(page, sink)
             return lease, run
+
+    async def _for_sessions(self, plan: LaunchPlan) -> Run:
+        """The browser without windows, started when there is none; needs the turn."""
+        if self._beside is not None and self._beside.run.alive():
+            if self._showing:
+                await within(self._beside.logins.even_out(self._run.browser))
+            return self._beside.run
+        await self._end_beside()
+        if self._showing:
+            self._beside = await self._start_beside(plan)
+            self._keep(self._stay_even(self._beside))
+            return self._beside.run
+        if not self.running:
+            await self._end()
+            self._run = await self._start(plan.viewport, plan.timeout_s)
+        return self._run
 
     async def _left(self, lease: Lease) -> None:
         run, pages = lease.run, lease.pages()
@@ -134,6 +162,53 @@ class KeptBrowser:
                 await run.close_pages(pages)
             elif self._run is run:
                 await self._end()
+            elif self._beside is not None and self._beside.run is run:
+                await self._end_beside()
+
+    # ── beside the windows ───────────────────────────────────────────
+
+    async def _start_beside(self, plan: LaunchPlan) -> Beside:
+        """A browser of the same program without windows, with the logins of the kept one."""
+        program, path = self._program()
+        run = Run(program, plan.viewport)
+        try:
+            await self._launch(run, path, None, plan.timeout_s, None)
+            beside = Beside(run)
+            await beside.logins.begin(self._run.browser)
+        except BaseException:
+            await run.end()
+            raise
+        return beside
+
+    async def _stay_even(self, beside: Beside) -> None:
+        """Keep the logins of both browsers alike while both run."""
+        while self._beside is beside:
+            await asyncio.sleep(EVEN_OUT_S)
+            async with self._turn:
+                if self._beside is beside and beside.run.alive() and self._showing:
+                    await within(beside.logins.even_out(self._run.browser))
+
+    async def _end_beside(self) -> None:
+        """Close the browser beside, after what was signed in to there is kept; needs the turn."""
+        beside, self._beside = self._beside, None
+        if beside is None:
+            return
+        try:
+            if beside.run.alive():
+                await self._keep_logins_of(beside)
+        except BrowserError as exc:
+            logger.warning("Logins of a session were not kept", error=str(exc))
+        finally:
+            await beside.run.end()
+
+    async def _keep_logins_of(self, beside: Beside) -> None:
+        if self.running:
+            await within(beside.logins.even_out(self._run.browser))
+        elif await within(beside.logins.owed()):
+            await self._end()
+            self._run = await self._start(beside.run.viewport, LAUNCH_TIMEOUT_S)
+            await within(beside.logins.catch_up(self._run.browser))
+            await self._end()
 
     # ── for a hand at the screen ─────────────────────────────────────
 
@@ -147,8 +222,8 @@ class KeptBrowser:
     ) -> KeptWindow:
         """A window on this computer's desktop, with the kept logins or ``fresh``.
 
-        A browser that runs without windows starts again for it; the sessions in it are
-        told. ``around`` is entered whenever a window opens, until the browser ends.
+        A browser that runs without windows on the logins ends for it; the sessions in it
+        are told, and go on in one beside it. The window opens within ``around``.
         """
         opens = self._open_fresh if fresh else self._open_kept
         opening = self._keep(opens(address, bounds, around, downloads))
@@ -172,14 +247,14 @@ class KeptBrowser:
         async with self._turn:
             if self.signing_in:
                 raise BrowserUnavailableError(SIGNING_IN)
-            if not self.running or not self._run.shown:
-                await self._close_for_user()
+            if self._showing:
                 async with around():
-                    run = self._run = await self._start(None, LAUNCH_TIMEOUT_S, bounds)
-                    run.around = around
-                    return await self._show(run, address, bounds, downloads)
-            run, run.around = self._run, around
+                    return await self._show(self._run, address, bounds, downloads)
+            await self._close_kept()
             async with around():
+                run = self._run = await self._start(None, LAUNCH_TIMEOUT_S, bounds)
+                if self._beside is not None:
+                    await within(self._beside.logins.catch_up(run.browser))
                 return await self._show(run, address, bounds, downloads)
 
     async def _show(
@@ -196,8 +271,7 @@ class KeptBrowser:
             if not first:
                 run.routing.opening()
                 try:
-                    size = bounds or DEFAULT_BOUNDS
-                    page = await run.browser.new_window(size, WINDOW_TIMEOUT_S)
+                    page = await run.browser.new_window(WINDOW_TIMEOUT_S)
                     run.routing.give(page, window)
                 finally:
                     run.routing.opened()
@@ -343,6 +417,8 @@ class KeptBrowser:
         if run is None:
             return
         alive = run.alive()
+        if alive and run.shown and self._beside is not None:
+            await within(self._beside.logins.even_out(run.browser))
         cookies = await run.end()
         if alive:
             self._passing[run.program] = cookies
@@ -431,6 +507,13 @@ class KeptBrowser:
                 self._lock.release()
 
     async def _close_for_user(self) -> None:
+        beside = self._beside
+        await self._end_beside()
+        if beside is not None:
+            beside.run.routing.disconnected()
+        await self._close_kept()
+
+    async def _close_kept(self) -> None:
         run = self._run
         await self._end()
         if run is not None:

@@ -24,6 +24,7 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
+from kohakuterrarium.llm.pictures.choice import told_to_worker
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model, unresolved_model
@@ -124,6 +125,14 @@ class StudioIdentityAdapter:
                 if msg.sender_node != HOST_NODE_ID:
                     self._lending.note_work(msg.sender_node)
                 return asdict(await asyncio.to_thread(load_settings))
+            case "get_pictures":
+                if msg.sender_node != HOST_NODE_ID:
+                    self._lending.note_work(msg.sender_node)
+                return await asyncio.to_thread(
+                    told_to_worker,
+                    str(msg.body.get("selector") or ""),
+                    str(msg.body.get("own_provider") or ""),
+                )
             case "get_default_model":
                 if msg.sender_node != HOST_NODE_ID:
                     self._lending.note_work(msg.sender_node)

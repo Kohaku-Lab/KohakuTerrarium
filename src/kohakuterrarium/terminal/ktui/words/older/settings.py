@@ -107,7 +107,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "nichts geändert",
     ),
     "this is not valid JSON: {why}": (
-        "這不是正確的 JSON：{why}",
+        "這不是有效的 JSON：{why}",
         "这不是正确的 JSON：{why}",
         "正しい JSON ではありません：{why}",
         "올바른 JSON이 아닙니다: {why}",
@@ -226,7 +226,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "API-Schlüssel",
     ),
     "Add MCP server: paste what its README gives, or fill in": (
-        "新增 MCP 伺服器：貼上它的 README 給的內容，或自己填",
+        "新增 MCP 伺服器：貼上它 README 給的內容，或自己填",
         "添加 MCP 服务器：粘贴它的 README 给的内容，或自己填",
         "MCP サーバーを追加：README の内容を貼り付けるか、自分で入力",
         "MCP 서버 추가: README의 내용을 붙여넣거나 직접 입력",
@@ -317,7 +317,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "https://api.example.com/v1",
     ),
     "one word, used by no other": (
-        "一個詞，不能和別的重複",
+        "一個詞，不能跟別的重複",
         "一个词，不能和别的重复",
         "ほかと重ならない 1 語",
         "다른 것과 겹치지 않는 한 단어",

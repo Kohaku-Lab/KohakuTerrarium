@@ -9,6 +9,7 @@ from kohakuterrarium.core.events import EventType
 from kohakuterrarium.session.history.inbound import JOBS_LOST, as_shown
 from kohakuterrarium.session.history.record_json import PATH_FIELD, RecordEncoder
 from kohakuterrarium.session.store.events.carried import INHERITED
+from kohakuterrarium.utils.wording.answered import answered_in
 
 TOOL_RESULT_INDEX_CHARS = 50_000
 _TOOL_CALL_CHARS = 1_000
@@ -92,7 +93,7 @@ def _content_to_text(content: Any) -> str:
                     kind = part.get("type") or ""
                     if kind in ("image_url", "image"):
                         chunks.append("[image]")
-                    elif kind == "file":
+                    elif kind == "file" and answered_in(part) is None:
                         chunks.append("[file]")
         return " ".join(c for c in chunks if c)
     if isinstance(content, dict):

@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.listed.reach import left_at
-from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.terminal.ktui.words import said_by_server, say
 
 MARK = "–"
 LATER = {
@@ -39,9 +39,17 @@ class Absence:
     @property
     def why(self) -> str:
         """What there is to say when something is asked of it."""
+        if self.is_unread:
+            return say("did not come back")
         if self.failed:
             return say("did not come back on {machine}", machine=self.machine)
         return say("{machine} is away", machine=self.machine)
+
+    @property
+    def is_unread(self) -> bool:
+        """Whether it is one of the server's own computer whose file cannot be read:
+        nothing keeps a message for it."""
+        return bool(self.failed) and self.machine == HOST_NODE
 
     @property
     def stop_waits(self) -> bool:
@@ -72,6 +80,12 @@ class Absence:
             )
         return self.why
 
+    def input_hint(self, name: str) -> str:
+        """What the empty input box says of a message to it."""
+        if self.is_unread:
+            return say("not reachable: its file cannot be read")
+        return say("message {name} · {kept}", name=name, kept=self.kept)
+
     def _left(self) -> str:
         return left_at(self.since)
 
@@ -90,9 +104,8 @@ def absence_in(info: dict[str, Any]) -> Absence | None:
     machine, held = str(info.get("home_node") or ""), str(info.get("held") or "")
     since, why = float(info.get("away_since") or 0), ""
     if "return_failed" in info:
-        why = str(
-            (info["return_failed"] or {}).get("error") or say("did not come back")
-        )
+        error = str((info["return_failed"] or {}).get("error") or "")
+        why = said_by_server(error) if error else say("did not come back")
     return Absence(machine, since, held, why)
 
 

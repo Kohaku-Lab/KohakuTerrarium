@@ -623,7 +623,7 @@ def _whom_to_ask(browser, server, ada: _Person) -> None:
     page.get_by_role("tab", name="Security").click()
     page.locator("[data-test=contact-text]").fill("Ada, kitchen table")
     page.locator("[data-test=contact-save]").click()
-    page.locator("[data-test=contact-save]:disabled").wait_for()
+    page.locator("[data-test=contact-save]:disabled:not(.is-loading)").wait_for()
     page.context.close()
 
 

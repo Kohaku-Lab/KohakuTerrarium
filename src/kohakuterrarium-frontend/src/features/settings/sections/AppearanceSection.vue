@@ -95,12 +95,9 @@ const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ id: value, label
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ id: value, label: t(`settings.prefs.readingSize.${value}`) })))
 
 // Zoom is kept per device class; the row shows the one this screen uses.
-const zoom = computed(() => (isCompact.value ? theme.mobileZoom : theme.desktopZoom))
-const zoomTitle = computed(() => t(isCompact.value ? "settings.prefs.mobileZoom" : "settings.prefs.desktopZoom"))
-const defaultZoom = computed(() => (isCompact.value ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM))
+const zoom = computed(() => theme.uiZoom)
+const zoomTitle = computed(() => t(theme.sizedForPhone ? "settings.prefs.mobileZoom" : "settings.prefs.desktopZoom"))
+const defaultZoom = computed(() => (theme.sizedForPhone ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM))
 
-function setZoom(value) {
-  if (isCompact.value) theme.setMobileZoom(value)
-  else theme.setDesktopZoom(value)
-}
+const setZoom = (value) => theme.setZoom(value)
 </script>

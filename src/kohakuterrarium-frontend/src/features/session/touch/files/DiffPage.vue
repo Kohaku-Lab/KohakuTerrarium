@@ -53,7 +53,7 @@ import { useAskAbout } from "@/features/files/reference/useAskAbout"
 import TouchPage from "@/features/phone/TouchPage.vue"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { cssZoom } from "@/platform/textSize/cssZoom"
+import { cssZoom, moveView } from "@/platform/textSize/cssZoom"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 
@@ -175,7 +175,7 @@ async function expand(h) {
   for (let i = 0; before != null && i < 2; i++) {
     await nextTick()
     const now = find()?.getBoundingClientRect().top
-    if (now != null) scroller.value.scrollTop += (now - before) / cssZoom(scroller.value)
+    if (now != null) moveView(scroller.value, (now - before) / cssZoom(scroller.value))
     await new Promise((done) => requestAnimationFrame(done))
   }
 }

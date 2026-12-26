@@ -62,6 +62,7 @@ import { useBuiltinCommands } from "@/features/shell/commands/useBuiltinCommands
 import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
 import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useDesktopCommands } from "@/features/shell/desktop/useDesktopCommands"
 import { useDesktopMenu } from "@/features/shell/desktop/useDesktopMenu"
 import { useKeepAwake } from "@/features/shell/desktop/useKeepAwake"
@@ -137,10 +138,9 @@ const { isCompact } = useDensity()
 theme.init()
 locale.init()
 
-// Theme keeps separate desktop/mobile zoom levels; sync the active
-// one off the density signal (compact = mobile zoom, otherwise =
-// desktop zoom).
-watch(isCompact, (compact) => theme.setMobileMode(compact), { immediate: true })
+// A phone and a desktop each keep a size of the whole page.
+const { phoneSized } = useShellKind()
+watch(phoneSized, (phone) => theme.setMobileMode(phone), { immediate: true })
 
 const auth = useAuthStore()
 watch(

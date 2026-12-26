@@ -193,8 +193,10 @@ describe("LabRecentPanel", () => {
     const grip = w.find("[data-test='lab-recent-grip']")
     vi.spyOn(panel().element, "getBoundingClientRect").mockReturnValue({ left: 1000, right: 1320 })
     await grip.trigger("pointerdown", { pointerId: 1 })
-    document.dispatchEvent(new MouseEvent("pointermove", { clientX: 900 }))
-    document.dispatchEvent(new MouseEvent("pointerup"))
+    document.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 1, clientX: 900, bubbles: true }),
+    )
+    document.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }))
     await flushPromises()
     expect(panel().attributes("style")).toContain("width: 420px")
     expect(localStorage.getItem("kt.lab.recent.width")).toBe("420")

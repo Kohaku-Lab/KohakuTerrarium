@@ -24,12 +24,12 @@ export default {
     "update.reloadAnyway": "仍要重新載入",
     "update.stay": "返回",
     "update.partOld": "這個部分需要新版本",
-    "update.partFailed": "無法載入這個部分",
+    "update.partFailed": "無法載入這個部分，請重新載入頁面。",
     "update.unsaved.attachments": "附件",
     "update.unsaved.messageEdit": "正在編輯的訊息",
     "update.unsaved.files": "已修改的檔案",
     "update.unsaved.studio": "Studio 中的變更",
-    "update.unsaved.drives": "驅力設定",
+    "update.unsaved.drives": "Drive 設定",
     "update.unsaved.form": "表單中的文字",
   },
   "zh-CN": {
@@ -45,7 +45,7 @@ export default {
     "update.unsaved.messageEdit": "正在编辑的消息",
     "update.unsaved.files": "已修改的文件",
     "update.unsaved.studio": "Studio 中的更改",
-    "update.unsaved.drives": "驱力设置",
+    "update.unsaved.drives": "Drive 设置",
     "update.unsaved.form": "表单中的文字",
   },
   ja: {

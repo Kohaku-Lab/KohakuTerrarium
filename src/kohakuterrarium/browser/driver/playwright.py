@@ -9,7 +9,7 @@ import asyncio
 import functools
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from kohakuterrarium.browser.drop import drop_on, element_at
@@ -846,26 +846,17 @@ class PlaywrightBrowser:
         self._on_page(page)
         return self._wrap(page)
 
-    async def new_window(
-        self, bounds: tuple[int, int, int, int] | None, timeout: float
-    ) -> PlaywrightPage:
+    async def new_window(self, timeout: float) -> PlaywrightPage:
         try:
-            return await asyncio.wait_for(self._open_window(bounds), timeout)
+            return await asyncio.wait_for(self._open_window(), timeout)
         except self.api.Error as exc:
             raise self.translate(exc) from None
 
-    async def _open_window(
-        self, bounds: tuple[int, int, int, int] | None
-    ) -> PlaywrightPage:
+    async def _open_window(self) -> PlaywrightPage:
         asking = await self._context.browser.new_browser_cdp_session()
         made = await asking.send(
             "Target.createTarget",
-            {
-                "url": "about:blank",
-                "newWindow": True,
-                "background": True,
-                **({"windowState": "minimized"} if bounds is None else {}),
-            },
+            {"url": "about:blank", "newWindow": True, "background": True},
         )
         await asking.detach()
         others: set[PlaywrightPage] = set()
@@ -879,6 +870,23 @@ class PlaywrightBrowser:
                 if about["targetInfo"]["targetId"] == made["targetId"]:
                     return page
             await asyncio.sleep(WINDOW_POLL_S)
+
+    async def cookies(self) -> list[dict]:
+        try:
+            return await self._context.cookies()
+        except self.api.Error as exc:
+            raise self.translate(exc) from None
+
+    async def set_cookies(self, cookies: list[dict]) -> None:
+        if not cookies:
+            return
+        try:
+            await self._context.add_cookies(cookies)
+        except self.api.Error:
+            # one that the browser refuses keeps all the others out
+            for cookie in cookies:
+                with suppress(self.api.Error):
+                    await self._context.add_cookies([cookie])
 
     async def passing_cookies(self) -> list[dict]:
         cookies = await self._context.cookies()

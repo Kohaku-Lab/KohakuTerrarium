@@ -23,7 +23,7 @@ escaping for binary data:
     +----------------------------------------------------------+
 
 Payload and signature bytes remain outside the msgpack header because
-``kohakuvault`` rejects raw bytes in msgpack values. Their lengths in the
+a machine with ``kohakuvault`` before 1.4.1 reads no bytes in msgpack values. Their lengths in the
 header preserve framing without base64 expansion.
 """
 

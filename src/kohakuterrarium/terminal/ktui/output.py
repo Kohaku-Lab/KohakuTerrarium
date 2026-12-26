@@ -69,6 +69,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
 from kohakuterrarium.session.pearls.record import PAGE_RENDERER
 from kohakuterrarium.core.conversation.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.answered import split_answered
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -214,7 +215,8 @@ class KtuiOutput(BaseOutputModule):
         self._held[pending_id] = content
         beside = carried(content)
         text = beside.get("text", content_display_text(content))
-        self.view.queue(pending_id, text, len(beside.get("files", ())))
+        files, quote = len(beside.get("files", ())), beside.get("quote")
+        self.view.queue(pending_id, text, files, quote)
         self.shell.refresh()
 
     def _waits(self, waiting: list[dict]) -> None:
@@ -241,8 +243,9 @@ class KtuiOutput(BaseOutputModule):
             if pending_id in self._shown:
                 return
             self._shown.add(pending_id)
-        text = content_display_text(content)
-        self.view.render("user_message", text, pending_id, turn)
+        quote, said = split_answered(content)
+        text = content_display_text(said)
+        self.view.render("user_message", text, pending_id, turn, None, quote)
         for url, name in images_of(content):
             self.view.render("image", url, name)
         for url, name in files_of(content):

@@ -26,6 +26,13 @@ EFFORTS = {
     level: {"extra_body.reasoning_effort": level} for level in ("low", "medium", "high")
 }
 
+# The options of a model that are seen on the button of the model menu.
+OPTIONS_SHOWN = """(pill) => [...pill.querySelectorAll('.model-pill-options')]
+    .filter((one) => one.getClientRects().length)
+    .map((one) => one.textContent.trim()).join()"""
+NAME_CUT = """(pill) => [...pill.querySelectorAll('[data-test=model-pill-name] span')]
+    .some((one) => one.scrollWidth > one.clientWidth)"""
+
 
 def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, browser):
     creature = tmp_path / "clerk"
@@ -88,7 +95,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{server.url}/?open=settings/models")
         chosen = page.locator("[data-place=default-model] .model-pill")
-        chosen.get_by_text("context=64k, reasoning=high").wait_for(timeout=SHOWN)
+        chosen.get_by_text("Context 64k · Reasoning high").wait_for(timeout=SHOWN)
         chosen.click()
         menu = choose("low", "32k")
         menu.get_by_role("button", name="Use this model").click()
@@ -103,6 +110,18 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         choose("medium").get_by_role("button", name="Switch", exact=True).click()
         menu.wait_for(state="hidden", timeout=SHOWN)
         is_default("acme/think@context=32k,reasoning=low")
+        # In a narrow row the options give way, the name of the model does not.
+        pill = page.locator("[data-test=v2-composer-model] .model-pill")
+        for width, options in ((700, "Reasoning medium · Context 32k"), (250, "")):
+            page.locator("[data-test=v2-chat-column-host]:visible").evaluate(
+                "(e, width) => Object.assign(e.style, {flex: 'none', width})",
+                f"{width}px",
+            )
+            wait_until_sync(
+                lambda: pill.evaluate(OPTIONS_SHOWN) == options,
+                what=f"{options or 'no options'} at {width}",
+            )
+            assert not pill.evaluate(NAME_CUT)
         page.locator("[data-test=v2-composer-model] .model-pill").click()
         menu.locator("[data-test=model-for-new]").click()
         menu.get_by_role("button", name="Save", exact=True).click()
@@ -126,7 +145,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             page.goto(f"{server.url}/?open=settings/models")
 
         write("high")
-        chosen.get_by_text("reasoning=high").wait_for(timeout=SHOWN)
+        chosen.get_by_text("Reasoning high").wait_for(timeout=SHOWN)
         starts_with("high", 128_000)
         write("reasoning=huge")
         gone = page.get_by_text("does not have this option any more")

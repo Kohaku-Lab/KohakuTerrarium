@@ -18,6 +18,7 @@ from kohakuterrarium.terminal.ktui.pages.graph import picture
 from kohakuterrarium.terminal.ktui.pages.graph.budding import (
     become_two,
     bud_of,
+    may_become_two,
     take_back,
 )
 from kohakuterrarium.terminal.ktui.pages.graph.edits import GraphEdit
@@ -215,7 +216,7 @@ class GraphPage:
                 can |= {"model", "before", "stop" if runs(entry) else "start"}
             if absence_of(entry.creature) is None:
                 can.add("look")
-                if guest_of(entry.creature) is None:
+                if may_become_two(entry.creature):
                     can.add("two")
                 if bud_of(entry.creature) is not None:
                     can.add("back")

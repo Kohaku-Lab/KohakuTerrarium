@@ -71,6 +71,8 @@ SITUATIONS = (
     {"picking": True, "covered": True},
     *({"block": kind} for kind in table.BLOCK),
 )
+# what KohakuTUI has on Linux and macOS only
+ELSEWHERE = {"Back to the shell for a while"}
 # which arguments are sentences
 SAID = {"say": slice(0, 1), "many": slice(1, 3)}
 # keyword arguments and dictionary keys whose text a page shows through ``say``
@@ -107,8 +109,8 @@ def _said() -> set[str]:
     hints = {word for key in table.KEYS for word in key.hint.values()}
     found |= (hints - {table.ANSWERS, table.ENTERS}) | set(GROUPS)
     # those of KohakuTUI, but for the ones that are only keys
-    found |= set(kohakutui.WORDS) - {"enter", "←→ · enter"}
-    found |= {text for s in SECTIONS for text in (s.title, s.about)}
+    found |= (set(kohakutui.WORDS) - {"enter", "←→ · enter"}) | ELSEWHERE
+    found |= {text for s in SECTIONS for text in (s.title, s.about, s.alone)}
     found |= set(SKIPPED.values())
     return found - {""}
 

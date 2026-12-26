@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs"
 
-import { parseAst } from "rolldown/parseAst"
+import { parseAst } from "vite"
 import { describe, expect, it } from "vitest"
 
 import {

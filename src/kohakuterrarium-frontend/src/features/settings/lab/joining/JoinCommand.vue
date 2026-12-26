@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="t('joining.command.title')" width="min(560px, 94vw)" append-to-body>
+  <el-dialog v-model="visible" :title="t('joining.command.title')" width="min(560px, 94%)" append-to-body>
     <div class="space-y-3 kt-text-body">
       <div>
         <label class="block text-warm-500 mb-1" for="join-name">{{ t("joining.command.name") }}</label>

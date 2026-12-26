@@ -104,7 +104,7 @@ export default {
     "change.count": "{name} 改了 {n} 处",
     "change.files": "改了 {n} 个文件",
     "change.byCommand": "用命令改的文件不会撤销：",
-    "change.lost.size": "这个改动太大，没有随对话保存，不能在这里撤销。",
+    "change.lost.size": "这个改动太大，没有随聊天记录保存，不能在这里撤销。",
     "change.lost.text": "这个文件原来不是文本，没有保存原来的内容，不能在这里撤销。",
     "change.why.changed": "有 {n} 处没有动：那几行现在已经不一样了。",
     "change.why.unclear": "有 {n} 处没有动：文件里有好几个地方是一样的内容。",

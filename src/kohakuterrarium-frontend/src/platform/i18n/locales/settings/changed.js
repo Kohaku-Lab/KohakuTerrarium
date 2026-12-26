@@ -7,6 +7,7 @@ export default {
     "settings.changed.off": "off",
     "settings.changed.none": "not set",
     "settings.changed.absent": "not installed",
+    "settings.changed.join": "; ",
   },
   "zh-TW": {
     "settings.changed.defaultModel": "預設模型",
@@ -15,6 +16,7 @@ export default {
     "settings.changed.off": "關",
     "settings.changed.none": "未設定",
     "settings.changed.absent": "未安裝",
+    "settings.changed.join": "；",
   },
   "zh-CN": {
     "settings.changed.defaultModel": "默认模型",
@@ -23,6 +25,7 @@ export default {
     "settings.changed.off": "关",
     "settings.changed.none": "未设置",
     "settings.changed.absent": "未安装",
+    "settings.changed.join": "；",
   },
   ja: {
     "settings.changed.defaultModel": "既定のモデル",
@@ -31,6 +34,7 @@ export default {
     "settings.changed.off": "オフ",
     "settings.changed.none": "未設定",
     "settings.changed.absent": "未インストール",
+    "settings.changed.join": "；",
   },
   ko: {
     "settings.changed.defaultModel": "기본 모델",
@@ -39,6 +43,7 @@ export default {
     "settings.changed.off": "끔",
     "settings.changed.none": "설정 안 됨",
     "settings.changed.absent": "설치되지 않음",
+    "settings.changed.join": "; ",
   },
   de: {
     "settings.changed.defaultModel": "Standardmodell",
@@ -47,5 +52,6 @@ export default {
     "settings.changed.off": "aus",
     "settings.changed.none": "nicht gesetzt",
     "settings.changed.absent": "nicht installiert",
+    "settings.changed.join": "; ",
   },
 }

@@ -228,7 +228,7 @@ to. `--mode tui` and `--mode cli` are the older front ends, see
 
 The recipe's `root:` keyword promotes a creature inside the graph to a [privileged node](../concepts/glossary.md#privileged-node). It manages the team from inside, not from outside:
 
-- Auto-listens on every creature channel in its graph.
+- Auto-listens on every channel in its graph.
 - Receives the `report_to_root` channel that every other creature is wired to send on.
 - Sends on every channel of the graph, as each privileged creature does; it needs no `can_send`.
 - Uses the [group tools](../concepts/glossary.md#group-tools) on the whole graph. The other members have the same tools for their own teams.

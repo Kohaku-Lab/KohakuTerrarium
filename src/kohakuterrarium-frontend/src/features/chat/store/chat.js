@@ -2717,6 +2717,8 @@ const _chatStoreOptions = {
     unsavedByTab: {},
     // Tabs whose creature is on a machine that is away, with that machine; see ``away.js``.
     awayByTab: {},
+    /** Tabs of creatures of the server's computer whose session file cannot be read. */
+    unreadTabs: [],
     // The machine of each creature that is there, and the machines the open socket reaches.
     _machineByTab: {},
     _machinesOnSocket: null,
@@ -3076,6 +3078,7 @@ const _chatStoreOptions = {
       this.waitingByTab = {}
       this.unsavedByTab = {}
       this.awayByTab = {}
+      this.unreadTabs = []
       this._machineByTab = {}
       this._machinesOnSocket = null
       this.tabsLeft = []

@@ -23,12 +23,14 @@ _WORDS = 80
 class Changed:
     """``told`` has a line for each project with something new, ``same`` counts the others.
 
-    ``unknown`` names those of which nobody can tell, with the reason.
+    ``unknown`` names those of which nobody can tell, with the reason; ``silent`` are
+    the machines that cannot be asked now.
     """
 
     told: list[str] = field(default_factory=list)
     same: int = 0
     unknown: list[str] = field(default_factory=list)
+    silent: set[str] = field(default_factory=set)
 
     def lines(self) -> list[str]:
         """All of it in words, one line each; empty when there is no project."""
@@ -44,9 +46,16 @@ class Changed:
 
 
 async def projects_changed(
-    service: Any, reach: Reach, first: Collection[str], since: float
+    service: Any,
+    reach: Reach,
+    first: Collection[str],
+    since: float,
+    earlier: Mapping[str, float],
 ) -> Changed:
-    """What was committed and written after ``since``; the folders ``first`` lead."""
+    """What was committed and written after ``since``; the folders ``first`` lead.
+
+    ``earlier`` has the machines of which it is not known since a time before.
+    """
     live = places_elsewhere(await sessions(service))
     named = await asyncio.to_thread(_named, reach, live, first)
     here = [path for node, path in named if node == HOST_NODE]
@@ -56,9 +65,24 @@ async def projects_changed(
             away.setdefault(node, []).append(path)
     rows = {
         HOST_NODE: await asyncio.to_thread(changed_since, here, since, reach.refuses),
-        **await link.changed(as_engine(service), away, since),
+        **await _changed_elsewhere(as_engine(service), away, since, earlier),
     }
-    return _in_words(named, rows)
+    return _in_words(named, rows, earlier)
+
+
+async def _changed_elsewhere(
+    engine: Any,
+    away: Mapping[str, list[str]],
+    since: float,
+    earlier: Mapping[str, float],
+) -> dict[str, list[dict[str, Any]] | None]:
+    by_time: dict[float, dict[str, list[str]]] = {}
+    for node, folders in away.items():
+        by_time.setdefault(earlier.get(node, since), {})[node] = folders
+    found = await asyncio.gather(
+        *(link.changed(engine, folders, at) for at, folders in by_time.items())
+    )
+    return {node: rows for one in found for node, rows in one.items()}
 
 
 def _named(
@@ -85,6 +109,7 @@ def _same(node: str, path: str) -> str:
 def _in_words(
     named: Mapping[tuple[str, str], str],
     rows: Mapping[str, list[dict[str, Any]] | None],
+    earlier: Mapping[str, float],
 ) -> Changed:
     changed = Changed()
     by_path = {
@@ -93,11 +118,13 @@ def _in_words(
     for (node, path), name in named.items():
         on = "" if node == HOST_NODE else f" on {node}"
         if rows.get(node) is None:
+            changed.silent.add(node)
             changed.unknown.append(f"{name}{on} (cannot be asked now)")
         elif (row := by_path.get((node, path))) is None:
             continue
         elif row["branches"] or row["files"]:
-            changed.told.append(f"- {name}{on} ({path}): {_what(row)}")
+            at = f", since {minute(earlier[node])}" if node in earlier else ""
+            changed.told.append(f"- {name}{on} ({path}){at}: {_what(row)}")
         elif row["whole"]:
             changed.same += 1
         else:

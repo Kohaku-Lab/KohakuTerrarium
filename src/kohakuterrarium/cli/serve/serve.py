@@ -74,6 +74,7 @@ KEPT_OPTIONS = {
     "lab_bind": "",
     "lab_token": "",
     "home_dir": "",
+    "no_resume": False,
 }
 
 logger = get_logger(__name__)
@@ -522,7 +523,9 @@ def _check_home() -> None:
         with tempfile.TemporaryFile(dir=home):
             pass
     except OSError as exc:
-        raise computer_refusal(exc, home) or exc from exc
+        if refusal := computer_refusal(exc, home):
+            raise refusal from exc
+        raise
 
 
 @contextmanager

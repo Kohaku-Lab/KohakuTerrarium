@@ -1,6 +1,6 @@
 ---
 title: 输出 (Output)
-summary: 生物如何对外说话：将文字、活动与结构化事件扇出到各个 sink 的输出路由器。
+summary: 生物怎么对外说话：输出路由器把文字、活动和结构化事件分发到各个目的地。
 tags:
   - concepts
   - module
@@ -11,72 +11,60 @@ tags:
 
 ## 它是什么
 
-**输出 (output)** 模块是生物响应其世界的方式。它接收控制器送出的所有内容
-（来自 LLM 的文字 chunk、工具开始 / 完成事件、活动通知、Token 使用量更新），
-并把每一种内容路由到正确的 sink。
+**输出**（output）模块是生物对外部世界说话的途径。控制器发出的一切都到它这里（模型的文字片段、工具开始和完成事件、活动通知、Token 用量更新），由它把每一样送到合适的目的地（sink）。
 
-sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、推送到 Discord，
-并且写入文件。
+目的地可以不止一个。一只生物能同时打印到 stdout、流式送给 TTS、推送到 Discord，再写一份到日志文件。
 
-## 为什么它存在
+<a id="为什么它存在"></a>
 
-“把 LLM 回复打印到 stdout”只是最简单的情况。真实部署还得回答一些简单情况
-不会碰到的问题：
+## 为什么需要它
 
-- 当有三个 listener 时，串流中的 LLM chunk 要送去哪里？
-- 工具活动要走同一条流，还是另一条？
-- 面向用户的文字与面向日志的文字，应不应该共享同一个 sink？
-- 如果生物跑在 web UI 里，究竟是谁在订阅这些事件？
+“把模型的回复打印到 stdout”只是最简单的情形。真实部署要回答的问题，它都没碰到过：
 
-框架不想替每种界面各自特判，所以提供一个统一的 router，把每个 sink 都视为
-具名输出。
+- 有三个接收方时，流式输出的文字片段该给谁？
+- 工具活动走同一条流，还是另开一条？
+- 给用户看的文字和写日志的文字，该不该用同一个目的地？
+- 生物跑在网页界面下时，是谁在订阅这些事件？
+
+框架没有给每种界面写特例，而是用一个统一的路由器，把每个目的地都当成一个有名字的输出。
 
 ## 我们怎么定义它
 
-`OutputModule` 是一个非同步 consumer，具有像是
-`write(text)`、`write_stream(chunk)`、`flush()`、
-`on_activity(type, detail)`（工具开始与结束）、`on_resume(events)`、`start()`、`stop()` 等方法。`OutputRouter`
-持有一组这类模块（一个默认输出，以及任意数量的 `named_outputs`），
-并把事件扇出出去。
+`OutputModule` 是一个异步消费者，有这样一些方法：`write(text)`、`write_stream(chunk)`、`flush()`、`on_activity(type, detail)`（工具开始和结束时）、`on_resume(events)`、`start()`、`stop()`。`OutputRouter` 持有一组这样的模块（一个默认输出，外加任意个 `named_outputs`），把事件分发给它们。
 
-控制器的文字符串流会流向默认输出。若要在途中改写文字（rewriter、安全过滤器、
-摘要器），请把自定义模块设为默认输出。
+控制器的文字流进默认输出。想在途中改写文字（改写器、安全过滤、摘要器），就把你的自定义模块设成默认输出。
 
 ## 我们怎么实现它
 
-内建输出：
+内置输出：
 
-- **`stdout`**：一般终端输出，可配置 prefix / suffix / stream-suffix。
-- **`stdout_prefixed`**：为每一行加上前缀的 stdout，适合标记侧边输出。
-- **`console_tts`**：仅限终端的 TTS shim，会逐字打印文字，适合 demo 与测试。
-- **`dummy_tts`**：静默的 TTS 形态输出，适合测试与生命周期布线。
-- **`tui`**：当生物在 TUI 下执行时，使用 Textual 显示。
-- **（隐含）web streaming output**：当生物跑在 HTTP/WebSocket server
-  里时使用。
+- **`stdout`**：普通终端输出，前缀、后缀和流式后缀都可以配置。
+- **`stdout_prefixed`**：每行加前缀的 stdout，适合给旁路输出打标记。
+- **`console_tts`**：只在终端里用的 TTS 占位实现，逐字打印文字，给演示和测试用。
+- **`dummy_tts`**：接口像 TTS、但不出声的输出，给测试和串生命周期用。
+- **`tui`**：生物在 TUI 下运行时，用 Textual 显示。
+- **网页流式输出（隐含）**：生物跑在 HTTP/WebSocket 服务器里时使用。
 
-`TTSModule` 仍然存在，可作为更完整 custom/package TTS 后端的基底；但没有纯内建的 `tts` registry key。
+`TTSModule` 这个基类还在，可以在它上面做功能更全的自定义或扩展包 TTS 后端；但内置注册表里并没有叫 `tts` 的键。
 
-`OutputRouter`（`modules/output/router/router.py`）也提供一条 activity stream，
-供 TUI 与 HTTP client 显示工具开始 / 完成事件，而不必把它们混进文字通道。
+`OutputRouter`（`modules/output/router/router.py`）另外提供一条活动流，TUI 和 HTTP 客户端用它显示工具的开始和完成，不用把这些混进文字通道。
 
-## 因此你可以做什么
+<a id="因此你可以做什么"></a>
 
-- **依用途分流 sink**。 把给用户看的回答送到 stdout，把调试笔记送到
-  写档的 `logs` named output，把最终产物送到 Discord webhook。
-- **后处理文字**。 把自定义模块设为默认输出，
-  在控制器文字抵达用户之前先清理、翻译或加上浮水印。
-- **与传输层无关的代码**。 同一只生物可以跑在 CLI、web 或桌面环境，
-  因为输出层已把传输抽象化了。
+## 所以你能做什么
+
+- **按用途分目的地。** 给用户看的回答送到 stdout，调试记录送到一个叫 `logs`、写文件的命名输出，最终产物发到 Discord webhook。
+- **对文字做后处理。** 把自定义模块设成默认输出，让它在文字到达用户之前先清理、翻译或加水印。
+- **代码和传输方式无关。** 同一只生物能跑在命令行、网页或桌面应用里，因为传输已经被输出层抽象掉了。
 
 ## 不要被它框住
 
-没有输出的生物也是合理的：有些触发器只会造成副作用（写档、寄 email）。
-反过来说，输出也可以是完整模块：一个 Python 模块甚至可以决定执行一个
-迷你 Agent，来选择每个 chunk 应该如何格式化。这听起来很夸张，而且通常也
-确实如此，但它是可行的。
+没有输出的生物也是正当的：有些触发器只为了产生副作用（写个文件、发封邮件）。反过来，输出也是一个完整的模块：一段 Python 模块完全可以跑一个小 Agent，由它决定每个片段怎么排版。听着很夸张，多数时候也确实夸张，但你可以这么做。
 
-## 另见
+<a id="另见"></a>
 
-- [控制器](controller.md)：真正喂数据给 router 的地方。
-- [reference/builtins.md 的输出参考](../../reference/builtins.md)：内建列表。
-- [guides/custom-modules.md 指南](../../guides/custom-modules.md)：如何撰写你自己的模块。
+## 延伸阅读
+
+- [控制器](controller.md)：给路由器供内容的就是它。
+- [内置功能里的输出](../../reference/builtins.md)：内置清单。
+- [自定义模块](../../guides/custom-modules.md)：怎么写自己的输出。

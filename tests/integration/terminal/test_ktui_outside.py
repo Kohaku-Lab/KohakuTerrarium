@@ -237,9 +237,10 @@ async def _the_list(terminal: Terminal, boss: Machine) -> None:
     await boss.run("send", "user", "All lamps are up")
     await terminal.shows("Boss writes to you: All lamps are up")
     await terminal.line("/invite")
-    await terminal.shows("◇ Codex", "wrote to you: That works too")
-    await terminal.shows("◇ Claude", "in painter", "wrote to painter:")
-    await terminal.shows("◇ Boss", "manages KT", "wrote to you: All lamps are up")
+    # After midnight the day is said too, and less of the words has room.
+    await terminal.shows("◇ Codex", "wrote to you: That")
+    await terminal.shows("◇ Claude", "in painter", "wrote to painter")
+    await terminal.shows("◇ Boss", "manages KT", "wrote to you: All lamps")
     terminal.text("Boss")
     await asyncio.sleep(0.2)
     terminal.keys("enter")

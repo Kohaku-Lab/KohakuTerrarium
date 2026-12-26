@@ -158,15 +158,20 @@ def _with_channel(
 
 
 async def _drop(service: "MultiNodeTerrariumService", note: DeletedChannel) -> bool:
-    """Remove a channel from one part, unless the others have one of that name again."""
+    """Remove a channel from one part, unless the others have one of that name again.
+
+    False when it stays; what somebody else did meanwhile counts as done.
+    """
     graph_id, name = note.graph_id, note.name
     # Asked before the lock, which other changes of teams wait for.
     worker = service.service_for(graph_homes(service)[graph_id])
     if name not in {one.name for one in await worker.list_channels(graph_id)}:
-        return False
+        # Whoever removed it settles the team before the lock is free again.
+        async with service._cluster_lock():
+            return True
     async with service._cluster_lock():
         if not record_of(service).deleted_channels.has(note):
-            return False
+            return True
         homes = graph_homes(service)
         members = cluster_members_for(service, graph_id)
         # A host that was started again may not know the team yet.
@@ -185,7 +190,7 @@ async def _drop(service: "MultiNodeTerrariumService", note: DeletedChannel) -> b
                 return False
         worker = service.service_for(homes[graph_id])
         if name not in {one.name for one in await worker.list_channels(graph_id)}:
-            return False
+            return True
         parts = await gather_parts(service, [sid for _node, sid in members])
         delta = await worker.remove_channel(graph_id, name)
         record = record_of(service)

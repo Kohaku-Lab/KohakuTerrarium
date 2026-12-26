@@ -1,5 +1,5 @@
 <template>
-  <el-dialog class="kt-v2" :model-value="true" :title="t('gems.look.title')" width="min(47rem, calc(100vw - 1.5rem))" align-center append-to-body :close-on-click-modal="false" @close="$emit('close')">
+  <el-dialog class="kt-v2" :model-value="true" :title="t('gems.look.title')" width="min(47rem, calc(100% - 1.5rem))" align-center append-to-body :close-on-click-modal="false" @close="$emit('close')">
     <div class="own-look kt-tap overflow-y-auto overscroll-contain" data-test="own-look">
       <div class="own-look__side flex flex-col gap-4">
         <LookPreview :look="maker.look.value" :class="{ 'max-sm:hidden': !maker.look.value }" />

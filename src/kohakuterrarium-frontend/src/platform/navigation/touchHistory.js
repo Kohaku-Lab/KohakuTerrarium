@@ -11,6 +11,8 @@
  * This module is the only writer of these entries.
  */
 
+import { ref } from "vue"
+
 const DEPTH = "ktDepth"
 const PAGES = "ktPages"
 const DROPPED = "ktDropped"
@@ -21,6 +23,9 @@ const TRAVERSAL_MS = 1000
 // A page that is still there this long after it began to load again stays.
 const LEAVING_MS = 30_000
 const GESTURES = ["click", "touchend", "keydown"]
+
+/** Whether the page is being loaded again: what somebody types into it now is lost. */
+export const isLeaving = ref(false)
 
 const overlays = []
 let pages = null
@@ -109,8 +114,10 @@ function settle() {
  */
 export function leavePage(reload) {
   clearTimeout(leaving)
+  isLeaving.value = true
   leaving = setTimeout(() => {
     leaving = null
+    isLeaving.value = false
     scheduleSync()
   }, LEAVING_MS)
   if (traversing === null) reload()
@@ -243,7 +250,7 @@ export function _resetTouchHistoryForTests() {
   stuck = false
   for (const timer of [traversing, syncTimer, leaving]) clearTimeout(timer)
   traversing = syncTimer = leaving = load = null
-  listening = used = false
+  listening = used = isLeaving.value = false
   spare = 0
   window.removeEventListener("popstate", onPopState)
   for (const type of GESTURES) window.removeEventListener(type, onGesture, { capture: true })

@@ -25,6 +25,7 @@ generated APK / AAB / Briefcase build outputs live under
 | `programs/` | How the loader, bash and git are built, and why a phone needs them: `programs/README.md`. |
 | `bin/` (gitignored) | CI-populated.  Do not commit. |
 | `template/` | The Java of the app and the resources it needs: the WebView activity with what a WebView leaves to its app (choosing and saving files, Back, the colour of the bars), which KohakuTerrarium it shows (the one on the phone, or the page of a computer), and the foreground service.  `postcreate.py` copies them in. |
+| `trial.py` | Makes the app "KT 測試": an id, a name and a key of its own, so that it stands beside an installed KT. |
 | `device-checks.md` | What to try on a real phone before an APK is released. |
 
 ## Bumping a binary version
@@ -106,6 +107,16 @@ calls it, once the GitHub release exists, and on workflow_dispatch.
 Dispatched on a tag it adds the signed files to that release.  Sandbox-fetch results are cached between
 runs keyed by the manifest hash, so version-bump triggers a fresh
 fetch and a stable manifest is a cache hit.
+
+Dispatched with `trial`, it builds "KT 測試" with `trial.py`, without the
+release secrets, and offers the APK itself for 30 days.  The summary of the
+run names its address; a phone whose browser is signed in to GitHub downloads
+and opens it there.  The key is made in the run and gone after it, so an
+earlier "KT 測試" is removed before a new one is installed.
+
+```bash
+gh workflow run android.yml --ref main -f trial=true
+```
 
 A separate fast `validate-manifest` job runs the fetcher's unit
 tests on every PR to catch schema regressions without waiting for

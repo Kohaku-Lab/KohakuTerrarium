@@ -45,7 +45,7 @@ def test_adds_grok_media_tools_to_registry_and_executor():
 
     sync_provider_tools(agent)
 
-    expected = {"grok_image_gen", "video_gen"}
+    expected = {"image_gen", "video_gen"}
     assert set(agent.registry.list_tools()) == expected
     assert set(agent.executor.list_tools()) == expected
     assert agent._auto_provider_tools == expected
@@ -54,26 +54,26 @@ def test_adds_grok_media_tools_to_registry_and_executor():
 
 def test_removes_only_stale_auto_injected_local_tools():
     agent = _agent(provider="openai", configured=("bash",))
-    image_tool = get_builtin_tool("grok_image_gen")
+    image_tool = get_builtin_tool("video_gen")
     agent.registry.register_tool(image_tool)
     agent.executor.register_tool(image_tool)
-    agent._auto_provider_tools.add("grok_image_gen")
+    agent._auto_provider_tools.add("video_gen")
 
     sync_provider_tools(agent)
 
-    assert "grok_image_gen" not in agent.registry.list_tools()
-    assert "grok_image_gen" not in agent.executor.list_tools()
+    assert "video_gen" not in agent.registry.list_tools()
+    assert "video_gen" not in agent.executor.list_tools()
     assert "bash" in agent.registry.list_tools()
     assert "bash" in agent.executor.list_tools()
 
 
 def test_keeps_explicit_local_provider_tool():
-    agent = _agent(provider="openai", configured=("grok_image_gen",))
+    agent = _agent(provider="openai", configured=("video_gen",))
 
     sync_provider_tools(agent)
 
-    assert "grok_image_gen" in agent.registry.list_tools()
-    assert "grok_image_gen" in agent.executor.list_tools()
+    assert "video_gen" in agent.registry.list_tools()
+    assert "video_gen" in agent.executor.list_tools()
 
 
 def test_removes_explicit_native_tool_unsupported_by_new_provider():

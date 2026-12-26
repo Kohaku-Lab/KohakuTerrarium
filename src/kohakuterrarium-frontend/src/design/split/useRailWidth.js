@@ -8,6 +8,7 @@
 
 import { computed, onBeforeUnmount, onMounted, readonly, ref } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
 
 const KEY = "kt.rail.width"
@@ -83,21 +84,15 @@ export function useRailWidth() {
     const shown = e.currentTarget?.parentElement?.getBoundingClientRect().width
     const scale = shown ? shown / startWidth : 1
 
-    function onMove(ev) {
-      const delta = (ev.clientX - startX) / scale
-      width.value = clamp(startWidth + delta)
-    }
-    function onUp() {
-      dragging.value = false
-      document.removeEventListener("pointermove", onMove)
-      document.removeEventListener("pointerup", onUp)
-      document.removeEventListener("pointercancel", onUp)
-      saveWidth(width.value)
-    }
-
-    document.addEventListener("pointermove", onMove)
-    document.addEventListener("pointerup", onUp)
-    document.addEventListener("pointercancel", onUp)
+    holdPointer(e, {
+      move(ev) {
+        width.value = clamp(startWidth + (ev.clientX - startX) / scale)
+      },
+      end() {
+        dragging.value = false
+        saveWidth(width.value)
+      },
+    })
   }
 
   function resetWidth() {

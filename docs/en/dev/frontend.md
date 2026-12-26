@@ -14,7 +14,7 @@ tree, store design, WebSocket protocols, and how to add a view.
 ## Dev loop
 
 Source lives in `src/kohakuterrarium-frontend/`. Built output lands in
-`src/kohakuterrarium/web_dist/` (configured in `vite.config.js:48`),
+`src/kohakuterrarium/web_dist/` (configured in `vite.config.js`),
 where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
@@ -42,7 +42,7 @@ built bundle as part of the installed package.
 - **Vue 3.5+** with `<script setup>` composition API
 - **Pinia 3** for state management (options API stores for chat,
   composition API for canvas/palette)
-- **Vite** (rolldown-vite) with UnoCSS, unplugin-auto-import,
+- **Vite** with UnoCSS, unplugin-auto-import,
   unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing
@@ -188,6 +188,33 @@ has the class `kt-pane`; inside it `narrow:` (below 48 rem) and `tight:` (below 
 and on a phone. A script asks `useNarrow(element, rem)` in `design/split/`; a side panel that folds by itself uses
 `useSidePanel`. A dialog or menu of a page with `kt-pane` goes to `body`: older browsers place `position: fixed`
 inside the pane.
+
+## A page the user made larger
+
+The size of the whole page is `zoom` on `<html>` (`platform/device/pageZoom.js`). A browser still measures `vh`, `vw`,
+the safe areas and `@media` by the screen and then enlarges what comes of it, so `100dvh` at 1.5 would end half a
+screen below the edge. Everything is therefore written as if there were no zoom, and the build measures it by the
+page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
+
+| Written | Built |
+| --- | --- |
+| `60dvh`, `90vw` | `calc(60 * var(--kt-vh))`, `calc(90 * var(--kt-vw))` |
+| `env(safe-area-inset-top)` | the same, divided by `--kt-zoom` |
+| `@media (max-width: …)` | `@container kt-screen (…)`; that container is `<html>` |
+
+- The build does not see a size in a script or in the `width` of a dialog: there use `%`, `ownScreen()`, or
+  `/ var(--kt-zoom, 1)`. `pageScreen.test.js` finds what was forgotten.
+- `innerWidth`, `clientX` and `getBoundingClientRect()` are pixels of the screen, a style is pixels of the page:
+  `ownPx()` and `ownRect()` turn the one into the other.
+- Vue Flow takes a pixel of the screen for one of its canvas. Its element stands without the zoom, and its own zoom
+  holds both; `useOwnFlow` (`design/dom/ownFlow.js`) gives its picture in pixels of the page. Use it, not `useVueFlow`,
+  for anything that reads or sets that picture.
+- `useShellKind` lays the page out for the room it has. Which of the two sizes counts, that of a phone or that of a
+  desktop (`phoneSized`), follows from the screen alone, or the choice would change itself.
+- A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
+  without their names (`useWordsFit`).
+- In the row below the message the name of the model is cut last: the options of the model, the words of the other
+  buttons and the provider go first, in this order, one by one (`useGiveWay`).
 
 ## Lines of a page
 

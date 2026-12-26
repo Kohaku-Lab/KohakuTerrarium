@@ -3270,7 +3270,7 @@ class TestCoreIntegration:
 
             monkeypatch.setattr(output, "flush", fail_after_dispatch)
             failing = asyncio.create_task(
-                promoted.run("start both", timeout=8, raise_on_error=False)
+                promoted.run("start both", raise_on_error=False)
             )
             await asyncio.wait_for(
                 asyncio.gather(promoted_tool.started.wait(), late_tool.started.wait()),
@@ -3297,7 +3297,9 @@ class TestCoreIntegration:
                 assert not pending.done()
                 assert promoted_agent.llm.call_count == 1
                 late_tool.release_cleanup.set()
-                assert (await failing).status == "error"
+                broken = await failing
+                assert broken.status == "error"
+                assert "post-dispatch flush failed" in broken.error
                 assert (await pending).text == "both settled"
                 assert [
                     m.get("tool_call_id")
