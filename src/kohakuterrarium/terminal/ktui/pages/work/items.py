@@ -1,6 +1,7 @@
 """The Work page's list: groups of entries, each entry's ``action`` naming its detail."""
 
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terminal.rich.dialogs.drive.format import TERMINAL_STATUSES
@@ -31,6 +32,9 @@ MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
 FINISHED, MEDIA = "finished", "pictures and sounds"
+# the kinds of entry (see ``Entry.action``) that end by themselves
+RUNS = ("job", "trace", "program")
+NOTHING = "none:"
 FINISHED_SHOWN = 20
 # of one conversation
 MEDIA_SHOWN = 12
@@ -69,8 +73,20 @@ def groups(
         (MEDIA, media(shell)),
     ]
     return [(title, entries) for title, entries in found if entries] or [
-        (RUNNING, [Entry(say("nothing yet"), say("all is quiet"), action="none:")])
+        (RUNNING, [Entry(say("nothing yet"), say("all is quiet"), action=NOTHING)])
     ]
+
+
+def with_ended(found: Groups, last: Entry) -> Groups:
+    """The groups with ``last``, work that ended and is listed no more, as finished."""
+    over = replace(last, kind="", icon="·", tone="muted")
+    out = [(t, list(e)) for t, e in found if e[0].action != NOTHING]
+    for title, entries in out:
+        if title == FINISHED:
+            entries.insert(0, over)
+            return out
+    at = next((i for i, (title, _) in enumerate(out) if title == MEDIA), len(out))
+    return [*out[:at], (FINISHED, [over]), *out[at:]]
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:

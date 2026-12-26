@@ -43,6 +43,7 @@ class _Frame:
 def _page(monkeypatch, listed, narrow=False, jobs=()):
     """A page over ``listed`` (group → actions), which the test changes in place."""
     view = SimpleNamespace(name="coder", jobs={j.job_id: j for j in jobs})
+    view.job = lambda job_id: view.jobs.get(job_id)
     shell = SimpleNamespace(
         app=SimpleNamespace(add_document=lambda: None),
         entries={"c": SimpleNamespace(view=view)},
@@ -81,28 +82,59 @@ def test_it_opens_on_the_first_entry_and_on_a_named_one(monkeypatch):
 def test_the_list_stays_on_an_entry_that_moves_and_goes_on_from_one_that_leaves(
     monkeypatch,
 ):
-    listed = {"running": ["job:c:a", "job:c:b"], "goals": ["job:c:c"]}
+    listed = {"running": ["job:c:a", "ask:b"], "goals": ["drive:c"]}
     page = _page(monkeypatch, listed)
-    page.show(Place(page="work", item="job:c:b"))
-    listed.update({"running": ["job:c:a"], "finished": ["job:c:b"]})
+    page.show(Place(page="work", item="ask:b"))
+    listed.update({"running": ["job:c:a"], "finished": ["ask:b"]})
     page.refresh()
-    assert page.at == "job:c:b", "finished, and still what is read"
+    assert page.at == "ask:b", "elsewhere, and still what is read"
     listed.update({"running": ["job:c:a"], "finished": []})
     page.refresh()
-    assert page.at == "job:c:c", "what took its place"
+    assert page.at == "drive:c", "what took its place"
     listed["goals"] = []
     page.refresh()
     assert page.at == "job:c:a", "else the last one"
 
 
+@pytest.mark.parametrize("narrow", [False, True])
+@pytest.mark.parametrize("ends", ["job:c:quick", "trace:c:quick", "program:runs"])
+def test_a_stop_meant_for_work_that_just_ended_stops_no_other(
+    monkeypatch, narrow, ends
+):
+    """A quick call is listed nowhere once it ended, and another one runs below it."""
+    listed = {"running": [ends, "job:c:other"]}
+    jobs = [Job(name, "bash", kind="tool") for name in ("quick", "other")]
+    page = _page(monkeypatch, listed, narrow, jobs)
+    entry, stopped = page.shell.entries["c"], []
+    entry.view.job_name = lambda job_id: "bash"
+    entry.agent = SimpleNamespace(_cancel_job=lambda *job: stopped.append(job))
+    page.shell.app.notify = lambda *_: None
+    page.show(Place(page="work", item=ends))
+    assert "stop" in page.can()
+    listed["running"] = ["job:c:other"]
+    del entry.view.jobs["quick"]
+    page.shell.left_running.find = lambda _id: None
+    page.refresh()
+    page.refresh()
+    assert page.at == ends
+    page.key("stop")
+    assert not stopped
+    page.key("up")
+    page.key("stop")
+    assert stopped == [("other", "bash")]
+    page.refresh()
+    page.key("down")
+    assert page.at == "job:c:other", "left, so it is gone"
+
+
 def test_a_form_in_the_details_place_is_not_drawn_over(monkeypatch):
-    listed = {"running": ["job:c:a"], "goals": ["job:c:c"]}
+    listed = {"needs you": ["ask:1"], "goals": ["job:c:c"]}
     page = _page(monkeypatch, listed)
     page.show(Place(page="work"))
     page.shell.forms.is_open = True
     drawn = []
     monkeypatch.setattr(page.frame, "detail", lambda doc, top=True: drawn.append(doc))
-    listed["running"] = []
+    listed["needs you"] = []
     page.refresh()
     page.resized()
     assert not drawn
