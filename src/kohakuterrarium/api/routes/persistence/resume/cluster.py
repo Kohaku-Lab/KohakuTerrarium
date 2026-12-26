@@ -59,6 +59,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_CORRUPT = "corrupt_cluster_members"
+
 # What an entry of a saved team calls its session by.
 _NAMES = ("sid", "file")
 
@@ -281,8 +283,13 @@ def _saved_members(path: Path, members: list[ClusterMember]) -> list[ClusterMemb
 def _corrupt_cluster_members(message: str) -> HTTPException:
     return HTTPException(
         status_code=422,
-        detail={"code": "corrupt_cluster_members", "message": message},
+        detail={"code": _CORRUPT, "message": message},
     )
+
+
+def is_unreadable(exc: HTTPException) -> bool:
+    """Whether a saved session could not be read, which one being deleted cannot either."""
+    return isinstance(exc.detail, dict) and exc.detail.get("code") == _CORRUPT
 
 
 def read_saved_session_id(path: Path) -> str:

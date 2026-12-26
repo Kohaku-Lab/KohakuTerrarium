@@ -1,6 +1,6 @@
 """Write the metadata a machine sends into the mirror of its session."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +44,7 @@ class MirrorMetadataMixin:
     path_of: Callable[[str], Path]
     release: Callable[[str], None]
     store_for: Callable[[str], SessionStore]
+    _until_mended: Callable[[str], Awaitable[None]]
     # Owned by the owners part.
     _is_from: Callable[[Any, str], bool]
 
@@ -61,6 +62,7 @@ class MirrorMetadataMixin:
         A file that is not open is closed again, and one that is missing is not made:
         it gets its team with the first message of its worker.
         """
+        await self._until_mended(session_id)
         is_open = session_id in self._stores
         if not is_open and not self.path_of(session_id).exists():
             self._teams[session_id] = members, at

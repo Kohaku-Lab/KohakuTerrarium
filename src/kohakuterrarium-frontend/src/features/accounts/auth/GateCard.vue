@@ -8,7 +8,8 @@
       </header>
 
       <div class="kt-v2-float kt-v2-edge rounded-2xl border p-5">
-        <TokenField v-if="kind === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!auth.capabilities.own_home" :action="t('hosts.token.open')" :test="tryToken" test-id="gate-token" />
+        <div v-if="isLeaving" class="flex justify-center py-6" data-test="gate-leaving"><span class="i-carbon-circle-dash animate-spin kt-text-title text-warm-500" /></div>
+        <TokenField v-else-if="kind === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!auth.capabilities.own_home" :action="t('hosts.token.open')" :test="tryToken" test-id="gate-token" />
         <PageCode v-else-if="kind === 'page'" :url="hosts.loginHost.url" @allowed="allowed" />
         <LoginPane v-else-if="kind === 'login'" v-model:registering="registering" />
         <div v-else class="flex flex-col gap-4">
@@ -38,6 +39,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { shownAddress } from "@/platform/hosts/address"
 import { useI18n } from "@/platform/i18n/i18n"
+import { isLeaving } from "@/platform/navigation/touchHistory"
 
 /** The one question between the page and its server. It goes away when the server says yes. */
 const ICONS = { page: "i-carbon-connect", token: "i-carbon-password", login: "i-carbon-user-avatar", unreachable: "i-carbon-cloud-offline" }

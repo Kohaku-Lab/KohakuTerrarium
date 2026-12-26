@@ -51,6 +51,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster import (
     ClusterMember,
     graph_of,
     home_of,
+    is_unreadable,
     members_to_resume,
     place_of,
     read_saved_cluster_members as _read_saved_cluster_members,
@@ -432,7 +433,18 @@ async def _resume_session(
         if answer is not None:
             return answer
     chosen = _chosen_node(req)
-    requested, saved, primary_sid = await _team_of(path, req, chosen, session_dir)
+    try:
+        team = await _team_of(path, req, chosen, session_dir)
+    except HTTPException as exc:
+        if not is_unreadable(exc):
+            raise
+        # Whoever deletes it is waited for.
+        async with one_resume(path):
+            if not await asyncio.to_thread(path.is_file):
+                gone = f"Session {session_name!r} not found"
+                raise HTTPException(status_code=404, detail=gone) from exc
+            team = await _team_of(path, req, chosen, session_dir)
+    requested, saved, primary_sid = team
     members = members_to_resume(
         requested, saved, primary_sid=primary_sid, on_node=chosen
     )

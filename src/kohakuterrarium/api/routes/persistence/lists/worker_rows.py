@@ -20,7 +20,8 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
     """Settle the ``stop_reason`` of listed sessions that were left as ``away``.
 
     A session a connected worker names is live; one it does not name ended without
-    being stopped, and may be on its way back; one that failed to come back says why in
+    being stopped, and may be on its way back. Until a worker that joined said what it
+    runs, its sessions are away; one that failed to come back says why in
     ``return_failed``. ``mirror`` tells the file of each
     running session. A row of a team is settled by its parts.
     """
@@ -30,9 +31,13 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
         return
     record = record_of(service)
     listed = record.listed
+    # It is back, and did not say yet what it runs.
+    greeted = record.joining - listed
+    returns = record.returns
+    due = {(n, one) for n in returns.settling for one in returns.still_coming(n)}
     coming = {
         (node, normalize_session_stem(mirror.path_of(graph_id)))
-        for node, graph_id in record.returns.coming
+        for node, graph_id in returns.coming | due
     }
     failed = {
         (node, normalize_session_stem(mirror.path_of(graph_id))): why
@@ -48,6 +53,8 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
         place = (node, row.get("name"))
         if row.get("stop_reason") == run_state.STOP_AWAY and node in listed:
             row["stop_reason"] = None if place in running else run_state.STOP_CRASH
+        elif row.get("stop_reason") == run_state.STOP_CRASH and node in greeted:
+            row["stop_reason"] = run_state.STOP_AWAY
         if row.get("stop_reason") not in open_ends:
             continue
         if place in coming and node in listed:

@@ -32,7 +32,9 @@ A message without the mark is read at once.
 the text names or answers somebody unknown here. The machine that receives it then looks
 again for its own listeners. Machines tell each other their listeners with the message
 `listeners` (`machines/answers/terrarium/listeners.py`); what one told before does not count
-any more once it subscribes again.
+any more once it subscribes again. Whoever connects, parts or starts a listener goes on once
+the other machines know it (`tell_listeners`), so that a message sent after that is marked by
+who listens then.
 
 ## Who comes later
 

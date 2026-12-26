@@ -459,13 +459,14 @@ def _default_isolated_config_dir(request, tmp_path, monkeypatch):
     # Beside the folder of the test, which is empty when it begins.
     home = tmp_path.with_name(f"{tmp_path.name}-config")
     request.node.stash[_CONFIG_HOME] = home
-    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     # A KT was used with it before, so that the sessions a test puts there are its own.
+    # The folder is there first: what an earlier test left running writes to that of now.
     earlier = home / "logs" / "earlier.log"
     # the thread that writes the log may be making it too
     earlier.parent.mkdir(parents=True, exist_ok=True)
     earlier.touch()
     os.utime(earlier, (0, 0))
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
     # ``setenv`` first: what a test starts through the launcher ends with the test.
     monkeypatch.setenv("KT_LAUNCHER_EXEC", "")
