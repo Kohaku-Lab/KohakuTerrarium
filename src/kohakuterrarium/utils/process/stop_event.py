@@ -13,7 +13,7 @@ _MAY_SET = 0x0002
 _FOREVER = 0xFFFFFFFF
 
 
-def _kernel() -> ctypes.WinDLL:
+def _kernel() -> "ctypes.WinDLL":
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     for function in (kernel.CreateEventW, kernel.OpenEventW):
         function.restype = wintypes.HANDLE
