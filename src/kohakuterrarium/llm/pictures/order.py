@@ -15,6 +15,7 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.pictures.models import Abilities
 from kohakuterrarium.llm.recovery.service import answer_of
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.policies import host_switched_at
 from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
@@ -164,6 +165,7 @@ async def opened(
     if urlsplit(url).scheme not in ("http", "https"):
         raise PictureError("a picture could not be read")
     if reason := refuses(url):
+        reason += host_switched_at(reason)
         raise PictureError(f"SandboxViolation[network]: image_gen: {reason}")
     data = bytearray()
     try:

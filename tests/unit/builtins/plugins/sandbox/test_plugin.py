@@ -4,7 +4,9 @@ A call goes through a real plugin manager, so a hook that fails counts as an
 allowed call and never as a refusal.
 """
 
+import json
 import os
+from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -38,6 +40,7 @@ from kohakuterrarium.modules.plugin.manager import manager as manager_mod
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
 from kohakuterrarium.modules.tool.function import tool as kt_tool
+from kohakuterrarium.utils.policies import SWITCHES
 
 OUTSIDE = "outside working directory"
 DENIED = "path is denied"
@@ -384,6 +387,41 @@ async def test_reaching_a_host(decide, options, tool, args, refusal):
     said = await decide(SandboxPlugin(**options), tool, args)
     assert refusal in said and bool(said) is bool(refusal)
     assert not said or said.startswith("SandboxViolation[network]: ")
+
+
+WEB = (WebFetchTool(), {"url": "https://evil.test/x"})
+
+
+@pytest.mark.parametrize(
+    ("options", "tool", "args", "option"),
+    [
+        ({"network": "deny"}, *WEB, "network"),
+        ({"network_allowlist": ["ok.test"]}, *WEB, "network_allowlist"),
+        ({"blocked_tools": ["pkg"]}, PLAIN, {}, "blocked_tools"),
+        ({"fs_write": "deny"}, UPLOAD, {"save_to": "a.txt"}, "fs_write"),
+        ({"fs_deny": ["private"]}, UPLOAD, {"media": "private/a"}, "fs_deny"),
+        # What KT itself keeps shut has no switch, and a locked one none in the page.
+        ({}, UPLOAD, {"media": CONFIG}, ""),
+        ({"network": "deny", "locked": True}, *WEB, ""),
+    ],
+)
+async def test_a_refusal_names_the_option_that_the_user_changes(
+    decide, options, tool, args, option
+):
+    said = await decide(SandboxPlugin(**options), tool, args)
+    assert "SandboxViolation" in said
+    assert ("tab Settings" in said) is bool(option)
+    assert f"(option {option})" in said or not option
+
+
+def test_a_refusal_calls_an_option_as_the_page_does():
+    folder = files("kohakuterrarium.builtins.module_words")
+    words = json.loads(folder.joinpath("en.json").read_text("utf-8"))
+    for option, called in SWITCHES.items():
+        own = f"settings.moduleInfo.plugin.sandbox.{option}.label"
+        assert called == (
+            words.get(own) or words[f"settings.moduleField.{option}.label"]
+        )
 
 
 async def test_a_call_without_its_tool_is_judged_by_name_and_registry(place, decide):

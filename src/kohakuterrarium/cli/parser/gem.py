@@ -25,7 +25,9 @@ def add_gem_subparser(subparsers: Any) -> None:
     new.add_argument(
         "name", nargs="?", help="Its name; without one it gets the name of a gem"
     )
-    new.add_argument("--for", dest="purpose", help="What it is for, in your words")
+    new.add_argument(
+        "--for", dest="purpose", help="What it is for, who it is and how it speaks"
+    )
     new.add_argument(
         "--folder",
         action="append",

@@ -10,6 +10,7 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.read import wal_path
+from kohakuterrarium.studio.gems.record.names import names_now
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.raising.record import WHOSE, Raised, Records, is_team
 from kohakuterrarium.studio.sessions.live.tracking import (
@@ -127,6 +128,14 @@ def call_by_creature(session_dir: str | Path, rows: list[dict[str, Any]]) -> Non
             row["title"] = raised.called
 
 
+def call_starters(rows: list[dict[str, Any]], *session_dirs: str | Path) -> None:
+    """Name the Gems that started a session as it is called now."""
+    if any(row.get("started_by") for row in rows):
+        now = {k: v for folder in session_dirs for k, v in names_now(folder).items()}
+        for row in rows:
+            row["started_by"] = now.get(row["started_by"], row["started_by"])
+
+
 def whose(records: Iterable[Records], folder: str, mark: Mapping[str, str]) -> Raised:
     """Whose session it is that has ``folder`` and the id in ``mark``.
 
@@ -151,4 +160,11 @@ def raised_in(
     return {**told, "now": bool(now), "team": is_team(folder)}
 
 
-__all__ = ["call_by_creature", "kept_names", "raised_in", "raised_now", "whose"]
+__all__ = [
+    "call_by_creature",
+    "call_starters",
+    "kept_names",
+    "raised_in",
+    "raised_now",
+    "whose",
+]

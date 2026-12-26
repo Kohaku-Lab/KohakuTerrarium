@@ -259,6 +259,11 @@ class GemHost:
             self._made.check(about["look"])
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
+        if gem.name and name != gem.name:
+            former = [
+                one for one in gem.state.former_names if one not in (name, gem.name)
+            ]
+            gem.state.former_names = [*former, gem.name]
         for key, value in about.items():
             setattr(gem, key, value)
         gem.settings = settings
