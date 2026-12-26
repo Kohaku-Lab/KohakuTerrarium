@@ -21,8 +21,8 @@ right in your files, it just does. The card says what is new, what is uncertain 
 
 - Press **Yes** or **No, or not now**, pick an option, or say it in your own words. Own words are always
   an answer.
-  In a field for an answer, `Enter` sends and `Shift+Enter` begins a line. On a phone `Enter` begins
-  a line and **Send** sends.
+  In a field for an answer, `Enter` sends and `Shift+Enter` begins a line. On a keyboard on the screen
+  `Enter` begins a line and **Send** sends.
 - A creature that cannot go on stands still until you answer. Words you type in the chat answer it too.
 - Otherwise it goes on, and you answer when you like, also after a restart. The answer reaches it as a
   message. A bare "no" starts no turn: it reads that with your next message.

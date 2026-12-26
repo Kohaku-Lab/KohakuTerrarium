@@ -42,7 +42,7 @@ describe("ChatComposer", () => {
     expect(press(wrapper.find("textarea"))).toBe(false)
   })
 
-  it("sends on desktop Enter, but not modifiers, IME, or compact/touch Enter", async () => {
+  it("sends once at Enter and at Ctrl+Enter, by the way of the button, and by no key the host has taken", async () => {
     const wrapper = mountComposer({ modelValue: "hello" })
     const textarea = wrapper.find("textarea")
     await textarea.trigger("keydown", { key: "Enter", shiftKey: true })
@@ -52,12 +52,19 @@ describe("ChatComposer", () => {
     await flushPromises()
     expect(wrapper.emitted("submit")).toHaveLength(1)
 
-    const compact = mountComposer({ modelValue: "hello", compactMode: true })
-    await compact.find("textarea").trigger("keydown", { key: "Enter" })
-    expect(compact.emitted("submit")).toBeUndefined()
-    const touch = mountComposer({ modelValue: "hello", touch: true })
-    await touch.find("textarea").trigger("keydown", { key: "Enter" })
-    expect(touch.emitted("submit")).toBeUndefined()
+    const pinned = mountComposer({ modelValue: "hello", compactMode: true, sendOnEnter: false })
+    const press = (init) => pinned.find("textarea").trigger("keydown", { key: "Enter", ...init })
+    await press()
+    expect(pinned.emitted("submit")).toBeUndefined()
+    await press({ ctrlKey: true })
+    await flushPromises()
+    expect(pinned.emitted("submit")).toHaveLength(1)
+    await pinned.setProps({ onKeydown: (event) => event.preventDefault() })
+    await press({ ctrlKey: true })
+    await pinned.setProps({ onKeydown: undefined, modelValue: " " })
+    await press({ ctrlKey: true })
+    await flushPromises()
+    expect(pinned.emitted("submit")).toHaveLength(1)
   })
 
   it("shows stop in place of send while a turn runs with no draft", async () => {

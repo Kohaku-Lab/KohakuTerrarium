@@ -52,6 +52,7 @@ import { installInStep } from "@/platform/device/inStep"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
 import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
+import { watchKeys } from "@/platform/keyboard/send/realKeyboard"
 import { installArrowKeys } from "@/platform/keyboard/keys/arrowKeys"
 import { installOnePress } from "@/platform/keyboard/keys/onePress"
 import { installPlainFields } from "@/platform/keyboard/plainFields"
@@ -133,6 +134,7 @@ async function bootstrap() {
     useLocaleStore().init()
     installExternalLinkGuard()
   }
+  watchKeys()
   installInputMethodGuard()
   installOnePress()
   installLayers()
