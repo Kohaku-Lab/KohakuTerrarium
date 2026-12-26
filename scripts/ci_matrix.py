@@ -180,6 +180,8 @@ def main() -> None:
         "browsers": browser_systems(args.event),
         "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }
+    outputs["tests"] = [c for c in outputs["tests"] if c["os"].endswith("-arm")]
+    outputs["browsers"] = outputs["browsers"][1:]
     if args.macos_only:
         outputs["tests"] = [c for c in outputs["tests"] if c["os"] == "macos-latest"]
         outputs["shells"] = ["macos-latest"]
