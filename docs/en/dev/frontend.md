@@ -206,6 +206,9 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
   `/ var(--kt-zoom, 1)`. `pageScreen.test.js` finds what was forgotten.
 - `innerWidth`, `clientX` and `getBoundingClientRect()` are pixels of the screen, a style is pixels of the page:
   `ownPx()` and `ownRect()` turn the one into the other.
+- Vue Flow takes a pixel of the screen for one of its canvas. Its element stands without the zoom, and its own zoom
+  holds both; `useOwnFlow` (`design/dom/ownFlow.js`) gives its picture in pixels of the page. Use it, not `useVueFlow`,
+  for anything that reads or sets that picture.
 - `useShellKind` lays the page out for the room it has. Which of the two sizes counts, that of a phone or that of a
   desktop (`phoneSized`), follows from the screen alone, or the choice would change itself.
 - A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view

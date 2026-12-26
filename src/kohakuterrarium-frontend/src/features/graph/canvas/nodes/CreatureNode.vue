@@ -38,9 +38,9 @@
 
 <script setup>
 import { computed, inject } from "vue"
-import { useVueFlow } from "@vue-flow/core"
 
 import GuestMark from "@/design/marks/GuestMark.vue"
+import { useOwnFlow } from "@/design/dom/ownFlow"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
@@ -62,7 +62,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const { viewport } = useVueFlow()
+const { viewport } = useOwnFlow()
 const openMenu = inject("ktGraphMenu", () => {})
 
 const c = computed(() => props.data.creature)

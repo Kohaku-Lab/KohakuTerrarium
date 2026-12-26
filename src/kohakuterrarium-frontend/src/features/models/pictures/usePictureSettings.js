@@ -4,9 +4,11 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { settingsAPI } from "@/platform/api/api"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
-/** The picture model of every creature, and all there are: `settings` of the server, null until read. */
+/** The picture model of every creature, and all there are: `settings` of the server, null until
+ * read; `settled` once the first reading ended, also without an answer. */
 export function usePictureSettings() {
   const settings = ref(null)
+  const settled = ref(false)
   const busy = ref(false)
   const error = ref("")
 
@@ -16,6 +18,7 @@ export function usePictureSettings() {
     } catch {
       /* An older server has none. */
     }
+    settled.value = true
   }
 
   async function perform(call) {
@@ -45,5 +48,5 @@ export function usePictureSettings() {
   onMounted(load)
   useServerChanged(["settings"], load)
 
-  return { settings, busy, error, load, save, add, remove }
+  return { settings, settled, busy, error, load, save, add, remove }
 }

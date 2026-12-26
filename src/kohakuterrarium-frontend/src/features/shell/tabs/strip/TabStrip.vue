@@ -18,6 +18,7 @@ import NewTabMenu from "@/features/shell/tabs/strip/NewTabMenu.vue"
 import { stripCollapsedShifts, stripTabShifts } from "@/features/shell/tabs/strip/tabStripLayout"
 import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 import { useTabsStore } from "@/state/tabs/tabs"
+import { ownPx } from "@/platform/device/pageZoom"
 import { useI18n } from "@/platform/i18n/i18n"
 
 // Optional ``groupId``: when set, the strip shows only that group's
@@ -43,7 +44,7 @@ const layout = computed(() => {
   }
   const active = drag.dragging.value
   if (active && active.srcGroupId === props.groupId) {
-    const width = drag.avatar.value?.width ?? 0
+    const width = ownPx(drag.avatar.value?.width ?? 0)
     const ids = stripTabs.value.map((t) => t.id)
     return { shifts: stripCollapsedShifts(ids, active.tab, width), dragged: null }
   }

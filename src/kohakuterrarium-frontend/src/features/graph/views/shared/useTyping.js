@@ -9,6 +9,7 @@
 import { watch } from "vue"
 
 import { moveFor } from "@/platform/device/motion"
+import { ownRect } from "@/platform/device/pageZoom"
 
 const PAD = 12
 
@@ -33,7 +34,7 @@ export function useTyping({ el, size, open, getViewport, setViewport }) {
     const field = document.activeElement
     if (!el.value?.contains(field) || field === el.value) return
     const [canvas, around, own] = [el.value, field.closest(HOLDS_FIELD) || field, field].map((e) =>
-      e.getBoundingClientRect(),
+      ownRect(e.getBoundingClientRect()),
     )
     const x = shiftInto(
       [around.left, around.right],

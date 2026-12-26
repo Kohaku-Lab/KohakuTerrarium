@@ -3,7 +3,7 @@
 ``kt serve`` runs a team of three. In a real Chromium the person pulls a line
 from port to port, changes and cuts one on its card, talks to a creature inside
 its node, sees on its card that it waits for an answer, moves it, zooms, loads the page again, does the same with a finger on
-a small screen, talks on in the other views and stops the session from the
+a small screen, talks on in the other views, makes the page larger and stops the session from the
 canvas. After every step each line on the page ends in the middle of two ports,
 and the server has exactly the connections the page draws. Then others join a team,
 which keeps its name.
@@ -827,6 +827,26 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.get_by_title("Fit to view").click()
         page.wait_for_timeout(400)
         shows(now, "back in the network view")
+
+        # In a page made larger the creature stays under the pointer, and so does a line.
+        resize = "(zoom) => localStorage.setItem('kt-desktop-zoom', zoom)"
+        for zoom in (1.5, 1):
+            page.evaluate(resize, zoom)
+            page.reload()
+            node("Otto").wait_for(timeout=SHOWN)
+            page.get_by_title("Fit to view").click()
+            page.wait_for_timeout(500)
+            assert page.evaluate("document.documentElement.currentCSSZoom") == zoom
+            head = node("Mika").locator(".kt-graph-head")
+            was, (x, y) = node("Mika").bounding_box(), _middle(head.bounding_box())
+            pull((x, y), (x + 40, y + 30))
+            page.wait_for_timeout(300)
+            now_at = node("Mika").bounding_box()
+            moved_by = (now_at["x"] - was["x"], now_at["y"] - was["y"])
+            assert moved_by == pytest.approx((40, 30), abs=2.5), zoom
+            said = pull(port("Otto", "give"), port("Ren", "take"), drop=False)
+            assert "Ren" in said, zoom
+            shows(now, f"at the size {zoom}")
 
         # A click in the Bus puts a creature of another session on the channel, as a
         # line pulled to it does.

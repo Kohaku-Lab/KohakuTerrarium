@@ -167,6 +167,7 @@ src/kohakuterrarium-frontend/src/
 - 写在脚本里或对话框 `width` 里的大小，构建看不到：那里用 `%`、`ownScreen()`，或 `/ var(--kt-zoom, 1)`。漏掉的由
   `pageScreen.test.js` 找出来。
 - `innerWidth`、`clientX`、`getBoundingClientRect()` 是屏幕的像素，样式是页面的像素：用 `ownPx()` 和 `ownRect()` 换算。
+- Vue Flow 把屏幕的一个像素当成画布的一个像素，所以它的元素不跟着页面放大，由它自己的缩放同时负责两者；`useOwnFlow`（`design/dom/ownFlow.js`）给出的是页面像素。要读取或设置画面位置时用它，不要用 `useVueFlow`。
 - `useShellKind` 按页面实际有的空间决定布局。手机和桌面各有一个大小，用哪一个（`phoneSized`）只看屏幕，否则这个选择会改变它自己。
 - 手机放到 2 倍时只剩大约 190 px。行在那里会换行，底部那一栏则去掉名称，让所有按钮都看得到（`useWordsFit`）。
 

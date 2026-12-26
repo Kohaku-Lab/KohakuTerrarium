@@ -3,9 +3,9 @@
     <!-- The list, and the open model as a page in its place. -->
     <div v-show="!open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]" data-models-scroll>
       <SectionShell :title="title" :hint="hint" bare>
-        <LoadingLine v-if="!ready" />
-        <ModelsInUse v-if="ready" :in-use="inUse" :models="models.presets.value" />
-        <ModelList v-if="ready" v-model:query="query" v-bind="list" @open="models.select" @use="use" @duplicate="(model) => models.startFrom(model)" @remove="models.remove" @add="add" @configure="configure" />
+        <LoadingLine v-if="!settled" />
+        <ModelsInUse v-if="ready" :class="!settled && 'invisible'" :in-use="inUse" :models="models.presets.value" @settled="settled = true" />
+        <ModelList v-if="settled" v-model:query="query" v-bind="list" @open="models.select" @use="use" @duplicate="(model) => models.startFrom(model)" @remove="models.remove" @add="add" @configure="configure" />
       </SectionShell>
     </div>
     <div v-if="open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
@@ -60,6 +60,8 @@ const addFrom = ref("")
 const page = ref(null)
 const open = computed(() => models.open.value)
 const ready = computed(() => models.loaded.value && inUse.ready.value)
+// A row that comes later would move the list under a finger.
+const settled = ref(false)
 
 const groups = computed(() =>
   modelGroups(models.presets.value, props.backends, {

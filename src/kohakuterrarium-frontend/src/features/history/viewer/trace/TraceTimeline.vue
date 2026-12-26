@@ -65,6 +65,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
 import { TIMELINE_LANES, TIMELINE_MODES, formatTimelineDuration, rasterizeTimelineGeometry, rasterizeTurnBoundaries, summarizeTimelineColumn } from "@/features/history/viewer/trace/traceTimeline"
+import { ownPx } from "@/platform/device/pageZoom"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
@@ -106,7 +107,7 @@ onMounted(() => {
     trackWidth.value = entries[0]?.contentRect?.width || 0
   })
   resizeObserver.observe(trackEl.value)
-  trackWidth.value = trackEl.value.getBoundingClientRect().width
+  trackWidth.value = trackEl.value.clientWidth
   trackEl.value.addEventListener("wheel", onWheel, { passive: false })
   updateSelectionPreview(props.range)
 })
@@ -370,7 +371,7 @@ function timeAt(fraction) {
 
 function laneAt(event, rect = trackEl.value?.getBoundingClientRect()) {
   if (!rect || rect.height <= 0) return null
-  return Math.max(0, Math.min(TIMELINE_LANES.length - 1, Math.floor((event.clientY - rect.top) / LANE_HEIGHT_PX)))
+  return Math.max(0, Math.min(TIMELINE_LANES.length - 1, Math.floor(ownPx(event.clientY - rect.top) / LANE_HEIGHT_PX)))
 }
 
 function spanAtPoint(event) {
@@ -418,7 +419,7 @@ function flushPointerMove() {
   const rect = trackEl.value?.getBoundingClientRect()
   if (rect && rect.width > 0 && hoverLineEl.value) {
     const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width)
-    hoverLineEl.value.style.transform = `translate3d(${x}px, 0, 0)`
+    hoverLineEl.value.style.transform = `translate3d(${ownPx(x)}px, 0, 0)`
     if (!hovering.value) hovering.value = true
   }
   updateBucketTooltip(event, rect)
