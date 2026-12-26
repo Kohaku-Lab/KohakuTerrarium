@@ -5,6 +5,7 @@ const KNOWN = {
   qwen: "Qwen · DashScope",
   "opencode-go": "OpenCode Go",
   minimax: "MiniMax",
+  groq: "Groq",
   openai: "OpenAI",
   openrouter: "OpenRouter",
   anthropic: "Anthropic",

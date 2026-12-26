@@ -1059,7 +1059,7 @@ presets:
 
 兩個選填的標記說明外掛可以怎麼在生物旁邊使用模型（[外掛 hook](plugin-hooks.md)）：preset 上的 `background: true` 讓它成為該供應商做這類工作的小模型，`background: false` 則排除它。後端上的 `parallel: false` 表示它的伺服器不該同時收到另一個請求；沒寫時，本機或私人網路上的伺服器視為如此。
 
-內建的供應商（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`）不能刪除。`backends:` 底下同名的項目會整個取代內建的那一筆，所以要寫齊它的欄位，包括 `backend_type`。生物的 `controller.base_url` 與 `controller.api_key_env` 不會改變供應商：它們只用於沒有任何 preset 描述的 inline `model`。
+內建的供應商（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`、`groq`）不能刪除。`backends:` 底下同名的項目會整個取代內建的那一筆，所以要寫齊它的欄位，包括 `backend_type`。生物的 `controller.base_url` 與 `controller.api_key_env` 不會改變供應商：它們只用於沒有任何 preset 描述的 inline `model`。
 
 `subagent_models` 讓使用者不用修改上游生物套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 

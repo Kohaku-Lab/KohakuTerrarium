@@ -214,6 +214,7 @@ class TestApiSettingsJourney:
             "qwen",
             "opencode-go",
             "minimax",
+            "groq",
         }
         grok = next(b for b in baseline if b["name"] == "grok-subscription")
         assert grok["backend_type"] == "grok-subscription"

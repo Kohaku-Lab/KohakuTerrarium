@@ -2,6 +2,7 @@
 
 import os
 
+from kohakuterrarium.llm.discovery.endpoints import SPEECH_ENDPOINTS
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.studio.setup.detect.source import Source
@@ -18,12 +19,13 @@ def key_variables() -> dict[str, str]:
 
 
 def find_keys() -> list[Source]:
-    """One source per variable that is set. No value is read."""
+    """One source per variable that is set, but for services that KT knows for speech
+    alone. No value is read."""
     present = set(os.environ)
     return [
         Source("env", provider, variable=variable)
         for provider, variable in key_variables().items()
-        if variable in present
+        if variable in present and provider not in SPEECH_ENDPOINTS
     ]
 
 

@@ -27,7 +27,6 @@ from kohakuterrarium.llm.profiles.resolve import provider_available
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.voice.local.service import LocalVoice
 from kohakuterrarium.llm.voice.models import (
-    OFFERED,
     name_of,
     price_of,
     shipped_models,
@@ -141,10 +140,9 @@ def _place(provider: str) -> tuple[int, str]:
 
 
 def _of_provider(backend: LLMBackend, model: str, own: bool = False) -> VoiceChoice:
-    offered = OFFERED.get(backend.name)
     return VoiceChoice(
         backend.name,
-        offered.title if offered else info(backend.name).name,
+        info(backend.name).name,
         "provider",
         VoiceModel(model, name_of(model), ready=provider_available(backend.name)),
         ProviderVoice(backend),

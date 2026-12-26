@@ -147,9 +147,24 @@ def test_a_user_finds_a_model_and_speaks(
     assert _say(client, speech(), **here)["text"] == "請 Gems 看一下。"
     assert "prompt" not in services.asked[-1].said
 
+    # It is a provider like the others that KT knows; one of the user's own by the same
+    # name stays theirs, and once it is deleted KT's is there again.
+    def is_of_kt() -> bool:
+        rows = client.get(f"{SETTINGS}/backends").json()["backends"]
+        return next(row["built_in"] for row in rows if row["name"] == "groq")
+
+    assert is_of_kt()
+    own = {"backend_type": "openai", "base_url": "http://127.0.0.1:9/v1"}
+    client.post(f"{SETTINGS}/backends", json=own | {"name": "groq"})
+    assert not is_of_kt()
+    client.delete(f"{SETTINGS}/backends/groq")
+    assert is_of_kt()
+
     # The provider goes, and the choice with it.
-    client.put(VOICE, json={"model": "groq/whisper-large-v3"})
-    gone = client.delete(f"{SETTINGS}/backends/groq").json()
+    client.post(f"{SETTINGS}/backends", json=own | {"name": "house"})
+    client.post(f"{VOICE}/models", json={"provider": "house", "model": "ear"})
+    client.put(VOICE, json={"model": "house/ear"})
+    gone = client.delete(f"{SETTINGS}/backends/house").json()
     assert [use["kind"] for use in gone["without_model"]] == ["voice"]
     assert client.get(VOICE).json()["model"] == ""
 

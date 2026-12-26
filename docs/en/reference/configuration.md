@@ -1468,7 +1468,7 @@ or a private network.
 
 The built-in providers (`codex`, `grok-subscription`, `openai`, `openrouter`,
 `anthropic`, `gemini`, `mimo`, `kimi-code`, `glm-coding`, `deepseek`, `qwen`,
-`opencode-go`, `minimax`) cannot be deleted. An entry of the same name under
+`opencode-go`, `minimax`, `groq`) cannot be deleted. An entry of the same name under
 `backends:` replaces the built-in one as a whole, so it needs all of its fields,
 `backend_type` too. `controller.base_url` and `controller.api_key_env` of a
 creature do not change a provider: they count for an inline `model` that no

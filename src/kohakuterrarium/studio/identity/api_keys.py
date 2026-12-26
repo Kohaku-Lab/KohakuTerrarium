@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.secrets.home import KEPT
 from kohakuterrarium.llm.discovery.cache import invalidate_discovery
-from kohakuterrarium.llm.discovery.endpoints import CATALOG_KEY_ENVS
+from kohakuterrarium.llm.discovery.endpoints import SHARED_NAMES
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import (
     _keys_path,
@@ -82,7 +82,7 @@ def list_keys_payload() -> list[dict[str, Any]]:
                 "available": _is_available(name) if name in backends else has_key,
                 "built_in": (
                     is_builtin_backend(backends[name])
-                    if name in CATALOG_KEY_ENVS and name in backends
+                    if name in SHARED_NAMES and name in backends
                     else name in {"codex", *PROVIDER_KEY_MAP}
                 ),
             }
