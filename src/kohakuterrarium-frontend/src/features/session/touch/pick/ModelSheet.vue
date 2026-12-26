@@ -63,6 +63,7 @@ import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
 import { eachModelOnce, recentModels } from "@/features/session/touch/pick/recentModels"
 import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { fold } from "@/features/models/inventory/modelOrder"
+import { optionLine, optionWords } from "@/features/models/named/optionWords"
 import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { olderPackageOf } from "@/features/models/inventory/olderPackage"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
@@ -124,7 +125,7 @@ const recents = computed(() =>
     .map((selector) => ({ selector, entry: findEntry(models.value, selector) }))
     .filter(({ entry }) => entry && entry !== currentEntry.value)
     .slice(0, RECENT_SHOWN)
-    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [nameOf(entry), selector.split("@")[1]?.replaceAll(",", " · ")].filter(Boolean).join(" · ") })),
+    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [nameOf(entry), optionLine(optionWords(parseSelector(selector).selections, entry, t))].filter(Boolean).join(" · ") })),
 )
 
 const nameOf = (m) => providerName(providerOf(m), true, m.provider_title)
