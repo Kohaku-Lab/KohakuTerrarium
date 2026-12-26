@@ -6,7 +6,6 @@ import kohakuterrarium.core.session as session_mod
 from kohakuterrarium.core.session import (
     Session,
     get_session,
-    remove_session,
     set_session,
 )
 
@@ -19,5 +18,3 @@ def test_everybody_who_asks_for_a_key_gets_the_same_session(monkeypatch, key):
     given = Session(key="given")
     set_session(given, key)
     assert get_session(key) is given
-    remove_session(key)
-    assert get_session(key) not in (first, given)

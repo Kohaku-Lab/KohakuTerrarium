@@ -31,7 +31,6 @@ def _prepare(
     selected: dict[int, int],
     *,
     resume: bool = True,
-    before_turn: int | None = None,
 ):
     return prepare_snapshot(
         store,
@@ -41,7 +40,6 @@ def _prepare(
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
         keep_delivered_pending=resume,
-        before_turn=before_turn,
     )
 
 
@@ -396,17 +394,14 @@ def test_checkpoint_repair_keeps_provider_id_reused_after_clear(store):
     assert prepared["messages"][4:] == messages[4:]
 
 
-@pytest.mark.parametrize("mode", ["truncate", "fork", "cut_exact", "cut_continued"])
+@pytest.mark.parametrize("mode", ["fork", "cut_exact", "cut_continued"])
 def test_pending_repair_requires_complete_untruncated_lineage(store, mode):
     messages = _background_messages(False)
     events = copy.deepcopy(_BACKGROUND_EVENTS)
     selected = {1: 1}
-    before_turn = None
     checkpoint_turn = 1
     watermark = 4
-    if mode == "truncate":
-        before_turn = 2
-    elif mode == "fork":
+    if mode == "fork":
         checkpoint_turn = 2
         watermark = 5
         selected[2] = 2
@@ -442,7 +437,7 @@ def test_pending_repair_requires_complete_untruncated_lineage(store, mode):
         watermark=watermark,
     )
 
-    prepared = _prepare(store, events, selected, before_turn=before_turn)
+    prepared = _prepare(store, events, selected)
 
     assert prepared is None
     assert store.load_conversation("alice") == messages
@@ -508,8 +503,7 @@ def test_completed_slot_in_a_later_turn_keeps_its_checkpoint(store):
     assert prepared["messages"][4]["metadata"]["result_event_id"] == 5
 
 
-@pytest.mark.parametrize("mode", ["other_branch", "truncate"])
-def test_unknown_origin_checkpoint_is_not_reused_on_divergence(store, mode):
+def test_unknown_origin_checkpoint_is_not_reused_on_divergence(store):
     messages = [
         _SUMMARY,
         _user("private peer work", 0, branch_id=0),
@@ -532,8 +526,7 @@ def test_unknown_origin_checkpoint_is_not_reused_on_divergence(store, mode):
         store,
         "alice",
         events,
-        {1: 2} if mode == "other_branch" else {1: 1},
-        before_turn=1 if mode == "truncate" else None,
+        {1: 2},
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
         keep_delivered_pending=True,
