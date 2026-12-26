@@ -118,7 +118,12 @@ def _new(before: Jar, now: Jar) -> Jar:
 
 
 def _ended(jar: Jar) -> Jar:
-    return {known: {**cookie, "expires": _LONG_AGO} for known, cookie in jar.items()}
+    return {known: ended(cookie) for known, cookie in jar.items()}
+
+
+def ended(cookie: dict) -> dict:
+    """What takes ``cookie`` out of a browser when it is set there."""
+    return {**cookie, "expires": _LONG_AGO}
 
 
 def _alike(one: dict, other: dict) -> bool:

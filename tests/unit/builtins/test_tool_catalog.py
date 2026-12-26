@@ -155,7 +155,7 @@ def test_tools_of_others_are_loaded_once_and_only_when_missed(empty_catalog):
 
 
 def test_a_failed_load_is_tried_again(empty_catalog, monkeypatch):
-    load = tool_catalog.importlib.import_module
+    load = tool_catalog.import_module
     failures = [ImportError("transient")]
 
     def import_module(name):
@@ -163,14 +163,14 @@ def test_a_failed_load_is_tried_again(empty_catalog, monkeypatch):
             raise failures.pop()
         return load(name)
 
-    monkeypatch.setattr(tool_catalog.importlib, "import_module", import_module)
+    monkeypatch.setattr(tool_catalog, "import_module", import_module)
     with pytest.raises(ImportError, match="transient"):
         tool_catalog.list_builtin_tools()
     assert set(tool_catalog.list_builtin_tools()) == set(TOOL_MODULES)
 
 
 def test_whoever_asks_during_the_load_gets_the_whole_list(empty_catalog, monkeypatch):
-    load = tool_catalog.importlib.import_module
+    load = tool_catalog.import_module
     entered, release = threading.Event(), threading.Event()
 
     def import_module(name):
@@ -178,7 +178,7 @@ def test_whoever_asks_during_the_load_gets_the_whole_list(empty_catalog, monkeyp
         release.wait(10)
         return load(name)
 
-    monkeypatch.setattr(tool_catalog.importlib, "import_module", import_module)
+    monkeypatch.setattr(tool_catalog, "import_module", import_module)
     lists = []
     workers = [
         threading.Thread(target=lambda: lists.append(tool_catalog.list_builtin_tools()))

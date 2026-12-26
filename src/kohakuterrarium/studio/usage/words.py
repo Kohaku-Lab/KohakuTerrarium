@@ -22,6 +22,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "최근 {days}일: {used}",
         "Letzte {days} Tage: {used}",
     ),
+    "1 session could not be read; it is not in it.": (
+        "有 1 段對話讀不出來，沒有算進去。",
+        "有 1 个对话读不出来，没有算进去。",
+        "読めなかったセッションが 1 件あり、含まれていません。",
+        "세션 1개를 읽을 수 없어 포함되지 않았습니다.",
+        "Nicht lesbar und deshalb nicht dabei: 1 Sitzung.",
+    ),
     "{n} sessions could not be read; they are not in it.": (
         "有 {n} 段對話讀不出來，沒有算進去。",
         "有 {n} 个对话读不出来，没有算进去。",

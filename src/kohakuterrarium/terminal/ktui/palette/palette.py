@@ -2,10 +2,12 @@
 ``/resume`` the saved sessions. It is drawn where the input box is, in both modes.
 
 With ``/`` the input box itself holds the words, so nothing typed ahead is lost; ctrl+k brings
-a line of its own and leaves the draft alone.
+a line of its own and leaves the draft alone. What is typed before that line is there goes into
+the input box; it is taken out of it again and stands in the line.
 """
 
 import asyncio
+import os
 from collections.abc import Awaitable, Callable
 from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, Protocol
@@ -43,6 +45,15 @@ def list_rows(lines: int) -> int:
     return max(3, min(12, (lines - 1) // 2 - 4))
 
 
+def added(before: str, now: str) -> str | None:
+    """What was typed into ``before`` to make it ``now``; None when something went too."""
+    start = os.path.commonprefix([before, now])
+    rest = before[len(start) :]
+    if len(now) < len(before) or not now.endswith(rest):
+        return None
+    return now[len(start) : len(now) - len(rest)]
+
+
 class Search(Protocol):
     """Finds more of the ``rows`` of a list than their own words do, as words are typed."""
 
@@ -77,6 +88,10 @@ class Palette:
         self._search: Search | None = None
         # what :meth:`pick` lists is still being read, and enter came for the words typed
         self._reading = self._entered = False
+        # the draft when a line of its own was asked for, until that is closed, and what was
+        # typed into the input box since
+        self._draft: str | None = None
+        self._ahead = ""
 
     @property
     def is_open(self) -> bool:
@@ -104,13 +119,47 @@ class Palette:
         if self.covers:
             self.close()
             return
+        self._await_line()
         self.shell.spawn(self._everything(focus))
+
+    def _await_line(self) -> None:
+        """From here on what is typed into the input box is meant for the line to come."""
+        self._draft = self.shell.composing.draft
+        self._ahead, self._entered = "", False
+
+    def _typed_ahead(self, ev: Event) -> bool:
+        """What came into the input box since the line was asked for goes to the line."""
+        text = ev.value
+        if isinstance(text, dict):
+            text = text.get("text" if ev.kind == "submit" else "draft")
+        if text is None:
+            return False
+        gain = added(self._draft, str(text))
+        if gain is None:
+            self._draft, self._ahead = str(text), ""
+        if not (gain or self._ahead):
+            return False
+        rest = self.query.removeprefix(self._ahead)
+        self._ahead = gain
+        self._entered = ev.kind == "submit"
+        if self.covers:
+            self.shell.composing.set_text(self._draft)
+            self._line.update(value=gain + rest)
+            entered = self._entered
+            self._typed(gain + rest)
+            if entered:
+                self.choose()
+        return True
 
     async def _everything(self, focus: Any) -> None:
         shell = self.shell
-        await shell.close_dialogs()
-        shell.models.forget()
-        self._open(entries(shell), say(ANYTHING), self._act, focus)
+        try:
+            await shell.close_dialogs()
+            shell.models.forget()
+            self._open(entries(shell), say(ANYTHING), self._act, focus)
+        finally:
+            if not self.covers:
+                self._draft = None
         shell.models.look(shell.focused)
         modules = shell.chrome.pages.settings.modules
         cid = shell.focused.creature.creature_id
@@ -150,9 +199,15 @@ class Palette:
         Words and an enter typed before the list is there choose from it once it is.
         """
         done: asyncio.Future = asyncio.get_running_loop().create_future()
-        await self.shell.close_dialogs()
-        self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
-        self._waiting, self._search, self._reading = done, search, True
+        self._await_line()
+        try:
+            await self.shell.close_dialogs()
+            self._reading = True
+            self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
+        finally:
+            if not self.covers:
+                self._draft = None
+        self._waiting, self._search = done, search
         try:
             if iscoroutinefunction(read):
                 rows = await read()
@@ -179,20 +234,31 @@ class Palette:
         choose: Callable[[Entry], None],
         focus: Any = None,
     ) -> None:
+        reading, entered = self._reading, self._entered
+        draft, ahead = self._draft, self._ahead
         self.close(refocus=False)
+        self._reading, self._entered = reading, entered
+        self._draft, self._ahead = draft, ahead
         app = self.shell.app
         self._before = Node(app, int(focus), "") if focus else None
         self._choose = choose
         self._entries = listed
-        self.query, self.at = "", 0
+        self.query, self.at = ahead, 0
         with app.batch():
+            if ahead:
+                self.shell.composing.set_text(draft or "")
             self._line = app.bottom.add(
-                Composer(placeholder=hint, boxed=True, report_draft=True), index=0
+                Composer(
+                    placeholder=hint, boxed=True, report_draft=True, value=ahead or None
+                ),
+                index=0,
             )
             self._mount(index=1)
             self.shell.chrome.cover_input(True)
             self._line.focus()
             self.shell.refresh()
+        if self._entered:
+            self.choose()
 
     def _mount(self, index: int) -> None:
         bottom = self.shell.app.bottom
@@ -225,6 +291,7 @@ class Palette:
                 node.remove()
         self._line = self._list = self._space = self._before = None
         self._reading = self._entered = False
+        self._draft, self._ahead = None, ""
         done, self._waiting = self._waiting, None
         search, self._search = self._search, None
         if search is not None:
@@ -289,6 +356,9 @@ class Palette:
 
     def handle(self, ev: Event) -> bool:
         """The palette's own events; True when taken."""
+        composer = self.shell.composer
+        if self._draft is not None and composer is not None and ev.id == composer.id:
+            return ev.kind in ("change", "submit") and self._typed_ahead(ev)
         if self._line is not None and ev.id == self._line.id:
             if ev.kind == "submit":
                 self.choose()

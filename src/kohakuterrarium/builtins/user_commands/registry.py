@@ -1,7 +1,6 @@
 """Register and resolve built-in slash commands without package import cycles."""
 
-import importlib
-
+from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.modules.user_command.base import BaseUserCommand
 from kohakuterrarium.modules.user_command.offered import offered_modules
 
@@ -37,4 +36,4 @@ def list_builtin_user_commands() -> list[str]:
 
 def _load_offered() -> None:
     for module in offered_modules():
-        importlib.import_module(module)
+        import_module(module)

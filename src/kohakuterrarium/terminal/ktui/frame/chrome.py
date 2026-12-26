@@ -63,7 +63,7 @@ class Chrome:
         self.drives = data.Drives(shell)
         self.rail = Rail(shell)
         self.side = Side(shell)
-        self.live = LiveRow(shell.app)
+        self.live = LiveRow(shell.app, shell.chat_columns)
         self.rooms = Rooms(shell)
         self._following: asyncio.Task | None = None
         self.pages = Pages(shell, self.drives, self.logs)

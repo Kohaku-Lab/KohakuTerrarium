@@ -1,6 +1,5 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
-import importlib
 import os
 from collections.abc import Mapping
 from contextlib import nullcontext
@@ -11,6 +10,7 @@ from typing import Any, NamedTuple
 from kohakuterrarium.builtins.inputs import create_builtin_input
 from kohakuterrarium.builtins.outputs import create_builtin_output
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.core.agent.history.compact import stage_resume_compact_state
 from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
@@ -105,7 +105,7 @@ def __getattr__(name: str) -> Any:
     """Serve ``resume_agent``, which lives above this module in ``async_flow``."""
     if name != "resume_agent":
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    flow = importlib.import_module("kohakuterrarium.session.resume.async_flow")
+    flow = import_module("kohakuterrarium.session.resume.async_flow")
     return flow.resume_agent
 
 

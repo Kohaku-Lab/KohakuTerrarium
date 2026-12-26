@@ -268,9 +268,14 @@ class ComposerHelper:
             self.drafts[key] = text
 
     @property
+    def draft(self) -> str:
+        """What is typed and not sent in the conversation on screen."""
+        return self.drafts.get(self._conversation(), "")
+
+    @property
     def has_draft(self) -> bool:
         """Something is typed or attached for the conversation on screen."""
-        return bool(self.drafts.get(self._conversation(), "") or self.files)
+        return bool(self.draft or self.files)
 
     @property
     def completing(self) -> bool:

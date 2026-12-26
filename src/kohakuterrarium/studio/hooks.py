@@ -1,8 +1,6 @@
 """Lightweight Studio integrations registered with the Terrarium layer."""
 
-import importlib
-
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, import_module
 
 known_sessions = deferred("kohakuterrarium.studio.persistence.known:known_sessions")
 
@@ -45,7 +43,7 @@ def resolve_workspace_hook(engine, creature):
 
 
 def register_group_hooks() -> None:
-    group_hooks = importlib.import_module("kohakuterrarium.terrarium.tools.hooks")
+    group_hooks = import_module("kohakuterrarium.terrarium.tools.hooks")
     group_hooks.register_store_attach(store_attach_hook)
     group_hooks.register_name_apply(name_apply_hook)
     group_hooks.register_spawnable(spawnable_hook)

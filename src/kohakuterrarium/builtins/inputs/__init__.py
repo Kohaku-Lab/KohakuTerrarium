@@ -4,12 +4,11 @@ Contains terminal, TUI, and no-input implementations only. Audio examples
 (ASR/Whisper) live under ``examples/`` so core imports stay audio-free.
 """
 
-import importlib
 import threading
 from typing import Any
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.utils.deferred import lazy_exports
+from kohakuterrarium.utils.deferred import import_module, lazy_exports
 
 _CLI = "kohakuterrarium.builtins.inputs.cli"
 _TUI = "kohakuterrarium.terminal.textual.input"
@@ -44,7 +43,7 @@ def get_builtin_input(name: str) -> type | None:
     cls = _BUILTIN_INPUTS.get(name)
     if cls is None and name in _LAZY_INPUTS:
         module_name, class_name = _LAZY_INPUTS[name]
-        resolved = getattr(importlib.import_module(module_name), class_name)
+        resolved = getattr(import_module(module_name), class_name)
         with _INPUTS_LOCK:
             cls = _BUILTIN_INPUTS.setdefault(name, resolved)
     return cls

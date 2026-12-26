@@ -476,10 +476,11 @@ class ScriptedBrowser:
                 self.jar[cookie["name"]] = cookie
 
     async def passing_cookies(self) -> list[dict]:
-        return []
+        return [cookie for cookie in self.jar.values() if cookie["expires"] == -1]
 
     async def add_cookies(self, cookies: list[dict]) -> None:
-        """Nothing here asks for a cookie."""
+        for cookie in cookies:
+            self.jar.setdefault(cookie["name"], cookie)
 
     async def process_ids(self) -> list[int]:
         return list(self.pids) if self.connected else []

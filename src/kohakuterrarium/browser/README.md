@@ -246,7 +246,9 @@ and runs at most one browser on them, and at most one beside it.
   gives each event of the browser to the session it concerns; a window belongs to
   who opened it, also one without an opener.
 - The browser ends when its last session leaves. Cookies that last only until a
-  browser closes are kept in memory for the next start and never written.
+  browser closes are kept in memory for the next start and never written. A browser that
+  was killed brings its own back; those of an ended KohakuTerrarium are taken out at the
+  first start.
 - One program holds the logins, since none reads those of another: `kept/program`
   names it. When it is gone, the next one that is there takes its place, the first
   session is told, and the old profile stays until `empty`. `use` changes it.
