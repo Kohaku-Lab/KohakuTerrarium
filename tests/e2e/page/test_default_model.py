@@ -132,12 +132,13 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             )
             shown = pill.evaluate(NAME_SHOWN)
             assert shown == "claude-think-5.6" or (width == 250 and "5.6" in shown)
-        # At no width between them the name loses its version or all of its family.
-        for width in range(620, 310, -10):
+        # At no width between them the name loses its version, nor its family before 320.
+        for width in range(620, 240, -10):
             column.evaluate(TO_WIDTH, f"{width}px")
             page.wait_for_timeout(60)
             shown = pill.evaluate(NAME_SHOWN)
-            assert re.search(r"thi\w*[-…]5\.6", shown), (width, shown)
+            told = r"thi\w*[-…]5\.6" if width >= 320 else r"5\.6"
+            assert re.search(told, shown), (width, shown)
         page.locator("[data-test=v2-composer-model] .model-pill").click()
         for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
         expect(for_new).not_to_be_checked()
