@@ -28,7 +28,6 @@ from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.state import retarget_trigger
-from kohakuterrarium.session.conversation.older.rows import lines_of
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     forget_conversation,
     is_checkpoint_key,
@@ -65,8 +64,11 @@ from kohakuterrarium.session.store.records.run_facts import line_of, with_line
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
 from kohakuterrarium.terrarium.session.renames import renamed
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.deferred import deferred
 
 logger = get_logger(__name__)
+
+lines_of = deferred("kohakuterrarium.session.conversation.older.rows:lines_of")
 
 RENAMES_KEY = "channel_renames"
 # Tables with a copy rule of their own; every other one is copied key by key.

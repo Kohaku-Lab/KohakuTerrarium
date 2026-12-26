@@ -12,13 +12,17 @@ from kohakuterrarium.core.conversation.locator import (
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.conversation.line import SavedLines
 from kohakuterrarium.session.conversation.source import PreparedHistorySource
-from kohakuterrarium.session.conversation.older.rows import lines_from_log
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.store.events.digest import STUB_FLAG
 from kohakuterrarium.session.history.raw import (
     RawHistoryPrefix,
     UserMessageSelector,
     select_raw_history_prefix,
+)
+from kohakuterrarium.utils.deferred import deferred
+
+lines_from_log = deferred(
+    "kohakuterrarium.session.conversation.older.rows:lines_from_log"
 )
 
 

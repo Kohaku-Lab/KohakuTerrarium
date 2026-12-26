@@ -70,8 +70,6 @@ from kohakuterrarium.session.conversation.line import (
     SavedLines,
     read_log_end,
 )
-from kohakuterrarium.session.conversation.older.rows import line_before_rows
-from kohakuterrarium.session.conversation.older.runs import runs_before_rows
 from kohakuterrarium.session.resume.prompt import (
     rebuild_system_prompt,
     with_system_prompt,
@@ -82,8 +80,16 @@ from kohakuterrarium.session.store.records.conversation.lines import LineLostErr
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.deferred import deferred
 
 logger = get_logger(__name__)
+
+line_before_rows = deferred(
+    "kohakuterrarium.session.conversation.older.rows:line_before_rows"
+)
+runs_before_rows = deferred(
+    "kohakuterrarium.session.conversation.older.runs:runs_before_rows"
+)
 
 IO_MODES = ("cli", "plain", "tui")
 
