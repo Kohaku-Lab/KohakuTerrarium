@@ -97,29 +97,13 @@ Wrong: "KohakuTerrarium stopped on this phone", an empty page, or a page that do
 
 Try it three times: how fast you are decides which way it goes.
 
-## 3. The time limit of Android 15
-
-Android 15 lets the service of KT run for six hours a day in the background.  For the check
-the limit is set to one minute.  It holds for all apps of the phone, so set it back after it.
-
-```bash
-adb -s <serial> shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
-```
+## 3. A long time in the background
 
 | Do | You must see |
 |---|---|
-| Open KT, start the long turn, go to the home screen (do not swipe KT away), and wait two minutes | The notification of KT goes away by itself; no message that KT keeps stopping |
-| Read the log | `time in the background used up; ending the host`, then `the host has saved and returned` within 5 seconds; no `did not stop within its timeout` |
-| Open KT again from the recent apps | The page loads anew and works, as under "After every check" |
+| Open KT, start a turn that takes long, go to the home screen (do not swipe KT away) and leave the phone on its charger for more than six hours | The notification of KT is still there, and the turn has gone on |
 
-Then set the limit back and restart the phone:
-
-```bash
-adb -s <serial> shell device_config delete activity_manager data_sync_fgs_timeout_duration
-adb -s <serial> shell device_config get activity_manager data_sync_fgs_timeout_duration   # null
-```
-
-Wrong: "KT keeps stopping", or an old page that no longer answers after you come back.
+Wrong: the notification is gone, or "KT keeps stopping".
 
 ## 4. Phones that kill an app on a swipe
 

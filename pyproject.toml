@@ -235,6 +235,7 @@ exclude = ["kohakuterrarium-frontend*"]
 
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
+"kohakuterrarium.hosting" = ["on_phone/skills/**/*.md"]
 "kohakuterrarium.builtins.module_words" = ["*.json"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
 "kohakuterrarium.builtins.tool_words" = ["*.json"]
@@ -364,8 +365,7 @@ build_gradle_dependencies = [
 # String.join, startForegroundService) that need 26 without desugaring.
 min_os_version = "26"
 # targetSdk/compileSdk 35 (Android 15): the Briefcase template references an
-# API-35 attribute, KohakuHostService overrides onTimeout(int, int), which
-# exists since 35, and 35 is the Play Store baseline for new uploads.
+# API-35 attribute, and 35 is the Play Store baseline for new uploads.
 target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
@@ -389,7 +389,6 @@ android_abis = ["arm64-v8a"]
 # foreground-service-type sub-permission).
 android_manifest_extra_content = """
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.CAMERA" />
@@ -407,12 +406,17 @@ android_manifest_extra_content = """
 # differs from our org.kohaku.terrarium namespace, so a relative `.` name
 # wouldn't resolve.
 # Each CodeService$X is a process of its own for one call of the tool `python`
-# (utils/process/in_app).
+# (utils/process/in_app), A to D for the KT of the phone, E to H for the one that
+# works for a computer (CodeHost.java).
 android_manifest_application_extra_content = """
 <service
     android:name="org.kohaku.terrarium.KohakuHostService"
     android:exported="false"
-    android:foregroundServiceType="dataSync" />
+    android:foregroundServiceType="specialUse">
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="KohakuTerrarium itself runs in this service: the agents of the user work on the phone, on tasks that take hours, until the user swipes the app away." />
+</service>
 <service
     android:name="org.kohaku.terrarium.MemberService"
     android:exported="false"

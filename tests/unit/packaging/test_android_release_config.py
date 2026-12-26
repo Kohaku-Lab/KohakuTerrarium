@@ -42,16 +42,11 @@ def test_what_the_build_replaces_or_drops_the_audit_knows():
     assert dropped <= names(audit.DROPPED_PACKAGES)
 
 
-def test_the_app_is_built_with_the_api_its_service_uses():
-    """``Service.onTimeout(int, int)`` exists since API 35."""
-    assert int(APP["android"]["target_os_version"]) >= 35
-
-
 def test_the_service_waits_longer_than_open_requests_alone():
     """Else the process may go before the server has begun to save the sessions."""
     source = (JAVA / "KohakuHostService.java").read_text(encoding="utf-8")
     waits = [int(wait) for wait in re.findall(r"_WAIT_MS = (\d+);", source)]
-    assert len(waits) == 2 and min(waits) >= (PHONE_REQUESTS_SECONDS + 2) * 1000
+    assert waits and min(waits) >= (PHONE_REQUESTS_SECONDS + 2) * 1000
 
 
 def test_the_app_has_every_word_it_says_in_each_language():
@@ -60,7 +55,7 @@ def test_the_app_has_every_word_it_says_in_each_language():
     for source in JAVA.glob("*.java"):
         code = source.read_text(encoding="utf-8")
         for call in re.findall(r"\b(?:Words\.of|words)\((.*)", code):
-            said |= set(re.findall(r'"(\w+)"', call))
+            said |= set(re.findall(r'(?<!optString\()"(\w+)"', call))
     files = list(JAVA.parents[2].parent.glob("res/values*/kohaku_words.xml"))
     known = {
         file.parent.name: set(

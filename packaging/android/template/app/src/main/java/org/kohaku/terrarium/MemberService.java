@@ -22,6 +22,8 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.util.Log;
 
+import com.chaquo.python.Python;
+
 import org.json.JSONObject;
 
 import java.io.File;
@@ -115,11 +117,14 @@ public class MemberService extends Service {
             {"KT_CLIENT_NAME", wish.optString("name")},
         };
         try {
-            Pythons.begin(getApplication(), variables)
-                .getModule("kohakuterrarium.cli.worker.phone").callAttr("main");
+            Python py = Pythons.begin(getApplication(), variables);
+            CodeHost.begin(this, CodeHost.OF_MEMBER);
+            py.getModule("kohakuterrarium.cli.worker.phone").callAttr("main");
         } catch (Throwable t) {
             Log.e(TAG, "the member crashed", t);
             Member.failed(this, String.valueOf(t.getMessage()));
+        } finally {
+            CodeHost.endAll();
         }
     }
 

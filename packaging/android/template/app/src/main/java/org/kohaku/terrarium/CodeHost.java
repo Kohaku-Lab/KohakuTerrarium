@@ -1,6 +1,8 @@
 /*
  * Starts and ends the processes of CodeService for Python
- * (`utils/process/in_app/outside.py`), which decides when.
+ * (`utils/process/in_app/outside.py`), which decides when.  The KT of the
+ * phone and the one that works for a computer are two processes, and each
+ * has some of them for itself.
  */
 package org.kohaku.terrarium;
 
@@ -23,14 +25,15 @@ import android.util.Log;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public final class CodeHost {
     private static final String TAG = "KtCode";
-    // How the names of the processes begin in the manifest.
-    private static final String PROCESS = ":code_";
-    private static final Class<?>[] SERVICES = {
+    static final Class<?>[] OF_PHONE = {
         CodeService.A.class, CodeService.B.class, CodeService.C.class, CodeService.D.class,
+    };
+    static final Class<?>[] OF_MEMBER = {
         CodeService.E.class, CodeService.F.class, CodeService.G.class, CodeService.H.class,
     };
     private static final Set<Bound> bound = new HashSet<>();
@@ -39,13 +42,15 @@ public final class CodeHost {
     // How long Android may take to notice that a killed process is gone.
     private static final long END_WAIT_MS = 2000;
     private static volatile Context context;
+    private static volatile Class<?>[] services = {};
     private static volatile boolean serving = false;
 
     private CodeHost() {}
 
-    /** The host serves from now on. */
-    static void begin(Context app) {
+    /** This process serves from now on, and starts ``ours``. */
+    static void begin(Context app, Class<?>[] ours) {
         context = app.getApplicationContext();
+        services = ours;
         killLeft();
         serving = true;
     }
@@ -61,18 +66,28 @@ public final class CodeHost {
         killLeft();
     }
 
+    /** Whether ``process`` has the name that the manifest gives one of ours. */
+    private static boolean isOurs(String process) {
+        for (Class<?> one : services) {
+            if (process.endsWith(":code_" + one.getSimpleName().toLowerCase(Locale.ROOT))) return true;
+        }
+        return false;
+    }
+
     /** Android keeps a process that was let go while it started, for later. */
     private static void killLeft() {
+        // Ended before it had begun.
+        if (context == null) return;
         ActivityManager manager = context.getSystemService(ActivityManager.class);
         List<ActivityManager.RunningAppProcessInfo> ours = manager.getRunningAppProcesses();
         if (ours == null) return;
         for (ActivityManager.RunningAppProcessInfo one : ours) {
-            if (one.processName.contains(PROCESS)) Process.killProcess(one.pid);
+            if (isOurs(one.processName)) Process.killProcess(one.pid);
         }
     }
 
     public static int count() {
-        return SERVICES.length;
+        return services.length;
     }
 
     /**
@@ -86,7 +101,7 @@ public final class CodeHost {
             one = new Bound(ParcelFileDescriptor.fromFd(socket));
             bound.add(one);
         }
-        Intent intent = new Intent(context, SERVICES[place]);
+        Intent intent = new Intent(context, services[place]);
         boolean comes = context.bindService(
             intent, one, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
         if (comes) return one;
