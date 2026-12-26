@@ -65,7 +65,7 @@ export default {
     "node.crashed.line": "跑生物的 process 掛掉時中斷",
     "node.crashed.told": "{target}：跑生物的 process 掛掉時被打斷了，要接著做嗎？",
     "node.crashed.toldMany": "跑生物的 process 掛掉時有 {n} 段對話被打斷，要接著做嗎？",
-    "chat.row.processEnded": "跑生物的 process 掛掉了，生物會接著做下去。",
+    "chat.row.processEnded": "跑生物的 process 掛掉過。你按了「繼續」，生物從中斷的地方接著做。",
     "settings.node.title": "生物在哪裡執行",
     "settings.node.hint":
       "放在自己的 process 裡時，生物掛掉或卡住不會拖垮這個頁面：它們會自己回來，被打斷的那一輪等你決定。",

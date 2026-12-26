@@ -1,6 +1,7 @@
 """What a Gems or a Symbiont changed in the settings."""
 
 WORDS = {
+    "; ": ("；", "；", "；", "; ", "; "),
     "Size of the whole page": (
         "整個畫面的大小",
         "整个画面的大小",

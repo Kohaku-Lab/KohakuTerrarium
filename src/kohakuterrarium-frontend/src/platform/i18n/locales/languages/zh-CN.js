@@ -973,7 +973,7 @@ export default {
   "shell.rail.endConversation": "结束对话",
   "shell.rail.endConfirm": "还有生物在工作。仍要结束这个对话吗？以后可以在历史里继续。",
   "shell.rail.endError": "无法结束对话",
-  "shell.rail.commandPalette": "搜索与命令 (Cmd/Ctrl+K)",
+  "shell.rail.commandPalette": "搜索与命令（Cmd/Ctrl+K）",
   "shell.rail.themeToLight": "切换为浅色模式",
   "shell.rail.themeToDark": "切换为深色模式",
   "shell.rail.cycleLocale": "切换语言",
