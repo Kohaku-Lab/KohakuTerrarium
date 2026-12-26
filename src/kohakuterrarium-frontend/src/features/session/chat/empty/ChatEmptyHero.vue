@@ -4,7 +4,7 @@
     <h2 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
     <WorkFolder :tab-key="tabKey" />
     <WakesNext v-if="wakesAt" :at="wakesAt" />
-    <p v-if="!isCompact" class="kt-text-caption text-warm-500">{{ t("hero.hint") }}</p>
+    <p v-if="!isCompact" class="kt-text-caption text-warm-500">{{ t(hint, { key: MOD_KEY }) }}</p>
   </div>
 </template>
 
@@ -21,6 +21,9 @@ import WakesNext from "@/features/newSession/WakesNext.vue"
 import BrandMark from "@/design/marks/BrandMark.vue"
 import { terrariumAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
+import { MOD_KEY } from "@/platform/keyboard/keyNames"
+import { isForFingers } from "@/platform/keyboard/send/realKeyboard"
+import { useSendKey } from "@/platform/keyboard/send/useSendKey"
 import { triggersKind } from "@/platform/ws/serverChanges/poller"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
@@ -32,6 +35,8 @@ const props = defineProps({
 const ctx = useSessionV2()
 const t = useV2T()
 const { isCompact } = useDensity()
+const { choice } = useSendKey()
+const hint = computed(() => (choice.value === "line" ? "hero.hintLine" : choice.value === "auto" && isForFingers() ? "hero.hintTouch" : "hero.hint"))
 const creature = computed(() => creatureOfTab(ctx.instance.value, props.tabKey || "", ctx.chat._rootSourceName))
 const title = computed(() => t("hero.title", { name: creatureNameFor(props.tabKey || "", ctx.chat._rootSourceName) || t("hero.anyone") }))
 

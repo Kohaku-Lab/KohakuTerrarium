@@ -14,12 +14,14 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
+from kohakuterrarium.cli.open_in_app import SHELL_RECORD
 from kohakuterrarium.cli.uninstall import command as uninstall
 from kohakuterrarium.cli.uninstall import services
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import LoginStart, installed
 from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan, shim_path
+from kohakuterrarium.launcher import listing
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.platform import user_path
 from tests.helpers.system.login_starts import SYSTEMS, use_system
@@ -214,6 +216,25 @@ def test_the_one_line_install_goes_whole_and_keeps_what_ran(home, runtime, capsy
     assert "KohakuTerrarium is removed." in capsys.readouterr().out
     assert [path.name for path in runtime.iterdir()] == ["live.kvault"]
     assert _there(home, MINE) == set(MINE) and not kt.exists()
+
+
+def test_the_terminal_install_leaves_the_app_beside_it(
+    home, runtime, tmp_path, login_registry
+):
+    """``winget uninstall KohakuLab.kt`` runs this very command."""
+    _lay(home, DOWNLOADED)
+    kt = _put_commands(str(runtime / "terminal/python/bin/python3"))
+    app = tmp_path / "app/kohakuterrarium.exe"
+    _lay(app.parent, {app.name: ""})
+    record = json.dumps({"exe": str(app)})
+    _lay(home, {SHELL_RECORD: record})
+    login_registry.keys[listing.KEY] = {}
+    assert _kt("self-uninstall", "--yes") == 0
+    assert not kt.exists() and not (runtime / "terminal").exists()
+    assert login_registry.keys.get(listing.KEY) is None
+    assert (runtime / "versions/3.0.0/manifest.json").is_file()
+    assert (runtime / "active").is_file()
+    assert _there(home, DOWNLOADED) == set(DOWNLOADED)
 
 
 def test_the_app_leaves_the_one_line_install_beside_it(

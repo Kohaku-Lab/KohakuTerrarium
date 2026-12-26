@@ -460,12 +460,14 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-Built-ins: `timer`, `schedule`, `context`, `channel`, `custom`, `package`. `prompt`
+Built-ins: `timer`, `schedule`, `happening`, `context`, `channel`, `custom`, `package`. `prompt`
 is injected as the `TriggerEvent.prompt_override` when the trigger fires.
 `schedule` goes by the clock: `daily_at`, `hourly_at` or `every_minutes`. With `days` it
 fires only on some days: weekdays (`mon` to `sun`), days of the month (`1` to `31`) and
 `last`, the last day of the month. A month that does not have the day you name has it on its
-last day, so `31` is 30 April and the end of February. A creature that
+last day, so `31` is 30 April and the end of February. `happening` waits for something on
+your phone: `what: charging`, `unplugged` or `tag`; see
+[creatures](creatures.md#what-happens-on-your-phone). A creature that
 shall set its own times gets the `add_schedule` tool; see [How do I add a tool?](#how-do-i-add-a-tool) and
 [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
 

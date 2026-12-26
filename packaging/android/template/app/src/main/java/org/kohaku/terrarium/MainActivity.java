@@ -717,6 +717,7 @@ public class MainActivity extends Activity {
                 if (!Kt.isKnown(MainActivity.this, kt)) return;
                 PushDoor.end(MainActivity.this, kt);
                 People.forget(MainActivity.this, kt);
+                Member.leave(MainActivity.this, kt);
                 Kt.forget(MainActivity.this, kt);
             });
         }

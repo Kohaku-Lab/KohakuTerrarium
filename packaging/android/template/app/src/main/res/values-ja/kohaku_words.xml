@@ -39,4 +39,8 @@
     <string name="tile">KT に書く</string>
     <string name="give_to_kt">KohakuTerrarium に渡す</string>
     <string name="widget_about">待っている相手と進行中の作業</string>
+    <string name="member_kind">コンピューターの仕事をする</string>
+    <string name="member_of">このスマホは %1$s のマシンとして働いています</string>
+    <string name="member_off">オフにする</string>
+    <string name="tag_told">タグを読み取りました: %1$s</string>
 </resources>

@@ -12,8 +12,10 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
     due,
     next_morning,
     next_wake,
+    waits_for,
 )
 from kohakuterrarium.studio.manage.record.work import STATES, WorkItem
+from kohakuterrarium.utils.timing.happenings import Happening
 
 DAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()  # a Monday
 HOUR, MINUTE = 3600, 60
@@ -188,6 +190,27 @@ def test_an_entry_set_shortly_after_a_wake_is_not_swallowed_by_it():
 def test_a_rest_for_today_lasts_until_another_day(now, quiet, end):
     settings = gem(quiet_from=quiet[0], quiet_to=quiet[1]).settings
     assert next_morning(settings, DAY + now * HOUR) == DAY + end * HOUR
+
+
+@pytest.mark.parametrize(
+    ("hour", "wakes"),
+    [(10, True), (10.1, True), (13, False)],
+)
+def test_what_happens_wakes_it_at_once_also_right_after_a_wake(hour, wakes):
+    """Ten minutes after a wake no time counts, but nobody knew that this would happen."""
+    now = DAY + 10 * HOUR
+    state = {"last_wake": now, "last_end": now, "used_until": now + 15 * MINUTE}
+    at = DAY + hour * HOUR
+    told = {"source": "phone", "what": "charging", "at": at, "which": ""}
+    rule = {"what": "charging", "between": ["09:00", "12:00"]}
+    by_setting = gem({**state, "happened": [told]}, wakes_on=[rule])
+    item = WorkItem("g1", "look", wake={"kind": "happening", **rule}, woken_until=now)
+    by_entry = gem({**state, "happened": [told]})
+    for one, items in ((by_setting, []), (by_entry, [item])):
+        assert waits_for(Happening(**told), one.settings, items) == wakes
+        assert next_wake(one, items, at).at == (at if wakes else DAY + 21 * HOUR)
+    item.state = "done"
+    assert not waits_for(Happening(**told), by_entry.settings, [item])
 
 
 def test_rest_moves_every_cause_to_its_end():

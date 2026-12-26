@@ -1,7 +1,7 @@
 /** The parts of the chat that the other pages of the app draw. */
 export { default as MarkdownRenderer } from "../../features/markdown/MarkdownRenderer.vue"
 export { default as ChatComposer } from "../../features/chat/composer/ChatComposer.vue"
-export { shouldSendOnEnter } from "../../platform/keyboard/sendOnEnter.js"
+export { isSendKey as shouldSendOnEnter } from "../../platform/keyboard/send/useSendKey.js"
 export {
   buildEditedMessageParts,
   buildMessageParts,

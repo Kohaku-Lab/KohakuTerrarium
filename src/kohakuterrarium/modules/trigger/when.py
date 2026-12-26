@@ -1,11 +1,13 @@
-"""When a schedule fires, as a config or a creature writes it."""
+"""When a schedule or a happening fires, as a config, a creature or a user writes it."""
 
 import re
 from typing import Any
 
 from kohakuterrarium.core.config.check.creature import TRIGGERS_WITH_NEEDS
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.modules.trigger.happening import read_happening
 from kohakuterrarium.utils.days import read_days
+from kohakuterrarium.utils.timing.happenings import rule_in, say
 from kohakuterrarium.utils.wording.config_values import wrong_kind
 
 # How a schedule says its time, with the lowest and the highest number.
@@ -48,6 +50,16 @@ def read_when(options: dict[str, Any]) -> dict[str, Any]:
     return when
 
 
+def is_happening(when: dict[str, Any]) -> bool:
+    """Whether ``when`` is something that happens, not a time."""
+    return bool(when.get("what"))
+
+
+def read_wake(options: dict[str, Any]) -> dict[str, Any]:
+    """The happening or the time in ``options``; a ConfigError for neither."""
+    return read_happening(options) if is_happening(options) else read_when(options)
+
+
 _TYPED = re.compile(
     r"(?:every\s+(?P<every>\d+)\s*(?P<unit>m|min|minutes?|h|hours?)?"
     r"|hourly\s+(?P<minute>\d+)|daily\s+(?P<clock>\d+:\d+))"
@@ -60,9 +72,12 @@ def read_typed(text: str) -> tuple[dict[str, Any], str]:
     """The schedule that ``text`` begins with, as a user types it, and what follows it.
 
     ``every 30m``, ``every 2h``, ``hourly 15`` or ``daily 09:00``, each also with
-    ``on mon,thu`` behind it. Anything else is a ConfigError.
+    ``on mon,thu`` behind it. Anything else is a ConfigError. A happening
+    (``when charging``) is the whole text up to a colon.
     """
     text = text.strip()
+    if text.lower().startswith("when "):
+        return _typed_happening(text)
     if (found := _TYPED.match(text)) is None:
         raise ConfigError(f"No time is said in {text!r}")
     given: dict[str, Any] = {}
@@ -83,8 +98,19 @@ def read_typed(text: str) -> tuple[dict[str, Any], str]:
     return read_when(given), text[end:].strip()
 
 
+def _typed_happening(text: str) -> tuple[dict[str, Any], str]:
+    # The colon of a time of day has no space behind it.
+    said, _, rest = f"{text} ".partition(": ")
+    try:
+        return rule_in(said), rest.strip()
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+
+
 def typed_form(when: dict[str, Any]) -> str:
     """A time as :func:`read_typed` reads it; empty for one it has no words for."""
+    if is_happening(when):
+        return say(when)
     minutes = when.get("every_minutes")
     if minutes is None and (seconds := when.get("interval")) is not None:
         minutes = seconds / 60 if seconds and seconds % 60 == 0 else None
@@ -102,4 +128,4 @@ def typed_form(when: dict[str, Any]) -> str:
     return f"{said} on {days}" if days else said
 
 
-__all__ = ["read_typed", "read_when", "typed_form"]
+__all__ = ["is_happening", "read_typed", "read_wake", "read_when", "typed_form"]

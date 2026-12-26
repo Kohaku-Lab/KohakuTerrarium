@@ -103,6 +103,23 @@ What the app adds to the phone, for the KT it shows, on a computer or on the pho
 
 The figure in the chat leans with the phone; it stands still with **Remove animations** in Android's settings.
 
+**The phone works for the computer.** On the page of a computer that [lets machines join](laboratory.md#let-machines-join-from-the-page),
+Settings → **Phone and remote** → **This phone works for the computer** makes the phone one of its machines: choose it under **Run
+on** for a new session, and the creature has the files, programs and network of the phone. It goes on while the app is closed and
+after the phone was restarted, and a notification with **Turn off** shows it. Android lets a phone on its battery sleep; for that
+time the computer shows it as away, and what it does goes on afterwards. The phone uses the keys of the computer for this, and its
+own KT beside it keeps its own. Only one computer at a time.
+
+**The phone wakes a creature.** Charging, unplugging and the touch of an NFC tag are told to every KT the app has opened, and wake
+the [creatures](creatures.md) and [Gems](gems.md) that wait for it.
+
+- **NFC tags (experimental)**: Settings → **Phone and remote** → **Write an NFC tag** puts a name on a tag that can be written, for
+  example an NTAG213 sticker. Touch it with the unlocked phone. It can open a conversation too. Only the name is on the tag, so
+  another phone with the app may use the same one.
+- **Charging** is told at once while a KT runs on the phone or the phone works for a computer, otherwise some minutes later:
+  Android starts the app for it when it likes. Unplugging within those minutes is not noticed then.
+- What cannot be told within an hour is dropped.
+
 ### On the home screen
 
 Add KT to the home screen of the phone or tablet, and it opens without the bars of the browser:

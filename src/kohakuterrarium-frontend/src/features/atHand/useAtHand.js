@@ -3,6 +3,8 @@
 import { onScopeDispose, watch } from "vue"
 
 import { useAuthStore } from "@/platform/hosts/auth"
+import { hostHeaders } from "@/platform/api/hostHeaders"
+import { hand } from "@/platform/device/phoneApp"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { followPeople } from "@/features/atHand/people"
 import { followWanted } from "@/features/atHand/wanted"
@@ -19,7 +21,9 @@ export function useAtHand() {
     () => auth.ready && !auth.gate && useHostsStore().isSameOrigin,
     (ready) => {
       stop()
-      if (ready) stops = [followPeople(), followWanted()]
+      if (!ready) return
+      hand("headers", { headers: hostHeaders() })
+      stops = [followPeople(), followWanted()]
     },
     { immediate: true },
   )

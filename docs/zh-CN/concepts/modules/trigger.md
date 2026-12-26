@@ -48,7 +48,7 @@ tags:
 - **`channel`**：监听某个指定名字的频道，有消息就触发。
 - **`custom` / `package`**：从模块加载你自己写的触发器类。
 
-`schedule` 背后的类是 `SchedulerTrigger`，它同时也是设置工具 `add_schedule`，生物可以用它给自己定时间。
+`schedule` 背后的类是 `SchedulerTrigger`，它同时也是设置工具 `add_schedule`，生物可以用它给自己定时间。`happening` 背后的类是 `HappeningTrigger`，设备向 KT 上报某件事（比如手机开始充电）时触发。
 
 接收端常见的 `TriggerEvent` 类型有：`user_input`（来自输入模块）、`timer`、`channel_message`（来自频道触发器）、`tool_complete`（工具和子代理完成时）、`creature_output`（另一只生物在一轮结束时通过 `output_wiring` 发来的内容，由框架直接发出，不经模块触发），以及 `error`。
 

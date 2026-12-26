@@ -78,7 +78,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "查看或更改這段對話的供應商原生工具選項（例如 /tool_options <tool> <option>=<value>）"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "列出叫醒生物的東西，或在固定時間告訴它一件事：every 30m <內容> | hourly 15 <內容> | daily 09:00 <內容> | remove <編號>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "列出叫醒生物的東西，或在固定時間告訴它一件事：every 30m <內容> | hourly 15 <內容> | daily 09:00 <內容> | when charging: <內容> | remove <編號>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "沒送出的訊息：列出、send [NUMBER] 送出或 drop [NUMBER] 丟掉"
     ),
@@ -430,13 +430,20 @@ WORDS = {
     "every hour": "每小時",
     "every {n} hours": "每 {n} 小時",
     "{when}, only on {days}": "{when}，只在 {days}",
+    "when a phone begins to charge": "手機開始充電時",
+    "when a phone is unplugged": "手機拔掉充電線時",
+    "when the tag “{name}” is touched": "手機感應到「{name}」貼紙時",
+    "when any tag is touched": "手機感應到任何一張貼紙時",
+    "when {what} happens": "發生 {what} 時",
+    "{when}, between {start} and {end}": "{when}，只在 {start} 到 {end}",
     "next {when}": "下次 {when}",
     "A time that comes while it works is left out.": "它正在忙的時候遇到的時間會跳過。",
     "No timed check {which}; /triggers shows them": "沒有定時提醒 {which}；/triggers 會列出來",
     "Removed: {what}": "已移除：{what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <內容> | hourly 15 <內容> | daily 09:00 on mon,thu <內容> | remove <編號>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <內容> | hourly 15 <內容> | daily 09:00 on mon,thu <內容> | when charging: <內容> | remove <編號>",
     "timer": "計時器",
     "schedule": "排程",
+    "happening": "手機事件",
     "channel": "頻道",
     "context change": "context 變化",
     # /unsent

@@ -46,7 +46,7 @@ trigger manager 會為每個已註冊觸發器啟動一個背景作業。每個�
 - **`channel`**：監聽具名頻道；收到訊息時觸發。
 - **`custom` / `package`**：從模組載入你自己的觸發器類別。
 
-`schedule` 背後的類別 `SchedulerTrigger` 同時也是 setup tool `add_schedule`，讓生物自己訂時間。
+`schedule` 背後的類別 `SchedulerTrigger` 同時也是 setup tool `add_schedule`，讓生物自己訂時間。`happening` 背後的類別是 `HappeningTrigger`，裝置向 KT 回報某件事（例如手機開始充電）時觸發。
 
 接收端常見的 `TriggerEvent` 類型有：`user_input`（來自輸入模組）、`timer`、`channel_message`（來自 channel trigger）、`tool_complete`（工具和 sub-agent 的結果）、`creature_output`（另一隻生物透過 `output_wiring` 在一輪結束時送出的輸出；這是框架自動發出的，不是由模組觸發），以及 `error`。
 

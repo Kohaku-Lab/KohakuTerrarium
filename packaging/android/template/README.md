@@ -10,7 +10,7 @@ Briefcase-generated tree between ``briefcase create android`` and
 ## What we drop in
 
 - ``app/src/main/res/mipmap-anydpi-v26/``, ``drawable*/kt_*`` — the
-  launcher icon with its amber ground and the shape in one colour for
+  launcher icon with its blue ground and the shape in one colour for
   themed icons, and the mark of the notification.  All but the two
   small XML files of the launcher icon are written by
   ``packaging/icons/make_icons.py``.
@@ -87,10 +87,21 @@ KohakuTerrarium ``phone`` or by the address of its computer:
   Chaquopy, runs
   ``kohakuterrarium.serving.android.main()``.  The service
   outlives the activity (the activity is just chrome).  When the
-  user swipes the app from Recents (``onTaskRemoved``), or Android
-  15 ends a ``dataSync`` service after six hours in the background
-  (``onTimeout``), it writes a shutdown marker, stays until Python
+  user swipes the app from Recents (``onTaskRemoved``), it writes a shutdown marker, stays until Python
   has saved the sessions, and only then stops itself.
+
+- ``MemberService.java``, ``Member.java`` — a second foreground
+  service in the process ``:member``, with a Python of its own that
+  runs ``kohakuterrarium.cli.worker.phone.main()``: the phone as a
+  machine of a computer.  It goes on after a swipe and a restart of
+  the phone, and has its settings and sessions in
+  ``.kohakuterrarium-member``.
+
+- ``Happenings.java`` — what happens at the phone goes to each
+  KohakuTerrarium the app knows (``POST /api/happenings``):
+  ``TagActivity.java`` and ``Tags.java`` for NFC tags, ``Power.java``
+  in a service that runs and ``ChargeJob.java`` while none does.
+  Only the main process sends (``Errands.java``).
 
 There's no ``PythonHost.java`` anymore — an earlier iteration
 used reflection to discover a JNI bootstrap class.  Chaquopy
@@ -104,11 +115,16 @@ These come through Briefcase's documented
 ``postcreate.py``:
 
 - ``<uses-permission>`` lines (FOREGROUND_SERVICE,
-  FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS,
-  POST_PROMOTED_NOTIFICATIONS, CAMERA).  The camera is for photos,
-  and for QR codes on a phone without Google's screen for them
-- the declarations of ``KohakuHostService`` and of the classes above
-  that Android itself starts
+  FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS,
+  POST_PROMOTED_NOTIFICATIONS, CAMERA, RECORD_AUDIO,
+  ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, NFC,
+  RECEIVE_BOOT_COMPLETED, WAKE_LOCK).  The user is asked for the
+  notifications, the camera, the microphone and the position, each
+  when it is first needed
+- ``<service>``, ``<receiver>`` and ``<activity>`` declarations of what
+  Android itself starts.  The two services that run KohakuTerrarium
+  are of the type ``specialUse``, which has no time limit, unlike
+  ``dataSync``, and say why in a property
 - ``<intent-filter>`` for ``ktconnect://`` on the launcher
   activity
 - ``android:launchMode="singleTop"`` on the activity

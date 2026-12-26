@@ -45,6 +45,19 @@ it("gives a creature a timed check, changes it and takes it away", async () => {
     time: { every_minutes: 20 },
   })
   expect(at("v2-check-form").exists()).toBe(false)
+
+  // It is told the same when a tag is touched instead.
+  await at("v2-check-edit").trigger("click")
+  await at("raise-schedule-kind").find("select").setValue("tag")
+  await at("raise-tag").setValue("desk")
+  await at("v2-check-form").trigger("submit")
+  await flushPromises()
+  expect(kept.rows[1]).toMatchObject({
+    prompt: "Read your rules again.",
+    time: { what: "tag", which: "desk" },
+  })
+  expect(kept.rows[1].time.every_minutes).toBeUndefined()
+  expect(at("v2-settings-checks").text()).toContain("desk")
 })
 
 it("opens the form of a timer with its minutes and saves it under its name", async () => {

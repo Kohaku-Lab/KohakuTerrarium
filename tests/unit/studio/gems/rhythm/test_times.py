@@ -64,11 +64,19 @@ def test_every_form_names_a_time_and_can_be_said_again(text, expected):
         "monthly mon 09:00",
         "monthly 32 09:00",
         "2027-02-30 09:00",
+        "when",
+        "when charging between 18:00",
     ],
 )
 def test_what_is_no_time_is_refused(text):
     with pytest.raises(ValueError):
         parse_wake(text, NOW, TAIPEI)
+
+
+def test_what_happens_is_a_rule_that_no_time_makes_due():
+    rule = parse_wake("when tag Desk between 18:00-6:00 on mon, thu", NOW, TAIPEI)
+    assert next_by_rule(rule, NOW, TAIPEI) is None
+    assert parse_wake(say_rule(rule, TAIPEI), NOW, TAIPEI) == rule
 
 
 def test_once_is_used_up_and_weekdays_leave_the_weekend_out():

@@ -64,6 +64,15 @@ Needs a subscription of the tester.  Claude Code once, Antigravity once.
 
 Wrong: "it does not start on this phone".  Copy the whole line; it says what the program said.
 
+## 0b. Python of a creature
+
+| Ask the creature to run with its tool `python` | You must see |
+|---|---|
+| `import numpy, os; print(numpy.__version__, os.getpid())`, twice | The version, and another number each time |
+| The number of sensors of the phone, through the application context | A number above 0 |
+| `while True: pass`; then press Stop | The turn ends, and the phone does not get warm |
+| `import os; os.abort()` | "Python exited with code -6" in the result (before Android 11 "code -1"); KT is still there, and Android says nothing about an app that stopped |
+
 ## 1. Swipe the app away during a turn
 
 | Do | You must see |
@@ -88,29 +97,13 @@ Wrong: "KohakuTerrarium stopped on this phone", an empty page, or a page that do
 
 Try it three times: how fast you are decides which way it goes.
 
-## 3. The time limit of Android 15
-
-Android 15 lets the service of KT run for six hours a day in the background.  For the check
-the limit is set to one minute.  It holds for all apps of the phone, so set it back after it.
-
-```bash
-adb -s <serial> shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
-```
+## 3. A long time in the background
 
 | Do | You must see |
 |---|---|
-| Open KT, start the long turn, go to the home screen (do not swipe KT away), and wait two minutes | The notification of KT goes away by itself; no message that KT keeps stopping |
-| Read the log | `time in the background used up; ending the host`, then `the host has saved and returned` within 5 seconds; no `did not stop within its timeout` |
-| Open KT again from the recent apps | The page loads anew and works, as under "After every check" |
+| Open KT, start a turn that takes long, go to the home screen (do not swipe KT away) and leave the phone on its charger for more than six hours | The notification of KT is still there, and the turn has gone on |
 
-Then set the limit back and restart the phone:
-
-```bash
-adb -s <serial> shell device_config delete activity_manager data_sync_fgs_timeout_duration
-adb -s <serial> shell device_config get activity_manager data_sync_fgs_timeout_duration   # null
-```
-
-Wrong: "KT keeps stopping", or an old page that no longer answers after you come back.
+Wrong: the notification is gone, or "KT keeps stopping".
 
 ## 4. Phones that kill an app on a swipe
 
@@ -143,6 +136,29 @@ Needs a computer with KT in the same Wi-Fi.
 
 Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code
 that the camera shows and the app does not read.
+
+### The phone as a machine of that computer
+
+On the computer, Settings, **Machines**: **Let other machines join**, in the home network.
+
+| Do | You must see |
+|---|---|
+| In the app, Settings, **Phone and remote**, switch on **This phone works for the computer** | "Connected as" with the model of the phone within a minute; a notification with **Turn off**; the phone among the machines of the computer |
+| At the computer, start a session on the phone and have the creature list its files | It answers from the phone |
+| Swipe the app away; leave the phone for an hour, once plugged in and once on its battery | Plugged in it stays connected; on the battery it may be away, and is back within a minute after the screen goes on |
+| Restart the phone and unlock it, without opening the app | The notification and the machine come back |
+| Press **Turn off** on the notification | It goes, the machine is away, the switch is off |
+
+### A tag and the charger
+
+Give a creature of a running session a time "When your phone touches an NFC tag", with the name Desk, and one for charging.
+
+| Do | You must see |
+|---|---|
+| Write "Desk" on an empty NTAG213 under **Write an NFC tag**; on a locked one too | "Written"; for the locked one that it cannot be written |
+| Close the app and touch the tag with the unlocked phone | "Tag read: Desk", and the creature wakes |
+| Write it again with a conversation to open, and touch it | The app opens that conversation |
+| Plug the phone in and unplug it, with the switch above on, then with it off and the app closed | At once; then within some minutes |
 
 ## 6. Files, Back and the dark theme
 

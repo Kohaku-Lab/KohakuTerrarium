@@ -21,6 +21,7 @@ tasks and blocking calls.
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `timing/clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
+| `timing/happenings.py` | `Happening`, and the rules that say which of them count: `fits`, `read_rule`, in words `rule_in` and `say` |
 | `timing/together.py` | `until_next`: parts that look at something every so often wake the process at the same moments |
 | `timing/found_at.py` | `found_at`, `reading`: an answer that was found before it was asked for says so (`refused`: one that lacks a file), and who notes "nothing changed since" beside it hears that |
 | `days.py` | `read_days`, `falls_on`: weekdays and days of the month as a schedule names them; one that a month lacks is its last day |
@@ -47,6 +48,7 @@ tasks and blocking calls.
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process/identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
 | `process/after_end.py` | Linux and macOS. `end_with_us`: a command ends when this process does, however that ends, until `may_go_on`; a small shell beside it sees to that |
+| `process/in_app/` | Android. A process of its own for Python code in the app, which has no Python program to start: `outside` asks the Java part of the app for one, gives it the code and ends it, and keeps the next one ready for five minutes; `inside` is what runs in it, and needs nothing of KT |
 | `process/job.py` | Windows. `join_own_job`: what this process starts, and what that leaves behind, ends with it. `resume_in_job`: a command in a job of its own, which ends all of it; a program that asks to leave its job (`CREATE_BREAKAWAY_FROM_JOB`) may, and is still ended, but behind Git's shell it is refused when KT computes without a pause in the moment it asks. With `ends_with_us` the job ends with KT, however that ends, for as long as the command runs; what it left behind goes on |
 | `outside/` | The way to the internet of `launcher/outside/` for the libraries of KT: httpx (`clients`, `transports`), websockets (`sockets`), dulwich (`dulwich_way`), git, pip and uv (`running`), and the `Refusal` for an address that was not reached (`refused`). Every connection that leaves this computer is made with one of them |
 | `fetching/` | Programs of others that KT fetches: `files` (downloads that go on after a break, checked by SHA-256), `wheels` (Python packages beside KT), `once.SetUp` (one set-up at a time, with its stage and its fault) |

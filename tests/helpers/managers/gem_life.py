@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
@@ -75,8 +75,8 @@ class Minds:
         self.silent = False
         # So many calls of the Gem's model are refused from now on.
         self.fails = 0
-        # Seconds between two pieces of an answer.
-        self.pace = 0.0
+        # Awaited after each piece of an answer that somebody has taken.
+        self.after_piece: Callable[[], Awaitable[Any]] | None = None
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
@@ -130,8 +130,7 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        said, pace = self._minds.answer(messages), self._minds.pace
-        return ScriptEntry(said, usage=dict(CALL_USAGE), delay_per_chunk=pace)
+        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
@@ -145,6 +144,8 @@ class Mind(ScriptedLLM):
             await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
+            if self._minds.after_piece is not None:
+                await self._minds.after_piece()
 
 
 # What the first KT with Gems wrote of one, and of a link and a place in a chat app.

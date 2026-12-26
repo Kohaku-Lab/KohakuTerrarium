@@ -47,6 +47,7 @@ final class AtHand {
     private final Activity activity;
     private final Page page;
     private final Tilt tilt;
+    private final Tags tags;
     // Whose page is shown; empty while one comes.
     private volatile String shown = "";
     private JSONObject wanted;
@@ -56,6 +57,7 @@ final class AtHand {
         this.activity = activity;
         this.page = page;
         tilt = new Tilt(activity, (x, y) -> tell("tilt", with("x", x, "y", y)));
+        tags = new Tags(activity, (became) -> tell("tag", with("became", became)));
     }
 
     // ── from outside ─────────────────────────────────────────────────
@@ -104,6 +106,9 @@ final class AtHand {
         tilt.inFront(front);
         if (front) {
             Errands.hurry(activity);
+            Member.resume(activity);
+            ChargeJob.watch(activity);
+            tags.listen();
             if (!shown.isEmpty()) Notices.leftBehind(activity, shown);
         } else {
             Glance.renew(activity);
@@ -132,6 +137,8 @@ final class AtHand {
                     .put("scan", canScan())
                     .put("speak", speech().resolveActivity(activity.getPackageManager()) != null)
                     .put("tile", Build.VERSION.SDK_INT >= 33)
+                    .put("nfc", Tags.can(activity))
+                    .put("member", true)
                     .put("notices", mayNotify());
             case "wanted":
                 return takeWanted();
@@ -154,8 +161,10 @@ final class AtHand {
             case "noticesOn":
                 begin(kt, given);
                 break;
-            case "noticesKept":
+            case "headers":
                 Kt.keep(activity, kt, "headers", given.opt("headers"));
+                break;
+            case "noticesKept":
                 Kt.keep(activity, kt, PushDoor.RENEWAL, given.opt("body"));
                 break;
             case "renewedAs": {
@@ -176,6 +185,26 @@ final class AtHand {
                 break;
             case "scan":
                 activity.runOnUiThread(this::scan);
+                break;
+            case "member":
+                return Member.told(activity);
+            case "memberOn":
+                Member.begin(activity, given.put("kt", kt));
+                break;
+            case "memberOff":
+                Member.end(activity);
+                break;
+            case "tagWrite": {
+                String name = given.getString("name").trim();
+                Tags.keep(activity, name, kt, given.optString("opens"));
+                activity.runOnUiThread(() -> tags.write(name));
+                break;
+            }
+            case "tagEnd":
+                activity.runOnUiThread(() -> tags.write(null));
+                break;
+            case "nfcSettings":
+                activity.startActivity(new Intent(Settings.ACTION_NFC_SETTINGS));
                 break;
             case "tilt":
                 activity.runOnUiThread(() -> tilt.want(given.optBoolean("on")));

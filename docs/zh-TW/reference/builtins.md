@@ -176,6 +176,10 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 - 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一；`days` 選填（`mon` 到 `sun`、`1` 到 `31`、`last`；當月沒有的日期算作最後一天）。電腦睡過去的時間，醒來後會補一次。
 
+**`add_happening`**（包裝 `HappeningTrigger`）：使用者的裝置上發生的事，例如手機開始充電。
+
+- 參數：`what`（`charging`、`unplugged`、`tag`）與 `prompt`（必填）；選填 `which`（貼紙的名稱）、`between`（兩個時間）與 `days`。
+
 ### 群組工具（圖編輯器）
 
 這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它開出來的生物，以及那些再開出來的。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張圖上，其他特權節點除外。完整規則見[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他電腦上的成員也適用。電腦離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
@@ -285,6 +289,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的系統提示詞。 |
 | `/triggers` | `/trigger` | 列出會叫醒生物的東西，其中的時間有編號。 |
 | `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <內容>` | | 到這些時間就告訴生物這句話（[定時提醒](../guides/creatures.md#定時提醒)）。 |
+| `/triggers when charging\|unplugged\|tag 書桌: <內容>` | | [手機上](../guides/creatures.md#手機上發生的事)發生這件事時就告訴生物這句話。 |
 | `/triggers remove <編號\|名稱>` | | 移除其中一個時間。 |
 | `/workspace [path]` | `/pwd`, `/cwd` | 顯示或切換工作資料夾。 |
 | `/env [filter]` | `/environment` | 列出環境變數。看起來像憑證的值會隱藏。 |

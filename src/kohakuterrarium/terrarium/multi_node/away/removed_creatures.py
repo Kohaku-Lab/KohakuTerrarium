@@ -106,6 +106,20 @@ class RemovedCreatures(Notes[RemovedCreature]):
             self._take_off(note.key)
         return bool(stops)
 
+    async def call_off_sessions(self, graph_ids: Collection[str]) -> bool:
+        """Drop the stops of these whole sessions, which somebody wants to go on;
+        whether there was one. A stop that is just carried out ends first.
+
+        Sessions that come back by themselves stay as they were asked to be.
+        """
+        wanted = set(graph_ids) - self._returning
+        stops = [note for note in self.of(wanted) if note.is_session_stop]
+        if any(note.key in self.under_way for note in stops):
+            async with self.lock:
+                pass
+        self.withdraw_sessions(wanted)
+        return bool(stops)
+
     @contextmanager
     def returning(self, graph_ids: Collection[str]) -> Iterator[None]:
         """These graphs come back by themselves: their creatures stay held back."""

@@ -386,9 +386,11 @@ def comes_unasked(version: str) -> bool:
     return version == pinned if pinned else version != left_version()
 
 
-def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult:
+def adopt_newer_bundle(
+    progress: ProgressCallback | None = None, *, asked: bool = False
+) -> UpdateResult:
     """Activate the bundled release when it is newer than the active one and
-    :func:`comes_unasked`.
+    :func:`comes_unasked`; one that the user ``asked`` for only yields to a pin.
 
     An active release for another Python gives way to the highest version this Python
     runs, bundled or installed.
@@ -406,7 +408,7 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
         active = highest_runnable()
         if active is not None and not is_newer(version, active.version):
             write_active_pointer(active.version, active.build_id)
-    elif not comes_unasked(version):
+    elif not comes_unasked(version) and (not asked or _settings.load().pinned_version):
         return UpdateResult(ok=True, skipped_reason="not-wanted")
     if active is not None and not is_newer(version, active.version):
         return UpdateResult(ok=True, skipped_reason="active-is-current")

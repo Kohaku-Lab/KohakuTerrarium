@@ -90,8 +90,8 @@ The row shows the version and its size, **Update** when the maker has a newer on
 which leaves the login and the settings of the program. Creatures there also have `bash` and `git`.
 
 It works while the app is not in front and the screen is off, as long as the notification of KT is
-there. Android 15 ends that after six hours in the background; the session is there when you open KT
-again. Turn off battery saving for KT if your phone ends it earlier.
+there. On its battery the phone may pause the work while it sleeps. Turn off battery saving for KT if
+your phone ends it.
 
 ## Come into a session, or manage the whole KT
 

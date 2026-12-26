@@ -27,6 +27,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 final class Kt {
     static final String PHONE = "phone";
@@ -79,6 +81,15 @@ final class Kt {
 
     static void forget(Context context, String kt) {
         kept(context).edit().remove(kt).apply();
+    }
+
+    /** All that may be told something: those whose page left something, and the one in use. */
+    static Set<String> all(Context context) {
+        Set<String> all = new LinkedHashSet<>(kept(context).getAll().keySet());
+        all.add(inUse(context));
+        // Without an address it does not run, and is not started for this.
+        if (origin(context, PHONE).isEmpty()) all.remove(PHONE);
+        return all;
     }
 
     /** The one whose page the app shows, or would show when it is opened. */

@@ -322,6 +322,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     assert set_to["when"] == "daily at 08:00"
     await ask("creatures.drop_time", **rise)
+    tag = {"what": "tag", "which": "desk"}
+    set_to = await ask("creatures.set_happening", **rise, when=tag, prompt="Rise.")
+    assert (set_to["when"], set_to["at"]) == ("when tag desk", None)
+    other = {"source": "phone", "what": "tag", "which": "door", "at": 1e9}
+    assert await ask("creatures.happened", happening=other) == []
+    await ask("creatures.drop_time", **rise)
     one = {"creature_id": alice, "settings": {"ask": False, "options": {}}}
     await ask("approvals.of_one", **one)
     for choice in ("ask", "free", "settings"):

@@ -78,7 +78,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "查看或覆盖这个对话的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "列出唤醒生物的东西，或在固定时间告诉它一件事：every 30m <内容> | hourly 15 <内容> | daily 09:00 <内容> | remove <编号>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "列出唤醒生物的东西，或在固定时间告诉它一件事：every 30m <内容> | hourly 15 <内容> | daily 09:00 <内容> | when charging: <内容> | remove <编号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未发送的消息：列出、send [NUMBER] 发送或 drop [NUMBER] 丢弃"
     ),
@@ -430,13 +430,20 @@ WORDS = {
     "every hour": "每小时",
     "every {n} hours": "每 {n} 小时",
     "{when}, only on {days}": "{when}，只在 {days}",
+    "when a phone begins to charge": "手机开始充电时",
+    "when a phone is unplugged": "手机拔掉充电线时",
+    "when the tag “{name}” is touched": "手机碰一下“{name}”贴纸时",
+    "when any tag is touched": "手机碰一下任意一张贴纸时",
+    "when {what} happens": "发生 {what} 时",
+    "{when}, between {start} and {end}": "{when}，只在 {start} 到 {end}",
     "next {when}": "下次 {when}",
     "A time that comes while it works is left out.": "它在工作时遇到的时间会略过。",
     "No timed check {which}; /triggers shows them": "没有定时提醒 {which}；/triggers 会列出来",
     "Removed: {what}": "已移除：{what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <内容> | hourly 15 <内容> | daily 09:00 on mon,thu <内容> | remove <编号>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <内容> | hourly 15 <内容> | daily 09:00 on mon,thu <内容> | when charging: <内容> | remove <编号>",
     "timer": "计时器",
     "schedule": "定时任务",
+    "happening": "手机事件",
     "channel": "频道",
     "context change": "上下文变化",
     # /unsent

@@ -508,6 +508,7 @@ KT waits for what such a restart would end:
 - a creature's browser, and programs it has open on a computer (a phone keeps its apps open);
 - an MCP server that a tool of it was used on: it may remember something;
 - a session that is not saved, and a time of a schedule within the next minute.
+- something KT is setting up, such as a model that is being connected.
 
 Meanwhile a line in the **Library** names what it waits for, and **Now** beside it does not wait. A
 creature that was at work then goes on afterwards. Settings → **Behaviour** → **Restart the creatures**

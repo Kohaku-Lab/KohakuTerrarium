@@ -13,6 +13,7 @@ export const gemRow = (values = {}) => ({
   settings: {
     rhythm: "day",
     slots: [],
+    wakes_on: [],
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,

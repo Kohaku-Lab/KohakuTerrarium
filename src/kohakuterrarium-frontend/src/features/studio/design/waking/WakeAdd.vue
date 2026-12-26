@@ -22,7 +22,7 @@ import { FIRST } from "@/features/triggers/schedule"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One more thing that wakes the creature: a time, what the keeper is told, or a time it sets for itself. */
+/** One more thing that wakes the creature: a time, something that happens, what the keeper is told, or a time it sets for itself. */
 const emit = defineEmits(["add"])
 
 const ROW = "w-full min-h-9 px-2 py-1.5 rounded-lg flex items-center gap-2 text-left kt-text-body text-warm-800 dark:text-warm-100 hover:bg-iolite/10 disabled:opacity-60"
@@ -35,6 +35,7 @@ const open = ref(false)
 const ways = computed(() => [
   { id: "schedule", icon: "i-carbon-time", label: t("raise.at.add"), trigger: { type: "schedule", options: { daily_at: FIRST.daily_at }, prompt: "" } },
   { id: "timer", icon: "i-carbon-renew", label: t("raise.wakes.addTimer"), trigger: { type: "timer", options: { interval: 3600 }, prompt: "" } },
+  { id: "happening", icon: "i-carbon-mobile", label: t("raise.on.add"), trigger: { type: "happening", options: { what: "charging" }, prompt: "" } },
   { id: "tell", icon: "i-carbon-chat", label: t("design.wakes.ask") },
 ])
 function choose({ trigger }) {
@@ -43,7 +44,7 @@ function choose({ trigger }) {
   else tell(t("design.wakes.tell"))
 }
 
-const LABELS = { add_timer: "raise.wakes.setsTimer", add_schedule: "raise.wakes.setsSchedule", watch_channel: "raise.wakes.watches" }
+const LABELS = { add_timer: "raise.wakes.setsTimer", add_schedule: "raise.wakes.setsSchedule", add_happening: "raise.wakes.setsHappening", watch_channel: "raise.wakes.watches" }
 const wakers = computed(() =>
   catalog.triggers.map((one) => {
     const on = (effective.value?.wakers || []).includes(one.name)

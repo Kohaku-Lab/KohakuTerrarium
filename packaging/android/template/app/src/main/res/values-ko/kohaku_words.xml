@@ -39,4 +39,8 @@
     <string name="tile">KT에 쓰기</string>
     <string name="give_to_kt">KohakuTerrarium에 넘기기</string>
     <string name="widget_about">기다리는 항목과 진행 중인 작업</string>
+    <string name="member_kind">컴퓨터의 일을 하기</string>
+    <string name="member_of">이 휴대폰이 %1$s의 컴퓨터로 일하고 있습니다</string>
+    <string name="member_off">끄기</string>
+    <string name="tag_told">태그를 읽었습니다: %1$s</string>
 </resources>

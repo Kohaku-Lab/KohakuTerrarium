@@ -7,6 +7,7 @@ worker, the files and the resume are the real ones; the models are scripted.
 import asyncio
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.trigger import SchedulerTrigger
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.gems.host.host import GemHost
+from kohakuterrarium.studio.gems.ops import happened
+from kohakuterrarium.studio.happenings import Happenings
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
@@ -24,6 +27,7 @@ from kohakuterrarium.studio.symbionts.host import SymbiontHost
 from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.utils.timing.happenings import Happening
 
 from tests.helpers.managers.gem_life import CREATURE, MONDAY, call, new_life
 from tests.helpers.waiting import wait_until
@@ -258,6 +262,7 @@ async def _at_its_times(shop, word):
     said = await shop.gem("kt_change", **at, args=args)
     assert "wakes daily at 09:00 on mon, thu by itself now" in said, said
     assert "Wakes daily at 09:00" in await shop.gem("kt_look", at=word)
+    await _by_what_happens(shop, at, word)
 
     move = {"action": "move", "at": word}
     said = await shop.gem("kt_change", **move, args='{"machine": "w9"}')
@@ -282,6 +287,33 @@ async def _at_its_times(shop, word):
     assert _times(shop.far()) == []
     await shop.gem("kt_send", to=word, text="go on")
     await wait_until(lambda: shop.far().turn_status()["state"] == "completed")
+
+
+async def _by_what_happens(shop, at, word):
+    """The phone of the user touches a tag: who waits for that wakes, here and there."""
+    args = '{"what": "tag", "which": "desk", "prompt": "Tidy it", "name": "tidy"}'
+    said = await shop.gem("kt_change", **at, args=args)
+    assert "wakes when tag desk by itself now." in said, said
+    assert "Wakes when tag desk" in await shop.gem("kt_look", at=word)
+    item = await shop.gem("kt_work", what="water the plants", wake="when tag desk")
+    assert "when tag desk" in item, item
+
+    async def ask_gems(operation, **about):
+        assert operation == "happened"
+        return await happened(shop.life.host, **about)
+
+    now = time.time()
+    happenings = Happenings(shop.cluster.sessions)
+    shop.from_now()
+    touched = Happening("phone", "tag", now, "desk")
+    answer = await happenings.take(shop.cluster.service, ask_gems, touched)
+    assert answer["status"] == "taken"
+    places = [(one["name"], one["place"]) for one in answer["woken"]]
+    assert places == [("Ruby", "gems/ruby"), ("helper", f"session/{word}")]
+    await shop.woken("it happened: tag", "water the plants")
+    await wait_until(lambda: "Tidy it" in shop.said_to(shop.far()))
+    said = await shop.gem("kt_change", **at, args='{"remove": "tidy"}')
+    assert "no longer wakes when tag desk" in said, said
 
 
 def _times(creature) -> list[str]:

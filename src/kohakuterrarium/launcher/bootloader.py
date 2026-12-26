@@ -16,6 +16,7 @@ from pathlib import Path
 
 from kohakuterrarium.launcher import migration as _migration
 from kohakuterrarium.launcher import settings as _settings
+from kohakuterrarium.launcher.listing import list_version
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
@@ -28,6 +29,7 @@ from kohakuterrarium.launcher.paths import (
     site_packages_dir,
     version_dir,
 )
+from kohakuterrarium.launcher.runtimes import make_current
 from kohakuterrarium.launcher.splash.server import SplashServer
 from kohakuterrarium.launcher.splash.window import run_with_splash
 from kohakuterrarium.launcher.tree_ops import (
@@ -99,6 +101,18 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Install (or update to) the newest release from the feed with text "
         "progress, then exit (the one-line installers use this).",
+    )
+    parser.add_argument(
+        "--bundled",
+        action="store_true",
+        help="With --install: the release in KT_BUNDLED_RELEASE_DIR instead, unless a "
+        "newer one is there (the setup program for the terminal uses this).",
+    )
+    parser.add_argument(
+        "--add-commands",
+        action="store_true",
+        help="With --install: also write the kt commands and put their folder on the "
+        "PATH of the user, unless KT_NO_MODIFY_PATH is set.",
     )
     parser.add_argument(
         "--channel",
@@ -355,12 +369,27 @@ def main(argv: list[str] | None = None) -> int:
 
     log = get_logger()
     forward = sys.argv[1:] if argv is None else list(argv)
-    os.environ["PYTHONPATH"] = _build_pythonpath(result.version_root)
-    os.environ["PYTHONNOUSERSITE"] = "1"
-    os.environ["KT_LAUNCHER_EXEC"] = "1"
-    py = str(sys.executable)
+    os.environ.update(_release_environment(result.version_root))
     # Only the command: what follows it may be a token or a key.
-    log.info("launcher: exec %s -m kohakuterrarium.cli %s", py, *forward[:1] or [""])
+    log.info(
+        "launcher: exec %s -m kohakuterrarium.cli %s",
+        sys.executable,
+        *forward[:1] or [""],
+    )
+    return _hand_off(_release_command(result.version_root, forward))
+
+
+def _release_environment(version_root: Path) -> dict[str, str]:
+    """What a command of the release ``version_root`` finds around it."""
+    return {
+        "PYTHONPATH": _build_pythonpath(version_root),
+        "PYTHONNOUSERSITE": "1",
+        "KT_LAUNCHER_EXEC": "1",
+    }
+
+
+def _release_command(version_root: Path, words_given: list[str]) -> list[str]:
+    """``kt`` of the release ``version_root`` with ``words_given``."""
     # PYTHONPATH alone does not process the active release's .pth files.
     # An older release has no ``doors``.
     bootstrap = (
@@ -371,12 +400,14 @@ def main(argv: list[str] | None = None) -> int:
         "runpy.run_module('kohakuterrarium.doors' if doors else 'kohakuterrarium.cli', "
         "run_name='__main__', alter_sys=True)"
     )
-    return _hand_off([py, "-c", bootstrap, str(result.site_packages), *forward])
+    site = str(site_packages_dir(version_root))
+    return [str(sys.executable), "-c", bootstrap, site, *words_given]
 
 
 def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     """``--install``: the newest release of the (given) channel, installed and activated
-    with progress on stderr; exit code 0 when it is in place."""
+    with progress on stderr; exit code 0 when it is in place, and the commands with
+    ``--add-commands``."""
     if args.channel is not None or args.feed_url is not None:
         if args.channel is not None:
             cfg.channel = args.channel
@@ -391,13 +422,36 @@ def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     progress = TerminalProgress()
     if read_active_pointer() is None:
         result = first_install(progress)
+    elif args.bundled:
+        result = adopt_newer_bundle(progress, asked=True)
     else:
         result = run_update(progress)
-    if not result.ok:
+    pointer = read_active_pointer()
+    if not result.ok or pointer is None:
         log.error("launcher: install failed: %s", result.error)
         return _not_started(result)
-    _say_installed(result)
+    make_current()
+    if args.add_commands and (code := _add_commands(version_dir(pointer.version))):
+        error = f"the kt commands were not created (code {code})"
+        log.error("launcher: %s", error)
+        return PrepareResult(exit_code=code, error=error, said=error)
+    list_version(pointer.version)
+    _say_installed(replace(result, version=result.version or pointer.version))
     return PrepareResult()
+
+
+def _add_commands(version_root: Path) -> int:
+    """Have the release ``version_root`` write the ``kt`` commands; its exit code."""
+    env = {**os.environ, **_release_environment(version_root)}
+    path = [] if os.environ.get("KT_NO_MODIFY_PATH") else ["--add-to-path"]
+    code = 0
+    # a pinned release of KT 2 does not know the option
+    for more in (path, []):
+        command = _release_command(version_root, ["shims", "install", *more])
+        code = subprocess.call(command, env=env, stdin=subprocess.DEVNULL)
+        if code != 2:
+            break
+    return code
 
 
 def _say_installed(result: UpdateResult) -> None:

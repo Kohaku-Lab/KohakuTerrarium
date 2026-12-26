@@ -1,6 +1,6 @@
 """Discover procedural skills with deterministic scope precedence.
 
-Registration runs from package to creature to user to project so last-wins
+Registration runs from the app to package to creature to user to project so last-wins
 storage favors narrower scopes. Folder-form skills shadow flat files per root.
 """
 
@@ -16,6 +16,7 @@ from kohakuterrarium.skills.settings import (
     PROJECT_SKILL_ROOTS as PROJECT_SKILL_ROOTS,
     USER_SKILL_ROOTS as USER_SKILL_ROOTS,
     SkillRoots,
+    app_skill_root,
     resolve_skill_roots,
 )
 from kohakuterrarium.utils.limits import is_open
@@ -269,6 +270,9 @@ def discover_skills(
             if origin in {"creature", "user", "project"}:
                 skill.enabled = origin in default_enabled_origins
             collected.append(skill)
+
+    if (app_root := app_skill_root()) is not None:
+        _safe_extend("app", str(app_root), lambda: _scan_root(app_root, origin="app"))
 
     _safe_extend(
         "package",

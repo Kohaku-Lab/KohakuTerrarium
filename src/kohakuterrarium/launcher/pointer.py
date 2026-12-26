@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from kohakuterrarium.launcher.listing import list_version
 from kohakuterrarium.launcher.paths import active_pointer_path, left_pointer_path
 
 
@@ -50,6 +51,7 @@ def write_active_pointer(version: str, build_id: str = "") -> None:
     _write(active_pointer_path(), version, build_id)
     if version == left_version():
         left_pointer_path().unlink(missing_ok=True)
+    list_version(version)
 
 
 def left_version() -> str | None:

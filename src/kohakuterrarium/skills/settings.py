@@ -1,7 +1,9 @@
 """Per-creature selection of user and project skill roots."""
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir
@@ -17,6 +19,15 @@ _USER = {
 _PROJECT = {**_USER, "kt": ".kt/skills"}
 USER_SKILL_ROOTS = tuple(_USER.values())
 PROJECT_SKILL_ROOTS = tuple(_PROJECT.values())
+
+# Names a folder with skills of the app that KT runs in, which every creature there has.
+APP_SKILLS = "KT_APP_SKILLS"
+
+
+def app_skill_root() -> Path | None:
+    """The folder with the skills of the app KT runs in, None outside of one."""
+    named = os.environ.get(APP_SKILLS, "")
+    return Path(named) if named else None
 
 
 @dataclass(frozen=True)
