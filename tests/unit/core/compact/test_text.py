@@ -84,10 +84,12 @@ def test_summary_input_reads_as_one_conversion_of_all_messages():
     assert summary_input([]) == ""
 
 
-def test_the_summary_prompt_names_the_room_in_words():
-    """A summary that is longer than its answer may be is cut off."""
-    assert "700 words" in summary_prompt(2_000)
-    assert "5600 words" in summary_prompt(16_000)
+def test_the_summary_prompt_names_the_room_and_keeps_the_facts_of_the_one_before():
+    """What is cut off, or left in a summary that is deleted then, is lost."""
+    small, large = summary_prompt(2_000), summary_prompt(16_000)
+    assert "700 words" in small and "5600 words" in large
+    assert "Carry every fact in it over with its exact value" in small
+    assert "Never point to it" in small
 
 
 def test_a_summary_reads_the_beginning_and_the_end_of_a_long_tool_result():
