@@ -31,6 +31,7 @@ function samplesOf(base64) {
 export function openAppMicrophone({ heard, lost }) {
   return new Promise((resolve, reject) => {
     let open = false
+    let closing = null
     let closed = () => {}
     const forget = onHand("mic", ({ state, pcm }) => {
       if (pcm) {
@@ -42,11 +43,12 @@ export function openAppMicrophone({ heard, lost }) {
       } else if (state) {
         forget()
         if (!open) return reject(Object.assign(new Error(state), { reason: state }))
-        if (closing) closed()
-        else lost()
+        if (closing) return closed()
+        // The app ends it when it is left.
+        closing = Promise.resolve()
+        lost()
       }
     })
-    let closing = null
     const close = () =>
       (closing ??= new Promise((done) => {
         closed = done
