@@ -1,6 +1,6 @@
 """The operations of a manager behind one call."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
@@ -58,13 +58,23 @@ class Manage:
             logger.exception("A call of a manager failed", tool_name=name)
             return Outcome(f"{type(exc).__name__}: {exc}", failed=True)
 
-    async def glance(self, caller: Caller, since: float) -> tuple[str, str]:
-        """What runs, and which saved sessions something happened in after ``since``."""
-        return await glance(self._service, self.reach, caller, since)
+    async def glance(
+        self, caller: Caller, since: float, earlier: Mapping[str, float]
+    ) -> tuple[str, str]:
+        """What runs, and which saved sessions something happened in after ``since``.
 
-    async def changed(self, first: Collection[str], since: float) -> Changed:
-        """What was committed and written in the projects after ``since``."""
-        return await projects_changed(self._service, self.reach, first, since)
+        ``earlier`` has the machines whose sessions count from a time before.
+        """
+        return await glance(self._service, self.reach, caller, since, earlier)
+
+    async def changed(
+        self, first: Collection[str], since: float, earlier: Mapping[str, float]
+    ) -> Changed:
+        """What was committed and written in the projects after ``since``.
+
+        ``earlier`` has the machines of which it is not known since a time before.
+        """
+        return await projects_changed(self._service, self.reach, first, since, earlier)
 
     async def _run(
         self,
