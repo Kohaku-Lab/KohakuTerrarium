@@ -118,6 +118,7 @@ public class KohakuHostService extends Service {
         configDir.mkdirs();
         portFile = new File(configDir, PORT_FILENAME);
         shutdownFile = new File(configDir, SHUTDOWN_FILENAME);
+        Happenings.begin(this);
         power = new Power(this, (plugged) -> Happenings.power(this, plugged));
     }
 

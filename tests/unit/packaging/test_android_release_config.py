@@ -13,6 +13,7 @@ from tests.helpers.scripts import ROOT, load_script
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 APP = PROJECT["tool"]["briefcase"]["app"]["kohakuterrarium"]
 JAVA = ROOT / "packaging/android/template/app/src/main/java/org/kohaku/terrarium"
+PHONE_SKILL = ROOT / "src/kohakuterrarium/hosting/on_phone/skills/android/SKILL.md"
 
 
 def test_the_desktop_extra_and_the_launcher_take_the_same_pywebview():
@@ -182,3 +183,15 @@ def test_each_process_for_code_is_in_the_manifest_with_a_name_of_its_own():
     assert [one for one, _ in named] == re.findall(r"CodeService\.(\w)\.class", host)
     assert len({process for _, process in named}) == len(named) > 1
     assert all(process == prefix + one.lower() for one, process in named)
+
+
+def test_what_a_creature_on_a_phone_is_told_to_call_the_app_has():
+    skill = PHONE_SKILL.read_text(encoding="utf-8")
+    called = set(
+        re.findall(r'jclass\("org\.kohaku\.terrarium\.(\w+)"\)\.(\w+)\(', skill)
+    )
+    assert {name for name, _ in called} == {"OtherApps", "Permits"}
+    for name, method in called:
+        java = (JAVA / f"{name}.java").read_text(encoding="utf-8")
+        assert re.search(rf"^public (final )?class {name}\b", java, re.M), name
+        assert re.search(rf"^    public static \w+ {method}\(", java, re.M), method

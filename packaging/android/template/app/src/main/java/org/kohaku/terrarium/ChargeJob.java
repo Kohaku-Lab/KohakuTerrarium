@@ -1,7 +1,7 @@
 /*
  * KohakuTerrarium Android — notices that the phone charges while no part of the app runs.
  *
- * Android starts it some minutes after the phone was plugged in, and lets it
+ * Android starts it at 90 % at once, below that 15 minutes after the level rose, and lets it
  * run for some minutes at a time; it begins again at once as long as the
  * phone charges, so that it notices the end too.
  */

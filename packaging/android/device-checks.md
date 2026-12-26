@@ -183,7 +183,7 @@ Give a creature of a running session a time "When your phone touches an NFC tag"
 | Write "Desk" on an empty NTAG213 under **Write an NFC tag**; on a locked one too | "Written"; for the locked one that it cannot be written |
 | Close the app and touch the tag with the unlocked phone | "Tag read: Desk", and the creature wakes |
 | Write it again with a conversation to open, and touch it | The app opens that conversation |
-| Plug the phone in and unplug it, with the switch above on, then with it off and the app closed | At once; then within some minutes |
+| Plug the phone in and unplug it, with the switch above on, then with it off and the app closed | At once; then about a quarter of an hour after plugging in, or at once above 90 % |
 
 ## 6. Files, Back and the dark theme
 
@@ -235,6 +235,8 @@ Once with the KT of a computer on the page and once with **Run on this phone**. 
 | Send a spoken message | The answer is read aloud with a voice of the phone; pressing the microphone ends it |
 | **Run on this phone**: ask a creature where the phone is, and stay in KT | Android asks once; the creature names a position. Settings, **Phone and remote** shows "Location: allowed" |
 | The same for a recording of ten seconds, but refuse | The creature says that it may not |
+| **Run on this phone**: ask a creature for an alarm in five minutes and for a timer, and stay in KT | The clock has both, and rings |
+| The same, but go to the home screen before it answers | It asks you to open KT; opened and answered, the clock has it |
 
 Wrong: a notification of something that is already answered, two for one question, or one while its conversation is open.
 

@@ -52,11 +52,16 @@ public class Happenings extends BroadcastReceiver {
         }
     }
 
-    /** A phone that charges already when the app looks for the first time begins nothing. */
+    /**
+     * Take the phone as it is now, and tell nothing.  A phone that charges already when the app
+     * looks for the first time begins nothing; one taken off while the process of the app was
+     * gone counts as unplugged, so that plugging it in is told again.
+     */
     static synchronized void begin(Context context) {
         SharedPreferences kept = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
-        if (!kept.contains(PLUGGED)) {
-            kept.edit().putBoolean(PLUGGED, Power.now(context)).apply();
+        boolean plugged = Power.now(context);
+        if (!kept.contains(PLUGGED) || !plugged) {
+            kept.edit().putBoolean(PLUGGED, plugged).remove(AWAY).apply();
         }
     }
 
