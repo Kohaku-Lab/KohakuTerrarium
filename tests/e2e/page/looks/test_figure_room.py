@@ -1,15 +1,20 @@
-"""E2E journey: a person reads the last line of a long conversation.
+"""E2E journeys: a person reads the last line of a long conversation, or puts the figure aside.
 
 They go to another page of the session and to the Lab. Whenever the conversation is on the
 page again, from its first picture on, its last line stands above the figure at the message
 box. They write a long message and wait while the creature works: the view stays at the end
 and the figure where she is, as long as nobody scrolls. Somebody who scrolled up is where
 they were after they come back, without the figure. Without figures the buttons below the
-last answer are whole. In both engines that show KT: Chromium, and WebKit, which the
+last answer are whole.
+
+The other carries her away from the text and finds her there again. In both engines that show KT: Chromium, and WebKit, which the
 desktop app has on macOS and Linux.
 
 Needs the built page, Playwright and its browsers, as ``test_page.py``.
 """
+
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 
@@ -58,8 +63,10 @@ BLINK = """() => {
 }"""
 
 
-def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
-    kt = Kt(tmp_path / "home", [LATE, {"response": ANSWER}])
+@contextmanager
+def long_conversation(home) -> Iterator[str]:
+    """The address of a session with a creature that has given a long answer."""
+    kt = Kt(home, [LATE, {"response": ANSWER}])
     (kt.home / "moss").mkdir()
     (kt.home / "moss/config.yaml").write_text(
         "name: moss\nsystem_prompt: You help.\nlook: Jade\n", "utf-8"
@@ -74,10 +81,14 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             lambda: "Paragraph 29." in server.http.get(f"{said}/history").text,
             what="the answer",
         )
+        yield f"{server.url}/?open=session/{session}"
 
+
+def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
+    with long_conversation(tmp_path / "home") as address:
         size = {"width": 1280, "height": 860}
         page = each_browser.new_page(viewport=size, locale="en-US")
-        page.goto(f"{server.url}/?open=session/{session}")
+        page.goto(address)
         figure = page.locator("[data-test=edge-figure][data-up=true]")
         figure.wait_for(timeout=SHOWN)
         page.evaluate(WATCH)
@@ -154,3 +165,59 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             }""",
             timeout=SHOWN,
         )
+
+
+def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
+    with long_conversation(tmp_path / "home") as address:
+        size = {"width": 1700, "height": 860}
+        page = each_browser.new_page(viewport=size, locale="en-US")
+        page.goto(address)
+        figure = page.locator("[data-test=edge-figure][data-up=true]")
+        figure.wait_for(timeout=SHOWN)
+        page.evaluate(WATCH)
+        seat = figure.locator(".edge-figure__seat")
+        text = page.get_by_text("Paragraph 29.")
+        composer = page.locator("[data-test=v2-composer-area] textarea").last
+
+        def place() -> tuple[float, float]:
+            """Her left end and that of the last line, once both rest."""
+            page.wait_for_timeout(900)
+            return seat.bounding_box()["x"], text.bounding_box()["y"]
+
+        def carry(to: float) -> None:
+            """Take her at the chest, and let her go with the middle of her at ``to``."""
+            box = seat.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move((x + to) / 2, y - 20, steps=5)
+            page.mouse.move(to, y - 20, steps=5)
+
+        home, line = place()
+        wide = seat.bounding_box()["width"]
+        field = composer.bounding_box()
+
+        carry(field["x"] + 200)
+        assert abs(place()[0] + wide / 2 - field["x"] - 200) < 3
+        assert not page.evaluate("getSelection().toString()")
+        page.mouse.up()
+        assert place()[1] == line
+
+        carry(1690)
+        assert place()[1] == line
+        page.mouse.up()
+        aside, lower = place()
+        assert aside > field["x"] + field["width"]
+        assert lower > line + 60
+        assert not page.locator("[data-test=jump-to-latest]").count()
+
+        page.reload()
+        figure.wait_for(timeout=SHOWN)
+        assert abs(place()[0] - aside) < 3
+
+        box = seat.bounding_box()
+        middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7)
+        page.mouse.click(*middle, button="right")
+        page.get_by_role("menuitem", name="Back to its place").click(timeout=SHOWN)
+        there, above = place()
+        assert abs(there - home) < 3 and abs(above - line) < 3

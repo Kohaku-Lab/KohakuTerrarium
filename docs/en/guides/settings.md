@@ -70,6 +70,11 @@ all, or only some: **Figure in the chat** is the one on the message box, which c
 **None**, and **Faces in lists** are those in lists, on tabs and beside messages. The figure
 has the same choice itself: right-click it, or keep a finger on it, and pick **Hide it here**.
 
+Drag the figure with the mouse or a finger to where it is not in your way: along the message
+box, or into the free space beside it, where it covers no text. It stays there in every chat on
+this device. Its menu has **Move left**, **Move right** and **Back to its place**. It still makes
+way for an open window and comes back afterwards.
+
 A creature gets one at random and keeps it. To choose another, right-click the figure on
 the message box, or keep a finger on it, and pick **Change look**. The same entry is in the
 menu of the creature in the list and on its card in the graph, behind its face above the

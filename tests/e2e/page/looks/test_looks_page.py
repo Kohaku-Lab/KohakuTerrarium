@@ -69,6 +69,16 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         page.get_by_role("menuitem", name=entry).wait_for()
         finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
+    def pulled(page, across: int) -> None:
+        """Take the figure with a finger and move it so many px to the side."""
+        x, y = middle(page)
+        finger = page.context.new_cdp_session(page)
+        for step in range(11):
+            at = {"x": x + across * step / 10, "y": y}
+            kind = "touchMove" if step else "touchStart"
+            finger.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [at]})
+        finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
     def lands(page, button: str, then: str) -> None:
         """Tap until ``then`` is there: the page drops the second half of a double tap."""
 
@@ -152,8 +162,15 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
             picks(phone, look)
             shows(page, look)
 
-        # A finger that stays on the figure offers it too.
+        # A finger carries the figure to the side, and she is there after a reload.
         phone.reload()
+        stood = middle(phone)[0]
+        pulled(phone, -150)
+        phone.reload()
+        assert abs(middle(phone)[0] - (stood - 150)) < 3
+        assert not phone.get_by_role("menu").count()
+
+        # A finger that stays on the figure offers it too.
         held(phone, "Change look")
         change = "[role=menuitem]:has-text('Change look')"
         lands(phone, change, "[data-test=look-choice-kt]")

@@ -82,6 +82,12 @@ export function createReaderGesture({ toEnd, down } = {}) {
     ["focusin", onFocus],
   ]
 
+  /** What the hand does now is not meant for the view. */
+  function drop() {
+    held = onBar = false
+    turnDown()
+  }
+
   function detach() {
     for (const [name, listener] of LISTENERS) document.removeEventListener(name, listener, true)
     view = null
@@ -100,5 +106,5 @@ export function createReaderGesture({ toEnd, down } = {}) {
     if (acting()) sign()
   }
 
-  return { acting, attach, detach, movedUp, pullsBar: () => onBar, sign, turnDown }
+  return { acting, attach, detach, drop, movedUp, pullsBar: () => onBar, sign, turnDown }
 }

@@ -67,6 +67,10 @@ desktop app and of the VS Code extension.
   edge while the reader is further up, the composer is tall or she would take more than two thirds of the
   conversation, as above the keyboard of a tablet on its side. The pointer goes through it: she looks where it is
   (`figure/pointer.js`) and whether that is on what is drawn of her (`figure/shape.js`).
+- The user can carry her (`chat/figureDrag.js`) along the composer or into the free space beside it, where
+  she stands on the lower edge of the chat and the conversation needs no room for her (`chat/ground.js`). The place
+  is kept on the device as a share of the width of the chat (`chatPlace` in `store/shown.js`). She makes way for the
+  dock and its window from there too. While she is carried the conversation keeps the room it had.
 - In the graph it is there while its creature works or waits, or while the pointer is on the card or on her. It
   stands on the card where all of it has room, above the head of a group on the edge of the group, else in the
   card with its feet on the lower edge. Where no loop has room only the still picture stands there.
