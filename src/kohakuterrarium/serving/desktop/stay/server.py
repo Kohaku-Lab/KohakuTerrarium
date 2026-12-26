@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.llm.scripted_model import scripted_models
 from kohakuterrarium.serving.desktop.shell_process import ShellProcess
 from kohakuterrarium.serving.desktop.stay.record import (
@@ -55,6 +56,8 @@ class StayingServer:
         if status != CLOSED and not self._window.has_ended():
             return False
         if not self._gem_lives():
+            if status != CLOSED:
+                run_state.leave_alone()
             return True
         self._wait_for_window()
         return False

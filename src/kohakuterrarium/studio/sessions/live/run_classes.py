@@ -133,6 +133,7 @@ def read_whole_run(path: str | Path) -> dict[str, Any]:
     """:func:`read_last_run` that raises when the file cannot be read."""
     restart = read_restart(path)
     row = live_sessions().get(path) if restart else None
+    crashed = bool(row and row.get("crashed") == restart)
     return {
         "classes": read_run_classes(path),
         "jobs": read_killed_jobs(path),
@@ -140,7 +141,8 @@ def read_whole_run(path: str | Path) -> dict[str, Any]:
         "mail": read_unread_mail(path),
         "words": read_last_words(path),
         "restart": restart,
-        "crashed": bool(row and row.get("crashed") == restart),
+        "crashed": crashed,
+        "unexpected": bool(restart) and not crashed and not left_in_order(path),
     }
 
 
@@ -152,13 +154,14 @@ def read_restart(path: str | Path) -> str:
 
 
 def left_in_order(path: str | Path) -> bool:
-    """Whether the process that ran the session of a file last closed it as it ended.
+    """Whether the process that ran the session of a file last was told to end, and
+    closed it.
 
     Only then does a turn it cut off go on by itself: after a crash nobody knows what
     that turn did already. Requires blocking.
     """
     meta = read_session_meta(path, keys=(run_state.LIFECYCLE_KEY,))
-    return run_state.ended_in_order(run_state.read_lifecycle(meta))
+    return run_state.told_to_end(run_state.read_lifecycle(meta))
 
 
 def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
@@ -342,10 +345,11 @@ def _mark_told(store: Any, agent: str, jobs: list[dict], mail: list[dict]) -> No
 
 
 def _cut_by(
-    record: dict | None, verdict: str, restart: str, crashed: bool
+    record: dict | None, verdict: str, restart: str, how: dict[str, bool]
 ) -> dict[str, Any] | None:
     """The restart, {id, at}, for whose cut-off turn the user is to be asked, if any;
-    with ``crashed`` as :func:`apply_run_classes` has it.
+    with what is true of ``how``, ``crashed`` and ``unexpected`` as
+    :func:`apply_run_classes` has them.
 
     One that was left to the user before counts only when it did then, and for the
     restart of that time, also when it only had something to read.
@@ -356,7 +360,7 @@ def _cut_by(
     if verdict == LEFT_TO_USER or (known and verdict == run_state.IDLE):
         return known
     at = (record or {}).get("last_beat") or time.time()
-    return {"id": restart, "at": at, **({"crashed": True} if crashed else {})}
+    return {"id": restart, "at": at, **{key: True for key in how if how[key]}}
 
 
 async def apply_run_classes(
@@ -371,6 +375,7 @@ async def apply_run_classes(
     words: dict[str, dict[str, Any]] | None = None,
     restart: str = "",
     crashed: bool = False,
+    unexpected: bool = False,
     send_inputs: bool = True,
 ) -> dict[str, Any]:
     """Stop the stopped creatures of ``session_id``; with ``nudge``, wake the rest that need it.
@@ -389,7 +394,8 @@ async def apply_run_classes(
     with whatever it reads next, and so is that of one that waited for the word of another
     who will not write any more; with ``nudge`` that starts its turn. ``restart`` is the boot that ended while it ran the
     session: what it cut off and nobody goes on with waits for the user, by its name.
-    ``crashed``: only the process of the creatures ended, and its server went on.
+    ``crashed``: only the process of the creatures ended, and its server went on;
+    ``unexpected``: all of KT ended, and nobody had told it to.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -455,7 +461,8 @@ async def apply_run_classes(
             if creature.paused or (nudge and verdict != LEFT_TO_USER):
                 creature.go_on(unless=comes_back)
             else:
-                by = _cut_by(record, verdict, restart, crashed)
+                how = {"crashed": crashed, "unexpected": unexpected}
+                by = _cut_by(record, verdict, restart, how)
                 did = bool(by.get("crashed")) if by else crashed
                 stands = replace(creature.cut_off, restart=by, crashed=did)
                 if store is not None:

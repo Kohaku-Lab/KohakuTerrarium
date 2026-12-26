@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.serving.desktop import server, shell_process
+from kohakuterrarium.session.run_state import is_left_alone
 from kohakuterrarium.utils.process import identity as process_identity
 
 
@@ -98,6 +99,7 @@ def test_a_child_tells_how_its_server_came_and_went(child, monkeypatch):
         server.time, "sleep", lambda _seconds: child.state.write_text(last_word)
     )
     assert child(lambda *_a, source: (asked, 18001))[0] == 0 and asked.should_exit
+    assert not is_left_alone()
 
 
 @pytest.mark.parametrize("reused", [False, True], ids=["ended", "id reused"])
@@ -124,6 +126,7 @@ def test_the_server_stops_with_its_shell(monkeypatch, tmp_path, reused):
         state = tmp_path / "state.json"
         assert server.run_server_child(1, "ERROR", state, shell.pid, source=True) == 0
         assert instance.should_exit and looks[0] is process_identity.Match.SAME
+        assert is_left_alone()
         assert (shell.poll() is None) is reused
     finally:
         shell.kill()

@@ -91,9 +91,11 @@ ends before that:
 
 What the user typed and no turn had taken waits as it was typed. After a server start a
 creature in the middle of a turn goes on by itself, with the text it had begun in its
-conversation, if the process that ran it closed the session as it ended (`stop_reason:
+conversation, if the process that ran it was told to end and closed the session (`stop_reason:
 shutdown` in `meta["lifecycle"]`). After a crash that turn waits for the user, as its tools
-may have changed something already; a creature that worked on a Drive gets the Drive again instead. A session
+may have changed something already. So it does when only the server was ended by force: the
+process of the creatures then sees its pipe close without the word that it is to end, closes
+the sessions all the same and notes `left_alone` beside the `stop_reason`. A creature that worked on a Drive gets the Drive again instead. A session
 that you open yourself leaves the cut-off turns to you, and `kt resume` also ends
 pauses and starts stopped creatures.
 

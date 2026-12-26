@@ -27,6 +27,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
     select_live_event_ids,
 )
+from kohakuterrarium.session.last_run import ended_with
 from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.machines.session_files import without_a_way
@@ -213,7 +214,7 @@ class Machines:
         self, server: Server, host: Kt, desk: Kt, cable: Cable, join: tuple
     ) -> None:
         self.server, self.desk, self.cable, self._join = server, desk, cable, join
-        self._host = host
+        self.host = host
         self.worker = desk.start(*join)
         self.chat: Chat | None = None
 
@@ -254,7 +255,7 @@ class Machines:
 
     def _host_has_question(self) -> bool:
         """Whether the question is in the host's own copy; the page reads the desk."""
-        [path] = self._host.sessions(f"{self.chat.session_id}.kohakutr")
+        [path] = self.host.sessions(f"{self.chat.session_id}.kohakutr")
         return _said_in(path)[:3] == ASKED
 
     def _join_team(self, made: dict, mate) -> None:
@@ -351,10 +352,14 @@ class Machines:
         """Plug the cable in once the desk ended the answer."""
         wait_until_sync(lambda: _has_all(self.desk), what="all steps", timeout=60)
         if restarted:
-            self.worker.kill()
-            self.worker = self.desk.start(*self._join)
+            self.start_anew()
         self.cable.plugged = True
         wait_until_sync(self.connected, what="the desk", timeout=90)
+
+    def start_anew(self) -> None:
+        """End the process of the desk by force, and start another one."""
+        self.worker.kill()
+        self.worker = self.desk.start(*self._join)
 
     def come_back(self, *, restarted: bool = False) -> dict:
         """Have the desk back after the user resumed elsewhere; the line about it."""
@@ -475,6 +480,25 @@ def test_it_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again, n
             what="the next answer",
         )
         assert chat.shown()[:-2] == (here if again else whole)
+
+
+def test_the_turn_of_a_machine_that_was_killed_waits_for_the_user(tmp_path):
+    with _in_the_middle_of_an_answer(tmp_path) as both:
+        server, chat = both.server, both.chat
+        [here] = both.host.sessions(f"{chat.session_id}.kohakutr")
+        [there] = both.desk.sessions(f"{chat.session_id}.kohakutr")
+        wait_until_sync(lambda: ended_with(here, there), what="the file of the desk")
+        both.start_anew()
+        both.cable.plugged = True
+
+        def left_open() -> list[dict]:
+            [row] = server.get("/api/sessions/open")
+            return row["cut_off"]
+
+        wait_until_sync(left_open, what="the turn that was cut off", timeout=90)
+        [cut] = left_open()
+        assert (cut["creatures"], cut["unexpected"]) == (["bay"], True)
+        assert not cut["crashed"] and "".join(STEPS) not in chat.shown()
 
 
 def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):
