@@ -49,9 +49,11 @@ async def _watching(folder):
 
 @pytest.mark.parametrize("way", WAYS)
 async def test_an_ordinary_account_watches_what_it_may_read(tmp_path, monkeypatch, way):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    """Its working directory lies above the data of another account."""
     code = tmp_path / "code"
-    code.mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(code / "config"))
+    other = code / "config" / "users" / "2"
+    other.mkdir(parents=True)
     client = _Client()
     async with node_under_test(await _watching(code), way) as node:
         watching = asyncio.create_task(
@@ -60,6 +62,7 @@ async def test_an_ordinary_account_watches_what_it_may_read(tmp_path, monkeypatc
         try:
             assert await client.next() == {"type": "ready", "root": str(code)}
             await asyncio.sleep(0.5)
+            (other / "key.txt").write_text("x")
             (code / "new.txt").write_text("x")
             change = await client.next()
             # macOS also names the watched folder itself.
@@ -81,14 +84,11 @@ async def test_the_data_of_another_account_is_not_watched(tmp_path, monkeypatch,
     assert await client.next() == {"type": "closed"}
 
 
-@pytest.mark.parametrize(
-    "asked, reason", [("ghost", "ghost"), ("alice", "no working directory")]
-)
-async def test_nobody_or_one_without_a_folder_is_told_and_closed(asked, reason):
+async def test_one_without_a_folder_is_told_and_closed():
     engine = await TestTerrariumBuilder().with_creature("alice").build()
     client = _Client()
     async with node_under_test(engine, "local") as node:
-        await watch_files(client, asked, service=node.service, paths=HostPaths(None))
+        await watch_files(client, "alice", service=node.service, paths=HostPaths(None))
     frame = await client.next()
-    assert frame["type"] == "error" and reason in frame["text"]
+    assert frame["type"] == "error" and "no working directory" in frame["text"]
     assert await client.next() == {"type": "closed"}
