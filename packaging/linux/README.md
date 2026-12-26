@@ -95,7 +95,8 @@ wingetcreate submit winget\KohakuLab.KohakuTerrarium\<version>
 For later releases the workflow can do it with `WINGET_TOKEN`. It has to be a classic token with the
 scope `public_repo`, which reaches every public repository of its account: use an account made for this.
 
-**Site.** Put the lines of `repository/redirects.txt` into its redirects, in that order.
+**Site.** `docs/redirects.mjs` puts the lines of `repository/redirects.txt` into the site that Cloudflare Pages
+builds from `main`, in that order and before its other rules.
 
 ## When a key is lost or stolen
 
