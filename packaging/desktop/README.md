@@ -233,7 +233,16 @@ release publishes is always signed on GitHub's.
 
 Certificate, keychain and key are temporary files. `signing.py` removes them when it ends, and
 `signing.py clean`, a step that also runs after a cancel, what a build that was cut off left.
-The part `signing` of `mac-trial.yml` tries this with a certificate made for the run.
+The part `signing` of `mac-trial.yml` tries this with a root, an intermediate and a certificate
+made for the run.
+
+`codesign` needs every certificate up to Apple's root. macOS has the root, and GitHub's Macs also
+have the ones between, but a new Mac does not. Therefore `macos/apple/` holds both intermediates
+that Apple publishes (G1 until February 2027, G2 until 2031), and `signing.py` checks their
+SHA-256 and imports them beside the certificate. The keychain goes into the list of the account
+and not of `HOME`, because the service that builds the chain reads only that one. Before the
+first file a small one is signed, and an error there says what is missing.
+`security verify-cert` cannot take its place: it accepts a chain that `codesign` cannot build.
 
 ### What is signed
 
