@@ -61,7 +61,10 @@ def capture_context(
     before: int | None = None,
     provider_safe: bool = True,
 ) -> ContextSnapshot:
-    """Capture a provider-valid prefix, excluding unfinished native tool groups."""
+    """Capture a provider-valid prefix, up to the first native call without an answer.
+
+    That a call runs in the background is an answer.
+    """
     messages = deepcopy(
         [
             {**message.to_dict(), "metadata": message.metadata}
@@ -82,8 +85,6 @@ def capture_context(
         results = set()
         for following in messages[index + 1 :]:
             if following.get("role") != "tool":
-                break
-            if (following.get("metadata") or {}).get("tool_result_phase") == "pending":
                 break
             results.add(following.get("tool_call_id"))
         if any(call.get("id") not in results for call in calls):
