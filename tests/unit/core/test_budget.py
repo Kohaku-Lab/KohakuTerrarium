@@ -25,6 +25,7 @@ def test_what_a_limit_tells_and_when_it_ends_the_work(limits, used, alarms, wall
     for amount in used:
         budgets.tick(turns=amount)
     assert budgets.drain_alarms() == [("turn", state) for state in alarms]
+    assert budgets.drain_alarms() == []
     assert budgets.is_hard_walled() is walled
 
 

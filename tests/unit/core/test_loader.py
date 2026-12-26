@@ -35,6 +35,7 @@ def _write_module(agent_dir, rel_path: str, src: str) -> None:
         ("custom/bad.py", "custom"),
         ("@ghost/x.py", "custom"),
         ("collections", "package"),
+        ("no_such_package_xyz", "package"),
     ],
 )
 def test_what_cannot_be_loaded_is_a_module_load_error(
