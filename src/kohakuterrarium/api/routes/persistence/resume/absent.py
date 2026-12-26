@@ -436,7 +436,8 @@ async def bring_sessions_back(service: Any, node: str) -> None:
 
 
 async def keep_trying(service: Any, node: str) -> None:
-    """Bring back a little later what a passing failure kept away from a machine.
+    """Bring back a little later what a passing failure kept away from a machine, and at
+    once what a team misses that was resumed as the machine came.
 
     Runs for as long as that is connected; each session is tried a few times only, see
     :data:`~kohakuterrarium.terrarium.multi_node.away.returns.WAITS`.
@@ -445,6 +446,7 @@ async def keep_trying(service: Any, node: str) -> None:
     while True:
         for place in await returns.due(node):
             await _bring_one_back(service, place, again=True)
+            returns.rejoining.discard(place)
 
 
 def _is_missed_by_team(service: Any, place: Place) -> bool:

@@ -150,19 +150,26 @@ def expect_back(
     node: str,
     beside: tuple[str, str],
 ) -> bool:
-    """Know the graph of a team, from its saved session, whose machine is away.
+    """Know the graph of a team, from its saved session, whose machine was away.
 
-    ``beside`` is a part of the team that runs. False when all its ``creatures`` were
-    removed, which its machine has yet to do.
+    One whose machine is there again by now is brought back at once. ``beside`` is a
+    part of the team that runs. False when all its ``creatures`` were removed, which its
+    machine has yet to do.
     """
-    record = record_of(service)
+    record, place = record_of(service), (node, graph_id)
     left = not_removed(service, graph_id, creatures, node)
     if not left:
         return False
-    record.left.setdefault(node, 0.0)
-    _enter(service, node, graph_id, left)
+    if node not in record.listed:
+        record.left.setdefault(node, 0.0)
+        if graph_id not in record.away:
+            record.expected.add(place)
+        _enter(service, node, graph_id, left)
+    elif graph_homes(service).get(graph_id) != node:
+        record.awaited.add(place)
+        record.returns.want(place, left)
     if graph_id not in record.team_of(service, beside[1]):
-        record.links[frozenset({(node, graph_id), beside})] = 1
+        record.links[frozenset({place, beside})] = 1
         teams_changed(service)
     return True
 
