@@ -742,6 +742,13 @@ WORDS = {
         "{where}에는 아직 도착하지 않음: 다시 연결되면 전달됩니다",
         "noch nicht auf {where}: die Nachricht kommt an, sobald die Maschine zurück ist",
     ),
+    "the team is just coming back: the message arrives with it": (
+        "團隊正在恢復：好了訊息就會送到",
+        "团队正在恢复：好了消息就会送到",
+        "チームを再開しているところです：済むとメッセージが届きます",
+        "팀을 다시 불러오는 중: 끝나면 메시지가 전달됩니다",
+        "das Team kommt gerade zurück: die Nachricht kommt mit ihm an",
+    ),
     "not delivered to {where}: nobody there hears this channel": (
         "沒有送到 {where}：那裡沒有誰收聽這個頻道",
         "没有送到 {where}：那里没有谁收听这个频道",

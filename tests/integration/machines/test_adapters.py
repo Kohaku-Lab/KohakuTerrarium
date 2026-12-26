@@ -2269,7 +2269,10 @@ class TestWorkerSessionResume:
             await agent_change_memory(creature.agent, "alone", "A", where="team")
             await asyncio.sleep(0.05)
         seen = await use(GroupStatusTool(), include_spawnable=False)
-        waits = f"2 for {bravo} on w3, 2 for channel team on w3."
+        waits = (
+            f"2 for {bravo} on w3, 2 for channel team on w3, "
+            f"1 for {bravo} on w3 (your output)."
+        )
         assert f"Your messages that wait for a machine: {waits}" in seen
 
         await cluster.stop_worker("w1")

@@ -357,8 +357,8 @@ changed there.
   Args: `channel` (required), `message` (required), `reply_to`, `decision`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node, also on another
-  machine. While that machine is away, or the team is just being resumed, the
-  message waits (`held_for`).
+  machine. While that machine is away (`held_for`), or the team is just being
+  resumed (`team_comes_back`), the message waits.
   Args: `to` (required), `message` (required).
 - **`group_status`**: The members (status, who spawned them, how many
   may live below), channels (listeners, senders, who made them, closed), output wires,

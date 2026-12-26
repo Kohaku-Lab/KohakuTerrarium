@@ -218,7 +218,7 @@ class TestHostRelay:
         )
         adapter.set_is_starting(starting.__contains__)
         result = await adapter._dispatch(_msg("worker-a", _body()))
-        assert result == {"delivered": False, "away": True}
+        assert (result["delivered"], result["away"]) == (False, True)
         assert await adapter._dispatch(_msg("worker-a", _body())) == {
             "delivered": False
         }
