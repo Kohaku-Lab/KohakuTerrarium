@@ -172,7 +172,7 @@ export default {
     "switcher.contextHintNew": "模型的默认值；输入长度，让新的生物用别的值开始。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物会用 {model}",
-    "switcher.forNewAlready": "新的生物已经在用 {model}。想改的话，先选别的模型，再勾这里。",
+    "switcher.forNewAlready": "新的生物本来就会用 {model}。想换的话，先选别的模型，再勾这一项。",
     "switcher.newNotSaved": "没有保存新生物的模型：{error}",
     "switcher.selector": "选择器",
     "switcher.use": "使用这个模型",
