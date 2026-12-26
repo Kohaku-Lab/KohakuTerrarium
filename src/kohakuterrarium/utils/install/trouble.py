@@ -8,6 +8,7 @@ from kohakuterrarium.utils.install.health import (
     DAMAGED,
     MISSING,
     MOVED,
+    NEWER,
     UNFIT,
     Fault,
     faults,
@@ -22,6 +23,8 @@ _NAMED = 6
 _SAID = {
     MISSING: "{package} is missing",
     UNFIT: "{package} {version} does not fit, {needs} is needed",
+    # Told as a fault only where something failed.
+    NEWER: "{package} {version} does not fit, {needs} is needed",
     MOVED: "the kt command was made for {needs}, which is gone",
     DAMAGED: "files of {package} are missing or not its own",
 }
@@ -36,6 +39,15 @@ def fault_lines(found: Sequence[Fault]) -> list[str]:
     if len(found) > _NAMED:
         lines.append(say("and {number} more", number=len(found) - _NAMED))
     return lines
+
+
+def newer_lines(found: Sequence[Fault]) -> list[str]:
+    """What is above the versions KT is tested with and works, one line for each."""
+    said = (
+        "{package} {version} is newer than the one KT is tested with; nothing needs to "
+        "be done"
+    )
+    return [say(said, package=f.package, version=f.version) for f in found]
 
 
 def repair_lines(found: Sequence[Fault]) -> list[str]:
@@ -92,5 +104,6 @@ __all__ = [
     "explained",
     "fault_lines",
     "install_lines",
+    "newer_lines",
     "repair_lines",
 ]

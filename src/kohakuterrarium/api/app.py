@@ -235,6 +235,8 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
 from kohakuterrarium.api.routes.unknown import answer_unknown_routes
+from kohakuterrarium.api.routes.voice import hear as voice_hear
+from kohakuterrarium.api.routes.voice import settings as voice_settings
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.caller.typed_rights import rights_now
 from kohakuterrarium.api.caller.work_folders import account_folders
@@ -545,6 +547,7 @@ def create_app(
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
     app.include_router(stickers_route.router, prefix="/api/stickers", tags=["stickers"])
+    app.include_router(voice_hear.router, prefix="/api/voice", tags=["voice"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )
@@ -721,6 +724,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_pictures.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(voice_settings.router, prefix="/api/settings", tags=["identity"])
     app.include_router(own_node.router, prefix="/api/node", tags=["system"])
     app.include_router(
         identity_browser.router, prefix="/api/settings", tags=["identity"]

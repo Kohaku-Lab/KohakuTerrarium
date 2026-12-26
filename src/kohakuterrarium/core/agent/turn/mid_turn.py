@@ -38,6 +38,7 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.job import not_named, running_jobs, still_running
 from kohakuterrarium.core.incoming.pending import pending_id_of
+from kohakuterrarium.core.incoming.listening import note_listening
 from kohakuterrarium.core.loop.host import Heard
 from kohakuterrarium.core.tools.results import Piece
 from kohakuterrarium.core.tools.results import joined as joined_pieces
@@ -215,6 +216,7 @@ class AgentMidTurnMixin:
             self._record_slip(slip)
         note_viewing(self, joining)
         note_ways(self, joining)
+        note_listening(self, joining)
         logger.info(
             "Events joined the running turn",
             count=len(drained),

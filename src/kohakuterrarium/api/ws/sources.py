@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.dependencies import is_operator
 from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.deps import get_node
 from kohakuterrarium.api.link.keys import links_path
@@ -141,7 +142,11 @@ _BLOCKING: dict[str, Callable[[Any], Any]] = {
     LINKS: lambda _caller: _stamp_of(links_path()),
     FOLDERS: _missing,
     BROKEN_OFF: _broken_off,
-    PROCESS: lambda caller: state_now(get_node(caller.websocket, caller.user)),
+    PROCESS: lambda caller: state_now(
+        get_node(caller.websocket, caller.user),
+        caller.websocket.app,
+        is_operator(caller.websocket, caller.user),
+    ),
 }
 
 

@@ -5,6 +5,7 @@
       <DeviceRequest />
       <NodeStoppedBar />
       <DiskFullBar />
+      <ReplacedBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -44,6 +45,7 @@ import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.
 import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
+import ReplacedBar from "@/features/update/ReplacedBar.vue"
 import UpdateBar from "@/features/update/UpdateBar.vue"
 import EditorBar from "@/features/shell/macro/EditorBar.vue"
 import UpdateProgress from "@/features/update/UpdateProgress.vue"

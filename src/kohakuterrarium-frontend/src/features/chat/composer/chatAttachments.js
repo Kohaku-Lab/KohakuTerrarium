@@ -1,4 +1,5 @@
 import { snapshotContent } from "../message/contentSnapshot.js"
+import { formatBytes } from "../../../design/format/bytes.js"
 import { fitPicture } from "../message/pictureFit.js"
 
 // What one message carries itself; files beyond it are saved in the working folder.
@@ -27,12 +28,7 @@ function partName(part) {
   return "attachment"
 }
 
-export function formatBytes(bytes) {
-  if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(1) + " GB"
-  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB"
-  if (bytes >= 1024) return (bytes / 1024).toFixed(1) + " KB"
-  return bytes + " B"
-}
+export { formatBytes }
 
 /** What to tell the user about a file that was not taken. */
 export function attachmentErrorText(error, t) {

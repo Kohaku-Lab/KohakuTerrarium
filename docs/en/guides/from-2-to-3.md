@@ -199,6 +199,28 @@ A program that talks to the server over HTTP finds the REST routes of 2.2, excep
 the two that listed packages to install (`registry/remote` and `catalog/registry`). Those are at
 `GET /api/catalog/marketplace/packages`.
 
+## After an update with pip
+
+KT 3.0 works with `pymupdf` 1.x. KT 2.2 took any version, and `pymupdf` 2.x brings about 60 MB of libraries
+that KT does not use. An update takes `pymupdf` back and leaves those. pip then says:
+
+```text
+pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is incompatible.
+```
+
+This does no harm to KT: PDF files, drawings and the browser's PDF pages work as in a fresh
+install. `kt doctor` names what is left and gives the one command that removes it.
+
+| Installed with | What is left |
+|---|---|
+| `pip`, `uv pip`, `pipx` | about 60 MB, until you run the command of `kt doctor` |
+| `uv tool` | nothing |
+| the desktop app, the one-line install | nothing: each version has a folder of its own |
+
+If a program of yours in the same environment uses `pymupdf4llm`, install the version that
+goes with `pymupdf` 1.x: `pip install "pymupdf4llm<2"`. A program that needs `pymupdf` 2.x
+belongs in an environment of its own.
+
 ## A server that other computers open
 
 In 2.2, `kt host`, `kt-aio` and `python -m kohakuterrarium.api.main` opened their page on every

@@ -250,6 +250,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "채팅 앱",
         "Chat-Apps",
     ),
+    "voice_services": (
+        "語音服務",
+        "语音服务",
+        "音声サービス",
+        "음성 서비스",
+        "Sprachdienste",
+    ),
     "llm_backends": (
         "模型供應商",
         "模型供应商",

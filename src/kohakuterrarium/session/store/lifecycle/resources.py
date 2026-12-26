@@ -1,6 +1,7 @@
 """SessionStore occupancy enrollment around native session-file handles."""
 
 import os
+import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
@@ -166,6 +167,8 @@ class StoreResourceMixin:
         """Register, enroll, then take the optional writer lock."""
         self._resource_lease = None
         self._writer_lock = None
+        # Set once the file is closed.
+        self._let_go = threading.Event()
         # The file with all tables; None until it is open.
         self._vault: Vault | None = None
         self._locks_writers = writer_lock
@@ -206,6 +209,10 @@ class StoreResourceMixin:
         self._resource_lease = None
         lease.finish(source_released=bool(source_released))
 
+    def wait_closed(self, seconds: float) -> bool:
+        """Wait until a store that is closing has its file whole and closed (blocking)."""
+        return self._let_go.wait(seconds)
+
     def _close_enrolled_resources(self) -> None:
         """Close companions, the file and the writer lock, then finish occupancy."""
         unregister_open_store(self._path, self)
@@ -219,4 +226,5 @@ class StoreResourceMixin:
             self._writer_lock = None
             self._hold.close()
             self._finish_resource_lease(released)
+            self._let_go.set()
             logger.debug("SessionStore closed", path=self._path)

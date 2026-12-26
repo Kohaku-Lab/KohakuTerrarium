@@ -6,12 +6,15 @@
       <span class="shrink-0" :class="ASKS_SIGN" />{{ t("room.waiting") }}
       <button v-for="name in waiters" :key="name" type="button" class="border-0 bg-transparent p-0 font-medium text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('room.openChat', { name })" @click="room.openCreature(name)">{{ name }}</button>
     </p>
+    <ReadingLine class="mb-1.5" />
+    <VoiceLine v-if="hears" class="mb-1.5" :voice="voice" />
     <div class="room-composer__box">
       <ReplyBar v-if="room.replying.value" class="room-composer__reply" @drop="room.dropReply">
         <RoomQuote :id="messageId(room.replying.value)" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
       </ReplyBar>
       <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" allow-interrupt-when-disabled :processing="room.teamWorks.value" :compact-mode="isCompact" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder, stop: t('room.stopTeam') }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="send" @interrupt="stop" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
         <template #after-input>
+          <VoiceButton v-if="hears" :voice="voice" :disabled="movePending" :takes-keys="takesKeys" />
           <StickerButton v-model:open="choosing" :disabled="movePending" />
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
         </template>
@@ -46,6 +49,10 @@ import { useRoom } from "@/features/chat/room/room"
 import { messageId, quoteOf } from "@/features/chat/room/rows"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import StickerButton from "@/features/stickers/StickerButton.vue"
+import { useVoiceInput } from "@/features/voice/hearing/useVoiceInput"
+import VoiceButton from "@/features/voice/hearing/VoiceButton.vue"
+import VoiceLine from "@/features/voice/hearing/VoiceLine.vue"
+import ReadingLine from "@/features/voice/reading/ReadingLine.vue"
 import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import { PROJECT_MOVE_HINT } from "@/state/sessions/projects/projectMove"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
@@ -116,6 +123,10 @@ const { send, stop } = useStopBesideSend(isCompact, {
   send: () => props.composer.send(),
   stop: room.stopTeam,
 })
+
+const hears = !!props.composer.writeSpoken
+const voice = hears && useVoiceInput({ place: props.composer.draftKey, names: props.composer.spokenOf, write: props.composer.writeSpoken })
+const takesKeys = () => document.activeElement === box()
 
 const filesEl = ref(null)
 const attaching = ref(false)

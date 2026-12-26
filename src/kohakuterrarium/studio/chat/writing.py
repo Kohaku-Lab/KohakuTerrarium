@@ -21,28 +21,29 @@ class Writing:
         # The app's name for it; empty as long as nothing is shown.
         self.id = ""
         self.text = ""
+        # What is written of it.
+        self.wanted = ""
         self._app = app
         self._place = place
-        self._wanted = ""
         self._gave_up = False
 
     def grows(self, text: str) -> None:
         """The answer is written so far."""
-        self._wanted = links_as_words(text).rstrip()
+        self.wanted = links_as_words(text).rstrip()
 
     def over(self) -> None:
         """Nothing more is written of it; what comes now is of the next answer."""
-        self._wanted = ""
+        self.wanted = ""
 
     def following(self) -> "Writing":
         """The answer after this one, with what is written of it already."""
         after = Writing(self._app, self._place)
-        after._wanted = self._wanted
+        after.wanted = self.wanted
         return after
 
     async def show(self) -> None:
         """Bring the place up to what is written; it is only a nicety."""
-        text = self._wanted
+        text = self.wanted
         if self._gave_up or text == self.text or not text.startswith(self.text):
             return
         limit = self._app.text_limit

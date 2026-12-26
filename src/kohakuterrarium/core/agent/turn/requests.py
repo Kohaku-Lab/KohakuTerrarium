@@ -22,6 +22,7 @@ from kohakuterrarium.core.conversation.slips import (
     placed_slips,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.listening import note_listening
 from kohakuterrarium.core.incoming.viewing import note_viewing
 from kohakuterrarium.core.incoming.ways import note_ways
 from kohakuterrarium.core.slips.model import Pair, Slip
@@ -108,6 +109,7 @@ class AgentRequestsMixin:
         """
         note_viewing(self, events)
         note_ways(self, events)
+        note_listening(self, events)
         primary = events[0]
         if (primary.context or {}).get("rerun"):
             primary.context[QUOTES] = self._requests_of_turn()

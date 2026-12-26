@@ -1,6 +1,7 @@
 """The runtimes of the terminal install: a wrong rule takes the Python away from a KT that
 runs, leaves every old one on the disk, or tells winget of another version."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from kohakuterrarium.launcher.runtimes import (
     current_runtime,
     is_replaced,
     make_current,
+    next_runtime,
 )
 
 LIBRARY = Path(pydantic_core._pydantic_core.__file__)
@@ -41,6 +43,30 @@ def _start_from(folder: Path, monkeypatch) -> None:
     """This process runs on the Python of ``folder`` and becomes what the commands start."""
     monkeypatch.setattr(sys, "executable", str(folder / "python" / "python.exe"))
     make_current()
+
+
+def test_what_starts_kt_anew_starts_the_version_that_an_update_put_there(
+    lay, tmp_path, monkeypatch
+):
+    """Fault: the restart after an update, or the next login, starts the old one again, or
+    one that is deleted by then."""
+
+    def python(folder: Path) -> tuple[str, str]:
+        return str(folder / "python/bin/python3"), str(folder / "bootstrap")
+
+    old, new = lay("0123456789ab"), lay("ba9876543210")
+    _start_from(old, monkeypatch)
+    assert next_runtime(*python(old)) == python(old)
+    _start_from(new, monkeypatch)
+    assert next_runtime(*python(old)) == python(new) == next_runtime(*python(new))
+
+    copy, home = paths.package_releases_dir() / "3.0.0", tmp_path / "opt/kt/libexec"
+    (copy / "python/bin").mkdir(parents=True)
+    mark = {"manager": "brew", "package": "kt", "home": str(home)}
+    (copy / "installed-by.json").write_text(json.dumps(mark))
+    assert next_runtime(*python(copy)) == python(home)
+    app = python(tmp_path / "app")
+    assert next_runtime(*app) == app
 
 
 def _files(folder: Path) -> set[Path]:

@@ -248,17 +248,24 @@ def installed_from(
     folders: list[Path], kind: type[LoginStart] = LoginStart
 ) -> list[LoginStart]:
     """Those of ``kind`` that run a program inside one of ``folders``."""
-    inside = [Path(os.path.normcase(os.path.realpath(one))) for one in folders]
+    inside = [_real(one) for one in folders]
     found = []
     for start in installed(kind):
-        programs = [Path(os.path.normcase(program)) for program in start.programs()]
+        # the program may be a link to an interpreter elsewhere
+        named = [Path(program) for program in start.programs()]
+        programs = [_real(one.parent) / os.path.normcase(one.name) for one in named]
         if any(folder in one.parents for folder in inside for one in programs):
             found.append(start)
     return found
 
 
+def _real(folder: Path) -> Path:
+    return Path(os.path.normcase(os.path.realpath(folder)))
+
+
 def _python() -> list[str]:
-    program, *rest = python_command()
+    runtime = bundled_runtime()
+    program, *rest = [runtime[0]] if runtime else python_command()
     return [drop_verbatim_prefix(program), *rest]
 
 

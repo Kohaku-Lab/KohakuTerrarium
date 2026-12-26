@@ -81,7 +81,7 @@
             <span class="flex-1" />
             <span class="i-carbon-chevron-down kt-text-micro transition-transform shrink-0" :class="{ 'rotate-180': convOpen }" />
           </button>
-          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
+          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :speaker="toldBy() || tabLabel(messageTab || chat.activeTab, chat._rootSourceName)" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
         </div>
       </template>
       <RefusedRow v-else-if="refusedCall" :message="refusedCall" :tool="tc.name" class="bg-sapphire/4 dark:bg-sapphire/6 text-warm-600 dark:text-warm-300" />
@@ -130,8 +130,10 @@ import RowButton from "@/design/RowButton.vue"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { toolRenderers } from "@/ext/kinds/chat/renderers"
 import { useChatStore } from "@/features/chat/store/chat"
+import { provideToldBy, useToldBy } from "@/features/chat/subagent/toldBy"
 import { useDecision } from "@/features/chat/tools/decisions"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
 
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { useFileLinks } from "@/features/markdown/fileLinks.js"
@@ -171,6 +173,8 @@ const emit = defineEmits(["toggle"])
 const chat = inject("chatStore", null) || useChatStore()
 // The conversation this call belongs to; the active one where no message row says.
 const messageTab = inject("messageTab", null)
+const toldBy = useToldBy()
+provideToldBy(() => props.tc.name)
 const name = computed(() => toolName(props.tc.name))
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()

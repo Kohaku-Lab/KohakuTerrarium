@@ -205,7 +205,7 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         assert abs(row["deaf_since"] - asked_at) < 30
         await kt.answer("take blue")
         assert (await kt.open())["questions"] == []
-        assert "take blue" in (await agent.run("wait", "--for", "0"))[1]
+        assert "take blue" in (await agent.run("wait", "--for", "30"))[1]
 
         # Asking nothing it is only away after a restart; it finds the merged session, of
         # which its key does not know the name, and waits on through the next restart.

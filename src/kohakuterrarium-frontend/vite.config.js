@@ -103,6 +103,10 @@ export default defineConfig({
         find: /^@popperjs\/core$/,
         replacement: fileURLToPath(new URL("./src/design/menu/popperZoom.js", import.meta.url)),
       },
+      {
+        find: /^elkjs\/lib\/elk\.bundled\.js$/,
+        replacement: fileURLToPath(new URL("./src/platform/elk/inWorker.js", import.meta.url)),
+      },
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
     ],
   },

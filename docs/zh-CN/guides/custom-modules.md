@@ -511,6 +511,65 @@ class MyChat(ChatApp):
 
 `kohakuterrarium.testing.chat_app` 里有一个内存版聊天应用，测试用。
 
+## 语音服务
+
+把用户说的话转成文字的服务、把文字读出来的服务，或两者都行。麦克风、设置里的菜单、要一起发送的名字、切开太长的录音、朗读的排队，都由 KT 处理；你的类只要去问它的服务。用户看到的样子：[语音](voice.md)。
+
+```yaml
+# kohaku.yaml
+voice_services:
+  - name: my-voice
+    title: My Voice
+    module: my_pack.voice
+    class: MyVoice
+```
+
+```python
+# my_pack/voice.py
+import httpx
+
+from kohakuterrarium.llm.voice.service import VoiceError, VoiceModel, VoiceService
+
+
+class MyVoice(VoiceService):
+    longest_s = 60.0
+
+    def models(self, caller):
+        return [VoiceModel("fast", "My fast model", ready=bool(my_key()), note="needs a key")]
+
+    async def hear(self, heard):
+        async with httpx.AsyncClient(timeout=60) as client:
+            answer = await client.post(
+                "https://voice.example.com/hear",
+                headers={"Authorization": f"Bearer {my_key()}"},
+                params={"model": heard.model, "language": heard.language},
+                files={"file": heard.sound.data},
+                data={"words": "\n".join(heard.words)},
+            )
+        if answer.status_code == 401:
+            raise VoiceError("My Voice does not accept the key.", "bad_key")
+        return answer.json()["text"]
+
+    def voices(self, caller):
+        return [VoiceModel("calm", "Calm", language="en")]
+
+    async def say(self, text, voice, language, caller):
+        ...  # the bytes of a WAV, MP3, Ogg or FLAC file
+```
+
+| `heard` 的字段 | 是什么 |
+|---|---|
+| `sound.data` | 录音的 WAV 文件：16 kHz、单声道、16 bit。`sound.samples` 是里面的数值，`sound.seconds` 是长度。 |
+| `model` | 选中的模型的 `id`。 |
+| `words` | 可能会说到的名字，最可能的排前面，最多 200 个。服务接受什么格式就按那个格式给：名字写得对不对就看它。 |
+| `language` | 说的语言，例如 `zh-TW`；空字符串表示要服务自己判断。每种语言里都可能夹英文。 |
+| `caller` | 是谁的 KT，给每个账号各有密钥的服务用：`caller.user_id`。 |
+
+- 超过 `longest_s` 的录音会切成几段送来，切在没人说话的地方。
+- 用户自己能解决的问题，用 `VoiceError(文字, 代码)` 抛出：`no_key`、`bad_key`、`too_many`、`too_long`、`unreachable`。录音会留着，可以再试一次。
+- 服务写什么就返回什么：中英文之间的空格、按页面转繁体或简体，KT 会处理。
+- `models` 和 `voices` 在线程里运行，可以读文件，但不要在里面发送请求。
+
 ## 子代理
 
 子代理由 `SubAgentConfig`（一个配置 dataclass）定义，很少需要直接继承 `SubAgent`。常见做法是写一个 Python 模块，导出一个配置对象：

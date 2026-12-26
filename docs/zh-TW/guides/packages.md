@@ -223,6 +223,7 @@ manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/
 
 - `io:`：套件解析的輸入 / 輸出模組類別
 - `chat_apps:`：聯絡 Gems 的聊天應用程式（[自訂模組](custom-modules.md#聊天應用程式)）
+- `voice_services:`：聽使用者講話，或把文字唸出來的服務（[自訂模組](custom-modules.md#語音服務)）
 - `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾 `path`
 - `triggers:`：套件解析的觸發器類別
 - `skills:`：生物能發現的 process 性 skill（`SKILL.md`）

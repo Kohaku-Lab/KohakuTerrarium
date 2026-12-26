@@ -246,7 +246,7 @@ export default {
     "lab.history.status.ofPort": "先前在連接埠 {port}",
     "lab.history.status.ofPortHint":
       "它原本在連接埠 {port} 的 KT 裡執行。在那個連接埠啟動 KT，它就會自動回來；也可以在這裡繼續",
-    "lab.history.status.crashedHint": "這段對話進行中時伺服器掛掉了",
+    "lab.history.status.crashedHint": "這段對話進行中時伺服器意外結束了",
     "lab.history.status.shutdownHint": "這段對話進行中時伺服器被停掉",
     "lab.history.status.elsewhereHint":
       "另一個 KT（例如終端機）正開著這段對話。請在那邊接著做，或先在那邊關掉。",

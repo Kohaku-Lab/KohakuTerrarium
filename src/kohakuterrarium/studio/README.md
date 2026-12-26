@@ -62,6 +62,7 @@ studio/
 │                              (see raising/README.md)
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
+├── voice/                     what a user says and what is read to them (see voice/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
 │   │                          trace, policies, given_task (a task followed over a lost line)

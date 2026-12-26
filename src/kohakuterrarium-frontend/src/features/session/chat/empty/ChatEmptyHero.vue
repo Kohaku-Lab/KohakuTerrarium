@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col items-center gap-2 text-center select-none max-w-full">
-    <LookButton :look="creature?.look" :size="40" :changes="ctx.canChangeLook(creature)" @change="ctx.changeLook(creature)"><BrandMark class="w-10 h-10 rounded-full opacity-90" /></LookButton>
+    <LookButton :look="creature?.look" :size="40" :changes="ctx.canChangeLook(creature)" @change="ctx.changeLook(creature)"><BrandMark :size="40" /></LookButton>
     <h2 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
     <WorkFolder :tab-key="tabKey" />
     <WakesNext v-if="wakesAt" :at="wakesAt" />

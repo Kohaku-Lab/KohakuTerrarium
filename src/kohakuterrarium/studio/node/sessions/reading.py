@@ -27,6 +27,9 @@ from kohakuterrarium.utils.deferred import deferred
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 view_named = deferred("kohakuterrarium.studio.persistence.viewer.views:view_named")
 
+# A session that stops may have its last rows still to write.
+CLOSES_WITHIN = 10.0
+
 
 @node_op("sessions.path")
 async def session_path(service: Any, *, name: str) -> str:
@@ -75,7 +78,8 @@ async def session_view(
     try:
         return await read_beside(store, build, stem)
     except SessionViewClosedError:
-        # The session stopped during the read; its file is complete.
+        # The session stopped during the read; its file is complete once it is closed.
+        await asyncio.to_thread(store.wait_closed, CLOSES_WITHIN)
         return await asyncio.to_thread(read_view, path, view, args)
 
 

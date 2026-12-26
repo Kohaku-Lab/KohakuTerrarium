@@ -1,9 +1,11 @@
 """An update of a package reaches creatures that run, without anybody restarting KT."""
 
+import importlib.util
 import json
 import os
 import re
 import socket
+import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
@@ -15,7 +17,8 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api import deps, new_code
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.packages.in_use import forget_code
-from kohakuterrarium.packages.install import update_package
+from kohakuterrarium.packages.install import install_package, update_package
+from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 from kohakuterrarium.testing.subprocess_seam import scripted_factory
@@ -25,6 +28,7 @@ from tests.helpers.waiting import wait_until_sync
 pytestmark = pytest.mark.timeout(130)
 
 FERN = "creatures/fern/config.yaml"
+MONDAY = 1_790_000_000
 MANIFEST = """name: {name}
 version: 1.0.0
 creatures: [{{name: fern}}]
@@ -186,6 +190,28 @@ def test_a_model_that_is_being_connected_is_waited_for(server, tmp_path):
         assert setup.result(timeout=60).status_code == 200
     wait_until_sync(lambda: server.old_code() is None, timeout=60)
     wait_until_sync(lambda: server.uses(200), timeout=60, interval=0.5)
+
+
+def test_code_that_is_updated_within_a_second_is_the_new_one(tmp_path, monkeypatch):
+    """Fault: Python runs what it compiled of the version before, for it knows a source by
+    its size and the second it was written in."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    plants = _Package(tmp_path, "plants_soon", 100)
+    install_package(plants.tree.root.as_uri())
+    source = packages_dir() / "plants_soon/plants_soon_kit/amount.py"
+
+    def amount() -> int:
+        os.utime(source, (MONDAY, MONDAY))
+        spec = importlib.util.spec_from_file_location("plants_soon_amount", source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.ML
+
+    assert amount() == 100
+    plants.publish(200)
+    update_package("plants_soon")
+    assert amount() == 200
 
 
 def test_the_app_on_a_phone_leaves_it_to_its_user(server, tmp_path, monkeypatch):

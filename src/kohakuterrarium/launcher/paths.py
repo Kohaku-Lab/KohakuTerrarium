@@ -55,8 +55,8 @@ def version_dir(name: str) -> Path:
 
 
 def package_releases_dir() -> Path:
-    """Where a system package that brings its release packed unpacks it, apart from the
-    releases the launcher installs and updates."""
+    """Where a system package that brings its release packed unpacks it, with a copy of
+    its Python, apart from the releases the launcher installs and updates."""
     return runtime_dir() / "package"
 
 
@@ -166,13 +166,10 @@ def manifest_path(version_root: Path) -> Path:
 
 
 def python_for(version_root: Path) -> Path:
-    """Return the ABI-matched interpreter used for a release.
-
-    Releases currently share the embedding interpreter, so ``version_root`` is
-    accepted for API symmetry but does not affect the result.
-    """
-    _ = version_root
-    return Path(sys.executable)
+    """The interpreter a release runs on: its own where it has one, as in the copy of a
+    package, else the one of this process."""
+    own = version_root / "python" / "bin" / "python3"
+    return own if own.is_file() else Path(sys.executable)
 
 
 __all__ = [

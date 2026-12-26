@@ -43,7 +43,7 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.answers.errors import kt_error_status
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.accounts_mark import accounts_mark
-from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.dependencies import get_auth_config, is_operator
 from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
@@ -314,7 +314,9 @@ async def _session_marks(caller: Caller, _: str) -> Any:
 
 
 async def _node(caller: Caller, _: str) -> Any:
-    return await shown_state(get_node(caller.websocket, caller.user))
+    socket, user = caller.websocket, caller.user
+    operates = is_operator(socket, user)
+    return await shown_state(get_node(socket, user), socket.app, operates)
 
 
 async def _remote_access(caller: Caller, _: str) -> Any:

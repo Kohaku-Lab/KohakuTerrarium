@@ -23,6 +23,7 @@ from kohakuterrarium.launcher.package_install import PackageInstall, package_ins
 from kohakuterrarium.launcher.paths import (
     bundled_release_dir,
     package_deps_prefix,
+    python_for,
     runtime_dir,
     scheme_site_dirs,
     settings_path,
@@ -373,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     # Only the command: what follows it may be a token or a key.
     log.info(
         "launcher: exec %s -m kohakuterrarium.cli %s",
-        sys.executable,
+        python_for(result.version_root),
         *forward[:1] or [""],
     )
     return _hand_off(_release_command(result.version_root, forward))
@@ -381,11 +382,15 @@ def main(argv: list[str] | None = None) -> int:
 
 def _release_environment(version_root: Path) -> dict[str, str]:
     """What a command of the release ``version_root`` finds around it."""
-    return {
+    env = {
         "PYTHONPATH": _build_pythonpath(version_root),
         "PYTHONNOUSERSITE": "1",
         "KT_LAUNCHER_EXEC": "1",
     }
+    # what it starts runs on its own Python too, where the release has one
+    if (python := python_for(version_root)).is_relative_to(version_root):
+        env["KT_PYTHON"] = str(python)
+    return env
 
 
 def _release_command(version_root: Path, words_given: list[str]) -> list[str]:
@@ -401,7 +406,7 @@ def _release_command(version_root: Path, words_given: list[str]) -> list[str]:
         "run_name='__main__', alter_sys=True)"
     )
     site = str(site_packages_dir(version_root))
-    return [str(sys.executable), "-c", bootstrap, site, *words_given]
+    return [str(python_for(version_root)), "-c", bootstrap, site, *words_given]
 
 
 def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:

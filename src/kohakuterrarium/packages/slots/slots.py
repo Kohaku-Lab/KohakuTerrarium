@@ -276,6 +276,14 @@ def iter_package_chat_app_entries() -> list[tuple[str, dict]]:
     return _iter_named_entries("chat_apps")
 
 
+def iter_package_voice_service_entries() -> list[tuple[str, dict]]:
+    """Return ``(package_name, entry)`` for every named ``voice_services:`` entry.
+
+    Does NOT import the implementation module; ``llm.voice.packages`` does.
+    """
+    return _iter_named_entries("voice_services")
+
+
 def iter_package_sticker_entries() -> list[tuple[str, dict]]:
     """Return ``(package_name, entry)`` for every named ``stickers:`` entry.
 

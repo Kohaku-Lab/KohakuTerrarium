@@ -182,6 +182,15 @@ def repair_command(damaged: Sequence[str] = (), complete: bool = False) -> str:
     return f"{install.pip('install')} {again} --no-deps {what}"
 
 
+def clear_command(names: Sequence[str]) -> str:
+    """What removes the libraries ``names`` from the environment of this KT."""
+    install = python_install()
+    if install.way in (UV_TOOL, PIPX):
+        # The environment is KT's alone, and made anew has only what it needs.
+        return repair_command()
+    return f"{install.pip('uninstall')} {' '.join(names)}"
+
+
 def _uv_tool_with(receipt: Path, extra: str) -> str:
     """The ``uv tool`` command that keeps the extras; "" when it would lose anything else."""
     if tomllib is None:
@@ -233,6 +242,7 @@ __all__ = [
     "PythonInstall",
     "add_command",
     "as_typed",
+    "clear_command",
     "python_install",
     "repair_command",
     "started_by",

@@ -13,6 +13,7 @@ from typing import IO
 from kohakuterrarium.launcher.log import get_logger
 
 STALE_LOCK_SECONDS = 10 * 60  # Allow long updates before offering stale recovery.
+LOOK_AGAIN_SECONDS = 0.2
 
 
 class LockBusy(RuntimeError):
@@ -23,22 +24,30 @@ class UpdateLock:
     """Acquire and release the exclusive launcher update lock.
 
     Entering is non-blocking and raises :class:`LockBusy` on contention. The
-    lock file records the holder process and acquisition time while held.
+    lock file records the holder process and acquisition time while held. With ``wait``
+    it first waits that many seconds for the holder.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, wait: float = 0.0) -> None:
         self.path = path
+        self._wait = wait
         self._fh: IO[bytes] | None = None
 
     def __enter__(self) -> "UpdateLock":
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._fh = open(self.path, "ab+")
-        try:
-            self._acquire(self._fh)
-        except LockBusy:
-            self._fh.close()
-            self._fh = None
-            raise
+        deadline = time.monotonic() + self._wait
+        while True:
+            try:
+                self._acquire(self._fh)
+                break
+            except LockBusy:
+                if time.monotonic() < deadline:
+                    time.sleep(LOOK_AGAIN_SECONDS)
+                    continue
+                self._fh.close()
+                self._fh = None
+                raise
         # Holder metadata supports stale-lock diagnosis without weakening the lock.
         self._fh.seek(0)
         self._fh.truncate()

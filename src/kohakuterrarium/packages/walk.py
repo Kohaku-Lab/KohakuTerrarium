@@ -150,6 +150,7 @@ def _package_record(name: str, pkg_dir: Path, *, editable: bool) -> dict:
         "drive_registrations": manifest.get("drive_registrations") or [],
         "llm_backends": manifest.get("llm_backends") or [],
         "chat_apps": manifest.get("chat_apps") or [],
+        "voice_services": manifest.get("voice_services") or [],
         "stickers": manifest.get("stickers") or [],
         "ui": manifest.get("ui") or {},
     }

@@ -9,7 +9,7 @@ tags:
 
 # 应用更新
 
-桌面应用和[一行命令安装](terminal-commands.md)版（包括用 winget 装的）自己更新 KohakuTerrarium：启动器下载适合你系统的现成发布包，校验后放在现有版本旁边，下次启动时切过去。用 `pip`、`pipx` 或 `git` 装的，用那个工具更新。用 apt、dnf 或 Homebrew 装的 `kt`，以及用 apt 或 dnf 装的桌面应用，由[对应的包管理器](package-managers.md)更新。
+桌面应用和[一行命令安装](terminal-commands.md)版（包括用 winget 装的）自己更新 KohakuTerrarium：启动器下载适合你系统的现成发布包，校验后放在现有版本旁边，下次启动时切过去。用 `pip`、`pipx` 或 `git` 装的，用那个工具更新。用 apt、dnf 或 Homebrew 装的 `kt`，以及用 apt 或 dnf 装的桌面应用，由[对应的包管理器](package-managers.md)更新。这些包从 KT 3.0 起提供；winget 上的要等微软审核通过后才有。
 
 更新过程不会在你的机器上运行 `pip`、`venv` 或 `git`。
 
@@ -41,6 +41,7 @@ tags:
     │   └── 3.0.1/
     ├── terminal/                   ← for `kt` in a terminal: a Python and the launcher,
     │   └── 1f937e488cbe/              each version of them in its own directory
+    ├── package/                    ← for `kt` from Homebrew: each version with its Python
     └── manifest-cache/             ← the last manifest of each channel
 ```
 

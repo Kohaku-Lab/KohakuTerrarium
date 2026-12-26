@@ -634,6 +634,11 @@ function _takeAhead(controller, records, view) {
   return ahead?.records === records && sameValue(ahead.view, view || null) ? ahead : null
 }
 
+/** Whether a page of the history comes from a copy, which cannot tell what is being written. */
+function _isCopy(payload) {
+  return !payload.live && payload.is_processing !== false
+}
+
 /** Whether a creature works, by a page of its history; one that cannot know says null. */
 function _worksBy(payload, before) {
   return payload.is_processing === null ? before === true : payload.is_processing === true
@@ -2751,6 +2756,7 @@ const _chatStoreOptions = {
     _historyMutationSeqByTab: {},
     /** @type {Record<string, number>} Per-tab place in the log of the live frame shown last */
     _shownPositionByTab: {},
+    _copyShownByTab: {},
     /** @type {Record<string, number>} How often the history of a tab was asked for again, being out of date before it came */
     _readsAgainByTab: {},
     /** The tab a numbered frame is being shown in, null between frames */
@@ -3386,10 +3392,19 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none. `beside`: it is not
-     * the draft of the conversation.
+     * creature which file is open beside the chat, empty for none, `listening` that the user
+     * hears the answer. `beside`: it is not the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
+    async send(
+      text,
+      {
+        tab = this.activeTab,
+        replyTo = "",
+        viewing = null,
+        listening = false,
+        beside = false,
+      } = {},
+    ) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3462,6 +3477,7 @@ const _chatStoreOptions = {
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
       if (viewing) payload.viewing = viewing
+      if (listening) payload.listening = true
       // Which side of KT it came from, for its record.
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
@@ -3656,6 +3672,7 @@ const _chatStoreOptions = {
       this._heldFramesByTab = {}
       this._historyPositionByTab = {}
       this._shownPositionByTab = {}
+      this._copyShownByTab = {}
       // Frames sent while no socket was open are missing from every loaded tab.
       for (const page of Object.values(this.historyPageByTab)) page.stale = true
       this._cancelReconnect()
@@ -6744,7 +6761,8 @@ const _chatStoreOptions = {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
         const continued = continuedRows(prev, next)
-        if (this.machineAwayAt(tab)) next = withCutAnswer(prev, next, continued)
+        if (this.machineAwayAt(tab) || this._copyShownByTab[tab])
+          next = withCutAnswer(prev, next, continued)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
           const same = fresh?.id != null ? byId.get(fresh.id) : undefined
@@ -7565,6 +7583,7 @@ const _chatStoreOptions = {
       this._heldFramesByTab = {}
       this._historyPositionByTab = {}
       this._shownPositionByTab = {}
+      this._copyShownByTab = {}
       this.branchOperationByTab = {}
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
@@ -7770,6 +7789,7 @@ const _chatStoreOptions = {
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
       if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
+      if (head) this._copyShownByTab[tab] = _isCopy(payload)
       _endRuns(controller, records, payload)
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)

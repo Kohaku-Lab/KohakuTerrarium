@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.private import write_private_text
+from kohakuterrarium.utils.file.atomic import write_atomic
 
 FILE = "disconnected.json"
 
@@ -46,9 +46,9 @@ class Parted:
         self.path.unlink(missing_ok=True)
 
     def _write(self, said: dict[str, Any]) -> None:
-        fresh = self.path.with_name(f"{FILE}.new")
-        write_private_text(fresh, json.dumps(said, ensure_ascii=False))
-        fresh.replace(self.path)
+        # root may write it for a worker that runs as another user, who has to read it
+        data = json.dumps(said, ensure_ascii=False).encode("utf-8")
+        write_atomic(self.path, data, keep_access=True)
 
 
 __all__ = ["Parted"]

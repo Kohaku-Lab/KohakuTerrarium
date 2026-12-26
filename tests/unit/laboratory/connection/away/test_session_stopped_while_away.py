@@ -190,7 +190,8 @@ async def test_one_that_is_resumed_as_its_machine_stops_it_runs(
             read = running.get_session_async
 
             async def late(service, graph_id):
-                await lifecycle.stop_session(service, graph_id)
+                go_on.set()
+                await _is_done(one)
                 return await read(service, graph_id)
 
             monkeypatch.setattr(running, "called_off", _nothing_to_call_off)

@@ -1,5 +1,6 @@
 /** What somebody typed or edited in this browser and has not sent or saved. */
 
+import { dropRecordings } from "@/platform/prefs/keptRecordings"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 const DRAFTS = [
@@ -35,11 +36,12 @@ function keepOnly(left) {
 
 /**
  * Remove all of it, here and in the other pages of this browser that use the server `hostId`.
- * The page has to be loaded again next, since its views still hold it.
+ * The page has to be loaded again next, since its views still hold it; resolves when it may.
  */
-export function forgetUnsentWork(hostId) {
+export async function forgetUnsentWork(hostId) {
   keepOnly({})
   writeLocalPref(FORGOTTEN, JSON.stringify({ host: hostId || "", at: Date.now() }))
+  await dropRecordings()
 }
 
 /**

@@ -33,6 +33,20 @@ def test_only_what_came_later_is_missing():
     assert drawn.missing([*FIRST, *later]) == [("assistant_end", ()), *later[1:]]
 
 
+def test_what_ended_between_two_texts_of_a_reply_is_drawn_and_nothing_twice():
+    called = [("tool_start", ("t1", "bash", "", False))]
+    told = ("markdown_notice", ("/status", "all well", False))
+    shown = _drawn(*FIRST[:2], *called, told)
+    told = ("markdown_notice", ("status", "all well", False))
+    ended = [
+        ("tool_end", ("t1", "bash", "ok")),
+        ("notice", ("cut off", "muted", None)),
+        ("text", ("three",)),
+    ]
+    assert shown.missing([*FIRST[:2], *called, told, *ended]) == ended
+    assert shown.missing([*FIRST[:2], *called, told]) == []
+
+
 def test_a_command_is_no_difference_and_another_branch_is():
     assert _drawn(*FIRST, ("user_message", ("/jobs", None))).missing(FIRST) is not None
     other = [FIRST[0], ("text", ("something else",))]

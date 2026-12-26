@@ -1011,6 +1011,27 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 删掉一个手动添加的模型：`?provider=&model=`。
 
+#### `GET /api/settings/voice`
+
+`{"model", "usual", "words", "models", "local", "offered", "providers"}`。`model` 是语音输入用的模型，写成 `provider/model`；空字符串表示用 `usual`。`words` 是这个账号的词。`local` 是这台电脑用的模型，有 `status`（`absent`、`fetching`、`ready`）、已下载的 `done`（总共 `size` 字节）、`licence` 和 `fault`；这种电脑不能运行时为空。`offered` 是只差一个密钥的服务。
+
+#### `PUT /api/settings/voice`
+
+- 请求体：`{"model"}`；`null` 表示用默认的。供应商不存在时返回 400。
+- `PUT /api/settings/voice/words` 保存这个账号的 `{"words"}`。
+- `POST | DELETE /api/settings/voice/models` 添加或移除自己的模型：`{"provider", "model"}`。
+- `POST /api/settings/voice/services` 保存上述服务的密钥：`{"service", "key"}`。
+- `POST /api/settings/voice/local/{name}` 开始下载，`DELETE` 删除模型，加上 `?stop=true` 则只停止下载。`GET /api/settings/voice/local` 返回进度。
+
+#### `POST /api/voice/hear`
+
+把录音转成文字。请求体是一行 JSON：`{"names", "folder", "language"}`，都可以不写，后面接 WAV 文件：16 kHz、单声道、16 bit。录音不会保存。
+
+- 响应：`{"text", "model", "name"}`。
+- 失败时有 `detail: {"code", "message"}`：409 `no_model`、`no_key`、`bad_key`、`failed`；413 `too_long`；422 `silent`；429 `too_many`；502 `unreachable`。
+
+`GET /api/voice/voices` 列出包的声音；`POST /api/voice/say` 接受 `{"text", "voice", "language"}`，返回声音文件。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。

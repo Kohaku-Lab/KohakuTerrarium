@@ -29,6 +29,14 @@ const BUILTIN_SECTIONS = [
     order: 20,
   },
   {
+    id: "voice",
+    labelKey: "voiceModel.title",
+    descriptionKey: "voiceModel.hint",
+    icon: "i-carbon-microphone",
+    group: "general",
+    order: 25,
+  },
+  {
     id: "desktop",
     labelKey: "settings.section.desktop",
     descriptionKey: "settings.desc.desktop",

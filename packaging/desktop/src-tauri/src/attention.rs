@@ -13,6 +13,8 @@ use crate::tray::{self, Badge};
 const FAILED: Badge = Badge::Dot([0xdc, 0x26, 0x26]);
 const FINISHED: Badge = Badge::Dot([0x25, 0x63, 0xeb]);
 const MAX_COUNT: f64 = 9999.0;
+/// How many signs of a tip Windows shows, less a few.
+const MAX_TIP: usize = 120;
 
 /// What the page counts: how much waits for the user, and the turns per state.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +109,13 @@ pub fn counts_from(value: &Value) -> Option<Counts> {
     })
 }
 
+/// What the page says of its counts in its own language, for the tip of the tray icon.
+pub fn tip_from(value: &Value) -> Option<String> {
+    let said = value.get("tip")?.as_str()?;
+    let line = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!line.is_empty()).then(|| line.chars().take(MAX_TIP).collect())
+}
+
 fn progress_bar(progress: Progress) -> ProgressBarState {
     let (status, value) = match progress {
         Progress::Idle => (ProgressBarStatus::None, None),
@@ -120,9 +129,11 @@ fn progress_bar(progress: Progress) -> ProgressBarState {
     }
 }
 
-pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
+/// Show `counts`; the tray icon says `tip`, or the counts in English when the page gave none.
+pub fn apply(app: &AppHandle, counts: &Counts, tip: Option<String>) -> bool {
     let shown = derive(counts);
-    let indicated = tray::set_indicator(app, shown.badge, &shown.tooltip);
+    let tip = tip.unwrap_or(shown.tooltip);
+    let indicated = tray::set_indicator(app, shown.badge, &tip);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_progress_bar(progress_bar(shown.progress));
         #[cfg(target_os = "macos")]
@@ -145,13 +156,13 @@ pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
     indicated
 }
 
-/// Show the page's `{ waiting, held, failed, running, finished }` counts on the tray icon and taskbar entry.
+/// Show the page's `{ waiting, held, failed, running, finished, tip }` on the tray icon and taskbar entry.
 #[tauri::command]
 pub fn set_attention_state(app: AppHandle, args: Args) -> bool {
-    args.as_ref()
-        .and_then(|values| values.first())
-        .and_then(counts_from)
-        .is_some_and(|counts| apply(&app, &counts))
+    let Some(said) = args.as_ref().and_then(|values| values.first()) else {
+        return false;
+    };
+    counts_from(said).is_some_and(|counts| apply(&app, &counts, tip_from(said)))
 }
 
 #[cfg(test)]
@@ -227,6 +238,22 @@ mod tests {
             "KohakuTerrarium - 4 finished"
         );
         assert_eq!(shown.badge_total, 2);
+    }
+
+    #[test]
+    fn the_page_says_the_tip_in_its_own_language() {
+        let said = |tip: Value| tip_from(&json!({ "waiting": 2, "tip": tip }));
+        assert_eq!(
+            said(json!("KT - 2 件等你決定\n")).unwrap(),
+            "KT - 2 件等你決定"
+        );
+        assert_eq!(
+            said(json!("字".repeat(300))).unwrap().chars().count(),
+            MAX_TIP
+        );
+        assert_eq!(said(json!("  ")), None);
+        assert_eq!(said(json!(3)), None);
+        assert_eq!(tip_from(&json!({ "waiting": 2 })), None);
     }
 
     #[test]

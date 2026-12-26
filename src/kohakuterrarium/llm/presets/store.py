@@ -203,6 +203,21 @@ def get_picture_settings() -> dict[str, Any]:
     }
 
 
+def get_voice_settings() -> dict[str, Any]:
+    """What is saved about speech: ``voice_model`` (``""`` for the usual one) and
+    ``voice_models``, those a user added, as provider -> model ids."""
+    data = _load_yaml()
+    model, own = data.get("voice_model"), data.get("voice_models")
+    return {
+        "voice_model": model.strip() if isinstance(model, str) else "",
+        "voice_models": {
+            str(provider): [name for name in models if isinstance(name, str)]
+            for provider, models in (own if isinstance(own, dict) else {}).items()
+            if isinstance(models, list)
+        },
+    }
+
+
 def model_settings() -> dict[str, Any]:
     """Which model serves what, and when, as :func:`serialize_user_data` takes it."""
     return {
@@ -212,6 +227,7 @@ def model_settings() -> dict[str, Any]:
         "compact_model": get_compact_model(),
         "compact_when_idle": get_compact_when_idle(),
         "pictures": get_picture_settings(),
+        "voice": get_voice_settings(),
     }
 
 
@@ -258,6 +274,7 @@ def serialize_user_data(
     compact_model: str = "",
     compact_when_idle: int = 0,
     pictures: dict[str, Any] | None = None,
+    voice: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Serialize user providers and presets in the current nested schema."""
     _check_preset_dialects(presets, backends)
@@ -275,6 +292,7 @@ def serialize_user_data(
     for name, value in (pictures or {}).items():
         if value or value == 0:
             data[name] = value
+    data.update({name: value for name, value in (voice or {}).items() if value})
     shipped = shipped_backends()
     user_backends = {
         name: backend.to_dict()
@@ -304,6 +322,8 @@ _SECTIONS = {
     "picture_model",
     "last_pictures",
     "picture_models",
+    "voice_model",
+    "voice_models",
     "backends",
     "providers",
     "presets",

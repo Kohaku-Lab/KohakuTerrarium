@@ -10,6 +10,7 @@ import threading
 from collections.abc import Callable
 
 from kohakuterrarium.errors import NoHomeError
+from kohakuterrarium.launcher.paths import package_releases_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -21,6 +22,9 @@ explained = deferred("kohakuterrarium.utils.install.trouble:explained")
 translated = deferred("kohakuterrarium.core.config.words:translated")
 note_start = deferred("kohakuterrarium.launcher.keeping:note_start")
 tidy = deferred("kohakuterrarium.launcher.keeping:tidy")
+leave_older_copies = deferred(
+    "kohakuterrarium.hosting.installs.follow:leave_older_copies"
+)
 
 logger = get_logger(__name__)
 
@@ -59,11 +63,17 @@ aio = told_of_install(deferred("kohakuterrarium.cli.worker.aio:run"))
 
 def main() -> int:
     """``kt`` of a release that the launcher unpacked, which looks after the older ones."""
-    threading.Thread(target=tidy, name="kt-old-releases", daemon=True).start()
+    threading.Thread(target=_tidy, name="kt-old-releases", daemon=True).start()
     code = kt()
     if not code:
         note_start()
     return code
+
+
+def _tidy() -> None:
+    tidy()
+    if package_releases_dir().is_dir():
+        leave_older_copies()
 
 
 if __name__ == "__main__":

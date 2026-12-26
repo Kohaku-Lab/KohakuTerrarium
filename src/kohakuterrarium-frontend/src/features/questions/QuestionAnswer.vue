@@ -21,8 +21,10 @@
       <el-button class="!ml-0" data-test="question-no" @click="guard(() => send('no'))">{{ t("question.no") }}</el-button>
     </div>
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
-    <div class="flex gap-2 items-end flex-wrap" data-kept-typing>
+    <VoiceLine :voice="voice" />
+    <div ref="words" class="flex gap-2 items-end flex-wrap" data-kept-typing>
       <AnswerField ref="field" v-model="text" :aria-label="wanted" :placeholder="wanted" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @send="submit" />
+      <VoiceButton :voice="voice" class="w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 flex items-center justify-center rounded-md border-0 bg-transparent text-warm-500 hover:text-iolite dark:hover:text-iolite-light" :takes-keys="hasCursor" />
       <el-button :type="!picked && (spec.takes_yes || spec.options?.length) ? '' : 'primary'" :disabled="!picked && !text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
     </div>
   </div>
@@ -35,6 +37,9 @@ import { ElButton } from "element-plus"
 import AnswerField from "@/features/questions/AnswerField.vue"
 import { keepTypedAnswer, typedAnswer } from "@/features/questions/typedAnswers"
 import { allShown } from "@/features/questions/model"
+import VoiceButton from "@/features/voice/hearing/VoiceButton.vue"
+import VoiceLine from "@/features/voice/hearing/VoiceLine.vue"
+import { useVoiceBox } from "@/features/voice/hearing/useVoiceBox"
 import ShownList from "@/features/questions/shown/ShownList.vue"
 import { remarksOf } from "@/features/questions/remarks"
 import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
@@ -71,6 +76,10 @@ const field = ref(null)
 // The option that waits for its remark.
 const picked = shallowRef(null)
 const wanted = computed(() => picked.value?.remark || props.spec.placeholder || t(remarks.value.length ? "question.andMore" : "question.ownWords"))
+const words = ref(null)
+const box = () => words.value?.querySelector("textarea")
+const hasCursor = () => !!box() && document.activeElement === box()
+const voice = useVoiceBox({ text, box, place: `question:${props.id}`, names: () => ({ names: [props.spec.title, ...(props.spec.options || []).map((one) => one.label)] }) })
 const remarks = computed(() => remarksOf(props.id).map(({ place, text, out }) => ({ place, text, ...(out && { out }) })))
 
 watch(text, (now) => keepTypedAnswer(props.id, now))

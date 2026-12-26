@@ -80,6 +80,7 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | KT 的包 | `KT_MARKETPLACE_SOURCES`：见[包](packages.md)；git 的 `insteadOf` 把 GitHub 的地址转到你们自己的服务器 |
 | 浏览器用的 Chromium | `PLAYWRIGHT_DOWNLOAD_HOST` |
 | [贴纸](stickers.md) | `KT_STICKERS_URL` |
+| [在这台电脑上听写](voice.md)的模型 | 模型用 `HF_ENDPOINT`；运行模型的程序跟 Python 包从同一个地方下载 |
 | 用 npm 安装的程序 | npm 自己的 `registry` 设置 |
 | 内网里的模型 | 填了自定义地址的供应商：见[模型与密钥](models-and-keys.md)。设了网络代理时，`NO_PROXY` 要写上它的主机 |
 

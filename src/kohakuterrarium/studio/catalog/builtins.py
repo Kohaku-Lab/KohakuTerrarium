@@ -34,7 +34,7 @@ about_built_in = deferred("kohakuterrarium.builtins.module_words:about_built_in"
 _EXTENSION_MODULE_TYPES = (
     *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),
     *("user_commands", "chat_apps", "stickers", "llm_backends", "llm_presets"),
-    "drive_registrations",
+    *("voice_services", "drive_registrations"),
 )
 
 # Keep Drive registration metadata static so lightweight catalog and CLI calls do

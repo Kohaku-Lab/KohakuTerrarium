@@ -544,6 +544,18 @@ describe("a session while its machine is away", () => {
     expect(first.send).not.toHaveBeenCalled()
     expect(terrariumAPI.sendInput).toHaveBeenCalledTimes(1)
     expect(texts()).toEqual(["Hello"])
+    const asked = { role: "ui_event", interactive: true, uiEventType: "ask_text" }
+    const question = { id: "w1", eventId: "ev_1", ...asked, payload: { prompt: "Which colour?" } }
+    chat.messagesByTab.alice.push(question)
+    terrariumAPI.sendAnswers.mockReset().mockRejectedValueOnce(new Error("no connection"))
+    terrariumAPI.sendAnswers.mockResolvedValue({ waiting: [] })
+    expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(terrariumAPI.sendAnswers).toHaveBeenCalledTimes(2)
+    expect(chat.answersOut).toEqual({})
+    const shown = chat.messagesByTab.alice.find((one) => one.eventId === "ev_1")
+    expect(shown).toMatchObject({ replied: true, answerWaits: false })
+    expect(first.send).not.toHaveBeenCalled()
 
     // The server ends it, and the next one has the machine.
     first.onclose({ code: 1012, reason: "team changed" })

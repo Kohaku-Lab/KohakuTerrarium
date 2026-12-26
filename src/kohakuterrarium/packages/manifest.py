@@ -102,6 +102,7 @@ _PARTS = (
     *(
         "llm_backends",
         "chat_apps",
+        "voice_services",
         "stickers",
         "drive_registrations",
         "framework_hints",

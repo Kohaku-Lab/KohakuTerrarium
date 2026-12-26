@@ -263,6 +263,15 @@ class Settings:
                     "group": "models",
                 }
             )
+        items.append(
+            {
+                "label": say("Voice input"),
+                "detail": say("in the message box of the web page and the app"),
+                "value": "voice:",
+                "words": say("microphone speak read aloud"),
+                "group": "models",
+            }
+        )
         if told := self.shell.kept.now(IDLE):
             idle = _item(say("Compact while idle"), _idle(told["tokens"]), "idle:")
             items.append({**idle, "group": "models"})
@@ -426,6 +435,14 @@ class Settings:
                 await self.set_logs()
             case "idle":
                 await self.set_idle()
+            case "voice":
+                shell.app.notify(
+                    say(
+                        "A terminal has no microphone: speak in the message box of the "
+                        "web page or the app. The model: kt config voice"
+                    ),
+                    "info",
+                )
             case "left":
                 await shell.gone.read(rest)
             case "converter":

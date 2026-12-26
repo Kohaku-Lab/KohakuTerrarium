@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.llm.profiles import secret_store
+from kohakuterrarium.studio.identity.llm.voice import words_of
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOT_KNOWN,
@@ -11,7 +12,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     on_off,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import page, system
+from kohakuterrarium.studio.manage.know.settings.write import page, system, voice
 
 WAYS = {
     "home": "home network",
@@ -32,6 +33,12 @@ def _display(here: Here) -> str:
     zoom = f"zoom {float(prefs.get('kt-desktop-zoom') or 1):.0%} on a computer"
     zoom += f", {float(prefs.get('kt-mobile-zoom') or 1):.0%} on a phone"
     return zoom + (f", text size {size}" if size else "")
+
+
+def _voice(here: Here) -> str:
+    read = here.prefs.get(voice.READ_KEY) or "spoken"
+    words = len(words_of(here.reach.user_id))
+    return f"words of the user: {words}; answers read aloud: {read}"
 
 
 def _text_size(here: Here) -> str:
@@ -237,6 +244,22 @@ ENTRIES = (
         words=("sound", "alert", "badge", "ring", "push", "phone"),
         cards=("badges", "badge-kinds", "sound", "window-attention"),
         write=page.NOTIFICATIONS,
+        own=True,
+    ),
+    setting(
+        "voice",
+        "voice",
+        "Names the user says often, for the microphone of a message box, and which "
+        "answers are read aloud. The model is voice-model.",
+        _voice,
+        "voice",
+        host=False,
+        words=(
+            *("speech", "microphone", "dictate", "speak", "names", "read aloud"),
+            *("listen", "spoken"),
+        ),
+        cards=("voice-reading",),
+        write=voice.VOICE,
         own=True,
     ),
     setting(

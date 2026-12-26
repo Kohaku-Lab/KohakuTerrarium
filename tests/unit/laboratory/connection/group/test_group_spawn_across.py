@@ -264,7 +264,7 @@ async def test_who_waits_for_one_on_another_machine_is_not_called_done(
         monkeypatch.setattr(waits.agent.llm, "chat", says)
         kin = partial(kin_elsewhere, engines["w2"], waits.creature_id)
         await wait_until(lambda: kin().get("creator"))
-        await use(waits, SendChannelTool(), channel="pair", message="anybody?")
+        await use(waits, SendChannelTool(), channel="pair", message="@there, anybody?")
         await wait_until(lambda: there.status == "busy")
         await use(lead, GroupSendTool(), to="waits", message="find the logs")
         await wait_until(lambda: waits.duty.held is not None)

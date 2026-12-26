@@ -8,7 +8,7 @@
       <StudioApp v-if="studio" data-region data-page />
       <div v-else-if="main || !two" class="flex-1 min-h-0 flex flex-col overflow-hidden"><TabContent /></div>
       <div v-else class="kt-v2 kt-v2-canvas flex-1 min-h-0 flex flex-col items-center justify-center gap-3 px-8 text-center" data-test="touch-none">
-        <BrandMark class="w-14 h-14 rounded-full opacity-80" />
+        <BrandMark :size="56" />
         <p class="m-0 text-[15px] leading-6 text-warm-600 dark:text-warm-400">{{ t("touch.lab.pick") }}</p>
       </div>
       <TouchNav v-if="!two && (studio ? !making : root)" v-show="!keyboard.isOpen.value" :current="current" @go="go" />

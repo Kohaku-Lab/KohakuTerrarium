@@ -90,6 +90,7 @@ describe("SubagentConversationPanel saved runs (shared Dashboard surface)", () =
       props: {
         sessionId: "session-a",
         parent: "root",
+        speaker: "Moss",
         jobId: "job-x",
         name: "explore",
         live: false,
@@ -114,6 +115,9 @@ describe("SubagentConversationPanel saved runs (shared Dashboard surface)", () =
 
     await runButton.trigger("click")
     await waitForLeaf(wrapper)
+    // The task came from the creature, not from the user.
+    const speakers = wrapper.findAll("[data-test=said-by]").map((one) => one.text())
+    expect(speakers).toEqual(["Moss", "explore"])
 
     expect(getConversation).toHaveBeenLastCalledWith("session-a", {
       parent: "root",

@@ -560,6 +560,7 @@ class ChatConnection:
             branch_view=data.get("branch_view"),
             viewing=viewing,
             way=way,
+            listening=data.get("listening") is True,
             wake=partial(self._engine.wake, target),
             command=command,
         )
@@ -570,6 +571,8 @@ class ChatConnection:
                 kept.entry["viewing"] = viewing
             if way is not None:
                 kept.entry["way"] = way
+            if data.get("listening") is True:
+                kept.entry["listening"] = True
         self._taking = run_detached(kept.take())
         run_input(target, self._run_input(kept, self._taking, shown, content, run))
 

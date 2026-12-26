@@ -69,6 +69,7 @@ from kohakuterrarium.session.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )
+from kohakuterrarium.core.incoming.listening import carry_listening
 from kohakuterrarium.core.incoming.viewing import carry_viewing
 from kohakuterrarium.core.incoming.ways import carry_ways
 from kohakuterrarium.session.conversation.settled_refresh import (
@@ -782,6 +783,7 @@ class AgentMessagesMixin:
         # none itself.
         carry_viewing(self, replaced)
         carry_ways(self, replaced)
+        carry_listening(self, replaced)
         if self.session_store is not None:
             ppath = [tuple(p) for p in cur_path]
             await self.session_store.run(

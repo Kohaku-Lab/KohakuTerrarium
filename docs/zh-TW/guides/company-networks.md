@@ -76,6 +76,7 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | KT 的套件 | `KT_MARKETPLACE_SOURCES`，見[套件](packages.md)；git 的 `insteadOf` 把 GitHub 的位址轉到你們自己的伺服器 |
 | 瀏覽器用的 Chromium | `PLAYWRIGHT_DOWNLOAD_HOST` |
 | [貼圖](stickers.md) | `KT_STICKERS_URL` |
+| [在這台電腦上聽寫](voice.md)的模型 | 模型用 `HF_ENDPOINT`；執行模型的程式跟 Python 套件從同一個地方下載 |
 | 用 npm 安裝的程式 | npm 自己的 `registry` 設定 |
 | 內部網路裡的模型 | 有自己網址的供應商，見[模型與金鑰](models-and-keys.md)。有設 proxy 時，`NO_PROXY` 要寫它的主機 |
 

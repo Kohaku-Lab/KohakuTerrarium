@@ -47,8 +47,7 @@ class Absence:
 
     @property
     def is_unread(self) -> bool:
-        """Whether it is one of the server's own computer whose file cannot be read:
-        nothing keeps a message for it."""
+        """Whether it is one of the server's own computer: nothing keeps a message for it."""
         return bool(self.failed) and self.machine == HOST_NODE
 
     @property
@@ -83,7 +82,7 @@ class Absence:
     def input_hint(self, name: str) -> str:
         """What the empty input box says of a message to it."""
         if self.is_unread:
-            return say("not reachable: its file cannot be read")
+            return say("not reachable: it did not come back")
         return say("message {name} · {kept}", name=name, kept=self.kept)
 
     def _left(self) -> str:

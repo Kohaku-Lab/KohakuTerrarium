@@ -170,6 +170,18 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             state="detached", timeout=SHOWN
         )
 
+        # In a low window she is smaller, and stays while the message box grows.
+        her = "() => document.querySelector('.edge-figure__seat').offsetWidth"
+        tall = page.evaluate(her)
+        page.set_viewport_size({"width": 1280, "height": 480})
+        page.wait_for_function(f"(tall) => ({her})() < tall", arg=tall, timeout=SHOWN)
+        box.fill("one\ntwo")
+        page.wait_for_timeout(600)
+        assert figure.is_visible() and at_rest()["figure"]
+        box.fill("")
+        page.set_viewport_size(size)
+        page.wait_for_function(f"(tall) => ({her})() === tall", arg=tall, timeout=SHOWN)
+
         page.locator(".kt-transcript-viewport:visible").last.hover()
         page.mouse.wheel(0, -900)
         figure.wait_for(state="detached", timeout=SHOWN)
@@ -266,8 +278,8 @@ BUTTONS = """() => {
 }"""
 
 
-@pytest.mark.parametrize("width", [360, 412])
-def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width):
+@pytest.mark.parametrize("width, zoom", [(360, 1), (412, 1), (320, 1.3)])
+def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width, zoom):
     with long_conversation(tmp_path / "home") as address:
         phone = browser.new_context(
             viewport={"width": width, "height": 780},
@@ -275,6 +287,8 @@ def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width
             is_mobile=True,
             locale="en-US",
         ).new_page()
+        phone.goto(address)
+        phone.evaluate("(zoom) => localStorage.setItem('kt-mobile-zoom', zoom)", zoom)
         phone.goto(address)
         phone.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         phone.wait_for_timeout(1000)

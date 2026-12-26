@@ -40,14 +40,20 @@ def join_cli(name: str | None, others: Iterable[Path] = ()) -> int:
 
     It is one that starts at login, the one of KT's own folder or of ``others``.
     """
-    found = [one for one in _parted(others) if name in (None, one.read()["name"])]
+    parted = _parted(others)
+    found = [one for one in parted if name in (None, one.read()["name"])]
     if len(found) > 1:
         print(say("Several are disconnected; name one with --name:"), file=sys.stderr)
         for one in found:
             print(f"  {one.read()['name']}  ({one.path.parent})", file=sys.stderr)
         return 2
-    if not found:
+    if not parted:
         print(say("No worker of this computer was disconnected at its host."))
+        return 1
+    if not found:
+        for one in parted:
+            command = f"kt service join --name {one.read()['name']}"
+            print(say(TO_JOIN, command=command), file=sys.stderr)
         return 1
     said = found[0].read()
     try:

@@ -15,8 +15,9 @@ const HOLDS_UP = new Set(["restarting", "busy"])
 
 export const useNodeProcessStore = defineStore("nodeProcess", () => {
   /**
-   * `{separate, state, since, crashes, exit_code, next_try, left_out, hangs, disk_full}`, and
-   * `old_code`: `{packages, losses, at_next_start}` while updated packages are not in use yet.
+   * `{separate, state, since, crashes, exit_code, next_try, left_out, hangs, disk_full,
+   * replaced}`, and `old_code`: `{packages, losses, at_next_start}` while updated packages are
+   * not in use yet.
    */
   const status = ref(IN_SERVER)
   const asking = ref(false)
@@ -27,6 +28,9 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
   /** Whether it has not answered for so long that a restart is offered. */
   const hangs = computed(() => isSeparate.value && status.value.hangs === true)
   const isDiskFull = computed(() => status.value.disk_full === true)
+  /** `{version, harmed, restarts}` of the KT that was installed in the place of the one
+   * that runs, without a version when that was removed; null while neither happened. */
+  const replaced = computed(() => status.value.replaced || null)
   /** The time of day at which a stopped one is started again, else "". */
   const nextTry = computed(() =>
     isStopped.value && status.value.next_try ? clockTime(status.value.next_try) : "",
@@ -91,6 +95,7 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
     isStopped,
     hangs,
     isDiskFull,
+    replaced,
     nextTry,
     holdUp,
     refresh,
