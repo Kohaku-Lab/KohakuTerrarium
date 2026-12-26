@@ -63,6 +63,7 @@ store/
     ├── conversation/    what the model of a creature had, step by step
     │   ├── conversation.py ConversationRecordsMixin  the newest one, state, rollups
     │   ├── lines.py     Lines                   the rows of conversations: write, read, copy
+    │   ├── place.py     told, placed            the branch of a row, told by what differs from the one before
     │   ├── rows.py      ConversationRowsMixin   the same row by row, for a copy on another machine
     │   ├── key_order.py                         the order of keys in messages and events
     │   ├── snapshot.py                          reads what an earlier KT saved in one piece
@@ -256,14 +257,16 @@ again.
 | ----- | ------------ |
 | `of` | the row it goes on from, 0 for none |
 | `pieces` | the messages: `[from, to]` for some of the row it goes on from, else a message as it was given |
-| `path` | the branch it stands on, as runs `[first turn, last turn, branch]` |
+| `path` | the branch it stands on, as runs `[first turn, last turn, branch]`, in the first row of 256 and in one that needs no other |
+| `turns` | in the others, where the branch is not that of the row it goes on from: how many of its turns stay, and the runs behind them |
 | `after` | the last event whose content is in it; what the log has behind that on the branch belongs behind the messages |
 | `upto` | the newest event that was known when it was written, where that is a later one; a fork takes the rows along that know nothing after its cut |
-| `compact`, `cutoff` | how often and when it was compacted, and the event at which it was emptied |
+| `compact`, `cutoff` | how often and when it was compacted (left out as `path` is), and the event at which it was emptied |
 | `sent`, `sent_at` | the prompt that the provider has, when that changed, and when it was sent last |
 
 An answer adds one short row, an edit names what stays by its place, a compaction writes
-its summary. A message is written once here, however many branches have it.
+its summary. A message is written once here, however many branches have it, and a row is no
+longer in a session with many edits (`records/conversation/place.py`).
 
 The rows are the one truth of what the model had. `session/conversation/line.py`
 (`SavedLines`) reads them, with the end of the log behind them:
@@ -274,7 +277,11 @@ The rows are the one truth of what the model had. `session/conversation/line.py`
 | `on` | the conversation at the end of a branch |
 | `up_to_question` | the conversation up to a question that is edited or asked again |
 
-A row counts once the log has an event of the version of the turn it stands in.
+A row counts once the log has an event of the version of the turn it stands in. A
+compaction, a rewind and `/clear` stand in the log in front of their row. Where such an
+event has no row behind it, an earlier KT went on with the session or the row is damaged,
+and the conversation is read from the log. So is one that is made of a damaged row; the
+others stay.
 `read_log_end` finds how much of the log is needed, so a long session does not read its
 whole log to go on.
 
@@ -284,6 +291,9 @@ A session of an earlier KT has none, and neither has a creature whose rows are d
 `session/conversation/older/` makes rows from its log and from what was saved beside it,
 as if they had been written at the time: at the conversion of a file of format 2 or 3, at
 the first opening for writing of one of format 4, and in memory for whoever only reads.
+Only the branch that goes on is worked out in full. Of each other branch what was saved of
+it becomes one row, and one that was not saved is read from the log when somebody goes
+there: the time grows with the length of the session, not with its edits on top.
 It is the only place that knows the rules of that time. Such a file keeps conversations as
 a whole: in the state `<agent>:branch_snapshots` and the table `conversation` (formats 2
 and 3), or in the rows `r:<agent>:<slot>` made of segments `c:<hash>` (format 4,

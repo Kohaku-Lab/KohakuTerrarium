@@ -323,7 +323,7 @@ def _copy_conversations(
             continue
         ids = event_ids.get(agent) or EventIdMap()
         forget_conversation(dst, target)
-        for number, row in lines_of(src, agent).heads(agent):
+        for number, row in reversed(list(lines_of(src, agent).heads(agent))):
             if isinstance(row, dict):
                 dst.lines.copy(target, number, remap_row(row, ids))
 

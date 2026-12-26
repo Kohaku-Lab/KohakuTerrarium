@@ -76,8 +76,25 @@ def test_the_form_of_a_row_is_fixed(tmp_path):
         "compact": NOTHING,
     }
     assert second["pieces"] == [[0, 1], {"role": "user", "content": "ho"}]
-    assert second["path"] == [[1, 3, 1], [5, 5, 1], [6, 6, 2]]
+    # What differs from the row before: one turn stays, and these runs follow.
+    assert second["turns"] == [1, [2, 3, 1], [5, 5, 1], [6, 6, 2]]
+    assert not {"path", "compact"} & second.keys()
     assert (second["of"], second["upto"], second["cutoff"]) == (1, 9, 2)
+
+
+def test_a_long_history_with_many_branches_costs_a_step_no_more_than_a_short_one(store):
+    """Each row told its whole branch: a file of 300 edits was twice as large."""
+    path, sizes = [], []
+    number = store.lines.add("a", row(0, user("0"), path=path))
+    for turn in range(1, 700):
+        path = [*path, (turn, 1 + turn % 2)]
+        number = store.lines.add("a", row(number, (0, turn), user("t"), path=path))
+        sizes.append(len(str(store.messages[f"l:a:{number:08d}"])))
+    assert max(sorted(sizes)[:-3]) < 2 * min(sizes)
+    again = Lines(store.messages)
+    assert again.read("a").row["path"] == [list(pair) for pair in path]
+    rows = dict(again.heads("a"))
+    assert [len(rows[at]["path"]) for at in sorted(rows)] == list(range(700))
 
 
 def test_the_newest_time_of_the_sent_prompt_is_read(store):
