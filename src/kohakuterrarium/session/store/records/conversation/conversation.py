@@ -1,6 +1,7 @@
 """Conversation snapshots, per-agent runtime state and turn rollups."""
 
 import json
+import math
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -214,7 +215,12 @@ class ConversationRecordsMixin:
     def load_timer_ends(self, agent: str) -> dict[str, float]:
         """When the intervals of its timers end, as times of day, by trigger."""
         value = self.state.get(f"{agent}:timer_ends")
-        return value if isinstance(value, dict) else {}
+        saved = value if isinstance(value, dict) else {}
+        return {
+            trigger: float(at)
+            for trigger, at in saved.items()
+            if isinstance(at, (int, float)) and math.isfinite(at)
+        }
 
     def save_turn_rollup(
         self, agent: str, turn_index: int, data: dict[str, Any]

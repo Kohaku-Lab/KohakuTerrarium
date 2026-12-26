@@ -98,6 +98,6 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
     stop,
     startAgain: () => act(ownNodeAPI.start),
     restart: () => act(ownNodeAPI.restart),
-    losses: ownNodeAPI.losses,
+    losses: () => ownNodeAPI.losses(),
   }
 })

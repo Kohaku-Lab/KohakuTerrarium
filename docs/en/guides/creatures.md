@@ -306,6 +306,9 @@ runs already gets its times from you ([below](#timed-checks)), a [Gems](gems.md)
 "every morning at nine, tell me what is new" (`kt_change`, action `times`). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 
+A `timer` of a minute or more goes on where it was when KT starts again: of four hours, with one left, it fires
+in an hour. When its time came while KT was off, it fires once, a few seconds after the start.
+
 ### Timed checks
 
 You can tell a running creature something at set times, in your own words, for example every 30 minutes

@@ -187,10 +187,10 @@ plugins:
       limit: 5
 ```
 
-What a change needs: a config counts from the next session with that creature. Python code
+What a change of your own needs: a config counts from the next session with that creature. Python code
 and `kohaku.yaml` count from the next start of KT's process: with `kt run` the next command;
-for a server `kt serve restart`; when the creatures have a process of their own also
-Settings → **Behaviour** → **Restart the creatures**.
+for a server `kt serve restart`; for the creatures alone Settings → **Behaviour** →
+**Restart the creatures**.
 
 Without `creatures:` or `terrariums:` in the manifest, every folder below `creatures/` and
 `terrariums/` counts.
@@ -487,8 +487,34 @@ answer nothing is said, and nothing is installed by itself. A package that is be
 out and offers no update, for the folder is yours. One you installed at an exact version says it too;
 **Update** in its row then takes the newest one.
 
-A KT that is running goes on with the Python code it has loaded. After an update the page names the
-packages whose new code is used after the next start of KT.
+#### When a running KT uses the new version
+
+A package that is new needs nothing: its creatures start at once. After an update, creatures that run
+still have the former Python code. When nothing has been loaded of what changed, that is all. Else KT
+restarts the creatures by itself, once nothing would be lost by it. Their sessions come back in about two
+seconds, timers go on where they were, and the page stays open. It does not matter how the update came: from the page, by a
+[Gems](gems.md), or by `kt update` in a terminal beside the server. Several updates make one restart.
+
+KT waits for what such a restart would end:
+
+- a turn, a background command, a message that waits;
+- a terminal you have open, also when nothing runs in it, and a `!` command;
+- a creature's browser, and programs it has open on a computer (a phone keeps its apps open);
+- an MCP server that a tool of it was used on: it may remember something;
+- a session that is not saved, and a time of a schedule within the next minute.
+
+Meanwhile a line in the **Library** names what it waits for, and **Now** beside it does not wait. A
+creature that was at work then goes on afterwards. Settings → **Behaviour** → **Restart the creatures**
+names the same things.
+
+Other cases:
+
+- **Creatures in the server itself** (`node.process` is `same`): the same, for all accounts together. A
+  Python library in a newer version is used after the next start of KT; the line says so.
+- **A KT in a terminal** (ktui, `kt run`) is never restarted by itself. Settings → **Packages** in ktui
+  says of which package the former code still runs.
+- **Another machine** goes on with the former code until KT starts there again; the update says so.
+- **A linked folder** (`-e`) is yours: your changes count as said [above](#manifest-kohakuyaml).
 
 ### After an update of KT
 
@@ -756,7 +782,7 @@ This lets a creature inside one package reference extensions declared in another
 
 - **`@my-pack/...` fails to resolve.** `kt list` to confirm the package is installed. For editable installs, check the `.link` file points at an existing directory.
 - **`kt update my-pack` says "skipped".** A linked folder is used where it lies, and a copied one has no address to ask. Install the folder or zip file again.
-- **An update changed nothing in a running KT.** New Python code of a package counts after the next start of KT; the update says so.
+- **An update changed nothing in a running KT.** It waits until the creatures can restart without losing anything. The Library names what it waits for, with **Now** beside it ([more](#when-a-running-kt-uses-the-new-version)).
 - **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`, or `kt install @my-pack` for the newest.
 - **"has no such repository, or it is private".** Check the address. For a private one, sign in to Git on the computer that runs KT, for example with `gh auth login`. In a terminal Git may ask for the login; for the page and the app it never waits for one.
 - **`kt update` refuses with "local modifications".** The package is a git checkout of your own that is only linked. Commit or discard the changes there.

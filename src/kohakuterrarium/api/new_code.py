@@ -68,9 +68,12 @@ class NewCode:
         }
         here = {user: node for user, node in nodes.items() if user not in apart}
         await self._look_here(here, changed)
-        for user, node in apart.items():
-            await self._look_apart(user, node, changed)
         self._changed = changed
+        looks = (self._look_apart(user, node, changed) for user, node in apart.items())
+        for error in await asyncio.gather(*looks, return_exceptions=True):
+            if isinstance(error, Exception):
+                # It ended or is busy; it is asked again.
+                logger.debug("a node did not tell of its code", error=str(error))
 
     async def restart(self, node: HostNode) -> None:
         """Start the creatures of ``node`` again now, whatever that ends."""
@@ -99,7 +102,10 @@ class NewCode:
             return
         if self._asked.get(user) != (asked := (changed, status.pid)):
             found = await ask_here(node.service, "node.old_code")
-            node.old_code = OldCode([*found["packages"], *found["libraries"]])
+            old = [*found["packages"], *found["libraries"]]
+            # What is old again after it started for that writes its own code.
+            is_new = self._started.get(user) != changed
+            node.old_code = OldCode(old if is_new else [])
             self._asked[user] = asked
         node.old_code.at_next_start = self._here["libraries"]
         if node.old_code.packages:

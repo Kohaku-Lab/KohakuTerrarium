@@ -1,8 +1,10 @@
 """An update of a package reaches creatures that run, without anybody restarting KT."""
 
 import json
+import os
 import re
 import sys
+import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -149,6 +151,10 @@ def test_the_new_code_comes_into_use_by_itself(server, tmp_path):
 
     # Who does not want to wait presses the button.
     with server.client.websocket_connect(f"/ws{server.creature}/pty"):
+        line = "ping -n 300 127.0.0.1" if os.name == "nt" else "sleep 300"
+        body = {"id": uuid.uuid4().hex, "line": line}
+        server.ask("POST", f"{server.creature}/shell-lines", **body)
+        wait_until_sync(lambda: server.losses() == {"terminal", "line"}, timeout=30)
         plants.publish(400)
         server.ask("POST", f"/registry/{plants.name}/update")
         wait_until_sync(server.old_code, timeout=30)

@@ -7,6 +7,7 @@ packages are the user's own work and do not count.
 import sys
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 from kohakuterrarium.packages.fingerprint import code_digests
@@ -19,19 +20,21 @@ _INSTALLS_SECONDS = 600.0
 
 _lock = threading.Lock()
 # By package, the digest of each of its code files when its first module was loaded.
-_loaded: dict[str, dict[str, str]] = {}
+_loaded: dict[str, Future[dict[str, str]]] = {}
+_reader = ThreadPoolExecutor(1, "kt-package-code")
 
 
 def note_loading(path: Path) -> None:
-    """Remember the code of the package that ``path`` belongs to, once (reads its files)."""
-    folder = packages_dir()
-    try:
-        name = path.relative_to(folder).parts[0]
-    except (ValueError, IndexError):
+    """Remember the code of the package that ``path`` belongs to, once; another thread
+    reads its files."""
+    inside = _inside(path, _folders())
+    if inside is None or not inside.parts:
         return
+    name = inside.parts[0]
+    root = packages_dir() / name
     with _lock:
-        if name not in _loaded and not is_link(folder / name):
-            _loaded[name] = code_digests(folder / name)
+        if name not in _loaded and not is_link(root):
+            _loaded[name] = _reader.submit(code_digests, root)
 
 
 def old_code() -> dict[str, list[str]]:
@@ -40,13 +43,14 @@ def old_code() -> dict[str, list[str]]:
     folder = packages_dir()
     with _lock:
         known = {
-            name: before
-            for name, before in _loaded.items()
+            name: reading
+            for name, reading in _loaded.items()
             if (folder / name).is_dir() and not is_link(folder / name)
         }
-    files = _loaded_files(folder)
+    files = _loaded_files()
     found = []
-    for name, before in known.items():
+    for name, reading in known.items():
+        before = reading.result()
         used = files.get(name, set()) & before.keys()
         now = code_digests(folder / name) if used else {}
         if any(now.get(file) != before[file] for file in used):
@@ -56,10 +60,10 @@ def old_code() -> dict[str, list[str]]:
 
 def forget_code() -> None:
     """Have every module of a package be loaded anew at its next use."""
-    folder = packages_dir()
+    folders = _folders()
     with _lock:
         for name, module in list(sys.modules.items()):
-            if _inside(module, folder) is not None:
+            if _inside(_file_of(module), folders) is not None:
                 del sys.modules[name]
         _loaded.clear()
 
@@ -86,24 +90,33 @@ def _time_of(path: Path) -> int:
         return 0
 
 
-def _loaded_files(folder: Path) -> dict[str, set[str]]:
-    """The files of loaded modules in ``folder``, by package."""
+def _loaded_files() -> dict[str, set[str]]:
+    """The files of loaded modules of packages, by package."""
+    folders = _folders()
     found: dict[str, set[str]] = {}
     for module in list(sys.modules.values()):
-        if (inside := _inside(module, folder)) is not None:
+        if (inside := _inside(_file_of(module), folders)) is not None:
             package, *rest = inside.parts
             found.setdefault(package, set()).add("/".join(rest))
     return found
 
 
-def _inside(module: object, folder: Path) -> Path | None:
+def _folders() -> set[Path]:
+    """The folder of the packages, as it is named and as it is on the disk."""
+    folder = packages_dir()
+    return {folder, folder.resolve()}
+
+
+def _file_of(module: object) -> Path | None:
     file = getattr(module, "__file__", None)
-    if not isinstance(file, str):
+    return Path(file) if isinstance(file, str) else None
+
+
+def _inside(path: Path | None, folders: set[Path]) -> Path | None:
+    if path is None:
         return None
-    try:
-        return Path(file).relative_to(folder)
-    except ValueError:
-        return None
+    around = next((one for one in folders if path.is_relative_to(one)), None)
+    return None if around is None else path.relative_to(around)
 
 
 __all__ = ["changed_at", "forget_code", "is_installing", "note_loading", "old_code"]

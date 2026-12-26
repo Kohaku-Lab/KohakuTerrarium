@@ -94,8 +94,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "What starts from now on uses the new version. A server or app that is running takes "
     "it in by itself once its creatures have finished; open a KT in a terminal again.": (
-        "之後啟動的都會用新版。正在跑的伺服器或 app 等生物做完就會自己換上；開在終端機裡的 KT 請關掉再打開。",
-        "之后启动的都会用新版本。正在运行的服务器或应用等生物做完就会自动换上；开在终端里的 KT 请关掉再打开。",
+        "從現在起啟動的都會用新版。已經在跑的伺服器或 app，等生物做完手上的事就會自己換上；終端機裡開著的 KT 請關掉重開。",
+        "从现在起启动的都会用新版本。已经在运行的服务器或应用，等生物干完手头的活就会自动换上；终端里开着的 KT 请关掉重开。",
         "これから起動するものは新しい版を使います。動作中のサーバーやアプリは、クリーチャーの作業が終わると自動で切り替わります。ターミナルで開いている KT は開き直してください。",
         "이제부터 시작하는 것은 새 버전을 씁니다. 실행 중인 서버나 앱은 크리처의 작업이 끝나면 자동으로 바꿉니다. 터미널에 열려 있는 KT는 닫았다가 다시 여세요.",
         "Was ab jetzt startet, benutzt die neue Version. Ein laufender Server oder die App übernimmt sie von selbst, sobald die Kreaturen fertig sind; ein KT im Terminal bitte neu öffnen.",

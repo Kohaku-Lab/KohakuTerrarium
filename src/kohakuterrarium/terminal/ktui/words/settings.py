@@ -2,8 +2,8 @@
 
 WORDS = {
     "used once you open KT again": (
-        "重新打開 KT 後才會用這一版",
-        "重新打开 KT 后才会用这一版",
+        "重開 KT 後生效",
+        "重启 KT 后生效",
         "KT を開き直すと使われます",
         "KT를 다시 열면 쓰입니다",
         "gilt, sobald du KT neu öffnest",
