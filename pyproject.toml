@@ -68,7 +68,7 @@ dependencies = [
     # The floor here drives the Android wheel URL ref. ~=: another format of the files.
     "kohakuvault>=1.4.1,~=1.4",
     # The messages of a creature. In Rust: the Android build needs a wheel of it.
-    "karyo>=0.1.0,<0.2",
+    "karyo>=0.2.0,<0.3",
     "textual>=8.0.0",
     "html2text>=2025.0.0",
     "gitpython>=3.1.0",
