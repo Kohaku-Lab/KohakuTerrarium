@@ -4,13 +4,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.modules.plugin.usage import usage_row
+from kohakuterrarium.session.machines.holder import is_of_worker
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 ROLE = "embedding"
+TOKENS = "subagent_token_usage"
 
 
 def record_tokens(store: Any, agent: str, embedder: Any) -> None:
@@ -18,27 +21,41 @@ def record_tokens(store: Any, agent: str, embedder: Any) -> None:
 
     Models of this computer count none.
     """
-    tokens = getattr(embedder, "unrecorded", 0)
-    if not tokens or not agent:
-        return
+    if agent and (row := _spent(embedder)):
+        store.append_event(agent, TOKENS, row)
+
+
+def _spent(embedder: Any) -> dict[str, Any] | None:
+    """The row of what ``embedder`` has used and nobody recorded, which now counts as recorded."""
+    if not (tokens := getattr(embedder, "unrecorded", 0)):
+        return None
     embedder.unrecorded -= tokens
     asked = SimpleNamespace(
         provider_name=embedder.provider_name, model=embedder.model_name
     )
     row = usage_row(ROLE, {"prompt_tokens": tokens}, asked)
-    store.append_event(
-        agent, "subagent_token_usage", {"name": row.pop("subagent"), **row}
-    )
+    return {"name": row.pop("subagent"), **row}
 
 
 def record_tokens_in(path: str | Path, agent: str, embedder: Any) -> None:
-    """:func:`record_tokens` for a session file that nobody has open for writing."""
-    if not getattr(embedder, "unrecorded", 0):
+    """:func:`record_tokens` for a saved session, or one that another store has open.
+
+    Who writes to it gets the row then: the program that runs it, or the machine whose
+    session it is a copy of.
+    """
+    if not agent or not (row := _spent(embedder)):
         return
     try:
-        store = SessionStore(path)
         try:
-            record_tokens(store, agent, embedder)
+            store = SessionStore(path, writer_lock=True)
+        except SessionLockedError:
+            store = SessionStore(path)
+        try:
+            if store.holds_writer_lock and not is_of_worker(store.meta):
+                store.take_left_events()
+                store.append_event(agent, TOKENS, row)
+            else:
+                store.leave_event(agent, TOKENS, row)
         finally:
             store.close(update_status=False)
     except Exception as exc:  # noqa: BLE001 - the search has its answer

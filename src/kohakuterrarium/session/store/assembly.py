@@ -10,6 +10,7 @@ from kohakuterrarium.session.store.events.branch_index import BranchIndexMixin
 from kohakuterrarium.session.store.derived import StoreDerivedMixin
 from kohakuterrarium.session.store.events.append import EventAppendMixin
 from kohakuterrarium.session.store.events.digest_store import EventDigestMixin
+from kohakuterrarium.session.store.events.left import LeftEventsMixin
 from kohakuterrarium.session.store.events.read import EventReadMixin
 from kohakuterrarium.session.store.inherited.store import InheritedHistoryMixin
 from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
@@ -47,6 +48,7 @@ class SessionStore(
     StoreResourceMixin,
     StoreHandleMixin,
     EventAppendMixin,
+    LeftEventsMixin,
     EventReadMixin,
     EventDigestMixin,
     ConversationRecordsMixin,

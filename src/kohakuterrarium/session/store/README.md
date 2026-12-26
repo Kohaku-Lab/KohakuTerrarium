@@ -32,6 +32,7 @@ store/
 │   └── version.py       format detection and fail-closed writable admission
 ├── events/              the event log
 │   ├── append.py        EventAppendMixin        ids, watermark, buffering, subscribers
+│   ├── left.py          LeftEventsMixin         events of others who may not append them, for the holder of the lock
 │   ├── read.py          EventReadMixin          reads, resume normalization, discovery
 │   ├── branch_index.py  BranchIndexMixin        rebuildable per-store branch maxima
 │   ├── key_index.py     rebuildable event-id locators

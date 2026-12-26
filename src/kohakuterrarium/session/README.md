@@ -75,6 +75,13 @@ can leave it in both, never in neither; the next start reads it once:
 | the user's answer to a question | `widget_close` | the result of the call that waits, a message or a slip (`given_answers.py`) | one of these three is in the log |
 | what a restart cost a creature, and its mail | the waiting slip, which names them | the marks that they were told | the log holds the id of a slip that was read |
 
+The number of an event is counted in the memory of the one who holds the writer lock, so only
+that one appends. A program without the lock, such as a search that tells what it cost, leaves
+its event as a row `left_event:...` in `state` (`store/events/left.py`); the holder makes an
+event of it when it opens the session or ends its work, in one commit with the end of that row.
+Of a session that a machine has, the host's copy leaves it too. Rows with a name of their own,
+such as the mark that a conversation has ended, may be written without the lock.
+
 The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook
 `on_agent_stop` after it, so a `plugin_hook_timing` can follow; that row is no part of the
 conversation, and nothing that asks how a session ended counts it.
