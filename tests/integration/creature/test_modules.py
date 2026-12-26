@@ -748,7 +748,7 @@ class TestModulesIntegration:
             ]
             # inject_event has the event on the agent's queue when it returns.
             ctx.inject_event(create_user_input_event("queued-by-plugin"))
-            assert [env.event.content for env in agent._event_inbox.drain_all()] == [
+            assert [env.event.content for env in agent._event_inbox.envelopes()] == [
                 "queued-by-plugin"
             ]
 
@@ -795,23 +795,17 @@ class TestModulesIntegration:
             budget = BudgetPlugin(tool_call_budget={"hard": 1})
             mgr.register(budget)
             await mgr.load_pending()
-            first = await agent.executor.submit(
-                "recorder", {"msg": "budgeted"}, is_direct=True
-            )
+            first = await agent.executor.submit("recorder", {"msg": "budgeted"})
             assert (await agent.executor.wait_for(first)).success
             assert budget.budgets.tool_call.used == 1
             mgr.set_plugin_options("budget", {"tool_call_budget": {"hard": 2}})
             assert budget.budgets.tool_call.used == 1
-            second = await agent.executor.submit(
-                "recorder", {"msg": "last"}, is_direct=True
-            )
+            second = await agent.executor.submit("recorder", {"msg": "last"})
             assert (await agent.executor.wait_for(second)).success
             mgr.set_plugin_options(
                 "budget", {"tool_call_budget": {"soft": 1, "hard": 2}}
             )
-            blocked = await agent.executor.submit(
-                "recorder", {"msg": "over"}, is_direct=True
-            )
+            blocked = await agent.executor.submit("recorder", {"msg": "over"})
             assert not (await agent.executor.wait_for(blocked)).success
             assert tool.executed_with[-2:] == [{"msg": "budgeted"}, {"msg": "last"}]
             assert mgr.unregister("budget") is True
@@ -834,7 +828,6 @@ class TestModulesIntegration:
                     "pattern": "*.txt",
                     "gitignore": False,
                 },
-                is_direct=True,
             )
             allowed = await agent.executor.wait_for(allowed_job)
             assert allowed.error is None
@@ -845,14 +838,13 @@ class TestModulesIntegration:
                     "path": str(outside),
                     "pattern": "*.txt",
                 },
-                is_direct=True,
             )
             denied = await agent.executor.wait_for(denied_job)
             assert "SandboxViolation[fs_read]" in denied.error
             assert "blocked.txt" not in denied.output
 
             async def run(name: str, args: dict[str, Any]) -> Any:
-                job = await agent.executor.submit(name, args, is_direct=True)
+                job = await agent.executor.submit(name, args)
                 return await agent.executor.wait_for(job)
 
             # Declared network use is gated live: a plugin-contributed function
@@ -943,7 +935,6 @@ class TestModulesIntegration:
                 rm_job = await agent.executor.submit(
                     "bash",
                     {"command": f"rm -f '{outside / 'blocked.txt'}'"},
-                    is_direct=True,
                 )
                 rm_result = await agent.executor.wait_for(rm_job)
                 assert rm_result.exit_code != 0
@@ -951,7 +942,7 @@ class TestModulesIntegration:
                     encoding="utf-8"
                 ) == "outside"
                 write_job = await agent.executor.submit(
-                    "bash", {"command": "echo made > made.txt"}, is_direct=True
+                    "bash", {"command": "echo made > made.txt"}
                 )
                 assert (await agent.executor.wait_for(write_job)).exit_code == 0
                 assert (work / "made.txt").read_text(encoding="utf-8") == "made\n"
@@ -1042,16 +1033,12 @@ class TestModulesIntegration:
 
             # A lower limit applies to the open streak; option 0 turns the guard off.
             looper.plugins.set_plugin_options("repeat_guard", {"repeat_failures": 1})
-            job = await looper.executor.submit(
-                "recorder", {"msg": "explode"}, is_direct=True
-            )
+            job = await looper.executor.submit("recorder", {"msg": "explode"})
             assert "failed 1 times" in (await looper.executor.wait_for(job)).error
             assert len(looped.executed_with) == 5
             looper.plugins.set_plugin_options("repeat_guard", {"repeat_failures": 0})
             for runs in (6, 7):
-                job = await looper.executor.submit(
-                    "recorder", {"msg": "explode"}, is_direct=True
-                )
+                job = await looper.executor.submit("recorder", {"msg": "explode"})
                 result = await looper.executor.wait_for(job)
                 assert "deliberate explosion" in result.error
                 assert len(looped.executed_with) == runs
@@ -2401,7 +2388,7 @@ class TestModulesIntegration:
             # A search in one folder prints paths that the next call can use, a long
             # list names its folder once, and no match says where it looked.
             async def call(tool_name, **args):
-                job = await agent.executor.submit(tool_name, args, is_direct=True)
+                job = await agent.executor.submit(tool_name, args)
                 return await agent.executor.wait_for(job)
 
             inside = await call("glob", pattern="**/a.txt", path="src")
@@ -2441,7 +2428,7 @@ class TestModulesIntegration:
                 ("glob", {"pattern": "src/*/**/[ab].txt"}),
                 ("grep", {"pattern": "MATCH", "glob": "src/*/**/[ab].txt"}),
             ):
-                job = await agent.executor.submit(tool_name, args, is_direct=True)
+                job = await agent.executor.submit(tool_name, args)
                 result = await agent.executor.wait_for(job)
                 assert result.success, result.error
                 assert "a.txt" in result.output
@@ -2451,21 +2438,17 @@ class TestModulesIntegration:
             target.write_bytes(b"a\nb\n")
             agent.executor.register_tool(ReadTool())
             agent.executor.register_tool(EditTool())
-            read_job = await agent.executor.submit(
-                "read", {"path": str(target)}, is_direct=True
-            )
+            read_job = await agent.executor.submit("read", {"path": str(target)})
             assert (await agent.executor.wait_for(read_job)).error is None
             edit_job = await agent.executor.submit(
                 "edit",
                 {"path": str(target), "diff": "@@ -1,0 +2,1 @@\n+NEW\n"},
-                is_direct=True,
             )
             assert (await agent.executor.wait_for(edit_job)).error is None
             assert target.read_text() == "a\nNEW\nb\n"
             bad_job = await agent.executor.submit(
                 "edit",
                 {"path": str(target), "diff": "@@ -99,0 +100,1 @@\n+BAD\n"},
-                is_direct=True,
             )
             assert (await agent.executor.wait_for(bad_job)).error
             assert target.read_text() == "a\nNEW\nb\n"
@@ -2489,7 +2472,6 @@ class TestModulesIntegration:
                     "show_app",
                     {"title": "Tip", "html": "<p id=t>10%</p>", "data": {"bill": 40}},
                 ),
-                is_direct=True,
             )
             shown = await agent.executor.wait_for(job)
             assert shown.error is None and shown.output.startswith("page w_")
@@ -2527,7 +2509,7 @@ class TestModulesIntegration:
             assert 'trust="untrusted"' in event.get_text_content()
             del agent.inject_event
             read_job = await agent.executor.submit(
-                *former("show_app", {"read": app_id}), is_direct=True
+                *former("show_app", {"read": app_id})
             )
             assert "<p id=t>10%</p>" in (await agent.executor.wait_for(read_job)).output
             patch_job = await agent.executor.submit(
@@ -2535,13 +2517,11 @@ class TestModulesIntegration:
                     "show_app",
                     {"update": app_id, "patch": [{"find": "10%", "replace": "15%"}]},
                 ),
-                is_direct=True,
             )
             assert (await agent.executor.wait_for(patch_job)).error is None
             edit_job = await agent.executor.submit(
                 "canvas",
                 {"action": "edit", "pearl": app_id, "version": 1, "title": "Late"},
-                is_direct=True,
             )
             behind = await agent.executor.wait_for(edit_job)
             assert behind.exit_code == 1 and "15%" in behind.output

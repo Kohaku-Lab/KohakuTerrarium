@@ -65,24 +65,17 @@ class QueuedTurns:
         await asyncio.wait_for(self.gate.started.wait(), 10)
 
     async def join(self, content) -> None:
-        """Queue a message at the gate; the tool ends before the turn takes it.
-
-        The message moves the tool to the background, so both join together.
-        """
+        """Queue a message at the gate; the tool ends before the turn takes it."""
         agent = self.agent
-        take = agent._drain_mid_turn_pending_inputs
+        prepare = agent.before_choice
 
-        async def take_both(controller, **how):
+        async def tool_first(at):
+            agent.before_choice = prepare
             self.gate.release.set()
-            await wait_until(
-                lambda: agent._event_inbox.has_event(
-                    lambda e: e.type == "tool_complete"
-                )
-            )
-            agent._drain_mid_turn_pending_inputs = take
-            return await take(controller, **how)
+            await wait_until(lambda: not agent.model_calls)
+            await prepare(at)
 
-        agent._drain_mid_turn_pending_inputs = take_both
+        agent.before_choice = tool_first
         self.send(content)
         await self.settle()
 

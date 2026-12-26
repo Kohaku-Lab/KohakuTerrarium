@@ -80,9 +80,7 @@ class _Probe:
         """Wait until every queued event has had its turn."""
         agent = self.agent
         await wait_until(
-            lambda: agent._event_inbox.empty()
-            and not agent._processing_lock.locked()
-            and not agent.executor.get_running_jobs()
+            lambda: not agent.is_processing and not agent.executor.get_running_jobs()
         )
 
 

@@ -115,11 +115,7 @@ class TestBatchingInvariants:
             )
             for _ in range(1000):
                 await asyncio.sleep(0.01)
-                if (
-                    agent._event_inbox.empty()
-                    and agent._processing_task is None
-                    and agent.llm.call_count >= 1
-                ):
+                if not agent.is_processing and agent.llm.call_count >= 1:
                     break
             banners = [m for k, m in captured if k == "background_result"]
             assert len(banners) == 1, (
@@ -271,7 +267,7 @@ class TestBatchingInvariants:
             ), "the two folded completions must share ONE combined banner"
             assert {j["job_id"] for j in banners[0]["jobs"]} == {"grep_1", "agent_2"}
             # Inbox fully drained at turn end.
-            assert agent._event_inbox.empty()
+            assert not agent._event_inbox
             all_user = "\n".join(
                 str(m.content)
                 for m in agent.controller.conversation.get_messages()
@@ -316,10 +312,10 @@ class TestBatchingInvariants:
             agent.resume()
             for _ in range(1000):
                 await asyncio.sleep(0.01)
-                if agent._event_inbox.empty() and agent._processing_task is None:
+                if not agent.is_processing:
                     if agent.llm.call_count >= 1:
                         break
-            assert agent._event_inbox.empty()
+            assert not agent._event_inbox
             # One turn drained all three (single LLM round).
             assert agent.llm.call_count == 1
         finally:
@@ -336,7 +332,7 @@ class TestBatchingInvariants:
             # Inject immediately after the turn ends.
             r2 = await agent.run("second", raise_on_error=False)
             assert r2.status == "ok"
-            assert agent._event_inbox.empty()
+            assert not agent._event_inbox
         finally:
             await agent.stop()
 

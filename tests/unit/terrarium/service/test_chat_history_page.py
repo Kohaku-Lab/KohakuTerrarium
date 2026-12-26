@@ -41,7 +41,7 @@ def _fake_engine(store):
         session_store=store,
         conversation_history=[{"role": "user", "content": "snap"}],
         is_processing=True,
-        _direct_job_meta={"job-x": 1},
+        model_calls={"job-x": SimpleNamespace(background=False)},
         subagent_manager=SimpleNamespace(get_running_jobs=lambda: []),
         executor=SimpleNamespace(get_running_jobs=lambda: []),
         output_router=OutputRouter(OutputRecorder()),

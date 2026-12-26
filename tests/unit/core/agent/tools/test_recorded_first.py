@@ -12,9 +12,8 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
 
@@ -63,17 +62,24 @@ async def test_a_call_is_on_disk_before_its_work_begins(tmp_path: Path, kind: st
     )
     store.init_meta("s", "agent", "", str(tmp_path), ["scribe"])
     config = AgentConfig(name="scribe", tools=[], plugins=[], tool_format="native")
-    agent = Agent(config, llm=ScriptedLLM(["ok"]), pwd=str(tmp_path))
+    writes_go_on = threading.Event()
+
+    class Calls(ScriptedLLM):
+        async def chat(self, messages, **kwargs):
+            if not self.call_log:
+                store.submit(writes_go_on.wait)
+            async for piece in super().chat(messages, **kwargs):
+                yield piece
+
+    call = ScriptEntry("I will work", match="dig", calls=[("work", {"task": "dig"})])
+    agent = Agent(config, llm=Calls([call, ScriptEntry("ok")]), pwd=str(tmp_path))
     agent.attach_session_store(store)
     await agent.start()
     work = _Work(store)
-    call = {"_tool_call_id": "c1", "task": "dig"}
     if kind == "tool":
         tool = _WorkTool(work)
         agent.registry.register_tool(tool)
         agent.executor.register_tool(tool)
-        dispatch = agent._dispatch_tool_event
-        event = ToolCallEvent(name="work", args=call, raw="")
     else:
         manager = agent.subagent_manager
         manager.register(SubAgentConfig(name="work", description="Work", tools=[]))
@@ -84,20 +90,16 @@ async def test_a_call_is_on_disk_before_its_work_begins(tmp_path: Path, kind: st
                 yield "done"
 
         manager.llm = Works()
-        dispatch = agent._dispatch_subagent_event
-        event = SubAgentCallEvent(name="work", args=call, raw="")
 
-    writes_go_on = threading.Event()
-    store.submit(writes_go_on.wait)
-    agent._session_output._record("text_chunk", {"content": "I will work"})
-    dispatched = asyncio.create_task(dispatch(event, agent.controller, {}, [], {}))
+    dispatched = asyncio.create_task(agent.run("dig here", timeout=20))
     try:
+        await wait_until(lambda: agent.llm.call_count)
         for _ in range(200):
             await asyncio.sleep(0)
         assert not work.begun.is_set(), "the work began with no record of its call"
         writes_go_on.set()
-        await dispatched
-        await asyncio.wait_for(work.begun.wait(), 5)
+        assert (await dispatched).ok
+        assert work.begun.is_set()
         await wait_until(lambda: work.seen)
         assert work.recorded(f"{kind}_call") == ["work"]
     finally:

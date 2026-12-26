@@ -28,6 +28,7 @@ from kohakuterrarium.session.store.records.conversation.snapshot import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.creatures.at_work import at_work
 from tests.helpers.loop_witness import LoopWitness
 
 
@@ -155,10 +156,12 @@ async def test_stale_preview_and_busy_history_leave_context_untouched(history_ag
     before = agent.controller.conversation.snapshot_messages()
     with pytest.raises(ConflictError, match="changed"):
         await repair_history_images(agent, token)
-    async with agent._processing_lock:
+    assert agent.controller.conversation.snapshot_messages() == before
+    async with agent, at_work(agent):
+        before = agent.controller.conversation.snapshot_messages()
         with pytest.raises(ConflictError, check=lambda e: e.code == "turn_active"):
             await repair_history_images(agent)
-    assert agent.controller.conversation.snapshot_messages() == before
+        assert agent.controller.conversation.snapshot_messages() == before
 
 
 async def test_other_branch_checkpoint_and_original_events_preserved(history_agent):

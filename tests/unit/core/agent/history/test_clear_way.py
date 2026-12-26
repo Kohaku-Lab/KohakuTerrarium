@@ -1,1164 +1,324 @@
-"""``on_busy="clear"`` flows (contract §2 of issue #692, PR2).
-
-Real agents with ``ScriptedLLM``: the clear flow interrupts the active
-turn, settles jobs / compaction, parks the consumer on a hold, installs
-the rerun envelope at the inbox FRONT, then releases the hold and awaits
-the rerun turn. The default ``on_busy="reject"`` path raises
-``HistoryMutationConflictError`` with contract codes and byte-for-byte
-keeps today's behaviour.
-"""
+"""Making an answer anew, or changing a message, while the creature is busy."""
 
 import asyncio
-import time
+import contextlib
+from contextlib import asynccontextmanager
 
 import pytest
 
-from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.config.types import (
-    AgentConfig,
-    InputConfig,
-    OutputConfig,
-)
-from kohakuterrarium.core.events import (
-    create_tool_complete_event,
-    create_user_input_event,
-)
+from kohakuterrarium.core.agent.history import clear_way
+from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.creatures.queued_turns import queued_turns
+from tests.helpers.waiting import wait_until
 
-pytestmark = pytest.mark.asyncio
-
-
-def _cfg(tmp_path, *, ephemeral=False):
-    return AgentConfig(
-        name="clear_agent",
-        llm_profile="openai/gpt-4-test",
-        model="gpt-4",
-        provider="openai",
-        api_key_env="",
-        system_prompt="You are a test agent.",
-        include_tools_in_prompt=True,
-        include_hints_in_prompt=False,
-        tool_format="bracket",
-        agent_path=tmp_path,
-        input=InputConfig(type="none"),
-        output=OutputConfig(type="stdout"),
-        tools=[],
-        ephemeral=ephemeral,
-    )
+CALL_JOB = "[/job][job/]"
 
 
-def _active_run(agent):
-    """The agent's in-flight event run; the attribute exists only after a turn."""
-    return getattr(agent, "_active_event_run", None)
+class _Held(ScriptedLLM):
+    """A model whose answer to ``held`` waits: until it is stopped or, when it is
+    ``deaf``, for its release."""
+
+    def __init__(self, script, *, held: str = "slow", deaf: bool = False) -> None:
+        super().__init__(script)
+        self.held, self.deaf = held, deaf
+        self.begun, self.release = asyncio.Event(), asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        if not self.begun.is_set() and self.held in str(messages[-1]):
+            self.begun.set()
+            while not self.release.is_set():
+                try:
+                    await self.release.wait()
+                except asyncio.CancelledError:
+                    if not self.deaf:
+                        raise
+            return
+        async for piece in super().chat(messages, **kwargs):
+            yield piece
 
 
-async def _start_turn_in_background(agent, text):
-    """Feed a user input and return once the turn is mid-flight.
+class _Job(BaseTool):
+    """Goes on in the background until its release."""
 
-    The user message has landed, so the clear flow's mutation has a tail to
-    work on, and the model has been called, so this turn has its own reply of
-    the script and a rerun gets the next one."""
-    calls = agent.llm.call_count
-    task = asyncio.ensure_future(agent._process_event(create_user_input_event(text)))
-    for _ in range(1000):
-        await asyncio.sleep(0.01)
-        if agent.llm.call_count > calls and any(
-            m.role == "user" and m.get_text_content() == text
-            for m in agent.controller.conversation.get_messages()
-        ):
-            return task
-    raise AssertionError("turn never started")
+    tool_name = "job"
+    description = "Work in the background."
+    execution_mode = ExecutionMode.BACKGROUND
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.release, self.stopped = asyncio.Event(), asyncio.Event()
 
-async def _drain_turn(agent, timeout_s: float = 10.0) -> None:
-    """Wait until the inbox is drained and no turn is in flight."""
-    deadline = asyncio.get_running_loop().time() + timeout_s
-    while (
-        len(agent._event_inbox) > 0
-        or agent._turn_in_flight()
-        or _active_run(agent) is not None
-    ):
-        if asyncio.get_running_loop().time() > deadline:
-            raise AssertionError("consumer did not drain")
-        await asyncio.sleep(0.01)
-
-
-def _make_env(event):
-    from kohakuterrarium.core.incoming.inbox import EventEnvelope
-
-    return EventEnvelope(event)
-
-
-async def _async_noop0():
-    return None
-
-
-class TestHoldDiscipline:
-    async def test_no_busy_loop_while_held_with_nonempty_inbox(self, tmp_path):
-        """The parked consumer must not drain while the hold is set (b)."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "after",
-                ]
-            ),
-        )
-        await agent.start()
+    async def _execute(self, args, **kwargs) -> ToolResult:
         try:
-            await _start_turn_in_background(agent, "u1")
-            agent._event_inbox.put(_make_env(create_user_input_event("later")))
-            # Park the clear flow inside its compaction splice wait.
-            gate = asyncio.Event()
-            real_manager = agent.compact_manager
-
-            class _ParkManager:
-                @property
-                def is_compacting(self):
-                    return not gate.is_set()
-
-                async def cancel_compaction(self):
-                    return gate.is_set()
-
-                async def wait_for_current(self):
-                    await gate.wait()
-
-            agent.compact_manager = _ParkManager()
-            regen = asyncio.ensure_future(
-                agent.regenerate_last_response(on_busy="clear")
-            )
-            for _ in range(30):
-                await asyncio.sleep(0.01)
-                assert not regen.done(), "clear flow finished too early"
-                assert agent._consumer_hold is not None
-                # Non-empty inbox + hold set => consumer must stay parked.
-                assert _active_run(agent) is None or all(
-                    getattr(env.event, "content", None) != "later"
-                    for env in _active_run(agent)
-                    if not env.withdrawn
-                )
-            gate.set()
-            agent.compact_manager = real_manager
-            agent.interrupt()
-            try:
-                await asyncio.wait_for(asyncio.shield(regen), timeout=30)
-            except asyncio.TimeoutError:
-                pass
-            await _drain_turn(agent)
-        finally:
-            await agent.stop()
-
-    async def test_hold_released_on_mutation_exception(self, tmp_path):
-        """An exception inside the mutation releases the hold (c)."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "after",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-
-            async def boom(_staged):
-                raise RuntimeError("mutation blew up")
-
-            agent._await_staged_rerun = boom
-            with pytest.raises(RuntimeError, match="mutation blew up"):
-                await agent.regenerate_last_response(on_busy="clear")
-            assert agent._consumer_hold is None
-            await asyncio.wait_for(asyncio.shield(task), timeout=10)
-            await _drain_turn(agent)
-        finally:
-            await agent.stop()
-
-    async def test_hold_released_on_client_cancellation(self, tmp_path):
-        """Cancelling the caller releases the hold and the turn survives (c)."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "after",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            # Park the clear flow inside its compaction splice wait.
-            stubborn = asyncio.Event()
-            real_manager = agent.compact_manager
-
-            class _StubbornManager:
-                @property
-                def is_compacting(self):
-                    return not stubborn.is_set()
-
-                async def cancel_compaction(self):
-                    return stubborn.is_set()
-
-                async def wait_for_current(self):
-                    await stubborn.wait()
-
-            agent.compact_manager = _StubbornManager()
-            regen = asyncio.ensure_future(
-                agent.regenerate_last_response(on_busy="clear")
-            )
-            for _ in range(30):
-                await asyncio.sleep(0.01)
-                assert not regen.done()
-                assert agent._consumer_hold is not None
-            regen.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await regen
-            assert agent._consumer_hold is None
-            stubborn.set()
-            agent.compact_manager = real_manager
-            agent.interrupt()
-            await asyncio.wait_for(asyncio.shield(task), timeout=30)
-            await _drain_turn(agent)
-        finally:
-            await agent.stop()
+            await self.release.wait()
+        except asyncio.CancelledError:
+            self.stopped.set()
+            raise
+        return ToolResult(output="late result")
 
 
-class TestClearDuringGeneratingTurn:
+class _Compaction:
+    """A compaction that runs; in its splice it has to be waited for."""
 
-    async def test_clear_interrupts_midflight_turn(self, tmp_path):
-        """Interrupt drops the in-flight turn (Stop semantics); no crash.
-
-        The turn's user message survives the interrupt, so the clear flow
-        regenerates it; the queued "later" event runs after the rerun."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(response="first", delay_per_chunk=30.0, chunk_size=4),
-                    "regen-after",
-                    "later-reply",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            agent._event_inbox.put(_make_env(create_user_input_event("later")))
-            await agent.regenerate_last_response(on_busy="clear")
-            # The mid-flight turn settled as interrupted, not hung.
-            assert task.done()
-            # The consumer runs again after the clear: the rerun and the
-            # queued event both land, in that order.
-            await asyncio.wait_for(asyncio.sleep(0), timeout=10)
-            await _drain_turn(agent)
-            texts = [
-                m.get_text_content()
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "assistant"
-            ]
-            assert texts == ["regen-after", "later-reply"]
-        finally:
-            await agent.stop()
-
-    async def test_rerun_runs_before_queued_events(self, tmp_path):
-        """Regenerate a settled tail: rerun envelope goes to the FRONT.
-
-        The queued "later" event was already in the inbox when the clear
-        flow parked the consumer; the rerun must land before it."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    "a0",
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "regen",
-                    "later",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            await agent._process_event(create_user_input_event("u0"))
-            # Keep a generating turn alive while the queued input waits.
-            task = await _start_turn_in_background(agent, "u1")
-            agent.interrupt()
-            await asyncio.wait_for(asyncio.shield(task), timeout=10)
-            agent._event_inbox.put(_make_env(create_user_input_event("later")))
-            await agent.regenerate_last_response(on_busy="clear")
-            await _drain_turn(agent)
-            msgs = [
-                m.get_text_content()
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "assistant"
-            ]
-            assert msgs.index("regen") < msgs.index("later")
-        finally:
-            await agent.stop()
-
-    async def test_a_turn_waiting_behind_the_cleared_one_runs_after_the_rerun(
-        self, tmp_path
-    ):
-        """Two events that each keep their own turn land back-to-back. The first
-        turn is mid-flight when the clear flow takes the hold; the second stays
-        queued, then runs once: interrupted first turn → rerun → second."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "regen",
-                    "second-reply",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            first = create_user_input_event("first")
-            first.stackable = False
-            second = create_user_input_event("second")
-            second.stackable = False
-            second_future: asyncio.Future = asyncio.get_running_loop().create_future()
-            agent._event_inbox.put(_make_env(first))
-            agent._event_inbox.put(EventEnvelope(second, future=second_future))
-            # The first turn is generating; the second waits in the inbox.
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if agent.llm.call_count and any(
-                    m.role == "user" and m.get_text_content() == "first"
-                    for m in agent.controller.conversation.get_messages()
-                ):
-                    break
-            else:
-                raise AssertionError("first turn never started")
-            assert len(agent._event_inbox) == 1
-            await asyncio.wait_for(
-                agent.regenerate_last_response(on_busy="clear"), timeout=30
-            )
-            await _drain_turn(agent)
-            # Nothing lost or duplicated; the second turn ran exactly once.
-            assert len(agent._event_inbox) == 0
-            assert second_future.done()
-            assert second_future.result().status == "ok"
-            users = [
-                m.get_text_content()
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "user"
-            ]
-            assert users == ["first", "second"]
-            # Order: interrupted first run (no reply) → rerun → second.
-            assistants = [
-                m.get_text_content()
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "assistant"
-            ]
-            assert assistants == ["regen", "second-reply"]
-        finally:
-            await agent.stop()
-
-
-class TestQuiescentTimeout:
-    async def test_hold_released_after_quiescent_timeout(self, tmp_path, monkeypatch):
-        """A quiescent wait that never completes releases the hold (c).
-
-        Drives ``_clear_the_way`` with a consumer that stays busy: the real
-        quiescent wait times out, raises ``turn_finishing`` and the hold is
-        released by the BaseException handler."""
-        import kohakuterrarium.core.agent.history.clear_way as clear_way_mod
-
-        monkeypatch.setattr(clear_way_mod, "_QUIESCENT_TIMEOUT_S", 0.2)
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "after",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            # The consumer is mid-turn; it can never park on the hold.
-            agent._turn_in_flight = lambda: True
-            agent._running_job_ids = lambda: set()
-            agent._settle_active_turn = _async_noop0
-            agent._settle_compaction = _async_noop0
-            with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await asyncio.wait_for(
-                    agent._clear_the_way(target_turn_index=1),
-                    timeout=10,
-                )
-            assert excinfo.value.code == "turn_finishing"
-            assert agent._consumer_hold is None
-            agent._turn_in_flight = type(agent)._turn_in_flight.__get__(agent)
-            agent.interrupt()
-            await asyncio.wait_for(asyncio.shield(task), timeout=30)
-            await _drain_turn(agent)
-        finally:
-            await agent.stop()
-
-
-class TestPostTurnCompaction:
-    async def test_compaction_started_at_interrupted_turn_end_is_waited_out(
-        self, tmp_path
-    ):
-        """Auto-compact fired by the interrupted turn's end gets settled (g).
-
-        The pass loop must re-check compaction after the quiescent wait:
-        a round that STARTS after the flow's compaction settle call must
-        be cancelled (pre-splice) — not dead-end the mutation in
-        ``require_no_active_compact``."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    ScriptEntry(
-                        response="inflight", delay_per_chunk=30.0, chunk_size=4
-                    ),
-                    "after",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            real_manager = agent.compact_manager
-
-            class _FakeManager:
-                def __init__(self):
-                    self.rounds = 0
-                    self.settled = 0
-
-                @property
-                def is_compacting(self):
-                    return self.rounds > self.settled
-
-                async def cancel_compaction(self):
-                    self.settled = self.rounds
-                    return True
-
-            fake = _FakeManager()
-            agent.compact_manager = fake
-            settle_calls = 0
-            sweep_calls = []
-            orig_settle = agent._settle_compaction
-            orig_sweep = agent._sweep_discarded_notifications
-
-            def record_sweep(*args, **kwargs):
-                # Record that the sweep runs INSIDE the flow, after every
-                # settle call has completed (i.e. after the quiescent wait).
-                sweep_calls.append(settle_calls)
-                return orig_sweep(*args, **kwargs)
-
-            agent._sweep_discarded_notifications = record_sweep
-
-            async def settle_starts_round_sometimes():
-                nonlocal settle_calls
-                settle_calls += 1
-                if settle_calls == 1:
-                    # The first settle finds nothing; the interrupted
-                    # turn's end fires the auto-compact right after it.
-                    await orig_settle()
-                    fake.rounds += 1
-                    return
-                await orig_settle()
-
-            agent._settle_compaction = settle_starts_round_sometimes
-            # _settle_active_turn interrupts the turn; patch the real
-            # interrupt side so the turn actually stops.
-            await asyncio.wait_for(
-                agent._clear_the_way(target_turn_index=1),
-                timeout=10,
-            )
-            assert settle_calls >= 2, "compaction re-check never ran"
-            assert fake.settled == fake.rounds, "round left unsettled"
-            # The sweep ran inside the flow, after the final settle pass.
-            assert sweep_calls and sweep_calls[0] >= settle_calls
-            agent.compact_manager = real_manager
-            agent._settle_compaction = type(agent)._settle_compaction.__get__(agent)
-            await asyncio.wait_for(asyncio.shield(task), timeout=30)
-            await _drain_turn(agent)
-        finally:
-            await agent.stop()
-
-
-class _FakeCompactManager:
-    """Deterministic stand-in for the compact manager's cancel surface."""
-
-    def __init__(self, splicing: bool = False):
-        self._splicing = splicing
-        self._active = True
+    def __init__(self, *, splices: bool = False) -> None:
+        self.splices, self.over = splices, asyncio.Event()
         self.cancelled = 0
-        self.waited = 0
-        self.wait_delay = 0.0
 
     @property
-    def is_compacting(self):
-        return self._active
+    def is_compacting(self) -> bool:
+        return not self.over.is_set()
 
-    async def cancel_compaction(self):
-        if self._active and self._splicing:
+    async def cancel_compaction(self) -> bool:
+        if self.is_compacting and self.splices:
             return False
-        self.cancelled += self._active
-        self._active = False
+        self.cancelled += self.is_compacting
+        self.over.set()
         return True
 
-    async def wait_for_current(self):
-        if self.wait_delay:
-            await asyncio.sleep(self.wait_delay)
-        self.waited += 1
-        self._active = False
+    async def wait_for_current(self) -> None:
+        await self.over.wait()
 
 
-class TestCompactionCancelDuringClear:
-    async def test_pre_splice_compaction_cancelled_edit_proceeds(self, tmp_path):
-        """A running (pre-splice) round is cancelled, not waited out (1).
+@asynccontextmanager
+async def _busy(tmp_path, script, **how):
+    """A creature whose second message, ``slow``, waits for its answer."""
+    async with queued_turns(tmp_path, _Held(["zero", *script], **how)) as turns:
+        turns.send("first")
+        await turns.settle()
+        turns.send("slow")
+        await asyncio.wait_for(turns.llm.begun.wait(), 10)
+        try:
+            yield turns
+        finally:
+            turns.llm.release.set()
 
-        The summarizer would take 10+ minutes; the flow must complete well
-        under it because cancelling is immediate."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [ScriptEntry(response="inflight", delay_per_chunk=30.0), "after"]
-            ),
+
+@contextlib.contextmanager
+def _compacting(agent, compaction: _Compaction):
+    manager, agent.compact_manager = agent.compact_manager, compaction
+    try:
+        yield compaction
+    finally:
+        compaction.over.set()
+        agent.compact_manager = manager
+
+
+def _said(agent, role: str) -> list[str]:
+    messages = agent.controller.conversation.get_messages()
+    return [one.get_text_content() for one in messages if one.role == role]
+
+
+@pytest.mark.parametrize("own_turn", [False, True])
+async def test_the_new_answer_comes_before_all_that_waits(tmp_path, own_turn):
+    async with _busy(tmp_path, ["anew", "to the later one"]) as turns:
+        agent = turns.agent
+        turns.send("later")
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs)
+        [waiting] = agent._event_inbox.envelopes()
+        waiting.event.stackable = not own_turn
+        await agent.regenerate_last_response(on_busy="clear")
+        await turns.settle()
+        assert _said(agent, "user") == ["first", "slow", "later"]
+        assert _said(agent, "assistant") == ["zero", "anew", "to the later one"]
+        assert not agent.is_processing
+
+
+async def test_nothing_gets_a_turn_until_the_way_is_open_again(tmp_path):
+    async with _busy(tmp_path, ["to the later one"]) as turns:
+        agent = turns.agent
+        with _compacting(agent, _Compaction(splices=True)):
+            anew = asyncio.create_task(agent.regenerate_last_response(on_busy="clear"))
+            await wait_until(lambda: not agent.in_turn)
+            turns.send("later")
+            await asyncio.sleep(0.05)
+            assert not anew.done() and not agent.in_turn
+            assert agent.has_pending_mid_turn_inputs
+            # Who asked for it goes away: what waits gets its turn.
+            anew.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await anew
+        await turns.settle()
+        assert _said(agent, "assistant")[-1] == "to the later one"
+
+
+async def test_a_change_that_breaks_lets_the_next_turn_open(tmp_path, monkeypatch):
+    async with _busy(tmp_path, ["to the later one"]) as turns:
+        agent = turns.agent
+
+        def breaks(*args, **kwargs):
+            raise RuntimeError("the change broke")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(agent, "_stage_rerun_envelope", breaks)
+            with pytest.raises(RuntimeError, match="the change broke"):
+                await agent.regenerate_last_response(on_busy="clear")
+        turns.send("later")
+        await turns.settle()
+        assert _said(agent, "assistant")[-1] == "to the later one"
+
+
+async def test_a_turn_that_does_not_end_refuses_and_goes_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(clear_way, "_SETTLE_TIMEOUT_S", 0.1)
+    async with _busy(tmp_path, ["to the later one"], deaf=True) as turns:
+        agent = turns.agent
+        with pytest.raises(HistoryMutationConflictError) as refused:
+            await agent.regenerate_last_response(on_busy="clear")
+        assert refused.value.code == "turn_finishing"
+        turns.llm.release.set()
+        turns.send("later")
+        await turns.settle()
+        assert _said(agent, "assistant")[-1] == "to the later one"
+
+
+async def test_a_pause_meanwhile_is_what_the_refusal_names(tmp_path):
+    async with _busy(tmp_path, ["unused"]) as turns:
+        agent = turns.agent
+        with _compacting(agent, _Compaction(splices=True)) as compaction:
+            anew = asyncio.create_task(agent.regenerate_last_response(on_busy="clear"))
+            await wait_until(lambda: not agent.in_turn)
+            agent.pause()
+            compaction.over.set()
+            with pytest.raises(HistoryMutationConflictError) as refused:
+                await anew
+        assert refused.value.code == "paused"
+        agent.resume()
+
+
+async def test_a_compaction_ends_at_once_unless_it_changes_the_conversation(
+    tmp_path, monkeypatch
+):
+    async with _busy(tmp_path, ["one", "two"]) as turns:
+        agent = turns.agent
+        with _compacting(agent, _Compaction()) as compaction:
+            await agent.regenerate_last_response(on_busy="clear")
+            assert compaction.cancelled == 1
+        with _compacting(agent, _Compaction(splices=True)) as compaction:
+            anew = asyncio.create_task(agent.regenerate_last_response(on_busy="clear"))
+            await asyncio.sleep(0.05)
+            assert not anew.done()
+            compaction.over.set()
+            await anew
+            assert compaction.cancelled == 0
+        assert _said(agent, "assistant") == ["zero", "two"]
+
+        monkeypatch.setattr(clear_way, "_COMPACT_SPLICE_TIMEOUT_S", 0.05)
+        with _compacting(agent, _Compaction(splices=True)):
+            with pytest.raises(HistoryMutationConflictError) as refused:
+                await agent.regenerate_last_response(on_busy="clear")
+        assert refused.value.code == "compaction_running"
+
+
+async def test_a_compaction_that_the_end_of_the_turn_begins_is_ended_too(tmp_path):
+    async with _busy(tmp_path, ["anew"]) as turns:
+        agent = turns.agent
+        manager, compaction = agent.compact_manager, _Compaction()
+        let_go = agent._clear_up
+
+        async def and_compacts(event, ending):
+            await let_go(event, ending)
+            if agent.compact_manager is manager:
+                agent.compact_manager = compaction
+
+        agent._clear_up = and_compacts
+        try:
+            await agent.regenerate_last_response(on_busy="clear")
+        finally:
+            agent.compact_manager = manager
+        assert compaction.cancelled == 1
+        assert _said(agent, "assistant") == ["zero", "anew"]
+
+
+@pytest.mark.parametrize("over", [False, True], ids=["runs", "has ended"])
+async def test_a_job_goes_with_the_turn_that_began_it(tmp_path, over):
+    """What it would have brought is told to nobody, also when that waits already."""
+    async with queued_turns(tmp_path, ["zero", CALL_JOB, "anew"]) as turns:
+        agent, job = turns.agent, _Job()
+        agent.add_tool(job)
+        for text in ("first", "start it"):
+            turns.send(text)
+            await turns.settle()
+        [call] = agent.model_calls.values()
+        if over:
+            agent.loop.hold("test")
+            job.release.set()
+            await wait_until(lambda: agent.has_pending_mid_turn_inputs)
+        anew = asyncio.create_task(
+            agent.regenerate_last_response(turn_index=2, on_busy="clear")
         )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            fake = _FakeCompactManager()
-            real_manager = agent.compact_manager
-            agent.compact_manager = fake
-            started = time.monotonic()
-            await asyncio.wait_for(
-                agent._clear_the_way(target_turn_index=1),
-                timeout=10,
-            )
-            elapsed = time.monotonic() - started
-            assert fake.cancelled == 1
-            assert fake.waited == 0, "pre-splice round must be cancelled, not waited"
-            assert elapsed < 5.0, "cancelling must not wait out the summarizer"
-            agent.compact_manager = real_manager
-            agent._release_consumer_hold()
-            agent.interrupt()
-            await asyncio.wait_for(asyncio.shield(task), timeout=30)
-        finally:
-            await agent.stop()
-
-    async def test_splicing_compaction_waited_bounded_then_proceeds(self, tmp_path):
-        """An in-splice round (atomic, sub-second) is waited, bounded (1)."""
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [ScriptEntry(response="inflight", delay_per_chunk=30.0), "after"]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            fake = _FakeCompactManager(splicing=True)
-            fake.wait_delay = 0.05
-            real_manager = agent.compact_manager
-            agent.compact_manager = fake
-            await asyncio.wait_for(
-                agent._clear_the_way(target_turn_index=1),
-                timeout=10,
-            )
-            assert fake.waited == 1
-            assert fake.cancelled == 0
-            agent.compact_manager = real_manager
-            agent._release_consumer_hold()
-            agent.interrupt()
-            await asyncio.wait_for(asyncio.shield(task), timeout=30)
-        finally:
-            await agent.stop()
-
-    async def test_splice_timeout_raises_compaction_running(
-        self, tmp_path, monkeypatch
-    ):
-        """A splice that never ends refuses with compaction_running (1)."""
-        import kohakuterrarium.core.agent.history.clear_way as clear_way_mod
-
-        monkeypatch.setattr(clear_way_mod, "_COMPACT_SPLICE_TIMEOUT_S", 0.2)
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [ScriptEntry(response="inflight", delay_per_chunk=30.0), "after"]
-            ),
-        )
-        await agent.start()
-        try:
-            task = await _start_turn_in_background(agent, "u1")
-            fake = _FakeCompactManager(splicing=True)
-            fake.wait_delay = 30.0
-            real_manager = agent.compact_manager
-            agent.compact_manager = fake
-            with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await asyncio.wait_for(
-                    agent._clear_the_way(target_turn_index=1),
-                    timeout=10,
-                )
-            assert excinfo.value.code == "compaction_running"
-            agent.compact_manager = real_manager
-            agent._release_consumer_hold()
-            agent.interrupt()
-            await asyncio.wait_for(asyncio.shield(task), timeout=30)
-        finally:
-            await agent.stop()
-
-
-class TestQueuedNotificationSweep:
-    async def test_queued_notification_of_finished_discarded_job_dropped(
-        self, tmp_path
-    ):
-        """A completion notification QUEUED for an already-finished discarded
-        job (spawn-turn entry already popped) is dropped by the spawn stamp."""
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            # The job finished: _job_spawn_turn no longer holds its entry.
-            agent._job_spawn_turn = {}
-            # Its completion notification is still queued, stamped with the
-            # spawn turn by _on_bg_complete before the pop.
-            notify = create_tool_complete_event("tool_7", "done")
-            notify.context = dict(notify.context or {})
-            notify.context["spawned_in_turn"] = 3
-            agent._event_inbox.put(_make_env(notify))
-            agent._event_inbox.wake()
-            await asyncio.sleep(0)
-            agent._sweep_discarded_notifications(target_turn_index=3)
-            remaining = agent._event_inbox.drain_all()
-            assert remaining == []
-        finally:
-            await agent.stop()
-
-    async def test_sweep_keeps_notifications_of_retained_jobs(self, tmp_path):
-        """Notifications for jobs spawned before the discard window survive."""
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            notify = create_tool_complete_event("tool_7", "done")
-            notify.context = dict(notify.context or {})
-            notify.context["spawned_in_turn"] = 1
-            agent._event_inbox.put(_make_env(notify))
-            agent._event_inbox.wake()
-            await asyncio.sleep(0)
-            agent._sweep_discarded_notifications(target_turn_index=3)
-            remaining = agent._event_inbox.drain_all()
-            assert [env.event.job_id for env in remaining] == ["tool_7"]
-        finally:
-            await agent.stop()
-
-
-class TestDiscardFloor:
-
-    async def test_bg_complete_after_sweep_is_dropped_by_floor(self, tmp_path):
-        """A discarded job completing after the sweep (during the mutation
-        await) is dropped at enqueue time by the discard floor (1)."""
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            agent._clear_discard_floor = 3
-            # Job spawned in a discarded turn (3 >= 3) finishing late.
-            event = create_tool_complete_event("tool_late", "done")
-            event.context = dict(event.context or {})
-            event.context["spawned_in_turn"] = 3
-            agent._job_spawn_turn = {"tool_late": 3}
-            agent._on_bg_complete(event)
-            assert agent._event_inbox.drain_all() == []
-            assert "tool_late" not in agent._job_spawn_turn
-            agent._clear_discard_floor = None
-            # A retained job's late completion still delivers.
-            event2 = create_tool_complete_event("tool_keep", "done")
-            event2.context = dict(event2.context or {})
-            event2.context["spawned_in_turn"] = 1
-            agent._job_spawn_turn = {"tool_keep": 1}
-            agent._on_bg_complete(event2)
-            queued = agent._event_inbox.drain_all()
-            assert [env.event.job_id for env in queued] == ["tool_keep"]
-        finally:
-            agent._clear_discard_floor = None
-            await agent.stop()
-
-    async def test_floor_outlives_clear_the_way_until_release(self, tmp_path):
-        """The floor spans the whole hold: set by _clear_the_way, dropped
-        only by _release_consumer_hold (F1: cleared-in-finally reopened the
-        mutation-window leak)."""
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            agent.executor.get_running_jobs = lambda: []
-            await agent._clear_the_way(target_turn_index=5)
-            # Clear succeeded and returned; the hold (and floor) must still
-            # span the caller's mutation window.
-            assert agent._clear_discard_floor == 5
-            assert agent._consumer_hold is not None
-            agent._release_consumer_hold()
-            assert agent._clear_discard_floor is None
-            assert agent._consumer_hold is None
-        finally:
-            agent._release_consumer_hold()
-            await agent.stop()
-
-    async def test_sweep_reruns_inside_stage_rerun_envelope(self, tmp_path):
-        """_stage_rerun_envelope re-sweeps right before put_front (1b)."""
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            # A late notification lands between the flow's sweep and staging.
-            agent._clear_discard_floor = 3
-            staged_sweeps = []
-            orig_sweep = agent._sweep_discarded_notifications
-
-            def spy_sweep(target_turn_index=None, **kw):
-                staged_sweeps.append(target_turn_index)
-                return orig_sweep(target_turn_index)
-
-            agent._sweep_discarded_notifications = spy_sweep
-            notify = create_tool_complete_event("tool_late", "done")
-            notify.context = dict(notify.context or {})
-            notify.context["spawned_in_turn"] = 4
-            agent._event_inbox.put(_make_env(notify))
-            agent._event_inbox.wake()
-            await asyncio.sleep(0)
-            agent._stage_rerun_envelope()
-            # The staged envelope is the ONLY thing left in the inbox: the
-            # late notification was dropped by the pre-put_front re-sweep.
-            remaining = agent._event_inbox.drain_all()
-            types = [env.event.type for env in remaining]
-            assert types == ["user_input"]
-            assert remaining[0].event.context.get("rerun")
-            assert staged_sweeps and staged_sweeps[0] == 3
-        finally:
-            agent._clear_discard_floor = None
-            await agent.stop()
-
-
-class TestPauseDuringClear:
-    async def test_paused_quiescent_wait_raises_paused(self, tmp_path, monkeypatch):
-        """Pause during the clear surfaces paused, not turn_finishing (4)."""
-        import kohakuterrarium.core.agent.history.clear_way as clear_way_mod
-
-        monkeypatch.setattr(clear_way_mod, "_QUIESCENT_TIMEOUT_S", 0.2)
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            hold = agent._acquire_consumer_hold()
-            agent._paused = True
-            with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await asyncio.wait_for(agent._await_consumer_quiescent(hold), timeout=5)
-            assert excinfo.value.code == "paused"
-        finally:
-            agent._paused = False
-            agent._consumer_hold = None
-            await agent.stop()
-
-
-class TestBusyOptionValidation:
-    async def test_invalid_on_busy_rejected_as_invalid_request(self, tmp_path):
-        """on_busy outside {reject, clear} raises InvalidRequestError (5)."""
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            with pytest.raises(InvalidRequestError):
-                await agent.regenerate_last_response(on_busy="stop")
-            with pytest.raises(InvalidRequestError):
-                await agent.edit_and_rerun(1, "x", on_busy="interrupt")
-        finally:
-            await agent.stop()
-
-
-class TestPR3RetainedJobsRunOn:
-    """PR3 contract: retained-turn jobs keep running through an edit."""
-
-    async def test_settle_jobs_cancels_only_discarded(self, tmp_path):
-        """_settle_jobs cancels discarded-turn jobs and leaves retained ones."""
-        from kohakuterrarium.core.jobs.job import JobStatus, JobType
-
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            agent._job_spawn_turn = {"tool_new": 7, "tool_old": 1}
-            status_new = JobStatus(
-                job_id="tool_new", job_type=JobType.TOOL, type_name="bash"
-            )
-            status_old = JobStatus(
-                job_id="tool_old", job_type=JobType.TOOL, type_name="cat"
-            )
-            agent.executor.get_running_jobs = lambda: [status_new, status_old]
-            cancelled = []
-            agent._cancel_job = lambda job_id, name: cancelled.append((job_id, name))
-
-            async def settle_now(job_ids, **kw):
-                return None
-
-            agent._await_jobs_settled = settle_now
-            await agent._settle_jobs(target_turn_index=5)
-            assert cancelled == [("tool_new", "bash")]
-            assert "tool_new" in agent._cleared_job_ids
-            assert "tool_old" not in agent._cleared_job_ids
-        finally:
-            await agent.stop()
-
-    async def test_clear_flow_never_raises_jobs_running(self, tmp_path):
-        """The clear path proceeds while a retained job runs; the reject
-        path still refuses with jobs_running."""
-        from kohakuterrarium.core.jobs.job import JobStatus, JobType
-
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            agent._job_spawn_turn = {"tool_old": 1}
-            status = JobStatus(
-                job_id="tool_old", job_type=JobType.TOOL, type_name="bash"
-            )
-            agent.executor.get_running_jobs = lambda: [status]
-            agent._cancel_job = lambda job_id, name: None
-
-            async def settle_now(job_ids, **kw):
-                return None
-
-            agent._await_jobs_settled = settle_now
-            await agent._clear_the_way(target_turn_index=5)
-            agent._release_consumer_hold()
-
-            # Reject path unchanged: still refuses.
-            agent.executor.get_running_jobs = lambda: [status]
-            with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent.regenerate_last_response(on_busy="reject")
-            assert excinfo.value.code == "jobs_running"
-        finally:
-            await agent.stop()
-
-
-class TestPR3ResumeAfterBackground:
-    """End-to-end: background job completes after its turn; a session reload
-    rebuilds exactly one tool message per call and shows the result once."""
-
-    async def test_bg_dispatch_resume_single_tool_message(self, tmp_path):
-        """Background-dispatched tool completes after the turn: the
-        rebuilt provider message list has one tool message for the call and
-        the late result appears once (no placeholder double)."""
-        from kohakuterrarium.session.conversation.message_history import (
-            replay_with_settled_tools,
-        )
-        from kohakuterrarium.session.store import SessionStore
-
-        store = SessionStore(str(tmp_path / "session.kohakutr"))
-        release = asyncio.Event()
-
-        class SlowTool(BaseTool):
-            execution_mode = ExecutionMode.BACKGROUND
-
-            @property
-            def tool_name(self) -> str:
-                return "slow_echo"
-
-            @property
-            def description(self) -> str:
-                return "echoes late"
-
-            def get_parameters_schema(self) -> dict:
-                return {
-                    "type": "object",
-                    "properties": {"text": {"type": "string"}},
-                }
-
-            async def execute(self, args: dict, context=None) -> ToolResult:
-                await release.wait()
-                return ToolResult(output="late result")
-
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(["[/slow_echo]\n@@text=hi\n[slow_echo/]", "done"]),
-        )
-        await agent.start()
-        try:
-            agent.attach_session_store(store)
-            agent.registry.register_tool(SlowTool())
-            agent.executor.register_tool(SlowTool())
-
-            # Drive a turn that dispatches the slow tool in the background.
-            task = asyncio.ensure_future(
-                agent._process_event(create_user_input_event("run it"))
-            )
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if any(
-                    m.role == "user" and m.get_text_content() == "run it"
-                    for m in agent.controller.conversation.get_messages()
-                ) and (
-                    getattr(agent, "_turn_dispatched_bg", None)
-                    or getattr(agent, "_active_handles", None)
-                ):
-                    break
-            else:
-                raise AssertionError("turn never dispatched the slow tool")
-            handles = dict(getattr(agent, "_active_handles", {}) or {})
-            dispatched = set(getattr(agent, "_turn_dispatched_bg", None) or ())
-            assert handles or dispatched, "slow tool never dispatched"
-            # The turn ends (background dispatch: slot already acked).
-            agent.interrupt()
-            try:
-                await asyncio.wait_for(asyncio.shield(task), timeout=30)
-            except (asyncio.TimeoutError, asyncio.CancelledError):
-                pass
-            await _drain_turn(agent)
-
-            # The background job completes AFTER the turn.
-            release.set()
-            if handles:
-                await asyncio.wait_for(next(iter(handles.values())).wait(), timeout=30)
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if not getattr(agent, "_turn_dispatched_bg", None):
-                    break
-            await _drain_turn(agent)
-
-            # Rebuild the conversation from the session journal (resume path).
-            events = store.get_events(agent.config.name)
-            assert events, "no events recorded"
-            messages = replay_with_settled_tools(events, branch_view=None)
-            tool_messages = [m for m in messages if m.get("role") == "tool"]
-            late = [m for m in messages if "late result" in str(m.get("content"))]
-            assert len(late) == 1, f"late result appears {len(late)} times"
-            if tool_messages:
-                ids = [m.get("tool_call_id") for m in tool_messages]
-                assert len(ids) == len(set(ids)), f"duplicate tool ids: {ids}"
-        finally:
-            release.set()
-            await agent.stop()
-
-    async def test_edit_during_running_bg_job_lands_on_new_branch(self, tmp_path):
-        """Edit while the background job runs: no refusal, the job keeps
-        running, and its late result lands on the NEW branch (the old
-        branch shows only the dispatch ack)."""
-        from kohakuterrarium.session.conversation.message_history import (
-            replay_with_settled_tools,
-        )
-        from kohakuterrarium.session.store import SessionStore
-
-        store = SessionStore(str(tmp_path / "session2.kohakutr"))
-        release = asyncio.Event()
-
-        class SlowTool(BaseTool):
-            execution_mode = ExecutionMode.BACKGROUND
-
-            @property
-            def tool_name(self) -> str:
-                return "slow_echo"
-
-            @property
-            def description(self) -> str:
-                return "echoes late"
-
-            def get_parameters_schema(self) -> dict:
-                return {
-                    "type": "object",
-                    "properties": {"text": {"type": "string"}},
-                }
-
-            async def execute(self, args: dict, context=None) -> ToolResult:
-                await release.wait()
-                return ToolResult(output="late result")
-
-        agent = Agent(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(
-                [
-                    "[/slow_echo]\n@@text=hi\n[slow_echo/]",
-                    "edited reply",
-                    "post",
-                ]
-            ),
-        )
-        await agent.start()
-        try:
-            agent.attach_session_store(store)
-            agent.registry.register_tool(SlowTool())
-            agent.executor.register_tool(SlowTool())
-
-            # Turn 1: dispatch the slow background job.
-            task = asyncio.ensure_future(
-                agent._process_event(create_user_input_event("run it"))
-            )
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if any(
-                    m.role == "user" and m.get_text_content() == "run it"
-                    for m in agent.controller.conversation.get_messages()
-                ) and getattr(agent, "_turn_dispatched_bg", None):
-                    break
-            else:
-                raise AssertionError("turn never dispatched the slow tool")
-            try:
-                await asyncio.wait_for(asyncio.shield(task), timeout=30)
-            except (asyncio.TimeoutError, asyncio.CancelledError):
-                pass
-            await _drain_turn(agent)
-
-            # A second turn gives the edit a target whose discard window
-            # RETAINS the job's spawning turn (spawn 1 < target 2).
-            task2 = asyncio.ensure_future(
-                agent._process_event(create_user_input_event("more"))
-            )
-            try:
-                await asyncio.wait_for(asyncio.shield(task2), timeout=30)
-            except (asyncio.TimeoutError, asyncio.CancelledError):
-                pass
-            await _drain_turn(agent)
-
-            # Edit the SECOND turn while the job from turn 1 still runs
-            # (PR3: retained jobs are no obstacle — no dialog, no refusal).
-            await agent.edit_and_rerun(
-                1,
-                "more (edited)",
-                user_position=2,
-                on_busy="clear",
-            )
-            await _drain_turn(agent)
-
-            # The job completes onto the new branch.
-            release.set()
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if not getattr(agent, "_turn_dispatched_bg", None):
-                    break
-            await _drain_turn(agent)
-
-            events = list(store.get_events(agent.config.name))
-            messages = replay_with_settled_tools(events, branch_view=None)
-            late = [m for m in messages if "late result" in str(m.get("content"))]
-            assert len(late) == 1, f"late result appears {len(late)} times"
-            # The job was NEVER cancelled and its result is recorded once.
-            cancel_events = [e for e in events if "cancel" in str(e.get("type"))]
-            assert not cancel_events, "retained job was cancelled by the edit"
-            job_results = [
-                e
-                for e in events
-                if e.get("type") == "tool_result"
-                and "slow_echo" in str(e.get("call_id") or "")
-            ]
-            assert (
-                len(job_results) == 1
-            ), f"job result recorded {len(job_results)} times"
-            assert "late result" in str(job_results[0].get("output"))
-        finally:
-            release.set()
-            await agent.stop()
-
-
-class TestWaitBound:
-    async def test_pass_exhaustion_raises_turn_finishing(self, tmp_path, monkeypatch):
-        """Clear passes that never converge raise instead of mutating live."""
-        import kohakuterrarium.core.agent.history.clear_way as clear_way_mod
-
-        monkeypatch.setattr(clear_way_mod, "_MAX_CLEAR_PASSES", 2)
-        monkeypatch.setattr(clear_way_mod, "_QUIESCENT_TIMEOUT_S", 1.0)
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            agent._turn_in_flight = lambda: True
-            with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await asyncio.wait_for(
-                    agent._clear_the_way(target_turn_index=1),
-                    timeout=10,
-                )
-            assert excinfo.value.code == "turn_finishing"
-            assert agent._consumer_hold is None
-        finally:
-            agent._turn_in_flight = type(agent)._turn_in_flight.__get__(agent)
-            await agent.stop()
-
-
-class TestSpawnTurnNoLeak:
-    async def test_spawn_turn_not_recorded_for_completed_job(self, tmp_path):
-        """A job finishing inside _start_tool_async leaves no spawn entry (6)."""
-        from kohakuterrarium.parsing import ToolCallEvent
-
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            # Job completes synchronously inside submit (task done at return).
-            async def fast_job(job_id, task, is_direct):
-                return "tool_fast", task, True
-
-            agent._start_tool_async = fast_job
-            # A done task standing in for the fast job.
-            done_task = asyncio.get_running_loop().create_future()
-            done_task.set_result(None)
-            fast_job_result = ("tool_fast", done_task, True)
-
-            async def fast_start(call):
-                return fast_job_result
-
-            agent._start_tool_async = fast_start
-            agent._turn_index = 2
-            agent._job_spawn_turn = {}
-            event = ToolCallEvent(name="echo", args={"text": "hi"})
-            job_id, task, is_direct = await agent._start_tool_async(event)
-            assert task.done()
-            agent._job_spawn_turn[job_id] = agent._turn_index
-            # The fix: recording checks whether the job is still tracked.
-            agent._record_job_spawn_turn(job_id, task)
-            assert agent._job_spawn_turn == {}
-        finally:
-            await agent.stop()
-
-
-class TestRunningJobIdsLive:
-    async def test_done_unpromoted_handle_not_counted(self, tmp_path):
-        """A handle whose task is done but not yet cleared is not running (3)."""
-        from kohakuterrarium.core.jobs.job import JobStatus, JobType
-
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            status = JobStatus(job_id="tool_5", job_type=JobType.TOOL, type_name="bash")
-            agent.executor.get_running_jobs = lambda: [status]
-
-            class _Handle:
-                def __init__(self, done, promoted):
-                    self._done = done
-                    self.promoted = promoted
-
-                @property
-                def done(self):
-                    return self._done
-
-            agent._active_handles = {
-                "tool_5": _Handle(done=True, promoted=False),
-                "tool_6": _Handle(done=False, promoted=False),
-                "tool_7": _Handle(done=True, promoted=True),
-            }
-            ids = agent._running_job_ids()
-            # tool_5 appears via status anyway; tool_6 is live; tool_7 is
-            # promoted (result arrives in a later turn). tool_5's handle is
-            # done-unpromoted: counted ONLY because the status still lists
-            # it, never twice, and never as a bare done handle.
-            assert ids == {"tool_5", "tool_6", "tool_7"}
-            # Drop the status: a done-unpromoted handle alone is invisible.
-            agent.executor.get_running_jobs = lambda: []
-            assert agent._running_job_ids() == {"tool_6", "tool_7"}
-        finally:
-            await agent.stop()
+        if over:
+            await wait_until(lambda: not agent._event_inbox.has_event(_is_report))
+            agent.loop.let_go("test")
+        await asyncio.wait_for(anew, 10)
+        await turns.settle()
+        assert job.stopped.is_set() is not over
+        assert call.job_id not in agent.model_calls
+        assert _said(agent, "assistant") == ["zero", "anew"]
+        assert "late result" not in str(turns.llm.last_messages)
+        assert turns.llm.call_count == 3
+
+
+def _is_report(event) -> bool:
+    return event.type == "tool_complete"
+
+
+async def test_the_end_of_a_job_of_an_earlier_turn_stays(tmp_path):
+    async with _busy(tmp_path, ["anew"]) as turns:
+        agent = turns.agent
+        for job, turn in (("tool_1", 1), ("tool_2", 2)):
+            end = create_tool_complete_event(job, f"end of {job}")
+            end.context["spawned_in_turn"] = turn
+            end.stackable = False
+            agent._event_inbox.put(EventEnvelope(end))
+        await agent.regenerate_last_response(turn_index=2, on_busy="clear")
+        await turns.settle()
+        said = "\n".join(_said(agent, "user"))
+        assert "end of tool_1" in said and "end of tool_2" not in said
+
+
+async def test_a_job_of_an_earlier_turn_outlives_a_change_behind_it(tmp_path):
+    store = SessionStore(str(tmp_path / "session.kohakutr"))
+    script = [CALL_JOB, "more it is", "edited reply", "heard"]
+    async with queued_turns(tmp_path, script, store=store) as turns:
+        agent, job = turns.agent, _Job()
+        agent.add_tool(job)
+        for text in ("run it", "more"):
+            turns.send(text)
+            await turns.settle()
+        # Without asking to clear the way such a job is in it.
+        with pytest.raises(HistoryMutationConflictError) as refused:
+            await agent.regenerate_last_response()
+        assert refused.value.code == "jobs_running"
+        await agent.edit_and_rerun(1, "more (edited)", user_position=1, on_busy="clear")
+        await turns.settle()
+        assert not job.stopped.is_set() and len(agent.model_calls) == 1
+        job.release.set()
+        await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
+        await turns.settle()
+        events = list(store.get_events(agent.config.name))
+        # A later process reads its end once, and one answer to each call.
+        messages = replay_with_settled_tools(events, branch_view=None)
+        assert sum("late result" in str(one["content"]) for one in messages) == 1
+        assert "more (edited)" in str(messages)
+        answers = [one["tool_call_id"] for one in messages if one["role"] == "tool"]
+        assert len(answers) == len(set(answers))
+        [result] = [one for one in events if one["type"] == "tool_result"]
+        assert "late result" in str(result["output"])
+
+
+async def test_no_other_way_to_be_busy_is_known(tmp_path):
+    async with queued_turns(tmp_path, ["fine"]) as turns:
+        with pytest.raises(InvalidRequestError):
+            await turns.agent.regenerate_last_response(on_busy="stop")
+        with pytest.raises(InvalidRequestError):
+            await turns.agent.edit_and_rerun(1, "x", on_busy="interrupt")

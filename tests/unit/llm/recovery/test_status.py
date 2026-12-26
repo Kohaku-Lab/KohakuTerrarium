@@ -1,6 +1,7 @@
 """Model recovery status delivery through the real controller output path."""
 
 import asyncio
+from contextlib import aclosing
 from types import SimpleNamespace
 
 import pytest
@@ -89,12 +90,15 @@ async def test_child_tasks_do_not_inherit_controller_recovery_observer():
     assert frames == [{"request_id": "main"}]
 
 
-async def test_controller_interrupt_closes_stream_in_the_owning_task(provider):
+async def test_an_answer_that_nobody_reads_on_closes_its_connection(provider):
     controller = Controller(provider, ControllerConfig(), registry=Registry())
-    controller._interrupted = True
+    controller.conversation.append("user", "hi")
     connection = provider._client.connection
-    connection.scripts = [[Ev(type="response.output_text.delta", delta="partial")]]
-    _ = [event async for event in controller._run_text_completion(MESSAGES)]
+    connection.scripts = [
+        [Ev(type="response.output_text.delta", delta=one) for one in ("half ", "more")]
+    ]
+    async with aclosing(controller.run_once()) as events:
+        assert (await anext(events)).text.startswith("half")
     assert connection.closed
     assert not provider._ws_session.busy
 

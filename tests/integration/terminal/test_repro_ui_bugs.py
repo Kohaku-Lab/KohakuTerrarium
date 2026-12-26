@@ -18,9 +18,12 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.terminal.textual.output import TUIOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.creatures.at_work import at_work
+from tests.helpers.waiting import wait_until
 
 
 async def _make_agent(tmp_path, llm_holder):
@@ -123,10 +126,10 @@ class TestRichCliCancelOnSecondInput:
             # A real streaming turn wired as the CLI's in-flight _pending_task.
             wrapper = asyncio.create_task(agent.inject_input("A", source="cli"))
             for _ in range(1000):
-                if agent._processing_task is not None:
+                if agent.in_turn:
                     break
                 await asyncio.sleep(0.01)
-            assert agent._processing_task is not None, "first turn never started"
+            assert agent.in_turn, "first turn never started"
             cli_app._pending_task = wrapper
             cli_app._processing = True
 
@@ -134,7 +137,7 @@ class TestRichCliCancelOnSecondInput:
             cli_app._handle_submit("/help")
 
             for _ in range(1000):
-                if agent._processing_task is None:
+                if not agent.in_turn:
                     break
                 await asyncio.sleep(0.01)
 
@@ -144,7 +147,7 @@ class TestRichCliCancelOnSecondInput:
                 "decoupled turn, so the CLI interrupts it explicitly"
             )
             # No queued work stranded on the inbox.
-            assert agent._event_inbox.empty()
+            assert not agent.has_pending_mid_turn_inputs
         finally:
             if wrapper and not wrapper.done():
                 wrapper.cancel()
@@ -169,10 +172,10 @@ class TestRichCliCancelOnSecondInput:
         try:
             wrapper = asyncio.create_task(agent.inject_input("A", source="cli"))
             for _ in range(1000):
-                if agent._processing_task is not None:
+                if agent.in_turn:
                     break
                 await asyncio.sleep(0.01)
-            assert agent._processing_task is not None, "first turn never started"
+            assert agent.in_turn, "first turn never started"
             cli_app._pending_task = wrapper
             cli_app._processing = True
 
@@ -294,9 +297,7 @@ class TestRichCliMidTurnInjectionFix:
             assert "follow-up question" not in committed
 
             # Yield once so the spawned _mid_turn_inject task has a
-            # chance to call agent.inject_input — which the agent
-            # buffers because _processing_lock is not held in this
-            # test (we never started a real turn). Whether it buffers
+            # chance to call agent.inject_input. Whether that waits
             # or runs is OK; the critical invariants are pending-task
             # survival + queue-not-history routing.
             await asyncio.sleep(0)
@@ -445,84 +446,35 @@ class TestRichCliMidTurnInjectionFix:
             await agent.stop()
 
 
-class TestDrainYieldsToEventLoop:
-    """The drain loop yields the event loop between iterations so
-    renderers whose handlers schedule callbacks via ``call_later``
-    actually get a render slot. Previously the loop fired N synchronous
-    ``notify_activity`` calls without yielding — Textual's call_later
-    queue backed up while the controller task held the loop, freezing
-    input. (Reported as ``./temp/tui-freeze-investigation.md`` chain
-    1: synchronous drain burst on the controller task.)
-    """
-
-    async def test_drain_yields_after_each_notify_activity(self, tmp_path, monkeypatch):
-        from kohakuterrarium.bootstrap import agent_init as _ainit
-        from kohakuterrarium.bootstrap import llm as _bllm
-        from kohakuterrarium.core.incoming.inbox import EventEnvelope
-        from kohakuterrarium.core.events import TriggerEvent
-
-        scripted = ScriptedLLM(["ok"])
-
-        def _fake_create(*args, **kwargs):
-            return scripted
-
-        monkeypatch.setattr(_bllm, "create_llm_provider", _fake_create)
-        monkeypatch.setattr(_ainit, "create_llm_provider", _fake_create)
-
-        agent, _ = await _make_agent(tmp_path, scripted)
+class TestWhatJoinsATurnLetsTheScreenDraw:
+    async def test_others_run_between_the_messages_that_a_turn_shows(self, tmp_path):
+        agent, _ = await _make_agent(tmp_path, ScriptedLLM(["one", "two"]))
         await agent.start()
+        ticks, shown = [0], []
+
+        async def screen() -> None:
+            while True:
+                await asyncio.sleep(0)
+                ticks[0] += 1
+
+        notify = agent.output_router.notify_activity
+
+        def spy(activity_type, detail, metadata=None):
+            if activity_type == "user_input_injected":
+                shown.append(ticks[0])
+            return notify(activity_type, detail, metadata)
+
+        agent.output_router.notify_activity = spy
+        drawing = asyncio.create_task(screen())
         try:
-            # Queue 5 fire-and-forget events for the mid-turn re-claim.
-            for i in range(5):
-                agent._event_inbox.put(
-                    EventEnvelope(TriggerEvent(type="user_input", content=f"msg-{i}"))
-                )
-
-            # Spy on notify_activity to track call order, AND inject a
-            # small "other coroutine" that should get a slice if the
-            # drain yields properly. Without yielding, the other
-            # coroutine never runs until drain finishes.
-            other_task_runs: list[int] = []
-
-            async def _other_task() -> None:
-                for i in range(10):
-                    await asyncio.sleep(0)
-                    other_task_runs.append(i)
-
-            other = asyncio.ensure_future(_other_task())
-
-            notify_count = [0]
-            original_notify = agent.output_router.notify_activity
-
-            def spy_notify(activity_type, detail, metadata=None):
-                notify_count[0] += 1
-                return original_notify(activity_type, detail, metadata)
-
-            agent.output_router.notify_activity = spy_notify  # type: ignore[assignment]
-
-            await agent._drain_mid_turn_pending_inputs(agent.controller)
-
-            # Drain emitted 5 activities.
-            assert notify_count[0] == 5
-
-            # The other coroutine got at least ONE slice INTERLEAVED with
-            # the drain (because each notify_activity yields). Without
-            # the fix, other_task_runs would be empty until the drain
-            # finishes.
-            # The other coroutine got at least 4 slices INTERLEAVED
-            # with the drain (one per notify_activity yield, minus one
-            # for setup ordering). Without the fix, other_task_runs
-            # would be empty until the drain finishes.
-            assert len(other_task_runs) >= 4, (
-                "drain must yield after each notify_activity so peer "
-                f"coroutines (Textual render loop, etc.) get scheduled; "
-                f"saw {len(other_task_runs)} peer ticks during a 5-event drain"
-            )
-
-            other.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await other
+            async with at_work(agent):
+                for i in range(5):
+                    agent.post_event(create_user_input_event(f"msg-{i}"))
+            await wait_until(lambda: not agent.is_processing)
+            joined = shown[-5:]
+            assert len(set(joined)) == 5, "drawn only once all of them were shown"
         finally:
+            drawing.cancel()
             await agent.stop()
 
 
@@ -993,11 +945,7 @@ class TestWidgetMountFromBackgroundTaskHypothesis:
         """Just pin the call surface: ``handle_user_input_injected``
         ALWAYS ends in ``tui.add_user_message(text, target=...)``,
         which is a non-async function that schedules a widget mount on
-        a separate thread/loop. Called from a backend asyncio task
-        (the drain inside _collect_and_push_feedback), this places
-        widget mutation onto Textual's loop while the controller
-        coroutine continues to hold the agent's processing_lock and
-        run subsequent rounds — a classic mount-while-render race.
+        a separate thread/loop.
         """
         from kohakuterrarium.terminal.textual._injection import (
             handle_user_input_injected,

@@ -192,7 +192,7 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
             assert observer.outcome == "stopped"
             assert len(agent.llm.call_log) == LIMIT
             assert agent.is_running
-            assert not agent.controller.has_pending_events()
+            assert not agent.is_processing
             seen = str(agent.controller.conversation.to_messages())
             assert seen.count(reason) >= LIMIT
 
@@ -386,7 +386,7 @@ async def test_any_plugin_can_end_a_turn_and_sees_every_call(tmp_path):
         assert seen == [CallEnd("tool", "probe", {"a": 1})]
         assert ended == [("one look is enough", False)]
         assert agent.is_running
-        assert agent._open_calls == {} and agent._ended_calls == []
+        assert agent.model_calls == {} and agent._ended_calls == []
 
 
 class _Wait(BaseTool):

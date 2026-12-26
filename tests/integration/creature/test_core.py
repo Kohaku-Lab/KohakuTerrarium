@@ -49,7 +49,6 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.turn.requests import cut_off_slip
 from kohakuterrarium.core.compact.words import with_words
 from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.session.conversation.continuation import (
@@ -1526,9 +1525,7 @@ async def _exercise_settled_media_history(tmp_path):
                             and activity.kind == "processing_end"
                         ):
                             break
-                completion = media_agent._turn_completion
-                if completion is not None:
-                    await asyncio.wait_for(asyncio.shield(completion), 8)
+                await asyncio.wait_for(media_agent.wait_until_settled(), 8)
             else:
                 background.release.set()
                 await asyncio.wait_for(task, 8)
@@ -1847,7 +1844,6 @@ class TestCoreIntegration:
                 if "echo" in j.job_id
             ]
             assert len(echo_jobs) == 1  # only turn 1's echo ever ran
-            assert agent.controller.has_pending_events() is False
             assert rest_llm.call_count == 2  # the call, then the answer
 
             # --- Turn 5: two DIRECT tools in one round, run in parallel -
@@ -2259,7 +2255,6 @@ class TestCoreIntegration:
             calls_before_veto = agent.llm.call_count
             out4 = await _drain_chat(creature, "forbidden delegate now")
             assert "noticed the veto" in out4
-            assert agent.controller.has_pending_events() is False
             failed = recorder.activities_of_type("subagent_error")
             assert "planner is forbidden" in failed[-1].detail
             convo_text4 = " ".join(
@@ -2966,9 +2961,7 @@ class TestCoreIntegration:
             await asyncio.wait_for(block.started.wait(), timeout=5.0)
 
             await wait_until(
-                lambda: not any(
-                    job.startswith("echo_") for job in agent._direct_job_meta
-                )
+                lambda: not any(job.startswith("echo_") for job in agent.model_calls)
                 and any(
                     job.job_id.startswith("echo_")
                     for job in agent.executor.job_store.get_all_statuses()
@@ -2983,12 +2976,13 @@ class TestCoreIntegration:
             # inject_input itself returns without raising.
             try:
                 await asyncio.wait_for(inject_task, timeout=5.0)
-                assert agent._active_event_run[0].event.content == "held following"
-                assert first_frames.empty(), "Previous input marked a claimed run idle"
+                # The next turn waits for the end of the call that was stopped.
+                assert agent.has_pending_mid_turn_inputs
+                assert first_frames.empty(), "Previous input marked a waiting one idle"
                 assert agent.is_processing
-                agent.interrupt(send_now=True)
+                following.cancel()
                 block.release_cleanup.set()
-                assert (await following).interrupted_by_user
+                await asyncio.gather(following, return_exceptions=True)
                 assert not agent.is_processing
             finally:
                 block.release_cleanup.set()
@@ -2996,7 +2990,7 @@ class TestCoreIntegration:
 
             # The agent survived the interrupt and is still running.
             assert agent.is_running is True
-            assert agent._processing_task is None
+            assert not agent.in_turn
             # An interrupt activity was surfaced to the output router.
             assert len(recorder.activities_of_type("interrupt")) >= 1
             # The stopped turn says so once; "Send now" does not say that the user stopped.
@@ -3008,10 +3002,9 @@ class TestCoreIntegration:
             out = await _drain_chat(creature, "are you ok")
             assert "recovered fine" in out
             assert agent.llm.call_count == 2
-            # Only what "Send now" cut off is named; the plain stops say nothing.
+            # The plain stop says nothing.
             asked = agent.llm.call_log[-1][-1]["content"]
-            assert asked == f'{cut_off_slip(["held following"])}\n\nare you ok'
-            assert any(m["content"] == "held following" for m in agent.llm.call_log[-1])
+            assert asked == "are you ok"
             assert (
                 sum(
                     "echoed:saved-before-interrupt" in str(message.get("content", ""))
@@ -3043,7 +3036,7 @@ class TestCoreIntegration:
             )
             await asyncio.wait_for(block.started.wait(), timeout=5.0)
             # Exactly one direct job is tracked — the blocking tool's.
-            tracked = list(agent._active_handles.keys())
+            tracked = list(agent.model_calls)
             assert len(tracked) == 1
             job_id = tracked[0]
             agent._cancel_job(job_id, "block")
@@ -3162,26 +3155,6 @@ class TestCoreIntegration:
                 block.release_cleanup.set()
                 if not owner.done():
                     owner.cancel()
-                await asyncio.gather(owner, return_exceptions=True)
-
-            block.started.clear()
-            block.release_cleanup.clear()
-            owner = asyncio.create_task(
-                agent.run("launch failed settlement", timeout=8, raise_on_error=False)
-            )
-            try:
-                await asyncio.wait_for(block.started.wait(), 5)
-                agent.interrupt()
-                await asyncio.wait_for(owner, 5)
-                (finalizer,) = agent._interrupt_finalizers
-                finalizer.cancel()
-                await asyncio.gather(finalizer, return_exceptions=True)
-                # A stopped call that was never settled does not lock the creature.
-                block.release_cleanup.set()
-                after = await agent.run("after the fault", timeout=8)
-                assert after.text == "went on"
-            finally:
-                block.release_cleanup.set()
                 await asyncio.gather(owner, return_exceptions=True)
 
         for launch in ("declared", "requested"):
@@ -3310,50 +3283,40 @@ class TestCoreIntegration:
             flush = output.flush
 
             async def fail_after_dispatch():
-                if len(promoted_agent._direct_job_meta) == 2:
+                if len(promoted_agent.model_calls) == 2:
                     raise OSError("post-dispatch flush failed")
                 await flush()
 
-            with monkeypatch.context() as patch:
-                patch.setattr(output, "flush", fail_after_dispatch)
-                await promoted.run("start both", timeout=5, raise_on_error=False)
-            jobs = {
-                meta["name"]: jid
-                for jid, meta in promoted_agent._direct_job_meta.items()
-            }
-            assert set(jobs) == {"block", "late"}
+            monkeypatch.setattr(output, "flush", fail_after_dispatch)
+            failing = asyncio.create_task(
+                promoted.run("start both", timeout=8, raise_on_error=False)
+            )
             await asyncio.wait_for(
                 asyncio.gather(promoted_tool.started.wait(), late_tool.started.wait()),
                 5,
             )
+            jobs = {call.name: job for job, call in promoted_agent.model_calls.items()}
+            assert set(jobs) == {"block", "late"}
             pending = None
             try:
                 promoted_tool.release_cleanup.clear()
                 late_tool.release_cleanup.clear()
                 promoted_agent._cancel_job(jobs["block"], "block")
-                (first,) = promoted_agent._interrupt_finalizers
-                first_wait, second_wait = asyncio.Event(), asyncio.Event()
-                wakeup = promoted_agent._interrupt_fence_wakeup
-                wait = wakeup.wait
-
-                async def observe_wait():
-                    (second_wait if first.done() else first_wait).set()
-                    return await wait()
-
-                with monkeypatch.context() as patch:
-                    patch.setattr(wakeup, "wait", observe_wait)
-                    pending = asyncio.create_task(
-                        promoted.run("continue after both", timeout=8)
-                    )
-                    await asyncio.wait_for(first_wait.wait(), 5)
-                    promoted_agent._cancel_job(jobs["late"], "late")
-                    promoted_tool.release_cleanup.set()
-                    await wait_until(
-                        lambda: second_wait.is_set() or pending.done(), timeout=5
-                    )
-                assert second_wait.is_set() and not pending.done()
+                pending = asyncio.create_task(
+                    promoted.run("continue after both", timeout=8)
+                )
+                await wait_until(
+                    lambda: promoted_agent.has_pending_mid_turn_inputs, timeout=5
+                )
+                promoted_agent._cancel_job(jobs["late"], "late")
+                promoted_tool.release_cleanup.set()
+                await wait_until(
+                    lambda: len(promoted_agent.model_calls) == 1, timeout=5
+                )
+                assert not pending.done()
                 assert promoted_agent.llm.call_count == 1
                 late_tool.release_cleanup.set()
+                assert (await failing).status == "error"
                 assert (await pending).text == "both settled"
                 assert [
                     m.get("tool_call_id")
@@ -3370,7 +3333,7 @@ class TestCoreIntegration:
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
             await asyncio.wait_for(promoted_tool.started.wait(), 5)
-            job_id = next(iter(promoted_agent._active_handles))
+            job_id = next(iter(promoted_agent.model_calls))
             assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
             await turn
@@ -3463,7 +3426,7 @@ class TestCoreIntegration:
                 for m in agent.controller.conversation.to_messages()
                 if m.get("tool_call_id")
             }
-            (job_id,) = agent._active_handles
+            (job_id,) = agent.model_calls
             assert f"running in background as job {job_id}" in answers["build"]
             assert agent.executor.get_status(job_id).is_running
             assert (workspace / "behind.txt").exists()
@@ -3581,7 +3544,7 @@ class TestCoreIntegration:
             # That goes over the wire although the server runs on.
             await wait_until(lambda: reviewer_llm.call_count == 1, timeout=15)
             assert "all changed" in str(reviewer_llm.call_log[0])
-            (server,) = agent._active_handles
+            (server,) = agent.model_calls
             assert agent.executor.get_status(server).is_running
             ended = {
                 event["call_id"]: event.get("final_state")
@@ -3615,8 +3578,7 @@ class TestCoreIntegration:
             # The one before never ends: the order holds for a while only.
             monkeypatch.setattr(tools_dispatch, "ORDER_AFTER_MESSAGE_S", 0.2)
             await wait_until(
-                lambda: set(agent._active_handles) == {server}
-                and not agent.is_processing,
+                lambda: set(agent.model_calls) == {server} and not agent.is_processing,
                 timeout=15,
             )
             endless = command("endless", serve, timeout=0)
@@ -3698,7 +3660,7 @@ class TestCoreIntegration:
         class _Creature(_HistoryReplayLLM):
             async def chat(self, messages, **kwargs):
                 if self.call_count == 1:
-                    (job["id"],) = agent._active_handles
+                    (job["id"],) = agent.model_calls
                     plan[3] = [call("stop_task", "stop", job_id=job["id"])]
                     # The short command ends while it is watched, on a slow machine too.
                     agent.executor.start_seconds = 60
@@ -3978,10 +3940,7 @@ class TestCoreIntegration:
                     )
                     (job,) = agent.executor.get_running_jobs()
                     job_id = job.job_id
-                    assert (
-                        agent._direct_job_meta[job_id]["settlement_owner"]
-                        == "finalizer"
-                    )
+                    assert job_id in agent.model_calls
                     assert llm.call_count == tool.calls == 1
                     if case != "cold":
                         following = asyncio.create_task(
@@ -3992,7 +3951,7 @@ class TestCoreIntegration:
                     tool.release.set()
                     failed = await failed_task
                     assert failed.status == "error" and failed.text == "partial"
-                    assert job_id not in agent._active_handles
+                    assert job_id not in agent.model_calls
                     assert agent.executor.get_result(job_id).output == tool.output
                     if following is not None:
                         assert (await following).text == "continued"
@@ -4709,9 +4668,7 @@ class TestCoreIntegration:
                                     and event.kind == "processing_end"
                                 ):
                                     break
-                        completion = agent._turn_completion
-                        if completion is not None:
-                            await asyncio.wait_for(asyncio.shield(completion), 8)
+                        await asyncio.wait_for(agent.wait_until_settled(), 8)
                         assert (
                             agent.controller.conversation.get_last_assistant_message().content
                             == "completion done"
@@ -5083,7 +5040,6 @@ class TestCoreIntegration:
                     "start_compact",
                     "cancel_job",
                     "finish_job",
-                    *(("deliver_job",) if launch != "declared" else ()),
                     "begin_consumption",
                     "apply_summary",
                     "cancel_compact",
@@ -5157,9 +5113,7 @@ class TestCoreIntegration:
                             and event.kind == "processing_end"
                         ):
                             break
-                completion = agent._turn_completion
-                if completion is not None:
-                    await asyncio.wait_for(asyncio.shield(completion), 8)
+                await asyncio.wait_for(agent.wait_until_settled(), 8)
                 assert (
                     agent.controller.conversation.get_last_assistant_message().content
                     == "completion done"
@@ -5687,9 +5641,7 @@ class TestCoreIntegration:
 
             async def delete(given):
                 call = {"trigger_id": given}
-                job = await agent.executor.submit(
-                    "delete_trigger", call, is_direct=True
-                )
+                job = await agent.executor.submit("delete_trigger", call)
                 return await agent.executor.wait_for(job)
 
             assert trigger_id in (await delete(trigger_id)).output
@@ -5718,25 +5670,24 @@ class TestCoreIntegration:
             # --- batched stackable events through one controller turn --
             # The controller batches simultaneously-queued stackable
             # events into ONE LLM round (the "multiple triggers fired at
-            # once" path). Bind a fresh scripted LLM, push two
-            # tool_complete events straight onto the controller queue,
-            # then run a single turn: both event bodies must appear in
-            # the user message the LLM saw.
+            # once" path). Bind a fresh scripted LLM and give two
+            # tool_complete events at once: both event bodies must appear
+            # in the user message the LLM saw.
             batch_llm = ScriptedLLM([ScriptEntry("batched both", match="alpha-evt")])
             agent.llm = batch_llm
             agent.controller.llm = batch_llm
-            agent.controller.push_event_sync(
-                create_tool_complete_event(
-                    job_id="bash_a", content="alpha-evt", exit_code=0
-                )
+            await asyncio.gather(
+                agent.inject_event(
+                    create_tool_complete_event(
+                        job_id="bash_a", content="alpha-evt", exit_code=0
+                    )
+                ),
+                agent.inject_event(
+                    create_tool_complete_event(
+                        job_id="bash_b", content="beta-evt", exit_code=0
+                    )
+                ),
             )
-            agent.controller.push_event_sync(
-                create_tool_complete_event(
-                    job_id="bash_b", content="beta-evt", exit_code=0
-                )
-            )
-            async for _ in agent.controller.run_once():
-                pass
             # ONE LLM round consumed BOTH queued events.
             assert batch_llm.call_count == 1
             batch_user_msgs = [

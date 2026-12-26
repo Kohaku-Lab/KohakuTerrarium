@@ -54,6 +54,7 @@ from kohakuterrarium.terrarium.resume.workspace_move import workspace_notice
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.testing.llm import ScriptEntry
+from tests.helpers.creatures.at_work import at_work
 
 
 @pytest.fixture
@@ -250,7 +251,7 @@ async def test_failed_move_retains_actual_directory_when_source_disappears(
     second = await _start(engine, "bob", a / "nested", graph=first.graph_id)
     graph_id = first.graph_id
     store = engine._session_stores[graph_id]
-    async with second.agent._processing_lock:
+    async with at_work(second.agent):
         response = await client.put(
             f"/api/sessions/{graph_id}/project", json={"project_id": p2}
         )
@@ -303,7 +304,7 @@ async def test_move_keeps_the_working_directory_of_an_already_running_job(env):
     finally:
         release.set()
     assert (await executor.wait_for(job, timeout=5)).output == str(a)
-    recent_job = await executor.submit("report_pwd", {}, is_direct=True)
+    recent_job = await executor.submit("report_pwd", {})
     assert (await executor.wait_for(recent_job, timeout=5)).output == str(b)
 
 
@@ -312,7 +313,7 @@ async def test_deferred_move_blocks_chat_until_all_creatures_are_idle(env):
     first = await _start(engine, "alice", a)
     second = await _start(engine, "bob", a, graph=first.graph_id)
     graph_id = first.graph_id
-    async with second.agent._processing_lock:
+    async with at_work(second.agent):
         move = await client.put(
             f"/api/sessions/{graph_id}/project", json={"project_id": p2}
         )
@@ -380,19 +381,20 @@ async def test_held_input_rechecks_admission_when_move_settles(env, pause, monke
     creature = await _start(engine, "alice", a)
     agent = creature.agent
     reached, first, second, settling, started = (asyncio.Event() for _ in range(5))
-    run_batch = agent._run_turn_for_batch
+    answer = agent.llm.chat
 
-    async def observe_batch(run):
+    async def observed(messages, **kwargs):
         started.set()
-        await run_batch(run)
+        async for piece in answer(messages, **kwargs):
+            yield piece
 
-    monkeypatch.setattr(agent, "_run_turn_for_batch", observe_batch)
+    monkeypatch.setattr(agent.llm, "chat", observed)
 
     async def boundary():
         reached.set()
         await first.wait()
         if pause:
-            agent._consumer_resume.clear()
+            agent.pause()
             agent.workspace.move_boundary = None
         else:
             agent.workspace.move_boundary = second.wait
@@ -409,7 +411,7 @@ async def test_held_input_rechecks_admission_when_move_settles(env, pause, monke
         assert not started.is_set()
     finally:
         agent.workspace.move_boundary = None
-        agent._consumer_resume.set()
+        agent.resume()
         second.set()
     assert (await asyncio.wait_for(queued, timeout=5)).ok
 
@@ -452,7 +454,7 @@ async def test_failure_rolls_back_and_clears_pending(env):
     second = await _start(engine, "bob", a, graph=first.graph_id)
     graph_id = first.graph_id
     store = engine._session_stores[graph_id]
-    async with second.agent._processing_lock:
+    async with at_work(second.agent):
         reply = await client.put(
             f"/api/sessions/{graph_id}/project", json={"project_id": p2}
         )
@@ -488,7 +490,7 @@ async def test_pending_move_survives_shutdown_and_resume(env):
     creature = await _start(engine, "alice", a)
     graph_id = creature.graph_id
     path = engine._session_stores[graph_id].path
-    async with creature.agent._processing_lock:
+    async with at_work(creature.agent):
         reply = await client.put(
             f"/api/sessions/{graph_id}/project", json={"project_id": p2}
         )
@@ -538,7 +540,7 @@ async def test_in_turn_card_reply_is_accepted_while_move_pending(env):
     creature = await _start(engine, "alice", a)
     graph_id = creature.graph_id
     router = creature.agent.output_router
-    async with creature.agent._processing_lock:
+    async with at_work(creature.agent):
         waiting = asyncio.create_task(
             router.emit_and_wait(
                 OutputEvent(type="card", id="approval", interactive=True), timeout_s=4

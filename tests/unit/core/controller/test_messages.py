@@ -8,7 +8,7 @@ from kohakuterrarium.core.controller.controller import Controller, ControllerCon
 from kohakuterrarium.core.controller.messages import (
     begin_assistant,
     end_assistant,
-    record_incomplete_assistant,
+    incomplete_assistant,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
@@ -16,6 +16,7 @@ from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.creatures.asked import asked
 
 
 def _assistant_message(
@@ -67,16 +68,12 @@ def _message_payload(recorder: OutputRecorder) -> dict:
 
 
 class TestBeginAssistant:
-    async def test_emits_round_start_and_clears_capture(self):
+    async def test_emits_round_start(self):
         recorder = OutputRecorder()
         controller = _controller(router=recorder)
-        controller._completed_assistant_message = _assistant_message(
-            controller.conversation
-        )
 
         await begin_assistant(controller)
 
-        assert controller._completed_assistant_message is None
         assert _event_types(recorder) == ["assistant_round_start"]
         assert recorder.events[0].payload == {}
 
@@ -118,22 +115,18 @@ class TestIncompleteAssistant:
             metadata={"turn_index": 2, "branch_id": 3, "origin_known": True},
         )
         await begin_assistant(controller)
-        await record_incomplete_assistant(controller, content, error)
+        controller.answer = incomplete_assistant(content, error)
+        await end_assistant(controller)
         if not content:
-            assert controller._completed_assistant_message is None
+            assert controller.answer is None
             assert _event_types(recorder) == ["assistant_round_start"]
             return
-        message = controller._completed_assistant_message
+        message = controller.answer
         assert message.get_text_content() == content
         assert message.metadata == {"response_outcome": error.response_outcome}
         assert not message.tool_calls and not message.extra_fields
         payload = _message_payload(recorder)
         assert payload["metadata"] == message.metadata
-        assert "metadata" not in controller.conversation.to_messages()[-1]
-        assert (
-            controller.conversation.snapshot_messages()[-1]["metadata"]
-            == message.metadata
-        )
 
 
 class TestEndAssistant:
@@ -144,7 +137,7 @@ class TestEndAssistant:
         controller = _controller(router=recorder)
         controller.conversation = conversation
         captured = captured.with_metadata(unrelated="internal-only")
-        controller._completed_assistant_message = captured
+        controller.answer = captured
         original = deepcopy(captured.to_dict())
 
         await end_assistant(controller)
@@ -177,10 +170,7 @@ class TestRunOnceAssistantEvents:
             ImagePart(url="https://example.invalid/gen.png")
         ]
         controller.llm.last_assistant_extra_fields = {"reasoning_content": "plan"}
-        await controller.push_event(create_user_input_event("hi"))
-
-        async for _ in controller.run_once():
-            pass
+        await asked(controller, create_user_input_event("hi"))
 
         assert _event_types(recorder) == ["assistant_round_start", "assistant_message"]
         payload = _message_payload(recorder)
@@ -190,7 +180,7 @@ class TestRunOnceAssistantEvents:
         )
         assert payload["reasoning_content"] == "plan"
         stored = controller.conversation.get_last_assistant_message()
-        assert stored is controller._completed_assistant_message
+        assert stored is controller.answer
         payload["reasoning_content"] = "mutated"
         assert stored.extra_fields["reasoning_content"] == "plan"
 
@@ -208,10 +198,7 @@ class TestRunOnceAssistantEvents:
 
         controller.llm.last_tool_calls = [_Call()]
         controller.llm.last_assistant_extra_fields = {"reasoning_content": "use echo"}
-        await controller.push_event(create_user_input_event("hi"))
-
-        async for _ in controller.run_once():
-            pass
+        await asked(controller, create_user_input_event("hi"))
 
         assert _event_types(recorder) == ["assistant_round_start", "assistant_message"]
         payload = _message_payload(recorder)
@@ -220,15 +207,12 @@ class TestRunOnceAssistantEvents:
         assert payload["tool_calls"][0]["function"]["name"] == "echo"
         assert payload["reasoning_content"] == "use echo"
         payload["tool_calls"][0]["id"] = "mutated"
-        stored = controller._completed_assistant_message
+        stored = controller.answer
         assert stored.tool_calls[0]["id"] == "c1"
 
     async def test_no_router_completes_without_emit(self):
         controller = _controller(router=None, script=["ok"])
-        await controller.push_event(create_user_input_event("hi"))
-
-        async for _ in controller.run_once():
-            pass
+        await asked(controller, create_user_input_event("hi"))
 
         stored = controller.conversation.get_last_assistant_message()
         assert stored is not None

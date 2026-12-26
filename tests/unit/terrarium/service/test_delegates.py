@@ -64,13 +64,12 @@ class _MockAgent:
         self.interrupt = MagicMock()
         self.interrupt_and_wait = AsyncMock(side_effect=self.interrupt)
         self.is_processing = False
-        self._interrupt_direct_job = MagicMock(return_value=False)
+        self.stop_awaited_call = MagicMock(return_value=False)
         self._promote_handle = MagicMock(return_value=True)
         self.session = None
         self.session_store = None
         self.conversation_history = []
-        self._processing_task = None
-        self._direct_job_meta = {}
+        self.model_calls = {}
         self.input_module = None
 
     async def rewind_to(self, index):
@@ -164,7 +163,7 @@ class TestJobs:
 
     async def test_stop_job_via_subagent(self):
         svc, c = _build_service()
-        c.agent._interrupt_direct_job.return_value = False
+        c.agent.stop_awaited_call.return_value = False
         c.agent.executor.cancel = AsyncMock(return_value=False)
         c.agent.subagent_manager.cancel = AsyncMock(return_value=True)
         out = await svc.stop_job("cid", "j1")

@@ -4,14 +4,20 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.job import JobResult
-from kohakuterrarium.core.tools.results import put_results
+from kohakuterrarium.core.loop.calls import ModelCall
+from kohakuterrarium.core.tools.results import result_messages
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 
 STOPPED = {"error": "stopped"}
+
+
+def _ended(result, *, job="bash_x", call_id="") -> ModelCall:
+    """A call of ``bash`` that has ended with ``result``."""
+    ending = ending_of(job, result)
+    return ModelCall(job, "tool", "bash", None, call_id, ending=ending)
 
 
 @pytest.mark.parametrize(
@@ -28,17 +34,9 @@ STOPPED = {"error": "stopped"}
     ],
 )
 def test_a_result_answers_its_call(result, state, words):
-    native, text = Conversation(), Conversation()
-    call = {"id": "call_1", "type": "function", "function": {"name": "bash"}}
-    native.append("assistant", "", tool_calls=[call])
-    for conversation, is_native in ((native, True), (text, False)):
-        put_results(
-            conversation,
-            [ending_of("bash_x", result)],
-            {"bash_x": "call_1"},
-            native=is_native,
-        )
-    (_, answer), (feedback,) = native.get_messages(), text.get_messages()
+    # The service has a name for the first call; the second stood in the text.
+    calls = [_ended(result, call_id="call_1"), _ended(result)]
+    answer, feedback = result_messages(calls)
     assert (answer.role, answer.tool_call_id) == ("tool", "call_1")
     assert feedback.role == "user"
     assert feedback.content.startswith(f"## bash_x - {state}\n")
@@ -53,10 +51,7 @@ def test_pictures_of_a_result_stay_pictures_between_the_words_of_others():
         JobResult("show_1", output=[TextPart(text="a page"), picture]),
         JobResult("bash_2", output="ok"),
     ]
-    endings = [ending_of(result.job_id, result) for result in results]
-    conversation = Conversation()
-    put_results(conversation, endings, {}, native=False)
-    (message,) = conversation.get_messages()
+    (message,) = result_messages(_ended(one, job=one.job_id) for one in results)
     assert [part for part in message.content if isinstance(part, ImagePart)] == [
         picture
     ]

@@ -658,7 +658,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         await stopped_in_a_deaf_tool("tenth")
         held = send(agent.run("held up", raise_on_error=False))
         await asyncio.sleep(0)
-        await wait_until(agent._event_inbox.empty, timeout=10)
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs, timeout=10)
         agent.interrupt()
         assert (await asyncio.wait_for(held, 10)).status == "interrupted"
 
@@ -667,7 +667,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         output.breaks_at = "start"
         tick = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tick")))
         await asyncio.sleep(0)
-        await wait_until(agent._event_inbox.empty, timeout=10)
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs, timeout=10)
         tock = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tock")))
         await asyncio.wait_for(asyncio.gather(tick, tock), 10)
         release.set()

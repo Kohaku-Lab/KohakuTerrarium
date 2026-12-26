@@ -59,7 +59,7 @@ async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
     agent = life.ruby.session.creature.agent
     assert "canvas" in visible_tool_names(agent.registry, agent._visible_catalog())
     page = {"action": "make", "kind": "page", "title": "Week", "content": "<p>3 done"}
-    job = await agent.executor.submit("canvas", page, is_direct=True)
+    job = await agent.executor.submit("canvas", page)
     result = await agent.executor.wait_for(job)
     assert result.error is None and "nobody is looking" in result.output
     (pearl,) = list_pearls(agent.session_store, agent.config.name)
@@ -137,7 +137,7 @@ async def _hang(life, ruby):
     """Wake it into a turn that does not end by itself."""
     life.minds.hold = asyncio.Event()
     ruby.wake_now()
-    await wait_until(lambda: ruby.session.creature.agent._processing_lock.locked())
+    await wait_until(lambda: ruby.session.creature.agent.in_turn)
 
 
 async def test_a_wake_asked_for_in_a_talk_begins_when_that_ends(life, ruby):
@@ -220,9 +220,7 @@ async def _wait_for_a_sub_agent(life, ruby) -> None:
     life.minds.gem = [call("explore", "look around"), "It is all fine."]
     ruby.wake_now()
     agent = ruby.session.creature.agent
-    await wait_until(
-        lambda: agent.awaited_background and not agent._processing_lock.locked()
-    )
+    await wait_until(lambda: agent.awaited_background and not agent.in_turn)
 
 
 @pytest.mark.parametrize("why", ["asked", "news", "daily time", "too long"])
@@ -313,7 +311,7 @@ async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening, rest
     ruby.wake_now()
     while ruby._wake_task is None:
         await asyncio.sleep(0)
-    while opening == "opening" and not agent._processing_lock.locked():
+    while opening == "opening" and not agent.in_turn:
         await asyncio.sleep(0)
     await asyncio.wait_for(ruby.rest(), 10)
     await life.settled()
@@ -434,7 +432,7 @@ async def test_talking_to_the_user_is_no_wake_and_none_begins_meanwhile(life, ru
     life.minds.hold = asyncio.Event()
     creature = ruby.session.creature
     chat = asyncio.create_task(creature.agent.run("hello Ruby"))
-    await wait_until(lambda: creature.agent._processing_lock.locked())
+    await wait_until(lambda: creature.agent.in_turn)
     start = life.clock.now()
     ruby.wake_now()
     await asyncio.sleep(0.1)

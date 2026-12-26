@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.history.messages`."""
 
-import asyncio
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -18,10 +17,11 @@ from kohakuterrarium.session.conversation.message_history import (
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.compact.splice import splice_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.incoming.inbox import EventInbox, TurnOutcome
+from kohakuterrarium.core.incoming.inbox import EventInbox
+from kohakuterrarium.core.loop.host import Loop
 from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.creatures.quiet_loop import QuietTurns
 from tests.helpers.sessions.shown_branch import show_branch
 
 
@@ -42,7 +42,7 @@ class _FakeConfig:
     name = "alice"
 
 
-class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin):
+class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin, QuietTurns):
     def __init__(self, store):
         self.config = _FakeConfig()
         self.session_store = store
@@ -51,22 +51,19 @@ class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin):
         self._branch_id = 0
         self._parent_branch_path: list[tuple[int, int]] = []
         self._event_inbox = EventInbox()
-        self._consumer_hold: asyncio.Event | None = None
         self._rerun_calls: list = []
+        self.model_calls: dict = {}
+        self.in_turn = False
+        self.running_turn = None
+        self.loop = Loop(self, self.controller.conversation, choose=True)
+        self._event_inbox.use(self.loop)
 
-    async def _await_staged_rerun(self, fut) -> None:
-        # Stands in for the event consumer.
-        for env in self._event_inbox.drain_all():
-            await self._process_event(env.event)
-            env.future.set_result(TurnOutcome())
-        await fut
-
-    async def _process_event(self, event) -> None:
-        # Capture rather than route — keeps tests deterministic.
-        self._rerun_calls.append(event)
+    def choose_events(self, at, offered) -> list:
+        self._rerun_calls += [env.event for env in offered]
+        return offered
 
     def _apply_user_input(self, content: str) -> None:
-        """Fresh user input — mirrors _process_event non-rerun path."""
+        """Record new user input, as a turn that opens with it does."""
         if self._turn_index > 0 and self._branch_id > 0:
             self._parent_branch_path.append((self._turn_index, self._branch_id))
         self._turn_index += 1
@@ -434,47 +431,6 @@ class TestEditAndRerun:
         # Index 1 is the assistant — edit_and_rerun should refuse.
         ok = await agent.edit_and_rerun(message_idx=1, new_content="edit")
         assert ok is False
-
-    async def test_concurrent_canonical_edits_are_serialized(self, agent):
-        agent._apply_user_input("u1")
-        agent._emit_assistant("a1")
-        target_event = next(
-            event
-            for event in agent.session_store.get_events(agent.config.name)
-            if event.get("type") == "user_message"
-        )
-        target = UserMessageSelector(
-            event_id=target_event["event_id"],
-            turn_index=target_event["turn_index"],
-            branch_id=target_event["branch_id"],
-        )
-        first_started = asyncio.Event()
-        release_first = asyncio.Event()
-        entered: list[str] = []
-
-        async def blocking_process(event):
-            entered.append(event.content)
-            if len(entered) == 1:
-                first_started.set()
-                await release_first.wait()
-
-        agent._process_event = blocking_process
-        first = asyncio.create_task(
-            agent.edit_and_rerun(-1, "first edit", target=target)
-        )
-        await first_started.wait()
-        second = asyncio.create_task(
-            agent.edit_and_rerun(-1, "second edit", target=target)
-        )
-        await asyncio.sleep(0)
-        try:
-            assert entered == ["first edit"]
-        finally:
-            release_first.set()
-            results = await asyncio.gather(first, second)
-
-        assert results == [True, True]
-        assert entered == ["first edit", "second edit"]
 
 
 class TestReloadConversationUnderBranchView:

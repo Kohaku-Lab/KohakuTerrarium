@@ -12,7 +12,7 @@ from kohakuterrarium.core.controller.plugins import (
     register_plugin_and_package_commands,
     run_post_llm_call_chain,
 )
-from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.parsing.patterns import ParserConfig
@@ -37,9 +37,7 @@ class _StubController:
         model="m",
     ):
         self.plugins = plugins
-        self.conversation = Conversation()
-        self.conversation.append("assistant", last_text)
-        self._completed_assistant_message = None
+        self.answer = create_message("assistant", last_text)
         self._last_usage = usage or {}
         self.llm = types.SimpleNamespace(model=model)
         self.output_router = _StubRouter()
@@ -107,7 +105,7 @@ class TestRunPostLLMCallChain:
         c = _StubController(plugins=mgr, last_text="hello")
         await run_post_llm_call_chain(c, [])
         # Last message rewritten.
-        assert c.conversation.get_last_message().content == "HELLO"
+        assert c.answer.content == "HELLO"
         # Marker emitted.
         assert c.output_router.calls
         kind, msg, meta = c.output_router.calls[0]
@@ -123,7 +121,7 @@ class TestRunPostLLMCallChain:
         c = _StubController(plugins=mgr, last_text="hello")
         await run_post_llm_call_chain(c, [])
         # Boom's failure swallowed; second plugin still rewrites.
-        assert c.conversation.get_last_message().content == "rewritten"
+        assert c.answer.content == "rewritten"
         assert c.output_router.calls[0][2]["edited_by"] == ["ok"]
 
     async def test_plugin_returns_non_string_ignored(self):
@@ -136,7 +134,7 @@ class TestRunPostLLMCallChain:
         mgr = _StubPluginManager(plugins=[_BadPlugin()])
         c = _StubController(plugins=mgr, last_text="hello")
         await run_post_llm_call_chain(c, [])
-        assert c.conversation.get_last_message().content == "hello"
+        assert c.answer.content == "hello"
 
 
 # ── register_controller_command ──────────────────────────────────

@@ -101,7 +101,7 @@ async def test_images_come_from_the_folder_of_the_agents_session(tmp_path, monke
         seen = _image(f"/api/sessions/{name}/artifacts/{name}.png")
         executor._agent = _context(tmp_path, [seen], session_store=store).agent
         args = {"prompt": "blue", "num_last_images_to_include": 1}
-        job = await executor.submit("image_gen", args, is_direct=True)
+        job = await executor.submit("image_gen", args)
         return await executor.wait_for(job)
 
     assert (await edit("s")).error is None
@@ -193,9 +193,7 @@ async def test_a_picture_is_kept_and_its_edit_is_the_next_version(tmp_path):
         executor.register_tool(ImageGenTool(client=client))
 
         async def call(**args):
-            job = await executor.submit(
-                "image_gen", {"prompt": "a fox", **args}, is_direct=True
-            )
+            job = await executor.submit("image_gen", {"prompt": "a fox", **args})
             result = await executor.wait_for(job)
             assert result.error is None
             assert not [key for key in result.metadata if key.startswith("_made")]

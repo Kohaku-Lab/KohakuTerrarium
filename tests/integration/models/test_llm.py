@@ -53,7 +53,6 @@ from kohakuterrarium.core.recovery.budget import apply_context_repair
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.bootstrap.llm import (
     _create_from_profile,
     create_llm_from_profile_name,
@@ -2460,7 +2459,7 @@ class TestLlmIntegration:
 
                     with monkeypatch.context() as request_patch:
                         request_patch.setattr(Path, "read_bytes", counted_read)
-                        await controller.push_event(create_user_input_event("continue"))
+                        controller.conversation.append("user", "continue")
                         if should_fail:
                             with pytest.raises(
                                 MediaReferenceError,

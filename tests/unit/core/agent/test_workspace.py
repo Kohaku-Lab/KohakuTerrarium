@@ -31,7 +31,7 @@ def _fake_agent(tmp_path, mode="warn"):
         config=config,
         _path_guard=executor._path_guard,
         _file_read_state=executor._file_read_state,
-        _processing_task=None,
+        running_turn=None,
         session_store=store,
     )
     return agent
@@ -130,7 +130,7 @@ class TestSet:
 
     def test_mid_turn_rejected(self, tmp_path):
         a = _fake_agent(tmp_path)
-        a._processing_task = object()  # any truthy task-like value
+        a.running_turn = object()
         ws = WorkspaceController(a)
         with pytest.raises(RuntimeError, match="Interrupt"):
             ws.set(tmp_path)

@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.node.jobs import NodeJob, jobs_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.core.loop.calls import ModelCall
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -78,9 +79,9 @@ async def test_what_a_creature_does_or_waits_for(world):
     await turn
     await wait_until(lambda: not busy.agent.is_processing)
 
-    busy.agent._direct_job_meta["bash_1"] = {}
+    busy.agent.model_calls["bash_1"] = ModelCall("bash_1", "tool", "bash", None)
     assert await why() == ["busy: work"]
-    busy.agent._direct_job_meta.clear()
+    busy.agent.model_calls.clear()
 
     await busy.agent.trigger_manager.add(TimerTrigger(interval=9999), "tick")
     assert await why() == ["busy: a trigger"]

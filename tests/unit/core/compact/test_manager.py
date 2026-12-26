@@ -103,7 +103,9 @@ def _call(name):
 
 def _manager(conv, llm=None, *, store=None, plugins=None, agent=None, **config):
     manager = CompactManager(CompactConfig(**config))
-    manager._controller = types.SimpleNamespace(conversation=conv)
+    stands = asyncio.Event()
+    stands.set()
+    manager._controller = types.SimpleNamespace(conversation=conv, answer_stands=stands)
     manager._llm = llm or _Writer()
     manager._output_router = _Router()
     manager._session_store = store

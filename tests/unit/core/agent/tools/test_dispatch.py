@@ -1,644 +1,205 @@
-"""Unit tests for :mod:`kohakuterrarium.core.agent.tools.dispatch`."""
+"""How the calls of a model end when their turn is stopped or goes on without them."""
 
 import asyncio
-from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
-from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
-from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.compact.splice import is_real_user_message
-from kohakuterrarium.core.conversation.elide import (
-    TOOL_FEEDBACK_KIND,
-    _is_tool_feedback,
+from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.creatures.queued_turns import queued_turns
+from tests.helpers.waiting import wait_until
+
+ENDS = ("tool_done", "tool_error")
+
+
+class _Quick(BaseTool):
+    """Ends at once."""
+
+    tool_name = "quick"
+    description = "End at once."
+
+    async def _execute(self, args, **kwargs):
+        return ToolResult(output="the quick result")
+
+
+class _Work(BaseTool):
+    """Works until its release, and ends as ``when_stopped`` says when it is stopped."""
+
+    tool_name = "work"
+    description = "Work for a while."
+
+    def __init__(self, when_stopped: str = "cancelled") -> None:
+        super().__init__()
+        self.when_stopped = when_stopped
+        self.started, self.release = asyncio.Event(), asyncio.Event()
+        self.cleared_up = asyncio.Event()
+        self.cleared_up.set()
+
+    async def _execute(self, args, **kwargs):
+        self.started.set()
+        try:
+            await self.release.wait()
+        except asyncio.CancelledError:
+            await self.cleared_up.wait()
+            if self.when_stopped == "done":
+                return ToolResult(output="done all the same")
+            if self.when_stopped == "error":
+                raise ValueError("a fault of its own") from None
+            raise
+        return ToolResult(output="the whole result")
+
+
+class _Shown(BaseOutputModule):
+    """Keeps the activities that are shown."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.kinds: list[str] = []
+
+    async def write(self, content: str) -> None:
+        """Only activities matter here."""
+
+    def on_activity(self, activity_type: str, detail: str) -> None:
+        self.kinds.append(activity_type)
+
+    def ends(self) -> int:
+        return sum(kind in ENDS for kind in self.kinds)
+
+
+def _calls(native: bool, *names: str) -> ScriptEntry:
+    """An answer that calls these tools, as calls of the service or in its text."""
+    if native:
+        return ScriptEntry(match="go", calls=[(name, {}) for name in names])
+    return ScriptEntry("".join(f"[/{name}][{name}/]" for name in names), match="go")
+
+
+def _add(agent, *tools: BaseTool) -> _Shown:
+    for one in tools:
+        agent.add_tool(one)
+    shown = _Shown()
+    agent.output_router.add_secondary(shown)
+    return shown
+
+
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize(
+    "when_stopped, told",
+    [
+        ("done", "done all the same"),
+        ("error", "a fault of its own"),
+        ("cancelled", "nterrupted"),
+    ],
 )
-from kohakuterrarium.core.agent.tools.dispatch import AgentToolsMixin
-from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
-from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
-from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
-from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.jobs.ending import Ending
-from kohakuterrarium.core.jobs.job import JobResult, JobStore
-from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
-
-# ── fake agent harness ───────────────────────────────────────────
-
-
-class _Router:
-    def __init__(self):
-        self.activity_calls: list[tuple] = []
-
-    def notify_activity(self, kind, msg, metadata=None):
-        self.activity_calls.append((kind, msg, metadata))
-
-
-class _Controller:
-    def __init__(self):
-        self.conversation = Conversation()
-        self.conversation.append("system", "sys")
-
-
-class _SubAgentManager:
-    def __init__(self):
-        self._results: dict[str, Any] = {}
-        self.job_store = JobStore()
-
-    def get_result(self, job_id):
-        return self._results.get(job_id)
-
-    def get_status(self, job_id):
-        return None
-
-
-class _FakeExecutor:
-    def __init__(self):
-        self._results: dict[str, Any] = {}
-        self.job_store = JobStore()
-
-    def get_result(self, jid):
-        return self._results.get(jid)
-
-    def background_note(self, jid):
-        return f" Note on {jid}."
-
-    def waits_for_user(self, jid):
-        return False
-
-    def let_go_later(self, jid, seconds):
-        """Nothing here waits for another call."""
-
-
-class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
-    def __init__(self):
-        self.config = AgentConfig(name="fake")
-        self._init_call_ends_state()
-        self.output_router = _Router()
-        self.subagent_manager = _SubAgentManager()
-        self.executor = _FakeExecutor()
-        self.controller = _Controller()
-        self._event_inbox = EventInbox()
-        self._direct_job_meta = {}
-        self._active_handles = {}
-        self._interrupt_finalizers = set()
-        self._interrupt_fence_wakeup = asyncio.Event()
-        self._bg_controller_notify = {}
-        self._turn_dispatched_bg = set()
-        self._termination_checker = None
-        self._running = True
-
-
-@pytest.fixture
-def agent():
-    return _FakeAgent()
-
-
-@pytest.mark.parametrize("cancelled", [True, False])
-async def test_text_cancellation_feedback_precedes_tracking_release(agent, cancelled):
-    job_id = "bash_text_cancel"
-    agent._register_direct_job(job_id, kind="tool", name="bash")
-    result = JobResult(
-        job_id=job_id,
-        error="cancelled by user",
-        cancelled=cancelled,
-        metadata={} if cancelled else {"interrupted": True},
-    )
-
-    async def finish():
-        return result
-
-    task = asyncio.create_task(finish())
-    agent._active_handles[job_id] = BackgroundifyHandle(task, job_id=job_id)
-    await agent._finalize_interrupted_direct_job(job_id)
-    feedback = agent.controller.conversation.get_messages()[-1]
-    assert feedback.role == "user"
-    assert "cancelled by user" in feedback.content
-    assert feedback.metadata["kind"] == TOOL_FEEDBACK_KIND
-    assert not is_real_user_message(feedback)
-    assert _is_tool_feedback(feedback)
-    assert feedback.metadata["job_ids"] == [job_id]
-    assert feedback.metadata["origin_known"] is False
-    assert job_id not in agent._direct_job_meta
-    await agent._finalize_interrupted_direct_job(job_id)
-    assert len(agent.controller.conversation.get_messages()) == 2
-
-
-async def test_a_message_sent_as_the_wait_begins_promotes_the_job(agent):
-    release = asyncio.Event()
-    job = BackgroundifyHandle(asyncio.create_task(release.wait()), job_id="job")
-    agent._active_handles["job"] = job
-    agent._register_direct_job("job", kind="tool", name="work")
-
-    async def send():
-        agent._event_inbox.put(EventEnvelope(create_user_input_event("hello")))
-
-    collector = asyncio.create_task(
-        agent._wait_handles({"job": job}, ["job"], agent.controller, {}, False)
-    )
-    # Runs in the same tick as the collector's first step.
-    sending = asyncio.create_task(send())
-    try:
-        assert await asyncio.wait_for(collector, 5) == ({}, True)
-    finally:
-        release.set()
-        await sending
-
-
-@pytest.mark.parametrize("legacy", [False, True])
-async def test_collector_cancel_during_arrival_cleanup_releases_ownership(
-    agent, legacy
+async def test_each_call_of_a_stopped_turn_is_told_once_as_it_ended(
+    tmp_path, native, when_stopped, told
 ):
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    class Inbox:
-        def has_event(self, predicate):
-            return False
-
-        async def wait_put(self):
-            try:
-                await asyncio.Future()
-            except asyncio.CancelledError:
-                entered.set()
-                await release.wait()
-
-    async def finish():
-        return JobResult(job_id="job", output="done")
-
-    agent._event_inbox = Inbox()
-    task = asyncio.create_task(finish())
-    handle = BackgroundifyHandle(task, job_id="job")
-    agent._active_handles["job"] = handle
-    agent.controller.conversation.append("assistant", "", tool_calls=[{"id": "call"}])
-    agent._register_direct_job("job", kind="tool", name="work", tool_call_id="call")
-
-    class LegacyTask(asyncio.Task):
-        cancelling = None
-
-    collector = (LegacyTask if legacy else asyncio.create_task)(
-        agent._wait_handles(
-            {"job": handle}, ["job"], agent.controller, {"job": "call"}, True
-        )
-    )
-    try:
-        await asyncio.wait_for(entered.wait(), DEFAULT_TIMEOUT)
-        collector.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await collector
-        await agent._finalize_interrupted_direct_job("job")
-        assert len(agent.output_router.activity_calls) == 1
-        assert (
-            len(
-                [
-                    m
-                    for m in agent.controller.conversation.get_messages()
-                    if m.role == "tool"
-                ]
-            )
-            == 1
-        )
-    finally:
-        release.set()
-        await asyncio.gather(collector, return_exceptions=True)
-
-
-@pytest.mark.parametrize("scheduled", [False, True])
-async def test_promotion_rechecks_finalizer_ownership(agent, monkeypatch, scheduled):
-    async def work():
-        await asyncio.Future()
-
-    task = asyncio.create_task(work())
-    handle = BackgroundifyHandle(task, job_id="job")
-    agent._active_handles["job"] = handle
-    agent._register_direct_job("job", kind="tool", name="work")
-    if not scheduled:
-        agent._start_interrupt_finalizer("job")
-    callbacks = []
-    try:
-        if scheduled:
-            loop = MagicMock()
-            loop.is_closed.return_value = False
-            loop.call_soon_threadsafe.side_effect = lambda fn, *args: callbacks.append(
-                (fn, args)
-            )
-            agent._loop = loop
-            with monkeypatch.context() as patch:
-                patch.setattr(
-                    asyncio, "get_running_loop", MagicMock(side_effect=RuntimeError)
-                )
-                AgentInterruptMixin._promote_handle(agent, "job")
-            agent._start_interrupt_finalizer("job")
-            for fn, args in callbacks:
-                fn(*args)
-        else:
-            assert not AgentInterruptMixin._promote_handle(agent, "job")
-        assert not handle.promoted
-        assert agent.output_router.activity_calls == []
-    finally:
-        task.cancel()
-        await asyncio.gather(task, *agent._interrupt_finalizers, return_exceptions=True)
-
-
-# ── _wait_handles ────────────────────────────────────────────────
-
-
-class TestWaitHandles:
-
-    @pytest.mark.parametrize("notify", [True, False])
-    async def test_promotion_recorded(self, agent, notify):
-        release, admitted = asyncio.Event(), asyncio.Event()
-
-        async def coro():
-            await release.wait()
-            return JobResult(job_id="x", output="finished")
-
-        async def complete(job_id, result):
-            await agent._on_backgroundify_complete(job_id, result)
-            admitted.set()
-
-        task = asyncio.create_task(coro())
-        handle = BackgroundifyHandle(task, "x", on_bg_complete=complete)
-        agent._active_handles["x"] = handle
-        agent._bg_controller_notify["x"] = notify
-        agent.controller.conversation.append(
-            "assistant", "", tool_calls=[{"id": "call_1"}]
-        )
-        agent._register_direct_job("x", kind="tool", name="t", tool_call_id="call_1")
-        assert handle.promote()
-        try:
-            results, promotions = await agent._wait_handles(
-                {"x": handle}, ["x"], agent.controller, {"x": "call_1"}, True
-            )
-            assert promotions is True
-            assert results == {}
-            assert agent._active_handles == {"x": handle}
-            assert agent._direct_job_meta == {}
-            assert agent._bg_controller_notify == {"x": notify}
-            placeholder = agent.controller.conversation.get_messages()[-1]
-            assert placeholder.tool_call_id == "call_1"
-            assert placeholder.metadata == {
-                "job_id": "x",
-                "tool_result_phase": "final",
-            }
-            assert "running in background as job x" in placeholder.content
-            release.set()
-            await asyncio.wait_for(admitted.wait(), DEFAULT_TIMEOUT)
-            queued = agent._event_inbox.drain_all()
-            assert [(env.event.job_id, env.event.content) for env in queued] == (
-                [("x", "finished")] if notify else []
-            )
-            assert agent._active_handles == {}
-            assert agent._bg_controller_notify == {}
-        finally:
-            release.set()
-            await task
-
-
-# ── _on_backgroundify_complete ───────────────────────────────────
-
-
-class TestOnBackgroundifyComplete:
-
-    async def test_cancelled_exception(self, agent):
-        # Regression test for B-at-1 (fixed): asyncio.CancelledError is a
-        # BaseException (not Exception) since Python 3.8; the handler now
-        # checks for it explicitly before the generic exception arm, so a
-        # cancelled background task is reported as an interrupt.
-        await agent._on_backgroundify_complete("x", asyncio.CancelledError())
-        assert len(agent._event_inbox) == 1
-        evt = agent._event_inbox.drain_all()[0].event
-        assert evt.context.get("interrupted") is True
-        assert evt.context.get("final_state") == "interrupted"
-        assert evt.context.get("error") == "User manually interrupted this job."
-
-
-# ── _finalize_interrupted_direct_job ─────────────────────────────
-
-
-class TestFinalizeInterruptedDirectJob:
-    async def test_full_turn_finalizer_preserves_failure_after_cancel(self, agent):
-        agent.controller.conversation.append(
-            "assistant", "", tool_calls=[{"id": "call_fail"}]
-        )
-        agent._register_direct_job(
-            "bash_fail", kind="tool", name="bash", tool_call_id="call_fail"
-        )
-
-        async def runner():
-            return JobResult(job_id="bash_fail", error="real failure")
-
-        task = asyncio.create_task(runner())
-        agent._active_handles["bash_fail"] = BackgroundifyHandle(
-            task=task, job_id="bash_fail"
-        )
-        await agent._finalize_interrupted_direct_job("bash_fail")
-        message = agent.controller.conversation.get_messages()[-1]
-        assert "real failure" in message.content
-        assert "Interrupted" not in message.content
-        activity = agent.output_router.activity_calls[-1]
-        assert activity[0] == "tool_error"
-        assert activity[2]["final_state"] == "error"
-
-    @pytest.mark.parametrize("stream_failed", [False, True])
-    async def test_full_interrupt_recovers_completed_uncollected_job(
-        self, agent, stream_failed
-    ):
-        job_id = "bash_done"
-        agent.controller.conversation.append(
-            "assistant", "", tool_calls=[{"id": "call_done"}]
-        )
-        agent._register_direct_job(
-            job_id, kind="tool", name="bash", tool_call_id="call_done"
-        )
-
-        async def runner():
-            return JobResult(job_id=job_id, output="finished")
-
-        task = asyncio.create_task(runner())
-        agent._active_handles[job_id] = BackgroundifyHandle(task=task, job_id=job_id)
-        await task
-        if stream_failed:
-            agent._release_direct_collectors(settle_uncollected=True)
-        else:
-            agent._interrupt_requested = True
-            agent._interrupt_direct_job(job_id)
-        await wait_until(lambda: job_id not in agent._direct_job_meta)
-        assert agent.controller.conversation.get_messages()[-1].content == "finished"
-        assert job_id not in agent._active_handles
-        assert [call[0] for call in agent.output_router.activity_calls] == ["tool_done"]
-
-    def test_interrupted_message_does_not_match_previous_turn_id(self, agent):
-        agent.controller.conversation.append(
-            "assistant",
-            "",
-            tool_calls=[
-                {
-                    "id": "shared",
-                    "type": "function",
-                    "function": {"name": "bash", "arguments": "{}"},
-                }
-            ],
-        )
-        agent.controller.conversation.append("tool", "old", tool_call_id="shared")
-        agent.controller.conversation.append("user", "next")
-        agent.controller.conversation.append(
-            "assistant",
-            "",
-            tool_calls=[
-                {
-                    "id": "shared",
-                    "type": "function",
-                    "function": {"name": "bash", "arguments": "{}"},
-                }
-            ],
-        )
-        agent._register_direct_job(
-            "bash_new", kind="tool", name="bash", tool_call_id="shared"
-        )
-        agent._answer_stopped_call(
-            agent._direct_job_meta["bash_new"],
-            Ending("bash_new", "interrupted", "cancelled"),
-        )
-        assert agent.controller.conversation.get_messages()[-1].role == "tool"
-        assert "Interrupted" in agent.controller.conversation.get_messages()[-1].content
-
-    async def test_repeated_full_interrupt_finalizes_once(self, agent):
-        job_id = "bash_twice"
-        agent.controller.conversation.append(
-            "assistant", "", tool_calls=[{"id": "call_twice"}]
-        )
-        agent._register_direct_job(
-            job_id, kind="tool", name="bash", tool_call_id="call_twice"
-        )
-        release = asyncio.Event()
-
-        async def runner():
-            try:
-                await asyncio.Event().wait()
-            except asyncio.CancelledError:
-                await release.wait()
-                return JobResult(job_id=job_id, output="finished")
-
-        task = asyncio.create_task(runner())
-        agent._active_handles[job_id] = BackgroundifyHandle(task=task, job_id=job_id)
+    llm = ScriptedLLM([_calls(native, "quick", "work"), ScriptEntry("Fine.")])
+    tool_format = "native" if native else "bracket"
+    async with queued_turns(tmp_path, llm, tool_format=tool_format) as turns:
+        agent, work = turns.agent, _Work(when_stopped)
+        shown = _add(agent, _Quick(), work)
+        turns.send("go")
+        await asyncio.wait_for(work.started.wait(), 10)
+        await wait_until(lambda: shown.ends() == 1)
+        # Stopped twice, the second time while it clears up.
+        work.cleared_up.clear()
+        agent.interrupt()
         await asyncio.sleep(0)
-        agent._interrupt_requested = True
-        agent._interrupt_direct_job(job_id)
-        await asyncio.sleep(0)
-        agent._interrupt_direct_job(job_id)
-        await asyncio.sleep(0)
-        release.set()
-        await wait_until(lambda: job_id not in agent._direct_job_meta)
-        await asyncio.sleep(0)
-        assert len(agent.output_router.activity_calls) == 1
-        assert (
-            len(
-                [
-                    m
-                    for m in agent.controller.conversation.get_messages()
-                    if m.role == "tool"
-                ]
-            )
-            == 1
-        )
+        agent.interrupt()
+        work.cleared_up.set()
+        await turns.settle()
+        await agent.run("and now", timeout=10)
 
-    @pytest.mark.parametrize("native", [True, False])
-    async def test_interrupt_keeps_already_collected_results(self, agent, native):
-        release = asyncio.Event()
-
-        async def first():
-            return JobResult(job_id="first", output="first result")
-
-        async def second():
-            await release.wait()
-
-        tasks = {
-            "first": asyncio.create_task(first()),
-            "second": asyncio.create_task(second()),
-        }
-        handles = {
-            job: BackgroundifyHandle(task=task, job_id=job)
-            for job, task in tasks.items()
-        }
-        ids = {"first": "call_first", "second": "call_second"}
+        assert shown.ends() == 2
+        request = llm.call_log[-1]
+        messages = agent.controller.conversation.get_messages()
         if native:
-            agent.controller.conversation.append(
-                "assistant", "", tool_calls=[{"id": i} for i in ids.values()]
-            )
-        for job, handle in handles.items():
-            agent._register_direct_job(
-                job, kind="tool", name=job, tool_call_id=ids[job] if native else None
-            )
-            agent._active_handles[job] = handle
-        collector = asyncio.create_task(
-            agent._wait_handles(handles, list(handles), agent.controller, ids, native)
-        )
-        try:
-            await wait_until(
-                lambda: any(
-                    call[0] == "tool_done"
-                    for call in agent.output_router.activity_calls
-                )
-            )
-            agent._interrupt_requested = True
-            collector.cancel()
-            agent._interrupt_direct_job("second")
-            await asyncio.gather(collector, return_exceptions=True)
-            if agent._interrupt_finalizers:
-                await asyncio.wait(tuple(agent._interrupt_finalizers))
-            tool_messages = [
-                m
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "tool"
-            ]
-            if native:
-                assert [m.tool_call_id for m in tool_messages].count("call_first") == 1
-                assert [m.tool_call_id for m in tool_messages].count("call_second") == 1
-            else:
-                assert tool_messages == []
-                feedback = [
-                    m
-                    for m in agent.controller.conversation.get_messages()
-                    if m.metadata.get("kind") == TOOL_FEEDBACK_KIND
-                ]
-                assert sum("first result" in m.content for m in feedback) == 1
-                assert any(m.metadata.get("job_ids") == ["first"] for m in feedback)
-        finally:
-            release.set()
-            await asyncio.gather(*tasks.values(), return_exceptions=True)
-
-    @pytest.mark.parametrize("legacy", [False, True])
-    @pytest.mark.parametrize("child", ["running", "success", "cancelled"])
-    async def test_cancelling_finalizer_does_not_settle_running_job(
-        self, agent, legacy, child
-    ):
-        job_id = "bash_finalizer_cancelled"
-        agent.controller.conversation.append(
-            "assistant", "", tool_calls=[{"id": "call_live"}]
-        )
-        agent._register_direct_job(
-            job_id, kind="tool", name="bash", tool_call_id="call_live"
-        )
-        release = asyncio.Event()
-
-        async def runner():
-            await release.wait()
-            return JobResult(job_id=job_id, output="late")
-
-        task = asyncio.create_task(runner())
-        agent._active_handles[job_id] = BackgroundifyHandle(task=task, job_id=job_id)
-
-        class LegacyTask(asyncio.Task):
-            cancelling = None
-
-        finalizer = (LegacyTask if legacy else asyncio.create_task)(
-            agent._finalize_interrupted_direct_job(job_id)
-        )
-        agent._interrupt_finalizers.add(finalizer)
-        finalizer.add_done_callback(agent._finish_interrupt_finalizer)
-        try:
-            await asyncio.sleep(0)
-            if child == "success":
-                release.set()
-            elif child == "cancelled":
-                task.cancel()
-            finalizer.cancel()
-            await asyncio.gather(finalizer, return_exceptions=True)
-            await asyncio.sleep(0)
-            assert not agent.output_router.activity_calls
-            assert not any(
-                m.role == "tool" for m in agent.controller.conversation.get_messages()
-            )
-            assert job_id in agent._direct_job_meta
-            if child == "running":
-                assert not task.done()
-            elif child == "success":
-                assert task.result().output == "late"
-            else:
-                assert task.cancelled()
-        finally:
-            release.set()
-            await asyncio.gather(task, return_exceptions=True)
-
-    async def test_interrupt_after_promotion_preserves_native_placeholder(self, agent):
-        release = asyncio.Event()
-
-        async def runner():
-            await release.wait()
-            return JobResult(job_id="direct", output="finished")
-
-        task = asyncio.create_task(runner())
-        handle = BackgroundifyHandle(task=task, job_id="direct")
-        agent.controller.conversation.append(
-            "assistant", "", tool_calls=[{"id": "call_direct"}]
-        )
-        agent._register_direct_job(
-            "direct", kind="tool", name="work", tool_call_id="call_direct"
-        )
-        agent._active_handles["direct"] = handle
-        collector = asyncio.create_task(
-            agent._wait_handles(
-                {"direct": handle},
-                ["direct"],
-                agent.controller,
-                {"direct": "call_direct"},
-                True,
-            )
-        )
-        try:
-            await asyncio.sleep(0)
-            assert handle.promote()
-            agent._interrupt_requested = True
-            collector.cancel()
-            agent._interrupt_direct_job("direct")
-            await asyncio.gather(collector, return_exceptions=True)
-            replies = [
-                m
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "tool" and m.tool_call_id == "call_direct"
-            ]
-            assert len(replies) == 1
-            assert "background" in replies[0].content.lower()
-        finally:
-            release.set()
-            await asyncio.gather(task, return_exceptions=True)
-
-    @pytest.mark.parametrize("child", ["success", "error", "cancelled"])
-    @pytest.mark.parametrize("slot", ["stale", "paired", "open"])
-    async def test_finalizer_writes_only_its_own_open_slot(self, agent, child, slot):
-        conv = agent.controller.conversation
-        calls = [{"id": "id"}]
-        conv.append("assistant", "", tool_calls=calls)
-        agent._register_direct_job("job", kind="tool", name="work", tool_call_id="id")
-        if slot == "stale":
-            conv.append("user", "new request")
-            conv.append("assistant", "", tool_calls=calls)
-        if slot == "paired":
-            conv.append("tool", "original", tool_call_id="id")
-
-        async def work():
-            if child == "error":
-                raise ValueError("error outcome")
-            if child == "cancelled":
-                raise asyncio.CancelledError
-            return JobResult(job_id="job", output="success outcome")
-
-        task = asyncio.create_task(work())
-        agent._active_handles["job"] = BackgroundifyHandle(task, "job")
-        await agent._finalize_interrupted_direct_job("job")
-        replies = [m for m in conv.get_messages() if m.role == "tool"]
-        if slot == "open":
-            assert len(replies) == 1
-            assert (
-                "Interrupted" if child == "cancelled" else child + " outcome"
-            ) in replies[0].content
-            assert replies[0].metadata == {
-                "job_id": "job",
-                "tool_result_phase": "final",
-            }
+            results = [one for one in request if one["role"] == "tool"]
+            assert [one["tool_call_id"] for one in results] == ["call-1-0", "call-1-1"]
+            assert "the quick result" in results[0]["content"]
+            assert told in results[1]["content"]
         else:
-            assert [m.content for m in replies] == (
-                ["original"] if slot == "paired" else []
-            )
-        assert len(agent.output_router.activity_calls) == 1
+            feedback = [
+                one
+                for one in messages
+                if one.metadata.get("kind") == TOOL_FEEDBACK_KIND
+            ]
+            # What tools say is not taken for words of the user.
+            assert not any(is_real_user_message(one) for one in feedback)
+            jobs = [job for one in feedback for job in one.metadata["job_ids"]]
+            assert sorted(job.split("_")[0] for job in jobs) == ["quick", "work"]
+        for words in ("the quick result", told):
+            assert sum(words in str(one["content"]) for one in request) == 1
+
+
+@pytest.mark.parametrize("reports", [True, False])
+async def test_a_call_that_went_on_outlives_the_stop_of_its_turn(tmp_path, reports):
+    llm = ScriptedLLM(
+        [_calls(True, "work", "gate"), ScriptEntry("Heard.", match="whole result")]
+    )
+    async with queued_turns(tmp_path, llm, tool_format="native") as turns:
+        agent, work = turns.agent, _Work()
+        work.config.notify_controller_on_background_complete = reports
+        _add(agent, work)
+        await turns.start("go")
+        await asyncio.wait_for(work.started.wait(), 10)
+        [job] = [one for one in agent.model_calls if one.startswith("work")]
+        assert agent._promote_handle(job)
+        agent.interrupt()
+        await turns.settle()
+        assert agent.executor.get_task(job).done() is False
+        # Stopped with the turn or not: the call is answered once, as one that goes on.
+        [answer] = [
+            one
+            for one in agent.controller.conversation.get_messages()
+            if one.metadata.get("job_id") == job
+        ]
+        assert f"running in background as job {job}" in answer.content
+
+        work.release.set()
+        await wait_until(lambda: job not in agent.model_calls)
+        await turns.settle()
+        assert llm.call_count == (2 if reports else 1)
+
+
+async def test_a_stopped_call_does_not_move_to_the_background(tmp_path):
+    llm = ScriptedLLM([_calls(True, "work"), ScriptEntry("Fine.")])
+    async with queued_turns(tmp_path, llm, tool_format="native") as turns:
+        agent, work = turns.agent, _Work()
+        shown = _add(agent, work)
+        turns.send("go")
+        await asyncio.wait_for(work.started.wait(), 10)
+        [job] = agent.model_calls
+        work.cleared_up.clear()
+        agent.interrupt()
+        # From the thread of a front end as well as from the loop.
+        await asyncio.to_thread(agent._promote_handle, job)
+        assert not agent._promote_handle(job)
+        work.cleared_up.set()
+        await turns.settle()
+        await wait_until(lambda: not agent.model_calls)
+        assert "task_promoted" not in shown.kinds
+        [answer] = [
+            one
+            for one in agent.controller.conversation.get_messages()
+            if one.role == "tool"
+        ]
+        assert "nterrupted" in answer.content
+
+
+async def test_a_message_sent_as_the_wait_begins_moves_the_call_on(tmp_path):
+    llm = ScriptedLLM([_calls(True, "work"), ScriptEntry("Hello.", match="hello")])
+    async with queued_turns(tmp_path, llm, tool_format="native") as turns:
+        agent, work = turns.agent, _Work()
+        shown = _add(agent, work)
+        turns.send("go")
+        await asyncio.wait_for(work.started.wait(), 10)
+        turns.send("hello")
+        await turns.settle()
+        assert "task_promoted" in shown.kinds
+        assert not work.release.is_set() and agent.model_calls
+        work.release.set()
+        await wait_until(lambda: not agent.model_calls)

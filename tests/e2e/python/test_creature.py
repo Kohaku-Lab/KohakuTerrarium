@@ -126,7 +126,7 @@ class _SlowBackgroundTool(BaseTool):
     A ``BACKGROUND`` tool is promoted on dispatch — the turn ends
     immediately and the completion arrives later as its own
     ``tool_complete`` TriggerEvent, exercising the executor's
-    background path and ``_on_bg_complete`` routing.
+    background path.
     """
 
     @property
@@ -586,15 +586,7 @@ class TestProgCreatureJourney:
             bg_convo = _convo_text(agent)
             # The real background output reached the conversation.
             assert "bg-task-finished" in bg_convo
-            # Regression guard for B-fat2-core-1 (FIXED): a ``BACKGROUND``
-            # tool's completion was processed TWICE — once via the
-            # executor's ``_on_complete`` callback and again via the
-            # ``backgroundify`` handle's ``_on_backgroundify_complete`` —
-            # so the controller ran an extra follow-up turn (call_count
-            # climbed to 3 instead of 2). The fix suppresses the handle
-            # callback whenever the executor already delivers the
-            # completion. Expected: exactly 2 calls (dispatch + one
-            # follow-up).
+            # The end of the job is given once: the dispatch and one follow-up.
             for _ in range(500):
                 if bg_llm.call_count >= 2:
                     break
@@ -639,7 +631,7 @@ class TestProgCreatureJourney:
             # The agent survived the interrupt — still alive, no leftover
             # processing task.
             assert agent.is_running is True
-            assert agent._processing_task is None
+            assert not agent.is_processing
             # A fresh turn runs normally after the interrupt.
             out_recover = await _drain_chat(creature, "recovered ok")
             assert "recovered after interrupt" in out_recover

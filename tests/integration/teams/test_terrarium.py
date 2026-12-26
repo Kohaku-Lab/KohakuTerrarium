@@ -522,7 +522,7 @@ class TestTerrariumIntegration:
         executor.register_tool(
             FunctionTool(lambda text: text, name="say", description="says it")
         )
-        done = await executor.submit("say", {"text": "one two"}, is_direct=True)
+        done = await executor.submit("say", {"text": "one two"})
         await executor.wait_for(done)
         output = await service.job_output("alice", done)
         assert (output["text"], output["live"]) == ("one two", False)
@@ -882,7 +882,7 @@ class TestTerrariumIntegration:
 
         async def moves_to(folder):
             await wait_until(
-                lambda: helper_agent._processing_task is None,
+                lambda: not helper_agent.in_turn,
                 what="the helper to rest",
             )
             helper_agent.workspace.set(folder, persist=False)

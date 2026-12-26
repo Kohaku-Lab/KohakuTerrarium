@@ -3327,7 +3327,7 @@ terrarium:
                 agent = engine.get_creature(creature_id).agent
                 agent.add_tool(ownership_gate)
                 jobs[name] = await agent.executor.submit(
-                    "ownership_gate", {"owner": name}, is_direct=True
+                    "ownership_gate", {"owner": name}
                 )
                 tasks[name] = agent.executor._tasks[jobs[name]]
             return gates, tasks, jobs

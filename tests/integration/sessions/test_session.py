@@ -127,6 +127,7 @@ from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     SavedConversations,
 )
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -1780,29 +1781,21 @@ class TestSessionIntegration:
         )
         background_agent.attach_session_store(background_store)
         await background_agent.start()
-        completed = asyncio.Event()
-        on_complete = background_agent.executor._on_complete
         finalize = background_agent._finalize_processing
-
-        def record_completion(event):
-            on_complete(event)
-            completed.set()
 
         async def finish_with_undelivered_result(*args, **kwargs):
             background.release.set()
-            await asyncio.wait_for(completed.wait(), 5)
+            await wait_until(
+                lambda: background_agent.has_pending_mid_turn_inputs, timeout=5
+            )
             assert not background_agent.executor.job_store.get_running_jobs()
             assert not background_agent.executor.job_store.get_pending_jobs()
-            assert background_agent.has_pending_mid_turn_inputs
             await finalize(*args, **kwargs)
             background_agent.pause()
 
         try:
             await background_agent.run("start background echo")
             with monkeypatch.context() as late_result:
-                late_result.setattr(
-                    background_agent.executor, "_on_complete", record_completion
-                )
                 late_result.setattr(
                     background_agent,
                     "_finalize_processing",

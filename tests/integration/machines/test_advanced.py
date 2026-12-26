@@ -682,7 +682,7 @@ class TestLaboratoryToolOutputWorkflow:
             raw_path = tmp_path / "complete-bash.log"
             raw_path.write_text("complete bash output", encoding="utf-8")
             agent.executor.register_tool(_BashOutputTool(raw_path))
-            job_id = await agent.executor.submit("bash", {}, is_direct=True)
+            job_id = await agent.executor.submit("bash", {})
             bash_result = await agent.executor.wait_for(job_id)
             assert bash_result.output == "complete bash output"
             assert raw_path.exists() is False

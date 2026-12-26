@@ -120,7 +120,7 @@ async def test_observer_reads_lifecycle_and_pending_work(engine):
         EventEnvelope(TriggerEvent(type="tool_complete", content=""))
     )
     assert state() == "running"
-    agent._event_inbox.drain_all()
+    agent._event_inbox.close()
     completed = creature.get_status()["turn"]
     assert completed["state"] == "completed"
     assert completed["ended_at"] == job.end_time.astimezone(timezone.utc).isoformat()
