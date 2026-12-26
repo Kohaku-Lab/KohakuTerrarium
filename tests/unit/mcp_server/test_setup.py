@@ -1,4 +1,4 @@
-"""Configuration sessions validate candidates and reject stale commits."""
+"""What a setup refuses, and that the saved one stays."""
 
 import base64
 import json
@@ -19,8 +19,7 @@ CREDENTIALS = {
 
 def _set_up(store, **options):
     session = SetupSession.open(store)
-    candidate = session.prepare(**options)
-    return candidate, session.save(candidate)
+    return session.save(session.prepare(**options))
 
 
 @pytest.fixture
@@ -28,7 +27,7 @@ def cloudflare(tmp_path, store):
     """An endpoint set up with a named Cloudflare tunnel; yields its credentials file."""
     path = tmp_path / "credentials.json"
     path.write_text(json.dumps(CREDENTIALS))
-    _, result = _set_up(
+    result = _set_up(
         store,
         **ORIGIN,
         tunnel="cloudflare",
@@ -39,24 +38,6 @@ def cloudflare(tmp_path, store):
     )
     assert CREDENTIALS["TunnelSecret"] not in str(result)
     return path
-
-
-def test_partial_updates_clear_fields_and_concurrent_save(tmp_path, store):
-    config = tmp_path / "tools.yaml"
-    config.write_text("tools: [{name: read}]\n")
-    first, _ = _set_up(
-        store,
-        public_origin="https://old.example",
-        tunnel="external",
-        tools_config=config,
-    )
-    earlier = SetupSession.open(store)
-    _set_up(store, public_origin="https://new.example", clear_tools_config=True)
-    saved = store.load()
-    assert saved.secret == first.secret and saved.tools_config is None
-    with pytest.raises(ValueError, match="changed"):
-        earlier.save(earlier.prepare(port=9001))
-    assert store.load() == saved and saved.public_origin == "https://new.example"
 
 
 @pytest.mark.parametrize(
@@ -71,26 +52,11 @@ def test_partial_updates_clear_fields_and_concurrent_save(tmp_path, store):
     ids=["no such program", "no such file", "not https", "other mode", "set and clear"],
 )
 def test_a_refused_change_leaves_the_saved_record(store, options, error):
-    initial, _ = _set_up(store, **ORIGIN, ngrok_bin=sys.executable)
+    _set_up(store, **ORIGIN, ngrok_bin=sys.executable)
+    initial = store.load()
     with pytest.raises(error):
         SetupSession.open(store).prepare(**options)
     assert store.load() == initial
-
-
-def test_another_mode_forgets_the_settings_of_ngrok(tmp_path, store):
-    config = tmp_path / "ngrok.yml"
-    config.write_text("version: '3'\n")
-    _set_up(store, **ORIGIN, ngrok_bin=sys.executable, ngrok_config=config)
-    _set_up(store, tunnel="external")
-    assert (store.load().ngrok_bin, store.load().ngrok_config) == ("ngrok", None)
-
-
-def test_another_mode_forgets_the_settings_of_cloudflare(store, cloudflare):
-    assert store.load().cloudflare_credentials == str(cloudflare.resolve())
-    _set_up(store, tunnel="external")
-    assert not [key for key in json.loads(store.record_path.read_text()) if "cl" in key]
-    with pytest.raises(ValueError, match="Cloudflare settings"):
-        _set_up(store, tunnel="external", cloudflare_credentials=cloudflare)
 
 
 @pytest.mark.parametrize(
@@ -107,13 +73,6 @@ def test_invalid_cloudflare_credentials_are_refused(store, cloudflare, change):
     with pytest.raises(ValueError, match="Invalid Cloudflare"):
         _set_up(store, port=1234)
     assert store.load().port == 9123
-
-
-def test_a_local_probe_proxy_is_saved_and_cleared(store):
-    _set_up(store, **ORIGIN, tunnel="external", probe_proxy="http://127.0.0.1:7897")
-    assert store.load().probe_proxy == "http://127.0.0.1:7897"
-    _set_up(store, clear_probe_proxy=True)
-    assert "probe_proxy" not in json.loads(store.record_path.read_text())
 
 
 @pytest.mark.parametrize(

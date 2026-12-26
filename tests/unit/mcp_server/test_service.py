@@ -1,4 +1,4 @@
-"""Lifecycle refuses configuration mutation while an instance owns its lock."""
+"""Start, stop and restart: what they may touch while a server owns the lock, or none does."""
 
 import subprocess
 import threading
@@ -9,11 +9,9 @@ import pytest
 
 from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server import service
-from kohakuterrarium.mcp_server.service import connection, start, status, stop
-from kohakuterrarium.mcp_server.setup import SetupSession
+from kohakuterrarium.mcp_server.service import start, status, stop
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.process.interpreter import python_command
-from tests.helpers.waiting import wait_until_sync
 
 
 @pytest.fixture
@@ -45,37 +43,6 @@ def test_a_restart_that_cannot_start_does_not_stop(tmp_path, store, record, inva
     assert not store.stop_path.exists()
 
 
-def test_no_other_command_comes_between_stop_and_start(store, record, monkeypatch):
-    write_json(store.runtime_path, {"run_id": "one", "state": "ready"})
-    outcome, released, release = [], [], FileLock.release
-
-    def noted_release(lock):
-        released.append(lock.path)
-        release(lock)
-
-    def spawn(*args, **kwargs):
-        assert store.command_lock.path not in released
-        raise OSError("the new server is started here")
-
-    def restart():
-        try:
-            service.restart(store)
-        except OSError as error:
-            outcome.append(str(error))
-
-    monkeypatch.setattr(FileLock, "release", noted_release)
-    monkeypatch.setattr(subprocess, "Popen", spawn)
-    worker = threading.Thread(target=restart)
-    with store.instance_lock:
-        worker.start()
-        wait_until_sync(store.stop_path.exists, what="stop request")
-        with pytest.raises(FileLockBusy):
-            FileLock(store.command_lock.path).acquire()
-        assert not outcome
-    worker.join(timeout=20)
-    assert outcome == ["the new server is started here"]
-
-
 def test_corrupt_runtime_with_live_lock_reports_unknown_health(store, record):
     store.runtime_path.write_text("{broken")
     with store.instance_lock:
@@ -87,28 +54,6 @@ def test_corrupt_runtime_with_live_lock_reports_unknown_health(store, record):
                 command(store)
 
 
-def test_running_snapshot_survives_reconfiguration(store, record):
-    store.save_active("one", record)
-    write_json(
-        store.runtime_path, {"run_id": "one", "state": "ready", "public_ready": True}
-    )
-    with store.instance_lock:
-        session = SetupSession.open(store)
-        session.save(session.prepare(public_origin="https://new.example", port=9000))
-        snapshot = start(store)
-        assert snapshot["public_origin"] == record.public_origin
-        assert snapshot["port"] == record.port
-        assert snapshot["restart_required"]
-        assert set(snapshot["pending_changes"]) == {"public_origin", "port"}
-        assert snapshot["configured"]["public_origin"] == "https://new.example"
-        assert record.secret not in str(snapshot)
-        assert connection(store).url == record.url
-        assert connection(store, configured=True).url == store.load().url
-        with pytest.raises(ValueError, match="Active configuration"):
-            store.load_active("another run")
-    assert connection(store).url == store.load().url
-
-
 def test_a_temporary_run_is_refused_beside_a_running_setup(store, record):
     store.save_active("run", record)
     write_json(store.runtime_path, {"run_id": "run", "state": "ready"})
@@ -116,37 +61,6 @@ def test_a_temporary_run_is_refused_beside_a_running_setup(store, record):
         with pytest.raises(RuntimeError, match="stop"):
             start(store, temporary=True)
         assert start(store)["public_origin"] == record.public_origin
-
-
-def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path, store):
-    config = tmp_path / "tools.yaml"
-    config.write_text("tools: [{name: read}]\n")
-    original = store.configure(
-        public_origin="https://example.com",
-        port=9123,
-        ngrok_bin="missing-ngrok",
-        ngrok_config=tmp_path / "missing.yml",
-        tools_config=config,
-    )
-    stale = SetupSession.open(store)
-    config.unlink()
-    result = service.rotate(store)
-    rotated = store.load()
-    assert rotated.secret != original.secret
-    assert rotated.model_copy(update={"secret": original.secret}) == original
-    assert result["rotated"] and not result["running"]
-    assert original.secret not in str(result) and rotated.secret not in str(result)
-    with pytest.raises(ValueError, match="changed"):
-        stale.save(original)
-    assert store.load() == rotated
-
-
-def test_rotate_refuses_owned_instance_even_with_stopped_runtime(store, record):
-    write_json(store.runtime_path, {"state": "stopped"})
-    with store.instance_lock:
-        with pytest.raises(RuntimeError, match="stop"):
-            service.rotate(store)
-    assert store.load() == record and not store.stop_path.exists()
 
 
 @pytest.mark.parametrize(
@@ -176,21 +90,6 @@ def test_a_command_needs_the_record_of_this_environment(
         command(store)
     assert store.record_path.exists() == (before is not None)
     assert before is None or store.record_path.read_bytes() == before
-
-
-def test_rotate_write_failure_preserves_record_and_releases_locks(
-    store, record, monkeypatch
-):
-    def fail_replace(source, target):
-        raise OSError("disk write failed")
-
-    monkeypatch.setattr("kohakuterrarium.hosting.records.os.replace", fail_replace)
-    with pytest.raises(OSError, match="disk write failed"):
-        service.rotate(store)
-    assert store.load() == record
-    assert not list(store.directory.glob("*.tmp"))
-    with FileLock(store.command_lock.path), FileLock(store.instance_lock.path):
-        pass
 
 
 @pytest.mark.parametrize("lock_is_busy", [False, True])

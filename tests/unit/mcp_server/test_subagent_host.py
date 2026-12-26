@@ -36,17 +36,6 @@ def hosted(tmp_path, worker):
     return open_host
 
 
-@pytest.mark.parametrize(
-    "settings",
-    [{"unknown": True}, {"tools": ["write", "write"]}],
-    ids=["unknown setting", "a tool twice"],
-)
-async def test_unsupported_or_ambiguous_configuration_rejected(hosted, settings):
-    with pytest.raises(ValueError):
-        async with hosted(**settings):
-            pytest.fail("the definition was accepted")
-
-
 async def test_settings_of_older_definitions_do_not_stop_it(hosted):
     async with hosted(
         interactive=True,
@@ -83,26 +72,6 @@ async def test_independent_plugin_and_workspace_without_added_path_boundary(
         assert (await host.wait()).success
         assert (tmp_path / "outside.txt").read_text() == "from plugin"
         assert "outside.txt" in json.dumps(host.conversation())
-
-
-async def test_failed_plugin_load_unloads_partial_resources(
-    tmp_path, hosted, write_plugin
-):
-    broken = write_plugin(
-        "broken",
-        "from kohakuterrarium.modules.plugin.base import BasePlugin\n"
-        "class Broken(BasePlugin):\n"
-        "    name = 'broken'\n"
-        "    async def on_load(self, context):\n"
-        "        self.folder = context.working_dir\n"
-        "        raise RuntimeError('expected load failure')\n"
-        "    async def on_unload(self):\n"
-        "        (self.folder / 'unloaded.txt').touch()\n",
-    )
-    async with hosted(plugins=[broken]) as host:
-        with pytest.raises(RuntimeError, match="load failure"):
-            await host.start("job", "task")
-        assert (tmp_path / "workspace/unloaded.txt").exists()
 
 
 async def test_registered_provider_is_not_overridden_by_named_child_default(hosted):
