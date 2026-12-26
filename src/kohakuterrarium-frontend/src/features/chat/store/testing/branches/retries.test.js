@@ -13,8 +13,9 @@ const NEW = {
   edit: turn(5, "A-edit", "new-to-A", { branch_id: 2 }),
   regenerate: turn(5, "A", "new-to-A", { branch_id: 2 }),
 }
-const refused = (status) => Object.assign(new Error("refused"), { response: { status } })
-const lost = (code) => Object.assign(new Error("no answer"), { code })
+const refused = (status, more) =>
+  Object.assign(new Error("refused"), { response: { status }, ...more })
+const lost = (more) => Object.assign(new Error("no answer"), more)
 
 let chat
 beforeEach(() => {
@@ -40,7 +41,13 @@ describe.each([
   it.each([
     ["is taken by KT", () => Promise.resolve({ branch_id: 2, turn_index: 1 })],
     // The turn outlives the time the page waits for an answer; it goes on over the line.
-    ["is not answered in time", () => Promise.reject(lost("ECONNABORTED"))],
+    ["is not answered in time", () => Promise.reject(lost({ code: "ECONNABORTED" }))],
+    ["a proxy gave up", () => Promise.reject(refused(502, { mayHaveRun: false }))],
+    ["lost its answer", () => Promise.reject(lost({ mayHaveRun: true }))],
+    [
+      "was sent before the view changed",
+      () => Promise.reject(lost({ superseded: true, mayHaveRun: true })),
+    ],
   ])("that %s stays on the new branch until the record knows it", async (_how, answer) => {
     vi.useFakeTimers()
     vi.spyOn(console, "warn").mockImplementation(() => {})
@@ -65,14 +72,18 @@ describe.each([
   })
 
   it.each([
-    ["KT refuses", refused(400), "open"],
+    ["KT refuses", refused(409, { mayHaveRun: true }), "open"],
     ["KT fails", refused(500), "open"],
-    ["never reached KT", lost("ERR_NETWORK"), "closed"],
+    ["never reached KT", lost({ code: "ERR_NETWORK" }), "closed"],
+    ["was not sent", lost({ mayHaveRun: false }), "open"],
+    ["was not sent as the view changed", lost({ superseded: true, mayHaveRun: false }), "open"],
   ])("that %s brings the old branch back", async (_how, error, wsStatus) => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     vi.spyOn(agentAPI, call).mockRejectedValue(error)
     chat.wsStatus = wsStatus
-    expect((await begin()).ok).toBe(false)
+    const result = await begin()
+    expect([result.ok, !!result.superseded]).toEqual([false, !!error.superseded])
+    expect(!!result.error).toBe(!error.superseded)
     expect(shown()).toEqual(["A", "old-to-A"])
     expect(chat.eventsByTab.main).toEqual(OLD)
     expect(chat.branchViewByTab.main?.[1]).toBeUndefined()
@@ -92,6 +103,73 @@ describe.each([
 })
 
 it.each([
+  ["in its own words", "Its program owns the conversation", "Its program owns the conversation"],
+  [
+    "in the page's words where it has them",
+    { code: "jobs_running", jobs: [] },
+    /^Background jobs /,
+  ],
+  ["as KT said it otherwise", { code: "mystery_code", message: "raw words" }, "raw words"],
+])("the reason of a refusal is told %s", async (_how, detail, said) => {
+  const error = refused(409)
+  error.response.data = { detail }
+  const post = vi.spyOn(agentAPI, "editMessage").mockRejectedValue(error)
+  expect((await chat.editMessage(0, "A-edit", { turnIndex: 1 })).error).toMatch(said)
+  expect(chat.branchOperationErrorByTab.main).toMatch(said)
+  // KT clears the way by itself, without a question about the jobs.
+  expect(post.mock.calls[0][4]).toMatchObject({ onBusy: "clear" })
+})
+
+it.each([
+  ["while a turn runs, which is stopped first", { main: true }, [], "stopping"],
+  // KT ends the summary by itself.
+  ["while a summary is made", {}, [{ id: "c", role: "compact", status: "running" }], "starting"],
+])("an edit %s", async (_when, processingByTab, more, phase) => {
+  chat.processingByTab = processingByTab
+  chat.messagesByTab.main.push(...more)
+  answerHistory(OLD)
+  let answer
+  vi.spyOn(agentAPI, "editMessage").mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  const pending = chat.editMessage(0, "A-edit", { turnIndex: 1 })
+  expect(chat.branchOperationByTab.main.phase).toBe(phase)
+  answer({ turn_index: 1, branch_id: 2 })
+  expect((await pending).ok).toBe(true)
+  expect(chat.branchOperationByTab.main.phase).toBe("accepted")
+})
+
+describe("a creature that cannot change its history", () => {
+  beforeEach(() => (chat.capabilitiesByTab = { main: { history_edit: false } }))
+
+  it("is asked for no edit, no new answer and no way back, and the user is told", async () => {
+    const posts = ["editMessage", "regenerate", "rewindTo"].map((name) =>
+      vi.spyOn(agentAPI, name).mockResolvedValue({}),
+    )
+    const edited = await chat.editMessage(0, "no", { tabId: "main" })
+    expect(edited).toMatchObject({ ok: false, error: expect.stringContaining("cannot edit") })
+    const retried = await chat.regenerateLastResponse({ tabId: "main" })
+    expect(retried).toMatchObject({ ok: false, error: expect.stringContaining("cannot regen") })
+    await chat.rewindTo(0)
+    expect(chat.branchOperationErrorByTab.main).toContain("cannot rewind")
+    for (const post of posts) expect(post).not.toHaveBeenCalled()
+  })
+
+  it("a way back that is refused does not end an edit under way", async () => {
+    const busy = { kind: "edit", turnIndex: 1 }
+    chat.branchOperationByTab = { main: busy }
+    await chat.rewindTo(0)
+    expect(chat.branchOperationByTab.main).toEqual(busy)
+    chat.capabilitiesByTab = { main: null }
+    const error = refused(409)
+    error.response.data = { detail: "another program owns it" }
+    vi.spyOn(agentAPI, "rewindTo").mockRejectedValue(error)
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    await chat.rewindTo(0)
+    expect(chat.branchOperationErrorByTab.main).toBe("another program owns it")
+    expect(chat.branchOperationByTab.main).toEqual(busy)
+  })
+})
+
+it.each([
   ["with event ids", (events) => events],
   ["without event ids", (events) => events.map(({ event_id: _id, ...event }) => event)],
 ])(
@@ -100,7 +178,7 @@ it.each([
     vi.spyOn(console, "warn").mockImplementation(() => {})
     const plain = (events) => as(events).map(({ turn_index: _t, branch_id: _b, ...event }) => event)
     show(plain(OLD))
-    vi.spyOn(agentAPI, "editMessage").mockRejectedValue(lost("ECONNABORTED"))
+    vi.spyOn(agentAPI, "editMessage").mockRejectedValue(lost({ code: "ECONNABORTED" }))
     const read = answerHistory(plain(OLD))
     expect((await chat.editMessage(0, "A-edit", {})).ok).toBe(true)
     await chat._resyncHistory("main")
@@ -201,3 +279,36 @@ describe("the branch that is viewed", () => {
     expect(shown()).toEqual(["A", "old-to-A"])
   })
 })
+
+it.each([{ turnIndex: 1 }, {}])(
+  "a new answer keeps what joined the turn on the screen, named by %o",
+  async (named) => {
+    const at = { turn_index: 1, branch_id: 1 }
+    const wire = { activity: "wire_inbound", from: "ann", content: "a note" }
+    const [question, start, answer, end] = OLD
+    const rows = [
+      ...[question, { type: "user_message", content: "A", ...at }, start],
+      { type: "user_input_injected", content: "and this", ...at },
+      { type: "inbound_message", content: "a note", notice: wire, ...at },
+      ...[answer, end],
+    ]
+    show(rows.map((row, i) => ({ ...row, event_id: i + 1 })))
+    const drawn = () =>
+      chat.messagesByTab.main
+        .filter((row) => row.role !== "assistant")
+        .map((row) => row.from ?? row.content)
+    const joined = ["A", "and this", "ann"]
+    expect(drawn()).toEqual(joined)
+    answerHistory(chat.eventsByTab.main)
+    let sent
+    vi.spyOn(agentAPI, "regenerate").mockImplementation(async (_sid, _cid, options) => {
+      sent = { options, drawn: drawn(), all: shown() }
+      return { status: "ok", turn_index: 1, branch_id: 2 }
+    })
+    await chat.regenerateLastResponse({ ...named, tabId: "main" })
+    expect(sent.options.locator).toEqual({ eventId: 2, turnIndex: 1, branchId: 1 })
+    expect(sent.options.onBusy).toBe("clear")
+    expect(sent.drawn).toEqual(joined)
+    expect(sent.all).not.toContain("old-to-A")
+  },
+)

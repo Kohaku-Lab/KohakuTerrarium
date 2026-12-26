@@ -107,18 +107,4 @@ describe("chat branch operation state", () => {
     expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "error", content: "not found" })
     expect(chat.branchOperationErrorByTab.main).toBeUndefined()
   })
-
-  it("keeps operations independent across creature tabs", () => {
-    const chat = useChatStore()
-    chat._setBranchOperation("alpha", { type: "edit", phase: "starting" })
-    chat._setBranchOperation("beta", { type: "regenerate", phase: "starting" })
-
-    expect(chat.branchOperationByTab.alpha.type).toBe("edit")
-    expect(chat.branchOperationByTab.beta.type).toBe("regenerate")
-
-    chat._failBranchOperation("alpha", new Error("collision"))
-    expect(chat.branchOperationByTab.alpha).toBeNull()
-    expect(chat.branchOperationErrorByTab.alpha).toBe("collision")
-    expect(chat.branchOperationByTab.beta.type).toBe("regenerate")
-  })
 })

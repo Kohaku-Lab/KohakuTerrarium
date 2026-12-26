@@ -41,6 +41,17 @@ describe("the rows of a record", () => {
     expect(drawn(events, view)).toEqual(shown)
   })
 
+  it("know which message of the user they are; one taken into a turn does not count", () => {
+    const next = turn(21, "C", undefined, { turn_index: 2, path: [[1, 1]] })
+    const { messages } = _replayEvents([], [...old, ...next])
+    const users = messages.filter((row) => row.role === "user")
+    expect(users.map((row) => [row.content, row.turnIndex, row.userPosition])).toEqual([
+      ["A", 1, 0],
+      ["B", 1, undefined],
+      ["C", 2, 1],
+    ])
+  })
+
   it("join text of the old and the new kind", () => {
     const chunks = [
       { type: "text", content: "v1" },
