@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.subagent.record import as_read, as_said, as_shown
-from kohakuterrarium.session.store.records.run_facts import INHERITED_COUNT
+from kohakuterrarium.session.store.records.run_facts import BY_USER, INHERITED_COUNT
 
 _JOB_ID_RE = re.compile(r"^agent_(?P<name>.+)_[0-9a-f]{8}$")
 
@@ -89,11 +89,17 @@ def read_subagent_conversation(
                     if user_side
                     else subagent.is_running
                 ),
-                messages=as_shown(
-                    subagent.conversation,
-                    subagent.inherited_message_count,
-                    open_calls=True,
-                ),
+                messages=[
+                    *as_shown(
+                        subagent.conversation,
+                        subagent.inherited_message_count,
+                        open_calls=True,
+                    ),
+                    *(
+                        {"role": "user", "content": text, "by": BY_USER}
+                        for text in subagent.unread
+                    ),
+                ],
                 meta=manager.side_conversation(job_id)[1] if user_side else None,
             )
         fallback = _read_persisted_by_job_id(agent, creature_id, session_id, job_id)
