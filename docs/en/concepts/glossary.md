@@ -119,7 +119,7 @@ explicitly listen on. Full:
 The notes of a creature: short named texts it writes with the `memory`
 tool. When older messages are summarized, the notes stay as they were written:
 about 2,000 tokens of them stand behind the summary word for word, the others by
-name and first line, to be read when needed. You see and change them in the Memory panel or
+their beginning, or by name and first line, to be read when needed. You see and change them in the Memory panel or
 with `/memory`. They belong to one session; a *team* note is
 shared by all creatures of a graph, and a *kept* note is also there in
 later sessions, usually those in the same project folder. Full:

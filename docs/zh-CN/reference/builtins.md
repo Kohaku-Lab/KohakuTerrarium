@@ -128,7 +128,7 @@ tags:
 
 - 参数：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`、`folder`。
 
-**`memory`**：生物的记忆：带名字的笔记，旧消息被摘要时不会被改写。摘要之后，大约 2,000 个 token 以内的原文会自己回来，其他的列出名字和第一行。除非配置写了 `memory: false`，每只生物都有。`scratchpad` 是它的旧名；配置里列了 `scratchpad` 的，拿到的是旧版工具（`action` 为 `get` | `set` | `delete` | `list`，加 `key`、`value`），读写的是同一批笔记。
+**`memory`**：生物的记忆：带名字的笔记；旧消息被摘要时，笔记不会跟着改写。摘要之后，原文会自己回来，合计大约 2,000 个 token 为止；放不下的只附开头，或只列名字和第一行。除非配置写了 `memory: false`，每只生物都有。`scratchpad` 是它的旧名；配置里列了 `scratchpad` 的，拿到的是旧版工具（`action` 为 `get` | `set` | `delete` | `list`，加 `key`、`value`），读写的是同一批笔记。
 
 - 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要替换掉的原文）、`where`（`session` | `team` | `kept`）。
 - 长期（`kept`）笔记在以后的对话里还在；哪些对话能看到，由配置里的 `memory.folder` 决定。团队（`team`）笔记由这个团队的所有生物共用；生物不止一只时才有这个选项。不写 `where` 时，依次在当前对话、团队、长期笔记里找；新笔记归当前对话。
