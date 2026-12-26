@@ -23,38 +23,28 @@ def restored(monkeypatch):
     gc.set_threshold(*before[1])
 
 
-def _applied():
-    interpreter.tune_server_interpreter()
-    return round(sys.getswitchinterval() * 1000, 3), gc.get_threshold()
+DEFAULTS = (0.1, (50_000, 20, 10))
 
 
-class TestTuneServerInterpreter:
-    def test_defaults(self):
-        assert _applied() == (0.1, (50_000, 20, 10))
-
-    def test_configured_values(self, monkeypatch):
-        monkeypatch.setenv("KT_SWITCH_INTERVAL_MS", "2.5")
-        monkeypatch.setenv("KT_GC_THRESHOLDS", "9000, 5,7")
-        assert _applied() == (2.5, (9000, 5, 7))
-
-    def test_python_keeps_what_the_process_started_with(self, monkeypatch):
-        monkeypatch.setenv("KT_SWITCH_INTERVAL_MS", "python")
-        monkeypatch.setenv("KT_GC_THRESHOLDS", "Python")
-        assert _applied() == (PYTHON[0] * 1000, PYTHON[1])
-
-    @pytest.mark.parametrize(
-        ("interval", "thresholds"),
-        [
-            ("fast", "1,2"),
-            ("0", "a,b,c"),
-            ("-1", "1,2,3,4"),
-            ("5000", "-1,2,3"),
-            ("nan", ""),
-        ],
-    )
-    def test_invalid_values_fall_back_to_the_defaults(
-        self, monkeypatch, interval, thresholds
-    ):
+@pytest.mark.parametrize(
+    ("interval", "thresholds", "applied"),
+    [
+        ("", "", DEFAULTS),
+        ("2.5", "9000, 5,7", (2.5, (9000, 5, 7))),
+        # Python keeps what the process started with
+        ("python", "Python", (PYTHON[0] * 1000, PYTHON[1])),
+        # what cannot be used counts as nothing
+        ("fast", "1,2", DEFAULTS),
+        ("0", "a,b,c", DEFAULTS),
+        ("-1", "1,2,3,4", DEFAULTS),
+        ("5000", "-1,2,3", DEFAULTS),
+        ("nan", "", DEFAULTS),
+    ],
+)
+def test_the_interpreter_of_a_server(monkeypatch, interval, thresholds, applied):
+    if interval:
         monkeypatch.setenv("KT_SWITCH_INTERVAL_MS", interval)
+    if thresholds:
         monkeypatch.setenv("KT_GC_THRESHOLDS", thresholds)
-        assert _applied() == (0.1, (50_000, 20, 10))
+    interpreter.tune_server_interpreter()
+    assert (round(sys.getswitchinterval() * 1000, 3), gc.get_threshold()) == applied
