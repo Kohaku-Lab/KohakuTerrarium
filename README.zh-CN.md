@@ -583,6 +583,8 @@ docs/                           # Tutorials, guides, concepts, reference, dev
 - 衍生作品的名称必须包含 `Kohaku` 或 `Terrarium`。
 - 衍生作品必须提供可见的署名并链接回本项目。
 
+本许可证不包括人物的图片。这些图片 © Kohaku-Lab，按 [CC BY 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md) 授权；其中琥珀的图片按 [CC BY-NC-SA 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md) 授权，不可用于商业用途。
+
 Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 
 ## 社区

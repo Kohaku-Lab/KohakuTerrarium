@@ -18,7 +18,7 @@ import { oneElk } from "./scripts/vite-one-elk.mjs"
 import { sheetOrder } from "./scripts/vite-sheet-order.mjs"
 import { startupGuard } from "./scripts/vite-startup-guard.mjs"
 import { texts, textsChunk } from "./scripts/vite-texts.mjs"
-import { fontLicenses } from "./scripts/vite-font-licenses.mjs"
+import { licenses } from "./scripts/vite-licenses.mjs"
 import { FIRST_SCREEN, viewChunks } from "./scripts/vite-view-chunks.mjs"
 
 // Backend the dev server proxies to; set KT_API_TARGET when the API runs on another port.
@@ -87,7 +87,7 @@ export default defineConfig({
     elementParts(),
     oneElk(),
     extSharedPlugin(),
-    fontLicenses(),
+    licenses(),
     texts({ first: FIRST_SCREEN }),
     views.plugin,
     sheetOrder(),
