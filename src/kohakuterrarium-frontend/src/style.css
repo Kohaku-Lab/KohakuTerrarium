@@ -387,6 +387,16 @@ body {
   }
 }
 
+/* What answers the press of a finger answers a mouse that rests on it. */
+@media (hover: hover) and (pointer: fine) {
+  .active\:bg-warm-200\/60:hover:not(:active, :disabled) {
+    background-color: color-mix(in srgb, var(--kt-color-warm-200) 40%, transparent);
+  }
+  html.dark .active\:bg-warm-200\/60:hover:not(:active, :disabled) {
+    background-color: color-mix(in srgb, var(--kt-color-warm-800) 70%, transparent);
+  }
+}
+
 /* ===== Descriptive hint tooltips ===================================
  *
  * Element Plus poppers have no default maximum width.  A moderately
