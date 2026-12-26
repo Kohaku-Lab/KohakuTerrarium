@@ -150,13 +150,19 @@ def saved_sessions_dirs() -> list[Path]:
 def config_dir() -> Path:
     """Return the user config directory, created if it doesn't exist.
 
-    Raises :class:`NoHomeError` where this user may not make it.
+    Raises :class:`NoHomeError` where this user may not make it, or a file is there.
     """
     path = config_path()
     if not is_dir(path):
         try:
             path.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
+            if file := next((p for p in (path, *path.parents) if p.is_file()), None):
+                raise NoHomeError(
+                    f"KT keeps its settings and sessions in {path}, but {file} is a "
+                    "file and no folder. Name a folder with --home-dir, or in the "
+                    "environment variable KT_CONFIG_DIR."
+                ) from exc
             if exc.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
                 raise
             raise NoHomeError(

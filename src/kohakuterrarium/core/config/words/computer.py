@@ -8,6 +8,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT는 설정과 세션을 {path}에 보관하지만 그 폴더를 만들 권한이 없습니다. 환경 변수 KT_CONFIG_DIR로 다른 폴더를 지정하세요.",
         "KT bewahrt Einstellungen und Sitzungen in {path} auf und darf diesen Ordner nicht anlegen. Nenne einen anderen in der Umgebungsvariablen KT_CONFIG_DIR.",
     ),
+    "KT keeps its settings and sessions in {path}, but {file} is a file and no folder. Name a folder with --home-dir, or in the environment variable KT_CONFIG_DIR.": (
+        "KT 要把設定和紀錄放在 {path}，但 {file} 是檔案，不是資料夾。請用 --home-dir 或環境變數 KT_CONFIG_DIR 指定一個資料夾。",
+        "KT 要把设置和对话记录放在 {path}，但 {file} 是文件，不是文件夹。请用 --home-dir 或环境变量 KT_CONFIG_DIR 指定一个文件夹。",
+        "KT は設定とセッションを {path} に保存しますが、{file} はフォルダーではなくファイルです。--home-dir か環境変数 KT_CONFIG_DIR でフォルダーを指定してください。",
+        "KT는 설정과 세션을 {path}에 보관하는데, {file}은(는) 폴더가 아니라 파일입니다. --home-dir 또는 환경 변수 KT_CONFIG_DIR로 폴더를 지정하세요.",
+        "KT bewahrt Einstellungen und Sitzungen in {path} auf, aber {file} ist eine Datei und kein Ordner. Nenne einen Ordner mit --home-dir oder in der Umgebungsvariablen KT_CONFIG_DIR.",
+    ),
     "The disk is full, so {path} could not be written. Free some space.": (
         "磁碟滿了，所以沒辦法寫入 {path}。請清出一些空間。",
         "磁盘满了，所以没办法写入 {path}。请清出一些空间。",
