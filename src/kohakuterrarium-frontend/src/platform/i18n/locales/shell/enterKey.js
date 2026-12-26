@@ -11,16 +11,16 @@ export default {
   "zh-TW": {
     "enter.title": "這台裝置的 Enter 鍵",
     "enter.hint":
-      "看鍵盤：用實體鍵盤按 Enter 會送出，用螢幕上的鍵盤則是換行。不管選哪個，{key}+Enter 都是送出，Shift+Enter 都是換行。",
-    "enter.auto": "看鍵盤",
+      "依鍵盤：用實體鍵盤按 Enter 會送出，用螢幕鍵盤則是換行。不管選哪個，{key}+Enter 都是送出，Shift+Enter 都是換行。",
+    "enter.auto": "依鍵盤",
     "enter.send": "送出",
     "enter.line": "換行",
   },
   "zh-CN": {
     "enter.title": "这台设备的 Enter 键",
     "enter.hint":
-      "看键盘：用实体键盘按 Enter 会发送，用屏幕上的键盘则是换行。不管选哪个，{key}+Enter 都是发送，Shift+Enter 都是换行。",
-    "enter.auto": "看键盘",
+      "随键盘：用实体键盘按 Enter 会发送，用屏幕键盘则是换行。不管选哪个，{key}+Enter 都是发送，Shift+Enter 都是换行。",
+    "enter.auto": "随键盘",
     "enter.send": "发送",
     "enter.line": "换行",
   },
