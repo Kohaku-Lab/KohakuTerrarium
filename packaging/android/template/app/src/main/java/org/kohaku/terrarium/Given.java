@@ -33,6 +33,8 @@ import java.util.regex.Pattern;
 
 final class Given {
     static final String TEXT = "kt_given_text";
+    // How many files were not taken on.
+    static final String REFUSED = "kt_given_refused";
     private static final String TAG = "KtGiven";
     private static final String PATH = "kt-given";
     private static final String ABOUT = "about.json";
@@ -72,7 +74,7 @@ final class Given {
                     .put("size", copy.length()));
             }
             String text = intent.getStringExtra(TEXT);
-            int meant = clip == null ? 0 : clip.getItemCount();
+            int meant = intent.getIntExtra(REFUSED, 0) + (clip == null ? 0 : clip.getItemCount());
             JSONObject about = new JSONObject()
                 .put("id", id)
                 .put("text", text == null ? "" : text)

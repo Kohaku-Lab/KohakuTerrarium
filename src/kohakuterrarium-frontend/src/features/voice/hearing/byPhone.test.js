@@ -28,6 +28,8 @@ import { hearingModel } from "@/features/voice/hearing/model"
 import { useVoiceBox } from "@/features/voice/hearing/useVoiceBox"
 
 let asked = []
+/** Whether the phone takes its time to open the microphone. */
+let slow = false
 let scope
 const tell = (what, detail) =>
   window.dispatchEvent(new CustomEvent("kt-hand", { detail: { what, detail } }))
@@ -43,13 +45,14 @@ function box() {
 beforeEach(() => {
   setActivePinia(createPinia())
   asked = []
+  slow = false
   Object.assign(server, { models: [], heard: 0 })
   hearingModel.value = ""
   window.KohakuBridge = {
     place: () => "{}",
     hand: (what) => {
       asked.push(what)
-      if (what === "mic-start") queueMicrotask(() => tell("mic", { state: "on" }))
+      if (what === "mic-start") queueMicrotask(() => !slow && tell("mic", { state: "on" }))
       if (what === "mic-stop") {
         const second = btoa(String.fromCharCode(...new Uint8Array(32000)))
         queueMicrotask(() => (tell("mic", { pcm: second }), tell("mic", { state: "off" })))
@@ -88,6 +91,32 @@ it("writes down what was heard until the app was left", async () => {
   await vi.waitFor(() => expect(voice.state.value).toBe("written"))
   expect(text.value).toBe("Hello from the model")
   expect(asked).not.toContain("mic-stop")
+})
+
+it("keeps the second recording when the first was thrown away while it opened", async () => {
+  server.models = [{ selector: "a/w", name: "Whisper", provider_title: "A" }]
+  const { text, voice } = box()
+  slow = true
+  void voice.start()
+  await vi.waitFor(() => expect(asked).toContain("mic-start"))
+  await voice.cancel()
+  slow = false
+  const second = voice.start()
+  tell("mic", { state: "on" })
+  await second
+  expect(voice.state.value).toBe("recording")
+  await voice.stop()
+  expect(text.value).toBe("Hello from the model")
+})
+
+it("shows nothing wrong when the app was left before it recorded", async () => {
+  server.models = [{ selector: "a/w", name: "Whisper", provider_title: "A" }]
+  const { voice } = box()
+  slow = true
+  void voice.start()
+  await vi.waitFor(() => expect(asked).toContain("mic-start"))
+  tell("mic", { state: "off" })
+  await vi.waitFor(() => expect(voice.state.value).toBe("idle"))
 })
 
 it("records by itself where a model hears", async () => {

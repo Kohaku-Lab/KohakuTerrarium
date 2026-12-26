@@ -8,6 +8,7 @@
 package org.kohaku.terrarium;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioFormat;
@@ -16,6 +17,7 @@ import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.util.Base64;
 import android.util.Log;
+import android.view.WindowManager;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -27,14 +29,14 @@ final class Microphone {
     private static final int RATE = 16_000;
     private static final int PIECE_BYTES = RATE / 10 * 2;
 
-    private final Context context;
+    private final Activity activity;
     private final Consumer<JSONObject> tell;
     // The recording that is wanted; another one, or none, ends the one before.
     private volatile Object wanted = null;
     private volatile boolean records = false;
 
-    Microphone(Context context, Consumer<JSONObject> tell) {
-        this.context = context;
+    Microphone(Activity activity, Consumer<JSONObject> tell) {
+        this.activity = activity;
         this.tell = tell;
     }
 
@@ -50,7 +52,7 @@ final class Microphone {
         new Thread(() -> {
             String state;
             try {
-                state = Permits.YES.equals(Permits.ask(context, "microphone"))
+                state = Permits.YES.equals(Permits.ask(activity, "microphone"))
                     ? record(mine) : "denied";
             } catch (InterruptedException | RuntimeException e) {
                 Log.w(TAG, "nothing is recorded", e);
@@ -73,7 +75,12 @@ final class Microphone {
     /** Hand over what is heard while ``mine`` is wanted; how it ended. */
     @SuppressLint("MissingPermission")
     private String record(Object mine) {
-        if (wanted != mine) return "off";
+        records = true;
+        // Left between the question of Android and now.
+        if (wanted != mine || !Permits.isInFront(activity)) {
+            records = false;
+            return "off";
+        }
         int room = Math.max(4 * PIECE_BYTES, AudioRecord.getMinBufferSize(
             RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         ));
@@ -90,7 +97,7 @@ final class Microphone {
             }
             from.startRecording();
             if (from.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) return "taken";
-            records = true;
+            keepScreenOn(true);
             say("state", "on", "echo", echo != null && echo.getEnabled());
             byte[] piece = new byte[PIECE_BYTES];
             while (wanted == mine) {
@@ -102,9 +109,18 @@ final class Microphone {
             return "off";
         } finally {
             records = false;
+            keepScreenOn(false);
             if (echo != null) echo.release();
             from.release();
         }
+    }
+
+    /** A talk goes on without a touch, and a dark screen would end it. */
+    private void keepScreenOn(boolean on) {
+        activity.runOnUiThread(() -> activity.getWindow().setFlags(
+            on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0,
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        ));
     }
 
     private void say(Object... pairs) {

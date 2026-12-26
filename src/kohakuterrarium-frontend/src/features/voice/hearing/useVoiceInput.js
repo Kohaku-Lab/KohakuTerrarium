@@ -87,7 +87,11 @@ export function useVoiceInput({ place, names, write }) {
       running = self
       state.value = "recording"
     } catch (error) {
-      if (mine === attempt) fail(reasonOf(error))
+      if (mine !== attempt) return
+      const why = reasonOf(error)
+      // KT was left before anything was heard.
+      if (why === "off") void rest()
+      else fail(why)
     }
   }
 

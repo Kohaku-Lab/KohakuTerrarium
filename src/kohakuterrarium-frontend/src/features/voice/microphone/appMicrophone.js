@@ -27,8 +27,19 @@ function samplesOf(base64) {
   return new Int16Array(bytes.buffer)
 }
 
+// The phone records once at a time: the next one waits for the end of the one before.
+let before = Promise.resolve()
+
 /** As `openBrowserMicrophone`. */
-export function openAppMicrophone({ heard, lost }) {
+export async function openAppMicrophone(ears) {
+  const free = before
+  let ended
+  before = new Promise((done) => (ended = done))
+  await free
+  return record(ears, ended)
+}
+
+function record({ heard, lost }, ended) {
   return new Promise((resolve, reject) => {
     let open = false
     let closing = null
@@ -42,6 +53,7 @@ export function openAppMicrophone({ heard, lost }) {
         resolve({ close })
       } else if (state) {
         forget()
+        ended()
         if (!open) return reject(Object.assign(new Error(state), { reason: state }))
         if (closing) return closed()
         // The app ends it when it is left.

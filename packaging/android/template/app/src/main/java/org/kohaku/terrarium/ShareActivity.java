@@ -14,6 +14,7 @@ import android.os.Bundle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 public class ShareActivity extends Activity {
@@ -35,15 +36,18 @@ public class ShareActivity extends Activity {
         } else if (Intent.ACTION_SEND.equals(shared.getAction())) {
             files.add(shared.getParcelableExtra(Intent.EXTRA_STREAM));
         }
+        files.removeIf(Objects::isNull);
+        int meant = files.size();
         // A path would be read with the rights of this app, its own files too.
-        files.removeIf((one) -> one == null || !"content".equals(one.getScheme()));
+        files.removeIf((one) -> !"content".equals(one.getScheme()));
         files.removeIf((one) -> isOwn(one.getAuthority()));
-        if (text.isEmpty() && files.isEmpty()) return;
+        if (text.isEmpty() && meant == 0) return;
 
         String[] to = People.chosen(this, shared.getStringExtra(Intent.EXTRA_SHORTCUT_ID));
         String id = UUID.randomUUID().toString();
         Intent on = Door.to(this, to == null ? "" : to[0], to == null ? "" : to[1], id, "");
         on.putExtra(Given.TEXT, text);
+        on.putExtra(Given.REFUSED, meant - files.size());
         if (!files.isEmpty()) {
             ClipData clip = ClipData.newRawUri("", files.get(0));
             for (Uri one : files.subList(1, files.size())) clip.addItem(new ClipData.Item(one));

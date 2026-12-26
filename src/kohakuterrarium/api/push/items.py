@@ -24,6 +24,8 @@ STOPPED_BY_USER = "interrupted"
 # How a turn ended that waits for the user since a restart of KT.
 CUT_OFF, CRASHED, UNEXPECTED = "cut_off", "crashed", "unexpected"
 _GOES_ON = ("running", "waiting")
+# As long as a model may write after its question that it has asked.
+ASKING_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -195,10 +197,13 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
     )
 
 
-def _asks_since(row: dict[str, Any], asked: str) -> bool:
-    """Whether a question that came up after that time waits."""
-    since = datetime.fromisoformat(asked).timestamp()
-    return any(float(one.get("asked_at") or 0) >= since for one in _questions(row))
+def _ended_asking(row: dict[str, Any], turn: Item, asked: str) -> bool:
+    """Whether the last that turn did was to put a question to the user, which waits."""
+    since = max(datetime.fromisoformat(asked).timestamp(), turn.at - ASKING_SECONDS)
+    return turn.kind == ENDED and any(
+        one.get("creature") == turn.who and float(one.get("asked_at") or 0) >= since
+        for one in _questions(row)
+    )
 
 
 def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
@@ -240,8 +245,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
         if since:
             now[row_id] = since
         if turn is not None:
-            asks = turn.kind == ENDED and _asks_since(row, since)
-            items[turn.id] = replace(turn, asks=asks)
+            items[turn.id] = replace(turn, asks=_ended_asking(row, turn, since))
     ids = frozenset(str(row["id"]) for row in rows)
     return Read(items, ids, frozenset(unclear), now)
 

@@ -100,7 +100,7 @@ public final class Permits {
     }
 
     /** Whether the page is on the screen; the process of the caller may be another one. */
-    private static boolean isInFront(Context context) {
+    static boolean isInFront(Context context) {
         List<RunningAppProcessInfo> all =
             context.getSystemService(ActivityManager.class).getRunningAppProcesses();
         if (all == null) return false;

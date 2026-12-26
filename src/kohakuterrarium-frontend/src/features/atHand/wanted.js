@@ -59,6 +59,8 @@ async function go() {
   const there = place && placeOf(`/?open=${place.split("/").map(encodeURIComponent).join("/")}`)
   if (given) {
     const what = await read(given)
+    // None of the files could be taken, and the user was told.
+    if (!what.text && !what.attachments.length) return void (there && openPlace(there))
     if (there) await bring(there, what)
     else looking.value = what
   } else if (there) openPlace(there)

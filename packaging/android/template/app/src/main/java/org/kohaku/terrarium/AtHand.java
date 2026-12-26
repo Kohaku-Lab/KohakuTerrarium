@@ -135,7 +135,8 @@ final class AtHand {
     /** Answers at once; what takes longer comes as an event.  Not on the main thread. */
     String hand(String what, String json) {
         String kt = shown;
-        if (kt.isEmpty()) return "{}";
+        // A page asks this as soon as it loads, and keeps the answer.
+        if (kt.isEmpty() && !"can".equals(what)) return "{}";
         try {
             JSONObject given = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
             return String.valueOf(answer(kt, what, given));

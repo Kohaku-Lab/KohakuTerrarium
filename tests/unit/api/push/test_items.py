@@ -55,18 +55,21 @@ def test_the_end_of_a_turn_that_a_person_asked_for(turn, asked, before, how):
 
 
 @pytest.mark.parametrize(
-    "asked_later, state, asks",
+    "who, asked_later, state, asks",
     [
         # The turn put a question to the user and rests: the question says it all.
-        (60, "completed", {"waits": False, "ended": True}),
+        ("ann", 290, "completed", {"waits": False, "ended": True}),
         # The question is of an earlier turn, so that the end of this one is news.
-        (-60, "completed", {"waits": False, "ended": False}),
-        (60, "running", {"waits": False, "works": False}),
+        ("ann", -5, "completed", {"waits": False, "ended": False}),
+        # She asked and went on with her work, or somebody else asks: the result is news.
+        ("ann", 60, "completed", {"waits": False, "ended": False}),
+        ("bob", 290, "completed", {"waits": False, "ended": False}),
+        ("ann", 290, "running", {"waits": False, "works": False}),
     ],
 )
-def test_a_turn_that_ended_with_a_question_is_told_by_it(asked_later, state, asks):
+def test_a_turn_that_ended_with_a_question_is_told_by_it(who, asked_later, state, asks):
     at = datetime.fromisoformat(ASKED).timestamp() + asked_later
-    question = {"id": "q", "creature": "ann", "wait": False, "asked_at": at}
+    question = {"id": "q", "creature": who, "wait": False, "asked_at": at}
     read = read_items(
         [_row(turn=_turn(state), asked_at=ASKED, questions=[question])], {}
     )
