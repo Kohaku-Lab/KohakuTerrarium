@@ -121,6 +121,21 @@ async def stays_away(service: Any, path: Path, node: str) -> bool:
     return bool(creatures) and not not_removed(service, graph_id, creatures, node)
 
 
+async def _if_read(path: Path, stays: Awaitable[bool]) -> bool:
+    """The answer of ``stays`` about a file, False for one that cannot be read: its own
+    resume says what is wrong with it, and the others do not wait for that."""
+    try:
+        return await stays
+    except Exception as exc:  # noqa: BLE001 - said by its own resume
+        logger.warning("a session is not read", path=str(path), error=error_text(exc))
+        return False
+
+
+async def may_return(service: Any, path: Path, node: str) -> bool:
+    """Whether a session is to come back by itself, as far as its file can be read."""
+    return not await _if_read(path, stays_away(service, path, node))
+
+
 async def who_returns(
     service: Any,
     there: Collection[ClusterMember],
@@ -132,12 +147,17 @@ async def who_returns(
     returning, expected = [], []
     for one in there:
         path = await asyncio.to_thread(find, one)
-        gone = path is not None and await stays_away(service, path, one.on_node)
-        if one.sid in running or not gone:
+        if (
+            one.sid in running
+            or path is None
+            or await may_return(service, path, one.on_node)
+        ):
             returning.append(one)
     for one in absent:
         path = await asyncio.to_thread(find, one)
-        if path is None or _is_to_stop(service, path) or not await _has_ended(path):
+        if path is None or not (
+            _is_to_stop(service, path) or await _if_read(path, _has_ended(path))
+        ):
             expected.append(one)
     return returning, expected
 
@@ -278,7 +298,7 @@ async def bring_members_back(service: Any, node: str) -> None:
             missed = _is_missed_by_team(service, place)
             if missed and place not in record.returns.given_up:
                 path = service.mirror.path_of(place[1])
-                if not await stays_away(service, path, node):
+                if await may_return(service, path, node):
                     await _bring_one_back(service, place)
             rejoining.discard(place)
     finally:
@@ -411,7 +431,7 @@ async def expect_members(
         if path is None:
             continue
         graph_id = normalize_session_stem(path)
-        creatures = await asyncio.to_thread(saved_creatures, path, graph_id)
+        creatures = await asyncio.to_thread(creatures_in, path, graph_id)
         if expect_back(service, graph_id, creatures, member.on_node, beside):
             graphs.add(graph_id)
     if len(graphs) > 1:
@@ -433,6 +453,7 @@ __all__ = [
     "keep_trying",
     "know_folders",
     "leave_to_user",
+    "may_return",
     "missed_sessions",
     "one_team_at_a_time",
     "rejoins_teams",

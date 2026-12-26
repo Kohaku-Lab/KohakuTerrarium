@@ -20,6 +20,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     by_presence,
     expect_members,
     is_missed,
+    may_return,
     one_team_at_a_time,
     rejoins_teams,
     stays_away,
@@ -847,7 +848,7 @@ async def _still_missing(
         path = await asyncio.to_thread(
             resolve_session_path_in, one.file or one.sid, session_dir
         )
-        if path is None or not await stays_away(service, path, one.on_node):
+        if path is None or await may_return(service, path, one.on_node):
             missing.append(place_of(one))
     return missing
 

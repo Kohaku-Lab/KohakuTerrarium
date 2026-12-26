@@ -8,6 +8,7 @@ import asyncio
 import json
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 import pytest
@@ -20,6 +21,7 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.routes.persistence import history, saved
 from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.api.routes.persistence.viewer import subagents
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -33,6 +35,7 @@ from kohakuterrarium.session.conversation.continuation import load_persisted_bra
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service import history as live_history
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
@@ -452,3 +455,68 @@ async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
         await one.restart_worker()
         await asyncio.wait_for(looking, 20)
         assert seen == [away, back]
+
+
+@asynccontextmanager
+async def _one_copy_is_broken(tmp_path, monkeypatch):
+    """A team of a creature here and two of a machine that is away, and one alone there;
+    the copy of one member, the first by its id, cannot be read. The sessions by role.
+    """
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+
+        async def start(name, where="w1"):
+            session = await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=name), on_node=where
+            )
+            return session.session_id, session.creatures[0]["creature_id"]
+
+        lead, alone = await start("lead", "_host"), await start("alone")
+        broken, whole = sorted([await start("bay"), await start("fern")])
+        for _, creature in (broken, whole):
+            await one.service.connect(lead[1], creature, channel="room")
+        mirror = one.service.mirror
+        copies = [mirror.path_of(sid) for sid, _ in (broken, whole, alone)]
+        await wait_until(lambda: all(copy.exists() for copy in copies), timeout=10)
+        await one.leave()
+        mirror.release(broken[0])
+        copies[0].write_bytes(b"broken" * 1000)
+        yield one, lead[0], alone[0], broken[0], whole[0]
+
+
+async def _team_of(one, lead):
+    """The creatures a page shows in the team of ``lead``, by their session."""
+    rows = (await one.http.get(f"/sessions/active/{lead}/creatures")).json()
+    return {row["graph_id"]: row for row in rows}
+
+
+async def test_a_copy_that_nobody_can_read_keeps_only_itself_away(
+    tmp_path, monkeypatch
+):
+    broken_copy = _one_copy_is_broken(tmp_path, monkeypatch)
+    async with broken_copy as (one, lead, alone, broken, whole):
+        await one.restart_worker()
+
+        def back():
+            return {graph.graph_id for graph in one.engine.list_graphs()}
+
+        await wait_until(lambda: back() == {whole, alone}, timeout=10, what="both")
+        team = await _team_of(one, lead)
+        assert team.keys() == {lead, broken, whole}
+        assert "not a database" in team[broken]["return_failed"]["error"]
+        assert "return_failed" not in team[whole]
+
+
+async def test_a_copy_that_nobody_can_read_does_not_part_a_team(tmp_path, monkeypatch):
+    """The server starts again while the machine is still away."""
+    broken_copy = _one_copy_is_broken(tmp_path, monkeypatch)
+    async with broken_copy as (one, lead, _alone, broken, whole):
+        [store] = one.node.engine._session_stores.values()
+        saved = Path(store.path)
+        await one.restart_host()
+        await resume_session(one.service, saved, restore_runs=False)
+        await bring_back(one.service, saved)
+        team = await _team_of(one, lead)
+        assert {sid for sid, row in team.items() if "away_since" in row} == {
+            broken,
+            whole,
+        }
