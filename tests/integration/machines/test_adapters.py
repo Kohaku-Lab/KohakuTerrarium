@@ -2436,6 +2436,8 @@ class TestWorkerSessionResume:
             await lifecycle.stop_session(service, session_id)
 
         first, second = await start("w1"), await start("w2")
+        names = [one.name for one in lifecycle.list_sessions(service)]
+        assert sorted(names) == ["team", "team #2"]
         # The log is kept at the worker that runs the creature.
         await service.inject_input("tester", "say it")
         tester = workers["w1"][1].get_creature("tester")
