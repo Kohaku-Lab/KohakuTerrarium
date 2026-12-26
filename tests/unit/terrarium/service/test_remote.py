@@ -4,6 +4,7 @@ Exercises every RPC method against a fake LabSender that captures
 ``(namespace, type, body)`` calls and returns scripted responses.
 """
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import (
     ConflictError,
+    HistoryMutationConflictError,
     InvalidRequestError,
 )
 from kohakuterrarium.laboratory._internal.client import (
@@ -30,6 +32,7 @@ from kohakuterrarium.terrarium.service.remote import (
     RemoteTerrariumService,
     _maybe_raise,
 )
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 # ── fakes ─────────────────────────────────────────────────────────
 
@@ -85,6 +88,7 @@ _GRAPH = {
     "send_edges": {},
 }
 _SPAWN = {"first": "unlimited", "ratio": 0.25}
+_PEARL, _TEXT = dict(pearl_id="p", version_id="v"), dict(title="T", content="x")
 _DELTA = dict(kind="nothing", old_graph_ids=["g"], new_graph_ids=["g"])
 
 # Verb, its arguments, what is sent beside the creature, the answer, the result.
@@ -149,6 +153,26 @@ _OF_A_CREATURE = [
     ("unwire_output", ("e",), {"edge_id": "e"}, {"unwired": True}, True),
     ("unwire_output_sink", ("s",), {"sink_id": "s"}, {"unwired": True}, True),
     ("attach_policies", (), {}, {"policies": ["read"]}, ["read"]),
+    *(
+        (verb, given, given, {"answer": verb}, {"answer": verb})
+        for verb, given in (
+            ("seat_guest", {"guest_id": "g", "name": "claude", "privileged": True}),
+            ("guest_request", {"verb": "who", "body": {"a": 1}}),
+            ("list_pearls", {"branch_view": {1: 2}}),
+            ("read_pearl_version", _PEARL),
+            ("restore_pearl", _PEARL),
+            ("save_pearl", {**_TEXT, "pearl_id": "p", "based_on": "v"}),
+            ("report_page_errors", {**_PEARL, "errors": []}),
+            ("make_pearl", {**_TEXT, "kind": "doc", "artifact": None}),
+        )
+    ),
+    (
+        "read_pearl_content",
+        _PEARL,
+        _PEARL,
+        {"content_b64": "iQE=", "media_type": "image/png"},
+        {"content": b"\x89\x01", "media_type": "image/png"},
+    ),
 ]
 _OF_A_GRAPH = [
     ("get_graph", ("g",), {"graph_id": "g"}, {"graph": None}, None),
@@ -233,6 +257,10 @@ async def test_a_request_and_its_answer(verb, arguments, sent, answer, result):
     assert await getattr(service, verb)(*first, *listed, **named) == result
     assert [call[1:] for call in service._sender.calls] == [(verb, sent)]
 
+    failing = _make_service({verb: {"error": {"kind": "not_found", "message": "gone"}}})
+    with pytest.raises(KeyError, match="gone"):
+        await getattr(failing, verb)(*first, *listed, **named)
+
 
 async def test_creatures_and_graphs_of_a_worker():
     creature = _packed_creature_info()
@@ -249,29 +277,31 @@ async def test_creatures_and_graphs_of_a_worker():
     assert await service.get_creature_info("cid") is None
 
 
-class TestMaybeRaise:
-
-    def test_not_found_raises_keyerror(self):
-        with pytest.raises(KeyError):
-            _maybe_raise({"error": {"kind": "not_found", "message": "no"}})
-
-    def test_invalid_raises_typed_error(self):
-        with pytest.raises(InvalidRequestError):
-            _maybe_raise({"error": {"kind": "invalid", "message": "bad"}})
-
-    def test_conflict_raises_typed_error(self):
-        with pytest.raises(ConflictError):
-            _maybe_raise({"error": {"kind": "conflict", "message": "busy"}})
-
-    def test_creature_not_hosted_specific(self):
-        with pytest.raises(CreatureNotHostedHere):
-            _maybe_raise({"error": {"kind": "creature_not_hosted", "message": "wrong"}})
-
-    def test_unknown_kind_remote_engine_error(self):
-        with pytest.raises(RemoteEngineError) as exc:
-            _maybe_raise({"error": {"kind": "boom", "message": "x"}})
-        assert exc.value.kind == "boom"
-        assert exc.value.message == "x"
+@pytest.mark.parametrize(
+    ("said", "cls", "state"),
+    [
+        ({"kind": "not_found"}, KeyError, {}),
+        ({"kind": "invalid"}, InvalidRequestError, {}),
+        ({"kind": "conflict"}, ConflictError, {}),
+        ({"kind": "creature_not_hosted"}, CreatureNotHostedHere, {}),
+        ({"kind": "boom"}, RemoteEngineError, {"kind": "boom", "message": "it"}),
+        (
+            {"kind": "conflict", "code": "jobs_running", "data": {"jobs": [1]}},
+            HistoryMutationConflictError,
+            {"code": "jobs_running", "data": {"jobs": [1]}},
+        ),
+        (
+            {"kind": "conflict", "code": "compaction_finishing"},
+            HistoryMutationConflictError,
+            {"code": "compaction_finishing", "data": {}},
+        ),
+    ],
+)
+def test_an_error_of_a_worker_is_raised_as_its_class(said, cls, state):
+    with pytest.raises(cls) as raised:
+        _maybe_raise({"error": {**said, "message": "it"}})
+    assert type(raised.value) is cls
+    assert {name: getattr(raised.value, name) for name in state} == state
 
 
 # ── Lifecycle ────────────────────────────────────────────────────
@@ -315,44 +345,18 @@ class TestLifecycle:
             },
         )
 
-    async def test_add_creature_with_agent_config(self):
-        from pathlib import Path
-
-        cfg = AgentConfig(name="alice", agent_path=Path("."))
-        svc = _make_service(
-            {"add_creature": {"creature_info": _packed_creature_info()}}
-        )
-        out = await svc.add_creature(cfg)
-        assert out.name == "alice"
-
-    async def test_add_creature_rejects_creature(self):
-        svc = _make_service()
-        with pytest.raises(TypeError, match="Creature"):
-            await svc.add_creature(Creature(creature_id="x", name="x", agent=object()))
-
-    async def test_add_creature_wrong_on_node(self):
-        svc = _make_service()
-        from pathlib import Path
-
-        cfg = AgentConfig(name="alice", agent_path=Path("."))
-        with pytest.raises(ValueError, match="mismatches"):
-            await svc.add_creature(cfg, on_node="other-worker")
-
-    async def test_add_creature_rejects_llm_instance(self):
-        # Provider instances can't cross node boundaries — only a
-        # selector string travels on the wire (E5).
-        from pathlib import Path
-
-        from kohakuterrarium.testing.llm import ScriptedLLM
-
-        svc = _make_service()
-        cfg = AgentConfig(name="alice", agent_path=Path("."))
-        with pytest.raises(TypeError, match="selector string"):
-            await svc.add_creature(cfg, llm=ScriptedLLM(["x"]))
+    async def test_what_cannot_travel_to_the_worker_is_refused(self):
+        svc, config = _make_service(), AgentConfig(name="alice", agent_path=Path("."))
+        live = Creature(creature_id="x", name="x", agent=object())
+        for what, given, cls, reason in (
+            (live, {}, TypeError, "Creature"),
+            (config, {"llm": ScriptedLLM(["x"])}, TypeError, "selector string"),
+            (config, {"on_node": "other-worker"}, ValueError, "mismatches"),
+        ):
+            with pytest.raises(cls, match=reason):
+                await svc.add_creature(what, **given)
 
     async def test_add_creature_sends_enroll_only_when_set(self):
-        from pathlib import Path
-
         cfg = AgentConfig(name="alice", agent_path=Path("."))
         svc = _make_service(
             {"add_creature": {"creature_info": _packed_creature_info()}}
@@ -377,25 +381,32 @@ class TestChatOps:
         with pytest.raises(RemoteEngineError, match="missing"):
             await svc.edit_message("cid", 0, "hi")
 
-    async def test_a_turn_that_ended_is_not_interrupted(self):
-        """Only a turn that may still be running needs the interrupt."""
+    @pytest.mark.parametrize(
+        ("verb", "args"), [("regenerate", ()), ("edit_message", (0, "hi"))]
+    )
+    async def test_only_a_turn_that_may_still_run_is_interrupted(self, verb, args):
+        """It would commit its branch after the host has given up on it."""
         for error, asked in (
-            (ServiceNotAvailableError("no"), ["regenerate"]),
-            (RequestAbortedError("gone"), ["regenerate"]),
-            (RequestFailedError("crashed"), ["regenerate"]),
-            (RequestTimeoutError("late"), ["regenerate", "interrupt"]),
+            (ServiceNotAvailableError("no"), [verb]),
+            (RequestAbortedError("gone"), [verb]),
+            (RequestFailedError("crashed"), [verb]),
+            (RequestTimeoutError("late"), [verb, "interrupt"]),
         ):
-            seen = []
+            seen = {}
 
-            async def request(*, type, **_):
-                seen.append(type)
-                raise error
+            async def request(*, type, body, **_):
+                seen[type] = body
+                if type == verb:
+                    raise error
 
-            svc = _make_service({})
+            svc = _make_service()
             svc._sender = SimpleNamespace(request=request)
             with pytest.raises(type(error)):
-                await svc.regenerate("cid", turn_index=2)
-            assert seen == asked
+                await getattr(svc, verb)("cid", *args)
+            assert list(seen) == asked
+            assert seen[verb]["on_busy"] == "reject"
+            if "interrupt" in seen:
+                assert seen["interrupt"] == {"creature_id": "cid", "by_user": False}
 
     async def test_turn_blocking_requests_use_long_timeout(self):
         svc = _make_service(
@@ -423,54 +434,3 @@ class TestChatOps:
         assert timeouts["edit_message"] == TURN_REQUEST_TIMEOUT
         # Control-plane reads keep the default.
         assert timeouts["chat_history"] == 30.0
-
-    async def test_timeout_fires_best_effort_interrupt_then_reraises(self):
-        # The worker's handler task keeps running past the host's
-        # deadline and would commit the branch later — the timeout must
-        # interrupt the creature so the orphaned mutation can't land.
-        import pytest
-
-        from kohakuterrarium.laboratory._internal.client import (
-            RequestTimeoutError,
-        )
-
-        svc = _make_service()
-
-        async def request(*, to_node, namespace, type, body, timeout=None):
-            svc._sender.calls.append((namespace, type, dict(body)))
-            if type in ("regenerate", "edit_message"):
-                raise RequestTimeoutError("deadline expired")
-            return {}
-
-        svc._sender.request = request
-        with pytest.raises(RequestTimeoutError):
-            await svc.regenerate("cid", turn_index=2)
-        ops = [c[1] for c in svc._sender.calls]
-        assert ops == ["regenerate", "interrupt"]
-        assert svc._sender.calls[1][2] == {"creature_id": "cid", "by_user": False}
-
-        svc._sender.calls.clear()
-        with pytest.raises(RequestTimeoutError):
-            await svc.edit_message("cid", 0, "hi")
-        ops = [c[1] for c in svc._sender.calls]
-        assert ops == ["edit_message", "interrupt"]
-
-    async def test_dead_link_skips_interrupt(self):
-        # RequestAbortedError = the link is gone; sending an interrupt
-        # over it is pointless. Re-raise untouched.
-        import pytest
-
-        from kohakuterrarium.laboratory._internal.client import (
-            RequestAbortedError,
-        )
-
-        svc = _make_service()
-
-        async def request(*, to_node, namespace, type, body, timeout=None):
-            svc._sender.calls.append((namespace, type, dict(body)))
-            raise RequestAbortedError("client disconnected")
-
-        svc._sender.request = request
-        with pytest.raises(RequestAbortedError):
-            await svc.regenerate("cid")
-        assert [c[1] for c in svc._sender.calls] == ["regenerate"]

@@ -1,119 +1,46 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.observer`."""
 
-import asyncio
-from datetime import datetime
-
-
-from kohakuterrarium.core.channel import (
-    ChannelMessage,
-)
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.terrarium.observer import (
-    ChannelObserver,
-)
-
-# ── ObservedMessage / _to_observed ─────────────────────────────
-
-
-def _make_msg(content="hi", sender="alice", channel="ch") -> ChannelMessage:
-    return ChannelMessage(
-        sender=sender,
-        content=content,
-        message_id="m1",
-        timestamp=datetime.now(),
-        channel=channel,
-        metadata={"k": "v"},
-    )
-
+from kohakuterrarium.terrarium.observer import ChannelObserver
+from tests.helpers.waiting import wait_until
 
 # ── ChannelObserver ────────────────────────────────────────────
 
 
-def _session() -> Session:
-    return Session(key="test-session")
+async def test_an_observer_keeps_the_last_messages_of_what_it_watches():
+    session = Session(key="test-session")
+    rooms = [session.channels.get_or_create(n, channel_type="broadcast") for n in "ab"]
+    observer = ChannelObserver(session, max_history=3)
+    heard = []
 
+    def breaks(_message):
+        raise RuntimeError("a listener that fails")
 
-class TestObservePublicAPI:
-    async def test_observe_unknown_channel(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        await obs.observe("nope")
-        # No subscription registered.
-        assert "nope" not in obs._subscriptions
-
-    async def test_observe_subagent_skipped(self):
-        s = _session()
-        s.channels.get_or_create("sa", channel_type="queue")
-        obs = ChannelObserver(s)
-        await obs.observe("sa")
-        # Queue channels are not subscribed (they're not AgentChannel).
-        assert "sa" not in obs._subscriptions
-
-    async def test_record_appends_message(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        msg = _make_msg()
-        obs.record("ch", msg)
-        msgs = obs.get_messages()
-        assert len(msgs) == 1
-        assert msgs[0].channel == "ch"
-
-    async def test_callback_error_swallowed(self):
-        s = _session()
-        obs = ChannelObserver(s)
-
-        def boom(_):
-            raise RuntimeError("cb boom")
-
-        obs.on_message(boom)
-        # Doesn't raise.
-        obs.record("ch", _make_msg())
-
-    async def test_get_messages_filter_by_channel(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        obs.record("ch1", _make_msg(channel="ch1"))
-        obs.record("ch2", _make_msg(channel="ch2"))
-        out = obs.get_messages(channel="ch1")
-        assert len(out) == 1
-        assert out[0].channel == "ch1"
-
-    async def test_max_history_trims(self):
-        s = _session()
-        obs = ChannelObserver(s, max_history=3)
-        for _ in range(5):
-            obs.record("ch", _make_msg())
-        assert len(obs._messages) == 3
-
-
-class TestObserveBroadcast:
-    async def test_receives_messages_from_subscribed_channel(self):
-        s = _session()
-        ch = s.channels.get_or_create("ch", channel_type="broadcast")
-        obs = ChannelObserver(s)
-        await obs.observe("ch")
-        try:
-            await ch.send(_make_msg(channel="ch", content="broadcast!"))
-            # The background pump must surface the broadcast to the
-            # observer — observing a channel means capturing its sends.
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if obs.get_messages():
-                    break
-            msgs = obs.get_messages()
-            assert len(msgs) == 1
-            assert msgs[0].channel == "ch"
-            assert msgs[0].content == "broadcast!"
-        finally:
-            await obs.stop()
-
-
-class TestObserverStop:
-    async def test_stop_cleans_up(self):
-        s = _session()
-        s.channels.get_or_create("ch", channel_type="broadcast")
-        obs = ChannelObserver(s)
-        await obs.observe("ch")
-        await obs.stop()
-        assert obs._subscriptions == {}
-        assert obs._observe_tasks == []
+    observer.on_message(breaks)
+    observer.on_message(lambda message: heard.append(message.content))
+    for name in ("a", "b", "nowhere"):
+        await observer.observe(name)
+    try:
+        for number, room in enumerate(rooms * 2):
+            await room.send(
+                ChannelMessage(sender="ann", content=str(number), channel=room.name)
+            )
+            await wait_until(
+                lambda: str(number) in [m.content for m in observer.get_messages()]
+            )
+        assert [m.content for m in observer.get_messages()] == ["1", "2", "3"]
+        assert [m.content for m in observer.get_messages(channel="b")] == ["1", "3"]
+        # What an API sent on a queue is told to it by who sent it.
+        observer.record("queue", ChannelMessage(sender="ann", content="4"))
+        assert [m.content for m in observer.get_messages(channel="queue")] == ["4"]
+        assert heard == ["0", "1", "2", "3", "4"]
+        # After an end it hears nothing, and can begin again.
+        await observer.stop()
+        await rooms[0].send(ChannelMessage(sender="ann", content="unheard"))
+        await observer.observe("a")
+        await rooms[0].send(ChannelMessage(sender="ann", content="5"))
+        await wait_until(lambda: "5" in heard)
+        assert "unheard" not in heard
+    finally:
+        await observer.stop()

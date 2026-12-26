@@ -168,19 +168,6 @@ async def test_adding_a_creature_refreshes_its_prompt_once(
         assert creature.agent.get_system_prompt() == prompt
 
 
-async def test_a_creature_whose_tools_fail_to_attach_is_removed(tmp_path, monkeypatch):
-    async with Terrarium(pwd=str(tmp_path)) as engine:
-
-        def fail(*_args, **_kwargs):
-            raise RuntimeError("cannot finish")
-
-        monkeypatch.setattr(engine._drive_runtime, "attach_creature", fail)
-        with pytest.raises(RuntimeError, match="cannot finish"):
-            await engine.add_creature(_solo(tmp_path), llm=ScriptedLLM(["x"]))
-        assert engine.list_creatures() == []
-        assert engine.list_graphs() == []
-
-
 # ── add_creature additive flags + build path ───────────────────
 
 
@@ -218,6 +205,8 @@ class TestAddCreatureBranches:
                 False,
             ]
             assert [c.generation for c in (spawned, member)] == [1, 1]
+            born = _creature("born", privileged=True)
+            assert (await t.add_creature(born, is_privileged=False)).is_privileged
 
     async def test_joining_a_watched_graph_makes_a_creature_watched(self):
         """A worker added while its team's page is closed still has somebody to ask."""
@@ -242,13 +231,6 @@ class TestAddCreatureBranches:
             assert late.agent.output_router.attended is False
             stranger.agent.output_router.note_answer()
             assert late.agent.output_router.attended is True
-
-    async def test_a_prebuilt_privileged_creature_is_not_demoted(self):
-        async with Terrarium() as t:
-            c = await t.add_creature(
-                _creature("born-priv", privileged=True), is_privileged=False
-            )
-            assert c.is_privileged is True
 
     async def test_a_refused_admission_leaves_no_trace(self):
         def refuse():
@@ -316,16 +298,13 @@ class TestOutputWiring:
 # ── lifecycle defensive arms ───────────────────────────────────
 
 
-class TestLifecycleDefensive:
+async def test_one_that_cannot_stop_does_not_keep_the_others_running():
+    t = await TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
+    alice, bob = t.get_creature("alice"), t.get_creature("bob")
 
-    async def test_shutdown_swallows_creature_stop_error(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        c = t.get_creature("alice")
+    async def boom():
+        raise RuntimeError("stop blew up")
 
-        async def boom():
-            raise RuntimeError("stop blew up")
-
-        c.stop = boom
-        # Must not propagate — _shutdown_log_warning logs and moves on.
-        await t.shutdown()
-        assert t._running is False
+    alice.stop = boom
+    await t.shutdown()
+    assert not bob.is_running

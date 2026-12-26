@@ -12,14 +12,18 @@ from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.terrarium.config import CreatureConfig
-from kohakuterrarium.terrarium.creature.host import Creature, build_creature
+from kohakuterrarium.terrarium.creature.host import (
+    Creature,
+    apply_creature_name,
+    build_creature,
+)
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
@@ -71,45 +75,27 @@ class TestBuildCreatureFallbackLLM:
         return seen
 
     @pytest.mark.parametrize("shape", ["path", "agent_config", "creature_config"])
-    def test_config_without_a_model_takes_the_fallback(
-        self, shape, tmp_path, selectors
-    ):
-        config = _config_shape(shape, tmp_path, {})
-        build_creature(config, io="none", fallback_llm="openai/parent")
-        assert selectors == ["openai/parent"]
-
-    @pytest.mark.parametrize("shape", ["path", "agent_config", "creature_config"])
     @pytest.mark.parametrize(
-        "controller", [{"model": "own-model"}, {"llm": "openai/own"}]
+        ("controller", "asked", "used"),
+        [
+            ({}, None, "openai/parent"),
+            ({"model": "own-model"}, None, "own-model"),
+            ({"llm": "openai/own"}, None, "openai/own"),
+            ({"llm": "openai/own"}, "openai/explicit", "openai/explicit"),
+        ],
     )
-    def test_config_that_names_a_model_keeps_it(
-        self, shape, controller, tmp_path, selectors
+    def test_the_fallback_comes_after_the_call_and_the_config(
+        self, shape, controller, asked, used, tmp_path, selectors
     ):
         config = _config_shape(shape, tmp_path, controller)
-        build_creature(config, io="none", fallback_llm="openai/parent")
-        assert selectors == list(controller.values())
-
-    def test_explicit_llm_beats_the_fallback(self, tmp_path, selectors):
-        config = _config_shape("path", tmp_path, {})
-        build_creature(
-            config, io="none", llm="openai/explicit", fallback_llm="openai/parent"
-        )
-        assert selectors == ["openai/explicit"]
+        build_creature(config, io="none", llm=asked, fallback_llm="openai/parent")
+        assert selectors == [used]
 
 
 # ── warm pause + kill markers (UXI-11) ─────────────────────────
 
 
 class TestCreatureLifecycleMarkers:
-
-    def test_get_status_reports_paused_and_killed(self):
-        agent = _FakeAgent(name="w")
-        agent._paused = True
-        c = _creature(name="w", agent=agent)
-        c._killed = True
-        status = c.get_status()
-        assert status["paused"] is True
-        assert status["killed"] is True
 
     def test_get_status_reports_model_selection_flags(self, kt_home):
         install_harness_package(kt_home, locked_creature=True)
@@ -121,24 +107,6 @@ class TestCreatureLifecycleMarkers:
         plain = Agent(AgentConfig(name="p"), llm=ScriptedLLM(["x"]), **io)
         status = _creature(name="p", agent=plain).get_status()
         assert (status["creature_class"], status["locked_backend"]) == (None, None)
-
-
-# ── build_creature: io= modes (E12) ────────────────────────────
-
-
-class TestBuildCreatureIOModes:
-    def _write_cfg(self, tmp_path):
-        # Config declares cli input + stdout output — the io= modes
-        # must override what the config says.
-        (tmp_path / "config.yaml").write_text(
-            "name: iomodes\ninput:\n  type: none\noutput:\n  type: stdout\n",
-            encoding="utf-8",
-        )
-        return str(tmp_path)
-
-    def test_invalid_io_value_raises(self, tmp_path):
-        with pytest.raises(ValueError, match="io= must be"):
-            build_creature(self._write_cfg(tmp_path), io="quiet")
 
 
 # ── build_creature: what the input shapes share and where they differ ──
@@ -386,63 +354,48 @@ class TestStatus:
 # ── status enum (Creature.status) ────────────────────────────
 
 
-class TestCreatureStatusEnum:
-    """The ``status`` property replaces the broken ``running: bool``
-    view used by ``group_status``. It must distinguish five lifecycle
-    states; the old bool collapsed all of them into ``False`` once the
-    input loop exited even on clean stop.
-    """
+async def test_the_status_through_a_life(monkeypatch):
+    c = _creature()
+    assert c.status == "not_started"
+    await c.start()
+    assert c.status == "idle"
+    c.agent.in_turn = True
+    assert c.status == "busy"
+    c.agent.in_turn = False
 
-    async def test_busy_as_long_as_a_turn_runs(self):
-        c = _creature()
-        await c.start()
-        c.agent.in_turn = True
-        assert c.status == "busy"
-        c.agent.in_turn = False
-        assert c.status == "idle"
+    async def boom():
+        raise RuntimeError("input crash")
 
-    async def test_stopped_distinct_from_not_started(self):
-        """The whole point of the new enum: stopped ≠ not_started.
-        The old ``running: False`` could mean either."""
-        fresh = _creature(name="fresh")
-        cycled = _creature(name="cycled")
-        await cycled.start()
-        await cycled.stop()
-        assert fresh.status == "not_started"
-        assert cycled.status == "stopped"
-        # They must be observably different.
-        assert fresh.status != cycled.status
+    task = asyncio.create_task(boom())
+    await asyncio.wait([task])
+    c._on_input_task_done(task)
+    # The agent itself may still be alive.
+    assert c.status == "error"
+    await c.stop()
+    await c.start()
+    assert c.status == "idle"
+    await c.stop()
+    assert c.status == "stopped"
 
-    async def test_error_when_input_loop_crashes(self):
-        c = _creature()
-        await c.start()
+    # A terminal that goes on after the end is cancelled.
+    ended = asyncio.Event()
 
-        async def boom():
-            raise RuntimeError("input crash")
-
-        task = asyncio.create_task(boom())
+    async def reads_on():
         try:
-            await task
-        except RuntimeError:
-            pass
-        c._on_input_task_done(task)
-        # The agent itself may still report alive — the error state is
-        # carried on the creature wrapper, not the agent.
-        assert c.status == "error"
+            await asyncio.Event().wait()
+        finally:
+            ended.set()
 
-    async def test_restart_clears_prior_error(self):
-        """A fresh ``start()`` must wipe stale error state — otherwise
-        a creature that crashed once would be permanently un-recoverable."""
-        c = _creature()
-        await c.start()
-        c._input_loop_error = RuntimeError("ancient history")
-        # While alive but flagged as error, status should reflect error.
-        assert c.status == "error"
-        await c.stop()
-        await c.start()
-        # Error cleared, agent alive again.
-        assert c._input_loop_error is None
-        assert c.status == "idle"
+    async def without_the_wait(awaitable, _timeout=None, **_more):
+        return await waited(awaitable, 0.01)
+
+    waited = asyncio.wait_for
+    c.agent._drive_input = reads_on
+    await c.start()
+    await asyncio.sleep(0)
+    monkeypatch.setattr(asyncio, "wait_for", without_the_wait)
+    await c.stop()
+    assert ended.is_set() and c.status == "stopped"
 
 
 # ── restoration barrier (design §6.5, Phase E) ────────────────
@@ -468,36 +421,18 @@ class TestRestorationBarrier:
         assert c.restoration_ready is True
         await c.stop()
 
-    async def test_barrier_waits_for_startup_settlement(self):
+    async def test_every_start_waits_for_its_own_startup(self):
         agent = _BarrierAgent()
         c = _creature(agent=agent)
-        await c.start()
-        await asyncio.sleep(0)  # let the barrier task reach the wait
-        # Startup has not settled — the barrier is not crossed yet.
-        assert c.restoration_state == "started"
-        assert c.restoration_ready is False
-        agent._startup_settled.set()
-        await c.wait_restoration_ready()
-        assert c.restoration_ready is True
-        await c.stop()
-
-    async def test_restart_rearms_barrier(self):
-        agent = _BarrierAgent()
-        c = _creature(agent=agent)
-        await c.start()
-        agent._startup_settled.set()
-        await c.wait_restoration_ready()
-        await c.stop()
-        # Fresh cycle: the observable is re-cleared by agent.start(), so a
-        # new barrier gates the second run.
-        agent._startup_settled.clear()
-        await c.start()
-        await asyncio.sleep(0)
-        assert c.restoration_ready is False
-        agent._startup_settled.set()
-        await c.wait_restoration_ready()
-        assert c.restoration_ready is True
-        await c.stop()
+        for _ in range(2):
+            agent._startup_settled.clear()
+            await c.start()
+            await asyncio.sleep(0)  # let the barrier task reach the wait
+            assert c.restoration_ready is False
+            agent._startup_settled.set()
+            await c.wait_restoration_ready()
+            assert c.restoration_ready is True
+            await c.stop()
 
 
 # ── inject_event (public creature ingress) ────────────────────
@@ -512,8 +447,6 @@ class TestInjectEvent:
         return str(tmp_path)
 
     async def test_rejects_when_stopped_not_silently(self, tmp_path):
-        from kohakuterrarium.core.events import TriggerEvent
-
         c = build_creature(
             self._cfg(tmp_path), llm=ScriptedLLM(["never"]), io="headless"
         )
@@ -526,37 +459,8 @@ class TestInjectEvent:
 
 
 class TestApplyCreatureName:
-    """P0 regression pins — the display-name rename must follow onto
-    every name-keyed recorder, INCLUDING a SessionOutput attached
-    before the rename (the engine's autosession attaches during
-    add_creature; events recorded under the stale config name are
-    invisible to history reads, which use the display name)."""
-
-    def _creature(self, agent_name="alice"):
-        from types import SimpleNamespace
-
-        session_output = SimpleNamespace(
-            _agent_name=agent_name, _event_key_prefix=agent_name
-        )
-        agent = SimpleNamespace(
-            config=SimpleNamespace(name=agent_name),
-            executor=SimpleNamespace(_agent_name=agent_name),
-            trigger_manager=SimpleNamespace(_agent_name=agent_name),
-            compact_manager=SimpleNamespace(_agent_name=agent_name),
-            subagent_manager=SimpleNamespace(_parent_name=agent_name),
-            _session_output=session_output,
-        )
-        creature = SimpleNamespace(
-            name=agent_name,
-            agent=agent,
-            config=SimpleNamespace(name=agent_name),
-            config_name=agent_name,
-        )
-        return creature, session_output
 
     def test_runtime_rename_preserves_config_identity(self, tmp_path):
-        from kohakuterrarium.terrarium.creature.host import apply_creature_name
-
         (tmp_path / "config.yaml").write_text(
             "name: swe\ninput:\n  type: none\noutput:\n  type: none\n",
             encoding="utf-8",

@@ -9,6 +9,7 @@ from kohakuterrarium.terrarium.graph.identity import (
     AmbiguousTargetError,
     CallerGraphNotFoundError,
     TargetNotFoundError,
+    UnknownCallerError,
     resolve_local_graph_target,
 )
 from kohakuterrarium.terrarium.graph.topology import TopologyState, add_creature
@@ -62,63 +63,19 @@ def test_exact_runtime_id_wins_over_name_match():
 
 
 @pytest.mark.parametrize("use_config_name", [False, True])
-def test_unique_display_or_config_name_resolves_inside_caller_graph(use_config_name):
-    topology, creatures, graph_a, _ = _two_graphs()
-    target = "reviewer"
+@pytest.mark.parametrize("side", ["a", "b"])
+def test_a_name_means_the_one_of_the_callers_graph(use_config_name, side):
+    topology, creatures, graph_a, graph_b = _two_graphs()
     if use_config_name:
-        creatures["reviewer-a"].name = "visible reviewer"
-        target = creatures["reviewer-a"].agent.config.name
+        creatures[f"reviewer-{side}"].name = "visible reviewer"
 
     resolved = resolve_local_graph_target(
-        topology, creatures, caller_id="root-a", target=target
+        topology, creatures, caller_id=f"root-{side}", target="reviewer"
     )
 
-    assert resolved.target_id == "reviewer-a"
-    assert resolved.graph_id == graph_a
+    assert resolved.target_id == f"reviewer-{side}"
+    assert resolved.graph_id == {"a": graph_a, "b": graph_b}[side]
     assert resolved.matched_by == "name"
-
-
-def test_cross_graph_same_names_never_cross_route():
-    topology, creatures, graph_a, graph_b = _two_graphs()
-
-    from_a = resolve_local_graph_target(
-        topology, creatures, caller_id="root-a", target="reviewer"
-    )
-    from_b = resolve_local_graph_target(
-        topology, creatures, caller_id="root-b", target="reviewer"
-    )
-
-    assert (from_a.target_id, from_a.graph_id) == ("reviewer-a", graph_a)
-    assert (from_b.target_id, from_b.graph_id) == ("reviewer-b", graph_b)
-
-
-def test_two_graphs_each_resolve_their_own_root_and_reviewer():
-    topology, creatures, _, _ = _two_graphs()
-
-    assert (
-        resolve_local_graph_target(
-            topology, creatures, caller_id="reviewer-a", target="root"
-        ).target_id
-        == "root-a"
-    )
-    assert (
-        resolve_local_graph_target(
-            topology, creatures, caller_id="root-a", target="reviewer"
-        ).target_id
-        == "reviewer-a"
-    )
-    assert (
-        resolve_local_graph_target(
-            topology, creatures, caller_id="reviewer-b", target="root"
-        ).target_id
-        == "root-b"
-    )
-    assert (
-        resolve_local_graph_target(
-            topology, creatures, caller_id="root-b", target="reviewer"
-        ).target_id
-        == "reviewer-b"
-    )
 
 
 def test_same_graph_name_ambiguity_fails_closed():
@@ -139,6 +96,11 @@ def test_same_graph_name_ambiguity_fails_closed():
 @pytest.mark.parametrize("missing_graph", [False, True])
 def test_caller_without_resolvable_graph_fails_closed(missing_graph):
     topology, creatures, graph_a, _ = _two_graphs()
+    with pytest.raises(UnknownCallerError):
+        # A name is no caller.
+        resolve_local_graph_target(
+            topology, creatures, caller_id="root", target="reviewer"
+        )
     if missing_graph:
         topology.graphs.pop(graph_a)
     else:

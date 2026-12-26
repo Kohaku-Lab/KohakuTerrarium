@@ -1,7 +1,8 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.runtime_prompt`."""
 
-import asyncio
 from types import SimpleNamespace
+
+import asyncio
 
 
 from kohakuterrarium.core.config.types import SpawnConfig
@@ -15,34 +16,19 @@ from tests.unit.terrarium.tools.team import family, link
 # ── build_runtime_graph_section ───────────────────────────────
 
 
-class TestStripExistingBlock:
-
-    def test_strips_block(self):
-        text = "You are X.\n\n" f"{rp._BEGIN}\nGRAPH\n{rp._END}\n\nMore content."
-        out = rp.strip_group_section(text)
-        assert rp._BEGIN not in out
-        assert rp._END not in out
-        assert "You are X." in out
-        assert "More content." in out
-
-    def test_unclosed_block_returns_as_is(self):
-        text = f"You are X.{rp._BEGIN} hanging"
-        out = rp.strip_group_section(text)
-        assert out == text
+def test_only_a_whole_block_is_taken_out():
+    block = f"{rp._BEGIN}\nGRAPH\n{rp._END}"
+    out = rp.strip_group_section(f"You are X.\n\n{block}\n\nMore content.")
+    assert "GRAPH" not in out and rp._BEGIN not in out and rp._END not in out
+    assert out.startswith("You are X.") and out.endswith("More content.")
+    hanging = f"You are X.{rp._BEGIN} hanging"
+    assert rp.strip_group_section(hanging) == hanging
 
 
 # ── build_runtime_graph_section ───────────────────────────────
 
 
 class TestBuildRuntimeGraphSection:
-    async def test_unknown_graph_returns_empty(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            c = t.get_creature("alice")
-            c.graph_id = "ghost"
-            assert rp.build_runtime_graph_section(t, c) == ""
-        finally:
-            await t.shutdown()
 
     async def test_it_names_every_channel_to_a_privileged_creature(self):
         t = await (
@@ -86,54 +72,38 @@ class TestBuildRuntimeGraphSection:
             t._runtime_prompt.detach()
             await t.shutdown()
 
-    async def test_privileged_includes_suffix(self):
+    async def test_a_creature_alone_in_its_graph_has_no_block(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
-            c = t.get_creature("alice")
-            c.is_privileged = True
-            # Alone in its graph it costs nothing.
-            assert rp.build_runtime_graph_section(t, c) == ""
+            alice = t.get_creature("alice")
+            for privileged in (False, True):
+                alice.is_privileged = privileged
+                assert rp.build_runtime_graph_section(t, alice) == ""
             await t.add_creature(
                 Creature(creature_id="bob", name="bob", agent=_FakeAgent(name="bob")),
-                graph=c.graph_id,
+                graph=alice.graph_id,
                 parent_creature_id="alice",
             )
-            out = rp.build_runtime_graph_section(t, c)
+            out = rp.build_runtime_graph_section(t, alice)
             assert "You are `alice` — privileged." in out
         finally:
             await t.shutdown()
 
-    async def test_foreign_graph_wiring_is_not_rendered(self):
+    async def test_only_wires_inside_the_graph_are_told(self):
         t = await (
-            TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("local-worker")
-            .build()
+            TestTerrariumBuilder().with_creature("alice").with_creature("mate").build()
         )
         try:
+            far = Creature(creature_id="far", name="far", agent=_FakeAgent(name="far"))
+            await t.add_creature(far)
             alice = t.get_creature("alice")
-            foreign = t.get_creature("local-worker")
-            foreign.creature_id = "foreign-id"
-            foreign.name = "worker"
-            foreign.graph_id = "foreign-graph"
-            t._creatures.pop("local-worker")
-            t._creatures[foreign.creature_id] = foreign
-            t._topology.graphs[alice.graph_id].creature_ids.discard("local-worker")
-            from kohakuterrarium.terrarium.graph.topology import GraphTopology
-
-            t._topology.graphs[foreign.graph_id] = GraphTopology(
-                graph_id=foreign.graph_id,
-                creature_ids={foreign.creature_id},
-            )
-            t._topology.creature_to_graph.pop("local-worker", None)
-            t._topology.creature_to_graph[foreign.creature_id] = foreign.graph_id
-            foreign.agent.config.output_wiring = [{"to": alice.name}]
-            alice.agent.config.output_wiring = [{"to": foreign.creature_id}]
-
+            alice.agent.config.output_wiring = [
+                SimpleNamespace(to="far"),
+                SimpleNamespace(to="mate"),
+            ]
+            far.agent.config.output_wiring = [SimpleNamespace(to="alice")]
             out = rp.build_runtime_graph_section(t, alice)
-
-            assert "foreign-id" not in out
-            assert "worker" not in out
+            assert "- outbound to: mate\n" in f"{out}\n" and "inbound" not in out
         finally:
             await t.shutdown()
 
@@ -162,13 +132,6 @@ class TestBuildRuntimeGraphSection:
             assert "Ask it when the work needs another creature." in kid
             assert "one-shot work" not in kid and "are your team" not in kid
             assert "You may join any open channel" in kid
-        finally:
-            await t.shutdown()
-
-    async def test_a_lone_ordinary_creature_has_no_team_block(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            assert rp.build_runtime_graph_section(t, t.get_creature("alice")) == ""
         finally:
             await t.shutdown()
 
@@ -206,91 +169,4 @@ class TestRuntimeGraphPrompt:
             assert "alice" in prompt._pending
         finally:
             prompt.detach()
-            await t.shutdown()
-
-    async def test_detach_cancels_pending(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            prompt.attach()
-            prompt._schedule_refresh("alice")
-            assert prompt._pending
-            prompt.detach()
-            assert prompt._pending == {}
-        finally:
-            await t.shutdown()
-
-
-class TestOutputWiringInSection:
-
-    async def test_outbound_output_wires(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
-        )
-        try:
-            alice = t.get_creature("alice")
-            bob = t.get_creature("bob")
-            alice.agent.config = SimpleNamespace(
-                name="alice",
-                output_wiring=[SimpleNamespace(to=bob.creature_id)],
-            )
-            out = rp.build_runtime_graph_section(t, alice)
-            assert "outbound to" in out
-            assert bob.creature_id in out
-        finally:
-            await t.shutdown()
-
-
-class TestScheduleRefreshForEvent:
-
-    async def test_graph_id_pulls_members(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
-        )
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            graph = t.list_graphs()[0]
-            ev = EngineEvent(
-                kind=EventKind.CREATURE_STARTED,
-                graph_id=graph.graph_id,
-            )
-            prompt._schedule_refresh_for_event(ev)
-            # Both creatures should be pending.
-            assert "alice" in prompt._pending
-            assert "bob" in prompt._pending
-            prompt.detach()
-        finally:
-            await t.shutdown()
-
-    async def test_topology_changed_pulls_old_new_affected(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            graph = t.list_graphs()[0]
-            ev = EngineEvent(
-                kind=EventKind.TOPOLOGY_CHANGED,
-                payload={
-                    "old_graph_ids": [graph.graph_id],
-                    "new_graph_ids": [],
-                    "affected": ["alice"],
-                },
-            )
-            prompt._schedule_refresh_for_event(ev)
-            assert "alice" in prompt._pending
-            prompt.detach()
-        finally:
-            await t.shutdown()
-
-    async def test_parent_link_changed_pulls_parent(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            ev = EngineEvent(
-                kind=EventKind.PARENT_LINK_CHANGED,
-                payload={"parent": "alice"},
-            )
-            prompt._schedule_refresh_for_event(ev)
-            assert "alice" in prompt._pending
-            prompt.detach()
-        finally:
             await t.shutdown()

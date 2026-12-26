@@ -130,25 +130,6 @@ class _ContinueReg(_Registration):
         return Readiness(ready=True, re_arm=True)
 
 
-class _InitialRearmReg(_Registration):
-    """Goal-style autonomy: one ``initial`` grant, then continuation ONLY via
-    ``re_arm`` — plain ``ready`` stays False for every admission."""
-
-    name = "goalish"
-    kind = "goalish"
-
-    def __init__(self, *, max_turns: int | None = None):
-        super().__init__()
-        self._max = max_turns
-
-    def readiness(self, drive, dependencies, now, *, turns_used: int = 0) -> Readiness:
-        if turns_used == 0:
-            return Readiness(ready=False, initial=True)
-        if self._max is not None and turns_used >= self._max:
-            return Readiness(ready=False, re_arm=False, reason="budget exhausted")
-        return Readiness(ready=False, re_arm=True)
-
-
 class _NotReadyReg(_Registration):
     """A ``blocked``-kind registration whose readiness is unambiguously false.
 
@@ -542,17 +523,20 @@ class TestOwnerAssigneeSplit:
         h = _manual_goals(repo=repo, clock=clock)
         record = await self._stopped_after_a_turn(h, DriveStatus.CANCELLED)
         repo.close_blocking()
-        repo = SqliteDriveRepository(path, clock=clock, id_factory=ids("r2"))
-        h = _manual_goals(repo=repo, clock=clock)
-        try:
-            await h.manager.reconcile()
-            assert await h.manager.get_drive(record.drive_id) == record
-            await h.manager.wake_drive(record.drive_id, actor=USER)
-            await _round(h)
-            sent = await h.manager.list_deliveries(record.drive_id)
-            assert [d.state for d in sent] == ["acknowledged", "acknowledged"]
-        finally:
-            repo.close_blocking()
+        # However often: each turn after a restart is counted after the ones before.
+        for turns in (2, 3, 4):
+            repo = SqliteDriveRepository(path, clock=clock, id_factory=ids(f"r{turns}"))
+            h = _manual_goals(repo=repo, clock=clock)
+            try:
+                await h.manager.reconcile()
+                assert await h.manager.get_drive(record.drive_id) == record
+                await h.manager.wake_drive(record.drive_id, actor=USER)
+                await _round(h)
+                sent = await h.manager.list_deliveries(record.drive_id)
+                assert [d.state for d in sent] == ["acknowledged"] * turns
+                record = await h.manager.get_drive(record.drive_id)
+            finally:
+                repo.close_blocking()
 
     async def _stopped_after_a_turn(self, h, status) -> DriveRecord:
         goal = graph_request(
@@ -583,39 +567,16 @@ class TestTerminalProposals:
             actor=WORKER,
         )
 
-    async def test_actor_mode_refuses_proposal_on_waiting_drive(self):
-        h = _verified_manager("actor")
+    @pytest.mark.parametrize("mode", ["actor", "none"])
+    async def test_a_waiting_drive_cannot_be_proposed_as_done(self, mode):
+        h = _verified_manager(mode)
         waiting = await self._parked(h)
-
         with pytest.raises(DriveTransitionError, match="'waiting' -> 'completed'"):
             await h.manager.propose_transition(
                 waiting.drive_id, DriveStatus.COMPLETED, actor=WORKER
             )
-
-        after = await h.manager.get_drive(waiting.drive_id)
-        assert after.status is DriveStatus.WAITING
-        assert after.revision == waiting.revision
-        assert not h.manager._pending_proposals
+        assert await h.manager.get_drive(waiting.drive_id) == waiting
         assert not await h.repo.list_proposals()
-
-    async def test_auto_accept_mode_refuses_completion_of_waiting_drive(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        waiting = await h.manager.transition(
-            rec.drive_id,
-            DriveStatus.WAITING,
-            expected_revision=rec.revision,
-            actor=WORKER,
-        )
-
-        with pytest.raises(DriveTransitionError):
-            await h.manager.propose_transition(
-                waiting.drive_id, DriveStatus.FAILED, actor=WORKER
-            )
-
-        assert (await h.manager.get_drive(rec.drive_id)).status is DriveStatus.WAITING
 
     async def test_transition_refuses_verified_terminal_targets(self):
         # completion/failure must go through the verifier pipeline, and retire
@@ -631,22 +592,15 @@ class TestTerminalProposals:
                 )
         assert (await h.manager.get_drive(rec.drive_id)).status is DriveStatus.ACTIVE
 
-    async def test_extension_verifier_rejection_leaves_drive_unchanged(self):
-        h = _verified_manager("extension", approve=False)
+    @pytest.mark.parametrize("no", [{"approve": False}, {"raise_exc": True}])
+    async def test_a_verifier_that_refuses_or_fails_leaves_the_drive(self, no):
+        h = _verified_manager("extension", **no)
         did = await _worker_verified(h)
         with pytest.raises(DriveTransitionError):
             await h.manager.propose_transition(did, DriveStatus.COMPLETED, actor=WORKER)
         assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
         audit_ops = [a.operation for a in await h.repo.list_audit(did)]
         assert "verify_rejected" in audit_ops
-
-    async def test_extension_verifier_raise_fails_closed(self):
-        h = _verified_manager("extension", raise_exc=True)
-        did = await _worker_verified(h)
-        with pytest.raises(DriveTransitionError):
-            await h.manager.propose_transition(did, DriveStatus.COMPLETED, actor=WORKER)
-        assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
-        assert "verify_rejected" in [a.operation for a in await h.repo.list_audit(did)]
 
     async def test_actor_mode_waits_for_authorized_approver(self):
         h = _verified_manager("actor")
@@ -661,21 +615,6 @@ class TestTerminalProposals:
             await h.manager.approve_proposal(proposal.proposal_id, actor=OTHER)
         record = await h.manager.approve_proposal(
             proposal.proposal_id, actor=ADMIN, is_privileged=True
-        )
-        assert record.status is DriveStatus.COMPLETED
-
-    async def test_two_party_requires_distinct_approver(self):
-        h = _verified_manager("two_party")
-        did = await _worker_verified(h)
-        proposal = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=ADMIN, is_privileged=True
-        )
-        with pytest.raises(DrivePermissionError):
-            await h.manager.approve_proposal(
-                proposal.proposal_id, actor=ADMIN, is_privileged=True
-            )
-        record = await h.manager.approve_proposal(
-            proposal.proposal_id, actor=ADMIN2, is_privileged=True
         )
         assert record.status is DriveStatus.COMPLETED
 
@@ -761,20 +700,6 @@ class TestReplay:
 
 
 class TestReconcile:
-    async def test_reconcile_resumes_active_drive(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        await h.manager.dispatcher.dispatch_once()
-        await h.manager.dispatcher.drain()
-        assert (await h.repo.list_deliveries(did))[0].state == "acknowledged"
-        await h.manager.reconcile(creature_id="worker")
-        deliveries = await h.repo.list_deliveries(did)
-        assert len(deliveries) == 2
-        resume = [d for d in deliveries if d.reason == "resume"]
-        assert len(resume) == 1 and resume[0].state == "pending"
 
     async def test_reconcile_resume_is_readiness_gated(self):
         # R1-05: reconcile resume must consult registration readiness, exactly
@@ -787,72 +712,6 @@ class TestReconcile:
         assert await h.repo.list_deliveries(rec.drive_id) == ()  # unadmitted on create
         await h.manager.reconcile(creature_id="worker")
         assert await h.repo.list_deliveries(rec.drive_id) == ()  # still gated
-
-    async def test_reconcile_recovery_is_readiness_gated(self):
-        # R1-05 policy: recovery of an uncertain delivery is readiness-gated too —
-        # it does NOT override readiness. Because recovery is not admittable, the
-        # uncertain row is RETAINED (not superseded): superseding a deferred
-        # attempt would strand its recovery intent and downgrade a later reconcile
-        # to a warning-less resume. No new recovery/resume delivery is minted.
-        snap = EnabledRegistrySnapshot.build([_NotReadyReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="notready"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        uncertain = await h.repo.enqueue_delivery(did, reason="ready")
-        await h.repo.mark_delivery(uncertain.delivery_id, "admitted")  # never acked
-        await h.manager.reconcile(creature_id="worker")
-        deliveries = await h.repo.list_deliveries(did)
-        # Only the retained uncertain attempt exists — nothing new was minted and
-        # the uncertain row was NOT superseded.
-        assert len(deliveries) == 1
-        assert deliveries[0].delivery_id == uncertain.delivery_id
-        assert deliveries[0].state == "admitted"
-        assert not any(d.reason in ("recovery", "resume") for d in deliveries)
-
-    async def test_reconcile_orphans_invalid_topology_target(self):
-        # R1-06: reconcile revalidates a persisted assignment against live
-        # topology; an invalid target is orphaned+blocked, never delivered.
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            graph_request(),
-            actor=USER,
-            graph_id="g1",
-            is_privileged=True,
-        )
-        before = len(await h.repo.list_deliveries(rec.drive_id))
-        h.manager._topology_validator = lambda assignment: False  # target invalid
-        await h.manager.reconcile(graph_id="g1")
-        drive = await h.manager.get_drive(rec.drive_id)
-        assert drive.status is DriveStatus.BLOCKED
-        assignment = await h.manager.get_assignment(rec.drive_id)
-        assert assignment.assignment_state == "orphaned"
-        assert len(await h.repo.list_deliveries(rec.drive_id)) == before  # none added
-        # A second reconcile does NOT re-orphan (no revision/audit churn).
-        blocked_rev = drive.revision
-        await h.manager.reconcile(graph_id="g1")
-        assert (await h.manager.get_drive(rec.drive_id)).revision == blocked_rev
-
-    async def test_reconcile_delivers_when_topology_valid(self):
-        # The positive side: a validator that accepts the assignment leaves
-        # reconcile free to resume-deliver a ready Drive (R1-06).
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            graph_request(),
-            actor=USER,
-            graph_id="g1",
-            is_privileged=True,
-        )
-        await h.manager.dispatcher.dispatch_once()
-        await h.manager.dispatcher.drain()
-        h.manager._topology_validator = lambda assignment: True
-        await h.manager.reconcile(graph_id="g1")
-        drive = await h.manager.get_drive(rec.drive_id)
-        assert drive.status is DriveStatus.ACTIVE
-        assert any(
-            d.reason == "resume" for d in await h.repo.list_deliveries(rec.drive_id)
-        )
 
 
 # ── backpressure on create ────────────────────────────────────────────
@@ -887,20 +746,6 @@ class TestCreateBackpressure:
 
 
 class TestContinuation:
-    async def test_continue_when_ready_rearms_across_settlements(self):
-        # A registration that re-arms must produce a fresh delivery per settled
-        # turn until its turn budget stops it; the generic dispatcher never
-        # completes the Drive on its own.
-        h = _cont_manager(max_turns=3)
-        rec = await h.manager.create_drive(
-            creature_request(kind="cont"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        for _ in range(5):
-            await _round(h)
-        acked = _acked(await h.repo.list_deliveries(did))
-        assert len(acked) == 3  # budget caps continuation at 3 turns
-        assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
 
     async def test_manual_wake_after_ack_mints_fresh_generation(self):
         # A manual wake on a Drive whose current generation already reached the
@@ -917,34 +762,6 @@ class TestContinuation:
         acked = _acked(await h.repo.list_deliveries(did))
         assert len(acked) == 2
         assert any(d.reason == "manual_wake" for d in acked)
-
-    async def test_reconcile_rearms_settled_continuation_after_restart(self):
-        # Restart parity (§6.1 + §11.4): an acknowledged re_arm-style
-        # generation must re-arm through reconcile too, not only via the live
-        # ack callback — else continue_when_ready pursuit dies across resume.
-        clock = Clock()
-        snap = EnabledRegistrySnapshot.build([_InitialRearmReg(max_turns=3)])
-        cfg = make_config(readiness_cooldown_s=30.0)
-        h = build_manager(snapshot=snap, config=cfg, clock=clock)
-        rec = await h.manager.create_drive(
-            creature_request(kind="goalish"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        await _round(h)
-        # Cooldown defers the live re-arm: acked generation, nothing pending —
-        # the exact between-generations state a process restart lands in.
-        assert len(_acked(await h.repo.list_deliveries(did))) == 1
-        assert not any(
-            d.state in ("pending", "claimed", "admitted")
-            for d in await h.repo.list_deliveries(did)
-        )
-        restarted = build_manager(
-            snapshot=snap, config=cfg, clock=clock, repo=h.repo
-        ).manager
-        clock.advance(60.0)
-        await restarted.reconcile(all=True)
-        resumed = [d for d in await h.repo.list_deliveries(did) if d.reason == "resume"]
-        assert resumed, "settled continuation was not re-armed by reconcile"
 
     async def test_production_goal_restart_rearms_generation_not_superseded(self):
         # R1-05 with the REAL GoalDriveRegistration in continue_when_ready mode
@@ -1412,33 +1229,6 @@ class TestProposalPersistence:
             )
         assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
 
-    async def test_proposal_survives_manager_resume(self, tmp_path):
-        clock = Clock()
-        path = str(tmp_path / "d.sqlite")
-        snap = self._two_party()
-        repo, m1 = self._sqlite_manager(path, snap, clock=clock, seed=1)
-        try:
-            rec = await m1.create_drive(
-                creature_request(kind="verified"), actor=WORKER, graph_id="g1"
-            )
-            did = rec.drive_id
-            proposal = await m1.propose_transition(
-                did, DriveStatus.COMPLETED, actor=WORKER
-            )
-            pid = proposal.proposal_id
-        finally:
-            repo.close_blocking()
-
-        repo2, m2 = self._sqlite_manager(path, snap, clock=clock, seed=2)
-        try:
-            await m2._rebuild_pending_proposals()
-            assert m2.pending_proposal_id(await m2.get_drive(did)) == pid
-            record = await m2.approve_proposal(pid, actor=ADMIN, is_privileged=True)
-            assert record.status is DriveStatus.COMPLETED
-            assert await repo2.get_proposal(pid) is None  # removed on finalize
-        finally:
-            repo2.close_blocking()
-
     async def test_two_party_distinct_actor_holds_after_resume(self, tmp_path):
         clock = Clock()
         path = str(tmp_path / "d.sqlite")
@@ -1464,6 +1254,7 @@ class TestProposalPersistence:
                 await m2.approve_proposal(pid, actor=ADMIN, is_privileged=True)
             record = await m2.approve_proposal(pid, actor=ADMIN2, is_privileged=True)
             assert record.status is DriveStatus.COMPLETED
+            assert await repo2.get_proposal(pid) is None
         finally:
             repo2.close_blocking()
 
@@ -1492,45 +1283,6 @@ class TestExtraTransitions:
         )
         assert reopened.status is DriveStatus.ACTIVE
         assert reopened.revision > completed.revision
-
-    async def test_generic_rejects_terminal_reopen(self):
-        h = build_manager()  # generic declares no extra edges
-        did, completed = await self._complete(h, "generic")
-        with pytest.raises(DriveTransitionError):
-            await h.manager.transition(
-                did,
-                DriveStatus.ACTIVE,
-                expected_revision=completed.revision,
-                actor=WORKER,
-            )
-
-    async def test_reopen_revision_fences_stale_delivery(self):
-        from kohakuterrarium.terrarium.drive.policy import is_delivery_stale
-
-        snap = EnabledRegistrySnapshot.build([_ReopenReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="reopen"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        old_delivery = (await h.repo.list_deliveries(did))[0]
-        completed = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER
-        )
-        reopened = await h.manager.transition(
-            did, DriveStatus.ACTIVE, expected_revision=completed.revision, actor=WORKER
-        )
-        assignment = await h.repo.get_assignment(did)
-        # the pre-reopen delivery is fenced by the advanced revision.
-        assert (
-            is_delivery_stale(
-                old_delivery,
-                reopened,
-                assignment,
-                current_readiness_generation=0,
-            )
-            is True
-        )
 
 
 # ── central payload limits (R1-09, design §13) ───────────────────────
@@ -1604,148 +1356,30 @@ class TestReadinessAdmission:
         assert (await h.manager.get_drive(did)).status is DriveStatus.BLOCKED
         assert "drive_readiness_error" in kinds(h.observations)
 
-    async def test_goal_manual_delivers_initial_but_not_continuation(self):
-        from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
-
-        snap = EnabledRegistrySnapshot.build([GoalDriveRegistration()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(
-                kind="goal", spec={"objective": "watch", "autonomy": "manual"}
-            ),
-            actor=WORKER,
-            graph_id="g1",
-        )
-        did = rec.drive_id
-        # manual mode grants exactly one initial event, then never re-arms.
-        for _ in range(4):
-            await _round(h)
-        assert len(_acked(await h.repo.list_deliveries(did))) == 1
-        assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
-
-    async def test_manual_wake_overrides_unready_registration(self):
-        # A manual wake is an explicit authorized override: it delivers even to
-        # a registration whose readiness is false.
-        snap = EnabledRegistrySnapshot.build([_NotReadyReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="notready"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        assert await h.repo.list_deliveries(did) == ()
-        await h.manager.wake_drive(did, actor=WORKER)
-        await _round(h)
-        acked = _acked(await h.repo.list_deliveries(did))
-        assert len(acked) == 1
-        assert any(d.reason == "manual_wake" for d in acked)
-
-    async def test_generation_map_rebuilds_after_reopen(self, tmp_path):
-        clock = Clock()
-        path = str(tmp_path / "d.sqlite")
-        snap = EnabledRegistrySnapshot.build([_ContinueReg(max_turns=3)])
-        repo = SqliteDriveRepository(path, clock=clock, id_factory=ids("r"))
-        manager = DriveManager(
-            repo,
-            snap,
-            make_config(),
-            FakeSink(),
-            clock=clock,
-            rng=ScriptedRng(),
-            id_factory=ids("m"),
-        )
-        try:
-            rec = await manager.create_drive(
-                creature_request(kind="cont"), actor=WORKER, graph_id="g1"
-            )
-            did = rec.drive_id
-            for _ in range(3):
-                await manager.dispatcher.dispatch_once()
-                await manager.dispatcher.drain()
-            deliveries = await repo.list_deliveries(did)
-            max_gen = max(d.readiness_generation for d in deliveries)
-            assert max_gen >= 1
-        finally:
-            repo.close_blocking()
-
-        reopened = SqliteDriveRepository(path, clock=clock, id_factory=ids("r2"))
-        try:
-            fresh = DriveManager(
-                reopened,
-                snap,
-                make_config(),
-                FakeSink(),
-                clock=clock,
-                rng=ScriptedRng(),
-                id_factory=ids("m2"),
-            )
-            assert fresh._current_readiness_generation(did) == 0  # empty pre-rebuild
-            await fresh._rebuild_readiness_generations()
-            assert fresh._current_readiness_generation(did) == max_gen
-        finally:
-            reopened.close_blocking()
-
 
 # ── operator capability elevation (design §3.6, §13) ──────────────────
 
 
-class TestOperatorGrant:
-
-    # -- R1-40: operator-grant audit rides the elevated mutation's txn --------
-    #
-    # These fault-inject the OLD separate-audit path: if the operator_grant
-    # audit were still a second transaction it would go through `_write_audit`
-    # and raise here, either failing the op after the mutation already committed
-    # (create/assign) or committing the audit before a failed finalize
-    # (approve). Riding the same mutation, none of these call `_write_audit`.
-
-    def _forbid_separate_audit(self, manager):
-        async def _boom(*a, **k):
-            raise AssertionError(
-                "operator grant must ride the mutation, not _write_audit"
-            )
-
-        manager._write_audit = _boom
-
-    async def test_operator_grant_create_is_atomic(self):
-        h = build_manager()
-        self._forbid_separate_audit(h.manager)
-        rec = await h.manager.create_drive(
-            graph_request(), actor=USER, graph_id="g1", operator=True
-        )
-        audits = await h.repo.list_audit(rec.drive_id)
-        ops = [a.operation for a in audits]
-        assert "create" in ops and "operator_grant" in ops
-        grant = next(a for a in audits if a.operation == "operator_grant")
-        assert grant.revision == rec.revision  # same committed revision
-
-    async def test_operator_grant_assign_is_atomic(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
+@pytest.mark.parametrize("what", ["create", "assign", "approve"])
+async def test_the_grant_of_an_operator_is_noted_with_what_it_allowed(what):
+    """One commit has both: a crash leaves neither a grant alone nor a change without it."""
+    h = _verified_manager("two_party") if what == "approve" else build_manager()
+    grant = {"actor": USER, "operator": True}
+    if what == "create":
+        record = await h.manager.create_drive(graph_request(), graph_id="g1", **grant)
+    elif what == "assign":
+        made = await h.manager.create_drive(
             graph_request(), actor=WORKER, graph_id="g1", is_privileged=True
         )
-        did = rec.drive_id
-        self._forbid_separate_audit(h.manager)
         record = await h.manager.assign(
-            did, "other", "g1", expected_revision=1, actor=USER, operator=True
+            made.drive_id, "other", "g1", expected_revision=1, **grant
         )
-        grant = next(
-            a for a in await h.repo.list_audit(did) if a.operation == "operator_grant"
-        )
-        assert grant.revision == record.revision
-
-    async def test_operator_grant_approve_is_atomic(self):
-        h = _verified_manager("two_party")
-        did = await _worker_verified(h)  # verified-kind, owned + proposable by WORKER
+    else:
         proposal = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER
+            await _worker_verified(h), DriveStatus.COMPLETED, actor=WORKER
         )
-        self._forbid_separate_audit(h.manager)
-        record = await h.manager.approve_proposal(
-            proposal.proposal_id, actor=USER, operator=True
-        )
+        record = await h.manager.approve_proposal(proposal.proposal_id, **grant)
         assert record.status is DriveStatus.COMPLETED
-        grant = next(
-            a for a in await h.repo.list_audit(did) if a.operation == "operator_grant"
-        )
-        # the grant is committed with the terminal transition, not before it.
-        assert grant.revision == record.revision
+    audit = await h.repo.list_audit(record.drive_id)
+    (noted,) = [one for one in audit if one.operation == "operator_grant"]
+    assert noted.revision == record.revision

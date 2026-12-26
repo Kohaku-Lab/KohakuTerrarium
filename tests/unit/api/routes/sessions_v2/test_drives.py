@@ -92,6 +92,17 @@ async def test_a_drive_is_given_back_woken_reported_on_and_ended(two):
     made = await _json(http.post(url, json={**body, "created_by": "user:evil"}))
     one = f"{url}/{made['drive_id']}"
     assert made["created_by"] == "user:local"
+    theirs = {"kind": "generic", "title": "of a", "owner": "creature:a"}
+    await _json(http.post(url, json=theirs))
+    for asked, found in (
+        ({}, 2),
+        ({"mine": True}, 1),
+        ({"owner": made["owner"]}, 1),
+        ({"owner": "creature:a"}, 1),
+        ({"owner": "creature:b"}, 0),
+    ):
+        listed = await _json(http.get(url, params=asked))
+        assert len(listed["drives"]) == found, asked
 
     assign = {"assignee_creature_id": "a", "expected_revision": made["revision"]}
     given = await _json(http.post(f"{one}/assign", json=assign))
@@ -115,6 +126,7 @@ async def test_a_drive_is_given_back_woken_reported_on_and_ended(two):
     assert ended["status"] == "completed"
     again = {"target_status": "active", "expected_revision": ended["revision"]}
     await _json(http.post(f"{one}/transition", json=again), 422)
+    await _json(http.post(f"{one}/approve", json={"proposal_id": "ghost"}), 400)
 
 
 async def test_a_drive_is_reached_through_its_own_session_only(two):

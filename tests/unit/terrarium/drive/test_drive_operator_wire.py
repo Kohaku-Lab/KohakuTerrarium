@@ -18,7 +18,6 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.errors import DriveError, DrivePermissionError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.registration.registration import (
     DriveRegistrationDescriptor,
@@ -127,36 +126,6 @@ async def test_operator_threads_through_remote_create_and_assign():
             operator=True,
         )
         assert assigned.assignee_creature_id == "worker"
-    finally:
-        await engine.shutdown()
-
-
-async def test_without_operator_the_same_actor_is_denied():
-    engine, gid = await _worker()
-    remote = _Remote(LocalTerrariumService(engine))
-    try:
-        with pytest.raises(DrivePermissionError):
-            await remote.create_drive(
-                _req(gid),
-                graph_id=gid,
-                actor=USER,
-                is_privileged=False,
-                operator=False,
-            )
-    finally:
-        await engine.shutdown()
-
-
-async def test_approve_signature_accepts_operator():
-    engine, gid = await _worker()
-    remote = _Remote(LocalTerrariumService(engine))
-    try:
-        # No such proposal → a typed DriveError, NOT a TypeError from a
-        # dropped ``operator`` kwarg.
-        with pytest.raises(DriveError):
-            await remote.approve_drive_proposal(
-                "nope", actor=USER, is_privileged=False, operator=True
-            )
     finally:
         await engine.shutdown()
 

@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.graph import manifest as graph_manifest
@@ -83,8 +84,25 @@ async def test_a_failed_resume_leaves_no_graph_and_the_id_free(saved, monkeypatc
             scoped.setattr(engine, "apply_recipe", refuse)
             with pytest.raises(RuntimeError, match="no room"):
                 await resume_mod.resume_into_engine(engine, saved, graph_id="wanted")
+            # One folder for all or one for each, not both.
+            with pytest.raises(ValueError, match="mutually exclusive"):
+                await resume_mod.resume_into_engine(
+                    engine, saved, pwd=".", workspace_overrides={"alice": "."}
+                )
         assert not engine._topology.graphs and not engine._environments
         assert await _adopt(engine, saved, graph_id="wanted") == "wanted"
+
+
+async def test_a_session_of_an_unknown_kind_is_not_resumed(tmp_path):
+    path = tmp_path / "of-another-program.kohakutr"
+    store = SessionStore(path)
+    store.init_meta("x", "agent", "x", str(tmp_path), ["alice"])
+    store.meta["config_type"] = "bogus"
+    store.close(update_status=False)
+    async with Terrarium() as engine:
+        with pytest.raises(SessionNotResumableError, match="bogus"):
+            await resume_mod.resume_into_engine(engine, path)
+        assert not engine.list_graphs()
 
 
 @pytest.mark.parametrize(

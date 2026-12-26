@@ -4,6 +4,8 @@ Constructed via ``__new__`` so that fake worker services stand in without a real
 HostEngine / StreamDemux. Most tests have no engine on this computer.
 """
 
+import inspect
+
 import pytest
 
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
@@ -138,117 +140,6 @@ class _FakeService:
     async def shutdown(self):
         self.calls.append(("shutdown",))
 
-    # Per-creature ops
-    async def interrupt(self, cid, *, send_now=False, by_user=True):
-        self.calls.append(("interrupt", cid, send_now))
-
-    async def list_jobs(self, cid):
-        return [{"id": "j1"}]
-
-    async def stop_job(self, cid, jid):
-        return True
-
-    async def job_output(self, cid, jid, after=None):
-        return {"job_id": jid, "start": after}
-
-    async def promote_job(self, cid, jid):
-        return False
-
-    async def chat_history(self, cid):
-        return {"messages": []}
-
-    async def chat_branches(self, cid):
-        return [{"t": 1}]
-
-    async def regenerate(
-        self,
-        cid,
-        *,
-        turn_index=None,
-        branch_view=None,
-        request_id=None,
-        target=None,
-        on_busy="reject",
-    ):
-        self.calls.append(("regenerate", cid, {"on_busy": on_busy}))
-        return {
-            "status": "completed",
-            "request_id": request_id,
-            "turn_index": turn_index or 0,
-            "branch_id": 1,
-            "parent_branch_path": [],
-        }
-
-    async def edit_message(
-        self,
-        cid,
-        idx,
-        content,
-        *,
-        turn_index=None,
-        user_position=None,
-        branch_view=None,
-        request_id=None,
-        target=None,
-        on_busy="reject",
-    ):
-        self.calls.append(("edit_message", cid, idx, {"on_busy": on_busy}))
-        return {
-            "status": "completed",
-            "request_id": request_id,
-            "turn_index": turn_index or 0,
-            "branch_id": 1,
-            "parent_branch_path": [],
-        }
-
-    async def rewind(self, cid, idx):
-        self.calls.append(("rewind", cid, idx))
-
-    async def get_scratchpad(self, cid):
-        return {"k": "v"}
-
-    async def patch_scratchpad(self, cid, updates):
-        return updates
-
-    async def list_triggers(self, cid):
-        return [{"id": "t1"}]
-
-    async def get_env(self, cid):
-        return {"X": "1"}
-
-    async def get_system_prompt(self, cid):
-        return {"text": "sys"}
-
-    async def get_working_dir(self, cid):
-        return "/cwd"
-
-    async def set_working_dir(self, cid, new_path):
-        return new_path
-
-    async def workspace_changes(self, cid, root=None):
-        return {"root": root}
-
-    async def workspace_diff(self, cid, path, **options):
-        return {"path": path, **options}
-
-    async def native_tool_inventory(self, cid):
-        return []
-
-    async def get_native_tool_options(self, cid):
-        return {}
-
-    async def set_native_tool_options(self, cid, tool, values):
-        return values
-
-    async def switch_model(self, cid, model):
-        return model
-
-    async def list_plugins(self, cid):
-        return [{"name": "p"}]
-
-    async def toggle_plugin(self, cid, name, enabled, *, by_hand=True):
-        return {"enabled": enabled}
-
 
 def _info(cid, name="x", graph_id="g") -> CreatureInfo:
     return CreatureInfo(
@@ -303,9 +194,6 @@ def _give_adapter(svc: MultiNodeTerrariumService, adapter) -> None:
     svc.local.engine._broadcast_adapter = adapter
 
 
-# ── basic properties ───────────────────────────────────────────
-
-
 # ── lifecycle ──────────────────────────────────────────────────
 
 
@@ -337,54 +225,67 @@ class TestLifecycle:
 
 class TestConnect:
 
-    async def test_unknown_sender_raises(self):
-        svc = _make_service(remote_specs={"w1": [_info("b")]})
-        await svc.list_creatures()
-        with pytest.raises(KeyError):
-            await svc.connect("ghost", "b")
-
-    async def test_unknown_receiver_raises(self):
+    async def test_an_unknown_end_raises(self):
         svc = _make_service(remote_specs={"w1": [_info("a")]})
-        await svc.list_creatures()
-        with pytest.raises(KeyError):
-            await svc.connect("a", "ghost")
+        for ends in (("ghost", "a"), ("a", "ghost")):
+            with pytest.raises(KeyError):
+                await svc.connect(*ends)
 
 
 # ── per-creature routes (smoke) ───────────────────────────────
 
 
-class TestPerCreatureRoutes:
-    async def test_each_method_routes(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        await svc.list_creatures()
-        # Call each method; they should all delegate to the worker.
-        await svc.interrupt("c1")
-        assert await svc.list_jobs("c1") == [{"id": "j1"}]
-        assert await svc.stop_job("c1", "j1") is True
-        assert await svc.promote_job("c1", "j1") is False
-        assert await svc.job_output("c1", "j1", 5) == {"job_id": "j1", "start": 5}
-        assert (await svc.chat_history("c1"))["messages"] == []
-        assert await svc.chat_branches("c1") == [{"t": 1}]
-        assert (await svc.regenerate("c1"))["status"] == "completed"
-        assert (await svc.edit_message("c1", 0, "x"))["status"] == "completed"
-        await svc.rewind("c1", 0)
-        assert await svc.get_scratchpad("c1") == {"k": "v"}
-        assert await svc.patch_scratchpad("c1", {"k": "v"}) == {"k": "v"}
-        assert await svc.list_triggers("c1") == [{"id": "t1"}]
-        assert await svc.get_env("c1") == {"X": "1"}
-        assert (await svc.get_system_prompt("c1"))["text"] == "sys"
-        assert await svc.get_working_dir("c1") == "/cwd"
-        assert await svc.set_working_dir("c1", "/new") == "/new"
-        assert await svc.workspace_changes("c1", "/r") == {"root": "/r"}
-        assert await svc.workspace_diff("c1", "a", old_path="b", context=1) == {
-            "path": "a",
-            "old_path": "b",
-            "root": None,
-            "context": 1,
-        }
-        assert await svc.native_tool_inventory("c1") == []
-        assert await svc.get_native_tool_options("c1") == {}
-        assert await svc.set_native_tool_options("c1", "t", {}) == {}
-        assert await svc.switch_model("c1", "m") == "m"
-        assert await svc.list_plugins("c1") == [{"name": "p"}]
-        assert (await svc.toggle_plugin("c1", "p", True))["enabled"] is True
+_OF_A_CREATURE = {
+    "interrupt": {"send_now": True, "by_user": False},
+    "list_jobs": {},
+    "stop_job": {"job_id": "j"},
+    "promote_job": {"job_id": "j"},
+    "job_output": {"job_id": "j", "after": 5},
+    "chat_history": {},
+    "chat_branches": {},
+    "regenerate": {"turn_index": 2, "branch_view": {1: 2}, "on_busy": "clear"},
+    "edit_message": {"msg_idx": 1, "content": "x", "turn_index": 2, "on_busy": "clear"},
+    "rewind": {"msg_idx": 4},
+    "get_scratchpad": {},
+    "patch_scratchpad": {"updates": {"k": None}},
+    "list_triggers": {},
+    "get_env": {},
+    "get_system_prompt": {},
+    "get_working_dir": {},
+    "set_working_dir": {"new_path": "/new"},
+    "workspace_changes": {"root": "/r"},
+    "workspace_diff": {"path": "a", "old_path": "b", "root": "/r", "context": 1},
+    "native_tool_inventory": {},
+    "get_native_tool_options": {},
+    "set_native_tool_options": {"tool": "t", "values": {"k": 1}},
+    "switch_model": {"model": "m"},
+    "list_plugins": {},
+    "toggle_plugin": {"plugin_name": "p", "enabled": True, "by_hand": False},
+    "seat_guest": {"guest_id": "g", "name": "claude", "privileged": True},
+    "guest_request": {"verb": "who", "body": {"a": 1}},
+    "list_pearls": {"branch_view": {1: 2}},
+    "read_pearl_version": {"pearl_id": "p", "version_id": "v"},
+    "read_pearl_content": {"pearl_id": "p", "version_id": "v"},
+    "restore_pearl": {"pearl_id": "p", "version_id": "v"},
+    "save_pearl": {"pearl_id": "p", "based_on": "v", "content": "x", "title": None},
+    "report_page_errors": {"pearl_id": "p", "version_id": "v", "errors": [1]},
+    "make_pearl": {"kind": "doc", "title": "T", "content": "x", "artifact": None},
+}
+
+
+@pytest.mark.parametrize("verb", _OF_A_CREATURE)
+async def test_a_creature_is_asked_on_its_machine(verb):
+    """The machine gets every argument, under the name it has there."""
+    svc = _make_service(remote_specs={"w1": [_info("c1")], "w2": [_info("c2")]})
+    takes, asked = inspect.signature(getattr(LocalTerrariumService, verb)), []
+
+    async def answer(*args, **kwargs):
+        asked.append(takes.bind(None, *args, **kwargs).arguments)
+        return {"answer": verb}
+
+    setattr(svc._remotes["w1"], verb, answer)
+    given = _OF_A_CREATURE[verb]
+    found = await getattr(svc, verb)("c1", **given)
+    assert found == (None if verb in ("interrupt", "rewind") else {"answer": verb})
+    ((creature, got),) = [(one["creature_id"], one) for one in asked]
+    assert creature == "c1" and {name: got[name] for name in given} == given
