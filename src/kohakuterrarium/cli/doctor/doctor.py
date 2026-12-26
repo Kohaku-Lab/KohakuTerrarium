@@ -48,9 +48,13 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.platform.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.file.computer import cannot_lock
 from kohakuterrarium.utils.file.share import on_share
-from kohakuterrarium.utils.install.health import faults
+from kohakuterrarium.utils.install.health import NEWER, faults
 from kohakuterrarium.utils.install.words import say as say_install
-from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
+from kohakuterrarium.utils.install.trouble import (
+    fault_lines,
+    newer_lines,
+    repair_lines,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -205,7 +209,9 @@ def doctor_cli(
 
     run(say("libraries of packages"), _package_libraries)
 
-    found = faults()
+    every = faults()
+    newer = [fault for fault in every if fault.kind == NEWER]
+    found = [fault for fault in every if fault.kind != NEWER]
     own = say("libraries of KT")
     results.append((own, not found, "; ".join(fault_lines(found))))
 
@@ -294,6 +300,8 @@ def doctor_cli(
             line += f"  {detail}"
         print(line)
         all_ok = all_ok and ok
+    for line in newer_lines(newer):
+        print(f" ! {line}")
     for warning in warnings:
         print(f" ! {told(warning, WORDS, say)}")
     for line in in_package:
