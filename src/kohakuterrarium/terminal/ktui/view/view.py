@@ -29,7 +29,12 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
-from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
+from kohakuterrarium.builtins.command_words.silence import (
+    silence_line,
+    silence_of,
+    silence_said,
+    silent_for,
+)
 from kohakuterrarium.terminal.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.terminal.ktui.view.older import Above, PlaceAbove
@@ -657,7 +662,10 @@ class CreatureView(
 
     def _draw_silence(self) -> None:
         if self.focused and (one := silence_of(self.silence)):
-            self._row.say(silence_line(one, say, time_first=True))
+            said = silence_said(one, say)
+            if not self._row.says_time(said, silent_for(one)):
+                said = silence_line(one, say, time_first=True)
+            self._row.say(said)
 
     def time_passes(self) -> None:
         """Move the times of the requests that a service has not begun to answer."""
