@@ -18,6 +18,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.budding.decided import tell_original
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     CreatureBuildInput,
@@ -288,6 +289,7 @@ def _take_answers(engine: "Terrarium", creature: Creature) -> None:
         run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
 
     router.widgets.questions.deliver = deliver
+    router.widgets.questions.on_answer = partial(tell_original, creature)
 
 
 def _prepare_creature(
