@@ -4,9 +4,9 @@
     python packaging/android/trial.py sign   after ``briefcase package android -p apk``
 
 A trial has another id, name and link scheme, so it neither replaces KT nor sees its
-data, and a version code of its own, higher than that of every trial before it.
-``sign`` is for a build without the key of the release: the key is made for this one
-build and then gone, so such a trial installs over no other one.
+data, a version code of its own, higher than that of every trial before it, and an icon
+on green. ``sign`` is for a build without the key of the release: the key is made for
+this one build and then gone, so such a trial installs over no other one.
 """
 
 import os
@@ -20,7 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORDS = "packaging/android/template/app/src/main/res/values*/kohaku_words.xml"
+GROUND = "packaging/android/template/app/src/main/res/drawable/kt_icon_ground.xml"
 NAME = "KT 測試"
+# The figure of KT on green, where KT itself has amber: from top to bottom.
+GREEN = ("#0FB089", "#024A39")
 # What of pyproject.toml makes an app this one and not another.
 CHANGES = {
     r'^bundle = "com\.kohaku\.terrarium"$': 'bundle = "org.kohaku.kttrial"',
@@ -33,8 +36,8 @@ PAGE_KB = "16"
 
 
 def rename(root: Path = ROOT) -> None:
-    """Give the app of the tree at ``root`` the id, name, link scheme and version code
-    of a trial."""
+    """Give the app of the tree at ``root`` the id, name, link scheme, version code and
+    icon of a trial."""
     project = root / "pyproject.toml"
     text = project.read_text(encoding="utf-8")
     # The minute of the build. Android installs no lower one over a higher one, and
@@ -50,6 +53,12 @@ def rename(root: Path = ROOT) -> None:
     }
     if not files:
         raise SystemExit(f"nothing at {WORDS}")
+    ground = files[root / GROUND] = (root / GROUND).read_text(encoding="utf-8")
+    colours = re.findall(r"#[0-9A-F]{6}", ground)
+    if len(colours) != len(GREEN):
+        raise SystemExit(f"{GROUND}: {len(colours)} colours, not {len(GREEN)}")
+    for amber, green in zip(colours, GREEN):
+        files[root / GROUND] = files[root / GROUND].replace(amber, green)
     for file, words in {project: text, **files}.items():
         file.write_text(words, encoding="utf-8", newline="\n")
 

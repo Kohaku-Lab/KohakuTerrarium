@@ -374,7 +374,7 @@ public class KohakuHostService extends Service {
             .setContentText(ending
                 ? "Saving the sessions.  Stops by itself."
                 : "Host running.  Tap to open.")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(Words.id(this, "drawable", "kt_notice"))
             .setContentIntent(pending)
             .setOngoing(true)
             .build();

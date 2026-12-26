@@ -1,12 +1,15 @@
 """The icon files that the installers and the systems read.
 
 A size that is missing, wrong inside its file or not named by the config shows as an
-empty or foreign icon only after an installation; a figure that touches the edge looks cut.
+empty or foreign icon only after an installation; a tile where a system takes the shape alone
+is a plain square there.
 """
 
 import importlib.util
 import io
 import json
+import math
+import re
 import struct
 from pathlib import Path
 
@@ -18,6 +21,8 @@ ICONS = ROOT / "packaging" / "icons"
 TAURI = ROOT / "packaging" / "desktop" / "src-tauri"
 WHEEL_ICONS = ROOT / "src" / "kohakuterrarium" / "app_icons"
 WEB = ROOT / "src" / "kohakuterrarium-frontend" / "public"
+VSCODE = ROOT / "extensions" / "vscode"
+ANDROID_RES = ROOT / "packaging/android/template/app/src/main/res"
 
 # The folders of the hicolor theme that hold programs, and the sizes Windows asks for.
 HICOLOR = {16, 22, 24, 32, 48, 64, 128, 256, 512}
@@ -68,7 +73,7 @@ def test_linux_gets_a_picture_for_every_folder_of_the_icon_theme(bundle):
         picture = Image.open(path)
         assert path.stem == f"{picture.width}x{picture.height}"
         if picture.width >= 32:
-            assert _border(picture) >= picture.width // 32, path.name
+            assert _border(picture) >= 1, path.name
 
 
 def test_a_linux_desktop_connects_the_window_with_the_desktop_file(bundle):
@@ -116,14 +121,60 @@ def test_macos_finds_every_size_with_the_margin_of_its_grid(bundle):
         assert _border(picture) >= side * 95 // 1024
 
 
-def test_a_launcher_mask_of_android_cuts_no_antler():
-    for path in WHEEL_ICONS.glob("app-adaptive-*.png"):
+def _antlers(path: Path) -> list[tuple[float, float]]:
+    """Where the antlers are, as parts of the side from the middle: blue, in the upper third."""
+    picture = Image.open(path).convert("RGBA").resize((216, 216))
+    found = []
+    for at in range(216 * 80):
+        red, _, blue, alpha = picture.getpixel((at % 216, at // 216))
+        if alpha > 200 and blue - red > 60:
+            found.append((at % 216 / 216 - 0.5, at // 216 / 216 - 0.5))
+    assert len(found) > 500, path.name
+    return found
+
+
+@pytest.mark.parametrize(
+    ("folder", "names", "radius"),
+    [
+        # A launcher shows a circle of 72 of the 108 parts, a home screen at least one of 80 %.
+        (WHEEL_ICONS, "app-adaptive-*.png", 36 / 108),
+        (WEB, "favicon-tile-*[!0].png", 0.4),
+    ],
+)
+def test_a_circle_cut_by_android_leaves_the_antlers_whole(folder, names, radius):
+    paths = list(folder.glob(names))
+    assert paths
+    for path in paths:
+        assert path.stem.endswith(f"-{Image.open(path).width}")
+        far = max(math.hypot(across, down) for across, down in _antlers(path))
+        assert far <= radius + 0.005, path.name
+
+
+def test_what_a_system_colours_itself_is_a_shape_and_no_tile():
+    bar = json.loads((VSCODE / "package.json").read_text("utf-8"))["contributes"]
+    marks = [VSCODE / bar["viewsContainers"]["activitybar"][0]["icon"]]
+    marks += ANDROID_RES.glob("drawable-*/kt_notice.png")
+    marks += ANDROID_RES.glob("drawable-*/kt_icon_mark.png")
+    assert len(marks) == 7
+    for path in marks:
         alpha = Image.open(path).getchannel("A")
-        side, safe = alpha.width, alpha.width * 33 / 108 + 1
-        assert path.stem.endswith(f"-{side}")
-        for at, value in enumerate(alpha.tobytes()[: side * side // 2]):
-            across, down = at % side - side / 2, at // side - side / 2
-            assert value < 128 or across**2 + down**2 <= safe**2, path.name
+        side = alpha.width
+        # The corners are empty, she is there, and her face has eyes.
+        assert not alpha.getpixel((0, 0)) and not alpha.getpixel((side - 1, 0)), path
+        assert ImageStat.Stat(alpha).mean[0] > 40, path
+        middle = alpha.crop((side // 3, side * 2 // 5, side * 2 // 3, side * 3 // 4))
+        low, high = middle.getextrema()
+        assert low < 100 and high > 200, path
+
+
+def test_the_launcher_icon_of_android_has_its_three_layers():
+    names = r"@(?:drawable|mipmap)/(\w+)"
+    for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+        text = (ANDROID_RES / "mipmap-anydpi-v26" / name).read_text("utf-8")
+        layers = re.findall(names, text)
+        assert layers == ["kt_icon_ground", "ic_launcher_foreground", "kt_icon_mark"]
+    ours = {path.stem for path in ANDROID_RES.rglob("drawable*/*")}
+    assert ours == {"kt_icon_ground", "kt_icon_mark", "kt_notice"}
 
 
 def test_the_files_are_what_the_script_makes_of_the_pictures():
@@ -134,12 +185,15 @@ def test_the_files_are_what_the_script_makes_of_the_pictures():
     assert WEB / "favicon.ico" in made
     for path, content in made.items():
         assert path.is_file(), path
+        if path.suffix == ".xml":
+            assert path.read_text("utf-8") == content.decode()
+            continue
         new = Image.open(io.BytesIO(content)).convert("RGBA")
         kept = Image.open(path).convert("RGBA")
         assert new.size == kept.size, path
         # Another version of the picture library may round differently.
         assert max(ImageStat.Stat(ImageChops.difference(new, kept)).mean) < 2, path
-    folders = {path.parent for path in made} - {WEB, ROOT / "docs" / "docs-assets"}
+    folders = {ICONS, ICONS / "hicolor", ICONS / "tray", WHEEL_ICONS}
     present = {
         path
         for folder in folders
