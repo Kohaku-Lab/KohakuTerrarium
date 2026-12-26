@@ -166,6 +166,14 @@ it, so no two features import each other. A feature that has to show a part of a
 from the shell at the start. A folder holds at most 20 files without tests. `src/structure.test.js` checks both; its
 message says what to do with a wrong import.
 
+## Browsers that are too old
+
+A small script in `index.html` asks for what the page cannot do without and an old browser lacks: `Array.findLast`
+(Chrome 97, Firefox 104) and lookbehind in regular expressions (Safari 16.4). Where one is missing, or the page's own
+code cannot be read, it loads `public/old-browser.js`, which says so. Both are JavaScript of 2009 and use nothing of the
+page. When the first screen or a conversation begins to need something newer, add it to that script, and raise `OLDEST`
+in `BrowserPart.java` of the Android app.
+
 ## Small endless animations
 
 A ring that turns or a line that breathes costs what the window costs each time it is drawn. What stands as long as
