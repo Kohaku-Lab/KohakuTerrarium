@@ -127,7 +127,7 @@ class Attempt:
         program = PROGRAMS.get(self._request.provider)
         if program is None:
             raise InvalidRequestError(f"Unknown program: {self._request.provider}")
-        if not installed(program):
+        if not await asyncio.to_thread(installed, program):
             self._check(
                 "package", "running", package=program.package, repo=program.repo
             )
