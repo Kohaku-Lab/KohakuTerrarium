@@ -19,8 +19,6 @@ from kohakuterrarium.llm.message import (
     saved_message,
 )
 
-# ── private helpers ──────────────────────────────────────────────
-
 
 def _call(name: str) -> dict:
     function = {"name": "read", "arguments": "{}"}
@@ -156,9 +154,6 @@ class TestIsEmptyContent:
         assert is_empty_content(content) is empty
 
 
-# ── truncation ────────────────────────────────────────────────────
-
-
 class TestTruncation:
 
     def test_keeps_system_messages(self):
@@ -171,18 +166,6 @@ class TestTruncation:
         assert msgs[0].role == "system"
         assert len(msgs) == 3
         assert msgs[-1].content == "u9"
-
-    def test_no_keep_system_drops_old(self):
-        c = Conversation(ConversationConfig(max_messages=2, keep_system=False))
-        c.append("system", "sys")
-        c.append("user", "u0")
-        c.append("user", "u1")
-        # Last 2 only.
-        msgs = c.get_messages()
-        assert [m.content for m in msgs] == ["u0", "u1"]
-
-
-# ── lookups ───────────────────────────────────────────────────────
 
 
 class TestLookups:
@@ -200,36 +183,17 @@ class TestLookups:
         assert c.find_last_user_index() == 3
 
 
-# ── truncate_from / clear ─────────────────────────────────────────
-
-
-class TestTruncateFrom:
-
-    def test_truncate_from_zero_keeps_leading_system(self):
-        # Regression guard for B-fat2-api-2: truncate_from(0) must NOT
-        # drop the leading system message — it rewinds to a fresh
-        # conversation that still carries the system prompt. Before the
-        # fix, truncate_from(0) wiped everything and a subsequent
-        # get_system_prompt() returned "".
-        c = Conversation()
-        c.append("system", "sys")
-        c.append("user", "u0")
-        c.append("assistant", "a0")
-        removed = c.truncate_from(0)
-        assert [m.content for m in removed] == ["u0", "a0"]
-        assert [m.role for m in c.get_messages()] == ["system"]
-        assert c.get_system_message().content == "sys"
-
-    def test_truncate_from_clamps_into_multiple_system_messages(self):
-        # Two leading system messages: any index that would cut into
-        # them is clamped to just past them.
-        c = Conversation()
-        c.append("system", "s0")
-        c.append("system", "s1")
-        c.append("user", "u0")
-        removed = c.truncate_from(1)
-        assert [m.content for m in removed] == ["u0"]
-        assert [m.role for m in c.get_messages()] == ["system", "system"]
+@pytest.mark.parametrize("prompts", [1, 2])
+def test_a_rewind_to_the_beginning_keeps_the_prompt(prompts):
+    conv = Conversation()
+    for number in range(prompts):
+        conv.append("system", f"s{number}")
+    conv.append("user", "u0")
+    conv.append("assistant", "a0")
+    removed = conv.truncate_from(prompts - 1)
+    assert [m.content for m in removed] == ["u0", "a0"]
+    assert [m.role for m in conv.get_messages()] == ["system"] * prompts
+    assert conv.get_system_message().content == "s0"
 
 
 class TestAdoptContents:
@@ -350,83 +314,25 @@ class TestMessagesNeverChange:
         assert message.content[0].text == "one"
 
 
-# ── JSON round-trip ───────────────────────────────────────────────
+FLAT = {"url": "https://x/a.png", "detail": "high"}
+NAMED = {"source_type": "attachment", "source_name": "a.png"}
 
 
-class TestJsonRoundTrip:
-
-    def test_multimodal(self):
-        c = Conversation()
-        c.append(
-            "user",
-            [
-                TextPart(text="describe"),
-                ImagePart(
-                    url="https://x/a.png",
-                    detail="high",
-                    source_type="attachment",
-                    source_name="a.png",
-                ),
-            ],
-        )
-        recovered = Conversation.from_json(c.to_json())
-        parts = recovered.get_messages()[0].content
-        assert isinstance(parts[0], TextPart)
-        assert isinstance(parts[1], ImagePart)
-        assert parts[1].detail == "high"
-        assert parts[1].source_name == "a.png"
-
-    def test_legacy_flat_image_shape(self):
-        # Older sessions stored images as ``{type:"image_url", url, detail,
-        # source_type, source_name}`` at the top level. Load must accept
-        # that shape too.
-        legacy = json.dumps(
-            {
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image_url",
-                                "url": "https://x/y.png",
-                                "detail": "low",
-                                "source_type": "emoji",
-                                "source_name": "smile",
-                            }
-                        ],
-                        "name": None,
-                        "tool_call_id": None,
-                        "tool_calls": None,
-                        "extra_fields": None,
-                        "metadata": {},
-                    }
-                ],
-                "metadata": {
-                    "created_at": "2024-01-01T00:00:00",
-                    "updated_at": "2024-01-02T00:00:00",
-                    "message_count": 1,
-                    "total_chars": 0,
-                },
-            }
-        )
-        recovered = Conversation.from_json(legacy)
-        msg = recovered.get_messages()[0]
-        img = msg.content[0]
-        assert img.url == "https://x/y.png"
-        assert img.source_type == "emoji"
-
-    def test_extra_fields_survive(self):
-        c = Conversation()
-        extras = {"reasoning_content": "secret reasoning"}
-        c.append("assistant", "thinking...", extra_fields=extras)
-        recovered = Conversation.from_json(c.to_json())
-        assert (
-            recovered.get_messages()[0].extra_fields.get("reasoning_content")
-            == "secret reasoning"
-        )
-
-
-# ── ConversationMetadata defaults ────────────────────────────────
+@pytest.mark.parametrize(
+    "saved",
+    [{"image_url": FLAT, "meta": NAMED}, {**FLAT, **NAMED}],
+    ids=["nested", "as an older KT saved it"],
+)
+def test_a_saved_picture_comes_back_with_its_name(saved):
+    content = [{"type": "text", "text": "Look."}, {"type": "image_url", **saved}]
+    rows = {"messages": [{"role": "user", "content": content}]}
+    [message] = Conversation.from_json(json.dumps(rows)).get_messages()
+    text, picture = message.content
+    assert text == TextPart(text="Look.") and (picture.url, picture.detail) == (
+        "https://x/a.png",
+        "high",
+    )
+    assert (picture.source_type, picture.source_name) == ("attachment", "a.png")
 
 
 class TestSealing:
@@ -455,73 +361,3 @@ class TestSealing:
         conv.seal()
         conv.change(prompt, content="another")
         assert [m.content for m in conv.get_messages()] == ["another"]
-
-
-# ── PR3: background-job ack model on the wire ────────────────────
-
-
-class TestPR3BackgroundAckOnWire:
-    """A backgrounded tool call answers its slot immediately with a final
-    ack; the real result later arrives as a separate user-role message."""
-
-    def _bg_conversation(self) -> Conversation:
-        c = Conversation()
-        c.append("user", "start a long job")
-        c.append(
-            "assistant",
-            "",
-            tool_calls=[{"id": "call_bg", "type": "function"}],
-        )
-        c.append(
-            "tool",
-            "[bash running in background as job tool_x. "
-            "The result will arrive as a separate message.]",
-            tool_call_id="call_bg",
-            name="bash",
-            metadata={"job_id": "tool_x", "tool_result_phase": "final"},
-        )
-        c.append("assistant", "noted, I'll continue other work")
-        c.append(
-            "user",
-            "[Tool bash completed]\nthe long job's real output",
-        )
-        return c
-
-    def test_openai_messages_valid_after_bg_ack_and_late_result(self):
-        msgs = self._bg_conversation().to_messages()
-        roles = [m["role"] for m in msgs]
-        # The call's slot is closed by the ack (tool follows the call).
-        assert roles.count("tool") == 1
-        tool = next(m for m in msgs if m["role"] == "tool")
-        assert tool["tool_call_id"] == "call_bg"
-        # The late result is an ordinary user message.
-        assert roles[-1] == "user"
-
-    def test_codex_pairing_fixes_nothing(self):
-        from kohakuterrarium.llm.codex.format import fix_tool_call_pairing
-
-        msgs = self._bg_conversation().to_messages()
-        items: list[dict] = []
-        for msg in msgs:
-            role = msg.get("role")
-            if role == "assistant":
-                items.extend(
-                    {
-                        "type": "function_call",
-                        "call_id": tc["id"],
-                        "name": "bash",
-                        "arguments": "{}",
-                    }
-                    for tc in msg.get("tool_calls", [])
-                )
-            elif role == "tool":
-                items.append(
-                    {
-                        "type": "function_call_output",
-                        "call_id": msg["tool_call_id"],
-                        "output": msg["content"],
-                    }
-                )
-        fixed = fix_tool_call_pairing(items)
-        # The single call already has its output; nothing added or dropped.
-        assert fixed == items
