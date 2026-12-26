@@ -406,17 +406,15 @@ class Loop:
     def _begin(self, kind: str, number: int, work: Coroutine[Any, Any, None]) -> None:
         """Work for the running turn, once what worked before is over."""
         self._work = self._spawn(self._behind(self._work, work))
+        # One that is stopped before it began has never been awaited.
+        self._work.add_done_callback(lambda _: work.close())
         self._working_on = kind, number
 
     async def _behind(
         self, before: "asyncio.Task[None] | None", work: Coroutine[Any, Any, None]
     ) -> None:
-        try:
-            if before is not None and not before.done():
-                await asyncio.wait({before})
-        except asyncio.CancelledError:
-            work.close()
-            raise
+        if before is not None and not before.done():
+            await asyncio.wait({before})
         await work
 
     def _spawn(self, work: Coroutine[Any, Any, None]) -> "asyncio.Task[None]":

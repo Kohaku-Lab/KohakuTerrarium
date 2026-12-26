@@ -1,6 +1,8 @@
 """Request ownership regressions for the awaited Agent turn driver."""
 
 import asyncio
+import gc
+import warnings
 
 import pytest
 
@@ -507,6 +509,25 @@ async def test_a_creature_that_stops_while_a_turn_opens_asks_no_model(tmp_path):
     await asyncio.wait_for(stop, 20)
     result = await asyncio.wait_for(turn, 10)
     assert (result.status, llm.call_count) == ("interrupted", 0)
+
+
+def test_a_stop_in_the_moment_a_message_comes_leaves_nothing_half_begun(tmp_path):
+    async def stopped_after(moments):
+        agent = await _build(tmp_path, ScriptedLLM(["too late"]))
+        message = agent.inject_event(create_user_input_event("hello"))
+        coming = asyncio.create_task(message)
+        for _ in range(moments):
+            await asyncio.sleep(0)
+        await agent.stop()
+        await asyncio.wait({coming}, timeout=10)
+        coming.cancelled() or coming.exception()
+
+    with warnings.catch_warnings(record=True) as told:
+        warnings.simplefilter("always")
+        for moments in range(5):
+            asyncio.run(stopped_after(moments))
+        gc.collect()
+    assert not [str(one.message) for one in told if "awaited" in str(one.message)]
 
 
 async def test_a_request_that_something_else_ends_leaves_no_turn_behind(tmp_path):
