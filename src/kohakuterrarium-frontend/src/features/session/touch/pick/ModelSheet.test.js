@@ -147,7 +147,7 @@ describe("the phone's model sheet", () => {
     rememberModels(["openai/mini", "codex/gpt-6@reasoning=low", "gone/model"])
     const { wrapper } = await open("worker")
     expect(ids(wrapper, "model-recent-")).toEqual(["mini", "gpt-6"])
-    expect($(wrapper, "model-recent-gpt-6").text()).toContain("Codex · reasoning=low")
+    expect($(wrapper, "model-recent-gpt-6").text()).toContain("Codex · Reasoning low")
     await $(wrapper, "model-recent-gpt-6").trigger("click")
     await flushPromises()
     expect(switched).toHaveBeenCalledWith("g1", "worker", "codex/gpt-6@reasoning=low")
@@ -155,7 +155,7 @@ describe("the phone's model sheet", () => {
     localStorage.clear()
     _resetUIPrefsForTests()
     const fresh = await open("worker")
-    expect($(fresh.wrapper, "model-recent-gpt-6").text()).toContain("reasoning=high")
+    expect($(fresh.wrapper, "model-recent-gpt-6").text()).toContain("Reasoning high")
   })
 
   it("changes a variation of the model in use and stays open", async () => {
