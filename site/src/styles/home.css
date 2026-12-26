@@ -1,0 +1,1016 @@
+/* The living graph. `World` marks a stage as narrow. */
+.front > .hero {
+  max-width: none;
+  padding: 0 0 clamp(40px, 5vw, 72px);
+  background: var(--kg-chrome);
+}
+
+.hero > header,
+.hero .install,
+.hero .under,
+.hero .key {
+  max-width: 88rem;
+  margin: 0 auto;
+  padding-inline: var(--gap);
+}
+
+.hero > header {
+  padding-top: clamp(12px, 2vh, 36px);
+}
+
+.hero h1 {
+  font-size: clamp(min(2.2rem, 9.1vw), 1rem + 4.2vw, 4.8rem);
+  font-weight: 750;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+}
+
+:lang(zh) .hero h1 {
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.hero h1 span {
+  display: inline-block;
+}
+
+.hero > header p {
+  max-width: 62em;
+  margin-top: 6px;
+  color: var(--kg-text-2);
+  font-size: var(--kg-fs-title);
+}
+
+.hero .stage {
+  --wide: min(100vw - 2 * var(--gap), 83rem);
+
+  width: calc(100% - 2 * var(--gap));
+  max-width: 83rem;
+  height: calc(114px + 0.144 * var(--wide));
+  margin-inline: auto;
+  overflow: visible;
+}
+
+.hero .stage .w-svg {
+  overflow: visible;
+}
+
+.hero .stage.narrow {
+  height: 640px;
+}
+
+/* The creatures before the script of the graph: the same places and sizes as in `World`. */
+.before {
+  --r: calc(var(--wide) / 18);
+
+  position: absolute;
+  inset: 0;
+}
+
+.hero .stage:has(.before) {
+  position: relative;
+}
+
+.before .w-name {
+  top: calc(100% * var(--y) - 1.14 * var(--r));
+  left: calc(100% * var(--x));
+  transform: translateX(-50%);
+}
+
+.before .figure {
+  --size: calc(2.12 * var(--r)) !important;
+}
+
+@media (min-width: 980px) {
+  .before {
+    --text: 1.18;
+  }
+}
+
+/* A stage narrower than 820px, for which `World` has the same number. */
+@media (max-width: 891px) {
+  .hero .stage {
+    height: 640px;
+  }
+
+  .before {
+    --r: clamp(29px, var(--wide) / 18, 40px);
+  }
+
+  .before .w-name {
+    top: calc(100% * var(--ty) - 1.14 * var(--r));
+    left: calc(100% * var(--tx));
+  }
+}
+
+/* Room for the scenes and the buttons, which a script fills. */
+@media (scripting: enabled) {
+  .hero .under {
+    min-height: 124px;
+  }
+}
+
+/* The visitor's own jars need room below the first row. */
+.hero .stage.own:not(.narrow) {
+  height: 440px;
+}
+
+/* Two products, for one system at a time. */
+.install {
+  scroll-margin-top: 72px;
+}
+
+.hero .install {
+  padding-top: 16px;
+}
+
+.install fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.install legend {
+  float: left;
+  margin-inline-end: 12px;
+  padding: 0;
+  color: var(--kg-muted);
+}
+
+.install label {
+  position: relative;
+  cursor: pointer;
+}
+
+.install label span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--kg-radius-control);
+  color: var(--kg-text-2);
+  font-weight: 500;
+}
+
+.install label:hover span {
+  background: var(--kg-press);
+}
+
+.install input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.install :checked + span {
+  background: var(--kg-text);
+  color: var(--kg-canvas);
+}
+
+.install label:hover :checked + span {
+  background: var(--kg-text);
+}
+
+.install :focus-visible + span {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 2px;
+}
+
+.install [data-on] {
+  display: none;
+}
+
+.install:has([value="windows"]:checked) [data-on~="windows"],
+.install:has([value="macos"]:checked) [data-on~="macos"],
+.install:has([value="linux"]:checked) [data-on~="linux"],
+.install:has([value="phone"]:checked) [data-on~="phone"],
+.install:not(:has(:checked)) [data-on~="any"] {
+  display: block;
+}
+
+.install .two {
+  margin-top: 10px;
+}
+
+.install:not(:has([value="phone"]:checked)) .two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+.install .two > section,
+.install .mobile {
+  padding: 18px 22px 20px;
+  border: 1px solid var(--kg-line-strong);
+  background: var(--kg-card);
+}
+
+.install .mobile {
+  margin-top: 10px;
+  border-radius: var(--kg-radius-card);
+}
+
+.install .two > section:first-child {
+  border-radius: var(--kg-radius-card) 0 0 var(--kg-radius-card);
+}
+
+.install .two > section + section {
+  border-inline-start: 0;
+  border-radius: 0 var(--kg-radius-card) var(--kg-radius-card) 0;
+}
+
+.install h2 {
+  font-size: var(--kg-fs-h2);
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.install h2 small {
+  margin-inline-start: 8px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-body);
+  font-weight: 400;
+}
+
+.install [data-on] > p,
+.install .mobile > p {
+  margin-top: 4px;
+  color: var(--kg-text-2);
+}
+
+.install .line {
+  margin: 8px 0 0;
+  padding: 5px 5px 5px 14px;
+  container-type: inline-size;
+  border-color: var(--kg-line-strong);
+}
+
+.install .line + p {
+  margin-top: 10px;
+}
+
+.install .line pre {
+  padding: 6px 0;
+  font-size: 0.94rem;
+  font-variant-ligatures: none;
+}
+
+/* The longer command fits beside its button on one line. */
+@media (min-width: 640px) {
+  .install .line pre {
+    font-size: clamp(12px, calc((100cqw - 112px) / 34.6), 0.94rem);
+  }
+}
+
+.install .line [data-copy] {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--kg-solid-iolite);
+  color: var(--kg-on-solid);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.install .line [data-copy]:hover {
+  background: var(--kg-solid-iolite-hover);
+}
+
+.install .line [data-copy]::after {
+  content: attr(data-word);
+}
+
+.install .line [data-done]::after {
+  content: attr(aria-label);
+}
+
+.install .managers .line pre {
+  font-size: 0.875rem;
+}
+
+.install .managers .line [data-copy] {
+  min-height: 32px;
+  padding: 0 8px;
+  background: none;
+  color: var(--kg-muted);
+}
+
+.install .managers .line [data-copy]:hover {
+  background: var(--kg-press);
+}
+
+.install .managers .line [data-copy]:not([data-done])::after {
+  content: none;
+}
+
+.install ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+
+.install #start-app ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+.install #start-app [data-on~="linux"] ul,
+.install #start-app [data-on~="any"] ul {
+  grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr));
+}
+
+.install li .button {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+
+/* A file: an arrow, "Download" while there is room for it, and the kind of file. */
+.install #start-app li {
+  container-type: inline-size;
+}
+
+.install .get {
+  gap: 8px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.install .get svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@container (max-width: 9rem) {
+  .install .get span {
+    display: none;
+  }
+}
+
+@container (max-width: 12.5rem) {
+  .install [data-on="linux"] .get span {
+    display: none;
+  }
+}
+
+.install li small {
+  display: block;
+  margin-top: 6px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-caption);
+  line-height: 1.45;
+}
+
+.install > .small {
+  max-width: none;
+  margin-top: 8px;
+}
+
+.birth .stage > .playing {
+  position: absolute;
+  z-index: 3;
+  right: 14px;
+  bottom: 14px;
+}
+
+#scenes:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+#scenes button {
+  position: relative;
+  padding: 12px 0 8px;
+  border-top: 2px solid var(--kg-line-strong);
+  color: var(--kg-muted);
+  line-height: 1.4;
+}
+
+#scenes button::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--kg-text);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+
+#scenes button[aria-current="step"] {
+  color: var(--kg-text);
+}
+
+#scenes button[aria-current="step"]::before {
+  transform: scaleX(var(--p, 0));
+}
+
+#scenes b {
+  display: block;
+  font-weight: 600;
+}
+
+#scenes code {
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-caption);
+}
+
+#toy:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 14px;
+}
+
+#toy .button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#toy p {
+  color: var(--kg-text-2);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding-top: 10px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-caption);
+}
+
+.key .away {
+  display: none;
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+
+.key i {
+  display: inline-grid;
+  place-items: center;
+}
+
+.key :is(.k-channel, .k-wire) {
+  width: 22px;
+  height: 2px;
+  background: var(--kg-mark-aquamarine);
+}
+
+.key .k-wire {
+  background: var(--kg-mark-sapphire);
+}
+
+.key .k-jar {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--kg-line-strong);
+  border-radius: 9px;
+  background: linear-gradient(transparent 40%, color-mix(in oklab, var(--kg-mark-aquamarine) 22%, transparent) 40%) var(--kg-card);
+}
+
+/* What you can build. */
+.front > .shelf {
+  padding-top: var(--row);
+}
+
+.teams {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 24px;
+  margin-top: 28px;
+}
+
+.teams li {
+  position: relative;
+  padding: 10px 18px 18px;
+  border-radius: var(--kg-radius-card);
+  background: var(--kg-chrome);
+}
+
+.teams li:hover {
+  background: var(--kg-press);
+}
+
+.teams h3 {
+  font-size: var(--kg-fs-emphasis);
+}
+
+.teams h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole entry is the link. */
+.teams h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.teams li:hover h3 a {
+  text-decoration: underline;
+}
+
+.teams p {
+  margin-top: 2px;
+  color: var(--kg-text-2);
+}
+
+.onward {
+  margin-top: 28px;
+}
+
+.mini {
+  display: block;
+  height: 150px;
+}
+
+.mini .w-html {
+  display: none;
+}
+
+.mini .e .l {
+  stroke-width: 1.2;
+}
+
+.mini .tip {
+  display: none;
+}
+
+/* The first piece of code. */
+.dev {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 28px clamp(24px, 5vw, 80px);
+}
+
+.dev > div:first-child > h3 {
+  margin-top: 24px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-body);
+  font-weight: 500;
+}
+
+.dev li a {
+  display: inline-block;
+  padding-block: 5px;
+}
+
+/* The family tree. */
+.kin.live {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 24px 56px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.tree {
+  position: relative;
+  height: 740px;
+}
+
+.tree > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tree path[data-to] {
+  fill: none;
+  stroke: var(--kg-line-strong);
+  stroke-width: 1.75;
+}
+
+.tree path.kin {
+  stroke: var(--kg-text);
+}
+
+.tree button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+}
+
+.tree button b {
+  z-index: 1;
+  min-width: 100px;
+  justify-content: center;
+  padding-block: 3px;
+  color: var(--kg-text-2);
+  font-weight: 500;
+}
+
+.tree button.kin b {
+  color: var(--kg-text);
+  font-weight: 600;
+}
+
+.tree button[aria-pressed="true"] b {
+  border-color: var(--kg-mark-iolite);
+  box-shadow: 0 0 0 1.5px var(--kg-mark-iolite);
+}
+
+.sheets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+
+.kin.live .sheets li:not(.open) {
+  display: none;
+}
+
+.sheets li > p {
+  color: var(--kg-text-2);
+}
+
+.kin.live .sheets li > p {
+  min-height: 3.2em;
+}
+
+.sheets dl {
+  margin: 12px 0;
+  border-top: 1px solid var(--kg-line);
+}
+
+.sheets dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--kg-line);
+  color: var(--kg-muted);
+}
+
+.sheets dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--kg-text);
+}
+
+.sheets .own dd:last-child {
+  color: var(--kg-ink-iolite);
+  font-weight: 600;
+}
+
+.sheets pre,
+.birth .file pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-code);
+  color: var(--kg-text-2);
+  font-size: var(--kg-fs-body);
+  line-height: 1.6;
+}
+
+:is(.sheets, .birth) pre b {
+  color: var(--kg-ink-iolite);
+  font-weight: 600;
+}
+
+/* A creature writes a creature. */
+#birth {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px 40px;
+  margin-top: 28px;
+}
+
+.birth .stage {
+  min-height: 420px;
+  border-radius: var(--kg-radius-card);
+}
+
+.strands {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 12px;
+}
+
+.strand {
+  display: flex;
+  gap: 2px;
+  height: 56px;
+  padding: 3px;
+  overflow: hidden;
+  border: 1.5px solid var(--kg-line-strong);
+  border-radius: 28px;
+  background: var(--kg-card);
+}
+
+.strand i {
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--kg-muted) 42%, var(--kg-card));
+}
+
+.strand .b1 {
+  background: color-mix(in oklab, var(--kg-muted) 62%, var(--kg-card));
+}
+
+.strand .b2 {
+  background: color-mix(in oklab, var(--kg-muted) 26%, var(--kg-card));
+}
+
+.strand i:first-child {
+  border-radius: 24px 3px 3px 24px;
+}
+
+.strand i:last-child {
+  border-radius: 3px 24px 24px 3px;
+}
+
+.strand .own {
+  background: var(--kg-mark-iolite);
+}
+
+.strand.child i {
+  opacity: 0;
+  transform: translateY(-74px);
+}
+
+.strand.child .own {
+  transform: translateY(60px);
+}
+
+.strand.child .in {
+  opacity: 1;
+  transform: none;
+}
+
+.birth .file p {
+  margin: 20px 0 6px;
+  color: var(--kg-muted);
+  font: var(--kg-fs-caption) var(--kg-font-mono);
+}
+
+.birth .file pre {
+  height: 14.6em;
+}
+
+.birth .file u {
+  display: inline-block;
+  width: 8px;
+  height: 1.1em;
+  background: var(--kg-text);
+  vertical-align: -2px;
+}
+
+.birth ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 16px;
+  color: var(--kg-muted);
+}
+
+.birth li.on {
+  color: var(--kg-text);
+  font-weight: 600;
+}
+
+/* Lists of words. */
+:is(.more, .why, .next) {
+  display: grid;
+  gap: 24px clamp(24px, 5vw, 80px);
+}
+
+.more,
+.next {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.more dl {
+  margin-top: 20px;
+  border-top: 1px solid var(--kg-line-strong);
+}
+
+.more dl > div {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr);
+  gap: 2px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--kg-line);
+}
+
+.more dt {
+  font-weight: 500;
+}
+
+.why {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.why h2 {
+  grid-column: 1 / -1;
+}
+
+.why li {
+  max-width: 44em;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--kg-line);
+  color: var(--kg-text-2);
+}
+
+.why li b {
+  color: var(--kg-text);
+}
+
+.why p {
+  margin-top: 14px;
+}
+
+.next ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 20px 32px;
+}
+
+.next a {
+  font-size: var(--kg-fs-emphasis);
+  font-weight: 600;
+}
+
+.next p {
+  color: var(--kg-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .strand.child i {
+    transition:
+      transform 0.5s cubic-bezier(0.3, 0.8, 0.4, 1),
+      opacity 0.3s;
+  }
+}
+
+@media (max-width: 1099px) {
+  .install:not(:has([value="phone"]:checked)) .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .install .two > section:first-child {
+    border-radius: var(--kg-radius-card) var(--kg-radius-card) 0 0;
+  }
+
+  .install .two > section + section {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--kg-line-strong);
+    border-radius: 0 0 var(--kg-radius-card) var(--kg-radius-card);
+  }
+}
+
+@media (max-width: 899px) {
+  .teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dev,
+  .kin.live,
+  #birth,
+  .more,
+  .why,
+  .next {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tree {
+    height: 700px;
+  }
+}
+
+@media (max-width: 639px) {
+  .hero .stage {
+    width: 100%;
+  }
+
+  .hero > header p {
+    font-size: var(--kg-fs-body);
+    line-height: 1.55;
+  }
+
+  .install .two > section,
+  .install .mobile {
+    padding: 12px 14px 14px;
+  }
+
+  .install legend {
+    float: none;
+    width: 100%;
+  }
+
+  .install label span {
+    padding: 0 12px;
+  }
+
+  .install .line {
+    padding-inline-start: 12px;
+  }
+
+  .install .line pre {
+    overflow: visible;
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  #scenes:not([hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+
+  .birth .stage > .playing {
+    right: auto;
+    left: 14px;
+  }
+
+  .teams {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .teams li {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 14px;
+    padding: 6px 14px 6px 6px;
+  }
+
+  .teams h3 {
+    grid-area: 2 / 2;
+  }
+
+  .teams p {
+    grid-area: 3 / 2;
+  }
+
+  .mini {
+    grid-area: 1 / 1 / 5 / 2;
+    height: 104px;
+  }
+
+  .tree {
+    height: 620px;
+    margin-inline: calc(-0.5 * var(--gap));
+  }
+
+  .tree button b {
+    min-width: 72px;
+    padding-inline: 8px;
+    font-size: var(--kg-fs-caption);
+  }
+
+  .tree .gems {
+    width: 104px;
+    height: auto;
+  }
+
+  .strands,
+  .more dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .strand {
+    height: 46px;
+  }
+}
+
+@media (pointer: coarse) {
+  .install label span {
+    min-height: 44px;
+  }
+}

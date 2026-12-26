@@ -1,0 +1,223 @@
+/* What the pages of the site share. */
+
+/* The headings of every page but the one of the front page: a page, a part of it, a thing in that part. */
+:root {
+  --site-h1: clamp(1.75rem, 1.45rem + 0.9vw, 2.25rem);
+  --site-h2: clamp(1.35rem, 1.2rem + 0.5vw, 1.625rem);
+  --site-h3: var(--kg-fs-title);
+}
+
+/* The line above every page until 3.0 is out, and the words beside what works only then. */
+.coming {
+  padding: 7px max(var(--gap), calc((100vw - var(--page)) / 2 + var(--gap)));
+  border-bottom: 1px solid var(--kg-line);
+  background: var(--kg-chrome);
+  color: var(--kg-muted);
+}
+
+.soon {
+  color: var(--kg-ink-amber);
+  font-size: var(--kg-fs-caption);
+}
+
+.site {
+  --row: clamp(52px, 6.5vw, 96px);
+  overflow: clip;
+}
+
+.site > section,
+.site > header,
+.site > .foot {
+  max-width: 88rem;
+  margin: 0 auto;
+  padding-inline: var(--gap);
+}
+
+.site > section {
+  padding-block: 0 var(--row);
+  scroll-margin-top: 24px;
+}
+
+.site h2 {
+  font-size: var(--site-h2);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+:lang(zh) .site h2 {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.site h3 {
+  font-size: var(--site-h3);
+}
+
+/* The top of a page that begins with words. */
+.site > .opening {
+  padding-top: clamp(28px, 5vh, 64px);
+}
+
+.opening h1 {
+  font-size: var(--site-h1);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+:lang(zh) .opening h1 {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.up {
+  margin-bottom: 6px;
+}
+
+.up a::before {
+  content: "\2039\00a0";
+}
+
+.site .lead {
+  max-width: 42em;
+  margin-top: 10px;
+  color: var(--kg-text-2);
+  font-size: var(--kg-fs-title);
+}
+
+.site .small {
+  max-width: 52em;
+  margin-top: 14px;
+  color: var(--kg-muted);
+}
+
+.site :is(p, dd, li) code {
+  font-size: 0.92em;
+}
+
+.site ul,
+.site ol {
+  padding: 0;
+  list-style: none;
+}
+
+.stage {
+  background: var(--kg-chrome);
+  touch-action: manipulation;
+}
+
+.site .line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 14px 4px;
+  border: 1px solid var(--kg-line);
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-code);
+}
+
+.site .line pre {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  overflow-x: auto;
+  font-size: var(--kg-fs-body);
+  line-height: 1.5;
+}
+
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 48px;
+  padding-block: 28px 56px;
+  border-top: 1px solid var(--kg-line-strong);
+  color: var(--kg-muted);
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+}
+
+.foot nav a {
+  padding-block: 4px;
+  color: var(--kg-text-2);
+}
+
+.foot nav a[aria-current] {
+  color: var(--kg-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.foot nav + p {
+  max-width: 56em;
+}
+
+/* The button that stops and starts a moving picture. */
+.playing {
+  white-space: nowrap;
+}
+
+.playing svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 8px;
+  fill: currentcolor;
+}
+
+@media (max-width: 760px) {
+  .foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .site :is(.next li, .more dt, .dev li, .up, .foot nav) > a {
+    display: inline-block;
+    padding-block: 12px;
+  }
+
+  .site .button {
+    min-height: 44px;
+  }
+}
+
+/* With six names the bar just fits at this width. */
+@media (min-width: 900px) and (max-width: 939px) {
+  .top-nav a {
+    padding-inline: 7px;
+  }
+}
+
+/* The package managers stay folded, and look like a second way. */
+.managers {
+  margin-top: 10px;
+}
+
+.managers summary {
+  width: max-content;
+  max-width: 100%;
+  padding: 4px 0;
+  color: var(--kg-muted);
+  cursor: pointer;
+}
+
+.managers summary:hover {
+  color: var(--kg-text);
+}
+
+.managers h4 {
+  margin: 10px 0 0;
+  font-size: var(--kg-fs-body);
+}
+
+.managers p {
+  margin-top: 8px;
+  color: var(--kg-text-2);
+}

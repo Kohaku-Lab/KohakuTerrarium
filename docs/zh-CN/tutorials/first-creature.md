@@ -168,3 +168,5 @@ kt ui creatures/my-swe
 - [配置文件参考](../guides/configuration.md)：确切的结构和继承规则。
 - [第一个自定义工具](first-custom-tool.md)：`builtin` 不够用的时候。
 - [什么是 Agent](../concepts/foundations/what-is-an-agent.md)：看懂它，就明白配置为什么长这样。
+- [行为该放在哪里](thinking-in-modules.md)：让一只生物待在群里，每条消息都读，但不必每条都回。
+- [从零做一只生物](creature-from-scratch.md)：每个部分各管什么，从一个空文件开始。

@@ -21,5 +21,7 @@ picture. A Gems writes a mood: `studio/gems/talk/prompt.py` tells it so while th
 pack, the page asks `POST /api/stickers/match`, and `studio/chat/door.py` finds the same one
 for the chat apps.
 
-The pictures are under CC BY 4.0, which the panel says below them. Guide:
+The pictures are under CC BY 4.0, those that show Kohaku under CC BY-NC-SA 4.0; as a part of KT
+everybody may use them. The pack says it (`license`, and `licenses` by who is on a sticker), holds a
+file for each of the two (`scripts/stickers/licences/`), and the panel names those of the stickers it shows. Guide:
 `docs/en/guides/stickers.md`.

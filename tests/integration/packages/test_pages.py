@@ -2,6 +2,7 @@
 end, their creatures, teams and package manifests are built."""
 
 import asyncio
+import shutil
 import sys
 import traceback
 import warnings
@@ -117,6 +118,9 @@ async def _build(piece: Piece, folder: Path) -> None:
             continue
         folder.mkdir()
         if "terrarium" in config:
+            # What the page had its reader write stands beside the recipe.
+            for own in folder.parent.glob("*.py"):
+                shutil.copy(own, folder)
             _write(folder / "terrarium.yaml", config)
             report = await validate.terrarium(folder, llm_binding=_model())
             notes = report.warnings

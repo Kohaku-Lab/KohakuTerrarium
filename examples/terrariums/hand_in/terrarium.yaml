@@ -1,0 +1,31 @@
+# Two creatures that change something and hand it in. Nothing goes out before your yes.
+#
+#   you -> writer ==> checker -> you       (a card with the changed lines)
+#                 <- again -               (what still has to change)
+#
+# Usage, in a folder with a Git repository:
+#   kt ui examples/terrariums/hand_in
+
+terrarium:
+  name: hand_in
+
+  creatures:
+    - name: writer
+      base_config: "@kt-biome/creatures/general"
+      system_prompt: |
+        You change what the user or `checker` asks for. Do not commit. End with one
+        sentence that says what is different now.
+      output_wiring: [checker]
+      channels: { listen: [again] }
+
+    - name: checker
+      base_config: "@kt-biome/creatures/general"
+      system_prompt: |
+        You look at each change of `writer`. If it is wrong, say on `again` what has to
+        change. If it is right, hand it to the user with `ask`: `show` a file with the
+        diff, `then` the commit and the push. Pass on what the user answers to `again`,
+        and hand in the next version with the `id` of the same question.
+      channels: { can_send: [again] }
+
+  channels:
+    again: { description: "What writer still has to change" }

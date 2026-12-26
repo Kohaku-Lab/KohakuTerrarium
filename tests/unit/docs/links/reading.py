@@ -12,7 +12,7 @@ from markdown_it.token import Token
 
 from tests.unit.cli.documented.reading import ROOT
 
-_HREF = re.compile(r"""\b(?:href|src)\s*=\s*["']([^"']+)""")
+_HREF = re.compile(r"""\b(?:href|src|srcset)\s*=\s*["']([^"']+)""")
 _ID = re.compile(r"""\b(?:id|name)\s*=\s*["']([^"']+)""")
 _FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 

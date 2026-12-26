@@ -22,6 +22,10 @@ const sidebarStructure = {
   overview: ["README.md"],
   tutorials: [
     "tutorials/README.md",
+    "tutorials/start-here.md",
+    "tutorials/creature-from-scratch.md",
+    "tutorials/thinking-in-modules.md",
+    "tutorials/first-trigger.md",
     "tutorials/first-creature.md",
     "tutorials/first-custom-tool.md",
     "tutorials/first-plugin.md",
@@ -40,6 +44,7 @@ const sidebarStructure = {
     "guides/cost.md",
     "guides/configuration.md",
     "guides/raising-creatures.md",
+    "guides/become-two.md",
     "guides/creatures.md",
     "guides/terrariums.md",
     "guides/studio.md",
@@ -50,10 +55,12 @@ const sidebarStructure = {
     "guides/goal.md",
     "guides/gems.md",
     "guides/sessions.md",
+    "guides/back-up-and-move.md",
     "guides/history-search.md",
     "guides/plugins.md",
     "guides/sub-agents.md",
     "guides/external-creatures.md",
+    "guides/connect-agents.md",
     "guides/symbionts.md",
     "guides/custom-modules.md",
     "guides/mcp.md",
@@ -64,6 +71,7 @@ const sidebarStructure = {
     "guides/canvas.md",
     "guides/proposals.md",
     "guides/chat-widgets.md",
+    "guides/web-chat-slash-commands.md",
     "guides/ui-extensions.md",
     "guides/packages.md",
     "guides/from-2-to-3.md",
@@ -89,6 +97,8 @@ const sidebarStructure = {
     "guides/split-tabs.md",
     "guides/multi-chat.md",
     "guides/giving-files.md",
+    "guides/voice.md",
+    "guides/stickers.md",
     "guides/give-a-copy.md",
   ],
   conceptsRoot: ["concepts/README.md"],
@@ -159,6 +169,7 @@ const sidebarStructure = {
     "dev/dependency-graph.md",
     "dev/frontend.md",
     "dev/languages.md",
+    "dev/what-waits.md",
     "dev/testing.md",
   ],
   /** Old addresses of renamed pages; each leads to the new one. */
@@ -212,10 +223,7 @@ const enSidebar = [
 
 const zhTWSidebar = [
   { text: "總覽", items: sidebarStructure.overview },
-  {
-    text: "教學",
-    items: sidebarStructure.tutorials.toSpliced(2, 0, "tutorials/thinking-in-modules.md"),
-  },
+  { text: "教學", items: sidebarStructure.tutorials },
   { text: "使用指南", items: sidebarStructure.guides },
   {
     text: "核心概念",

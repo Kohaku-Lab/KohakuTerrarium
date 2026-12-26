@@ -5,7 +5,7 @@ import { h } from "vue"
 
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
-import { loadStickers, mixFigures } from "@/features/stickers/store"
+import { licencesOf, loadStickers, mixFigures } from "@/features/stickers/store"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -54,6 +54,27 @@ it("draws what the user sent by its exact words, in the chat of a Gems too", asy
   const content = "[sticker: Cat hugs you] [sticker: a hug]"
   const seen = await shown({ look: "kohaku" }, MarkdownRenderer, { content })
   expect(seen).toEqual([[PICTURE], "[sticker: a hug]"])
+})
+
+it("names the licence of a figure on its stickers, and that of the pack on the others", () => {
+  const own = { license: "CC BY-NC-SA 4.0", link: "https://nc" }
+  const packs = [
+    { id: "kohaku", license: "CC BY 4.0", link: "https://by", licenses: { kohaku: own } },
+    // From a server that knows one licence for a pack.
+    { id: "friends", license: "CC0", link: "" },
+  ]
+  const alone = { key: "kohaku/kohaku-fish", who: ["kohaku"] }
+  const both = { key: "kohaku/cuddle", who: ["kt", "kohaku"] }
+  const mila = { key: "kohaku/mila", who: ["mila"] }
+  const said = (...stickers) =>
+    licencesOf(packs, stickers).map(({ who, license, first }) => [who, license, first])
+  expect(said(alone, mila, both, CAT)).toEqual([
+    ["", "CC BY 4.0", true],
+    ["kohaku", "CC BY-NC-SA 4.0", false],
+    ["", "CC0", true],
+  ])
+  expect(said(both)).toEqual([["kohaku", "CC BY-NC-SA 4.0", true]])
+  expect(said(mila)).toEqual([["", "CC BY 4.0", true]])
 })
 
 it("mixes the figures, and every sticker stays", () => {

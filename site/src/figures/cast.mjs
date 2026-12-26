@@ -1,0 +1,22 @@
+/** Which look each creature of this site has: the same one wherever its name stands. */
+export const CAST = {
+  root: 'kt',
+  swe: 'fluorite',
+  reviewer: 'rubellite',
+  tester: 'aquamarine',
+  'linux-tester': 'aquamarine',
+  researcher: 'sapphire',
+  critic: 'obsidian',
+  general: 'sunstone',
+  'my-swe': 'taaffeite',
+  planner: 'iolite',
+  synthesizer: 'opal',
+  checker: 'celestite',
+  web_tester: 'lapis',
+  'qq-group-chat': 'coral',
+  translator: 'black-jade',
+  'term-keeper': 'jade',
+  writer: 'black-jade',
+  watcher: 'onyx',
+  gardener: 'moss-agate',
+}

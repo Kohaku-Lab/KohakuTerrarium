@@ -37,6 +37,21 @@ def test_a_damaged_pack_is_none(tmp_path, text):
     assert read_pack(tmp_path, "mine") is None
 
 
+def test_only_a_licence_with_a_name_counts_and_its_link_is_a_web_address(tmp_path):
+    good = {"license": "CC BY-NC-SA 4.0", "link": "https://example.org/nc"}
+    licenses = {
+        "cat": good,
+        "dog": {"license": "Mine", "link": "javascript:alert(1)"},
+        "bird": "CC0",
+        "fish": {"link": "https://example.org"},
+    }
+    write_pack(tmp_path / "pack", licenses=licenses)
+
+    pack = read_pack(tmp_path / "pack", "mine")
+
+    assert pack.licenses == {"cat": good, "dog": {"license": "Mine", "link": ""}}
+
+
 def test_names_that_are_no_text_leave_the_others(tmp_path):
     names = {"cat": {"en": "Mimi", "de": 3}, "dog": "Rex", "bird": 3}
     write_pack(tmp_path / "pack", names=names)

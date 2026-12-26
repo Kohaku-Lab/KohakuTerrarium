@@ -1,0 +1,145 @@
+/**
+ * What the shelf plays of the recorded sessions (`recordings.json`): the same steps in the same
+ * order, without the ones a viewer does not need, and with shorter sentences.
+ * An event is `[kind, who, what]`, and for a message also its words; a sentence is in English, Traditional and Simplified Chinese.
+ */
+const swe = [
+  ['me', ['Exports break on a comma in a name. Fix it?', '名稱裡有逗號，匯出就錯位。修一下？', '名称里有逗号，导出就错位。修一下？']],
+  ['on', 'root'],
+  ['send', 'root', 'tasks'],
+  ['off', 'root'],
+  ['on', 'swe'],
+  ['say', 'swe', ['The `csv` module adds the quotes.', '改用 `csv` 模組，會加上引號。', '改用 `csv` 模块，会加上引号。']],
+  ['wire', 'swe', 'reviewer'],
+  ['off', 'swe'],
+  ['on', 'reviewer'],
+  ['say', 'reviewer', ['One blocker: the line endings changed.', '有一處要修：換行變了。', '有一处要修：换行变了。']],
+  ['send', 'reviewer', 'feedback'],
+  ['off', 'reviewer'],
+  ['on', 'swe'],
+  ['say', 'swe', ['Fixed. 3 tests pass.', '修好了，3 個測試通過。', '修好了，3 个测试通过。']],
+  ['wire', 'swe', 'reviewer'],
+  ['off', 'swe'],
+  ['on', 'reviewer'],
+  ['say', 'reviewer', ['Approved.', '通過。', '通过。']],
+  ['send', 'reviewer', 'results'],
+  ['off', 'reviewer'],
+  ['on', 'root'],
+  ['say', 'root', ['The export is fixed and reviewed.', '匯出修好了，也審過了。', '导出修好了，也审过了。']],
+  ['off', 'root'],
+]
+
+const research = [
+  ['me', ['Which Python versions can our users rely on?', '使用者可以放心用哪些 Python 版本？', '用户可以放心用哪些 Python 版本？']],
+  ['on', 'root'],
+  ['send', 'root', 'questions'],
+  ['off', 'root'],
+  ['on', 'planner'],
+  ['wire', 'planner', 'researcher'],
+  ['off', 'planner'],
+  ['on', 'researcher'],
+  ['say', 'researcher', ['`pyproject.toml` allows 3.10 and newer.', '`pyproject.toml` 允許 3.10 以上。', '`pyproject.toml` 允许 3.10 以上。']],
+  ['wire', 'researcher', 'synthesizer'],
+  ['off', 'researcher'],
+  ['on', 'synthesizer'],
+  ['wire', 'synthesizer', 'critic'],
+  ['off', 'synthesizer'],
+  ['on', 'critic'],
+  ['send', 'critic', 'feedback'],
+  ['say', 'critic', ['Allowed is not tested.', '允許不等於測過。', '允许不等于测过。']],
+  ['off', 'critic'],
+  ['on', 'planner'],
+  ['wire', 'planner', 'researcher'],
+  ['off', 'planner'],
+  ['on', 'researcher'],
+  ['say', 'researcher', ['The CI starts at 3.12.', 'CI 從 3.12 開始測。', 'CI 从 3.12 开始测。']],
+  ['wire', 'researcher', 'synthesizer'],
+  ['off', 'researcher'],
+  ['on', 'synthesizer'],
+  ['wire', 'synthesizer', 'critic'],
+  ['off', 'synthesizer'],
+  ['on', 'critic'],
+  ['send', 'critic', 'final'],
+  ['off', 'critic'],
+  ['on', 'root'],
+  ['say', 'root', ['Only Python 3.12 and newer is tested.', '只有 Python 3.12 以上經過測試。', '只有 Python 3.12 以上经过测试。']],
+  ['off', 'root'],
+]
+
+const living = [
+  ['me', ['Write a short care sheet for moss, and have the facts checked.', '寫一張簡短的青苔照顧說明，內容要有人查證。', '写一张简短的青苔照顾说明，内容要有人查证。']],
+  ['on', 'root'],
+  ['add', 'checker'],
+  ['add', 'writer'],
+  ['link', 'writer', 'checker'],
+  ['direct', 'root', 'writer'],
+  ['say', 'root', ['It goes straight to the fact checker.', '寫好會直接交給查證的那隻。', '写好会直接交给查证的那只。']],
+  ['off', 'root'],
+  ['on', 'writer'],
+  ['say', 'writer', ['I saved a new care sheet.', '照顧說明寫好、存好了。', '照顾说明写好、存好了。']],
+  ['off', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['on', 'checker'],
+  ['direct', 'checker', 'root', ['Fact check done. Humidity and light hours are not verified.', '查完了。濕度和光照時數沒辦法證實。', '查完了。湿度和光照时数没办法证实。']],
+  ['on', 'root'],
+  ['off', 'checker'],
+  ['gone', 'writer'],
+  ['gone', 'checker'],
+  ['say', 'root', ['The care sheet is ready. Treat some of its numbers as rough guides.', '說明好了。裡面有些數字只能當參考。', '说明好了。里面有些数字只能当参考。']],
+  ['off', 'root'],
+]
+
+const machine = [
+  ['me', ['The tests pass here. Do they pass on Linux?', '測試在這台都通過。在 Linux 上呢？', '测试在这台都通过。在 Linux 上呢？']],
+  ['on', 'root'],
+  ['add', 'linux-tester'],
+  ['on', 'linux-tester'],
+  ['off', 'root'],
+  ['direct', 'linux-tester', 'root', ['1 of 2 fails.', '2 個裡有 1 個失敗。', '2 个里有 1 个失败。']],
+  ['off', 'linux-tester'],
+  ['on', 'root'],
+  ['gone', 'linux-tester'],
+  ['say', 'root', ['No. The code opens `Prices.csv`, but the file is `prices.csv`.', '不行。程式開的是 `Prices.csv`，檔案卻叫 `prices.csv`。', '不行。程序打开的是 `Prices.csv`，文件却叫 `prices.csv`。']],
+  ['off', 'root'],
+]
+
+const handed = [
+  ['me', ['Say on the shipping page that it is free over 100.', '在運送頁面寫上：超過 100 免運。', '在配送页面写上：超过 100 免运费。']],
+  ['on', 'writer'],
+  ['say', 'writer', ['The page now reads: free over 100.', '頁面現在寫著：超過 100 免運。', '页面现在写着：超过 100 免运费。']],
+  ['off', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['on', 'checker'],
+  ['ask', 'checker', ['Commit and push the new shipping line?', '要 commit 並 push 這一行嗎？', '要 commit 并 push 这一行吗？']],
+  ['me', ['Exactly 100 is free too.', '剛好 100 也免運。', '刚好 100 也免运费。'], 'checker'],
+  ['send', 'checker', 'again'],
+  ['on', 'writer'],
+  ['off', 'checker'],
+  ['say', 'writer', ['It now says: free for orders of 100 or more.', '現在寫著：100 以上免運，含 100。', '现在写着：100 以上免运费，含 100。']],
+  ['off', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['on', 'checker'],
+  ['ask', 'checker', ['Commit and push the revised line?', '要 commit 並 push 改過的這一行嗎？', '要 commit 并 push 改过的这一行吗？']],
+  ['me', ['Yes', '是', '是'], 'checker'],
+  ['say', 'checker', ['It is committed, and on `origin/main`.', 'commit 好了，也到 `origin/main` 了。', 'commit 好了，也到 `origin/main` 了。']],
+  ['off', 'checker'],
+]
+
+const watcher = [
+  ['me', ['Check the shop every minute. Tell me if it goes down.', '每分鐘看一次商店，掛了告訴我。', '每分钟看一次商店，挂了告诉我。']],
+  ['on', 'general'],
+  ['tool', 'general', 'bash'],
+  ['say', 'general', ['It answers. I will look again every minute.', '有回應。之後每分鐘再看。', '有响应。之后每分钟再看。']],
+  ['off', 'general'],
+  ['timer', 'general'],
+  ['on', 'general'],
+  ['tool', 'general', 'bash'],
+  ['say', 'general', ['The shop is down: 503, and 200 a minute ago.', '商店掛了：現在 503，一分鐘前還是 200。', '商店挂了：现在 503，一分钟前还是 200。']],
+  ['off', 'general'],
+]
+
+const PLAYED = { swe_team: swe, deep_research: research, living_graph: living, another_machine: machine, hand_in: handed, watcher }
+const CODES = ['en', 'zh-TW', 'zh-CN']
+
+/** The replay of one recording in one language. */
+export const replayOf = (key, code) => (PLAYED[key] ?? []).map((event) => event.map((part) => (Array.isArray(part) ? part[CODES.indexOf(code)] : part)))

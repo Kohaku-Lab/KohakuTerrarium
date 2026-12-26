@@ -71,6 +71,9 @@ class Reader:
 
     async def python(self, piece: Piece) -> None:
         """Run the block with the names the blocks above it left."""
+        self.names.pop("__file__", None)
+        if piece.file:
+            self.names["__file__"] = str(self.folder / piece.file.lstrip("/"))
         flags = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
         code = compile(piece.text, piece.where, "exec", flags=flags)
         if code.co_flags & inspect.CO_COROUTINE:

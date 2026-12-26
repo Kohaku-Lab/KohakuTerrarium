@@ -49,6 +49,9 @@ kt ui examples/terrariums/<name>
 
 | 生态瓶 | 结构 | 生物 |
 |---|---|---|
+| `living_graph` | 工作需要时多生几只，做完就让它们离开 | `root`，和它为工作生出的生物 |
+| `another_machine` | 一只在这台电脑，另一只在别台 | `root`，和它在那台生出的一只 |
+| `hand_in` | 反复修改，最后由你决定要不要 | writer、checker |
 | `novel_terrarium` | 带反馈的流水线 | brainstorm → planner → writer |
 | `code_review_team` | 带审查关卡的循环 | developer、reviewer、tester |
 | `research_assistant` | 以协调者为中心的星形 | coordinator + searcher + analyst |

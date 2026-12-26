@@ -74,6 +74,7 @@ def _shown() -> dict[str, Any]:
             "license": pack.license,
             "link": pack.link,
             "names": pack.names,
+            "licenses": pack.licenses,
         }
         for pack in stickers.packs
     ]

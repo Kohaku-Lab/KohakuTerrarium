@@ -1,8 +1,9 @@
-"""Choose the operating systems and Python versions one CI run covers.
+"""Choose the systems, Python versions and optional jobs of one CI run.
 
 GitHub gives an organisation few macOS runners at a time, so a pull request or
 a push to main takes one macOS test job, and the scheduled run takes them all.
-The matrices are printed as GitHub Actions outputs.
+A pull request takes the website job only when it can change the website.
+The choices are printed as GitHub Actions outputs.
 """
 
 import argparse
@@ -16,11 +17,21 @@ MACOS_DEFAULT_PYTHON = "3.13"
 PARTS = {"ubuntu-latest": 2, "windows-latest": 5, "macos-latest": 3}
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
-SHELL_PATHS = (
-    "packaging/desktop/",
-    "packaging/icons/",
-    ".github/workflows/ci.yml",
-    "scripts/ci_matrix.py",
+CI_PATHS = (".github/workflows/ci.yml", "scripts/ci_matrix.py")
+SHELL_PATHS = ("packaging/desktop/", "packaging/icons/", *CI_PATHS)
+# The website is built from the docs, the example recipes, the rules of the package
+# repository and some files of the page of KT, and runs its code against KT.
+SITE_PATHS = (
+    "site/",
+    "art/",
+    "docs/",
+    "examples/terrariums/",
+    "packaging/linux/repository/",
+    "src/kohakuterrarium/",
+    "src/kohakuterrarium-frontend/src/design/",
+    "src/kohakuterrarium-frontend/src/features/looks/",
+    "src/kohakuterrarium-frontend/src/state/sessions/members/",
+    *CI_PATHS,
 )
 
 
@@ -43,16 +54,25 @@ def python_cells(event: str) -> list[dict[str, str]]:
     ]
 
 
+def touches(event: str, changed: list[str] | None, paths: tuple[str, ...]) -> bool:
+    """Return whether a run must cover ``paths``.
+
+    Only a pull request can leave them out; ``changed`` is None when the
+    changed files are unknown, which counts as a change.
+    """
+    if event != "pull_request" or changed is None:
+        return True
+    return any(path.startswith(paths) for path in changed)
+
+
 def shell_systems(event: str, changed: list[str] | None) -> list[str]:
     """Return the systems of the desktop-shell job.
 
-    A pull request takes macOS only when it changes the shell; ``changed`` is
-    None when the changed files are unknown, which counts as a change.
+    A pull request takes macOS only when it changes the shell.
     """
-    if event == "pull_request" and changed is not None:
-        if not any(path.startswith(SHELL_PATHS) for path in changed):
-            return list(SHELLS)
-    return [*SHELLS, "macos-latest"]
+    if touches(event, changed, SHELL_PATHS):
+        return [*SHELLS, "macos-latest"]
+    return list(SHELLS)
 
 
 def main() -> None:
@@ -73,6 +93,7 @@ def main() -> None:
     outputs = {
         "tests": python_cells(args.event),
         "shells": shell_systems(args.event, changed),
+        "site": touches(args.event, changed, SITE_PATHS),
     }
     if args.macos_only:
         outputs["tests"] = [c for c in outputs["tests"] if c["os"] == "macos-latest"]
