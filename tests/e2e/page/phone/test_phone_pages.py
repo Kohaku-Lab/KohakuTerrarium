@@ -118,6 +118,16 @@ CUT_OFF = """() => [...document.querySelectorAll("[data-test=touch-nav] button")
     return top < 0 || left < 0 || right > innerWidth + 1 || bottom > innerHeight + 1
   })
   .map((one) => one.dataset.test)"""
+# Whether the lines of the conversation have at least this share of the screen.
+HAS_ROOM = """(share) => {
+  const views = [...document.querySelectorAll(".kt-transcript-viewport")]
+  const seen = views.find((one) => one.offsetWidth)
+  return seen?.getBoundingClientRect().height >= innerHeight * share
+}"""
+# A window that gets lower has a keyboard in it, as only on a phone.
+ON_ANDROID = (
+    "Object.defineProperty(navigator, 'platform', { get: () => 'Linux armv8l' })"
+)
 ZOOM = "document.documentElement.currentCSSZoom"
 LEAVES_AT_ONCE = """() => {
   document.querySelector("[data-test=touch-nav-catalog]").click()
@@ -325,7 +335,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         page.locator("[data-models-scroll]").wait_for(state="hidden", timeout=SHOWN)
         assert not page.locator("[data-models-back]").count()
         # What waits for the user is counted above its rows.
-        talk("Jars", "Which jar")
+        jars = talk("Jars", "Which jar")
         page.goto(server.url)
         page.locator("[data-test^=waiting-row-]:visible").wait_for(timeout=SHOWN)
         heading = page.locator("[data-test=lab-touch] h2").first
@@ -339,6 +349,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 locale="de-DE",
                 **SCREENS["finger"],
             )
+            context.add_init_script(ON_ANDROID)
             page = context.new_page()
             page.goto(server.url)
             page.evaluate(
@@ -352,6 +363,11 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             assert page.evaluate(CUT_OFF) == []
             page.locator("[data-test=touch-nav-settings]").tap()
             page.locator("[data-test=settings-host]:visible").wait_for(timeout=SHOWN)
+            # Above a keyboard the conversation keeps its part of what is left.
+            page.goto(f"{server.url}/?open=session/{jars}")
+            page.locator("textarea:visible").tap()
+            page.set_viewport_size({"width": 390, "height": 500})
+            page.wait_for_function(HAS_ROOM, arg=0.45, timeout=SHOWN)
             page.goto(f"{server.url}/?open=settings/appearance")
             usual = page.locator("[data-place=display] button:has(.i-carbon-reset)")
             usual.wait_for(timeout=SHOWN)

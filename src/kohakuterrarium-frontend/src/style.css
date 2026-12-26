@@ -500,6 +500,17 @@ body {
   .kt-tap .kt-chat-composer__primary.is-stop + .kt-chat-composer__primary {
     margin-left: 8px;
   }
+  /* An enlarged page has large buttons already, and four of them need the row. */
+  @media (max-width: 239px) {
+    .kt-tap .kt-chat-composer .kt-chat-composer__shell button {
+      min-width: 36px;
+      min-height: 36px;
+    }
+    .kt-tap .kt-chat-composer .kt-chat-composer__shell > .kt-chat-composer__primary {
+      width: 36px;
+      height: 36px;
+    }
+  }
   .kt-tap .el-input {
     --el-input-height: 44px;
   }

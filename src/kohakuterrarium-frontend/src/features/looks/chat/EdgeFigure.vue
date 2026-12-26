@@ -1,9 +1,9 @@
 <template>
-  <div ref="edge" class="edge-figure" :class="{ 'is-carried': carried, 'is-put': !slides }" :style="{ ...ground, height: `${size * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
-    <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ left: `${x}px`, width: `${size}px`, height: `${size}px` }">
-      <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
+  <div ref="edge" class="edge-figure" :class="{ 'is-carried': carried, 'is-put': !slides }" :style="{ ...ground, height: `${px * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
+    <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ left: `${x}px`, width: `${px}px`, height: `${px}px` }">
+      <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="px" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
-    <HelperAnimals v-if="up && animals" class="edge-figure__helpers" :style="animalsLeft ? { right: `${wide - x + BESIDE}px` } : { left: `${x + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
+    <HelperAnimals v-if="up && animals" class="edge-figure__helpers" :style="animalsLeft ? { right: `${wide - x + BESIDE}px` } : { left: `${x + px + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="entries" @pick="pick" @close="menu = null" />
   </div>
 </template>
@@ -19,7 +19,7 @@ import { useFigureDrag } from "@/features/looks/chat/figureDrag"
 import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import { MARGIN, groundOf } from "@/features/looks/chat/ground"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
-import { chatPlace, chatSize } from "@/features/looks/store/shown"
+import { PHONE_PX, chatPlace, chatSize } from "@/features/looks/store/shown"
 import { rowHeight, rowWidth } from "@/features/looks/helpers/animals"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -30,8 +30,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  * She can be carried aside, also beside the composer (`ground.js`), and stays there in every chat of this device.
  * The conversation ends above her where she stands under it. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
- * reader is further up, the composer is tall, a panel on it covers her, a greeting reaches behind her or the
- * conversation is too low for her, as above a keyboard.
+ * reader is further up, a panel on the composer covers her, a greeting reaches behind her or the
+ * conversation is too low for her, as above a keyboard. In a low one she is smaller, down to her size on a phone.
  */
 const props = defineProps({
   look: { type: Object, required: true },
@@ -61,6 +61,8 @@ const SHARE = 2 / 3
 // The air around her that lines keep free, in the same sizes.
 const AIR = 0.05
 const BESIDE = 12
+// She gets smaller in steps of this.
+const SMALLER = 20
 const ROOM = "--kt-figure-room"
 // A line behind her for longer than this was brought there by the reader.
 const STAYS_MS = 200
@@ -68,6 +70,8 @@ const STAYS_MS = 200
 const HIDDEN_MS = 8000
 
 const edge = ref(null)
+// Her size as she stands there now.
+const px = ref(props.size)
 const covers = ref(false)
 const squeezed = ref(false)
 const low = ref(false)
@@ -92,7 +96,7 @@ function goAtOnce() {
 goAtOnce()
 const helping = computed(() => ({ subagents: props.helpers.subagents.length, commands: props.helpers.commands.length }))
 const animalsLeft = computed(() => free.value.before >= free.value.after)
-const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), Math.max(free.value.before, free.value.after) - BESIDE))
+const animals = computed(() => rowHeight(helping.value, Math.round(px.value * 0.36), Math.max(free.value.before, free.value.after) - BESIDE))
 const animalsWide = computed(() => (animals.value ? rowWidth(helping.value, animals.value) : 0))
 const further = ref(false)
 // Whether the last line is in view and none is behind her, also for a reader a little further up.
@@ -125,7 +129,7 @@ function pick(id) {
   menu.value = null
   if (id === "look") return emit("change")
   if (id === "back") return (chatPlace.value = null)
-  if (id === "left" || id === "right") return keepAt(standsAt + (id === "left" ? -props.size : props.size))
+  if (id === "left" || id === "right") return keepAt(standsAt + (id === "left" ? -px.value : px.value))
   chatSize.value = "none"
   ElMessage({ message: t("looks.hidden"), type: "info", duration: HIDDEN_MS })
 }
@@ -143,14 +147,14 @@ function measure() {
   const list = view?.firstElementChild
   // What is not on the page measures zero: its conversation keeps the room for when it is seen again.
   if (!edge.value?.offsetWidth) return
-  const { zoom, left, floor } = stand()
+  const { zoom, left, floor } = stand(list ? view.clientHeight : Infinity)
   under.value = props.covered && liesUnder(left, zoom)
   // The last line follows when she is let go.
   if (carried.value || (!list && !props.greeting)) return
-  const { size } = props
+  const size = px.value
   const her = left
   const side = size * AIR * zoom
-  const tall = Math.max(1, props.look.loops.work?.tall || 1) + AIR
+  const tall = tallest()
   const boxes = [{ left: her - side, right: her + size * zoom + side, height: size * tall * zoom }]
   if (animalsWide.value) {
     const [from, to] = animalsLeft.value ? [her - (BESIDE + animalsWide.value) * zoom, her] : [her + size * zoom, her + (size + BESIDE + animalsWide.value) * zoom]
@@ -202,15 +206,22 @@ let across = 0
 let scale = 1
 // Whether the user has just given her another place.
 let moved = false
-/** Finds her place and puts what she stands on there; returns her left end and the floor on the screen. */
-function stand() {
+/** What she is high with the air above her, in her sizes. */
+const tallest = () => Math.max(1, props.look.loops.work?.tall || 1) + AIR
+/** Her size over a conversation that is `height` high. */
+function sizeIn(height) {
+  const most = (height * SHARE) / tallest()
+  const least = Math.min(props.size, PHONE_PX)
+  return Math.max(least, props.size - Math.ceil(Math.max(0, props.size - most) / SMALLER) * SMALLER)
+}
+/** Finds her place and puts what she stands on there, over a conversation `height` high; returns her left end and the floor on the screen. */
+function stand(height) {
   const composer = edge.value.parentElement
   const chat = composer.closest(".kt-v2-chatcol") || composer
   const [box, all] = [composer.getBoundingClientRect(), chat.getBoundingClientRect()]
   // Rects are zoomed px under the UI zoom.
   const zoom = box.width / composer.offsetWidth || 1
   const inChat = ({ left, right, top, bottom }) => ({ left: (left - all.left) / zoom, right: (right - all.left) / zoom, top: (top - all.top) / zoom, bottom: (bottom - all.top) / zoom })
-  const { size } = props
   const own = inChat(box)
   across = all.width / zoom
   scale = zoom
@@ -220,10 +231,17 @@ function stand() {
     .filter((part) => part.offsetWidth)
     .map((part) => ({ ...inChat(part.getBoundingClientRect()), dock: part.dataset.test === "v2-dock-slot" }))
     .filter(inWay)
-  const at = carried.value ? carried.value.at : chatPlace.value === null ? null : chatPlace.value * (across - size)
-  const spot = groundOf({ width: across, height: all.height / zoom, left: own.left, right: own.right, top: own.top, size, tall: size * TALLEST, parts }, at)
-  const px = (value) => `${Math.round(value * 10) / 10}px`
-  const style = { left: px(spot.from - own.left), width: px(spot.to - spot.from), bottom: `calc(100% - ${px(spot.floor - own.top)})` }
+  const placed = (size) => {
+    const at = carried.value ? carried.value.at : chatPlace.value === null ? null : chatPlace.value * (across - size)
+    return groundOf({ width: across, height: all.height / zoom, left: own.left, right: own.right, top: own.top, size, tall: size * TALLEST, parts }, at)
+  }
+  let spot = placed(props.size)
+  // Beside the composer she takes no lines from the conversation.
+  const size = spot.beside ? props.size : sizeIn(height)
+  if (size !== props.size) spot = placed(size)
+  px.value = size
+  const inPx = (value) => `${Math.round(value * 10) / 10}px`
+  const style = { left: inPx(spot.from - own.left), width: inPx(spot.to - spot.from), bottom: `calc(100% - ${inPx(spot.floor - own.top)})` }
   if (Object.entries(style).some(([name, value]) => ground.value[name] !== value)) ground.value = style
   wide.value = spot.to - spot.from
   x.value = spot.x - spot.from
@@ -238,13 +256,13 @@ function stand() {
 /** Whether the panel on the composer reaches over her place, `left` on the screen. */
 function liesUnder(left, zoom) {
   const panel = edge.value.parentElement.querySelector("[data-over-composer]")?.getBoundingClientRect()
-  return !!panel && !beside.value && panel.right > left && panel.left < left + props.size * zoom
+  return !!panel && !beside.value && panel.right > left && panel.left < left + px.value * zoom
 }
 
 /** Keeps her left end at `left` in the chat, in every chat of this device. */
 function keepAt(left) {
   moved = true
-  chatPlace.value = Math.max(0, Math.min(1, left / Math.max(1, across - props.size)))
+  chatPlace.value = Math.max(0, Math.min(1, left / Math.max(1, across - px.value)))
 }
 const stopCarrying = useFigureDrag({
   meets: (at) => up.value && !!figure.value?.meets(at),

@@ -38,6 +38,9 @@ When distributing KT, run `npm run build` so `web_dist/` is populated
 before `pip install -e .` or packaging. The Python side ships the
 built bundle as part of the installed package.
 
+The graph page and the diagrams of Mermaid lay out with ELK. The build gives both the same one
+(`platform/elk/inWorker.js`), which works in a worker, so its file is there once.
+
 ## Stack
 
 - **Vue 3.5+** with `<script setup>` composition API
