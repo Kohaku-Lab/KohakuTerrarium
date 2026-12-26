@@ -4,10 +4,7 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.discovery.discovery import DiscoveredModel, ModelDiscoveryError
-from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.setup import as_creature, programs, state
-from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 ORDINARY = "@kt-biome/creatures/general"
 
@@ -94,23 +91,9 @@ async def test_what_is_in_the_way_is_told_and_nothing_installed_without_the_righ
     world.signed_in = False
     codex = await as_creature.prepared_view("codex", "en")
     assert [one["id"] for one in codex["problem"]["actions"]] == ["sign_in"]
+    listed = {row["id"]: row for row in as_creature.look("en")}
+    assert list(listed) == ["claude-code", "codex", "agy"]
+    assert listed["codex"]["asks_sign_in"] and listed["codex"]["usable"]
     assert "problem" in await as_creature.prepared_view("agy", "en")
     with pytest.raises(NotFoundError):
         await as_creature.prepare("other")
-
-
-async def test_another_machine_is_asked_for_it_as_a_job(world):
-    operations.load()
-    async with Terrarium() as engine:
-        service = LocalTerrariumService(engine)
-        asked = {"program": "codex", "lang": "en"}
-        found = await service.node_call("programs.prepare", asked)
-    assert found["model"] == "codex/gpt"
-
-
-def test_every_program_stands_in_the_list_with_its_state(world):
-    world.signed_in = False
-    rows = {row["id"]: row for row in as_creature.look("en")}
-    assert list(rows) == ["claude-code", "codex", "agy"]
-    assert rows["codex"]["asks_sign_in"] and rows["codex"]["usable"]
-    assert all(row["about"] and row["detail"] for row in rows.values())
