@@ -15,6 +15,11 @@ export default {
     "update.unsaved.studio": "changes in Studio",
     "update.unsaved.drives": "drive settings",
     "update.unsaved.form": "text in a form",
+    "replaced.newer": "KT {version} is installed. Restart KT to use it.",
+    "replaced.harmed":
+      "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
+    "replaced.gone": "KT was removed from this computer. The one that still runs here can fail.",
+    "replaced.restart": "Restart KT",
   },
   "zh-TW": {
     "update.updated": "KT 已更新",
@@ -31,6 +36,11 @@ export default {
     "update.unsaved.studio": "Studio 中的變更",
     "update.unsaved.drives": "Drive 設定",
     "update.unsaved.form": "表單中的文字",
+    "replaced.newer": "KT {version} is installed. Restart KT to use it.",
+    "replaced.harmed":
+      "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
+    "replaced.gone": "KT was removed from this computer. The one that still runs here can fail.",
+    "replaced.restart": "Restart KT",
   },
   "zh-CN": {
     "update.updated": "KT 已更新",
@@ -47,6 +57,11 @@ export default {
     "update.unsaved.studio": "Studio 中的更改",
     "update.unsaved.drives": "Drive 设置",
     "update.unsaved.form": "表单中的文字",
+    "replaced.newer": "KT {version} is installed. Restart KT to use it.",
+    "replaced.harmed":
+      "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
+    "replaced.gone": "KT was removed from this computer. The one that still runs here can fail.",
+    "replaced.restart": "Restart KT",
   },
   ja: {
     "update.updated": "KT が更新されました",
@@ -63,6 +78,12 @@ export default {
     "update.unsaved.studio": "Studio での変更",
     "update.unsaved.drives": "ドライブの設定",
     "update.unsaved.form": "フォームに入力した文字",
+    "replaced.newer": "KT {version} がインストールされました。再起動すると使えます。",
+    "replaced.harmed":
+      "更新により、動作中の KT のファイルが置き換えられました。再起動するまで、一部の機能が動かないことがあります。",
+    "replaced.gone":
+      "KT はこのコンピューターから削除されました。まだ動いているこの KT は、正しく動かないことがあります。",
+    "replaced.restart": "KT を再起動",
   },
   ko: {
     "update.updated": "KT가 업데이트되었습니다",
@@ -79,6 +100,12 @@ export default {
     "update.unsaved.studio": "Studio의 변경 사항",
     "update.unsaved.drives": "Drive 설정",
     "update.unsaved.form": "드라이브 설정",
+    "replaced.newer": "KT {version}이(가) 설치되었습니다. 다시 시작하면 사용할 수 있습니다.",
+    "replaced.harmed":
+      "업데이트로 실행 중인 KT의 파일이 바뀌었습니다. 다시 시작할 때까지 일부 기능이 작동하지 않을 수 있습니다.",
+    "replaced.gone":
+      "KT가 이 컴퓨터에서 제거되었습니다. 아직 실행 중인 KT는 제대로 작동하지 않을 수 있습니다.",
+    "replaced.restart": "KT 다시 시작",
   },
   de: {
     "update.updated": "KT wurde aktualisiert",
@@ -95,5 +122,11 @@ export default {
     "update.unsaved.studio": "Änderungen in Studio",
     "update.unsaved.drives": "Drive-Einstellungen",
     "update.unsaved.form": "Text in einem Formular",
+    "replaced.newer": "KT {version} ist installiert. Starte KT neu, um es zu benutzen.",
+    "replaced.harmed":
+      "Ein Update hat Dateien des laufenden KT ersetzt. Bis zum Neustart kann manches darin fehlschlagen.",
+    "replaced.gone":
+      "KT wurde von diesem Computer entfernt. Das KT, das hier noch läuft, kann fehlschlagen.",
+    "replaced.restart": "KT neu starten",
   },
 }

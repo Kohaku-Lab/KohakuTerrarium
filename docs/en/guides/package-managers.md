@@ -85,13 +85,15 @@ The desktop app from winget or Homebrew and `kt` from winget are the same as tho
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-A KT server that runs in the background stays the old version until you restart it: `kt serve restart`. With apt,
-dnf and Homebrew do it right after an update: it replaced or deleted the files of the running server, and things in it
-can fail.
+A KT server that runs in the background stays the old version until it is restarted. Its page says so once the new
+one is installed, with a button that restarts it; in a terminal it is `kt serve restart`.
 
-With winget nothing fails: a server or a `kt` that is open keeps the files of its version until it ends. The
-installer of the desktop app restarts the background server by itself. It also closes a KT that is open in a terminal
-of the app.
+With winget and Homebrew nothing fails until then: a server or a `kt` that is open keeps the files of its version
+until it ends. apt and dnf replace the files of the running server, so things in it can fail until you restart it.
+The same goes for `pip`, `pipx` and `uv`.
+
+The installer of the desktop app restarts the background server by itself. It also closes a KT that is open in a
+terminal of the app.
 
 Run `kt self-uninstall` first (`winget uninstall` does it by itself): it takes away the background server, the start
 at login and what KT downloaded, and ends with the command of this table. Your sessions, settings and keys stay in

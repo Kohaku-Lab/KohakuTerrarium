@@ -38,6 +38,9 @@ bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
 follow_this_kt = deferred("kohakuterrarium.hosting.installs.follow:follow_this_kt")
+leave_older_copies = deferred(
+    "kohakuterrarium.hosting.installs.follow:leave_older_copies"
+)
 leave_older_runtimes = deferred(
     "kohakuterrarium.hosting.installs.follow:leave_older_runtimes"
 )
@@ -149,11 +152,11 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     await app.state.push.start()
     # The server does not wait for the deletion of older releases, not at its end either.
     threading.Thread(
-        target=_leave_older_releases, name="kt-old-releases", daemon=True
+        target=_leave_older_releases, args=(app,), name="kt-old-releases", daemon=True
     ).start()
 
 
-def _leave_older_releases() -> None:
+def _leave_older_releases(app: FastAPI) -> None:
     """Delete them once nothing remembers them any more."""
     managed = is_launcher_install()
     if managed:
@@ -161,6 +164,9 @@ def _leave_older_releases() -> None:
     release_started()
     if managed:
         leave_older_runtimes()
+    leave_older_copies()
+    if (anew := getattr(app.state, "start_anew", None)) is not None:
+        anew.get_ready()
 
 
 async def _is_busy(app: FastAPI) -> bool:
