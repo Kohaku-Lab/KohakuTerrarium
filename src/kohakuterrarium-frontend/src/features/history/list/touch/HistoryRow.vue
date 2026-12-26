@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :data-test="`history-row-${row.key}`">
+  <div class="kt-row kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :data-test="`history-row-${row.key}`">
     <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :class="choosing ? 'pr-4' : ''" :aria-current="current ? 'page' : undefined" :role="choosing ? 'checkbox' : undefined" :aria-checked="choosing ? chosen : undefined" data-test="history-open" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
       <span v-if="choosing" class="shrink-0 w-5 text-xl" :class="chosen ? 'i-carbon-checkbox-checked-filled text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-500'" />
       <SessionJar v-else :creatures="creatures" :waiting="waits" />
