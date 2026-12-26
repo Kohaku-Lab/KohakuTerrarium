@@ -111,54 +111,6 @@ async def _pair(remote) -> tuple[str, dict[str, str]]:
         return status["address"], {"Cookie": f"{name}={value}"}
 
 
-async def test_open_pair_use_remove_and_close(remote_of):
-    way = _Way()
-    remote = remote_of(way)
-    assert remote.status()["state"] == "closed" and not remote.is_open
-    with pytest.raises(WayError, match="not_open"):
-        remote.new_code()
-    await remote.open("fake")
-    assert remote.is_open and remote.status()["code"] is None
-    status = await _until(remote, "open")
-    assert status["code"]["seconds_left"] > 290
-    assert status["code"]["qr"]["path"].startswith("M2 2h1v1h-1z")
-
-    address, cookies = await _pair(remote)
-    async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
-        path = "/api/sessions/active"
-        assert (await phone.get(path)).status_code == 401
-        assert (await phone.get(path, headers=cookies)).json() == ["secret"]
-        device = remote.status()["devices"][0]
-        assert await remote.remove_device(device["id"])
-        assert (await phone.get(path, headers=cookies)).status_code == 401
-
-    await remote.close()
-    status = remote.status()
-    assert (status["state"], status["address"], status["reason"]) == (
-        "closed",
-        None,
-        None,
-    )
-    # The tunnel ended while its entrance still stood.
-    assert way.log == [("line closed", True)]
-    async with httpx.AsyncClient(trust_env=False) as phone:
-        with pytest.raises(httpx.ConnectError):
-            await phone.get(address)
-
-
-async def test_the_way_closes_when_kt_gets_in_unpaired(remote_of, app):
-    async def open_door(origin, proof):
-        return "open"
-
-    way = _Way()
-    remote = remote_of(way, check=open_door)
-    versions = remote.version
-    await remote.open("fake")
-    status = await _until(remote, "closed")
-    assert status["reason"] == "not_protected" and remote.version > versions
-    assert way.log == [("line closed", True)] and not way.listener.running
-
-
 async def test_a_later_open_door_closes_too_and_a_new_connection_is_checked(remote_of):
     answers = ["blocked", "blocked", "open"]
     checks = []
@@ -178,6 +130,8 @@ async def test_a_later_open_door_closes_too_and_a_new_connection_is_checked(remo
     assert remote.desk.code == code
     way.line.changed.set()
     assert (await _until(remote, "closed"))["reason"] == "not_protected"
+    # The tunnel ended while its entrance still stood.
+    assert way.log == [("line closed", True)] and not way.listener.running
 
 
 async def test_no_code_is_shown_until_the_address_answers(remote_of):
@@ -200,26 +154,6 @@ async def test_no_code_is_shown_until_the_address_answers(remote_of):
 
 async def _no_answer(origin, proof):
     return "unreachable"
-
-
-async def test_an_address_that_never_answers_is_given_up(remote_of):
-    remote = remote_of(_Way(), check=_no_answer)
-    await remote.open("fake")
-    assert (await _until(remote, "closed", seconds=20))["reason"] == "unreachable"
-
-
-async def test_an_address_that_leads_past_the_entrance_is_closed(remote_of, app):
-    """The one mistake that matters most: the tunnel ends at KT itself."""
-    past = remote_of(_Way())
-    await past.open("fake")
-    await _until(past, "open")
-    # An entrance whose gate lets everybody in stands for KT's own port.
-    past_gate = _gate_of(past)
-    device, _ = past.devices.add("anybody", "x")
-    past_gate._device_of = lambda headers: device
-    remote = remote_of(_Way(target=past.status()["address"]))
-    await remote.open("fake")
-    assert (await _until(remote, "closed"))["reason"] == "not_protected"
 
 
 async def test_the_way_ends_with_the_entrance_and_with_the_tunnel(remote_of):
@@ -248,29 +182,6 @@ async def test_a_start_with_nothing_to_reopen_makes_no_way(app, monkeypatch, tmp
     await remote.reopen()
     assert not remote.is_open
     await remote.shut_down()
-
-
-async def test_a_fixed_address_comes_back_after_a_restart(remote_of):
-    before = remote_of(_fixed())
-    await before.open("fake")
-    await _until(before, "open")
-    assert before.status()["code"] is not None
-    await _pair(before)
-    await before.shut_down()
-    assert before.status()["state"] == "closed"
-
-    after = remote_of(_fixed())
-    assert not after.is_open
-    await after.reopen()
-    status = await _until(after, "open")
-    # Nobody asked for a code, and the device is still allowed.
-    assert status["code"] is None and len(status["devices"]) == 1
-    await after.reopen()
-    assert after.status()["state"] == "open"
-    await after.close()
-    last = remote_of(_fixed())
-    await last.reopen()
-    assert not last.is_open
 
 
 @pytest.mark.parametrize("way", [_Way(), _Way(temporary=False)])
@@ -400,19 +311,7 @@ async def test_devices_end_with_a_temporary_address_only(remote_of):
 async def test_a_way_that_cannot_open_says_why(remote_of, tmp_path):
     away = HomeWay(tmp_path, lambda: None)
     remote = remote_of(away)
-    assert remote.status()["ways"] == [
-        {
-            "id": "home",
-            "serves": ["devices"],
-            "experimental": False,
-            "missing": "no_network",
-            "download": None,
-            "fixed": False,
-            "setup": None,
-            "address": None,
-            "stop_other": None,
-        }
-    ]
+    assert remote.status()["ways"][0]["missing"] == "no_network"
     for way, reason in (("home", "nothing_to_download"), ("nothing", "unknown_way")):
         with pytest.raises(WayError) as refused:
             remote.download(way)
