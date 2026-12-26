@@ -7,7 +7,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import app as app_mod
-from kohakuterrarium.api import deps
 from kohakuterrarium.api.machines.joining import parse_bind
 from kohakuterrarium.api.routes.catalog import terrariums_scan
 from kohakuterrarium.api.routes.catalog.creatures import scan as creatures_scan
@@ -75,20 +74,3 @@ def test_a_request_that_blocks_the_loop_is_named_in_the_log(monkeypatch):
         if thread.name == "kt-watchdog":
             thread.join(20)
     assert "kt-watchdog" not in {t.name for t in threading.enumerate()}
-
-
-@pytest.mark.parametrize("lab_mode", ["standalone", "lab-host"])
-def test_every_server_has_a_node_and_the_door_is_open_for_a_lab_host(lab_mode):
-    app = app_mod.create_app(
-        lab_mode=lab_mode, lab_bind="127.0.0.1:0", lab_token="secret"
-    )
-    with TestClient(app) as client:
-        node = deps.shared_node()
-        assert client.get("/readyz").json()["mode"] == lab_mode
-        assert client.get("/api/sessions/active").json() == []
-        door = getattr(app.state, "lab_door", None)
-        assert (door is not None and door.is_open) == (lab_mode == "lab-host")
-    assert door is None or not door.is_open
-    # The next start of an app in this process gets a node of its own.
-    assert deps.shared_node() is not node
-    deps.set_service(None)

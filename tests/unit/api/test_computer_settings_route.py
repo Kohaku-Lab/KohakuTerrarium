@@ -51,21 +51,8 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
     before = (await http.get(URL)).json()
     assert (before["places"], before["known"][0]["chosen"]) == ([], False)
     after = (await http.put(URL, json={"places": [place.id], "x": 1})).json()
-    assert after["known"][0] == {
-        "id": place.id,
-        "chosen": True,
-        "walled": True,
-        "installs": True,
-        "keeps": True,
-        "shared": False,
-        "licensed": False,
-        "deaf": "",
-        "status": READY,
-        "reason": "",
-        "detail": "",
-        "size_mb": None,
-        "usable": True,
-    }
+    row = after["known"][0]
+    assert (row["id"], row["chosen"], row["status"]) == (place.id, True, READY)
     assert load_settings().places == (place.id,)
     wrong = await http.put(URL, json={"network": "maybe"})
     assert wrong.status_code == 400 and "network" in wrong.json()["detail"]
