@@ -47,11 +47,16 @@ class Kt:
     """The ``kt`` command of one user on one machine; ``script`` is what the model says.
 
     Without a script it has no key and no model: the test gives it a provider of its own.
-    What its processes print is in ``logs``, by default in its home.
+    What its processes print is in ``logs``, by default in its home. ``program`` is a ``kt``
+    that was built and installed, in place of the source under test.
     """
 
     def __init__(
-        self, home: Path, script: list | None, logs: Path | None = None
+        self,
+        home: Path,
+        script: list | None,
+        logs: Path | None = None,
+        program: Path | None = None,
     ) -> None:
         self.home = home
         self.logs = logs
@@ -60,6 +65,7 @@ class Kt:
         self._logs = 0
         # The module that is the ``kt`` command.
         self.command = "kohakuterrarium"
+        self.program = program
         # A key and a default model, as after the first-run setup; the key is of nobody.
         # Who has them knows KT: no lesson opens by itself, no package is recommended.
         (home / "kt").mkdir()
@@ -86,6 +92,15 @@ class Kt:
         }
         if script is None:
             del self.env["KT_TEST_LLM_SCRIPT"]
+        if program is not None:
+            # It brings its own Python and modules.
+            del self.env["PYTHONPATH"]
+
+    def argv(self, *args: str) -> list[str]:
+        """The command line of ``kt`` with ``args``."""
+        if self.program is not None:
+            return [str(self.program), *args]
+        return [sys.executable, "-m", self.command, *args]
 
     def move(self, home: Path) -> None:
         """Take everything to another home folder, once nothing of this runs.
@@ -145,7 +160,7 @@ class Kt:
     ) -> subprocess.CompletedProcess:
         """Run one command to its end, without a terminal; ``lines`` are its input."""
         return subprocess.run(
-            [sys.executable, "-m", self.command, *args],
+            self.argv(*args),
             env=self.env,
             cwd=self.work,
             input=lines,
@@ -165,7 +180,11 @@ class Kt:
 
     def serve(self, *args: str, port: int | None = None) -> "Server":
         """Start ``kt serve`` in the foreground and wait until it answers."""
-        return Server(self, args, port or free_port())
+        return Server(self, ("serve", "start", "-f", *args), port or free_port())
+
+    def web(self) -> "Server":
+        """Start ``kt web`` and wait until it answers."""
+        return Server(self, ("web",), free_port())
 
     def sessions(self, ending: str) -> list[Path]:
         """The session files with this ending, copies of other machines included."""
@@ -189,8 +208,8 @@ class Running:
         name = " ".join((kt.command, *args[:2]))
         with open(log, "w", encoding="utf-8") as out:
             self.process = subprocess.Popen(
-                [sys.executable, "-m", kt.command, *args],
-                env=telling(log, kt.env),
+                kt.argv(*args),
+                env=kt.env if kt.program else telling(log, kt.env),
                 cwd=kt.work,
                 stdin=subprocess.DEVNULL,
                 stdout=out,
@@ -216,12 +235,12 @@ class Running:
 
 
 class Server(Running):
-    """A running ``kt serve`` and a client of its API."""
+    """A running server of ``kt`` and a client of its API."""
 
     def __init__(self, kt: Kt, args: tuple[str, ...], port: int) -> None:
         super().__init__(
             kt,
-            ("serve", "start", "-f", "--port", str(port), *args),
+            (*args, "--port", str(port)),
             kt.next_log(),
         )
         self.port = port
@@ -229,14 +248,14 @@ class Server(Running):
         self.url = f"http://127.0.0.1:{port}"
         self.http = httpx.Client(base_url=self.url, timeout=60)
         try:
-            wait_until_sync(self._answers, what="kt serve", timeout=START_LIMIT)
+            wait_until_sync(self._answers, what=" ".join(args), timeout=START_LIMIT)
         except BaseException:
             ask(self.process)
             self.kill()
             raise
 
     def _answers(self) -> bool:
-        assert self.process.poll() is None, f"kt serve ended:\n{self.said()[-3000:]}"
+        assert self.process.poll() is None, f"the server ended:\n{self.said()[-3000:]}"
         try:
             return self.http.get("/healthz").json().get("model") == self._model
         except httpx.HTTPError:

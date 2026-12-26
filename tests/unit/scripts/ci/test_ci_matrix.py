@@ -24,23 +24,26 @@ WINDOWS = ["3.12", "3.13"]
 
 
 @pytest.mark.parametrize(
-    ("event", "others", "windows", "linux", "macos"),
+    ("event", "others", "windows", "linux", "macos", "arm"),
     [
-        ("push", False, ["3.13"], ["3.13"], ["3.13"]),
-        ("pull_request", False, ["3.13"], ["3.13"], ["3.13"]),
-        ("push", True, WINDOWS, EVERY, ["3.13"]),
-        ("schedule", False, WINDOWS, EVERY, EVERY),
-        ("workflow_dispatch", False, WINDOWS, EVERY, EVERY),
+        ("push", False, ["3.13"], ["3.13"], ["3.13"], None),
+        ("pull_request", False, ["3.13"], ["3.13"], ["3.13"], None),
+        ("push", True, WINDOWS, EVERY, ["3.13"], None),
+        ("schedule", False, WINDOWS, EVERY, EVERY, ["3.13"]),
+        ("workflow_dispatch", False, WINDOWS, EVERY, EVERY, ["3.13"]),
     ],
 )
 def test_every_system_is_there_and_every_python_in_a_full_run(
-    event, others, windows, linux, macos
+    event, others, windows, linux, macos, arm
 ):
-    assert _versions(event, others) == {
+    systems = {
         "windows-latest": windows,
         "ubuntu-latest": linux,
         "macos-latest": macos,
+        "ubuntu-22.04-arm": arm,
     }
+    there = {system: versions for system, versions in systems.items() if versions}
+    assert _versions(event, others) == there
 
 
 @pytest.mark.parametrize(
@@ -75,7 +78,7 @@ def test_other_packages_or_another_ci_bring_every_python(
 def test_the_first_twenty_jobs_have_every_system():
     """GitHub gives an organisation twenty at once."""
     first = ci_matrix.python_cells("schedule")[:20]
-    assert {cell["os"] for cell in first} == set(ci_matrix.PARTS)
+    assert {cell["os"] for cell in first} >= set(ci_matrix.AT_A_PUSH)
 
 
 @pytest.mark.parametrize(

@@ -139,9 +139,11 @@ the other `kt` commands in the test process and returns what they print
 
 **CI policy (`.github/workflows/ci.yml`).** A push and a pull request run the whole unit
 and integration tiers on Linux, Windows and macOS, each with Python 3.13. The two nightly
-runs and a run by hand add 3.12 and 3.14 (Windows 3.12 alone), and so does, but for macOS, a
-change of the packages in `pyproject.toml` or of how CI works. What one version alone fails at night stands on
-the page of that run and in its artifact `one-python`.
+runs and a run by hand add the other versions (`PYTHONS` in `scripts/ci_matrix.py`) and
+Linux on ARM, where they also build the package `kt`, install it and go through
+`tests/e2e/command/test_built_kt.py` with it. A change of the packages in `pyproject.toml` or
+of how CI works brings the other versions on Linux and Windows at once. What one version
+alone fails at night stands on the page of that run and in its artifact `one-python`.
 Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)`);
 `scripts/ci_parts.py` puts every test file into one part by its size, and
 `PARTS` in `scripts/ci_matrix.py` says how many there are.

@@ -1,8 +1,9 @@
 """Choose the systems, Python versions and optional jobs of one CI run.
 
 A pull request or a push to main runs every test on each system with one Python; the
-scheduled runs and those by hand take every version. GitHub gives an organisation few
-macOS runners at a time, so the other versions on macOS come with these alone.
+scheduled runs and those by hand take every version, and Linux on ARM. GitHub gives an
+organisation few macOS runners at a time, so the other versions on macOS come with
+these alone.
 A pull request takes the website job only when it can change the website. What changes
 the docs, the website and the drawings alone takes only the jobs that read them.
 The choices are printed as GitHub Actions outputs.
@@ -19,12 +20,20 @@ PYTHONS = {
     "ubuntu-latest": ("3.12", "3.13", "3.14"),
     "windows-latest": ("3.12", "3.13"),
     "macos-latest": ("3.12", "3.13", "3.14"),
+    # Where the runtime and the packages for it are built.
+    "ubuntu-22.04-arm": ("3.13",),
 }
-# The one that a push takes on every system.
+# What a push takes; the rest comes with a full run.
+AT_A_PUSH = ("ubuntu-latest", "windows-latest", "macos-latest")
 MAIN_PYTHON = "3.13"
 # How many jobs share the tests of one Python version, so that each ends in about
 # eight minutes; see scripts/ci_parts.py.
-PARTS = {"ubuntu-latest": 2, "windows-latest": 5, "macos-latest": 3}
+PARTS = {
+    "ubuntu-latest": 2,
+    "windows-latest": 5,
+    "macos-latest": 3,
+    "ubuntu-22.04-arm": 2,
+}
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
 CI_PATHS = (".github/workflows/ci.yml", "scripts/ci_matrix.py")
@@ -78,17 +87,18 @@ def every_python(changed: list[str] | None, before: Path | None) -> bool:
 def python_cells(event: str, others: bool = False) -> list[dict[str, str]]:
     """Return the ``{os, python-version, part}`` cells of the test job.
 
-    Every system runs every test, on ``MAIN_PYTHON``. The other versions come with a full
-    run, and but for macOS with ``others``. GitHub runs 20 jobs of an organisation at once
-    and takes the first ones first, so they come last.
+    The systems of ``AT_A_PUSH`` run every test, on ``MAIN_PYTHON``. All the rest comes
+    with a full run, and their other versions but for macOS with ``others``. GitHub runs 20
+    jobs of an organisation at once and takes the first ones first, so they come last.
     """
     full = event in FULL_EVENTS
-    cells = [(system, MAIN_PYTHON) for system in PYTHONS]
+    cells = [(system, MAIN_PYTHON) for system in AT_A_PUSH]
     cells += [
         (system, version)
         for system, versions in PYTHONS.items()
         for version in versions
-        if version != MAIN_PYTHON and (full or (others and system != "macos-latest"))
+        if (system, version) not in cells
+        and (full or (others and system in ("ubuntu-latest", "windows-latest")))
     ]
     return [
         {"os": os, "python-version": version, "part": f"{part}-of-{PARTS[os]}"}

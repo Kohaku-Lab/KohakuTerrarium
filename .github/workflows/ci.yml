@@ -344,6 +344,53 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  # The package `kt` for Linux on ARM, built and installed as a release does it, and a
+  # session with it.
+  built-kt:
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) }}
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 40
+    env:
+      TREE: --platform linux-arm64 --py-abi cp313
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: ./.github/actions/install-kt
+        with:
+          extras: dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
+      - name: Build the page, the starter packages and the documentation
+        run: |
+          (cd src/kohakuterrarium-frontend && npm ci && npm run build)
+          python scripts/bundle_packages.py
+          python scripts/bundle_docs.py
+          echo "VERSION=$(python scripts/set_pyproject_version.py read)" >> "$GITHUB_ENV"
+      - name: Build the release tree and the runtime
+        run: |
+          pip install zstandard
+          python scripts/build_release_tree.py --only install --version "$VERSION" $TREE --extras keychain,ktui
+          python scripts/build_release_tree.py --only pack --version "$VERSION" $TREE \
+            --build-id ci --commit-sha "${GITHUB_SHA}" --out dist/release-tree/
+          python packaging/terminal/build_runtime.py --platform linux-arm64 --out dist/terminal/
+      - name: Build and install the package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm zstd
+          python packaging/linux/build_packages.py kt --version "$VERSION" --arch arm64 \
+            --release-tree dist/release-tree --out dist/linux \
+            --runtime dist/terminal/kt-runtime-linux-arm64.tar.gz
+          sudo apt-get install -y ./dist/linux/*.deb
+      - name: A session with it
+        env:
+          KT_TEST_BUILT_KT: /usr/bin/kt
+        run: pytest tests/e2e/command/test_built_kt.py -n 0 -rs --tb=short
+
   desktop-shell:
     needs: [plan]
     if: ${{ needs.plan.outputs.runs == 'everything' }}
