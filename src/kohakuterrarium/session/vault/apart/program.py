@@ -25,6 +25,8 @@ _BEYOND = 4096
 _Row = tuple[bytes, bytes]
 # What reading a row of random bytes can end in, besides SQLite's word for damage.
 _LOST_ROW = ("too big", "Could not decode")
+# SQLite reads zeros where a file is cut within a page; a number 0 ends in eight.
+_WHOLE = "substr(value, -9) <> zeroblob(9)"
 # SQLITE_IOERR_SHORT_READ: the page would lie past the end of the file.
 _PAST_THE_END = 522
 # What SQLite says when it cannot make the file of its shared memory.
@@ -273,7 +275,10 @@ def _check_lost(error: sqlite3.DatabaseError) -> None:
 
 
 def _rows(db: sqlite3.Connection, table: str) -> Iterator[list[_Row]]:
-    read = f"SELECT key, value FROM {table} NOT INDEXED WHERE rowid BETWEEN ? AND ?"
+    read = (
+        f"SELECT key, value FROM {table} NOT INDEXED "
+        f"WHERE rowid BETWEEN ? AND ? AND {_WHOLE}"
+    )
     for start in range(1, _last_row(db, table) + 1, _BATCH):
         end = start + _BATCH - 1
         try:

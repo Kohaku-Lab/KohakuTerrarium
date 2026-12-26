@@ -54,3 +54,16 @@ def test_a_value_that_is_no_text_costs_only_its_own_row(tmp_path):
     assert program.Work(1.0).salvage(str(source), str(target), ["t"], 4096) == 2
     with closing(sqlite3.connect(target)) as db:
         assert db.execute("SELECT key FROM t").fetchall() == [(b"a",), (b"c",)]
+
+
+def test_a_row_that_ends_in_what_was_never_written_is_left_out(tmp_path):
+    """SQLite reads zeros for it. A counter that stands at 0 also ends in some."""
+    source, target = tmp_path / "s.db", tmp_path / "saved.db"
+    counter = b"\xcb" + bytes(8)
+    with closing(sqlite3.connect(source)) as db, db:
+        db.execute("CREATE TABLE t (key BLOB PRIMARY KEY NOT NULL, value BLOB)")
+        half = b"half of a row" + bytes(9)
+        db.executemany("INSERT INTO t VALUES (?, ?)", [(b"n", counter), (b"r", half)])
+    program.Work(1.0).salvage(str(source), str(target), ["t"], 4096)
+    with closing(sqlite3.connect(target)) as db:
+        assert db.execute("SELECT * FROM t").fetchall() == [(b"n", counter)]
