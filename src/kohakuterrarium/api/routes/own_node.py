@@ -3,14 +3,20 @@
 It is a process of its own or a part of this server, by the ``node.process`` setting.
 """
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth.dependencies import is_operator
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.dependencies import (
+    get_optional_user,
+    is_operator,
+    may_change_host,
+)
 from kohakuterrarium.api.deps import get_node
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.hosting.installs.replaced import running_install
@@ -29,7 +35,7 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
     One that ``hangs`` is busy for so long that it may never answer again.
     """
     if not isinstance(node, ApartNode):
-        return {"separate": False, "state": READY}
+        return {"separate": False, "state": READY, **_old_code(node)}
     status = node.keeper.status
     return {
         "separate": True,
@@ -40,7 +46,14 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
         "next_try": status.next_try and int(status.next_try),
         "left_out": [Path(path).stem for path in status.left_out],
         "hangs": status.hangs,
+        **_old_code(node),
     }
+
+
+def _old_code(node: HostNode | None) -> dict[str, Any]:
+    """The updated packages whose former code the creatures still run, if any."""
+    found = None if node is None else node.old_code
+    return {"old_code": asdict(found)} if found else {}
 
 
 def replaced_state(app: Any) -> dict[str, Any] | None:
@@ -97,12 +110,33 @@ async def start(
     return await shown_state(node, conn.app, operates)
 
 
+@router.get("/losses")
+async def losses(
+    request: Request, node: HostNode | None = Depends(get_node)
+) -> list[dict[str, Any]]:
+    """What a restart of the creatures ends for good; their sessions come back.
+
+    Each row has a ``kind``, the ``creature`` and the ``name`` of what ends.
+    """
+    return [] if node is None else await request.app.state.new_code.losses(node)
+
+
 @router.post("/restart")
 async def restart(
-    conn: HTTPConnection,
-    node: ApartNode = Depends(_apart),
+    request: Request,
+    node: HostNode | None = Depends(get_node),
+    user: User | None = Depends(get_optional_user),
+    may_change: bool = Depends(may_change_host),
     operates: bool = Depends(is_operator),
 ) -> dict[str, Any]:
-    """Close the sessions, and bring them back in a new process."""
-    await node.keeper.restart()
-    return await shown_state(node, conn.app, operates)
+    """Close the sessions, and bring them back in a new process.
+
+    Where the creatures run in the server, those of all accounts start again.
+    """
+    if node is None:
+        raise HTTPException(409, "The creatures run in the server itself")
+    if not isinstance(node, ApartNode) and not may_change:
+        raise HTTPException(403, "This restarts the creatures of all accounts")
+    await request.app.state.new_code.restart(node)
+    # The server may have made another one.
+    return await shown_state(get_node(request, user), request.app, operates)

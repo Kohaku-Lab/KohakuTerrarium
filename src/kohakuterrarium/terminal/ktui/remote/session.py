@@ -503,8 +503,8 @@ class RemoteSession(FrameDispatch):
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
-                elif not self.connected:
-                    # while it is, the frames say so
+                elif was_away or not self.connected:
+                    # else the frames say so
                     creature.agent.processing = in_turn(info)
                 if not away and (was_away or cid in self._unread):
                     self.spawn(self._later(self._read(creature)))
@@ -529,7 +529,7 @@ class RemoteSession(FrameDispatch):
                 f"/api/sessions/topology/{self.session_id}/channels"
             )
         except RemoteError:
-            channels = []
+            channels = self.channels
         names = {c.get("name") for c in self.channels}
         self.channels = [c for c in channels or [] if c.get("name")]
         there = {c["name"] for c in self.channels}
@@ -607,7 +607,9 @@ class RemoteSession(FrameDispatch):
             if turns:
                 await held.read_back(ask, turns)
             else:
+                held.current = False
                 await held.read(ask, anew)
+                held.current = True
                 self.undrawn.discard(creature.creature_id)
                 creature.agent._branch_view = dict(held.branches)
                 if held.in_turn is not None:

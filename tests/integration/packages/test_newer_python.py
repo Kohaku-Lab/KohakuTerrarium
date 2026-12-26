@@ -15,6 +15,7 @@ from kohakuterrarium.cli.doctor.doctor import doctor_cli
 from kohakuterrarium.launcher import paths
 from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.packages import manifest
+from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.libraries import restore, state
 from tests.helpers.packages.wheels import write_wheel
@@ -111,6 +112,35 @@ async def test_the_libraries_come_again_with_a_newer_python(
     assert "extra: " not in said and "saved: " not in said
     assert "word_of_the_library" in (await Agent.build(creature)).tools
     assert former.is_dir()
+
+
+async def test_a_library_that_another_kt_installed_is_there_for_a_running_one(
+    index, tmp_path, monkeypatch
+):
+    """Fault: a package is installed in one process and another looks after its libraries;
+    the running one with the creatures does not find them until it starts again."""
+    apt = PackageInstall("apt", "kt", tmp_path / "usr-lib-kt")
+    for module in (manifest, state):
+        monkeypatch.setattr(module, "package_install", lambda: apt)
+    write_wheel(index, "demo-top", "1.0.0", {"demo_top.py": "WORD = 'hi'\n"})
+    here = [*sys.path]
+    install_package(str(package(tmp_path, "extra", "demo-top")))
+    assert restore.bring_back() == {}
+
+    # This process has seen nothing of that, and nothing can be installed again.
+    for wheel in index.glob("*.whl"):
+        wheel.unlink()
+    monkeypatch.setattr(sys, "path", here)
+    for name in ("demo_top", "extra_tool"):
+        sys.modules.pop(name, None)
+    built = await Agent.build("@extra/creatures/one")
+    assert "word_of_the_library" in built.tools
+    assert old_code()["libraries"] == []
+
+    # Another package needs a newer version of it: this process keeps the former one.
+    write_wheel(index, "demo-top", "1.1.0", {"demo_top.py": "WORD = 'hello'\n"})
+    install_package(str(package(tmp_path, "newer", "demo-top>=1.1")))
+    assert old_code()["libraries"] == ["demo-top"]
 
 
 def test_what_only_the_former_python_loads_beside_it_is_replaced(

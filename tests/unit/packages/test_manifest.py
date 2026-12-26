@@ -1,5 +1,6 @@
 """The Python packages a KT package needs: which command installs them, and where to."""
 
+import importlib.metadata
 import importlib.util
 import json
 import os
@@ -8,12 +9,15 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.errors import PackageError
+from kohakuterrarium.core.config.words import in_all_languages
+from kohakuterrarium.errors import LibraryVersionError, PackageError
 from kohakuterrarium.launcher import paths as launcher_paths
 from kohakuterrarium.launcher import sidecar
+from kohakuterrarium.packages.libraries import fitting
 from kohakuterrarium.packages import manifest
 from kohakuterrarium.packages.manifest import (
     _force_rmtree,
@@ -313,9 +317,58 @@ def test_the_app_of_a_phone_takes_what_it_has_and_names_what_it_lacks(
 ):
     monkeypatch.setenv("KT_PROFILE", "mobile")
     _install_python_deps(package)
-    text = "name: p\npython_dependencies: [rich, no-such-library]"
+    for wanted, has in (("no-such-library", "does not have it"), ("rich<1", "has ")):
+        text = f"name: p\npython_dependencies: [httpx, '{wanted}']"
+        (package / "kohaku.yaml").write_text(text)
+        with pytest.raises(LibraryVersionError, match=f"p needs {wanted}") as told:
+            _install_python_deps(package)
+        assert has in str(told.value) and "httpx" not in str(told.value)
+        assert len(in_all_languages(str(told.value))) == 5
+    assert not programs.commands
+
+
+@pytest.mark.parametrize(
+    "wanted, refused, asked",
+    [
+        ("mcp>=2", "mcp<2,>=1.30.0", None),
+        ("mcp<1.5", "mcp<2,>=1.30.0", None),
+        ("mcp>1.30.0,<1.31", "", ["mcp<2,>=1.30.0"]),
+        ("mcp~=1.90", "", ["mcp<2,>=1.30.0"]),
+        ("mcp>=1.10", "", []),
+        ("kt-other>=2", "", []),
+    ],
+)
+def test_pip_changes_no_library_beyond_what_kt_works_with(
+    programs, package, monkeypatch, wanted, refused, asked
+):
+    needs = ["mcp>=1.30.0,<2", "qrcode; extra == 'dev'"]
+    monkeypatch.setattr(importlib.metadata, "requires", lambda _name: needs)
+    here = {"mcp": "1.30.0", "kt-other": "1.0"}
+    found = lambda name: SimpleNamespace(  # noqa: E731
+        version=here[name], locate_file=lambda _: "elsewhere", requires=[]
+    )
+    monkeypatch.setattr(importlib.metadata, "distribution", found)
+    text = f"name: p\npython_dependencies: ['{wanted}']"
     (package / "kohaku.yaml").write_text(text)
-    with pytest.raises(PackageError, match="no-such-library") as told:
+    if refused:
+        with pytest.raises(LibraryVersionError) as told:
+            _install_python_deps(package)
+        assert refused in str(told.value) and wanted in str(told.value)
+        assert len(in_all_languages(str(told.value))) == 5
+        assert not programs.commands
+        return
+    _install_python_deps(package)
+    assert programs.commands == [[*PIP, wanted, *asked]]
+
+
+def test_what_a_release_ships_is_not_changed(programs, package, monkeypatch):
+    monkeypatch.setattr(fitting, "brings_python", lambda: True)
+    shipped = SimpleNamespace(
+        version="1.30.0", locate_file=lambda _: Path(fitting.__file__).parents[3]
+    )
+    monkeypatch.setattr(importlib.metadata, "distribution", lambda _name: shipped)
+    text = "name: p\npython_dependencies: ['mcp>=1.31']"
+    (package / "kohaku.yaml").write_text(text)
+    with pytest.raises(LibraryVersionError, match="mcp==1.30.0"):
         _install_python_deps(package)
-    assert "rich" not in str(told.value)
     assert not programs.commands

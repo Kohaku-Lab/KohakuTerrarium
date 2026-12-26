@@ -42,6 +42,7 @@ from kohakuterrarium.terminal.ktui.settings.edit import ConfigEdit
 from kohakuterrarium.terminal.ktui.settings.converter import ConverterOffer
 from kohakuterrarium.terminal.ktui.settings.everywhere import Everywhere
 from kohakuterrarium.terminal.ktui.settings.forms import Forms
+from kohakuterrarium.terminal.ktui.frame.left import LeftRunning
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.format import QUOTE_WAITS, one_line
 from kohakuterrarium.terminal.ktui.guests import Guests, guest_of, unheard_words
@@ -139,6 +140,8 @@ class KtuiShell(ShellInput):
         self._away: set[str] = set()
         self.ui_host = UiHost()
         self.tool_widgets = ToolWidgets(self.app)
+        # what commands of the session left running
+        self.left_running = LeftRunning(self)
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)

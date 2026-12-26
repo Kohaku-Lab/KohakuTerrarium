@@ -4,7 +4,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     "reach.no_login": (
         "Other computers can open KohakuTerrarium without a login",
         "It listens on {address}. Anyone who can reach this address can run "
-        "commands on this computer.",
+        "commands on this computer. If this computer has a public IP address, that is "
+        "everyone on the internet: typing the address is enough.",
     ),
     "reach.tunnel": (
         "A tunnel is open: this computer can be reached from the internet",

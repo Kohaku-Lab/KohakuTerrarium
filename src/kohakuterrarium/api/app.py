@@ -88,6 +88,7 @@ from kohakuterrarium.api.routes.machines import clients as lab_clients_route
 from kohakuterrarium.api.routes.machines import status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes.machines import nodes as nodes_route
+from kohakuterrarium.api.new_code import NewCode
 from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import given as given_routes
@@ -178,6 +179,7 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     active as sessions_active,
     drives as sessions_drives,
     guests as sessions_guests,
+    left_running as sessions_left_running,
     search as sessions_search,
     rooms as sessions_rooms,
     task as sessions_task,
@@ -360,6 +362,7 @@ def create_app(
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
     app.state.account_mode = AccountMode(app)
+    app.state.new_code = NewCode(app.state)
     app.state.push = Push(app, config_path() / "push")
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
@@ -752,6 +755,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_ctl.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_left_running.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]

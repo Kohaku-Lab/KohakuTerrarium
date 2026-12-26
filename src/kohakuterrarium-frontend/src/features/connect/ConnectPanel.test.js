@@ -22,6 +22,15 @@ vi.mock("@/features/symbionts/guests/guestsApi", async (original) => ({
   guestsAPI: { list: vi.fn(async () => ({ guests: [], invitations: [] })), invite: vi.fn() },
 }))
 
+const wire = vi.hoisted(() => ({ requests: [], scripts: [] }))
+vi.mock("@/state/setup/setupApi", () => ({
+  setupAPI: {},
+  async *connectEvents(request) {
+    wire.requests.push(request)
+    yield* wire.scripts.shift()
+  },
+}))
+
 const SESSION = {
   id: "g1",
   config_name: "Harbour",
@@ -50,6 +59,19 @@ const PREPARED = {
   model: "claude-code/opus",
 }
 
+const said = (text) => ({ text })
+const DONE = { type: "done", creature: "", text: said("Claude Code is connected.") }
+const NO_PACKAGE = {
+  type: "problem",
+  problem: {
+    id: "package_install",
+    title: said("Not installed"),
+    cause: said("No network"),
+    actions: [{ id: "retry", label: "Try again" }],
+  },
+}
+const UNFINISHED = { installs: true, package: "kt-claude-code", button: "Install it and use it" }
+
 let wrapper
 const part = (id) => wrapper.find(`[data-test="${id}"]`)
 
@@ -64,6 +86,7 @@ async function pick(program) {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  wire.requests.length = wire.scripts.length = 0
   const instances = useInstancesStore()
   instances.list = [SESSION]
   vi.spyOn(instances, "fetchAll").mockResolvedValue()
@@ -134,6 +157,34 @@ it("opens with the program that was offered, once", async () => {
   expect(part("program-claude-code").find('[data-test="program-use"]').exists()).toBe(true)
   await pick("claude-code")
   expect(part("program-use").exists()).toBe(false)
+})
+
+it("finishes a signed-in program without its package at the one press that opened it", async () => {
+  programsAPI.list.mockResolvedValue([row("claude-code", UNFINISHED)])
+  wire.scripts.push([NO_PACKAGE], [DONE])
+  await open({ start: "creature", program: "claude-code" })
+  expect(part("program-claude-code").text()).toContain("No network")
+  expect(programsAPI.prepare).not.toHaveBeenCalled()
+  await part("setup-act-retry").trigger("click")
+  await flushPromises()
+  expect(part("program-connected").text()).toBe("Claude Code is connected.")
+  expect(part("program-add").exists()).toBe(true)
+  // What KT begins with stays as it is.
+  const wanted = { kind: "program", provider: "claude-code", beside: true }
+  expect(wire.requests).toMatchObject([wanted, wanted])
+})
+
+it("goes on by itself once the program is signed in", async () => {
+  const steps = { usable: false, command: "claude auth login", package: "kt-claude-code" }
+  programsAPI.list.mockResolvedValue([row("claude-code", steps)])
+  await open({ start: "creature" })
+  await pick("claude-code")
+  programsAPI.list.mockResolvedValue([row("claude-code", UNFINISHED)])
+  wire.scripts.push([DONE])
+  await part("setup-look").trigger("click")
+  await flushPromises()
+  expect(part("program-connected").exists()).toBe(true)
+  expect(wire.requests).toHaveLength(1)
 })
 
 it("leads from a phone to the KT of a computer", async () => {

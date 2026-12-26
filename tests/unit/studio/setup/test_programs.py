@@ -7,7 +7,7 @@ from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
     MarketplaceNotFoundError,
 )
-from kohakuterrarium.studio.setup import programs, state
+from kohakuterrarium.studio.setup import programs, readiness, state
 from kohakuterrarium.studio.setup.connect import attempt
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -52,8 +52,8 @@ def world(monkeypatch):
     return world
 
 
-async def _run():
-    request = ConnectRequest("program", "agy")
+async def _run(**more):
+    request = ConnectRequest("program", "agy", **more)
     return [event async for event in Attempt(request).events()]
 
 
@@ -64,6 +64,14 @@ async def test_antigravity_is_installed_probed_and_becomes_the_first_creature(wo
     assert "kt-agy" in first and "github.com/Kohaku-Lab/kt-agy" in first
     assert events[-1]["creature"] == "@kt-agy/creatures/agy"
     assert state.load().creature == "@kt-agy/creatures/agy"
+
+
+@pytest.mark.parametrize("before", ["", "my-model"])
+async def test_beside_a_model_the_beginning_stays_as_it_is(world, monkeypatch, before):
+    monkeypatch.setattr(readiness, "connected", lambda _state: bool(before))
+    events = await _run(beside=True)
+    assert events[-1]["creature"] == "@kt-agy/creatures/agy"
+    assert state.load().creature == ("" if before else "@kt-agy/creatures/agy")
 
 
 async def test_a_package_outside_the_marketplace_comes_from_its_repository(world):

@@ -26,6 +26,8 @@ SCHEDULE_DRIFT_THRESHOLD_S = 1.0
 # Firings in a row without a wait after which a trigger is held to one per turn.
 MAX_UNPACED_FIRINGS = 32
 UNPACED_DELAY_S = 1.0
+# A shorter interval begins anew after a restart, and is not written down each time.
+SHORTEST_KEPT_SECONDS = 60.0
 
 # In the metadata of a session: no clock wakes its creatures.
 CLOCK_RESTS = "clock_rests"
@@ -82,6 +84,8 @@ class TriggerManager:
         # The store of a session that comes back, while it is not attached yet.
         self.returns_to: Any = None
         self._agent_name: str = ""
+        # When the intervals end that ran in the session before, by trigger.
+        self.ends_before: dict[str, float] = {}
         # Saved triggers that are not made here and stay in the session.
         self.only_kept: list[dict[str, Any]] = []
         self._host_agent_ref: Any = None
@@ -136,6 +140,8 @@ class TriggerManager:
     def _bind_host(self, trigger: Any) -> None:
         if hasattr(trigger, "on_arrival"):
             trigger.on_arrival = self._take_arrived
+        if hasattr(trigger, "on_interval"):
+            trigger.on_interval = self.save_ends
         bind = getattr(trigger, "bind_host", None)
         if not callable(bind):
             return
@@ -148,6 +154,29 @@ class TriggerManager:
                 error=str(e),
                 exc_info=True,
             )
+
+    def _go_on(self, trigger_id: str, trigger: BaseTrigger) -> None:
+        """Have a trigger that starts go on with the interval of the run before."""
+        ends = self.ends_before.pop(trigger_id, None)
+        if ends is not None and hasattr(trigger, "go_on"):
+            trigger.go_on(ends)
+
+    def save_ends(self) -> None:
+        """Keep in the session when each interval ends that runs now."""
+        if self._session_store is None:
+            return
+        ends = {
+            trigger_id: trigger.ends
+            for trigger_id, trigger in self._triggers.items()
+            if getattr(trigger, "ends", None)
+            and trigger.interval >= SHORTEST_KEPT_SECONDS
+        }
+        if not ends:
+            return
+        try:
+            self._session_store.save_state(self._agent_name, timer_ends=ends)
+        except Exception as e:
+            logger.warning("Failed to save when timers end", error=str(e))
 
     @contextmanager
     def restoring(self) -> Iterator[None]:
@@ -181,6 +210,7 @@ class TriggerManager:
         self._created_at[trigger_id] = datetime.now()
         self._bind_host(trigger)
 
+        self._go_on(trigger_id, trigger)
         if autostart:
             await trigger.start()
             task = asyncio.create_task(
@@ -351,6 +381,7 @@ class TriggerManager:
         for trigger_id, trigger in list(self._triggers.items()):
             if trigger_id not in self._tasks:
                 self._bind_host(trigger)
+                self._go_on(trigger_id, trigger)
                 await trigger.start()
                 task = asyncio.create_task(
                     self._run_loop(trigger_id, trigger),

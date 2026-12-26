@@ -94,6 +94,7 @@ async def page(request, tmp_path):
         entries={"c": SimpleNamespace(view=view, agent=agent, creature=creature)},
         interactions=SimpleNamespace(items=[]),
         elsewhere=SimpleNamespace(items=[], cut_off=[]),
+        left_running=SimpleNamespace(rows=[], poll=lambda: None),
         panel=panel,
         app=SimpleNamespace(
             notify=lambda text, tone: said.append(text), add_document=lambda: doc

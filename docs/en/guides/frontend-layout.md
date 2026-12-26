@@ -35,6 +35,11 @@ group instead. See [Splitting tabs](split-tabs.md).
 The dock in the chat opens a small window: drives, jobs, canvas, usage, creatures, channels,
 memory, plugins, search, and the panels of extensions.
 
+Under the jobs stand programs that a command left running after it ended, such as a test server, with the
+creature that started them. They stay there when that creature is gone or its conversation is closed, and
+**Stop** ends one. KT ends none by itself and knows of them until it is started again. Commands that a sandbox
+runs are not among them.
+
 The window lies over the page at the right edge, first over the list of members. Where it needs more
 room, the text moves left into its margin and keeps its width, so no line wraps anew; in a narrow window
 it covers a little of the conversation, but never the input box. Esc closes it when the focus is in it.
@@ -51,7 +56,7 @@ its button in the dock takes it away again.
 One view beside the chat at a time: canvas, a file, a sub-agent's run, a second look at a conversation,
 a drive, the terminal, the screen a creature works on, the graph, or a pinned window. Drag its edge to change the width.
 
-The terminal is a PTY shell (bash / PowerShell) in the creature's working directory.
+The terminal is a PTY shell (the shell of your account; PowerShell on Windows) in the creature's working directory.
 
 ### Two conversations
 
@@ -118,6 +123,8 @@ Order, project and the machine to resume on are behind the button beside the sea
 list down reads it again.
 
 A tablet shows two columns: the lists with the bar of pages on the left, the open page on the right.
+This layout can be chosen on every device (Settings, Appearance), on a computer with a mouse too, where
+the edge between the columns can be moved. A phone shows one column until it is turned on its side.
 **Studio** is in the bar on both. What is open there has the whole screen, and the way back is at the
 top left.
 
@@ -130,6 +137,9 @@ with the three dots of a row.
 | Shortcut | Action |
 |----------|--------|
 | Ctrl+K | Search KT and run commands |
+| Enter | Send the message; on a keyboard on the screen, begin a line |
+| Ctrl+Enter, on a Mac also Cmd+Enter | Send the message, always |
+| Shift+Enter | Begin a line, always |
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
 | F6, Shift+F6 | Go to the next or the previous part of the window: rail, tabs, conversation, what stands beside it |
@@ -142,6 +152,9 @@ with the three dots of a row.
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
 | Ctrl with +, - or 0, or Ctrl and the mouse wheel | Text size of the pane under the pointer: chat, file tree, file, document |
 | ? | List the keys that work on this page |
+
+What Enter alone does can be chosen for each device: Settings, Appearance, **Enter key on this device**.
+The three keys do the same wherever you write to a creature, in answers to questions too.
 
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for
 itself.

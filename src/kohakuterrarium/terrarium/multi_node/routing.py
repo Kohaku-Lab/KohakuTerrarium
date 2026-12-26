@@ -282,6 +282,16 @@ class Unheard(NamedTuple):
     connected: bool
 
 
+def unheard_in(service: Any, graph_ids: Collection[str]) -> list[CreatureInfo]:
+    """The creatures that the silent machines had in these graphs when last heard of."""
+    return [
+        info
+        for node in sorted(getattr(service, "_unanswered", ()))
+        for info in service._record.creatures.get(node, ())
+        if info.graph_id in graph_ids
+    ]
+
+
 def unheard_creature(
     service: "MultiNodeTerrariumService", name: str, session_id: str | None
 ) -> Unheard | None:
@@ -299,17 +309,6 @@ def unheard_creature(
         if away and (team is None or graph in team):
             return Unheard(creature, graph, node, False)
     return None
-
-
-async def holder_of_graph(service: "MultiNodeTerrariumService", graph_id: str) -> str:
-    """As :func:`resolve_graph_home`, and the worker on record when that is silent."""
-    try:
-        return await resolve_graph_home(service, graph_id)
-    except NodeSilentError:
-        holder = graph_homes(service).get(graph_id)
-        if holder is None:
-            raise
-        return holder
 
 
 async def graph_there(service: Any, graph_id: str) -> str | None:
@@ -336,7 +335,7 @@ async def resolve_graph_home(
 
     A graph of this computer is found without asking anybody. The worker the host has
     on record for another one is asked alone, and believed to have it when it answers
-    late; others that name it are ignored. For an
+    late or not at all; others that name it are ignored. For an
     unknown graph every connected worker is asked at once. ``KeyError`` when no node
     hosts the graph; the timeout of a worker when none of the others does;
     :class:`GraphHomeIntegrityError` when several name one that is not on record.
@@ -352,7 +351,7 @@ async def resolve_graph_home(
         try:
             if await record.late.ask(holder, asked) is not None:
                 return holder
-        except NotYetError:
+        except (NotYetError, NodeSilentError):
             return holder
         except (KeyError, ServiceNotAvailableError):
             pass
@@ -624,7 +623,6 @@ __all__ = [
     "creatures_called",
     "creatures_in",
     "graph_homes",
-    "holder_of_graph",
     "is_here",
     "machines_of",
     "purge_node_caches",
@@ -636,4 +634,5 @@ __all__ = [
     "runtime_graph_snapshot_fanout",
     "stream_subscribe",
     "unheard_creature",
+    "unheard_in",
 ]

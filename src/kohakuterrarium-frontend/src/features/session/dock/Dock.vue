@@ -31,6 +31,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { dockItems, moreItems } from "@/features/session/model/sessionModel"
 import { screensOf } from "@/state/sessions/members/creatures"
 import { formatTokens } from "@/platform/cost/usage"
+import { useLeftRunning } from "@/features/session/model/status/useLeftRunning"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -67,6 +68,7 @@ const room = ref(0)
 
 const panels = computed(() => dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: "", title: panel.label, target: "widget", button: panel.button })))
 const extensionItems = computed(() => panels.value.filter((panel) => panel.button))
+const left = useLeftRunning(ctx, { often: false })
 const driveCount = computed(() => (drives.loaded ? drives.order.length : 0))
 const screens = computed(() => (access.isOpen("screen") ? screensOf(ctx.instance.value).length : 0))
 const titleOf = (item) => t(`${item.target === "side" ? "side" : "widget"}.${item.id}.title`)
@@ -75,7 +77,7 @@ const builtinItems = computed(() =>
   dockItems({
     screens: screens.value,
     drives: driveCount.value,
-    jobs: Object.keys(ctx.chat.runningJobs || {}).length,
+    jobs: Object.keys(ctx.chat.runningJobs || {}).length + left.rows.value.length,
     artifacts: canvas.entries.value.length,
     usage: {
       tokens: totalTokens.value,

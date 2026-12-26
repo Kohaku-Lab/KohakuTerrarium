@@ -1,6 +1,13 @@
 """The Settings page and ``/config``."""
 
 WORDS = {
+    "used once you open KT again": (
+        "重開 KT 後生效",
+        "重启 KT 后生效",
+        "KT を開き直すと使われます",
+        "KT를 다시 열면 쓰입니다",
+        "gilt, sobald du KT neu öffnest",
+    ),
     "Before changes": (
         "改東西之前",
         "更改之前",

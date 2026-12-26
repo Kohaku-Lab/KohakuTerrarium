@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 
+from kohakuterrarium.errors import LibraryVersionError
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     bound_backend,
@@ -19,6 +20,7 @@ from kohakuterrarium.packages.marketplace.types import (
 from kohakuterrarium.studio.setup.kept import kept_program, signed_out
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.problems import (
+    Problem,
     SetupProblem,
     action,
     explain,
@@ -29,8 +31,10 @@ from kohakuterrarium.studio.setup.problems import (
 )
 from kohakuterrarium.utils.deferred import deferred
 
+complete_package = deferred("kohakuterrarium.packages.install:complete_package")
 ensure = deferred("kohakuterrarium.packages.install:ensure")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
+lacking = deferred("kohakuterrarium.packages.libraries.restore:lacking")
 
 _STATUS_SECONDS = 8
 # A phone takes longer to start a program.
@@ -62,8 +66,9 @@ def signed_in(program: Program) -> bool | None:
 
 
 def installed(program: Program) -> bool:
-    """Whether the package is there already."""
-    return get_package_root(program.package) is not None
+    """Whether the package is there already, with every library it names."""
+    root = get_package_root(program.package)
+    return root is not None and not lacking(root)
 
 
 async def install(program: Program) -> None:
@@ -87,7 +92,13 @@ async def install(program: Program) -> None:
 
 
 def not_installed(package: str, error: Exception) -> SetupProblem:
-    """The problem of a package that could not be fetched, with what to do about it."""
+    """The problem of a package that could not be fetched, or whose libraries this KT
+    cannot have, with what to do about it."""
+    if any(isinstance(one, LibraryVersionError) for one in (error, error.__cause__)):
+        values, ways = {"package": package}, (action("other_way"),)
+        return SetupProblem(
+            Problem("package_version", values, ways, str(error), "library")
+        )
     return problem(
         "package_install",
         "retry",
@@ -99,6 +110,9 @@ def not_installed(package: str, error: Exception) -> SetupProblem:
 
 
 def _install(program: Program) -> None:
+    if get_package_root(program.package) is not None:
+        complete_package(program.package)
+        return
     try:
         ensure(f"@{program.package}")
     except MarketplaceNotFoundError:

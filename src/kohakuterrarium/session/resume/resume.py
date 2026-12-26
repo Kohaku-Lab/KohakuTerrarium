@@ -673,6 +673,7 @@ def inject_saved_state(
         agent._pending_resume_events = resume_events
         logger.info("Resume events loaded", agent=agent_name, count=len(resume_events))
 
+    agent.trigger_manager.ends_before = store.load_timer_ends(agent_name)
     saved_triggers = _allowed_triggers(agent, store.load_triggers(agent_name))
     if saved_triggers:
         agent._pending_resume_triggers = saved_triggers

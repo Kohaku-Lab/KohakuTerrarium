@@ -193,6 +193,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "Blockiert",
   "settings.prefs.notificationPermission.unsupported": "Nicht verfügbar",
   "settings.prefs.notificationPermission.homescreen": "Home-Bildschirm nötig",
+  "settings.prefs.notificationPermission.app": "In der App noch nicht",
   "settings.prefs.notificationPermissionHint.default":
     "Der Browser benötigt deine ausdrückliche Erlaubnis für Systembenachrichtigungen.",
   "settings.prefs.notificationPermissionHint.denied":
@@ -201,6 +202,8 @@ export default {
     "Systembenachrichtigungen sind in dieser Umgebung nicht verfügbar.",
   "settings.prefs.notificationPermissionHint.homescreen":
     "Safari auf iPhone und iPad zeigt Benachrichtigungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
+  "settings.prefs.notificationPermissionHint.app":
+    "Die Android-App zeigt noch keine Benachrichtigungen. Läuft KT auf deinem Computer und hat eine https-Adresse, öffne diese in Chrome auf diesem Handy und schalte sie dort ein.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Benachrichtigungen des Browsers gibt es in kt app nicht. Nutze unten „Desktop-Fenster hervorheben“.",
   "settings.prefs.dynamicTitle": "Zahlen im Fenstertitel",
@@ -786,8 +789,21 @@ export default {
   "cluster.settings.refresh": "Neu laden",
   "cluster.settings.headers.actions": "Aktionen",
   "cluster.settings.disconnect": "Trennen",
+  "cluster.settings.disconnectNote":
+    "Ihre Kreaturen machen zu Ende, woran sie sind. Was du ihnen schickst, wartet hier. Sie bleibt getrennt, bis du sie hier oder auf jenem Computer wieder verbindest.",
+  "cluster.settings.disconnectNoteOlder":
+    "Ihr KohakuTerrarium ist älter: Sie verbindet sich nach einem Moment von selbst wieder. Sperren hält sie draußen.",
+  "cluster.settings.connectAgain": "Wieder verbinden",
+  "cluster.settings.connectingAgain":
+    "{node} verbindet sich in wenigen Sekunden, wenn KT dort läuft",
+  "cluster.settings.remove": "Aus der Liste nehmen",
+  "cluster.settings.removeNote":
+    "Ihre Sitzungen bleiben. Sobald sie sich verbindet, steht sie wieder hier.",
+  "cluster.settings.removeNoteParted":
+    "Ihre Sitzungen bleiben. Danach lässt sie sich nur noch auf jenem Computer wieder verbinden.",
+  "cluster.settings.removed": "{node} ist aus der Liste genommen",
   "cluster.settings.disconnectConfirm":
-    "Auf {node} arbeitet noch eine Kreatur. Trotzdem trennen? Die Maschine kann sich mit einem gültigen Token wieder verbinden.",
+    "Auf {node} arbeiten noch Kreaturen. Sie machen dort weiter. Ihre Fragen und was du ihnen schickst, warten, bis sie wieder verbunden ist. Trennen?",
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockNote": "Sie kann bis zum Entsperren unter keinem Namen wieder beitreten.",

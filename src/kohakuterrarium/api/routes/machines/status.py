@@ -14,7 +14,10 @@ from kohakuterrarium import __version__
 from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routes.machines.clients import workers_service
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
+from kohakuterrarium.laboratory._internal.protocol import (
+    LAB_PROTOCOL_VERSION,
+    stays_off,
+)
 from kohakuterrarium.terrarium.multi_node.record import record_of
 
 router = Router()
@@ -29,7 +32,8 @@ async def lab_status(
     The host and each client come with ``lab_version``, which decides whether they
     fit, and ``kt_version``, which may differ. A client's ``private`` is False when
     others on the network between can read what is sent, and ``clock_ahead`` tells how many
-    seconds its clock is ahead of the one here, 0 when it is right.
+    seconds its clock is ahead of the one here, 0 when it is right. One that does not
+    ``stays_off`` is too old for that: disconnected, it connects again by itself.
 
     ``away`` lists the workers that were connected and are not now; of those before
     this host started, the ones with open sessions. Each has ``last_seen`` (seconds
@@ -40,7 +44,9 @@ async def lab_status(
     being brought back. ``going_on`` are the ids of teams that run on without the machine
     of their first part, which has the same id among its sessions. ``newer`` lists the
     machines that could not join because their laboratory is newer than the one of this
-    host, which has to be updated first.
+    host, which has to be updated first. ``disconnected`` lists those the user
+    disconnected ``at`` a time, which stay off, and ``unlisted`` names those that are not to
+    be in a list of machines until they connect again.
 
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
@@ -57,6 +63,8 @@ async def lab_status(
         "returning": [],
         "going_on": [],
         "newer": [],
+        "disconnected": [],
+        "unlisted": [],
     }
     if not has_workers(state, service):
         return out
@@ -71,6 +79,7 @@ async def lab_status(
                 "kt_version": kt_version,
                 "private": node_id not in readable,
                 "clock_ahead": round(host.clock_ahead(node_id)),
+                "stays_off": stays_off(lab_version),
             }
         )
     connected = {row["node_id"] for row in out["clients"]}
@@ -89,5 +98,11 @@ async def lab_status(
         {"node_id": name, "kt_version": version}
         for name, version in sorted(host.newer_machines().items())
     ]
+    out["disconnected"] = [
+        {"node_id": name, "at": at}
+        for name, at in sorted(host.parted.since().items())
+        if name not in connected
+    ]
+    out["unlisted"] = sorted(host.unlisted.since().keys() - connected)
     out["client_count"] = len(connected)
     return out

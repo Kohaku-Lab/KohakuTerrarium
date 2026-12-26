@@ -164,10 +164,10 @@ KohakuTerrarium sends them clicks and keys directly, through
 [cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
 are in stay yours.
 
-**Tried by a script, not by a person yet.** On GitHub's Macs with macOS 15, with an Apple and
+**Tried by a script, and by one person on a Mac of their own.** On GitHub's Macs with macOS 15, with an Apple and
 with an Intel processor, and with macOS 26, a creature's hand worked beside a user in TextEdit,
 Calculator, Terminal and Safari: it clicked, dragged, typed, chose from menus, scrolled and
-saved. What is marked † is made to work and was not seen on a real Mac yet.
+saved. What is marked † is made to work; the script has not seen it on a real Mac yet.
 
 **Two switches in macOS.** macOS lets a program see and use other programs only when you
 allow it. **Set up** gets the driver, about 250 MB, and then opens **System Settings >

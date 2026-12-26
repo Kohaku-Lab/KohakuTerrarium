@@ -79,6 +79,11 @@ def after(pending: Pending) -> str:
     return getattr(pending.router, "then", "")
 
 
+def machine_of(pending: Pending) -> str:
+    """The machine of who asks, when that is not the server's own; else empty."""
+    return getattr(pending.router, "machine", "")
+
+
 def _outsider(pending: Pending) -> str:
     """The name of who asks when they are not in the session on screen, else empty."""
     outside = getattr(pending.view, "is_outside", False)
@@ -427,8 +432,9 @@ class Interactions:
         self._notice = self.app.live.add(spec, index=0)
 
     def _who(self, pending: Pending) -> str:
-        """Who asks, where that can be more than one."""
-        return pending.view.name if self.shell.multi else _outsider(pending)
+        """Who asks, where that can be more than one, and on which other machine."""
+        name = pending.view.name if self.shell.multi else _outsider(pending)
+        return " · ".join(filter(None, (name, machine_of(pending))))
 
     def _place(self, pending: Pending) -> str:
         """Such as "2 of 3" among those answered since the queue was empty and those that
@@ -569,6 +575,8 @@ class Interactions:
         more = any(map(spec.get, ("show", "ran", "undo")))
         # a question with nothing to pick and nothing more to read is answered at once
         pending.in_words = asked.only_words(spec) and not (more or self._clipped)
+        # an option whose remark is typed now
+        picked = ""
 
         def typed(event: Event) -> None:
             if "draft" in (event.value or {}):
@@ -586,7 +594,17 @@ class Interactions:
                 self.redraw()
 
         def following(answer: Any) -> Component | None:
-            """The line for words, which stays while nothing stands in it."""
+            """The line for words, which stays while nothing stands in it, or the one
+            for the remark an option asks for, which may stay empty."""
+            nonlocal picked
+            if picked:
+                return None
+            option = asked.words_with(spec, str(answer))
+            if option is not None and not pending.in_words:
+                picked = str(answer)
+                title = f"{pending.title} · {option['label']}"
+                wanted = {"placeholder": option["remark"]}
+                return asked.words_dialog(title, wanted, pending.typed)
             if answer == OWN_WORDS:
                 pending.in_words = True
             elif str(answer).strip() or pending.spec is None or pending.remarks:
@@ -623,7 +641,11 @@ class Interactions:
             self.redraw()
             return
         if pending.spec is not None:
-            self._answer_asked(pending, str(answer))
+            if picked:
+                pending.typed = str(answer)
+                self._answer_asked(pending, picked, pending.typed.strip())
+            else:
+                self._answer_asked(pending, str(answer))
             return
 
         match pending.event.type:
@@ -681,14 +703,14 @@ class Interactions:
         self.redraw()
         self.shell.refresh()
 
-    def _answer_asked(self, pending: Pending, answer: str) -> None:
+    def _answer_asked(self, pending: Pending, answer: str, words: str = "") -> None:
         remarks = {"remarks": pending.remarks} if pending.remarks else {}
         if pending.in_words:
             pending.typed = answer
             self._reply(pending, "submit", {"text": answer, **remarks})
             return
         action_id, values = asked.reply_of(answer)
-        values |= remarks
+        values |= remarks | ({"text": words} if words else {})
         self._reply(pending, action_id, values)
         if action_id == NO and not pending.waits and not after(pending):
             text = f"{pending.title} · {pending.answer(action_id, values)}"

@@ -211,6 +211,8 @@ tags:
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `POST /api/sessions/{session_id}/go-on` | Have every creature of a session go on that one restart of KT cut off. | `{id*}` |
+| `GET /api/sessions/{session_id}/left-running` | What still runs after the command that started it has ended, the oldest first. |  |
+| `POST /api/sessions/{session_id}/left-running/{left_id}/end` | End what a command left running on the machine `node`. | `?node` |
 | `POST /api/sessions/{session_id}/task` | Have the creature a user would talk to work on a task. | `{text*, timeout, background_wait, commands, language}` |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -375,7 +377,7 @@ tags:
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
-| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
@@ -554,7 +556,7 @@ tags:
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
 | `POST /api/setup/code` | Hand the pasted code to a waiting sign-in. | `{attempt*, code*}` |
-| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer}` |
+| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, beside}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
 | `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |
@@ -659,15 +661,18 @@ tags:
 | `GET /api/lab/clients/at-login` | Whether each worker starts when its user logs in; for one that is away, the last answer. | `?account` |
 | `GET /api/lab/clients/blocklist` | Return the names of the blocked workers. | `?account` |
 | `DELETE /api/lab/clients/blocklist/{node_id}` | Let the worker `node_id` and its machine join again. | `?account` |
+| `DELETE /api/lab/clients/{node_id}` | Take a machine that is away off the list of machines, until it connects again. | `?account` |
 | `PUT /api/lab/clients/{node_id}/at-login` | Switch it on a connected worker, which runs on; returns what holds then. | `?account` `{on*}` |
 | `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
-| `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
+| `POST /api/lab/clients/{node_id}/connect-again` | Let a worker that was disconnected here join at its next try, within seconds when it runs. | `?account` |
+| `POST /api/lab/clients/{node_id}/disconnect` | Disconnect a worker, which stays off until the user here or there wants it back. | `?account` |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped, and whether another KT was installed since this one started. |  |
+| `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |
 | `POST /api/node/restart` | Close the sessions, and bring them back in a new process. |  |
 | `POST /api/node/start` | Start a stopped process now, before its next try. |  |
 | `GET /api/nodes` | List this computer and the connected workers with best-effort creature counts. |  |
@@ -809,7 +814,7 @@ tags:
 | `POST /api/studio/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
 | `GET /api/studio/creatures/{name}` |  |  |
-| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |

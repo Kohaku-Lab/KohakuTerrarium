@@ -154,9 +154,8 @@ async def test_a_package_from_its_install_to_its_end(
             friend.git("tag", "v1.1.0")
             publish("v1.1.0")
             done = await ask("POST", "/registry/plants/update")
-            stays, new_code = (note["text"] for note in done["notes"])
+            [stays] = (note["text"] for note in done["notes"])
             assert done["status"] == "ok" and CONFIG in stays
-            assert "next start" in new_code
             assert (root / CONFIG).read_text("utf-8") == mine
             rows = {row["name"]: row for row in await ask("GET", "/studio/packages")}
             assert sorted(rows) == ["plants", "pots"]
@@ -326,9 +325,7 @@ async def test_old_packages_after_a_step_to_a_new_kt(
 
         done = await ask("POST", "/registry/update-all")
         assert (done["ok"], done["updated"]) == (True, 1)
-        last = done["lines"][-1]
-        assert "plants" in last["text"] and "next start" in last["text"]
-        assert len(last["said"]) == 5
+        assert "Updated: plants" in [line["text"] for line in done["lines"]]
         assert await behind() == []
     # Offline: it is not called the newest, for nobody knows.
     monkeypatch.setenv("KT_MARKETPLACE_CACHE_TTL", "0")
@@ -473,3 +470,16 @@ async def test_what_it_needs_and_does_not_get(
     friend.commit()
     done = await ask("POST", "/registry/plants/update")
     assert done["complete"] and done["notes"] == []
+
+    # KT itself works with no such version: the update says so, and the old one stays.
+    text = _manifest("1.0.2", pots.as_uri())
+    friend.write("kohaku.yaml", f"{text}python_dependencies: ['httpx<0.1']\n")
+    friend.commit()
+    failed = await ask("POST", "/registry/plants/update", 500)
+    assert failed["detail"].startswith("plants needs httpx<0.1") and failed["said"]
+    [row] = [r for r in await ask("GET", "/studio/packages") if r["name"] == "plants"]
+    assert (row["version"], row["lacks"]) == ("1.0.1", [])
+    source = {"spec": friend.root.as_uri(), "name": "again"}
+    failed = await ask("POST", "/catalog/marketplace/install", 500, **source)
+    assert "httpx<0.1" in failed["detail"]
+    assert locations.get_package_root("again") is None

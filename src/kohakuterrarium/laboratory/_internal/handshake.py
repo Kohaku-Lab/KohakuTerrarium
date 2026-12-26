@@ -1,5 +1,7 @@
 """The first messages of a connection: read the Hello of a client, or refuse it."""
 
+import platform
+
 from kohakuterrarium.laboratory._internal.envelope import (
     Envelope,
     EnvelopeDecodeError,
@@ -88,6 +90,18 @@ async def refuse(
     await conn.close()
 
 
+async def tell_disconnected(conn: Connection, node: str) -> None:
+    """Tell a client that the user disconnected it here, and that it is to stay off."""
+    reject = RejectPayload(reason="disconnected", detail=platform.node())
+    await conn.send_frame(build_reject(reject, to_node=node).encode())
+
+
+async def refuse_disconnected(conn: Connection, hello: HelloPayload) -> None:
+    """Refuse a client that the user disconnected here."""
+    _log.debug("a disconnected client stays off", client_name=hello.client_name)
+    await refuse(conn, hello, reason="disconnected", detail=platform.node())
+
+
 class NotYetError(Exception):
     """A client whose token will open a host here, once the server is set up."""
 
@@ -109,6 +123,8 @@ __all__ = [
     "put_off",
     "read_hello",
     "refuse",
+    "refuse_disconnected",
     "refuse_newer",
     "refuse_token",
+    "tell_disconnected",
 ]

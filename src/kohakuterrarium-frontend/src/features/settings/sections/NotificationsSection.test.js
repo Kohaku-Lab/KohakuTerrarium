@@ -87,6 +87,19 @@ describe("NotificationsSection", () => {
     ).toBe("true")
   })
 
+  it("says that the app of a phone has none, not that a browser lacks them", async () => {
+    window.KohakuBridge = { place: () => "{}" }
+    vi.stubGlobal("Notification", undefined)
+    const wrapper = mountSection()
+    await flushPromises()
+    delete window.KohakuBridge
+
+    const said = wrapper.find('[data-attention-group="notifications"]').text()
+    expect(said).toContain("notificationPermissionHint.app")
+    expect(said).not.toContain("unsupported")
+    expect(wrapper.find("[data-notification-permission-action]").exists()).toBe(false)
+  })
+
   it("updates notification capability when pywebview is injected after mount", async () => {
     const wrapper = mountSection()
     await flushPromises()

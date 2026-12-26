@@ -14,6 +14,7 @@ import os
 import platform
 import signal
 import sys
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -21,7 +22,7 @@ from typing import Any
 
 from kohakuterrarium import __version__
 from kohakuterrarium.cli.serve.config_layers import load_layered_config
-from kohakuterrarium.cli.worker.login_service import login_note
+from kohakuterrarium.cli.worker.login_service import TO_JOIN, login_note
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.worker.address import address_meant
 from kohakuterrarium.laboratory import ClientConfig
@@ -54,6 +55,7 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.hosting.at_login.here import RunningHere, set_worker
+from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.ending import end_process_soon
 from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
 from kohakuterrarium.hosting.interpreter import tune_server_interpreter
@@ -72,6 +74,7 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.wording.template import values_of
 
 logger = get_logger(__name__)
 
@@ -179,17 +182,23 @@ async def running_worker(
     session_dir: str | None = None,
     drive_kwargs: dict[str, Any] | None = None,
     on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
+    wants_back: Callable[[], bool] = lambda: False,
+    on_made: Callable[[ClientConnector], None] = lambda _client: None,
 ) -> AsyncIterator[RunningWorker]:
     """A worker of the host that ``config`` names, connected while the block runs.
 
     ``drive_kwargs`` are the engine's Drive settings, else those of this machine.
+    ``wants_back`` says whether the user here wants to join again after the worker was
+    disconnected there; ``on_made`` gets its connector before it connects.
     """
     client = ClientConnector(
         config,
         WebSocketTransport(),
         framework_version=__version__,
         on_change=on_change,
+        wants_back=wants_back,
     )
+    on_made(client)
     # Drive settings are node-local; invalid or disabled settings resolve to a
     # Drive-disabled engine rather than preventing worker startup.
     register_group_hooks()
@@ -276,18 +285,78 @@ async def running_worker(
 _OTHER_ADDRESS = "If the computer of the host has another address now, copy the command there again under Settings > Machines, and run it here."
 
 
-def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
+def _said(why: str) -> str:
+    """Why there is no connection, in the language of the user."""
+    lost = "could not connect to {address}: {why}"
+    if (told := values_of(lost, why)) is None:
+        return reason(why)
+    return say(lost, address=told["address"], why=reason(told["why"]))
+
+
+class _JoinsAgain:
+    """The way back for a worker that was disconnected at its host: enter in its terminal,
+    or ``kt service join`` from anywhere on this computer."""
+
+    def __init__(self, name: str) -> None:
+        self.parted = Parted(config_path())
+        # The empty input of Windows says that it is a terminal too.
+        self.has_terminal = all(
+            one is not None and one.isatty() for one in (sys.stdin, sys.stderr)
+        )
+        self._name = name
+        self._client: ClientConnector | None = None
+        self._listens = False
+
+    def belongs_to(self, client: ClientConnector) -> None:
+        self._client = client
+
+    def changed(self, change: LinkChange, host: str) -> None:
+        """Keep over restarts whether the worker is to stay off."""
+        try:
+            if change is LinkChange.CONNECTED:
+                self.parted.forget()
+            elif change is LinkChange.PARTED:
+                self.parted.note(self._name, host)
+        except OSError as exc:
+            logger.warning("the folder of the worker is not written", error=str(exc))
+        if change is LinkChange.PARTED and self.has_terminal and not self._listens:
+            self._listens = True
+            loop = asyncio.get_running_loop()
+            reads = threading.Thread(target=self._read, args=(loop,), daemon=True)
+            reads.start()
+
+    def how(self) -> str:
+        """What the user of this computer does to join again."""
+        if self.has_terminal:
+            return say("Enter joins again; Ctrl+C stops.")
+        return say(TO_JOIN, command=f"kt service join --name {self._name}")
+
+    def _read(self, loop: asyncio.AbstractEventLoop) -> None:
+        for _line in sys.stdin:
+            if self.parted.ask_back() and self._client is not None:
+                loop.call_soon_threadsafe(self._client.try_now)
+
+
+def _tell(
+    host: str, change: LinkChange, why: str, *, first: bool, back: str = ""
+) -> None:
     """Say at the terminal what happened to the connection to ``host``."""
     match change:
         case LinkChange.LOST:
             lost = "The connection to {host} is lost. What runs here goes on."
             text = say(lost, host=host)
         case LinkChange.NOT_YET:
-            said = f"{why[:1].upper()}{why[1:]}".rstrip(".。 ")
+            said = _said(why)
+            said = f"{said[:1].upper()}{said[1:]}".rstrip(".。 ")
             again = "{reason}. KT tries again until it works; Ctrl+C stops."
             text = say(again, reason=said)
             if why.startswith("could not connect"):
                 text = f"{text}\n{say(_OTHER_ADDRESS)}"
+        case LinkChange.PARTED:
+            parts = [say("Disconnected at {host} by its user.", host=why)]
+            if not first:
+                parts.append(say("What runs here goes on."))
+            text = " ".join((*parts, back)).replace("。 ", "。")
         case LinkChange.CONNECTED if not first:
             text = say("Connected to {host} again.", host=host)
         case _:
@@ -299,14 +368,23 @@ async def _work(
     args: argparse.Namespace, config: ClientConfig, joined: asyncio.Event
 ) -> None:
     """Connect to the host and serve it until this is cancelled."""
+    again = _JoinsAgain(args.name)
 
     def on_change(change: LinkChange, reason: str) -> None:
-        _tell(args.host, change, reason, first=not joined.is_set())
+        again.changed(change, reason)
+        first = not joined.is_set()
+        _tell(args.host, change, reason, first=first, back=again.how())
         if change is LinkChange.CONNECTED:
             joined.set()
 
     session_dir = args.session_dir or None
-    async with running_worker(config, session_dir=session_dir, on_change=on_change):
+    async with running_worker(
+        config,
+        session_dir=session_dir,
+        on_change=on_change,
+        wants_back=again.parted.wants_back,
+        on_made=again.belongs_to,
+    ):
         # ``name`` is reserved by LogRecord, so the context uses client_name.
         logger.info("lab-client connected", client_name=args.name, host=args.host)
         there = "Worker '{name}' is connected to {host}."

@@ -9,6 +9,7 @@ conservative CPU and descriptor budget used by the original store readers.
 """
 
 import os
+import threading
 import time
 from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -328,16 +329,26 @@ def _is_in_the_making(path: Path) -> bool:
 
 
 def _entries_of(
-    paths: list[Path], workers: int | None, known: Callable[[str], dict | None]
+    paths: list[Path],
+    workers: int | None,
+    known: Callable[[str], dict | None],
+    ending: threading.Event,
 ) -> Iterator[SessionIndexEntry | None]:
-    """The entry of each path; the paths not reached are left when this is closed."""
+    """The entry of each path; the paths not reached are left when this is closed.
+
+    No file is begun once ``ending`` is set, and none has an entry then.
+    """
+
+    def read(path: Path, row: dict | None) -> SessionIndexEntry | None:
+        return None if ending.is_set() else read_entry_from_disk(path, row)
+
     count = workers if workers is not None else min(_worker_budget(), len(paths))
     rows = (known(path.name) for path in paths)
     if count <= 1:
-        yield from map(read_entry_from_disk, paths, rows)
+        yield from map(read, paths, rows)
         return
     with ThreadPoolExecutor(max_workers=count) as pool:
-        yield from pool.map(read_entry_from_disk, paths, rows)
+        yield from pool.map(read, paths, rows)
 
 
 def _reconcile(
@@ -422,7 +433,7 @@ def _reconcile(
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
     paths, taken_in = [found.path for found in to_read], 0
-    with closing(_entries_of(paths, workers, known)) as entries:
+    with closing(_entries_of(paths, workers, known, index._ending)) as entries:
         for done, (path, entry) in enumerate(zip(paths, entries), 1):
             if entry is None:
                 unread.append(path)

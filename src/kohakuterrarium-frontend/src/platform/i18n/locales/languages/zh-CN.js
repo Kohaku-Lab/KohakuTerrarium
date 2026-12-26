@@ -305,12 +305,15 @@ export default {
   "settings.prefs.notificationPermission.denied": "已阻止",
   "settings.prefs.notificationPermission.unsupported": "不可用",
   "settings.prefs.notificationPermission.homescreen": "需添加到主屏幕",
+  "settings.prefs.notificationPermission.app": "应用里还没有",
   "settings.prefs.notificationPermissionHint.default": "浏览器需要你的明确许可才能发送系统通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被阻止，请在浏览器的网站设置中重新允许。",
   "settings.prefs.notificationPermissionHint.unsupported": "当前环境不支持系统通知。",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone 和 iPad 的 Safari 只允许主屏幕上的网页发送通知：点“共享”，选“添加到主屏幕”，再从那里打开 KT。",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android 应用还不会显示通知。KT 在电脑上运行并且有 https 地址时，用这部手机的 Chrome 打开那个地址，在那里开启通知。",
   "settings.prefs.notificationPermissionHint.desktop":
     "KT 应用里不支持浏览器的系统通知，请用下方的桌面窗口提醒。",
   "settings.prefs.dynamicTitle": "窗口标题上的数字",
@@ -577,7 +580,7 @@ export default {
   "chat.file.notImage": "这个文件不是可显示的图片。",
   "chat.file.remote":
     "这只生物所在机器上的 KohakuTerrarium 版本太旧，无法在这里显示它的文件。请在那台机器上更新。",
-  "chat.file.away": "这个文件所在的机器现在没有连接。",
+  "chat.file.away": "这个文件所在的机器现在离线。",
   "chat.file.notRunning": "先启动这个对话，才能读取工作目录里的文件。",
   "chat.file.invalid": "这不是有效的文件路径。",
   "chat.file.failed": "无法读取文件：{error}",
@@ -1124,8 +1127,18 @@ export default {
   "cluster.settings.refresh": "刷新",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "断开连接",
-  "cluster.settings.disconnectConfirm": ({ node }) =>
-    `${node} 上还有生物在工作。仍要断开吗？它可以用有效的 Token 重新连接。`,
+  "cluster.settings.disconnectNote":
+    "上面的生物会把手头的事做完。你发给它们的消息会先留在这里。之后它会一直离线，直到你在这里或那台机器上重新连接。",
+  "cluster.settings.disconnectNoteOlder":
+    "它的 KohakuTerrarium 版本较旧，过一会儿就会自己连回来。要拦住它，请用封禁。",
+  "cluster.settings.connectAgain": "重新连接",
+  "cluster.settings.connectingAgain": "如果 {node} 上的 KT 正在运行，几秒内就会连回来",
+  "cluster.settings.remove": "从列表移除",
+  "cluster.settings.removeNote": "它的对话都会保留。下次连接时，它会再出现在这里。",
+  "cluster.settings.removeNoteParted": "它的对话都会保留。移除后，只能在那台机器上重新连接。",
+  "cluster.settings.removed": "已从列表移除 {node}",
+  "cluster.settings.disconnectConfirm":
+    "{node} 上还有生物在工作。断开后它们会继续做，但它们问你的问题和你发给它们的消息，都要等重新连接才会送到。要断开吗？",
   "cluster.settings.disconnected": ({ node }) => `已断开 ${node}`,
   "cluster.settings.block": "封禁",
   "cluster.settings.blockNote": "解除封禁前，换名字也无法重新加入。",

@@ -4,7 +4,7 @@ File safety guards for tool operations.
 Provides three independent guards used by file-manipulating tools:
 
 1. **Read state tracking**: Records which files the model has read,
-   enforces read-before-write/edit, detects staleness via mtime.
+   enforces read-before-write/edit, detects a file that changed since.
 2. **Path boundary check**: Notes or blocks access to files outside
    the agent's working directory. A noted path is used normally; the
    tool result says once that it lies outside.
@@ -12,13 +12,14 @@ Provides three independent guards used by file-manipulating tools:
    that would produce garbled output.
 """
 
+import hashlib
 import os
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.scope import Access, Refusal
@@ -30,6 +31,11 @@ logger = get_logger(__name__)
 
 # -- File Read State -------------------------------------------------------
 
+# Up to this size a file that was read is known again by what it holds.
+_MOST_HASHED = 2 * 1024 * 1024
+# How many of the files read last are kept.
+MAX_KEPT_READS = 500
+
 
 @dataclass(slots=True)
 class FileReadRecord:
@@ -39,17 +45,20 @@ class FileReadRecord:
     mtime_ns: int  # os.stat st_mtime_ns at read time
     partial: bool  # True if offset/limit was used
     timestamp: float  # wall-clock time of read (time.time())
+    digest: str = ""  # of its bytes, "" for a large file
 
 
 class FileReadState:
     """Tracks which files the agent has read and when.
 
     Used by write/edit tools to enforce read-before-write and
-    detect staleness (file modified since last read).
+    detect staleness (file modified since last read). ``on_read`` is called
+    after each read that was recorded.
     """
 
     def __init__(self) -> None:
         self._records: dict[str, FileReadRecord] = {}
+        self.on_read: Callable[[], None] | None = None
 
     def record_read(
         self,
@@ -60,12 +69,16 @@ class FileReadState:
     ) -> None:
         """Record that a file was read."""
         resolved = str(Path(path).resolve())
+        self._records.pop(resolved, None)
         self._records[resolved] = FileReadRecord(
             path=resolved,
             mtime_ns=mtime_ns,
             partial=partial,
             timestamp=timestamp,
+            digest=_digest(resolved, mtime_ns),
         )
+        if self.on_read is not None:
+            self.on_read()
 
     def get(self, path: str) -> FileReadRecord | None:
         """Get the read record for a path, or None if never read."""
@@ -75,6 +88,49 @@ class FileReadState:
     def clear(self) -> None:
         """Clear all read records."""
         self._records.clear()
+
+    def rows(self, folder: str | Path) -> list[list[Any]]:
+        """The files read last as plain data; those in ``folder`` by their place in it."""
+        base = Path(folder).resolve()
+        return [
+            [_place(one.path, base), one.mtime_ns, one.partial, one.timestamp]
+            + [one.digest]
+            for one in list(self._records.values())[-MAX_KEPT_READS:]
+        ]
+
+    def load(self, rows: Any, folder: str | Path) -> None:
+        """Take in what :meth:`rows` gave, for ``folder``, as older than all read since."""
+        newer, self._records = self._records, {}
+        for row in rows if isinstance(rows, list) else ():
+            try:
+                place, mtime_ns, partial, timestamp, digest = row
+                path = str((Path(folder) / place).resolve())
+                self._records[path] = FileReadRecord(
+                    path, int(mtime_ns), bool(partial), float(timestamp), str(digest)
+                )
+            except (TypeError, ValueError, OSError):
+                continue
+        for path, record in newer.items():
+            self._records.pop(path, None)
+            self._records[path] = record
+
+
+def _place(path: str, base: Path) -> str:
+    inside = Path(path)
+    return inside.relative_to(base).as_posix() if inside.is_relative_to(base) else path
+
+
+def _digest(path: str, mtime_ns: int | None = None) -> str:
+    """A hash of the file, or "" when it is large or not the one of ``mtime_ns``."""
+    try:
+        if os.stat(path).st_size > _MOST_HASHED:
+            return ""
+        found = hashlib.blake2b(Path(path).read_bytes(), digest_size=16).hexdigest()
+        if mtime_ns is not None and os.stat(path).st_mtime_ns != mtime_ns:
+            return ""
+    except OSError:
+        return ""
+    return found
 
 
 def check_read_before_write(
@@ -89,8 +145,8 @@ def check_read_before_write(
     Rules:
     - New file (does not exist on disk): always allowed
     - Existing file, never read: blocked
-    - Existing file, read but mtime changed: blocked (stale)
-    - Existing file, read, mtime matches: allowed
+    - Existing file, read, and another one since: blocked (stale)
+    - Existing file, read, and still as it was: allowed
     """
     resolved = Path(path).resolve()
 
@@ -110,13 +166,14 @@ def check_read_before_write(
             "Use the read tool first to see the current contents."
         )
 
-    # Check staleness via mtime
     try:
         current_mtime_ns = os.stat(resolved).st_mtime_ns
     except OSError:
         return None  # can't stat, let the write attempt handle it
 
-    if current_mtime_ns != record.mtime_ns:
+    if current_mtime_ns != record.mtime_ns and (
+        not record.digest or _digest(str(resolved)) != record.digest
+    ):
         return (
             f"Cannot write to '{path}': file was modified since last read. "
             "Read it again to see the current contents before writing."

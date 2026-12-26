@@ -94,7 +94,7 @@ provideModelSwitcherContext({
     () => props.creature.sessionId,
     () => selectedTarget.value,
   ),
-  saveForNew: useForNewCreatures(),
+  forNew: useForNewCreatures,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch([getRuntimeScope, selectedTarget], () => callback(), { flush: "sync" }),
   onOpenRequest: () => () => {},

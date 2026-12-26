@@ -8,6 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.hosting.ending import end_process_soon, wait_ended
 from kohakuterrarium.hosting.interpreter import tune_server_interpreter
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
@@ -84,7 +85,12 @@ class _BoundServer:
         _publish_state(path, status="ready", port=port)
 
     def has_to_end(self, state: dict) -> bool:
-        return state.get("status") == "shutdown" or self._shell.has_ended()
+        if state.get("status") == "shutdown":
+            return True
+        if not self._shell.has_ended():
+            return False
+        run_state.leave_alone()
+        return True
 
     def end(self) -> None:
         """The shell deletes the state file."""

@@ -589,6 +589,19 @@ export const terrariumAPI = {
     return data
   },
 
+  /** What commands left running, of creatures that are gone too. */
+  async listLeftRunning(id) {
+    const { data } = await api.get(`/sessions/${id}/left-running`)
+    return data
+  },
+
+  async endLeftRunning(id, leftId, node) {
+    const { data } = await api.post(`/sessions/${id}/left-running/${leftId}/end`, null, {
+      params: { node },
+    })
+    return data
+  },
+
   async promoteCreatureTask(id, name, jobId) {
     const { data } = await api.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/promote/${jobId}`,
@@ -1755,6 +1768,10 @@ export const ownNodeAPI = {
     const { data } = await api.post("/node/restart")
     return data
   },
+  async losses() {
+    const { data } = await api.get("/node/losses")
+    return data
+  },
 }
 
 export const settingsAPI = {
@@ -2184,6 +2201,16 @@ export const labAPI = {
   },
   async disconnectClient(nodeId) {
     const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/disconnect`)
+    return data
+  },
+  /** Let a machine that was disconnected here join at its next try. */
+  async connectAgain(nodeId) {
+    const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/connect-again`)
+    return data
+  },
+  /** Take a machine that is away off the list until it connects. */
+  async takeOffList(nodeId) {
+    const { data } = await api.delete(`/lab/clients/${encodeURIComponent(nodeId)}`)
     return data
   },
   async blockClient(nodeId, reason = "") {

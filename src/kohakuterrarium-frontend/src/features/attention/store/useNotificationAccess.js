@@ -5,11 +5,13 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { requestNotificationPermission } from "@/features/attention/store/useAttentionEffects"
 import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { inEditor } from "@/platform/desktop/vscode/editor"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
 
 function readPermission() {
   if (hasDesktopHost()) return "desktop"
   if (inEditor()) return "granted"
+  if (inPhoneApp()) return "app"
   if (window.isSecureContext === false) return "unsupported"
   // Safari on an iPhone or iPad has notifications only for a page of the home screen.
   if (typeof Notification === "undefined")
@@ -18,7 +20,7 @@ function readPermission() {
 }
 
 /**
- * `permission` is what the browser says, `homescreen` or `desktop`. `mode` is what can be done here:
+ * `permission` is what the browser says, `homescreen`, `desktop` or `app` (that of a phone). `mode` is what can be done here:
  * `request` asks the browser, `switch` turns them on or off, `none` leaves nothing to do.
  * `available` says whether they are on and shown. `marks` says whether the desktop app
  * marks its window instead.

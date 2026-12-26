@@ -14,6 +14,7 @@
             <button type="button" class="kt-tap-around block w-full h-1.5 rounded-full" :class="n - 1 <= step ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-700'" :aria-label="t(`gems.setup.step${n}`)" :aria-current="n - 1 === step ? 'step' : undefined" :data-test="`gem-step-${n}`" @click="step = n - 1" />
           </li>
         </ol>
+        <OnPhone />
         <template v-if="step === 0">
           <ModelPart v-if="known.standard && !choices.standard" v-model:draft="draft" :models="choices.models" />
           <WhoPart v-model:draft="draft" />
@@ -60,6 +61,7 @@ import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/reach"
+import OnPhone from "@/features/gems/stay/OnPhone.vue"
 import { HINT } from "@/design/settings/formText"
 import { NEW_GEM, useGemsStore } from "@/state/gems/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"

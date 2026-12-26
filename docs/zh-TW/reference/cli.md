@@ -303,7 +303,8 @@ agent 自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、
 kt shims {install | status | uninstall}
 ```
 
-- `install`：在 PATH 上的資料夾建立這些指令。
+- `install`：在 PATH 上的資料夾建立這些指令。加上 `--add-to-path`，資料夾還不在 PATH 上時，
+  會一起加進目前使用者的 PATH。
 - `status`：它們在哪裡、該資料夾是否在 PATH 上。
 - `uninstall`：移除它建立的指令。
 
@@ -890,7 +891,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
 | `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
-| `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或 agent 會檢查誰能進來；以及改回拒絕。 |
+| `allow-public`、`refuse-public` | KT 沒有登入時，放行經由 tunnel 或公開網域名稱來的請求，因為你自己的 tunnel 或 proxy 會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），電腦上沒有 `cloudflared` 時會下載它。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
@@ -902,7 +903,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ### `kt host`
 
-在前景執行 lab host：等於 `kt serve start --mode lab-host --foreground`，預設值讓其他電腦連得到。
+在前景執行 lab host：等於 `kt serve start --mode lab-host --foreground`，其他電腦連得到 worker 用的連接埠。網頁只有這台電腦打得開，要用 `--host` 才會開放。
 
 ```
 kt host [flags]
@@ -910,7 +911,7 @@ kt host [flags]
 
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--host` | str | `0.0.0.0` | 在哪個位址上等 HTTP 連線。 |
+| `--host` | str | `127.0.0.1` | 網頁開在哪個位址；`0.0.0.0` 讓其他電腦也能連。 |
 | `--port` | int | `8001` | HTTP port。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 連線的位址。 |
 | `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | worker 必須出示的共享 token。 |
@@ -946,6 +947,8 @@ host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
+`kt service join [--name NAME]` 讓這台電腦上[被主機中斷連線](../guides/laboratory.md#中斷一台電腦的連線)的 worker 重新加入，不需要指定角色。
+
 必須指定一種角色：`--host`（lab host）、`--client`（worker）或 `--all`（兩者在同一個服務）。`--name` 指定 `--client` 的 worker：不給時是 `worker-1`；對登入時啟動的 worker，`status` 與 `edit` 則是全部。`install` 另外接受：
 
 | 選項 | 預設 | 說明 |
@@ -953,7 +956,7 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 | `--home-dir` | `/var/lib/kohakuterrarium…`；登入時啟動的 worker：`~/.kohakuterrarium` | 設定目錄。對 `--client`：各 worker 資料夾的上層目錄。 |
 | `--host-url` |（無）| `--client`：lab host 的 WebSocket URL。 |
 | `--host-token` | `--host` 會自動產生 | 共享 token。 |
-| `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 位址。 |
+| `--http-host`、`--http-port` | `127.0.0.1`、`8001` | `--host`、`--all`：網頁開在哪個位址；`0.0.0.0` 讓其他電腦也能連。 |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`、`--all`：worker 連線的位址。 |
 | `--no-install` |（無）| 把檔案寫到目前目錄，而不安裝；Windows、macOS：只說會做什麼。 |
 
@@ -1174,7 +1177,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 
-`kt host` 有自己的位址，讓其他電腦連得到，所以只從這裡讀取連接埠、token 與設定目錄。
+`kt host` 的 worker 位址只看 `--lab-bind`，不會讀這裡的 `KT_LAB_BIND`。
 
 ## Exit code
 

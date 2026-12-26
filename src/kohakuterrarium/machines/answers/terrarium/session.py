@@ -125,8 +125,8 @@ def _last_run(
 
 
 def _closed_in_order(ran_in: Path | None) -> bool:
-    """Whether this program closed the session of the file ``ran_in`` as it ended; not
-    when that cannot be told. Requires blocking."""
+    """Whether this program closed the session of the file ``ran_in`` when it was told to
+    end; not when that cannot be told. Requires blocking."""
     try:
         return ran_in is not None and left_in_order(current_file(ran_in))
     except Exception as exc:  # noqa: BLE001 - its turns then wait for the user
@@ -699,7 +699,12 @@ class TerrariumSessionAdapter:
             note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
         goes_on = bool(body.get("goes_on")) and "jobs" in left
         await apply_run_classes(
-            self._engine, sid, **left, nudge=goes_on and in_order, send_inputs=goes_on
+            self._engine,
+            sid,
+            **left,
+            unexpected="restart" in left and not in_order,
+            nudge=goes_on and in_order,
+            send_inputs=goes_on,
         )
         meta = store.load_meta() if store is not None else {}
         creatures = [

@@ -11,9 +11,9 @@
 #     --build-arg WHEEL_GLOB=dist/kohakuterrarium-*.whl \
 #     -t kohaku/all:dev .
 #
-# Run:
+# Run (-p 8001:8001 opens the page to other computers; set a login first):
 #   docker run -d --name kt \
-#     -p 8001:8001 \
+#     -p 127.0.0.1:8001:8001 \
 #     -v kt-data:/home/kt/.kohakuterrarium \
 #     kohaku/all:dev
 #

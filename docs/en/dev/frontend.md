@@ -19,7 +19,8 @@ where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
 ```bash
-# Dev server (hot reload, points at the Python API via proxy)
+# Dev server (hot reload, points at the Python API via proxy; `-- --host 0.0.0.0` at the end
+# lets a phone on your network open it, and the API with it)
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)
@@ -110,6 +111,13 @@ that needs a row of its own form passes `draw(row, message, context)` instead of
 Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
+
+A history that is read while the conversation goes on may come late. What decides is the order in the log, not which answer
+came last: a live frame carries its place there (`log_position`), a read says up to which place it reaches (`live.position`),
+and one that does not reach to the frame shown last is not placed but asked for again (`features/chat/store/history/upToDate.js`).
+A change without a place in the log, which the page made itself, is noted with `_changedHere(tab)`. What was done here and is not
+in the log yet (an answer, a message, the state of a widget) lies over every history until the server has it. So a handler of a
+new kind of frame needs no care of its own; a new action of the page that changes rows calls `_changedHere`.
 
 What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
@@ -211,6 +219,13 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
   for anything that reads or sets that picture.
 - `useShellKind` lays the page out for the room it has. Which of the two sizes counts, that of a phone or that of a
   desktop (`phoneSized`), follows from the screen alone, or the choice would change itself.
+- The touch shell does not mean a finger. The user may choose it anywhere (`tablet`: two columns from 640 px on, 320 for
+  each; `compact`: always one). Ask `columns` for the room and `pointer: coarse` for the size of what is pressed. What a
+  finger does by holding or pulling, a mouse needs too: a right-click, a button.
+- A box where one writes to a creature gives its keys to `isSendKey(event)` of `platform/keyboard/send/useSendKey.js` and
+  never judges Enter itself. `realKeyboard.js` there tells a real keyboard from one on the screen: on Android by the
+  `code` of the event, elsewhere by the height a keyboard on the screen takes and by how long a key stays down. The
+  layout has no part in it.
 - A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
   without their names (`useWordsFit`).
 - In the row below the message the name of the model is cut last: the options of the model, the words of the other

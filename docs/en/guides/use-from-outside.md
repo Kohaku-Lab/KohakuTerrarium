@@ -344,8 +344,9 @@ KT recognizes the login of Cloudflare when it visits its own address, and leaves
 
 ## Tunnels you run yourself
 
-Without a login, KT refuses requests that arrive from the internet, for example through your
-own `cloudflared` or `ngrok`. Otherwise anybody with the address could use your computer. See
+Without a login, KT refuses requests that come through a tunnel, such as your own `cloudflared`
+or `ngrok`, or under a public host name. That does not replace a login: set one before others can
+reach your KT, or anybody with the address can use your computer. See
 [Requests from the internet](authentication.md#requests-from-the-internet).
 
 If your tunnel or proxy already checks who gets in, open **Settings → Phone and remote** at the

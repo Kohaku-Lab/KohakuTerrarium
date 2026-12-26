@@ -27,7 +27,7 @@ interrupted, not even in the middle of a turn.
 | HTTP | [`POST /api/sessions/{session_id}/creatures/{creature_id}/bud`](../reference/http.md#one-creature-becomes-two) |
 
 The dialog asks for a name, where the new one works, and one line for each of the two. All of it may stay as it
-is.
+is. Each reads what the other was asked, so when you want one thing in two ways, tell each its way: each makes one.
 
 A bud made while the first one works begins behind its last finished step.
 
@@ -39,7 +39,8 @@ come along up to 200 MB together; the answer says how many stayed behind. What G
 packages, is not in the copy.
 
 The bud commits its work and hands it in with a question to you. **Yes** merges the branch into the first folder.
-When a creature made the bud, that creature is told the branch instead.
+When a creature made the bud, that creature is told the branch instead. The first one hears of your **Yes** or
+**No, or not now** with its next message; it is not woken for it.
 
 **The same folder** is the other choice, and the only one outside a Git project, before the first commit, when a
 sandbox keeps the creature in its folder, or when its account starts no programs. Both then change the same files.
@@ -64,7 +65,7 @@ came from the cache. Who it is now, and what stayed behind, it is told in a note
 
 ## In the session
 
-Both are in one session file. The shared past is stored once and shown in both conversations; a line in the
+Both are in one session file, which stays with the project the first one works in. The shared past is stored once and shown in both conversations; a line in the
 conversation of the bud marks where it begins. Search finds a shared message once, and Usage counts its tokens
 once, for the first one. Resuming the session brings back both.
 

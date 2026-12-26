@@ -23,11 +23,10 @@ For task-oriented use, see
 
 ## Server configuration
 
-- Default host: `127.0.0.1` under `kt web` and `kt serve`; `0.0.0.0` (every
-  network interface) under `python -m kohakuterrarium.api.main`, which warns
-  when no login is set.
+- Default host: `127.0.0.1`, however the server is started. `--host 0.0.0.0` opens
+  it on every network interface; the start warns when no login is set.
 - Default port: `8001` (auto-increments if busy under `kt web`).
-- Override via `python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`.
+- Override via `python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`.
 - `KT_SESSION_DIR` overrides the default session directory.
 - CORS is wide open: `allow_origins=["*"]`, all methods, all headers.
 - No login by default: anyone who can reach the server can run commands on its
@@ -240,6 +239,8 @@ Cut the conversation off at a message without answering. Returns
 | `POST {creature}/subagents/{name}/send` | Write to a running sub-agent: `{content, job_id?}`. |
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
+| `GET /api/sessions/{id}/left-running` | What ended commands left running, such as a test server: `id`, `node`, `command`, `creature`, `since`, whether its creature is still `here` and its session `open`. Those of closed sessions are in every list. |
+| `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | End one of them. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
 | `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
 | `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |
@@ -876,12 +877,22 @@ not change the server. Then it is `{"version", "harmed", "restarts"}`: the insta
 when KT was removed; whether files of the running one are gone or replaced; and whether
 `POST /api/app/restart` starts the installed one. That route ends a server started by
 `kt serve start` or at a login, and starts it again with the same options; `409` for others.
+While creatures run the former code of updated packages, `old_code` has `packages`, `losses`, for
+which their restart waits (rows as below), `at_next_start`, what needs a start of KT itself, and
+`by_hand`, true where only `POST /api/node/restart` starts them again (the app on a phone).
 `WS /ws/changes` tells about it as the kind `node`.
+
+### `GET /api/node/losses`
+
+What a restart of the creatures would end now, rows of `{kind, creature, name, why}`; their sessions
+come back. `kind` is `turn`, `command`, `terminal`, `line` (a `!` command, its text in `name`),
+`browser`, `computer`, `mcp`, `plugin`, `unsaved`, `time`, `job`, `others` or `unknown`.
 
 ### `POST /api/node/start`, `POST /api/node/restart`
 
 Start a stopped process now, or close its sessions and open them in a new one. Both answer
-like `GET /api/node`, and `409` when the creatures run in the server.
+like `GET /api/node`. `start` answers `409` when the creatures run in the server; `restart` then opens
+the sessions of all accounts again and needs the admin role.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
 
@@ -893,8 +904,8 @@ Have a creature go on with the turn that was cut off (its turn status has
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
-an entry of `cut_off` (`{id, creatures, at, crashed}`, `crashed` when only the process of the
-creatures ended) in `GET /api/sessions/open`. Response:
+an entry of `cut_off` (`{id, creatures, at, crashed, unexpected}`, `crashed` when only the process
+of the creatures ended, `unexpected` when all of KT ended without being told to) in `GET /api/sessions/open`. Response:
 `{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`

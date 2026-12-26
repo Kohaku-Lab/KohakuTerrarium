@@ -8,6 +8,7 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.studio.node.losses import losses
 from kohakuterrarium.studio.node.staying import stays_for
 from kohakuterrarium.studio.symbionts.record import (
     Symbiont,
@@ -84,6 +85,8 @@ async def test_what_a_creature_does_or_waits_for(world):
 
     await busy.agent.trigger_manager.add(TimerTrigger(interval=9999), "tick")
     assert await why() == ["busy: a trigger"]
+    # A timer goes on where it was: a restart loses nothing of it.
+    assert losses(engine) == []
     await busy.agent.trigger_manager.remove("tick")
 
     phone = Phone(rings=True)
@@ -108,6 +111,8 @@ async def test_what_would_be_lost_or_missed_in_the_engine(world, tmp_path):
 
     guest = await take_seat(engine, ada.graph_id, guest_id="g1", name="claude")
     assert await why() == ["claude: a guest"]
+    # Its program waits outside, and takes the seat again.
+    assert losses(engine) == []
     await engine.remove_creature(guest.creature_id)
     assert await why() == []
 

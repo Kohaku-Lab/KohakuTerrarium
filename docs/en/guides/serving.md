@@ -26,7 +26,7 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Start it with the machine (Linux) | | `kt service install` |
 | Use it from other devices | Settings → **Phone and remote** | `kt serve tunnel` |
 | [Run creatures in the server instead of a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Behaviour** → **Advanced** → **Where creatures run** | `kt config node set process same` |
-| With their own process: restart the creatures, not the page | Settings → **Behaviour** → **Restart the creatures** | |
+| Restart the creatures, not the page | Settings → **Behaviour** → **Restart the creatures** (it names what that ends) | |
 
 ## Which one do I want?
 
@@ -160,6 +160,7 @@ The server only answers pages, and the creatures of each account run in a proces
 - **It ends three times in a row while the same session works, starts or is opened.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
 - **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gems it brought back.
 - **You restart it** in Settings (Behaviour → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
+- **A package was updated** whose former code it has loaded: it restarts by itself once [nothing would be lost by it](packages.md#when-a-running-kt-uses-the-new-version).
 
 With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
 

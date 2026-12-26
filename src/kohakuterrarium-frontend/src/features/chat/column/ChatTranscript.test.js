@@ -270,12 +270,23 @@ it("leads a reader who scrolled up back to the newest message", async () => {
     await nextTick()
   }
   const jump = () => view.querySelector("[data-test='jump-to-latest']")
+  const last = view.firstElementChild.lastElementChild
+  const ends = { below: 600 }
+  last.getBoundingClientRect = () => ({ top: ends.below, bottom: ends.below, height: 0 })
   view.scrollTop = 1800
   view.dispatchEvent(new Event("scroll"))
   await frame()
   expect(jump()).toBe(null)
   view.dispatchEvent(new WheelEvent("wheel", { deltaY: -400 }))
   view.scrollTop = 1200
+  view.dispatchEvent(new Event("scroll"))
+  await frame()
+  // The last line is in view, and only the room of a figure below it.
+  ends.below = 150
+  view.dispatchEvent(new Event("scroll"))
+  await frame()
+  await vi.waitFor(() => expect(jump()).toBe(null))
+  ends.below = 600
   view.dispatchEvent(new Event("scroll"))
   await frame()
   jump().click()

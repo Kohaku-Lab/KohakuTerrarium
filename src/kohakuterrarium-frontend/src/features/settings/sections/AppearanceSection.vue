@@ -36,8 +36,11 @@
         <SettingsRow :title="t('settings.prefs.readingSize')">
           <Segments :model-value="theme.readingSize" :options="readingSizeOptions" :label="t('settings.prefs.readingSize')" @update:model-value="theme.setReadingSize" />
         </SettingsRow>
-        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
+        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t(oneOnly ? 'density.tabletLater' : 'density.layoutHint')">
           <Segments :model-value="layout" :options="layoutOptions" :label="t('density.layout')" @update:model-value="setOverride" />
+        </SettingsRow>
+        <SettingsRow data-test="settings-enter" :title="t('enter.title')" :hint="t('enter.hint', { key: MOD_KEY })">
+          <Segments :model-value="enter" :options="enterOptions" :label="t('enter.title')" @update:model-value="setEnter" />
         </SettingsRow>
       </SettingsGroup>
 
@@ -77,6 +80,9 @@ import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/prefs/theme"
 import { useI18n } from "@/platform/i18n/i18n"
+import { MOD_KEY } from "@/platform/keyboard/keyNames"
+import { ENTER_CHOICES } from "@/platform/keyboard/send/rule"
+import { useSendKey } from "@/platform/keyboard/send/useSendKey"
 import { TEXT_PLACES } from "@/platform/textSize/places"
 
 const ZOOM_STEP = 0.05
@@ -85,12 +91,16 @@ const theme = useThemeStore()
 const auth = useAuthStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
-const { isCompact, override, setOverride } = useDensity()
+const { isCompact, columns, override, setOverride } = useDensity()
+const { choice: enter, setChoice: setEnter } = useSendKey()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
-const LAYOUTS = ["auto", "compact", "desktop"]
+const LAYOUTS = ["auto", "compact", "tablet", "desktop"]
 const layoutOptions = computed(() => LAYOUTS.map((value) => ({ id: value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
+const enterOptions = computed(() => ENTER_CHOICES.map((value) => ({ id: value, label: t(`enter.${value}`) })))
+// Two columns were chosen and have no room now.
+const oneOnly = computed(() => override.value === "tablet" && columns.value === 1)
 const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ id: value, label: t(`looks.size.${value}`) })))
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ id: value, label: t(`settings.prefs.readingSize.${value}`) })))
 

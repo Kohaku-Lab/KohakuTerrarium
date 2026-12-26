@@ -2,6 +2,8 @@
 
 import subprocess
 import sys
+import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -78,7 +80,11 @@ def server(monkeypatch, tmp_path):
 
 def _at_login(monkeypatch, meanwhile) -> int:
     """Run it as the login does; ``meanwhile`` happens while the server runs."""
-    monkeypatch.setattr(run.time, "sleep", lambda _seconds: meanwhile())
+    # Of this module alone: threads of other tests may sleep at any moment.
+    clock = SimpleNamespace(
+        monotonic=time.monotonic, sleep=lambda _seconds: meanwhile()
+    )
+    monkeypatch.setattr(run, "time", clock)
     args = build_parser().parse_args(["__serve-at-login"])
     return run.run_at_login(args)
 

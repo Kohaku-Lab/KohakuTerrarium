@@ -78,7 +78,8 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
 middle of a turn goes on with it. When KT did not end in order (a crash, a power cut, its processes
 ended by force), that turn is marked as cut off and goes on only when you press **Continue** or send a
-message, as nobody knows what it had done already; it is in **For you to decide** until then. Gems, goals
+message; it is in **For you to decide** until then. Whoever ends KT by force may have done it to stop
+just that work, so KT asks first. An orderly stop or restart needs no question. Gems, goals
 and timers go on by their own clock. One that you had paused or stopped stays so. Each is told once which of
 its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 
@@ -691,10 +692,15 @@ file read-only, so inspection never touches `status` or `last_active`.
 
 ### Keys and passwords in a session
 
-A session file does not hold the keys of its creatures, so it can be copied, exported
-or attached to a bug report. Where the settings of a creature have a key, a password,
-a login in an address, or a value of the `env` or `headers` of an MCP server, the file
-has the words `[kept out of this file]`. When the session is opened again:
+KT takes the secrets in the **settings** of the creatures out of a session file, and nothing
+else. Before you give a file away, or attach it to a bug report, read through the conversation:
+
+| Taken out | Still in the file |
+|---|---|
+| A key or password in the settings of a creature, a login in an address there, and the values of `env` and `headers` of an MCP server | Everything in the conversation: a key you pasted, what a command printed or a tool read from a file, messages, pictures and Pearls |
+
+In the place of what is taken out the file has the words `[kept out of this file]`. When the
+session is opened again:
 
 - a value that the config file of the creature gives is read from there, as it is now;
 - any other value, such as one that a program or the page gave, is taken from the

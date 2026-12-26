@@ -31,6 +31,19 @@ it("picks this device's layout, and names a pinned desktop density as the deskto
   expect(useDensity().isCompact.value).toBe(true)
   expect(localStorage.getItem("kt.density.override")).toBe("compact")
   expect(chosen()).toBe("Phone")
+  const said = () => layout(wrapper).text()
+  const usual = said()
+  await layout(wrapper).findAll("button")[2].trigger("click")
+  expect([chosen(), said()]).toEqual(["Tablet", usual])
+  const width = window.innerWidth
+  window.innerWidth = 390
+  window.dispatchEvent(new Event("resize"))
+  await wrapper.vm.$nextTick()
+  // It is chosen and has no room.
+  expect(chosen()).toBe("Tablet")
+  expect(said()).not.toBe(usual)
+  window.innerWidth = width
+  window.dispatchEvent(new Event("resize"))
   await layout(wrapper).findAll("button")[0].trigger("click")
   expect(localStorage.getItem("kt.density.override")).toBe(null)
   wrapper.unmount()

@@ -1,6 +1,5 @@
 """Manifest IO + validation + dependency installation helpers."""
 
-import importlib
 import importlib.metadata
 import json
 import os
@@ -11,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -19,10 +19,11 @@ import yaml
 
 from kohakuterrarium import __version__
 from kohakuterrarium.errors import ConfigError, PackageError
-from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
-from kohakuterrarium.packages.libraries.missing import listed_in, missing_among
+from kohakuterrarium.packages.libraries.fitting import check_fitting, kept_ranges
+from kohakuterrarium.packages.libraries.missing import listed_in
+from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.parsed import ParsedFile
@@ -445,26 +446,21 @@ def _run_pip(python: list[str], args: list[str]) -> None:
         _install_without_pip(python, args)
 
 
-def _activate_installed_deps() -> None:
-    """Make the redirected package-dependency sites importable in this process."""
-    activate_package_deps(str(Path(__file__).resolve().parents[2]))
-    importlib.invalidate_caches()
-
-
-def _pip_install(args: list[str], *, what: str) -> bool:
+def _pip_install(args: list[str], *, what: str, kept: Iterable[str] = ()) -> bool:
     """Install ``args`` into the interpreter environment, or a private prefix when redirected.
 
     In installs of a package manager, and in launcher installs whose interpreter
     site-packages is read-only or part of a macOS app, pip targets KohakuTerrarium's per-ABI
-    prefix with the release's own distributions pinned as constraints. Returns whether the
-    install was redirected.
+    prefix with the release's own distributions pinned as constraints; elsewhere ``kept``
+    are the ranges that KohakuTerrarium needs itself. Returns whether the install was
+    redirected.
     """
     python = python_command()
     target = _redirected_install_target(python, what)
     with _PIP_LOCK:
         try:
             if target is None:
-                _run_pip(python, args)
+                _run_pip(python, [*args, *kept])
             else:
                 with tempfile.TemporaryDirectory() as tmp:
                     constraints = Path(tmp) / "constraints.txt"
@@ -491,6 +487,12 @@ def _pip_install(args: list[str], *, what: str) -> bool:
     return target is not None
 
 
+def named_libraries(pkg_dir: Path) -> list[str]:
+    """What the package in ``pkg_dir`` asks pip for, one requirement or pip option each."""
+    declared = _load_manifest(pkg_dir).get("python_dependencies") or []
+    return [*map(str, declared), *listed_in(pkg_dir / "requirements.txt")]
+
+
 def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
     """Install a package's declared Python dependencies.
 
@@ -503,8 +505,9 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
             versions the release ships; ``"never"`` skips dependency installation entirely.
 
     Raises:
-        PackageError: ``deps`` is not a known policy, pip failed, a redirected
-            install has no writable destination, or the app of a phone lacks a library.
+        LibraryVersionError: this KT can never have one of the libraries.
+        PackageError: ``deps`` is not a known policy, pip failed, or a redirected
+            install has no writable destination.
     """
     if deps not in DEP_POLICIES:
         raise PackageError(
@@ -523,31 +526,31 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
             follow(pkg_dir, wanted=False)
         return
 
+    needs = named_libraries(pkg_dir)
+    check_fitting(str(manifest.get("name") or pkg_dir.name), needs)
     if is_mobile_profile():
-        if missing := missing_among([*map(str, declared), *listed_in(req_file)]):
-            raise PackageError(
-                "The app of a phone cannot install Python libraries, and it does not "
-                f"come with {', '.join(missing)}. The package files are installed."
-            )
         return
 
     if declared or req_file.exists():
         follow(pkg_dir, wanted=True)
-    redirected = False
+    redirected, kept = False, kept_ranges(needs)
     if declared:
         logger.info("Installing Python dependencies", count=len(declared))
         redirected = (
-            _pip_install([*declared], what="python_dependencies in kohaku.yaml")
+            _pip_install(
+                [*declared], what="python_dependencies in kohaku.yaml", kept=kept
+            )
             or redirected
         )
 
     if req_file.exists():
         redirected = (
-            _pip_install(["-r", str(req_file)], what="requirements.txt") or redirected
+            _pip_install(["-r", str(req_file)], what="requirements.txt", kept=kept)
+            or redirected
         )
 
     if redirected:
-        _activate_installed_deps()
+        see_new_libraries()
 
 
 def get_package_framework_hints(pkg_root: Path | None) -> dict[str, str]:

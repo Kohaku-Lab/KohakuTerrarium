@@ -25,10 +25,7 @@
       </template>
       <template v-else>
         <CurrentModel v-if="current" :selector="current" :entry="currentEntry" :live="contextOfCreature(ctx.instance.value, ctx.chat, agent)" :busy="going === current" @change="switchTo($event, current)" />
-        <button v-if="currentEntry && saveForNew" type="button" class="kt-v2-line w-full min-h-11 px-4 border-b flex items-center gap-2 text-left text-sm text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-50" :disabled="!!going" data-test="model-for-new" @click="keepForNew">
-          <span class="flex-1">{{ t("switcher.alsoForNew") }}</span
-          ><span class="i-carbon-add text-warm-400" />
-        </button>
+        <ForNewRow v-if="currentEntry && forNew.may()" :key="agent" :current="current" :models="models" :for-new="forNew" :disabled="!!going" @saved="inventory.refresh()" />
         <template v-if="recents.length">
           <h3 :class="CAP">{{ t("touch.model.recent") }}</h3>
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
@@ -61,10 +58,12 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureNames } from "@/features/session/settings/settingsModel"
 import { switchCreatureModel } from "@/features/session/phone/switchCreatureModel"
 import CurrentModel from "@/features/session/touch/pick/CurrentModel.vue"
+import ForNewRow from "@/features/session/touch/pick/ForNewRow.vue"
 import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
 import { eachModelOnce, recentModels } from "@/features/session/touch/pick/recentModels"
 import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { fold } from "@/features/models/inventory/modelOrder"
+import { optionLine, optionWords } from "@/features/models/named/optionWords"
 import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { olderPackageOf } from "@/features/models/inventory/olderPackage"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
@@ -103,7 +102,7 @@ const going = ref("")
 const error = ref("")
 // The model that was not switched to because its provider has no key.
 const keyless = ref(null)
-const saveForNew = useForNewCreatures()
+const forNew = useForNewCreatures(true)
 const used = ref(recentModels())
 
 // Only what the creature may run (backend flags of its class).
@@ -126,7 +125,7 @@ const recents = computed(() =>
     .map((selector) => ({ selector, entry: findEntry(models.value, selector) }))
     .filter(({ entry }) => entry && entry !== currentEntry.value)
     .slice(0, RECENT_SHOWN)
-    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [nameOf(entry), selector.split("@")[1]?.replaceAll(",", " · ")].filter(Boolean).join(" · ") })),
+    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [nameOf(entry), optionLine(optionWords(parseSelector(selector).selections, entry, t))].filter(Boolean).join(" · ") })),
 )
 
 const nameOf = (m) => providerName(providerOf(m), true, m.provider_title)
@@ -155,20 +154,6 @@ async function switchTo(selector, within = "") {
     const entry = findEntry(models.value, selector)
     if (entry && !entry.available && !entry.provider_missing) keyless.value = entry
     else error.value = t("touch.model.failed", { error: err?.response?.data?.detail || err?.message || String(err) })
-  } finally {
-    going.value = ""
-  }
-}
-
-/** New creatures start with the model in use, its variations and context included. */
-async function keepForNew() {
-  going.value = "new"
-  error.value = ""
-  try {
-    ElMessage.success(t("switcher.savedForNew", { model: await saveForNew.value(current.value) }))
-    await inventory.refresh()
-  } catch (err) {
-    error.value = t("switcher.newNotSaved", { error: err?.response?.data?.detail || err?.message || String(err) })
   } finally {
     going.value = ""
   }

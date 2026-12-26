@@ -3,11 +3,17 @@
  * language at once.
  *
  * The start loads the shell of a desktop or of a touch screen once it runs. These
- * hints, which hold only on a screen of that kind, bring it at the same time as the start.
+ * hints, which hold only on a screen of that kind, bring it at the same time as the start; a
+ * script brings the other one where the user chose it.
  */
 
 import { textsHint } from "../src/platform/i18n/spoken.js"
-import { DESKTOP_MEDIA, TOUCH_MEDIA } from "../src/platform/device/shellRule.js"
+import {
+  CHOSEN_LAYOUT,
+  DESKTOP_MEDIA,
+  SHELL_OF,
+  TOUCH_MEDIA,
+} from "../src/platform/device/shellRule.js"
 import { SHELL_ROOTS } from "./vite-view-chunks.mjs"
 
 const MEDIA = { touch: TOUCH_MEDIA, desk: DESKTOP_MEDIA }
@@ -53,6 +59,31 @@ export function shellHints(bundle, base) {
   })
 }
 
+/** The script that asks for the shell of the chosen layout, on a screen that would get the other one. */
+export function chosenShellHint(tags) {
+  const files = Object.fromEntries(
+    Object.entries(MEDIA).map(([kind, media]) => [
+      kind,
+      [media, ...tags.filter(({ attrs }) => attrs.media === media).map(({ attrs }) => attrs.href)],
+    ]),
+  )
+  return `(() => {
+  let chosen = ""
+  try {
+    chosen = localStorage.getItem("${CHOSEN_LAYOUT}")
+  } catch {}
+  const [media, ...files] = ${JSON.stringify(files)}[${JSON.stringify(SHELL_OF)}[chosen]] || []
+  if (!media || matchMedia(media).matches) return
+  for (const file of files) {
+    const hint = document.createElement("link")
+    hint.rel = "modulepreload"
+    hint.crossOrigin = ""
+    hint.href = file
+    document.head.append(hint)
+  }
+})()`
+}
+
 const CHARSET = '<meta charset="UTF-8" />'
 
 /**
@@ -78,10 +109,16 @@ export function firstShell() {
     configResolved: (config) => void (base = config.base),
     transformIndexHtml: {
       order: "post",
-      handler: (html, { bundle }) =>
-        bundle
-          ? { html: withLanguageHint(html, bundle, base), tags: shellHints(bundle, base) }
-          : html,
+      handler: (html, { bundle }) => {
+        if (!bundle) return html
+        const shells = shellHints(bundle, base)
+        const chosen = {
+          tag: "script",
+          injectTo: "head-prepend",
+          children: chosenShellHint(shells),
+        }
+        return { html: withLanguageHint(html, bundle, base), tags: [chosen, ...shells] }
+      },
     },
   }
 }

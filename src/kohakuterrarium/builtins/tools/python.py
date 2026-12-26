@@ -1,22 +1,17 @@
-"""Execute Python in a subprocess, with an embedded-runtime fallback.
+"""Execute Python in a process of its own.
 
-Mobile profiles run code in the host interpreter because they cannot spawn a
-standalone CPython process. Timeout handling is shared with the shell tool.
+The app on a phone has no Python program to start; there the process comes from
+``utils/process/in_app``. Recording and timeouts are shared with the shell tool.
 """
 
-import asyncio
-import contextlib
-import io
-import os
-import sys
 import time
-import traceback
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.bash import (
+    Ran,
     _subprocess_runner,
-    _wait_timeout,
     run_confined,
     run_recorded,
     timed_out,
@@ -27,10 +22,11 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.folder import command_place
-from kohakuterrarium.utils.process.interpreter import python_command
-from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.process.in_app.outside import end_code, start_code
+from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
 
@@ -92,21 +88,20 @@ class PythonTool(BaseTool):
             return ToolResult(error=f"The folder to run in is not there: {cwd}")
         env = command_env(self.config.env)
 
-        # Embedded Android runtimes cannot spawn ``sys.executable`` without ART
-        # permission failures, so isolation is traded for tool availability.
-        if is_mobile_profile():
-            return await self._execute_in_process(code, cwd, timeout)
-
-        python_cmd = [*python_command(), "-c", code]
         began = time.monotonic()
-
         try:
             runner = _subprocess_runner(context)
-            if runner is not None and hasattr(runner, "run_subprocess_exec"):
+            if is_mobile_profile():
+                ran = await _run_in_app(
+                    code, runner, context=context, timeout=timeout, cwd=cwd, env=env
+                )
+            elif runner is not None and hasattr(runner, "run_subprocess_exec"):
+                python_cmd = [*python_command(), "-c", code]
                 ran = await run_confined(
                     runner, python_cmd, cwd=cwd, env=env, timeout=timeout, **place
                 )
             else:
+                python_cmd = [*python_command(), "-c", code]
                 ran = await run_recorded(
                     python_cmd, context=context, timeout=timeout, cwd=cwd, env=env
                 )
@@ -122,75 +117,16 @@ class PythonTool(BaseTool):
             error = timed_out("Python execution", timeout, began)
         elif ran.exit_code:
             error = f"Python exited with code {ran.exit_code}"
+            if ran.note:
+                error = f"{error}: {ran.note}"
         return ToolResult(
             output=ran.output, exit_code=ran.exit_code, error=error, metadata=metadata
         )
 
-    async def _execute_in_process(
-        self, code: str, cwd: str, timeout: float
-    ) -> ToolResult:
-        """Execute in the host interpreter with cooperative timeout semantics."""
-        loop = asyncio.get_running_loop()
-        began = time.monotonic()
 
-        def _run() -> tuple[str, int, str | None]:
-            stdout = io.StringIO()
-            stderr = io.StringIO()
-            namespace: dict[str, Any] = {
-                "__name__": "__main__",
-                "__builtins__": __builtins__,
-            }
-            previous_cwd = os.getcwd()
-            previous_stdin, sys.stdin = sys.stdin, io.StringIO()
-            try:
-                try:
-                    os.chdir(cwd)
-                except OSError:
-                    # A missing working directory must not prevent code execution.
-                    pass
-                try:
-                    with (
-                        contextlib.redirect_stdout(stdout),
-                        contextlib.redirect_stderr(stderr),
-                    ):
-                        exec(compile(code, "<python_tool>", "exec"), namespace)
-                except SystemExit as exc:
-                    # ``sys.exit`` communicates process-style status rather than failure.
-                    code_val = (
-                        exc.code
-                        if isinstance(exc.code, int)
-                        else (0 if exc.code is None else 1)
-                    )
-                    combined = stdout.getvalue() + stderr.getvalue()
-                    return combined, code_val, None
-                except BaseException:
-                    tb = traceback.format_exc()
-                    combined = stdout.getvalue() + stderr.getvalue() + tb
-                    return combined, 1, "Exception during execution"
-                combined = stdout.getvalue() + stderr.getvalue()
-                return combined, 0, None
-            finally:
-                sys.stdin = previous_stdin
-                try:
-                    os.chdir(previous_cwd)
-                except OSError:
-                    pass
-
-        try:
-            output, exit_code, error = await asyncio.wait_for(
-                loop.run_in_executor(None, _run),
-                timeout=_wait_timeout(timeout),
-            )
-        except asyncio.TimeoutError:
-            return ToolResult(
-                error=timed_out("Python execution", timeout, began),
-                exit_code=-1,
-                metadata={"timeout": timeout, "runtime": "in_process"},
-            )
-
-        return ToolResult(
-            output=output,
-            exit_code=exit_code,
-            error=error,
-            metadata={"timeout": timeout, "runtime": "in_process"},
-        )
+async def _run_in_app(code: str, runner: Any, *, cwd: str, **options: Any) -> Ran:
+    """Run ``code`` in a process of the app, where the sandbox allows a program."""
+    if (allow := getattr(runner, "confined", None)) is not None:
+        allow(["python", "-c", code], cwd)
+    start = partial(start_code, code)
+    return await run_recorded([], start=start, end=end_code, cwd=cwd, **options)

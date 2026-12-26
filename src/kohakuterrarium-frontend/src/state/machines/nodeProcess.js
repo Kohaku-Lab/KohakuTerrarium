@@ -14,7 +14,11 @@ const IN_SERVER = { separate: false, state: "ready" }
 const HOLDS_UP = new Set(["restarting", "busy"])
 
 export const useNodeProcessStore = defineStore("nodeProcess", () => {
-  /** `{separate, state, since, crashes, exit_code, next_try, left_out, hangs, disk_full, replaced}` */
+  /**
+   * `{separate, state, since, crashes, exit_code, next_try, left_out, hangs, disk_full,
+   * replaced}`, and `old_code`: `{packages, losses, at_next_start}` while updated packages are
+   * not in use yet.
+   */
   const status = ref(IN_SERVER)
   const asking = ref(false)
   let stopScopeWatch = null
@@ -80,8 +84,12 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
     }
   }
 
+  /** The updated packages that the creatures do not use yet, else null. */
+  const oldCode = computed(() => status.value.old_code || null)
+
   return {
     status,
+    oldCode,
     asking,
     isSeparate,
     isStopped,
@@ -95,5 +103,6 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
     stop,
     startAgain: () => act(ownNodeAPI.start),
     restart: () => act(ownNodeAPI.restart),
+    losses: () => ownNodeAPI.losses(),
   }
 })

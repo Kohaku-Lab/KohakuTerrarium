@@ -1,6 +1,14 @@
 """Frames of a chat socket that concern the session, not one creature's output."""
 
+from types import SimpleNamespace
+
 from kohakuterrarium.terminal.ktui.remote.frames import FrameDispatch
+from kohakuterrarium.testing.output import OutputRecorder
+
+
+class _Screen(OutputRecorder):
+    def on_activity_with_metadata(self, activity_type, detail, metadata):
+        self.on_activity(activity_type, detail)
 
 
 async def test_a_message_that_waits_for_its_machine_is_noted():
@@ -42,3 +50,27 @@ async def test_a_message_that_was_not_taken_is_given_back():
         {"type": "error", "source": "scout", "content": "gone", "event_id": "e1"}
     )
     assert (back, noted) == (["e1"], ["gone"])
+
+
+async def test_what_the_history_has_drawn_is_not_drawn_again():
+    session = FrameDispatch()
+    out = _Screen()
+    agent = SimpleNamespace(
+        output_router=SimpleNamespace(default_output=out),
+        processing=True,
+        shown_up_to=20,
+    )
+    creature = SimpleNamespace(name="alice", former_names=(), agent=agent, home="_host")
+    session.creatures = {"c_1": creature}
+    kinds = ["tool_done", "interrupt", "token_usage"]
+    # Told between the opening of the line and the answer that has them already.
+    for position, detail in ((18, "drawn"), (21, "new")):
+        for kind in kinds:
+            frame = {"type": "activity", "activity_type": kind, "detail": detail}
+            place = {"source": "alice", "log_position": position}
+            await session.dispatch({**frame, **place})
+    # A call that waits is in no history.
+    waits = {"type": "activity", "activity_type": "tool_waiting", "detail": "waits"}
+    await session.dispatch({**waits, "source": "alice", "log_position": 18})
+    told = [(one.activity_type, one.detail) for one in out.activities]
+    assert told == [*((kind, "new") for kind in kinds), ("tool_waiting", "waits")]

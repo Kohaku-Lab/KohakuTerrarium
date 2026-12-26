@@ -301,12 +301,15 @@ export default {
   "settings.prefs.notificationPermission.denied": "已封鎖",
   "settings.prefs.notificationPermission.unsupported": "不可用",
   "settings.prefs.notificationPermission.homescreen": "需加入主畫面",
+  "settings.prefs.notificationPermission.app": "App 還不支援",
   "settings.prefs.notificationPermissionHint.default": "瀏覽器需要你的明確許可才能傳送系統通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被封鎖，請在瀏覽器的網站設定中重新允許。",
   "settings.prefs.notificationPermissionHint.unsupported": "目前環境不支援系統通知。",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone 和 iPad 的 Safari 只讓主畫面上的網頁傳送通知：按「分享」，選「加入主畫面」，再從那裡打開 KT。",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android App 還不會顯示通知。如果 KT 跑在電腦上、有 https 網址，用這支手機的 Chrome 打開它，在那裡打開通知。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 內不支援瀏覽器系統通知，請使用下方的桌面視窗提醒。",
   "settings.prefs.dynamicTitle": "視窗標題上的數字",
@@ -574,7 +577,7 @@ export default {
   "chat.file.notImage": "這個檔案不是可顯示的圖片。",
   "chat.file.remote":
     "這隻生物那台電腦上的 KohakuTerrarium 版本太舊，沒辦法在這裡顯示它的檔案。請到那台更新。",
-  "chat.file.away": "這個檔案所在的電腦現在沒有連線。",
+  "chat.file.away": "這個檔案所在的電腦現在離線。",
   "chat.file.notRunning": "要先啟動這段對話，才能讀工作資料夾裡的檔案。",
   "chat.file.invalid": "這不是有效的檔案路徑。",
   "chat.file.failed": "無法讀取檔案：{error}",
@@ -1124,8 +1127,18 @@ export default {
   "cluster.settings.refresh": "重新整理",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "中斷連線",
-  "cluster.settings.disconnectConfirm": ({ node }) =>
-    `${node} 上還有生物正在工作。仍要中斷連線嗎？它可以用有效的 token 重新連線。`,
+  "cluster.settings.disconnectNote":
+    "上面的生物會把手上的事做完。你傳給它們的訊息會先留在這裡。之後那台電腦會一直離線，直到你在這裡或那邊重新連線。",
+  "cluster.settings.disconnectNoteOlder":
+    "它的 KohakuTerrarium 版本較舊，過一會兒就會自己連回來。要擋住它，請改用「封鎖」。",
+  "cluster.settings.connectAgain": "重新連線",
+  "cluster.settings.connectingAgain": "如果 {node} 上的 KT 正在執行，幾秒內就會連回來",
+  "cluster.settings.remove": "從清單移除",
+  "cluster.settings.removeNote": "它的對話都會留著。下次連線時，它會再出現在這裡。",
+  "cluster.settings.removeNoteParted": "它的對話都會留著。移除後，只能在那台電腦上重新連線。",
+  "cluster.settings.removed": "已從清單移除 {node}",
+  "cluster.settings.disconnectConfirm":
+    "{node} 上還有生物正在工作。中斷連線後它們會繼續做，但它們問你的問題和你傳給它們的訊息，都要等重新連線才會送到。要中斷連線嗎？",
   "cluster.settings.disconnected": ({ node }) => `已中斷 ${node} 的連線`,
   "cluster.settings.block": "封鎖",
   "cluster.settings.blockNote": "解除封鎖前，換名字也無法重新加入。",

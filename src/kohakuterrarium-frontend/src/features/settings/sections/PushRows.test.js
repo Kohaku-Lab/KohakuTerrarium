@@ -35,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   delete navigator.standalone
+  delete window.KohakuBridge
   delete navigator.serviceWorker
 })
 
@@ -52,6 +53,15 @@ describe("PushRows", () => {
     expect(page.find("[data-push-row]").text()).toMatch(words)
     // Only where another address helps is there a way to it.
     expect(page.find("[data-push-remote]").exists()).toBe(lacks.isSecureContext === false)
+  })
+
+  it("leaves it to the row above in the app of a phone, and lists the other devices", async () => {
+    browser({ PushManager: null })
+    window.KohakuBridge = { place: () => "{}" }
+    const page = mounted()
+    await flushPromises()
+    expect(page.find("[data-push-row]").exists()).toBe(false)
+    expect(page.find("[data-push-device]").text()).toContain("Pixel")
   })
 
   it("lists the other devices with their trouble and switches one off", async () => {
