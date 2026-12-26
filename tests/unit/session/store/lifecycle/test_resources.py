@@ -90,9 +90,9 @@ def test_a_store_is_known_before_it_touches_the_file(path, monkeypatch):
 
     real_lock = resources_module.acquire_writer_lock
 
-    def lock(target):
+    def lock(target, **how):
         look(target)
-        return real_lock(target)
+        return real_lock(target, **how)
 
     monkeypatch.setattr(resources_module, "acquire_writer_lock", lock)
     _opens(monkeypatch, look)

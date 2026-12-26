@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.studio.node.sessions.changing.remaking import (
     as_written,
@@ -94,11 +94,8 @@ async def reread_saved(
     not loaded; the records of those whose prompt is to be renewed."""
 
     def rewrite() -> frozenset[str]:
-        store = SessionStore(path, writer_lock=True)
-        try:
+        with opened_briefly(path) as store:
             saved, meta = load_manifest(store), store.load_meta()
-        finally:
-            store.close(update_status=False)
         now = as_written(saved, meta, folder, changed=changed, renamed=renamed)
         write_into(path, now, choices=False, from_files=True)
         return now.reread

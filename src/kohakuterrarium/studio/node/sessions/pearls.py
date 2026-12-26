@@ -13,6 +13,7 @@ from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, noted_file
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.studio.node.sessions.deleting import files_of
 from kohakuterrarium.studio.node.sessions.open_store import (
     SessionNotLiveError,
@@ -135,11 +136,8 @@ async def change_pearl_in_file(
 
 
 def _change_file(path: Path, *asked: Any) -> dict[str, Any]:
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         return change_saved_pearl(store, *asked)
-    finally:
-        store.close(update_status=False)
 
 
 def _member(engine: Any, graph_id: str, creature: str) -> Any:
@@ -224,11 +222,8 @@ def _running(engine: Any, path: Path) -> str:
 
 
 def _delete_in_file(path: Path, creature: str, pearl_id: str, version_id: str) -> None:
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         delete_saved_pearl(store, creature, pearl_id, version_id)
-    finally:
-        store.close(update_status=False)
 
 
 def _successors(path: Path) -> dict[Path, str]:

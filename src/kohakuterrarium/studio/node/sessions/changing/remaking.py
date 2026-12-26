@@ -15,8 +15,8 @@ from kohakuterrarium.core.config.settings import SETTINGS
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.session.own.parts import vouch
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import CACHE_KEY
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
@@ -114,11 +114,8 @@ def take_files(path: Path, creature_id: str, ref: str) -> Described | None:
     what :func:`write_into` takes to undo it, None where the file does not say what it
     is made of. Requires blocking; raises what is wrong with the files.
     """
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         manifest = load_manifest(store)
-    finally:
-        store.close(update_status=False)
     known = manifest.creatures if manifest is not None else ()
     if not any(one.creature_id == creature_id for one in known):
         return None
@@ -181,8 +178,7 @@ def write_into(
     parts may be used, and without ``choices`` nothing that was picked for those that
     were read anew stays. Requires blocking.
     """
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         before, manifest = load_manifest(store), now.manifest
         had = {item.creature_id: item.config_snapshot for item in before.creatures}
         if from_files:
@@ -207,8 +203,6 @@ def write_into(
             else:
                 store.meta[key] = value
         return Described(before, said)
-    finally:
-        store.close(update_status=False)
 
 
 def _unchosen(

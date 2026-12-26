@@ -31,6 +31,7 @@ from kohakuterrarium.session.run_state import read_lifecycle
 from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.run_sync.leave_out import whole_copy
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.session_index import (
@@ -204,15 +205,12 @@ class PartKeeper:
 
 
 def _add_to(file: Path, path: Path) -> None:
-    store = SessionStore(file, writer_lock=True)
-    try:
+    with opened_briefly(file) as store:
         bring_into_file(store, path)
         # The part is deleted next, so it has to be in the file.
         store.flush()
         store.checkpoint()
         push_index_update(store, get_session_index_default(listing_folder(file)))
-    finally:
-        store.close(update_status=False)
 
 
 def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
@@ -222,8 +220,7 @@ def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
     target = folder / f"{copy_id}.kohakutr"
     if target.exists():
         return
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         own = store.load_meta()
         name = meta.get("name") or name_in_meta(own, session_id)
         store.meta.update(
@@ -246,8 +243,6 @@ def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
         for key in (PART_KEY, COMPLETE_KEY):
             store.meta.pop(key, None)
         store.flush()
-    finally:
-        store.close(update_status=False)
     if (pictures := artifacts_folder(path)).is_dir():
         shutil.move(pictures, artifacts_folder(target))
     place(path, target)
