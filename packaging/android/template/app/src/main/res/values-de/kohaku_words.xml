@@ -39,4 +39,8 @@
     <string name="tile">An KT schreiben</string>
     <string name="give_to_kt">An KohakuTerrarium geben</string>
     <string name="widget_about">Wer auf dich wartet und was gerade läuft</string>
+    <string name="member_kind">Arbeitet für einen Computer</string>
+    <string name="member_of">Dieses Handy arbeitet für %1$s</string>
+    <string name="member_off">Ausschalten</string>
+    <string name="tag_told">Tag gelesen: %1$s</string>
 </resources>

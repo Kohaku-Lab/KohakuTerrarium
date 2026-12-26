@@ -58,7 +58,7 @@ const app = {
     return { endpoint, keys }
   },
   unsubscribe: async () => hand("noticesOff"),
-  keep: async (renewal) => hand("noticesKept", renewal || { headers: null, body: null }),
+  keep: async (renewal) => hand("noticesKept", renewal || { body: null }),
   renewedAs: async () => hand("renewedAs").was || "",
   wants: ({ works }) => ({ answers: true, works }),
 }

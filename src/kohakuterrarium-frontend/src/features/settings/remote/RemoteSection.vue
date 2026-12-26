@@ -4,6 +4,7 @@
     <div class="flex flex-col gap-6">
       <AppPlace v-if="app" />
       <AtHandRows v-if="app" />
+      <MemberRow v-if="app" />
       <SettingsGroup v-if="remote.self.device" data-place="this-device" data-test="remote-device">
         <SettingsRow :title="t('remote.self.title', { name: remote.self.device.name || t('remote.device.unknown') })" :hint="t('remote.self.hint')">
           <KButton size="sm" :disabled="leaving" data-action="leave" @click="leave">{{ t("remote.self.leave") }}</KButton>
@@ -47,6 +48,7 @@ import AppPlace from "@/features/settings/remote/AppPlace.vue"
 import AgentsPart from "@/features/settings/remote/agents/AgentsPart.vue"
 import DeviceRow from "@/features/settings/remote/DeviceRow.vue"
 import OwnPhone from "@/features/settings/remote/OwnPhone.vue"
+import MemberRow from "@/features/settings/remote/phone/MemberRow.vue"
 import OtherPages from "@/features/settings/remote/OtherPages.vue"
 import PairingCard from "@/features/settings/remote/PairingCard.vue"
 import PublicRequests from "@/features/settings/remote/PublicRequests.vue"

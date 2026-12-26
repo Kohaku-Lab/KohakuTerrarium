@@ -460,7 +460,7 @@ subagents:
 
 - `timer`：`interval`（秒，默认 `60`）、`immediate`（bool，默认 `false`）。
 - `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分钟，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜起算）三选一。三种都可以加可选的 `days`：星期几（`mon` 到 `sun`）、几号（`1` 到 `31`）和 `last` 组成的列表；列表里的每一天都触发，不写 `days` 就天天触发。当月没有的日期按当月最后一天算。
-- `happening`：用户的设备上报给 KT 的事件。`what`：`charging`、`unplugged`、`tag`，或别的程序发到 [`POST /api/happenings`](http.md#设备事件) 的其他词。可选：`which`（贴纸的名字；不写就是任意一张）、`between`（两个时间，`["18:00", "06:00"]`，要加引号），以及和 `schedule` 一样的 `days`；过了午夜的时间算前一天的。
+- `happening`：用户的设备上报给 KT 的事件。`what`：`charging`、`unplugged`、`tag`，或别的程序发到 [`POST /api/happenings`](http.md#设备事件) 的其他词。可选：`which`（标签的名字；不写就是任意一张）、`between`（两个时间，`["18:00", "06:00"]`，要加引号），以及和 `schedule` 一样的 `days`；过了午夜的时间算前一天的。
 - `context`：`debounce_ms`（int，默认 `100`）；带防抖的上下文更新触发器。
 - `channel`：`channel`（频道名）、`filter_sender`（可选）。
 

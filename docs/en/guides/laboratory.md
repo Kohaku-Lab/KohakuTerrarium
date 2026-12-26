@@ -162,6 +162,9 @@ kt lab-client \
   --home-dir ~/.kohakuterrarium-workers/gpu1
 ```
 
+A phone with the KT app joins from its settings, see
+[The Android app](use-from-outside.md#the-android-app).
+
 Flags:
 
 - `--host`: `ws://<host>:<lab port>` to reach the host directly; that

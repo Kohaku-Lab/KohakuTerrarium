@@ -119,6 +119,8 @@ kt lab-client \
 - `--heartbeat-interval`：两次心跳间隔几秒，默认 5。
 - `--log-level`：worker 写日志的级别，默认 `INFO`。
 
+装了 KT 应用的手机从应用的设置里加入，见 [Android 应用](use-from-outside.md#android-应用)。
+
 `kt client` 是同一个命令。地址、Token、名字等设置也可以来自环境变量或 `client.yaml`，见[不靠命令行参数给服务器做设置](../reference/cli.md#不用旗标的服务器设置)。
 
 worker 连上后，会出现在设置 → **机器** 里，也出现在每个**在哪运行**列表里。

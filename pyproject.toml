@@ -393,6 +393,11 @@ android_manifest_extra_content = """
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+<uses-permission android:name="android.permission.NFC" />
+<uses-feature android:name="android.hardware.nfc" android:required="false" />
 <uses-feature android:name="android.hardware.camera" android:required="false" />
 <queries>
     <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
@@ -406,6 +411,42 @@ android_manifest_application_extra_content = """
     android:name="org.kohaku.terrarium.KohakuHostService"
     android:exported="false"
     android:foregroundServiceType="dataSync" />
+<service
+    android:name="org.kohaku.terrarium.MemberService"
+    android:exported="false"
+    android:foregroundServiceType="specialUse"
+    android:process=":member">
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="The user has switched on that this phone works for their own computer: the computer gives it work at any time, for as long as the switch is on." />
+</service>
+<service
+    android:name="org.kohaku.terrarium.ChargeJob"
+    android:exported="false"
+    android:permission="android.permission.BIND_JOB_SERVICE" />
+<receiver
+    android:name="org.kohaku.terrarium.Happenings"
+    android:exported="false" />
+<receiver
+    android:name="org.kohaku.terrarium.BeginAgain"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+    </intent-filter>
+</receiver>
+<activity
+    android:name="org.kohaku.terrarium.TagActivity"
+    android:exported="true"
+    android:excludeFromRecents="true"
+    android:taskAffinity=""
+    android:theme="@android:style/Theme.NoDisplay">
+    <intent-filter>
+        <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="kohakuterrarium" android:host="tag" />
+    </intent-filter>
+</activity>
 <service
     android:name="org.kohaku.terrarium.PushDoor"
     android:exported="false">

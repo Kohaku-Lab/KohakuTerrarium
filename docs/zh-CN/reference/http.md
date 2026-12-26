@@ -647,7 +647,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 请求 | |
 |---|---|
-| `POST /api/happenings` | `{source, what, which, at}`：`source` 是设备的名字，`what` 是一个词（`charging`、`unplugged`、`tag`），`which` 指明是哪一个（比如贴纸名称），`at` 是 1970 年起的秒数，不写就是现在。返回 `{status, woken}`：`status` 是 `taken`、`known`（前后一分钟内已有同一件；不会再叫醒谁，回答相同）或 `late`（超过十二小时）。`woken` 有 `name` 和 `place`（`session/<id>`、`gems/<id>`），页面用 `/?open=<place>` 打开。出错后可以放心重发。 |
+| `POST /api/happenings` | `{source, what, which, at}`：`source` 是设备的名字，`what` 是一个词（`charging`、`unplugged`、`tag`），`which` 指明是哪一个（比如标签名称），`at` 是 1970 年起的秒数，不写就是现在。返回 `{status, woken}`：`status` 是 `taken`、`known`（前后一分钟内已有同一件；不会再叫醒谁，回答相同）或 `late`（超过十二小时）。`woken` 有 `name` 和 `place`（`session/<id>`、`gems/<id>`），页面用 `/?open=<place>` 打开。出错后可以放心重发。 |
 | `GET /api/happenings` | `{happenings}`：最近 50 件，最新的在前，各带叫醒了谁（`woken`）。 |
 
 ---

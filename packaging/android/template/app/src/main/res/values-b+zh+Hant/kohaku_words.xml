@@ -39,4 +39,8 @@
     <string name="tile">寫給 KT</string>
     <string name="give_to_kt">交給 KohakuTerrarium</string>
     <string name="widget_about">誰在等你、有哪些工作在進行</string>
+    <string name="member_kind">替電腦工作</string>
+    <string name="member_of">這支手機正在替 %1$s 工作</string>
+    <string name="member_off">停止</string>
+    <string name="tag_told">讀到貼紙：%1$s</string>
 </resources>

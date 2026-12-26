@@ -119,6 +119,8 @@ kt lab-client \
 - `--heartbeat-interval`：每隔幾秒告訴主機自己還在，預設 5 秒。
 - `--log-level`：log 的詳細程度，預設 `INFO`。
 
+裝了 KT App 的手機從 App 的設定裡加入，見 [Android App](use-from-outside.md#android-app)。
+
 `kt client` 是同一個指令。位址、token、名稱和其他設定也可以來自環境變數或 `client.yaml`，見[不用旗標的伺服器設定](../reference/cli.md#不用旗標的伺服器設定)。
 
 worker 連上之後，會出現在設定 → **電腦**和每一個**執行位置**清單裡。

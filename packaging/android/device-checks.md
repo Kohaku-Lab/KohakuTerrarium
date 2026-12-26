@@ -144,6 +144,29 @@ Needs a computer with KT in the same Wi-Fi.
 Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code
 that the camera shows and the app does not read.
 
+### The phone as a machine of that computer
+
+On the computer, Settings, **Machines**: **Let other machines join**, in the home network.
+
+| Do | You must see |
+|---|---|
+| In the app, Settings, **Phone and remote**, switch on **This phone works for the computer** | "Connected as" with the model of the phone within a minute; a notification with **Turn off**; the phone among the machines of the computer |
+| At the computer, start a session on the phone and have the creature list its files | It answers from the phone |
+| Swipe the app away; leave the phone for an hour, once plugged in and once on its battery | Plugged in it stays connected; on the battery it may be away, and is back within a minute after the screen goes on |
+| Restart the phone and unlock it, without opening the app | The notification and the machine come back |
+| Press **Turn off** on the notification | It goes, the machine is away, the switch is off |
+
+### A tag and the charger
+
+Give a creature of a running session a time "When your phone touches an NFC tag", with the name Desk, and one for charging.
+
+| Do | You must see |
+|---|---|
+| Write "Desk" on an empty NTAG213 under **Write an NFC tag**; on a locked one too | "Written"; for the locked one that it cannot be written |
+| Close the app and touch the tag with the unlocked phone | "Tag read: Desk", and the creature wakes |
+| Write it again with a conversation to open, and touch it | The app opens that conversation |
+| Plug the phone in and unplug it, with the switch above on, then with it off and the app closed | At once; then within some minutes |
+
 ## 6. Files, Back and the dark theme
 
 | Do | You must see |
