@@ -175,7 +175,10 @@ export function changedText(entry, t) {
       const id = `${entry.setting}.${key}`
       const own = LABELS[id] ? t(LABELS[id]) : name
       const label = LABELS[id] ? [...new Set([owner, own])].filter(Boolean).join(" · ") : name
-      return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
+      return t("common.fact", {
+        label,
+        value: `${valueText(id, was, t)} → ${valueText(id, now, t)}`,
+      })
     })
-    .join("; ")
+    .join(t("settings.changed.join"))
 }
