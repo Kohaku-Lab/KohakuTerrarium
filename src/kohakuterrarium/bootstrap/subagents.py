@@ -5,6 +5,7 @@ Resolve and register configured sub-agents.
 import copy
 import difflib
 from dataclasses import fields, replace
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
@@ -121,6 +122,24 @@ def _note_missing_prompts(config: SubAgentConfig, loader: ModuleLoader | None) -
                 "there; it runs without that text",
                 subagent_name=config.name,
             )
+
+
+def _note_empty_memory(creature: AgentConfig, former: str) -> None:
+    """Note a memory folder of ``creature`` without files, when its ``former`` one has some."""
+    named, folder = creature.memory.get("path"), creature.agent_path
+    if not named or folder is None:
+        return
+    now, before = folder / str(named), folder / former
+    if _has_files(before) and not _has_files(now):
+        config_note(
+            f"`memory.path` is {now}, which has no files; what is in {before} is not "
+            "read. Move those files there, or remove `path`",
+            first=True,
+        )
+
+
+def _has_files(folder: Path) -> bool:
+    return any(path.is_file() for path in folder.rglob("*"))
 
 
 def unused_settings(item: Any) -> list[str]:
@@ -331,6 +350,14 @@ def init_subagents(
     ):
         fork = get_builtin_subagent_config("fork")
         subagent_manager.register(fork)
+    remembering = [
+        builtin.memory_path
+        for item in config.subagents
+        if item.type == "builtin" and not item.options.get("memory_path")
+        if (builtin := get_builtin_subagent_config(item.name)) and builtin.memory_path
+    ]
+    if remembering:
+        _note_empty_memory(config, remembering[0])
     for subagent_item in config.subagents:
         if subagent_item.name == "fork" and not config.fork_enabled:
             continue

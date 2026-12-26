@@ -53,6 +53,7 @@ framework: ">=2.2.0,<4.0.0"
 | `show_card` | 忽略 | 删掉；要让用户做选择，用 `ask` |
 | 子代理 `response` | 忽略 | 删掉；生物自己回答 |
 | 子代理的 `interactive`、`context_mode`、`output_to`、`output_module` | 不起作用 | 删掉；结果交给调用它的生物 |
+| `memory: {path: X}` | `memory_read` 和 `memory_write` 用的是 `X`；2.2 总是用配置旁边的 `memory` | 把 `memory` 里的文件移到 `X`，或者去掉 `path` |
 
 ```yaml
 # before

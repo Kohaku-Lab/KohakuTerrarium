@@ -57,6 +57,7 @@ The same holds for an upper limit on `kohakuterrarium` in `pyproject.toml`.
 | `show_card` | left out | remove it; `ask` puts a choice to the user |
 | sub-agent `response` | left out | remove it; the creature answers itself |
 | `interactive`, `context_mode`, `output_to`, `output_module` of a sub-agent | no effect | remove them; the result goes to the parent |
+| `memory: {path: X}` | `memory_read` and `memory_write` work in `X`; 2.2 always took `memory` beside the config | move the files from `memory` to `X`, or remove `path` |
 
 ```yaml
 # before
