@@ -16,7 +16,7 @@ before, and they are gone after their job. Without a label every job runs at Git
 
 1. The label is an input of `workflow_dispatch`, which needs write access. It is random, new for
    each run and written nowhere in this repository. `linux-arm.yml` has no `pull_request` and no
-   `push`; its night takes GitHub's machine.
+   `push`; the nights of `ci.yml` take GitHub's machine.
 2. No runner waits between runs. The number of runners is the number of jobs of the run.
 3. A pull request can change its own copy of a workflow and write any label into it, and the label
    of a run can be read while it goes on. So the files here cannot be the last wall. On the machine
@@ -39,5 +39,4 @@ before, and they are gone after their job. Without a label every job runs at Git
 | Write access for somebody who should not have it | nothing: who can start a workflow on `main` can use the machines |
 
 **When the machine does not answer**, the run is started without a label and takes GitHub's ARM
-machine. The night does not ask for ours: it skips a commit that a run by hand has tested, and
-else tests it at GitHub.
+machine. The nights of `ci.yml` never ask for ours.

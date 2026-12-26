@@ -1,11 +1,10 @@
 name: Linux on ARM
 run-name: ${{ inputs.machine && 'On a machine of our own' || '' }}
 
-# No pull_request and no push here, ever: with ``machine`` a job runs on a computer of a
-# person. README.md beside this file says what keeps strangers out.
+# The nights of ci.yml test the same on GitHub's machine. No pull_request and no push
+# here, ever: with ``machine`` a job runs on a computer of a person. README.md beside
+# this file says what keeps strangers out.
 on:
-  schedule:
-    - cron: "53 20 * * *"
   workflow_dispatch:
     inputs:
       machine:
@@ -17,40 +16,11 @@ permissions:
   contents: read
 
 jobs:
-  # A night has nothing to do when a run by hand has tested the same commit. It never
-  # asks for a machine of our own, so one that is switched off keeps nothing waiting.
-  plan:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      needed: ${{ steps.look.outputs.needed }}
-    steps:
-      - id: look
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          tested=0
-          if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
-            tested=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/linux-arm.yml/runs" \
-              -f "head_sha=${GITHUB_SHA}" -f status=success -f event=workflow_dispatch \
-              --jq .total_count) || tested=0
-          fi
-          if [ "${tested}" -gt 0 ]; then
-            echo "needed=false" >> "${GITHUB_OUTPUT}"
-            echo "${GITHUB_SHA} is tested on ARM already" | tee -a "${GITHUB_STEP_SUMMARY}"
-          else
-            echo "needed=true" >> "${GITHUB_OUTPUT}"
-          fi
-
   test:
-    needs: [plan]
     # A machine of our own takes main and the tags of releases alone.
     if: >-
-      ${{ needs.plan.outputs.needed == 'true' && (!inputs.machine
-      || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+      ${{ !inputs.machine || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ${{ inputs.machine || 'ubuntu-22.04-arm' }}
     timeout-minutes: 45
     strategy:

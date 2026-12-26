@@ -127,19 +127,18 @@ def test_no_other_words_choose_a_machine():
 
 
 def test_our_own_arm_machine_gets_main_and_releases_by_hand_alone():
-    """docs: .github/workflows/README.md. The night takes GitHub's, so it never waits for ours."""
+    """docs: .github/workflows/README.md. The nights take GitHub's, so they never wait for ours."""
     path = ROOT / ".github/workflows/linux-arm.yml"
     told = yaml.safe_load(path.read_text("utf-8"))
-    assert told[True].keys() == {"schedule", "workflow_dispatch"}
+    assert told[True].keys() == {"workflow_dispatch"}
     found = list(_macs("machine"))
     assert [param.id for param in found] == ["linux-arm-test"]
     workflow, job = found[0].values
     assert job["runs-on"] == _ARM and not _secrets(told)
     _check_what_all_of_them_keep(workflow, job)
     assert "".join(job["if"].split()) == "".join(
-        """${{ needs.plan.outputs.needed == 'true' && (!inputs.machine
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/v')) }}""".split()
+        """${{ !inputs.machine || github.ref == 'refs/heads/main'
+        || startsWith(github.ref, 'refs/tags/v') }}""".split()
     )
 
 
