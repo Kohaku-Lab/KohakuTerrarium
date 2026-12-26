@@ -4,6 +4,9 @@ import re
 import shutil
 import tomllib
 
+import pytest
+import yaml
+
 from kohakuterrarium.hosting.ending import PHONE_REQUESTS_SECONDS
 from tests.helpers.scripts import ROOT, load_script
 
@@ -77,5 +80,72 @@ def test_a_trial_shares_nothing_with_the_installed_app(tmp_path):
     assert app["formal_name"] != APP["formal_name"]
     links = "android_manifest_activity_extra_content"
     assert app["android"][links] != APP["android"][links]
+    assert int(app["android"]["version_code"]) > 20_207_000
     # Everything else is the app as it is released.
     assert app["android"]["android_abis"] == APP["android"]["android_abis"]
+
+
+def test_a_later_trial_goes_over_the_one_before(tmp_path, monkeypatch):
+    """Android refuses a lower code, and each trial is built from the same version."""
+    trial = load_script("packaging/android/trial.py")
+    codes, began = [], trial.time.time()
+    for minutes in (0, 1, 60 * 24 * 365 * 30):
+        root = tmp_path / str(minutes)
+        shutil.copytree(
+            ROOT / "packaging/android/template",
+            root / "packaging/android/template",
+        )
+        shutil.copy(ROOT / "pyproject.toml", root)
+        now = began + 60 * minutes
+        monkeypatch.setattr(trial.time, "time", lambda now=now: now)
+        trial.rename(root)
+        made = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        app = made["tool"]["briefcase"]["app"]["kohakuterrarium"]
+        codes.append(int(app["android"]["version_code"]))
+    assert codes == sorted(set(codes)) and codes[-1] < 2_100_000_000
+
+
+OURS = "Kohaku-Lab/KohakuTerrarium"
+
+
+@pytest.mark.parametrize(
+    "ref, repository, sign, trial, has_keys",
+    [
+        ("refs/heads/main", OURS, False, True, True),
+        ("refs/heads/feat/x", OURS, False, True, False),
+        ("refs/heads/feat/x", OURS, True, True, False),
+        ("refs/tags/v3.0.0", OURS, False, True, False),
+        ("refs/heads/main", "someone/KohakuTerrarium", False, True, False),
+        ("refs/tags/v3.0.0", OURS, False, False, True),
+        ("refs/heads/main", OURS, True, False, True),
+        ("refs/heads/main", OURS, False, False, False),
+    ],
+)
+def test_the_key_of_the_release_signs_a_trial_of_our_main_alone(
+    ref, repository, sign, trial, has_keys
+):
+    text = (ROOT / ".github/workflows/android.yml").read_text(encoding="utf-8")
+    job = yaml.safe_load(text)["jobs"]["build"]
+    names = {
+        "github.repository": repository,
+        "github.ref_type": "tag" if "/tags/" in ref else "branch",
+        "github.ref": ref,
+        "inputs.trial": trial,
+        "inputs.sign": sign,
+    }
+
+    def says(condition):
+        for name, value in names.items():
+            condition = condition.replace(name, repr(value))
+        for theirs, ours in (("&&", "and"), ("||", "or")):
+            condition = condition.replace(theirs, ours)
+        return eval(re.sub(r"!(?!=)", " not ", condition))
+
+    (signs,) = (step for step in job["steps"] if step.get("id") == "sign")
+    assert bool(says(signs["if"])) is has_keys
+    if trial:
+        environment = job["environment"].removeprefix("${{").removesuffix("}}")
+        assert says(environment.strip()) == ("release" if has_keys else "")
+    # What runs before the signing is code of others too.
+    others = str({**job, "steps": [step for step in job["steps"] if step is not signs]})
+    assert "ANDROID_KEY" not in re.sub(r"#.*", "", others)
