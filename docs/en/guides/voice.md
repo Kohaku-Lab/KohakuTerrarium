@@ -115,6 +115,11 @@ while you speak. A model on this computer costs nothing.
 
 On loudspeakers a device may not tell your voice from its own. Then **Quiet** or a headset helps.
 
+## Voice messages of chat apps
+
+Your [Gems](gems.md) get what is said in a voice message as text when their model does not hear. The
+model for voice input writes it down, with the names it always gets.
+
 ## A service of your own
 
 A package can bring services that hear, that read, or both: [Voice
