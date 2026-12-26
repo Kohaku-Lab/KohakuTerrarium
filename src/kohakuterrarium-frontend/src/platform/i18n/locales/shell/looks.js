@@ -91,7 +91,7 @@ export default {
     "looks.right": "往右移",
     "looks.back": "回到原位",
     "looks.random": "随机",
-    "looks.licence": "KT 的图",
+    "looks.licence": "KT 自带的图",
     "looks.command": "{name} 在后台运行",
   },
   ja: {
