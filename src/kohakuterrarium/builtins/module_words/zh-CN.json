@@ -291,6 +291,7 @@
   "settings.moduleInfo.plugin.browser.standing.off": "这只生物不使用浏览器：它的选项设为关闭。",
   "settings.moduleInfo.plugin.browser.standing.closed": "浏览器没有打开。",
   "settings.moduleInfo.plugin.browser.standing.missing": "浏览器已经打开，但这里还没有浏览器程序。",
+  "settings.moduleInfo.plugin.browser.standing.never": "这种电脑没有可用的浏览器。",
   "settings.moduleInfo.plugin.computer.standing.closed": "还没有打开任何可供它使用的电脑。",
   "settings.moduleInfo.tool.add_schedule": "按时钟叫醒自己：每天、每小时、每几分钟，或只在某几天。",
   "settings.moduleInfo.tool.add_timer": "每隔几秒叫醒自己一次，反复去看同一件事。",

@@ -102,7 +102,8 @@ when it may not use the resources of the host (see [Multi-user hosts](#multi-use
 
 A creature can have the browser whatever the settings say. The option `use` decides:
 `settings` (the default) follows the switch, `on` and `off` do not. Naming the plugin
-in the config, or enabling it for the creature, counts as `on` as well.
+in the config, or enabling it for the creature, counts as `on` as well. Where there can be
+no browser, as on a phone, no creature has it.
 
 ### In config
 

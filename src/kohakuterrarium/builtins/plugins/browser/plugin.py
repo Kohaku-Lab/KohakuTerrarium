@@ -285,9 +285,11 @@ class BrowserPlugin(BasePlugin):
     def open_here(self) -> bool:
         """Whether this creature has the browser now.
 
-        One that chose it has it, with a word on what is missing; one that has it
-        by the settings only when there is a browser to start.
+        One that chose it has it, with a word on what is missing, wherever there can be
+        one; one that has it by the settings only when there is a browser to start.
         """
+        if not PROGRAM.can_be_here():
+            return False
         if self._use != SETTINGS:
             return self._use == ON
         if self.chosen:
@@ -295,12 +297,14 @@ class BrowserPlugin(BasePlugin):
         return load_settings().browser and bool(PROGRAM.uses())
 
     def standing(self) -> str:
-        """Whether it is ``off`` for this creature, ``closed`` for all or ``missing``
-        here, else whose logins it works with:
+        """Whether it is ``off`` for this creature, ``closed`` for all, ``missing`` here or
+        ``never`` possible on such a computer, else whose logins it works with:
         ``shared``, or none: ``own`` options, a ``limited`` network, or ``apart`` from
         the programs of this computer. Without a creature, what a new one would have."""
         if self._use == OFF:
             return "off"
+        if not PROGRAM.can_be_here():
+            return "never"
         if not self.open_here():
             return "missing" if load_settings().browser else "closed"
         if self._context is None:
