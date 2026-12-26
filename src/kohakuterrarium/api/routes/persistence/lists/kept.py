@@ -10,7 +10,7 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.read import wal_path
-from kohakuterrarium.studio.gems.record.names import names_now
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.raising.record import WHOSE, Raised, Records, is_team
 from kohakuterrarium.studio.sessions.live.tracking import (
@@ -24,6 +24,7 @@ from kohakuterrarium.utils.file.look import file_key, stat_of
 from kohakuterrarium.utils.timing.found_at import refused
 
 Generations = deferred("kohakuterrarium.studio.raising.generations:Generations")
+names_now = deferred("kohakuterrarium.studio.gems.record.names:names_now")
 
 # What a file said about its start, and the state of the file then.
 _read: dict[str, tuple[tuple, Any]] = {}
@@ -131,7 +132,8 @@ def call_by_creature(session_dir: str | Path, rows: list[dict[str, Any]]) -> Non
 def call_starters(rows: list[dict[str, Any]], *session_dirs: str | Path) -> None:
     """Name the Gems that started a session as it is called now."""
     if any(row.get("started_by") for row in rows):
-        now = {k: v for folder in session_dirs for k, v in names_now(folder).items()}
+        folders = [one for one in session_dirs if saved_gems(gems_folder(Path(one)))]
+        now = {k: v for folder in folders for k, v in names_now(folder).items()}
         for row in rows:
             row["started_by"] = now.get(row["started_by"], row["started_by"])
 
