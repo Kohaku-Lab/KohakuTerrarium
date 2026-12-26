@@ -196,6 +196,34 @@ describe("token updates of work that has no block of its own", () => {
   })
 })
 
+describe("the tokens of the sub-agents", () => {
+  const used = (source, activity_type, job_id, prompt_tokens, completion_tokens) =>
+    chat._handleActivity(source, {
+      ...{ activity_type, name: "explore", job_id, prompt_tokens, completion_tokens },
+      total_tokens: prompt_tokens + completion_tokens,
+    })
+
+  it("count beside those of every creature, by the highest figure of each job", () => {
+    chat.messagesByTab = { alice: [], bob: [] }
+    chat._applyCreatureUsage("alice", usage(1000, 200, 50), 0)
+    chat._applyCreatureUsage("bob", usage(300, 100), 0)
+    // A job tells what it has used so far; the last one arrives late.
+    for (const prompt of [250, 420, 330]) used("alice", "subagent_token_update", "j1", prompt, 80)
+    // Two creatures may give their jobs the same name.
+    used("bob", "subagent_done", "j1", 100, 20)
+    expect(chat.sessionTokenTotals).toMatchObject(usage(1820, 400, 50))
+  })
+
+  it("are not counted twice when the record is read again", () => {
+    const events = [
+      tokenEvent(1, 250, 90),
+      { ...tokenEvent(2, 120, 30), type: "subagent_result", job_id: "j9" },
+    ]
+    for (let twice = 0; twice < 2; twice++) chat._restoreTokenUsage("alice", events)
+    expect(chat.sessionTokenTotals.total).toBe(490)
+  })
+})
+
 describe("what the tokens cost", () => {
   const cost = (fields) => ({ ...noCost(), ...fields })
 

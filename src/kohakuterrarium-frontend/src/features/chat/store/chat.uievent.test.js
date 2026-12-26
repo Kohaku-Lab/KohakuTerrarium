@@ -215,21 +215,23 @@ describe("chat store — Phase B UI event dispatch", () => {
     })
 
     const sent = []
-    chat._ws = {
-      readyState: 1, // WebSocket.OPEN
-      send: vi.fn((data) => sent.push(JSON.parse(data))),
-    }
+    const send = vi.fn((data) => sent.push(JSON.parse(data)))
+    // Without a line the question stays open.
+    chat._ws = { readyState: WebSocket.CLOSED, send }
+    expect(chat.submitUIReply("main", "ev_3", "submit", { text: "alice" })).toBe(false)
+    expect(chat.messagesByTab.main[0].replied).toBe(false)
+    expect(sent).toEqual([])
 
-    chat.submitUIReply("main", "ev_3", "submit", { text: "alice" })
+    chat._ws = { readyState: WebSocket.OPEN, send }
+    expect(chat.submitUIReply("main", "ev_3", "submit", { text: "alice" })).toBe(true)
 
     const msg = chat.messagesByTab.main[0]
     expect(msg.replied).toBe(true)
     expect(msg.repliedActionId).toBe("submit")
     expect(msg.repliedValues).toEqual({ text: "alice" })
-    expect(sent.length).toBe(1)
-    expect(sent[0].type).toBe("ui_reply")
-    expect(sent[0].event_id).toBe("ev_3")
-    expect(sent[0].action_id).toBe("submit")
+    expect(sent).toMatchObject([
+      { type: "ui_reply", target: "main", event_id: "ev_3", action_id: "submit" },
+    ])
     expect(sent[0].values).toEqual({ text: "alice" })
   })
 
