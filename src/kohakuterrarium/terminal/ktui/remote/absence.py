@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.listed.reach import left_at
-from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.terminal.ktui.words import said_by_server, say
 
 MARK = "–"
 LATER = {
@@ -104,9 +104,8 @@ def absence_in(info: dict[str, Any]) -> Absence | None:
     machine, held = str(info.get("home_node") or ""), str(info.get("held") or "")
     since, why = float(info.get("away_since") or 0), ""
     if "return_failed" in info:
-        why = str(
-            (info["return_failed"] or {}).get("error") or say("did not come back")
-        )
+        error = str((info["return_failed"] or {}).get("error") or "")
+        why = said_by_server(error) if error else say("did not come back")
     return Absence(machine, since, held, why)
 
 

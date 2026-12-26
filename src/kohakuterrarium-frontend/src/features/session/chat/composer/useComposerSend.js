@@ -448,7 +448,9 @@ export function useComposerSend({
           )
         else
           ElMessage.error(
-            v2t(isChannel ? "room.notSent" : "composer.commandFailed", { error: errorText(err) }),
+            v2t(parsed || isBtw ? "composer.commandFailed" : "room.notSent", {
+              error: errorText(err),
+            }),
           )
       }
     } finally {

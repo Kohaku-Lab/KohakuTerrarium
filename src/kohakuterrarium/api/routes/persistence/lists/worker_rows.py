@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from kohakuterrarium.api.answers.errors import said_in_all
 from kohakuterrarium.api.routes.persistence.resume.absent import missed_sessions
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.persistence.session_index.folding import (
@@ -63,7 +62,7 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
             row["stop_reason"] = run_state.STOP_COMING
         if place in failed:
             why = failed[place]
-            row["return_failed"] = why.told() | {"said": said_in_all(why.error)}
+            row["return_failed"] = why.told()
     for row in rows:
         judge(row)
 

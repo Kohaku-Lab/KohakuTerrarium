@@ -1787,7 +1787,7 @@ class TestWorkerSessionResume:
             await cluster.start_host()
             await cluster.start_worker("w1")
             await asyncio.wait_for(tried_out(), 5)
-            assert "not a database" in (await failed())["failed"]
+            assert "is damaged" in (await failed())["failed"]
             await cluster.stop_worker("w1")
             await cluster.stop_host()
             saved().write_bytes(whole)

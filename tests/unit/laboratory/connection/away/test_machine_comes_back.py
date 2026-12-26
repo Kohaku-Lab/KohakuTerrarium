@@ -574,7 +574,7 @@ async def test_a_copy_that_nobody_can_read_keeps_only_itself_away(
         await wait_until(lambda: back() == {whole, alone}, timeout=10, what="both")
         team = await _team_of(one, lead)
         assert team.keys() == {lead, broken, whole}
-        assert "not a database" in team[broken]["return_failed"]["error"]
+        assert "is damaged" in team[broken]["return_failed"]["error"]
         assert "return_failed" not in team[whole]
 
 
@@ -611,6 +611,9 @@ async def test_a_team_opens_without_the_one_that_nobody_can_read(
         # A terminal promises a message only to one whose machine takes it later.
         hint = absence_in(row).input_hint(row["name"])
         assert ("not reachable" in hint) is here
+        # The page shows the reason in its own language.
+        said = row["return_failed"]["said"]
+        assert "已損壞" in said["zh-TW"] and copy.name in said["zh-TW"]
         [place] = missed_sessions(one.service)
         why = await try_now(one.service, place)
         assert why is not None and "damaged" in why.error

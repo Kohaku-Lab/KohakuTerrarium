@@ -26,6 +26,9 @@ from kohakuterrarium.machines.passing import may_pass
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.repair.check import is_damaged
+from kohakuterrarium.session.repair.damage import damaged_error
+from kohakuterrarium.session.vault.lenient import is_file_damage
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
     by_itself,
     leave_as_it_is,
@@ -288,7 +291,7 @@ async def _note_failed(
         )
         note = returns.fail(
             place,
-            _reason(exc),
+            await asyncio.to_thread(_reason, exc, path),
             str(path),
             not_removed(service, graph_id, creatures, node),
             # Only what a worker misses is tried again by itself.
@@ -312,8 +315,10 @@ def _file_of(service: Any, place: Place) -> Path:
     return service.mirror.path_of(place[1])
 
 
-def _reason(exc: Exception) -> str:
-    """What an error says to the user."""
+def _reason(exc: Exception, path: Path) -> str:
+    """What an error says to the user of the session in ``path`` (requires blocking)."""
+    if is_file_damage(exc) and path.is_file() and is_damaged(path):
+        exc = damaged_error(path)
     if not isinstance(exc, HTTPException):
         return error_text(exc)
     if isinstance(exc.detail, dict):
