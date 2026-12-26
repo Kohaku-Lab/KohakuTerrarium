@@ -1361,6 +1361,9 @@ class TestStudioIntegration:
                     quoted["exchanges"],
                     quoted["stop_reason"],
                 ) == ("gone", [], "user")
+                for typed, kept in (("Typed", "Typed"), ("  ", None)):
+                    written = await studio.persistence.set_summary(gone_store, typed)
+                    assert written.get("text") == kept
                 written = await studio.persistence.set_summary(
                     gone_store, "Abandoned probe"
                 )

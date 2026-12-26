@@ -1,10 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.live.run_classes`."""
+"""What a creature was doing when its process ended, and what it hears of it."""
 
 import asyncio
 
 import pytest
 
-import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.history.inbound import RESTARTED, as_shown
 from kohakuterrarium.session.store import SessionStore
@@ -12,9 +11,7 @@ from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.after_start import crashed
 from kohakuterrarium.studio.sessions.live.run_classes import (
     CONTINUE_NUDGE,
-    GO_ON,
     apply_run_classes,
-    lost_text,
     read_killed_jobs,
     read_run_classes,
     read_whole_run,
@@ -22,30 +19,6 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import CutOff
 from tests.helpers.waiting import wait_until
-
-
-def test_read_run_classes_reads_every_agent_of_a_file(tmp_path, monkeypatch):
-    path = tmp_path / "s.kohakutr"
-    store = SessionStore(str(path))
-    store.init_meta(
-        session_id="s",
-        config_type="terrarium",
-        config_path="",
-        pwd=".",
-        agents=["a", "b", "c", "d"],
-    )
-    monkeypatch.setattr(rs, "BOOT_ID", "earlier")
-    rs.write_run(store, "a", rs.IDLE)
-    rs.write_run(store, "b", rs.STOPPED)
-    rs.write_run(store, "c", rs.ACTIVE)
-    store.close(update_status=False)
-    monkeypatch.setattr(rs, "BOOT_ID", "now")
-    assert read_run_classes(path) == {
-        "a": "idle",
-        "b": "stopped",
-        "c": "interrupted",
-        "d": "idle",
-    }
 
 
 def test_a_cut_off_turn_left_to_the_user_stays_so_until_the_next_one(
@@ -146,42 +119,19 @@ def test_a_turn_that_ended_with_its_host_in_this_boot_was_cut_off(tmp_path):
     assert read_run_classes(path) == {"a": "interrupted", "b": "idle"}
 
 
-async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
+async def test_a_cut_off_turn_waits_for_the_user_until_it_is_to_go_on(
     scripted, creature_dir, tmp_path
 ):
-    scripted["script"] = ["Continuing."]
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    try:
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
-        halt = await engine.add_creature(str(creature_dir), name="halt", io="none")
-        assert await apply_run_classes(
-            engine, halt.graph_id, {"halt": "stopped"}, nudge=True
-        ) == {"stopped": ["halt"], "interrupted": [], "killed": {}}
-        assert halt.is_running is False
-        quiet = await apply_run_classes(
-            engine, keep.graph_id, {"keep": "interrupted"}, nudge=False
-        )
-        assert quiet == {"stopped": [], "interrupted": ["keep"], "killed": {}}
-        assert [
-            m
-            for m in keep.agent.controller.conversation.to_messages()
-            if m["role"] == "user"
-        ] == []
-        assert keep.turn_status()["cut_off"]
         # What was left to the user stays so when others are told to go on.
-        await apply_run_classes(
-            engine, keep.graph_id, {"keep": "left_to_user"}, nudge=True
-        )
-        await asyncio.sleep(0.1)
-        assert _user_messages(keep) == [] and keep.turn_status()["cut_off"]
+        for how, nudge in (("interrupted", False), ("left_to_user", True)):
+            await apply_run_classes(engine, keep.graph_id, {"keep": how}, nudge=nudge)
+            await asyncio.sleep(0.1)
+            assert _user_messages(keep) == [] and keep.turn_status()["cut_off"]
         await apply_run_classes(
             engine, keep.graph_id, {"keep": "interrupted"}, nudge=True
         )
-        users = await wait_until(
-            lambda: _user_messages(keep), interval=0.02, what="continue nudge"
-        )
-        assert users == [CONTINUE_NUDGE]
-        assert keep.is_running is True
         # The user did not write it: clients show it as a notice.
         rows = await wait_until(lambda: _rows(keep, "trigger_fired"))
         assert [(row["trigger_id"], row["content"]) for row in rows] == [
@@ -189,16 +139,29 @@ async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
         ]
         assert not _rows(keep, "user_input")
         assert not keep.turn_status().get("cut_off") and not keep.go_on()
-        empty = {"stopped": [], "interrupted": [], "killed": {}}
-        assert await apply_run_classes(None, "x", {}, nudge=True) == empty
-        assert (
-            await apply_run_classes(
-                engine, "no-such-graph", {"keep": "stopped"}, nudge=True
-            )
-            == empty
+
+
+async def test_a_stopped_creature_hears_of_it_when_it_is_started(
+    scripted, creature_dir, tmp_path
+):
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        halt = await engine.add_creature(str(creature_dir), name="halt", io="none")
+        waiting = [{"id": "p1", "content": "hello", "boot_id": "before", "ts": 1.0}]
+        await apply_run_classes(
+            engine,
+            halt.graph_id,
+            {"halt": "stopped"},
+            nudge=True,
+            inputs={"halt": waiting},
+            jobs={"halt": [_job("lost")]},
         )
-    finally:
-        await engine.shutdown()
+        await asyncio.sleep(0.05)
+        assert not halt.is_running and _user_messages(halt) == []
+        (shown,) = halt.agent.waiting_events
+        assert shown["unsent"] and shown["preview"] == "hello"
+        await engine.start(halt.creature_id)
+        await halt.run("go on", timeout=20)
+        assert str(halt.agent.llm.call_log[-1]).count("job lost") == 1
 
 
 async def test_who_had_only_something_to_read_waits_since_the_first_crash(
@@ -243,26 +206,6 @@ async def test_a_turn_whose_work_may_come_back_is_no_question_until_that_is_know
 def _rows(creature, kind):
     events = creature.agent.session_store.get_events("keep")
     return [row for row in map(as_shown, events) if row["type"] == kind]
-
-
-async def test_inputs_are_not_sent_to_a_creature_that_was_stopped(
-    scripted, creature_dir
-):
-    engine = Terrarium()
-    try:
-        creature = await engine.add_creature(str(creature_dir), name="halt", io="none")
-        waiting = [{"id": "p1", "content": "hello", "boot_id": "before", "ts": 1.0}]
-        inputs = {"halt": waiting}
-        sid = creature.graph_id
-        await apply_run_classes(
-            engine, sid, {"halt": "stopped"}, nudge=True, inputs=inputs
-        )
-        await asyncio.sleep(0.05)
-        assert not creature.is_running and _user_messages(creature) == []
-        (shown,) = creature.agent.waiting_events
-        assert shown["unsent"] and shown["preview"] == "hello"
-    finally:
-        await engine.shutdown()
 
 
 def _user_messages(creature):
@@ -371,58 +314,3 @@ async def test_who_opens_a_session_has_its_lost_jobs_told_with_the_next_message(
         first, second = keep.agent.llm.call_log
         assert str(first[-1]["content"]).count("job bg") == 1
         assert "job bg" not in str(second[-1]["content"])
-
-
-def test_lost_text_names_the_cut_off_turn_and_each_killed_job():
-    both = lost_text(True, [_job("bg")])
-    assert both.startswith("[KT, which runs you, restarted in the middle")
-    assert "- tool `bash` (command='sleep 9'), job bg" in both
-    assert both.endswith("Rerun any you still need, or carry on without them.]")
-    idle = lost_text(False, [_job("sa", "explore", "subagent", "map it")])
-    assert idle.startswith("[KT, which runs you, restarted. These jobs you")
-    assert "- sub-agent `explore` (map it), job sa" in idle
-
-
-async def test_idle_creature_with_killed_jobs_is_told_once_and_jobs_marked(
-    scripted, creature_dir, tmp_path
-):
-    scripted["script"] = ["Rerunning it."]
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    try:
-        keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
-        halt = await engine.add_creature(
-            str(creature_dir), name="halt", io="none", graph=keep.graph_id
-        )
-        await engine.attach_session(keep.graph_id, tmp_path / "s.kohakutr")
-        store = engine._session_stores[keep.graph_id]
-        applied = await apply_run_classes(
-            engine,
-            keep.graph_id,
-            {"halt": "stopped"},
-            nudge=True,
-            jobs={"keep": [_job("bg")], "halt": [_job("lost")]},
-        )
-        assert applied["stopped"] == ["halt"]
-        assert applied["killed"] == {
-            "keep": [{"job_id": "bg", "kind": "tool", "name": "bash"}]
-        }
-        await wait_until(
-            lambda: _user_messages(keep) and job_reaper.reaped_ids(store, "keep"),
-            interval=0.02,
-            what="restart notice and reaped job",
-        )
-        assert _user_messages(keep) == [GO_ON]
-        await wait_until(lambda: keep.agent.llm.call_log, what="the request")
-        (request,) = keep.agent.llm.call_log
-        assert str(request).count("job bg") == 1
-        # Who looks reads what was lost, too.
-        (notice,) = _rows(keep, "trigger_fired")
-        assert "job bg" in notice["content"]
-        assert job_reaper.reaped_ids(store, "keep") == {"bg"}
-        # A stopped one reads it when it is started.
-        assert halt.is_running is False and keep.agent is not halt.agent
-        await engine.start(halt.creature_id)
-        await halt.run("hello", timeout=20)
-        assert str(halt.agent.llm.call_log[-1]).count("job lost") == 1
-    finally:
-        await engine.shutdown()

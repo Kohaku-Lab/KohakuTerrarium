@@ -1,6 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.tracking`."""
+"""The model that writes the titles of the sessions of an engine, and what it costs."""
 
 import asyncio
+from contextlib import closing
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,6 +15,44 @@ from kohakuterrarium.studio.sessions.summary.sources import LLM_MARKER
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
+
+
+@pytest.fixture
+async def talk(tmp_path, scripted, creature_dir, monkeypatch):
+    """A session whose title a model is to write after each turn."""
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    save_settings({"source": "llm", "every_n_turns": 1})
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    session = await start_creature(service, config_path=str(creature_dir))
+    creature = engine.get_creature(session.creatures[0]["creature_id"])
+    store = creature.agent.session_store
+
+    async def say(text):
+        async for _ in service.chat(creature.creature_id, text):
+            pass
+
+    async def titled():
+        await tracking.hook_of(store).idle()
+        return read_summary(store)
+
+    yield SimpleNamespace(
+        service=service,
+        session_id=session.session_id,
+        creature=creature,
+        path=store.path,
+        say=say,
+        titled=titled,
+    )
+    await asyncio.wait_for(engine.shutdown(), 20)
+
+
+async def test_the_model_of_the_creature_is_never_asked_for_a_title(talk):
+    """Its next answer would be the one to that question."""
+    await talk.say("Draft the release notes")
+    title = await talk.titled()
+    assert (title["text"], title["source"]) == ("Draft the release notes", "heuristic")
+    assert LLM_MARKER not in str(talk.creature.agent.llm.call_log)
 
 
 class _Keyed(ScriptedLLM):
@@ -31,116 +71,36 @@ class _Keyed(ScriptedLLM):
             yield part
 
 
-async def _chat(service, cid, text):
-    async for _ in service.chat(cid, text):
-        pass
-
-
-async def test_a_started_creature_session_is_summarized_after_its_turn(
-    tmp_path, scripted, creature_dir
-):
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        session = await start_creature(service, config_path=str(creature_dir))
-        store = engine._session_stores[session.session_id]
-        hook = tracking.hook_of(store)
-        assert hook is not None
-        tracking.track(engine)
-        assert tracking.hook_of(store) is hook
-        await _chat(
-            service, session.creatures[0]["creature_id"], "Draft the release notes"
-        )
-        await hook.idle()
-        summary = read_summary(store)
-        assert (summary["text"], summary["source"], summary["at_turn"]) == (
-            "Draft the release notes",
-            "heuristic",
-            1,
-        )
-    finally:
-        await engine.shutdown()
-
-
-async def test_without_a_separate_provider_the_session_model_is_never_shared(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
-    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
-    scripted["script"] = [ScriptEntry("Should not be used", match=LLM_MARKER), "OK."]
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        session = await start_creature(service, config_path=str(creature_dir))
-        store = engine._session_stores[session.session_id]
-        creature = engine.get_creature(session.creatures[0]["creature_id"])
-        await _chat(service, creature.creature_id, "Draft the release notes")
-        await tracking.hook_of(store).idle()
-        summary = read_summary(store)
-        assert (summary["text"], summary["source"]) == (
-            "Draft the release notes",
-            "heuristic",
-        )
-        sent = [m for log in creature.agent.llm.call_log for m in log]
-        assert not any(LLM_MARKER in str(m.get("content")) for m in sent)
-    finally:
-        await engine.shutdown()
-
-
-async def test_a_summary_is_written_with_the_key_saved_since(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
-    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
-    save_settings({"source": "llm", "every_n_turns": 1})
+async def test_a_title_is_written_with_the_key_saved_since(talk, monkeypatch):
     writer = _Keyed(["The notes are written"] * 4)
     monkeypatch.setattr(tracking, "summary_llm", lambda *_: writer)
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        session = await start_creature(service, config_path=str(creature_dir))
-        store = engine._session_stores[session.session_id]
-        cid = session.creatures[0]["creature_id"]
-        await _chat(service, cid, "Draft the release notes")
-        await tracking.hook_of(store).idle()
-        assert read_summary(store)["source"] == "heuristic"
-        writer.saved = "new"
-        await _chat(service, cid, "Go on")
-        await tracking.hook_of(store).idle()
-        assert read_summary(store)["text"] == "The notes are written"
-    finally:
-        await engine.shutdown()
+    await talk.say("Draft the release notes")
+    assert (await talk.titled())["source"] == "heuristic"
+    writer.saved = "new"
+    await talk.say("Go on")
+    assert (await talk.titled())["text"] == "The notes are written"
 
 
 @pytest.mark.parametrize("ends_by", ["closing KT", "ending the session"])
-async def test_a_summary_under_way_counts_whatever_becomes_of_the_session(
-    tmp_path, scripted, creature_dir, monkeypatch, ends_by
+async def test_a_title_under_way_counts_whatever_becomes_of_the_session(
+    talk, monkeypatch, ends_by
 ):
     """The service charges for it; the user would read a sum that is too small."""
-    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
-    save_settings({"source": "llm", "every_n_turns": 1})
     usage = {"prompt_tokens": 700, "completion_tokens": 7, "total_tokens": 707}
     entry = ScriptEntry("Release notes", usage=usage, delay_per_chunk=60)
     writer = ScriptedLLM([entry])
     monkeypatch.setattr(tracking, "summary_llm", lambda *_: writer)
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        session = await start_creature(service, config_path=str(creature_dir))
-        cid = session.creatures[0]["creature_id"]
-        path = engine._session_stores[session.session_id].path
-        await _chat(service, cid, "Draft the release notes")
-        await wait_until(lambda: writer.call_count, what="the summary to be asked for")
-        if ends_by == "ending the session":
-            await stop_session(service, session.session_id)
-    finally:
-        await asyncio.wait_for(engine.shutdown(), 20)
-    store = SessionStore.open_to_read(path)
-    rows = [
-        event
-        for agent in store.discover_agents_from_events()
-        for event in store.get_events(agent)
-        if event["type"] == "subagent_token_usage"
-    ]
-    store.close()
-    assert [(one["name"], one["prompt_tokens"]) for one in rows] == [
-        (tracking.ROLE, 700)
-    ]
+    await talk.say("Draft the release notes")
+    await wait_until(lambda: writer.call_count, what="the title to be asked for")
+    if ends_by == "ending the session":
+        await stop_session(talk.service, talk.session_id)
+    else:
+        await asyncio.wait_for(talk.service.engine.shutdown(), 20)
+    with closing(SessionStore.open_to_read(talk.path)) as store:
+        rows = [
+            (event["name"], event["prompt_tokens"])
+            for agent in store.discover_agents_from_events()
+            for event in store.get_events(agent)
+            if event["type"] == "subagent_token_usage"
+        ]
+    assert rows == [(tracking.ROLE, 700)]

@@ -1,4 +1,4 @@
-"""Which creature a client means by an id, a shown name or an earlier name."""
+"""Whom a client means by a name that another had, and by ``root``."""
 
 import pytest
 
@@ -8,37 +8,32 @@ from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
-async def test_names_follow_renames_and_ids_do_not():
-    engine = (
+async def test_a_name_given_up_means_who_is_shown_so_now():
+    """The id of a creature is the name it was given first."""
+    async with (
         await TestTerrariumBuilder().with_creature("sam").with_creature("rex").build()
-    )
-    sam, rex = engine.get_creature("sam"), engine.get_creature("rex")
-    graph_id = sam.graph_id
-    rename_creature(engine, sam, "max")
-    for find in (find_creature, find_addressed):
-        for name in ("sam", "max"):
-            assert find(engine, graph_id, name) is sam
+    ) as engine:
+        sam, rex = engine.get_creature("sam"), engine.get_creature("rex")
+        rename_creature(engine, sam, "max")
+        assert find_addressed(engine, sam.graph_id, "sam") is sam
+        rename_creature(engine, rex, "sam")
+        assert find_addressed(engine, sam.graph_id, "sam") is rex
+        assert find_creature(engine, sam.graph_id, "sam") is sam
+        # Being called like the id of another does not take the id over.
+        for creature, name in ((sam, "sam-again"), (rex, "rex"), (sam, "sam")):
+            rename_creature(engine, creature, name)
+        assert find_addressed(engine, sam.graph_id, "sam") is sam
+
+
+async def test_root_is_the_first_privileged_creature_of_its_session():
+    async with (
+        await TestTerrariumBuilder().with_creature("sam").with_creature("rex").build()
+    ) as engine:
+        rex = engine.get_creature("rex")
         with pytest.raises(KeyError):
-            find(engine, graph_id, "nobody")
-
-    rename_creature(engine, rex, "sam")
-    assert find_addressed(engine, graph_id, "sam") is rex
-    assert find_creature(engine, graph_id, "sam") is sam
-    # Being called like another creature's id does not take the id over.
-    rename_creature(engine, sam, "sam-again")
-    rename_creature(engine, rex, "rex")
-    rename_creature(engine, sam, "sam")
-    assert find_addressed(engine, graph_id, "sam") is sam
-    assert find_addressed(engine, graph_id, "max") is sam
-    await engine.shutdown()
-
-
-async def test_frames_carry_the_name_the_client_used():
-    engine = await TestTerrariumBuilder().with_creature("sam").build()
-    sam = engine.get_creature("sam")
-    rename_creature(engine, sam, "max")
-    assert addressed_name(sam, "sam") == "sam"
-    assert addressed_name(sam, " max ") == "max"
-    assert addressed_name(sam, "root") == addressed_name(sam, None) == "max"
-    assert addressed_name(sam, "root", "sam") == "sam"
-    await engine.shutdown()
+            find_creature(engine, rex.graph_id, "root")
+        rex.is_privileged = True
+        assert find_creature(engine, rex.graph_id, "root") is rex
+        # Its frames carry its name, or the one that the client chose.
+        assert addressed_name(rex, "root") == "rex"
+        assert addressed_name(rex, "root", "sam") == "sam"

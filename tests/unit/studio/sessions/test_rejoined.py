@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.rejoined`."""
+"""What a host learns of the sessions that a worker ran without it."""
 
 import asyncio
 
@@ -132,16 +132,6 @@ async def test_a_session_that_a_terminal_took_meanwhile_is_left_to_it():
     assert not meta_for(host)
 
 
-def _bridge(peer, peer_graph, channel, *, hears):
-    return {
-        "graph_id": "g1",
-        "peer": peer,
-        "peer_graph_id": peer_graph,
-        "channel": channel,
-        "hears": hears,
-    }
-
-
 async def test_a_session_follows_the_creatures_that_stay_in_it(monkeypatch):
     monkeypatch.setattr(late, "SOON_SECONDS", 0.01)
     team = [_creature("lead_1", "g1"), _creature("scout_2", "g1", privileged=False)]
@@ -192,26 +182,21 @@ async def test_a_session_follows_the_creatures_that_stay_in_it(monkeypatch):
     assert (began["name"], began["creature_ids"]) == ("crew · lead", ["lead_1"])
 
 
-async def test_a_team_whose_session_moved_is_not_joined_again():
-    host = _Host([("desk", _creature("a_1", "g1"))], {})
-    host._record.saved_owner = {"g1": "desk", "g2": "lab-pc"}.get
-    host.bridges = [_bridge("other", "g2", "news", hears=True)]
-    await rejoined.learn_sessions(host, "desk")
-    assert host._record.links == {}
-
-
-async def test_a_session_that_ended_meanwhile_is_not_entered():
-    host = _Host([("desk", _creature("a_1", "g1"))], {})
-    await rejoined.learn_sessions(host, "desk")
-    assert meta_for(host) == {}
-
-
-async def test_an_older_worker_is_known_by_its_creatures():
+async def test_what_a_worker_cannot_tell_or_no_longer_has_is_not_made_up():
     host = _Host([("desk", _creature("a_1", "g1"))], RuntimeError("unknown operation"))
     host.bridges = RuntimeError("unknown operation")
     await rejoined.learn_sessions(host, "desk")
     entry = meta_for(host)["g1"]
     assert (entry["name"], entry["on_node"], entry["pwd"]) == ("a", "desk", "")
+
+    # Of this one it says that it ended, and that it was one team with a session
+    # that went on on another machine since.
+    host = _Host([("desk", _creature("a_1", "g1"))], {})
+    host._record.saved_owner = {"g1": "desk", "g2": "lab-pc"}.get
+    bridge = {"graph_id": "g1", "peer": "other", "peer_graph_id": "g2"}
+    host.bridges = [{**bridge, "channel": "news", "hears": True}]
+    await rejoined.learn_sessions(host, "desk")
+    assert (meta_for(host), host._record.links) == ({}, {})
 
 
 async def test_a_worker_that_does_not_answer_is_asked_until_it_does_or_leaves(

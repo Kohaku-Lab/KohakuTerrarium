@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.search.search`."""
+"""Searching what was said in a session, running or saved."""
 
 import asyncio
 from pathlib import Path
@@ -6,139 +6,70 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.search.models.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.source_events import StoredEvents
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search import build as build_mod
 from kohakuterrarium.studio.sessions.search import search as mem_mod
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.loop_witness import LoopWitness
 
-# ── search_session_history ────────────────────────────────────
+
+def _said(path: Path) -> SessionStore:
+    """An open session in which two things were said."""
+    store = SessionStore(str(path))
+    store.init_meta("sess", "agent", "/p", "/w", ["alice"])
+    store.append_event("alice", "user_input", {"content": "hello world"})
+    store.append_event("alice", "text_chunk", {"content": "general reply"})
+    store.flush()
+    return store
 
 
-class TestSearchSessionHistory:
+@pytest.mark.parametrize("runs", [True, False])
+async def test_a_long_history_is_read_beside_the_event_loop(
+    tmp_path, monkeypatch, runs
+):
+    path = tmp_path / "s.kohakutr"
+    read, witness = StoredEvents.read, LoopWitness(asyncio.get_running_loop())
 
-    @staticmethod
-    def _seed_store(path: Path) -> None:
-        store = SessionStore(str(path))
-        try:
-            store.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            store.append_event("alice", "user_input", {"content": "hello world"})
-            store.append_event("alice", "text_chunk", {"content": "general reply"})
-            store.flush()
-        finally:
+    def observed(self, start, stop):
+        witness.observe()
+        return read(self, start, stop)
+
+    async with await TestTerrariumBuilder().with_creature("alice").build() as engine:
+        store = _said(path)
+        if runs:
+            engine.get_creature("alice").agent.session_store = store
+        else:
             store.close()
-
-    async def test_semantic_without_embedder_falls_back_to_fts(
-        self, tmp_path, monkeypatch
-    ):
-        """Legacy HTTP contract: explicit ``semantic`` with no embedding
-        model answers with FTS hits — NOT a SessionError (which the API
-        adapter would surface as a 500).  ``HistoryIndex.search`` is
-        strict post-E4; the studio adapter must degrade gracefully
-        because the frontend's Find tab / StatePanel offer "semantic"
-        before any index exists (regression caught by the old-vs-new
-        differential probe)."""
-        path = tmp_path / "s.kohakutr"
-        self._seed_store(path)
-        monkeypatch.setattr(
-            mem_mod, "_live_store_for_path", lambda eng, p: (None, None)
-        )
-        monkeypatch.setattr(mem_mod, "create_embedder", lambda cfg: NullEmbedder())
+        monkeypatch.setattr(StoredEvents, "read", observed)
         out = await mem_mod.search_session_history(
-            path, q="hello", mode="semantic", k=5, agent=None, engine=None
+            path, q="hello", mode="fts", engine=engine
         )
-        # Payload echoes the REQUESTED mode (old wire shape) but the
-        # results come from the FTS fallback.
-        assert out["mode"] == "semantic"
-        assert out["count"] == len(out["results"]) >= 1
-        assert out["results"][0]["content"] == "hello world"
+        engine.get_creature("alice").agent.session_store = None
+        store.close()
+    assert out["count"] == 1
+    assert witness.never_blocked
 
-    async def test_unknown_mode_falls_back_to_fts(self, tmp_path, monkeypatch):
-        """An unrecognised ``mode`` used to silently run FTS (200); the
-        strict library now raises ValueError — the adapter must keep
-        answering with FTS results instead of erroring."""
-        path = tmp_path / "s.kohakutr"
-        self._seed_store(path)
-        monkeypatch.setattr(
-            mem_mod, "_live_store_for_path", lambda eng, p: (None, None)
-        )
-        monkeypatch.setattr(mem_mod, "create_embedder", lambda cfg: NullEmbedder())
-        out = await mem_mod.search_session_history(
-            path, q="hello", mode="weird", k=5, agent=None, engine=None
-        )
-        assert out["mode"] == "weird"
-        assert out["count"] == len(out["results"]) >= 1
 
-    async def test_saved_search_does_not_block_event_loop(self, tmp_path, monkeypatch):
-        # S5 negative case: a large saved session's full event scan runs in
-        # a worker thread while the loop stays live.
-        path = tmp_path / "slow-saved.kohakutr"
-        store = SessionStore(str(path))
-        try:
-            store.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            store.append_event("alice", "user_input", {"content": "needle"})
-            store.flush()
-        finally:
-            store.close()
+@pytest.mark.parametrize("mode", ["semantic", "a mode nobody knows"])
+async def test_a_saved_session_is_searched_by_words_when_it_cannot_by_meaning(
+    tmp_path, monkeypatch, mode
+):
+    """The page offers to search by meaning before there is a model for it."""
+    path = tmp_path / "s.kohakutr"
+    _said(path).close()
+    monkeypatch.setattr(mem_mod, "create_embedder", lambda _config: NullEmbedder())
+    out = await mem_mod.search_session_history(path, q="hello", mode=mode)
+    assert out["mode"] == mode
+    assert [row["content"] for row in out["results"]] == ["hello world"]
 
-        read = StoredEvents.read
-        witness = LoopWitness(asyncio.get_running_loop())
 
-        def observed_read(self, start, stop):
-            witness.observe()
-            return read(self, start, stop)
-
-        monkeypatch.setattr(StoredEvents, "read", observed_read)
-        monkeypatch.setattr(
-            mem_mod, "_live_store_for_path", lambda eng, p: (None, None)
-        )
-
-        out = await mem_mod.search_session_history(path, q="needle", mode="fts")
-        assert out["count"] >= 1
-        assert witness.never_blocked, "saved search blocked the event loop"
-
-    async def test_live_search_does_not_block_event_loop(self, tmp_path, monkeypatch):
-        # S5 negative case: a live store's search dispatches onto the
-        # store's affinity thread instead of the caller's loop.
-        path = tmp_path / "slow-live.kohakutr"
-        live_store = SessionStore(str(path))
-        try:
-            live_store.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            live_store.append_event("alice", "user_input", {"content": "needle"})
-            live_store.flush()
-        except Exception:
-            live_store.close()
-            raise
-
-        read = StoredEvents.read
-        witness = LoopWitness(asyncio.get_running_loop())
-
-        def observed_read(self, start, stop):
-            witness.observe()
-            return read(self, start, stop)
-
-        monkeypatch.setattr(StoredEvents, "read", observed_read)
-        monkeypatch.setattr(
-            mem_mod, "_live_store_for_path", lambda eng, p: (None, live_store)
-        )
-        try:
-            out = await mem_mod.search_session_history(path, q="needle", mode="fts")
-            assert out["count"] >= 1
-            assert witness.never_blocked, "live search blocked the event loop"
-        finally:
-            live_store.close()
-
-    async def test_missing_path_raises_not_found_without_creating_it(self, tmp_path):
-        from kohakuterrarium.errors import SessionNotFoundError
-
-        ghost = tmp_path / "ghost.kohakutr"
-        with pytest.raises(SessionNotFoundError):
-            await mem_mod.search_session_history(
-                ghost, q="x", mode="fts", k=5, agent=None, engine=None
-            )
-        # The audit defect: the lookup minted an empty .kohakutr.
-        assert not ghost.exists()
+async def test_a_search_makes_no_session_of_one_that_is_gone(tmp_path):
+    with pytest.raises(SessionNotFoundError):
+        await mem_mod.search_session_history(tmp_path / "gone.kohakutr", q="x")
+    assert not list(tmp_path.glob("gone*"))
 
 
 class _PaidModel(BaseEmbedder):
@@ -159,7 +90,7 @@ async def test_vectors_in_the_session_file_are_not_paid_for_again(
     tmp_path, monkeypatch
 ):
     path = tmp_path / "s.kohakutr"
-    TestSearchSessionHistory._seed_store(path)
+    _said(path).close()
     model = _PaidModel()
     for module in (build_mod, mem_mod):
         monkeypatch.setattr(module, "create_embedder", lambda config: model)
