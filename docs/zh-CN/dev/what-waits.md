@@ -62,7 +62,7 @@ Studio 替你保管的对话，按它在做的那只生物称呼，而不是按�
 - **KT 重启后**，`ask` 没回答的问题会从记录里恢复。权限确认属于被打断的那次调用，跟着一起没了。
 - “**全部允许，以后不再问**”在一个进程里点了，节点进程一秒内跟上（`studio/node/process.py`），每台 worker 也一样（`studio/sessions/cluster/host_settings.py`）。
 
-- **被重启打断的一轮**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。按正常顺序结束后它会自己接着做，崩溃之后一律不会（`studio/sessions/live/run_classes.py` 里的 `left_in_order`）。Drive 开始的一轮，要等确定 Drive 不会再交一次这件工作，才算在等。`cut_off` 每次重启一条，`{id, creatures, at, crashed}`：一个团队占一行，`id` 指的是那次重启，所以在每个对话里都相同。`crashed` 表示只有节点进程结束了、服务器还在；服务器当时就把这一点记进 live 列表（`studio/sessions/live/after_start.py` 里的 `crashed`），之后各处写的就是“运行生物的进程退出时中断”，而不是“KT 重启时中断”。通知按 id 发：一次重启一条，带上对话数量。`POST /api/sessions/{session_id}/go-on` 让它们全部接着做，帮手排在等它的生物前面。接着做了、来了下一条消息，或生物被停止，这件事就结束。记录文件里的运行记录保存着它（`session/run_state.py` 里的 `cut_by`），所以休眠的对话也还有；哪些算数由 `studio/persistence/listed/waiting.py` 决定。手动停止的对话、KT 结束时没开着的对话，以及 Studio 和 Gems 保管的对话，都没有这一项。
+- **被重启打断的一轮**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。KT 是被通知结束的，它就会自己接着做，崩溃之后一律不会（`studio/sessions/live/run_classes.py` 里的 `left_in_order`）。Drive 开始的一轮，要等确定 Drive 不会再交一次这件工作，才算在等。`cut_off` 每次重启一条，`{id, creatures, at, crashed, unexpected}`：一个团队占一行，`id` 指的是那次重启，所以在每个对话里都相同。`crashed` 表示只有节点进程结束了、服务器还在；服务器当时就把这一点记进 live 列表（`studio/sessions/live/after_start.py` 里的 `crashed`），之后各处写的就是“运行生物的进程退出时中断”，而不是“KT 重启时中断”。`unexpected` 表示整个 KT 没有被通知就结束了，写的是“KT 意外退出时中断”。通知按 id 发：一次重启一条，带上对话数量。`POST /api/sessions/{session_id}/go-on` 让它们全部接着做，帮手排在等它的生物前面。接着做了、来了下一条消息，或生物被停止，这件事就结束。记录文件里的运行记录保存着它（`session/run_state.py` 里的 `cut_by`），所以休眠的对话也还有；哪些算数由 `studio/persistence/listed/waiting.py` 决定。手动停止的对话、KT 结束时没开着的对话，以及 Studio 和 Gems 保管的对话，都没有这一项。
 
 <a id="新的位置"></a>
 
