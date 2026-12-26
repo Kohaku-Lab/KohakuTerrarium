@@ -206,6 +206,7 @@ def test_what_an_account_said_goes_with_its_login(tmp_path, browser):
         page = context.new_page()
         page.goto(f"{server.url}/?open=session/{started.json()['session_id']}")
         button = page.locator("[data-test=voice-button]:visible")
+        # At once, when the conversation may still be loading.
         button.click(timeout=SHOWN)
         page.wait_for_function(
             "() => document.querySelector('[data-test=voice-time]')?.innerText > '0:00'"

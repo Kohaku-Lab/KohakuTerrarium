@@ -613,7 +613,10 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
             for alias in getattr(command, "aliases", [])
         }
         command = aliases.get(name, registry.get(name))
-        return bool(getattr(command, "safe_while_busy", False))
+        # Leaving ends the turn by itself; stopping it first would let a message that
+        # waits begin one that is cut off.
+        leaves = getattr(command, "name", "") == "exit"
+        return leaves or bool(getattr(command, "safe_while_busy", False))
 
     def _spawn_slash(self, text: str, *, noninterrupting: bool = False) -> asyncio.Task:
         """Run a slash command without replacing a preserved foreground task."""

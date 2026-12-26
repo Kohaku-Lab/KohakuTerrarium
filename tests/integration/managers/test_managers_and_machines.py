@@ -522,6 +522,12 @@ async def _resumed_there(shop, word):
     shop.from_now()
     await shop.cluster.start_worker("w1")
     # It comes back by itself, with the words that waited; nobody is told that it ended.
+    await wait_until(
+        lambda: shop.there.list_creatures()
+        and "this one waits" in shop.said_to(shop.far()),
+        timeout=60,
+        what="the words that waited",
+    )
     await shop.woken("Work finished: 42.")
     assert "on its machine" not in " ".join(shop.minds.read[shop._read :])
     said = await shop.gem("kt_send", to=word, text="the second one")

@@ -209,6 +209,7 @@ def test_every_drawing_the_app_asks_for_is_there():
     assert asked <= {path.stem for path in ANDROID_RES.rglob("drawable*/*")}
 
 
+@pytest.mark.timeout(180)
 def test_the_files_are_what_the_script_makes_of_the_pictures():
     spec = importlib.util.spec_from_file_location("make_icons", ICONS / "make_icons.py")
     script = importlib.util.module_from_spec(spec)

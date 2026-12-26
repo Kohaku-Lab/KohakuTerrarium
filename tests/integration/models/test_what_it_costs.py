@@ -814,10 +814,10 @@ async def test_a_goal_rests_at_the_money_limit_until_more_is_allowed(bill, tmp_p
         # Allowing more lets the lead and the one below it go on.
         await go_on_record(service, goals["lead"], **who)
         await wait_until(lambda: len(bill.calls) >= calls + 2, timeout=30)
+        await wait_until(lambda: len(stops(engine, "lead")) == 2, timeout=30)
         await asyncio.wait_for(rests(service, "lead", False), 30)
         calls = len(bill.calls)
         told = stops(engine, "lead")
-        assert len(told) == 2
 
     # After a restart it still rests.
     async with Terrarium(session_dir=str(sessions)) as engine:

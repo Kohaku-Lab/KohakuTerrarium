@@ -329,7 +329,7 @@ watch(
     kind.value = project.value = ""
   },
 )
-useServerChanged(["pearls"], () => load())
+useServerChanged(["pearls"], () => load(), { filled: true })
 onMounted(async () => {
   void settleDeletions().then(() => load())
   await nextTick()

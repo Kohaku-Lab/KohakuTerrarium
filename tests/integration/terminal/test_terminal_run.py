@@ -317,6 +317,11 @@ async def test_a_message_typed_before_leaving_is_there_after_the_resume(
 
     # A killed process leaves the call of a job without its end.
     store = SessionStore(session)
+    # Leaving does not let it begin a turn that would be cut off at once.
+    begun = [
+        e["content"] for e in store.get_events("alone") if e["type"] == "user_input"
+    ]
+    assert begun == ["Tell me a story"]
     left = {"name": "explore", "job_id": "agent_explore_1", "task": "look at the pears"}
     store.append_event("alone", "subagent_call", {**left, "background": True})
     store.close(update_status=False)

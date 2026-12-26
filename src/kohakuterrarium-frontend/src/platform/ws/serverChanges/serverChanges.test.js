@@ -404,6 +404,26 @@ describe("visibility and host", () => {
     form.unmount()
   })
 
+  it("reads a list that others fill again when the watch begins, unless it had begun before", async () => {
+    const [first, second] = [vi.fn(), vi.fn()]
+    const list = (take) =>
+      mount({
+        render: () => null,
+        setup: () => useServerChanged(["pearls"], take, { filled: true }),
+      })
+    const one = list(first)
+    await pass(0)
+    last().accept("a")
+    expect(first).toHaveBeenCalledTimes(1)
+    const two = list(second)
+    await pass(BEAT)
+    expect([first, second].map((take) => take.mock.calls.length)).toEqual([1, 0])
+    last().tell("changed", ["pearls"], { pearls: "b" })
+    expect(second).toHaveBeenCalledTimes(1)
+    one.unmount()
+    two.unmount()
+  })
+
   it("does not take a list for the same that was read while nothing told of changes", async () => {
     const ask = vi.fn(async () => true)
     start("projects", ask)

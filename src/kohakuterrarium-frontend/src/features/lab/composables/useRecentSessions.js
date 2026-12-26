@@ -125,7 +125,7 @@ export function useRecentSessions(refreshKey) {
   })
   useListInStep(sessions, () => load())
   useComingBack(rows, load)
-  useServerChanged(["saved_sessions"], load)
+  useServerChanged(["saved_sessions"], load, { filled: true })
   onMounted(() => {
     window.addEventListener(SERVER_BACK, load)
     load()

@@ -102,6 +102,12 @@ async def test_a_drive_is_paused_and_reported_on(panel):
     )
     assert len(panel.screen.query("#drive-actions Button")) == 3
     await panel.press("progress")
+    await wait_until(
+        lambda: panel.pilot.app.focused is not None
+        and panel.pilot.app.focused.id == "drive-progress-input",
+        timeout=10,
+        what="the field for the report",
+    )
     await panel.pilot.press(*"did", "enter")
     await panel.detail("did")
     assert await panel.graph.notes(drive) == ["did"]
