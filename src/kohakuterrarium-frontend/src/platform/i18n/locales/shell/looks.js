@@ -45,10 +45,10 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
-    "looks.moves": "桌寵",
+    "looks.moves": "人物動畫",
     "looks.movesHint":
-      "「動畫」會一直動。「不動」只顯示一張圖，狀態變了才換：做事、等你回覆、睡著。還沒選過時，跟著系統的「減少動態效果」。",
-    "looks.moves.on": "動畫",
+      "「會動」的人物一直在動。「不動」只顯示一張圖，狀態變了才換：做事、等你回覆、睡著。你還沒選過時，跟著系統的「減少動態效果」。",
+    "looks.moves.on": "會動",
     "looks.moves.off": "不動",
     "looks.stand": "讓它不動",
     "looks.animate": "讓它動",
