@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORDS = "packaging/android/template/app/src/main/res/values*/kohaku_words.xml"
 GROUND = "packaging/android/template/app/src/main/res/drawable/kt_icon_ground.xml"
 NAME = "KT 測試"
-# The figure of KT on green, where KT itself has amber: from top to bottom.
+# The figure of KT on green, where KT itself has blue: from top to bottom.
 GREEN = ("#0FB089", "#024A39")
 # What of pyproject.toml makes an app this one and not another.
 CHANGES = {
@@ -57,8 +57,8 @@ def rename(root: Path = ROOT) -> None:
     colours = re.findall(r"#[0-9A-F]{6}", ground)
     if len(colours) != len(GREEN):
         raise SystemExit(f"{GROUND}: {len(colours)} colours, not {len(GREEN)}")
-    for amber, green in zip(colours, GREEN):
-        files[root / GROUND] = files[root / GROUND].replace(amber, green)
+    for blue, green in zip(colours, GREEN):
+        files[root / GROUND] = files[root / GROUND].replace(blue, green)
     for file, words in {project: text, **files}.items():
         file.write_text(words, encoding="utf-8", newline="\n")
 

@@ -7,7 +7,6 @@ Run it from any folder after a change of the picture, a colour or a size, and co
 ``README.md`` beside it says which system reads which file.
 """
 
-import colorsys
 import io
 import math
 import struct
@@ -15,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -23,6 +22,9 @@ WHEEL_ICONS = REPO / "src" / "kohakuterrarium" / "app_icons"
 WEB_PUBLIC = REPO / "src" / "kohakuterrarium-frontend" / "public"
 DOCS_ASSETS = REPO / "docs" / "docs-assets"
 VSCODE_MEDIA = REPO / "extensions" / "vscode" / "media"
+# The website and the pictures of the README are not on every branch.
+SITE_ASSETS = REPO / "site" / "src" / "assets"
+README_IMAGES = REPO / "images" / "readme"
 ANDROID_RES = REPO / "packaging/android/template/app/src/main/res"
 
 HICOLOR_SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
@@ -52,12 +54,11 @@ ADAPTIVE_SIZES = (108, 162, 216, 324, 432)
 # The mark in the status bar of a phone, 24 dp, by the density of the screen.
 NOTICE_SIZES = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
 
-# The ground, amber from top to bottom, and the line around the figure.
-GROUND = tuple(
-    tuple(round(255 * part) for part in colorsys.hls_to_rgb(40 / 360, light, full))
-    for light, full in ((0.435, 0.91), (0.272, 0.95))
-)
-OUTLINE = (255, 241, 210)
+# The ground from top to bottom, and the line around the figure.
+GROUND = ("#38568A", "#1A2B4B")
+OUTLINE = "#F5B63F"
+# The ground of the small icons: on a dark bar the tile keeps its edge.
+GROUND_SMALL = ("#5375B3", "#284069")
 # Apple's grid: the tile is 824 of 1024 pixels, its corners 185.
 MAC_TILE = 824 / 1024
 CORNER = 185 / 824
@@ -90,16 +91,30 @@ HEAD_UP_TO = 32
 CALM_UP_TO = 24
 HEAD = View(1.355, -0.196, 0.011)
 
-# Of the picture, in its own pixels: the face with its fringe, the irises, the antlers.
+# Of the picture, in its own pixels: the face with its fringe, the irises.
 FACE = ((392, 474), (517, 334), (732, 334), (877, 474), (912, 534), (902, 674))
 FACE += ((867, 774), (757, 824), (597, 824), (467, 774), (397, 694))
 EYES = ((535, 672), (801, 632))
 EYE, EYE_LARGER = 88, 1.2
-# Blue as the hairband between them, but part of the shape.
-ANTLERS = ((0, 0, 1247, 250), (0, 0, 435, 350), (780, 0, 1247, 350))
 HAIR = (243, 230, 247)
 # What makes the calm hair darker, so that it shows on white and beside the face.
 SHADE = (238, 228, 249)
+
+
+# The right half of the mark, in units from its middle and its upper edge.
+MARK_ANTLER = ((2.8, 6), (3.9, 1.5))
+MARK_BRANCH = ((3.25, 4.3), (6.7, 2.6))
+MARK_TAIL = ((5.4, 9.8), (7.6, 8.7), (10.1, 10.6), (10.7, 14.2), (10.2, 17.2))
+MARK_TAIL += ((11.3, 20.9), (9, 22.4), (6.7, 20.8), (5.5, 16.5), (5, 13))
+MARK_HEAD = ((0, 8.3), (3.6, 9.2), (6.2, 11.9), (6.8, 15.2), (5.6, 18.2))
+MARK_HEAD += ((3, 20.4), (0, 21.6))
+# Her hair ends in this fringe, given from the left edge to the right one; below it the
+# face is open, with this part of the size of the head.
+MARK_FRINGE = ((0, 16.6), (6.4, 16.6), (9.6, 12.5), (11.2, 14.5), (13.2, 12.2))
+MARK_FRINGE += ((17.7, 16.6), (24, 16.6), (24, 24), (0, 24))
+MARK_FACE = 0.8
+# Its size in a themed icon of Android, whose safe circle is 66 of 108 parts.
+MARK_THEMED = 52 / 108
 
 
 def _source() -> Image.Image:
@@ -152,23 +167,69 @@ def calm_figure() -> Image.Image:
     return calm
 
 
-@lru_cache
-def mark() -> Image.Image:
-    """The figure in one colour, for a system that takes the shape alone.
+def _curve(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """A smooth closed line through ``points``."""
+    out = []
+    for at in range(len(points)):
+        a, b, c, d = (points[(at + step) % len(points)] for step in (-1, 0, 1, 2))
+        for step in range(24):
+            t = step / 24
+            out.append(
+                tuple(
+                    b[k]
+                    + (c[k] - a[k]) * t / 2
+                    + (a[k] - 2.5 * b[k] + 2 * c[k] - d[k] / 2) * t**2
+                    + (1.5 * (b[k] - c[k]) + (d[k] - a[k]) / 2) * t**3
+                    for k in (0, 1)
+                )
+            )
+    return out
 
-    Cut out are what is dark in the face, and the blue hairband and pullover.
-    """
-    calm = calm_figure()
-    red, _, blue, alpha = calm.split()
-    face = calm.convert("L").point(lambda value: max(0, min(255, (value - 195) * 8)))
-    pale = ImageChops.subtract(blue, red)
-    pale = pale.point(lambda value: max(0, min(255, 480 - value * 8)))
-    shape = Image.composite(face, pale, _soft(calm.size, FACE, 1))
-    for box in ANTLERS:
-        shape.paste(255, box)
-    shape = Image.composite(shape, Image.new("L", calm.size), alpha)
-    out = Image.new("RGBA", calm.size, (255, 255, 255, 0))
-    out.putalpha(shape.filter(ImageFilter.GaussianBlur(3)))
+
+@lru_cache
+def mark(unit: int = 80) -> Image.Image:
+    """KT in one colour, drawn on a grid of 24 units: antlers, hair with a fringe and two tails, an open face with two eyes."""
+    shape = Image.new("L", (24 * unit, 24 * unit))
+    pen = ImageDraw.Draw(shape)
+
+    def oval(x: float, y: float, wide: float, high: float, value: int = 255) -> None:
+        box = (x - wide, y - high, x + wide, y + high)
+        pen.ellipse(tuple(part * unit for part in box), fill=value)
+
+    def line(points: list[tuple[float, float]], width: float, value: int = 255) -> None:
+        for a, b in zip(points, points[1:]):
+            steps = max(1, round(math.dist(a, b) * 24))
+            for step in range(steps + 1):
+                x, y = (p + (q - p) * step / steps for p, q in zip(a, b))
+                oval(x, y, width / 2, width / 2, value)
+
+    for side in (1, -1):
+
+        def turned(points: tuple) -> list[tuple[float, float]]:
+            return [(12 + side * x, y) for x, y in points]
+
+        line(turned(MARK_ANTLER), 1.9)
+        line(turned(MARK_BRANCH), 1.9)
+        tail = _curve(turned(MARK_TAIL))
+        pen.polygon([(x * unit, y * unit) for x, y in tail], fill=255)
+        line([*tail, tail[0]], 0.7)
+    # The head stands apart from the tails.
+    right = [(12 + x, y) for x, y in MARK_HEAD]
+    head = _curve(right + [(24 - x, y) for x, y in right[-2:0:-1]])
+    line([*head, head[0]], 1.8, 0)
+    pen.polygon([(x * unit, y * unit) for x, y in head], fill=255)
+    face, below = Image.new("L", shape.size), Image.new("L", shape.size)
+    inner = [
+        (12 + (x - 12) * MARK_FACE, 16.5 + (y - 16.5) * MARK_FACE) for x, y in head
+    ]
+    for layer, edge in ((face, inner), (below, MARK_FRINGE)):
+        points = [(x * unit, y * unit) for x, y in edge]
+        ImageDraw.Draw(layer).polygon(points, fill=255)
+    shape.paste(0, mask=ImageChops.multiply(face, below))
+    for x in (9.3, 14.7):
+        oval(x, 17.1, 1.1, 1.7)
+    out = Image.new("RGBA", shape.size, (255, 255, 255, 0))
+    out.putalpha(shape)
     return out
 
 
@@ -184,10 +245,10 @@ def placed(art: Image.Image, view: View, side: int, around: float = 1) -> Image.
     width = round(side * view.width)
     art = scaled(art, width, round(width * art.height / art.width))
     x, y = room + side * view.left, room + side * view.top
-    out = Image.new("RGBA", (whole, whole), (*OUTLINE, 0))
+    out = Image.new("RGBA", (whole, whole), (*ImageColor.getrgb(OUTLINE), 0))
 
     def put(layer: Image.Image, right: float, down: float) -> None:
-        sheet = Image.new("RGBA", out.size, (*OUTLINE, 0))
+        sheet = Image.new("RGBA", out.size, (*ImageColor.getrgb(OUTLINE), 0))
         sheet.paste(layer, (round(x + right), round(y + down)))
         out.alpha_composite(sheet)
 
@@ -202,18 +263,23 @@ def placed(art: Image.Image, view: View, side: int, around: float = 1) -> Image.
     return out
 
 
-def ground_at(part: float) -> tuple[int, int, int]:
+def ground_at(part: float, colours: tuple[str, str] = GROUND) -> tuple[int, int, int]:
     """The colour of the ground at ``part`` of the height of the tile."""
-    top, low = GROUND
+    top, low = map(ImageColor.getrgb, colours)
     return tuple(round(a + (b - a) * part) for a, b in zip(top, low))
 
 
 @lru_cache
-def full_tile(view: View, calm: bool = False, side: int = 1648) -> Image.Image:
+def full_tile(
+    view: View,
+    calm: bool = False,
+    side: int = 1648,
+    colours: tuple[str, str] = GROUND,
+) -> Image.Image:
     """The icon as a full square, large, for a system or ``rounded`` to cut."""
     ground = Image.new("RGB", (1, side))
     for y in range(side):
-        ground.putpixel((0, y), ground_at((y + 0.5) / side))
+        ground.putpixel((0, y), ground_at((y + 0.5) / side, colours))
     out = ground.resize((side, side)).convert("RGBA")
     out.alpha_composite(placed(calm_figure() if calm else FIGURE, view, side))
     return out
@@ -223,7 +289,8 @@ def square(size: int, view: View | None = None) -> Image.Image:
     """The icon as a full square of ``size`` pixels, drawn so that the face can be made out."""
     if view is None and size <= HEAD_UP_TO:
         calm = size <= CALM_UP_TO
-        small = full_tile(HEAD._replace(line=1 / size), calm, size * 40)
+        view = HEAD._replace(line=1 / size)
+        small = full_tile(view, calm, size * 40, GROUND_SMALL)
         small = small.resize((size, size), Image.LANCZOS)
         return small.filter(ImageFilter.UnsharpMask(0.6, 110 if calm else 80, 0))
     if view is None:
@@ -259,7 +326,7 @@ def tray_icon(size: int) -> Image.Image:
     if size <= HEAD_UP_TO:
         tile = square(size)
     else:
-        head = full_tile(HEAD._replace(line=1 / 32))
+        head = full_tile(HEAD._replace(line=1 / 32), colours=GROUND_SMALL)
         tile = head.resize((size, size), Image.LANCZOS)
     tile.putalpha(_shape(size, CORNER))
     return tile
@@ -277,21 +344,17 @@ def full_icon(size: int, view: View | None = None) -> Image.Image:
     return square(size, view).convert("RGB")
 
 
-def adaptive_icon(size: int, art: Image.Image | None = None) -> Image.Image:
-    """The upper layer of an adaptive icon, or the shape a phone takes for one in its own colours."""
-    view = IN_A_CIRCLE if art is None else IN_A_CIRCLE._replace(line=0)
-    layer = placed(art or FIGURE, view, 1152, ADAPTIVE)
-    return scaled(layer, size, size)
+def adaptive_icon(size: int) -> Image.Image:
+    """The upper layer of an adaptive icon."""
+    return scaled(placed(FIGURE, IN_A_CIRCLE, 1152, ADAPTIVE), size, size)
 
 
-def mark_icon(size: int) -> Image.Image:
-    """The head in one colour, with a little room around it."""
-    side = 960
-    layer = placed(mark(), HEAD._replace(line=0), side, 26 / 24)
-    # Below the chin the shape ends in a straight line, as the tile does.
-    edge = (layer.width + side) // 2
-    layer.paste((255, 255, 255, 0), (0, edge, layer.width, layer.height))
-    return scaled(layer, size, size)
+def mark_icon(size: int, part: float = 1) -> Image.Image:
+    """The mark in the middle of an empty square, of whose side it takes ``part``."""
+    side = round(size * part)
+    out = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    out.paste(scaled(mark(), side, side), ((size - side) // 2,) * 2)
+    return out
 
 
 ANDROID_GROUND = """\
@@ -313,6 +376,12 @@ def android_ground() -> bytes:
 def png_bytes(image: Image.Image) -> bytes:
     data = io.BytesIO()
     image.save(data, "PNG", optimize=True)
+    return data.getvalue()
+
+
+def webp_bytes(image: Image.Image) -> bytes:
+    data = io.BytesIO()
+    image.save(data, "WEBP", quality=92, method=6, alpha_quality=100)
     return data.getvalue()
 
 
@@ -386,6 +455,17 @@ def icns_bytes() -> bytes:
     return b"icns" + struct.pack(">I", len(body) + 8) + body
 
 
+def _site_files() -> dict[Path, bytes]:
+    """The tab and the header of the website, and the title of the README, where they are."""
+    logo = webp_bytes(tray_icon(96))
+    files = {
+        SITE_ASSETS / "favicon.png": png_bytes(tray_icon(64)),
+        SITE_ASSETS / "logo.webp": logo,
+        README_IMAGES / "logo.webp": logo,
+    }
+    return {path: data for path, data in files.items() if path.parent.is_dir()}
+
+
 def icon_files() -> dict[Path, bytes]:
     """Every icon file with its content."""
     made = {
@@ -414,14 +494,21 @@ def icon_files() -> dict[Path, bytes]:
         made[WHEEL_ICONS / f"app-adaptive-{size}.png"] = adaptive_icon(size)
     for density, size in NOTICE_SIZES.items():
         made[ANDROID_RES / f"drawable-{density}" / "kt_notice.png"] = mark_icon(size)
-    one_colour = adaptive_icon(max(ADAPTIVE_SIZES), mark())
+    one_colour = mark_icon(max(ADAPTIVE_SIZES), MARK_THEMED)
     made[ANDROID_RES / "drawable-xxxhdpi" / "kt_icon_mark.png"] = one_colour
-    return {path: png_bytes(image) for path, image in made.items()} | {
-        HERE / "app.icns": icns_bytes(),
-        WHEEL_ICONS / "app.ico": ico_bytes([plain_icon(size) for size in ICO_SIZES]),
-        WEB_PUBLIC / "favicon.ico": ico_bytes([tray_icon(s) for s in FAVICON_SIZES]),
-        ANDROID_RES / "drawable" / "kt_icon_ground.xml": android_ground(),
-    }
+    files = {path: png_bytes(image) for path, image in made.items()}
+    return (
+        files
+        | _site_files()
+        | {
+            HERE / "app.icns": icns_bytes(),
+            WHEEL_ICONS
+            / "app.ico": ico_bytes([plain_icon(size) for size in ICO_SIZES]),
+            WEB_PUBLIC
+            / "favicon.ico": ico_bytes([tray_icon(s) for s in FAVICON_SIZES]),
+            ANDROID_RES / "drawable" / "kt_icon_ground.xml": android_ground(),
+        }
+    )
 
 
 def main() -> None:

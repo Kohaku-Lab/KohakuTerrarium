@@ -122,12 +122,12 @@ def test_macos_finds_every_size_with_the_margin_of_its_grid(bundle):
 
 
 def _antlers(path: Path) -> list[tuple[float, float]]:
-    """Where the antlers are, as parts of the side from the middle: blue, in the upper third."""
+    """Where the antlers are, as parts of the side from the middle: light blue, in the upper third."""
     picture = Image.open(path).convert("RGBA").resize((216, 216))
     found = []
     for at in range(216 * 80):
         red, _, blue, alpha = picture.getpixel((at % 216, at // 216))
-        if alpha > 200 and blue - red > 60:
+        if alpha > 200 and blue > 190 and blue - red > 60:
             found.append((at % 216 / 216 - 0.5, at // 216 / 216 - 0.5))
     assert len(found) > 500, path.name
     return found
@@ -158,13 +158,14 @@ def test_what_a_system_colours_itself_is_a_shape_and_no_tile():
     assert len(marks) == 7
     for path in marks:
         alpha = Image.open(path).getchannel("A")
-        side = alpha.width
-        # The corners are empty, she is there, and her face has eyes.
-        assert not alpha.getpixel((0, 0)) and not alpha.getpixel((side - 1, 0)), path
-        assert ImageStat.Stat(alpha).mean[0] > 40, path
-        middle = alpha.crop((side // 3, side * 2 // 5, side * 2 // 3, side * 3 // 4))
-        low, high = middle.getextrema()
-        assert low < 100 and high > 200, path
+        shape = alpha.crop(alpha.getbbox())
+        # A tile would fill nearly all of its box.
+        assert 0.35 < ImageStat.Stat(shape).mean[0] / 255 < 0.8, path
+        wide, high = shape.size
+        # Her face has eyes.
+        face = shape.crop((wide // 3, high // 2, wide * 2 // 3, high * 4 // 5))
+        low, most = face.getextrema()
+        assert low < 100 and most > 200, path
 
 
 def test_the_launcher_icon_of_android_has_its_three_layers():
