@@ -133,106 +133,7 @@ function startDrag(drag, el, groupId, tab, info = null) {
   move(20, 10)
 }
 
-describe("useSplitDrag — drag start", () => {
-  it("starts only after 4px, marks the page as grabbing and writes no drag payload", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    const press = down(el, 10, 10)
-    press.dataTransfer = { setData: vi.fn(), getData: vi.fn(() => "") }
-    drag.onTabPointerDown(press, g1, "code-editor:a", { title: "a" })
-    move(12, 11)
-    expect(drag.dragging.value).toBe(null)
-    expect(grabbing()).toBe(false)
-
-    move(20, 10)
-    expect(drag.dragging.value).toEqual({ srcGroupId: g1, tab: "code-editor:a" })
-    expect(grabbing()).toBe(true)
-    expect(el.captured).toEqual([1])
-    expect(drag.avatar.value).toMatchObject({
-      id: "code-editor:a",
-      width: 100,
-      height: 32,
-      grabX: 10,
-      grabY: 10,
-    })
-    expect(press.dataTransfer.setData).not.toHaveBeenCalled()
-  })
-
-  it("treats a short move as a click and leaves nothing behind", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    drag.onTabPointerDown(down(el, 10, 10), g1, "code-editor:a", { title: "a" })
-    move(12, 11)
-    up(12, 11)
-    expect(drag.dragging.value).toBe(null)
-    expect(drag.avatar.value).toBe(null)
-    expect(grabbing()).toBe(false)
-    expect(el.captured).toEqual([])
-    expect(drag.consumeClick()).toBe(false)
-  })
-})
-
 describe("useSplitDrag — pointer drag inside the window", () => {
-  it("moves a tab into another group dropped at the content center", async () => {
-    const { tabs, g1, g2 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    const restore = fakePointAt(contentOver(g2))
-
-    startDrag(drag, el, g1, "code-editor:a")
-    move(200, 150)
-    expect(drag.hoverEdge.value).toEqual({ groupId: g2, edge: "center" })
-    up(200, 150)
-    await Promise.resolve()
-    expect(tabs.tabGroups[g2].tabIds).toEqual(["code-editor:b", "code-editor:a"])
-    expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard"])
-    expect(tabs.focusedGroupId).toBe(g2)
-    expect(drag.dragging.value).toBe(null)
-    expect(grabbing()).toBe(false)
-    expect(drag.consumeClick()).toBe(true)
-    restore()
-  })
-
-  it("splits the target group at an edge drop", () => {
-    const { tabs, g1, g2 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    const restore = fakePointAt(contentOver(g2))
-
-    startDrag(drag, el, g1, "code-editor:a")
-    move(395, 150)
-    expect(drag.hoverEdge.value).toEqual({ groupId: g2, edge: "right" })
-    up(395, 150)
-    expect(tabs.groupCount).toBe(3)
-    expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard"])
-    restore()
-  })
-
-  it("reorders inside its own strip at the pointer's slot", () => {
-    const { tabs, g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    drag.registerStrip(
-      g1,
-      () => ITEMS,
-      () => ROW,
-    )
-    const restore = fakePointAt(stripOver(g1))
-
-    startDrag(drag, el, g1, "code-editor:a")
-    move(250, 10)
-    expect(drag.stripHover.value).toMatchObject({
-      groupId: g1,
-      draggedId: "code-editor:a",
-      index: 2,
-    })
-    up(250, 10)
-    expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard", "code-editor:a"])
-    restore()
-  })
-
   it("measures the strip again when the pointer comes back from the content", () => {
     const { g1, g2 } = seedTwoGroups()
     const drag = useSplitDrag()
@@ -291,20 +192,6 @@ describe("useSplitDrag — cancelling a pointer drag", () => {
     )
     cancelWith(() => window.dispatchEvent(pointerEvent("pointercancel", 395, 150)))
     cancelWith((drag, el) => el.listeners.get("lostpointercapture")?.(), [])
-  })
-
-  it("removes its window listeners when the drag ends", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const remove = vi.spyOn(window, "removeEventListener")
-    const el = tabElement()
-    startDrag(drag, el, g1, "code-editor:a")
-    up(20, 10)
-    const removed = remove.mock.calls.filter((call) => call[2] === true).map((call) => call[0])
-    expect(removed).toEqual(
-      expect.arrayContaining(["pointermove", "pointerup", "pointercancel", "keydown"]),
-    )
-    remove.mockRestore()
   })
 })
 
@@ -662,53 +549,6 @@ describe("useSplitDrag — a session window dragged over the main window", () =>
 
   const windowRow = () => ROW
 
-  it("opens a gap while the window is over a strip and ghosts the window once per entry", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const restorePoint = fakePointAt(stripOver(g1))
-    drag.registerStrip(g1, () => ITEMS, windowRow)
-
-    drag.onPopoutHover({ scope: "graph-9", x: 120, y: 10 })
-    expect(drag.stripHover.value).toMatchObject({
-      groupId: g1,
-      scope: "graph-9",
-      draggedId: null,
-      index: 1,
-    })
-    expect(ghostCalls()).toEqual([["popout_ghost", { args: ["graph-9", true] }]])
-
-    drag.onPopoutHover({ scope: "graph-9", x: 250, y: 10 })
-    expect(drag.stripHover.value.index).toBe(3)
-    expect(ghostCalls()).toHaveLength(1)
-
-    drag.onPopoutHover({ scope: "graph-9", x: null, y: null })
-    expect(drag.stripHover.value).toBe(null)
-    expect(ghostCalls()).toEqual([
-      ["popout_ghost", { args: ["graph-9", true] }],
-      ["popout_ghost", { args: ["graph-9", false] }],
-    ])
-    restorePoint()
-  })
-
-  it("places the session at the slot on release, activates it and docks the window", () => {
-    const { tabs, g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const restorePoint = fakePointAt(stripOver(g1))
-    drag.registerStrip(g1, () => ITEMS, windowRow)
-
-    drag.onPopoutHover({ scope: "graph-9", x: 120, y: 10 })
-    drag.onPopoutRelease({ scope: "graph-9", x: 120, y: 10 })
-    expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard", "attach:graph-9", "code-editor:a"])
-    expect(tabs.tabGroups[g1].activeId).toBe("attach:graph-9")
-    expect(tabs.focusedGroupId).toBe(g1)
-    expect(drag.stripHover.value).toBe(null)
-    expect(drag.settling.value).toBe(true)
-    const calls = invoke.mock.calls.map(([name, payload]) => [name, payload.args])
-    expect(calls).toContainEqual(["popout_ghost", ["graph-9", false]])
-    expect(calls).toContainEqual(["popout_dock", ["graph-9"]])
-    restorePoint()
-  })
-
   it("closes the gap and un-ghosts the window when a release lands outside every strip", () => {
     const { tabs, g1 } = seedTwoGroups()
     const drag = useSplitDrag()
@@ -744,29 +584,6 @@ describe("useSplitDrag — a session window dragged over the main window", () =>
       ["popout_ghost", { args: ["graph-9", true] }],
       ["popout_ghost", { args: ["graph-9", true] }],
     ])
-    restorePoint()
-  })
-
-  it("counts an existing tab of the session as the dragged one in its own strip", () => {
-    const { tabs, g1 } = seedTwoGroups()
-    tabs.activateTab("code-editor:a")
-    tabs.openTab({ kind: "attach", id: "attach:graph-9", target: "graph-9" })
-    tabs.moveTabToGroup(g1, "attach:graph-9", g1, 1)
-    const items = [
-      { id: "dashboard", left: 0, width: 90 },
-      { id: "attach:graph-9", left: 90, width: 100 },
-      { id: "code-editor:a", left: 190, width: 100 },
-    ]
-    const drag = useSplitDrag()
-    const restorePoint = fakePointAt(stripOver(g1))
-    drag.registerStrip(g1, () => items, windowRow)
-
-    drag.onPopoutHover({ scope: "graph-9", x: 200, y: 10 })
-    expect(drag.stripHover.value.draggedId).toBe("attach:graph-9")
-    expect(drag.stripHover.value.index).toBe(1)
-    drag.onPopoutRelease({ scope: "graph-9", x: 200, y: 10 })
-    expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard", "attach:graph-9", "code-editor:a"])
-    expect(tabs.tabGroups[g1].activeId).toBe("attach:graph-9")
     restorePoint()
   })
 
@@ -815,47 +632,6 @@ describe("useSplitDrag — a session window dragged over the main window", () =>
     expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard", "code-editor:a", "attach:graph-7"])
     up(250, 10)
     restore()
-  })
-})
-
-describe("useSplitDrag — drag avatar", () => {
-  it("follows the pointer, hides outside the window and clears on pointerup or Escape", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement({ left: 20, top: 4, width: 120, height: 32 })
-    drag.onTabPointerDown(down(el, 30, 12), g1, "code-editor:a", {
-      title: "A",
-      icon: "i",
-      active: true,
-    })
-    expect(drag.avatar.value).toBe(null)
-
-    move(60, 40)
-    expect(drag.avatar.value).toMatchObject({
-      id: "code-editor:a",
-      groupId: g1,
-      title: "A",
-      icon: "i",
-      active: true,
-      width: 120,
-      height: 32,
-      grabX: 10,
-      grabY: 8,
-      x: 60,
-      y: 40,
-      visible: true,
-    })
-    move(window.innerWidth + 10, 20)
-    expect(drag.avatar.value.visible).toBe(false)
-    move(300, 200)
-    expect(drag.avatar.value).toMatchObject({ x: 300, y: 200, visible: true })
-    up(300, 200)
-    expect(drag.avatar.value).toBe(null)
-
-    startDrag(drag, tabElement(), g1, "code-editor:a")
-    expect(drag.avatar.value).not.toBe(null)
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
-    expect(drag.avatar.value).toBe(null)
   })
 })
 

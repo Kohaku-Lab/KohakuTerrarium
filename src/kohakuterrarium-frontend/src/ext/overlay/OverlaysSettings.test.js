@@ -15,7 +15,6 @@ import {
 import { useLocaleStore } from "@/platform/i18n/locale"
 import {
   registerSettingsSection,
-  settingsSections,
   unregisterSettingsSection,
 } from "@/state/settings/settingsSectionRegistry"
 import {

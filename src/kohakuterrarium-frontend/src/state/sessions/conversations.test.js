@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
+import { ElMessage } from "element-plus"
 
 vi.mock("@/platform/api/api", () => ({
   sessionAPI: {
@@ -396,6 +397,29 @@ describe("conversations store", () => {
     expect(sessionAPI.endConversation).toHaveBeenCalledTimes(1)
     deferred.resolve({ status: "ended" })
     await Promise.all([first, second])
+  })
+
+  it("tells once of a running session why its folder was not changed", async () => {
+    const store = useConversationsStore()
+    const told = vi.spyOn(ElMessage, "warning").mockImplementation(() => {})
+    const words = async (run, code, detail, is_live = true) => {
+      told.mockClear()
+      const pwd_change_error = { code, detail }
+      const row = { id: "talk", runtime_id: run, is_live, pwd_change_error }
+      sessionAPI.listOpen.mockResolvedValue([row])
+      await store.fetchAll()
+      return told.mock.calls.flat()
+    }
+    expect(await words("one", "pwd_change_failed", "raw", false)).toEqual([])
+    const [own, ...more] = await words("one", "pwd_change_failed", "raw")
+    expect([own.includes("raw"), more]).toEqual([false, []])
+    sessionAPI.listOpen.mockResolvedValue([])
+    await store.fetchAll()
+    expect(await words("one", "pwd_change_failed", "still raw")).toEqual([])
+    // A reason this page has no words for is told as KT said it.
+    expect(await words("one", "of_a_newer_KT", "raw")).toEqual(["raw"])
+    expect(await words("two", "pwd_change_failed", "raw")).toEqual([own])
+    told.mockRestore()
   })
 
   it("opens a live row directly without resuming it", async () => {
