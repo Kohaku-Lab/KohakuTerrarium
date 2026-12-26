@@ -292,6 +292,14 @@ def test_setup_ends_the_server_that_runs_from_the_app():
     assert COMMANDS[name].runs == "serve.serve:run_server_internal"
 
 
+def test_the_installer_asks_the_app_to_end_by_the_name_the_shell_listens_to():
+    """With another name Windows ends the app by force, and nothing is saved."""
+    script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
+    shell = (TAURI / "src/os/stop.rs").read_text(encoding="utf-8")
+    name = re.search(r'const NAME: &str = "([^"]+)"', shell)[1].replace("\\\\", "\\")
+    assert f'"{name}$($_.ProcessId)"' in script
+
+
 def test_setup_knows_the_servers_it_starts_again():
     """A name of ours it does not know is no error: that server just stays away."""
     script = (TAURI / "installer.ps1").read_text(encoding="utf-8")

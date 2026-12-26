@@ -76,13 +76,26 @@ function Stop-Workers {
 # Asks the worker of a keeper with this command line to save its sessions and end; false when it cannot be asked, as
 # that of a KT 2.
 function Test-Asked([string] $Line) {
-    if ($Line -notmatch '(?:"([^"]+)|(\S+))\\keeper\.py') { return $false }
+    if ($Line -notmatch '(?:"([^"\s][^"]*)|(\S+))\\keeper\.py') { return $false }
+    $file = Join-Path "$($Matches[1])$($Matches[2])" 'stop-event'
+    (Test-Path -LiteralPath $file) -and (Test-Told ([IO.File]::ReadAllText($file)))
+}
+
+# Sets the event NAME, with which a process of KT is asked to end; false when nobody has it.
+function Test-Told([string] $Name) {
     try {
-        $name = [IO.File]::ReadAllText((Join-Path "$($Matches[1])$($Matches[2])" 'stop-event'))
-        $stop = [Threading.EventWaitHandle]::OpenExisting($name)
+        $stop = [Threading.EventWaitHandle]::OpenExisting($Name)
         $stop.Set()
         $stop.Close()
     } catch { $false }
+}
+
+# Asks the app's window to save its sessions and end. Windows ends one that cannot be asked, as that of a KT 2, and with
+# it the Python that saves, for an .msi names both to it.
+function Stop-App {
+    $open = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
+    $asked = @($open | Where-Object { Test-Told "Local\KohakuTerrarium-app-stop-$($_.ProcessId)" })
+    if ($asked) { Wait-Process -Id $asked.ProcessId -Timeout 30 -ErrorAction SilentlyContinue }
 }
 
 function Test-System {
@@ -300,7 +313,7 @@ switch ($Action) {
     'log' { Write-Log }
     'end-server' { Stop-Server }
     # The servers are those of people, whom the system account is not.
-    'before-msi' { if (-not (Test-System)) { Save-Servers; Stop-Workers; Stop-Server } }
+    'before-msi' { if (-not (Test-System)) { Save-Servers; Stop-App; Stop-Workers; Stop-Server } }
     'after-msi' { Start-Workers; Write-Note (Start-Servers); Write-Log }
     'replaced' { Remove-KnownFolder; Remove-FileTypes }
     'removed' {

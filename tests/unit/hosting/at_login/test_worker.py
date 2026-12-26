@@ -29,6 +29,7 @@ from kohakuterrarium.launcher.paths import (
 )
 from kohakuterrarium.launcher.runtimes import make_current
 from kohakuterrarium.launcher.tree_ops import write_active_pointer
+from kohakuterrarium.utils.process.stop_event import StopEvent
 from tests.helpers.system.installer import run_installer
 from tests.helpers.system.login_starts import SYSTEMS, use_system
 from tests.helpers.waiting import wait_until_sync
@@ -323,3 +324,21 @@ def test_a_worker_of_a_login_saves_before_it_ends(way, by, tmp_path, monkeypatch
     finally:
         kept.kill()
     assert (start.home / "saved").exists() is (way == "saves")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
+@pytest.mark.parametrize("folder", ["kt", "a folder"])
+@pytest.mark.parametrize("program", ["C:\\kt\\worker.exe", "C:\\Program Files\\w.exe"])
+def test_an_installer_asks_the_worker_behind_every_command_line(
+    program, folder, tmp_path
+):
+    """One it cannot find is ended by force, and its creatures stay interrupted."""
+    files = tmp_path / folder / "at-login"
+    files.mkdir(parents=True)
+    event = StopEvent()
+    (files / "stop-event").write_text(event.name, encoding="utf-8")
+    line = subprocess.list2cmdline([program, str(files / "keeper.py")])
+    assert run_installer("Test-Asked $env:KT_CASE", tmp_path, KT_CASE=line).split() == [
+        "True"
+    ]
+    event.wait()

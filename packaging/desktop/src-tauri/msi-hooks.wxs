@@ -34,11 +34,12 @@
         <FileSearch Id="KtSetupRemove" Name="uninstall.exe" />
       </RegistrySearch>
     </Property>
-    <!-- What runs from the app's Python holds its files. The server and what a login starts end before that, with
-         everything saved, and start again at the end, also after an installation that was cancelled or failed. -->
+    <!-- What runs from the app's Python holds its files. The app, the server and what a login starts end before that,
+         with everything saved; server and starts at login start again at the end, also after an installation that was cancelled or failed. -->
     <Binary Id="KtInstaller" SourceFile="$(sys.SOURCEFILEDIR)installer.ps1" />
     <Binary Id="KtRemoval" SourceFile="$(sys.SOURCEFILEDIR)..\..\..\src\kohakuterrarium\launcher\removal.ps1" />
     <Property Id="KTMSIDIR" Secure="yes">
+      <RegistrySearch Id="KtMsiDirOfUser" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Name="InstallDir" Type="raw" />
       <RegistrySearch Id="KtMsiDir" Root="HKLM" Key="Software\kohaku\KohakuTerrarium" Name="InstallDir" Type="raw" />
     </Property>
     <CustomAction Id="KtPauseLine" Property="WixQuietExec64CmdLine" Execute="immediate"
@@ -53,8 +54,7 @@
     <CustomAction Id="KtGoOnFailed" Property="KTSHELL" Execute="immediate" Return="ignore"
                   ExeCommand="-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$(var.KtKept); if (-not (Test-Path $t)) [\{] exit [\}]; $(var.KtAfter)&quot;" />
     <UI>
-      <ProgressText Action="KtPause">The KT server saves its sessions and closes</ProgressText>
-      <ProgressText Action="InstallValidate">If KohakuTerrarium is open, it saves its sessions and closes now. This can take half a minute.</ProgressText>
+      <ProgressText Action="KtPause">KohakuTerrarium saves its sessions and closes. This can take half a minute.</ProgressText>
       <ProgressText Action="KtGoOn">Starting the KT server again</ProgressText>
     </UI>
     <CustomAction Id="KtRemoveSetup" Property="KTSETUPREMOVE" Execute="immediate" Return="ignore" ExeCommand="/S /KTREPLACED _?=[KTSETUPDIR]" />
