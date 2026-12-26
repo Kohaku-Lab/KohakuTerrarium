@@ -39,6 +39,31 @@ describe("ConversationMessage idless tool expansion", () => {
     expect(blocks[0].text()).toContain("first-output")
   })
 
+  it("keeps a call open that becomes one of a batch, until the head is pressed", async () => {
+    const parts = ["one", "two", "three"].map((name) => ({
+      type: "tool",
+      kind: "tool",
+      id: name,
+      name,
+      status: "done",
+      result: `${name}-output`,
+    }))
+    const message = (count) => ({ id: "a", role: "assistant", parts: parts.slice(0, count) })
+    const wrapper = mount(ConversationMessage, { props: { message: message(2) } })
+    const shown = () =>
+      wrapper.findAllComponents(ToolCallBlock).map((block) => block.props("expanded"))
+    await wrapper.findAll("[aria-expanded]")[0].trigger("click")
+    expect(shown()).toEqual([true, false])
+
+    await wrapper.setProps({ message: message(3) })
+    expect(shown()).toEqual([true, false, false])
+    // Its last open call closes alone; the batch stays as it is.
+    await wrapper.findAll("[aria-expanded]")[1].trigger("click")
+    expect(shown()).toEqual([false, false, false])
+    await wrapper.findAll("[aria-expanded]")[0].trigger("click")
+    expect(shown()).toEqual([])
+  })
+
   it("does not let two idless batches share an expansion key", async () => {
     const tool = (name, result) => ({ type: "tool", kind: "tool", name, status: "done", result })
     const wrapper = mount(ConversationMessage, {
