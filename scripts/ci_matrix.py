@@ -132,6 +132,12 @@ def shell_systems(event: str, changed: list[str] | None) -> list[str]:
     return list(SHELLS)
 
 
+def browser_systems(event: str) -> list[str]:
+    """Return the systems whose jobs open a real browser."""
+    arm = [system for system in PYTHONS if system.endswith("-arm")]
+    return ["ubuntu-latest", *(arm if event in FULL_EVENTS else ())]
+
+
 def what_runs(event: str, changed: list[str] | None, superseded: bool) -> str:
     """Return ``everything``, ``docs`` or ``nothing``.
 
@@ -171,6 +177,7 @@ def main() -> None:
         "runs": runs,
         "tests": python_cells(args.event, every_python(changed, args.project_before)),
         "shells": shell_systems(args.event, changed),
+        "browsers": browser_systems(args.event),
         "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }
     if args.macos_only:

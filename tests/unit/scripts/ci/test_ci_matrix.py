@@ -44,6 +44,7 @@ def test_every_system_is_there_and_every_python_in_a_full_run(
     }
     there = {system: versions for system, versions in systems.items() if versions}
     assert _versions(event, others) == there
+    assert ("ubuntu-22.04-arm" in ci_matrix.browser_systems(event)) is bool(arm)
 
 
 @pytest.mark.parametrize(

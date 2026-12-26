@@ -40,6 +40,7 @@ jobs:
       tests: ${{ steps.matrix.outputs.tests }}
       shells: ${{ steps.matrix.outputs.shells }}
       site: ${{ steps.matrix.outputs.site }}
+      browsers: ${{ steps.matrix.outputs.browsers }}
     steps:
       - uses: actions/checkout@v4
       - name: List the files a pull request changes
@@ -243,12 +244,18 @@ jobs:
           retention-days: 90
 
   test-browser:
+    name: test-browser (${{ matrix.os }})
     needs: [plan]
     if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     # The browser-backed tests skip in ``test``, which installs no Chromium.
     # Here Chromium is installed, and KT_TEST_REQUIRE_BROWSER=1 makes a skip
     # for want of it fail the job.
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.browsers) }}
     env:
       KT_TEST_REQUIRE_BROWSER: "1"
     steps:
@@ -257,11 +264,35 @@ jobs:
           submodules: true
       - uses: ./.github/actions/install-kt
         with:
-          extras: dev,browser-use
+          extras: dev,ktui,browser-use
       - name: Install Chromium and its system libraries
         run: python -m playwright install --with-deps chromium
       - name: Run browser tests
         run: pytest tests/unit/browser/ tests/integration/screen/test_browser.py --tb=short --durations=15
+      # On other systems the e2e jobs do this.
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && endsWith(matrix.os, '-arm') }}
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
+      - name: Go through the page on ARM
+        if: ${{ !cancelled() && endsWith(matrix.os, '-arm') }}
+        env:
+          KT_TEST_PICTURES: test-times/pages
+        run: |
+          (cd src/kohakuterrarium-frontend && npm ci && npm run build)
+          git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
+          kt install "$RUNNER_TEMP/kt-biome" -e
+          python -m playwright install --with-deps webkit
+          pytest tests/e2e/page --tb=short --durations=15 --junitxml=test-times/page.xml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && endsWith(matrix.os, '-arm') }}
+        with:
+          name: test-times-page-${{ matrix.os }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30
 
   test-e2e:
     needs: [plan]
@@ -390,6 +421,20 @@ jobs:
         env:
           KT_TEST_BUILT_KT: /usr/bin/kt
         run: pytest tests/e2e/command/test_built_kt.py -n 0 -rs --tb=short
+      - name: Install it on Debian, and open its page there
+        if: ${{ !cancelled() }}
+        run: |
+          red=0
+          for release in 12 13; do
+            docker run -d --name "kt-$release" --network host -v "$PWD/dist/linux:/packages:ro" "debian:$release" \
+              sh -c "apt-get update -q && apt-get install -qy /packages/*.deb && kt --version && exec kt web --port 81$release"
+            curl --silent --show-error --fail --retry 60 --retry-delay 3 --retry-all-errors \
+              "http://127.0.0.1:81$release/healthz" -o "healthz-$release.json" 2> /dev/null &&
+              cat "healthz-$release.json" || { echo "::error::kt does not run on Debian $release"; red=1; }
+            docker logs "kt-$release" 2>&1 | tail -20
+            docker rm -f "kt-$release" > /dev/null
+          done
+          exit $red
 
   desktop-shell:
     needs: [plan]
