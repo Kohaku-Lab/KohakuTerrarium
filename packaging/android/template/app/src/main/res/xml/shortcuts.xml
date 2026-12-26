@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Creatures with the category of People.java stand in the first row of the share sheet. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="org.kohaku.terrarium.ShareActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="org.kohaku.terrarium.CREATURE" />
+    </share-target>
+</shortcuts>
