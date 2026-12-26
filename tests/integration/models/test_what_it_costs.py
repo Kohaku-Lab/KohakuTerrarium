@@ -569,6 +569,10 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
                     path, q="aquarium", mode="semantic", engine=engine
                 )
                 assert found["results"] and not found.get("warning"), found
+                if engine is not None:
+                    # What it counted is in memory for a moment, then in the file.
+                    store = ann.agent.session_store
+                    await store.run(store.flush)
                 rows = _by_purpose(sessions)
                 return rows["embedding"].tokens_in
 
