@@ -1,4 +1,4 @@
-"""Native webview backend detection (Linux needs GTK/WebKit2 or Qt WebEngine)."""
+"""Which Linux gets a window of its own: GTK with WebKit2, or Qt with its web engine."""
 
 import sys
 from types import SimpleNamespace
@@ -8,74 +8,39 @@ import pytest
 from kohakuterrarium.serving.desktop import webview_probe as probe
 
 
-@pytest.fixture
-def linux(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "linux")
-
-
-@pytest.mark.parametrize("platform", ["win32", "darwin"])
-def test_windows_and_macos_always_have_a_window(monkeypatch, platform):
-    monkeypatch.setattr(sys, "platform", platform)
-    monkeypatch.setattr(probe, "gtk_ready", lambda: pytest.fail("probed GTK"))
-    assert probe.native_window_available() is True
-    assert probe.describe() == "native window available"
-
-
-def test_linux_without_gtk_or_qt_falls_back_and_names_the_packages(monkeypatch, linux):
-    monkeypatch.setattr(probe, "gtk_ready", lambda: False)
-    monkeypatch.setattr(probe, "qt_ready", lambda: False)
-
-    assert probe.native_window_available() is False
-    text = probe.describe()
-    assert text.startswith("browser fallback")
-    assert "gir1.2-webkit2-4.1" in text and "pywebview[qt]" in text
-
-
-@pytest.mark.parametrize("gtk,qt", [(True, False), (False, True)])
-def test_either_backend_is_enough(monkeypatch, linux, gtk, qt):
-    monkeypatch.setattr(probe, "gtk_ready", lambda: gtk)
-    monkeypatch.setattr(probe, "qt_ready", lambda: qt)
-    assert probe.native_window_available() is True
-
-
-def _fake_modules(monkeypatch, importable):
-    def import_module(name):
-        if name in importable:
-            return importable[name]
-        raise ImportError(name)
-
-    monkeypatch.setattr(probe.importlib, "import_module", import_module)
-
-
-class _Gi:
-    def __init__(self, versions):
-        self.versions = versions
-        self.required = []
-
-    def require_version(self, namespace, version):
-        if self.versions.get(namespace) != version and namespace != "Gtk":
+def _gi(webkit=None):
+    def require_version(namespace, version):
+        if namespace == "WebKit2" and version != webkit:
             raise ValueError(f"{namespace} {version} unavailable")
-        self.required.append((namespace, version))
+
+    return SimpleNamespace(require_version=require_version)
 
 
-def test_gtk_needs_gi_gtk3_and_a_webkit2_version(monkeypatch):
-    _fake_modules(monkeypatch, {"gi": _Gi({"WebKit2": "4.0"})})
-    assert probe.gtk_ready() is True
-    _fake_modules(monkeypatch, {"gi": _Gi({"WebKit2": "4.1"})})
-    assert probe.gtk_ready() is True
-    _fake_modules(monkeypatch, {"gi": _Gi({})})
-    assert probe.gtk_ready() is False
-    _fake_modules(monkeypatch, {})
-    assert probe.gtk_ready() is False
+@pytest.mark.parametrize(
+    "platform, importable, available",
+    [
+        # Windows and macOS always have one.
+        ("win32", {}, True),
+        ("darwin", {}, True),
+        ("linux", {"gi": _gi("4.0")}, True),
+        ("linux", {"gi": _gi("4.1")}, True),
+        ("linux", {"gi": _gi()}, False),
+        ("linux", {"qtpy": None, "PySide6.QtWebEngineWidgets": None}, True),
+        ("linux", {"qtpy": None}, False),
+        ("linux", {"PyQt6.QtWebEngineWidgets": None}, False),
+        ("linux", {}, False),
+    ],
+)
+def test_a_window_needs_a_toolkit_and_its_web_view(
+    monkeypatch, platform, importable, available
+):
+    def import_module(name):
+        if name not in importable:
+            raise ImportError(name)
+        return importable[name]
 
-
-def test_qt_needs_qtpy_and_a_web_engine(monkeypatch):
-    _fake_modules(monkeypatch, {"qtpy": SimpleNamespace()})
-    assert probe.qt_ready() is False
-    _fake_modules(
-        monkeypatch,
-        {"qtpy": SimpleNamespace(), "PySide6.QtWebEngineWidgets": SimpleNamespace()},
-    )
-    assert probe.qt_ready() is True
-    _fake_modules(monkeypatch, {"PyQt6.QtWebEngineWidgets": SimpleNamespace()})
-    assert probe.qt_ready() is False
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(probe.importlib, "import_module", import_module)
+    assert probe.native_window_available() is available
+    # Elsewhere the names of the packages to install are told.
+    assert ("gir1.2-webkit2-4.1" in probe.describe()) is not available

@@ -5,6 +5,7 @@ is scripted.
 """
 
 import json
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -292,6 +293,9 @@ def test_a_kind_of_drive_from_a_package_works_in_a_server_that_runs(
             json={"settings": settings, "expected_revision": now["revision"]},
         )
         assert stale.status_code == 409
+        # Windows cannot flush a folder, so there the promise is weaker.
+        promise = "file_only" if os.name == "nt" else "full"
+        assert saved.json()["durability"] == promise
         return client.post("/api/settings/drives/apply").json()
 
     # Offered, not loaded; a session cannot have one yet.
@@ -314,6 +318,9 @@ def test_a_kind_of_drive_from_a_package_works_in_a_server_that_runs(
     assert row("harvest")["effective_options"] == {"basket": 9}
     assert drive().status_code == 200
     assert "harvest" in kt("config", "drive", "registrations")
+    changed = save({"harvest": {"enabled": True, "options": {"basket": 4}}})
+    assert changed["result"] == "applied_live", changed
+    assert changed["running_revision"] != applied["running_revision"]
 
     # A second package for the same kind: both rows say so, neither is hidden.
     other = {

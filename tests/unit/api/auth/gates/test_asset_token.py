@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.gates.asset_token import (
-    UI_ASSET_PATH_RE,
     mint_asset_token,
     new_asset_secret,
     scope_has_valid_asset_token,
@@ -33,31 +32,15 @@ class TestTokens:
         for bad in ("", "nodot", ".sig", "zz.sig"):
             assert not verify_asset_token(secret, bad, "p", now=1000.0)
 
-    def test_path_pattern(self):
-        m = UI_ASSET_PATH_RE.match("/api/ext/pkg/ui/TOKEN/sub/a.js")
-        assert m and m.group("pkg") == "pkg" and m.group("rest") == "sub/a.js"
-        assert UI_ASSET_PATH_RE.match("/api/ext/pkg/status") is None
-        assert UI_ASSET_PATH_RE.match("/api/ext/pkg/ui/TOKEN") is None
-
-    def test_scope_check_needs_get_app_secret_and_matching_package(self):
-        secret = new_asset_secret()
-        token, _ = mint_asset_token(secret, "p")
+    def test_only_a_get_of_an_app_with_a_secret_is_let_in(self):
         app = FastAPI()
-        app.state.ui_asset_secret = secret
-        base = {"type": "http", "method": "GET", "app": app}
+        app.state.ui_asset_secret = secret = new_asset_secret()
+        token, _ = mint_asset_token(secret, "p")
         path = f"/api/ext/p/ui/{token}/index.js"
-        assert scope_has_valid_asset_token({**base, "path": path})
-        assert not scope_has_valid_asset_token(
-            {**base, "path": f"/api/ext/q/ui/{token}/a.js"}
-        )
-        assert not scope_has_valid_asset_token({**base, "path": path, "method": "POST"})
-        assert not scope_has_valid_asset_token({**base, "path": "/api/ext/p/x"})
-        assert not scope_has_valid_asset_token(
-            {**base, "type": "websocket", "path": path}
-        )
-        assert not scope_has_valid_asset_token(
-            {"type": "http", "method": "GET", "path": path}
-        )
+        asked = {"type": "http", "method": "GET", "app": app, "path": path}
+        assert scope_has_valid_asset_token(asked)
+        for other in ({"method": "POST"}, {"type": "websocket"}, {"app": FastAPI()}):
+            assert not scope_has_valid_asset_token(asked | other), other
 
 
 def _app() -> tuple[FastAPI, bytes]:
@@ -89,13 +72,9 @@ class TestMiddlewareBypass:
             assert client.get("/api/ext/p/data").status_code == 401
             assert client.get(f"/api/ext/p/data?t={token}").status_code == 401
             assert client.get("/api/ext/p/ui/bad.sig/a.js").status_code == 401
+            late, _ = mint_asset_token(secret, "p", now=0.0, ttl=1)
+            assert client.get(f"/api/ext/p/ui/{late}/a.js").status_code == 401
             resp = client.get(
                 "/api/ext/p/ui/bad.sig/a.js", headers={"X-KT-Host-Token": "HOST"}
             )
             assert resp.status_code == 200
-
-    def test_expired_token_is_rejected(self):
-        app, secret = _app()
-        token, _ = mint_asset_token(secret, "p", now=0.0, ttl=1)
-        with TestClient(app) as client:
-            assert client.get(f"/api/ext/p/ui/{token}/a.js").status_code == 401

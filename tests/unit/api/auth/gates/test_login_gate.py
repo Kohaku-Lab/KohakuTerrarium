@@ -436,16 +436,6 @@ class TestCredentials:
         for supplied in (header, {"X-Admin-Token": ""}):
             assert _ask(client, "GET", self.PATH, supplied)[0] == 401
 
-    def test_a_browser_session_opens_requests_and_sockets(self, accounts):
-        app = _app()
-        client = TestClient(app)
-        login = {"username": "ann", "password": "x"}
-        session = client.post("/api/auth/login", json=login).cookies["kt_session"]
-        cookie = {"Cookie": f"kt_session={session}"}
-        client = _behind_the_gate(_app())
-        for method, path in (("GET", self.PATH), ("WS", "/ws/runtime/graph")):
-            assert _ask(client, method, path, cookie)[0] == 299
-
     def test_only_a_signed_package_file_needs_no_login(self, accounts):
         app = _app()
         token, _expires = mint_asset_token(app.state.ui_asset_secret, "pkg")

@@ -1,6 +1,8 @@
-"""``studio/chat/wire.py``: who is heard, and what is caught up."""
+"""Who is heard in a chat app, and what is caught up."""
 
 import asyncio
+
+import pytest
 
 from kohakuterrarium.modules.chat_app import Connected
 from kohakuterrarium.studio.chat import door
@@ -243,63 +245,60 @@ class Post(FakeChatApp):
         return []
 
 
-async def test_a_message_is_confirmed_when_it_is_stored(house, chat, monkeypatch):
+@pytest.fixture
+def post(monkeypatch):
     monkeypatch.setattr(door, "chat_app_class", lambda name: Post)
     for name, value in (("letters", []), ("confirmed", []), ("slow", asyncio.Event())):
         monkeypatch.setattr(Post, name, value)
+    return Post
+
+
+async def test_a_message_is_confirmed_when_it_is_stored(house, post):
     await house.link()
-    Post.letters.append(house.write("dm", "ann", "look", files={"a.txt": b""}))
+    post.letters.append(house.write("dm", "ann", "look", files={"a.txt": b""}))
     await until(lambda: house.door.record.places)
     await asyncio.sleep(0.05)
-    assert Post.confirmed == [], "its file is still on the way"
+    assert post.confirmed == [], "its file is still on the way"
     await house.leave()
-    assert Post.confirmed == []
-    Post.slow.set()
+    assert post.confirmed == []
+    post.slow.set()
     await house.enter()
     assert (await _heard(house, 1)) == [("dm", ["look"], False)]
-    await until(lambda: Post.confirmed == Post.letters)
+    await until(lambda: post.confirmed == post.letters)
     # KT dies after storing it, and before the app has heard so.
     await house.leave()
-    Post.confirmed.clear()
+    post.confirmed.clear()
     await house.enter()
-    await until(lambda: Post.confirmed == Post.letters)
+    await until(lambda: post.confirmed == post.letters)
     await asyncio.sleep(0.2)
     texts = [texts for _, texts, _ in house.listener.heard]
     assert texts == [["look"], ["look"]], "once more, as it had no answer"
     assert len(house.door.record.heard) == 1
 
 
-async def test_who_leaves_a_shared_bot_holds_up_nobody(
-    house, chat, monkeypatch, tmp_path
-):
-    monkeypatch.setattr(door, "chat_app_class", lambda name: Post)
-    for name, value in (("letters", []), ("confirmed", []), ("slow", asyncio.Event())):
-        monkeypatch.setattr(Post, name, value)
+async def test_who_leaves_a_shared_bot_holds_up_nobody(house, chat, post, tmp_path):
     other = type(house)(tmp_path / "other", chat)
     await other.enter()
     await house.link()
     await other.link()
-    Post.letters.append(house.write("dm", "ann", "look", files={"a.txt": b""}))
+    post.letters.append(house.write("dm", "ann", "look", files={"a.txt": b""}))
     await until(lambda: other.door.record.places and house.door.record.places)
     await other.leave()
-    Post.slow.set()
-    await until(lambda: Post.confirmed == Post.letters)
+    post.slow.set()
+    await until(lambda: post.confirmed == post.letters)
 
 
-async def test_nothing_that_was_answered_is_heard_again(house, chat, monkeypatch):
-    monkeypatch.setattr(door, "chat_app_class", lambda name: Post)
-    for name, value in (("letters", []), ("confirmed", []), ("slow", asyncio.Event())):
-        monkeypatch.setattr(Post, name, value)
+async def test_nothing_that_was_answered_is_heard_again(house, post):
     await house.link()
     for number, text in enumerate(("one", "two"), 1):
-        Post.letters.append(house.write("dm", "ann", text))
+        post.letters.append(house.write("dm", "ann", text))
         await _heard(house, number)
         house.finish()
     await house.leave()
     # The app has not heard that KT has them.
-    Post.confirmed.clear()
+    post.confirmed.clear()
     await house.enter()
-    Post.letters.append(house.write("dm", "ann", "three"))
+    post.letters.append(house.write("dm", "ann", "three"))
     texts = [texts for _, texts, _ in await _heard(house, 3)]
     assert texts == [["one"], ["two"], ["three"]]
 

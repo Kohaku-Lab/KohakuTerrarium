@@ -39,7 +39,9 @@ def _raw(client, url, **headers):
 
 
 def test_script_is_gzipped_for_a_client_that_accepts_it(client):
-    resp, body = _raw(client, "/assets/app-abc123.js", **{"Accept-Encoding": "gzip"})
+    # A browser that would take a brotli copy too, if there were one.
+    accepts = {"Accept-Encoding": "br, gzip"}
+    resp, body = _raw(client, "/assets/app-abc123.js", **accepts)
     assert resp.headers["content-encoding"] == "gzip"
     assert gzip.decompress(body) == SCRIPT.encode()
     assert int(resp.headers["content-length"]) == len(body) < len(SCRIPT) / 10
@@ -133,11 +135,6 @@ def test_a_brotli_copy_goes_to_a_client_that_accepts_it(client, assets):
     resp, body = _raw(client, url, **browser, Range="bytes=0-9")
     assert (resp.status_code, body) == (206, SCRIPT.encode()[:10])
     resp, _ = _raw(client, url, **{"Accept-Encoding": "gzip"})
-    assert resp.headers["content-encoding"] == "gzip"
-
-
-def test_a_file_without_a_brotli_copy_is_gzipped(client):
-    resp, _ = _raw(client, "/assets/app-abc123.js", **{"Accept-Encoding": "br, gzip"})
     assert resp.headers["content-encoding"] == "gzip"
 
 

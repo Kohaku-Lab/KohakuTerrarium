@@ -94,6 +94,8 @@ def test_a_shut_gate_lets_nobody_in_until_a_new_token_is_used_once():
     assert second.get("/api/ping").text == "page"
     assert first.get(f"/?{QUERY_PARAM}={token}").status_code == 401
     assert first.get("/api/ping").status_code == 401
+    gate.shut()
+    assert gate.new_token() != token, "a window that is gone knows the last one"
 
 
 @pytest.mark.parametrize(

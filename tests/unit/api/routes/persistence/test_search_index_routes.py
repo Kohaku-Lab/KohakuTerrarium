@@ -2,6 +2,8 @@
 
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -41,29 +43,12 @@ class _FakeEmbedder(BaseEmbedder):
         return np.asarray(rows, dtype=np.float32).reshape(len(texts), self.dimensions)
 
 
-def _real_session(tmp_path: Path, *, with_events: bool = True) -> Path:
-    """Build a real session file with one agent + a small user_input event.
-
-    A single text event is enough for ``index_events`` to emit at
-    least one FTS / vector block, which is what the status probe
-    asserts on.
-    """
+def _real_session(tmp_path: Path) -> Path:
     path = tmp_path / "alice.kohakutr"
-    store = SessionStore(str(path))
-    try:
+    with closing(SessionStore(path)) as store:
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
-        if with_events:
-            store.append_event(
-                "alice",
-                "user_input",
-                {
-                    "content": "hello world from the unit test",
-                    "round": 1,
-                },
-                turn_index=1,
-            )
-    finally:
-        store.close()
+        said = {"content": "hello world"}
+        store.append_event("alice", "user_input", said, turn_index=1)
     return path
 
 
@@ -94,84 +79,41 @@ def client(app):
     return TestClient(app)
 
 
-class TestBuildAck:
-
-    def test_the_ws_url_of_an_awkward_name_leads_to_the_session(self, client, tmp_path):
-        _real_session(tmp_path).rename(tmp_path / "a b#1.kohakutr")
-        ack = client.post("/api/sessions/a%20b%231/search/build", json={})
-        path = ack.json()["websocket"]
-        assert path == "/ws/sessions/a%20b%231/search/build"
-        with client.websocket_connect(path) as ws:
-            while "status" not in (frame := json.loads(ws.receive_text())):
-                pass
-        assert frame["status"] == "ok", frame
-        for former in ("search", "memory"):
-            told = client.get(f"/api/sessions/a%20b%231/{former}/status").json()
-            assert told["indexed"] is True and told["vec_blocks"] >= 1
+def test_the_ws_url_of_an_awkward_name_leads_to_the_session(client, tmp_path):
+    _real_session(tmp_path).rename(tmp_path / "a b#1.kohakutr")
+    ack = client.post("/api/sessions/a%20b%231/search/build", json={})
+    path = ack.json()["websocket"]
+    assert path == "/ws/sessions/a%20b%231/search/build"
+    with client.websocket_connect(path) as ws:
+        while "status" not in (frame := json.loads(ws.receive_text())):
+            pass
+    assert frame["status"] == "ok", frame
+    for former in ("search", "memory"):
+        told = client.get(f"/api/sessions/a%20b%231/{former}/status").json()
+        assert told["indexed"] is True and told["vec_blocks"] >= 1
 
 
-class TestBuildWebSocket:
-
-    def test_empty_session_does_not_crash(self, client, tmp_path):
-        """No-agents session walks the early-return branch — stats has
-        the same keys as the normal path so CLI / frontend formatting
-        doesn't KeyError. Regression for the audit-found bug in
-        ``cli/history.py`` where the formatter did ``stats['dimensions']``."""
-        _real_session(tmp_path, with_events=False)
-        # Build directly since no-agents means no progress
-        # frames are interesting — the assertion is on the return shape.
-        result = search_build_service.build_index(tmp_path / "alice.kohakutr")
-        # No agents → empty per-agent dict + zero blocks, but ``stats``
-        # always exposes the same four keys so callers can format
-        # uniformly.
-        for key in ("fts_blocks", "vec_blocks", "has_vectors", "dimensions"):
-            assert key in result["stats"], (key, result["stats"])
+def _frames(client) -> list[dict]:
+    """All that the socket of a build tells until the build is over."""
+    frames = []
+    with client.websocket_connect("/ws/sessions/alice/search/build") as ws:
+        while not frames or "status" not in frames[-1]:
+            frames.append(json.loads(ws.receive_text()))
+    return frames
 
 
-class TestConcurrentBuildGuard:
-    def test_second_build_for_same_session_rejected(self, app, client, tmp_path):
-        """The WS module owns a per-session in-flight set. A second
-        build while the first is mid-stream gets a terminal ``failed``
-        frame instead of racing through ``HistoryIndex`` write paths.
-        """
-        _real_session(tmp_path)
-        app.state.embedder_encode_started.clear()
-        app.state.embedder_encode_release.clear()
-        first_connected = threading.Event()
-        first_terminal = threading.Event()
-        first_frames: list = []
-
-        def run_first():
-            with client.websocket_connect(
-                "/ws/sessions/alice/search/build?embedder=auto"
-            ) as ws:
-                first_connected.set()
-                while True:
-                    frame = json.loads(ws.receive_text())
-                    first_frames.append(frame)
-                    if "status" in frame:
-                        first_terminal.set()
-                        return
-
-        t = threading.Thread(target=run_first)
-        t.start()
+def test_a_second_build_of_a_session_does_not_write_beside_the_first(
+    app, client, tmp_path
+):
+    _real_session(tmp_path)
+    app.state.embedder_encode_release.clear()
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(_frames, client)
         try:
-            assert first_connected.wait(timeout=5.0)
             assert app.state.embedder_encode_started.wait(timeout=5.0)
-            second_frames: list = []
-            with client.websocket_connect(
-                "/ws/sessions/alice/search/build?embedder=auto"
-            ) as ws:
-                while True:
-                    frame = json.loads(ws.receive_text())
-                    second_frames.append(frame)
-                    if "status" in frame:
-                        break
-            assert second_frames[-1]["status"] == "failed"
-            assert "already running" in (second_frames[-1]["error"] or "").lower()
+            second = _frames(client)[-1]
+            assert second["status"] == "failed"
+            assert "already running" in second["error"].lower()
         finally:
             app.state.embedder_encode_release.set()
-            assert first_terminal.wait(timeout=5.0)
-            t.join(timeout=5.0)
-        assert not t.is_alive()
-        assert first_frames[-1]["status"] == "ok"
+        assert first.result(timeout=30)[-1]["status"] == "ok"

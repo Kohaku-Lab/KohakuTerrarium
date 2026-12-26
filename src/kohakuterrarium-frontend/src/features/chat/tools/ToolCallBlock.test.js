@@ -931,6 +931,7 @@ describe("a call that a service refused", () => {
 it.each([
   ["group_send", { delivered: false, to: "scout", held_for: "quarry", note: "waits" }, /quarry/],
   ["send_channel", { channel: "team", held_for: ["quarry", "attic"] }, /quarry, attic/],
+  ["group_send", { delivered: false, to: "scout", team_comes_back: true }, /team is just coming/],
   ["group_send", { delivered: true, to: "scout" }, null],
   ["read", { held_for: "quarry" }, null],
 ])("says that the message of %s waits for a machine that was away", (name, result, said) => {

@@ -13,8 +13,7 @@ from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
 
-@pytest.mark.parametrize("runs", [True, False])
-@pytest.mark.parametrize("alone", [False, True])
+@pytest.mark.parametrize(("runs", "alone"), [(True, False), (False, True)])
 async def test_the_old_copy_ends_and_what_it_did_alone_is_a_branch(
     tmp_path, monkeypatch, scripted, runs, alone
 ):

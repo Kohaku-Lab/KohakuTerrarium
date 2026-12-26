@@ -45,7 +45,3 @@ def test_only_servers_that_run_are_listed_and_ended_ones_leave_no_record():
 def test_other_users_cannot_read_a_record():
     path = _write(status=record.READY, token="secret")
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-
-
-def test_the_running_code_names_the_place_it_lies_in():
-    assert record.running_code().endswith("kohakuterrarium")

@@ -48,6 +48,28 @@ describe("the messages of a creature whose machine is away", () => {
     })
   const labels = (w) => w.findAll(".msg-action-btn").map((b) => b.attributes("aria-label"))
 
+  it("say under the answer which machine has not got what it passed on", async () => {
+    const said = { ...REPLY, id: "m3", turnIndex: 2 }
+    store.messagesByTab.far = [SAID, REPLY, { ...SAID, id: "q2", turnIndex: 2 }, said]
+    const [first, second] = [row(1), row(3)]
+    const lines = (w) => w.findAll("[data-test='output-waits']").map((line) => line.text())
+    const tell = async (outputs) => {
+      store._onMessage({ type: "output_waits", source: "far", outputs })
+      await nextTick()
+      return [lines(first), lines(second)]
+    }
+    const desk = { turn: 1, to: "ann", machine: "desk" }
+    expect(await tell([desk, { ...desk, to: "bob" }])).toEqual([
+      ["Not on desk yet: the message arrives there once it is back."],
+      [],
+    ])
+    expect(await tell([{ turn: 2, to: "ann", machine: "" }])).toEqual([
+      [],
+      ["The team is just coming back. The message arrives with it."],
+    ])
+    expect(await tell([])).toEqual([[], []])
+  })
+
   it("offer no edit and no regenerate until it is back, but copying and earlier versions", async () => {
     const [said, reply] = [row(0), row(1)]
     expect(labels(said)).toEqual(["Copy message", "Edit and rerun message"])

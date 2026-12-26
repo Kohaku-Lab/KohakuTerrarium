@@ -1,6 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.attach.session_creature`."""
+"""Which creature a name or id in an address means, and in whose session."""
 
 from types import SimpleNamespace
+
+import pytest
 
 from kohakuterrarium.studio.attach.session_creature import (
     ANY_SESSION,
@@ -9,97 +11,79 @@ from kohakuterrarium.studio.attach.session_creature import (
 )
 
 
-def _info(
-    creature_id, name, graph_id, *, privileged=False, config="", former=(), ids=()
-):
+def _info(creature_id, name, graph_id="g", **more):
+    unset = {"is_privileged": False, "config_name": "", "former_names": ()}
+    about = unset | {"former_ids": ()} | more
     return SimpleNamespace(
-        creature_id=creature_id,
-        name=name,
-        graph_id=graph_id,
-        is_privileged=privileged,
-        config_name=config,
-        former_names=former,
-        former_ids=ids,
+        creature_id=creature_id, name=name, graph_id=graph_id, **about
     )
 
 
-class _Service:
-    def __init__(self, *infos, links=()):
-        self._infos = infos
-        self._cluster_links = {frozenset(link) for link in links}
-
-    async def list_creatures(self):
-        return self._infos
-
-
-class TestPickCreature:
-    def test_id_beats_name_beats_root_alias(self):
-        boss = _info("boss_1", "boss", "g", privileged=True)
-        named = _info("x_1", "root", "g")
-        by_id = _info("root", "other", "g")
-        assert pick_creature([boss, named, by_id], "root") is by_id
-        assert pick_creature([boss, named], "root") is named
-        assert pick_creature([named, boss], "boss") is boss
-        assert pick_creature([boss], "root") is boss
-
-    def test_a_renamed_creature_answers_to_its_earlier_names(self):
-        renamed = _info("a_1", "zed", "g", config="alice", former=("amy",))
-        for name in ("zed", "alice", "amy"):
-            assert pick_creature([renamed], name) is renamed
-        # A current name wins, and a name two creatures gave up means neither.
-        current = _info("b_1", "alice", "g")
-        assert pick_creature([renamed, current], "alice") is current
-        twin = _info("c_1", "cat", "g", former=("amy",))
-        assert pick_creature([renamed, twin], "amy") is None
-
-    def test_an_id_given_up_as_a_name_means_the_creature_now_shown_so(self):
-        renamed = _info("alice", "zed", "g", config="alice")
-        assert pick_creature([renamed], "alice") is renamed
-        current = _info("b_1", "alice", "g")
-        assert pick_creature([renamed, current], "alice") is current
-
-    def test_the_id_of_an_earlier_run_counts_in_one_session_when_it_is_unique(self):
-        resumed = _info("a_2", "zed", "g", ids=("a", "both"))
-        other = _info("b_2", "bob", "g", ids=("both",))
-        assert pick_creature([resumed, other], "a") is resumed
-        assert pick_creature([resumed, other], "a", one_session=False) is None
-        assert pick_creature([resumed, other], "both") is None
-        current = _info("c_1", "a", "g")
-        assert pick_creature([resumed, current], "a") is current
-
-    def test_no_match(self):
-        assert pick_creature([_info("a_1", "a", "g")], "root") is None
-        assert pick_creature([], "a") is None
+BOSS = _info("boss_1", "boss", is_privileged=True)
+NAMED_ROOT = _info("x_1", "root")
+ROOT_BY_ID = _info("root", "other")
+ZED = _info("a_1", "zed", config_name="alice", former_names=("amy",))
+CAT = _info("c_1", "cat", former_names=("amy",))
+ALICE = _info("b_1", "alice")
+# Its id is a name that it gave up.
+FIRST = _info("alice", "zed", config_name="alice")
+AGAIN = _info("a_2", "zed", former_ids=("a", "both"))
+CALLED_A = _info("c_1", "a")
+OTHER = _info("b_2", "bob", former_ids=("both",))
 
 
-class TestFindSessionCreature:
-    async def test_other_sessions_are_never_found(self):
-        mine = _info("a_1", "alice", "g1")
-        other = _info("b_1", "bob", "g2", privileged=True)
-        service = _Service(other, mine)
-        for ref in ("b_1", "bob", "root"):
-            assert await find_session_creature(service, "g1", ref) is None
-        assert await find_session_creature(service, "g1", "alice") is mine
-        assert await find_session_creature(service, "g2", "b_1") is other
-        assert await find_session_creature(service, "gone", "alice") is None
+@pytest.mark.parametrize(
+    "there, asked, meant",
+    [
+        # An id goes before a name, and a name before what ``root`` stands for.
+        ([BOSS, NAMED_ROOT, ROOT_BY_ID], "root", ROOT_BY_ID),
+        ([BOSS, NAMED_ROOT], "root", NAMED_ROOT),
+        ([NAMED_ROOT, BOSS], "boss", BOSS),
+        ([BOSS], "root", BOSS),
+        ([ZED], "root", None),
+        ([], "a", None),
+        # Earlier names, unless somebody has the name now or two gave it up.
+        ([ZED], "zed", ZED),
+        ([ZED], "alice", ZED),
+        ([ZED], "amy", ZED),
+        ([ZED, ALICE], "alice", ALICE),
+        ([ZED, CAT], "amy", None),
+        ([FIRST], "alice", FIRST),
+        ([FIRST, ALICE], "alice", ALICE),
+        # The id of an earlier run.
+        ([AGAIN, OTHER], "a", AGAIN),
+        ([AGAIN, OTHER], "both", None),
+        ([AGAIN, CALLED_A], "a", CALLED_A),
+    ],
+)
+def test_who_is_meant(there, asked, meant):
+    assert pick_creature(there, asked) is meant
 
-    async def test_same_name_resolves_inside_the_session(self):
-        first = _info("a_1", "alice", "g1")
-        second = _info("a_2", "alice", "g2")
-        service = _Service(first, second)
-        assert await find_session_creature(service, "g2", "alice") is second
 
-    async def test_cluster_scope_covers_every_member_graph(self):
-        alpha = _info("a_1", "alpha", "g1")
-        bravo = _info("b_1", "bravo", "g2")
-        other = _info("c_1", "carol", "g3")
-        service = _Service(alpha, bravo, other, links=[(("w1", "g1"), ("w2", "g2"))])
-        assert await find_session_creature(service, "g1", "bravo") is bravo
-        assert await find_session_creature(service, "g2", "a_1") is alpha
-        assert await find_session_creature(service, "g1", "c_1") is None
+def test_the_id_of_an_earlier_run_counts_in_one_session_only():
+    assert pick_creature([AGAIN], "a", one_session=False) is None
 
-    async def test_any_session_searches_all(self):
-        other = _info("b_1", "bob", "g2")
-        service = _Service(_info("a_1", "alice", "g1"), other)
-        assert await find_session_creature(service, ANY_SESSION, "b_1") is other
-        assert await find_session_creature(service, ANY_SESSION, "bob") is other
+
+async def test_a_session_finds_only_its_own():
+    alice, twin = _info("a_1", "alice", "g1"), _info("a_2", "alice", "g2")
+    bob = _info("b_1", "bob", "g2", is_privileged=True)
+    carol = _info("c_1", "carol", "g3")
+
+    class Service:
+        # The sessions g1 and g3 are one, on two machines.
+        _cluster_links = {frozenset({("w1", "g1"), ("w2", "g3")})}
+
+        async def list_creatures(self):
+            return [bob, twin, alice, carol]
+
+    async def found(session, name):
+        return await find_session_creature(Service(), session, name)
+
+    for name in ("b_1", "bob", "root", "a_2"):
+        assert await found("g1", name) is None, name
+    assert [await found(one, "alice") for one in ("g1", "g2")] == [alice, twin]
+    assert await found("g2", "b_1") is bob
+    assert await found("gone", "alice") is None
+    assert await found("g1", "carol") is carol and await found("g3", "a_1") is alice
+    assert await found("g2", "carol") is None
+    assert await found(ANY_SESSION, "bob") is bob

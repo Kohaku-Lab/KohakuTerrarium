@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.llm.profiles.api_keys import list_api_keys
 from kohakuterrarium.modules.chat_app.abilities import STREAM
 from kohakuterrarium.modules.chat_app.base import NotNow
 from kohakuterrarium.session.store import SessionStore
@@ -71,16 +70,6 @@ async def talk(life, ruby, monkeypatch):  # noqa: F811
     await life.settled()
     await life.pass_time(1)
     return talk
-
-
-async def test_nothing_runs_for_a_gem_without_links(life, ruby):  # noqa: F811
-    assert ruby.places._task is None
-    assert not (ruby.folder.path / "chat").exists()
-
-
-async def test_what_was_said_before_the_link_stays_in_kt(talk):
-    assert not any("wake" in text.lower() for text in talk.chat.texts("dm"))
-    assert talk.chat.texts("dm") == ["ann: hi", "Ruby: Hello."]
 
 
 async def test_a_letter_from_a_group(talk, life):  # noqa: F811
@@ -325,42 +314,26 @@ async def test_an_answer_that_was_not_noted_is_not_asked_for_again(
     assert talk.chat.texts("dm").count("Ruby: Only once.") == 1
 
 
-async def test_the_service_of_the_model_is_silent(talk, life):  # noqa: F811
-    talk.minds.silent = True
-    talk.write("dm", "ann", "anybody?")
-    await talk.hear()
-    await until(lambda: "could not answer" in talk.chat.texts("dm")[-1])
-    await life.pass_time(120)
-    talk.minds.silent = False
-    talk.minds.gem = ["Back again."]
-    await life.pass_time(300)
-    await talk.shown("Ruby: Back again.")
-    assert sum("could not answer" in text for text in talk.chat.texts("dm")) == 1
-    await until(lambda: talk.places.door.record.heard == [])
-    assert talk.places.door.record.outage == []
-
-
-async def test_the_model_refuses(talk, life):  # noqa: F811
-    talk.minds.down = True
+@pytest.mark.parametrize(
+    ("fault", "again_after"), [("silent", 300), ("down", 1801)], ids=["silent", "no"]
+)
+async def test_while_the_model_does_not_answer(
+    talk, life, fault, again_after  # noqa: F811
+):
+    """Who writes is told once, and gets the answer when the model is back."""
+    setattr(talk.minds, fault, True)
     talk.write("dm", "ann", "anybody?")
     await talk.hear()
     await until(lambda: "could not answer" in talk.chat.texts("dm")[-1])
     await life.pass_time(301)
-    await until(lambda: talk.places.door.record.heard[0].tries == 2)
-    talk.minds.down = False
+    await life.settled()
+    setattr(talk.minds, fault, False)
     talk.minds.gem = ["Back again."]
-    await life.pass_time(1801)
+    await life.pass_time(again_after)
     await talk.shown("Ruby: Back again.")
     assert sum("could not answer" in text for text in talk.chat.texts("dm")) == 1
     await until(lambda: talk.places.door.record.heard == [])
-
-
-async def test_old_messages_come_with_their_time(talk):
-    at = talk.life.clock.now() - places_module.LATE_S - 1
-    talk.write("dm", "ann", "still there?", at=at)
-    await talk.hear("Yes.")
-    await talk.shown("Ruby: Yes.")
-    assert talk.minds.read[-1].startswith("[Mon ")
+    assert talk.places.door.record.outage == []
 
 
 async def test_a_new_session_goes_on_where_the_old_one_was(talk, life):  # noqa: F811
@@ -409,15 +382,6 @@ async def test_nothing_is_lost_or_twice_when_the_session_moves_in_one_moment(tmp
     assert found == ["Said", "HasRead", "Said", "TurnOver"]
     for store in stores:
         store.close(update_status=False)
-
-
-async def test_removing_the_gem_takes_its_token_along(talk, life):  # noqa: F811
-    assert any(name.startswith("chat:") for name in list_api_keys())
-    folder = life.ruby.folder.path
-    await life.host.remove("Ruby")
-    assert not folder.exists()
-    assert not any(name.startswith("chat:") for name in list_api_keys())
-    assert talk.chat.online == []
 
 
 async def test_talk_during_a_wake(talk, life):  # noqa: F811

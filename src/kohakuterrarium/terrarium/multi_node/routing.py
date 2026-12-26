@@ -43,6 +43,7 @@ from kohakuterrarium.terrarium.multi_node.late import NotYetError
 from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
+    Link,
     is_being_resumed,
     record_of,
 )
@@ -161,9 +162,21 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
         or any(claim.resumes for claim in service._id_claims)
     ):
         return True
+    return bool(_broken_links(service, graph_id))
+
+
+def machines_missed(service: "MultiNodeTerrariumService", graph_id: str) -> list[str]:
+    """The machines of a team that are not connected now."""
+    nodes = {node for link in _broken_links(service, graph_id) for node, _ in link}
+    return sorted(nodes - {HOST_NODE, *service.connected_nodes()})
+
+
+def _broken_links(service: "MultiNodeTerrariumService", graph_id: str) -> list[Link]:
+    """The links of a team that wait for one of their two ends."""
+    record = record_of(service)
     broken = {*record.links, *(one.link for one in record.unheard)}
     team = record.team_of(service, graph_id)
-    return any(graph in team for link in broken for _node, graph in link)
+    return [link for link in broken if any(graph in team for _node, graph in link)]
 
 
 def is_starting(service: "MultiNodeTerrariumService", creature_id: str) -> bool:
@@ -637,6 +650,7 @@ __all__ = [
     "graph_homes",
     "is_here",
     "is_missed",
+    "machines_missed",
     "machines_of",
     "purge_node_caches",
     "resolve_cluster_target",

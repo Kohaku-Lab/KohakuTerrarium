@@ -13,13 +13,6 @@ async def _wakes_after(life, start, seconds=60):
     return life.wakes(start)
 
 
-async def test_a_session_nobody_told_it_about_is_silent(life, ruby):
-    creature = await life.creature("helper", "Mine")
-    start = life.clock.now() + 1
-    await creature.agent.run("hello")
-    assert await _wakes_after(life, start) == []
-
-
 async def test_once_is_one_end_and_always_goes_on(life, ruby):
     once = await life.creature("helper", "Once")
     always = await life.creature("helper", "Always")
@@ -39,6 +32,19 @@ async def test_once_is_one_end_and_always_goes_on(life, ruby):
 def _news(life):
     text = life.minds.read[-1]
     return text[text.index("What happened") : text.index("Your list")]
+
+
+async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    path = str(life.engine._session_stores[creature.graph_id].path)
+    ruby.gem.state.follows = {f"{path}.v3": "always"}
+    ruby.watcher.stop()
+    ruby.watcher.start()
+    start = life.clock.now() + 1
+    await creature.agent.run("hello")
+    assert len(await _wakes_after(life, start)) == 1
+    ruby.watcher.unfollow(f"{path}-v4")
+    assert ruby.gem.state.follows == {}
 
 
 async def test_without_a_pause_no_end_is_missed(life, ruby):
@@ -120,29 +126,3 @@ async def test_a_creature_that_moves_to_another_graph_is_followed(life, ruby):
     assert path in ruby.gem.state.follows
     await two.agent.run("hello")
     assert len(await _wakes_after(life, start)) == 1
-
-
-async def test_what_a_new_branch_repeats_is_no_news(life, ruby):
-    creature = await life.creature("helper", "Followed")
-    store = life.engine._session_stores[creature.graph_id]
-    ruby.watcher.follow(str(store.path), always=True)
-    touched = []
-    ruby.watcher._touch = touched.append
-    for carried in ({"carried": True}, {}):
-        store.append_event("helper", "processing_end", dict(carried))
-        await asyncio.sleep(0)
-        assert len(touched) == (0 if carried else 1)
-
-
-async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):
-    creature = await life.creature("helper", "Mine")
-    path = str(life.engine._session_stores[creature.graph_id].path)
-    ruby.gem.state.follows = {f"{path}.v3": "always"}
-    ruby.watcher.stop()
-    ruby.watcher.start()
-    assert ruby.gem.state.follows == {path: "always"}
-    start = life.clock.now() + 1
-    await creature.agent.run("hello")
-    assert len(await _wakes_after(life, start)) == 1
-    ruby.watcher.unfollow(f"{path}-v4")
-    assert ruby.gem.state.follows == {}

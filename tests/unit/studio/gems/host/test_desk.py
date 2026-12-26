@@ -38,6 +38,14 @@ async def test_the_list(life, ruby):
     assert done.did["do"] == "finished"
     assert (await _work(ruby)).text == "Your list is empty."
 
+    # The next time it wakes, for no entry.
+    now = life.clock.now()
+    assert "You wake at" in (await _work(ruby, wake="in 1h", note="look")).text
+    assert ruby.next().at == now + HOUR
+    assert ruby.next().reason == "you chose this time: look"
+    await _work(ruby, wake="none")
+    assert now + HOUR < ruby.next().at <= now + DAY
+
 
 async def test_mistakes_are_said(life, ruby):
     for args, words in (
@@ -67,15 +75,6 @@ async def test_its_figure_holds_what_it_chose_until_it_wakes(life, ruby):
     ruby.wake_now()
     await life.settled()
     assert ruby.gem.state.figure == ""
-
-
-async def test_the_next_time_it_chooses(life, ruby):
-    now = life.clock.now()
-    assert "You wake at" in (await _work(ruby, wake="in 1h", note="look")).text
-    assert ruby.next().at == now + HOUR
-    assert ruby.next().reason == "you chose this time: look"
-    await _work(ruby, wake="none")
-    assert now + HOUR < ruby.next().at <= now + DAY
 
 
 async def test_an_entry_with_a_session_listens_to_it(life, ruby):
@@ -109,7 +108,9 @@ async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
     assert not letters.deliver(life.engine, twin, "Ruby", "for my own group")
     assert letters.deliver(life.engine, creature, "ruby", "help")
     await life.settled()
-    assert len(life.wakes(start)) == 1
+    (wake,) = life.wakes(start)
+    assert wake["reasons"] == ["a creature wrote to you, see below"]
+    assert (wake["said"], wake["nothing"]) == ("Nothing to do.", False)
     assert '"Mine": Mine writes to you > "help"' in life.minds.read[-1]
 
 

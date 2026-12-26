@@ -339,8 +339,11 @@ async def test_a_message_typed_before_leaving_is_there_after_the_resume(
     assert str(llm.call_log[-1]).count("sub-agent `explore` (look at the pears)") == 1
 
     store = SessionStore.open_readonly(session)
+    # What is said right behind an answer may still join its turn.
     said = [
-        e["content"] for e in store.get_events("alone") if e["type"] == "user_input"
+        e["content"]
+        for e in store.get_events("alone")
+        if e["type"] in ("user_input", "user_input_injected")
     ]
     store.close(update_status=False)
     assert said == ["Tell me a story", "And the pears?", "What else?"]

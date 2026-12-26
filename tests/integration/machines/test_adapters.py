@@ -2269,7 +2269,10 @@ class TestWorkerSessionResume:
             await agent_change_memory(creature.agent, "alone", "A", where="team")
             await asyncio.sleep(0.05)
         seen = await use(GroupStatusTool(), include_spawnable=False)
-        waits = f"2 for {bravo} on w3, 2 for channel team on w3."
+        waits = (
+            f"2 for {bravo} on w3, 2 for channel team on w3, "
+            f"1 for {bravo} on w3 (your output)."
+        )
         assert f"Your messages that wait for a machine: {waits}" in seen
 
         await cluster.stop_worker("w1")
@@ -2436,6 +2439,8 @@ class TestWorkerSessionResume:
             await lifecycle.stop_session(service, session_id)
 
         first, second = await start("w1"), await start("w2")
+        names = [one.name for one in lifecycle.list_sessions(service)]
+        assert sorted(names) == ["team", "team #2"]
         # The log is kept at the worker that runs the creature.
         await service.inject_input("tester", "say it")
         tester = workers["w1"][1].get_creature("tester")

@@ -15,7 +15,11 @@ from kohakuterrarium.machines.answers import (
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
+from kohakuterrarium.terrarium.multi_node.routing import (
+    is_starting,
+    machines_missed,
+    may_return,
+)
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
@@ -84,8 +88,9 @@ def _on_the_host(host):
     relay = TerrariumOutputWireAdapter(here, host)
     relay.set_names(service.names)
     relay.set_cluster_members(lambda one: service._record.team_of(service, one))
-    relay.set_is_away(service._record.is_away)
+    relay.set_away_at(service._record.away_at)
     relay.set_may_return(lambda one: may_return(service, one))
+    relay.set_missed(lambda one: machines_missed(service, one))
     relay.set_is_starting(lambda one: is_starting(service, one))
     adapters = [
         TerrariumBroadcastAdapter(here, host),

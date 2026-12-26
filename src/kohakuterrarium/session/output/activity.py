@@ -21,6 +21,7 @@ from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.session.history.told import OWED
 from kohakuterrarium.modules.output.router.turn import (
     OUTAGE_ACTIVITY,
+    OUTPUT_WAITS_ACTIVITY,
     SILENCE_ACTIVITY,
     fails_turn,
     is_of_service,
@@ -73,6 +74,7 @@ class SessionActivityMixin:
         "event_queue": "_skip_activity",
         OUTAGE_ACTIVITY: "_skip_activity",
         SILENCE_ACTIVITY: "_skip_activity",
+        OUTPUT_WAITS_ACTIVITY: "_skip_activity",
         SAVED_AGAIN: "_skip_activity",
     }
 

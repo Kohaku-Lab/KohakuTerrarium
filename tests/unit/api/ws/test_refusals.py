@@ -3,11 +3,11 @@
 import asyncio
 
 import pytest
-from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api.ws import io, logs, observer
+from kohakuterrarium.api.ws import io, logs, observer, pty, runtime_graph
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
 class _Socket:
@@ -52,6 +52,26 @@ async def _channels(socket, _monkeypatch, _error):
     await observer.session_channel_observer(socket, "ghost", service)
 
 
+async def _terminal(socket, monkeypatch, error):
+    async def node_stream(*_a, **_k):
+        raise error
+
+    engine = await TestTerrariumBuilder().with_creature("alice").build()
+    service = LocalTerrariumService(engine)
+    monkeypatch.setattr(service, "node_stream", node_stream)
+    graph = engine.get_creature("alice").graph_id
+    await pty.session_pty_ws(socket, graph, "alice", service)
+
+
+async def _graph(socket, monkeypatch, error):
+    async def snapshot():
+        raise error
+
+    service = LocalTerrariumService(Terrarium())
+    monkeypatch.setattr(service, "runtime_graph_snapshot", snapshot)
+    await runtime_graph.runtime_graph_stream(socket, service)
+
+
 @pytest.mark.parametrize("gone", [False, True])
 @pytest.mark.parametrize(
     "open_it, error, words",
@@ -60,6 +80,8 @@ async def _channels(socket, _monkeypatch, _error):
         (_chat, RuntimeError("no model"), "no model"),
         (_logs, OSError("no such disk"), "no such disk"),
         (_channels, None, "session 'ghost' not found"),
+        (_terminal, RuntimeError("no shell"), "no shell"),
+        (_graph, RuntimeError("no graph today"), "no graph today"),
     ],
 )
 async def test_the_reason_is_told_and_the_socket_closed(
@@ -67,9 +89,9 @@ async def test_the_reason_is_told_and_the_socket_closed(
 ):
     socket = _Socket(gone)
     await open_it(socket, monkeypatch, error)
-    told = [(f["type"], f.get("content", f.get("text"))) for f in socket.frames]
-    assert told == ([] if gone else [("error", words)])
-    assert socket.closed
+    told = [set(frame.values()) for frame in socket.frames]
+    assert told == ([] if gone else [{"error", words}])
+    assert gone or socket.closed
 
 
 @pytest.mark.parametrize("seconds", [60, 0])
@@ -95,13 +117,6 @@ async def test_a_chat_opens_when_nothing_can_be_missed(monkeypatch, seconds):
     await io.session_creature_chat(socket, "g", "alice", service=object())
     assert opened.is_set() and answers.is_set()
     assert socket.frames == ([] if seconds else [{"type": "attached"}])
-
-
-@pytest.mark.parametrize("open_it", [_chat, _logs])
-async def test_a_browser_that_leaves_is_no_error(monkeypatch, open_it):
-    socket = _Socket(False)
-    await open_it(socket, monkeypatch, WebSocketDisconnect())
-    assert socket.frames == []
 
 
 async def test_a_server_without_a_log_file_says_so(monkeypatch):

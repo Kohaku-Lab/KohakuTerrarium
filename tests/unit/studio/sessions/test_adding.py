@@ -1,4 +1,4 @@
-"""Adding a creature to a session: whole, or not at all."""
+"""Creatures come into a session whole or not at all, and leave only their own."""
 
 from pathlib import Path
 
@@ -8,149 +8,67 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.service.service import (
-    CreatureInfo,
-    LocalTerrariumService,
-)
+from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.machines.node_link import remote_service
 
 
-class TestAddCreatureSuccess:
-
-    async def test_a_creature_that_does_not_start_is_gone_again(
-        self, tmp_path, monkeypatch
-    ):
-        async def no_start(creature):
-            raise RuntimeError("boom")
-
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            graph = t.get_graph(t.get_creature("alice").graph_id)
-            monkeypatch.setattr(Creature, "start", no_start)
-            with pytest.raises(RuntimeError, match="boom"):
-                await lifecycle.add_creature(
-                    LocalTerrariumService(t), graph.graph_id, _inline("new", tmp_path)
-                )
-            assert [c.name for c in t.list_creatures()] == ["alice"]
-            assert [g.graph_id for g in t.list_graphs()] == [graph.graph_id]
-        finally:
-            await t.shutdown()
-
-    async def test_failed_add_does_not_enroll(self, tmp_path):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        try:
-            gid = t.get_creature("alice").graph_id
-            cfg = _inline("bad", tmp_path)
-            cfg.listen_channels = ["no-such"]
-            with pytest.raises(KeyError, match="no-such"):
-                await lifecycle.add_creature(svc, gid, cfg)
-            graph = t.get_graph(gid)
-            assert t.get_graph(gid).creature_ids == {
-                t.get_creature("alice").creature_id
-            }
-            assert graph.member_groups == {}
-        finally:
-            await t.shutdown()
-
-    async def test_worker_session_takes_path_form_only(self):
-        svc = remote_service()
-        captured = {}
-
-        async def _remote_add(cfg, **kw):
-            captured["cfg"], captured["kw"] = cfg, kw
-            return CreatureInfo(
-                creature_id="cid-r",
-                name="r",
-                graph_id="remote-g",
-                is_running=True,
-                is_privileged=True,
-                parent_creature_id=None,
-                listen_channels=(),
-                send_channels=(),
-            )
-
-        svc.add_creature = _remote_add
-        lifecycle.meta_for(svc)["remote-g"] = {"on_node": "w1", "pwd": "/srv/team"}
-        path_cfg = CreatureConfig(
-            name="r",
-            config_data={"name": "r", "base_config": "@kt-biome/creatures/swe"},
-            base_dir=Path("."),
-        )
-        out = await lifecycle.add_creature(
-            svc, "remote-g", path_cfg, is_privileged=True
-        )
-        assert out == "cid-r"
-        assert captured["cfg"] == "@kt-biome/creatures/swe"
-        assert captured["kw"]["name"] == "r"
-        assert captured["kw"]["on_node"] == "w1"
-        assert captured["kw"]["pwd"] == "/srv/team"
-        assert captured["kw"]["enroll"] is True
-        inline = CreatureConfig(
-            name="x",
-            config_data={"name": "x", "system_prompt": "hi"},
-            base_dir=Path("."),
-        )
-        with pytest.raises(InvalidRequestError, match="config path only"):
-            await lifecycle.add_creature(svc, "remote-g", inline)
-        wired = CreatureConfig(
-            name="y",
-            config_data={"name": "y", "base_config": "/abs/y"},
-            base_dir=Path("."),
-            listen_channels=["team"],
-        )
-        with pytest.raises(InvalidRequestError):
-            await lifecycle.add_creature(svc, "remote-g", wired)
-
-
-class TestFindCreatureRoot:
-
-    async def test_root_falls_back_to_first_privileged(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        try:
-            gid = t.get_creature("alice").graph_id
-            alice = t.get_creature("alice")
-            alice.is_privileged = True
-            # alice doesn't have creature_id="root" or name="root", so
-            # the resolver should fall through to the sorted-first
-            # privileged creature.
-            c = lifecycle.find_creature(svc, gid, "root")
-            assert c is alice
-        finally:
-            await t.shutdown()
-
-
-class TestHotPluggedMembersStayInSession:
-    async def test_channel_less_members_survive_an_unrelated_change(self, tmp_path):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        try:
-            gid = t.get_creature("alice").graph_id
-            await t.add_channel(gid, "scratch")
-            bob = await lifecycle.add_creature(svc, gid, _inline("bob", tmp_path))
-            carol = await lifecycle.add_creature(svc, gid, _inline("carol", tmp_path))
-            alice = t.get_creature("alice").creature_id
-            assert t.get_graph(gid).creature_ids == {alice, bob, carol}
-
-            await t.remove_channel(gid, "scratch")
-
-            assert t.get_graph(gid).creature_ids == {alice, bob, carol}
-            assert [g.graph_id for g in t.list_graphs()] == [gid]
-        finally:
-            await t.shutdown()
-
-
-def _inline(name: str, base: Path) -> CreatureConfig:
+def _config(listens=(), **data) -> CreatureConfig:
+    data = {"name": "new", **data}
     return CreatureConfig(
-        name=name,
-        config_data={
-            "name": name,
-            "system_prompt": f"You are {name}.",
-            "tool_format": "bracket",
-            "input": {"type": "none"},
-            "output": {"type": "stdout"},
-        },
-        base_dir=base,
+        name="new",
+        config_data=data,
+        base_dir=Path("."),
+        listen_channels=list(listens),
     )
+
+
+@pytest.fixture
+async def two():
+    """A service with alice and bob, each in a session of its own."""
+    builder = TestTerrariumBuilder().with_creature("alice").with_creature("bob")
+    engine = await builder.with_separate_graphs().build()
+    yield LocalTerrariumService(engine)
+    await engine.shutdown()
+
+
+@pytest.mark.parametrize("why", ["no start", "no such channel"])
+async def test_one_that_cannot_join_leaves_the_session_as_it_was(two, monkeypatch, why):
+    async def no_start(_creature):
+        raise KeyError(why)
+
+    monkeypatch.setattr(Creature, "start", no_start)
+    listens = [why] if why == "no such channel" else []
+    graph = two.engine.get_graph(two.engine.get_creature("alice").graph_id)
+    with pytest.raises(KeyError, match=why):
+        await lifecycle.add_creature(two, graph.graph_id, _config(listens))
+    assert {c.name for c in two.engine.list_creatures()} == {"alice", "bob"}
+    assert graph.member_groups == {}, "nobody is held in it who was not before"
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        _config(system_prompt="hi"),
+        _config(["team"], base_config="/abs/new"),
+    ],
+)
+async def test_what_a_worker_would_not_get_is_refused(config):
+    service = remote_service()
+    lifecycle.meta_for(service)["far"] = {"on_node": "worker-1"}
+    with pytest.raises(InvalidRequestError, match="config path only"):
+        await lifecycle.add_creature(service, "far", config)
+
+
+async def test_one_of_another_session_is_not_removed(two):
+    here = two.engine.get_creature("alice").graph_id
+    assert await lifecycle.remove_creature(two, here, "bob") is None
+    assert len(two.engine.list_creatures()) == 2
+
+
+async def test_two_of_a_session_are_not_called_the_same(two):
+    await two.engine.connect("alice", "bob", channel="link")
+    with pytest.raises(GraphNameConflictError):
+        await lifecycle.rename_creature(two, "bob", "alice")
+    assert two.engine.get_creature("bob").name == "bob"

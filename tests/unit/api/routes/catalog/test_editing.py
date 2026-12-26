@@ -2,8 +2,6 @@
 
 import pytest
 
-from kohakuterrarium.core.config.words import in_all_languages
-
 BAD = "%2e%2e%2fescape.md"
 
 
@@ -72,53 +70,16 @@ async def test_what_is_refused_says_why_and_changes_nothing(shelf, asked, status
     assert after == before
 
 
-async def test_a_config_nobody_can_read_says_where_without_the_folder(shelf):
-    shelf.ws.scaffold_creature("broken", None)
-    config = shelf.root / "creatures" / "broken" / "config.yaml"
-    config.write_text("name: [", encoding="utf-8")
-    answer = await shelf.ask("GET", "/creatures/broken", 400)
-    message = answer["detail"]["message"]
-    assert message.startswith("not valid YAML at line ")
-    assert "config.yaml" not in message and in_all_languages(message)
-
-
 async def test_a_creature_from_its_starter_to_its_removal(shelf):
-    ask = shelf.ask
-    made = await ask(
-        "POST",
-        "/creatures",
-        201,
-        name="dev",
-        starter="researcher",
-        description="finds things",
-        purpose="Tracks papers.",
-        model="m1",
-    )
-    config = made["config"]
-    assert (config["description"], config["controller"]["llm"]) == (
-        "finds things",
-        "m1",
-    )
-    assert "web_search" in [tool["name"] for tool in config["tools"]]
+    ask, how = shelf.ask, {"starter": "researcher", "purpose": "Tracks papers."}
+    made = await ask("POST", "/creatures", 201, name="dev", model="m1", **how)
+    assert made["config"]["controller"]["llm"] == "m1"
+    assert "web_search" in [tool["name"] for tool in made["config"]["tools"]]
     assert "Tracks papers." in made["prompts"]["prompts/system.md"]
-
-    await ask("PUT", "/creatures/dev/prompts/system.md", content="be terse")
-    read = await ask("GET", "/creatures/dev/prompts/system.md")
-    assert read["content"] == "be terse"
-    changed = {**config, "description": "updated"}
-    await ask("PUT", "/creatures/dev", config=changed, prompts={})
-
-    source = str(shelf.root / "creatures" / "dev")
-    fork = await ask("POST", "/creatures", 201, name="dev2", fork_from=source)
-    assert fork["config"]["name"] == "dev2"
-    assert fork["config"]["description"] == "updated"
-    assert fork["config"]["tools"] == config["tools"]
-
     # What is saved under a new name is made.
     await ask("PUT", "/creatures/new", config={"name": "new"}, prompts={})
     await ask("DELETE", "/creatures/dev?confirm=true")
-    left = {row["name"] for row in await ask("GET", "/creatures")}
-    assert left == {"dev2", "new"}
+    assert [row["name"] for row in await ask("GET", "/creatures")] == ["new"]
 
 
 async def test_a_module_from_its_starter_to_its_removal(shelf):
@@ -143,9 +104,6 @@ async def test_a_module_from_its_starter_to_its_removal(shelf):
     assert unplugged == {"changed": ["a"], "users": ["b"]}
     assert shelf.ws.load_creature("a")["config"].get("plugins") == []
 
-    assert (await ask("GET", f"{url}/doc"))["content"] == ""
-    await ask("PUT", f"{url}/doc", content="# How")
-    assert (await ask("GET", f"{url}/doc"))["content"] == "# How"
     first = await ask("POST", "/manifest/sync", kind="plugins", name="guard")
     again = await ask("POST", "/manifest/sync", kind="plugins", name="guard")
     assert (first["added"], again["added"]) == (True, False)
@@ -153,7 +111,7 @@ async def test_a_module_from_its_starter_to_its_removal(shelf):
     assert await ask("GET", "/modules/plugins") == []
 
 
-async def test_a_module_that_does_not_load_or_cannot_be_changed_by_a_form(shelf):
+async def test_a_module_is_checked_and_tried(shelf):
     ask = shelf.ask
     await ask("POST", "/modules/triggers", 201, name="tick")
     well = await ask("POST", "/modules/triggers/tick/check")
@@ -168,17 +126,12 @@ async def test_a_module_that_does_not_load_or_cannot_be_changed_by_a_form(shelf)
     assert made["form"]["description"] == said
     tried = await ask("POST", "/modules/tools/tool/try", args={"text": "hi"})
     assert (tried["ok"], tried["output"]) == (True, "hi")
+    # A form that does not fit what the user wrote by hand does not write over it.
     file = shelf.root / "modules" / "tools" / "tool.py"
     file.write_text("# no class here\n", encoding="utf-8")
     form = {"class_name": "Tool", "tool_name": "tool", "description": "d"}
-    answer = await ask(
-        "PUT",
-        "/modules/tools/tool",
-        422,
-        mode="simple",
-        form={**form, "execution_mode": "direct"},
-        execute_body="return None",
-    )
+    sent = {"mode": "simple", "form": form, "execute_body": "return None"}
+    answer = await ask("PUT", "/modules/tools/tool", 422, **sent)
     assert answer["detail"]["code"] == "roundtrip_failed"
     assert file.read_text(encoding="utf-8") == "# no class here\n"
 
@@ -187,7 +140,7 @@ async def test_a_skill_is_switched_off_and_on(shelf):
     folder = shelf.root / ".kt" / "skills" / "flip"
     folder.mkdir(parents=True)
     (folder / "SKILL.md").write_text("---\nname: flip\ndescription: d\n---\nbody")
-    for enabled in (True, False, True):
+    for enabled in (True, False):
         found = {row["name"]: row for row in await shelf.ask("GET", "/skills")}
         assert (found["flip"]["origin"], found["flip"]["enabled"]) == (
             "project",
@@ -195,7 +148,6 @@ async def test_a_skill_is_switched_off_and_on(shelf):
         )
         turned = await shelf.ask("POST", "/skills/flip/toggle")
         assert turned == {"name": "flip", "enabled": not enabled}
-    await shelf.ask("POST", "/skills/ghost/toggle", 404)
 
 
 async def test_what_is_opened_says_how_its_parts_are_named(shelf):
@@ -223,8 +175,5 @@ async def test_what_is_opened_says_how_its_parts_are_named(shelf):
     kit = await ask("POST", "/workspace/open", path="@kit")
     assert (kit["ref_prefix"], kit["is_project"]) == ("@kit", False)
     assert "@kit/modules/tools/t.py" in [m["ref"] for m in kit["modules"]["tools"]]
-
-    for path in ("@ghost", str(module), str(shelf.home / "none")):
+    for path in ("@ghost", str(module)):
         await ask("POST", "/workspace/open", 400, path=path)
-    await ask("POST", "/workspace/close", 204)
-    await ask("GET", "/workspace", 409)

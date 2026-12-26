@@ -233,6 +233,11 @@ class TerrariumOutputWiringResolver:
             reason=reason,
         )
 
+    def waiting_of(self, creature_id: str) -> list[dict[str, Any]]:
+        """The outputs of a creature that wait to reach another machine."""
+        forwarder = getattr(self._engine, "_output_wire_adapter", None)
+        return forwarder.waiting_of(creature_id) if forwarder is not None else []
+
     async def emit(
         self,
         *,

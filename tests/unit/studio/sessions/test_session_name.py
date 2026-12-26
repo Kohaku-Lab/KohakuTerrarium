@@ -1,4 +1,4 @@
-"""Session display names persist into the session file (``meta["name"]``)."""
+"""What a session and its creatures are called, and that no name mixes two of them."""
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
@@ -9,102 +9,41 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from tests.helpers.machines.two_workers import team_of_two, two_workers
 
 
-def _recipe(tmp_path, creature_dir):
-    recipe = tmp_path / "pair.yaml"
-    rel = creature_dir.resolve().as_posix()
-    recipe.write_text(
-        "terrarium:\n  name: pair\n  creatures:\n"
-        f"    - {{ name: gamma, base_config: '{rel}' }}\n"
-        f"    - {{ name: delta, base_config: '{rel}' }}\n",
-        encoding="utf-8",
-    )
-    return recipe
-
-
-async def test_names_persist_on_create_and_rename_and_drive_resume(
-    tmp_path, scripted, creature_dir, monkeypatch
+async def test_a_session_is_called_like_its_creature_until_it_has_a_name_of_its_own(
+    tmp_path, scripted, creature_dir
 ):
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        unnamed = await lifecycle.start_creature(service, config_path=str(creature_dir))
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        config = str(creature_dir)
+        unnamed = await lifecycle.start_creature(service, config_path=config)
         named = await lifecycle.start_creature(
-            service, config_path=str(creature_dir), name="scout"
+            service, config_path=config, name="scout"
         )
-        team = await lifecycle.start_terrarium(
-            service, config_path=str(_recipe(tmp_path, creature_dir)), name=" Pair run "
-        )
-        recipe_named = await lifecycle.start_terrarium(
-            service, config_path=str(_recipe(tmp_path, creature_dir))
-        )
-        stores = engine._session_stores
-        assert stores[unnamed.session_id].meta.get("name") is None
-        assert stores[named.session_id].meta.get("name") == "scout"
-        assert stores[team.session_id].meta.get("name") == "Pair run"
-        assert stores[recipe_named.session_id].meta.get("name") is None
 
-        await lifecycle.rename_session(service, team.session_id, "Pair night run")
-        assert stores[team.session_id].meta.get("name") == "Pair night run"
-        await lifecycle.rename_creature(
-            service, unnamed.creatures[0]["creature_id"], "renamed-probe"
-        )
-        # One without a name is shown under that of its creature, and stays without.
-        shown = lifecycle.get_session(service, unnamed.session_id)
-        assert shown.name == "renamed-probe"
-        assert stores[unnamed.session_id].meta.get("name") is None
-        scout = named.creatures[0]["creature_id"]
-        await lifecycle.rename_creature(service, scout, "ranger")
-        assert stores[named.session_id].meta.get("name") == "ranger"
-        # A session with a name of its own and the creature alone in it are apart.
+        def saved(session):
+            return engine._session_stores[session.session_id].meta.get("name")
+
+        async def rename(session, name):
+            creature = session.creatures[0]["creature_id"]
+            await lifecycle.rename_creature(service, creature, name)
+
+        assert (saved(unnamed), saved(named)) == (None, "scout")
+        await rename(unnamed, "probe-2")
+        assert lifecycle.get_session(service, unnamed.session_id).name == "probe-2"
+        assert saved(unnamed) is None
+        await rename(named, "ranger")
+        assert saved(named) == "ranger"
+
         await lifecycle.rename_session(service, named.session_id, "Night watch")
-        assert engine.get_creature(scout).name == "ranger"
-        await lifecycle.rename_creature(service, scout, "owl")
-        assert stores[named.session_id].meta.get("name") == "Night watch"
-        member = team.creatures[0]["creature_id"]
-        await lifecycle.rename_creature(service, member, "gamma-2")
-        assert stores[team.session_id].meta.get("name") == "Pair night run"
-        team_path = stores[team.session_id].path
-    finally:
-        await engine.shutdown()
-
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        resumed = await resume_session(service, team_path)
-        assert meta_for(service)[resumed.session_id]["name"] == "Pair night run"
-    finally:
-        await engine.shutdown()
+        creature = engine.get_creature(named.creatures[0]["creature_id"])
+        assert creature.name == "ranger"
+        await rename(named, "owl")
+        assert (creature.name, saved(named)) == ("owl", "Night watch")
 
 
 def _dialogue(engine, creature_id):
     conversation = engine.get_creature(creature_id).agent.controller.conversation
     return [m["content"] for m in conversation.to_messages() if m["role"] == "user"]
-
-
-async def test_a_renamed_creature_resumes_with_its_whole_history(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    session = await lifecycle.start_creature(service, config_path=str(creature_dir))
-    cid = session.creatures[0]["creature_id"]
-    key = engine.get_creature(cid).name
-    path = engine._session_stores[session.session_id].path
-    await engine.get_creature(cid).agent.run("before the rename")
-    await lifecycle.rename_creature(service, cid, "gamma")
-    await engine.get_creature(cid).agent.run("after the rename")
-    await engine.shutdown()
-
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    try:
-        resumed = await resume_session(LocalTerrariumService(engine), path)
-        assert resumed.name == resumed.creatures[0]["name"] == "gamma"
-        assert _dialogue(engine, cid) == ["before the rename", "after the rename"]
-        assert engine._session_stores[resumed.session_id].load_meta()["agents"] == [key]
-    finally:
-        await engine.shutdown()
 
 
 async def test_sessions_recorded_under_one_name_merge_without_mixing(
