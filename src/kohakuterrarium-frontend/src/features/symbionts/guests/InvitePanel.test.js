@@ -154,12 +154,18 @@ describe("InvitePanel", () => {
     wrapper.unmount()
   })
 
-  it("says why an invitation failed", async () => {
-    guestsAPI.invite.mockRejectedValue({ response: { data: { detail: "session is not open" } } })
+  it.each([
+    ["no such machine", "no such machine"],
+    [
+      { code: "not_running", message: "in the words of the server" },
+      "This session is not running.",
+    ],
+  ])("says why an invitation failed", async (detail, said) => {
+    guestsAPI.invite.mockRejectedValue({ response: { data: { detail } } })
     const wrapper = await open()
     await by(wrapper, "invite-create").trigger("click")
     await flushPromises()
-    expect(wrapper.find('[role="alert"]').text()).toBe("session is not open")
+    expect(wrapper.find('[role="alert"]').text()).toBe(said)
     wrapper.unmount()
   })
 

@@ -134,6 +134,10 @@ def test_what_the_server_says_reaches_the_user(kt):
     assert code == 1 and "asks for a login" in said
     kt.answers[("GET", "sessions/active")] = httpx.Response(500, text="oops")
     assert kt("invite") == (1, "the server answered 500\n")
+    closed = {"code": "not_running", "message": "This session is not running."}
+    refused = httpx.Response(404, json={"detail": closed})
+    kt.answers[("GET", "sessions/active")] = refused
+    assert kt("invite") == (1, "This session is not running.\n")
     kt.running["alive"] = False
     code, said = kt("invite")
     assert code == 1 and "kt serve" in said

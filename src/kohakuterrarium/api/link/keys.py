@@ -1,5 +1,6 @@
 """Invitations and keys of agents outside KT; only their hashes are stored."""
 
+import re
 import secrets
 import sqlite3
 import time
@@ -18,6 +19,8 @@ INVITATION_LASTS = 600.0
 # No characters that look alike: a person may have to type a code.
 _LETTERS = "abcdefghjkmnpqrstuvwxyz"
 _CODE_LETTERS = _LETTERS + "23456789"
+
+_GUEST_ID = re.compile(r"guest_[0-9a-f]{12}")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS links (
@@ -171,6 +174,18 @@ class LinkKeys:
             conn.executemany(
                 "DELETE FROM links WHERE guest_id = ?", [(one,) for one in guest_ids]
             )
+
+    def is_gone(self, guest_id: str) -> bool:
+        """Whether ``guest_id`` is one of a guest, and nobody holds it now."""
+        if not _GUEST_ID.fullmatch(guest_id):
+            return False
+        with self._open() as conn:
+            held = conn.execute(
+                "SELECT 1 FROM links WHERE guest_id = ? "
+                "AND (expires_at IS NULL OR expires_at > ?)",
+                (guest_id, time.time()),
+            ).fetchone()
+        return held is None
 
     def of_whole_kt(self, owners: Collection[int | None] = (None,)) -> list[Link]:
         """Who manages the whole KT of ``owners``, and the invitations still open."""
