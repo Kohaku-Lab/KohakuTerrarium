@@ -37,6 +37,14 @@ except ImportError:  # Windows
 import kohakuterrarium
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.worker.login_service import login_service_cli, starts_at_login
+from kohakuterrarium.cli.worker.service_page import (
+    EVERY_NETWORK,
+    OldAddresses,
+    page_host_set,
+    print_how_to_open,
+    print_who_gets_in,
+    with_kept_lines,
+)
 from kohakuterrarium.hosting.at_login.entries import UserUnits, login_entries
 from kohakuterrarium.utils.logging import get_logger
 
@@ -196,9 +204,7 @@ def _resolve_kt_aio_executable() -> str:
     return _console_script("kt-aio")
 
 
-def _render_host_unit(
-    *, home_dir: str, http_host: str, http_port: int, lab_bind: str
-) -> str:
+def _render_host_unit(*, home_dir: str, http_port: int | str, lab_bind: str) -> str:
     """Render the lab-host systemd unit."""
     template = _read_template("kohakuterrarium-host.service.template")
     kt_bin = _resolve_kt_executable()
@@ -206,7 +212,6 @@ def _render_host_unit(
         kt_bin=kt_bin,
         place=_render_place(home_dir, DEFAULT_HOME_HOST, kt_bin),
         home_dir=home_dir,
-        http_host=http_host,
         http_port=http_port,
         lab_bind=lab_bind,
     )
@@ -234,11 +239,6 @@ def _render_all_unit(*, home_dir: str) -> str:
         place=_render_place(home_dir, DEFAULT_HOME_ALL, kt_aio_bin),
         home_dir=home_dir,
     )
-
-
-def _render_env(pairs: dict[str, str]) -> str:
-    """Render KEY=VALUE lines for an EnvironmentFile=."""
-    return "\n".join(f"{k}={v}" for k, v in pairs.items()) + "\n"
 
 
 def _require_linux() -> None:
@@ -282,12 +282,14 @@ def _write_unit_and_env(
     *,
     unit_name: str,
     unit_content: str,
-    env_name: str | None,
-    env_content: str | None,
+    env_name: str,
+    env: dict[str, str],
     install: bool,
     out_dir: Path,
 ) -> list[Path]:
     """Write unit + env to ``out_dir``. Returns the paths written.
+
+    An installed settings file keeps the lines that ``env`` does not replace.
 
     When ``install=True`` and ``out_dir`` is the real systemd dir, we
     copy through a temp file + ``os.replace`` so a half-written unit
@@ -300,11 +302,12 @@ def _write_unit_and_env(
     _atomic_write(unit_target, unit_content, mode=0o644)
     written.append(unit_target)
 
-    if env_name and env_content:
+    if env:
         env_dir = SYSTEMD_ENV_DIR if install else out_dir
         env_dir.mkdir(parents=True, exist_ok=True)
         env_target = env_dir / env_name
-        _atomic_write(env_target, env_content, mode=0o600)
+        old = env_target if install else Path(os.devnull)
+        _atomic_write(env_target, with_kept_lines(old, env), mode=0o600)
         written.append(env_target)
 
     return written
@@ -349,6 +352,14 @@ def _print_restart(units: str) -> None:
         print(f"  sudo systemctl restart '{units}'")
 
 
+def _print_who_gets_in(role: str) -> None:
+    """Say who can open the page of an installed host."""
+    service = _service(role, "")
+    unit_file = SYSTEMD_UNIT_DIR / service.unit_file
+    home = _home_in(unit_file) or service.home
+    print_who_gets_in(role, unit_file, SYSTEMD_ENV_DIR / service.env_file, home)
+
+
 def _tell_written(files: list[Path]) -> None:
     """Say which files were written without an install; how to install them follows."""
     print(say("Written, but not installed:"))
@@ -380,24 +391,23 @@ def _cmd_install(args: argparse.Namespace) -> int:
 def _install_host(args, *, out_dir: Path, install: bool) -> int:
     """Install or render the lab-host unit and environment."""
     home_dir = args.home_dir or DEFAULT_HOME_HOST
-    http_host = args.http_host or "0.0.0.0"
-    http_port = args.http_port or 8001
-    lab_bind = args.lab_bind or "0.0.0.0:8100"
+    old = OldAddresses.of(SYSTEMD_UNIT_DIR / UNIT_HOST) if install else OldAddresses()
     token = args.host_token or secrets.token_hex(24)
 
     unit = _render_host_unit(
         home_dir=home_dir,
-        http_host=http_host,
-        http_port=http_port,
-        lab_bind=lab_bind,
+        http_port=args.http_port or old.port or 8001,
+        lab_bind=args.lab_bind or old.workers or "0.0.0.0:8100",
     )
-    env = _render_env({"KT_HOST_TOKEN": token})
+    env = {"KT_HOST_TOKEN": token}
+    if http_host := args.http_host or old.page_given:
+        env["KT_HTTP_HOST"] = http_host
 
     written = _write_unit_and_env(
         unit_name=UNIT_HOST,
         unit_content=unit,
         env_name=ENV_HOST,
-        env_content=env,
+        env=env,
         install=install,
         out_dir=out_dir,
     )
@@ -408,6 +418,9 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
         if len(written) > 1:
             print(f"  sudo cp {written[1]} {SYSTEMD_ENV_DIR}/")
         print("  sudo systemctl daemon-reload")
+        if not args.http_host:
+            print()
+            print_how_to_open(SYSTEMD_ENV_DIR / ENV_HOST)
         return 0
 
     _make_home(home_dir, _resolve_kt_executable())
@@ -415,6 +428,14 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
     kept = say("Token for the workers, keep it: {token}", token=token)
     print(f"\n{kept}\n")
     _print_post_install("kohakuterrarium-host.service")
+    if old.page == EVERY_NETWORK and not page_host_set(SYSTEMD_ENV_DIR / ENV_HOST):
+        print(
+            say(
+                "The service listened at 0.0.0.0. KT 2.2 set that also when nobody "
+                "asked for it, so it was not taken over."
+            )
+        )
+    _print_who_gets_in("host")
     return 0
 
 
@@ -429,13 +450,13 @@ def _install_client(args, *, out_dir: Path, install: bool) -> int:
 
     home_base = args.home_dir or DEFAULT_HOME_CLIENT_BASE
     unit = _render_client_unit(home_dir_base=home_base)
-    env = _render_env({"KT_HOST_URL": args.host_url, "KT_HOST_TOKEN": args.host_token})
+    env = {"KT_HOST_URL": args.host_url, "KT_HOST_TOKEN": args.host_token}
 
     written = _write_unit_and_env(
         unit_name=UNIT_CLIENT_TEMPLATE,
         unit_content=unit,
         env_name=ENV_CLIENT,
-        env_content=env,
+        env=env,
         install=install,
         out_dir=out_dir,
     )
@@ -471,12 +492,16 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
         env_pairs["KT_HOST_TOKEN"] = args.host_token
     if args.lab_bind:
         env_pairs["KT_LAB_BIND"] = args.lab_bind
+    if args.http_host:
+        env_pairs["KT_HTTP_HOST"] = args.http_host
+    if args.http_port:
+        env_pairs["KT_HTTP_PORT"] = str(args.http_port)
 
     written = _write_unit_and_env(
         unit_name=UNIT_ALL,
         unit_content=unit,
-        env_name=ENV_ALL if env_pairs else None,
-        env_content=_render_env(env_pairs) if env_pairs else None,
+        env_name=ENV_ALL,
+        env=env_pairs,
         install=install,
         out_dir=out_dir,
     )
@@ -489,6 +514,9 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
             )
             print(f"  sudo cp {p} {target}/")
         print("  sudo systemctl daemon-reload")
+        if not args.http_host:
+            print()
+            print_how_to_open(SYSTEMD_ENV_DIR / ENV_ALL)
         return 0
 
     _make_home(home_dir, _resolve_kt_aio_executable())
@@ -498,6 +526,7 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
     made = "It makes a token at its first start and keeps it in {path}. To read it:"
     print(say(made, path=token))
     print(f"  sudo cat {token}\n")
+    _print_who_gets_in("all")
     return 0
 
 
@@ -600,7 +629,11 @@ def _remove_when_empty(folder: Path) -> None:
 def _cmd_status(args: argparse.Namespace) -> int:
     """Show systemd status for the requested service role."""
     _require_linux()
-    return _systemctl("status", _service(args.role, args.name).unit)
+    code = _systemctl("status", _service(args.role, args.name).unit)
+    if args.role != "client":
+        print(flush=True)
+        _print_who_gets_in(args.role)
+    return code
 
 
 def _cmd_edit(args: argparse.Namespace) -> int:

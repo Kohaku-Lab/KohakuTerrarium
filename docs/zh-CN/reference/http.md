@@ -15,9 +15,9 @@ tags:
 
 ## 服务器配置
 
-- 默认主机：`kt web` 和 `kt serve` 用 `127.0.0.1`；`python -m kohakuterrarium.api.main` 用 `0.0.0.0`（所有网络接口），没设登录时会发出警告。
+- 默认主机：不管怎么启动都是 `127.0.0.1`。`--host 0.0.0.0` 开放给所有网络接口，没设登录时启动会发出警告。
 - 默认端口：`8001`（`kt web` 下如果被占用，会自动往后加）。
-- 要改的话：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
+- 要改的话：`python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 改默认的记录目录。
 - CORS 完全放开：`allow_origins=["*"]`，所有方法、所有请求头。
 - 默认不要求登录：能连到服务器的人都能在它那台电脑上执行命令。见[登录与 Token](../guides/authentication.md)。

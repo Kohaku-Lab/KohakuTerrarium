@@ -16,6 +16,7 @@ Vue 3 網頁介面的開發者參考。包含元件樹、store 設計、WebSocke
 
 ```bash
 # Dev server (hot reload，透過 proxy 指到 Python API)
+# 最後加上 `-- --host 0.0.0.0`，同一個網路裡的手機也打得開，API 也一起開放
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (寫入 src/kohakuterrarium/web_dist)

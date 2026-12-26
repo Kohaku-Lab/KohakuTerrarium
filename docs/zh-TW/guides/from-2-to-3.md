@@ -172,6 +172,21 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 用 HTTP 呼叫伺服器的程式：2.2 的 REST route 都還在，只少了列出可安裝套件的兩個（`registry/remote` 和 `catalog/registry`）；那些套件現在在 `GET /api/catalog/marketplace/packages`。
 
+## 要讓別的電腦連的伺服器
+
+在 2.2，`kt host`、`kt-aio` 和 `python -m kohakuterrarium.api.main` 會直接把網頁開放給這台電腦接到的所有網路，不管你有沒有要求。在 3.0，你自己開放之前，網頁只有這台電腦打得開。worker 照舊連得上。
+
+| 怎麼啟動的 | 更新之後 | 要改的話 |
+|---|---|---|
+| `kohakuterrarium-all.service` | 只有這台電腦打得開網頁 | 開放：把 `KT_HTTP_HOST=0.0.0.0` 寫進 `/etc/kohakuterrarium/all.env`，再重新啟動服務 |
+| 你自己的 unit 或腳本，用 `kt host` 或 `api.main` 而沒有 `--host` | 只有這台電腦打得開網頁 | 開放：加上 `--host 0.0.0.0` |
+| `kohakuterrarium-host.service` | 跟以前一樣開放，因為 unit 檔裡寫了位址 | 只留給這台電腦：把 unit 檔裡的 `--host 0.0.0.0` 改成 `--host 127.0.0.1`，執行 `sudo systemctl daemon-reload` 再重新啟動服務 |
+| 用 `-p 8001:8001` 的 container | 跟以前一樣開放 | 只留給這台電腦：`-p 127.0.0.1:8001:8001` |
+
+`sudo kt service status --all`（或 `--host`）會說誰打得開網頁。在 2.2 的服務上再跑一次 `kt service install --host`，網頁同樣會變成只有這台電腦打得開，除非加上 `--http-host 0.0.0.0`。
+
+沒有登入時，連得到網頁的人都能在這台電腦上執行指令。開放之前，先設[登入](authentication.md)。
+
 ## 一個套件支援 2.2 和 3.0
 
 1. 設定裡保留舊工具名稱，每一項都用完整寫法。

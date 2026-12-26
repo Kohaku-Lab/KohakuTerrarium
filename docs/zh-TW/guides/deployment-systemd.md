@@ -67,6 +67,8 @@ sudo systemctl status kohakuterrarium-all.service
 curl http://localhost:8001/healthz
 ```
 
+網頁只有這台電腦打得開。要讓別的電腦也能連，先設[登入](authentication.md)，再把 `KT_HTTP_HOST=0.0.0.0` 寫進 `/etc/kohakuterrarium/all.env`（方式 2 是 `host.env`），然後重新啟動服務。如果前面是同一台電腦上的反向代理，就不需要這樣做。worker 用的連接埠 `8100` 則是其他電腦本來就連得到，要有 token 才進得來。
+
 <a id="模式-2host--同機-n-個-worker"></a>
 
 ### 方式 2：主機加上同一台電腦的幾個 worker
@@ -163,7 +165,7 @@ cat ./kohakuterrarium-host.service
 
 ## 換 token 或位址
 
-用新的 token 或位址再跑一次 `kt service install`。執行中的服務要重啟才會用新的，指令會印在畫面上。同一台電腦的所有 worker 共用 `client.env`：
+用新的 token 或位址再跑一次 `kt service install`。執行中的服務要重啟才會用新的，指令會印在畫面上。沒有重新指定的位址和連接埠照舊，`/etc/kohakuterrarium/` 裡你自己加的設定也會留著。例外是 2.2 寫的 `--host 0.0.0.0`：那是 2.2 的預設值，不會沿用，安裝時會告訴你。同一台電腦的所有 worker 共用 `client.env`：
 
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
@@ -174,9 +176,11 @@ sudo systemctl restart 'kohakuterrarium-client@*.service'
 ## 狀態和 log
 
 ```bash
-sudo systemctl status kohakuterrarium-host.service
+sudo kt service status --host
 sudo journalctl -u kohakuterrarium-host.service -f --output cat
 ```
+
+`kt service status` 輸出的最後一行會寫誰打得開網頁。
 
 `--output cat` 只顯示 KohakuTerrarium 自己寫的內容，不加 systemd 的欄位。寫進 log 前 [token 會先遮掉](../reference/cli.md)：`?token=...` 和 JSON 裡的 `"token"` 都看不到，所以可以放心把 `journalctl` 輸出交給幫你查問題的人。
 
