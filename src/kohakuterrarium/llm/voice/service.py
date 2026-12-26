@@ -20,12 +20,14 @@ class VoiceError(KTError):
 
     ``code`` says what is wrong: ``no_model``, ``no_key``, ``bad_key``, ``too_many``,
     ``too_long``, ``unreachable``, ``silent`` or ``failed``. A recording that was not
-    heard is worth another try, but for ``silent``.
+    heard is worth another try, but for ``silent``. ``wait`` are the seconds until the
+    service hears again, 0 when it did not say.
     """
 
-    def __init__(self, message: str, code: str = "failed") -> None:
+    def __init__(self, message: str, code: str = "failed", wait: float = 0.0) -> None:
         super().__init__(message)
         self.code = code
+        self.wait = wait
 
 
 @dataclass(frozen=True)

@@ -55,6 +55,12 @@ it.each([
   expect(told(followVoice({ pause: 1.3 }), ...parts)).toEqual(expected)
 })
 
+it("a sentence with a pause to think goes whole to a service that counts requests", () => {
+  const ear = followVoice({ pause: 1.3, whole: 8 })
+  const said = [room(1), voice(3), room(0.8), voice(3), room(2)]
+  expect(told(ear, ...said)).toEqual(["began", 7, "ended"])
+})
+
 it("what is read aloud comes back and is no voice; one that is louder is", () => {
   const ear = followVoice({ pause: 1.3 })
   told(ear, room(1))

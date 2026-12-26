@@ -34,7 +34,10 @@ export default {
     "voice.failed.no_model": "There is no model for voice input yet.",
     "voice.failed.no_key": "The service of the model has no key.",
     "voice.failed.bad_key": "The service does not accept the key.",
-    "voice.failed.too_many": "The service has had enough requests for now. Try again in a moment.",
+    "voice.failed.too_many": ({ minutes }) =>
+      minutes
+        ? `The service takes no more requests for now. It hears again in ${minutes === 1 ? "a minute" : `${minutes} minutes`}.`
+        : "The service has had enough requests for now. Try again in a moment.",
     "voice.failed.too_long": "The recording is too long for this model.",
     "voice.failed.waits": "A recording here is not written down yet.",
     "voice.read": "Read aloud",
@@ -105,7 +108,10 @@ export default {
     "voice.failed.no_model": "還沒有語音輸入用的模型。",
     "voice.failed.no_key": "這個模型的服務還沒有金鑰。",
     "voice.failed.bad_key": "這家服務不接受這組金鑰。",
-    "voice.failed.too_many": "這家服務暫時不接受更多請求，等一下再試。",
+    "voice.failed.too_many": ({ minutes }) =>
+      minutes
+        ? `這家服務的請求次數暫時用完了，大約 ${minutes} 分鐘後可以再用。`
+        : "這家服務暫時不接受更多請求，等一下再試。",
     "voice.failed.too_long": "這段錄音對這個模型來說太長了。",
     "voice.failed.waits": "這裡有一段錄音還沒轉成文字。",
     "voice.read": "朗讀",
@@ -172,7 +178,10 @@ export default {
     "voice.failed.no_model": "还没有语音输入用的模型。",
     "voice.failed.no_key": "这个模型的服务还没有密钥。",
     "voice.failed.bad_key": "这家服务不接受这个密钥。",
-    "voice.failed.too_many": "这家服务暂时不接受更多请求，稍后再试。",
+    "voice.failed.too_many": ({ minutes }) =>
+      minutes
+        ? `这家服务的请求次数暂时用完了，大约 ${minutes} 分钟后可以再用。`
+        : "这家服务暂时不接受更多请求，稍后再试。",
     "voice.failed.too_long": "这段录音对这个模型来说太长了。",
     "voice.failed.waits": "这里有一段录音还没转成文字。",
     "voice.read": "朗读",
@@ -240,7 +249,10 @@ export default {
     "voice.failed.no_model": "音声入力用のモデルがまだありません。",
     "voice.failed.no_key": "このモデルのサービスにキーがありません。",
     "voice.failed.bad_key": "サービスがキーを受け付けません。",
-    "voice.failed.too_many": "サービスへのリクエストが多すぎます。少し待ってからお試しください。",
+    "voice.failed.too_many": ({ minutes }) =>
+      minutes
+        ? `サービスのリクエスト数が上限に達しました。約 ${minutes} 分後にまた使えます。`
+        : "サービスへのリクエストが多すぎます。少し待ってからお試しください。",
     "voice.failed.too_long": "このモデルには録音が長すぎます。",
     "voice.failed.waits": "まだ文字にしていない録音があります。",
     "voice.read": "読み上げ",
@@ -308,7 +320,10 @@ export default {
     "voice.failed.no_model": "음성 입력용 모델이 아직 없습니다.",
     "voice.failed.no_key": "이 모델의 서비스에 키가 없습니다.",
     "voice.failed.bad_key": "서비스가 키를 받아들이지 않습니다.",
-    "voice.failed.too_many": "서비스에 요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+    "voice.failed.too_many": ({ minutes }) =>
+      minutes
+        ? `서비스의 요청 한도에 도달했습니다. 약 ${minutes}분 뒤에 다시 쓸 수 있습니다.`
+        : "서비스에 요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
     "voice.failed.too_long": "이 모델에는 녹음이 너무 깁니다.",
     "voice.failed.waits": "아직 글로 옮기지 않은 녹음이 있습니다.",
     "voice.read": "소리 내어 읽기",
@@ -376,8 +391,10 @@ export default {
     "voice.failed.no_model": "Es gibt noch kein Modell für die Spracheingabe.",
     "voice.failed.no_key": "Der Dienst des Modells hat keinen Schlüssel.",
     "voice.failed.bad_key": "Der Dienst nimmt den Schlüssel nicht an.",
-    "voice.failed.too_many":
-      "Der Dienst nimmt gerade keine weiteren Anfragen an. Versuch es gleich noch einmal.",
+    "voice.failed.too_many": ({ minutes }) =>
+      minutes
+        ? `Der Dienst nimmt gerade keine weiteren Anfragen an. In ${minutes === 1 ? "einer Minute" : `${minutes} Minuten`} geht es wieder.`
+        : "Der Dienst nimmt gerade keine weiteren Anfragen an. Versuch es gleich noch einmal.",
     "voice.failed.too_long": "Die Aufnahme ist für dieses Modell zu lang.",
     "voice.failed.waits": "Hier ist eine Aufnahme, die noch nicht aufgeschrieben ist.",
     "voice.read": "Vorlesen",

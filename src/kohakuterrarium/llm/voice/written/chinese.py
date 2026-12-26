@@ -12,7 +12,9 @@ _FILE = Path(__file__).with_name("characters.txt")
 _TRADITIONAL = ("zh-tw", "zh-hant", "zh-hk", "zh-mo")
 _HAN = r"\u3400-\u9fff"
 _JOINT = re.compile(rf"(?<=[{_HAN}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{_HAN}])")
-_HALF = re.compile(rf"(?<=[{_HAN}])[,?!;:](?=[{_HAN}]|$)")
+_HALF = re.compile(
+    rf"(?<=[{_HAN}])[,?!;:](?=[{_HAN}]|$)|(?<=[A-Za-z0-9])[,?!;](?=[{_HAN}])"
+)
 _FULL = {",": "，", "?": "？", "!": "！", ";": "；", ":": "："}
 _CLAUSE = re.compile(r"[^，。！？；：、,.!?;:\n]+")
 

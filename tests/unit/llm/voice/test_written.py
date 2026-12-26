@@ -11,6 +11,7 @@ from kohakuterrarium.llm.voice.written.chinese import in_script_of, with_gaps
         ("zh-TW", "这个文件里面没有图", "這個文件裡面沒有圖"),
         ("zh-TW", "台灣的后里很遠", "台灣的后里很遠"),
         ("zh-TW", "要怎么做,先看看", "要怎麼做，先看看"),
+        ("zh-TW", "改成 8080,然後 revert,再看", "改成 8080，然後 revert，再看"),
         ("zh-CN", "這個檔案裡沒有圖", "这个档案里没有图"),
         ("zh-TW", "f(a,b) 在 1,000 行", "f(a,b) 在 1,000 行"),
         ("ja", "国の図書館", "国の図書館"),
