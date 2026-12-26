@@ -8,7 +8,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { setTimeout as delay } from "node:timers/promises"
-import { createServer } from "vite"
+import { createServer, optimizeDeps, resolveConfig } from "vite"
 import { WebSocket, WebSocketServer } from "ws"
 import { desktopOptions } from "./vite-desktop.mjs"
 
@@ -84,6 +84,22 @@ test("stops the frontend when its development runner disappears", { timeout: 300
     await Promise.all([ownerExit, frontendExit])
   }
 })
+
+test(
+  "the libraries of the page can be bundled for the dev server",
+  { timeout: 90000 },
+  async () => {
+    const cacheDir = await mkdtemp(join(tmpdir(), "kt-vite-deps-"))
+    try {
+      const root = fileURLToPath(new URL("../", import.meta.url))
+      const config = await resolveConfig({ root, cacheDir, logLevel: "silent" }, "serve")
+      const { optimized } = await optimizeDeps(config, true)
+      assert.ok(optimized.mermaid)
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true })
+    }
+  },
+)
 
 test("serves Vite and proxies HTTP and WebSocket without rewriting browser authority", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "kt-vite-")))

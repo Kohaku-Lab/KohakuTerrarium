@@ -14,6 +14,7 @@ import { elementSelectors } from "./scripts/vite-element-selectors.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
 import { firstShell } from "./scripts/vite-first-shell.mjs"
 import { laterIcons } from "./scripts/vite-later-icons.mjs"
+import { oneElk } from "./scripts/vite-one-elk.mjs"
 import { sheetOrder } from "./scripts/vite-sheet-order.mjs"
 import { startupGuard } from "./scripts/vite-startup-guard.mjs"
 import { texts, textsChunk } from "./scripts/vite-texts.mjs"
@@ -84,6 +85,7 @@ export default defineConfig({
     controlsOfPage(),
     elementSelectors(),
     elementParts(),
+    oneElk(),
     extSharedPlugin(),
     fontLicenses(),
     texts({ first: FIRST_SCREEN }),
@@ -102,10 +104,6 @@ export default defineConfig({
       {
         find: /^@popperjs\/core$/,
         replacement: fileURLToPath(new URL("./src/design/menu/popperZoom.js", import.meta.url)),
-      },
-      {
-        find: /^elkjs\/lib\/elk\.bundled\.js$/,
-        replacement: fileURLToPath(new URL("./src/platform/elk/inWorker.js", import.meta.url)),
       },
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
     ],
