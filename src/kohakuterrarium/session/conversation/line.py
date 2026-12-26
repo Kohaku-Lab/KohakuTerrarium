@@ -12,6 +12,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.locator import is_summary
+from kohakuterrarium.core.conversation.settled_identity import running_in_text
 from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
@@ -20,7 +21,7 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.session.history.settled import (
-    awaited_answers,
+    awaited_in,
     replay_with_settled_tools,
     settled_answers,
 )
@@ -202,8 +203,9 @@ class SavedLines:
         ``lost_too``: also that of a job whose end nobody recorded.
         """
         messages, view = found["messages"], found["selected"]
-        awaited = awaited_answers([one.get("metadata") or {} for one in messages])
+        awaited, taken_for_ended = awaited_in(messages)
         answers = settled_answers(self.events, awaited, view, lost_too=lost_too)
+        answers |= settled_answers(self.events, taken_for_ended, view)
         kept = [answers.get(at, one) for at, one in enumerate(messages)]
         changed = sorted({*found.get("changed", ()), *answers})
         return {**found, "messages": kept, "changed": changed}
@@ -322,7 +324,7 @@ class SavedLines:
                 event["event_id"] > after
                 or event.get("type") in _OF_A_CALL
                 and job_of(event) in asked
-                or event.get(OWED)
+                or event.get("type") == "tool_result"
                 and job_of(event) in untold
             )
         ]
@@ -336,13 +338,16 @@ class SavedLines:
         return {**found, "changed": changed}
 
     def _untold(self, line: SavedLine, live: Collection[int]) -> set[str]:
-        """The jobs whose end came while the model wrote, and that no message tells."""
+        """The jobs that ended before the end of ``line`` and that no message tells:
+        while the model wrote, or in the background."""
         begun, after = _answers_back(self._lines, self._name, line), line.row["after"]
+        runs = running_in_text(line.messages)
         ended = {
             job_of(event)
             for event in self.events
-            if event.get(OWED)
-            and begun < event["event_id"] <= after
+            if event.get("type") == "tool_result"
+            and event["event_id"] <= after
+            and (event.get(OWED) and event["event_id"] > begun or job_of(event) in runs)
             and event["event_id"] in live
             and not is_repeated(event)
         }
@@ -430,7 +435,7 @@ def read_log_end(
     begun = min(
         _begun_before(store.lines, name, line), _answers_back(store.lines, name, line)
     )
-    awaited = awaited_answers([one.get("metadata") or {} for one in line.messages])
+    awaited = running_in_text(line.messages).union(*awaited_in(line.messages))
     with store.digest_lock:
         floor = digest.seq_floor(begun)
         wanted = [row[0] for row in digest.jobs if row[2] in awaited and row[0] < floor]

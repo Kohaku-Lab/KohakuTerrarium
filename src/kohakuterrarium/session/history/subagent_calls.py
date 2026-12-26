@@ -53,7 +53,9 @@ def _announced_ids(
         str(event["tool_call_id"]) for event in events if event.get("tool_call_id")
     }
     for event in events:
-        for call in event.get("tool_calls") or ():
+        answer = event if event.get("tool_calls") else event.get("message")
+        calls = answer.get("tool_calls") if isinstance(answer, dict) else ()
+        for call in calls or ():
             if not isinstance(call, dict) or not call.get("id"):
                 continue
             identity = str(call["id"])

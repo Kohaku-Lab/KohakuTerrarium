@@ -5,12 +5,15 @@ from contextlib import closing
 
 import pytest
 
-from kohakuterrarium import Terrarium
+from kohakuterrarium import Terrarium, tool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.tool.base import ExecutionMode
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.sessions.live_copy import copy_of_live
+from tests.helpers.waiting import wait_until
 from tests.unit.session.readonly.files import damage
 
 QUESTIONS = [f"question {number}" for number in range(8)]
@@ -136,6 +139,55 @@ async def test_a_compaction_while_a_turn_opens_loses_no_question(tmp_path):
     said = await _resumed(killed)
     assert "what was said" in str(said)
     assert [text for _, text in said].count("one more") == 1, said
+
+
+@pytest.mark.parametrize("tool_format", ["native", "bracket"])
+async def test_a_stop_while_an_answer_is_written_loses_no_result(tmp_path, tool_format):
+    """A job in the background ends meanwhile; it is told once, however often KT starts."""
+    ends, writes, never = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    @tool(execution_mode=ExecutionMode.BACKGROUND)
+    async def nap() -> str:
+        """Sleep. Use it when told to."""
+        await ends.wait()
+        return "slept well"
+
+    @tool
+    async def look() -> str:
+        """Look. Use it when told to."""
+        return "seen"
+
+    class Calls(ScriptedLLM):
+        async def chat(self, messages, **kwargs):
+            self.last_tool_calls = []
+            if "seen" in str(messages):
+                yield "half"
+                writes.set()
+                await never.wait()
+            elif tool_format == "native":
+                self.last_tool_calls = [
+                    NativeToolCall("c1", "nap", "{}"),
+                    NativeToolCall("c2", "look", "{}"),
+                ]
+                yield "Now."
+            else:
+                yield "[/nap]\n[nap/]\n[/look]\n[look/]\n"
+
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(
+            AgentConfig(name="a", system_prompt="plain", tool_format=tool_format),
+            llm=Calls(["x"]),
+            tools=[nap, look],
+            session=tmp_path / "s.kohakutr",
+        )
+        running = asyncio.create_task(creature.agent.run(QUESTIONS[0]))
+        await asyncio.wait_for(writes.wait(), 10)
+        ends.set()
+        store = creature.agent.session_store
+        await wait_until(lambda: "slept well" in str(store.get_events("a")))
+    await asyncio.gather(running, return_exceptions=True)
+    for _ in range(2):
+        assert str(await _resumed(tmp_path)).count("slept well") == 1
 
 
 async def test_half_an_answer_is_told_once_after_a_restart(tmp_path):
