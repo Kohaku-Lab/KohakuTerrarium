@@ -38,9 +38,10 @@ class AgentClosingMixin:
                     self._tell_fault(exc)
 
     def _note_stopped(self, turn: RunningTurn) -> None:
-        """Keep that the user stopped the turn, unless nobody waited for it any more."""
+        """Keep that the user stopped the turn, unless nobody waited for it any more or
+        the creature itself ends."""
         turn.stopping = True
-        if not any(env.withdrawn for env in turn.run):
+        if self._running and not any(env.withdrawn for env in turn.run):
             turn.primary.context["interrupted_by_user"] = True
 
     def turn_began(self) -> None:

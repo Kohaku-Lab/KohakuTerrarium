@@ -1,7 +1,6 @@
 """Dispatching a call: what the session log holds when the work begins."""
 
 import asyncio
-import sqlite3
 import threading
 from contextlib import closing
 from pathlib import Path
@@ -13,6 +12,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.apart.process import database_copy
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
@@ -29,11 +29,7 @@ class _Work:
     async def begin(self) -> None:
         self.begun.set()
         killed_path = Path(self.store.path).with_name("killed.kohakutr")
-        with (
-            closing(sqlite3.connect(self.store.path)) as source,
-            closing(sqlite3.connect(killed_path)) as target,
-        ):
-            source.backup(target)
+        database_copy(Path(self.store.path), killed_path)
         with closing(SessionStore(killed_path)) as killed:
             self.seen = killed.get_events("scribe")
 

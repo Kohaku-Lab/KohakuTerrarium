@@ -3137,7 +3137,8 @@ class TestKtuiWorkflow:
         await _until(lambda: "one moment" in screen(), "the first taken")
         await _type(app, "hurry please")
         await _type(app, "hurry please")
-        assert screen().count("queued · hurry please") == 2
+        both = lambda: screen().count("queued · hurry please") == 2  # noqa: E731
+        await _until(both, "the two that wait")
         slow.delay_per_chunk = 0
         await _until(lambda: "all of it" in screen(), "the reply to the others")
         assert said().count("hurry please") == screen().count("hurry please") == 3
