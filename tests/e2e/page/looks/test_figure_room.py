@@ -31,8 +31,9 @@ ANSWER = "\n\n".join(f"Paragraph {n}. {SENTENCE * 8}" for n in range(30)) + "\n\
 # Nothing can be read of it while the line counts the seconds, from ten on.
 LATE = {"match": "Friday", "response": "  ", "chunk_size": 2, "delay_per_chunk": 14}
 
-# What stands on the page after each picture: how far the last line ends above the message
-# box, whether the figure is there, and where the line at the top is.
+# What stands in each picture: how far the last line ends above the message box, whether the
+# figure is there, and where the line at the top is. It is read when the page has answered to
+# new sizes, right before the picture is drawn: a task after it may come behind the next key.
 WATCH = """() => {
   const shown = (what) => [...document.querySelectorAll(what)].filter((e) => e.checkVisibility()).at(-1)
   window.now = () => {
@@ -49,9 +50,15 @@ WATCH = """() => {
     }
   }
   window.seen = []
-  const drawn = new MessageChannel()
-  const frame = () => (drawn.port2.postMessage(0), requestAnimationFrame(frame))
-  drawn.port1.onmessage = () => now() && seen.push(now())
+  // Sizes are told from the outside in, and those that change meanwhile in a further round.
+  const [outer, inner] = [document.createElement("div"), document.createElement("div")]
+  outer.style.cssText = "position: fixed; visibility: hidden"
+  outer.append(inner)
+  document.body.append(outer)
+  const other = (box) => (box.style.width = box.style.width === "1px" ? "2px" : "1px")
+  new ResizeObserver(() => other(inner)).observe(outer)
+  new ResizeObserver(() => now() && seen.push(now())).observe(inner)
+  const frame = () => (other(outer), requestAnimationFrame(frame))
   frame()
 }"""
 
@@ -142,9 +149,8 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             page.wait_for_timeout(400)
             drawn = page.evaluate("() => seen")
             assert all(one["figure"] for one in drawn)
-            # A look between a key and its picture finds the field grown and the view not yet.
-            still = [abs(one["above"] - beside) <= 2 for one in drawn]
-            assert still[-1] and all(map(any, zip(still, still[1:]))), drawn
+            assert len(drawn) > 5
+            assert not [one for one in drawn if abs(one["above"] - beside) > 2], beside
         page.mouse.wheel(0, 200)
         page.wait_for_timeout(600)
 

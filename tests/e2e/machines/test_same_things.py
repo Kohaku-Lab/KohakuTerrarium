@@ -99,11 +99,12 @@ class Session:
     def press(self, action: str) -> None:
         """Answer its one open question as the page does."""
         [asked] = self.row()["asks"]
-        reply = {"type": "ui_reply", "event_id": asked["id"], "action_id": action}
+        reply = {"type": "widget_msg", "event_id": asked["id"], "name": action}
+        reply |= {"data": {}, "origin": "renderer", "confirm": f"press-{action}"}
         at = f"/ws/sessions/{self.id}/creatures/{self.creature}/chat"
         with connect(self.server.url.replace("http", "ws") + at) as page:
             page.send(json.dumps(reply))
-            while json.loads(page.recv(20)).get("type") != "ui_reply_ack":
+            while json.loads(page.recv(20)).get("type") != "widget_ack":
                 pass
 
     def has_tidied(self, what: str) -> bool:
