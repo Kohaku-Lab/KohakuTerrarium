@@ -940,6 +940,15 @@ class TestStudioIntegration:
                 viewer_summary = studio.persistence.viewer.summary(
                     discovery_store, fork_path.stem
                 )
+                first_turns = studio.persistence.viewer.turns(
+                    discovery_store,
+                    fork_path.stem,
+                    agent=None,
+                    from_turn=None,
+                    to_turn=None,
+                    limit=1,
+                    offset=0,
+                )
             finally:
                 discovery_store.close(update_status=False)
             fork_index = studio.persistence.history_index(fork_path)
@@ -947,6 +956,7 @@ class TestStudioIntegration:
             assert fork_index["targets"] == ["scout"]
             assert fork_index["meta"]["agents"] == ["scout"]
             assert viewer_summary["agents"] == fork_index["viewer_agents"]
+            assert first_turns["agent"] == attached
             with pytest.raises(NotFoundError):
                 studio.persistence.history(fork_path, attached)
             fork_history_after = studio.persistence.history(fork_path, "scout")

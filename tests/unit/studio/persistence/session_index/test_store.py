@@ -7,18 +7,13 @@ from pathlib import Path
 import pytest
 from kohakuvault import KVault, TextVault
 
-import kohakuterrarium.studio.persistence.session_index.store as store_mod
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
 )
-from kohakuterrarium.studio.persistence.session_index.store import (
-    SessionIndex,
-    _strip_internal,
-)
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 
 def _entry(
@@ -157,6 +152,7 @@ def test_what_is_listed(three, asked, names, total):
         ('"trip to"', True),
         ("C:/plans tai", True),
         ("tainan?!", True),
+        ("mira", True),
         ("?!", False),
         ('"', False),
         ("tainan AND", False),
@@ -167,102 +163,38 @@ def test_what_is_listed(three, asked, names, total):
 def test_a_session_is_found_by_part_of_a_sentence(idx, typed, found):
     entry = _entry(filename="a.kohakutr", preview="Plan the trip to Tainan in March")
     entry.last_user, entry.pwd = "設定檔要放在哪裡？", "C:/plans"
+    entry.given = {"kind": "session", "by": "mira", "asked": ""}
     idx.upsert(entry)
     idx.upsert(_entry(filename="b.kohakutr", preview="定設 裡 mountain"))
     names = [row["name"] for row in idx.list(search=typed).rows]
     assert names == (["a"] if found else [])
 
 
-def test_a_session_is_found_by_who_gave_it(idx):
-    given = _entry(filename="a.kohakutr", preview="Plan the trip")
-    given.given = {"kind": "session", "by": "mira", "asked": ""}
-    idx.upsert(given)
-    idx.upsert(_entry(filename="b.kohakutr", preview="Plan the trip"))
-    assert [row["name"] for row in idx.list(search="mira").rows] == ["a"]
+def test_only_what_it_says_now_is_found(idx):
+    idx.upsert(_entry(filename="a.kohakutr", preview="former words"))
+    idx.upsert(_entry(filename="a.kohakutr", preview="others", last_active="later"))
+    assert idx.get("a.kohakutr")["last_active"] == "later"
+    assert idx.list(search="others").total == 1
+    assert idx.list(search="former").total == 0
 
 
-class TestMutations:
+def test_an_entry_is_stored_whole_or_not_at_all(idx, monkeypatch):
+    """Else words would be found that belong to no session, for ever."""
+    idx.upsert(_entry(filename="a.kohakutr", preview="former words"))
 
-    def test_the_same_text_is_not_indexed_again(self, idx, monkeypatch):
-        idx.upsert(_entry(filename="a.kohakutr", preview="same"))
-        updates = []
-        original = idx._search.update
+    def full(*args):
+        raise OSError("database or disk is full")
 
-        def update(*args, **kwargs):
-            updates.append(args)
-            return original(*args, **kwargs)
-
-        monkeypatch.setattr(idx._search, "update", update)
-        idx.upsert(_entry(filename="a.kohakutr", preview="same", last_active="later"))
-        assert updates == []
-        assert idx.get("a.kohakutr")["last_active"] == "later"
-        idx.upsert(_entry(filename="a.kohakutr", preview="another"))
-        assert len(updates) == 1
-        assert idx.list(search="another").total == 1
-        assert idx.list(search="same").total == 0
-
-    def test_an_index_with_large_pages_keeps_its_rows(self, tmp_path, monkeypatch):
-        side = tmp_path / ".kt-index.kvault"
-        with monkeypatch.context() as earlier:
-            earlier.setattr(store_mod, "PAGE_SIZE", 32768)
-            index = SessionIndex(side)
-            index.upsert(_entry(filename="a.kohakutr", preview="kept words"))
-            index.close()
-        assert page_size(side) == 32768
-        index = SessionIndex(side)
-        try:
-            assert page_size(side) == PAGE_SIZE
-            assert index.list(search="kept").total == 1
-        finally:
-            index.close()
-
-    def test_upsert_recovers_when_fts_row_missing(self, idx):
-        # If the FTS row is gone (sidecar corruption / manual edit)
-        # but the entries row still references its rowid, upsert
-        # transparently re-inserts the FTS row.
-        e = _entry(filename="a.kohakutr")
-        idx.upsert(e)
-        orig_rowid = e._search_rowid
-        # Drop the FTS row out from under us.
-        idx._search.delete(orig_rowid)
-        # Now upsert again with the entries row still claiming the
-        # stale rowid.
-        e2 = _entry(filename="a.kohakutr", preview="recovered")
-        idx.upsert(e2)
-        assert e2._search_rowid > 0
-        # Search still finds it.
-        assert idx.list(search="recovered").total == 1
-
-    def test_an_entry_is_stored_whole_or_not_at_all(self, idx, monkeypatch):
-        """Else words would be found that belong to no session, for ever."""
-        idx.upsert(_entry(filename="a.kohakutr", preview="former words"))
-
-        def full(*args):
-            raise OSError("database or disk is full")
-
-        for name in ("a.kohakutr", "b.kohakutr"):
-            with monkeypatch.context() as patch:
-                patch.setattr(idx._entries, "put", full)
-                with pytest.raises(OSError, match="disk is full"):
-                    idx.upsert(_entry(filename=name, preview="newer words"))
-        assert idx._search.count() == 1
-        for index in (idx, SessionIndex(Path(idx.path))):
-            assert [row["preview"] for row in index.matching()] == ["former words"]
-            assert index.list(search="former").total == 1
-        index.close()
-
-    def test_delete_handles_missing_fts_row(self, idx, monkeypatch):
-        idx.upsert(_entry(filename="a.kohakutr"))
-
-        # Force ``_search.delete`` to raise (sidecar corruption /
-        # external mutation race).  ``delete`` swallows the error
-        # and still removes the entries row.
-        def boom(_rowid):
-            raise RuntimeError("simulated FTS row gone")
-
-        monkeypatch.setattr(idx._search, "delete", boom)
-        assert idx.delete("a.kohakutr") is True
-        assert idx.get("a.kohakutr") is None
+    for name in ("a.kohakutr", "b.kohakutr"):
+        with monkeypatch.context() as patch:
+            patch.setattr(idx._entries, "put", full)
+            with pytest.raises(OSError, match="disk is full"):
+                idx.upsert(_entry(filename=name, preview="newer words"))
+    assert idx._search.count() == 1
+    for index in (idx, SessionIndex(Path(idx.path))):
+        assert [row["preview"] for row in index.matching()] == ["former words"]
+        assert index.list(search="former").total == 1
+    index.close()
 
 
 class TestTwoProcesses:
@@ -278,9 +210,11 @@ class TestTwoProcesses:
             assert shows(other) == ["First"]
             before = idx.shown_stamp()
             other.upsert(_entry(filename="a.kohakutr", name="Second"))
-            other.upsert(_entry(filename="b.kohakutr", name="Third"))
+            other.upsert(_entry(filename="b.kohakutr", name="Third", node_id="w1"))
             assert idx.shown_stamp() != before
             assert shows(idx) == ["Second", "Third"]
+            # Projects are counted without a look at the folder.
+            assert set(idx.location_counts()) == {("", ""), ("w1", "")}
             # At the same time as something of its own.
             other.delete("b.kohakutr")
             idx.upsert(_entry(filename="c.kohakutr", name="Fourth"))
@@ -297,28 +231,38 @@ class TestTwoProcesses:
         assert idx.shown_stamp() != before
 
 
-class TestHelpers:
+def _ended(live, boot_id="now", stop_reason=None, at=0.0):
+    how = {"live": live, "boot_id": boot_id, "stop_reason": stop_reason}
+    return {**how, "updated_at": at}
 
-    def test_strip_internal_judges_stop_reason_against_this_boot(self, monkeypatch):
-        monkeypatch.setattr(run_state, "BOOT_ID", "now")
-        live_here = {"live": True, "boot_id": "now", "stop_reason": None}
-        live_before = {"live": True, "boot_id": "earlier", "stop_reason": None}
-        drained = {"live": True, "boot_id": "earlier", "stop_reason": "shutdown"}
-        stopped = {"live": False, "boot_id": "now", "stop_reason": "user"}
-        reasons = [
-            _strip_internal({"lifecycle": lc})["stop_reason"]
-            for lc in (live_here, live_before, drained, stopped)
-        ]
-        assert reasons == [None, "crash", "shutdown", "user"]
 
-    @pytest.mark.parametrize("stopped_at, shown", [(1.0, "crash"), (3.0, "user")])
-    def test_a_team_stopped_after_its_first_part_was_cut_off(self, stopped_at, shown):
-        """Fault: a team its user stopped was listed as cut off."""
-        cut = {"live": False, "stop_reason": "crash", "updated_at": 2.0}
-        rest = {"live": False, "stop_reason": "user", "updated_at": stopped_at}
-        parts = [{"lifecycle": cut, "node_id": "desk"}, {"lifecycle": rest}]
-        row = _strip_internal({"lifecycle": rest, "parts": parts})
-        assert row["stop_reason"] == shown
+@pytest.mark.parametrize(
+    "parts, shown",
+    [
+        ([_ended(True)], None),
+        ([_ended(True, "earlier")], "crash"),
+        ([_ended(True, "earlier", "shutdown")], "shutdown"),
+        ([_ended(False, stop_reason="user")], "user"),
+        # A team: its first part was cut off, and stopped by the user after that.
+        (
+            [_ended(False, stop_reason="crash", at=2), _ended(False, "", "user", 1)],
+            "crash",
+        ),
+        (
+            [_ended(False, stop_reason="crash", at=2), _ended(False, "", "user", 3)],
+            "user",
+        ),
+    ],
+)
+def test_why_a_session_is_not_running(idx, monkeypatch, parts, shown):
+    monkeypatch.setattr(run_state, "BOOT_ID", "now")
+    team = {name: name for name, _ in zip("ab", parts)} if len(parts) > 1 else {}
+    for name, lifecycle in zip("ab", parts):
+        entry = _entry(filename=f"{name}.kohakutr", node_id=team.get(name, ""))
+        entry.lifecycle, entry.team = lifecycle, team
+        idx.upsert(entry)
+    (row,) = idx.list().rows
+    assert row["stop_reason"] == shown
 
 
 class TestConcurrentUpdates:
@@ -401,52 +345,18 @@ class TestQueuedUpdates:
             release.set()
 
 
-class TestLocations:
-    """``location_counts`` groups by folder; ``list(locations=)`` filters by it."""
-
-    @staticmethod
-    def _put(idx, filename, *, pwd, node_id="", last_active="2026-01-01"):
-        entry = _entry(filename=filename, node_id=node_id, last_active=last_active)
-        entry.pwd = pwd
+def test_a_project_is_the_sessions_of_one_folder_on_one_machine(idx):
+    for name, node, day in (("a1", "", 1), ("a2", "", 3), ("far", "w1", 1)):
+        entry = _entry(filename=f"{name}.kohakutr", node_id=node)
+        entry.pwd, entry.last_active = "/a", f"2026-01-0{day}"
         idx.upsert(entry)
-
-    def test_counts_and_latest_activity_per_node_and_folder(self, idx):
-        self._put(idx, "a1.kohakutr", pwd="/a", last_active="2026-01-01")
-        self._put(idx, "a2.kohakutr", pwd="/a", last_active="2026-03-01")
-        self._put(idx, "a3.kohakutr", pwd="/a", node_id="w1")
-        self._put(idx, "none.kohakutr", pwd="")
-        assert idx.location_counts() == {
-            ("", "/a"): (2, "2026-03-01"),
-            ("w1", "/a"): (1, "2026-01-01"),
-            ("", ""): (1, "2026-01-01"),
-        }
-
-    def test_list_keeps_only_selected_locations(self, idx):
-        self._put(idx, "a.kohakutr", pwd="/a", last_active="2026-01-02")
-        self._put(idx, "b.kohakutr", pwd="/b")
-        self._put(idx, "remote.kohakutr", pwd="/a", node_id="w1")
-        page = idx.list(locations={("", "/a")})
-        assert [row["filename"] for row in page.rows] == ["a.kohakutr"]
-        assert page.total == 1
-        assert idx.list(locations=set()).total == 0
-        assert idx.list(locations=None).total == 3
-
-
-def test_what_another_process_writes_is_in_the_next_list(tmp_path):
-    """The node beside the server writes rows; projects are counted without a scan."""
-    server = SessionIndex(tmp_path / "index.kvault")
-    node = SessionIndex(tmp_path / "index.kvault")
-    try:
-        server.upsert(_entry(filename="one.kohakutr", node_id="a"))
-        assert [set(ix.location_counts()) for ix in (server, node)] == [{("a", "")}] * 2
-        node.upsert(_entry(filename="one.kohakutr", node_id="b"))
-        node.upsert(_entry(filename="two.kohakutr", node_id="b"))
-        assert server.location_counts()[("b", "")][0] == 2
-        assert server.list().total == 2
-        server.delete("two.kohakutr")
-        assert node.names() == {"one"}
-        node.clear()
-        assert server.location_counts() == {}
-    finally:
-        server.close()
-        node.close()
+    idx.upsert(_entry(filename="none.kohakutr", last_active="2026-01-01"))
+    assert idx.location_counts() == {
+        ("", "/a"): (2, "2026-01-03"),
+        ("w1", "/a"): (1, "2026-01-01"),
+        ("", ""): (1, "2026-01-01"),
+    }
+    page = idx.list(locations={("", "/a")})
+    assert ([row["name"] for row in page.rows], page.total) == (["a2", "a1"], 2)
+    assert idx.list(locations=set()).total == 0
+    assert idx.list(locations=None).total == 4

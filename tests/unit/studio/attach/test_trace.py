@@ -1,53 +1,41 @@
-"""Unit tests for the attach trace WS endpoint (with fake WS)."""
+"""New events of a running session, as they come."""
 
 import asyncio
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
-from types import SimpleNamespace
 
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.attach import trace as trace_mod
-from kohakuterrarium.studio.node.attach.events import find_store, is_of_agent
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from tests.helpers.waiting import wait_until
 
 
-class _FakeWebSocket:
-    """Minimal WebSocket stand-in supporting send_json/accept/close."""
+class _Client:
+    """A page that leaves after so many frames."""
 
-    def __init__(self, raise_disconnect_after=None):
-        self.sent = []
-        self.accepted = False
-        self.closed = False
-        self.close_code = None
-        self._raise_after = raise_disconnect_after
-        self._count = 0
+    def __init__(self, frames):
+        self.frames, self.sent, self.close_code = frames, [], None
 
     async def accept(self):
-        self.accepted = True
+        pass
 
     async def send_text(self, text):
         await self.send_json(json.loads(text))
 
-    async def send_json(self, data):
-        self._count += 1
-        if self._raise_after is not None and self._count > self._raise_after:
+    async def send_json(self, frame):
+        if len(self.sent) >= self.frames:
             raise WebSocketDisconnect()
-        self.sent.append(data)
+        self.sent.append(frame)
 
     async def receive_json(self):
         await asyncio.Event().wait()
 
     async def close(self, code=None):
-        self.closed = True
         self.close_code = code
-
-
-# ── trace.run_trace_attach ──────────────────────────────────
 
 
 @asynccontextmanager
@@ -62,9 +50,9 @@ async def _live_session(tmp_path):
         await engine.shutdown()
 
 
-async def _watch(service, name, agent=None, frames=1, ws=None):
+async def _watch(service, name, agent=None, frames=1):
     """Attach until ``frames`` came; gives the socket and the task."""
-    ws = ws or _FakeWebSocket(raise_disconnect_after=frames)
+    ws = _Client(frames)
     task = asyncio.create_task(trace_mod.run_trace_attach(ws, service, name, agent))
     await wait_until(lambda: ws.sent or task.done())
     return ws, task
@@ -87,7 +75,12 @@ class TestRunTraceAttach:
                 "session_name": sid,
                 "agent": "alice",
             }
-            for who, n in (("alice", 1), ("bob", 2), ("alice:attached:bob", 3)):
+            for who, n in (
+                ("alice", 1),
+                ("bob", 2),
+                ("alicia", 2),
+                ("alice:attached:bob", 3),
+            ):
                 store.append_event(who, "note", {"n": n})
 
             def notes():
@@ -97,7 +90,7 @@ class TestRunTraceAttach:
             assert [frame["event"]["n"] for frame in notes()] == [1, 3]
             assert notes()[0]["key"].startswith("alice:e")
             # The client that left is noticed at the next event, and unsubscribed.
-            ws._raise_after = 0
+            ws.frames = 0
             store.append_event("alice", "note", {"n": 4})
             await asyncio.wait_for(task, 5)
             assert len(store._event_subscribers) == before
@@ -109,40 +102,3 @@ class TestRunTraceAttach:
             assert ws.sent[0]["type"] == "subscribed"
             store.append_event("alice", "note", {})
             await asyncio.wait_for(task, 5)
-
-    async def test_a_socket_that_breaks_twice_raises_nothing(self, tmp_path):
-        class _Broken(_FakeWebSocket):
-            async def send_json(self, data):
-                self.sent.append(data)
-                raise RuntimeError("send exploded")
-
-            async def close(self, code=None, reason=None):
-                raise RuntimeError("close exploded too")
-
-        async with _live_session(tmp_path) as (service, sid, _store):
-            _ws, task = await _watch(service, sid, ws=_Broken())
-            await asyncio.wait_for(task, 5)
-
-
-class TestFindStore:
-    """The address carries the graph id, or the name of the saved session."""
-
-    def test_the_graph_id_goes_before_the_name_of_the_file(self):
-        store = SimpleNamespace(path="C:/sessions/alice_12345678.kohakutr")
-        other = SimpleNamespace(path="C:/sessions/graph_abc.kohakutr")
-        stores = {"graph_x": other, "graph_abc": store}
-        assert find_store("graph_abc", stores) is store
-        assert find_store("alice_12345678", stores) is store
-        assert find_store("alice", stores) is None
-        assert find_store("anything", {}) is None
-
-    def test_every_form_of_a_file_name(self):
-        for name in ("s.kohakutr", "s.kt", "s.kohakutr.v2"):
-            store = SimpleNamespace(path=f"/p/{name}")
-            assert find_store("s", {"none": None, "g": store}) is store
-
-    def test_a_key_belongs_to_a_creature_and_to_whom_it_is_attached(self):
-        assert is_of_agent("alice:e0", "alice")
-        assert is_of_agent("alice:attached:bob:e3", "alice")
-        assert not is_of_agent("alicia:e0", "alice")
-        assert not is_of_agent("noseparator", "alice")

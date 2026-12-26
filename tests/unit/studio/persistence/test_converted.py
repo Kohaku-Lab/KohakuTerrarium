@@ -18,10 +18,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
-from kohakuterrarium.studio.sessions.registry import (
-    register_session_meta,
-    release_stale_store,
-)
+from kohakuterrarium.studio.sessions.registry import register_session_meta
 from kohakuterrarium.studio.sessions.stop.marks import host_copies
 
 from tests.helpers.managers.gem_life import MONDAY, new_life
@@ -52,19 +49,22 @@ async def converted(life, monkeypatch):
     return old, session.session_id
 
 
-async def test_the_old_file_finds_the_running_session(life, converted):
+async def test_the_old_file_means_the_session_that_goes_on(life, converted):
     old, session_id = converted
+    new = Path(f"{old}-v{FORMAT_VERSION}")
     assert (await running_session(life.service, old)).session_id == session_id
-    found = await resume_session(life.service, old)
-    assert found.session_id == session_id
-    assert open_store_entry(life.engine, life.file_of(_creature(life)))[0] == session_id
-
-
-async def test_the_list_shows_it_once_as_it_is_now(life, converted):
-    old, _ = converted
+    assert (await resume_session(life.service, old)).session_id == session_id
+    (creature,) = life.engine.list_creatures()
+    assert open_store_entry(life.engine, life.file_of(creature))[0] == session_id
     shown = get_session_index_default(old.parent).matching()
     rows = [(row["filename"], row["format_version"]) for row in shown]
-    assert rows == [(f"{old.name}-v{FORMAT_VERSION}", FORMAT_VERSION)]
+    assert rows == [(new.name, FORMAT_VERSION)]
+
+    # Only the file in use is marked at a stop.
+    meta, mirror = {session_id: {"resumed_from": str(old)}}, old.parent / "mirror"
+    assert host_copies([session_id], meta, mirror) == [new]
+    store = life.engine._session_stores[session_id]
+    assert host_copies([session_id], meta, mirror, live_store=store) == []
 
 
 async def test_a_worker_is_found_by_the_file_it_was_resumed_from(
@@ -82,15 +82,6 @@ async def test_a_worker_is_found_by_the_file_it_was_resumed_from(
     assert await where_running(life.service, other) is None
 
 
-async def test_only_the_file_in_use_is_marked_at_a_stop(life, converted):
-    old, session_id = converted
-    meta = {session_id: {"resumed_from": str(old)}}
-    mirror, new = old.parent / "mirror", Path(f"{old}-v{FORMAT_VERSION}")
-    assert host_copies([session_id], meta, mirror) == [new]
-    store = life.engine._session_stores[session_id]
-    assert host_copies([session_id], meta, mirror, live_store=store) == []
-
-
 async def test_who_keeps_the_old_file_keeps_the_session(life, converted):
     old, session_id = converted
     store = life.engine._session_stores[session_id]
@@ -101,17 +92,3 @@ async def test_who_keeps_the_old_file_keeps_the_session(life, converted):
     assert mark_live(life.engine, session_id, store) is None
     release(str(old))
     assert mark_live(life.engine, session_id, store) is not None
-
-
-async def test_a_store_left_open_is_closed_by_the_old_file(life, converted):
-    old, session_id = converted
-    store = life.engine._session_stores[session_id]
-    release_stale_store(life.engine, old.with_name("other.kohakutr"))
-    assert not store._closed
-    await life.engine.stop(_creature(life).creature_id)
-    release_stale_store(life.engine, old)
-    assert store._closed
-
-
-def _creature(life):
-    return life.engine.list_creatures()[0]

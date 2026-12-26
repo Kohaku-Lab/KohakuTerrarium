@@ -1,4 +1,4 @@
-"""``studio/chat/conversation.py``."""
+"""What of a conversation belongs to the user, and what a creature does by itself."""
 
 import pytest
 
@@ -90,22 +90,26 @@ def test_what_the_user_did_not_open_is_its_own(opened_by):
     ]
 
 
-def test_a_wake_in_the_middle_of_an_answer():
-    rows = [_user("hi"), START, *_round("I look.", True), WAKE, *_round("Found."), END]
-    assert _texts(Conversation().read(_events(*rows)))[-1] == "Found."
-    late = [_user("hi"), START, *_round("Found."), WAKE, *_round("Private."), END]
-    assert _texts(Conversation().read(_events(*late))) == ["hi", "Found."]
+JOINED = ("user_input_injected", {"content": "x"})
+HI = [_user("hi"), START]
+LOOK = _round("I look.", True)
 
 
-def test_a_wake_is_its_own_until_the_user_joins():
-    joined = [
-        WAKE,
-        START,
-        *_round("Hm.", True),
-        ("user_input_injected", {"content": "x"}),
-    ]
-    joined += [*_round("Yes."), END]
-    assert _texts(Conversation().read(_events(*joined))) == ["x", "Yes."]
+@pytest.mark.parametrize(
+    "rows, said",
+    [
+        # A wake in the middle of an answer, and one after it.
+        ([*HI, *LOOK, WAKE, *_round("Found."), END], "hi, I look., Found."),
+        ([*HI, *_round("Found."), WAKE, *_round("Private."), END], "hi, Found."),
+        # The user joins a turn that a wake had opened.
+        ([WAKE, START, *LOOK, JOINED, *_round("Yes."), END], "x, Yes."),
+        # What an interrupted round had is not sent.
+        ([*HI, *_round("part")[:2], END, *HI, *_round("Yes."), END], "hi, hi, Yes."),
+    ],
+    ids=["during", "after", "joined", "interrupted"],
+)
+def test_what_the_user_is_told(rows, said):
+    assert ", ".join(_texts(Conversation().read(_events(*rows)))) == said
 
 
 def test_the_report_of_background_work_goes_to_the_user():
@@ -120,18 +124,25 @@ def test_the_report_of_background_work_goes_to_the_user():
     assert said == ["go", "Started.", "It is ready.", "ok", "Good."]
 
 
-def test_which_turns_have_failed():
-    failed = [_user("a"), START, ("assistant_round_start", {}), ERROR, END]
-    after_tool = [_user("a"), START, *_round("I look.", True), ERROR, END]
-    recovered = [_user("a"), START, ERROR, *_round("Done."), END]
-    answered = [_user("a"), START, *_round("Done."), ERROR, END]
-    for rows, expected in (
-        (failed, True),
-        (after_tool, True),
-        (recovered, False),
-        (answered, False),
-    ):
-        assert Conversation().read(_events(*rows))[-1].failed is expected
+DONE = _round("Done.")
+STOP = ("activity:interrupt", {})
+
+
+@pytest.mark.parametrize(
+    "rows, failed, stopped",
+    [
+        ([("assistant_round_start", {}), ERROR], True, False),
+        ([*LOOK, ERROR], True, False),
+        ([ERROR, *DONE], False, False),
+        ([*DONE, ERROR], False, False),
+        ([*_round("part")[:2], STOP], False, True),
+        ([*DONE, STOP], False, False),
+        ([ERROR, STOP], False, True),
+    ],
+)
+def test_how_a_turn_ended(rows, failed, stopped):
+    over = Conversation().read(_events(*HI, *rows, END))[-1]
+    assert (over.failed, over.stopped) == (failed, stopped)
 
 
 def test_it_goes_on_in_the_middle_of_a_round():
@@ -143,22 +154,6 @@ def test_it_goes_on_in_the_middle_of_a_round():
             assert reader.settled == {}, "nothing is whole before the turn ends"
     assert _texts(found) == ["hi", "Hello there."]
     assert reader.settled == {"event": len(rows), "ts": float(len(rows))}
-
-
-def test_what_an_interrupted_round_had_is_not_sent():
-    rows = [_user("a"), START, *_round("part")[:2], END, _user("b"), START]
-    rows += [*_round("Whole."), END]
-    assert _texts(Conversation().read(_events(*rows))) == ["a", "b", "Whole."]
-
-
-def test_a_turn_that_was_stopped():
-    stop = ("activity:interrupt", {})
-    before = [_user("a"), START, *_round("part")[:2], stop, END]
-    after = [_user("a"), START, *_round("Done."), stop, END]
-    both = [_user("a"), START, ERROR, stop, END]
-    for rows, expected in ((before, True), (after, False), (both, True)):
-        over = Conversation().read(_events(*rows))[-1]
-        assert (over.stopped, over.failed) == (expected, False)
 
 
 def test_words_of_the_user_with_attachments():

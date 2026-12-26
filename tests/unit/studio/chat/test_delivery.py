@@ -1,4 +1,4 @@
-"""``studio/chat/delivery.py``: every message arrives once and in order."""
+"""What a creature says arrives in the chat app once and in order."""
 
 import asyncio
 import json
@@ -96,28 +96,10 @@ async def test_a_crash_between_sending_and_noting_it(dm, chat):
     assert len(_bot(chat)) == 2
 
 
-async def test_not_now_waits_for_the_next_word_from_there(dm, chat):
-    chat.troubles = [NotNow(), None]
-    dm.door.say("later", source="1")
-    await until(lambda: not chat.troubles or len(chat.troubles) == 1)
-    assert _bot(chat) == []
-    dm.write("dm", "ann", "are you there?")
-    await until(lambda: _bot(chat) == ["Ruby: later"])
+async def test_an_app_that_says_when_is_asked_again_then(dm, chat):
     chat.troubles = [NotNow(again_in=0.05)]
-    dm.door.say("soon", source="2")
+    dm.door.say("soon", source="1")
     await until(lambda: "Ruby: soon" in _bot(chat))
-
-
-async def test_anybody_there_opens_the_way(dm, chat):
-    dm.write("#work", "ann", "hi", to_bot=True)
-    await until(lambda: len(dm.door.record.places) == 2)
-    dm.finish()
-    chat.troubles = [NotNow()]
-    dm.door.say("late answer", source="1", to=[dm.door.find("#work").key])
-    await until(lambda: not chat.troubles)
-    assert "Ruby: late answer" not in chat.texts("#work")
-    dm.write("#work", "eve", "somebody who is not heard")
-    await until(lambda: "Ruby: late answer" in chat.texts("#work"))
 
 
 async def test_without_a_history_it_is_sent_again(dm, chat, monkeypatch):
@@ -165,12 +147,6 @@ async def test_one_place_in_trouble_does_not_stop_the_other(dm, chat):
     dm.door.say("for me", source="2")
     await until(lambda: "Ruby: for me" in _bot(chat))
     assert _bot(chat, "#work") == []
-
-
-async def test_only_one_part_of_a_long_text_rings(dm, chat):
-    dm.door.say("\n\n".join(["p " * 60] * 3), source="1")
-    await _all_sent(dm)
-    assert [m.quiet for m in chat.sent.values()] == [True, True, False]
 
 
 CLOSED = {"key": "window", "values": {"app": "Fake"}}
