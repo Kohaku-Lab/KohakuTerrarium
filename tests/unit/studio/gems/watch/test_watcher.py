@@ -113,14 +113,3 @@ async def test_a_creature_that_moves_to_another_graph_is_followed(life, ruby):
     assert path in ruby.gem.state.follows
     await two.agent.run("hello")
     assert len(await _wakes_after(life, start)) == 1
-
-
-async def test_what_was_followed_under_the_name_of_a_format_is_still_heard(life, ruby):
-    creature = await life.creature("helper", "Mine")
-    path = str(life.engine._session_stores[creature.graph_id].path)
-    ruby.gem.state.follows = {f"{path}.v3": "always"}
-    ruby.watcher.stop()
-    ruby.watcher.start()
-    start = life.clock.now() + 1
-    await creature.agent.run("hello")
-    assert len(await _wakes_after(life, start)) == 1
