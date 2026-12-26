@@ -12,6 +12,9 @@ from kohakuterrarium.utils.timing.found_at import found_at
 Answer = TypeVar("Answer")
 
 _LOOK_SECONDS = 0.2
+# So many looks one that is silent has to answer when nothing stands in for it: about
+# ten seconds, in which a process that has just started loads what it is asked for.
+_SILENT_LOOKS = 50
 
 
 async def unless_held_up(
@@ -22,10 +25,11 @@ async def unless_held_up(
     """What ``ask`` gives, or ``instead`` once the node process is held up.
 
     ``ask`` is for what changes nothing. When ``instead`` has nothing, a process that
-    starts is waited for, and a silent one is a :class:`NodeSilentError`.
+    starts is waited for, and one that stays silent is a :class:`NodeSilentError`.
     """
     asking: asyncio.Future | None = None
     tried = False
+    silent = 0
     try:
         while True:
             if directory.is_held_up and not tried:
@@ -33,7 +37,8 @@ async def unless_held_up(
                 found_at()
                 if (found := await instead()) is not None:
                     return found
-            if directory.is_silent():
+            silent = silent + 1 if directory.is_silent() else 0
+            if silent > _SILENT_LOOKS:
                 raise NodeSilentError(
                     "the creatures of this computer do not answer", node=HOST_NODE_ID
                 )

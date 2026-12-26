@@ -157,6 +157,20 @@ async def test_what_stands_in_for_a_silent_node_is_read_again(node, monkeypatch)
     assert await _beat(page) == ["open"]
 
 
+async def test_a_silent_node_that_answers_after_all_is_heard(node):
+    """A process that has just started is silent while it loads what it is asked for, and
+    so is one for a server that was held up itself; nothing is known that stands in."""
+
+    async def now():
+        return node.name
+
+    async def nothing():
+        return None
+
+    node.directory.is_silent = lambda: True
+    assert await unless_held_up(node.directory, now, nothing) == node.name
+
+
 @pytest.mark.parametrize(
     "source, path_of, read, before, after",
     [
