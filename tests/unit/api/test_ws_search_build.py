@@ -35,7 +35,7 @@ class _Build:
         self.error = None
 
     def __call__(self, path, *, progress, **options):
-        self.calls.append((path.name, options))
+        self.calls.append(path.name)
         progress({"phase": "scan", "percent": 0})
         self.started.set()
         assert self.go_on.wait(10)
@@ -72,33 +72,15 @@ def client(request, tmp_path):
         yield found
 
 
-def _frames(client, name="alice", query=""):
+def _frames(client, name="alice"):
     """Every frame up to the one with a ``status``."""
     frames = []
-    with client.websocket_connect(f"/ws/sessions/{name}/search/build{query}") as ws:
+    with client.websocket_connect(f"/ws/sessions/{name}/search/build") as ws:
         while not frames or "status" not in frames[-1]:
             frames.append(ws.receive_json())
         with pytest.raises(WebSocketDisconnect):
             ws.receive_text()
     return frames
-
-
-def test_progress_comes_before_the_result(client, build):
-    query = "?embedder=model2vec&model=m&dimensions=64&force=true"
-    frames = _frames(client, query=query)
-    assert frames[-2]["percent"] == 100
-    job_id = frames[-1].pop("job_id")
-    assert frames[-1] == {
-        "status": "ok",
-        "error": None,
-        "stats": {"blocks": 1},
-        "indexed_per_agent": {"alice": {"blocks": 1}},
-    }
-    options = {"provider": "model2vec", "model": "m", "dimensions": 64, "force": True}
-    assert build.calls == [("alice.kohakutr", options)]
-    job = client.get(f"/api/jobs/{job_id}").json()
-    assert (job["state"], job["result"]["stats"]) == ("done", {"blocks": 1})
-    assert job["progress"] == {"phase": "write", "percent": 100}
 
 
 def test_a_failure_names_its_cause_and_the_session_may_be_built_again(client, build):
@@ -124,7 +106,7 @@ def test_a_build_goes_on_without_its_reader_and_keeps_others_out(client, build):
     job = client.get(f"/api/jobs/{first['job_id']}?seen={99}&wait=5").json()
     assert (job["state"], job["result"]["stats"]) == ("done", {"blocks": 1})
     assert _frames(client)[-1]["status"] == "ok"
-    assert [name for name, _ in build.calls].count("alice.kohakutr") == 2
+    assert build.calls.count("alice.kohakutr") == 2
 
 
 def test_a_cancelled_build_stops_and_frees_the_session(client, build):

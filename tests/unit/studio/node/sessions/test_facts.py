@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.facts`."""
+"""What a node tells of the sessions that run on it."""
 
 import pytest
 

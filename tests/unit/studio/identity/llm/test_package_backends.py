@@ -1,28 +1,17 @@
-"""Unit tests for the studio.identity.* helpers.
-
-Focuses on the wrapper logic + validation; the underlying
-``kohakuterrarium.llm.profiles.resolve`` operations are mocked.
-"""
+"""The providers a package brings, as Settings lists them, and the default model."""
 
 import yaml
 
+from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.studio.identity.llm import backends as backends_mod
 from kohakuterrarium.studio.identity.llm import default as default_mod
 from kohakuterrarium.studio.identity.llm import profiles as profiles_mod
-
-from kohakuterrarium.llm.profiles.resolve import (
-    LLMPreset,
-    save_profile,
-)
-
 from tests.unit._fakes.package_backend import (
     echo_backend,
     install_backend_package,
     install_harness_package,
     kt_home,  # noqa: F401
 )
-
-# ── llm_backends ────────────────────────────────────────────
 
 
 class TestPackageBackendRecords:
@@ -73,17 +62,10 @@ class TestPackageBackendRecords:
         save_profile(LLMPreset(name="mine", model="m9", provider="fakeh"))
         class_id = backends_mod.package_backend("fakeh").creature_class
 
-        types = {r["name"]: r for r in backends_mod.list_backend_types()}
-        assert types["fakeh"]["exclusive_to"] == class_id
-        assert types["fakeh"]["locked_creature"] is True
-        assert types["fakeh"]["creature_class"] == class_id
-        assert types["echo"]["exclusive_to"] is None
-        assert types["openai"]["exclusive_to"] is None
-
-        records = {r["name"]: r for r in backends_mod.list_backends()}
-        assert records["fakeh"]["exclusive_to"] == class_id
-        assert records["echo"]["exclusive_to"] is None
-        assert records["openai"]["exclusive_to"] is None
+        for listed in (backends_mod.list_backend_types, backends_mod.list_backends):
+            owners = {r["name"]: r["exclusive_to"] for r in listed()}
+            assert owners["fakeh"] == class_id
+            assert owners["echo"] is owners["openai"] is None
 
         models = {(m["provider"], m["name"]): m for m in profiles_mod.list_all_models()}
         assert models[("fakeh", "h-1")]["exclusive_to"] == class_id
@@ -104,31 +86,8 @@ class TestPackageBackendRecords:
         assert set(saved["backends"]) == {"mine"}
 
 
-# ── llm_default ─────────────────────────────────────────────
-
-
-class TestLlmDefault:
-
-    def test_resolve_and_set_default_keeps_variation_selections(self, monkeypatch):
-        # Rebuilding "provider/name" by hand dropped them, so
-        # `kt model default x@reasoning=ultra` silently stored plain x.
-        from types import SimpleNamespace
-
-        profile = SimpleNamespace(
-            provider="codex",
-            name="gpt-6-astra",
-            selected_variations={"reasoning": "ultra", "context": "1m"},
-        )
-        monkeypatch.setattr(
-            default_mod, "get_profile_for_identifier", lambda n: profile
-        )
-        captured = []
-        monkeypatch.setattr(
-            default_mod, "set_default_model", lambda i: captured.append(i)
-        )
-        ident, err = default_mod.resolve_and_set_default(
-            "gpt-6-astra@reasoning=ultra,context=1m"
-        )
-        assert err is None
-        assert ident == "codex/gpt-6-astra@context=1m,reasoning=ultra"
-        assert captured == [ident]
+def test_the_default_model_keeps_its_variations():
+    chosen = "codex/gpt-6-astra@reasoning=high,context=500k"
+    kept = "codex/gpt-6-astra@context=500k,reasoning=high"
+    assert default_mod.resolve_and_set_default(chosen) == (kept, None)
+    assert default_mod.get_default() == kept

@@ -8,19 +8,12 @@ import pytest
 
 from kohakuterrarium.studio.identity.drive_settings import io as ds_io
 
-# Sentinel directory fd distinct from any real descriptor, so injected
-# fsync/close simulation targets only the directory barrier and never the
-# temp file's real I/O.
+# What opening a folder gives; no real descriptor has this number.
 _DIR_FD = -424242
 
 
 def _patch_posix_dir(monkeypatch, *, open_error=None, fsync_error=None) -> None:
-    """Force the POSIX directory-fsync path and inject open/fsync failures.
-
-    Runs deterministically on Windows too: ``sys.platform`` is forced non-win32
-    (real directory fds are not openable there) and the directory ``os.open``
-    returns ``_DIR_FD``, so only that sentinel's fsync/close are simulated while
-    the temp file's real writes and fsync are untouched."""
+    """Flush folders as POSIX does, also on Windows, or fail at it; files stay real."""
     real_open = os.open
     real_fsync = os.fsync
     real_close = os.close
@@ -97,9 +90,12 @@ def test_a_folder_that_was_not_flushed_is_told(path, monkeypatch):
     assert [file.read_bytes() for file in path.parent.iterdir()] == [b"new"]
 
 
+@pytest.mark.parametrize(
+    "refusal, is_safe", [(None, True), (OSError(errno.EINVAL, "unsupported"), False)]
+)
 def test_a_file_system_that_cannot_flush_a_folder_is_a_weaker_promise(
-    path, monkeypatch
+    path, monkeypatch, refusal, is_safe
 ):
-    _patch_posix_dir(monkeypatch, fsync_error=OSError(errno.EINVAL, "unsupported"))
-    assert ds_io._atomic_write(path, b"new") is False
+    _patch_posix_dir(monkeypatch, fsync_error=refusal)
+    assert ds_io._atomic_write(path, b"new") is is_safe
     assert path.read_bytes() == b"new"

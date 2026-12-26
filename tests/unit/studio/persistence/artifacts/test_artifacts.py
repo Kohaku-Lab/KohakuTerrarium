@@ -1,6 +1,9 @@
 """Files of a saved session: only its own, and none made by asking."""
 
+from functools import partial
+
 import pytest
+
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
@@ -11,25 +14,22 @@ from kohakuterrarium.studio.persistence import fork as fork_mod, history as hist
 from kohakuterrarium.studio.persistence.artifacts import folder as artifacts_mod
 
 
-class TestResolveArtifactsDir:
+def test_a_name_with_a_folder_part_is_refused(tmp_path):
+    (tmp_path / "theirs" / "s.artifacts").mkdir(parents=True)
+    (tmp_path / "mine").mkdir()
+    for name in ("../theirs/s", str(tmp_path / "theirs" / "s")):
+        with pytest.raises(NotFoundError):
+            artifacts_mod.resolve_artifacts_dir(name, tmp_path / "mine")
 
-    def test_a_name_with_a_folder_part_is_refused(self, tmp_path):
-        (tmp_path / "theirs" / "s.artifacts").mkdir(parents=True)
-        (tmp_path / "mine").mkdir()
-        for name in ("../theirs/s", str(tmp_path / "theirs" / "s")):
-            with pytest.raises(NotFoundError):
-                artifacts_mod.resolve_artifacts_dir(name, tmp_path / "mine")
 
-    def test_sibling_via_session_path(self, monkeypatch, tmp_path):
-        sess = tmp_path / "sess.kohakutr"
-        sess.touch()
-        sib = tmp_path / "sess.artifacts"
-        sib.mkdir()
-        monkeypatch.setattr(
-            artifacts_mod, "resolve_session_path_default", lambda n: sess
-        )
-        out = artifacts_mod.resolve_artifacts_dir("sess", tmp_path / "other")
-        assert out == sib
+def test_a_part_of_a_name_is_enough_unless_the_whole_one_is_asked_for(tmp_path):
+    (tmp_path / "my-alice-run.kohakutr").touch()
+    pictures = tmp_path / "my-alice-run.artifacts"
+    pictures.mkdir()
+    find = partial(artifacts_mod.resolve_artifacts_dir, "alice", tmp_path)
+    assert find(isolated=True) == pictures
+    with pytest.raises(NotFoundError):
+        find(isolated=True, partial=False)
 
 
 @pytest.mark.parametrize("asked", ["/etc/passwd", "../escape", "a/../../outside.png"])

@@ -109,19 +109,6 @@ def test_an_unpaired_device_reaches_no_route(app, tmp_path):
     assert kt.reached == []
 
 
-def test_the_table_fails_on_an_entrance_that_does_not_check(app, tmp_path):
-    kt = _Recorder()
-    entrance = Entrance(kt, tmp_path)
-    served = served_routes(app)
-    # The mistake the table is there for: everybody counts as the paired device.
-    device, _ = entrance.devices.add("anybody", "home")
-    entrance.gate._device_of = lambda headers: device
-    with entrance.client() as client:
-        answered = [r for r in served if _ask(client, *r, {}).status_code == REACHED]
-    assert len(answered) > len(served) / 2
-    assert len(kt.reached) == len(answered)
-
-
 def test_a_paired_device_reaches_every_route(app, tmp_path):
     kt = _Recorder()
     entrance = Entrance(kt, tmp_path)

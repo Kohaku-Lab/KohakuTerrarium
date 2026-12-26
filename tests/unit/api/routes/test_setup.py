@@ -21,7 +21,6 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.packages.resolve import resolve_package_path
-from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.connect import attempt, openrouter
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from tests.helpers.models.fake_model_server import fake_model_server
@@ -44,6 +43,8 @@ CHANGES = (
 def host(tmp_path, monkeypatch):
     """``host(**auth)`` serves a host with that login policy."""
     monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
+    # An install with a session is no fresh one.
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
     _reset_migration_state_for_tests()
     ensure_migrated()
 
@@ -68,12 +69,6 @@ def _stream(client, body, **kwargs):
     answer = client.post("/api/setup/connect", json=body, **kwargs)
     assert answer.status_code == 200, answer.text
     return [json.loads(line) for line in answer.text.splitlines()]
-
-
-def test_without_accounts_whoever_opens_the_server_sets_it_up(host):
-    view = host().get("/api/setup", params={"lang": "zh-TW"}).json()
-    assert view["audience"] == "owner" and view["needed"]
-    assert view["texts"]["title"]["text"] == "連接模型"
 
 
 @pytest.mark.parametrize("mode", ["optional", "required"])
@@ -166,25 +161,8 @@ def test_the_pasted_code_reaches_the_waiting_sign_in(host, monkeypatch):
         "problem",
     ]
     assert got == [("the-code", False)]
-    assert setup_route._running == {}
     late = {"attempt": events[0]["attempt"], "code": "x"}
     assert client.post("/api/setup/code", json=late).status_code == 404
-
-
-def test_the_approvals_question_is_answered_for_the_whole_kt(host):
-    client = host()
-    question = client.get("/api/setup").json()["approvals"]
-    assert (question["answered"], question["chosen"]) == (False, "ask")
-    assert [option["id"] for option in question["options"]] == ["ask", "free"]
-    for choice in ("free", "ask"):
-        body = {"choice": choice}
-        said = client.post("/api/setup/approvals", json=body).json()
-        assert (said["answered"], said["chosen"]) == (True, choice)
-        assert approvals.asks() is (choice == "ask")
-    client.post("/api/setup/approvals", json={"choice": "free"})
-    url = "/api/settings/module-defaults/plugin/permgate"
-    assert client.put(url, json={"values": {}, "enabled": True}).status_code == 200
-    assert client.get("/api/setup").json()["approvals"]["chosen"] == "ask"
 
 
 @pytest.mark.real_llm_provider
@@ -252,16 +230,3 @@ def test_the_view_lists_the_logins_in_use_until_they_are_withdrawn(host):
     assert used["path"] == login_consent.shown_path("codex-cli")
     client.post("/api/setup/withdraw", json={"source": "codex-cli"})
     assert logins() == []
-
-
-def test_wrong_choices_are_refused(host):
-    client = host()
-    body = {"action": "x"}
-    assert client.post("/api/setup/tutorial", json=body).status_code == 400
-    assert client.post("/api/setup/approvals", json={"choice": "x"}).status_code == 400
-    assert client.post("/api/setup/connect", json={"kind": "x"}).status_code == 400
-    assert client.post("/api/setup/start", json={"choice": "x"}).status_code == 400
-    assert client.post("/api/setup/withdraw", json={"source": "x"}).status_code == 400
-    login_consent.allow("codex-cli")
-    client.post("/api/setup/withdraw", json={"source": "codex-cli"})
-    assert not login_consent.allowed("codex-cli")

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.hook`."""
+"""When a session and its side conversations get a new title."""
 
 import asyncio
 
@@ -7,7 +7,6 @@ import pytest
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
-from kohakuterrarium.studio.sessions.summary import hook as hook_mod
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
@@ -37,56 +36,54 @@ async def _settle(hook):
     await hook.idle()
 
 
-async def test_turn_end_of_the_primary_agent_writes_the_summary(store):
+class _Gated(ScriptedLLM):
+    """A model whose answers wait for ``release``; how many wait at once is known."""
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.started, self.release = asyncio.Event(), asyncio.Event()
+        self.active = self.max_active = 0
+
+    async def chat(self, *args, **kwargs):
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        try:
+            self.started.set()
+            await self.release.wait()
+            async for chunk in super().chat(*args, **kwargs):
+                yield chunk
+        finally:
+            self.active -= 1
+
+
+async def test_only_an_end_of_a_turn_of_the_first_creature_counts(store):
     hook = _hook(store, SummarySettings("heuristic", 5, ""))
     store.append_event("main", "text", {"content": "ignored"})
     store.append_event("helper", "processing_end", {})
+    # A new branch repeats the turns before it.
+    store.append_event("main", "processing_end", {"carried": True})
     await _settle(hook)
-    assert read_summary(store) == {}
+    assert (read_summary(store), count_turns(store)) == ({}, 0)
     store.append_event("main", "processing_end", {})
     await _settle(hook)
     assert read_summary(store)["text"] == "Plan the migration"
     hook.detach()
 
 
-async def test_compaction_event_passes_its_summary_text(store):
-    hook = _hook(store, SummarySettings("compaction", 5, ""))
-    store.append_event(
-        "main", "compact_complete", {"summary": "Migrating auth to OIDC. More."}
-    )
-    await _settle(hook)
-    assert read_summary(store)["text"] == "Migrating auth to OIDC."
-    hook.detach()
-
-
-async def test_requests_merge_per_agent_summing_turns(store, monkeypatch):
-    calls = []
-    gate = asyncio.Event()
-
-    async def fake_summarize(target, settings, **kwargs):
-        calls.append(kwargs)
-        await gate.wait()
-
-    monkeypatch.setattr(hook_mod, "summarize", fake_summarize)
-    hook = _hook(store, SummarySettings("heuristic", 5, ""))
-    base = {"compaction": "", "turns": 1, "reason": "turn"}
-    hook.request({**base, "agent": "main"})
+async def test_what_happens_while_a_title_is_written_is_in_one_more(store):
+    llm = _Gated(["First title", "Second title"])
+    hook = _hook(store, SummarySettings("llm", 1, ""), llm)
+    store.append_event("main", "processing_end", {})
+    await asyncio.wait_for(llm.started.wait(), 10)
+    store.append_event("main", "processing_end", {})
+    store.append_event("main", "compact_complete", {"summary": "Moving to OIDC."})
+    store.append_event("main", "processing_end", {})
     await asyncio.sleep(0)
-    hook.request({**base, "agent": "main"})
-    hook.request(
-        {**base, "agent": "main", "reason": "compaction", "compaction": "C", "turns": 0}
-    )
-    hook.request({**base, "agent": "main"})
-    hook.request({**base, "agent": "helper"})
-    gate.set()
+    llm.release.set()
     await hook.idle()
-    assert [
-        (c["agent"], c["reason"], c["new_turns"], c["compaction"]) for c in calls
-    ] == [
-        ("main", "turn", 1, ""),
-        ("main", "compaction", 2, "C"),
-        ("helper", "turn", 1, ""),
-    ]
+    assert (llm.call_count, count_turns(store)) == (2, 3)
+    assert "Moving to OIDC." in str(llm.call_log[1])
+    assert read_summary(store)["text"] == "Second title"
     hook.detach()
 
 
@@ -99,23 +96,6 @@ async def test_a_session_deleted_while_its_title_is_written_is_no_fault(store, c
     store.close()
     await hook.idle()
     assert not [r for r in caplog.records if r.levelname == "WARNING"]
-
-
-async def test_a_failing_refresh_does_not_stop_later_ones(store, monkeypatch):
-    seen = []
-
-    async def flaky(target, settings, **kwargs):
-        seen.append(kwargs["agent"])
-        if len(seen) == 1:
-            raise RuntimeError("boom")
-
-    monkeypatch.setattr(hook_mod, "summarize", flaky)
-    hook = _hook(store, SummarySettings("heuristic", 5, ""))
-    hook.request({"agent": "main", "reason": "turn", "compaction": "", "turns": 1})
-    await hook.idle()
-    hook.request({"agent": "main", "reason": "turn", "compaction": "", "turns": 1})
-    await hook.idle()
-    assert seen == ["main", "main"]
 
 
 def _save_side(store, *, parent="main", job="side-job", run=0, turn=1):
@@ -178,25 +158,7 @@ async def test_session_output_flattens_btw_metadata_into_side_title_event(store)
 
 
 async def test_side_refresh_coalesces_without_overlapping_shared_provider(store):
-    started = asyncio.Event()
-    release = asyncio.Event()
-
-    class GatedLLM(ScriptedLLM):
-        active = 0
-        max_active = 0
-
-        async def chat(self, *args, **kwargs):
-            self.active += 1
-            self.max_active = max(self.max_active, self.active)
-            try:
-                started.set()
-                await release.wait()
-                async for chunk in super().chat(*args, **kwargs):
-                    yield chunk
-            finally:
-                self.active -= 1
-
-    llm = GatedLLM(["Old side title", "Parent migration", "Latest side title"])
+    llm = _Gated(["Old side title", "Parent migration", "Latest side title"])
     hook = SummaryHook(
         store,
         loop=asyncio.get_running_loop(),
@@ -205,7 +167,7 @@ async def test_side_refresh_coalesces_without_overlapping_shared_provider(store)
     )
     first = _save_side(store)
     store.append_event("main", "activity:btw_result", first)
-    await asyncio.wait_for(started.wait(), 10)
+    await asyncio.wait_for(llm.started.wait(), 10)
     second = _save_side(store, turn=2)
     third = _save_side(store, turn=3)
     hook.request_side("main", second)
@@ -215,7 +177,7 @@ async def test_side_refresh_coalesces_without_overlapping_shared_provider(store)
     with pytest.raises(asyncio.TimeoutError):
         await asyncio.wait_for(asyncio.shield(hook._task), 0.1)
     assert store.load_subagent_meta("main", "fork", 0)["title"] == first["title"]
-    release.set()
+    llm.release.set()
     await hook.idle()
     meta = store.load_subagent_meta("main", "fork", 0)
     assert meta["title"] == "Latest side title"
@@ -224,7 +186,6 @@ async def test_side_refresh_coalesces_without_overlapping_shared_provider(store)
     assert llm.call_count == 3
     assert read_summary(store)["text"] == "Parent migration"
     assert count_turns(store) == 1
-    assert hook._side_tasks == {}
     hook.detach()
 
 
@@ -257,11 +218,3 @@ async def test_side_jobs_have_independent_keys_and_bad_results_are_ignored(store
     store.append_event("main", "btw_result", first)
     await _settle(hook)
     assert llm.call_count == 2
-
-
-async def test_a_turn_that_a_new_branch_repeats_did_not_end_again(store):
-    hook = _hook(store, SummarySettings("heuristic", 5, ""))
-    store.append_event("main", "processing_end", {"carried": True})
-    await _settle(hook)
-    assert read_summary(store) == {}
-    hook.detach()

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.persistence.session_index.exchange`."""
+"""What a list shows of a conversation: its prompts and answers without KT's own words."""
 
 import json
 
@@ -114,34 +114,35 @@ def test_latest_exchange_counts_prompts_and_takes_the_last_one():
     }
     assert latest_exchange([]) == EMPTY_EXCHANGE
     assert latest_exchange([_feedback("only feedback")]) == EMPTY_EXCHANGE
-    empty = latest_exchange(None)
-    empty["last_user"] = "mutated"
-    assert EMPTY_EXCHANGE["last_user"] == ""
+    assert latest_exchange(None) == EMPTY_EXCHANGE
 
 
 SAID = "[Channel 'design' from human, id ae2b5f]: Morning all."
 
 
-def test_a_prompt_from_a_channel_is_shown_as_it_was_said():
-    assert prompt_text(SAID + "x" * 300, 20) == "Morning all.xxxxxxxx"
-    given = [{"type": "image"}, {"type": "text", "text": SAID}]
-    assert prompt_text(given) == "Morning all."
-    messages = [_user(SAID), _assistant(SAID)]
-    assert latest_exchange(messages)["last_user"] == "Morning all."
-    (exchange,) = recent_exchanges(messages, 3)
-    assert (exchange["user"], exchange["reply"]) == ("Morning all.", SAID)
-
-
 @pytest.mark.parametrize(
     ("said", "shown"),
     [
+        (SAID, "Morning all."),
+        ([{"type": "image"}, {"type": "text", "text": SAID}], "Morning all."),
+        # An answer to a question is its words alone.
         ('[answer to q_1a2b3c "Which?"] picked "留著"', "留著"),
         ('[answer to q_1a2b3c "Which?"] picked "a, b"\nand soon', "a, b\nand soon"),
+        ('[answer to q_0f92d7 "Merge?" from Ann] yes', "yes"),
+        (
+            '[answer to q_0f92d7 "A "b"?"] yes. The calls you listed run without '
+            "asking again.\nthanks",
+            "yes\nthanks",
+        ),
         ('picked "a" myself', 'picked "a" myself'),
+        ("I saw [answer to q_0f92d7", "I saw [answer to q_0f92d7"),
     ],
 )
-def test_a_picked_answer_is_shown_as_its_option_alone(said, shown):
-    assert latest_exchange([_user(said)])["last_user"] == shown
+def test_a_prompt_is_shown_as_it_was_said(said, shown):
+    messages = [_user(said), _assistant(SAID)]
+    assert latest_exchange(messages)["last_user"] == shown
+    (exchange,) = recent_exchanges(messages, 3)
+    assert (exchange["user"], exchange["reply"]) == (shown, SAID)
 
 
 def test_a_prompt_is_shown_without_the_running_jobs_listed_before_it():
@@ -159,23 +160,6 @@ def test_a_prompt_is_shown_without_the_running_jobs_listed_before_it():
 def test_a_summary_saved_with_the_heading_is_read_without_it():
     saved = {"summary": {"text": SAID, "source": "heuristic"}}
     assert saved_summary(saved) == {"text": "Morning all.", "source": "heuristic"}
-    assert saved["summary"]["text"] == SAID
     saved = {"summary": {"text": "[direct from Opal] Fix the tests", "source": "llm"}}
     assert saved_summary(saved)["text"] == "Fix the tests"
     assert saved_summary({"summary": "?"}) == {"text": "", "source": ""}
-
-
-@pytest.mark.parametrize(
-    ("said", "shown"),
-    [
-        ('[answer to q_0f92d7 "Merge?" from Ann] yes', "yes"),
-        (
-            '[answer to q_0f92d7 "A "b"?"] yes. The calls you listed run without '
-            "asking again.\nthanks",
-            "yes\nthanks",
-        ),
-        ("I saw [answer to q_0f92d7", "I saw [answer to q_0f92d7"),
-    ],
-)
-def test_an_answer_is_listed_by_its_words(said, shown):
-    assert prompt_text(said) == shown

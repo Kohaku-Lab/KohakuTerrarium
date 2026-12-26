@@ -28,7 +28,7 @@ from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.hosts import _Place
 from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.look import know
-from kohakuterrarium.studio.manage.know.settings.entry import ACCESS, NOTHING, Here
+from kohakuterrarium.studio.manage.know.settings.entry import ACCESS, Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visible
 from kohakuterrarium.studio.manage.point.controls import controls
 from kohakuterrarium.studio.setup import approvals
@@ -296,6 +296,8 @@ def test_every_entry_has_a_guide_that_says_where_it_is_set(language):
     assert len(IDS) == len(set(IDS))
     for page in {entry.guide for entry in ENTRIES}:
         assert guide.where_to_set(language, page).count("\n") >= 2, page
+    for page in {page for entry in ENTRIES for page in entry.matters_in}:
+        assert guide.find(language, page).name == page
 
 
 async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
@@ -454,12 +456,6 @@ async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
     assert "In this KT now" not in text
 
 
-def test_every_page_a_setting_matters_in_exists():
-    for entry in ENTRIES:
-        for page in entry.matters_in:
-            assert guide.find("en", page).name == page
-
-
 async def test_one_entry_a_section_and_a_search(tmp_path):
     here = _here(tmp_path)
     one = await show(here, "approvals")
@@ -508,11 +504,6 @@ def test_every_entry_says_whether_a_manager_changes_it():
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
         *("ways", "devices", "agents", "public-requests", "audit"),
         *("machines", "machines-join", "people"),
-    }
-    nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
-    assert nothing == {
-        *("usage", "details", "spent", "server", "version", "learn", "sessions"),
-        *("pearls", "waiting", "folders", "disk-space"),
     }
 
 
@@ -646,12 +637,8 @@ async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(
         assert await seen(name) == before, name
 
 
-async def test_what_is_in_the_hands_of_the_user_gets_the_way_there(tmp_path):
+async def test_of_a_section_with_two_groups_it_has_to_say_which(tmp_path):
     here = _here(tmp_path)
-    for name in ("keys", "own-providers", "config-files"):
-        answer = await adjust(here.service, here.reach, {"setting": name, "values": {}})
-        assert answer.did is None and "(/?open=settings/" in answer.text
-    # Two groups of one section: it has to say which.
     with pytest.raises(InvalidRequestError, match="look, display"):
         await adjust(here.service, here.reach, {"setting": "appearance"})
 

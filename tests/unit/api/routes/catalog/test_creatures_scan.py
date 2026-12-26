@@ -1,4 +1,4 @@
-"""Node routing and error handling for creature discovery."""
+"""The creatures of another machine are its answer, and never those of this one."""
 
 from types import SimpleNamespace
 
@@ -7,61 +7,31 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.catalog.creatures import scan as creatures_scan
-
-
-class _CatalogSender:
-    def __init__(self, response):
-        self.response = response
-        self.requests = []
-
-    async def request(self, **kwargs):
-        self.requests.append(kwargs)
-        if isinstance(self.response, Exception):
-            raise self.response
-        return self.response
-
-
-def _client(sender):
-    app = FastAPI()
-    app.include_router(creatures_scan.router, prefix="/creatures")
-    app.dependency_overrides[get_service] = lambda: SimpleNamespace(
-        host=sender, connected_nodes=lambda: ("_host", "worker")
-    )
-    return TestClient(app)
-
-
-def test_another_machine_lists_its_own_creatures():
-    entries = [
-        {"name": "worker-only", "path": "@worker/creatures/general", "description": ""}
-    ]
-    sender = _CatalogSender({"creatures": entries})
-    response = _client(sender).get("/creatures", params={"on_node": "worker"})
-    assert response.status_code == 200
-    assert response.json() == entries
-
-
-def test_disconnected_node_does_not_fall_back_to_host():
-    sender = _CatalogSender({"creatures": []})
-    response = _client(sender).get("/creatures", params={"on_node": "missing"})
-    assert response.status_code == 404
-    assert "missing" in response.json()["detail"]
-    assert sender.requests == []
+from kohakuterrarium.api.routes.catalog.creatures import scan
 
 
 @pytest.mark.parametrize(
-    "payload",
+    "node, answer, status",
     [
-        TimeoutError("worker timed out"),
-        {"error": {"kind": "unknown_type", "message": "unsupported creatures"}},
-        {"error": "invalid response"},
-        {"creatures": None},
-        None,
+        ("gone", {"creatures": []}, 404),
+        ("worker", TimeoutError("worker timed out"), 502),
+        ("worker", {"error": {"kind": "unknown_type", "message": "too old"}}, 502),
+        ("worker", {"error": "invalid response"}, 502),
+        ("worker", {"creatures": None}, 502),
+        ("worker", None, 502),
     ],
 )
-def test_discovery_failure_is_explicit(payload):
-    response = _client(_CatalogSender(payload)).get(
-        "/creatures", params={"on_node": "worker"}
+def test_a_machine_that_does_not_tell_is_named(node, answer, status):
+    async def request(**_):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    app = FastAPI()
+    app.include_router(scan.router, prefix="/creatures")
+    app.dependency_overrides[get_service] = lambda: SimpleNamespace(
+        host=SimpleNamespace(request=request),
+        connected_nodes=lambda: ("_host", "worker"),
     )
-    assert response.status_code == 502
-    assert "worker" in response.json()["detail"]
+    told = TestClient(app).get("/creatures", params={"on_node": node})
+    assert told.status_code == status and node in told.json()["detail"]

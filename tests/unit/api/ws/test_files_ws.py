@@ -2,13 +2,18 @@
 
 import asyncio
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.api.auth.host_paths import HostPaths
 from kohakuterrarium.api.ws.files import watch_files
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.limited import acting_as
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from kohakuterrarium.utils.limits import Limits
 from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
@@ -47,19 +52,35 @@ async def _watching(folder):
     return engine
 
 
+def _named(folder, node):
+    """What the server puts around a limited account that has ``folder`` on ``node``."""
+    folders = {node: OpenFolders((str(folder),))}
+    authority = CommandAuthority("user:1", False, folders)
+    return acting_as(lambda: authority, Limits(authority.on(node).open_here.scope))
+
+
+@pytest.mark.parametrize("limited", [False, True])
 @pytest.mark.parametrize("way", WAYS)
-async def test_an_ordinary_account_watches_what_it_may_read(tmp_path, monkeypatch, way):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+async def test_an_account_watches_what_it_may_read(tmp_path, monkeypatch, way, limited):
+    """Its working directory lies above the data of another account.
+
+    That of a limited one is named for the machine of the creature, not for this one.
+    """
     code = tmp_path / "code"
-    code.mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(code / "config"))
+    other = code / "config" / "users" / "2"
+    other.mkdir(parents=True)
     client = _Client()
     async with node_under_test(await _watching(code), way) as node:
-        watching = asyncio.create_task(
-            watch_files(client, "alice", service=node.service, paths=HostPaths(1))
-        )
+        paths = HostPaths(1, limited=limited)
+        with _named(code, node.node) if limited else nullcontext():
+            watching = asyncio.create_task(
+                watch_files(client, "alice", service=node.service, paths=paths)
+            )
         try:
             assert await client.next() == {"type": "ready", "root": str(code)}
             await asyncio.sleep(0.5)
+            (other / "key.txt").write_text("x")
             (code / "new.txt").write_text("x")
             change = await client.next()
             # macOS also names the watched folder itself.
@@ -81,14 +102,11 @@ async def test_the_data_of_another_account_is_not_watched(tmp_path, monkeypatch,
     assert await client.next() == {"type": "closed"}
 
 
-@pytest.mark.parametrize(
-    "asked, reason", [("ghost", "ghost"), ("alice", "no working directory")]
-)
-async def test_nobody_or_one_without_a_folder_is_told_and_closed(asked, reason):
+async def test_one_without_a_folder_is_told_and_closed():
     engine = await TestTerrariumBuilder().with_creature("alice").build()
     client = _Client()
     async with node_under_test(engine, "local") as node:
-        await watch_files(client, asked, service=node.service, paths=HostPaths(None))
+        await watch_files(client, "alice", service=node.service, paths=HostPaths(None))
     frame = await client.next()
-    assert frame["type"] == "error" and reason in frame["text"]
+    assert frame["type"] == "error" and "no working directory" in frame["text"]
     assert await client.next() == {"type": "closed"}

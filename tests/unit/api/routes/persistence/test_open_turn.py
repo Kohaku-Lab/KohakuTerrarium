@@ -1,4 +1,4 @@
-"""Regression coverage for passive creature state and the open-session fold."""
+"""What a creature is doing, and what the row of its session in the open list says of it."""
 
 import asyncio
 from dataclasses import replace
@@ -52,41 +52,28 @@ async def engine():
 
 
 @pytest.mark.asyncio
-async def test_turn_failures_do_not_break_roster_or_open_rows(
-    engine, tmp_path, monkeypatch, caplog
+@pytest.mark.parametrize(
+    "turn",
+    [
+        {"state": "future-state", "started_at": None, "ended_at": None},
+        {"state": "running", "ended_at": None},
+    ],
+    ids=["another state", "no start"],
+)
+async def test_a_turn_that_a_newer_worker_tells_otherwise_is_unknown(
+    engine, tmp_path, monkeypatch, turn
 ):
-    creature = await engine.add_creature(_creature("one"), session=False)
-    agent = creature.agent
+    await engine.add_creature(_creature("one"), session=False)
     service = LocalTerrariumService(engine)
-    await agent.output_router.emit(OutputEvent(type="processing_start"))
-    with monkeypatch.context() as patch:
-        patch.delattr(agent.executor, "job_store")
-        roster = await service.list_creatures()
-        assert [(entry.creature_id, entry.turn) for entry in roster] == [("one", None)]
-        assert creature.get_status()["turn"] is None
+    (info,) = await service.list_creatures()
 
+    async def worker_roster():
+        return (replace(info, turn=turn),)
+
+    monkeypatch.setattr(service, "list_creatures", worker_roster)
     try:
-        rows = await open_session_rows(service, SessionFolders(tmp_path), None)
-        assert rows[0]["turn"]["state"] == "running"
-
-        (info,) = await service.list_creatures()
-        snapshot = {"state": "future-state", "started_at": None, "ended_at": None}
-
-        async def worker_roster():
-            return (replace(info, turn=snapshot),)
-
-        monkeypatch.setattr(service, "list_creatures", worker_roster)
-        expected = [{**rows[0], "turn": None}]
-        assert (
-            await open_session_rows(service, SessionFolders(tmp_path), None) == expected
-        )
-
-        snapshot["state"] = "running"
-        del snapshot["started_at"]
-        assert (
-            await open_session_rows(service, SessionFolders(tmp_path), None) == expected
-        )
-        assert "Failed to attach open session turns" in caplog.text
+        (row,) = await open_session_rows(service, SessionFolders(tmp_path), None)
+        assert (row["runtime_id"], row["turn"]) == (info.graph_id, None)
     finally:
         close_session_index()
 

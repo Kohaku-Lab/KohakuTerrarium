@@ -1,8 +1,8 @@
-"""A manager in a real engine, and a book that writes down what it is told."""
+"""A manager in a real engine, and a book that notes whom it follows."""
 
 import pytest
 
-from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.caller import Caller, Reach
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
@@ -10,24 +10,14 @@ from tests.helpers.managers.gem_life import MONDAY, new_life
 
 
 class NoteBook:
+    """What a manager hears from; it has no list, no chat and no user to tell."""
+
     def __init__(self):
-        self.told, self.follows, self.seen = [], {}, []
+        self.follows = {}
         self.hears = True
 
-    def work(self, args, session):
-        return Outcome(f"list {sorted(args)}")
-
-    def tell(self, text, files):
-        self.told.append(text)
-        self.files = files
-        return Outcome("told")
-
     async def post(self, address, post):
-        if address != "#chat":
-            return None
-        self.told.append((address, post.text))
-        self.files = post.files
-        return Outcome("posted")
+        return None
 
     def follow(self, session, *, always):
         self.follows[session.path] = always
@@ -37,7 +27,7 @@ class NoteBook:
         self.follows.pop(session.path, None)
 
     def saw(self, session, creatures):
-        self.seen = creatures
+        """Nothing is news to it."""
 
 
 class Desk:

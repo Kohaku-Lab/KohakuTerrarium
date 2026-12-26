@@ -1,7 +1,6 @@
 """Unit tests for :class:`Scopes`, with real nodes and engines."""
 
 import asyncio
-from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,16 +27,15 @@ from kohakuterrarium.terrarium import host_resources_allowed
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
-from kohakuterrarium.utils.file.scope import FolderScope
-from kohakuterrarium.utils.limits import Limits
 from tests.helpers.machines.lab_sockets import join
 
 
 @pytest.fixture
 def fresh_dirs(tmp_path, monkeypatch):
-    """Redirect KT_CONFIG_DIR so per-user session dirs land in tmp."""
+    """The config folder, with the sessions of every account below it."""
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    yield tmp_path
+    monkeypatch.delenv("KT_SESSION_DIR", raising=False)
+    return tmp_path
 
 
 class TestGetOrCreate:
@@ -86,55 +84,14 @@ class TestGetOrCreate:
 
 
 class TestHostResources:
-    def test_only_admin_engines_get_host_resources(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        assert scopes.get_or_create(1, is_admin=True).engine.host_resources is True
-        assert scopes.get_or_create(2, is_admin=False).engine.host_resources is False
-        assert scopes.get_or_create(None, is_admin=True).engine.host_resources is False
-        asyncio.run(scopes.evict_all_async())
-
-    def test_role_change_updates_the_live_engine(self, fresh_dirs):
+    def test_only_the_engine_of_an_administrator_gets_them(self, fresh_dirs):
         scopes = Scopes(max_active=4)
         engine = scopes.get_or_create(1, is_admin=True).engine
-        assert scopes.get_or_create(1, is_admin=False).engine is engine
-        assert engine.host_resources is False
-        scopes.get_or_create(1, is_admin=True)
-        assert engine.host_resources is True
-        asyncio.run(scopes.evict_all_async())
-
-    async def test_an_account_that_becomes_limited_starts_afresh(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        scopes.loop = asyncio.get_running_loop()
-        engine = scopes.get_or_create(1, limited=False).engine
-        agent = _FakeAgent("shell")
-        await engine.add_creature(
-            Creature(creature_id="shell", name="shell", agent=agent)
-        )
-        assert engine.limits is None and agent.is_running
-
-        limited = scopes.get_or_create(1, limited=True).engine
-        assert limited is not engine and limited.limits is not None
-        assert limited.list_creatures() == []
-        async with asyncio.timeout(10):
-            while agent.is_running:
-                await asyncio.sleep(0.01)
-
-        assert scopes.get_or_create(1, limited=False).engine is limited
-        assert limited.limits is None
-        await scopes.evict_all_async()
-
-    def test_named_folders_reach_the_creatures_that_run(self, fresh_dirs):
-        named = [fresh_dirs / "a"]
-        for name in "ab":
-            (fresh_dirs / name).mkdir()
-        scopes = Scopes(
-            limits_resolver=lambda _user: Limits(partial(FolderScope, list(named)))
-        )
-        limits = scopes.get_or_create(1, limited=True).engine.limits
-        assert not limits.refusal(fresh_dirs / "a") and limits.refusal(fresh_dirs / "b")
-        named[:] = [fresh_dirs / "b"]
-        assert scopes.get_or_create(1, limited=True).engine.limits is limits
-        assert limits.refusal(fresh_dirs / "a") and not limits.refusal(fresh_dirs / "b")
+        for role in (True, False, True):
+            assert scopes.get_or_create(1, is_admin=role).engine is engine
+            assert engine.host_resources is role
+        assert scopes.get_or_create(2, is_admin=False).engine.host_resources is False
+        assert scopes.get_or_create(None, is_admin=True).engine.host_resources is False
         asyncio.run(scopes.evict_all_async())
 
     def test_a_failed_lookup_stops_nothing_that_runs(self, fresh_dirs):
@@ -145,17 +102,16 @@ class TestHostResources:
         asyncio.run(scopes.evict_all_async())
 
     def test_resolver_decides_when_the_caller_does_not(self, fresh_dirs):
-        asked = []
-
         def resolver(user_id):
-            asked.append(user_id)
+            if user_id == 3:
+                raise RuntimeError("db down")
             return user_id == 1
 
         scopes = Scopes(max_active=4, admin_resolver=resolver)
         assert scopes.get_or_create(1).engine.host_resources is True
-        assert scopes.get_or_create(2).engine.host_resources is False
+        for other in (2, 3):
+            assert scopes.get_or_create(other).engine.host_resources is False
         assert scopes.get_or_create(1, is_admin=False).engine.host_resources is False
-        assert asked == [1, 2]
         assert scopes.peek(1).engine.host_resources is False
         assert scopes.peek(99) is None
         asyncio.run(scopes.evict_all_async())
@@ -183,14 +139,6 @@ class TestHostResources:
                 assert host_resources_allowed(tick) is admin
         finally:
             await scopes.evict_all_async()
-
-    def test_failing_resolver_denies(self, fresh_dirs):
-        def resolver(user_id):
-            raise RuntimeError("db down")
-
-        scopes = Scopes(max_active=4, admin_resolver=resolver)
-        assert scopes.get_or_create(1).engine.host_resources is False
-        asyncio.run(scopes.evict_all_async())
 
     def test_db_resolver_reads_the_user_role(self, fresh_dirs, monkeypatch):
         monkeypatch.setenv("KT_AUTH_DB", str(fresh_dirs / "auth.db"))

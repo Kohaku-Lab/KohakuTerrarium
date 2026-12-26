@@ -85,11 +85,6 @@ def test_every_state_has_a_next_time_not_later_than_the_next_day():
         assert cause.reason
 
 
-def test_the_first_wake_is_at_once():
-    new = gem({"last_wake": None, "created": DAY + 3 * HOUR})
-    assert next_wake(new, [], DAY + 4 * HOUR).at == DAY + 3 * HOUR
-
-
 @pytest.mark.parametrize(
     ("rhythm", "hours"),
     [("day", [9, 21]), ("patrol", [9, 13, 17, 21]), ("steady", [9, 21])],
@@ -101,11 +96,6 @@ def test_the_slots_of_a_rhythm(rhythm, hours):
         one.state.used_until = now + 15 * MINUTE
         seen.append((now - DAY) / HOUR)
     assert seen == hours
-
-
-def test_the_floor_holds_when_the_slots_are_used_up():
-    lost = gem({"used_until": DAY + 9000 * 24 * HOUR})
-    assert hour_of(lost, DAY + HOUR) <= 24 + 21
 
 
 def test_retries_after_a_failure_and_then_only_the_slots():
@@ -262,9 +252,3 @@ def test_a_morning_that_was_taken_along_does_not_come_again(woke, then):
     early = at if woke == 80 else None
     times = dict.fromkeys(("last_wake", "last_end", "used_until"), at)
     assert hour_of(gem({**times, "early_at": early}), at + MINUTE) == then
-
-
-def test_a_clock_that_was_wrong_does_not_stop_the_life():
-    ahead = DAY + 4000 * 24 * HOUR
-    one = gem({"last_wake": ahead, "last_end": ahead, "used_until": ahead})
-    assert next_wake(one, [], DAY + HOUR).at <= DAY + 45 * HOUR

@@ -1,34 +1,30 @@
-"""``studio/chat/record.py``."""
+"""What is kept of the chat apps, also by another version of KT."""
 
 import json
 
 from kohakuterrarium.studio.chat.record import ChatRecord, Heard, Link, Place
 
-SAID = {"text": "x", "key": "k", "values": {"a": "1"}}
 
-
-def test_it_is_read_as_it_was_saved(tmp_path):
-    path = tmp_path / "chat" / "door.json"
-    record = ChatRecord.load(path)
-    assert (record.links, record.places, record.heard) == ([], [], [])
-    record.links = [Link("a1", "fake", name="Ruby", problems=[SAID])]
+def test_everything_is_there_after_a_restart(tmp_path):
+    record = ChatRecord.load(tmp_path / "chat" / "door.json")
+    said = {"text": "x", "key": "k", "values": {"a": "1"}}
+    record.links = [Link("a1", "fake", name="Ruby", problems=[said])]
     record.places = [Place("a1", "7", "dm", kind="mine", people={"1": "Ann"}, sent=3)]
     record.heard = [Heard("chat:a1/7/9", "a1/7", 1.0, [{"id": "9"}], begun=True)]
-    record.position = {"event": 5}
+    record.position, record.outage = {"event": 5}, ["a1/7"]
     record.save()
-    again = ChatRecord.load(path)
-    assert again == record
-    assert again.place("a1/7").people == {"1": "Ann"} and again.mine() == again.places
-    assert again.link("a1").token_name == "chat:fake:a1"
+    assert ChatRecord.load(record.path) == record
 
 
-def test_fields_of_a_later_version_are_left_out(tmp_path):
+def test_what_can_be_read_is_read(tmp_path):
     path = tmp_path / "door.json"
-    path.write_text(json.dumps({"links": [{"id": "a", "app": "x", "new": 1}]}))
-    assert ChatRecord.load(path).links == [Link("a", "x")]
-    path.write_text(
-        json.dumps({"links": [{"id": "a", "app": "x", "problems": ["No."]}]})
-    )
-    assert ChatRecord.load(path).links[0].problems[0]["text"] == "No."
+
+    def links(**more):
+        row = {"id": "a", "app": "x", **more}
+        path.write_text(json.dumps({"links": [row]}))
+        return ChatRecord.load(path).links
+
+    assert links(new=1) == [Link("a", "x")], "a field of a later version"
+    assert links(problems=["No."])[0].problems[0]["text"] == "No."
     path.write_text("broken")
     assert ChatRecord.load(path).links == []

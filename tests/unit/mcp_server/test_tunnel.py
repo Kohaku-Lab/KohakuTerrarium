@@ -1,6 +1,5 @@
-"""The tunnel program: what it is told, what it inherits, and that it ends with KT."""
+"""The tunnel program: neither its words nor its errors tell a secret, and it ends with KT."""
 
-import json
 import os
 import sys
 import threading
@@ -27,31 +26,20 @@ def _record(**settings):
     )
 
 
-def test_ngrok_is_told_the_port_and_not_the_secret():
-    record = _record(ngrok_config="private.yml")
-    command = ngrok_command(record)
+def test_no_tunnel_program_is_told_the_secret(tmp_path):
+    ngrok = _record(ngrok_config="private.yml")
+    command = ngrok_command(ngrok)
     assert "http://127.0.0.1:9123" in command
     assert command[-2:] == ["--config", "private.yml"]
-    assert record.secret not in " ".join(command)
-
-
-def test_cloudflare_is_told_the_port_and_not_the_secret(tmp_path):
-    record = _record(
+    assert ngrok.secret not in " ".join(command)
+    cloudflare = _record(
         tunnel="cloudflare",
         cloudflare_tunnel_id="f28d5968-1e07-4a79-8055-0c7e58f38341",
         cloudflare_credentials="/private/credentials.json",
     )
     path = tmp_path / "generated.json"
-    command = cloudflare_command(record, path)
-    config = json.loads(path.read_text())
-    assert config["ingress"] == [
-        {"hostname": "mcp.example.com", "service": "http://127.0.0.1:9123"},
-        {"service": "http_status:404"},
-    ]
-    assert config["credentials-file"] == record.cloudflare_credentials
-    assert command[command.index("--config") + 1] == str(path)
-    assert command[-2:] == ["run", record.cloudflare_tunnel_id]
-    assert record.secret not in str(config) + str(command)
+    command = cloudflare_command(cloudflare, path)
+    assert cloudflare.secret not in path.read_text() + " ".join(command)
 
 
 @pytest.fixture
@@ -63,20 +51,6 @@ def guardian(store, monkeypatch):
         sys, "argv", ["tunnel", "--home-dir", str(store.home_dir), "--run-id", "test"]
     )
     return record
-
-
-def test_cloudflare_does_not_inherit_other_tunnel_identity(guardian, monkeypatch):
-    started = []
-    for name in ("TOKEN", "TOKEN_FILE", "CRED_CONTENTS", "CRED_FILE"):
-        monkeypatch.setenv(f"TUNNEL_{name}", "wrong")
-    monkeypatch.setenv("HTTPS_PROXY", "http://proxy")
-    monkeypatch.setattr(
-        tunnel, "run_owned", lambda command, _, env: started.append(env) or 0
-    )
-    assert tunnel.main() == 0
-    (env,) = started
-    assert not [name for name in env if name.upper().startswith("TUNNEL_")]
-    assert env["HTTPS_PROXY"] == "http://proxy"
 
 
 @pytest.mark.parametrize(

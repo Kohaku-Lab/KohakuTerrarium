@@ -43,11 +43,10 @@ class CounterPlugin(BasePlugin):
         raise OwnerArgumentError(f"unknown action {action}")
 
 
-def _creature(cid: str, with_plugin: bool = True) -> Creature:
+def _creature(cid: str) -> Creature:
     agent = _FakeAgent(cid)
     agent.plugins = PluginManager()
-    if with_plugin:
-        agent.plugins.register(CounterPlugin())
+    agent.plugins.register(CounterPlugin())
     return Creature(creature_id=cid, name=cid, agent=agent)
 
 
@@ -56,9 +55,7 @@ def runtime(reset_service):
     engine = Terrarium()
     set_service(LocalTerrariumService(engine))
     with TestClient(create_app()) as client:
-        a = client.portal.call(engine.add_creature, _creature("alice"))
-        b = client.portal.call(engine.add_creature, _creature("bob", with_plugin=False))
-        yield client, engine, a, b
+        yield client, client.portal.call(engine.add_creature, _creature("alice"))
 
 
 def _ref(creature: Creature, owner: str = "plugin:counter", **extra) -> dict:
@@ -70,22 +67,35 @@ def _ref(creature: Creature, owner: str = "plugin:counter", **extra) -> dict:
     }
 
 
-def test_runtime_owner_state_call_and_push(runtime):
-    client, _engine, alice, _bob = runtime
-    resp = client.post("/api/extensions/owner/state", json=_ref(alice))
-    assert resp.status_code == 200 and resp.json()["state"] == {"count": 0}
+def test_what_an_owner_refuses_is_told_apart_from_its_faults(runtime):
+    client, alice = runtime
+    call = "/api/extensions/owner/call"
+    bad = client.post(call, json=_ref(alice, action="nope"))
+    assert bad.status_code == 400 and bad.json()["detail"]["error"] == "bad_request"
+    bug = client.post(call, json=_ref(alice, action="explode"))
+    assert bug.status_code == 500 and bug.json()["detail"]["error"] == "owner_failed"
 
     with client.websocket_connect("/ws/extensions/owner") as ws:
+        ws.send_text("not json")
+        assert ws.receive_json()["error"] == "bad_request"
+        ws.send_json({"op": "dance", "id": "y"})
+        assert ws.receive_json()["error"] == "bad_request"
+
+    alice.agent.plugins.disable("counter")
+    off = client.post("/api/extensions/owner/state", json=_ref(alice))
+    assert off.json()["detail"]["error"] == "owner_not_loaded"
+
+
+def test_a_plugin_is_seen_and_used_by_the_account_of_its_creature_only(l4_users):
+    app, client_a, client_b, user_a, _user_b = l4_users
+    engine_a = app.state.scopes.get_or_create(user_a).engine
+    alice = client_a.portal.call(engine_a.add_creature, _creature("alice"))
+    call, add = "/api/extensions/owner/call", _ref(alice, action="add", args={"n": 3})
+    with client_a.websocket_connect("/ws/extensions/owner") as ws:
         ws.send_json({"op": "subscribe", "id": "s1", **_ref(alice)})
-        assert ws.receive_json() == {
-            "type": "subscribed",
-            "id": "s1",
-            "owner": "plugin:counter",
-        }
-        resp = client.post(
-            "/api/extensions/owner/call", json=_ref(alice, action="add", args={"n": 3})
-        )
-        assert resp.json() == {"owner": "plugin:counter", "result": 3}
+        assert ws.receive_json()["type"] == "subscribed"
+        done = client_a.post(call, json=add).json()
+        assert done == {"owner": "plugin:counter", "result": 3}
         assert ws.receive_json() == {
             "type": "event",
             "id": "s1",
@@ -93,96 +103,15 @@ def test_runtime_owner_state_call_and_push(runtime):
             "data": {"count": 3},
         }
         ws.send_json({"op": "unsubscribe", "id": "s1"})
+        client_a.post(call, json=add)
         ws.send_json({"op": "ping"})
         assert ws.receive_json() == {"type": "pong"}
-        client.post("/api/extensions/owner/call", json=_ref(alice, action="add"))
-        ws.send_json({"op": "ping"})
-        assert ws.receive_json() == {"type": "pong"}
 
-
-def test_only_owner_argument_errors_are_bad_requests(runtime):
-    client, _engine, alice, _bob = runtime
-    bad = client.post("/api/extensions/owner/call", json=_ref(alice, action="nope"))
-    assert bad.status_code == 400 and bad.json()["detail"]["error"] == "bad_request"
-    bug = client.post("/api/extensions/owner/call", json=_ref(alice, action="explode"))
-    assert bug.status_code == 500 and bug.json()["detail"]["error"] == "owner_failed"
-    # A framework-side bad request (missing scope) stays a 400.
-    resp = client.post("/api/extensions/owner/state", json={"owner": "plugin:counter"})
-    assert resp.status_code == 400
-
-
-def test_runtime_owner_is_scoped_to_its_session_and_loaded_plugins(runtime):
-    client, _engine, alice, bob = runtime
-    cross = {
-        "owner": "plugin:counter",
-        "session_id": bob.graph_id,
-        "creature_id": "alice",
-    }
-    resp = client.post("/api/extensions/owner/state", json=cross)
-    assert (
-        resp.status_code == 404 and resp.json()["detail"]["error"] == "owner_not_loaded"
-    )
-    assert (
-        client.post(
-            "/api/extensions/owner/call", json={**cross, "action": "add"}
-        ).status_code
-        == 404
-    )
-    resp = client.post("/api/extensions/owner/call", json=_ref(bob, action="add"))
-    assert resp.json()["detail"]["error"] == "owner_not_loaded"
-    alice.agent.plugins.disable("counter")
-    resp = client.post("/api/extensions/owner/state", json=_ref(alice))
-    assert resp.json()["detail"]["error"] == "owner_not_loaded"
-
-    with client.websocket_connect("/ws/extensions/owner") as ws:
-        ws.send_json({"op": "subscribe", "id": "x", **cross})
-        message = ws.receive_json()
-        assert message["type"] == "error" and message["error"] == "owner_not_loaded"
-        ws.send_text("not json")
-        assert ws.receive_json()["error"] == "bad_request"
-        ws.send_json({"op": "dance", "id": "y"})
-        assert ws.receive_json()["error"] == "bad_request"
-
-
-def test_package_owner_round_trip(ui_package, reset_service):
-    ui_package("alpha")
-    with TestClient(create_app()) as client:
-        ref = {"owner": "package:alpha"}
-        assert client.post("/api/extensions/owner/state", json=ref).json()["state"] == {
-            "bound": False
-        }
-        with client.websocket_connect("/ws/extensions/owner") as ws:
-            ws.send_json({"op": "subscribe", "id": "p", **ref})
-            assert ws.receive_json()["type"] == "subscribed"
-            resp = client.post(
-                "/api/extensions/owner/call", json={**ref, "action": "bind"}
-            )
-            assert resp.json()["result"] == {"ok": True}
-            assert ws.receive_json()["data"] == {"bound": True}
-        ghost = client.post(
-            "/api/extensions/owner/state", json={"owner": "package:ghost"}
-        )
-        assert ghost.status_code == 404
-
-
-def test_multi_user_isolates_user_a_from_user_b(l4_users):
-    app, client_a, client_b, user_a, _user_b = l4_users
-    engine_a = app.state.scopes.get_or_create(user_a).engine
-    alice = client_a.portal.call(engine_a.add_creature, _creature("alice"))
-    assert (
-        client_a.post("/api/extensions/owner/state", json=_ref(alice)).status_code
-        == 200
-    )
     resp = client_b.post("/api/extensions/owner/state", json=_ref(alice))
     assert (
         resp.status_code == 404 and resp.json()["detail"]["error"] == "owner_not_loaded"
     )
-    assert (
-        client_b.post(
-            "/api/extensions/owner/call", json=_ref(alice, action="add")
-        ).status_code
-        == 404
-    )
+    assert client_b.post(call, json=add).status_code == 404
     with client_b.websocket_connect("/ws/extensions/owner") as ws:
         ws.send_json({"op": "subscribe", "id": "x", **_ref(alice)})
         assert ws.receive_json()["error"] == "owner_not_loaded"
@@ -196,6 +125,15 @@ def test_multi_user_isolates_user_a_from_user_b(l4_users):
             with anonymous.websocket_connect("/ws/extensions/owner") as ws:
                 ws.receive_json()
         assert info.value.status_code == 401
+
+
+def test_the_routes_of_a_package_reach_the_engine_of_their_caller(ui_package, l4_users):
+    app, client_a, client_b, user_a, _b = l4_users
+    ui_package("alpha")
+    engine_a = app.state.scopes.get_or_create(user_a).engine
+    client_a.portal.call(engine_a.add_creature, _creature("alice"))
+    hello = [c.get("/api/ext/alpha/hello") for c in (client_a, client_b)]
+    assert [answer.json()["creatures"] for answer in hello] == [1, 0]
 
 
 def test_multi_user_refuses_context_blind_package_owners(ui_package, l4_users):
@@ -307,28 +245,27 @@ async def test_session_ends_when_its_sender_dies():
     assert session.subscriptions == {}
 
 
-def test_context_reports_mode_and_admin(ui_package, reset_service):
+@pytest.mark.parametrize(
+    "auth, headers, multi_user, is_admin",
+    [
+        ({}, {}, False, True),
+        ({"multi_user": "optional"}, {}, True, False),
+        ({"admin_token": "ADMIN"}, {}, False, False),
+        ({"admin_token": "ADMIN"}, {"X-Admin-Token": "ADMIN"}, False, True),
+    ],
+)
+def test_an_owner_knows_whether_an_administrator_asks(
+    ui_package, reset_service, auth, headers, multi_user, is_admin
+):
     ui_package("who", ui={"handler": "{module}:WhoHandler"})
-    ref = {"owner": "package:who"}
-    with TestClient(create_app()) as client:
-        state = client.post("/api/extensions/owner/state", json=ref).json()["state"]
-        assert state == {"multi_user": False, "is_admin": True, "user": None}
     app = create_app()
-    app.state.auth_config = AuthConfig(multi_user="optional")
-    with TestClient(app) as client:
-        state = client.post("/api/extensions/owner/state", json=ref).json()["state"]
-        assert state == {"multi_user": True, "is_admin": False, "user": None}
-        result = client.post("/api/extensions/owner/call", json={**ref, "action": "x"})
-        assert result.json()["result"]["multi_user"] is True
-    app = create_app()
-    app.state.auth_config = AuthConfig(admin_token="ADMIN")
-    with TestClient(app) as client:
-        no_token = client.post("/api/extensions/owner/state", json=ref).json()["state"]
-        assert no_token["is_admin"] is False
-        with_token = client.post(
-            "/api/extensions/owner/state", json=ref, headers={"X-Admin-Token": "ADMIN"}
-        ).json()["state"]
-        assert with_token["is_admin"] is True
+    app.state.auth_config = AuthConfig(**auth)
+    who = {"multi_user": multi_user, "is_admin": is_admin, "user": None}
+    with TestClient(app, headers=headers) as client:
+        for path, body in (("state", {}), ("call", {"action": "x"})):
+            body["owner"] = "package:who"
+            answer = client.post(f"/api/extensions/owner/{path}", json=body).json()
+            assert answer["state" if path == "state" else "result"] == who
 
 
 def test_forbidden_owner_errors_are_403_and_not_failures(

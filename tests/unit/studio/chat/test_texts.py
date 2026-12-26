@@ -1,4 +1,4 @@
-"""``studio/chat/texts.py``."""
+"""The language in which KT says sorry in a chat app."""
 
 import pytest
 

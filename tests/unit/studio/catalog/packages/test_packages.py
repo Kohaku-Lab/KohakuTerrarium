@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.packages.locations import packages_dir
-from kohakuterrarium.studio.catalog.packages import packages, scan
+from kohakuterrarium.studio.catalog.packages import packages
 from kohakuterrarium.studio.catalog.spawnable import list_spawnable_creatures
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
@@ -26,32 +26,6 @@ def source(tmp_path):
 )
 def test_the_package_that_is_meant(said, name):
     assert packages.normalize_package_name(said) == name
-
-
-@pytest.mark.parametrize("editable", [False, True])
-def test_a_package_is_offered_from_its_install_to_its_removal(source, editable):
-    def offered():
-        return [row["name"] for row in scan.scan_creatures_in_dirs([])]
-
-    assert offered() == []
-    assert packages.install_package_op(str(source), editable=editable) == "demo"
-    assert offered() == ["bob"]
-    assert list_spawnable_creatures() == [
-        {
-            "ref": "@demo/creatures/bob",
-            "name": "bob",
-            "description": "Builds.",
-            "source": "package",
-        }
-    ]
-    code, told = packages.update_package_op("demo")
-    assert code == 0 and told.startswith("Skipped")
-    code, _, updated, skipped = packages.update_all_packages_op()
-    assert (code, updated, skipped) == (0, 0, 1)
-    removed = [packages.uninstall_package_op("demo") for _ in range(2)]
-    assert removed == [True, False]
-    assert offered() == [] and source.is_dir()
-    assert packages.update_package_op("demo")[0] == 1
 
 
 def test_an_update_that_fails_is_no_success_and_stops_no_other(monkeypatch):

@@ -65,7 +65,7 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
         return any(row["provider"] == provider and row["has_key"] for row in rows)
 
     def choose_models() -> None:
-        _done(client.post(f"{SETTINGS}/default-model", json={"name": "acme/large"}))
+        _done(client.post(f"{SETTINGS}/default-model", json={"name": "large"}))
         _done(client.post(f"{SETTINGS}/compact-model", json={"name": "acme/small"}))
 
     def saved() -> dict:

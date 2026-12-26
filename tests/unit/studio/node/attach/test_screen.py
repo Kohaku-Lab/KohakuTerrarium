@@ -10,7 +10,7 @@ from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.studio.node.attach import screen as module
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.computer.fake_computer import FakePlace
-from tests.helpers.machines.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import node_under_test
 
 
 @pytest.fixture
@@ -62,9 +62,8 @@ async def until(stream, test):
     raise AssertionError("the stream ended")
 
 
-@pytest.mark.parametrize("way", WAYS)
-async def test_the_user_starts_sees_and_works_at_the_screen(engine, place, way):
-    async with node_under_test(engine, way) as node:
+async def test_the_user_sees_and_works_at_the_screen_of_another_machine(engine, place):
+    async with node_under_test(engine, "linked") as node:
         stream = await open_stream(node)
         assert stream.setup == {"place": "desk.one", "places": ["desk.one"]}
         await stream.send({"type": "take"})
@@ -78,8 +77,9 @@ async def test_the_user_starts_sees_and_works_at_the_screen(engine, place, way):
         await stream.aclose()
 
 
-@pytest.mark.parametrize("way", WAYS)
-@pytest.mark.parametrize("why", ["plugin off", "no place chosen"])
+@pytest.mark.parametrize(
+    ("way", "why"), [("local", "plugin off"), ("linked", "no place chosen")]
+)
 async def test_a_creature_without_a_computer_names_no_place(engine, place, way, why):
     plugins = engine.get_creature("alice").agent.plugins
     if why == "plugin off":

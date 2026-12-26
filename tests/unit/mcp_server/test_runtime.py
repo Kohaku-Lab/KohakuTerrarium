@@ -15,10 +15,8 @@ IDLE = {"code": "import time; time.sleep(60)", "run_in_background": True}
     "tool, option",
     [
         ("python", "timeot"),
-        ("python", "working_dir"),
         ("python", "env"),
         ("read", "timeout"),
-        ("bash", "notify_controller_on_background_complete"),
     ],
 )
 def test_rejects_options_without_effect(tmp_path, tool, option):

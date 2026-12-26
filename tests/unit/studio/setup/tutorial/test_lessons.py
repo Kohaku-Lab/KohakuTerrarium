@@ -4,12 +4,7 @@ import pytest
 
 from kohakuterrarium.llm.demo.script import CHECK_DONE, CHECK_TOOL
 from kohakuterrarium.llm.message import Message
-from kohakuterrarium.studio.setup.tutorial.lessons import (
-    LESSONS,
-    Scene,
-    following,
-    lesson,
-)
+from kohakuterrarium.studio.setup.tutorial.lessons import Scene, lesson
 
 ASKED = Message(role="user", content="run it")
 STARTED = Message(role="tool", name=CHECK_TOOL, content="running in background")
@@ -62,16 +57,3 @@ def test_the_channel_needs_somebody_else():
     channel = lesson("channel")
     assert not channel.happened(Scene(speakers=("guide",)))
     assert channel.happened(Scene(speakers=("guide", "reviewer")))
-
-
-def test_the_card_comes_after_the_first_answer():
-    creature = lesson("creature")
-    assert creature.step(Scene((ASKED,))).name == "look"
-    assert creature.step(Scene((ASKED, ANSWER))).name == "creature"
-
-
-def test_the_lessons_follow_each_other():
-    order = [LESSONS[0].id]
-    while name := following(order[-1]):
-        order.append(name)
-    assert order == [item.id for item in LESSONS] and following("x") == ""

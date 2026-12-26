@@ -17,7 +17,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.utils.config_dir import config_path
-from tests.helpers.system.login_starts import SYSTEMS, use_system
+from tests.helpers.system.login_starts import use_system
 
 URL = "/api/app/at-login"
 NONE = {
@@ -76,9 +76,7 @@ def _client(app, address="127.0.0.1"):
     return TestClient(app, client=(address, 5000), base_url="http://127.0.0.1:9123")
 
 
-@pytest.mark.parametrize("name", sorted(SYSTEMS))
-def test_the_page_switches_it_as_the_server_was_started(serve, home, monkeypatch, name):
-    system = use_system(monkeypatch, name)
+def test_the_page_switches_it_as_the_server_was_started(system, serve, home):
     here = _client(
         serve(port=9000, mode="lab-host", lab_bind="0.0.0.0:8100", lab_token="s3cret")
     )
