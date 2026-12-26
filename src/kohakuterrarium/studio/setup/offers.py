@@ -40,15 +40,17 @@ class Offer:
         state = self.state
         kind = "program" if self.program else "starter"
         values = {"package": self.package, "program": ""}
-        done = "starter"
+        title, done = kind, "starter"
         if self.program:
             values["program"] = self.program.name
             done = "creature" if self.program.creature else "model"
             values["creature"] = self.program.creature.rpartition("/")[2]
+            if kept_program(self.program):
+                title = "kept"
         shown = {
             name: text(f"offer.{key}", lang, **values)
             for name, key in {
-                "title": f"{kind}.title",
+                "title": f"{title}.title",
                 "detail": f"{kind}.detail",
                 "state_text": f"state.{state}",
                 "button": f"button.{self._button(state)}",

@@ -13,6 +13,7 @@ from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.studio.setup.texts import language, message, text
 from kohakuterrarium.utils.config_dir import own_home
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 all_taken = deferred("kohakuterrarium.studio.setup.tutorial.lessons:all_taken")
 
@@ -77,7 +78,9 @@ def build(
                 "view.intro.connected" if connected else "view.intro", lang
             ),
             "host": message("view.host", lang, host=host),
-            "found": message("view.found", lang),
+            "found": message(
+                "view.found.phone" if is_mobile_profile() else "view.found", lang
+            ),
             "subscriptions": message("view.subscriptions", lang),
             "other": message("view.other", lang),
             "recommended": message("view.recommended", lang),

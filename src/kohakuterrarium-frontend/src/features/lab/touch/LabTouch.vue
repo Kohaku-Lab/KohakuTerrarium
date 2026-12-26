@@ -22,7 +22,7 @@
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain [@media(max-height:400px)]:flex-none [@media(max-height:400px)]:overflow-visible">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
-      <div class="px-4 pb-3 empty:hidden"><LabOffers /></div>
+      <div class="px-4 py-3 empty:hidden"><LabOffers /></div>
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 

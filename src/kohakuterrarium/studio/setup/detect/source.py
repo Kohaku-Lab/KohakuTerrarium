@@ -75,6 +75,8 @@ class Source:
         detail = f"source.{ELSEWHERE if there else f'{self.kind}.{self.detail}'}"
         if self.kept is not None:
             detail = f"source.kept.{self.detail}"
+        if self.kind == "program" and self.installs and self.detail == "detail":
+            detail = f"source.{'program' if self.kept is None else 'kept'}.unfinished"
         shown = {
             "id": self.id,
             "kind": self.kind,

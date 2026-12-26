@@ -142,18 +142,18 @@ export function useSetupFlow({ again = false } = {}) {
 
   function act(action, value) {
     if (action === "other_way") return attemptOver()
-    if (action === "sign_in_here") {
-      attemptOver()
-      return search()
-    }
+    if (action === "sign_in_here") return attemptOver()
     if (action === "demo") return tutorial({ demo: true })
     if (action === "open_settings_file") return openSettingsSection("storage")
     return attempt.run(changed(attempt.request.value, action, value))
   }
 
   function attemptOver() {
+    const kind = attempt.request.value?.kind
     attempt.cancel()
     attempt.request.value = null
+    // Its package may be here by now, or its login gone.
+    if (kind === "program") return search()
   }
 
   const byCode = () => attempt.run({ ...attempt.request.value, same_computer: false })

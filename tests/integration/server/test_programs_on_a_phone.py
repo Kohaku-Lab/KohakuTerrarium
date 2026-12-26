@@ -1,10 +1,12 @@
-"""Workflow: the app on a phone installs Claude Code, signs it in, updates and removes it.
+"""Workflow: the app on a phone installs Claude Code, signs it in, brings the package that
+uses it, updates and removes it.
 
 The program and the loader of the app are small shell scripts, and its maker answers from
 here; the links, the download, the first start and the sign-in are real.
 """
 
 import hashlib
+import json
 import os
 import platform
 import sys
@@ -19,6 +21,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.hosting.on_phone.installed import start_up
+from tests.helpers.packages.git_tree import Tree
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="needs links and a POSIX shell")
 
@@ -40,13 +43,45 @@ esac
 """
 PROGRAMS = "/api/programs/claude-code"
 MACHINE = "linux-arm64-musl"
+MARKET = "http://market.test/registry.yaml"
+# JSON is YAML too.
+PACKAGE = {
+    "name": "kt-claude-code",
+    "version": "1.0.0",
+    "llm_backends": [
+        {
+            "name": "claude-code",
+            "module": "signed_in_program.provider",
+            "class": "Provider",
+            "credentials": "external",
+        }
+    ],
+    "llm_presets": [
+        {
+            "name": "claude-code-sonnet",
+            "provider": "claude-code",
+            "model": "sonnet",
+            "max_context": 200_000,
+        }
+    ],
+}
+PROVIDER = """from kohakuterrarium.testing.llm import ScriptedLLM
+
+
+class Provider(ScriptedLLM):
+    @classmethod
+    def from_profile(cls, profile):
+        return cls()
+"""
 
 
 class Maker:
-    """The download address: ``latest``, and a program that breaks off once if told so."""
+    """The download address: ``latest``, and a program that breaks off once if told so;
+    and the marketplace, which cannot be reached before it has ``offers``."""
 
     def __init__(self) -> None:
         self.latest, self.code, self.breaks = "2.0.1", 0, False
+        self.offers: list[dict] = []
         self.ranges: list[str] = []
 
     def program(self) -> bytes:
@@ -54,6 +89,10 @@ class Maker:
         return text.encode() + b"#" * 50_000
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "market.test":
+            if not self.offers:
+                raise httpx.ConnectError("no network", request=request)
+            return httpx.Response(200, text=json.dumps({"packages": self.offers}))
         assert request.url.host == "downloads.claude.ai"
         program = self.program()
         match request.url.path.rpartition("/")[2]:
@@ -80,12 +119,13 @@ class Maker:
 
 @pytest.fixture
 def maker(monkeypatch):
-    maker, client = Maker(), httpx.AsyncClient
-    monkeypatch.setattr(
-        httpx,
-        "AsyncClient",
-        lambda **more: client(**more | {"transport": httpx.MockTransport(maker)}),
-    )
+    maker = Maker()
+
+    class Client(httpx.AsyncClient):
+        def __init__(self, **more) -> None:
+            super().__init__(**more | {"transport": httpx.MockTransport(maker)})
+
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
     # Without it the program arrives unpacked.
     monkeypatch.setitem(sys.modules, "zstandard", None)
     return maker
@@ -99,7 +139,11 @@ def phone(monkeypatch, tmp_path, maker):
     (libraries / "libktmusl.so").write_text(LOADER)
     (libraries / "libktmusl.so").chmod(0o755)
     monkeypatch.setattr(platform, "machine", lambda: "aarch64")
-    known = {"KT_PROFILE": "mobile", "KT_NATIVE_LIB_DIR": str(libraries)}
+    known = {
+        "KT_PROFILE": "mobile",
+        "KT_NATIVE_LIB_DIR": str(libraries),
+        "KT_MARKETPLACE_SOURCES": MARKET,
+    }
     with mock.patch.dict(os.environ, known):
         start_up()
         deps.set_service(None)
@@ -155,6 +199,30 @@ def _signed_in(phone, code: str) -> tuple[int, str]:
     return frame["code"], text
 
 
+def _offered(phone) -> list[str]:
+    offers = phone.get("/api/setup/offers").json()["offers"]
+    return [one["package"] for one in offers if one["program"]]
+
+
+def _finish(phone) -> dict:
+    """What the page does by itself after the sign-in; the last word of KT."""
+    wanted = {"kind": "program", "provider": "claude-code", "beside": True}
+    answer = phone.post("/api/setup/connect", json=wanted)
+    return json.loads(answer.text.splitlines()[-1])
+
+
+def _publish(maker, folder: Path) -> None:
+    package = Tree(folder / "kt-claude-code.git")
+    package.write("kohaku.yaml", json.dumps(PACKAGE))
+    package.write("signed_in_program/__init__.py", "")
+    package.write("signed_in_program/provider.py", PROVIDER)
+    package.commit()
+    package.git("tag", "v1.0.0")
+    versions = [{"tag": "v1.0.0"}]
+    entry = {"repo": package.root.as_uri(), "versions": versions}
+    maker.offers = [{"name": "kt-claude-code", **entry}]
+
+
 def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
     row = _row(phone)
     assert row["kept"]["version"] == "" and not row["elsewhere"] and not row["usable"]
@@ -168,7 +236,22 @@ def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
     assert code == 1 and "That code wasn't accepted." in text
     assert not _row(phone)["usable"]
     assert _signed_in(phone, "right")[0] == 0
-    assert _row(phone)["usable"]
+
+    # Without its package it is offered to be finished, also when that did not come.
+    failed = _finish(phone)["problem"]
+    assert failed["id"] == "package_install" and failed["actions"][0]["id"] == "retry"
+    row = _row(phone)
+    assert row["usable"] and row["installs"] and "kt-claude-code" in row["detail"]
+    assert _offered(phone) == ["kt-claude-code"]
+    _publish(maker, tmp_path)
+    done = _finish(phone)
+    assert (done["type"], done.get("model")) == (
+        "done",
+        "claude-code/claude-code-sonnet",
+    ), done
+    row = _row(phone)
+    assert row["usable"] and not row["installs"] and _offered(phone) == []
+    assert phone.get("/api/setup").json()["connected"]
 
     # A version that does not start here leaves the one that does.
     maker.latest, maker.code = "2.0.2", 1
