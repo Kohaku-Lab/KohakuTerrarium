@@ -129,6 +129,18 @@ test('a package manager shows below its own product and system, folded, and not 
   assert.doesNotMatch(some.terminal('macos') + some.app('macos') + some.terminal('windows'), /<details/)
 })
 
+test('on Windows winget has the desktop app, and the terminal has its one line', async () => {
+  for (const code of LANGUAGES) {
+    for (const name of [`${code}.html`, `${code}/download.html`]) {
+      const page = await read(name)
+      const [terminal, app] = page.slice(page.search(/id="(?:start-)?terminal"/)).split(/id="(?:start-)?app"/)
+      assert.match(terminal, /install\.ps1/, name)
+      assert.doesNotMatch(terminal, /winget/, name)
+      assert.deepEqual([...app.matchAll(/winget install ([\w.]+)/g)].map((match) => match[1]), ['KohakuLab.KohakuTerrarium'], name)
+    }
+  }
+})
+
 test('every sentence of the story and of the replays stays long enough to read, and nothing else happens meanwhile', async () => {
   const onPage = async (name) => JSON.parse(pick(await read(name), /id="page-data">([\s\S]*?)<\/script>/))
   const dataOf = async (code) => {
