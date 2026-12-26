@@ -19,19 +19,19 @@ def _write(tmp_path, extra=""):
 
 
 class TestPwdGuardConfig:
-    def test_defaults_to_warn(self, tmp_path):
-        assert load_agent_config(_write(tmp_path)).pwd_guard == "warn"
-
-    @pytest.mark.parametrize("mode", ["warn", "block", "off"])
-    def test_top_level_value_is_read(self, tmp_path, mode):
-        assert (
-            load_agent_config(_write(tmp_path, f"pwd_guard: {mode}\n")).pwd_guard
-            == mode
-        )
-
-    def test_controller_section_value_is_read(self, tmp_path):
-        cfg = load_agent_config(_write(tmp_path, "controller:\n  pwd_guard: block\n"))
-        assert cfg.pwd_guard == "block"
+    @pytest.mark.parametrize(
+        "written, mode",
+        [
+            ("", "warn"),
+            ("pwd_guard: warn\n", "warn"),
+            ("pwd_guard: block\n", "block"),
+            # YAML reads this as False.
+            ("pwd_guard: off\n", "off"),
+            ("controller:\n  pwd_guard: block\n", "block"),
+        ],
+    )
+    def test_the_written_value_is_read(self, tmp_path, written, mode):
+        assert load_agent_config(_write(tmp_path, written)).pwd_guard == mode
 
     def test_unknown_value_is_a_config_error_naming_the_choices(self, tmp_path):
         with pytest.raises(ConfigError, match="pwd_guard.*warn.*block.*off"):
@@ -44,14 +44,6 @@ class TestPwdGuardOnARunningAgent:
         return await Agent.build(
             str(cfg), llm=ScriptedLLM(["ok"]), io="headless", pwd=tmp_path
         )
-
-    async def test_block_refuses_outside_paths_every_time(self, tmp_path):
-        agent = await self._agent(tmp_path, "block")
-        outside = str(tmp_path.parent / "elsewhere.txt")
-        guard = agent.executor._path_guard
-        assert guard.mode == "block"
-        assert "Access denied" in guard.check(outside)
-        assert "Access denied" in guard.check(outside)
 
     async def test_warn_runs_the_call_and_says_so_once(self, tmp_path):
         work = tmp_path / "work"
@@ -72,15 +64,24 @@ class TestPwdGuardOnARunningAgent:
         read = await run("read")
         assert "hello" in read.output and "Note: " not in read.output
 
-    async def test_off_allows_outside_paths(self, tmp_path):
-        agent = await self._agent(tmp_path, "off")
-        assert agent.executor._path_guard.check(str(tmp_path.parent / "x.txt")) is None
+    async def test_block_goes_along_with_the_working_directory(self, tmp_path):
+        """What the user attached can be read from every folder."""
+        work, moved = tmp_path / "work", tmp_path / "moved"
+        for folder in (work, moved):
+            folder.mkdir()
+            (folder / "here.txt").write_text(f"in {folder.name}", encoding="utf-8")
+        attached = tmp_path / "attached.txt"
+        attached.write_text("a list", encoding="utf-8")
+        agent = await self._agent(work, "block")
+        agent.executor.register_tool(ReadTool())
+        agent.executor._path_guard.allow_session_path(attached)
 
-    async def test_mode_survives_a_working_directory_switch(self, tmp_path):
-        agent = await self._agent(tmp_path, "block")
-        moved = tmp_path / "sub"
-        moved.mkdir()
-        agent.workspace.set(moved)
-        guard = agent.executor._path_guard
-        assert guard.mode == "block"
-        assert "Access denied" in guard.check(str(tmp_path / "top.txt"))
+        async def read(path):
+            job = await agent.executor.submit("read", {"path": str(path)})
+            return await agent.executor.wait_for(job)
+
+        for now, other in ((work, moved), (moved, work)):
+            agent.workspace.set(now)
+            assert f"in {now.name}" in (await read(now / "here.txt")).output
+            assert "Access denied" in (await read(other / "here.txt")).error
+            assert "a list" in (await read(attached)).output

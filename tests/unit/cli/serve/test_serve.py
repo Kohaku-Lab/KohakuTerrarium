@@ -19,6 +19,13 @@ from kohakuterrarium.cli.serve.aliases import dispatch_host_alias
 from kohakuterrarium.utils.process.identity import Match, identity
 
 
+def _args(*words: str) -> argparse.Namespace:
+    """The words after ``kt serve``, read."""
+    parser = argparse.ArgumentParser()
+    add_serve_subparser(parser.add_subparsers(dest="command"))
+    return parser.parse_args(["serve", *words])
+
+
 class TestServeLifecycle:
     def test_a_restart_keeps_what_the_server_was_started_with(
         self, monkeypatch, tmp_path
@@ -34,12 +41,10 @@ class TestServeLifecycle:
 
         monkeypatch.setattr(serve, "_spawn_server_process", spawn)
         monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
 
         def run(line: str) -> tuple:
             os.environ["KT_CONFIG_DIR"] = str(tmp_path)
-            assert serve.serve_cli(parser.parse_args(["serve", *line.split()])) == 0
+            assert serve.serve_cli(_args(*line.split())) == 0
             return spawned[-1]
 
         home = tmp_path / "elsewhere"
@@ -87,10 +92,8 @@ class TestServeLifecycle:
         ran = []
         monkeypatch.setattr(serve, "run_server_internal", lambda a: ran.append(a) or 0)
         monkeypatch.setattr(serve, "enable_stderr_logging", lambda _level: None)
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
-        argv = ["serve", "start", "-f"] + (["--no-resume"] if flag else [])
-        assert serve.serve_start_cli(parser.parse_args(argv)) == 0
+        args = _args("start", "-f", *(["--no-resume"] if flag else []))
+        assert serve.serve_start_cli(args) == 0
         assert ran and serve.os.environ.get("KT_AUTO_RESUME") == expected
 
     @pytest.mark.parametrize(
@@ -132,11 +135,7 @@ class TestServeLifecycle:
 
         monkeypatch.setattr(serve, "_spawn_server_process", spawn)
         monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
-        args = parser.parse_args(
-            ["serve", "start", "--home-dir", str(tmp_path / "data")]
-        )
+        args = _args("start", "--home-dir", str(tmp_path / "data"))
         assert serve.serve_start_cli(args) == 0
         assert seen == {
             "config": str(tmp_path / "data"),
@@ -204,11 +203,9 @@ class TestRecordedServer:
             serve, "_spawn_server_process", lambda *_a, **_k: spawned.append(1) or 7
         )
         monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
         for command in ("start", "restart"):
             process.record(**state())
-            assert serve.serve_cli(parser.parse_args(["serve", command])) == 0
+            assert serve.serve_cli(_args(command)) == 0
             assert "left alone" in capsys.readouterr().out
         assert len(spawned) == 2
         assert process.poll() is None
@@ -221,13 +218,11 @@ class TestRecordedServer:
         usual, own, third = (str(tmp_path / n) for n in ("usual", "own", "third"))
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / run))
         process.record(process=identity(process.pid), home=own)
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
 
         def kt(*words):
             monkeypatch.setenv("KT_CONFIG_DIR", usual)
             monkeypatch.setenv("KT_SERVER_RUN_DIR", "")
-            return serve.serve_cli(parser.parse_args(["serve", *words]))
+            return serve.serve_cli(_args(*words))
 
         assert kt("status", "--home-dir", own) == 0
         assert str(process.pid) in capsys.readouterr().out
@@ -245,9 +240,7 @@ class TestRecordedServer:
 
         monkeypatch.setattr(serve, "_spawn_server_process", spawn)
         monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
-        args = [parser.parse_args(["serve", "start"]) for _ in range(4)]
+        args = [_args("start") for _ in range(4)]
         with ThreadPoolExecutor(4) as pool:
             assert list(pool.map(serve.serve_cli, args)) == [0] * 4
         assert len(spawned) == 1
@@ -296,9 +289,7 @@ class TestRecordedServer:
         monkeypatch.setattr(serve_on_demand, "_spawn_server_process", None)
         with pytest.raises(RuntimeError, match="Cannot tell whether process"):
             serve_on_demand.ensure_server()
-        parser = argparse.ArgumentParser()
-        add_serve_subparser(parser.add_subparsers(dest="command"))
-        assert serve.serve_cli(parser.parse_args(["serve", "start"])) == 1
+        assert serve.serve_cli(_args("start")) == 1
         assert process.poll() is None and serve.state_path().exists()
 
     @pytest.mark.parametrize("ours", [True, False], ids=["its own", "of another"])

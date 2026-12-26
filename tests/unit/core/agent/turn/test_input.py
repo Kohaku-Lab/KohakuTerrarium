@@ -102,33 +102,6 @@ async def test_lines_reach_the_agent_at_once_and_commands_wait_for_idle():
 
 
 @pytest.mark.asyncio
-async def test_piped_lines_are_turns_of_their_own():
-    lines = asyncio.Queue()
-    module = TUIInput()
-    module.serial_turns = True
-    module._running = True
-    module._tui = SimpleNamespace(get_input=lambda prompt: lines.get())
-    running, seen = [], []
-
-    async def process(event):
-        running.append(event.content)
-        seen.append(list(running))
-        await asyncio.sleep(0.01)
-        running.remove(event.content)
-
-    agent = SimpleNamespace(
-        input=module,
-        _running=True,
-        _process_event=process,
-        loop=_Turns(),
-    )
-    for line in ("one", "two", "three", ""):
-        lines.put_nowait(line)
-    await asyncio.wait_for(drive_input(agent), 10)
-    assert seen == [["one"], ["two"], ["three"]]
-
-
-@pytest.mark.asyncio
 async def test_eof_during_deferred_command_does_not_drop_following_input():
     lines = asyncio.Queue()
     started, release = asyncio.Event(), asyncio.Event()

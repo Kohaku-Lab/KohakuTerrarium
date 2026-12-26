@@ -2269,7 +2269,10 @@ class TestWorkerSessionResume:
             await agent_change_memory(creature.agent, "alone", "A", where="team")
             await asyncio.sleep(0.05)
         seen = await use(GroupStatusTool(), include_spawnable=False)
-        waits = f"2 for {bravo} on w3, 2 for channel team on w3."
+        waits = (
+            f"2 for {bravo} on w3, 2 for channel team on w3, "
+            f"1 for {bravo} on w3 (your output)."
+        )
         assert f"Your messages that wait for a machine: {waits}" in seen
 
         await cluster.stop_worker("w1")
@@ -2379,6 +2382,9 @@ class TestWorkerSessionResume:
             assert store.meta["name"] == session.name
             return session.session_id
 
+        def names():
+            return sorted(one.name for one in lifecycle.list_sessions(service))
+
         async def coder(session_id):
             info = await find_session_creature(service, session_id, "coder")
             return info.creature_id
@@ -2430,12 +2436,14 @@ class TestWorkerSessionResume:
 
         # Two starts at once.
         both = await asyncio.gather(start("w1"), start("w2"))
+        assert names() == ["team", "team #2"]
         got = [await told(*at) for at in zip(both, ("w1", "w2"))]
         assert sorted(got) == ["coder", "coder_2"]
         for session_id in both:
             await lifecycle.stop_session(service, session_id)
 
         first, second = await start("w1"), await start("w2")
+        assert names() == ["team", "team #2"]
         # The log is kept at the worker that runs the creature.
         await service.inject_input("tester", "say it")
         tester = workers["w1"][1].get_creature("tester")
@@ -2459,6 +2467,10 @@ class TestWorkerSessionResume:
         with pytest.raises(ValueError, match="creature_id collision"):
             await start("w2")
         assert workers["w2"][1].list_graphs() == []
+        # The name of a start that failed is free again.
+        after = await start("w1")
+        assert names() == ["team", "team #2"]
+        await lifecycle.stop_session(service, after)
         assert await resume(first, "w2") == {"coder_3", "tester_3"}
         assert await told(first, "w2") == "coder_3"
 

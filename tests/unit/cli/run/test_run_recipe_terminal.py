@@ -80,6 +80,14 @@ def _recipe(folder, *, root=None, worker=None):
     return str(folder)
 
 
+def _solo(folder, **own):
+    """A creature alone."""
+    folder.mkdir()
+    config = yaml.safe_dump(_creature("solo", **own))
+    (folder / "config.yaml").write_text(config, encoding="utf-8")
+    return str(folder)
+
+
 async def _run(path, *, io_mode=None, seconds=20.0, extra=(), task=None):
     """The exit code; None when it was still running after ``seconds``."""
     coroutine = run._run(
@@ -112,12 +120,7 @@ async def test_a_creature_run_ends_when_the_person_leaves(
 ):
     terminal()
     keyboard.lines.append(last)
-    folder = tmp_path / "solo"
-    folder.mkdir()
-    (folder / "config.yaml").write_text(
-        yaml.safe_dump(_creature("solo")), encoding="utf-8"
-    )
-    assert await _run(str(folder)) == 0
+    assert await _run(_solo(tmp_path / "solo")) == 0
     assert "OK" in capsys.readouterr().out
 
 
@@ -131,14 +134,7 @@ async def test_plain_reads_typed_lines_and_prints_the_answers(
     keyboard.lines.append("/exit")
     own = {"input": {"type": "none"}, "output": {"type": "tui"}, "triggers": TIMER}
     folder = tmp_path / "it"
-    if team:
-        path = _recipe(folder, root=own)
-    else:
-        folder.mkdir()
-        (folder / "config.yaml").write_text(
-            yaml.safe_dump(_creature("solo", **own)), encoding="utf-8"
-        )
-        path = str(folder)
+    path = _recipe(folder, root=own) if team else _solo(folder, **own)
     assert await _run(path, io_mode="plain") == 0
     assert capsys.readouterr().out.count("OK") == 1
 
@@ -150,14 +146,7 @@ async def test_stop_at_its_own_input_stops_the_creature(
     terminal()
     keyboard.lines += ["/stop", "say more"]
     folder = tmp_path / "it"
-    if team:
-        path = _recipe(folder, root={})
-    else:
-        folder.mkdir()
-        (folder / "config.yaml").write_text(
-            yaml.safe_dump(_creature("solo")), encoding="utf-8"
-        )
-        path = str(folder)
+    path = _recipe(folder, root={}) if team else _solo(folder)
     # A stop that waits for the input it was typed at would take five seconds.
     assert await _run(path, seconds=4.5) == 0
     assert capsys.readouterr().out.count("OK") == 1
@@ -167,12 +156,8 @@ async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
     tmp_path, keyboard, terminal, goes_on
 ):
     terminal(attached=False)
-    folder = tmp_path / "solo"
-    folder.mkdir()
-    (folder / "config.yaml").write_text(
-        yaml.safe_dump(_creature("solo", triggers=TIMER)), encoding="utf-8"
-    )
-    assert await goes_on(_run(str(folder)), lambda: len(keyboard.readers) == 2)
+    path = _solo(tmp_path / "solo", triggers=TIMER)
+    assert await goes_on(_run(path), lambda: len(keyboard.readers) == 2)
     assert len(keyboard.readers) == 2
 
 
@@ -268,13 +253,11 @@ async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
     monkeypatch.setattr(ktui, "run_engine_with_ktui", screen)
     monkeypatch.setattr(run, "TaskRun", Watched)
     team = _recipe(tmp_path / "team", root={}, worker={"triggers": TIMER})
-    solo = tmp_path / "solo"
-    solo.mkdir()
-    (solo / "config.yaml").write_text(yaml.safe_dump(_creature("solo")))
+    solo = _solo(tmp_path / "solo")
 
     assert await _run(team, io_mode="ktui") == 0
-    assert await _run(str(solo), io_mode="ktui", extra=[str(solo)]) == 0
-    assert await _run(str(solo), task=Task("work")) == 0
+    assert await _run(solo, io_mode="ktui", extra=[solo]) == 0
+    assert await _run(solo, task=Task("work")) == 0
     assert gates == {"root": True, "worker": True, "solo": True, "task": False}
 
 

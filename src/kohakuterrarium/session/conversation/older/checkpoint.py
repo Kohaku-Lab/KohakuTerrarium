@@ -44,11 +44,9 @@ def _fresh(store: Any, namespace: str, events: list[dict], watermark: int) -> bo
     )
 
 
-def _continued_by(
-    path: list, selected: dict[int, int], before_turn: int | None
-) -> bool:
+def _continued_by(path: list, selected: dict[int, int]) -> bool:
     """Whether the view extends the checkpoint path with only later turns."""
-    if before_turn is not None or not path:
+    if not path:
         return False
     recorded = {tuple(pair) for pair in path}
     chosen = set(selected.items())
@@ -59,18 +57,13 @@ def _continued_by(
 def _prefix(
     record: dict,
     selected: dict[int, int],
-    before_turn: int | None,
     *,
     empty_boundary: bool = False,
 ) -> tuple[list[dict], int, bool] | None:
-    pairs = {
-        (turn, branch)
-        for turn, branch in selected.items()
-        if before_turn is None or turn < before_turn
-    }
-    exact = before_turn is None and dict(record["path"]) == selected
+    pairs = set(selected.items())
+    exact = dict(record["path"]) == selected
     # Later turns appended after the checkpoint keep its lineage intact.
-    lineage = exact or _continued_by(record["path"], selected, before_turn)
+    lineage = exact or _continued_by(record["path"], selected)
     kept, last_turn = [], 0
     open_turn = None
     cut = False
@@ -150,7 +143,7 @@ def _turn_openers(events: list[dict]) -> list[dict]:
 
 
 def _boundary_turn(
-    record: dict, openers: list[dict], selected: dict[int, int], before_turn: int | None
+    record: dict, openers: list[dict], selected: dict[int, int]
 ) -> int | None:
     """The last turn a context clear covers, when the view continues past it."""
     cutoff = record.get("context_cutoff_event_id", 0)
@@ -176,9 +169,8 @@ def _boundary_turn(
         for event in openers
         if event.get("turn_index") in selected
         and selected[event["turn_index"]] == event.get("branch_id")
-        and (before_turn is None or event["turn_index"] == before_turn)
     ]
-    if not (before_turn is None and path == selected) and not any(
+    if path != selected and not any(
         event.get("event_id", 0) > cutoff for event in targets
     ):
         return None
@@ -715,17 +707,6 @@ def _with_reply(events: list[dict], start: int, reply: dict) -> list[dict]:
     return result
 
 
-def _called_later(event: dict, before_turn: int | None) -> bool:
-    """Whether ``event`` is a call made after the history that is asked for."""
-    turn = event.get("turn_index")
-    return (
-        before_turn is not None
-        and event.get("type") == "tool_call"
-        and isinstance(turn, int)
-        and turn >= before_turn
-    )
-
-
 def _holds_result(
     messages: list[dict], jobs: Collection[str], events: list[dict]
 ) -> bool:
@@ -772,7 +753,6 @@ def prepare_snapshot(
     *,
     replay: Callable,
     needs_replay: Callable,
-    before_turn: int | None = None,
     records: list[dict] | None = None,
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
     keep_delivered_pending: bool = False,
@@ -835,20 +815,18 @@ def prepare_snapshot(
             and not _fresh(store, namespace, events, record["watermark"])
         ):
             continue
-        if before_turn is None and record["path"]:
+        if record["path"]:
             watermark = _before_missing_input(record, events)
             record = {**record, "watermark": watermark}
         cutoff = record.get("context_cutoff_event_id", 0)
-        boundary_turn = _boundary_turn(record, openers, path_view, before_turn)
+        boundary_turn = _boundary_turn(record, openers, path_view)
         if cutoff:
             if boundary_turn is None:
                 continue
             repairs.append((boundary_turn, record["watermark"], cutoff, record))
         if _lacks_turns(record, events):
             continue
-        prefix = _prefix(
-            record, path_view, before_turn, empty_boundary=boundary_turn is not None
-        )
+        prefix = _prefix(record, path_view, empty_boundary=boundary_turn is not None)
         if prefix is None:
             continue
         messages, last_turn, intact_lineage = prefix
@@ -872,12 +850,16 @@ def prepare_snapshot(
                 if event.get("event_id", 0) > record["watermark"]
             ]
         else:
+            # What came after the checkpoint may still be of its last turn.
             tail = [
                 event
                 for event in live_events
                 if type(event.get("turn_index")) is int
-                and event["turn_index"] > last_turn
-                and (before_turn is None or event["turn_index"] < before_turn)
+                and (
+                    event["turn_index"] > last_turn
+                    or intact_lineage
+                    and event.get("event_id", 0) > record["watermark"]
+                )
             ]
         late_turns = {
             event.get("turn_index", last_turn)
@@ -888,7 +870,7 @@ def prepare_snapshot(
         }
         if late_turns:
             # The checkpoint was saved mid-turn: its last turn went on after it.
-            if late_turns != {last_turn} or before_turn is not None:
+            if late_turns != {last_turn}:
                 continue
             if not intact_lineage:
                 continue
@@ -961,19 +943,6 @@ def prepare_snapshot(
             tail, branch_view=selected, include_metadata=True, resumable=True
         )
         messages.extend(join_loose_slips(messages, replayed_tail))
-        if before_turn is not None:
-            call_ids = {
-                call.get("id")
-                for message in messages
-                for call in message.get("tool_calls") or []
-            }
-            if any(
-                event.get("event_id", 0) > cutoff
-                and event.get("turn_index", before_turn) < before_turn
-                and (event.get("tool_call_id") or event.get("call_id")) not in call_ids
-                for event in open_calls
-            ):
-                continue
         summarized = _summarized_results(record, messages, events)
         if intact_lineage and _lacks_a_call(
             messages,
@@ -987,9 +956,7 @@ def prepare_snapshot(
             event
             for event in events
             if event.get("type") != "tool_result"
-            and not _called_later(event, before_turn)
-            or event.get("type") == "tool_result"
-            and event.get("event_id", 0) > cutoff
+            or event.get("event_id", 0) > cutoff
             and event.get("event_id") not in summarized
         ]
         if needs_replay(checked_events, selected, snapshot=messages):
@@ -1010,9 +977,7 @@ def prepare_snapshot(
             for message in record["messages"]
             if message["role"] == "system"
         ]
-        replayed_tail = replay_context(
-            events, selected, cutoff, before_turn, replay, parent_paths
-        )
+        replayed_tail = replay_context(events, selected, cutoff, replay)
         messages.extend(join_loose_slips(messages, replayed_tail))
         return {
             "messages": messages,

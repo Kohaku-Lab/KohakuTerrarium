@@ -1,11 +1,11 @@
 """The host's end of a mirrored session: write what its machine sends into a file."""
 
 import shutil
-from collections import deque
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.media.stored import artifacts_folder
@@ -23,7 +23,6 @@ from kohakuterrarium.session.mirror.files import (
     MirrorFilesMixin,
     delete_database,
     is_file_name,
-    write_waiting,
 )
 from kohakuterrarium.session.mirror.metadata import MirrorMetadataMixin
 from kohakuterrarium.session.mirror.owners import MirrorOwnersMixin
@@ -31,6 +30,7 @@ from kohakuterrarium.session.mirror.parts import MirrorPartsMixin
 from kohakuterrarium.session.run_sync.receive import RunReceiver
 from kohakuterrarium.session.state_sync.receive import StateReceiver
 from kohakuterrarium.session.store.records.conversation.key_order import event_in_order
+from kohakuterrarium.session.store.lifecycle.alone import write_alone
 from kohakuterrarium.session.sync.wire import NAMESPACE, event_ends
 from kohakuterrarium.utils.logging import get_logger
 
@@ -87,6 +87,15 @@ class SessionMirrorWriter(
         self._close_files()
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
+        try:
+            return await self._answer(msg)
+        except SessionLockedError as exc:
+            if msg.type not in (*RunReceiver.TYPES, *StateReceiver.TYPES):
+                raise
+            # The worker asks again.
+            return {"error": {"kind": "unsettled", "message": str(exc)}}
+
+    async def _answer(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
         artifacts = msg.type in ArtifactReceiver.TYPES
         runs = msg.type in RunReceiver.TYPES
@@ -125,7 +134,7 @@ class SessionMirrorWriter(
             )
             if not isinstance(body.get("meta"), dict):
                 logger.warning("session-sync mirror: bad meta for %s", session_id)
-            elif gone or self._opens(session_id):
+            elif gone or (self._opens(session_id) and not self._is_taken(session_id)):
                 self._apply_meta(session_id, body, msg.sender_node)
             else:
                 self._late.keep(session_id, "meta", (body, msg.sender_node))
@@ -172,15 +181,11 @@ class SessionMirrorWriter(
             event_type = data.get("type", "")
             # SessionStore re-stamps the event type; preserve all other payload data.
             payload = {k: v for k, v in data.items() if k not in ("type",)}
+            event = agent, event_type, payload
             if not self._opens(session_id):
-                self._late.keep(session_id, "event", (agent, event_type, payload))
-                self.on_event(session_id, event_type)
-                return
-            store = self.store_for(session_id)
-            waiting = self._waiting.setdefault(store, deque())
-            waiting.append((agent, event_type, payload))
-            # All in one: the store may be closed for another one right after.
-            await store.run(write_waiting, store, waiting, sender)
+                self._late.keep(session_id, "event", (event, sender))
+            else:
+                await self._write_event(session_id, event, sender)
             self.on_event(session_id, event_type)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
@@ -195,8 +200,8 @@ class SessionMirrorWriter(
         A worker whose session another machine has now is told which part to send.
         """
         if session_id in self._late:
-            # Raises while it cannot be opened: the worker asks again.
-            self.store_for(session_id)
+            # Raises while it cannot be written: the worker asks again.
+            self._bring_late(session_id)
         if not self._is_from(session_id, sender):
             return {"ends": None, **self._parting(session_id, sender)}
         store = self.store_for(session_id)
@@ -210,9 +215,15 @@ class SessionMirrorWriter(
     ) -> None:
         if not self._is_from(session_id, sender):
             return
+        late = session_id, "channel", (body, sender)
+        if session_id in self._late:
+            self._late.keep(*late)
+            return
         try:
             store = self.store_for(session_id)
-            await store.run(keep_channel_message, store, body)
+            await store.run(write_alone, store, keep_channel_message, store, body)
+        except SessionLockedError:
+            self._late.keep(*late)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
                 "session-sync mirror: channel message failed for %s", session_id

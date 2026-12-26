@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.writer`."""
+"""When a title is written anew, from what, and which one it never replaces."""
 
 import pytest
 
@@ -53,19 +53,18 @@ async def test_heuristic_source_refreshes_on_turn_one_then_every_n(store):
     assert (fourth["text"], fourth["at_turn"]) == ("Ship it", 4)
 
 
-async def test_llm_source_writes_a_quick_heuristic_then_the_model_line(
-    store, monkeypatch
-):
-    seen = []
-    llm = ScriptedLLM(["Upload test race fix"])
+async def test_a_first_title_does_not_wait_for_the_model(store):
+    meanwhile = []
 
-    def spy(target, text, source, at_turn):
-        seen.append(source)
-        return write_summary(target, text, source, at_turn)
+    class Slow(ScriptedLLM):
+        async def chat(self, *args, **kwargs):
+            meanwhile.append(read_summary(store)["text"])
+            async for part in super().chat(*args, **kwargs):
+                yield part
 
-    monkeypatch.setattr(writer, "write_summary", spy)
+    llm = Slow(["Upload test race fix"])
     written = await _turn(store, SummarySettings("llm", 5, ""), llm)
-    assert seen == ["heuristic", "llm"]
+    assert meanwhile == ["Fix the flaky upload test"]
     assert (written["text"], written["source"]) == ("Upload test race fix", "llm")
 
 

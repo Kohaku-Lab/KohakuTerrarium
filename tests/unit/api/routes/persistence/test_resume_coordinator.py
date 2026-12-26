@@ -1,4 +1,4 @@
-"""Unit tests for the per-session resume coordinator."""
+"""Who asks for a session that is just being resumed or ended, and what they get."""
 
 import asyncio
 
@@ -14,7 +14,6 @@ from kohakuterrarium.api.routes.persistence.resume.resume import (
 )
 from kohakuterrarium.api.routes.persistence.resume.request import resume_intent
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.utils.progress import report_progress
 
 
 @pytest.mark.asyncio
@@ -191,41 +190,6 @@ def test_merged_source_and_target_share_coordination_key(tmp_path):
     finally:
         source.close(update_status=False)
         target.close(update_status=False)
-
-
-@pytest.mark.asyncio
-async def test_started_operation_reports_progress_and_stays_readable_when_done():
-    coordinator = ResumeCoordinator()
-    release = asyncio.Event()
-
-    async def resume():
-        report_progress("migrating", 2, 5)
-        await release.wait()
-        return "session"
-
-    flight = coordinator.start("session-a", resume, intent="x")
-    await asyncio.sleep(0)
-    assert coordinator.start("session-a", resume, intent="x") is flight
-    assert flight.status() == {
-        "status": "running",
-        "operation": flight.operation,
-        "phase": "migrating",
-        "done": 2,
-        "total": 5,
-    }
-    with pytest.raises(RuntimeError, match="conflicting resume request"):
-        coordinator.start("session-a", resume, intent="other")
-
-    release.set()
-    assert await flight.task == "session"
-    await asyncio.sleep(0)
-    assert coordinator.find(flight.operation) is flight
-    # The session is free again: the next request is a new operation.
-    release.clear()
-    later = coordinator.start("session-a", resume, intent="other")
-    assert later is not flight
-    release.set()
-    await later.task
 
 
 @pytest.mark.asyncio

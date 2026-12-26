@@ -137,16 +137,6 @@ class TestOpenUpdateClose:
         assert handle.closed is True
         assert router.widgets.submit_message(_msg(handle.id)) == "unknown"
 
-    async def test_outputs_without_on_widget_get_fallback_activity(self):
-        plain = OutputRecorder()
-        router, _ = _router()
-        router.add_secondary(plain)
-        handle = await router.widgets.open("kt.ui", {}, fallback="Calc: 3 inputs")
-        await handle.update(state={"a": 1})
-        assert [(a.activity_type, a.detail) for a in plain.activities] == [
-            ("widget", "Calc: 3 inputs")
-        ]
-
 
 class TestMessageRouting:
     async def test_waiter_gets_matching_name_before_agent(self):
@@ -192,15 +182,6 @@ class TestMessageRouting:
         assert '{"each": 40}' in text and "untrusted" not in text
         assert event.context["data"] == {"each": 40}
 
-    async def test_app_origin_is_marked_untrusted(self):
-        agent = FakeAgent()
-        router, _ = _router(agent=agent)
-        handle = await router.widgets.open("kt.ui", {})
-        router.widgets.submit_message(_msg(handle.id, origin="app"))
-        await router.widgets.drain()
-        text = agent.injected[0].get_text_content()
-        assert 'origin="app"' in text and 'trust="untrusted"' in text
-
     async def test_app_cannot_forge_attributes_or_close_the_block(self):
         agent = FakeAgent()
         router, _ = _router(agent=agent)
@@ -216,13 +197,6 @@ class TestMessageRouting:
         assert text.count("</widget_event>") == 1 and text.endswith("</widget_event>")
         assert "<b>" not in text
         assert event.context["data"] == data
-
-    async def test_drop_routing_and_unbound_agent_drop(self):
-        router, _ = _router()
-        dropped = await router.widgets.open("kt.ui", {}, routing="drop")
-        assert router.widgets.submit_message(_msg(dropped.id)) == "dropped"
-        unbound = await router.widgets.open("kt.ui", {})
-        assert router.widgets.submit_message(_msg(unbound.id)) == "dropped"
 
     async def test_display_only_widget_accepts_no_messages(self):
         router, _ = _router(agent=FakeAgent())

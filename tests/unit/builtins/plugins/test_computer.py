@@ -64,8 +64,10 @@ async def test_choosing_a_place_turns_it_on_for_a_running_creature(plugin):
     assert (hidden, service) == (frozenset(), True)
     assert prompt.startswith(PROMPT)
     assert prompt.endswith("- `desk.one`: a desktop made of values")
-    save_settings({"places": []})
-    assert shown(plugin) == (TOOL_NAMES, None, False)
+    # One that this version does not know is no place.
+    for chosen in ([], ["desk.of.the.future"]):
+        save_settings({"places": chosen})
+        assert shown(plugin) == (TOOL_NAMES, None, False)
 
 
 @pytest.mark.parametrize(
@@ -90,11 +92,6 @@ async def test_websites_open_with_the_logins_its_browser_tools_have(
     (desk,) = places["desk.one"].asked.values()
     opens = desk.browser()
     assert (opens.fresh if opens else None) is fresh
-
-
-async def test_a_place_this_version_does_not_know_is_no_place(plugin):
-    save_settings({"places": ["desk.of.the.future"]})
-    assert shown(plugin)[0] == TOOL_NAMES
 
 
 async def test_one_creature_may_have_its_own_places(tmp_path):
@@ -215,30 +212,9 @@ async def test_the_users_panel_goes_on_with_a_creature_that_starts_again(
     assert places["desk.one"].running == set()
 
 
-async def test_a_new_answer_of_the_model_raises_the_round(plugin):
-    save_settings({"places": ["desk.one"]})
-    session = plugin.session()
-    assert await plugin.pre_llm_call([]) is None
-    assert session.round == 1
-
-
-def facts_of(*kinds) -> VendorModel:
-    return VendorModel(None, None, kinds, (), (), ())
-
-
 @pytest.mark.parametrize(
     ("facts", "sees"),
-    [
-        (None, True),
-        (facts_of(), True),
-        (facts_of("text", "image"), True),
-        (
-            facts_of(
-                "text",
-            ),
-            False,
-        ),
-    ],
+    [(None, True), (VendorModel(None, None, ("text",), (), (), ()), False)],
 )
 async def test_only_a_model_known_to_be_blind_gets_words(
     monkeypatch, tmp_path, facts, sees

@@ -29,6 +29,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하위 에이전트 '{name}'의 `{key}`에 적힌 {file}이(가) 없습니다. 그 글 없이 실행됩니다",
         "{file} aus `{key}` des Sub-Agenten „{name}“ gibt es nicht; er läuft ohne diesen Text",
     ),
+    "`memory.path` is {now}, which has no files; what is in {before} is not read. Move those files there, or remove `path`": (
+        "`memory.path` 是 {now}，裡面沒有檔案；{before} 裡的檔案不會被讀取。請把檔案搬過去，或拿掉 `path`",
+        "`memory.path` 是 {now}，里面没有文件；{before} 里的文件不会被读取。请把文件移过去，或者去掉 `path`",
+        "`memory.path` は {now} ですが、ファイルがありません。{before} の中身は読まれません。そこへ移すか、`path` を消してください",
+        "`memory.path`은(는) {now}인데 파일이 없습니다. {before}에 있는 파일은 읽지 않습니다. 파일을 그곳으로 옮기거나 `path`를 지우세요",
+        "`memory.path` ist {now}, dort liegen keine Dateien; was in {before} liegt, wird nicht gelesen. Verschiebe die Dateien dorthin oder entferne `path`",
+    ),
     "`{where}` is a key KT does not know; did you mean `{meant}`?": (
         "KT 不認得 `{where}` 這個鍵；你是不是要寫 `{meant}`？",
         "KT 不认得 `{where}` 这个键；你是不是要写 `{meant}`？",

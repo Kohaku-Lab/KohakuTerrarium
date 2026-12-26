@@ -1,4 +1,4 @@
-"""Unit tests for ``studio/attach/log.py``."""
+"""The log of the server and of its creatures, as one that goes on."""
 
 import asyncio
 import os
@@ -68,34 +68,35 @@ async def test_two_files_are_one_stream_in_order_of_time(tmp_path, monkeypatch):
     assert [frame["path"] for frame in metas] == [str(server), str(node)]
 
 
-async def test_the_evening_before_comes_before_the_night(tmp_path, monkeypatch):
-    server, node = tmp_path / "server.log", tmp_path / "node.log"
-    night = "2026-05-06 00:00:09"
-    _write(server, _line("23:59:58", "a"), _line("00:00:03", "c"), ends=night)
-    # This one wrote nothing since midnight.
-    _write(node, _line("23:59:59", "b"), ends="2026-05-05 23:59:59")
-    found = await page_reads(monkeypatch, server, node)
-    assert [text for _source, text in found] == ["a", "b", "c"]
-
-
-async def test_two_lines_that_changed_places_are_of_the_same_day(tmp_path, monkeypatch):
-    """Two threads write in another order than they took the time."""
-    server, node = tmp_path / "server.log", tmp_path / "node.log"
-    ends = "2026-05-06 11:00:09"
-    _write(server, _line("11:00:05", "it ended"), ends=ends)
-    swapped = _line("11:00:08", "b"), _line("11:00:07", "c")
-    _write(node, _line("11:00:06", "the next starts"), *swapped, ends=ends)
-    found = await page_reads(monkeypatch, server, node)
-    assert [text for _source, text in found] == [
-        "it ended",
-        "the next starts",
-        "b",
-        "c",
-    ]
-
-
-async def page_reads(monkeypatch, server, node):
-    return await _Page(monkeypatch).reads(("server", server), ("creatures", node))
+@pytest.mark.parametrize(
+    "server, node, ends, order",
+    [
+        # The node wrote nothing since midnight.
+        (
+            "23:59:58 a, 00:00:03 c",
+            "23:59:59 b",
+            ("06 00:00:09", "05 23:59:59"),
+            "a b c",
+        ),
+        # Two threads write in another order than they took the time: it is the same day.
+        (
+            "11:00:05 a",
+            "11:00:06 b, 11:00:08 c, 11:00:07 d",
+            ("06 11:00:09",) * 2,
+            "a b c d",
+        ),
+    ],
+    ids=["over midnight", "changed places"],
+)
+async def test_lines_stay_on_their_day(
+    tmp_path, monkeypatch, server, node, ends, order
+):
+    files = [("server", tmp_path / "server.log"), ("node", tmp_path / "node.log")]
+    for (_, path), lines, end in zip(files, (server, node), ends):
+        written = (_line(*line.split()) for line in lines.split(", "))
+        _write(path, *written, ends=f"2026-05-{end}")
+    found = await _Page(monkeypatch).reads(*files)
+    assert [text for _source, text in found] == order.split()
 
 
 async def test_a_process_that_starts_later_joins_with_its_file(tmp_path, monkeypatch):

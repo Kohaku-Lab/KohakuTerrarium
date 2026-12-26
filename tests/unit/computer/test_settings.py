@@ -22,10 +22,6 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
 
 
-def test_nothing_is_chosen_at_first():
-    assert load_settings() == ComputerSettings(places=(), network=True)
-
-
 def test_saving_changes_only_what_is_given():
     save_settings({"places": ["linux.docker", "linux.docker"], "network": False})
     saved = save_settings({"project_folder": False})

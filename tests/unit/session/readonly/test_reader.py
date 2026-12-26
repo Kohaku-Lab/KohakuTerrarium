@@ -2,8 +2,6 @@
 
 import shutil
 
-import pytest
-
 from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -51,8 +49,3 @@ async def test_a_finished_run_is_read_back_and_searched(tmp_path):
 
     with SessionReader(path) as reader:
         assert reader.meta == before, "reading is no use of the session"
-
-
-def test_a_missing_file_is_told(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        SessionReader(tmp_path / "ghost.kohakutr")

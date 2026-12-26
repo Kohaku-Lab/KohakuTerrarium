@@ -196,6 +196,7 @@
       <div>
         <ConversationMessage :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" bare />
       </div>
+      <p v-for="line in outputWaits" :key="line" class="m-0 pt-1 kt-text-caption text-warm-500" data-test="output-waits">{{ line }}</p>
       <MessageDecorators position="footer" :message="messageInfo" />
     </template>
     <!-- Hover actions -->
@@ -329,6 +330,7 @@ import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { MAX_BANNER_GROUPS, deliveredName, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"
+import { listText } from "@/platform/i18n/listText"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
@@ -498,6 +500,14 @@ const screensHere = computed(() =>
 const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
 // The machine that the creature of this conversation is on, while that is away: nothing reruns then.
 const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
+// Which machines have not got what this answer passes on by wire.
+const outputWaits = computed(() => {
+  const without = chat.outputWaitsByRow?.[messageTab.value]?.get(props.message.id) || []
+  const machines = without.filter(Boolean)
+  const lines = without.includes("") ? [t("machine.teamComes")] : []
+  if (machines.length) lines.unshift(t("machine.messageWaits", { machines: listText(machines, locale.value) }))
+  return lines
+})
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
 const apart = inject(CONTINUE_APART, null)
 const canContinueApart = computed(() => Boolean(apart?.offered() && props.message.turnIndex && !messageTab.value?.startsWith("ch:")))

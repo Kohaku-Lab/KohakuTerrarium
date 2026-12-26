@@ -1,137 +1,83 @@
-"""Unit tests for :mod:`kohakuterrarium.core.controller.metrics`."""
+"""What the statistics hear of a request to a model."""
 
-import types
+from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.controller import metrics as cm
-from kohakuterrarium.core.controller.metrics import (
-    emit_token_metrics,
-    llm_identity,
-    time_llm_call,
-)
+from kohakuterrarium.core.controller.metrics import emit_token_metrics, time_llm_call
+from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.llm.cost import no_cost
 
 
-class _FakeLLM:
-    def __init__(self, provider="", model="", usage=None, config_model=""):
-        self.provider_name = provider
-        self.model = model
-        if config_model:
-            self.config = types.SimpleNamespace(model=config_model)
-        if usage is not None:
-            self.last_usage = usage
+class _Statistics:
+    """A subscriber that keeps what it hears."""
+
+    def __init__(self):
+        self.heard = []
+
+    def observe_llm(self, provider, model, status, duration_ms, agent=None):
+        self.heard.append((provider, model, status))
+
+    def observe_tokens(self, *counted, agent=None, cost=None):
+        self.heard.append((counted, cost))
+
+    def observe_error(self, source, agent=None):
+        self.heard.append(source)
 
 
-# ── llm_identity ─────────────────────────────────────────────────
+@pytest.fixture
+def heard():
+    statistics = _Statistics()
+    metrics.subscribe(statistics)
+    yield statistics.heard
+    metrics.unsubscribe(statistics)
 
 
-class TestLLMIdentity:
-
-    def test_empty_falls_back_to_unknown(self):
-        assert llm_identity(_FakeLLM()) == ("unknown", "unknown")
-
-    def test_falls_back_to_config_model(self):
-        llm = _FakeLLM("openai", model="", config_model="gpt-4")
-        assert llm_identity(llm) == ("openai", "gpt-4")
-
-    def test_none_attrs_defaulted(self):
-        class _Bare:
-            pass
-
-        # No attrs at all → both unknown.
-        assert llm_identity(_Bare()) == ("unknown", "unknown")
-
-
-# ── emit_token_metrics ───────────────────────────────────────────
-
-
-class TestEmitTokenMetrics:
-
-    def test_usage_emits(self, monkeypatch):
-        seen = []
-        monkeypatch.setattr(
-            cm.metrics,
-            "observe_tokens",
-            lambda *a, **k: seen.append((a, k)),
-        )
-        llm = _FakeLLM(
-            "openai",
-            "m",
-            usage={
+@pytest.mark.parametrize(
+    "llm, usage, counted, cost",
+    [
+        (
+            {"provider_name": "openai", "model": "m"},
+            {
                 "prompt_tokens": 5,
                 "completion_tokens": 7,
                 "cached_tokens": 3,
                 "cache_creation_input_tokens": 1,
             },
-        )
-        emit_token_metrics(llm)
-        assert seen[0][0] == ("openai", "m")
-        assert seen[0][1] == {
-            "prompt": 5,
-            "completion": 7,
-            "cache_read": 3,
-            "cache_write": 1,
-            "cost": {**no_cost(), "unpriced_tokens": 12},
-        }
-
-    def test_the_cost_of_a_known_model_goes_along(self, monkeypatch):
-        seen = []
-        monkeypatch.setattr(
-            cm.metrics, "observe_tokens", lambda *a, **k: seen.append(k["cost"])
-        )
-        usage = {"prompt_tokens": 100_000}
-        llm = _FakeLLM("codex", "gpt-6-sol", usage=usage)
-        emit_token_metrics(llm)
-        assert seen == [
-            {
-                **no_cost(),
-                "cost_usd": 0.2,
-                "covered_usd": 0.2,
-                "covered_tokens": 100_000,
-            }
-        ]
-
-    def test_cache_read_alt_key(self, monkeypatch):
-        seen = []
-        monkeypatch.setattr(
-            cm.metrics, "observe_tokens", lambda *a, **k: seen.append(k)
-        )
-        # ``cache_read_input_tokens`` is the alternative spelling.
-        llm = _FakeLLM("o", "m", usage={"cache_read_input_tokens": 8})
-        emit_token_metrics(llm)
-        assert seen[0]["cache_read"] == 8
+            ("openai", "m", 5, 7, 3, 1),
+            {"unpriced_tokens": 12},
+        ),
+        (
+            {"provider_name": "o", "config": SimpleNamespace(model="of-config")},
+            {"cache_read_input_tokens": 8},
+            ("o", "of-config", 0, 0, 8, 0),
+            {},
+        ),
+        (
+            {},
+            {"prompt_tokens": 4},
+            ("unknown", "unknown", 4, 0, 0, 0),
+            {"unpriced_tokens": 4},
+        ),
+        (
+            {"provider_name": "codex", "model": "gpt-6-sol"},
+            {"prompt_tokens": 100_000},
+            ("codex", "gpt-6-sol", 100_000, 0, 0, 0),
+            {"cost_usd": 0.2, "covered_usd": 0.2, "covered_tokens": 100_000},
+        ),
+    ],
+    ids=["all counts", "names of other providers", "no names", "a price"],
+)
+def test_the_tokens_of_a_request_are_told_with_their_cost(
+    heard, llm, usage, counted, cost
+):
+    emit_token_metrics(SimpleNamespace(**llm, last_usage=usage))
+    assert heard == [(counted, {**no_cost(), **cost})]
 
 
-# ── time_llm_call ────────────────────────────────────────────────
-
-
-class TestTimeLLMCall:
-
-    def test_user_can_override_status(self, monkeypatch):
-        observed = []
-        monkeypatch.setattr(
-            cm.metrics, "observe_llm", lambda *a, **k: observed.append(a)
-        )
-        monkeypatch.setattr(cm.metrics, "observe_tokens", lambda *a, **k: None)
-        with time_llm_call(_FakeLLM("o", "m")) as t:
-            t.status = "interrupted"
-        assert observed[0][2] == "interrupted"
-
-    def test_exception_flips_status_and_increments_errors(self, monkeypatch):
-        llm_observed = []
-        errors = []
-        monkeypatch.setattr(
-            cm.metrics, "observe_llm", lambda *a, **k: llm_observed.append(a)
-        )
-        monkeypatch.setattr(
-            cm.metrics, "observe_error", lambda src, **k: errors.append(src)
-        )
-        monkeypatch.setattr(cm.metrics, "observe_tokens", lambda *a, **k: None)
-        with pytest.raises(RuntimeError, match="boom"):
-            with time_llm_call(_FakeLLM("o", "m")):
-                raise RuntimeError("boom")
-        # status flipped to "error"
-        assert llm_observed[0][2] == "error"
-        # error counted on the controller source
-        assert errors == ["controller"]
+def test_a_request_that_fails_counts_as_an_error(heard):
+    llm = SimpleNamespace(provider_name="o", model="m")
+    with pytest.raises(RuntimeError, match="boom"):
+        with time_llm_call(llm):
+            raise RuntimeError("boom")
+    assert heard == ["controller", ("o", "m", "error")]

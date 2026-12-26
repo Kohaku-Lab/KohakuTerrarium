@@ -389,10 +389,20 @@ class TestRerunCoordinates:
     @pytest.mark.parametrize("operation", sorted(OPERATIONS))
     @pytest.mark.parametrize("on_busy", ["reject", "clear"])
     async def test_result_names_the_rerun_not_the_turn_after_it(
-        self, probe, operation, on_busy
+        self, probe, monkeypatch, operation, on_busy
     ):
         """The next input claims a new turn before the caller reads the result."""
         _, (turn, branch) = RERUNS[operation]
+        agent, answered = probe.agent, probe.agent._await_staged_rerun
+
+        def place():
+            return agent._turn_index, agent._branch_id
+
+        async def wakes_late(future):
+            await answered(future)
+            await wait_until(lambda: place() == NEXT_TURN[operation], timeout=WAIT)
+
+        monkeypatch.setattr(agent, "_await_staged_rerun", wakes_late)
         call, rival = await _race(
             probe,
             lambda p: OPERATIONS[operation](p, on_busy=on_busy, request_id="r1"),
@@ -400,8 +410,7 @@ class TestRerunCoordinates:
         )
         result = await _done(call)
         await _done(rival)
-        live = (probe.agent._turn_index, probe.agent._branch_id)
-        assert live == NEXT_TURN[operation]
+        assert place() == NEXT_TURN[operation]
         assert (result["turn_index"], result["branch_id"]) == (turn, branch)
         assert result["parent_branch_path"] == ([[1, 1]] if turn == 2 else [])
         assert result["request_id"] == "r1"

@@ -18,6 +18,33 @@ def provider_type(request):
     return request.param
 
 
+async def test_an_event_of_more_than_one_mib_arrives_through_the_real_sdk(
+    provider_type,
+):
+    text, asked = "x" * (1024 * 1024 + 1), []
+
+    async def respond(socket):
+        asked.append(json.loads(await socket.recv()))
+        end = {"type": "response.completed", "response": {"id": "r", "output": []}}
+        for event in ({"type": "response.output_text.delta", "delta": text}, end):
+            await socket.send(json.dumps(event))
+        await socket.wait_closed()
+
+    async with serve(respond, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        provider = provider_type(
+            api_key="test",
+            model="test",
+            base_url=f"http://127.0.0.1:{port}/v1",
+            websocket_mode=True,
+        )
+        try:
+            assert await turn(provider) == [text]
+        finally:
+            await provider.close()
+    assert [request["type"] for request in asked] == ["response.create"]
+
+
 @pytest.mark.parametrize(
     "options",
     [

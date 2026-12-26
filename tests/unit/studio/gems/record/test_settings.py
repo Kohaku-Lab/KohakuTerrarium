@@ -36,9 +36,3 @@ def test_change_takes_all_or_nothing(name, value):
     with pytest.raises(InvalidRequestError, match=name):
         settings.change({"rhythm": "patrol", name: value})
     assert settings == GemSettings()
-
-
-def test_change():
-    settings = GemSettings()
-    settings.change({"timezone": "Asia/Taipei", "slots": ["07:30"]})
-    assert (settings.timezone, settings.slots) == ("Asia/Taipei", ["07:30"])

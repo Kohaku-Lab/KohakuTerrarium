@@ -30,63 +30,31 @@ class _FakeTool:
         return ToolResult(output="ok")
 
 
-# ── Registry — tools ─────────────────────────────────────────────
-
-
-class TestRegistryTools:
-
-    def test_re_register_overwrites(self):
-        r = Registry()
-        r.register_tool(_FakeTool(name="x", desc="one"))
-        r.register_tool(_FakeTool(name="x", desc="two"))
-        assert r.get_tool_info("x").description == "two"
-
-
-# ── Registry — clear ─────────────────────────────────────────────
-
-
 class TestToolOrigins:
 
-    def test_reregistering_replaces_the_origin(self):
+    def test_registering_again_replaces_all_of_the_tool_and_unregistering_drops_it(
+        self,
+    ):
         r = Registry()
-        r.register_tool(_FakeTool(name="t"), origin=ToolOrigin("package", "p"))
-        r.register_tool(_FakeTool(name="t"), origin=ToolOrigin("runtime"))
+        r.register_tool(_FakeTool("t", "one"), origin=ToolOrigin("package", "p"))
+        r.register_tool(_FakeTool("t", "two"), origin=ToolOrigin("runtime"))
+        assert r.get_tool_info("t").description == "two"
         assert r.get_origin("t") == ToolOrigin("runtime")
-
-    def test_unregister_drops_the_origin(self):
-        r = Registry()
-        r.register_tool(_FakeTool(name="t"), origin=ToolOrigin("plugin", "x"))
         r.unregister_tool("t")
         assert r.get_origin("t") is None
 
 
 class TestToolEnabled:
 
-    def test_turning_off_and_on_reports_changes(self):
-        r = Registry()
-        r.register_tool(_FakeTool(name="t"))
-        assert r.set_tool_enabled("t", False) is True
-        assert r.set_tool_enabled("t", False) is False
-        assert r.is_tool_enabled("t") is False
-        assert r.disabled_tools == frozenset({"t"})
-        assert r.set_tool_enabled("t", True) is True
-        assert r.set_tool_enabled("t", True) is False
-        assert r.is_tool_enabled("t") is True
-
     def test_off_state_survives_unregister_and_reregister(self):
         r = Registry()
         r.register_tool(_FakeTool(name="t"))
-        r.set_tool_enabled("t", False)
+        assert r.set_tool_enabled("t", False) is True
+        assert r.set_tool_enabled("t", False) is False, "it was off"
         r.unregister_tool("t")
         assert r.disabled_tools == frozenset({"t"})
         r.register_tool(_FakeTool(name="t"))
         assert r.is_tool_enabled("t") is False
-
-
-# NOTE: the module-level global registry + its ``@tool`` / ``@command``
-# decorators were dead surface (nothing read them into an agent) and
-# were removed (E7).  ``@kohakuterrarium.tool`` — the real adapter — is
-# covered in ``tests/unit/core/agent/test_extensions.py``.
 
 
 class TestRenamedTool:

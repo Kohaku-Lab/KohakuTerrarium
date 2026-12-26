@@ -108,6 +108,8 @@ class KtuiOutput(BaseOutputModule):
         # messages that wait for a turn in a server, by their id, and the ids of those shown
         self._held: dict[str, Any] = {}
         self._shown: set[str] = set()
+        # what it passed on by wire and another machine had not got at last
+        self._outputs_waiting: list[dict] = []
         # whether it said something in this turn
         self._wrote = False
 
@@ -361,6 +363,20 @@ class KtuiOutput(BaseOutputModule):
                 job.leaves(machine, since)
                 view.tell_wait(job)
 
+    def _outputs_wait(self, outputs: list[dict]) -> None:
+        """Says once of each output for another machine that it has not arrived."""
+        before, self._outputs_waiting = self._outputs_waiting, outputs
+        machines = dict.fromkeys(one["machine"] for one in outputs if one not in before)
+        if where := ", ".join(filter(None, machines)):
+            line = say(
+                "not on {where} yet: the message arrives there once it is back",
+                where=where,
+            )
+            self.view.render("notice", line, "muted", None)
+        if "" in machines:
+            line = say("the team is just coming back: the message arrives with it")
+            self.view.render("notice", line, "muted", None)
+
     def _ended_meanwhile(self, calls: list[Call]) -> None:
         """Ends the jobs that the recorded ``calls`` have an end of, and what waited for
         them goes on."""
@@ -551,12 +567,15 @@ class KtuiOutput(BaseOutputModule):
                     view.render("outage", md["outage"])
                 if "silence" in md:
                     view.render("silence", md["silence"])
+                self._outputs_wait(md.get("output_waits") or [])
                 view.usage.model = model_shown(md) or view.usage.model
                 view.usage.take_sizes(md)
             case "service_outage":
                 view.render("outage", md["outage"])
             case "service_silence":
                 view.render("silence", md["silence"])
+            case "output_waits":
+                self._outputs_wait(md["outputs"])
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
@@ -687,11 +706,12 @@ def _card_body(payload: dict) -> str:
 
 
 def _waited_for(md: dict) -> str:
-    """``bash npm run build``: the job another one waits for."""
+    """``bash npm run build``: the job another one waits for, or a machine."""
     job_id = str(md.get("waiting_for") or "")
     if not job_id:
         return ""
-    label = make_job_label(job_id)[0]
+    is_machine = job_id.startswith("machine:")
+    label = md["waiting_for_tool"] if is_machine else make_job_label(job_id)[0]
     return one_line(f"{label} {md.get('waiting_for_about') or ''}".strip(), 70)
 
 

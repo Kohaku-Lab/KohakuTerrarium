@@ -49,15 +49,6 @@ def test_only_what_is_loaded_can_be_old(ferns, files, is_old):
     assert in_use.old_code()["packages"] == (["ferns"] if is_old else [])
 
 
-def test_what_is_forgotten_is_loaded_anew(ferns):
-    _write(ferns, water="ML = 200")
-    in_use.forget_code()
-    importlib.invalidate_caches()
-    ensure_package_importable("ferns")
-    assert importlib.import_module("ferns_kit.water").ML == 200
-    assert in_use.old_code()["packages"] == []
-
-
 def test_a_package_that_is_removed_is_not_old(ferns):
     for path in sorted(ferns.rglob("*"), reverse=True):
         path.rmdir() if path.is_dir() else path.unlink()

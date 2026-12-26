@@ -54,12 +54,6 @@ def test_the_first_folder_with_an_archive_holds_the_shipped_release(
     assert paths.bundled_release_dir() is None
 
 
-def test_the_environment_names_the_folder_of_the_shipped_release(monkeypatch, tmp_path):
-    (tmp_path / ARCHIVE).touch()
-    monkeypatch.setenv("KT_BUNDLED_RELEASE_DIR", str(tmp_path))
-    assert paths.bundled_release_dir() == tmp_path
-
-
 @pytest.mark.parametrize("scheme", ["osx_framework_library", "posix_prefix", "nt"])
 def test_packages_go_below_the_prefix_whatever_scheme_python_prefers(
     monkeypatch, tmp_path, scheme

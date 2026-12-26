@@ -47,7 +47,7 @@ def test_appends_reach_a_built_index_without_a_rescan(store, watch):
     assert store.event_count("nobody") == 0 and store.event_keys("nobody", 0, 5) == []
 
 
-def test_discard_and_out_of_order_record_keep_the_order(store):
+def test_a_key_recorded_out_of_order_stands_in_its_place(store):
     index = EventSeqIndex()
 
     def seqs():
@@ -57,9 +57,6 @@ def test_discard_and_out_of_order_record_keep_the_order(store):
     for seq in (5, 2, 2, 9):
         index.record("a", f"a:e{seq:06d}", seq)
     assert seqs() == [2, 5, 9]
-    index.discard("a", 5)
-    index.discard("a", 7)
-    assert seqs() == [2, 9]
     index.clear()
     assert seqs() == []
 

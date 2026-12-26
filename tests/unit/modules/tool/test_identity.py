@@ -117,11 +117,6 @@ def test_a_changed_builtin_tool_has_its_schema_and_the_packaged_document():
     assert takes_builtin_doc(tool)
 
 
-def test_no_tool_is_not_a_tool_of_its_own():
-    assert not brings_own_schema(None)
-    assert takes_builtin_doc(None)
-
-
 def test_brief_mode_strips_the_own_schema():
     tool = EventWriter(ToolConfig(doc_mode="brief"))
     [schema] = build_tool_schemas(_registry(tool))

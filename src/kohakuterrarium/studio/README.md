@@ -47,7 +47,7 @@ studio/
 │                              projects (working-folder groups), giving (a copy for another person),
 │                              deletion, and what became of a session somebody remembers (known)
 ├── editors/                   creature / module / workspace editing
-│   ├── codegen/               common, init, io, pending, plugin, subagent, tool, trigger
+│   ├── codegen/               common, init, io, plugin, subagent, tool, trigger
 │   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...

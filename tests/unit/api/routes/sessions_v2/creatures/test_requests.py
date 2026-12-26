@@ -13,7 +13,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     state,
     subagents,
 )
-from kohakuterrarium.errors import HistoryMutationConflictError, NotFoundError
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -190,15 +190,3 @@ async def test_a_change_ends_with_who_waits_for_it(monkeypatch, ends):
     else:
         assert await waiting is None
     assert stopped == [True]
-
-
-async def test_who_stays_gets_the_result_or_the_error():
-    async def done():
-        return "result"
-
-    async def refused():
-        raise HistoryMutationConflictError("jobs running", code="jobs_running", data={})
-
-    assert await _until_done(done()) == "result"
-    with pytest.raises(HistoryMutationConflictError):
-        await _until_done(refused())

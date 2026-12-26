@@ -6,6 +6,7 @@ The route returns the legacy instance fields plus a full ``Session`` handle.
 import asyncio
 from collections.abc import Callable, Collection
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -114,7 +115,6 @@ from kohakuterrarium.api.start_errors import reasons_told
 from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.files import same_session, session_key
-from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.repair.damage import shows_damage
@@ -1088,8 +1088,8 @@ async def _resume_with_workers(
     )
     choose = await asyncio.to_thread(choose_for_saved, path)
     models = await asyncio.to_thread(saved_models, path)
-    known = await asyncio.to_thread(saved_event_ends, path)
     cut = await asyncio.to_thread(cut_short, path, on_node, workers_of(service))
+    known: dict[str, dict[str, int] | None] = {}
     records = {"single": record_before(service, path)}
     (
         sid,
@@ -1115,6 +1115,7 @@ async def _resume_with_workers(
         goes_on=goes_on_at(service, normalize_session_stem(path), on_node),
         known_parts=await known_there(service, path),
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
+        counted=partial(known.__setitem__, on_node),
     )
     try:
         mirror_snapshot = await asyncio.to_thread(
@@ -1122,7 +1123,7 @@ async def _resume_with_workers(
             path,
             meta,
             on_node,
-            ends=known,
+            ends=known.get(on_node),
             leaves_team=not cluster_members,
         )
     except BaseException as exc:
@@ -1153,7 +1154,7 @@ async def _resume_with_workers(
         sid,
         snapshot_creature_ids,
     )
-    resumed_on(service, sid, on_node, known)
+    resumed_on(service, sid, on_node, known.get(on_node))
 
     # Resumed creatures bypass spawn-time home and name cache population.
     # Refreshing the worker roster makes subsequent creature, history, and

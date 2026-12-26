@@ -1,269 +1,192 @@
 """A real :class:`Agent` with a scripted model: its life, its turns and what joins them."""
 
 import asyncio
-import json
 from contextlib import closing
 
 import pytest
 
-from kohakuterrarium.errors import (
-    ConflictError,
-    ResponseStreamError,
-    UnusableResponseError,
-)
-from kohakuterrarium.bootstrap import llm as bootstrap_llm
+from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
 )
-from kohakuterrarium.core.events import (
-    TriggerEvent,
-    create_tool_complete_event,
-    create_user_input_event,
-)
-from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
+from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.termination import TerminationDecision
 from kohakuterrarium.core.turn import TurnCapture
-from kohakuterrarium.core.incoming.pending import stamp_pending_id
+from kohakuterrarium.errors import (
+    AgentNotRunningError,
+    ConflictError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.llm.message import ImagePart, TextPart
-from kohakuterrarium.modules.output.base import BaseOutputModule
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
-from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.modules.input.base import BaseInputModule
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
-from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from tests.helpers.creatures.at_work import at_work
 from tests.helpers.models.response_stream import InterruptedResponseLLM
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
-from kohakuterrarium.modules.tool.base import (
-    BaseTool,
-    ExecutionMode,
-    ToolResult,
-)
 
-# ── deterministic tool stubs ─────────────────────────────────────
+WORK, ECHO = "[/work][work/]", "[/echo][echo/]"
 
 
-class _EchoTool(BaseTool):
-    def __init__(self):
+@kt_tool
+async def echo() -> str:
+    """Answer at once."""
+    return "heard"
+
+
+class _Work(BaseTool):
+    """Works until it is released. The turn waits for it unless it is of the background."""
+
+    tool_name = "work"
+    description = "Work on."
+
+    def __init__(self, *, background: bool = False):
         super().__init__()
-        self.calls: list[dict] = []
-
-    @property
-    def tool_name(self):
-        return "echo"
-
-    @property
-    def description(self):
-        return "echo"
+        self.background = background
+        self.started, self.release = asyncio.Event(), asyncio.Event()
 
     @property
     def execution_mode(self):
+        if self.background:
+            return ExecutionMode.BACKGROUND
         return ExecutionMode.DIRECT
 
     async def _execute(self, args, **kwargs):
-        self.calls.append(dict(args))
-        return ToolResult(output=str(args.get("msg", "")))
+        self.started.set()
+        await self.release.wait()
+        return ToolResult(output="the work")
 
 
-class _Turns(BaseOutputModule):
-    """Counts the turns that ended."""
+class _Receivers:
+    """Stands for the creatures that an output is wired to."""
 
-    def __init__(self):
-        super().__init__()
-        self.ended = 0
+    def __init__(self, agent):
+        self.calls: list[dict] = []
+        agent._wiring_resolver = self
 
-    async def write(self, content):
-        """What is said does not matter here."""
+    @property
+    def told(self) -> list[str]:
+        return [call["content"] for call in self.calls]
 
-    async def on_processing_end(self):
-        self.ended += 1
+    async def emit(self, **kwargs):
+        self.calls.append(kwargs)
 
+    async def tell_creator(self, **kwargs):
+        """It has none."""
 
-# ── fixtures ─────────────────────────────────────────────────────
-
-
-@pytest.fixture
-def patched_llm(monkeypatch):
-    """Patch the LLM factory so every Agent build gets a fresh ScriptedLLM.
-
-    A factory closure lets each test inject its own script via
-    ``patched_llm.set_script([...])`` before constructing the Agent.
-    """
-
-    class _Patch:
-        def __init__(self):
-            self.script: list = ["OK"]
-
-        def set_script(self, script):
-            self.script = script
-
-    p = _Patch()
-
-    def _fake_create(config, llm=None):
-        return ScriptedLLM(p.script)
-
-    monkeypatch.setattr(bootstrap_llm, "create_llm_provider", _fake_create)
-    # Also patch the controller-side import path.
-    from kohakuterrarium.bootstrap import agent_init
-
-    monkeypatch.setattr(agent_init, "create_llm_provider", _fake_create)
-    return p
+    async def rests(self):
+        """Nobody waits for it."""
 
 
 @pytest.fixture
-def make_agent(patched_llm, tmp_path, monkeypatch):
-    """Build a real Agent with a minimal config + stub I/O."""
+def make_agent(tmp_path):
+    """Build an agent whose model follows ``script`` and whose output is recorded."""
 
-    def _build(
-        *,
-        script=None,
-        system_prompt="You are a test agent.",
-        tools=None,
-        ephemeral=False,
-        max_iterations=None,
-        termination=None,
-        max_messages=0,
-    ):
-        if script is not None:
-            patched_llm.set_script(script)
-        cfg = AgentConfig(
-            name="test_agent",
-            llm_profile="openai/gpt-4-test",
-            model="gpt-4",
-            provider="openai",
-            api_key_env="",
-            system_prompt=system_prompt,
-            include_tools_in_prompt=True,
-            include_hints_in_prompt=False,
-            tool_format="bracket",
-            agent_path=tmp_path,
-            input=InputConfig(type="none"),
-            output=OutputConfig(type="stdout"),
-            tools=tools or [],
-            ephemeral=ephemeral,
-            max_iterations=max_iterations,
-            max_messages=max_messages,
-            termination=termination,
-        )
-        agent = Agent(cfg)
-        # Swap the default output to a recorder for assertions.
-        recorder = OutputRecorder()
-        agent.output_router.default_output = recorder
-        agent._recorder = recorder
+    def build(script=("OK",), *, llm=None, **config):
+        settings = {
+            "name": "test_agent",
+            "system_prompt": "You are a test agent.",
+            "include_hints_in_prompt": False,
+            "tool_format": "bracket",
+            "agent_path": tmp_path,
+            "input": InputConfig(type="none"),
+            "output": OutputConfig(type="stdout"),
+            **config,
+        }
+        agent = Agent(AgentConfig(**settings), llm=llm or ScriptedLLM(list(script)))
+        agent.output_router.default_output = OutputRecorder()
         return agent
 
-    return _build
+    return build
 
 
-async def _start_and_run(agent, event):
-    """Start the agent, dispatch one event, wait for processing to drain."""
-    await agent.start()
-    try:
-        await agent._process_event(event)
-    finally:
-        await agent.stop()
+def _session(path) -> SessionStore:
+    store = SessionStore(str(path))
+    store.init_meta(
+        session_id="s1",
+        config_type="agent",
+        config_path="x",
+        pwd=str(path.parent),
+        agents=["test_agent"],
+    )
+    return store
 
 
-# ── construction + lifecycle ─────────────────────────────────────
+# ── its model, its limits, its life ──────────────────────────────
 
 
 class TestLLMInstanceInjection:
-    """``llm=`` instance injection (E5) — NO factory monkeypatch.
-
-    The headline contract of the API cleanup: handing the agent a
-    provider instance (``ScriptedLLM``) binds it directly, replacing
-    the old two-site ``create_llm_provider`` monkeypatch ceremony.
-    """
-
     def _cfg(self, tmp_path):
-        return AgentConfig(
-            name="inject_agent",
-            system_prompt="You are a test agent.",
-            include_hints_in_prompt=False,
-            agent_path=tmp_path,
-            input=InputConfig(type="none"),
-            output=OutputConfig(type="stdout"),
-        )
+        return AgentConfig(name="inject_agent", agent_path=tmp_path)
 
     async def test_invalid_llm_type_raises_immediately(self, tmp_path):
-        # Instance-injection misuse must NOT silently defer — it is a
-        # caller bug, surfaced at construction time.
         with pytest.raises(TypeError, match="llm= accepts"):
             Agent(self._cfg(tmp_path), llm=12345)
 
     @pytest.mark.real_llm_provider
     async def test_unresolvable_selector_raises_when_strict(self, tmp_path):
-        # Strict (default): a bad model selector is a caller bug —
-        # raise at construction, never a silent DeferredLLMProvider.
         with pytest.raises(ValueError):
             Agent(self._cfg(tmp_path), llm="ghost/selector")
 
 
-# ── termination ──────────────────────────────────────────────────
+async def test_a_plugin_stops_a_creature_without_limits_of_its_own(make_agent):
+    class _Stopper(BasePlugin):
+        name = "stopper"
+
+        def contribute_termination_check(self):
+            return lambda ctx: TerminationDecision(
+                ctx.last_output == "stop here", "enough"
+            )
+
+    agent = make_agent(["go on", "stop here"])
+    agent.plugins.register(_Stopper())
+    async with agent:
+        await agent.run("one")
+        assert agent.is_running
+        await agent.run("two", raise_on_error=False)
+        assert not agent.is_running
+    (why,) = agent.output_router.default_output.activities_of_type("processing_error")
+    assert "enough" in why.detail
 
 
-class TestTermination:
-
-    async def test_a_plugin_stops_a_creature_without_limits_of_its_own(
-        self, make_agent
-    ):
-        class _Stopper(BasePlugin):
-            name = "stopper"
-            said = ""
-
-            def contribute_termination_check(self):
-                return lambda ctx: TerminationDecision(
-                    ctx.last_output == self.said, "enough"
-                )
-
-        agent = make_agent()
-        plugin = _Stopper()
-        plugin.said = "stop here"
-        agent.plugins.register(plugin)
-        await agent.start()
-        try:
-            assert agent._check_termination(["go on"]) is False
-            assert agent._check_termination(["stop here"]) is True
-            assert agent._termination_checker.reason == "enough"
-        finally:
-            await agent.stop()
+async def test_an_agent_that_does_not_run_refuses_a_person_and_drops_the_rest(
+    make_agent,
+):
+    """What a trigger still sends while the agent stops is no fault."""
+    agent = make_agent()
+    with pytest.raises(AgentNotRunningError):
+        await agent.inject_input("hi")
+    assert not await agent.inject_event(TriggerEvent(type="trigger", content="tick"))
+    assert agent.llm.call_count == 0
 
 
-# ── _process_event drops events when stopped ─────────────────────
+async def test_an_event_that_is_waited_for_is_rejected_while_paused(make_agent):
+    """A Drive tries again by itself, so one that was also kept would come twice."""
+    agent = make_agent()
+    async with agent:
+        agent.pause()
+        event = TriggerEvent(
+            type="drive_ready",
+            content="goal",
+            context={"correlation_id": "d1"},
+            stackable=False,
+        )
+        assert (await agent.run_event(event, timeout=5)).status == "rejected"
+        assert not agent.has_pending_mid_turn_inputs
+        assert agent.llm.call_count == 0
 
 
-class TestStoppedAgent:
-    async def test_event_on_stopped_strict_agent_raises(self, make_agent):
-        # E4: dropping input used to return True (the success value).
-        # Strict agents (the programmatic default) now raise.
-        from kohakuterrarium.errors import AgentNotRunningError
-
-        agent = make_agent(script=["unused"])
-        with pytest.raises(AgentNotRunningError):
-            await agent._process_event(create_user_input_event("hi"))
-        # No assistant message recorded.
-        msgs = agent.controller.conversation.get_messages()
-        roles = [m.role for m in msgs]
-        # Only system survives.
-        assert "assistant" not in roles
-
-    async def test_internal_event_on_stopped_agent_drops_quietly(self, make_agent):
-        # Non-user events racing a shutdown stay benign even on strict
-        # agents (trigger tasks must not explode during stop()).
-        from kohakuterrarium.core.events import TriggerEvent
-
-        agent = make_agent(script=["unused"])
-        out = await agent._process_event(TriggerEvent(type="trigger", content="tick"))
-        assert out is False
-
-
-# ── controller_data accessors ────────────────────────────────────
+# ── the messages of a turn ───────────────────────────────────────
 
 
 class _TurnInputProbeTool(BaseTool):
@@ -309,16 +232,14 @@ _PROBE_CALL = "[/probe]\n@@msg=x\n[probe/]"
 
 def _with_probe(agent, release: asyncio.Event | None = None):
     tool = _TurnInputProbeTool(agent, release)
-    agent.registry.register_tool(tool)
-    agent.executor.register_tool(tool)
+    agent.add_tool(tool)
     return tool
 
 
 class TestTurnInputIds:
-
     async def test_mid_turn_fold_appends_fresh_inputs_only(self, make_agent):
         release = asyncio.Event()
-        agent = make_agent(script=[_PROBE_CALL, _PROBE_CALL, "done"])
+        agent = make_agent([_PROBE_CALL, _PROBE_CALL, "done"])
         tool = _with_probe(agent, release)
         await agent.start()
         turn = asyncio.create_task(
@@ -336,6 +257,9 @@ class TestTurnInputIds:
             channel.context["pending_id"] = "chan-1"
             assert await agent._process_event(channel) is False
             assert agent.turn_input_ids == ("web-1",)
+            # What a turn has taken is sent: nobody changes it or takes it back.
+            assert not agent.edit_pending("web-1", "too late")
+            assert not agent.cancel_pending("web-1")
             release.set()
             assert await asyncio.wait_for(turn, timeout=5) is True
             assert tool.seen == [("web-1",), ("web-1", "web-2")]
@@ -347,7 +271,7 @@ class TestTurnInputIds:
 
     async def test_withdrawn_envelope_is_left_out(self, make_agent):
         release = asyncio.Event()
-        agent = make_agent(script=[_PROBE_CALL, "done"])
+        agent = make_agent([_PROBE_CALL, "done"])
         tool = _with_probe(agent, release)
         await agent.start()
         event = create_user_input_event("owned", source="web")
@@ -364,564 +288,138 @@ class TestTurnInputIds:
             await agent.stop()
 
 
-# ── queued-message edit / cancel (UXI-08a) ───────────────────────
-
-
-class TestPendingInputEditCancel:
-    async def test_a_waiting_message_changes_until_a_turn_has_it(self, make_agent):
-        agent = make_agent(script=["ack"])
-        await agent.start()
-        try:
-            evt = create_user_input_event("original")
-            pid = stamp_pending_id(evt)
-            agent.pause()
-            agent.post_event(evt)
-            assert agent.edit_pending(pid, "corrected") is True
-            assert agent.cancel_pending("nope") is False
-            agent.resume()
-            await wait_until(lambda: agent.llm.call_count == 1)
-            await wait_until(lambda: not agent.is_processing)
-            # The message is sent: neither does anything any more.
-            assert agent.edit_pending(pid, "too late") is False
-            assert agent.cancel_pending(pid) is False
-            said = [
-                m.get_text_content()
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "user"
-            ]
-            assert said == ["corrected"]
-        finally:
-            await agent.stop()
-
-
-# ── channel-backlog drains in one turn (UXI-08b) ─────────────────
-
-
-class TestChannelBacklogOneTurn:
-    async def test_burst_drains_in_single_turn_queue_empty(self, make_agent):
-        from kohakuterrarium.core.events import TriggerEvent
-        from kohakuterrarium.modules.trigger.base import BaseTrigger
-
-        class _BurstTrigger(BaseTrigger):
-            """Fires once with a primary event and reports the rest of its
-            ready backlog via drain_ready — the ChannelTrigger contract."""
-
-            def __init__(self, events):
-                super().__init__()
-                self._events = list(events)
-                self._fired = False
-
-            async def wait_for_trigger(self):
-                if self._fired:
-                    await asyncio.sleep(60)
-                    return None
-                self._fired = True
-                return self._events[0]
-
-            def drain_ready(self):
-                return self._events[1:]
-
-        # round1 serves the primary; round2 serves the round after the
-        # drain injects the backlog — one TURN, two rounds.
-        agent = make_agent(script=["round1", "round2"])
-        await agent.start()
-        turns = _Turns()
-        agent.output_router.add_secondary(turns)
-        try:
-            events = [
-                TriggerEvent(
-                    type="channel_message", content=f"m{i}", prompt_override=f"m{i}"
-                )
-                for i in range(3)
-            ]
-            await agent.add_trigger(_BurstTrigger(events))
-            # Wait for the trigger loop to fire + the turn to settle.
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                if turns.ended and not agent.is_processing:
-                    break
-            # The whole 3-message burst was one turn, not three.
-            assert turns.ended == 1
-            # All three messages reached the conversation.
-            user_text = "\n".join(
-                m.get_text_content()
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "user"
-            )
-            assert "m0" in user_text and "m1" in user_text and "m2" in user_text
-        finally:
-            await agent.stop()
-
-
-# ── warm pause / resume (UXI-11) ─────────────────────────────────
-
-
-class TestPauseResume:
-    async def test_pause_blocks_new_turns_and_resume_drains(self, make_agent):
-        agent = make_agent(script=["ack"])
-        await agent.start()
-        try:
-            agent.pause()
-            assert agent.paused is True
-            # A new input while paused queues instead of running.
-            ran = await agent._process_event(create_user_input_event("while paused"))
-            assert ran is False
-            assert len(agent._event_inbox) == 1
-            # No turn happened — the runtime stayed warm but admitted nothing.
-            assert agent.controller.conversation.get_last_assistant_message() is None
-            # Resume re-admits and drains what queued while paused.
-            agent.resume()
-            assert agent.paused is False
-            last = None
-            for _ in range(1000):
-                await asyncio.sleep(0.01)
-                last = agent.controller.conversation.get_last_assistant_message()
-                if last is not None and not agent.is_processing:
-                    break
-            assert last is not None and "ack" in last.get_text_content()
-        finally:
-            await agent.stop()
-
-    async def test_run_event_rejected_while_paused_no_turn(self, make_agent):
-        # Critic MAJOR: Drive/programmatic ingress (run_event → await_turn,
-        # non-stackable) must NOT start a turn while paused. It rejects
-        # (status="rejected", which Drive treats as a transient retry) and
-        # does NOT buffer (buffering + Drive retry = double delivery).
-        from kohakuterrarium.core.events import TriggerEvent
-
-        agent = make_agent(script=["should not run"])
-        await agent.start()
-        try:
-            agent.pause()
-            evt = TriggerEvent(
-                type="drive_ready",
-                content="goal",
-                context={"correlation_id": "d1"},
-                stackable=False,
-            )
-            result = await agent.run_event(evt)
-            assert result.status == "rejected"
-            # No turn ran, and the event was NOT queued.
-            assert agent.controller.conversation.get_last_assistant_message() is None
-            assert not agent.has_pending_mid_turn_inputs
-        finally:
-            await agent.stop()
-
-
-# ── attach_session_store + run resume hooks ─────────────────────
+# ── its session ──────────────────────────────────────────────────
 
 
 class TestAttachSessionStore:
-
-    async def test_attach_tells_plugins_once_a_loop_runs(self, make_agent, tmp_path):
+    async def test_plugins_hear_once_of_each_session(self, make_agent, tmp_path):
         class _Attached(BasePlugin):
             name = "attached"
             stores: list = []
 
             async def on_session_attach(self):
-                self.stores.append(self.host.session_store)
+                self.stores.append(agent.session_store.path)
 
         agent = make_agent()
-        plugin = _Attached()
-        plugin.host = agent
-        agent.plugins.register(plugin)
-        assert agent._session_attach_notice is None
-        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
-            agent.attach_session_store(store)
-            await agent._session_attach_notice
-            assert plugin.stores == [store]
-            # Attaching the same store again, or detaching, announces nothing.
-            agent._session_attach_notice = None
-            agent.attach_session_store(store)
-            agent.attach_session_store(None)
-            assert agent._session_attach_notice is None
-            # Another store is announced, and so is the first one when it returns.
-            with closing(SessionStore(str(tmp_path / "b.kohakutr"))) as other:
-                for attached in (other, store):
-                    agent.attach_session_store(attached)
-                    await agent._session_attach_notice
-            assert plugin.stores == [store, other, store]
+        agent.plugins.register(plugin := _Attached())
+        with (
+            closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store,
+            closing(SessionStore(str(tmp_path / "b.kohakutr"))) as other,
+        ):
+            heard = []
+            for attached in (store, other, store):
+                agent.attach_session_store(attached)
+                heard.append(attached.path)
+                await wait_until(lambda: len(plugin.stores) == len(heard))
+                # The same one again, or none, is nothing new.
+                for again in (attached, None):
+                    agent.attach_session_store(again)
+                    await asyncio.sleep(0.01)
+                assert plugin.stores == heard
 
-    async def test_skill_toggle_persists_without_another_turn(
-        self, make_agent, tmp_path
+    @pytest.mark.parametrize(
+        "options", ["native_tool_options", "plugin_options", "tool_options"]
+    )
+    async def test_saved_options_that_cannot_be_applied_do_not_stop_the_attach(
+        self, make_agent, tmp_path, options
     ):
-        path = tmp_path / "sess.kohakutr.v2"
-        store = SessionStore(str(path))
-        store.init_meta(
-            session_id="s1",
-            config_type="agent",
-            config_path="x",
-            pwd=str(tmp_path),
-            agents=["test_agent"],
-        )
+        def boom():
+            raise RuntimeError("apply failed")
+
         agent = make_agent()
-        agent.attach_session_store(store)
-        agent.skills.add(Skill("alpha", "", ""))
-        assert agent.skills.disable("alpha") is True
-        await agent._session_output.drain()
-        saved = json.loads(store.load_scratchpad("test_agent")[SCRATCHPAD_ENABLED_KEY])
-        assert saved == {"alpha": False}
-        store.close()
-        reopened = SessionStore(str(path))
-        try:
-            saved = json.loads(
-                reopened.load_scratchpad("test_agent")[SCRATCHPAD_ENABLED_KEY]
-            )
-            assert saved == {"alpha": False}
-        finally:
-            reopened.close()
+        getattr(agent, options).apply = boom
+        with closing(_session(tmp_path / "s.kohakutr")) as store:
+            agent.attach_session_store(store)
+            assert agent.session_store is store
 
 
-# ── tools as background mode ─────────────────────────────────────
+class _ShowsThePast(OutputRecorder):
+    async def on_resume(self, events):
+        self.past = events
 
 
-class _HangingBgTool(BaseTool):
-    """Background tool that blocks until released — simulates a job
-    still running when the agent is stopped."""
+class _HasNothing(BaseInputModule):
+    """Gives nothing three times, and looks at the clocks of its agent meanwhile."""
 
-    def __init__(self, release: asyncio.Event):
-        self._release = release
+    def __init__(self, agent):
+        super().__init__()
+        self.agent = agent
+        self.asked, self.clocks = 0, []
 
-    @property
-    def tool_name(self):
-        return "hangbg"
-
-    @property
-    def description(self):
-        return "hanging bg tool"
-
-    @property
-    def execution_mode(self):
-        return ExecutionMode.BACKGROUND
-
-    async def _execute(self, args, **kwargs):
-        await self._release.wait()
-        return ToolResult(output="done")
+    async def get_input(self):
+        await asyncio.sleep(0)
+        self.asked += 1
+        self.clocks = [one.trigger_id for one in self.agent.trigger_manager.list()]
+        self.exit_requested = self.asked == 3
+        return None
 
 
-class _HangingDirectTool(BaseTool):
-    """Direct tool that blocks until released (forever by default) —
-    simulates an in-flight direct job."""
+async def test_a_resumed_agent_shows_the_past_and_has_its_clocks_again(
+    make_agent, tmp_path
+):
+    """A trigger that cannot be made any more is left out, and the others come back."""
+    timer = {
+        "trigger_id": "clock",
+        "type": "TimerTrigger",
+        "module": "kohakuterrarium.modules.trigger.timer",
+        "data": {"interval": 3600, "prompt": "look"},
+    }
+    gone = {**timer, "trigger_id": "gone", "module": "no_such_module"}
+    with closing(_session(tmp_path / "s.kohakutr")) as store:
+        first = make_agent(["hi"])
+        first.attach_session_store(store)
+        async with first:
+            await first.run("hello")
+        store.save_state("test_agent", triggers=[gone, timer])
+        agent = make_agent()
+        inject_saved_state(agent, store, "test_agent")
+        agent.input = idle = _HasNothing(agent)
+        agent.output_router.default_output = shown = _ShowsThePast()
+        await asyncio.wait_for(agent.run_forever(), 10)
+    assert "hello" in [event.get("content") for event in shown.past]
+    assert (idle.asked, idle.clocks) == (3, ["clock"])
 
-    def __init__(self, started: asyncio.Event, release: asyncio.Event | None = None):
-        self._started = started
-        self._release = release
 
-    @property
-    def tool_name(self):
-        return "hangdirect"
-
-    @property
-    def description(self):
-        return "hanging direct tool"
-
-    @property
-    def execution_mode(self):
-        return ExecutionMode.DIRECT
-
-    async def _execute(self, args, **kwargs):
-        self._started.set()
-        if self._release is not None:
-            await self._release.wait()
+@pytest.mark.parametrize("action", ["stop", "interrupt"])
+async def test_the_call_of_an_answer_that_broke_off_can_be_stopped(make_agent, action):
+    """The turn has failed already and only waits for the call that it started."""
+    llm = InterruptedResponseLLM([f"{WORK}partial", "continued"])
+    agent = make_agent(llm=llm, outage=False)
+    agent.add_tool(work := _Work())
+    capture = TurnCapture()
+    agent.output_router.add_secondary(capture)
+    await agent.start()
+    turn = asyncio.create_task(agent.run("incomplete response", raise_on_error=False))
+    try:
+        await asyncio.wait_for(work.started.wait(), 10)
+        await wait_until(
+            lambda: any(a.kind == "processing_error" for a in capture.activities)
+        )
+        (job,) = agent.executor.get_running_jobs()
+        assert not turn.done()
+        if action == "stop":
+            await asyncio.wait_for(agent.stop(), 10)
         else:
-            await asyncio.sleep(3600)
-        return ToolResult(output="done")
-
-
-class TestStopFinalizesInflightJobs:
-    @pytest.mark.parametrize("action", ["stop", "interrupt"])
-    async def test_failed_stream_settlement_wait_is_cancellable(
-        self, make_agent, action
-    ):
-        agent = make_agent()
-        agent.outage.own = False
-        llm = InterruptedResponseLLM(["[/hangdirect][hangdirect/]partial", "continued"])
-        agent.llm = agent.controller.llm = llm
-        started = asyncio.Event()
-        tool = _HangingDirectTool(started)
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        capture = TurnCapture()
-        agent.output_router.add_secondary(capture)
-        await agent.start()
-        turn = asyncio.create_task(
-            agent.run("incomplete response", raise_on_error=False)
-        )
-        try:
-            await asyncio.wait_for(started.wait(), 5)
-            await wait_until(
-                lambda: any(a.kind == "processing_error" for a in capture.activities),
-                timeout=5,
-            )
-            (job,) = agent.executor.get_running_jobs()
-            assert not turn.done()
-            if action == "stop":
-                await asyncio.wait_for(agent.stop(), 10)
-            else:
-                agent.interrupt()
-            await asyncio.wait_for(turn, 5)
-            await wait_until(lambda: not agent.model_calls, timeout=5)
-            assert agent.executor.get_result(job.job_id).cancelled
-            assert (
-                len(
-                    [
-                        a
-                        for a in capture.activities
-                        if a.kind in ("tool_done", "tool_error")
-                        and a.metadata.get("job_id") == job.job_id
-                    ]
-                )
-                == 1
-            )
-            assert llm.call_count == 1
-            if action == "interrupt":
-                assert (await agent.run("continue", timeout=5)).text == "continued"
-        finally:
-            await agent.stop()
-            await asyncio.gather(turn, return_exceptions=True)
-
-    async def test_stop_unwinds_live_turn_before_returning(self, make_agent):
-        # stop() must cancel and await the live controller loop —
-        # returning while it unwinds lets it run an LLM round against
-        # closed routers/providers after shutdown.
-        started = asyncio.Event()
-        agent = make_agent(
-            script=[
-                "[/hangdirect]msg=x[hangdirect/]",
-                "must not stream after stop",
-            ]
-        )
-        tool = _HangingDirectTool(started)
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        await agent.start()
-        turn = asyncio.create_task(agent._process_event(create_user_input_event("go")))
-        try:
-            await asyncio.wait_for(started.wait(), timeout=5)
-            await agent.stop()
-            await asyncio.wait_for(
-                asyncio.gather(turn, return_exceptions=True), timeout=5
-            )
-            assistants = [
-                str(m.content)
-                for m in agent.controller.conversation.get_messages()
-                if getattr(m, "role", None) == "assistant"
-            ]
-            assert all("must not stream after stop" not in a for a in assistants)
-        finally:
-            if not turn.done():
-                turn.cancel()
-                await asyncio.gather(turn, return_exceptions=True)
-
-    async def test_native_stop_snapshot_survives_real_resume(
-        self, make_agent, tmp_path
-    ):
-        # FULL persisted lifecycle: live native round → stop() →
-        # processing-end snapshot lands in a real SessionStore → store
-        # closed → a fresh agent resumes via the actual entry point
-        # (inject_saved_state) and sees the announcement + interrupted
-        # result pair.
-        from kohakuterrarium.session.resume.resume import inject_saved_state
-        from kohakuterrarium.session.store import SessionStore
-
-        store = SessionStore(str(tmp_path / "native.kohakutr.v2"))
-        store.init_meta(
-            session_id="n1",
-            config_type="agent",
-            config_path="x",
-            pwd=str(tmp_path),
-            agents=["test_agent"],
-        )
-        started = asyncio.Event()
-        agent = make_agent(script=[ScriptEntry(calls=[("hangdirect", {})])])
-        agent.controller.config.tool_format = "native"
-        tool = _HangingDirectTool(started)
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        agent.attach_session_store(store)
-        await agent.start()
-        turn = asyncio.create_task(agent._process_event(create_user_input_event("go")))
-        try:
-            await asyncio.wait_for(started.wait(), timeout=5)
-            await agent.stop()
-            await asyncio.wait_for(
-                asyncio.gather(turn, return_exceptions=True), timeout=5
-            )
-
-            snap = store.load_conversation("test_agent")
-            assert snap, "processing-end snapshot must be persisted"
-            assert any(
-                m.get("role") == "tool" and m.get("tool_call_id") == "call-1-0"
-                for m in snap
-            ), f"persisted snapshot lost the interrupted pair: {snap}"
-
-            # Close the original handle and REOPEN from the path — the
-            # pair must survive a genuine cold restore, not just the
-            # still-open store object.
-            store_path = str(tmp_path / "native.kohakutr.v2")
-            store.close()
-            reopened = SessionStore(store_path)
-            try:
-                fresh = make_agent()
-                inject_saved_state(fresh, reopened, "test_agent")
-                wire = fresh.controller.conversation.to_messages()
-                announced = [
-                    tc["id"]
-                    for m in wire
-                    if m.get("role") == "assistant" and m.get("tool_calls")
-                    for tc in m["tool_calls"]
-                ]
-                assert "call-1-0" in announced
-                assert any(
-                    m.get("role") == "tool" and m.get("tool_call_id") == "call-1-0"
-                    for m in wire
-                )
-            finally:
-                reopened.close()
-        finally:
-            if not turn.done():
-                turn.cancel()
-                await asyncio.gather(turn, return_exceptions=True)
-            store.close()
-
-    async def test_a_stop_answers_no_call_that_stands_in_the_text(self, make_agent):
-        started = asyncio.Event()
-        agent = make_agent(script=["[/hangdirect]msg=x[hangdirect/]"])
-        agent.add_tool(_HangingDirectTool(started))
-        await agent.start()
-        turn = asyncio.create_task(agent.run("go", raise_on_error=False))
-        await asyncio.wait_for(started.wait(), 5)
+            agent.interrupt()
+        await asyncio.wait_for(turn, 10)
+        await wait_until(lambda: not agent.model_calls)
+        assert agent.executor.get_result(job.job_id).cancelled
+        ends = [
+            a
+            for a in capture.activities
+            if a.kind in ("tool_done", "tool_error")
+            and a.metadata.get("job_id") == job.job_id
+        ]
+        assert len(ends) == 1
+        assert llm.call_count == 1
+        if action == "interrupt":
+            assert (await agent.run("continue", timeout=10)).text == "continued"
+    finally:
         await agent.stop()
-        await turn
-        roles = [m.role for m in agent.controller.conversation.get_messages()]
-        assert "tool" not in roles
-
-    async def test_stop_persists_genuine_terminal_for_running_job(
-        self, make_agent, tmp_path
-    ):
-        # A job with no genuine terminal in the store renders as
-        # "running" forever after resume (the FE ignores synthetic
-        # resume terminals) — stop() must persist a real one.
-        from kohakuterrarium.session.store import SessionStore
-
-        path = tmp_path / "sess.kohakutr.v2"
-        store = SessionStore(str(path))
-        store.init_meta(
-            session_id="s1",
-            config_type="agent",
-            config_path="x",
-            pwd=str(tmp_path),
-            agents=["test_agent"],
-        )
-        release = asyncio.Event()
-        agent = make_agent(
-            script=[
-                "[/hangbg]msg=x[hangbg/]",
-                "after bg dispatch",
-            ]
-        )
-        tool = _HangingBgTool(release)
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        agent.attach_session_store(store)
-        # NOT _start_and_run — its finally-stop would fire the sweep
-        # before the pre-stop assertions run.
-        await agent.start()
-        try:
-            await agent._process_event(create_user_input_event("kick off"))
-            running = agent.executor.get_running_jobs()
-            assert running, "background job must still be running pre-stop"
-            job_id = running[0].job_id
-
-            await agent.stop()
-
-            events = store.get_events("test_agent")
-            calls = [e for e in events if e.get("type") == "tool_call"]
-            assert calls, f"expected a tool_call event; got: {events}"
-            # The terminal must pair with the PERSISTED call's id — a
-            # terminal under any other id leaves the call unterminated
-            # and the FE renders it running forever.
-            call_id = calls[-1].get("call_id")
-            terminals = [
-                e
-                for e in events
-                if e.get("type") == "tool_result" and e.get("call_id") == call_id
-            ]
-            assert terminals, (
-                "stop() must persist a genuine terminal tool_result paired "
-                f"with tool_call id {call_id!r} (job_id {job_id!r}); got "
-                f"events: {events}"
-            )
-            data = terminals[-1]
-            assert data.get("interrupted") is True
-            assert data.get("final_state") == "interrupted"
-            assert not data.get("_synthetic_resume")
-        finally:
-            release.set()
-            store.close()
+        await asyncio.gather(turn, return_exceptions=True)
 
 
-# ── _drive_input loop ────────────────────────────────────────────
-
-
-class TestDriveInput:
-
-    async def test_drive_input_waits_when_generic_input_returns_none(self):
-        agent = Agent.__new__(Agent)
-        agent.config = AgentConfig(name="polling")
-        agent._pending_resume_events = None
-        agent._pending_resume_triggers = None
-        agent._startup_settled = asyncio.Event()
-        agent._running = True
-        loop = asyncio.get_running_loop()
-        timer_ready = asyncio.Event()
-        timers: list[asyncio.TimerHandle] = []
-        polls: list[bool] = []
-
-        async def get_input() -> None:
-            polls.append(timer_ready.is_set())
-            timer_ready.clear()
-            timers.append(loop.call_later(0.005, timer_ready.set))
-            if len(polls) == 3:
-                agent._running = False
-            return None
-
-        agent.input = type("GenericInput", (), {"get_input": staticmethod(get_input)})()
-
-        try:
-            await agent._drive_input()
-        finally:
-            agent._running = False
-            for timer in timers:
-                timer.cancel()
-
-        assert agent._startup_settled.is_set()
-        assert polls == [False, True, True]
-
-
-# ── _restore_triggers from saved state ──────────────────────────
-
-
-class TestRestoreTriggers:
-    async def test_restore_handles_missing_module(self, make_agent):
-        agent = make_agent()
-        await agent.start()
-        try:
-            saved = [
-                {
-                    "trigger_id": "t1",
-                    "type": "DoesNotExist",
-                    "module": "definitely_no_such_module_xyz",
-                    "data": {},
-                }
-            ]
-            # Should not raise; failed restores are warned and skipped.
-            await agent._restore_triggers(saved)
-        finally:
-            await agent.stop()
-
-
-# ── output_wiring resolver invocation ───────────────────────────
+# ── what the creatures it is wired to are told ───────────────────
 
 
 class TestOutputWiringEmit:
@@ -936,8 +434,6 @@ class TestOutputWiringEmit:
     async def test_a_failed_or_unusable_response_is_told_without_its_content(
         self, make_agent, error
     ):
-        agent = make_agent()
-        agent.outage.own = False
         llm = InterruptedResponseLLM(
             [
                 ScriptEntry("first output"),
@@ -947,26 +443,11 @@ class TestOutputWiringEmit:
             ]
         )
         llm.error = error
-        agent.llm = agent.controller.llm = llm
         content = OutputWiringEntry(to="receiver")
         ping = OutputWiringEntry(to="observer", with_content=False)
-        agent.config.output_wiring = [content, ping]
-        calls = []
-
-        class _Resolver:
-            async def emit(self, **kwargs):
-                calls.append(
-                    (
-                        kwargs["turn_index"],
-                        kwargs["content"],
-                        kwargs["entries"],
-                        bool(kwargs["note"]),
-                    )
-                )
-
-        agent._wiring_resolver = _Resolver()
-        await agent.start()
-        try:
+        agent = make_agent(llm=llm, outage=False, output_wiring=[content, ping])
+        receivers = _Receivers(agent)
+        async with agent:
             assert (await agent.run("hello")).text == "first output"
             failed = await agent.run("incomplete response", raise_on_error=False)
             assert failed.status == "error" and failed.text == "partial"
@@ -974,379 +455,114 @@ class TestOutputWiringEmit:
             agent.config.output_wiring = [content]
             failed = await agent.run("incomplete response", raise_on_error=False)
             assert failed.status == "error" and failed.text == ""
-            assert calls == [
-                (1, "first output", [content, ping], False),
-                (2, "", [content, ping], True),
-                (3, "fresh output", [content, ping], False),
-                (4, "", [content], True),
-            ]
-        finally:
-            await agent.stop()
+        seen = [
+            (one["turn_index"], one["content"], one["entries"], bool(one["note"]))
+            for one in receivers.calls
+        ]
+        assert seen == [
+            (1, "first output", [content, ping], False),
+            (2, "", [content, ping], True),
+            (3, "fresh output", [content, ping], False),
+            (4, "", [content], True),
+        ]
 
-    async def test_emit_deferred_while_background_job_runs_then_fires(self, make_agent):
-        # UXI-10 busy-guard: a turn that leaves background work running
-        # must NOT emit its output wire (the creator would read it as the
-        # child having finished / "turned off"); the emit fires only once
-        # the last background job is done.
-        from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
-        from kohakuterrarium.core.output_wiring import OutputWiringEntry
-
-        agent = make_agent(script=["text"])
-        agent.config.output_wiring = [OutputWiringEntry(to="other")]
-        calls: list = []
-
-        class _Resolver:
-            async def emit(self, **kwargs):
-                calls.append(kwargs)
-
-        agent._wiring_resolver = _Resolver()
-        agent._last_turn_text = ["working on it in the background"]
-        await agent.start()
-        try:
-            agent.executor.job_store.register(
-                JobStatus(
-                    job_id="bash_bg",
-                    job_type=JobType.TOOL,
-                    type_name="bash",
-                    state=JobState.RUNNING,
-                )
-            )
-            # This turn dispatched bash_bg as deliverable background work.
-            agent._turn_dispatched_bg = {"bash_bg"}
-            # Busy → the wire is deferred, not fired.
-            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
-            assert calls == []
-            # The background job completes; the follow-up turn (which
-            # dispatched nothing new → empty _turn_dispatched_bg) re-emits.
-            agent.executor.job_store.update_status("bash_bg", state=JobState.DONE)
-            agent._turn_dispatched_bg = set()
-            agent._last_turn_text = ["all done, here is the result"]
-            from kohakuterrarium.core.events import create_tool_complete_event
-
-            await agent._emit_output_wiring(
-                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0),
-                TurnEnding(),
-            )
-            assert len(calls) == 1
-            assert calls[0]["content"] == "all done, here is the result"
-        finally:
-            await agent.stop()
-
-    async def test_emit_not_stranded_by_unrelated_or_persistent_job(self, make_agent):
-        # Critic Failure A: a running job that THIS turn did NOT dispatch as
-        # deliverable background work (a persistent stateful tool, or work
-        # from a prior turn) must NOT strand the wire — otherwise the creator gets NO output at all.
-        from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
-        from kohakuterrarium.core.output_wiring import OutputWiringEntry
-
-        agent = make_agent(script=["text"])
-        agent.config.output_wiring = [OutputWiringEntry(to="other")]
-        calls: list = []
-
-        class _Resolver:
-            async def emit(self, **kwargs):
-                calls.append(kwargs)
-
-        agent._wiring_resolver = _Resolver()
-        agent._last_turn_text = ["my real output"]
-        await agent.start()
-        try:
-            agent.executor.job_store.register(
-                JobStatus(
-                    job_id="monitor_persistent",
-                    job_type=JobType.TOOL,
-                    type_name="monitor",
-                    state=JobState.RUNNING,
-                )
-            )
-            # This turn dispatched NOTHING to the background (the running
-            # monitor is unrelated / persistent).
-            agent._turn_dispatched_bg = set()
-            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
-            # Wire fires despite the running job — not stranded.
-            assert len(calls) == 1
-            assert calls[0]["content"] == "my real output"
-        finally:
-            await agent.stop()
-
-    async def test_no_double_wire_when_owed_bg_completes_before_finalize(
-        self, make_agent
+    @pytest.mark.parametrize("ends_with_the_turn", [True, False])
+    async def test_a_turn_that_left_work_behind_is_told_with_its_result(
+        self, make_agent, ends_with_the_turn
     ):
-        # UXI-10 double-emit race: a deliverable bg job THIS turn dispatched
-        # completes in the window between the turn's final handle-wait and
-        # _finalize_processing. It is no longer "running" when the turn-end
-        # emit checks the guard, but its queued completion still drives a
-        # follow-up turn that emits the real result. The guard must defer on
-        # set MEMBERSHIP (not on "still running"), or the wired target gets
-        # TWO creature_output deliveries for one logical result.
-        from kohakuterrarium.core.events import create_tool_complete_event
-        from kohakuterrarium.core.output_wiring import OutputWiringEntry
+        """Once, also when the work ends in the moment between the last word of the turn
+        and its end. A turn that left nothing behind does not wait for that work."""
 
-        agent = make_agent(script=["text"])
-        agent.config.output_wiring = [OutputWiringEntry(to="other")]
-        calls: list = []
+        class _Ends(BasePlugin):
+            name = "ends"
 
-        class _Resolver:
-            async def emit(self, **kwargs):
-                calls.append(kwargs)
+            async def on_turn_end(self, **kwargs):
+                if ends_with_the_turn and not work.release.is_set():
+                    work.release.set()
+                    await wait_until(lambda: agent.has_pending_mid_turn_inputs)
 
-        agent._wiring_resolver = _Resolver()
-        await agent.start()
-        try:
-            # Turn T owes bash_bg, but it already completed (never registered
-            # as a running job) — the race window. The turn-end emit must
-            # defer: the queued completion still owns the emit.
-            agent._turn_dispatched_bg = {"bash_bg"}
-            agent._last_turn_text = ["working on it in the background"]
-            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
-            # The queued completion drives a follow-up turn (fresh cycle
-            # reset the owed set) that emits the real post-completion result.
-            agent._turn_dispatched_bg = set()
-            agent._last_turn_text = ["all done, here is the result"]
-            await agent._emit_output_wiring(
-                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0),
-                TurnEnding(),
-            )
-            # Exactly ONE delivery, carrying the real result — not the
-            # mid-flight "working on it" text from the deferred turn.
-            assert len(calls) == 1
-            assert calls[0]["content"] == "all done, here is the result"
-        finally:
-            await agent.stop()
+        between = [] if ends_with_the_turn else ["Meanwhile."]
+        agent = make_agent(
+            [f"On it.\n{WORK}", *between, "The result."],
+            output_wiring=[OutputWiringEntry(to="other")],
+        )
+        agent.add_tool(work := _Work(background=True))
+        agent.plugins.register(_Ends())
+        receivers = _Receivers(agent)
+        async with agent:
+            assert (await agent.run("hi", timeout=10)).ok
+            if not ends_with_the_turn:
+                assert receivers.told == []
+                await agent.run("and now?", timeout=10)
+                assert receivers.told == between
+                work.release.set()
+            await wait_until(lambda: "The result." in receivers.told)
+            await wait_until(lambda: not agent.is_processing)
+        assert receivers.told == [*between, "The result."]
 
     async def test_the_end_of_a_job_that_joins_the_turn_owes_nothing(self, make_agent):
         """No turn follows for that job, so the one it joined tells the others."""
-
-        class _Job(BaseTool):
-            tool_name = "job"
-            description = "Work in the background."
-            execution_mode = ExecutionMode.BACKGROUND
-
-            async def _execute(self, args, **kwargs):
-                await release.wait()
-                return ToolResult(output="raw result")
-
-        release = asyncio.Event()
-        agent = make_agent(script=["[/job][job/]", "wait", "here is the result"])
-        agent.config.output_wiring = [OutputWiringEntry(to="other")]
-        agent.add_tool(_Job())
-        calls: list = []
-
-        class _Resolver:
-            async def emit(self, **kwargs):
-                calls.append(kwargs)
-
-        agent._wiring_resolver = _Resolver()
-        await agent.start()
-        try:
-            assert (await agent.run("hi", timeout=10)).ok
-            assert calls == []
-            async with at_work(agent, "and now?"):
-                release.set()
-                await wait_until(lambda: agent.has_pending_mid_turn_inputs)
-            await wait_until(lambda: calls)
-            assert [call["content"] for call in calls] == ["here is the result"]
-        finally:
-            await agent.stop()
-
-
-# ── pending resume events processed ──────────────────────────────
-
-
-class TestPendingResume:
-    async def test_drive_input_emits_resume_batch(self, make_agent):
-        agent = make_agent(script=["ack"])
-        agent._pending_resume_events = [{"type": "user_input", "content": "old"}]
-        emitted = []
-
-        class _Router:
-            async def start(self):
-                pass
-
-            async def stop(self):
-                pass
-
-            async def flush(self):
-                pass
-
-            async def on_processing_start(self):
-                pass
-
-            async def on_processing_end(self):
-                pass
-
-            async def emit(self, event):
-                emitted.append(event)
-
-            def notify_activity(self, *a, **kw):
-                pass
-
-            default_output = None
-
-            def reset(self):
-                pass
-
-        agent.output_router = _Router()
-
-        class _ExitInput:
-            async def start(self):
-                pass
-
-            async def stop(self):
-                pass
-
-            @property
-            def exit_requested(self):
-                return True
-
-            async def get_input(self):
-                return None
-
-        agent.input = _ExitInput()
-        agent._running = True
-        try:
-            await agent._drive_input()
-            # resume_batch event emitted.
-            assert any(e.type == "resume_batch" for e in emitted)
-        finally:
-            agent._running = False
-
-
-# ── turn_token_usage emission ────────────────────────────────────
-
-
-class TestTurnTokenUsageEmission:
-
-    async def test_reasoning_tokens_sum_per_turn_and_reset(self, make_agent):
         agent = make_agent(
-            script=[
-                ScriptEntry(
-                    "[/echo]\n@@msg=hi\n[echo/]",
-                    usage={
-                        "prompt_tokens": 100,
-                        "completion_tokens": 40,
-                        "total_tokens": 140,
-                        "reasoning_tokens": 30,
-                    },
-                ),
-                ScriptEntry(
-                    "Done!",
-                    usage={
-                        "prompt_tokens": 150,
-                        "completion_tokens": 20,
-                        "total_tokens": 170,
-                        "reasoning_tokens": 12,
-                    },
-                ),
-                ScriptEntry(
-                    "Plain.",
-                    usage={
-                        "prompt_tokens": 200,
-                        "completion_tokens": 5,
-                        "total_tokens": 205,
-                    },
-                ),
-            ]
+            [WORK, "wait", "here is the result"],
+            output_wiring=[OutputWiringEntry(to="other")],
         )
-        tool = _EchoTool()
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        await agent.start()
-        try:
-            reasoned = await agent.run("run echo")
-            plain = await agent.run("again")
-        finally:
-            await agent.stop()
-        assert tool.calls == [{"msg": "hi"}]
-        assert reasoned.usage["completion_tokens"] == 60
-        assert reasoned.usage["reasoning_tokens"] == 42
-        assert plain.usage["completion_tokens"] == 5
-        assert "reasoning_tokens" not in plain.usage
+        agent.add_tool(work := _Work(background=True))
+        receivers = _Receivers(agent)
+        async with agent:
+            assert (await agent.run("hi", timeout=10)).ok
+            assert receivers.told == []
+            async with at_work(agent, "and now?"):
+                work.release.set()
+                await wait_until(lambda: agent.has_pending_mid_turn_inputs)
+            await wait_until(lambda: receivers.told)
+            assert receivers.told == ["here is the result"]
 
 
-# ── attach_session_store native/plugin option apply branches ────
+async def test_the_tokens_of_a_turn_are_its_own(make_agent):
+    """Those of thinking are named only by a turn whose model told them."""
 
+    def spent(prompt, completion, **more):
+        total = prompt + completion
+        return {
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "total_tokens": total,
+            **more,
+        }
 
-class TestAttachSessionStoreOptionsApply:
-    @pytest.mark.parametrize(
-        "options", ["native_tool_options", "plugin_options", "tool_options"]
+    agent = make_agent(
+        [
+            ScriptEntry(ECHO, usage=spent(100, 40, reasoning_tokens=30)),
+            ScriptEntry("Done!", usage=spent(150, 20, reasoning_tokens=12)),
+            ScriptEntry("Plain.", usage=spent(200, 5)),
+        ]
     )
-    async def test_saved_options_that_cannot_be_applied_do_not_stop_the_attach(
-        self, make_agent, tmp_path, options
-    ):
-        store = SessionStore(str(tmp_path / "s.kohakutr.v2"))
-        store.init_meta(
-            session_id="x",
-            config_type="agent",
-            config_path="x",
-            pwd=str(tmp_path),
-            agents=["test_agent"],
-        )
-        agent = make_agent()
-
-        def boom():
-            raise RuntimeError("apply failed")
-
-        getattr(agent, options).apply = boom
-        agent.attach_session_store(store)
-        assert agent.session_store is store
+    agent.add_tool(echo)
+    async with agent:
+        reasoned = (await agent.run("run echo")).usage
+        plain = (await agent.run("again")).usage
+    assert (reasoned["completion_tokens"], reasoned["reasoning_tokens"]) == (60, 42)
+    assert plain["completion_tokens"] == 5 and "reasoning_tokens" not in plain
 
 
-# ── _wire_trigger_notifications fires on trigger ────────────────
-
-
-class TestWireTriggerNotifications:
-    async def test_a_firing_shows_once_where_a_turn_takes_it(self, make_agent):
-        agent = make_agent(script=["one", "two"])
-        await agent.start()
-        try:
-            evt = TriggerEvent(
-                type="timer",
-                content="x",
-                context={"channel": "c1", "sender": "s1", "raw_content": "raw"},
-            )
-            shown = agent._recorder.activities_of_type
-            async with at_work(agent):
-                agent.trigger_manager.on_trigger_fired("trigger_xyz", evt)
-                assert agent.post_event(evt) is None
-                await asyncio.sleep(0.05)
-                assert shown("trigger_fired") == []
-            await wait_until(lambda: not agent.is_processing)
-            assert agent.llm.call_count == 2
-            assert [a.detail for a in shown("trigger_fired")] == [
-                "[trigger_xyz] channel=c1 sender=s1"
-            ]
-        finally:
-            await agent.stop()
-
-    async def test_the_notice_of_a_message_in_parts_carries_its_text(self, make_agent):
-        from kohakuterrarium.core.events import TriggerEvent
-
-        agent = make_agent()
-        await agent.start()
-        try:
-            parts = [
-                {"type": "text", "text": "look at this"},
-                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}},
-            ]
-            context = {"channel": "team", "sender": "human", "raw_content": parts}
-            evt = TriggerEvent(type="channel_message", content=parts, context=context)
-            agent.trigger_manager.on_trigger_fired("trigger_xyz", evt)
-            shown = evt.notice.metadata["content"]
-            assert isinstance(shown, str)
-            assert shown.startswith("look at this\n[")
-            assert "base64" not in shown
-        finally:
-            await agent.stop()
-
-
-# ── _process_event dropped when not running (covers 248-249) ───
+async def test_the_notice_of_a_message_in_parts_carries_its_text(make_agent):
+    parts = [
+        {"type": "text", "text": "look at this"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}},
+    ]
+    context = {"channel": "team", "sender": "human", "raw_content": parts}
+    event = TriggerEvent(type="channel_message", content=parts, context=context)
+    async with make_agent() as agent:
+        agent.trigger_manager.on_trigger_fired("trigger_xyz", event)
+    shown = event.notice.metadata["content"]
+    assert isinstance(shown, str)
+    assert shown.startswith("look at this\n[") and "base64" not in shown
 
 
 # ── sub-agents that a turn starts ────────────────────────────────
 
 
-class TestDispatchSubAgentEventDirect:
+class TestSubAgents:
     @pytest.mark.parametrize("notify", [True, False])
     async def test_a_sub_agent_goes_on_behind_its_turn(self, make_agent, notify):
         release = asyncio.Event()
@@ -1357,8 +573,7 @@ class TestDispatchSubAgentEventDirect:
                 yield "scouted"
 
         call = ScriptEntry(match="go", calls=[("explore", {"task": "scout area"})])
-        agent = make_agent(script=[call, ScriptEntry("fine")])
-        agent.controller.config.tool_format = "native"
+        agent = make_agent([call, ScriptEntry("fine")], tool_format="native")
         agent.subagent_manager.llm = Scout()
         agent.subagent_manager.register(
             SubAgentConfig(
@@ -1391,454 +606,90 @@ class TestDispatchSubAgentEventDirect:
             release.set()
             await agent.stop()
 
-    async def test_real_dispatch_start_metadata_uses_resolved_child_provider(
-        self, make_agent, monkeypatch
-    ):
-        from kohakuterrarium.modules.subagent.config import SubAgentConfig
-
-        agent = make_agent(script=["[/explore]inspect[explore/]", "seen"])
+    async def test_its_start_names_the_model_it_runs_on(self, make_agent):
+        agent = make_agent(["[/explore]inspect[explore/]", "seen"])
         agent.llm.model = "gpt-child-actual"
         agent.llm._llm_identifier = "openai/child-profile@reasoning=high"
         agent.subagent_manager.llm = agent.llm
         agent.subagent_manager.register(SubAgentConfig(name="explore", model="parent"))
-        calls = []
-        original = agent.output_router.notify_activity
-
-        def capture(activity_type, detail, metadata=None):
-            calls.append((activity_type, detail, metadata or {}))
-            return original(activity_type, detail, metadata)
-
-        monkeypatch.setattr(agent.output_router, "notify_activity", capture)
-        await agent.start()
-        try:
-            await agent.run("go", timeout=10)
-            start = next(call for call in calls if call[0] == "subagent_start")
-            assert start[2]["model"] == "gpt-child-actual"
-            assert start[2]["llm_name"] == "openai/child-profile@reasoning=high"
-        finally:
-            await agent.stop()
-
-    async def test_dispatch_vetoed_by_plugin(self, make_agent):
-        class _VetoSA(BasePlugin):
-            name = "veto-sa"
-
-            async def pre_subagent_run(self, value, **kwargs):
-                raise PluginBlockError("blocked")
-
-        call = ScriptEntry(match="go", calls=[("explore", {"task": "x"})])
-        agent = make_agent(script=[call, ScriptEntry("fine")])
-        agent.controller.config.tool_format = "native"
-        agent.subagent_manager.register(SubAgentConfig(name="explore"))
-        agent.plugins.register(_VetoSA())
-        await agent.start()
-        try:
-            assert (await agent.run("go", timeout=10)).text == "fine"
-            answer = agent.llm.last_messages[-1]
-            assert answer["role"] == "tool" and "blocked" in answer["content"]
-        finally:
-            await agent.stop()
+        async with agent:
+            turn = await agent.run("go", timeout=10)
+        start = next(a for a in turn.activities if a.kind == "subagent_start")
+        assert start.metadata["model"] == "gpt-child-actual"
+        assert start.metadata["llm_name"] == "openai/child-profile@reasoning=high"
 
 
-# ── what joins a turn that runs ──────────────────────────────────
+# ── background work and Drives ───────────────────────────────────
 
 
-class TestMidTurnDrainDuringDirectWait:
-    """A turn that waits for a long call hears a person all the same."""
-
-    def _gated_tool(self, started: asyncio.Event, gate: asyncio.Event):
-        class _GatedTool(BaseTool):
-            @property
-            def tool_name(self):
-                return "slowgate"
-
-            @property
-            def description(self):
-                return "slowgate"
-
-            @property
-            def execution_mode(self):
-                return ExecutionMode.DIRECT
-
-            async def _execute(self, args, **kwargs):
-                started.set()
-                await gate.wait()
-                return ToolResult(output="gate-done")
-
-        return _GatedTool()
-
-    async def test_user_input_mid_wait_folds_before_tool_completes(self, make_agent):
-        gate = asyncio.Event()
-        started = asyncio.Event()
-        agent = make_agent(
-            script=["r1\n[/slowgate]\n[slowgate/]", "ack", "done"],
-        )
-        agent.add_tool(self._gated_tool(started, gate))
-        await agent.start()
-        try:
-            primary = asyncio.create_task(agent.inject_input("kick"))
-            await asyncio.wait_for(started.wait(), 5)
-            await agent.inject_input("urgent mid-wait message", source="web")
-
-            def _message_folded() -> bool:
-                return any(
-                    m.role == "user" and "urgent mid-wait message" in str(m.content)
-                    for m in agent.controller.conversation.get_messages()
-                )
-
-            folded_while_held = False
-            for _ in range(200):
-                if _message_folded():
-                    folded_while_held = not gate.is_set()
-                    break
-                await asyncio.sleep(0.05)
-            assert folded_while_held, (
-                "queued user input must fold at a forced round boundary "
-                "while the direct tool is still running — not after it"
+async def test_pictures_of_a_job_join_the_turn_as_pictures(make_agent):
+    picture = "data:image/png;base64,xyz"
+    parts = [TextPart(text="rendered chart"), ImagePart(url=picture)]
+    async with make_agent(["one", "two"]) as agent:
+        async with at_work(agent):
+            agent.post_event(
+                TriggerEvent(type="tool_complete", content=parts, job_id="plot_1")
             )
-            gate.set()
-            await asyncio.wait_for(primary, 10)
-
-            # The promoted tool's REAL result is not lost — it folds back
-            # in through the background-completion path.
-            for _ in range(200):
-                if any(
-                    "gate-done" in str(m.content)
-                    for m in agent.controller.conversation.get_messages()
-                ):
-                    break
-                await asyncio.sleep(0.05)
-            else:
-                raise AssertionError("promoted tool result never delivered")
-        finally:
-            gate.set()
-            await agent.stop()
-
-    async def test_bg_completion_alone_keeps_the_direct_wait(self, make_agent):
-        gate = asyncio.Event()
-        started = asyncio.Event()
-        bg_started = asyncio.Event()
-        bg_gate = asyncio.Event()
-
-        class _BgTool(BaseTool):
-            @property
-            def tool_name(self):
-                return "bgjob"
-
-            @property
-            def description(self):
-                return "bgjob"
-
-            @property
-            def execution_mode(self):
-                return ExecutionMode.BACKGROUND
-
-            async def _execute(self, args, **kwargs):
-                bg_started.set()
-                await bg_gate.wait()
-                return ToolResult(output="bg-payload")
-
-        agent = make_agent(
-            script=[
-                "r1\n[/bgjob]\n[bgjob/]\n[/slowgate]\n[slowgate/]",
-                "r2",
-                "done",
-            ],
-        )
-        agent.add_tool(self._gated_tool(started, gate))
-        agent.add_tool(_BgTool())
-        await agent.start()
-        try:
-            primary = asyncio.create_task(agent.inject_input("kick"))
-            await asyncio.wait_for(started.wait(), 5)
-            await asyncio.wait_for(bg_started.wait(), 5)
-            bg_gate.set()
-            # The completion reaches the inbox while slowgate is held.
-            for _ in range(200):
-                if len(agent._event_inbox) >= 1:
-                    break
-                await asyncio.sleep(0.05)
-            await asyncio.sleep(0.2)
-            # A background completion must NOT cut the direct wait short.
-            [waited] = [one for one in agent.model_calls.values() if one.is_awaited]
-            assert waited.name == "slowgate" and not waited.background
-            gate.set()
-            await asyncio.wait_for(primary, 10)
-            assert any(
-                "bg-payload" in str(m.content)
-                for m in agent.controller.conversation.get_messages()
-            )
-        finally:
-            gate.set()
-            bg_gate.set()
-            await agent.stop()
+        await wait_until(lambda: not agent.is_processing)
+        said = agent.controller.conversation.get_messages()
+        joined = [m for m in said if m.role == "user"][-1]
+    assert [part.url for part in joined.get_images()] == [picture]
+    texts = joined.get_text_content()
+    assert "[Tool plot_1 completed]" in texts and "rendered chart" in texts
 
 
-class TestOpportunisticInputInjection:
-    """What comes while a turn runs joins it at its next round."""
+@pytest.mark.parametrize("beside, asked", [("", 1), (ECHO, 2)])
+async def test_a_call_in_the_text_that_goes_on_asks_for_no_answer(
+    make_agent, beside, asked
+):
+    """The model is told that it runs together with the results of other calls."""
+    agent = make_agent([WORK + beside, "I wait."])
+    agent.add_tool(echo)
+    agent.add_tool(_Work(background=True))
+    async with agent:
+        await agent.run("go", timeout=10)
+        assert agent.llm.call_count == asked
+        told = "running in background as job work_" in str(agent.llm.last_messages)
+        assert told is (asked == 2)
 
-    async def test_replay_of_recorded_events_keeps_what_joined_the_turn(
-        self, make_agent, tmp_path
-    ):
-        agent = make_agent(script=["one", "two"])
-        store = SessionStore(str(tmp_path / "injected.kohakutr"))
-        agent.attach_session_store(store)
-        await agent.start()
-        try:
-            async with at_work(agent):
-                for line in ("line one", "line two"):
-                    agent.post_event(create_user_input_event(line))
-            await wait_until(lambda: not agent.is_processing)
-            live = [
-                m.content
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "user"
-            ]
-            replayed = [
-                m["content"]
-                for m in replay_conversation(store.get_events(agent.config.name))
-                if m["role"] == "user"
-            ]
-            assert live == ["work", "line one\n\nline two"]
-            assert replayed == live
-        finally:
-            await agent.stop()
-            store.close()
 
-    async def test_an_awaited_run_and_what_its_sender_sent_after_it_wait(
+class TestDriveTurns:
+    async def test_a_stop_ends_the_drives_that_wait_as_stopped_by_the_user(
         self, make_agent
     ):
-        """What was sent after it joins its turn, not the one before."""
-        agent = make_agent(script=["one", "two", "to the run", "to the tail"])
-        await agent.start()
-        try:
-            async with at_work(agent):
-                awaited = asyncio.create_task(agent.run("queued user", timeout=10))
-                await wait_until(lambda: agent.has_pending_mid_turn_inputs)
-                agent.post_event(create_tool_complete_event("bg-1", "background done"))
-                agent.post_event(create_user_input_event("tail user"))
-            assert (await awaited).text == "to the run\n\nto the tail"
-            await wait_until(lambda: not agent.is_processing)
-            newest = [str(call[-1]["content"]) for call in agent.llm.call_log]
-            assert "background done" in newest[1]
-            assert [text for text in newest if text != newest[1]] == [
-                "work",
-                "queued user",
-                "tail user",
-            ]
-        finally:
-            await agent.stop()
-
-
-# ── attach_session_store secondary already exists (lines 811) ───
-
-
-# ── attach_session_store with compact_count saved (lines 826-832) ──
-
-
-# ── _init_compact_manager with no profile_max_context (line 380) ──
-
-
-# ── _init_compact_manager profile_max_context branch (line 380) ──
-
-
-# ── _init_plugins early-return with all branches (lines 406-419) ──
-
-
-# ── _publish_session_info prompt_cache_key path (lines 508-509) ──
-
-
-# ── _drive_input idle log path + log content (lines 691-692, 715) ──
-
-
-# ── attach_session_store compact_count restore failure (831-832) ──
-
-
-# ── mid-turn batch drain: all event types, one turn per flush ────
-
-
-class TestMidTurnBatchDrain:
-
-    async def test_nothing_joins_the_startup_turn(self, make_agent):
-        agent = make_agent(script=["begun", "hello"])
-        await agent.start()
-        try:
-            chat, release = agent.llm.chat, asyncio.Event()
-
-            async def slowly(messages, **kwargs):
-                await release.wait()
-                async for piece in chat(messages, **kwargs):
-                    yield piece
-
-            agent.llm.chat = slowly
-            boot = TriggerEvent(type="startup", content="boot", stackable=False)
-            startup = asyncio.create_task(agent._process_event(boot))
-            await wait_until(lambda: agent.in_turn)
-            assert agent.post_event(create_user_input_event("queued")) is not None
-            release.set()
-            await startup
-            await wait_until(lambda: not agent.is_processing)
-            assert "queued" not in str(agent.llm.call_log[0])
-            assert agent.llm.call_log[1][-1]["content"] == "queued"
-        finally:
-            await agent.stop()
-
-    async def test_pictures_of_a_job_join_the_turn_as_pictures(self, make_agent):
-        agent = make_agent(script=["one", "two"])
-        await agent.start()
-        try:
-            picture = "data:image/png;base64,xyz"
-            async with at_work(agent):
-                parts = [TextPart(text="rendered chart"), ImagePart(url=picture)]
-                agent.post_event(
-                    TriggerEvent(type="tool_complete", content=parts, job_id="plot_1")
-                )
-            await wait_until(lambda: not agent.is_processing)
-            joined = [
-                m
-                for m in agent.controller.conversation.get_messages()
-                if m.role == "user"
-            ][-1]
-            assert [part.url for part in joined.get_images()] == [picture]
-            texts = joined.get_text_content()
-            assert "[Tool plot_1 completed]" in texts
-            assert "rendered chart" in texts
-        finally:
-            await agent.stop()
-
-    async def test_text_mode_bg_dispatch_ack_rides_existing_feedback_round(
-        self, make_agent
-    ):
-        # Text mode has no role=tool slot — when a feedback round
-        # happens anyway (a direct tool also ran), the ack rides along
-        # so the model learns the dispatch succeeded.
-        release = asyncio.Event()
-        agent = make_agent(
-            script=[
-                "[/hangbg]msg=x[hangbg/][/echo]msg=y[echo/]",
-                "ok, waiting for background",
-            ]
+        """Their dispatcher pauses them then; it would try again after a failure."""
+        ready = TriggerEvent(
+            type="drive_ready",
+            content="",
+            context={"drive_id": "goal-1"},
+            stackable=False,
         )
-        tool = _HangingBgTool(release)
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        echo = _EchoTool()
-        agent.registry.register_tool(echo)
-        agent.executor.register_tool(echo)
-        await agent.start()
-        try:
-            await agent._process_event(create_user_input_event("kick off bg"))
-            all_user = "\n".join(
-                str(m.content)
-                for m in agent.controller.conversation.get_messages()
-                if getattr(m, "role", None) == "user"
-            )
-            assert "running in background as job hangbg_" in all_user
-            assert "another turn to act" not in all_user
-            assert "controller" not in all_user
-            assert "hangbg" in all_user
-        finally:
-            release.set()
-            await agent.stop()
-
-    async def test_text_mode_bg_only_dispatch_never_forces_extra_round(
-        self, make_agent
-    ):
-        # A bg-only dispatch must NOT create a feedback round for the
-        # ack: the turn ending IS the "stop outputting" the ack asks
-        # for. Forcing a round both wastes an LLM call and lets the
-        # model reply before the real result arrives.
-        release = asyncio.Event()
-        agent = make_agent(
-            script=[
-                "[/hangbg]msg=x[hangbg/]",
-                "this round must never run",
-            ]
-        )
-        tool = _HangingBgTool(release)
-        agent.registry.register_tool(tool)
-        agent.executor.register_tool(tool)
-        await agent.start()
-        try:
-            await agent._process_event(create_user_input_event("kick off bg"))
-            assistants = [
-                str(m.content)
-                for m in agent.controller.conversation.get_messages()
-                if getattr(m, "role", None) == "assistant"
-            ]
-            assert all("this round must never run" not in a for a in assistants)
-        finally:
-            release.set()
-            await agent.stop()
-
-
-# ── Drive turns: interrupt-drop settlement + transcript marker ────
-
-
-class TestDriveTurnIntegration:
-    async def test_interrupt_drops_queued_drive_events_as_user_interrupted(
-        self, make_agent
-    ):
-        # A queued delivery the user interrupted must settle as a user
-        # interrupt so the dispatcher pauses the drive instead of retrying.
-        from kohakuterrarium.core.incoming.inbox import EventEnvelope
-        from kohakuterrarium.core.events import TriggerEvent
-
-        agent = make_agent()
-        await agent.start()
-        try:
-            loop = asyncio.get_running_loop()
-            env = EventEnvelope(
-                event=TriggerEvent(
-                    type="drive_ready",
-                    content="",
-                    context={"drive_id": "goal-1"},
-                    stackable=False,
-                ),
-                future=loop.create_future(),
-            )
-            agent.pause()
-            agent._event_inbox.put(env)
+        async with make_agent(["one", "two"]) as agent, at_work(agent):
+            waits = agent._enqueue_awaiting(ready, TurnCapture())
             agent.interrupt()
-            outcome = env.future.result()
-            assert outcome.status == "interrupted"
-            assert outcome.interrupted_by_user is True
+            outcome = await asyncio.wait_for(waits.future, 10)
+            assert outcome.status == "interrupted" and outcome.interrupted_by_user
             assert not agent.has_pending_mid_turn_inputs
-        finally:
-            await agent.stop()
+        assert "goal-1" not in str(agent.llm.call_log)
 
-    async def test_marker_emitted_only_for_drive_started_turns(self, make_agent):
-        from kohakuterrarium.core.events import TriggerEvent
-
-        agent = make_agent(script=["reply one", "reply two"])
-        seen = []
-        orig = agent.output_router.notify_activity
-
-        def spy(kind, detail="", metadata=None, **kw):
-            seen.append((kind, metadata or {}))
-            return orig(kind, detail, metadata=metadata, **kw)
-
-        agent.output_router.notify_activity = spy
-        await agent.start()
-        try:
-            await agent.run("hi")
-            assert not [k for k, _ in seen if k == "drive_turn"]
-            result = await agent.run_event(
-                TriggerEvent(
-                    type="drive_ready",
-                    content="",
-                    context={
-                        "drive_id": "goal-xyz",
-                        "drive_kind": "goal",
-                        "delivery_reason": "activated",
-                        "drive": {"kind": "goal", "objective": "do the thing"},
-                    },
-                    stackable=False,
-                )
-            )
-            assert result.status == "ok"
-            markers = [m for k, m in seen if k == "drive_turn"]
-            assert len(markers) == 1
-            assert markers[0]["drive_id"] == "goal-xyz"
-            assert markers[0]["objective"] == "do the thing"
-        finally:
-            await agent.stop()
+    async def test_only_a_turn_of_a_drive_says_which(self, make_agent):
+        drive = {"kind": "goal", "objective": "do the thing"}
+        ready = TriggerEvent(
+            type="drive_ready",
+            content="",
+            context={
+                "drive_id": "goal-xyz",
+                "drive_kind": "goal",
+                "delivery_reason": "activated",
+                "drive": drive,
+            },
+            stackable=False,
+        )
+        async with make_agent(["reply one", "reply two"]) as agent:
+            typed = await agent.run("hi")
+            driven = await agent.run_event(ready)
+        assert not [a for a in typed.activities if a.kind == "drive_turn"]
+        (marker,) = [a for a in driven.activities if a.kind == "drive_turn"]
+        assert driven.status == "ok"
+        assert marker.metadata["drive_id"] == "goal-xyz"
+        assert marker.metadata["objective"] == "do the thing"

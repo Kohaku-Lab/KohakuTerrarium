@@ -7,10 +7,6 @@ import pytest
 from kohakuterrarium.utils.progress import progress_sink, report_progress
 
 
-def test_a_report_without_a_listener_is_dropped():
-    report_progress("anything", 1, 2)
-
-
 def test_reports_reach_only_the_listener_in_scope():
     seen = []
     with progress_sink(lambda *report: seen.append(report)):

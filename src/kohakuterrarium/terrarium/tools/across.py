@@ -10,6 +10,10 @@ from kohakuterrarium.terrarium.tools.context import GroupContext, machine_links
 
 HOST_MACHINE = "_host"
 HOST_SILENT = "The host cannot be asked now, so no creature was started."
+COMING_NOTE = (
+    "The team is just coming back. The message waits and is delivered with it; you are "
+    "told if the receiver is gone by then."
+)
 HELD_NOTE = (
     "The machine is away or cannot be reached. The message waits until it is back; "
     "you are told if the receiver is gone by then."
@@ -20,16 +24,21 @@ HELD_NOTE = (
 class SentDirect:
     """How a ``group_send`` message to another machine fared.
 
-    ``held_for`` names the machine it waits for; ``refusal`` says why it did not go.
+    ``held_for`` names the machine it waits for. With ``team_comes`` it waits until the
+    team, which is just being resumed, is whole. ``refusal`` says why it did not go.
     """
 
     to: str
     message_id: str = ""
     held_for: str = ""
     refusal: str = ""
+    team_comes: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        fared: dict[str, Any] = {"delivered": not self.held_for, "to": self.to}
+        waits = bool(self.held_for) or self.team_comes
+        fared: dict[str, Any] = {"delivered": not waits, "to": self.to}
+        if self.team_comes:
+            fared |= {"team_comes_back": True, "note": COMING_NOTE}
         if self.held_for:
             fared |= {"held_for": self.held_for, "note": HELD_NOTE}
         return {**fared, "message_id": self.message_id}

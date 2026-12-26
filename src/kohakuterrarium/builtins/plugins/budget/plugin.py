@@ -384,6 +384,7 @@ class BudgetPlugin(BasePlugin):
     async def post_tool_execute(self, result: Any, **kwargs: Any) -> None:
         if self._budgets is not None:
             self._budgets.tick(tool_calls=1)
+            self._pending.extend(self._budgets.drain_alarms())
             self.ui_emit("state", self.ui_state())
         return None
 

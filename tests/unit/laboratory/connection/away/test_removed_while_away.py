@@ -30,7 +30,7 @@ from kohakuterrarium.terrarium.tools.lifecycle import (
 from kohakuterrarium.terrarium.tools.send import GroupSendTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.machines.host_and_worker import host_and_worker
-from tests.helpers.machines.two_workers import team_of_two, two_workers
+from tests.helpers.machines.two_workers import know_all, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -240,8 +240,7 @@ async def test_a_creature_is_held_back_when_its_machine_is_back(actions, done):
         # It is no lasting order: it runs again when it is told to.
         freed = await control(b, "resume" if done == "paused" else "start")
         assert freed.error is None, freed.error
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         assert a.is_running and not a.paused
 
 
@@ -258,8 +257,7 @@ async def test_what_only_waits_is_taken_back(hold, back):
         again = await control(b, back)
         assert "Nothing was changed" in again.error
         await service.come_back()
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         assert a.is_running and not a.paused and not a.killed
 
 

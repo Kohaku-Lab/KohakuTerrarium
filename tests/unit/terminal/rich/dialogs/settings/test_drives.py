@@ -1,10 +1,4 @@
-"""Unit tests for the rich-CLI Drives settings tab section.
-
-Deterministic + isolated: ``KT_CONFIG_DIR`` points at a tmp dir so
-``drive-settings.yaml`` and the registration catalog scan never touch the real
-config home. Covers row building, runtime/registration edits, the two-phase
-save-then-apply contract, and honest applied_live / restart_required feedback.
-"""
+"""The settings of drives in the inline terminal: changed by keys, saved, then used."""
 
 import pytest
 
@@ -14,84 +8,48 @@ from kohakuterrarium.terminal.rich.dialogs.settings.drives import (
 )
 
 
-@pytest.fixture()
-def isolated_config(tmp_path, monkeypatch):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    return tmp_path
-
-
-def _row(section, *, type=None, key=None):
-    for row in section.rows:
-        if type is not None and row["type"] != type:
-            continue
-        if key is not None and row.get("key") != key:
-            continue
-        return row
-    return None
-
-
-def _cursor_to(section, row):
-    section.cursor = section.rows.index(row)
-
-
-def test_reload_builds_runtime_and_registration_rows(isolated_config):
-    section = DriveSettingsSection()
+@pytest.fixture
+def section():
+    section = DriveSettingsSection(get_engine=lambda: None)
     section.reload()
-    types = {r["type"] for r in section.rows}
-    assert {"toggle", "int", "registration", "action"} <= types
-    # The builtin generic and Goal registrations are enabled by default.
-    regs = [r for r in section.rows if r["type"] == "registration"]
-    assert {r["name"] for r in regs} == {"generic", "goal"}
-    enabled = _row(section, type="toggle", key="enabled")
-    assert enabled["value"] is True
+    return section
 
 
-def test_toggle_and_int_edit(isolated_config):
-    section = DriveSettingsSection()
-    section.reload()
-    enabled = _row(section, type="toggle", key="enabled")
-    _cursor_to(section, enabled)
-    section._activate()
-    assert enabled["value"] is False
-    field = _row(section, type="int", key="max_active_per_creature")
-    _cursor_to(section, field)
-    section._activate()
-    assert section.editing
-    section._edit_buffer = "12"
-    section._commit_edit()
-    assert field["value"] == 12
-    assert not section.editing
+def _use(section, **row):
+    """Go to the row that has these values and press enter."""
+    (at,) = (n for n, one in enumerate(section.rows) if row.items() <= one.items())
+    while section.cursor != at:
+        section.handle_key("down" if section.cursor < at else "up")
+    section.handle_key("enter")
 
 
-def test_save_persists_runtime_and_registration(isolated_config):
-    section = DriveSettingsSection()
-    section.reload()
-    _cursor_to(section, _row(section, type="toggle", key="enabled"))
-    section._activate()  # disable the default-on runtime
-    reg = _row(section, type="registration")
-    reg["enabled"] = True  # enable the generic registration
-    section._save()
+def test_what_is_changed_by_keys_is_saved_as_a_whole(section):
+    _use(section, key="enabled", value=True)
+    _use(section, key="max_active_per_creature")
+    for _ in range(9):
+        section.handle_key("backspace")
+    for digit in "1x2":
+        section.handle_text(digit)
+    section.handle_key("enter")
+    _use(section, name="goal", enabled=True)
+    assert load_settings().runtime.enabled, "nothing is saved by itself"
+    section.handle_text("s")
     assert section.flash.startswith("Saved.")
-    persisted = load_settings()
-    assert persisted.runtime.enabled is False
-    assert persisted.registrations[reg["name"]].enabled is True
+    saved = load_settings()
+    assert (saved.runtime.enabled, saved.runtime.max_active_per_creature) == (False, 12)
+    kinds = {name: kind.enabled for name, kind in saved.registrations.items()}
+    assert kinds == {"generic": True, "goal": False}
 
 
-def test_apply_reports_restart_required_when_enabling_without_engine(isolated_config):
-    section = DriveSettingsSection(get_engine=lambda: None)
-    section.reload()
-    section._save()  # persist default-on settings so apply reads the file
-    section._apply()
-    assert section.apply_result["result"] == "restart_required"
-    body = section.render_body()
-    assert body is not None  # renders the apply-result block without raising
-
-
-def test_apply_applied_live_when_runtime_stays_disabled(isolated_config):
-    section = DriveSettingsSection(get_engine=lambda: None)
-    section.reload()
-    _cursor_to(section, _row(section, type="toggle", key="enabled"))
-    section._activate()
-    section._save()
-    section._apply()  # explicitly disabled, no engine -> applied_live (no-op)
-    assert section.apply_result["result"] == "applied_live"
+@pytest.mark.parametrize(
+    "turned_off, result", [(False, "restart_required"), (True, "applied_live")]
+)
+def test_without_an_engine_it_says_whether_the_saved_settings_hold(
+    section, turned_off, result
+):
+    if turned_off:
+        _use(section, key="enabled")
+    section.handle_text("s")
+    section.handle_text("a")
+    assert section.apply_result["result"] == result
+    assert section.render_body() is not None

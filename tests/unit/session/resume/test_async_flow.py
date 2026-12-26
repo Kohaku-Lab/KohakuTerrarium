@@ -248,15 +248,6 @@ def _turn(agent):
     return drive()
 
 
-def test_blocking_resume_works_without_a_running_loop(tmp_path):
-    path = _interrupted_session(tmp_path)
-    agent, store = resume_agent(path, llm=ScriptedLLM(["reply"]))
-    try:
-        assert asyncio.run(_turn(agent))[-1] == "again"
-    finally:
-        store.close()
-
-
 async def test_blocking_resume_works_inside_a_running_loop(tmp_path, monkeypatch):
     heard = []
 

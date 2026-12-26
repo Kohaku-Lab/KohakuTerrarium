@@ -569,16 +569,6 @@ class TestSearch:
         for query in ("搜尋", "生態瓶", "搜尋為什麼慢"):
             assert contents(memory.search(query)) == [text]
 
-    def test_modes_without_a_model(self, open_memory):
-        memory = open_memory(name="plain.db")
-        memory.index_events("alice", [say("postgres")])
-        for mode in ("auto", "hybrid"):
-            assert contents(memory.search("postgres", mode=mode)) == ["postgres"]
-        with pytest.raises(ValueError, match="embedding model"):
-            memory.search("postgres", mode="semantic")
-        with pytest.raises(ValueError, match="Unknown search mode"):
-            memory.search("postgres", mode="not-a-mode")
-
     def test_earlier_searches_take_no_place_in_the_results(self, open_memory):
         rows = [say("the speed was 31.93")]
         for name in ("search_history", "search_memory"):

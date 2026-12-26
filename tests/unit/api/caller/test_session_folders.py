@@ -17,7 +17,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium import api
-from kohakuterrarium.api.caller import session_folders as folders_mod
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -69,8 +68,6 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/export"): {},
     ("GET", "/file"): {},
     ("GET", "/diff"): {"params": {"other": "mine-too"}},
-    ("GET", "/questions/since"): {},
-    ("POST", "/questions/{question}/decline"): {"path": "/questions/q/decline"},
     ("POST", "/questions/{question}/answer"): {
         "path": "/questions/q/answer",
         "json": {"action": "submit", "values": {}, "ts": 1.0},
@@ -502,25 +499,10 @@ class TestLists:
                         assert told["count"] == count, (user, sums)
 
 
-class TestWithoutAccounts:
-    def test_one_folder_and_one_lookup(self, host, monkeypatch):
-        looked = []
-        real = folders_mod.resolve_session_path
-
-        def count(name, folder, **options):
-            looked.append((name, Path(folder), options.get("partial", True)))
-            return real(name, folder, **options)
-
-        monkeypatch.setattr(folders_mod, "resolve_session_path", count)
-        with TestClient(_app("off")) as client:
-            assert _owners(client, {}, "only-sh", "only-ann") == ["shared", ""]
-            assert looked == [
-                ("only-sh", host.shared, True),
-                ("only-ann", host.shared, True),
-            ]
-            looked.clear()
-            stats = client.get("/api/sessions/stats").json()
-            assert stats["count"] == 2 and looked == []
+def test_without_accounts_only_the_folder_of_the_server_is_open(host):
+    with TestClient(_app("off")) as client:
+        assert _owners(client, {}, "only-sh", "only-ann") == ["shared", ""]
+        assert client.get("/api/sessions/stats").json()["count"] == 2
 
 
 def test_a_folder_given_twice_is_one(tmp_path):

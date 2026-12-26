@@ -64,64 +64,24 @@ def test_refresh_pending_prefix_from_saved_structured_result(
         },
     ]
     with closing(SessionStore(str(tmp_path / "refresh.kohakutr"))) as store:
-        store.append_event(
-            "agent",
-            "user_message",
-            {"content": "launch"},
-            turn_index=1,
-            branch_id=1,
-            parent_branch_path=[],
-        )
-        store.append_event(
-            "agent",
-            "tool_call",
-            {
-                "name": "media",
-                "call_id": "job1",
-                "tool_call_id": "provider1",
-                "args": {},
-            },
-            turn_index=1,
-            branch_id=1,
-            parent_branch_path=[],
-        )
+
+        def record(kind, turn, **data):
+            above = [(before, 1) for before in range(1, turn)]
+            place = {"turn_index": turn, "branch_id": 1, "parent_branch_path": above}
+            store.append_event("agent", kind, data, **place)
+
+        job = {"name": "media", "call_id": "job1"}
+        record("user_message", 1, content="launch")
+        record("tool_call", 1, **job, tool_call_id="provider1", args={})
         if settled and scenario == "same-turn":
-            store.append_event(
-                "agent",
-                "tool_result",
-                {"name": "media", "call_id": "job1", "output": parts},
-                turn_index=1,
-                branch_id=1,
-                parent_branch_path=[],
-            )
-        store.append_event(
-            "agent",
-            "user_message",
-            {"content": "later"},
-            turn_index=2,
-            branch_id=1,
-            parent_branch_path=[(1, 1)],
-        )
+            record("tool_result", 1, **job, output=parts)
+        record("user_message", 2, content="later")
         if settled and scenario != "same-turn":
-            store.append_event(
-                "agent",
-                "tool_result",
-                {"name": "media", "call_id": "job1", "output": parts},
-                turn_index=2,
-                branch_id=1,
-                parent_branch_path=[(1, 1)],
-            )
+            record("tool_result", 2, **job, output=parts)
         if scenario == "bounded":
             conv.config.max_messages = 6
-            for suffix_turn in range(3, 12):
-                store.append_event(
-                    "agent",
-                    "user_message",
-                    {"content": f"suffix {suffix_turn}"},
-                    turn_index=suffix_turn,
-                    branch_id=1,
-                    parent_branch_path=[(turn, 1) for turn in range(1, suffix_turn)],
-                )
+            for turn in range(3, 12):
+                record("user_message", turn, content=f"suffix {turn}")
         agent = SimpleNamespace(
             controller=SimpleNamespace(conversation=conv),
             config=SimpleNamespace(name="agent"),

@@ -85,15 +85,3 @@ async def test_interrupt_timeout_preserves_cleanup_and_accepts_retry(running_age
     assert (await asyncio.wait_for(turn, 10)).status == "interrupted"
     assert not agent.is_processing
     assert (await agent.run("follow up", timeout=2)).text == "OK"
-
-
-async def test_active_generation_still_rejects_history_edits(running_agent):
-    agent, llm = running_agent
-    turn = asyncio.create_task(agent.run("original", timeout=5, raise_on_error=False))
-    await asyncio.wait_for(llm.started.wait(), 10)
-    with pytest.raises(ConflictError):
-        await agent.edit_and_rerun(1, "edited")
-    assert llm.last_user_message != "edited"
-    llm.release.set()
-    await agent.interrupt_and_wait()
-    await turn

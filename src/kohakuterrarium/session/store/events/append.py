@@ -87,6 +87,8 @@ class EventAppendMixin:
         self._event_keys = EventKeyIndex()
         self._branch_maxima = BranchIndex()
         self._event_seq: dict[str, int] = {}
+        # What each namespace had when the file was opened.
+        self.opened_ends: dict[str, int] = {}
         # Per namespace, the sequence after its last event other than hook timing.
         # Per namespace, the branch path given last and its copy that events carry.
         self._given_paths: dict[str, tuple[list[tuple], list[list[int]]]] = {}
@@ -108,6 +110,7 @@ class EventAppendMixin:
         counters = restore_event_counters(
             self.events, self._event_seq, state=self.state
         )
+        self.opened_ends = dict(self._event_seq)
         self._id_floor = counters.floor
         self._reserved_event_id = 0
         self._global_event_id = counters.exact
@@ -140,6 +143,10 @@ class EventAppendMixin:
     def event_sequence(self, agent: str) -> int:
         """The sequence number the agent's next event gets."""
         return self._event_seq.get(agent, 0)
+
+    def is_behind(self, agent: str) -> bool:
+        """Whether the file has an event of ``agent`` that this store does not count."""
+        return f"{agent}:e{self.event_sequence(agent):06d}" in self.events
 
     def _next_event_seq(self, agent: str, event_type: str) -> int:
         """Get and increment the event sequence counter for an agent."""

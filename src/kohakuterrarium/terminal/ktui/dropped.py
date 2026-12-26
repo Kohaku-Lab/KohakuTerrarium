@@ -8,6 +8,7 @@ from urllib.request import url2pathname
 
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
+from kohakuterrarium.utils.wording.common_start import common_start
 
 logger = get_logger(__name__)
 
@@ -25,9 +26,9 @@ def dropped_images(before: str, text: str) -> tuple[list[Path], str]:
 
     Nothing else may stand in that piece, and every one of them has to be there.
     """
-    start = len(os.path.commonprefix((before, text)))
+    start = len(common_start((before, text)))
     behind = min(len(before), len(text)) - start
-    same = os.path.commonprefix((before[::-1], text[::-1]))[:behind]
+    same = common_start((before[::-1], text[::-1]))[:behind]
     end = len(text) - len(same)
     piece = text[start:end].strip()
     if not LEAST <= len(piece) <= LONGEST:

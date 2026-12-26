@@ -70,14 +70,6 @@ def test_only_web_and_mail_links_open_in_the_system_browser(browser, url, opens)
     assert browser == ([url] if opens else [])
 
 
-def test_browser_failure_is_reported_not_raised(monkeypatch):
-    def fail(_url):
-        raise webbrowser.Error("no browser")
-
-    monkeypatch.setattr(webbrowser, "open", fail)
-    assert links.open_external("https://example.test") is False
-
-
 @pytest.mark.parametrize(
     "current, foreign, resource",
     [

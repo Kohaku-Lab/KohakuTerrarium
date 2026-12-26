@@ -10,6 +10,7 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -241,8 +242,10 @@ async def _changed(shop, word, helper):
     wire = {"action": "wire", "at": f"{word}/helper"}
     said = await shop.gem("kt_change", **wire, args='{"to": "second"}')
     assert "now goes to second" in said, said
+    wires = partial(shop.there.list_output_wiring, shop.far("helper").creature_id)
+    assert len(wires()) == 1
     said = await shop.gem("kt_change", **wire, args='{"to": "second", "remove": true}')
-    assert "no longer go to second" in said, said
+    assert "no longer go to second" in said and wires() == [], said
     second = f"{word}/second"
     said = await shop.gem("kt_change", action="remove_creature", at=second)
     assert "second has left" in said, said

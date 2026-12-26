@@ -5,7 +5,6 @@ from typing import Any
 
 Encode = Callable[[Any], Any]
 DecodeMany = Callable[[list[Any]], list[Any]]
-_OWN = frozenset({"raw", "_encode", "_decode_many"})
 
 
 class CodedTable:
@@ -22,18 +21,6 @@ class CodedTable:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.raw, name)
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if name in _OWN:
-            object.__setattr__(self, name, value)
-        else:
-            setattr(self.raw, name, value)
-
-    def __delattr__(self, name: str) -> None:
-        if name in _OWN:
-            object.__delattr__(self, name)
-        else:
-            delattr(self.raw, name)
 
     def __contains__(self, key: Any) -> bool:
         return key in self.raw

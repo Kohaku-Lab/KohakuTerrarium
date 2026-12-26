@@ -1,5 +1,5 @@
-"""A file somebody reads at that moment is written all the same, and one that cannot be
-read then is not written over."""
+"""A file somebody reads at that moment is written all the same, one that cannot be read
+then is not written over, and what a broken one holds is kept."""
 
 import asyncio
 import os
@@ -7,10 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.api.auth.config_write import config_toml_path, write_auth_section
 from kohakuterrarium.api.routes.catalog import packages
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.settings import save_settings, settings_path
 from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.studio.audit.machine import machine_findings
 from kohakuterrarium.studio.chat.record import ChatRecord, Link
 from kohakuterrarium.studio.editors import skills_state
 from kohakuterrarium.studio.editors.creatures_crud import save_creature
@@ -19,6 +21,7 @@ from kohakuterrarium.studio.editors.yaml.manifest import save_manifest
 from kohakuterrarium.studio.gems.record.results import Results
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.drive_settings import settings as drives
 from kohakuterrarium.studio.identity.ui_extensions import (
     set_enabled,
     ui_extensions_path,
@@ -28,6 +31,9 @@ from kohakuterrarium.studio.persistence.projects.store import (
     projects_path,
     update_document,
 )
+from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
+from kohakuterrarium.terrarium.attention import settings as attention
+from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file import atomic
 
@@ -103,6 +109,33 @@ def _bots(tmp_path, word):
     return tmp_path / "door.json"
 
 
+def _spawn(tmp_path, word):
+    spawn.save_settings({"first": len(word)})
+    return spawn.settings_path()
+
+
+def _attention(tmp_path, word):
+    attention.save_settings({})
+    return attention.settings_path()
+
+
+def _login(tmp_path, word):
+    write_auth_section({"host_token": word})
+    return config_toml_path()
+
+
+def _ktui(tmp_path, word):
+    config = KtuiConfig.load()
+    config.panes = {word: {"width": 30, "collapsed": False}}
+    config.save()
+    return config_path() / "ktui.json"
+
+
+def _drives(tmp_path, word):
+    drives.save_settings(drives.default_settings())
+    return drives.drive_settings_path()
+
+
 # Elsewhere a file that is read can be replaced, and a refusal does not pass.
 @pytest.mark.skipif(os.name != "nt", reason="only Windows holds a file that is read")
 @pytest.mark.parametrize(
@@ -137,7 +170,17 @@ def test_a_reader_does_not_cost_the_save(tmp_path, monkeypatch, write):
 
 @pytest.mark.parametrize(
     "write",
-    [_extensions, _skills, _summaries, _computer, _used_places, _work, _results, _bots],
+    [
+        _extensions,
+        _skills,
+        _summaries,
+        _computer,
+        _used_places,
+        _login,
+        _work,
+        _results,
+        _bots,
+    ],
 )
 def test_what_cannot_be_read_is_not_written_over(tmp_path, monkeypatch, write):
     path = write(tmp_path, "before")
@@ -156,3 +199,47 @@ def test_what_cannot_be_read_is_not_written_over(tmp_path, monkeypatch, write):
     assert path.read_bytes() == saved
     write(tmp_path, "after")
     assert "after" in path.read_text("utf-8")
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        _extensions,
+        _skills,
+        _summaries,
+        _computer,
+        _used_places,
+        _spawn,
+        _attention,
+        _login,
+        _ktui,
+        _drives,
+        _work,
+        _results,
+        _bots,
+    ],
+)
+def test_what_a_broken_file_holds_is_kept_once(tmp_path, write):
+    path = write(tmp_path, "before")
+    by_hand = b'{"chosen": "by hand",, [\n'
+
+    def kept():
+        beside = path.parent.glob(f"{path.name}?*")
+        return [one for one in beside if one.read_bytes() == by_hand]
+
+    path.write_bytes(by_hand)
+    if os.name == "posix":
+        path.chmod(0o600)
+    write(tmp_path, "after")
+    assert path.read_bytes() != by_hand
+    write(tmp_path, "again")
+    [aside] = kept()
+    path.write_bytes(by_hand)
+    write(tmp_path, "after")
+    assert kept() == [aside]
+    if os.name == "posix":
+        assert aside.stat().st_mode & 0o777 == 0o600
+
+    told = {f.id: f.items for f in machine_findings()}.get("settings.damaged", ())
+    in_settings = config_path() in path.parents
+    assert [item["label"] for item in told] == [str(aside)] * in_settings

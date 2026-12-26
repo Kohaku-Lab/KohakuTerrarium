@@ -1,6 +1,7 @@
 """A host with two workers on real links, one of which can go away and come back."""
 
 from contextlib import asynccontextmanager
+from functools import partial
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.machines.answers import (
@@ -15,7 +16,11 @@ from kohakuterrarium.machines.answers import (
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
+from kohakuterrarium.terrarium.multi_node.routing import (
+    is_starting,
+    machines_missed,
+    may_return,
+)
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
@@ -77,6 +82,15 @@ async def two_workers(beat: float = 5.0):
                 await engine.shutdown()
 
 
+async def know_all(service):
+    """Have the host know what every machine runs now, however late that answers.
+
+    ``list_creatures()`` alone gives what is shown: of a late machine what was known.
+    """
+    await service.list_creatures(nodes=set(service._remotes))
+    await service.group.kin.settled()
+
+
 def _on_the_host(host):
     """The engine of the host, its service, and what answers the workers."""
     here = Terrarium()
@@ -84,8 +98,9 @@ def _on_the_host(host):
     relay = TerrariumOutputWireAdapter(here, host)
     relay.set_names(service.names)
     relay.set_cluster_members(lambda one: service._record.team_of(service, one))
-    relay.set_is_away(service._record.is_away)
-    relay.set_may_return(lambda one: may_return(service, one))
+    relay.set_away_at(service._record.away_at)
+    relay.set_may_return(partial(may_return, service))
+    relay.set_missed(lambda one: machines_missed(service, one))
     relay.set_is_starting(lambda one: is_starting(service, one))
     adapters = [
         TerrariumBroadcastAdapter(here, host),

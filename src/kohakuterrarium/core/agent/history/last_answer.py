@@ -240,7 +240,7 @@ def prepare_before_last_answer(
         and job_of(event) in calls
     ]
     messages = replay_context(
-        before, view, source.cutoff, None, refuse_stand_ins(replay_with_settled_tools)
+        before, view, source.cutoff, refuse_stand_ins(replay_with_settled_tools)
     )
     if view and len(questions) == 1 and questions[0]["event_id"] > source.cutoff:
         question = questions[0]["event_id"]

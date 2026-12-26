@@ -35,9 +35,8 @@ class TestAnnounce:
         _foreign(os.getppid(), 8001)
         assert host_api.ports() == (8001, 8002)
 
-    def test_the_entry_of_a_dead_server_is_dropped(self, monkeypatch):
-        _foreign(4242, 8001)
-        monkeypatch.setattr(host_api, "_alive", lambda pid: False)
+    def test_the_entry_of_a_dead_server_is_dropped(self):
+        _foreign(2**22 + 12345, 8001)
         assert host_api.ports() == ()
         assert list(host_api._announcements().iterdir()) == []
 
@@ -70,10 +69,6 @@ class TestAnnounce:
         assert host_api.ports(host_api.LAB, host_api.MCP) == (8100, 8765)
         host_api.withdraw(8100)
         assert host_api.ports(host_api.LAB) == ()
-
-    def test_liveness_follows_the_process_table(self):
-        assert host_api._alive(os.getpid()) is True
-        assert host_api._alive(2**22 + 12345) is False
 
 
 class TestIsOwnServer:

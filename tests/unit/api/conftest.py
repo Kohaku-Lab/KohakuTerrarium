@@ -1,17 +1,4 @@
-"""Shared route-introspection helper for the API test suite.
-
-FastAPI >= 0.116 changed ``include_router`` to attach lazy
-``_IncludedRouter`` wrappers to ``app.routes`` instead of copying the
-sub-routes in flat. Route-introspection tests therefore can no longer
-iterate ``app.routes`` for ``APIRoute`` objects directly — the real
-routes live inside the wrappers. This helper flattens BOTH shapes (the
-old flat include and the new lazy wrapper) into ``(effective_path,
-APIRoute)`` pairs so the audits keep working across FastAPI versions.
-
-The app itself is unaffected: lazy includes still route requests and
-still enforce each route's ``Depends(...)`` at request time — only
-static introspection of ``app.routes`` needed updating.
-"""
+"""The routes of an app, also where FastAPI includes a router lazily."""
 
 import pytest
 from fastapi.routing import APIRoute
@@ -23,13 +10,7 @@ except ImportError:  # older FastAPI — routes are already flat
 
 
 def _iter_api_routes(app):
-    """Return ``[(effective_path, APIRoute), ...]`` for every API route.
-
-    Recurses through lazy ``_IncludedRouter`` wrappers, accumulating the
-    include prefix so each ``APIRoute`` is paired with its full served
-    path (e.g. ``/api/settings/keys``), exactly as a flat include used to
-    expose it.
-    """
+    """``[(path as served, route), ...]`` for every API route."""
     out: list[tuple[str, APIRoute]] = []
 
     def walk(routes, prefix: str) -> None:

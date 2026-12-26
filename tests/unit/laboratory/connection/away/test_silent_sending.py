@@ -17,18 +17,24 @@ from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
 )
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
+from kohakuterrarium.builtins.tools import waiting as waiting_calls
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
-from kohakuterrarium.machines.node.host import follow_workers
+from kohakuterrarium.machines.answers.terrarium import broadcast
 from kohakuterrarium.machines.answers.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.machines.node.host import follow_workers
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import version_id
+from kohakuterrarium.studio.node.attach.event_stream import (
+    StreamOutput,
+    session_info_frame,
+)
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -364,6 +370,14 @@ def _text(content) -> str:
     return "\n\n".join(part["text"] for part in content)
 
 
+def _frames_of(creature):
+    """What a page that shows the creature is sent; each call gives what is new."""
+    queue = asyncio.Queue()
+    output = StreamOutput(creature.name, queue)
+    creature.agent.output_router.add_secondary(output)
+    return lambda: [queue.get_nowait() for _ in range(queue.qsize())]
+
+
 async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
     """Both creatures run on workers, and the machine of the one written to hangs."""
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
@@ -371,6 +385,7 @@ async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
         a, b = await team_of_two(service, engines)
         await service.list_creatures()
         news = b.agent.environment.shared_channels.get("news")
+        frames = _frames_of(b)
 
         async def on_channel(text):
             message = ChannelMessage(sender="b", sender_id=b.creature_id, content=text)
@@ -379,7 +394,10 @@ async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
         async def as_output(text):
             return await engines["w2"]._output_wire_adapter.forward_event(
                 target_name="a",
-                event={"content": text, "context": {"source": b.creature_id}},
+                event={
+                    "content": text,
+                    "context": {"source": b.creature_id, "turn_index": 4},
+                },
                 source_creature_id=b.creature_id,
                 source_graph_id=b.graph_id,
             )
@@ -392,6 +410,11 @@ async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
                 began = time.monotonic()
                 assert not await send(f"{kind} {number}")
                 assert time.monotonic() - began < seconds
+        # Who looks at b sees that, and who opens it later too.
+        waits = {"turn": 4, "to": "a", "machine": "w1"}
+        assert session_info_frame(b)["output_waits"] == [waits, waits]
+        told = [f["outputs"] for f in frames() if f["type"] == "output_waits"]
+        assert told == [[waits], [waits, waits]]
 
         await service.leave()
         await service.come_back()
@@ -402,6 +425,8 @@ async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
         assert [told.count(text) for text in texts] == [1, 1, 1, 1]
         assert told.index("channel two") < told.index("channel three")
         assert told.index("output two") < told.index("output three")
+        assert session_info_frame(b)["output_waits"] == []
+        assert [f for f in frames() if f["type"] == "output_waits"][-1]["outputs"] == []
 
 
 async def test_a_slow_answer_of_a_living_machine_is_waited_for():
@@ -421,3 +446,55 @@ async def test_a_slow_answer_of_a_living_machine_is_waited_for():
         assert (await send_and_confirm(news, message)).held_for == ()
         # The clock of Windows goes in steps of 16 ms.
         assert time.monotonic() - began >= 4 * BEAT - 0.05
+
+
+async def test_a_call_names_the_machine_that_takes_long_to_answer(monkeypatch):
+    """Fault: a call stood there for up to 15 s and did not say for whom."""
+    for module in (waiting_calls, broadcast):
+        monkeypatch.setattr(module, "SAY_AFTER_SECONDS", 0.3)
+    async with two_workers(beat=BEAT) as (service, engines, w1, _w2):
+        _a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        frames, line = _frames_of(b), engines["w2"]._broadcast_adapter
+        go_on = asyncio.Event()
+
+        async def use(name, **args):
+            context = b.agent.executor._build_tool_context()
+            context.job_id = f"{name}_1"
+            tool = b.agent.registry.get_tool(name)
+            return await tool.execute(args, context=context)
+
+        def waits():
+            keys = ("job_id", "waiting_for_tool")
+            found = [f for f in frames() if f["type"] == "tool_waiting"]
+            return [tuple(one[key] for key in keys) for one in found]
+
+        assert not (await use("send_channel", channel="news", message="quick")).error
+        assert waits() == []
+        w1.unregister_app_extension(TerrariumNodeAdapter.NAMESPACE)
+        on_node = TerrariumNodeAdapter(engines["w1"], w1)
+        for adapter in (engines["w1"]._broadcast_adapter, on_node):
+
+            async def slowly(message, adapter=adapter):
+                await go_on.wait()
+                return await adapter._dispatch(message)
+
+            w1.unregister_app_extension(adapter.NAMESPACE)
+            w1.register_app_extension(adapter.NAMESPACE, slowly)
+
+        for name, args in (
+            ("send_channel", {"channel": "news", "message": "slow"}),
+            ("group_send", {"to": "a", "message": "slow"}),
+        ):
+            go_on.clear()
+            sending = asyncio.create_task(use(name, **args))
+            await asyncio.sleep(1)
+            assert waits() == [(f"{name}_1", "w1")], name
+            if name == "send_channel":
+                [(_message, machines)] = line.held_in(b.graph_id)["news"].items()
+                assert machines == ["w1"], "the message says it in its room too"
+            go_on.set()
+            done = await sending
+            assert not done.error and "held_for" not in done.output
+            assert waits() == [(f"{name}_1", "")]
+        assert line.held_in(b.graph_id) == {}

@@ -157,7 +157,7 @@ the default GitHub Releases feed.
 ```
 
 Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
-`win-x64`. ABI tags: `cp311`, `cp312`, `cp313`, `cp314`.
+`win-x64`. ABI tags: `cp311`, `cp312`, `cp313`, `cp314`, `cp315`.
 
 ## Update modes
 

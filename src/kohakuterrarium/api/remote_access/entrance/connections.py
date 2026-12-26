@@ -141,7 +141,7 @@ class Connections:
             here = set(self._open)
             try:
                 allowed = await run_in_io_executor(self._allowed)
-            except OSError as exc:
+            except Exception as exc:
                 logger.warning("The allowed devices are not read", error=str(exc))
                 continue
             for device_id in here.difference(allowed):

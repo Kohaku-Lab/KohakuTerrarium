@@ -2,7 +2,6 @@
 
 import json
 from datetime import datetime, timedelta
-from pathlib import Path
 from threading import Lock
 
 import pytest
@@ -22,8 +21,10 @@ from kohakuterrarium.llm.message import create_message
 
 class TestJobStatusBasics:
     @pytest.mark.parametrize("kind", list(JobType))
-    def test_serialization_uses_json_safe_status_and_timestamps(self, kind):
+    def test_serialization_is_json_safe_and_leaves_the_context_out(self, kind):
         start = datetime(2026, 9, 30, 1, 2, 3)
+        # What no copy and no JSON can be made of.
+        context = {"handle": Lock()}
         status = JobStatus(
             "job1",
             kind,
@@ -34,7 +35,7 @@ class TestJobStatusBasics:
             output_lines=3,
             output_bytes=12,
             preview="complete",
-            context={"session_id": "synthetic"},
+            context=context,
         )
         wire = status.to_dict()
         assert json.loads(json.dumps(wire)) == {
@@ -51,16 +52,6 @@ class TestJobStatusBasics:
             "error": None,
             "waiting_for": "",
         }
-        assert status.context == {"session_id": "synthetic"}
-
-    @pytest.mark.parametrize(
-        "context", [{"workspace": Path("/synthetic")}, {"handle": Lock()}]
-    )
-    def test_serialization_does_not_expose_or_copy_opaque_context(self, context):
-        status = JobStatus("job1", JobType.TOOL, "probe", context=context)
-        wire = status.to_dict()
-        assert "context" not in wire
-        assert json.loads(json.dumps(wire)) == wire
         assert status.context is context
 
 
@@ -79,57 +70,18 @@ class TestJobStatusDuration:
         assert 1.5 <= d <= 5.0
 
 
-class TestJobStatusContextString:
-
-    def test_includes_byte_and_line_counts(self):
-        s = JobStatus(
-            job_id="j",
-            job_type=JobType.TOOL,
-            type_name="bash",
-            output_lines=10,
-            output_bytes=512,
-        )
-        out = s.to_context_string()
-        assert "lines=10" in out
-        assert "bytes=512" in out
-
-    def test_preview_truncated_in_context_string(self):
-        s = JobStatus(
-            job_id="j",
-            job_type=JobType.TOOL,
-            type_name="bash",
-            preview="x" * 200,
-        )
-        out = s.to_context_string()
-        assert "..." in out
-
-    def test_error_truncated_to_50_chars(self):
-        s = JobStatus(
-            job_id="j",
-            job_type=JobType.TOOL,
-            type_name="bash",
-            error="e" * 200,
-        )
-        out = s.to_context_string()
-        # 50 chars of the error in quotes.
-        assert "error=" in out
-        assert "e" * 50 in out
-        # Should NOT contain all 200.
-        assert "e" * 100 not in out
-
-
-class TestJobResult:
-    def test_cancelled_result_is_not_successful_without_error_text(self):
-        result = JobResult(job_id="j", cancelled=True)
-        assert result.cancelled is True
-        assert result.success is False
-        assert JobResult(job_id="normal").cancelled is False
-
-    def test_success_exit_zero(self):
-        assert JobResult(job_id="j", output="ok", exit_code=0).success is True
-
-    def test_failure_nonzero_exit(self):
-        assert JobResult(job_id="j", output="x", exit_code=1).success is False
+@pytest.mark.parametrize(
+    "ended, success",
+    [
+        ({"output": "ok"}, True),
+        ({"output": "ok", "exit_code": 0}, True),
+        ({"output": "x", "exit_code": 1}, False),
+        ({"error": "boom"}, False),
+        ({"cancelled": True}, False),
+    ],
+)
+def test_a_result_is_a_success_without_error_stop_or_exit_code(ended, success):
+    assert JobResult(job_id="j", **ended).success is success
 
 
 # ── JobStore ────────────────────────────────────────────────────────
@@ -145,24 +97,17 @@ def _make_status(jid: str, state: JobState = JobState.PENDING) -> JobStatus:
 
 
 class TestJobStoreUpdate:
-    def test_update_state_sets_end_time_on_done(self, store):
-        s = _make_status("j", JobState.RUNNING)
-        store.register(s)
-        before = datetime.now()
-        out = store.update_status("j", state=JobState.DONE)
-        assert out is not None
-        assert out.state is JobState.DONE
-        assert out.end_time is not None
-        assert out.end_time >= before
-
-    def test_partial_update_only_changes_passed_fields(self, store):
+    def test_an_update_changes_what_it_names_and_an_end_has_its_time(self, store):
         s = _make_status("j", JobState.RUNNING)
         s.output_bytes = 100
         store.register(s)
         out = store.update_status("j", output_lines=10)
-        # Only output_lines changed; bytes preserved.
-        assert out.output_lines == 10
-        assert out.output_bytes == 100
+        assert (out.output_lines, out.output_bytes) == (10, 100)
+        assert out.state is JobState.RUNNING and out.end_time is None
+        before = datetime.now()
+        out = store.update_status("j", state=JobState.DONE)
+        assert out.state is JobState.DONE and out.end_time >= before
+        assert (out.output_lines, out.output_bytes) == (10, 100)
 
 
 class TestJobStoreFilters:
@@ -179,25 +124,6 @@ class TestJobStoreFilters:
         assert running_ids == {"r1"}
         assert pending_ids == {"p1"}
         assert completed_ids == {"d1", "e1", "c1"}
-
-
-class TestJobStoreCleanup:
-    def test_cleanup_keeps_max_completed_only(self):
-        store = JobStore(max_completed=2)
-        # Five DONE jobs with monotonically increasing end_time.
-        base = datetime.now()
-        for i in range(5):
-            s = _make_status(f"j{i}", JobState.DONE)
-            s.end_time = base + timedelta(seconds=i)
-            store.register(s)
-            store.store_result(JobResult(job_id=f"j{i}", output="x"))
-        completed = store.get_completed_jobs()
-        # Oldest three pruned; newest two kept.
-        kept = sorted(j.job_id for j in completed)
-        assert kept == ["j3", "j4"]
-        # And the matching results are pruned too.
-        assert store.get_result("j0") is None
-        assert store.get_result("j4") is not None
 
 
 class TestStillRunning:

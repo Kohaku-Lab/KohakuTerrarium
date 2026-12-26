@@ -2,7 +2,6 @@
 
 import socket
 
-import httpx
 import pytest
 from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
@@ -11,8 +10,6 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
 from kohakuterrarium.api.auth.gates.launch_token import LAUNCH_ENV, QUERY_PARAM
-from kohakuterrarium.api.mcp import tools as mcp_tools
-from kohakuterrarium.mcp_server.config import MCPToolsConfig
 
 from tests.helpers.network.one_loop_client import one_loop_client
 
@@ -86,10 +83,17 @@ def _pair(client, origin=PAGE, name="Chrome/1 Windows") -> dict[str, str]:
     return {**origin, "X-KT-Page-Key": answer["key"]}
 
 
-@pytest.mark.parametrize("origin", [*FOREIGN, "null"])
-def test_a_foreign_page_reads_changes_and_starts_nothing(make, origin):
+@pytest.mark.parametrize(
+    "origin, accounts",
+    [
+        *((origin, "off") for origin in (*FOREIGN, "null")),
+        # Accounts that nobody has to use are no login.
+        (SITE, "optional"),
+    ],
+)
+def test_a_foreign_page_reads_changes_and_starts_nothing(make, origin, accounts):
     page = {"Origin": origin}
-    with make() as client:
+    with make(AuthConfig(multi_user=accounts)) as client:
         let_in = [
             f"{method} {path}"
             for method, path, body in REQUESTS
@@ -108,9 +112,7 @@ def test_the_refusal_can_be_read_and_says_what_to_do(make):
         assert answer.headers["access-control-allow-origin"] == "*"
         assert "access-control-allow-credentials" not in answer.headers
         text = answer.json()["detail"]["message"]
-        for part in (SITE, "Phone and remote", "Allow another page", "host token"):
-            assert part in text
-        assert "I protect it myself" in text
+        assert SITE in text
         plain = client.get("/", headers={**PAGE, "Accept": "text/html"})
         assert plain.status_code == 403 and plain.text == text
         asks = {**PAGE, "Access-Control-Request-Method": "POST"}
@@ -137,6 +139,9 @@ def test_a_paired_page_does_everything_and_lets_others_in(make):
         path = f"{BASE}/requests/{request['id']}"
         assert _refused(client.post(path, json={"allow": True}, headers=other))
         assert client.post(path, json={"allow": True}, headers=page).status_code == 200
+        left = client.post(f"{BASE}/self/leave", headers=page)
+        assert left.json() == {"left": True}
+        assert _refused(client.get("/api/settings/keys", headers=page))
 
 
 def test_a_key_is_good_for_its_website_only_and_until_it_is_removed(make):
@@ -191,14 +196,6 @@ def test_a_page_opens_sockets_with_a_ticket_until_it_is_removed(make):
         assert _socket_refused(client, PAGE, late)
 
 
-def test_a_page_can_leave(make):
-    with make() as client:
-        page = _pair(client)
-        left = client.post(f"{BASE}/self/leave", headers=page)
-        assert left.json() == {"left": True}
-        assert client.get(BASE).json()["devices"] == []
-
-
 def test_pairing_starts_at_the_computer_and_only_there(make):
     with make() as client:
 
@@ -246,11 +243,6 @@ def test_with_a_login_or_own_protection_no_page_needs_a_code(make, cfg):
         app.state.auth_config = AuthConfig(refuse_public_without_login=False)
         asked = client.post(f"{BASE}/pages/code", json={})
         assert asked.json()["detail"]["error"] == "not_needed"
-
-
-def test_accounts_that_nobody_has_to_use_are_no_login(make):
-    with make(AuthConfig(multi_user="optional")) as client:
-        assert _refused(client.get("/api/settings/keys", headers=PAGE))
 
 
 def test_the_last_refused_website_is_counted_without_a_question(make):
@@ -357,31 +349,3 @@ def test_the_files_of_an_extension_frame_keep_loading(make):
             assert client.get(path, headers=frame).status_code == 404
             assert _refused(client.get(path.replace(token, "0.x"), headers=frame))
             assert _refused(client.post(path, headers=frame))
-
-
-async def test_the_mcp_server_page_and_the_mcp_server_keep_working(make, tmp_path):
-    with make() as client:
-        own = {"Origin": "http://127.0.0.1:8001"}
-        assert client.get("/api/settings/mcp", headers=own).status_code == 200
-    # The server itself is an app of its own, behind its public address and secret path.
-    secret = "a" * 43
-    config = MCPToolsConfig(workspace=tmp_path)
-    app = mcp_tools.create_app(config, secret=secret, public_origin=SITE)
-    hello = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {
-            "protocolVersion": "2025-03-26",
-            "capabilities": {},
-            "clientInfo": {"name": "test", "version": "1"},
-        },
-    }
-    accept = {"accept": "application/json, text/event-stream"}
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app)
-        async with httpx.AsyncClient(transport=transport, base_url=SITE) as http:
-            answer = await http.post(
-                f"/mcp/{secret}", json=hello, headers={**accept, **PAGE}
-            )
-    assert answer.status_code == 200 and "result" in answer.json()

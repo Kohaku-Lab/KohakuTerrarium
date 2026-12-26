@@ -5,7 +5,6 @@ from typing import Any
 
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     branch_path,
-    load_records,
 )
 
 NOTHING_COMPACTED = {"compact_count": 0, "last_compact_time": 0.0}
@@ -91,13 +90,3 @@ def save_whole(store: Any, agent: str, messages: list[dict]) -> None:
         store.conversation[agent] = messages
     else:
         _save_in_pieces(store, agent, messages, None, {"recorded": False})
-
-
-def load_checkpoint(store: Any, agent: str, view: dict[int, int]) -> dict | None:
-    """The deepest checkpoint on the branch ``view``."""
-    target = [list(pair) for pair in sorted(view.items())]
-    return max(
-        (one for one in load_records(store, agent) if _follows(one["path"], target)),
-        key=lambda one: (len(one["path"]), one["watermark"]),
-        default=None,
-    )

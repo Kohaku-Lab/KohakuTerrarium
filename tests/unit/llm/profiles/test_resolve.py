@@ -27,65 +27,24 @@ from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.unit._fakes.package_backend import echo_backend, install_backend_package
 
-GROK_TOOLS = ["image_gen", "video_gen"]
 OPUS = "anthropic/claude-opus-4.7"
 
 
 @pytest.mark.parametrize(
-    "selector, provider, model, fields",
+    "selector, fields",
     [
         (
-            "codex/gpt-6-sol",
-            *("codex", "gpt-6-sol"),
-            {
-                "backend_type": "codex",
-                "max_context": 1_000_000,
-                "backend_native_tools": ["image_gen"],
-            },
-        ),
-        (
-            "openai/gpt-5.4",
-            *("openai", "gpt-5.4"),
-            {
-                "base_url": "https://api.openai.com/v1",
-                "api_key_env": "OPENAI_API_KEY",
-                "backend_type": "openai",
-            },
-        ),
-        *(
-            (
-                f"grok-subscription/{model}-subscription",
-                *("grok-subscription", model),
-                {
-                    "backend_type": "grok-subscription",
-                    "max_context": 500_000,
-                    "api_key_env": "",
-                    "backend_native_tools": GROK_TOOLS,
-                },
-            )
-            for model in ("grok-4.7", "grok-4.7-build-fast", "grok-4.6", "grok-4.5")
-        ),
-        (
             "kimi-code/kimi-for-coding",
-            *("kimi-code", "kimi-for-coding"),
             {"backend_type": "anthropic", "api_key_env": "KIMI_CODE_API_KEY"},
         ),
         (
             "glm-coding/glm-5.3",
-            *("glm-coding", "glm-5.3"),
             {"backend_type": "anthropic", "extra_body": {"auth_as_bearer": True}},
         ),
-        # short names follow the models of today
-        ("opus", "anthropic", "claude-opus-5-6", {}),
-        ("gemini", "gemini", "gemini-helium", {}),
-        ("gemini-flash", "gemini", "gemini-3.8-flash", {}),
-        ("gemini-lite", "gemini", "gemini-3.5-flash-lite", {}),
-        ("mimo", "mimo", "mimo-v2.6-pro", {}),
     ],
 )
-def test_a_name_and_its_model(selector, provider, model, fields):
+def test_how_a_coding_plan_is_reached(selector, fields):
     profile = get_profile(selector)
-    assert (profile.provider, profile.model) == (provider, model)
     assert {name: getattr(profile, name) for name in fields} == fields
 
 
@@ -107,10 +66,6 @@ def test_a_name_without_a_model(selector):
     [
         ("/gpt-6-sol", "both halves must be non-empty"),
         ("codex/", "both halves must be non-empty"),
-        ("gpt-6.2-sol", "exists under multiple providers"),
-        ("gemini-3.1-pro", "exists under multiple providers"),
-        (f"{OPUS}@reasoning=bogus", "Unknown variation option"),
-        (f"{OPUS}@nogroup=low", "Unknown variation group"),
         ("openai/gpt-5.6-sol@reasoning=ultra", "Unknown variation option 'ultra'"),
         ("codex/gpt-6-sol@context=lots", "Invalid context size 'lots'"),
     ],

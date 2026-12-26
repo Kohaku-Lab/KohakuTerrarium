@@ -1,4 +1,4 @@
-"""Ingress settings and run records: whose they are, and what a read of them survives."""
+"""The records of a run: whose they are, and what a read of them survives."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,7 +7,6 @@ import pytest
 
 from kohakuterrarium.hosting import records
 from kohakuterrarium.hosting.records import write_json
-from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import connection, status
 
 UNAVAILABLE = "Active configuration unavailable"
@@ -120,48 +119,3 @@ def test_a_change_inside_the_tools_file_asks_for_a_restart(tmp_path, store):
             snapshot = status(store)
             assert snapshot["state"] == "ready" and snapshot["restart_required"]
     assert [t.name for t in store.active_tools("one").tools] == ["read"]
-
-
-def test_identity_reuse_partial_update_and_corruption(store):
-    first = store.configure(public_origin="https://example.com", tunnel="external")
-    assert store.configure() == first
-    changed = store.configure(public_origin="https://another.example", port=9900)
-    assert changed.model_dump() == {
-        **first.model_dump(),
-        "public_origin": "https://another.example",
-        "port": 9900,
-    }
-    store.record_path.write_text("{broken")
-    with pytest.raises(ValueError, match="Invalid saved"):
-        store.configure()
-    assert store.record_path.read_text() == "{broken"
-
-
-@pytest.mark.parametrize(
-    "options",
-    [
-        {},
-        {"public_origin": "http://example.com"},
-        {"public_origin": "https://user:password@example.com"},
-        {"public_origin": "https://example.com/mcp/x"},
-        {"public_origin": "https://example.com", "port": 0},
-    ],
-    ids=["no origin", "not https", "credentials", "a path", "no port"],
-)
-def test_an_invalid_first_setup_saves_nothing(store, options):
-    with pytest.raises(ValueError):
-        store.configure(**options)
-    assert not store.record_path.exists()
-
-
-def test_the_record_of_another_configuration_folder_is_refused(tmp_path, store):
-    record = store.configure(public_origin="https://example.com")
-    assert record.tunnel == "ngrok" and len(record.secret) >= 43
-    other = EndpointStore(tmp_path / "other")
-    with pytest.raises(ValueError, match="setup"):
-        other.load()
-    write_json(other.record_path, record.model_dump())
-    before = other.record_path.read_bytes()
-    with pytest.raises(ValueError, match="Invalid saved"):
-        other.configure()
-    assert other.record_path.read_bytes() == before

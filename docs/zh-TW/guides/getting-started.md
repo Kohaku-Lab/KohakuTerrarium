@@ -41,7 +41,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 ### 用 pip 安裝（要在自己的 Python 程式裡使用 KT）
 
-想在 Python 程式裡用 KohakuTerrarium，或你本來就自己管理環境，就用 pip 裝進虛擬環境（只測試過 Python 3.12 以上；現在的 Linux 發行版也不允許在虛擬環境外直接 `pip install`）：
+想在 Python 程式裡用 KohakuTerrarium，或你本來就自己管理環境，就用 pip 裝進虛擬環境（只測試過 Python 3.12 以上；用 3.15 的話，請裝 3.15.2 以上，更早的版本可能讓 KT 在啟動時出錯；現在的 Linux 發行版也不允許在虛擬環境外直接 `pip install`）：
 
 ```bash
 python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate

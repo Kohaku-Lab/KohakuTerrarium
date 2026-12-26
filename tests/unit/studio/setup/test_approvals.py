@@ -1,48 +1,41 @@
 """Who is asked before a creature changes something, and who is not."""
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
-from kohakuterrarium.builtins.tool_catalog import (
-    get_builtin_tool,
-    list_builtin_tools,
-)
-from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.studio.identity.module_defaults import (
     defaults_path,
     load_defaults,
     patch_defaults,
 )
 from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.utils.config_dir import config_dir
 
 
 def _gate(*, watched: bool) -> dict:
     return load_defaults(watched=watched).get("plugin", {}).get("permgate", {})
 
 
-def _save_a_session() -> Path:
-    folder = config_dir() / "sessions"
-    folder.mkdir(parents=True, exist_ok=True)
-    file = folder / "a.kohakutr"
-    file.write_bytes(b"")
-    return file
+def _save_a_session(sessions) -> None:
+    sessions.mkdir()
+    (sessions / "a.kohakutr").write_bytes(b"")
 
 
-def test_a_new_install_asks_only_where_a_person_watches():
+def test_a_new_install_asks_only_where_a_person_watches(sessions):
     assert approvals.asks() and not defaults_path().exists()
     assert approvals.decide()
     assert _gate(watched=True)["enabled"] is True
     assert _gate(watched=False) == {}
-    _save_a_session()
+    _save_a_session(sessions)
     assert approvals.decide() and approvals.asks()
 
 
-def test_an_install_in_use_keeps_working_without_questions():
-    _save_a_session()
+def test_an_install_in_use_keeps_working_without_questions(sessions):
+    _save_a_session(sessions)
     assert not approvals.asks() and not approvals.decide()
     assert approvals.gate_defaults() == {}
     assert approvals.answered()
@@ -92,35 +85,54 @@ def test_other_defaults_stay_out_of_the_gate_and_of_nobody():
     assert load_defaults()["plugin"] == {"budget": {"options": {}, "enabled": True}}
 
 
-@pytest.mark.parametrize("name", ["canvas", "canvas_image", "show_app"])
-async def test_showing_something_is_never_asked_about(name):
+async def _asks(options: dict, name: str, tool=None) -> bool:
+    """Whether a gate with ``options`` asks before the call; the user says no."""
+
+    async def refuse(event, **_):
+        return UIReply(event_id=event.id, action_id="deny")
+
+    host = SimpleNamespace(output_router=None)
+    context = PluginContext(agent_name="a", _host_agent=host)
+    context.emit_and_wait = refuse
+    gate = PermGatePlugin(**options)
+    await gate.on_load(context)
+    try:
+        await gate.pre_tool_execute({}, tool_name=name, tool=tool)
+    except PluginBlockError:
+        return True
+    return False
+
+
+UNASKED = (
+    "read glob grep tree info ask canvas canvas_image show_app"
+    " send_channel group_send group_channel group_wire web_search web_fetch"
+)
+ASKED = (
+    "bash python write edit multi_edit notebook_edit mcp_call group_add_node"
+    " group_remove_node browser_act"
+)
+
+
+@pytest.mark.parametrize(
+    "name, asked",
+    [
+        (name, asked)
+        for asked in (False, True)
+        for name in (UNASKED, ASKED)[asked].split()
+    ],
+)
+async def test_only_what_runs_or_changes_something_is_asked_about(name, asked):
     approvals.decide()
-    gate = PermGatePlugin(**_gate(watched=True)["options"])
-    agent = SimpleNamespace(output_router=None)
-    asked = []
-    context = PluginContext(agent_name="a", _host_agent=agent)
-    context.emit_and_wait = lambda event, **_: asked.append(event)
-    gate._context = context
+    usual = _gate(watched=True)["options"]
+    # A harness names its own tools after ours and has no object for them.
     for tool in (get_builtin_tool(name), None):
-        assert await gate.pre_tool_execute({}, tool_name=name, tool=tool) is None
-    assert asked == []
+        assert await _asks(usual, name, tool) is asked
 
 
-def test_tools_that_run_or_change_something_are_asked_about():
+async def test_a_tool_is_judged_by_itself_and_one_that_is_named_is_asked_about():
     approvals.decide()
-    gate = PermGatePlugin(**_gate(watched=True)["options"])
-    tools = {name: get_builtin_tool(name) for name in list_builtin_tools()}
-    passing = {name for name, tool in tools.items() if not gate._gates_tool(name, tool)}
-    assert {"read", "glob", "grep", "tree", "info", "ask"} <= passing
-    assert {"send_channel", "group_send", "web_search", "web_fetch"} <= passing
-    assert {"group_channel", "group_wire"} <= passing
-    changing = {"bash", "python", "write", "edit", "multi_edit", "notebook_edit"}
-    changing |= {"mcp_call", "group_add_node", "group_remove_node", "browser_act"}
-    assert changing <= set(tools) - passing
-    # a harness names its own tools after ours and has no object for them
-    assert not gate._gates_tool("read") and gate._gates_tool("bash")
-    # a tool that takes the name of a reading one is judged by itself
-    assert gate._gates_tool("read", tools["bash"])
-    assert PermGatePlugin()._gates_tool("read", tools["read"])
-    named = PermGatePlugin(gated_tools=["*", "read"], skip_unchanging=True)
-    assert named._gates_tool("read", tools["read"])
+    usual, read = _gate(watched=True)["options"], get_builtin_tool("read")
+    assert await _asks(usual, "read", get_builtin_tool("bash"))
+    assert await _asks({}, "read", read)
+    named = {"gated_tools": ["*", "read"], "skip_unchanging": True}
+    assert await _asks(named, "read", read)

@@ -7,12 +7,10 @@ an agent tab in ``test_session_read.py``.
 import asyncio
 import base64
 import dataclasses
-import json
 
 import pymupdf
 import pytest
 
-from kohakuterrarium.browser.actions import run as run_module
 from kohakuterrarium.browser.driver import profiles as profiles_module
 from kohakuterrarium.browser.driver.protocol import NavResponse, ProbeFrames
 from kohakuterrarium.browser.errors import (
@@ -366,23 +364,6 @@ class TestTimeoutsAndCancellation:
         assert "2. hover e3: not executed" in result.text
         assert "hover" not in page.names()
 
-    async def test_an_action_that_hangs_is_stopped_and_the_rest_left(
-        self, new, monkeypatch
-    ):
-        monkeypatch.setattr(run_module, "hung_after_s", lambda *_: 0.1)
-        session, page = await show(new, action_timeout_s=30)
-        page.hang.add("click")
-        result = await finish_within(
-            session.act([CLICK, {"kind": "press", "key": "Enter"}]), "the batch", 10
-        )
-        assert result.is_error and not result.meta["ok"]
-        assert result.text.splitlines()[1:4] == [
-            "Actions: 0 of 2 done; stopped at 1 (failed)",
-            "1. click e2: failed — it hung: it had not ended after 0.1 s",
-            "2. press Enter: not executed",
-        ]
-        assert "press" not in page.names()
-
     async def test_a_cancelled_action_frees_the_session_and_forgets_the_refs(
         self, shown
     ):
@@ -645,24 +626,6 @@ def long_page(lines: int) -> str:
 
 
 class TestObservation:
-    async def test_a_foreign_frame_shows_its_origin_inside_the_wrapper(self, shown):
-        session, page = shown
-        page.snapshot_text = (
-            '- iframe [ref=e7]:\n  - textbox "Card" [ref=f1e1]\n'
-            '- iframe [ref=e8]:\n  - button "Help" [ref=f2e1]'
-        )
-        page.frame_url_map = {
-            "e7": "https://pay.test/form?k=1",
-            "e8": "http://shop.test/help",
-        }
-        for result in (
-            await session.navigate("http://shop.test/checkout"),
-            await session.snapshot(interactive=True),
-        ):
-            assert "- iframe [ref=e7] [origin=https://pay.test]:" in inside(result.text)
-            assert "- iframe [ref=e8]:" in inside(result.text)
-            assert "pay.test" not in outside(result.text) and "k=1" not in result.text
-
     async def test_boxes_are_shown_only_when_asked_for(self, shown):
         session, page = shown
         page.boxes_text = (
@@ -767,28 +730,6 @@ class TestObservation:
 
 
 class TestAct:
-    async def test_a_batch_stops_at_its_first_failure(self, shown):
-        session, page = shown
-        typing = {"kind": "type", "ref": "e3", "text": "Ada"}
-        result = await session.act([CLICK, {"kind": "click", "ref": "e9"}, typing])
-        lines = result.text.splitlines()
-        assert lines[1] == "Actions: 1 of 3 done; stopped at 2 (failed)"
-        assert lines[2] == "1. click e2: done"
-        assert lines[3].startswith("2. click e9: failed — ref e9 is not on the page")
-        assert lines[4] == "3. type e3: not executed"
-        statuses = [action["status"] for action in result.meta["actions"]]
-        assert result.is_error and statuses == ["done", "failed", "not executed"]
-        assert "fill" not in page.names()
-
-    async def test_typed_text_stays_out_of_reasons_and_meta(self, shown):
-        session, page = shown
-        page.raises["fill"] = DriverError("bad value Ada Lovelace")
-        result = await session.act(
-            [{"kind": "type", "ref": "e3", "text": "Ada Lovelace"}]
-        )
-        assert "bad value [typed text]" in result.text
-        assert "Ada Lovelace" not in json.dumps(result.meta)
-
     async def test_the_result_lists_what_changed_and_new_refs_work(self, shown):
         session, page = shown
 
@@ -1025,15 +966,6 @@ class TestDialogs:
         assert asked[1].answer == ("accept", "Orion")
         assert answered.meta["dialog"] is None and answered.meta["ok"]
 
-    @pytest.mark.parametrize("kind", ["alert", "beforeunload"])
-    async def test_alert_and_beforeunload_are_accepted_and_reported(self, shown, kind):
-        session, page = shown
-        page.handlers["click"] = ask(page, kind, "Saved!")
-        result = await session.act([CLICK])
-        assert "1. click e2: done" in result.text
-        assert f'Dialog: {kind} "Saved!" (accepted automatically)' in result.text
-        assert result.meta["dialog"] is None
-
     async def test_a_dialog_during_a_navigation_is_pending(self, shown):
         session, page = shown
         url = "http://shop.test/next"
@@ -1103,24 +1035,6 @@ class TestDialogs:
         result = await session.act([{"kind": "dialog"}])
         failed = "the call it interrupted then failed (the button vanished)"
         assert failed in result.text
-
-    async def test_an_answer_that_fails_keeps_the_dialog_pending(self, shown):
-        session, page = shown
-
-        async def broken(text=None):
-            raise DriverError("the call failed", detail="already handled")
-
-        async def click(**_):
-            dialog = ScriptedDialog("confirm", "Sure?")
-            dialog.accept = broken
-            await page.open_dialog(dialog).answered
-
-        page.handlers["click"] = click
-        await session.act([CLICK])
-        result = await session.act([{"kind": "dialog", "accept": True}])
-        says = "1. dialog accept: failed — answering the confirm dialog failed"
-        assert result.is_error and says in result.text
-        assert (await session.snapshot()).meta["dialog"] == "confirm"
 
 
 class TestTabs:

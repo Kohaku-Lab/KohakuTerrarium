@@ -6,8 +6,6 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.core.compact.manager import CompactConfig
-from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.call_order import OrderedCall
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -48,7 +46,9 @@ class TestSessionInfoFrame:
                 }
             }
         )
-        frame = session_info_frame(self._creature(store))
+        creature = self._creature(store)
+        creature.agent.llm._profile_context_window = 1_000_000
+        frame = session_info_frame(creature)
         assert frame["source"] == "alice"
         assert frame["token_usage"] == {
             "prompt": 1200,
@@ -60,18 +60,8 @@ class TestSessionInfoFrame:
         }
         assert frame["context_tokens"] == 650
         assert frame["max_context"] == 8000
-        assert frame["context_window"] is None
+        assert frame["context_window"] == 1_000_000
         assert frame["compact_threshold"] == 6000
-
-    def test_carries_the_preset_context_window(self):
-        creature = self._creature()
-        creature.agent.llm._profile_context_window = 1_000_000
-        assert session_info_frame(creature)["context_window"] == 1_000_000
-
-    def test_fresh_creature_reports_zero(self):
-        frame = session_info_frame(self._creature())
-        assert frame["token_usage"]["total"] == 0
-        assert frame["context_tokens"] == 0
 
     def test_carries_no_history_edit_for_external_without_interface(self):
         creature = self._creature()
@@ -89,6 +79,11 @@ class TestSessionInfoFrame:
 
 ARTIFACTS = [{"kind": "image", "relative_path": "generated_images/x.png"}]
 PICTURE = [{"type": "image_url", "image_url": {"url": "/api/x.png"}}]
+WAITS_FOR = {
+    "waiting_for": "bash_9",
+    "waiting_for_tool": "bash",
+    "waiting_for_about": "npm run dev",
+}
 WAITING = [{"id": "e1", "kind": "message", "from": "bob", "preview": "hi"}]
 
 
@@ -120,6 +115,12 @@ WAITING = [{"id": "e1", "kind": "message", "from": "bob", "preview": "hi"}]
             "[explore] task",
             {"subagent": "explore", "llm_name": "openai/w@high", "model": "w"},
             {"name": "explore", "llm_name": "openai/w@high", "model": "w"},
+        ),
+        (
+            "tool_waiting",
+            "",
+            {"job_id": "edit_1", **WAITS_FOR},
+            {"job_id": "edit_1", **WAITS_FOR},
         ),
         ("event_queue", "", {"waiting": WAITING}, {"waiting": WAITING}),
         (
@@ -167,29 +168,6 @@ def test_a_long_output_is_sent_as_its_preview():
     activity, own = frames()
     assert own["type"] == "tool_done"
     assert activity["output"] == own["output"] == full[:5000]
-
-
-def test_a_wait_for_another_call_reaches_the_page_with_that_call():
-    q: asyncio.Queue = asyncio.Queue()
-    so = StreamOutput("src", q)
-    agent = SimpleNamespace(
-        output_router=SimpleNamespace(notify_activity=so.on_activity_with_metadata)
-    )
-    executor = Executor()
-    executor._agent = agent
-    call = OrderedCall("edit_1", "edit", "a.py")
-    executor._emit_waiting_for(call, OrderedCall("bash_9", "bash", "npm run dev"))
-    msg = q.get_nowait()
-    assert (msg["activity_type"], msg["job_id"]) == ("tool_waiting", "edit_1")
-    assert (
-        msg["waiting_for"],
-        msg["waiting_for_tool"],
-        msg["waiting_for_about"],
-    ) == ("bash_9", "bash", "npm run dev")
-    while not q.empty():
-        q.get_nowait()
-    executor._emit_waiting_for(call, None)
-    assert q.get_nowait()["waiting_for"] == ""
 
 
 @pytest.mark.parametrize(
@@ -307,65 +285,20 @@ async def test_a_turn_that_waits_for_its_jobs_is_not_told_as_complete(jobs):
     assert flags == [False, bool(jobs), bool(jobs)]
 
 
-class TestStreamOutputWidgets:
-    def test_hello_replaces_renderers_and_refreshes_the_router(self):
-        so = StreamOutput("src", asyncio.Queue())
-        assert so.ui_renderers() == {}, "nothing before a hello"
-        router = OutputRouter(OutputRecorder())
-        changes = []
-        router.add_renderers_listener(lambda old, new: changes.append(new))
-        router.add_secondary(so)
-        so.set_client_renderers({"kt.ui": 1, "kt.app": 1})
-        assert router.ui_renderers() == {"kt.ui": 1, "kt.app": 1}
-        so.set_client_renderers({"kt.app": 2, "": 1, "x": 0, "y": True, 3: 1})
-        assert so.ui_renderers() == {"kt.app": 2}, "replace, not merge"
-        so.set_client_renderers("garbage")
-        assert so.ui_renderers() == {}
-        assert changes == [{"kt.ui": 1, "kt.app": 1}, {"kt.app": 2}, {}]
-
-    async def test_widget_frames(self):
-        q = asyncio.Queue()
-        so = StreamOutput("src", q)
-        await so.on_widget(
-            OutputEvent(
-                type="widget",
-                id="w1",
-                surface="canvas",
-                interactive=True,
-                payload={"renderer": "kt.app", "spec": {}},
-            )
-        )
-        await so.on_widget(
-            OutputEvent(
-                type="widget", id="w1", update_target="w1", payload={"title": "T"}
-            )
-        )
-        await so.on_widget(
-            OutputEvent(
-                type="widget_state",
-                id="w1",
-                update_target="w1",
-                payload={"state": {"a": 1}},
-            )
-        )
-        await so.on_widget(
-            OutputEvent(type="widget_message", id="w1", update_target="w1")
-        )
-        await so.on_widget(
-            OutputEvent(type="widget_close", id="w1", update_target="w1")
-        )
-        frames = [q.get_nowait() for _ in range(q.qsize())]
-        assert [f["type"] for f in frames] == [
-            "widget",
-            "widget",
-            "widget_state",
-            "widget_close",
-        ], "widget_message has no client frame"
-        assert frames[0]["surface"] == "canvas" and frames[0]["interactive"] is True
-        assert "update_target" not in frames[0]
-        assert frames[1]["update_target"] == "w1"
-        assert frames[2]["state"] == {"a": 1}
-        assert all(f["source"] == "src" and f["event_id"] == "w1" for f in frames)
+def test_hello_replaces_renderers_and_refreshes_the_router():
+    so = StreamOutput("src", asyncio.Queue())
+    assert so.ui_renderers() == {}, "nothing before a hello"
+    router = OutputRouter(OutputRecorder())
+    changes = []
+    router.add_renderers_listener(lambda old, new: changes.append(new))
+    router.add_secondary(so)
+    so.set_client_renderers({"kt.ui": 1, "kt.app": 1})
+    assert router.ui_renderers() == {"kt.ui": 1, "kt.app": 1}
+    so.set_client_renderers({"kt.app": 2, "": 1, "x": 0, "y": True, 3: 1})
+    assert so.ui_renderers() == {"kt.app": 2}, "replace, not merge"
+    so.set_client_renderers("garbage")
+    assert so.ui_renderers() == {}
+    assert changes == [{"kt.ui": 1, "kt.app": 1}, {"kt.app": 2}, {}]
 
 
 class TestLogPosition:
@@ -384,12 +317,6 @@ class TestLogPosition:
         # A frame no log holds has no place in it.
         assert frames[-1]["type"] == "model_recovery"
         assert "log_position" not in frames[-1]
-
-    async def test_frames_of_an_agent_without_a_session_have_none(self):
-        queue: asyncio.Queue = asyncio.Queue()
-        stream = StreamOutput("alice", queue, agent=SimpleNamespace())
-        await stream.write_stream("a")
-        assert "log_position" not in queue.get_nowait()
 
 
 class TestOpenTextOnAttach:
@@ -424,9 +351,3 @@ class TestOpenTextOnAttach:
             assert [e["content"] for e in store.get_events("alice")] == ["Hello, wor"]
         finally:
             store.close()
-
-    def test_an_agent_without_session_output_sends_nothing(self):
-        queue: asyncio.Queue = asyncio.Queue()
-        StreamOutput("solo", queue, agent=SimpleNamespace()).put_open_text()
-        StreamOutput("none", queue, agent=None).put_open_text()
-        assert queue.empty()

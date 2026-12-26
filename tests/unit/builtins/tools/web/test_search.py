@@ -11,7 +11,6 @@ from kohakuterrarium.builtins.tools.web import search as web_search
 from kohakuterrarium.builtins.tools.web.search import (
     WebSearchTool,
     _search_session_metadata,
-    _unwrap_ddg_redirect,
 )
 from kohakuterrarium.modules.tool.base import ToolConfig
 from kohakuterrarium.utils.refusal import told_apart
@@ -56,20 +55,6 @@ async def test_the_page_of_duckduckgo_is_read(web):
     assert "target.example" not in (await _search({"max_results": 2})).output
     web.says(text="<html></html>")
     assert (await _search()).output == "No results found."
-
-
-@pytest.mark.parametrize(
-    ("href", "target"),
-    [
-        ("https://example.com", "https://example.com"),
-        (
-            "//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.b%2Fc&rut=xyz&s=1",
-            "https://a.b/c",
-        ),
-    ],
-)
-def test_the_way_through_duckduckgo_is_left_out(href, target):
-    assert _unwrap_ddg_redirect(href) == target
 
 
 async def test_the_search_package_comes_before_the_page(web, monkeypatch):

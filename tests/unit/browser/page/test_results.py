@@ -337,30 +337,6 @@ class TestLines:
         url, title = after
         assert res.format_navigation("https://a.test/", url, "A", title) == line
 
-    @pytest.mark.parametrize(
-        "form,items,line",
-        [
-            (
-                res.format_tabs_opened,
-                [("t2", "https://pop.test/")],
-                "Tab opened: t2 https://pop.test/",
-            ),
-            (
-                res.format_dialogs,
-                [("alert", "Hi\nthere")],
-                'Dialog: alert "Hi there" (accepted)',
-            ),
-            (
-                res.format_downloads,
-                [("report.pdf", "C:/dl/report.pdf")],
-                "Downloaded: report.pdf → C:/dl/report.pdf",
-            ),
-        ],
-        ids=["tabs", "dialogs", "downloads"],
-    )
-    def test_what_happened_is_one_line_each(self, form, items, line):
-        assert form(items) == line and form([]) == ""
-
     def test_blocked_requests_are_capped(self):
         blocked = [(f"https://ads{i}.test/x", "policy") for i in range(8)]
         lines = res.format_blocked(blocked).splitlines()

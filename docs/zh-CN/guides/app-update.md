@@ -131,7 +131,7 @@ kt self-update --feed-url https://internal.mirror/kt --channel stable
 }
 ```
 
-平台标签：`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`、`win-x64`。ABI 标签：`cp311`、`cp312`、`cp313`、`cp314`。
+平台标签：`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`、`win-x64`。ABI 标签：`cp311`、`cp312`、`cp313`、`cp314`、`cp315`。
 
 ## 更新模式
 

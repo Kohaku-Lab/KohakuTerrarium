@@ -7,10 +7,11 @@ visible once one does; sub-agent restrictions pass through untouched.
 
 from types import SimpleNamespace
 
+import pytest
+
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import (
     enabled_visibility,
-    renderer_visibility,
     tool_available,
     visible_catalog,
     visible_subagent_names,
@@ -70,26 +71,18 @@ class _Plugins:
         return self.visibility
 
 
-class TestToolAvailable:
-
-    def test_requirement_must_be_attached(self):
-        tool = _tool("canvas", {"kt.app"})
-        assert tool_available(tool, {}) is False
-        assert tool_available(tool, {"kt.ui": 1}) is False
-        assert tool_available(tool, {"kt.app": 1}) is True
-
-    def test_every_requirement_must_be_attached(self):
-        tool = _tool("both", {"kt.app", "kt.ui"})
-        assert tool_available(tool, {"kt.app": 1}) is False
-        assert tool_available(tool, {"kt.app": 1, "kt.ui": 1}) is True
-
-
-class TestRendererVisibility:
-
-    def test_missing_renderers_hide_their_tools(self):
-        visibility = renderer_visibility(_registry(), {"kt.ui": 1})
-        assert visibility.allowed_tools == frozenset({"read", "show_chart"})
-        assert visibility.allowed_subagents is None
+@pytest.mark.parametrize(
+    ("needs", "attached", "available"),
+    [
+        ({"kt.app"}, {}, False),
+        ({"kt.app"}, {"kt.ui": 1}, False),
+        ({"kt.app"}, {"kt.app": 1}, True),
+        ({"kt.app", "kt.ui"}, {"kt.app": 1}, False),
+        ({"kt.app", "kt.ui"}, {"kt.app": 1, "kt.ui": 1}, True),
+    ],
+)
+def test_a_tool_needs_every_renderer_it_names(needs, attached, available):
+    assert tool_available(_tool("canvas", needs), attached) is available
 
 
 class TestVisibleCatalog:
@@ -124,6 +117,7 @@ class TestVisibleCatalog:
     def test_no_plugins_and_no_router_hides_gated_tools(self):
         got = visible_catalog(_registry())
         assert got.allowed_tools == frozenset({"read"})
+        assert got.allowed_subagents is None
 
     def test_context_is_passed_only_when_given(self):
         plugins = _Plugins(None)
@@ -133,13 +127,6 @@ class TestVisibleCatalog:
 
 
 class TestTurnedOffTools:
-
-    def test_turned_off_tool_is_hidden(self):
-        reg = _registry()
-        reg.set_tool_enabled("read", False)
-        got = enabled_visibility(reg)
-        assert got.allowed_tools == frozenset({"canvas", "show_chart"})
-        assert got.allowed_subagents is None
 
     def test_unregistered_off_name_restricts_nothing(self):
         reg = _registry()
@@ -159,6 +146,7 @@ class TestTurnedOffTools:
         reg.set_tool_enabled("read", False)
         got = visible_catalog(reg, None, _Router({"kt.app": 1, "kt.ui": 1}))
         assert visible_tool_names(reg, got) == ["canvas", "show_chart"]
+        assert got.allowed_subagents is None
 
 
 class TestNameFilters:

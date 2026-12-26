@@ -128,6 +128,11 @@ class Returns:
         self._tell(place[0])
         return True
 
+    def creatures_of(self, place: Place) -> tuple["CreatureInfo", ...]:
+        """What a graph that is to come back or failed to had; empty when not known."""
+        failed = self.failed.get(place)
+        return self.had.get(place) or (failed.creatures if failed is not None else ())
+
     def graph_of(self, creature_id: str) -> str:
         """The graph that is to bring a creature back, empty when none is."""
         had = {**self.had, **{one: why.creatures for one, why in self.failed.items()}}

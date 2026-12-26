@@ -25,6 +25,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
@@ -40,12 +41,13 @@ dependencies = [
     # 2.32.0 is the first SDK whose responses.connect() takes max_retries.
     "openai>=2.32.0",
     "anthropic>=1.0.0,<2",
-    # Pinned <2.13 to match the pydantic-core Android wheel we ship.
-    "pydantic>=2.12.0,<2.13",
-    # Direct dep (transitive of pydantic) so the Android build emits a wheel
-    # URL ref for it. Same reason for jiter / rpds-py / safetensors /
+    # The Android build takes 2.12.0, whose core we have a wheel of
+    # (packaging/android/postcreate.py).
+    "pydantic>=2.12.0,<3",
+    # Direct dep (transitive of pydantic, which says the version) so the Android build
+    # emits a wheel URL ref for it. Same reason for jiter / rpds-py / safetensors /
     # tokenizers / primp below (all Rust/PyO3, no Chaquopy wheel).
-    "pydantic-core>=2.41.0,<2.42",
+    "pydantic-core>=2.41.0",
     "rich>=14.0.0",
     "prompt_toolkit>=3.0.0",
     # Finds the pictures a Markdown text shows (rich and textual have it too).
@@ -68,7 +70,7 @@ dependencies = [
     # The floor here drives the Android wheel URL ref. ~=: another format of the files.
     "kohakuvault>=1.4.1,~=1.4",
     # The messages of a creature. In Rust: the Android build needs a wheel of it.
-    "karyo>=0.1.0,<0.2",
+    "karyo>=0.2.0,<0.3",
     "textual>=8.0.0",
     "html2text>=2025.0.0",
     "gitpython>=3.1.0",

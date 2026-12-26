@@ -1,30 +1,9 @@
 """Event-key namespace discovery: which agents and attached agents a session has."""
 
 from kohakuterrarium.session.store.events.discovery import (
-    discover_agents,
     discover_attached_agents,
     discover_namespaces,
 )
-
-
-class TestDiscoverAgents:
-    def test_returns_agent_names_in_first_seen_order_without_duplicates(self):
-        keys = ["bob:e000001", "alice:e000001", "bob:e000002", "carol:e000001"]
-        assert discover_agents(discover_namespaces(keys)) == ["bob", "alice", "carol"]
-
-    def test_skips_framework_attached_and_malformed_namespaces(self):
-        keys = [
-            "terrarium:e000001",
-            "alice:attached:helper:1:e000001",
-            "no-sequence-marker",
-            "alice:e000001",
-        ]
-        assert discover_agents(discover_namespaces(keys)) == ["alice"]
-
-    def test_agent_names_may_contain_colons(self):
-        assert discover_agents(discover_namespaces(["group:alice:e000002"])) == [
-            "group:alice"
-        ]
 
 
 class TestDiscoverAttachedAgents:

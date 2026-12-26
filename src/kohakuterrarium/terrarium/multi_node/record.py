@@ -423,6 +423,14 @@ class HostRecord:
             and (node, graph) not in self.not_whole
         )
 
+    def creatures_of(self, place: tuple[str, str]) -> tuple["CreatureInfo", ...]:
+        """The creatures of a graph that is not there now, as they were known last."""
+        if had := self.returns.creatures_of(place):
+            return had
+        node, graph_id = place
+        listed = self.creatures.get(node, ())
+        return tuple(one for one in listed if one.graph_id == graph_id)
+
     def holder(self, one: str) -> str | None:
         """The worker that is away with a creature or graph."""
         return self.away.get(one, (None,))[0]
@@ -485,11 +493,15 @@ class HostRecord:
         due = held | self.returns.still_coming(node_id)
         return sorted(graph for graph in due if homes.get(graph) != node_id)
 
-    def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
-        """Whether an absent worker runs a creature called ``name`` in those graphs."""
-        return any(
-            graph in graph_ids and self.away.get(creature) == (node, graph)
-            for graph, node, creature in self.names.get(name, ())
+    def away_at(self, name: str, graph_ids: Collection[str]) -> str:
+        """The absent worker that runs a creature called ``name`` in those graphs."""
+        return next(
+            (
+                node
+                for graph, node, creature in self.names.get(name, ())
+                if graph in graph_ids and self.away.get(creature) == (node, graph)
+            ),
+            "",
         )
 
     def place_away(

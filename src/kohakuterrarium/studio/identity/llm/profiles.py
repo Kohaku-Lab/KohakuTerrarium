@@ -93,8 +93,7 @@ def get_profile_for_identifier(identifier: str) -> Any:
 
     Raises ``ValueError`` when the bare-name lookup is ambiguous.
     """
-    provider, bare = split_identifier(identifier)
-    return get_profile(bare, provider)
+    return get_profile(identifier)
 
 
 def save_profile_record(

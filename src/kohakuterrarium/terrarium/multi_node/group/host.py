@@ -44,6 +44,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     Unheard,
     graph_homes,
     is_starting,
+    machines_missed,
     may_return,
     unheard_creature,
 )
@@ -164,8 +165,9 @@ class GroupHost:
 
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
         ``refused``: why it may not go. ``unknown``: the graph has no such creature;
-        ``may_return`` says that it may get one again, and ``coming`` that its sessions
-        are just being resumed: so it is not known yet who belongs to it.
+        ``may_return`` says that it may get it back, ``missed`` which machines of the
+        team are away, and ``coming`` that its sessions are just being resumed: so it is
+        not known yet who belongs to it.
         """
         try:
             parts, gctx = await self._joined(machine, creature_id)
@@ -181,7 +183,7 @@ class GroupHost:
                 return {"to": to}
             record = self.service._record
             team = record.team_of(self.service, caller.graph_id)
-            back = may_return(self.service, caller.graph_id)
+            back = may_return(self.service, caller.graph_id, to)
             back = back and to not in record.removed_creatures.names(team)
             coming = bool(record.gathering) or any(
                 is_being_resumed(self.service, graph_id) for graph_id in team
@@ -190,6 +192,7 @@ class GroupHost:
                 "unknown": str(exc),
                 "may_return": back,
                 "coming": back and coming,
+                "missed": machines_missed(self.service, caller.graph_id),
             }
         refusal = message_refusal(gctx, target)
         if refusal:

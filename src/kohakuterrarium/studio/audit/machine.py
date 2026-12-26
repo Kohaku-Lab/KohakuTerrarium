@@ -1,10 +1,15 @@
 """What one machine leaves open whichever creatures run: its packages and defaults."""
 
+from collections.abc import Iterator
+from pathlib import Path
+
 from kohakuterrarium.packages.bundled import is_as_brought
 from kohakuterrarium.packages.installed.record import untried_note
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.audit.finding import OWNER, Finding
 from kohakuterrarium.studio.setup.approvals import asks
+from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import DAMAGED
 
 
 def machine_findings() -> list[Finding]:
@@ -21,7 +26,15 @@ def machine_findings() -> list[Finding]:
         if listed:
             items = tuple(_package(name) for name in listed)
             found.append(Finding(finding, OWNER, items=items, fix="library"))
+    if kept := tuple({"label": str(path)} for path in _damaged_settings()):
+        found.append(Finding("settings.damaged", OWNER, items=kept))
     return found
+
+
+def _damaged_settings() -> Iterator[Path]:
+    """What settings files held that could not be read, by the names it is kept under."""
+    for folder in ("", "computer/", "users/*/"):
+        yield from sorted(config_path().glob(f"{folder}*{DAMAGED}*"))
 
 
 def _package(name: str) -> dict[str, str | bool]:

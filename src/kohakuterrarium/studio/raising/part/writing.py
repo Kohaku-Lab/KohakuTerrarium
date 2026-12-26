@@ -23,7 +23,7 @@ from kohakuterrarium.studio.raising.part.reading import (
     skill_file,
 )
 from kohakuterrarium.studio.raising.sessions import Raising
-from kohakuterrarium.utils.file.atomic import write_user_file
+from kohakuterrarium.utils.file.atomic import write_user_text
 
 FENCE = "---"
 
@@ -58,19 +58,19 @@ async def write_part(
 def _write_code(part: Part, change: dict[str, Any]) -> None:
     code = _changeable(part, part.code)
     if "source" in change:
-        _write(code.path, change["source"])
+        write_user_text(code.path, change["source"])
         return
     form = change.get("form") or {}
     data = {"mode": "simple", "form": form}
     text = rendered_source(part.lists, part.name, data, code.text(), code.class_name)
-    _write(code.path, text)
+    write_user_text(code.path, text)
     write_codegen_sidecars(get_codegen(part.lists), form, code.path)
 
 
 def _write_prompt(part: Part, text: str) -> None:
     options = getattr(part.entry, "options", {})
     file = prompt_file(part, _Prompt(options.get("prompt_file") or ""))
-    _write(_changeable(part, file).path, text)
+    write_user_text(_changeable(part, file).path, text)
 
 
 class _Prompt:
@@ -97,7 +97,7 @@ def _write_skill(part: Part, change: dict[str, Any], works_in: Path) -> None:
     if "body" in change and change["body"] != found["body"]:
         body = change["body"].strip() + "\n"
     top = f"{FENCE}\n{head.strip()}\n{FENCE}\n\n" if head.strip() else ""
-    _write(file.path, top + body.lstrip("\n"))
+    write_user_text(file.path, top + body.lstrip("\n"))
 
 
 def _split(text: str) -> tuple[str, str]:
@@ -117,13 +117,6 @@ def _changeable(part: Part, file: Code | None) -> Code:
             "changed"
         )
     return file
-
-
-def _write(path: Path, text: str) -> None:
-    """Write the text with the line ends the file has."""
-    crlf = path.is_file() and b"\r\n" in path.read_bytes()
-    text = text.replace("\r\n", "\n")
-    write_user_file(path, (text.replace("\n", "\r\n") if crlf else text).encode())
 
 
 __all__ = ["write_part"]

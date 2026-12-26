@@ -3,6 +3,7 @@
 import sqlite3
 import zipfile
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -123,31 +124,28 @@ def test_a_file_already_in_the_folder_is_left_alone(tmp_path):
     assert sorted(path.name for path in sessions.iterdir()) == ["mine.kohakutr"]
 
 
-@pytest.mark.parametrize("name", ["notes.txt", "plan.kohakutr.bak", "plan"])
-def test_other_files_are_refused(tmp_path, name):
-    source = tmp_path / name
-    source.write_text("hello")
-    with pytest.raises(SessionImportError, match="not a .kohakutr file"):
-        import_session_file(source, tmp_path / "sessions")
-
-
-def test_a_missing_file_or_a_folder_is_refused(tmp_path):
+@pytest.mark.parametrize(
+    "name, content",
+    [
+        ("notes.txt", "hello"),
+        ("plan.kohakutr.bak", _database),
+        ("plan", "hello"),
+        ("fake.kohakutr", "this is not sqlite" * 50),
+        ("gone.kohakutr", None),
+        ("folder.kohakutr", Path.mkdir),
+    ],
+    ids=["a text", "a backup", "no ending", "no database", "not there", "a folder"],
+)
+def test_what_is_no_session_is_refused_and_leaves_nothing(tmp_path, name, content):
+    source, sessions = tmp_path / "downloads" / name, tmp_path / "sessions"
+    source.parent.mkdir(exist_ok=True)
+    sessions.mkdir()
+    if callable(content):
+        content(source)
+    elif content:
+        source.write_text(content)
     with pytest.raises(SessionImportError):
-        import_session_file(tmp_path / "gone.kohakutr", tmp_path / "sessions")
-    folder = tmp_path / "folder.kohakutr"
-    folder.mkdir()
-    with pytest.raises(SessionImportError):
-        import_session_file(folder, tmp_path / "sessions")
-
-
-def test_a_file_that_is_not_a_database_leaves_nothing_behind(tmp_path):
-    source = tmp_path / "fake.kohakutr"
-    source.write_text("this is not sqlite" * 50)
-    sessions = tmp_path / "sessions"
-
-    with pytest.raises(SessionImportError, match="not a session file"):
         import_session_file(source, sessions)
-
     assert list(sessions.iterdir()) == []
 
 

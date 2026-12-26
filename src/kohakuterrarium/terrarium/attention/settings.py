@@ -11,7 +11,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.config.attention import AttentionRule, rule_block
 from kohakuterrarium.utils.config_dir import config_dir, config_path
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.file.look import stat_of
 
 
@@ -47,10 +47,12 @@ def load_settings() -> AttentionRule:
 def save_settings(values: dict[str, Any]) -> AttentionRule:
     """Store ``values`` over the current settings; ``None`` brings a default back.
 
-    Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value.
+    Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value, and ``OSError``
+    when the file is there and cannot be opened.
     """
     global _read
-    settings = parse_settings({**asdict(load_settings()), **values})
+    before = asdict(load_settings()) if read_json_to_change(settings_path()) else {}
+    settings = parse_settings({**before, **values})
     write_json(config_dir() / "attention.json", asdict(settings))
     _read = None
     for watcher in list(_watchers):

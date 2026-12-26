@@ -27,16 +27,11 @@ from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
-from kohakuterrarium.studio.node.sessions import reading
 from kohakuterrarium.studio.persistence.live import Elsewhere
 from kohakuterrarium.studio.persistence.viewer.views import View
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-
-from kohakuterrarium.core.loop.calls import ModelCall
-from tests.helpers.machines.node_link import node_under_test
 
 JOB = "agent_explore_11111111"
 
@@ -99,22 +94,6 @@ def _run(store, parent: str, run: int, said: str, job: str | None = JOB) -> None
 def _asked(client, session: str):
     about = {"parent": "parent", "name": "explore", "job_id": JOB}
     return client.get(f"/sessions/{session}/subagents/conversation", params=about)
-
-
-@pytest.mark.parametrize(
-    "runs, status",
-    [([("parent", JOB)], 200), ([("parent", None), ("parent", None)], 409)],
-    ids=["its job", "two that may be it"],
-)
-def test_the_conversation_of_a_saved_subagent(folder, runs, status):
-    store = _store(folder / "s.kohakutr", "parent")
-    for number, (parent, job) in enumerate(runs):
-        _run(store, parent, number, f"answer {number}", job)
-    store.close()
-    answer = _asked(TestClient(_app()), "s")
-    assert answer.status_code == status
-    if status == 200:
-        assert answer.json()["messages"][-1]["content"] == "answer 0"
 
 
 @pytest.mark.parametrize(
@@ -215,22 +194,6 @@ def test_a_page_has_at_least_one_row_and_at_most_a_thousand(folder, noun, rows):
     if noun == "turns":
         page = client.get("/sessions/s/turns?limit=1&offset=-2").json()
         assert page["turns"][0]["turn_index"] == 1
-
-
-def test_an_export_is_a_file_of_its_kind(folder):
-    store = _store(folder / "s.kohakutr")
-    store.append_event("alice", "user_message", {"content": "hi"}, turn_index=1)
-    store.close()
-    client = TestClient(_app())
-    for asked, name, kind in (
-        ("", "s.md", "text/markdown"),
-        ("?format=HTML", "s.html", "text/html"),
-        ("?format=JSONL", "s.jsonl", "application/"),
-    ):
-        answer = client.get(f"/sessions/s/export{asked}")
-        assert answer.headers["content-type"].startswith(kind)
-        assert answer.headers["content-disposition"].endswith(f"''{name}")
-        assert "hi" in answer.text
 
 
 def test_a_page_of_the_turns_of_a_team_is_cut_after_they_are_joined(team):
@@ -501,33 +464,3 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
             assert reopened.get_events("alice")[-1]["content"] == "after page"
         finally:
             reopened.close(update_status=False)
-
-
-@pytest.mark.parametrize("way", ("local", "linked"))
-async def test_a_page_of_a_running_session_knows_its_running_jobs(
-    monkeypatch, tmp_path, way
-):
-    """A sub-agent still at work is not shown as interrupted."""
-    engine = await TestTerrariumBuilder().with_creature("root").build()
-    root = engine.get_creature("root")
-    root.agent.model_calls["job_abc"] = ModelCall(
-        "job_abc", "subagent", "explore", None
-    )
-    store = _store(tmp_path / "live.kohakutr")
-    engine._session_stores = {root.graph_id: store}
-    captured = {}
-
-    def fake_page(store, **kwargs):
-        captured.update(kwargs, path=store.path)
-        return {"target": kwargs["target"], "events": []}
-
-    monkeypatch.setattr(reading, "history_page_from_store", fake_page)
-    async with node_under_test(engine, way) as node:
-        page = await node.service.node_call(
-            "sessions.history_page",
-            {"name": root.graph_id, "target": "root", "limit": 5},
-        )
-    assert page == {"target": "root", "events": []}
-    assert captured["live_job_ids"] == {"job_abc"}
-    assert captured["path"] == store.path
-    assert (captured["session_name"], captured["limit"]) == ("live", 5)

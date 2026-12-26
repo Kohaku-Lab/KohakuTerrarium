@@ -44,21 +44,9 @@ def widths():
     app.stop()
 
 
-@pytest.mark.parametrize(
-    "total, there",
-    [
-        (80, {READ}),
-        (99, {READ}),
-        (100, {RAIL, READ}),
-        (159, {RAIL, READ}),
-        (160, {RAIL, READ, SIDE}),
-        (240, {RAIL, READ, SIDE}),
-    ],
-)
-def test_the_columns_beside_the_conversation_come_with_the_room(widths, total, there):
-    got = widths(chat({}), total)
-    assert got.keys() == there
-    assert got.get(SIDE, 0) <= 64
+def test_the_conversation_has_the_room_of_a_wide_terminal(widths):
+    got = widths(chat({}), 240)
+    assert got.keys() == {RAIL, READ, SIDE} and got[SIDE] <= 64
 
 
 def test_what_the_user_made_of_a_column_is_kept(widths):

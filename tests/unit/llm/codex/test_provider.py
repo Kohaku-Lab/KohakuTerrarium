@@ -241,6 +241,20 @@ class TestHttpRequest:
         assert body.get("service_tier") == tier
         assert "tools" not in body and body["input"]
 
+    @pytest.mark.parametrize(
+        ("configured", "sent"),
+        [
+            # Modes of the program Codex, which its server refuses.
+            ("ultra", {"effort": "max"}),
+            ("persistent", None),
+            ("high", {"effort": "high"}),
+            ("none", None),
+        ],
+    )
+    async def test_an_effort_is_sent_as_the_server_knows_it(self, configured, sent):
+        body, _ = await _http_turn(reasoning_effort=configured)
+        assert body.get("reasoning") == sent
+
     async def test_function_tools_are_sent_non_strict(self):
         schema = {"type": "object", "properties": {"city": {"type": "string"}}}
         tool = ToolSchema(name="book", description="Book.", parameters=schema)
