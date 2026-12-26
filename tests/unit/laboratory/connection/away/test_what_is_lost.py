@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections import Counter
 from contextlib import closing
 
 import pytest
@@ -221,6 +222,20 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             with closing(SessionStore.open_readonly(path)) as saved:
                 return [event["content"] for event in saved.get_events("alice")]
 
+        def kept(path=copy):
+            """What is no event: a row of the state, and what a sub-agent said."""
+            with closing(SessionStore.open_readonly(path)) as saved:
+                talk = saved.load_subagent_conversation("alice", "explore", 0)
+                return saved.state.get("alice:triggers"), talk
+
+        ask, asked = worker.request, Counter()
+
+        async def request(**what):
+            try:
+                return await ask(**what)
+            finally:
+                asked[what["type"]] += 1
+
         def heard():
             with closing(SessionStore.open_readonly(copy)) as saved:
                 return [one["content"] for one in saved.get_channel_messages("team")]
@@ -241,7 +256,16 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             if taken_over:
                 take_from_worker(here.meta, here.opened_ends)
             say(store, "then", "the last there")
-            await asyncio.sleep(0.5)
+            store.state["alice:triggers"] = [{"trigger_id": "t"}]
+            talk = [{"role": "assistant", "content": "I looked."}]
+            meta = {"status": "done"}
+            monkeypatch.setattr(worker, "request", request)
+            store.save_subagent("alice", "explore", 0, meta, messages=talk)
+            if taken_over or host_restarts:
+                await asyncio.sleep(0.5)
+            else:
+                # Both were turned away, the run as often as it is tried in a row.
+                await wait_until(lambda: asked["state"] and asked["run_piece"] >= 3)
             if host_restarts:
                 wire.cut()
                 mirror.close()
@@ -276,6 +300,8 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 return
             await wait_until(lambda: len(said()) >= len(told), timeout=20)
             assert said() == told
+            await wait_until(lambda: kept() == kept(store.path), timeout=20)
+            assert all(kept())
             for turn in "abc":
                 with closing(SessionStore(copy, writer_lock=True)) as here:
                     say(store, f"there {turn}")
