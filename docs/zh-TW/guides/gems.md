@@ -22,6 +22,8 @@ Gems 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。ser
 
 電腦重開機後，Gems 會一直睡到 KT 再跑起來。想讓 KT 在登入時自動啟動：「設定」→ **啟動** → **登入時啟動**，或 `kt serve at-login on`；設定 Gems 時也會給你這個開關。桌面應用程式的**登入時啟動**在「設定」→ **桌面應用程式**。
 
+KT [直接跑在 Android 手機上](use-from-outside.md#android-app)時，App 一旦被 Android 停掉，Gems 就不會醒來。要它每天都醒來，就放在電腦上，用 App 的**連到我的電腦**就能看到它。
+
 ## 在哪裡設定
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
