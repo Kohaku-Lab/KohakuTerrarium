@@ -61,11 +61,6 @@ _LATER_TOOL_EVENTS = _CONTINUED_EVENTS + [
     _echo(13, "newjob", 4, 2, THIRD, "new final result"),
 ]
 
-_TARGET_JOB_EVENTS = _LATER_TOOL_EVENTS + [
-    _echo(14, "target-job", 4, 1, THIRD),
-    _echo(15, "target-job", 4, 1, THIRD, "excluded target result"),
-]
-
 _MSGS_A = [
     {
         "role": "user",
@@ -94,7 +89,6 @@ def _prepare(
     store: SessionStore,
     events: list[dict],
     selected: dict[int, int],
-    before_turn: int | None = None,
     namespace: str = "alice",
 ) -> dict | None:
     return prepare_snapshot(
@@ -102,7 +96,6 @@ def _prepare(
         namespace,
         events,
         selected,
-        before_turn=before_turn,
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
     )
@@ -205,9 +198,14 @@ def test_prepare_snapshot_compatible_prefix_trim(
     store: SessionStore, base_events: list[dict]
 ) -> None:
     _save_branch_msgs_a(store)
-    trimmed = _prepare(store, base_events, selected={1: 1, 2: 2}, before_turn=2)
+    trimmed = _prepare(store, base_events, selected={1: 1, 2: 2})
     assert trimmed is not None
-    assert [m["content"] for m in trimmed["messages"]] == ["snap_u1", "snap_a1"]
+    assert [m["content"] for m in trimmed["messages"]] == [
+        "snap_u1",
+        "snap_a1",
+        "raw_u2_b",
+        "raw_a2_b",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -240,20 +238,18 @@ _FOREIGN = {
 
 
 @pytest.mark.parametrize(
-    ("saved", "branch", "before_turn", "accepted"),
+    ("saved", "branch", "accepted"),
     [
-        (_EMPTY_SYSTEM, 1, None, True),
-        ([], 1, None, True),
-        ([*_EMPTY_SYSTEM, _FOREIGN], 1, None, False),
-        (_EMPTY_SYSTEM, 2, 2, False),
+        (_EMPTY_SYSTEM, 1, True),
+        ([], 1, True),
+        ([*_EMPTY_SYSTEM, _FOREIGN], 1, False),
+        (_EMPTY_SYSTEM, 2, False),
     ],
-    ids=["system", "nothing", "message-of-another-branch", "before-another-branch"],
+    ids=["system", "nothing", "message-of-another-branch", "another-branch"],
 )
-def test_a_cleared_checkpoint_counts_for_its_own_branch(
-    store, saved, branch, before_turn, accepted
-):
+def test_a_cleared_checkpoint_counts_for_its_own_branch(store, saved, branch, accepted):
     _save(store, saved, SECOND, 8)
-    outcome = _prepare(store, _CONSUMED_EVENTS, {1: 1, 2: branch}, before_turn)
+    outcome = _prepare(store, _CONSUMED_EVENTS, {1: 1, 2: branch})
     assert (outcome and outcome["messages"]) == (saved if accepted else None)
 
 
@@ -291,94 +287,40 @@ def test_clear_covers_a_history_without_user_messages(store: SessionStore) -> No
     assert [m["content"] for m in outcome["messages"][1:]] == [asked["content"]]
 
 
-@pytest.mark.parametrize(
-    ("before_turn", "expected_messages", "expected_cutoff"),
-    [
-        (3, _EMPTY_SYSTEM, 8),
-        (4, _RETAINED_CUTOFF_MESSAGES[:-1], 8),
-        (1, None, None),
-        (2, None, None),
-    ],
-)
-def test_prepare_snapshot_boundary_before_turn(
-    cleared_context: tuple[SessionStore, list[dict], list[dict]],
-    before_turn: int,
-    expected_messages: list[dict] | None,
-    expected_cutoff: int | None,
-) -> None:
-    store, events, _ = cleared_context
-    outcome = _prepare(store, events, {1: 1, 2: 1, 3: 1, 4: 1}, before_turn=before_turn)
-    if expected_messages is None:
-        assert outcome is None
-    else:
-        assert outcome is not None
-        assert outcome["messages"] == expected_messages
-        assert outcome["context_cutoff_event_id"] == expected_cutoff
-
-
-@pytest.mark.parametrize("before_turn", [3, 4])
-def test_prepare_snapshot_cache_miss_preserves_compatible_boundary(
-    cleared_context, before_turn
-):
-    store, events, retained = cleared_context
-    summary = {
-        "role": "assistant",
-        "content": "[Previous context summary (compact round 1)] opaque",
-        "metadata": {"compact_summary": True},
-    }
-    _save(store, [summary, *retained], FOURTH, 11, cutoff=8)
-    prepared = _prepare(store, events, {1: 1, 2: 1, 3: 1, 4: 1}, before_turn)
-    expected = retained[:-1]
-    expected[1]["metadata"]["event_id"] = 9
-    assert prepared["messages"] == (_EMPTY_SYSTEM if before_turn == 3 else expected)
-    assert prepared["context_cutoff_event_id"] == 8
-
-
 def test_prepare_snapshot_rejects_conflicting_prefloor_ancestor_branch(
     cleared_context: tuple[SessionStore, list[dict], list[dict]],
 ) -> None:
     store, events, _ = cleared_context
-    outcome = _prepare(store, events, {1: 1, 2: 2, 3: 1, 4: 1}, before_turn=4)
+    outcome = _prepare(store, events, {1: 1, 2: 2, 3: 1, 4: 1})
     assert outcome is None
 
 
 @pytest.mark.parametrize("pending", [False, True])
-@pytest.mark.parametrize(
-    ("events", "before_turn", "asked"),
-    [
-        (_LATER_TOOL_EVENTS, None, ["NEW1", "NEW2"]),
-        # The result that the turn itself gets is no part of what lies before it.
-        (_TARGET_JOB_EVENTS, 4, ["NEW1"]),
-    ],
-    ids=["whole", "before-the-last-turn"],
-)
-def test_a_late_result_of_an_earlier_turn_is_put_in(
-    store, events, before_turn, asked, pending
-):
+def test_a_late_result_of_an_earlier_turn_is_put_in(store, pending):
     _save_cutoff_ack_snapshot(store, pending)
-    repaired = _prepare(store, events, {1: 1, 2: 1, 3: 1, 4: 1}, before_turn)
+    view = {1: 1, 2: 1, 3: 1, 4: 1}
+    repaired = _prepare(store, _LATER_TOOL_EVENTS, view)
     said = {
         role: [m["content"] for m in repaired["messages"] if m["role"] == role]
         for role in ("user", "tool")
     }
-    assert said == {"user": asked, "tool": ["new final result"]}
+    assert said == {"user": ["NEW1", "NEW2"], "tool": ["new final result"]}
     assert repaired["context_cutoff_event_id"] == 8
 
 
 @pytest.mark.parametrize(
-    ("compact_source", "before_turn", "selected", "expect_ok", "watermark"),
+    ("compact_source", "selected", "expect_ok", "watermark"),
     [
-        (None, None, {1: 1, 2: 1}, True, 4),
-        (None, 2, {1: 1, 2: 2}, False, 4),
-        ([[1, 1]], 2, {1: 1, 2: 2}, True, 4),
-        ([[1, 1], [2, 1]], 2, {1: 1, 2: 2}, False, 4),
+        (None, {1: 1, 2: 1}, True, 4),
+        (None, {1: 1, 2: 2}, False, 4),
+        ([[1, 1]], {1: 1, 2: 2}, True, 4),
+        ([[1, 1], [2, 1]], {1: 1, 2: 2}, False, 4),
         # Written after both branches had ended.
-        ([[1, 1], [2, 1]], 2, {1: 1, 2: 2}, False, 6),
-        ([[1, 1], [2, 1]], None, {1: 1, 2: 2}, False, 6),
+        ([[1, 1], [2, 1]], {1: 1, 2: 2}, False, 6),
     ],
 )
 def test_prepare_snapshot_summary_lineage_matrix(
-    store: SessionStore, compact_source, before_turn, selected, expect_ok, watermark
+    store: SessionStore, compact_source, selected, expect_ok, watermark
 ) -> None:
     meta = {"compact_summary": True}
     if compact_source is not None:
@@ -396,7 +338,7 @@ def test_prepare_snapshot_summary_lineage_matrix(
         },
     ]
     _save(store, msgs, SECOND, watermark)
-    res = _prepare(store, _EVENTS, selected=selected, before_turn=before_turn)
+    res = _prepare(store, _EVENTS, selected=selected)
     assert (res is not None) == expect_ok
 
 
