@@ -101,18 +101,27 @@ HAIR = (243, 230, 247)
 SHADE = (238, 228, 249)
 
 
-# The right half of the mark, in units from its middle and its upper edge.
-MARK_ANTLER = ((2.8, 6), (3.9, 1.5))
-MARK_BRANCH = ((3.25, 4.3), (6.7, 2.6))
-MARK_TAIL = ((5.4, 9.8), (7.6, 8.7), (10.1, 10.6), (10.7, 14.2), (10.2, 17.2))
-MARK_TAIL += ((11.3, 20.9), (9, 22.4), (6.7, 20.8), (5.5, 16.5), (5, 13))
-MARK_HEAD = ((0, 8.3), (3.6, 9.2), (6.2, 11.9), (6.8, 15.2), (5.6, 18.2))
-MARK_HEAD += ((3, 20.4), (0, 21.6))
-# Her hair ends in this fringe, given from the left edge to the right one; below it the
-# face is open, with this part of the size of the head.
-MARK_FRINGE = ((0, 16.6), (6.4, 16.6), (9.6, 12.5), (11.2, 14.5), (13.2, 12.2))
-MARK_FRINGE += ((17.7, 16.6), (24, 16.6), (24, 24), (0, 24))
-MARK_FACE = 0.8
+# The mark on its grid of 24 units. A line is a start, then points and curves of three points.
+# Of the antlers and the jar this is the right half; a stroke has a width at both its ends.
+MARK_ANTLERS = (
+    (((16.8, 7.7), ((16.8, 5.4), (18.2, 4.6), (17.9, 1.9))), 2.4, 2.2),
+    (((17.3, 5.2), ((19.4, 5.4), (21.6, 4.6), (21.8, 2.6))), 1.9, 2.2),
+)
+# What fills the corners between an antler and the lid.
+MARK_ROOTS = (
+    ((14.3, 7.1), ((15.2, 7), (15.5, 6.5), (15.8, 5.6)), (17, 7.1)),
+    ((18.8, 8), ((18.8, 6.8), (19, 6.3), (20.2, 5.6)), (17, 5.4), (17, 8)),
+)
+MARK_LID = (5.2, 7, 18.8, 9)
+MARK_JAR = ((12, 10), (18.5, 10), (18.5, 10.4), ((18.6, 11.3), (21, 11.7), (21, 15)))
+MARK_JAR += ((21, 20.2), ((21, 22), (20, 23), (18.2, 23)), (12, 23))
+MARK_LEAVES = (
+    ((11.9, 17.9), ((11.9, 14.2), (13.9, 12.4), (17.5, 12.4)))
+    + (((17.5, 16.2), (15.5, 17.9), (11.9, 17.9)),),
+    ((11.9, 19.3), ((11.9, 16.6), (10.1, 15.2), (7, 15.2)))
+    + (((7, 18), (8.9, 19.3), (11.9, 19.3)),),
+)
+MARK_STEM = (11, 17, 12.8, 21.3)
 # Its size in a themed icon of Android, whose safe circle is 66 of 108 parts.
 MARK_THEMED = 52 / 108
 
@@ -167,69 +176,67 @@ def calm_figure() -> Image.Image:
     return calm
 
 
-def _curve(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """A smooth closed line through ``points``."""
-    out = []
-    for at in range(len(points)):
-        a, b, c, d = (points[(at + step) % len(points)] for step in (-1, 0, 1, 2))
-        for step in range(24):
-            t = step / 24
-            out.append(
-                tuple(
-                    b[k]
-                    + (c[k] - a[k]) * t / 2
-                    + (a[k] - 2.5 * b[k] + 2 * c[k] - d[k] / 2) * t**2
-                    + (1.5 * (b[k] - c[k]) + (d[k] - a[k]) / 2) * t**3
-                    for k in (0, 1)
-                )
+def _line(start: tuple[float, float], *parts: tuple) -> list[tuple[float, float]]:
+    """The points of a line of the mark."""
+    out = [start]
+    for part in parts:
+        if not isinstance(part[0], tuple):
+            out.append(part)
+            continue
+        a, (b, c, d) = out[-1], part
+        for step in range(1, 41):
+            t = step / 40
+            weights = ((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t**2, t**3)
+            along = (
+                sum(w * q for w, q in zip(weights, axis)) for axis in zip(a, b, c, d)
             )
+            out.append(tuple(along))
     return out
 
 
 @lru_cache
 def mark(unit: int = 80) -> Image.Image:
-    """KT in one colour, drawn on a grid of 24 units: antlers, hair with a fringe and two tails, an open face with two eyes."""
-    shape = Image.new("L", (24 * unit, 24 * unit))
-    pen = ImageDraw.Draw(shape)
+    """KT in one colour: a jar of glass with a sprout in it, and her antlers on its lid."""
+    top, shape = (Image.new("L", (24 * unit, 24 * unit)) for _ in range(2))
 
-    def oval(x: float, y: float, wide: float, high: float, value: int = 255) -> None:
-        box = (x - wide, y - high, x + wide, y + high)
-        pen.ellipse(tuple(part * unit for part in box), fill=value)
+    def fill(layer: Image.Image, points: list, value: int = 255) -> None:
+        edge = [(x * unit, y * unit) for x, y in points]
+        ImageDraw.Draw(layer).polygon(edge, fill=value)
 
-    def line(points: list[tuple[float, float]], width: float, value: int = 255) -> None:
-        for a, b in zip(points, points[1:]):
+    def stroke(points: list, first: float, last: float) -> None:
+        pen = ImageDraw.Draw(top)
+        pairs = list(zip(points, points[1:]))
+        for at, (a, b) in enumerate(pairs):
             steps = max(1, round(math.dist(a, b) * 24))
             for step in range(steps + 1):
-                x, y = (p + (q - p) * step / steps for p, q in zip(a, b))
-                oval(x, y, width / 2, width / 2, value)
+                part = step / steps
+                x, y = (p + (q - p) * part for p, q in zip(a, b))
+                far = (first + (last - first) * (at + part) / len(pairs)) / 2
+                box = (x - far, y - far, x + far, y + far)
+                pen.ellipse(tuple(side * unit for side in box), fill=255)
 
-    for side in (1, -1):
+    def mirrored(points: list) -> list:
+        return [(24 - x, y) for x, y in points]
 
-        def turned(points: tuple) -> list[tuple[float, float]]:
-            return [(12 + side * x, y) for x, y in points]
-
-        line(turned(MARK_ANTLER), 1.9)
-        line(turned(MARK_BRANCH), 1.9)
-        tail = _curve(turned(MARK_TAIL))
-        pen.polygon([(x * unit, y * unit) for x, y in tail], fill=255)
-        line([*tail, tail[0]], 0.7)
-    # The head stands apart from the tails.
-    right = [(12 + x, y) for x, y in MARK_HEAD]
-    head = _curve(right + [(24 - x, y) for x, y in right[-2:0:-1]])
-    line([*head, head[0]], 1.8, 0)
-    pen.polygon([(x * unit, y * unit) for x, y in head], fill=255)
-    face, below = Image.new("L", shape.size), Image.new("L", shape.size)
-    inner = [
-        (12 + (x - 12) * MARK_FACE, 16.5 + (y - 16.5) * MARK_FACE) for x, y in head
-    ]
-    for layer, edge in ((face, inner), (below, MARK_FRINGE)):
-        points = [(x * unit, y * unit) for x, y in edge]
-        ImageDraw.Draw(layer).polygon(points, fill=255)
-    shape.paste(0, mask=ImageChops.multiply(face, below))
-    for x in (9.3, 14.7):
-        oval(x, 17.1, 1.1, 1.7)
+    for turned in (list, mirrored):
+        for line, first, last in MARK_ANTLERS:
+            stroke(turned(_line(*line)), first, last)
+        for line in MARK_ROOTS:
+            fill(top, turned(_line(*line)))
+    lid = tuple(side * unit for side in MARK_LID)
+    ImageDraw.Draw(top).rounded_rectangle(lid, 0.7 * unit, fill=255)
+    # Antlers and lid are one piece: no corner stays where two of their parts meet.
+    top = top.filter(ImageFilter.GaussianBlur(0.3 * unit)).point(
+        lambda value: 255 * (value > 127)
+    )
+    jar = _line(*MARK_JAR)
+    fill(shape, jar + mirrored(jar)[::-1])
+    for line in MARK_LEAVES:
+        fill(shape, _line(*line), 0)
+    stem = tuple(side * unit for side in MARK_STEM)
+    ImageDraw.Draw(shape).rectangle(stem, fill=0)
     out = Image.new("RGBA", shape.size, (255, 255, 255, 0))
-    out.putalpha(shape)
+    out.putalpha(ImageChops.lighter(shape, top))
     return out
 
 
