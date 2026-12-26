@@ -529,25 +529,6 @@ describe("chat store: generic widgets", () => {
     expect(state()).toEqual({ turn: "x" })
   })
 
-  it("keeps what was said to a question while the history was read", () => {
-    const { chat } = store()
-    const spec = { question_id: "q_1a2b3c", number: 1, prompt: "Merge?" }
-    const at = { source: "main", event_id: "q_1a2b3c-1" }
-    chat._onMessage({ ...legacyConfirm, ...at, payload: { ...legacyConfirm.payload, spec } })
-    const read = (more) => {
-      const [{ payload, ...row }] = chat.messagesByTab.main
-      const { done: _d, said: _s, ...asked } = payload
-      return [{ ...row, payload: { ...asked, ...more } }]
-    }
-    const early = read()
-    const [ruby, onyx] = ["Ruby", "Onyx"].map((by) => ({ by, text: "Fine by me" }))
-    chat._onMessage({ ...at, type: "widget_state", state: { said: [ruby], done: [0] } })
-    chat._setMessages("main", early)
-    expect(chat.messagesByTab.main[0].payload).toMatchObject({ said: [ruby], done: [0] })
-    chat._setMessages("main", read({ said: [ruby, onyx], done: [0] }))
-    expect(chat.messagesByTab.main[0].payload.said).toEqual([ruby, onyx])
-  })
-
   it("sends a state again over a new connection until the server has written it", () => {
     vi.useFakeTimers()
     const { chat, sent } = store()

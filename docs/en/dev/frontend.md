@@ -111,6 +111,13 @@ Of a conversation that goes on for hours the page holds the newest part (`featur
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
 
+A history that is read while the conversation goes on may come late. What decides is the order in the log, not which answer
+came last: a live frame carries its place there (`log_position`), a read says up to which place it reaches (`live.position`),
+and one that does not reach to the frame shown last is not placed but asked for again (`features/chat/store/history/upToDate.js`).
+A change without a place in the log, which the page made itself, is noted with `_changedHere(tab)`. What was done here and is not
+in the log yet (an answer, a message, the state of a widget) lies over every history until the server has it. So a handler of a
+new kind of frame needs no care of its own; a new action of the page that changes rows calls `_changedHere`.
+
 What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a

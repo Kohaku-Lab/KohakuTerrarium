@@ -4,7 +4,7 @@ Whatever one window does, the other shows without a reload: a new session on the
 machine, new names of a session and of a creature whose chat is open on the phone, a
 project a saved session is put into, a pearl that is made, changed and deleted, a session
 that is deleted while the other window has it open, and a new name of a channel that both
-machines share.
+machines share. What is said in that channel while a window still reads it is not lost.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -37,6 +37,26 @@ def _rename(place, old: str, new: str) -> None:
     field = place.locator("input:visible").first
     field.fill(new)
     field.press("Enter")
+
+
+class _LateHistories:
+    """Keeps back what ``page`` is answered when it reads a history, until ``come``."""
+
+    def __init__(self, page) -> None:
+        self.kept: list = []
+        self._late = True
+        page.route(re.compile("/history.*[?]"), self._answer)
+
+    def _answer(self, route) -> None:
+        if self._late:
+            self.kept.append((route, route.fetch()))
+        else:
+            route.continue_()
+
+    def come(self) -> None:
+        self._late = False
+        for route, answer in self.kept:
+            route.fulfill(response=answer)
 
 
 def test_what_one_window_does_the_other_shows(tmp_path, browser):
@@ -199,4 +219,25 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         topology = f"/api/sessions/topology/{moss['session_id']}/channels"
         there = [one["name"] for one in server.get(topology)]
         assert "pier-news" in there and "harbour-news" not in there
+
+        # Each window opens the channel and gets what was said there late; meanwhile more
+        # is said.
+        def says(words: str) -> None:
+            said = {"content": words, "sender": "human"}
+            server.post(f"{topology}/pier-news/send", said)
+
+        for page, words in ((wide, "The boat is in"), (phone, "The net is torn")):
+            late = _LateHistories(page)
+            says(f"{words} at noon")
+            place = rail if page is wide else page
+            place.get_by_text("pier-news").locator("visible=true").first.click()
+            wait_until_sync(
+                lambda: page.wait_for_timeout(50) or late.kept, what="the first read"
+            )
+            says(f"{words} no more")
+            page.wait_for_timeout(1000)
+            late.come()
+            shows(page, f"{words} at noon")
+            page.wait_for_timeout(500)
+            shows(page, f"{words} no more")
     assert errors == []
