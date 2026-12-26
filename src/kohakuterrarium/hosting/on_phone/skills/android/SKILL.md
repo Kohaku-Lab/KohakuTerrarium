@@ -1,6 +1,6 @@
 ---
 name: android
-description: What this Android phone can do for you through the tool `python`. Use it for its sensors and battery, to make a PDF or look at the pages of one, to change photos (HEIC too), to make a video from pictures, and to set an alarm or a timer in its clock.
+description: What this Android phone can do for you through the tool `python`. Use it for its sensors and battery, to find out where it is, to record sound, to make a PDF or look at the pages of one, to change photos (HEIC too), to make a video from pictures, and to set an alarm or a timer in its clock.
 ---
 
 # Android
@@ -9,8 +9,85 @@ You run in the KT app on a phone. The tool `python` reaches the classes of Andro
 `from java import jclass`. Each block below runs as it stands; change the names and values.
 Files belong into the working folder, where the user finds them in KT.
 
-What needs a permission the app does not have (position, microphone, contacts, messages) raises
-a `SecurityException`; tell the user that KT on the phone cannot do it.
+The position, the microphone and the camera need the user's permission; ask for it as below.
+Contacts, messages and calls raise a `SecurityException`: KT on the phone has no access to them.
+
+## Ask for a permission
+
+Android shows its own question the first time; later the answer comes at once.
+
+```python
+from java import jclass
+print(jclass("org.kohaku.terrarium.Permits").ask("location"))
+```
+
+`ask` takes `location`, `microphone` or `camera` and waits for the user. Go on by what it returns:
+
+- `yes`: use it, while KT is on the screen; in the background Android gives no position and only silence.
+- `not now`: KT is not on the screen, so Android could not ask. Ask the user with the tool `ask` to open KT, then try again.
+- `no`: the user refused. Say what you cannot do; it can be changed in KT under Settings → Phone and remote.
+
+## Where the phone is
+
+```python
+import threading
+from java import dynamic_proxy, jclass
+if jclass("org.kohaku.terrarium.Permits").ask("location") != "yes":
+    raise SystemExit("no permission")
+app = jclass("com.chaquo.python.Python").getPlatform().getApplication()
+manager = app.getSystemService("location")
+found, came = [], threading.Event()
+
+class Listener(dynamic_proxy(jclass("android.location.LocationListener"))):
+    def onLocationChanged(self, place):
+        found.append(place)
+        came.set()
+
+    def onProviderEnabled(self, name):
+        pass
+
+    def onProviderDisabled(self, name):
+        pass
+
+    def onStatusChanged(self, name, status, extras):
+        pass
+
+listener = Listener()
+main = jclass("android.os.Looper").getMainLooper()
+ways = [way for way in ("network", "gps") if manager.isProviderEnabled(way)]
+for way in ways:
+    try:
+        manager.requestLocationUpdates(way, 0, 0.0, listener, main)
+    except jclass("java.lang.SecurityException"):
+        print(way, "needs the exact position, which the user did not allow")
+came.wait(30)
+manager.removeUpdates(listener)
+if found:
+    print(found[0].getLatitude(), found[0].getLongitude(), "within", found[0].getAccuracy(), "m")
+else:
+    print("No position within 30 seconds; ways that are switched on:", ways)
+```
+
+## Record sound
+
+```python
+import time
+from java import jclass
+if jclass("org.kohaku.terrarium.Permits").ask("microphone") != "yes":
+    raise SystemExit("no permission")
+recorder = jclass("android.media.MediaRecorder")()
+recorder.setAudioSource(1)
+recorder.setOutputFormat(2)
+recorder.setAudioEncoder(3)
+recorder.setAudioSamplingRate(44100)
+recorder.setAudioEncodingBitRate(96000)
+recorder.setOutputFile("sound.m4a")
+recorder.prepare()
+recorder.start()
+time.sleep(10)
+recorder.stop()
+recorder.release()
+```
 
 ## The battery
 

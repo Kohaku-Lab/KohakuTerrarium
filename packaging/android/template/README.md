@@ -67,6 +67,9 @@ KohakuTerrarium ``phone`` or by the address of its computer:
   sheet, at a long press on the icon, on the home screen.
 - ``Widget.java``, ``Glance.java``, ``Tile.java`` — who waits for the
   user, on the home screen; writing, from the quick settings.
+- ``Permits.java``, ``PermitActivity.java`` — the microphone, the
+  position and the camera for what the code of a creature does: asks
+  with Android's own question while the page is before the user.
 - ``Tilt.java`` — how the phone is held, for the figure in the chat.
 
 - ``app/src/main/res/values*/{colors,styles}.xml`` — the theme:

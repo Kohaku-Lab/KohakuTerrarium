@@ -190,6 +190,8 @@ Once with the KT of a computer on the page and once with **Run on this phone**. 
 | Mark text in the browser, "…", **Give to KohakuTerrarium** | The text stands in the message field |
 | Settings, **Phone and remote**, add the widget, a creature and the tile | Each works from the home screen, also after a restart of the phone |
 | Press the microphone in the message field and speak | The words stand in the field |
+| **Run on this phone**: ask a creature where the phone is, and stay in KT | Android asks once; the creature names a position. Settings, **Phone and remote** shows "Location: allowed" |
+| The same for a recording of ten seconds, but refuse | The creature says that it may not |
 
 Wrong: a notification of something that is already answered, two for one question, or one while its conversation is open.
 

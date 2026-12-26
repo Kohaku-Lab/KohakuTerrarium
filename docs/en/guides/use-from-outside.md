@@ -103,6 +103,10 @@ What the app adds to the phone, for the KT it shows, on a computer or on the pho
 
 The figure in the chat leans with the phone; it stands still with **Remove animations** in Android's settings.
 
+**Permissions.** With KT on the phone, a creature that needs the position, the microphone or the camera makes Android ask you, while
+KT is on the screen. What you allow, every creature on this phone that runs code can use. Settings → **Phone and remote** → **What
+Android lets KT use** shows it and leads to the page of Android where you take it back.
+
 **The phone works for the computer.** On the page of a computer that [lets machines join](laboratory.md#let-machines-join-from-the-page),
 Settings → **Phone and remote** → **This phone works for the computer** makes the phone one of its machines: choose it under **Run
 on** for a new session, and the creature has the files, programs and network of the phone. It goes on while the app is closed and
