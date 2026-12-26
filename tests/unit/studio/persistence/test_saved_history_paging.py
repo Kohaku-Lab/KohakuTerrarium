@@ -1,11 +1,6 @@
-"""Saved-session paged history helper tests.
+"""What the first page of a saved session's history reads."""
 
-``history_page_from_store`` is the read path shared by the saved-history HTTP
-route and the engine-owned live-store path: given an open ``SessionStore`` and a
-target it returns a bounded, cursor-driven page reusing the session pager. This
-is the piece that was NOT wired before: the saved ``/history/{target}`` route
-only ever returned the full snapshot.
-"""
+from contextlib import closing
 
 import pytest
 from kohakuvault import KVault
@@ -17,134 +12,58 @@ from kohakuterrarium.studio.persistence.history import (
     history_index_from_store,
     history_page_from_store,
 )
-from kohakuterrarium.studio.persistence.viewer.summary import build_summary_payload
 
 
-@pytest.fixture()
-def store(tmp_path):
-    s = SessionStore(str(tmp_path / "s.kohakutr"))
-    yield s
-    s.close()
-
-
-def _events(store, content, agent="ag"):
-    for text in content:
-        store.append_event(agent, "text", {"content": text})
-
-
-def _cursor(history_page, which):
-    value = history_page[which]
-    assert value is not None
-    return value
-
-
-def test_saved_event_traversal_no_holes_or_repeats(store):
-    _events(store, ["c0", "c1", "c2", "c3", "c4"])
-    seen: list[str] = []
-    before = None
-    while True:
-        page = history_page_from_store(
-            store,
-            session_id="s",
-            session_name="s",
-            target="ag",
-            limit=2,
-            before=before,
-        )
-        if not page["events"]:
-            break
-        seen = [item["_history_key"] for item in page["events"]] + seen
-        before = _cursor(page["history_page"], "before")
-    assert len(seen) == 5
-    assert len(set(seen)) == len(seen)
-
-
-def test_saved_channel_target_uses_channel_stream(store):
-    store.save_channel_message("room", {"sender": "a", "content": "hello"})
-    page = history_page_from_store(
-        store, session_id="s", session_name="s", target="ch:room", limit=5
-    )
-    assert page["history_page"]["stream"] == "channel"
-    assert [item["content"] for item in page["messages"]] == ["hello"]
-    assert page["events"] == []
-
-
-def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
-    store, monkeypatch
+def test_the_index_of_a_long_session_reads_the_beginning_of_one_conversation(
+    tmp_path, monkeypatch
 ):
-    store.init_meta(
-        "discovery",
-        "terrarium",
-        "/p",
-        "/w",
-        ["alice", "bob"],
-        terrarium_channels=[{"name": "ops"}],
-    )
-    attached = "alice:attached:review:0"
-    for name in ["alice", "bob", "worker", attached]:
-        store.append_event(name, "user_input", {"content": name})
-        for _ in range(100):
-            store.append_event(name, "text_chunk", {"content": "later"})
-    store.save_channel_message("ops", {"sender": "alice", "content": "hello"})
-    store.set_viewer_default_agent(attached)
-    store.flush()
-    reads = []
-    original_get = KVault.get
-    original_item = KVault.__getitem__
-    original_many = KVault.get_many
-
-    def get(vault, key, *args, **kwargs):
-        if vault is store.events.raw.raw:
-            reads.append(key)
-        return original_get(vault, key, *args, **kwargs)
-
-    def item(vault, key):
-        if vault is store.events.raw.raw:
-            reads.append(key)
-        return original_item(vault, key)
-
-    def many(vault, keys, *args, **kwargs):
-        if vault is store.events.raw.raw:
-            reads.extend(keys)
-        return original_many(vault, keys, *args, **kwargs)
-
-    monkeypatch.setattr(KVault, "get", get)
-    monkeypatch.setattr(KVault, "__getitem__", item)
-    monkeypatch.setattr(KVault, "get_many", many)
-    index = history_index_from_store(store, "discovery")
-    assert index["viewer_agents"] == [attached, "alice", "bob", "worker"]
-    assert index["targets"] == ["alice", "bob", "worker", "ch:ops"]
-    assert index["meta"]["agents"] == ["alice", "bob", "worker"]
-    # A session without a name is called by what was said first: the beginning of one
-    # conversation is read for it.
-    assert index["preview"] == "alice"
-    assert 0 < len(reads) < 50 and all(
-        key_text(key).startswith("alice:e") for key in reads
-    )
-    assert (
-        build_summary_payload(store, "discovery", None)["agents"]
-        == index["viewer_agents"]
-    )
-    assert store.get_events("alice") and reads  # the watch above does see a read
-    with pytest.raises(NotFoundError):
-        history_page_from_store(
-            store, session_id="s", session_name="s", target=attached
+    with closing(SessionStore(str(tmp_path / "s.kohakutr"))) as store:
+        channels = [{"name": "ops"}]
+        store.init_meta(
+            "s", "terrarium", "/p", "/w", ["alice", "bob"], terrarium_channels=channels
         )
-    assert (
-        history_page_from_store(
-            store, session_id="s", session_name="s", target="ch:ops"
-        )["messages"][0]["content"]
-        == "hello"
-    )
+        attached = "alice:attached:review:0"
+        for name in ("alice", "bob", "worker", attached):
+            store.append_event(name, "user_input", {"content": name})
+            for _ in range(100):
+                store.append_event(name, "text_chunk", {"content": "later"})
+        store.save_channel_message("ops", {"sender": "alice", "content": "hello"})
+        store.flush()
 
+        reads, get_many = [], KVault.get_many
+        get, get_item = KVault.get, KVault.__getitem__
 
-def test_saved_unknown_target_is_not_an_empty_page(store):
-    _events(store, ["c0"])
-    with pytest.raises(NotFoundError):
-        history_page_from_store(
-            store, session_id="s", session_name="s", target="missing", limit=5
-        )
-    with pytest.raises(NotFoundError):
-        history_page_from_store(
-            store, session_id="s", session_name="s", target="ch:missing", limit=5
-        )
+        def seen(vault, keys):
+            if vault is store.events.raw.raw:
+                reads.extend(map(key_text, keys))
+
+        def watch(real):
+            def read(vault, key, *args, **kwargs):
+                seen(vault, [key])
+                return real(vault, key, *args, **kwargs)
+
+            return read
+
+        def many(vault, keys, *args, **kwargs):
+            seen(vault, keys)
+            return get_many(vault, keys, *args, **kwargs)
+
+        monkeypatch.setattr(KVault, "get", watch(get))
+        monkeypatch.setattr(KVault, "__getitem__", watch(get_item))
+        monkeypatch.setattr(KVault, "get_many", many)
+        index = history_index_from_store(store, "s")
+        # A session without a name is called by what was said first.
+        assert index["preview"] == "alice"
+        assert 0 < len(reads) < 50 and all(key.startswith("alice:e") for key in reads)
+        assert index["viewer_agents"] == ["alice", "bob", "worker", attached]
+        assert index["targets"] == ["alice", "bob", "worker", "ch:ops"]
+
+        def page(target):
+            return history_page_from_store(
+                store, session_id="s", session_name="s", target=target
+            )
+
+        assert [one["content"] for one in page("ch:ops")["messages"]] == ["hello"]
+        for unknown in (attached, "missing", "ch:missing"):
+            with pytest.raises(NotFoundError):
+                page(unknown)

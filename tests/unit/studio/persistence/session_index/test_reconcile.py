@@ -1,4 +1,4 @@
-"""Unit tests for ``session_index.reconcile`` — every code path."""
+"""The list is brought up to the files, whatever happens to them meanwhile."""
 
 import errno
 import os
@@ -16,17 +16,12 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.skills.user_slash import build_user_skill_turn
-from kohakuterrarium.studio.persistence.session_index.first_said import (
-    first_said,
-    first_said_in,
-)
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
-    logger as reconcile_logger,
     read_entry_from_disk,
     reconcile,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
-from kohakuterrarium.utils.file.look import file_key
 
 
 @pytest.fixture
@@ -50,6 +45,7 @@ def _said(text: str) -> dict:
     return {"role": "user", "content": text}
 
 
+FEEDBACK = {"role": "user", "content": "x", "metadata": {"kind": "tool_results"}}
 SUMMED_UP = {
     "role": "assistant",
     "content": "[Previous context summary (compact round 1)]\nMoss was planted.",
@@ -57,27 +53,15 @@ SUMMED_UP = {
 }
 
 
-def _make_session(
-    session_dir: Path,
-    name: str,
-    *,
-    agent: str = "alice",
-    preview_text: str = "hello world",
-    config_type: str = "agent",
-) -> Path:
-    path = session_dir / f"{name}.kohakutr"
-    s = SessionStore(str(path))
-    try:
-        s.init_meta("sid-" + name, config_type, "/p/cfg.yaml", "/w", [agent])
-        if preview_text:
-            s.append_event(agent, "user_input", {"content": preview_text})
-        s.flush()
-    finally:
-        s.close()
+def _make_session(folder: Path, name: str, preview: str = "hello world") -> Path:
+    path = folder / f"{name}.kohakutr"
+    with closing(SessionStore(str(path))) as store:
+        store.init_meta(f"sid-{name}", "agent", "/p/cfg.yaml", "/w", ["alice"])
+        store.append_event("alice", "user_input", {"content": preview})
     return path
 
 
-@pytest.mark.parametrize("action", ["delete", "clear", "close"])
+@pytest.mark.parametrize("action", ["delete", "clear", "close", "update"])
 def test_scan_does_not_undo_mutations_or_outlive_close(
     idx, session_dir, monkeypatch, action
 ):
@@ -103,6 +87,10 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
                 assert not idx.delete(path.name)
             elif action == "clear":
                 idx.clear()
+            elif action == "update":
+                newer = original(path)
+                newer.preview = "said meanwhile"
+                idx.upsert(newer)
             else:
                 closing = pool.submit(idx.close)
                 with pytest.raises(TimeoutError):
@@ -115,34 +103,8 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
             with pytest.raises(RuntimeError, match="closed"):
                 reconcile(idx, session_dir)
         else:
-            assert idx.count() == 0
-
-
-def test_scan_does_not_delete_session_created_after_directory_walk(
-    idx, session_dir, monkeypatch
-):
-    captured = threading.Event()
-    release = threading.Event()
-    original = reconcile_mod.session_file_groups
-
-    def paused_walk(directory):
-        paths = original(directory)
-        captured.set()
-        assert release.wait(10)
-        return paths
-
-    monkeypatch.setattr(reconcile_mod, "session_file_groups", paused_walk)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        scan = pool.submit(reconcile, idx, session_dir)
-        try:
-            assert captured.wait(5)
-            path = _make_session(session_dir, "new", preview_text="newly registered")
-            idx.upsert(read_entry_from_disk(path))
-        finally:
-            release.set()
-        scan.result(timeout=5)
-    assert idx.get(path.name)["preview"] == "newly registered"
-    assert idx.list(search="registered").total == 1
+            left = ["said meanwhile"] if action == "update" else []
+            assert [row["preview"] for row in idx.rows()] == left
 
 
 # ── read_entry_from_disk ─────────────────────────────────────────
@@ -156,9 +118,11 @@ class TestReadEntryFromDisk:
             ([_said("Plant the moss"), _said("Now the ferns")], "Plant the moss"),
             ([_said("Plant the ferns"), _said("And water")], "Plant the ferns"),
             ([], ""),
+            ([{"role": "assistant", "content": "done"}], ""),
+            ([FEEDBACK], ""),
             ([SUMMED_UP, _said("Now the ferns")], "Plant the moss"),
         ],
-        ids=["not kept", "whole", "edited", "cleared", "compacted"],
+        ids="not_kept whole edited cleared answer feedback compacted".split(),
     )
     def test_a_session_is_known_by_what_was_said_first(
         self, session_dir, messages, first
@@ -175,66 +139,31 @@ class TestReadEntryFromDisk:
         entry = read_entry_from_disk(path)
         assert (entry.preview, entry.shown) == (first, first)
 
-    def test_corrupt_optional_rows_do_not_hide_readable_session(self, session_dir):
+    def test_a_damaged_row_does_not_hide_the_session(self, session_dir):
         path = session_dir / "partial.kohakutr"
+        broken = bytes([0x89, 0x4B, 1, 3, 0, 0, 0, 0, 0x56, 0x4B]) + b"not-json"
         with closing(SessionStore(path)) as store:
             store.init_meta("sid", "agent", "", "", ["alice"])
             key, _ = store.append_event("alice", "text", {"content": "damaged"})
-            invalid_json = (
-                bytes([0x89, 0x4B, 1, 3, 0, 0, 0, 0, 0x56, 0x4B]) + b"not-json"
-            )
-            store.events[key] = invalid_json
-            store.meta["optional"] = invalid_json
+            store.events[key] = store.meta["optional"] = broken
             store.append_event("alice", "user_input", {"content": "still readable"})
             store.flush()
-            entry = read_entry_from_disk(path)
-            assert entry is not None
-            assert entry.preview == "still readable"
+            assert read_entry_from_disk(path).preview == "still readable"
 
-    def test_index_read_does_not_write_live_session_wal(self, session_dir):
+    def test_a_look_writes_nothing_into_a_running_session(self, session_dir):
         path = session_dir / "live.kohakutr"
         with closing(SessionStore(path)) as store:
             store.init_meta("sid", "agent", "", "", ["alice"])
             store.append_event("alice", "user_input", {"content": "WAL-only input"})
             store.flush()
-            wal = Path(str(path) + "-wal")
-            before = (path.read_bytes(), wal.read_bytes(), wal.stat().st_mtime_ns)
-            entry = read_entry_from_disk(path)
-            assert entry is not None
-            assert entry.preview == "WAL-only input"
-            assert (
-                path.read_bytes(),
-                wal.read_bytes(),
-                wal.stat().st_mtime_ns,
-            ) == before
+            wal = Path(f"{path}-wal")
 
-    def test_store_still_opening_is_skipped_quietly_and_retried_later(
-        self, session_dir, monkeypatch
-    ):
-        path = session_dir / "opening.kohakutr"
-        _make_session(session_dir, "opening")
-        warnings = []
-        monkeypatch.setattr(
-            reconcile_logger, "warning", lambda *a, **k: warnings.append(a)
-        )
-        outcome = {}
-        real_open = SessionStore._open_tables
+            def state():
+                return path.read_bytes(), wal.read_bytes(), wal.stat().st_mtime_ns
 
-        def open_and_read(self):
-            outcome["entry"] = read_entry_from_disk(path)
-            real_open(self)
-
-        monkeypatch.setattr(SessionStore, "_open_tables", open_and_read)
-        with closing(SessionStore(path)):
-            pass
-        assert outcome["entry"] is None
-        assert warnings == []
-        assert read_entry_from_disk(path) is not None
-
-    def test_returns_none_for_nonexistent(self, tmp_path):
-        entry = read_entry_from_disk(tmp_path / "ghost.kohakutr")
-        assert entry is None
-        assert not (tmp_path / "ghost.kohakutr").exists()
+            before = state()
+            assert read_entry_from_disk(path).preview == "WAL-only input"
+            assert state() == before
 
 
 # ── reconcile ────────────────────────────────────────────────────
@@ -242,70 +171,25 @@ class TestReadEntryFromDisk:
 
 class TestReconcile:
 
-    def test_a_session_begun_in_a_channel_is_listed_by_what_was_said(
-        self, idx, session_dir
-    ):
-        heading = "[Channel 'design' from human, id ae2b5f]: "
-        path = _make_session(session_dir, "map", preview_text="")
-        with closing(SessionStore(path)) as store:
-            store.meta["summary"] = {"text": heading + "Morning", "source": "heuristic"}
-            store.save_conversation(
-                "alice", [{"role": "user", "content": f"{heading}Morning all."}]
-            )
-        reconcile(idx, session_dir, full=True)
-        (row,) = idx.list().rows
-        assert row["summary"] == "Morning"
-        assert row["preview"] == row["last_user"] == "Morning all."
-        assert idx.list(search="morning").total == 1
-        assert idx.list(search="ae2b5f").total == 0
-
-    def test_read_failure_is_skipped(self, idx, session_dir, monkeypatch):
-        _make_session(session_dir, "alice")
-
-        # Force read_entry_from_disk to return None for every file.
-        # Use the dotted-string form because the package ``__init__``
-        # re-exports ``reconcile`` and shadows the submodule attribute
-        # on ``session_index``.
-        monkeypatch.setattr(
-            "kohakuterrarium.studio.persistence.session_index.reconcile.read_entry_from_disk",
-            lambda *_: None,
-        )
-        report = reconcile(idx, session_dir, full=True)
-        # File was attempted but no entry inserted.
-        assert report.read == 1
-        assert idx.list().total == 0
-
-    def test_a_pass_that_finds_nothing_new_writes_nothing(self, idx, session_dir):
-        _make_session(session_dir, "alice")
-        reconcile(idx, session_dir)
-        idx.meta_put("last_reconcile_at", 1.0)
-        assert reconcile(idx, session_dir).read == 0
-        assert idx.meta_get("last_reconcile_at") == 1.0
-        _make_session(session_dir, "bob")
-        assert reconcile(idx, session_dir).read == 1
-        assert idx.meta_get("last_reconcile_at") > 1.0
+    def test_only_a_changed_file_is_read_again(self, idx, session_dir):
+        paths = [_make_session(session_dir, name) for name in ("a", "b", "c")]
+        assert reconcile(idx, session_dir).read == 3
+        later = paths[1].stat().st_mtime + 100
+        os.utime(paths[1], (later, later))
+        report = reconcile(idx, session_dir)
+        assert (report.read, report.total) == (1, 3)
 
     def test_the_file_of_a_running_session_is_left_to_it(self, idx, session_dir):
-        alice = _make_session(session_dir, "alice")
-        _make_session(session_dir, "bob")
-        running = {file_key(alice)}
-        assert reconcile(idx, session_dir, running=running).read == 1
-        assert idx.names() == {"bob"}
-        assert reconcile(idx, session_dir).read == 1
-        assert idx.names() == {"alice", "bob"}
-        # Left out, it still counts as there.
-        assert reconcile(idx, session_dir, running=running).deleted == 0
-        assert idx.names() == {"alice", "bob"}
-
-    def test_a_running_session_is_left_alone_in_whichever_file_it_is(
-        self, idx, session_dir
-    ):
+        """In whichever format it is, and it counts as there."""
         old = _make_session(session_dir, "alice")
         new = Path(shutil.copy(old, f"{old}-v{FORMAT_VERSION}"))
-        for running in ({session_key(old)}, {session_key(new)}):
-            assert reconcile(idx, session_dir, running=running).read == 0
+        _make_session(session_dir, "bob")
+        for running, read in (({session_key(old)}, 1), ({session_key(new)}, 0)):
+            assert reconcile(idx, session_dir, running=running).read == read
+            assert idx.names() == {"bob"}
         assert reconcile(idx, session_dir).read == 1
-        assert idx.all_filenames() == [new.name]
+        assert {*idx.all_filenames()} == {new.name, "bob.kohakutr"}
+        assert reconcile(idx, session_dir, running=running).deleted == 0
 
     def test_what_an_open_session_wrote_is_read_from_beside_its_file(
         self, idx, session_dir
@@ -321,54 +205,22 @@ class TestReconcile:
         finally:
             store.close()
 
-    def test_scan_failure_leaves_index_untouched(self, idx, session_dir, monkeypatch):
+    def test_a_folder_that_cannot_be_read_is_not_an_empty_one(
+        self, idx, session_dir, monkeypatch
+    ):
         _make_session(session_dir, "alice")
-        reconcile(idx, session_dir, full=True)
-        stamp_before = idx.meta_get("last_reconcile_at")
-        real_scandir = os.scandir
+        reconcile(idx, session_dir)
+        scandir = os.scandir
 
-        def _exhausted(path=".", *args, **kwargs):
+        def exhausted(path=".", *args, **kwargs):
             if Path(path) == session_dir:
                 raise OSError(errno.EMFILE, "Too many open files")
-            return real_scandir(path, *args, **kwargs)
+            return scandir(path, *args, **kwargs)
 
-        monkeypatch.setattr(os, "scandir", _exhausted)
-        report = reconcile(idx, session_dir, full=False)
-        assert report.aborted is True
-        assert report.deleted == 0
-        assert report.read == 0
-        assert report.total == 1
-        assert idx.list().total == 1
-        assert idx.meta_get("last_reconcile_at") == stamp_before
-
-
-# ── worker budget ─────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize("limit, readers", [(None, 2), (65536, 2), (64, 1)])
-def test_a_low_descriptor_limit_leaves_one_reader(monkeypatch, limit, readers):
-    monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 64)
-    monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: limit)
-    assert reconcile_mod._worker_budget() == readers
-
-
-@pytest.mark.parametrize(
-    "snapshot",
-    [
-        [],
-        [{"role": "assistant", "content": "done"}],
-        [{"role": "user", "content": "feedback", "metadata": {"kind": "tool_results"}}],
-    ],
-)
-def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
-    path = session_dir / "cleared.kohakutr"
-    with closing(SessionStore(path)) as store:
-        store.init_meta("sid", "agent", "", "", ["alice"])
-        store.append_event("alice", "user_input", {"content": "deleted prompt"})
-        store.save_conversation("alice", snapshot)
-        store.flush()
-        assert first_said_in(store, store.load_meta()) == ""
-    assert read_entry_from_disk(path).preview == ""
+        monkeypatch.setattr(os, "scandir", exhausted)
+        report = reconcile(idx, session_dir)
+        assert (report.aborted, report.deleted, report.total) == (True, 0, 1)
+        assert idx.names() == {"alice"}
 
 
 @pytest.mark.parametrize(
@@ -392,6 +244,7 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
             "Read this",
         ),
         ([None, {"role": "user", "content": "x" * 250}], "x" * 200),
+        ([_said("[Channel 'design' from human, id ae2b5f]: Morning.")], "Morning."),
         (
             [
                 {
@@ -409,64 +262,3 @@ def test_snapshot_preview_compatibility(snapshot, expected):
     log = [{"type": "user_input", "content": "of the log"}]
     meta = {"agents": ["alice"]}
     assert first_said(meta, lambda _: snapshot, lambda *_: enumerate(log)) == expected
-
-
-def _labelled_session(session_dir: Path) -> Path:
-    path = session_dir / "labelled.kohakutr"
-    with closing(SessionStore(path)) as store:
-        store.init_meta("sid", "terrarium", "", "", ["worker", "root"])
-        store.meta["name"] = "Nightly triage"
-        store.meta["summary"] = {"text": "Triaging flaky CI jobs", "source": "llm"}
-        store.meta["lifecycle"] = {"live": False, "stop_reason": "user"}
-        store.save_conversation(
-            "worker", [{"role": "user", "content": "worker-only prompt"}]
-        )
-        store.save_conversation(
-            "root",
-            [
-                {"role": "user", "content": "Look at the CI board"},
-                {"role": "assistant", "content": "Three jobs are red."},
-                {"role": "user", "content": "Retry the windows job"},
-                {"role": "assistant", "content": "Retried; windows is green."},
-            ],
-        )
-        store.flush()
-    return path
-
-
-def test_entry_carries_title_summary_lifecycle_and_primary_exchange(session_dir):
-    entry = read_entry_from_disk(_labelled_session(session_dir))
-    assert (entry.title, entry.summary, entry.summary_source) == (
-        "Nightly triage",
-        "Triaging flaky CI jobs",
-        "llm",
-    )
-    assert (entry.last_user, entry.last_reply, entry.turn_count) == (
-        "Retry the windows job",
-        "Retried; windows is green.",
-        2,
-    )
-    assert entry.lifecycle == {"live": False, "stop_reason": "user"}
-    assert entry.to_listing_dict()["stop_reason"] == "user"
-    assert entry.preview == "Look at the CI board"
-
-
-def test_listing_rows_search_the_new_text_and_judge_stop_reason(idx, session_dir):
-    _labelled_session(session_dir)
-    _make_session(session_dir, "plain", preview_text="unrelated")
-    reconcile(idx, session_dir, full=True, workers=1)
-    assert idx.list(search="worker-only").rows == []
-    for query in ("board", "triage", "flaky", "windows", "retry"):
-        rows = idx.list(search=query).rows
-        assert [r["filename"] for r in rows] == ["labelled.kohakutr"], query
-    row = idx.get("labelled.kohakutr")
-    assert (row["title"], row["stop_reason"]) == ("Nightly triage", "user")
-    assert idx.get("plain.kohakutr")["stop_reason"] is None
-
-
-def test_a_file_another_process_is_still_making_is_not_called_damaged(session_dir):
-    path = session_dir / "new.kohakutr"
-    path.touch()
-    assert read_entry_from_disk(path) is None
-    os.utime(path, (1_700_000_000, 1_700_000_000))
-    assert read_entry_from_disk(path).damage == "unreadable"

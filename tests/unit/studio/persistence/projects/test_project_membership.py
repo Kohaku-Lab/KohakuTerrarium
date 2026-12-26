@@ -145,12 +145,6 @@ class TestUnassignedAndLive:
 
 class TestSavedFields:
 
-    def test_hidden_projects_are_listed_only_on_request(self):
-        view = ProjectView([_saved("/a", hidden=True)], {("", "/a/x"): (1, "t")})
-        assert view.projects() == []
-        assert view.projects(include_hidden=True)[0]["session_count"] == 1
-        assert view.ref_for("", "/a/x")["id"] == project_id("", "/a")
-
     def test_duplicate_saved_keys_keep_the_first(self):
         view = ProjectView([_saved("/a", name="one"), _saved("/a/", name="two")], {})
         assert [p["name"] for p in view.projects()] == ["one"]

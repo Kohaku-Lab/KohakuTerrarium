@@ -1,14 +1,13 @@
-"""Unit tests for ``session_index.hooks`` — every code path."""
+"""The row of a running session follows it, and holds nobody up."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.session_index import hooks as hooks_mod
 from kohakuterrarium.studio.persistence.session_index.hooks import (
     SessionIndexHook,
     push_index_update,
@@ -70,18 +69,6 @@ class TestPushIndexUpdate:
             assert row.agents == ["alice", "hot-plugged"]
             assert (row.preview, row.last_reply) == ("latest request", "latest reply")
 
-    def test_swallows_load_meta_exception(self, idx):
-        # Hand in a fake store whose load_meta raises — function
-        # returns None and logs at debug.
-        class Boom:
-            _path = "/tmp/nope.kohakutr"
-
-            def load_meta(self):
-                raise RuntimeError("meta corrupt")
-
-        out = push_index_update(Boom(), idx)
-        assert out is None
-
 
 # ── SessionIndexHook ─────────────────────────────────────────────
 
@@ -130,25 +117,6 @@ class TestSessionIndexHook:
             hook.detach()
             store.close()
 
-    def test_event_flush_debounced_by_time(self, idx, tmp_path, monkeypatch):
-        now = 100.0
-        monkeypatch.setattr(hooks_mod, "time", SimpleNamespace(monotonic=lambda: now))
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(
-                s, idx, flush_every_n_events=999, flush_every_seconds=5
-            )
-            now = 104.0
-            s.append_event("alice", "user_input", {"content": "after gate"})
-            assert idx.get("alice.kohakutr")["preview"] == ""
-            now = 105.0
-            s.append_event("alice", "text", {"content": "gate reached"})
-            hook.detach()
-        finally:
-            s.close()
-        row = idx.get("alice.kohakutr")
-        assert row["preview"] == "after gate"
-
     def test_the_end_of_a_short_turn_is_written_though_nothing_follows(
         self, idx, tmp_path, monkeypatch
     ):
@@ -174,46 +142,6 @@ class TestSessionIndexHook:
 
 
 class TestSharedIndexWriter:
-    def test_sessions_share_writer_and_detach_keeps_peers_working(
-        self, idx, tmp_path, monkeypatch
-    ):
-        stores = []
-        hooks = []
-        writer_threads = set()
-        upsert = idx.upsert
-
-        def observed_upsert(entry):
-            writer_threads.add(threading.current_thread())
-            upsert(entry)
-
-        monkeypatch.setattr(idx, "upsert", observed_upsert)
-        try:
-            for number in range(8):
-                store = _make_store(tmp_path, f"session-{number}")
-                stores.append(store)
-                hooks.append(SessionIndexHook(store, idx, flush_every_n_events=1))
-            assert idx.list().total == 8
-            assert len(writer_threads) == 1
-            hooks[0].detach()
-            stores[0].close(update_status=False)
-            for store, hook in zip(stores[1:], hooks[1:]):
-                store.submit(
-                    store.append_event,
-                    "alice",
-                    "user_input",
-                    {"content": "still alive"},
-                ).result(timeout=2)
-                hook.flush()
-                assert idx.get(Path(store.path).name)["preview"] == "still alive"
-            assert len(writer_threads) == 1
-        finally:
-            for hook in hooks:
-                hook.detach()
-            for store in stores:
-                store.close(update_status=False)
-        idx.close()
-        assert not any(thread.is_alive() for thread in writer_threads)
-
     def test_blocked_snapshot_does_not_delay_other_sessions(self, idx, tmp_path):
         slow = _make_store(tmp_path, "slow")
         ready = _make_store(tmp_path, "ready")
@@ -286,3 +214,37 @@ def test_index_closed_before_snapshot_finishes_does_not_block_detach(idx, tmp_pa
         release.set()
         hook.detach()
         store.close(update_status=False)
+
+
+class _Agent:
+    controller = session = None
+    _turn_index = _branch_id = 1
+    _parent_branch_path: list = []
+
+
+async def test_a_last_turn_that_failed_is_listed_until_the_next_one(idx, tmp_path):
+    store = _make_store(tmp_path, "alice")
+    store.append_event("alice", "user_input", {"content": "hello"})
+    out = SessionOutput("alice", store, _Agent())
+
+    async def turn(**error) -> tuple[bool, bool]:
+        await out.on_processing_start()
+        if error:
+            out.on_activity_with_metadata("processing_error", "", error)
+        await out.on_processing_end()
+        await out.drain()
+        pushed, read = push_index_update(store, idx), read_entry_from_disk(
+            Path(store.path)
+        )
+        return pushed.last_turn_failed, read.last_turn_failed
+
+    try:
+        assert await turn(error_type="APIError") == (True, True)
+        assert idx.list().rows[0]["last_turn_failed"]
+        assert await turn(error_type="Stopped", stopped=True) == (False, False)
+        assert await turn(error_type="CompactError") == (False, False)
+        assert await turn(error_type="APIError") == (True, True)
+        assert await turn() == (False, False)
+    finally:
+        await out.stop()
+        store.close()

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.persistence.artifacts.use`."""
+"""The pictures of a deleted session go, unless another session may show them."""
 
 from pathlib import Path
 
