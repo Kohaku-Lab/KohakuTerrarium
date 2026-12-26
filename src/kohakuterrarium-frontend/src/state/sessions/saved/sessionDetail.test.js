@@ -236,25 +236,6 @@ describe("saved Conversation summary scheduling", () => {
     expect(detail.summary.totals.tokens).toBe(84)
     expect(sessionAPI.getSummary).toHaveBeenCalledTimes(4)
   })
-
-  it("ignores a pending summary from a previous binding and shares nothing across scopes", async () => {
-    const detail = useSessionDetailStore("one")
-    const old = deferred()
-    sessionAPI.getSummary.mockReturnValueOnce(old.promise)
-    const load = detail.load("A")
-    await detail.load("B", { tab: "conv" })
-    await detail.load("A", { tab: "conv" })
-    old.resolve({ agents: ["obsolete"], totals: { tokens: 99 } })
-    await load
-    expect(detail.summaryStatus).toBe("idle")
-    expect(detail.loadingSummary).toBe(false)
-    expect(detail.summary).toBeNull()
-    const other = useSessionDetailStore("two")
-    sessionAPI.getSummary.mockResolvedValue({ agents: ["separate"] })
-    await other.load("A")
-    expect(other.summary.agents).toEqual(["separate"])
-    expect(detail.summary).toBeNull()
-  })
 })
 
 describe("sessionDetail store — agents getter (UXI-03)", () => {

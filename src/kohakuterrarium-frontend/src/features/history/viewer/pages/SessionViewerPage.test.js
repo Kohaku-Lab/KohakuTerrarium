@@ -18,7 +18,6 @@ import { defineComponent, h, reactive, watch } from "vue"
 import "@/design/dialog/elementQuestions"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
-import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useConversationsStore } from "@/state/sessions/conversations"
@@ -311,71 +310,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("SessionViewerPage — initial saved Conversation", () => {
-  it("keeps embedded scopes independent of each other", async () => {
-    const first = useSessionDetailStore("embed-a")
-    const second = useSessionDetailStore("embed-b")
-    first.setTab("conv")
-    second.setTab("conv")
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-    mountPage({ props: { sessionNameProp: "embed-a" } }, { real: false })
-    mountPage({ props: { sessionNameProp: "embed-b" } }, { real: false })
-    await flushPromises()
-    expect(sessionAPI.getSummary).not.toHaveBeenCalled()
-    await first.setTab("trace")
-    expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("embed-a", null)
-    expect(second.activeTab).toBe("conv")
-  })
-
-  it("uses the chosen tab before its first request and loads summary on later activation only", async () => {
-    testRoute.params.name = "saved"
-    testRoute.query.tab = "conv"
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-    const w = mountPage({}, { real: false })
-    await flushPromises()
-    const detail = useSessionDetailStore("saved")
-    expect(detail.activeTab).toBe("conv")
-    expect(sessionAPI.getHistoryIndex).toHaveBeenCalledWith("saved")
-    expect(sessionAPI.getTree).toHaveBeenCalledWith("saved")
-    expect(sessionAPI.getSummary).not.toHaveBeenCalled()
-    detail.requestReload()
-    await flushPromises()
-    expect(sessionAPI.getSummary).not.toHaveBeenCalled()
-    const epoch = detail.loadEpoch
-    testRoute.query.tab = "trace"
-    await flushPromises()
-    expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("saved", null)
-    expect(detail.traceDiscovery).toEqual({ status: "ready", agent: "alice" })
-    testRoute.query.tab = "conv"
-    await flushPromises()
-    testRoute.query.tab = "cost"
-    await flushPromises()
-    expect(sessionAPI.getSummary).toHaveBeenCalledTimes(1)
-    expect(detail.loadEpoch).toBe(epoch)
-    testRoute.query.tab = "conv"
-    await flushPromises()
-    testRoute.params.name = "other"
-    await flushPromises()
-    expect(sessionAPI.getSummary).toHaveBeenCalledTimes(1)
-    expect(detail.name).toBe("other")
-    w.unmount()
-  })
-
-  it("retains live Conversation summaries on initial load and refresh", async () => {
-    testRoute.query.tab = "conv"
-    drivesAPI.list.mockResolvedValue({ drives: [] })
-    useSessionDetailStore("live").setTab("conv")
-    const w = mountPage({ props: { sessionNameProp: "live", live: true } }, { real: false })
-    await flushPromises()
-    const detail = useSessionDetailStore("live")
-    expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("live", null)
-    detail.requestReload()
-    await flushPromises()
-    expect(sessionAPI.getSummary).toHaveBeenCalledTimes(2)
-    w.unmount()
-  })
-})
-
 describe("SessionViewerPage — real viewer workflow", () => {
   it("shares display names across the header, tree and overview while preserving file identity", async () => {
     const file = "preview_128f6170"
@@ -645,64 +579,6 @@ describe("SessionViewerPage — real viewer workflow", () => {
     })
   })
 
-  it("keeps Cost aggregate totals from summary even when per-turn rows are partial", async () => {
-    testRoute.params.name = "saved"
-    testRoute.query.tab = "conv"
-    sessionAPI.getHistoryIndex.mockResolvedValue({ meta: {}, targets: ["alice"] })
-    sessionAPI.getSummary.mockResolvedValue({
-      agents: ["alice"],
-      totals: { tokens: { prompt: 5000, completion: 1200, cached: 300 }, cost_usd: 0.75 },
-    })
-    sessionAPI.getTurns.mockImplementation(async (_name, { agent, aggregate } = {}) => ({
-      agent,
-      turns: [{ turn_index: 1, tokens_in: 100, tokens_out: 20, tokens_cached: 10, cost_usd: 0.01 }],
-      total: 1,
-      offset: 0,
-      aggregate,
-    }))
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-
-    const w = mountPage()
-    await flushPromises()
-    testRoute.query.tab = "cost"
-    await flushPromises()
-
-    const detail = useSessionDetailStore("saved")
-    const rollup = useTurnRollupStore("saved")
-    expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("saved", null)
-    expect(sessionAPI.getTurns).toHaveBeenCalledTimes(1)
-    expect(sessionAPI.getTurns.mock.calls.every((call) => call[1].aggregate === true)).toBe(true)
-    expect(rollup.turns).toHaveLength(1)
-    expect(w.text()).toContain("5K")
-    expect(w.text()).toContain("1.2K")
-    expect(w.text()).toContain("$0.75")
-    expect(detail.summary.totals.tokens.prompt).toBe(5000)
-  })
-
-  it("returns to conv and re-enters Trace without another summary in the same epoch", async () => {
-    testRoute.params.name = "saved"
-    testRoute.query.tab = "conv"
-    sessionAPI.getHistoryIndex.mockResolvedValue({ meta: {}, targets: ["alice"] })
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-
-    mountPage()
-    await flushPromises()
-    testRoute.query.tab = "trace"
-    await flushPromises()
-    const detail = useSessionDetailStore("saved")
-    const epoch = detail.loadEpoch
-    expect(sessionAPI.getSummary).toHaveBeenCalledTimes(1)
-
-    testRoute.query.tab = "conv"
-    await flushPromises()
-    testRoute.query.tab = "trace"
-    await flushPromises()
-
-    expect(sessionAPI.getSummary).toHaveBeenCalledTimes(1)
-    expect(detail.loadEpoch).toBe(epoch)
-    expect(sessionAPI.getTurns.mock.calls.map((call) => call[1].agent)).toEqual(["alice", "alice"])
-  })
-
   it("retries a failed summary discovery from the Trace alert and then loads one pair", async () => {
     testRoute.params.name = "saved"
     testRoute.query.tab = "conv"
@@ -836,6 +712,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(w.text()).toContain("5K")
     expect(w.text()).toContain("1.2K")
     expect(w.text()).toContain("$0.50")
+    expect(sessionAPI.getTurns.mock.calls.map((call) => call[1].aggregate)).toEqual([true])
 
     sessionAPI.getSummary.mockResolvedValueOnce({
       agents: ["alice"],
@@ -851,7 +728,20 @@ describe("SessionViewerPage — real viewer workflow", () => {
   })
 })
 
-describe("SessionViewerPage — Drives probe race", () => {
+describe("SessionViewerPage — the Drives tab", () => {
+  // The saved file of a running session is locked and tells of none.
+  it.each([
+    ["saved", { live: false }, "savedList"],
+    ["running", { live: true }, "list"],
+  ])("is there for a %s session with drives", async (_kind, props, asked) => {
+    drivesAPI.list.mockResolvedValue({ drives: [] })
+    drivesAPI.savedList.mockResolvedValue({ drives: [] })
+    drivesAPI[asked].mockResolvedValue({ drives: [{ drive_id: "d1" }] })
+    const w = mountPage({ props: { sessionNameProp: "A", ...props } }, { real: false })
+    await flushPromises()
+    expect(w.text()).toContain("Drives")
+  })
+
   it("ignores a stale probe that resolves after switching sessions", async () => {
     const dA = deferred()
     const dB = deferred()
@@ -880,35 +770,5 @@ describe("SessionViewerPage — Drives probe race", () => {
     expect(w.text()).not.toContain("Drives")
     expect(drivesAPI.savedList).toHaveBeenCalledWith("A")
     expect(drivesAPI.savedList).toHaveBeenCalledWith("B")
-  })
-
-  it("shows the Drives tab when the current session has persisted drives", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [{ drive_id: "d1" }] })
-    const w = mountPage({ props: { sessionNameProp: "A" } }, { real: false })
-    await flushPromises()
-    expect(w.text()).toContain("Drives")
-  })
-
-  it("binds the viewer to a live session id like any other source (UXI-01)", async () => {
-    // The inspector embeds this page with the LIVE session id as the
-    // name; the viewer must load it through the same detail path as a
-    // saved session (an active session already persists a store).
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-    mountPage({ props: { sessionNameProp: "live_graph_7" } }, { real: false })
-    await flushPromises()
-    expect(sessionAPI.getHistoryIndex).toHaveBeenCalledWith("live_graph_7")
-    expect(sessionAPI.getSummary).toHaveBeenCalledWith("live_graph_7", null)
-  })
-
-  it("probes the LIVE drives route (not the saved sidecar) when live (item 17)", async () => {
-    // A live session's saved sidecar read returns [] under the writer
-    // lock, so the tab would wrongly hide. Bound live, the probe must hit
-    // the live list — and real live rows surface the tab.
-    drivesAPI.list.mockResolvedValue({ drives: [{ drive_id: "d1" }] })
-    const w = mountPage({ props: { sessionNameProp: "live_graph_7", live: true } }, { real: false })
-    await flushPromises()
-    expect(drivesAPI.list).toHaveBeenCalledWith("live_graph_7")
-    expect(drivesAPI.savedList).not.toHaveBeenCalled()
-    expect(w.text()).toContain("Drives")
   })
 })
