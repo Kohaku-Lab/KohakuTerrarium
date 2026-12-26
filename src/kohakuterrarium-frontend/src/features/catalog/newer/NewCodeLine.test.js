@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({ restart: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ ownNodeAPI: api }))
 
 import { lossText } from "@/state/machines/lossText"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import NewCodeLine from "./NewCodeLine.vue"
 
@@ -46,6 +47,13 @@ it("names what only a start of KT brings, without a button", async () => {
   const later = await show(old([], { packages: [], at_next_start: ["numpy"] }))
   expect(later.find("[data-test=new-code-later]").text()).toContain("numpy")
   expect(later.find("[data-test=new-code-now]").exists()).toBe(false)
+})
+
+it("leaves it to the user of the app on a phone, also when nothing would end", async () => {
+  vi.spyOn(useAuthStore(), "mayChangeHost", "get").mockReturnValue(true)
+  const inApp = await show({ ...old([], { by_hand: true }), separate: false })
+  expect(inApp.text()).toContain("plants")
+  expect(inApp.find("[data-test=new-code-now]").exists()).toBe(true)
 })
 
 it("says each thing once, and counts what is too much for a line", () => {

@@ -20,6 +20,7 @@ from kohakuterrarium.packages.in_use import (
     old_code,
 )
 from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.studio.identity.node_settings import can_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.together import until_next
@@ -128,10 +129,17 @@ class NewCode:
             await asyncio.to_thread(forget_code)
             self._here["packages"] = []
             return
+        # In the app on a phone the user has it before them.
+        by_hand = not can_separate()
         losses = await self._losses_here(nodes) if packages else {}
         for node in nodes.values():
-            node.old_code = OldCode(packages, losses.get(id(node), []), libraries)
-        if packages and self._may_start(None, not any(losses.values()), changed):
+            lost = losses.get(id(node), [])
+            node.old_code = OldCode(packages, lost, libraries, by_hand)
+        if (
+            packages
+            and not by_hand
+            and self._may_start(None, not any(losses.values()), changed)
+        ):
             logger.info(
                 "the creatures start again with the new code of packages",
                 packages=packages,

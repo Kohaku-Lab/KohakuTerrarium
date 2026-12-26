@@ -872,7 +872,8 @@ Requests about creatures wait while their process starts, and get `503` while it
 `KT_LOOP_END_SECONDS`; the page then offers a restart, which leaves its turns to the user.
 In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
 While creatures run the former code of updated packages, `old_code` has `packages`, `losses`, for
-which their restart waits (rows as below), and `at_next_start`, what needs a start of KT itself.
+which their restart waits (rows as below), `at_next_start`, what needs a start of KT itself, and
+`by_hand`, true where only `POST /api/node/restart` starts them again (the app on a phone).
 `WS /ws/changes` tells about it as the kind `node`.
 
 ### `GET /api/node/losses`

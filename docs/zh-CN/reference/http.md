@@ -615,7 +615,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `GET /api/node`
 
-生物在服务器进程里运行时是 `{"separate": false, "state": "ready"}`。否则 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，还有 `since`（秒）、`crashes`、`exit_code`、`left_out`（没有重新打开的对话）和 `next_try`（KT 下次启动停掉进程的时间，1970 年起的秒数，否则 `null`）。`busy` 的进程超过 `KT_LOOP_END_SECONDS` 再多 10 秒没回应时，`hangs` 为 true；页面这时会提供重启，它没做完的轮次交给用户决定。两种情况都有 `disk_full`：KT 的磁盘是不是满了、因而只能读。生物还在用包更新前的代码时，另有 `old_code`：`packages` 是这些包，`losses` 是重启正在等的东西（每条格式见下面的 `GET /api/node/losses`），`at_next_start` 是要等 KT 本身下次启动的部分。`WS /ws/changes` 用 `node` 这一类通知它的变化。
+生物在服务器进程里运行时是 `{"separate": false, "state": "ready"}`。否则 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，还有 `since`（秒）、`crashes`、`exit_code`、`left_out`（没有重新打开的对话）和 `next_try`（KT 下次启动停掉进程的时间，1970 年起的秒数，否则 `null`）。`busy` 的进程超过 `KT_LOOP_END_SECONDS` 再多 10 秒没回应时，`hangs` 为 true；页面这时会提供重启，它没做完的轮次交给用户决定。两种情况都有 `disk_full`：KT 的磁盘是不是满了、因而只能读。生物还在用包更新前的代码时，另有 `old_code`：`packages` 是这些包，`losses` 是重启正在等的东西（每条格式见下面的 `GET /api/node/losses`），`at_next_start` 是要等 KT 本身下次启动的部分；`by_hand` 为 true 时（手机上的应用），只有 `POST /api/node/restart` 会重启生物。`WS /ws/changes` 用 `node` 这一类通知它的变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 

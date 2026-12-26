@@ -47,6 +47,8 @@ export default {
       "Updated: {packages}. Your creatures use the new version once this is over: {losses}.",
     "node.newCode.later":
       "Updated: {packages}. The new version is used after the next start of KT.",
+    "node.newCode.byHand":
+      "Updated: {packages}. “Now” starts your creatures again with the new version.",
     "node.newCode.now": "Now",
     "node.newCode.nowEnds":
       "“Now” does not wait: all of that ends, and a creature that was at work goes on afterwards.",
@@ -105,6 +107,7 @@ export default {
     "node.newCode.soon": "更新好了：{packages}。生物馬上就會換上新版。",
     "node.newCode.waits": "更新好了：{packages}。等這些結束，生物就會換上新版：{losses}。",
     "node.newCode.later": "更新好了：{packages}。要等 KT 下次啟動才會換上新版。",
+    "node.newCode.byHand": "更新好了：{packages}。按「現在就換」，生物會重新啟動並換上新版。",
     "node.newCode.now": "現在就換",
     "node.newCode.nowEnds":
       "按「現在就換」就不等了：上面這些會馬上結束，做到一半的生物之後會接著做。",
@@ -163,6 +166,7 @@ export default {
     "node.newCode.soon": "已更新：{packages}。生物马上就会用上新版本。",
     "node.newCode.waits": "已更新：{packages}。等这些结束，生物就会用上新版本：{losses}。",
     "node.newCode.later": "已更新：{packages}。KT 下次启动后才会用上新版本。",
+    "node.newCode.byHand": "已更新：{packages}。点“现在就换”，生物会重启并用上新版本。",
     "node.newCode.now": "现在就换",
     "node.newCode.nowEnds":
       "点“现在就换”就不等了：上面这些会立刻结束，做到一半的生物之后会接着做。",
@@ -229,6 +233,8 @@ export default {
       "更新しました：{packages}。次のものが終わると、クリーチャーが新しい版を使います：{losses}。",
     "node.newCode.later":
       "更新しました：{packages}。新しい版は KT を次に起動したときから使われます。",
+    "node.newCode.byHand":
+      "更新しました：{packages}。「いますぐ」でクリーチャーを再起動し、新しい版を使います。",
     "node.newCode.now": "いますぐ",
     "node.newCode.nowEnds":
       "「いますぐ」は待ちません。上のものはすべて終わり、作業中だったクリーチャーはあとで続きをします。",
@@ -292,6 +298,8 @@ export default {
     "node.newCode.waits":
       "업데이트됨: {packages}. 다음이 끝나면 크리처가 새 버전을 씁니다: {losses}.",
     "node.newCode.later": "업데이트됨: {packages}. 새 버전은 KT를 다음에 시작한 뒤부터 쓰입니다.",
+    "node.newCode.byHand":
+      "업데이트됨: {packages}. ‘지금 바로’를 누르면 크리처를 다시 시작해 새 버전을 씁니다.",
     "node.newCode.now": "지금 바로",
     "node.newCode.nowEnds":
       "‘지금 바로’는 기다리지 않습니다. 위의 것은 모두 끝나고, 작업 중이던 크리처는 이후에 이어서 합니다.",
@@ -361,6 +369,8 @@ export default {
       "Aktualisiert: {packages}. Deine Kreaturen benutzen die neue Version, sobald das vorbei ist: {losses}.",
     "node.newCode.later":
       "Aktualisiert: {packages}. Die neue Version gilt ab dem nächsten Start von KT.",
+    "node.newCode.byHand":
+      "Aktualisiert: {packages}. „Jetzt“ startet deine Kreaturen mit der neuen Version neu.",
     "node.newCode.now": "Jetzt",
     "node.newCode.nowEnds":
       "„Jetzt“ wartet nicht: All das endet, und eine Kreatur, die gerade arbeitete, macht danach weiter.",

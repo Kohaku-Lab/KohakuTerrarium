@@ -161,3 +161,25 @@ def test_the_new_code_comes_into_use_by_itself(server, tmp_path):
         server.ask("POST", "/node/restart")
         wait_until_sync(lambda: server.old_code() is None, timeout=60)
         wait_until_sync(lambda: server.uses(400), timeout=60, interval=0.5)
+
+
+def test_the_app_on_a_phone_leaves_it_to_its_user(server, tmp_path, monkeypatch):
+    """Fault: the creatures of the app start again under the hands of its user."""
+    if not server.name.endswith("same"):
+        pytest.skip("there is no other process on a phone")
+    monkeypatch.setattr(new_code, "can_separate", lambda: False)
+    plants = _Package(tmp_path, server.name, 100)
+    server.ask("POST", "/registry/install", url=plants.tree.root.as_uri())
+    server.begin(f"@{plants.name}/creatures/fern", tmp_path)
+    assert server.waters() == "100"
+    plants.publish(200)
+    server.ask("POST", f"/registry/{plants.name}/update")
+    waits = wait_until_sync(server.old_code, timeout=30)
+    assert waits["by_hand"] and waits["losses"] == []
+    # More looks than those after which others start again.
+    code = server.client.app.state.new_code
+    for _ in range(3):
+        server.client.portal.call(code.look)
+    assert server.old_code() and server.waters() == "100"
+    server.ask("POST", "/node/restart")
+    wait_until_sync(lambda: server.uses(200), timeout=60, interval=0.5)

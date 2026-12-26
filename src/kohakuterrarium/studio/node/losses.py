@@ -12,8 +12,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.studio.node import browser, computer, media
-from kohakuterrarium.studio.node.attach.terminal import open_terminals
-from kohakuterrarium.studio.node.attach.user_lines import running_lines
+from kohakuterrarium.studio.node.attach.running import open_terminals, running_lines
 from kohakuterrarium.studio.sessions.live.after_start import still_coming
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of

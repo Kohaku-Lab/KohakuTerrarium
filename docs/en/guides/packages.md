@@ -511,6 +511,7 @@ Other cases:
 
 - **Creatures in the server itself** (`node.process` is `same`): the same, for all accounts together. A
   Python library in a newer version is used after the next start of KT; the line says so.
+- **The app on an Android phone** does not restart the creatures by itself: the line has **Now**.
 - **A KT in a terminal** (ktui, `kt run`) is never restarted by itself. Settings → **Packages** in ktui
   says of which package the former code still runs.
 - **Another machine** goes on with the former code until KT starts there again; the update says so.

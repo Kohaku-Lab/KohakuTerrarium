@@ -15,6 +15,7 @@ from weakref import WeakKeyDictionary
 
 from kohakuterrarium.builtins.tools.subprocess.user_line import UserLine
 from kohakuterrarium.studio.node.attach.pty.router import session_cwd
+from kohakuterrarium.studio.node.attach.running import lines
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.limits import current_limits
@@ -34,30 +35,18 @@ class _Held:
     keeping: asyncio.Task | None = None
 
 
-# By the engine of the creatures, then by id.
-_lines: WeakKeyDictionary[Any, dict[str, _Held]] = WeakKeyDictionary()
-# When a line that is not known was stopped, in the same way.
+# By engine and id, when a line that is not known was stopped.
 _stopped: WeakKeyDictionary[Any, dict[str, float]] = WeakKeyDictionary()
 
 
 def _held(
     service: LocalTerrariumService, creature_id: str, line_id: str
 ) -> _Held | None:
-    held = _lines.get(service.engine, {}).get(line_id)
+    held = lines.get(service.engine, {}).get(line_id)
     if held is None or held.creature_id != creature_id:
         return None
     held.asked_at = time.monotonic()
     return held
-
-
-def running_lines(engine: Any) -> list[tuple[str, str]]:
-    """The creature and the text of each line that still runs, or left something open."""
-    names = {one.creature_id: one.name for one in engine.list_creatures()}
-    return [
-        (names[held.creature_id], held.line.text)
-        for held in _lines.get(engine, {}).values()
-        if held.line.is_running and held.creature_id in names
-    ]
 
 
 async def _keep(engine: Any, line_id: str, held: _Held) -> None:
@@ -71,7 +60,7 @@ async def _keep(engine: Any, line_id: str, held: _Held) -> None:
         pass
     finally:
         running.cancel()
-        _lines.get(engine, {}).pop(line_id, None)
+        lines.get(engine, {}).pop(line_id, None)
         await asyncio.wait({running})
 
 
@@ -88,7 +77,7 @@ async def run_line(
     folder = session_cwd(service.engine.get_creature(creature_id))
     if _held(service, creature_id, line_id) is None:
         held = _Held(creature_id, UserLine(line, folder, apart=True))
-        _lines.setdefault(service.engine, {})[line_id] = held
+        lines.setdefault(service.engine, {})[line_id] = held
         if _stopped.get(service.engine, {}).pop(line_id, None) is not None:
             held.line.stop()
         held.keeping = asyncio.create_task(_keep(service.engine, line_id, held))
