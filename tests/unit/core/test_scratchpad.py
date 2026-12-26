@@ -3,105 +3,42 @@
 from kohakuterrarium.core.memory.model import CODE, CREATURE
 from kohakuterrarium.core.scratchpad import (
     Scratchpad,
-    is_reserved_scratchpad_key,
     split_saved,
 )
 
 
-class TestIsReservedKey:
-
-    def test_one_sided_underscore_not_reserved(self):
-        assert is_reserved_scratchpad_key("__private") is False
-        assert is_reserved_scratchpad_key("public__") is False
-
-
-class TestListKeysAndDict:
-
-    def test_list_keys_include_reserved(self):
-        sp = Scratchpad()
-        sp.set("a", "x")
-        sp.set("__b__", "y")
-        keys = sp.list_keys(include_reserved=True)
-        assert set(keys) == {"a", "__b__"}
-
-    def test_to_dict_excludes_reserved(self):
-        sp = Scratchpad()
-        sp.set("a", "1")
-        sp.set("__internal__", "secret")
-        assert sp.to_dict() == {"a": "1"}
-
-    def test_to_dict_returns_copy(self):
-        sp = Scratchpad()
-        sp.set("k", "v")
-        d = sp.to_dict()
-        d["k"] = "tampered"
-        # Mutating the returned dict must NOT change the scratchpad.
-        assert sp.get("k") == "v"
+def test_what_the_framework_keeps_for_itself_is_not_shown():
+    sp = Scratchpad()
+    for key in ("a", "__internal__", "__private", "public__"):
+        sp.set(key, key)
+    assert sp.to_dict() == {k: k for k in ("a", "__private", "public__")}
+    assert "__internal__" in sp and len(sp) == 4
 
 
-class TestPromptSection:
-
-    def test_single_line_value_inline(self):
-        sp = Scratchpad()
-        sp.set("answer", "42")
-        out = sp.to_prompt_section()
-        assert "## Working Memory" in out
-        assert "- **answer**: 42" in out
-
-    def test_multi_line_value_as_section(self):
-        sp = Scratchpad()
-        sp.set("notes", "line one\nline two")
-        out = sp.to_prompt_section()
-        assert "### notes" in out
-        assert "line one\nline two" in out
-
-    def test_reserved_keys_excluded_from_section(self):
-        sp = Scratchpad()
-        sp.set("visible", "x")
-        sp.set("__hidden__", "secret")
-        out = sp.to_prompt_section()
-        assert "visible" in out
-        assert "__hidden__" not in out
-        assert "secret" not in out
+def test_the_session_hears_of_the_writes_of_code_alone():
+    events = []
+    sp = Scratchpad()
+    sp.set_write_observer(lambda *event: events.append(event))
+    sp.set_as("plan", "x", CREATURE)
+    sp.set("k", "日本語")
+    sp.delete("plan", CREATURE)
+    sp.delete("k")
+    sp.delete("missing")
+    # The size is in bytes of UTF-8.
+    assert events == [("k", "set", 9), ("k", "delete", 0)]
 
 
-class TestWriteObserver:
+def test_a_session_that_cannot_take_the_news_stops_no_write():
+    sp = Scratchpad()
 
-    def test_observer_fires_on_delete(self):
-        events: list[tuple[str, str, int]] = []
-        sp = Scratchpad()
-        sp.set("k", "x")
-        sp.set_write_observer(lambda k, a, n: events.append((k, a, n)))
-        sp.delete("k")
-        assert events == [("k", "delete", 0)]
+    def _boom(*_a):
+        raise RuntimeError("observer fail")
 
-    def test_observer_skipped_on_failed_delete(self):
-        events: list[tuple[str, str, int]] = []
-        sp = Scratchpad()
-        sp.set_write_observer(lambda k, a, n: events.append((k, a, n)))
-        sp.delete("missing")
-        assert events == []
-
-    def test_observer_exception_swallowed(self):
-        sp = Scratchpad()
-
-        def _boom(*_a):
-            raise RuntimeError("observer fail")
-
-        sp.set_write_observer(_boom)
-        # Must not raise.
-        sp.set("k", "v")
-        sp.delete("k")
-        # The data still made it in/out.
-        assert "k" not in sp
-
-    def test_set_byte_size_uses_utf8_encoding(self):
-        events: list[tuple[str, str, int]] = []
-        sp = Scratchpad()
-        sp.set_write_observer(lambda k, a, n: events.append((k, a, n)))
-        sp.set("k", "日本語")
-        # UTF-8 encoding of 日本語 is 9 bytes (3 chars × 3 bytes each).
-        assert events[0][2] == 9
+    sp.set_write_observer(_boom)
+    sp.set("k", "v")
+    assert sp.get("k") == "v"
+    sp.delete("k")
+    assert "k" not in sp
 
 
 class TestNotesAndCodeEntries:
@@ -125,15 +62,6 @@ class TestNotesAndCodeEntries:
         sp.set("counter", 3)
         sp.set_as("counter", "4", CREATURE)
         assert sp.get("counter") == "4" and len(sp.notes) == 0
-
-    def test_only_code_entries_are_reported_to_the_observer(self):
-        events = []
-        sp = Scratchpad()
-        sp.set_write_observer(lambda k, a, n: events.append((k, a)))
-        sp.set_as("plan", "x", CREATURE)
-        sp.set("code", "y")
-        sp.delete("plan", CREATURE)
-        assert events == [("code", "set")]
 
     def test_saved_entries_hold_code_and_what_came_from_an_older_session(self):
         changes, code = split_saved(

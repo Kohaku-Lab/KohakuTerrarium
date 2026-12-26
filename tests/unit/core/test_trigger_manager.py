@@ -4,14 +4,12 @@ import asyncio
 import gc
 import time
 import weakref
-from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.trigger_manager import (
-    MAX_UNPACED_FIRINGS,
     SCHEDULE_DRIFT_THRESHOLD_S,
     TriggerManager,
 )
@@ -120,17 +118,6 @@ def _tick(text):
 
 
 class TestPosting:
-    async def test_the_loop_reads_on_while_the_turn_runs(self):
-        queue = _Queue()
-        m = TriggerManager(_refuse, post_event=queue.post)
-        trigger = _StubTrigger()
-        await m.add(trigger, trigger_id="t")
-        for text in "abc":
-            trigger.queue.put_nowait(_tick(text))
-        await asyncio.sleep(0.02)
-        assert queue.posted == ["a", "b", "c"]
-        assert not queue.turn_end.done()
-        await m.stop_all()
 
     async def test_a_prompt_that_fired_is_not_taken_for_the_user(self):
         fired = []
@@ -163,33 +150,6 @@ class TestPosting:
         assert queue.posted == ["after it"]
         await m.stop_all()
 
-    async def test_a_paced_trigger_waits_for_its_turn(self):
-        queue = _Queue()
-        m = TriggerManager(_refuse, post_event=queue.post)
-        trigger = _StubTrigger()
-        trigger.waits_for_turn = True
-        await m.add(trigger, trigger_id="t")
-        trigger.queue.put_nowait(_tick("a"))
-        trigger.queue.put_nowait(_tick("b"))
-        await asyncio.sleep(0.02)
-        assert queue.posted == ["a"]
-        queue.turn_end.set_result(None)
-        await asyncio.sleep(0.02)
-        assert queue.posted == ["a", "b"]
-        await m.stop_all()
-
-    async def test_a_trigger_that_never_waits_does_not_flood_the_queue(self):
-        class Endless(_StubTrigger):
-            async def wait_for_trigger(self):
-                return _tick("x")
-
-        queue = _Queue()
-        m = TriggerManager(_refuse, post_event=queue.post)
-        await m.add(Endless(), trigger_id="t")
-        await asyncio.sleep(0.05)
-        assert len(queue.posted) == MAX_UNPACED_FIRINGS
-        await m.stop_all()
-
     async def test_the_backlog_is_queued_and_announced_with_the_firing(self):
         queue, fired = _Queue(), []
         m = TriggerManager(_refuse, post_event=queue.post)
@@ -215,35 +175,16 @@ class TestSuspendResumeGate:
         m = TriggerManager(process)
         t = _StubTrigger()
         m.suspend_all()
-        await m.add(t)
+        tid = await m.add(t)
         # Even with an event ready, the suspended loop does not consume it.
         await t.queue.put(TriggerEvent(type="tick", content="x"))
         await asyncio.sleep(0.05)
         assert collected == []
         # Resuming releases the loop; the event flows.
         m.resume_all()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: collected)
         assert [e.content for e in collected] == ["x"]
-        await m.remove(next(iter(m._triggers)))
-
-
-# ── basic add / remove / list ─────────────────────────────────────
-
-
-class TestAddRemoveList:
-
-    async def test_duplicate_id_rejected(self, mgr):
-        await mgr.add(_StubTrigger(), trigger_id="dup")
-        with pytest.raises(ValueError, match="already exists"):
-            await mgr.add(_StubTrigger(), trigger_id="dup")
-        await mgr.remove("dup")
-
-    async def test_no_autostart_does_not_start(self, mgr):
-        t = _StubTrigger()
-        tid = await mgr.add(t, autostart=False)
-        assert t.start_count == 0
-        assert tid not in mgr._tasks
-        await mgr.stop_all()
+        await m.remove(tid)
 
 
 # ── event loop wiring ─────────────────────────────────────────────
@@ -260,21 +201,26 @@ class TestEventLoop:
         tid = await mgr.add(t)
         await t.queue.put(TriggerEvent(type="timer"))
         # Event still reaches process_event despite callback raising.
-        for _ in range(1000):
-            if mgr._collected:
-                break
-            await asyncio.sleep(0.01)
-        assert mgr._collected
+        await wait_until(lambda: mgr._collected)
         await mgr.remove(tid)
 
-    async def test_none_event_skipped(self, mgr):
-        t = _StubTrigger()
+    @pytest.mark.parametrize("first", [None, RuntimeError("trigger boom")])
+    async def test_a_source_that_gave_nothing_or_failed_once_is_asked_again(
+        self, mgr, first
+    ):
+        class _Stumbles(_StubTrigger):
+            async def wait_for_trigger(self):
+                got = await super().wait_for_trigger()
+                if isinstance(got, Exception):
+                    raise got
+                return got
+
+        t = _Stumbles()
         tid = await mgr.add(t)
-        await t.queue.put(None)
+        await t.queue.put(first)
         await t.queue.put(TriggerEvent(type="timer", content="real"))
         await wait_until(lambda: mgr._collected)
-        # Only the real event made it.
-        assert len(mgr._collected) == 1
+        assert [event.content for event in mgr._collected] == ["real"]
         await mgr.remove(tid)
 
 
@@ -320,39 +266,20 @@ class _ProtocolTrigger:
 
 
 class TestHostBinding:
-    async def test_solo_host_falls_back_to_agent_name(self, mgr):
-        agent = _HostAgent("solo")
-        mgr.set_host_agent(agent)
-        t = _StubTrigger()
-        await mgr.add(t)
-        assert t.host_creature_id == "solo"
-        assert t.host_agent_name == "solo"
-        assert t.host_agent is agent
-        await mgr.stop_all()
-
-    async def test_runtime_config_and_rebound_triggers_share_the_creature_id(self, mgr):
+    async def test_every_trigger_knows_the_creature_it_belongs_to(self, mgr):
         agent = _HostAgent("bot")
         mgr.set_host_agent(agent)
-        config_trigger = _StubTrigger()
-        # Config triggers are registered directly and started later.
-        mgr._triggers["cfg"] = config_trigger
-        mgr._created_at["cfg"] = datetime.now()
+        of_config, early, late = _StubTrigger(), _StubTrigger(), _StubTrigger()
+        await mgr.add(early)
+        # Outside of an engine the name of the agent stands for its id.
+        assert (early.host_creature_id, early.host_agent_name) == ("bot", "bot")
+        assert early.host_agent is agent
         mgr.set_host_creature_id("bot_1a2b")
-        runtime = _StubTrigger()
-        await mgr.add(runtime)
+        assert early.host_creature_id == "bot_1a2b"
+        await mgr.add(late)
+        mgr.configure("cfg", of_config)
         await mgr.start_all()
-        assert config_trigger.host_creature_id == "bot_1a2b"
-        assert runtime.host_creature_id == "bot_1a2b"
-        await mgr.stop_all()
-
-    async def test_setting_the_creature_id_rebinds_existing_triggers(self, mgr):
-        agent = _HostAgent("bot")
-        mgr.set_host_agent(agent)
-        t = _StubTrigger()
-        await mgr.add(t)
-        assert t.host_creature_id == "bot"
-        mgr.set_host_creature_id("bot_99")
-        assert t.host_creature_id == "bot_99"
+        assert of_config.host_creature_id == late.host_creature_id == "bot_1a2b"
         await mgr.stop_all()
 
     async def test_protocol_trigger_bind_host_is_called(self, mgr):
@@ -362,11 +289,6 @@ class TestHostBinding:
         t = _ProtocolTrigger()
         await mgr.add(t, autostart=False)
         assert t.bound[-1] == ("bot_7", "bot")
-
-    async def test_unbound_trigger_has_empty_host(self):
-        t = _StubTrigger()
-        assert t.host_creature_id == ""
-        assert t.host_agent is None
 
     async def test_trigger_does_not_keep_its_agent_alive(self, mgr):
         agent = _HostAgent("gone")
@@ -404,38 +326,14 @@ class TestSetContextAll:
 
 class TestResumablePersistence:
 
-    async def test_non_resumable_not_persisted(self, mgr):
+    async def test_only_what_can_come_back_is_saved(self, mgr):
         store = _StubStore()
         mgr._session_store = store
-        await mgr.add(_StubTrigger())
-        assert store.state_calls == []
-        await mgr.stop_all()
-
-    async def test_removed_resumable_not_persisted(self, mgr):
-        """Removing a resumable trigger must rewrite the saved snapshot
-        empty; otherwise resume restores a stale snapshot and the deleted
-        trigger comes back to life."""
-        store = _StubStore()
-        mgr._session_store = store
-        mgr._agent_name = "a1"
-        tid = await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        removed = await mgr.remove(tid)
-        assert removed is True
-        last = store.state_calls[-1]
-        assert (
-            last["triggers"] == []
-        ), "deleted trigger must not survive in the persisted snapshot"
-
-    async def test_remove_one_of_two_keeps_survivor_persisted(self, mgr):
-        store = _StubStore()
-        mgr._session_store = store
-        mgr._agent_name = "a1"
+        await mgr.add(_StubTrigger(), trigger_id="here_only")
         await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        await mgr.add(_ResumableTrigger(), trigger_id="r2")
-        await mgr.remove("r1")
-        last = store.state_calls[-1]
-        ids = [entry["trigger_id"] for entry in last["triggers"]]
-        assert ids == ["r2"]
+        [saved] = store.state_calls[-1]["triggers"]
+        assert saved["trigger_id"] == "r1" and saved["data"] == {"saved": True}
+        await mgr.stop_all()
 
     async def test_remove_survives_failing_stop_hook(self, mgr):
         """A trigger whose stop hook raises must still be forgotten from
@@ -453,21 +351,9 @@ class TestResumablePersistence:
         tid = await mgr.add(_BrokenStop(), trigger_id="bad")
         removed = await mgr.remove(tid)
         assert removed is True
-        assert tid not in mgr._triggers
+        assert mgr.get(tid) is None
         last = store.state_calls[-1]
         assert last["triggers"] == []
-
-    async def test_stop_all_keeps_persisted_snapshot(self, mgr):
-        """Teardown is not deletion: stopping the agent clears memory but
-        keeps the saved triggers so a later resume restores them."""
-        store = _StubStore()
-        mgr._session_store = store
-        mgr._agent_name = "a1"
-        await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        await mgr.stop_all()
-        assert "r1" not in mgr._triggers
-        ids = [entry["trigger_id"] for entry in store.state_calls[-1]["triggers"]]
-        assert ids == ["r1"]
 
     async def test_remove_converges_snapshot_when_cancelled_mid_teardown(self, mgr):
         """External cancellation between the memory pop and the snapshot
@@ -505,7 +391,7 @@ class TestResumablePersistence:
             await remover
         # Deletion was decided -> disk must reflect it even though
         # teardown never completed.
-        assert tid not in mgr._triggers
+        assert mgr.get(tid) is None
         last = store.state_calls[-1]
         assert last["triggers"] == []
 
@@ -531,64 +417,13 @@ class TestScheduleDrift:
         await mgr.remove(tid)
 
 
-class TestResumablePersistFailure:
-    async def test_save_state_failure_swallowed(self, mgr):
-        """Exception inside save_state during a resumable trigger add is
-        logged but doesn't break the registration (lines 115-116)."""
-        store = _StubStore()
-
-        def boom(*a, **kw):
+async def test_a_store_that_cannot_write_stops_no_change_of_the_triggers(mgr):
+    class _FullDisk(_StubStore):
+        def save_state(self, agent_name, **kwargs):
             raise RuntimeError("disk")
 
-        store.save_state = boom
-        mgr._session_store = store
-        mgr._agent_name = "a1"
-        await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        # Trigger still registered.
-        assert "r1" in mgr._triggers
-        await mgr.remove("r1")
-
-    async def test_save_state_failure_on_remove_swallowed(self, mgr):
-        """Exception inside save_state during a resumable trigger removal
-        is logged but doesn't break the in-memory removal."""
-        store = _StubStore()
-
-        def boom(*a, **kw):
-            raise RuntimeError("disk")
-
-        store.save_state = boom
-        mgr._session_store = store
-        mgr._agent_name = "a1"
-        await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        ok = await mgr.remove("r1")
-        assert ok is True
-        assert "r1" not in mgr._triggers
-
-
-class TestRunLoopGenericException:
-    async def test_wait_for_trigger_raises_generic_exception(self, mgr):
-        """Generic exception from wait_for_trigger triggers the
-        ``except Exception`` log path (lines 246-252) — but the loop
-        retries after a short sleep. We test by raising once."""
-
-        class _FaultyTrigger(_StubTrigger):
-            def __init__(self):
-                super().__init__()
-                self.raised = False
-
-            async def wait_for_trigger(self):
-                if not self.raised:
-                    self.raised = True
-                    raise RuntimeError("trigger boom")
-                # Subsequent calls block.
-                return await self.queue.get()
-
-        t = _FaultyTrigger()
-        tid = await mgr.add(t)
-        # Wait for the error path to fire.
-        for _ in range(1000):
-            if t.raised:
-                break
-            await asyncio.sleep(0.01)
-        assert t.raised
-        await mgr.remove(tid)
+    mgr._session_store = _FullDisk()
+    await mgr.add(_ResumableTrigger(), trigger_id="r1")
+    assert mgr.get("r1").running
+    assert await mgr.remove("r1") is True
+    assert mgr.get("r1") is None

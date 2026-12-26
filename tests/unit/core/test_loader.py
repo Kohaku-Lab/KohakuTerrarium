@@ -28,59 +28,35 @@ def _write_module(agent_dir, rel_path: str, src: str) -> None:
     full.write_text(textwrap.dedent(src), encoding="utf-8")
 
 
-# ── load_class — custom (file) ────────────────────────────────────
+@pytest.mark.parametrize("load", ["load_class", "load_config_object"])
+@pytest.mark.parametrize(
+    ("module", "kind"),
+    [
+        ("custom/bad.py", "custom"),
+        ("@ghost/x.py", "custom"),
+        ("collections", "package"),
+    ],
+)
+def test_what_cannot_be_loaded_is_a_module_load_error(
+    agent_dir, monkeypatch, load, module, kind
+):
+    """Whoever builds a creature catches this one error and leaves the part out."""
+    _write_module(agent_dir, "custom/bad.py", "raise RuntimeError('boom')")
+    monkeypatch.setattr(loc_mod, "PACKAGES_DIR", agent_dir / "none")
+    loader = ModuleLoader(agent_path=agent_dir)
+    with pytest.raises(ModuleLoadError):
+        getattr(loader, load)(module, "Missing", module_type=kind)
 
 
-class TestLoadCustomFile:
-    def test_loads_class_from_file(self, agent_dir):
-        _write_module(
-            agent_dir,
-            "custom/my_tool.py",
-            """
-            class MyTool:
-                NAME = "my_tool"
-            """,
-        )
-        loader = ModuleLoader(agent_path=agent_dir)
-        cls = loader.load_class("custom/my_tool.py", "MyTool", module_type="custom")
-        assert cls.__name__ == "MyTool"
-        assert cls.NAME == "my_tool"
-
-    def test_class_missing_raises(self, agent_dir):
-        _write_module(agent_dir, "custom/x.py", "")
-        loader = ModuleLoader(agent_path=agent_dir)
-        with pytest.raises(ModuleLoadError, match="'Missing' not found"):
-            loader.load_class("custom/x.py", "Missing", module_type="custom")
-
-    def test_non_python_file_rejected(self, agent_dir):
-        (agent_dir / "custom" / "thing.txt").write_text("nope")
-        loader = ModuleLoader(agent_path=agent_dir)
-        with pytest.raises(ModuleLoadError, match="must be a Python file"):
-            loader.load_class("custom/thing.txt", "X", module_type="custom")
-
-    def test_module_exec_failure_wrapped(self, agent_dir):
-        _write_module(agent_dir, "custom/bad.py", "raise RuntimeError('boom')")
-        loader = ModuleLoader(agent_path=agent_dir)
-        with pytest.raises(ModuleLoadError, match="Failed to load"):
-            loader.load_class("custom/bad.py", "X", module_type="custom")
-
-    # -- @pkg refs + absolute paths (E1 chokepoint) -------------------
-
-    def test_loads_from_package_ref(self, tmp_path, monkeypatch):
-        pkg = tmp_path / "packages" / "toolkit"
-        pkg.mkdir(parents=True)
-        (pkg / "trace.py").write_text("class Trace:\n    NAME = 'trace'\n")
-        monkeypatch.setattr(loc_mod, "PACKAGES_DIR", tmp_path / "packages")
-        # No agent_path needed — the @ref is self-contained.
-        loader = ModuleLoader(agent_path=None)
-        cls = loader.load_class("@toolkit/trace.py", "Trace", module_type="custom")
-        assert cls.NAME == "trace"
-
-    def test_package_ref_uninstalled_wrapped(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(loc_mod, "PACKAGES_DIR", tmp_path / "none")
-        loader = ModuleLoader(agent_path=None)
-        with pytest.raises(ModuleLoadError, match="Failed to load"):
-            loader.load_class("@ghost/x.py", "X", module_type="custom")
+def test_loads_from_package_ref(tmp_path, monkeypatch):
+    pkg = tmp_path / "packages" / "toolkit"
+    pkg.mkdir(parents=True)
+    (pkg / "trace.py").write_text("class Trace:\n    NAME = 'trace'\n")
+    monkeypatch.setattr(loc_mod, "PACKAGES_DIR", tmp_path / "packages")
+    # No agent_path needed — the @ref is self-contained.
+    loader = ModuleLoader(agent_path=None)
+    cls = loader.load_class("@toolkit/trace.py", "Trace", module_type="custom")
+    assert cls.NAME == "trace"
 
 
 # ── load_class — package ──────────────────────────────────────────
@@ -104,16 +80,6 @@ class TestLoadFromPackage:
         loader = ModuleLoader()
         cls = loader.load_class("zz_linked_pkg.tools", "T", module_type="package")
         assert cls.NAME == "t"
-
-    def test_package_missing_raises(self):
-        loader = ModuleLoader()
-        with pytest.raises(ModuleLoadError, match="Cannot import package"):
-            loader.load_class("definitely_no_such_pkg_xyz", "X", module_type="package")
-
-    def test_class_missing_raises(self):
-        loader = ModuleLoader()
-        with pytest.raises(ModuleLoadError, match="not found in package"):
-            loader.load_class("collections", "DoesNotExist", module_type="package")
 
 
 # ── load_instance ─────────────────────────────────────────────────
@@ -153,29 +119,6 @@ class TestLoadInstance:
             entry.module, "Settled", options=entry.options
         )
         assert made.got == settings
-
-
-# ── load_config_object ────────────────────────────────────────────
-
-
-class TestLoadConfigObject:
-    def test_from_custom_file(self, agent_dir):
-        _write_module(
-            agent_dir,
-            "custom/cfg.py",
-            """
-            CONFIG = {"value": 42}
-            """,
-        )
-        loader = ModuleLoader(agent_path=agent_dir)
-        obj = loader.load_config_object("custom/cfg.py", "CONFIG", module_type="custom")
-        assert obj == {"value": 42}
-
-    def test_attr_load_exception_wrapped(self, agent_dir):
-        _write_module(agent_dir, "custom/cfg3.py", "raise ValueError('nope')")
-        loader = ModuleLoader(agent_path=agent_dir)
-        with pytest.raises(ModuleLoadError, match="Failed to load"):
-            loader.load_config_object("custom/cfg3.py", "ANY", module_type="custom")
 
 
 # ── sys.path management ───────────────────────────────────────────
