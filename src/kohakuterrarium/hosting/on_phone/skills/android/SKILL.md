@@ -296,20 +296,21 @@ print(len(files) / rate, "seconds")
 
 ## An alarm or a timer
 
-The clock of the phone keeps it, also when KT is closed. Android lets KT do this only while its
-page is in front, and says nothing otherwise: ask the user whether the clock has it.
+The clock of the phone keeps it, also when KT is closed.
 
 ```python
 from java import jclass, jint
-app = jclass("com.chaquo.python.Python").getPlatform().getApplication()
 intent = jclass("android.content.Intent")("android.intent.action.SET_ALARM")
 intent.putExtra("android.intent.extra.alarm.HOUR", jint(7))
 intent.putExtra("android.intent.extra.alarm.MINUTES", jint(30))
 intent.putExtra("android.intent.extra.alarm.MESSAGE", "Water the plants")
 intent.putExtra("android.intent.extra.alarm.SKIP_UI", True)
-intent.addFlags(0x10000000)
-app.startActivity(intent)
+print(jclass("org.kohaku.terrarium.OtherApps").open(intent))
 ```
+
+- `yes`: the clock has been given it. Tell the user the time you set.
+- `not now`: nothing was set, because Android allows it only while KT is on the screen. Ask the user
+  with the tool `ask` to open KT, then run it again.
 
 A timer is `android.intent.action.SET_TIMER` with `android.intent.extra.alarm.LENGTH` in
 seconds, as a `jint` too: a plain number arrives as a `long`, which the clock does not read.

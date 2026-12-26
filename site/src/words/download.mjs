@@ -66,7 +66,7 @@ export default {
   'file.deb-arm64': ['Debian and Ubuntu, arm64', 'Debian 與 Ubuntu，arm64', 'Debian 与 Ubuntu，arm64'],
   'file.rpm-x64': ['Fedora and openSUSE, x64', 'Fedora 與 openSUSE，x64', 'Fedora 与 openSUSE，x64'],
   'file.rpm-arm64': ['Fedora and openSUSE, arm64', 'Fedora 與 openSUSE，arm64', 'Fedora 与 openSUSE，arm64'],
-  'file.apk': ['Android 应用', 'Android app', 'Android app'],
+  'file.apk': ['Android app', 'Android app', 'Android 应用'],
   'app.windows': ['The installers are not signed yet. If SmartScreen stops one, choose **More info**, then **Run anyway**.', '安裝程式還沒有簽章。如果被 SmartScreen 擋下，選**其他資訊**，再選**仍要執行**。', '安装程序还没有签名。如果被 SmartScreen 拦下，选**更多信息**，再选**仍要运行**。'],
   'app.macos': ['The app is not signed yet. The first time, open **System Settings**, **Privacy & Security**, and choose **Open Anyway**. There is no build for Intel.', 'App 還沒有簽章。第一次打開時，到**系統設定**的**隱私權與安全性**選**強制打開**。沒有 Intel 版。', '应用还没有签名。第一次打开时，到**系统设置**的**隐私与安全性**选**仍要打开**。没有 Intel 版。'],
   'app.linux': ['For Ubuntu 22.04, Debian 12, Fedora 36 or newer. Make the AppImage executable before you open it: `chmod +x KohakuTerrarium_*.AppImage`. It updates itself. A .deb or .rpm that you download yourself is not updated until you add our source.', '適用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上執行權限再打開：`chmod +x KohakuTerrarium_*.AppImage`。它會自己更新。自己下載的 .deb 或 .rpm 要加入我們的來源以後才會更新。', '适用于 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上执行权限再打开：`chmod +x KohakuTerrarium_*.AppImage`。它会自己更新。自己下载的 .deb 或 .rpm 要添加我们的源以后才会更新。'],
