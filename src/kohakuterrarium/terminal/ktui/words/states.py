@@ -263,6 +263,27 @@ WORDS = {
         "기본 모델",
         "Standardmodell",
     ),
+    "Default model for pictures": (
+        "畫圖用的預設模型",
+        "画图用的默认模型",
+        "画像に使う既定のモデル",
+        "이미지에 쓰는 기본 모델",
+        "Standardmodell für Bilder",
+    ),
+    "Model for pictures · {name}": (
+        "{name} 畫圖用的模型",
+        "{name} 画图用的模型",
+        "{name} が画像に使うモデル",
+        "{name}의 이미지용 모델",
+        "Modell für Bilder · {name}",
+    ),
+    "Default and added models": (
+        "全域模型設定",
+        "全局模型设置",
+        "既定のモデルと追加したモデル",
+        "기본 모델과 추가한 모델",
+        "Standardmodelle und eigene Modelle",
+    ),
     "Model for pictures": (
         "圖片用的模型",
         "图片用的模型",

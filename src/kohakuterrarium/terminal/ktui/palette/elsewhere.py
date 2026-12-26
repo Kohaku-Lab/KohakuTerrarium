@@ -20,7 +20,7 @@ ON_THE_PAGE = (
     (
         "computer",
         "settings/computer",
-        "Computer and browser",
+        "Settings for computer and browser",
         "Creatures open websites in a browser of their own and work with mouse and "
         "keyboard on a screen of their own.",
     ),

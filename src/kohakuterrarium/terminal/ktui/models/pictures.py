@@ -35,6 +35,11 @@ _FOLLOW, _LAST = "follow", "last"
 _COUNTS = (0, 1, 2, 3, 4, 5, 8, 10, 14)
 
 
+def draws_for(name: str) -> str:
+    """What the choice for the creature ``name`` is called."""
+    return say("Model for pictures · {name}", name=name)
+
+
 class Draws:
     def __init__(self, shell: "KtuiShell"):
         self._shell = shell
@@ -92,8 +97,9 @@ class Draws:
             self._shell.app.notify(say("This creature has no tool for pictures."))
             return
         chosen = told["model"] if told["whose"] == "here" else _FOLLOW
-        title = f"{say('Model for pictures')} · {entry.view.name}"
-        picked = await self._pick(title, chosen, told, say("As in Settings"))
+        picked = await self._pick(
+            draws_for(entry.view.name), chosen, told, say("As in Settings")
+        )
         if picked is None:
             return
         await self._save(entry, picked)
@@ -106,7 +112,9 @@ class Draws:
             return
         follow = say("the one you are signed in to")
         chosen = now["model"] or _FOLLOW
-        picked = await self._pick(say("Model for pictures"), chosen, now, follow)
+        picked = await self._pick(
+            say("Default model for pictures"), chosen, now, follow
+        )
         if picked is None:
             return
         try:
@@ -212,4 +220,4 @@ def default_words(now: dict[str, Any]) -> str:
     return f"{model} · {say('Last pictures that go along: {count}', count=count)}"
 
 
-__all__ = ["Draws", "default_words"]
+__all__ = ["Draws", "default_words", "draws_for"]

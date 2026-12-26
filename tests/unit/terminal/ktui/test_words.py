@@ -110,7 +110,7 @@ def _said() -> set[str]:
     found |= (hints - {table.ANSWERS, table.ENTERS}) | set(GROUPS)
     # those of KohakuTUI, but for the ones that are only keys
     found |= (set(kohakutui.WORDS) - {"enter", "←→ · enter"}) | ELSEWHERE
-    found |= {text for s in SECTIONS for text in (s.title, s.about)}
+    found |= {text for s in SECTIONS for text in (s.title, s.about, s.alone)}
     found |= set(SKIPPED.values())
     return found - {""}
 
