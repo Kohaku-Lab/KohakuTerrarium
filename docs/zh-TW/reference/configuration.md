@@ -68,7 +68,7 @@ tags:
 | `default_plugins` | list[str] | `[]` | 否 | 內建外掛的名稱，或 `auto-compact`；用於這隻生物與它所有的 sub-agent。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
 | `prompt_mode` | str | `"concat"` | 否 | 對繼承來的提示詞用 `concat` 或 `replace`。見 [繼承規則](#繼承規則)。 |
-| `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 決定誰共用保留的筆記：`project`（預設，同一個專案資料夾的所有對話）、`creature`（這隻生物的所有對話），或一個資料夾的路徑（相對於生物的資料夾）。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 決定誰共用保留的筆記：`project`（預設，同一個專案資料夾的所有對話）、`creature`（這隻生物的所有對話），或一個資料夾的路徑（相對於生物的資料夾）。`path` 是 [`memory_read` 與 `memory_write`](builtins.md) 所用檔案的資料夾，相對於生物的資料夾（預設 `memory`）。 |
 | `history` | dict | `{}` | 否 | 對話歷史的搜尋：`history.embedding` 的各個 key。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `attention` | dict | `{}` | 否 | 頻道名稱對應到這隻生物什麼時候讀那裡的訊息，和其他生物不同時才寫。見 [頻道訊息什麼時候讀](#頻道訊息什麼時候讀)。 |

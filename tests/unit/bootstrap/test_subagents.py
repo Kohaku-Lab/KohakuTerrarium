@@ -30,6 +30,22 @@ def _loaded(tmp_path, entry):
     return load_agent_config(tmp_path).subagents[0]
 
 
+@pytest.mark.parametrize(
+    ("name", "own", "folder"),
+    [
+        ("memory_read", {}, "notes"),
+        ("memory_write", {}, "notes"),
+        ("memory_read", {"memory_path": "./other"}, "./other"),
+        ("explore", {}, None),
+    ],
+)
+def test_the_memory_folder_of_the_config_is_that_of_its_helpers(name, own, folder):
+    item = SubAgentConfigItem(name=name, type="builtin", options=own)
+    creature = AgentConfig(name="a", memory={"path": "notes"})
+    made = create_subagent_config(item, loader=None, creature=creature)
+    assert made.memory_path == folder
+
+
 class TestSettingsOfABuiltinEntry:
     @pytest.mark.parametrize(
         ("key", "value"),
