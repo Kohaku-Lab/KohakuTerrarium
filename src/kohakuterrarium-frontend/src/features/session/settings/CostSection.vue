@@ -41,6 +41,7 @@ import CostAmount from "@/platform/cost/CostAmount.vue"
 import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 
 /** What the session used and cost: in total, for each conversation, and for the sub-agents and the side conversations together. */
 const t = useV2T()
@@ -86,7 +87,7 @@ function ratesOf(model) {
 
 const note = computed(() => {
   const dates = conversations.value.map((row) => priceOf(row.model)?.read_on).filter(Boolean)
-  return [t("set.cost.note"), dates.length ? say("cost.readOn", { date: dates.sort()[0] }) : ""].filter(Boolean).join(" ")
+  return sentences(t("set.cost.note"), dates.length && say("cost.readOn", { date: dates.sort()[0] }))
 })
 
 const cards = computed(() => [

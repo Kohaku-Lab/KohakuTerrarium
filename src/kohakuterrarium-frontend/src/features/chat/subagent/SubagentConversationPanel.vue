@@ -43,12 +43,12 @@
           </template>
 
           <div v-else-if="item.kind === 'user'" class="ml-auto max-w-[85%] rounded-lg bg-warm-100 dark:bg-warm-800/80 border border-warm-200/60 dark:border-warm-700/60 px-2.5 py-1.5 min-w-0">
-            <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5">{{ t("chat.subagent.user") }}</div>
+            <div class="kt-text-micro text-warm-500 mb-0.5" data-test="said-by">{{ t(isSideThread ? "chat.you" : "chat.subagent.user") }}</div>
             <ConversationMessage :message="item.message" :render-text="renderText" bare />
           </div>
 
           <div v-else class="max-w-[92%] min-w-0">
-            <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5">{{ t("chat.subagent.assistant") }}</div>
+            <div class="kt-text-micro text-warm-500 mb-0.5 [overflow-wrap:anywhere]" data-test="said-by">{{ (isSideThread ? speaker || parent : name) || t("chat.subagent.assistant") }}</div>
             <ConversationMessage :message="item.message" :render-text="renderText" bare />
           </div>
         </div>
@@ -58,9 +58,9 @@
           <KButton size="sm" variant="primary" data-test="side-more" :disabled="sending" @click="goOn">{{ t("chat.stopped.goOn", { more: meta.stop_parts.more }) }}</KButton>
         </div>
       </div>
-      <div v-if="canReceive" class="flex items-end gap-2 pt-1 border-t border-taaffeite/15 dark:border-taaffeite/20">
-        <textarea v-model="sendText" rows="1" :placeholder="isSideThread ? t('chat.side.placeholder') : t('chat.subagent.placeholder')" class="flex-1 min-w-0 resize-none rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950 px-2 py-1 kt-text-body text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-taaffeite" @keydown.enter.exact.prevent="submitSend" />
-        <button class="kt-text-caption px-2 py-1 rounded bg-taaffeite/20 text-taaffeite-shadow dark:text-taaffeite-light hover:bg-taaffeite/30 disabled:opacity-50 shrink-0" :disabled="sending || !sendText.trim()" @click.stop="submitSend">{{ t("chat.subagent.send") }}</button>
+      <div v-if="canReceive" class="shrink-0 flex items-end gap-2 pt-2 border-t border-taaffeite/15 dark:border-taaffeite/20">
+        <AnswerField v-model="sendText" :aria-label="t(isSideThread ? 'chat.side.placeholder' : 'chat.subagent.placeholder')" :placeholder="t(isSideThread ? 'chat.side.placeholder' : 'chat.subagent.placeholder')" class="flex-1 min-w-0" @send="submitSend" />
+        <el-button type="primary" :disabled="sending || !sendText.trim()" data-test="subagent-send" @click.stop="submitSend">{{ t("chat.subagent.send") }}</el-button>
       </div>
       <div v-else class="kt-text-micro text-warm-400 italic">{{ t("chat.subagent.readOnly") }}</div>
     </template>
@@ -73,6 +73,7 @@
 
 <script setup>
 import { computed, h, onMounted, onUnmounted, ref, watch } from "vue"
+import { ElButton } from "element-plus"
 
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
@@ -83,6 +84,7 @@ import { plainLine } from "@/state/message/plainText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import KButton from "@/design/ActionButton.vue"
+import AnswerField from "@/features/questions/AnswerField.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
@@ -92,6 +94,8 @@ import "@/features/chat/message/row/chat-transcript-section.css"
 const props = defineProps({
   sessionId: { type: String, required: true },
   parent: { type: String, required: true },
+  // What the creature is called on screen, where the user talks to it beside the chat.
+  speaker: { type: String, default: "" },
   jobId: { type: String, default: "" },
   name: { type: String, default: "" },
   run: { type: [String, Number], default: null },

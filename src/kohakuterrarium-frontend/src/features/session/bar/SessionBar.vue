@@ -11,7 +11,7 @@
       <component :is="studioLink" :creature="sole" icon class="kt-tap-around h-5 kt-text-body tight:hidden" />
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
-    <div class="h-9 [@media(pointer:coarse)]:h-11 flex-1 min-w-0 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="[...asks, ...left]" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
+    <div class="h-9 [@media(pointer:coarse)]:h-11 flex-1 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" :class="told ? 'min-w-24' : 'min-w-0'" data-test="session-bar-items"><WaitingLine v-if="told" :asks="[...asks, ...left]" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
     <TextSizeButton v-if="ctx.tab.value === 'chat'" place="chat" class="shrink-0 mb-1 [@media(pointer:coarse)]:mb-0 w-7 h-7 rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-500/10" />
     <button v-if="!away" class="shrink-0 mb-1 [@media(pointer:coarse)]:mb-0 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
@@ -61,5 +61,8 @@ const sole = computed(() => {
 const barEl = ref(null)
 const nameEl = ref(null)
 const tabsEl = ref(null)
-const roomy = useTabRoom({ bar: barEl, name: computed(() => nameEl.value?.$el), tabs: computed(() => tabsEl.value?.$el) })
+// Who waits is told while the chat is not shown: the sign and some words of it.
+const told = computed(() => ctx.tab.value !== "chat" && asks.value.length + left.value.length > 0)
+const WAITS = 9
+const roomy = useTabRoom({ bar: barEl, more: () => (told.value ? WAITS : 0), name: computed(() => nameEl.value?.$el), tabs: computed(() => tabsEl.value?.$el) })
 </script>

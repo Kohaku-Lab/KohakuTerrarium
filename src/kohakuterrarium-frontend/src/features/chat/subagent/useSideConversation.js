@@ -1,6 +1,7 @@
 import { computed, ref, watch } from "vue"
 
 import { terrariumAPI } from "@/platform/api/api"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
 
 /** User-only side-thread windows, scoped to the originating session and creature. */
 export function useSideConversation({ chat, tabKey }) {
@@ -36,6 +37,7 @@ export function useSideConversation({ chat, tabKey }) {
       key,
       sessionId: target.sessionId,
       parent: target.creatureId,
+      speaker: tabLabel(target.creatureId, chat._rootSourceName),
     }
     selected.value[scope(target.sessionId, target.creatureId)] = key
   }

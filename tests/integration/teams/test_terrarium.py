@@ -3601,11 +3601,31 @@ async def test_a_team_that_is_stopped_stays_quiet_until_the_user_writes(
     await _settle()
     assert not scout.agent.is_processing and not lead.agent.is_processing
     assert len(scout.agent.llm.call_log) == 1
+    # The page says of it that the scout reads it later.
     [waits] = scout.agent.waiting_events
-    assert "Take the red one." in str(waits)
+    assert "Take the red one." in str(waits) and waits["later"]
 
     scout.agent.llm.script = [ScriptEntry("Red it is.")]
     await asyncio.wait_for(scout.inject_input("Go on."), timeout=5)
     read = str(scout.agent.llm.call_log[-1])
     assert read.index("Take the red one.") < read.index("Go on.")
     assert not scout.agent.waiting_events
+
+    # What waits is also read when the user says so.
+    scout.agent.llm.script = [ScriptEntry("On it." * 9, delay_per_chunk=9)]
+    calls = len(scout.agent.llm.call_log)
+    asked = asyncio.create_task(scout.inject_input("Look for a sail."))
+    await wait_until(lambda: len(scout.agent.llm.call_log) > calls, what="the next")
+    sent = await SendChannelTool()._execute(
+        {"channel": "crew", "message": "A white one."},
+        context=_ctx_for(service, "lead"),
+    )
+    assert sent.success, sent.error
+    await _settle()
+    assert await rooms.stop_team(service, graph, "crew")
+    await asked
+    scout.agent.llm.script = [ScriptEntry("White it is.")]
+    assert await rooms.read_now(service, graph, "crew") == ["scout"]
+    await wait_until(
+        lambda: "A white one." in str(scout.agent.llm.call_log[-1]), what="it is read"
+    )

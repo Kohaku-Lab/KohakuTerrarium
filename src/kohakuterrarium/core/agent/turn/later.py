@@ -156,7 +156,8 @@ class ReadsLater:
     def read_now(self, channels: Collection[str]) -> int:
         """Have what waits of ``channels`` open a turn; how many messages that is."""
         return self._inbox.bring_back(
-            lambda event: is_later(event) and _channel(event) in channels
+            lambda event: event.type == EventType.CHANNEL_MESSAGE
+            and _channel(event) in channels
         )
 
     def finish(self) -> float | None:
