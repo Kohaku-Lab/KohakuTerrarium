@@ -65,17 +65,18 @@ class QueuedTurns:
         await asyncio.wait_for(self.gate.started.wait(), 10)
 
     async def join(self, content) -> None:
-        """Queue a message at the gate; the tool ends before the turn takes it."""
+        """Queue a message at the gate; the tool goes to the background for it, and ends
+        before the message is written."""
         agent = self.agent
-        prepare = agent.before_choice
+        write = agent.write_messages
 
-        async def tool_first(at):
-            agent.before_choice = prepare
+        async def tool_first(heard):
+            agent.write_messages = write
             self.gate.release.set()
             await wait_until(lambda: not agent.model_calls)
-            await prepare(at)
+            return await write(heard)
 
-        agent.before_choice = tool_first
+        agent.write_messages = tool_first
         self.send(content)
         await self.settle()
 
