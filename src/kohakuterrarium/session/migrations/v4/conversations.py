@@ -1,5 +1,7 @@
 """Give the conversations of a session their rows."""
 
+from collections.abc import Callable
+
 from kohakuterrarium.session.conversation.older.rows import line_before_rows
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import (
@@ -10,9 +12,22 @@ from kohakuterrarium.session.store.records.conversation.snapshot import (
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.session.vault.library import KohakuVaultError
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.progress import report_progress
+from kohakuterrarium.utils.progress import counted_work, report_progress
 
 logger = get_logger(__name__)
+
+
+def _teller() -> Callable[[float], None]:
+    """Tells of each hundredth of the work on one creature that is over."""
+    told = 0
+
+    def tell(share: float) -> None:
+        nonlocal told
+        if (now := int(100 * share)) > told:
+            told = now
+            report_progress("migrating", told, 100)
+
+    return tell
 
 
 def give_rows(store: SessionStore) -> list[str]:
@@ -27,7 +42,8 @@ def give_rows(store: SessionStore) -> list[str]:
         if store.lines.last(agent):
             continue
         try:
-            line_before_rows(store, agent, store.get_events(agent))
+            with counted_work(_teller()):
+                line_before_rows(store, agent, store.get_events(agent))
         except Exception as error:
             if isinstance(error, (OSError, KohakuVaultError)) and not is_damage(error):
                 # A full disk or a busy file says nothing about the conversation.

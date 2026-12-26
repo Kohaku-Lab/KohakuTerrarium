@@ -287,7 +287,7 @@ def prepare_branch_view(
     store, name = agent.session_store, agent.config.name
     if (line := SavedLines(store, name, events).on(selected)) is not None:
         return line
-    lines = lines_from_log(store, name, events)
+    lines = lines_from_log(store, name, events, selected)
     if (line := SavedLines(store, name, events, lines=lines).on(selected)) is not None:
         return line
     # Nothing was said on it.

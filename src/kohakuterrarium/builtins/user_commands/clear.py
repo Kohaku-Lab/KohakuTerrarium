@@ -22,17 +22,16 @@ async def _do_clear(context: UserCommandContext, say: Say) -> str:
         await session_output.drain()
     conversation = agent.controller.conversation
     msgs = len(conversation.get_messages())
+    # The session has the event in front of the empty conversation.
     with conversation.one_change():
         agent.controller.flush()
         agent.context_emptied()
-    reset_context_tokens(agent)
-
-    # Activity notification keeps frontends and the session event log synchronized.
-    agent.output_router.notify_activity(
-        "context_cleared",
-        f"Cleared {counted(msgs, 'message')}",
-        metadata={"messages_cleared": msgs, "context_tokens": 0},
-    )
+        reset_context_tokens(agent)
+        agent.output_router.notify_activity(
+            "context_cleared",
+            f"Cleared {counted(msgs, 'message')}",
+            metadata={"messages_cleared": msgs, "context_tokens": 0},
+        )
 
     # What was cleared is saved when the command has answered.
     if session_output is not None:

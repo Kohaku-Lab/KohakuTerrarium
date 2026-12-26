@@ -5,6 +5,7 @@ Modify past messages, regenerate responses, and replay conversation branches.
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
+from concurrent.futures import Future
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, TypeVar
@@ -806,10 +807,10 @@ class AgentMessagesMixin:
         self._branch_request_id = request_id
         return True
 
-    async def _record_rewind(self, turn: int | None, kept: int, removed: int) -> None:
+    def _record_rewind(self, turn: int | None, kept: int, removed: int) -> Future:
         """Note in the log which messages are no longer in the conversation."""
         turn_index, branch_id, path = output_turn(self)
-        await self.session_store.run(
+        return self.session_store.submit(
             self.session_store.append_event,
             self.config.name,
             REWOUND_EVENT,
@@ -828,16 +829,19 @@ class AgentMessagesMixin:
             if (output := getattr(self, "_session_output", None)) is not None:
                 await output.drain()
             messages = list(conv.get_messages())
+            recorded = None
             with conv.one_change():
                 removed = conv.truncate_from(message_idx)
                 if all(message.role == "system" for message in conv.get_messages()):
                     self.context_emptied()
+                # The session has the event in front of the shorter conversation.
+                if removed and self.session_store:
+                    turn, kept = place_in_turn(messages, len(conv))
+                    recorded = self._record_rewind(turn, kept, len(removed))
             logger.info("Rewound", index=message_idx, dropped=len(removed))
-            if self.session_store:
+            if recorded is not None:
                 try:
-                    if removed:
-                        turn, kept = place_in_turn(messages, len(conv))
-                        await self._record_rewind(turn, kept, len(removed))
+                    await asyncio.wrap_future(recorded)
                 except Exception as e:
                     logger.warning(
                         "Failed to save conversation after rewind",

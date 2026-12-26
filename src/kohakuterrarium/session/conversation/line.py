@@ -33,8 +33,11 @@ from kohakuterrarium.session.store.records.conversation.lines import (
     SavedLine,
     begins_anew,
 )
+from kohakuterrarium.utils.logging import get_logger
 
-# What the rows of the conversation say themselves.
+logger = get_logger(__name__)
+
+# Written with a row of the conversation, which says it.
 _REWRITES = frozenset({*COMPACT_TYPES, REWOUND_EVENT, "context_cleared"})
 _OF_A_CALL = frozenset({"tool_call", "tool_result", JOB_TOLD})
 _WORDS = frozenset({"text_chunk", "assistant_message"})
@@ -121,10 +124,14 @@ class SavedLines:
         return index_parent_paths(self.events)
 
     def _rows(self) -> Iterator[tuple[int, dict[int, int], int]]:
-        """Number, path and ``after`` of every row that counts, newest first."""
+        """Number, path and ``after`` of every row that counts, newest first.
+
+        In place of a damaged one stands the one before it, with what the log has since.
+        """
         for number, row in self._lines.heads(self._name):
             if not isinstance(row, dict):
-                raise LineLostError(f"Row {number} of the conversation of {self._name}")
+                logger.warning("Row lost", agent=self._name, row=number)
+                continue
             path = row["path"]
             if not path or tuple(path[-1]) in self._pairs:
                 yield number, {turn: branch for turn, branch in path}, row["after"]
@@ -147,7 +154,8 @@ class SavedLines:
             known = resolve_selected_branches(self.events, self._paths, path)
             last = max(path, default=0)
             later = {turn: branch for turn, branch in known.items() if turn > last}
-            return self._at_rest(self._completed(number, path | later), lost_too=True)
+            found = self._completed(number, path | later)
+            return found and self._at_rest(found, lost_too=True)
         return None
 
     def _went_on_elsewhere(self, path: dict[int, int], after: int) -> bool:
@@ -185,13 +193,15 @@ class SavedLines:
     def on(self, view: Mapping[int, int]) -> dict[str, Any] | None:
         """The conversation at the end of the branch that ``view`` names turn by turn.
 
-        None when no row holds it, as for a branch from before there were rows.
+        None when no row holds it, as for a branch from before there were rows, or
+        when the log went on without them.
         """
         view = {turn: branch for turn, branch in view.items() if turn > 0}
         best = 0, 0, 0
         for number, path, after in self._rows():
             if path == view:
-                return self._at_rest(self._completed(number, view), lost_too=False)
+                found = self._completed(number, view)
+                return found and self._at_rest(found, lost_too=False)
             if path.items() <= view.items():
                 best = max(best, (max(path, default=0), number, after))
         turn, number, after = best
@@ -205,7 +215,8 @@ class SavedLines:
         ]
         if min(begun, default=0) <= after:
             return None
-        return self._at_rest(self._completed(number, view), lost_too=False)
+        found = self._completed(number, view)
+        return found and self._at_rest(found, lost_too=False)
 
     def up_to_question(self, view: Mapping[int, int], turn: int) -> dict | None:
         """The conversation up to the question of ``turn``, with it as the last message.
@@ -220,13 +231,21 @@ class SavedLines:
                 last = last or number
                 first = number
         for number in filter(None, (last, first)):
-            line = self._lines.read(self._name, number)
+            if (line := self._read(number)) is None:
+                continue
             for at, message in enumerate(line.messages):
                 if _asks_in(message, turn, path.get(turn, 0)):
                     return self._prepared(line, line.messages[: at + 1], path)
                 if number != first and _tells_of(message, turn):
                     break
         return None
+
+    def _read(self, number: int) -> SavedLine | None:
+        try:
+            return self._lines.read(self._name, number)
+        except LineLostError as error:
+            logger.warning("Conversation read from the log", error=str(error))
+            return None
 
     def _prepared(self, line: SavedLine, messages: list[dict], view: dict) -> dict:
         return {
@@ -238,12 +257,26 @@ class SavedLines:
             "origin": (line.number, min(len(messages), len(line.messages))),
         }
 
-    def _completed(self, number: int, view: dict[int, int]) -> dict[str, Any]:
-        line = self._lines.read(self._name, number)
+    def _completed(self, number: int, view: dict[int, int]) -> dict[str, Any] | None:
+        """The row with what the log has behind it on ``view``.
+
+        None when a compaction, a rewind or ``/clear`` there has no row, as when a KT
+        that writes none went on with the session, or when the row cannot be read.
+        """
+        if (line := self._read(number)) is None:
+            return None
         after, waiting = line.row["after"], set(_open_calls(line.messages))
         live = select_live_event_ids(
             self.events, branch_view=view, parent_paths=self._paths
         )
+        known = line.row.get("upto", line.row["after"])
+        if any(
+            event["event_id"] > known
+            and event.get("type") in _REWRITES
+            and event["event_id"] in live
+            for event in self.events
+        ):
+            return None
         asked = {
             job_of(event)
             for event in self.events

@@ -230,20 +230,20 @@ def _began_mid_answer(events: list[dict], turn: int, branch: int) -> bool:
     )
 
 
-def _lacks_turns(record: dict, events: list[dict]) -> bool:
-    """Whether a turn answered again on the record's path is gone from its messages."""
+def _missing_turns(record: dict, events: list[dict]) -> set[tuple[int, int]]:
+    """The turns of the record's path whose question is gone from its messages."""
     held: set[tuple[int, int]] = set()
     for message in record["messages"]:
         metadata = message.get("metadata") or {}
         if is_summary(message):
             inputs = compact_source_path_from_event(metadata)
             if inputs is None:
-                return False
+                return set()
             held |= inputs
         elif message["role"] == "user" and metadata.get("kind") != "tool_results":
             pair = (metadata.get("turn_index"), metadata.get("branch_id"))
             if None in pair and metadata.get("origin_known") is not False:
-                return False
+                return set()
             held.add(pair)
     path = {tuple(pair) for pair in record["path"]}
     # What was rewound is gone on purpose.
@@ -259,14 +259,38 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
     )
     cutoff = max(cutoff, record.get("context_cutoff_event_id", 0))
     gone = path - held
-    missing = {
+    return {
         pair
         for event in events
         if event.get("type") == "user_message"
         and cutoff < event.get("event_id", 0) <= record["watermark"]
         and (pair := (event.get("turn_index"), event.get("branch_id"))) in gone
     }
+
+
+def _lacks_turns(record: dict, events: list[dict]) -> bool:
+    """Whether a turn answered again on the record's path is gone from its messages."""
+    missing = _missing_turns(record, events)
     return bool(missing) and _began_mid_answer(events, *min(missing))
+
+
+def is_whole(record: dict, events: list[dict]) -> bool:
+    """Whether a checkpoint surely holds all that was said on its branch.
+
+    ``events`` are those of its last turn, and the questions and rewinds of the others.
+    """
+    pair = tuple(record["path"][-1])
+    said = (
+        event["event_id"]
+        for event in events
+        if event.get("type") in _CONTENT_EVENTS | _INPUT_EVENTS | _REWRITE_EVENTS
+        and (event.get("turn_index"), event.get("branch_id")) == pair
+    )
+    return (
+        max(said, default=0) <= record["watermark"]
+        and not _missing_turns(record, events)
+        and _before_missing_input(record, events) == record["watermark"]
+    )
 
 
 def _summarized_results(

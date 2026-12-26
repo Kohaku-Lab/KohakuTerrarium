@@ -1,5 +1,6 @@
 """Which branch and turns an older saved conversation belongs to."""
 
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
@@ -45,17 +46,26 @@ def prepare_saved_snapshot(
         selected = resolve_selected_branches(
             events, parent_paths, load_persisted_branch_view(store, namespace)
         )
-    return prepare_snapshot(
+    prepare = partial(
+        prepare_snapshot,
         store,
         namespace,
         events,
         selected,
-        records=records,
         parent_paths=parent_paths,
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
         keep_delivered_pending=True,
     )
+    path = [[turn, b] for turn, b in sorted(selected.items()) if turn > 0 and b > 0]
+    exact = [record for record in records if record["path"] == path]
+    if exact and not any(record.get("context_cutoff_event_id") for record in records):
+        # Nothing ranks before the newest one of the branch itself.
+        newest = max(exact, key=lambda record: record["watermark"])
+        found = prepare(records=[newest], replay_without_candidate=False)
+        if found is not None:
+            return found
+    return prepare(records=records)
 
 
 def snapshot_has_turn_metadata(snapshot: list[dict]) -> bool:

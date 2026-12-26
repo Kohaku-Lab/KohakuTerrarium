@@ -72,6 +72,18 @@ def counted_work(tell: Callable[[float], None]) -> Iterator[None]:
         _work.reset(token)
 
 
+@contextmanager
+def work_part(start: float, end: float) -> Iterator[None]:
+    """Count the work of the block as the way from ``start`` to ``end`` of the whole."""
+    tell = _work.get()
+    if tell is None:
+        yield
+        return
+    with counted_work(lambda share: tell(start + (end - start) * share)):
+        yield
+    tell(end)
+
+
 def work_done(done: int, total: int) -> None:
     """Say how much of the running work is over, to whoever counts it."""
     tell = _work.get()

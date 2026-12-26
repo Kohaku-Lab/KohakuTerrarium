@@ -199,11 +199,8 @@ class SavedConversation:
             found = SavedLines(store, name, self.end.events, self.end.pairs)
             if (line := found.newest(chosen)) is not None:
                 return line
-        try:
-            if line := SavedLines(store, name, self.log).newest(chosen):
-                return line
-        except LineLostError as error:
-            logger.warning("Conversation read from the log", error=str(error))
+        if line := SavedLines(store, name, self.log).newest(chosen):
+            return line
         with self._step(READ, REBUILT):
             return line_before_rows(store, name, self.log)
 

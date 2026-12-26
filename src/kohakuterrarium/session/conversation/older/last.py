@@ -22,7 +22,6 @@ from kohakuterrarium.session.conversation.older.tagging import (
 )
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     holds_checkpoints,
-    load_records,
     records_checkpoints,
     saved_as_a_whole,
     saved_through,
@@ -32,19 +31,27 @@ logger = get_logger(__name__)
 
 
 def last_conversation(
-    store: Any, name: str, events: list[dict]
+    store: Any, name: str, events: list[dict], records: list[dict]
 ) -> dict[str, Any] | None:
     """The conversation of ``name`` as the log and what was saved beside it tell it, on
-    the branch that is chosen; None when nothing was said."""
+    the branch that is chosen; None when nothing was said.
+
+    ``records`` are its checkpoints.
+    """
     chosen = load_persisted_branch_view(store, name)
     view = resolve_selected_branches(events, index_parent_paths(events), chosen)
-    prepared = prepare_saved_snapshot(store, name, events, selected=view)
+    prepared = prepare_saved_snapshot(
+        store, name, events, selected=view, records=records
+    )
     messages = _final_messages(store, name, events, prepared, view)
     if not messages:
-        return None
+        if not any(event.get("type") == "context_cleared" for event in events):
+            return None
+        # Its turns go on all the same.
+        messages = []
     return {
         "selected": view,
-        "compact_state": _compact_state(store, name, messages, view),
+        "compact_state": _compact_state(store, name, messages, view, records),
         "context_cutoff_event_id": 0,
         **(prepared or {}),
         "messages": messages,
@@ -52,11 +59,15 @@ def last_conversation(
 
 
 def _compact_state(
-    store: Any, name: str, messages: list[dict], view: dict[int, int]
+    store: Any,
+    name: str,
+    messages: list[dict],
+    view: dict[int, int],
+    records: list[dict],
 ) -> dict[str, Any]:
     if records_checkpoints(store, name):
         view = {turn: branch for turn, branch in view.items() if turn > 0}
-        for one in reversed(load_records(store, name)):
+        for one in reversed(records):
             kept = one["messages"]
             if dict(one["path"]) == view and kept == messages[: len(kept)]:
                 return one["compact_state"]
