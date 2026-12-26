@@ -108,7 +108,7 @@ export default {
       "跑生物的 process 意外結束過。你按了「繼續」，生物從中斷的地方接著做。",
     "settings.node.title": "生物在哪裡執行",
     "settings.node.hint":
-      "放在自己的 process 裡時，生物掛掉或卡住不會拖垮這個頁面：它們會自己回來，被打斷的那一輪等你決定。",
+      "放在自己的 process 裡時，生物意外結束或卡住不會拖垮這個頁面：它們會自己回來，被打斷的那一輪等你決定。",
     "settings.node.same": "在伺服器裡",
     "settings.node.separate": "在自己的 process 裡",
     "settings.node.next": "下次啟動 KohakuTerrarium 時生效",
