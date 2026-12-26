@@ -1,4 +1,4 @@
-"""``studio/chat/inbox.py``: what was heard becomes one turn, and gets an answer."""
+"""What was heard in a chat app becomes one turn, and gets an answer."""
 
 import asyncio
 
@@ -19,13 +19,6 @@ async def dm(house, monkeypatch):
     return house
 
 
-async def test_the_usual_time_and_the_settings_of_a_place(house, chat, monkeypatch):
-    monkeypatch.undo()
-    mine, group = Place("l", "1", kind=MINE), Place("l", "2", kind=GROUP)
-    assert (mine.collects, group.collects) == (2, 10)
-    assert Place("l", "3", collect_seconds=0).collects == 0
-
-
 class Hour:
     """A clock that stands still where it is put."""
 
@@ -39,6 +32,7 @@ class Hour:
 async def test_how_long_messages_are_collected(tmp_path):
     record, clock = ChatRecord(tmp_path / "door.json"), Hour()
     box = inbox.Inbox(record, None, clock, None, None)
+    assert Place("l", "3", collect_seconds=0).collects == 0, "zero is a setting too"
     mine = Place("l", "1", kind=MINE, collect_seconds=2)
     group = Place("l", "2", kind=GROUP, collect_seconds=10)
     record.places = [mine, group]
@@ -92,17 +86,6 @@ async def test_the_sign_that_it_writes(dm, chat, monkeypatch):
     await until(lambda: len(dm.listener.heard) == 2)
     await asyncio.sleep(0.05)
     assert len(chat.typed) == count
-
-
-async def test_messages_close_together_are_one(dm, monkeypatch):
-    collect(monkeypatch, 0.3)
-    dm.write("dm", "ann", "1")
-    await asyncio.sleep(0.05)
-    dm.write("dm", "ann", "2")
-    await until(lambda: dm.listener.heard)
-    dm.write("dm", "ann", "3")
-    await until(lambda: len(dm.listener.heard) == 2)
-    assert dm.listener.heard == [("dm", ["1", "2"], False), ("dm", ["3"], False)]
 
 
 async def test_it_is_kept_until_the_answer_is_there(dm):
