@@ -22,7 +22,6 @@ import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.core.conversation.file_note import CUT_OFF, FILE_NOTE
-from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.output.activity import (
     SessionActivityMixin,
     _parse_detail,
@@ -32,13 +31,12 @@ from kohakuterrarium.session.output.activity import (
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
 from kohakuterrarium.session.output.boundary import BoundaryMixin
 from kohakuterrarium.session.output.hook_times import HookTimes
+from kohakuterrarium.session.output.line import LineOutputMixin
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker, is_frozen, note_cut_off
 from kohakuterrarium.session.store.events.digest import job_of
-from kohakuterrarium.session.store.records.resume_point import stage_point
-from kohakuterrarium.session.store.records.conversation.snapshot import compact_state
 from kohakuterrarium.session.output.text_buffer import (
     OpenTextSegment,
     last_persisted_turn_branch,
@@ -68,14 +66,15 @@ class SessionOutput(
     SessionWidgetsMixin,
     SavingWatchMixin,
     BoundaryMixin,
+    LineOutputMixin,
     OutputModule,
 ):
     """Output module that records events to a SessionStore.
 
     Streamed text is coalesced into one durable segment and flushed at the
     next non-text boundary. Interrupted segments retain their original turn.
-    Activity is recorded immediately when enabled, and each processing cycle
-    saves the conversation snapshot and agent state.
+    Activity is recorded immediately when enabled, so is each change of the
+    conversation, and each processing cycle saves the agent state.
     """
 
     # A record of the questions, not a place to answer them.
@@ -130,10 +129,10 @@ class SessionOutput(
         self._scratchpad_latest: dict[str, str] | None = None
         self._scratchpad_pending = False
         self._scratchpad_scheduled = False
-        self._checkpoint_turn_ok = True
         self._run = RunTracker(store, self._event_key_prefix, self._submit_store_write)
         self._init_saving_watch()
         self._init_boundary()
+        self._init_line()
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
         self._mark_cut_off_turn()
@@ -165,10 +164,6 @@ class SessionOutput(
         the event belongs to no turn.
         """
         self.position = next(_POSITIONS)
-        if event_type == "processing_start":
-            self._checkpoint_turn_ok = True
-        elif event_type in {"processing_error", "activity:interrupt"}:
-            self._checkpoint_turn_ok = False
         self._recover_open_text()
         self._flush_text_segment()
         if in_turn:
@@ -227,8 +222,6 @@ class SessionOutput(
                 return future
             result = write(*args, **kwargs)
         except Exception as e:
-            self._checkpoint_turn_ok = False
-            self._store._resume_candidate = None
             logger.warning("Session record failed", error=str(e), exc_info=True)
             self.not_saved(e)
             future = Future()
@@ -258,8 +251,6 @@ class SessionOutput(
                 self._pending_writes[:0] = [f for f in pending[idx:] if not f.done()]
                 raise
             except Exception as e:
-                self._checkpoint_turn_ok = False
-                self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(e), exc_info=True)
                 self.not_saved(e)
 
@@ -428,8 +419,6 @@ class SessionOutput(
             try:
                 future.result()
             except Exception as exc:
-                self._checkpoint_turn_ok = False
-                self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(exc), exc_info=True)
                 self.not_saved(exc)
 
@@ -490,63 +479,32 @@ class SessionOutput(
         self._submit_store_write(self._store.touch)
 
     async def _save_turn(self) -> None:
-        """Save the conversation and the state of the agent, for its next start."""
-        # Agent-side inputs are read here; the store writes and the
-        # fallback event scan run on the store's affinity thread (inline
-        # for duck-typed stores without submit).
-        messages: list | None = None
-        branch_tag: dict | None = None
-        state_kwargs: dict = {}
-        saved_compact_state = compact_state(
-            getattr(self._agent, "compact_manager", None)
-        )
-        try:
-            if self._agent and hasattr(self._agent, "controller"):
-                messages = self._agent.controller.conversation.snapshot_messages()
-            agent = self._agent
-            turn_index = getattr(agent, "_turn_index", None) if agent else None
-            branch_id = getattr(agent, "_branch_id", None) if agent else None
-            if (
-                isinstance(turn_index, int)
-                and turn_index > 0
-                and isinstance(branch_id, int)
-                and branch_id > 0
-            ):
-                # Tag the snapshot with the agent's branch so resume can
-                # reject it when the target branch differs and rebuild via
-                # replay instead.
-                branch_tag = {
-                    "turn_index": turn_index,
-                    "branch_id": branch_id,
-                    "parent_branch_path": getattr(agent, "_parent_branch_path", None),
-                    "context_cutoff_event_id": getattr(
-                        agent, "_context_cutoff_event_id", 0
-                    ),
-                }
-            if agent and hasattr(agent, "session") and agent.session:
-                pad = agent.session.scratchpad
-                if hasattr(pad, "to_dict"):
-                    state_kwargs["scratchpad"] = pad.to_dict()
-                if hasattr(pad, "saved_entries"):
-                    state_kwargs["notes"] = pad.saved_entries()
-        except Exception as e:
-            # A controller-read failure must not abort persistence; the
-            # dispatched unit rebuilds the conversation via event replay.
-            logger.warning("Conversation snapshot failed", error=str(e))
-
+        """Save the state of the agent beside its conversation, for its next start."""
+        saved: dict[str, Any] = {}
+        pad = getattr(getattr(self._agent, "session", None), "scratchpad", None)
+        if hasattr(pad, "to_dict"):
+            saved["scratchpad"] = pad.to_dict()
+        if hasattr(pad, "saved_entries"):
+            saved["notes"] = pad.saved_entries()
+        write = partial(self._write_turn_state, saved)
         persist = getattr(self._store, "run", None)
         if callable(persist):
-            await persist(
-                self._persist_turn_snapshot,
-                messages,
-                branch_tag,
-                state_kwargs,
-                saved_compact_state,
-            )
+            await persist(write)
         else:
-            self._persist_turn_snapshot(
-                messages, branch_tag, state_kwargs, saved_compact_state
-            )
+            write()
+
+    def _write_turn_state(self, saved: dict[str, Any]) -> None:
+        """Commit ``saved`` and the index of the log with what else ends the turn."""
+        store, name = self._store, self._event_key_prefix
+        try:
+            with getattr(store, "soon", nullcontext)():
+                if saved:
+                    store.save_state(name, **saved)
+                if callable(persist_digest := getattr(store, "persist_digest", None)):
+                    persist_digest(name)
+        except Exception as e:
+            logger.warning("State save failed", error=str(e), exc_info=True)
+            self.not_saved(e)
 
     def save_scratchpad(self) -> None:
         """Queue the current scratchpad snapshot for persistence.
@@ -590,143 +548,6 @@ class SessionOutput(
                 with self._scratchpad_lock:
                     self._scratchpad_scheduled = False
                 raise
-
-    def _persist_turn_snapshot(
-        self,
-        messages: list | None,
-        branch_tag: dict | None,
-        state_kwargs: dict,
-        saved_compact_state: dict | None = None,
-    ) -> None:
-        """Persist the post-turn snapshot, watermark, and state.
-
-        Runs on the store's affinity thread where available. ``messages``
-        is ``None`` when the controller was absent; the full event log is
-        only replayed in that case (otherwise a single-key read supplies
-        ``last_event_id`` — the O(N) scan here used to make every turn
-        cost linear in total session length). All of it is committed together,
-        with what else the end of the turn writes.
-        """
-        with getattr(self._store, "soon", nullcontext)():
-            self._write_turn_snapshot(
-                messages, branch_tag, state_kwargs, saved_compact_state
-            )
-
-    def _write_turn_snapshot(
-        self,
-        messages: list | None,
-        branch_tag: dict | None,
-        state_kwargs: dict,
-        saved_compact_state: dict | None,
-    ) -> None:
-        self._store._resume_candidate = None
-        snapshot_saved = False
-        try:
-            if messages is None:
-                events = self._store.get_events(self._event_key_prefix)
-                messages = replay_conversation(events, include_metadata=True)
-            sequence_of = getattr(self._store, "content_sequence", None)
-            sequence = (
-                sequence_of(self._event_key_prefix) if callable(sequence_of) else None
-            )
-            try:
-                last_event_id = self._store.max_event_id(self._event_key_prefix)
-            except AttributeError:
-                # Duck-typed store without the counter: fall back to a scan.
-                last_event_id = 0
-                for evt in self._store.get_events(self._event_key_prefix):
-                    eid = evt.get("event_id")
-                    if isinstance(eid, int) and eid > last_event_id:
-                        last_event_id = eid
-            saver = getattr(self._store, "save_branch_snapshot", None)
-            if callable(saver):
-                position = {} if sequence is None else {"sequence": sequence}
-                saver(
-                    self._event_key_prefix,
-                    messages,
-                    branch=branch_tag,
-                    watermark=last_event_id,
-                    compact_state=saved_compact_state,
-                    **position,
-                )
-            else:
-                self._store.save_conversation(self._event_key_prefix, messages)
-            try:
-                # A store with branch checkpoints writes these marks itself.
-                if not callable(saver):
-                    marks = {
-                        f"{self._event_key_prefix}:snapshot_event_id": last_event_id
-                    }
-                    if branch_tag is not None:
-                        marks[f"{self._event_key_prefix}:snapshot_branch"] = branch_tag
-                    self._store.state.update(marks)
-                snapshot_saved = True
-                if branch_tag is None:
-                    # The snapshot was rewritten but the agent's branch state
-                    # is missing/invalid; clear any stale tag from a prior
-                    # run so resume does not trust a branch that no longer
-                    # matches this snapshot.
-                    self._store.state.pop(
-                        f"{self._event_key_prefix}:snapshot_branch", None
-                    )
-            except Exception as e:
-                snapshot_saved = False
-                logger.warning(
-                    "Failed to save snapshot_event_id",
-                    error=str(e),
-                    exc_info=True,
-                )
-        except Exception as e:
-            logger.warning("Conversation snapshot failed", error=str(e))
-            self.not_saved(e)
-
-        # Token totals have a separate cumulative writer and must not be
-        # overwritten; a per-call token shape here would clobber them.
-        try:
-            if state_kwargs:
-                self._store.save_state(self._event_key_prefix, **state_kwargs)
-        except Exception as e:
-            snapshot_saved = False
-            logger.warning("State save failed", error=str(e), exc_info=True)
-            self.not_saved(e)
-
-        try:
-            agent = self._agent
-            config = getattr(agent, "config", None)
-            if (
-                snapshot_saved
-                and self._checkpoint_turn_ok
-                and config is not None
-                and not config.plugins
-                and not config.default_plugins
-                and not config.triggers
-                and not config.startup_trigger
-                and not config.mcp_servers
-                and not config.output_wiring
-                and not any(
-                    plugin["enabled"]
-                    and plugin["name"] not in agent.plugins.default_on_names()
-                    for plugin in agent.plugins.list_plugins()
-                )
-                and not agent.executor.job_store.get_running_jobs()
-                and not agent.executor.job_store.get_pending_jobs()
-                and not agent.has_pending_mid_turn_inputs
-                and branch_tag is not None
-                and saved_compact_state is not None
-                and messages is not None
-            ):
-                stage_point(
-                    self._store,
-                    self._event_key_prefix,
-                    messages,
-                    branch_tag,
-                    saved_compact_state,
-                )
-        except Exception as e:
-            logger.warning(
-                "Clean continuation point failed", error=str(e), exc_info=True
-            )
-            self.not_saved(e)
 
     def on_activity(self, activity_type: str, detail: str) -> None:
         self.position = next(_POSITIONS)

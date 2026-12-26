@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.settings import keep_settings
-from kohakuterrarium.session.conversation.continuation import keep_branch_views
+from kohakuterrarium.session.conversation.chosen import keep_branch_views
 from kohakuterrarium.session.machines.holder import HOST_KEYS, name_team
 from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.machines.told import (

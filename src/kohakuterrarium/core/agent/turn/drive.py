@@ -19,9 +19,9 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ContentPart
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
+from kohakuterrarium.session.conversation.chosen import normalize_branch_view
 from kohakuterrarium.session.conversation.continuation import (
     continue_on_branch,
-    normalize_branch_view,
     selected_history,
 )
 from kohakuterrarium.utils.logging import get_logger

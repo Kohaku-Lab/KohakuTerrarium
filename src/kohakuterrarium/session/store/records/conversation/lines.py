@@ -1,0 +1,343 @@
+"""What became of the conversation of a creature, row by row (blocking I/O).
+
+A row ``l:<agent>:<number>`` in the ``messages`` table says how the conversation goes on
+from an earlier row: of which ranges of its messages and which new ones it is made. No
+row is ever changed, so every conversation that ever was is there: before a compaction,
+before an edit, and on each branch.
+"""
+
+import threading
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from typing import Any
+
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.core.conversation.sent_prompt import SENT_KEY
+from kohakuterrarium.core.conversation.slips import loaded_messages
+from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.store.records.conversation.key_order import (
+    keep_message_order,
+    message_in_order,
+)
+
+logger = get_logger(__name__)
+
+PREFIX = "l:"
+# What stands in a row that was taken away.
+EMPTIED = b""
+_READ_AT_ONCE = 256
+
+# A range of the messages of the row before, or a new message.
+Piece = tuple[int, int] | dict[str, Any]
+
+
+class LineLostError(ValueError):
+    """A row that a conversation is made of is missing or damaged."""
+
+
+@dataclass(frozen=True, slots=True)
+class LineRow:
+    """One step of a conversation.
+
+    ``of`` is the number of the row it goes on from, 0 for none. ``path`` is the turn it
+    stands in with the ones before it, in the file as runs of turns. What the log has up
+    to the event ``after`` is in the conversation, but for the ends of calls that it still
+    waits for. ``upto`` is the newest event it can know of, where that is another one.
+    """
+
+    of: int
+    pieces: list[Piece]
+    path: list[list[int]]
+    after: int
+    compact: dict[str, Any]
+    cutoff: int = 0
+    sent: dict[str, Any] | None = None
+    sent_at: float | None = None
+    upto: int = 0
+
+    def stored(self) -> dict[str, Any]:
+        pieces: list[Any] = []
+        sent, sent_at = self.sent, self.sent_at
+        for one in self.pieces:
+            if not isinstance(one, dict):
+                pieces.append(list(one))
+                continue
+            metadata = one.get("metadata") or {}
+            if isinstance(metadata.get(SENT_KEY), dict):
+                metadata = dict(metadata)
+                told = dict(metadata.pop(SENT_KEY))
+                sent_at = told.pop("at", None) if sent_at is None else sent_at
+                sent = told if sent is None else sent
+                one = {**one, "metadata": metadata}
+            pieces.append(keep_message_order(one))
+        row = {
+            "of": self.of,
+            "pieces": pieces,
+            "path": _runs(self.path),
+            "after": self.after,
+            "compact": self.compact,
+        }
+        if self.cutoff:
+            row["cutoff"] = self.cutoff
+        if sent is not None:
+            row["sent"] = sent
+        if sent_at is not None:
+            row["sent_at"] = sent_at
+        if self.upto > self.after:
+            row["upto"] = self.upto
+        return row
+
+
+@dataclass(slots=True)
+class SavedLine:
+    """A conversation as the row ``number`` left it."""
+
+    number: int
+    row: dict[str, Any]
+    messages: list[dict] = field(default_factory=list)
+
+    @property
+    def path(self) -> dict[int, int]:
+        return {turn: branch for turn, branch in self.row["path"]}
+
+
+def _runs(path: Iterable[Iterable[int]]) -> list[list[int]]:
+    """``path`` as runs ``[first turn, last turn, branch]``: one for a plain history."""
+    runs: list[list[int]] = []
+    for turn, branch in path:
+        if runs and runs[-1][1] == turn - 1 and runs[-1][2] == branch:
+            runs[-1][1] = turn
+        else:
+            runs.append([turn, turn, branch])
+    return runs
+
+
+def _with_path(row: Any) -> Any:
+    """A stored ``row`` with its path as pairs of turn and branch."""
+    if not isinstance(row, dict):
+        return row
+    path = [
+        [turn, branch]
+        for first, last, branch in row["path"]
+        for turn in range(first, last + 1)
+    ]
+    return {**row, "path": path}
+
+
+def begins_anew(pieces: Iterable[Any], known: int) -> bool:
+    """Whether so few of ``known`` messages stay that a row holds all of its own.
+
+    Who reads it needs no row before it, so a session that was compacted often opens
+    as fast as another one.
+    """
+    kept = sum(last - first for first, last in filter(_is_range, pieces))
+    return 2 * kept < known
+
+
+def _is_range(piece: Any) -> bool:
+    return isinstance(piece, (tuple, list))
+
+
+def known_until(row: dict[str, Any]) -> int:
+    """The newest event that a stored ``row`` can know of."""
+    return row.get("upto", row["after"])
+
+
+def _key(agent: str, number: int) -> str:
+    return f"{PREFIX}{agent}:{number:08d}"
+
+
+def _number(key: str) -> int:
+    number = key.rpartition(":")[2]
+    return int(number) if number.isdigit() else 0
+
+
+class Lines:
+    """The rows of all conversations of one session file.
+
+    A row that was taken away stands empty in the table, and its number is not used again.
+    """
+
+    def __init__(self, table: Any) -> None:
+        self._table = table
+        # The numbers of the newest row, and of the newest that says something.
+        self._ends: dict[str, tuple[int, int]] = {}
+        # Held to look at them or change them, never while the file is read or written.
+        self._lock = threading.Lock()
+        self._changes = 0
+
+    def _changed(self, agent: str, end: tuple[int, int] | None = None) -> None:
+        with self._lock:
+            self._changes += 1
+            if end is None:
+                self._ends.pop(agent, None)
+            else:
+                self._ends[agent] = end
+
+    def forget(self) -> None:
+        """Look into the file again before the next row."""
+        with self._lock:
+            self._changes += 1
+            self._ends.clear()
+
+    def last(self, agent: str) -> int:
+        """The number of the newest row of ``agent``, 0 without one."""
+        return self._end(agent)[1]
+
+    def _end(self, agent: str) -> tuple[int, int]:
+        with self._lock:
+            known, seen = self._ends.get(agent), self._changes
+        if known is None:
+            newest = max(self._numbers(agent), default=0)
+            known = newest, next(self.heads(agent), (0, None))[0]
+            with self._lock:
+                # Another thread may have written a row meanwhile.
+                if seen == self._changes:
+                    self._ends[agent] = known
+        return known
+
+    def _numbers(self, agent: str) -> Iterator[int]:
+        prefix = f"{PREFIX}{agent}:"
+        for key in map(key_text, scan_keys(self._table, prefix)):
+            if key.rpartition(":")[0] + ":" == prefix and (number := _number(key)):
+                yield number
+
+    def agents(self) -> list[str]:
+        """The creatures that have rows."""
+        keys = map(key_text, scan_keys(self._table, PREFIX))
+        names = dict.fromkeys(key[len(PREFIX) :].rpartition(":")[0] for key in keys)
+        return [name for name in names if self.last(name)]
+
+    def add(self, agent: str, row: LineRow) -> int:
+        """Write ``row`` behind the others and return its number."""
+        number = self._end(agent)[0] + 1
+        self._put({_key(agent, number): row.stored()})
+        self._changed(agent, (number, number))
+        return number
+
+    def copy(self, agent: str, number: int, row: dict[str, Any]) -> None:
+        """Write a ``row`` that :meth:`heads` of another file gave under its ``number``."""
+        self._put({_key(agent, number): {**row, "path": _runs(row["path"])}})
+        self._changed(agent)
+
+    def _put(self, rows: dict[str, Any]) -> None:
+        self._table.put_many(list(rows.items()))
+
+    def remove(self, agent: str) -> None:
+        """Forget every conversation of ``agent``."""
+        if numbers := list(self._numbers(agent)):
+            self._put({_key(agent, number): EMPTIED for number in numbers})
+        self._changed(agent)
+
+    def heads(self, agent: str) -> Iterator[tuple[int, Any]]:
+        """The rows of ``agent``, newest first; a damaged one is None."""
+        numbers = sorted(self._numbers(agent), reverse=True)
+        for at in range(0, len(numbers), _READ_AT_ONCE):
+            part = numbers[at : at + _READ_AT_ONCE]
+            for number, row in zip(part, self._rows(agent, part)):
+                if row != EMPTIED:
+                    yield number, _with_path(row)
+
+    def _rows(self, agent: str, numbers: Iterable[int]) -> list[Any]:
+        return self._table.get_many([_key(agent, one) for one in numbers], None)
+
+    def compact_at(self, agent: str, number: int = 0) -> dict[str, Any]:
+        """How often the conversation of a row, or of the newest, was compacted."""
+        if number := number or self.last(agent):
+            [row] = self._rows(agent, [number])
+            if isinstance(row, dict):
+                return row["compact"]
+        return {"compact_count": 0, "last_compact_time": 0.0}
+
+    def read(self, agent: str, number: int = 0) -> SavedLine | None:
+        """The conversation at the row ``number``, or at the newest; None without rows."""
+        number = number or self.last(agent)
+        if not number:
+            return None
+        chain: list[dict[str, Any]] = []
+        known: dict[int, Any] = {}
+        at = number
+        while at:
+            if at not in known:
+                wanted = range(max(1, at - _READ_AT_ONCE + 1), at + 1)
+                known = dict(zip(wanted, self._rows(agent, wanted)))
+            row = known[at]
+            if not isinstance(row, dict) or not row["of"] < at:
+                raise LineLostError(f"Row {at} of the conversation of {agent}")
+            chain.append(row)
+            at = row["of"] if any(map(_is_range, row["pieces"])) else 0
+        messages: list[dict] = []
+        for row in reversed(chain):
+            messages = _grown(messages, row["pieces"])
+        sent = next((row["sent"] for row in chain if "sent" in row), None)
+        if sent:
+            sent = {
+                **sent,
+                "at": next((r["sent_at"] for r in chain if "sent_at" in r), 0),
+            }
+        head = _with_path(chain[0])
+        return SavedLine(number, head, _with_sent(loaded_messages(messages), sent))
+
+
+def _grown(messages: list[dict], pieces: list[Any]) -> list[dict]:
+    """The messages of the next row; ``messages`` itself where it only grows."""
+    if pieces and pieces[0] == [0, len(messages)]:
+        grown, pieces = messages, pieces[1:]
+        if any(not isinstance(one, dict) for one in pieces):
+            messages = list(messages)
+    else:
+        grown = []
+    for one in pieces:
+        if isinstance(one, dict):
+            grown.append(message_in_order(one))
+            continue
+        first, last = one
+        if last > len(messages):
+            raise LineLostError(f"Only {len(messages)} of {last} messages")
+        grown.extend(messages[first:last])
+    return grown
+
+
+def _with_sent(messages: list[dict], sent: dict[str, Any] | None) -> list[dict]:
+    """``messages`` with the record of their prompt, as a saved conversation has it."""
+    for at, message in enumerate(messages):
+        if sent and message.get("role") == "system":
+            metadata = {**(message.get("metadata") or {}), SENT_KEY: sent}
+            return [
+                *messages[:at],
+                {**message, "metadata": metadata},
+                *messages[at + 1 :],
+            ]
+    return messages
+
+
+class HeldLines(Lines):
+    """Rows that are in no file."""
+
+    def __init__(self) -> None:
+        super().__init__(None)
+        self._held: dict[str, Any] = {}
+
+    def _numbers(self, agent: str) -> Iterator[int]:
+        prefix = f"{PREFIX}{agent}:"
+        yield from (_number(key) for key in self._held if key.startswith(prefix))
+
+    def _put(self, rows: dict[str, Any]) -> None:
+        self._held.update(rows)
+
+    def _rows(self, agent: str, numbers: Iterable[int]) -> list[Any]:
+        return [self._held.get(_key(agent, one)) for one in numbers]
+
+
+__all__ = [
+    "EMPTIED",
+    "PREFIX",
+    "HeldLines",
+    "LineLostError",
+    "LineRow",
+    "Lines",
+    "Piece",
+    "SavedLine",
+    "begins_anew",
+    "known_until",
+]

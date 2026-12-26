@@ -24,7 +24,6 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
 from kohakuterrarium.llm.media.stored import is_incoming
-from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import (
@@ -32,7 +31,6 @@ from kohakuterrarium.session.store.records.questions import (
     STOPPED_DRIVES,
 )
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    clear_checkpoints,
     is_checkpoint_key,
     saved_agents,
 )
@@ -69,9 +67,13 @@ from kohakuterrarium.session.vault.io import (
     write_rows,
 )
 from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# It builds on the store that this module belongs to.
+carry_rows = deferred("kohakuterrarium.session.conversation.older.rows:carry_rows")
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
 # manager of the whole KT started it, whether its clock rests, who gave it, its team on other
@@ -520,11 +522,10 @@ def _fill_child(
             continue
         if notes := source.load_note_entries(agent):
             dest.save_state(agent, notes=entries_until(notes, moment))
-        clear_checkpoints(dest, agent)
         end = at.end_of(agent, source.global_max_event_id)
         # The event at the fork point may be another one now.
         through = end if mutate is None else min(end, at_event_id - 1)
-        carry_checkpoints(source, dest, agent, through)
+        carry_rows(source, dest, agent, through)
         # Its requests begin like those of the parent, and find them cached.
         key = f"{agent}:{CACHE_KEY}"
         dest.state[key] = source.state.get(key) or parent_session_id

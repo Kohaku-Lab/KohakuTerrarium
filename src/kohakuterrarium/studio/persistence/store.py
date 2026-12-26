@@ -23,6 +23,7 @@ from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.search.index_files import FOLDER as SEARCH_FOLDER
 from kohakuterrarium.session.search.index_files import index_files
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.conversation.snapshot import saved_agents
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
@@ -203,11 +204,7 @@ def session_targets(store: SessionStore, meta: dict[str, Any]) -> list[str]:
 
 def _recorded_agents(store: SessionStore) -> list[str]:
     events = [key for key, _event in store.get_all_events() if ":e" in key]
-    keys = [
-        key.decode() if isinstance(key, bytes) else key
-        for key in store.conversation.keys()
-    ]
-    return [*(key.split(":e", 1)[0] for key in events), *keys]
+    return [*(key.split(":e", 1)[0] for key in events), *saved_agents(store)]
 
 
 def _channels_of(store: SessionStore, meta: dict[str, Any]) -> list[str]:

@@ -118,24 +118,10 @@ def _remap_through(record: dict, field: str, ids: EventIdMap) -> None:
         record[field] = ids.through(record[field])
 
 
-def remap_checkpoint(record: Any, ids: EventIdMap) -> Any:
-    """Copy one branch checkpoint or snapshot tag into the destination id space."""
-    if not isinstance(record, dict):
-        return record
-    copied = dict(record)
-    _remap_through(copied, "watermark", ids)
-    _remap_through(copied, "context_cutoff_event_id", ids)
-    if "messages" in copied:
-        copied["messages"] = remap_messages(copied["messages"], ids)
+def remap_row(row: dict[str, Any], ids: EventIdMap) -> dict[str, Any]:
+    """Translate one step of a conversation."""
+    copied = dict(row)
+    for field in ("after", "upto", "cutoff"):
+        _remap_through(copied, field, ids)
+    copied["pieces"] = remap_messages(row["pieces"], ids)
     return copied
-
-
-def remap_state(suffix: str, value: Any, ids: EventIdMap) -> Any:
-    """Translate the agent state stored under ``<agent>:<suffix>``."""
-    match suffix:
-        case "snapshot_event_id":
-            return ids.through(value) if _is_id(value) else value
-        case "snapshot_branch":
-            return remap_checkpoint(value, ids)
-        case _:
-            return value

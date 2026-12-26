@@ -10,7 +10,6 @@ from kohakuterrarium.core.compact.branch import (
     capture_compact_metadata,
     live_turn_window,
     newest_turn,
-    persist_compacted,
 )
 from kohakuterrarium.core.compact.carry import carry_over, earlier_summary
 from kohakuterrarium.core.compact.from_cache import FromCache, cheaper_from_cache
@@ -146,16 +145,8 @@ class CompactRound:
         await manager._controller.answer_stands.wait()
         # No await until the end is told: the change and its record are one step.
         self.splicing = True
-        self._put_in_place(summary, captured, keeps_user)
-        if manager._session_store is not None:
-            await persist_compacted(
-                manager._session_store,
-                manager._agent_name,
-                manager._agent,
-                self._conversation,
-                manager._compact_count,
-                manager._last_compact_time,
-            )
+        with self._conversation.one_change():
+            self._put_in_place(summary, captured, keeps_user)
         logger.info(
             "Compact complete",
             agent=manager._agent_name,

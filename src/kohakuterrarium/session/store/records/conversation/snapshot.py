@@ -1,8 +1,8 @@
-"""Store independent conversation checkpoints for diverging branch lineages."""
+"""Read the conversations that an earlier KT saved in one piece: checkpoints of branches."""
 
+import json
 import math
 from copy import deepcopy
-from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import loaded_messages
@@ -80,10 +80,14 @@ def is_records_key(key: str) -> bool:
 
 
 def saved_agents(store: Any) -> list[str]:
-    """Every agent with a saved conversation, or with checkpoints ever recorded."""
+    """Every agent of whose conversation something is saved, in rows or in one piece."""
+    return list(dict.fromkeys([*store.lines.agents(), *_saved_as_a_whole(store)]))
+
+
+def _saved_as_a_whole(store: Any) -> list[str]:
     if (segments := _segments(store)) is not None:
         return segments.agents()
-    names = [key_text(key) for key in scan_keys(store.conversation)]
+    names = store.conversation.whole_agents()
     keys = map(key_text, scan_keys(store.state))
     names += [key.removesuffix(_RECORDS) for key in keys if is_records_key(key)]
     return list(dict.fromkeys(names))
@@ -108,6 +112,12 @@ def holds_checkpoints(store: Any, agent: str) -> bool:
 
 def unreadable_rows(store: Any, agent: str) -> list[str]:
     """Names of the damaged rows met while ``agent``'s conversation was read."""
+    messages = getattr(getattr(store, "messages", None), "damaged", ())
+    lines = sorted(key for key in messages if key.rpartition(":")[0] == f"l:{agent}")
+    return lines + _unreadable_whole(store, agent)
+
+
+def _unreadable_whole(store: Any, agent: str) -> list[str]:
     if (segments := _segments(store)) is not None:
         return segments.unreadable(agent)
     table = getattr(store, "conversation", None)
@@ -117,14 +127,6 @@ def unreadable_rows(store: Any, agent: str) -> list[str]:
     if records in getattr(getattr(store, "state", None), "damaged", ()):
         found.append(records)
     return found
-
-
-def clear_checkpoints(store: Any, agent: str) -> None:
-    """Record that ``agent`` has no branch checkpoint."""
-    if (segments := _segments(store)) is not None:
-        segments.save(agent, None)
-        return
-    store.state[f"{agent}{_RECORDS}"] = []
 
 
 def saved_through(store: Any, agent: str) -> int | None:
@@ -140,12 +142,18 @@ def saved_through(store: Any, agent: str) -> int | None:
     return mark if type(mark) is int else None
 
 
-def forget_checkpoints(state: Any, conversation: Any, agent: str) -> None:
-    """Delete every checkpoint row of ``agent``, the latest conversation included."""
+def forget_whole(state: Any, conversation: Any, agent: str) -> None:
+    """Delete what was saved in one piece of the conversations of ``agent``."""
     for suffix in CHECKPOINT_STATE:
         if f"{agent}:{suffix}" in state:
             state.delete(f"{agent}:{suffix}")
-    conversation.delete(agent)
+    conversation.delete_whole(agent)
+
+
+def forget_conversation(store: Any, agent: str) -> None:
+    """Delete all that is saved of the conversation of ``agent`` beside its log."""
+    forget_whole(store.state, store.conversation, agent)
+    store.lines.remove(agent)
 
 
 def _on_own_branch(messages: list[dict], branches: dict[int, int]) -> list[dict]:
@@ -173,6 +181,18 @@ def _on_own_branch(messages: list[dict], branches: dict[int, int]) -> list[dict]
                     metadata["event_id"] = event_id
             later[turn] = metadata
     return messages
+
+
+def saved_as_a_whole(store: Any, agent: str) -> list[dict] | None:
+    """The newest conversation of ``agent`` that was saved in one piece."""
+    found = store.conversation.whole(agent)
+    if isinstance(found, bytes):
+        found = found.decode("utf-8", errors="replace")
+    if isinstance(found, str):
+        found = json.loads(found)
+        if isinstance(found, dict):
+            found = found.get("messages")
+    return loaded_messages(found) if isinstance(found, list) else None
 
 
 def load_records(store: Any, agent: str) -> list[dict]:
@@ -233,253 +253,3 @@ def load_records(store: Any, agent: str) -> list[dict]:
         )
         records.append(record)
     return records
-
-
-def load_branch_snapshot(
-    store: Any, agent: str, branch_view: dict[int, int]
-) -> dict | None:
-    """Select the deepest checkpoint on an explicitly resolved lineage."""
-    target = _path(sorted(branch_view.items()))
-    if not target:
-        return None
-    candidates = [
-        record
-        for record in load_records(store, agent)
-        if target[: len(record["path"])] == record["path"]
-    ]
-    return max(
-        candidates,
-        key=lambda record: (len(record["path"]), record["watermark"]),
-        default=None,
-    )
-
-
-def _keep_checkpoint(old: list, new: list, preserve_other_paths: bool) -> bool:
-    if preserve_other_paths:
-        return old != new
-    shared = min(len(old), len(new))
-    return old[:shared] != new[:shared]
-
-
-def save_branch_snapshot(
-    store: Any,
-    agent: str,
-    messages: list[dict],
-    *,
-    branch: dict | None,
-    watermark: int,
-    compact_state: dict | None = None,
-    preserve_other_paths: bool = False,
-) -> list[dict]:
-    """Write one coherent checkpoint and maintain the legacy latest mirrors.
-
-    Returns the detached messages it wrote.
-    """
-    store._resume_candidate = None
-    store._resume_point = None
-    path = branch_path(branch) if type(watermark) is int and watermark >= 0 else None
-    if (segments := _segments(store)) is not None:
-        _save_segments(
-            store,
-            segments,
-            agent,
-            messages,
-            path=path,
-            branch=branch,
-            watermark=watermark,
-            compact_state=compact_state,
-            preserve_other_paths=preserve_other_paths,
-        )
-        return segments.written(agent)
-    saved = deepcopy(messages)
-    if path:
-        records = [
-            record
-            for record in load_records(store, agent)
-            if _keep_checkpoint(record["path"], path, preserve_other_paths)
-        ]
-        state = compact_state or {"compact_count": 0, "last_compact_time": 0.0}
-        records.append(
-            {"path": path, "messages": saved, **_marks(branch, watermark, state)}
-        )
-        store.state.update(
-            {
-                f"{agent}{_RECORDS}": records,
-                **_checkpoint_marks(agent, branch, state),
-            }
-        )
-    else:
-        clear_checkpoints(store, agent)
-        store.state.pop(f"{agent}:snapshot_branch", None)
-    store.conversation[agent] = deepcopy(messages)
-    store.state[f"{agent}:snapshot_event_id"] = watermark
-    return saved
-
-
-def _marks(branch: dict, watermark: int, state: dict) -> dict[str, Any]:
-    """What a checkpoint records besides its path and messages."""
-    return {
-        "watermark": watermark,
-        "compact_state": deepcopy(state),
-        "context_cutoff_event_id": branch.get("context_cutoff_event_id", 0),
-    }
-
-
-def _save_segments(
-    store: Any,
-    segments: Segments,
-    agent: str,
-    messages: list[dict],
-    *,
-    path: list[list[int]] | None,
-    branch: dict | None,
-    watermark: int,
-    compact_state: dict | None,
-    preserve_other_paths: bool,
-) -> None:
-    """Write one checkpoint as segments, then the marks other readers look at."""
-    if not path:
-        segments.save(agent, messages, watermark=watermark)
-        store.state.pop(f"{agent}:snapshot_branch", None)
-        store.state[f"{agent}:snapshot_event_id"] = watermark
-        return
-    state = compact_state or {"compact_count": 0, "last_compact_time": 0.0}
-    segments.save(
-        agent,
-        messages,
-        path=path,
-        keep=lambda old: _keep_checkpoint(old, path, preserve_other_paths),
-        **_marks(branch, watermark, state),
-    )
-    store.state.update(
-        {
-            **_checkpoint_marks(agent, branch, state),
-            f"{agent}:snapshot_event_id": watermark,
-        }
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class SavedConversations:
-    """All that is saved of one agent's conversation."""
-
-    records: list[dict]
-    latest: list[dict] | None
-    # Whether checkpoints were ever recorded, and whether only unusable ones are left.
-    recorded: bool
-    damaged: bool
-
-    @classmethod
-    def of(cls, store: Any, agent: str) -> "SavedConversations":
-        records = load_records(store, agent)
-        latest = store.load_conversation(agent)
-        if latest is None and records and unreadable_rows(store, agent):
-            if _segments(store) is None:
-                # Whole rows: the last checkpoint was written with the conversation.
-                latest = records[-1]["messages"]
-        return cls(
-            records,
-            latest,
-            records_checkpoints(store, agent),
-            not records and holds_checkpoints(store, agent),
-        )
-
-    def write(self, store: Any, agent: str) -> None:
-        """Make this all that ``store`` has saved of ``agent``'s conversation."""
-        if (segments := _segments(store)) is not None:
-            self.write_segments(segments, agent)
-            return
-        store.state[f"{agent}{_RECORDS}"] = self.records
-        if self.latest is None:
-            store.conversation.delete(agent)
-        else:
-            store.conversation[agent] = self.latest
-
-    def write_segments(self, segments: Segments, agent: str) -> None:
-        """``write`` into segments that are not a store's own yet."""
-        segments.remove(agent)
-        for record in self.records:
-            segments.save(agent, keep=_keep_all, **record)
-        if not self.records or self.latest != self.records[-1]["messages"]:
-            segments.save(
-                agent,
-                self.latest,
-                keep=_keep_all,
-                recorded=self.recorded,
-                damaged=self.damaged,
-            )
-
-
-def _keep_all(path: list) -> bool:
-    return True
-
-
-def _checkpoint_marks(agent: str, branch: dict, state: dict) -> dict[str, Any]:
-    return {
-        f"{agent}:snapshot_branch": deepcopy(branch),
-        f"{agent}:compact_count": state["compact_count"],
-        f"{agent}:last_compact_time": state["last_compact_time"],
-    }
-
-
-@dataclass(frozen=True, slots=True)
-class SavedCheckpoint:
-    """What one agent's saved checkpoint holds, and how far its log had come."""
-
-    messages: list[dict]
-    branch: dict
-    compact_state: dict
-    sequence: int
-
-    def holds(
-        self, messages: list[dict], branch: dict | None, state: dict | None, seq: int
-    ) -> bool:
-        """Whether saving this state again would write the same conversation."""
-        return (
-            self.sequence == seq
-            and self.branch == branch
-            and self.compact_state == state
-            and self.messages == messages
-        )
-
-    def renew(self, store: Any, agent: str, watermark: int) -> None:
-        """Mark the saved checkpoint as taken at ``watermark``."""
-        store._resume_candidate = None
-        store._resume_point = None
-        store.state.update(
-            {
-                **_checkpoint_marks(agent, self.branch, self.compact_state),
-                f"{agent}:snapshot_event_id": watermark,
-            }
-        )
-
-
-def save_agent_snapshot(
-    store: Any,
-    namespace: str,
-    agent: Any,
-    messages: list[dict],
-    *,
-    preserve_other_paths: bool = False,
-) -> None:
-    """Persist a quiescent history mutation without discarding sibling checkpoints."""
-    saver = getattr(store, "save_branch_snapshot", None)
-    if not callable(saver):
-        store.save_conversation(namespace, messages)
-        return
-    watermark = store.max_event_id(namespace)
-    if not any(message["role"] != "system" for message in messages):
-        agent._context_cutoff_event_id = watermark
-    state = (
-        compact_state(getattr(agent, "compact_manager", None))
-        if any(message["role"] != "system" for message in messages)
-        else {"compact_count": 0, "last_compact_time": 0.0}
-    )
-    saver(
-        namespace,
-        messages,
-        branch=snapshot_tag(agent),
-        watermark=watermark,
-        compact_state=state,
-        **({"preserve_other_paths": True} if preserve_other_paths else {}),
-    )

@@ -15,13 +15,10 @@ from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.records.conversation.snapshot import CHECKPOINT_STATE
 from kohakuterrarium.session.store.records.pearls import PEARLS_BY_OTHERS_KEY
 from kohakuterrarium.session.store.records.plugin_state import is_plugin_row
-from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
 # Rows about the event log of one file and its last close.
-_OF_THE_LOG = frozenset(
-    {MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY, PEARLS_BY_OTHERS_KEY}
-)
+_OF_THE_LOG = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, PEARLS_BY_OTHERS_KEY})
 # The text of an answer that has no event yet.
 _OPEN_TEXT = re.compile(r":open_text(:\d+)?\Z")
 # The model a session is searched with: its provider, address and key name.

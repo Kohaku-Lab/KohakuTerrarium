@@ -12,7 +12,7 @@ from typing import Any
 from kohakuterrarium.core.conversation.sent_prompt import SentPrompt
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.prompt.sections import Section, compose
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     normalize_branch_view,
 )

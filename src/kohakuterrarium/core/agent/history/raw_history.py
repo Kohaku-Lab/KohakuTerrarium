@@ -3,32 +3,18 @@
 from copy import deepcopy
 from typing import Any, Protocol
 
-from kohakuterrarium.session.conversation.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay,
-)
-from kohakuterrarium.core.compact.branch import compact_rule_from_event
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import (
     is_summary_message,
     is_user_turn_message,
 )
+from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.session.conversation.line import SavedLines
 from kohakuterrarium.session.conversation.source import PreparedHistorySource
-from kohakuterrarium.session.conversation.snapshot import (
-    prepare_snapshot,
-    replayed_compact_state,
-)
-from kohakuterrarium.session.history.prefix_window import (
-    check_stand_ins,
-    refuse_stand_ins,
-)
-from kohakuterrarium.session.history.replay import (
-    compact_covered_event_ids,
-    normalize_tool_call_events,
-    replay_conversation,
-)
-from kohakuterrarium.session.history.subagent_calls import as_function_calls
+from kohakuterrarium.session.conversation.older.rows import lines_from_log
+from kohakuterrarium.session.history.prefix_window import StandInNeededError
+from kohakuterrarium.session.store.events.digest import STUB_FLAG
 from kohakuterrarium.session.history.raw import (
     RawHistoryPrefix,
     UserMessageSelector,
@@ -235,12 +221,11 @@ def prepare_raw_prefix_for_target(
     branch_view: dict[int, int] | None = None,
     source: PreparedHistorySource | None = None,
     events: list[dict] | None = None,
-    records: list[dict] | None = None,
 ) -> PreparedHistorySource:
     """Prepare a detached canonical prefix without adopting history state.
 
-    ``events`` and ``records`` are the agent's log, or the window of it that
-    ends with the target, and its checkpoints, for a caller that has read them.
+    ``events`` is the agent's log, or the window of it that ends with the target, for a
+    caller that has read it.
     """
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
@@ -260,71 +245,29 @@ def prepare_raw_prefix_for_target(
     native = _accepted_native_prefix(agent, prefix, all_events, source)
     if native is not None:
         return _native_source(native, target, prefix, source)
-    target_path: set[tuple[int, int]] = {
-        (turn, branch)
-        for turn, branch in prefix.branch_view.items()
-        if turn < prefix.target.get("turn_index")
-    }
-    reusable_compacts = [
-        evt
-        for evt in all_events
-        if (rule := compact_rule_from_event(evt)) is not None
-        and (inputs := rule.inputs()) is not None
-        and inputs.issubset(target_path)
-    ]
-    raw_events = [
-        event
-        for event in prefix.events
-        if event.get("type")
-        not in {
-            "compact_replace",
-            "compact_complete",
-            "conversation_snapshot",
-        }
-    ]
-    raw_events.extend(reusable_compacts)
-    raw_events.append(prefix.target)
-    # A covering compact can carry an event_id larger than the target's;
-    # restore stream order so replay sees a monotonic event stream (its
-    # pending-summary flush/drop logic assumes one).
-    raw_events.sort(key=lambda evt: evt.get("event_id", 0))
-    raw_events = as_function_calls(raw_events)
-    prepared = prepare_snapshot(
-        agent.session_store,
-        agent.config.name,
-        all_events,
-        prefix.branch_view,
-        replay=refuse_stand_ins(replay_with_settled_tools),
-        needs_replay=snapshot_needs_settled_tool_replay,
-        before_turn=target.turn_index,
-        records=records,
-    )
-    if prepared is None:
-        check_stand_ins(raw_events, prefix.branch_view)
-    messages = (
-        prepared["messages"]
-        + replay_conversation([prefix.target], include_metadata=True)
-        if prepared
-        else replay_conversation(
-            normalize_tool_call_events(
-                raw_events,
-                covered_event_ids=compact_covered_event_ids(
-                    raw_events, prefix.branch_view
-                ),
-            ),
-            branch_view=prefix.branch_view,
-            include_metadata=True,
-            as_told=True,
-        )
-    )
-    conversation = build_branch_conversation(current_conversation, messages)
+    path = {**prefix.branch_view, target.turn_index: target.branch_id}
+    line = _up_to_question(agent, all_events, path, target.turn_index)
     return PreparedHistorySource(
-        conversation,
+        build_branch_conversation(current_conversation, line["messages"], line),
         target.turn_index,
         target.branch_id,
         _parent_of(prefix, target),
-        prepared.get("context_cutoff_event_id", 0) if prepared is not None else 0,
-        deepcopy(
-            prepared["compact_state"] if prepared else replayed_compact_state(messages)
-        ),
+        line["context_cutoff_event_id"],
+        line["compact_state"],
     )
+
+
+def _up_to_question(
+    agent: RawHistoryAgent, events: list[dict], path: dict[int, int], turn: int
+) -> dict[str, Any]:
+    """What the model had when the question of ``turn`` was asked, with it."""
+    store, name = agent.session_store, agent.config.name
+    line = SavedLines(store, name, events).up_to_question(path, turn)
+    if line is None:
+        if any(event.get(STUB_FLAG) for event in events):
+            raise StandInNeededError
+        lines = lines_from_log(store, name, events)
+        line = SavedLines(store, name, events, lines=lines).up_to_question(path, turn)
+    if line is None:
+        raise ConflictError("Cannot find the message to change in the session")
+    return line

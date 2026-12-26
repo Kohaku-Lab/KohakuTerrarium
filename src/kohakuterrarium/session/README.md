@@ -1,8 +1,8 @@
 # session/
 
 Session persistence backed by KohakuVault. Stores everything needed to
-resume an agent or terrarium in a single `.kohakutr` file (SQLite): conversation
-snapshots, append-only event logs, channel message history, sub-agent
+resume an agent or terrarium in a single `.kohakutr` file (SQLite): what the model
+had at each step, append-only event logs, channel message history, sub-agent
 conversations, memory notes, token usage, and full-text search indexes.
 `SessionOutput` (in `output/`) is an output module that captures all agent
 events without modifying the processing loop. `resume/` rebuilds agents from
@@ -13,15 +13,15 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | Path                | Description                                                                                                                  |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
-| `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
+| `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, conversations, identity, token views; see `store/README.md` |
 | `vault/`            | `handles` (release a file or a table), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files, and files on a network share), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (one commit for all tables: when it is made, and what happens while the file cannot be written), `aside` (what the file did not take before the closing, or a whole session whose file was exchanged, kept in a file elsewhere), `states` (what an earlier state of a session lacks), `apart/` (Python's own SQLite on these files, see below) |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
-| `resume/`           | `resume` (rebuild and restore stages), `looking` (what a session would go without), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
+| `resume/`           | `resume` (rebuild and restore stages), `looking` (what a session would go without), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `images` (pictures that are gone), `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
 | `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `async_search`, `blocks`, `resources`, `legacy`; `tables/` (the native tables of the index); `models/` (the models for search by meaning: `embedding` makes the vectors, `presets` names the models KT offers, `loaded` shares one of each in a process and lets it go, `torch_openmp`) |
 | `memory/`           | Former import paths of `search/`                                                                                             |
-| `output/`           | `output` (`SessionOutput`), `beside` (`BesideOutput`: an agent that a plugin runs beside a creature), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
+| `output/`           | `output` (`SessionOutput`), `line` (a row for every change of the conversation), `beside` (`BesideOutput`: an agent that a plugin runs beside a creature), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach; `attach_beside` for the agents of plugins), `compat` (legacy re-exports)                      |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
@@ -42,6 +42,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `occupancy/open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
 | `command_answers.py` | What a command answered a person: a row every view of the conversation shows and the model never reads                         |
 | `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn somebody else was the user                     |
+| `conversation/`     | The conversation of a creature as its session has it: `line` (`SavedLines`: to go on with, on a branch, up to a question), `chosen` (which branch the user looks at), `older/` (the same for files without rows; `store/README.md`, "Conversations"), `continuation` and `message_history` (installs one in a running agent), `replayed`, `settled_refresh` (the ends of calls that came later), `media` |
 | `conversation/written_by.py`     | Puts the name of the giver on what the user of a copied session said and did                                                 |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
@@ -53,7 +54,7 @@ the session in one place, whole, with at most the rows lost that were in memory 
 
 | Step | Order | After a kill in the middle |
 | ---- | ----- | -------------------------- |
-| written | one commit for all tables, which has no row without those written before it; what belongs together (a checkpoint, a bud, a move of the workspace) is in one commit (`store.as_one()`). A message of the user or of another creature, an answer to a question, a version of a pearl, a tool result, the end of a turn and the stop of a creature at once, the rest within 0.1 seconds; what a user typed or another creature sent also outlasts a power cut before it is told as sent (`secure`) | every table is as it was at one moment. In a file with a damaged page the table with that page is left out, and with branch paths, events or conversations all that follow, so a checkpoint or counter may be older than the events, never ahead, as in a file of an earlier KT: they are read again from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
+| written | one commit for all tables, which has no row without those written before it; what belongs together (a bud, a move of the workspace) is in one commit (`store.as_one()`). A message of the user or of another creature, an answer to a question, a version of a pearl, a tool result, the end of a turn and the stop of a creature at once, the rest within 0.1 seconds; what a user typed or another creature sent also outlasts a power cut before it is told as sent (`secure`) | every table is as it was at one moment. In a file with a damaged page the table with that page is left out, and with branch paths, events or conversations all that follow, so a conversation or counter may be older than the events, never ahead: what is missing is read from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
 | copied ahead (`terrarium/session/precopy.py`) | into a hidden file, while the source goes on | nothing refers to the hidden file; the next engine that makes a session in the folder deletes it |
 | merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`repair/unfinished.py`) |
 | forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
@@ -78,7 +79,7 @@ The last row of a turn is `processing_end`, or `processing_error`. A stop runs t
 `on_agent_stop` after it, so a `plugin_hook_timing` can follow; that row is no part of the
 conversation, and nothing that asks how a session ended counts it.
 
-A row about one file (event counters, digests, the clean continuation point, text without
+A row about one file (event counters, digests, text without
 an event, the former search index) goes into no copy; `is_of_one_file` in
 `store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
 also leaves out what is true of the run of its parent: its run records, waiting
@@ -187,7 +188,8 @@ not in the copy does not come back.
 | `meta`, `events`, `channels`, `subagents` | sent |
 | `state` | sent, except the rows named in `store/records/state_rows.py` |
 | `event_paths` | made by the copy when it stores an event |
-| `conversation`, `messages`, `turn_rollup` | read out of the events when needed |
+| `messages` | sent, a row for every change of a conversation |
+| `conversation`, `turn_rollup` | read out of the events when needed |
 | `jobs` | nothing writes it |
 
 Beside the session file, pictures and other files are sent (`artifact_sync/`), and the

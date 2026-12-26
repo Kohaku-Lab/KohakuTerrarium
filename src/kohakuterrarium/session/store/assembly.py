@@ -32,7 +32,6 @@ from kohakuterrarium.session.store.records.guests import GuestRecordsMixin
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
 from kohakuterrarium.session.store.records.pearls import PearlChangesMixin
 from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
-from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
@@ -91,7 +90,6 @@ class SessionStore(
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()
-        self._init_conversation()
         self._init_conversation_rows()
         self._init_channels()
         self._init_rooms()
@@ -104,7 +102,6 @@ class SessionStore(
         try:
             self._open_tables()
             self._restore_counters()
-            open_point(self)
         except BaseException:
             self._discard_failed_open()
             raise

@@ -1,6 +1,5 @@
-"""Select compatible conversation checkpoints and reconstruct their live suffix."""
+"""The conversation of a branch as a checkpoint and the log behind it tell it."""
 
-import re
 from collections.abc import Collection
 from copy import deepcopy
 from typing import Any, Callable, NamedTuple
@@ -9,6 +8,10 @@ from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.locator import is_summary
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
+from kohakuterrarium.session.conversation.replayed import (
+    replay_context,
+    replayed_compact_state,
+)
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.history.replay import (
@@ -20,23 +23,6 @@ from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.told import ended_jobs, running_words
 from kohakuterrarium.session.store.events.digest import STUB_FLAG, job_of
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
-
-
-def replayed_compact_state(messages: list[dict]) -> dict:
-    """Recover compact numbering from the selected representation, without cooldown."""
-    rounds = [
-        int(match.group(1))
-        for message in messages
-        if message.get("role") == "assistant"
-        and isinstance(message.get("content"), str)
-        and (
-            match := re.match(
-                r"\[Previous context summary \(compact round (\d+)\)\]",
-                message["content"],
-            )
-        )
-    ]
-    return {"compact_count": max(rounds, default=0), "last_compact_time": 0.0}
 
 
 def _fresh(store: Any, namespace: str, events: list[dict], watermark: int) -> bool:
@@ -324,50 +310,6 @@ def _summarized_results(
         if not (names - {""}) & mentioned:
             summarized.add(event["event_id"])
     return summarized
-
-
-def replay_context(
-    events: list[dict],
-    selected: dict[int, int],
-    cutoff: int,
-    before_turn: int | None,
-    replay: Callable,
-    parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
-) -> list[dict]:
-    """Replay the selected branches after ``cutoff``, with calls whose results came later."""
-    events = as_function_calls(events)
-    live_ids = select_live_event_ids(
-        events, branch_view=selected, parent_paths=parent_paths
-    )
-    ancestor_jobs = {
-        job_of(event)
-        for event in events
-        if event.get("type") == "tool_call"
-        and event.get("event_id") in live_ids
-        and (before_turn is None or event.get("turn_index", before_turn) < before_turn)
-    }
-    retained = [
-        event
-        for event in events
-        if event.get("event_id", 0) > cutoff
-        and (
-            before_turn is None
-            or event.get("turn_index", before_turn) < before_turn
-            or event.get("type") == "tool_result"
-            and job_of(event) in ancestor_jobs
-        )
-    ]
-    jobs = {job_of(event) for event in retained if event.get("type") == "tool_result"}
-    calls = [
-        event
-        for event in events
-        if event.get("event_id", 0) <= cutoff
-        and event.get("type") == "tool_call"
-        and job_of(event) in jobs
-    ]
-    return replay(
-        [*calls, *retained], branch_view=selected, include_metadata=True, resumable=True
-    )
 
 
 def _repair_checkpoint_results(

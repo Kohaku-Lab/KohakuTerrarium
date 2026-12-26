@@ -13,25 +13,15 @@ class BranchIndex:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._generation = 0
-        self._invalidation_epoch = 0
         self._agents: dict[str, dict[int, int]] = {}
-        self._upper_turn: dict[str, int] = {}
         # Rows written while the maxima of their agent were not known.
         self._unread: dict[str, dict[int, int]] = {}
-
-    @property
-    def invalidation_epoch(self) -> int:
-        """Return the epoch of raw-history resets and failed publications."""
-        with self._lock:
-            return self._invalidation_epoch
 
     def clear(self) -> None:
         """Invalidate derived maxima after bulk copies or counter restoration."""
         with self._lock:
             self._generation += 1
-            self._invalidation_epoch += 1
             self._agents.clear()
-            self._upper_turn.clear()
             self._unread.clear()
 
     def forget(self, agent: str) -> None:
@@ -39,23 +29,7 @@ class BranchIndex:
         with self._lock:
             self._generation += 1
             self._agents.pop(agent, None)
-            self._upper_turn.pop(agent, None)
             self._unread.pop(agent, None)
-
-    def upper_turn(self, agent: str) -> int | None:
-        """Return the last occupied turn when a complete bound is available."""
-        with self._lock:
-            index = self._agents.get(agent)
-            return (
-                max(index, default=0)
-                if index is not None
-                else self._upper_turn.get(agent)
-            )
-
-    def restore_upper_turn(self, agent: str, turn: int) -> None:
-        """Install the last occupied turn from a consumed clean continuation point."""
-        with self._lock:
-            self._upper_turn[agent] = turn
 
     @staticmethod
     def _record(index: dict[int, int], event: dict) -> None:
@@ -70,20 +44,14 @@ class BranchIndex:
                 table[key] = event
             except BaseException:
                 self._generation += 1
-                self._invalidation_epoch += 1
                 if (known := self._agents.pop(agent, None)) is not None:
                     self._unread[agent] = known
-                self._upper_turn.pop(agent, None)
                 raise
             self._generation += 1
             index = self._agents.get(agent)
             if index is None:
                 index = self._unread.setdefault(agent, {})
             self._record(index, event)
-            upper = self._upper_turn.get(agent)
-            turn = event.get("turn_index")
-            if upper is not None and type(turn) is int:
-                self._upper_turn[agent] = max(upper, turn)
 
     def maximum(
         self,
@@ -102,8 +70,6 @@ class BranchIndex:
                 index = self._agents.get(agent)
                 if index is not None:
                     return index.get(turn, 0)
-                if turn > self._upper_turn.get(agent, float("inf")):
-                    return 0
                 generation = self._generation
             built = seed() if seed is not None else None
             if built is None:

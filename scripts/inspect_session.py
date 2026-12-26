@@ -229,7 +229,7 @@ def print_conversations(
     show_reasoning: bool = False,
     full_reasoning: bool = False,
 ) -> None:
-    """Print bounded previews of persisted conversation snapshots.
+    """Print bounded previews of the newest conversation of each creature.
 
     With ``show_reasoning``, assistant messages additionally print their
     captured chain-of-thought fields. ``full_reasoning`` disables the

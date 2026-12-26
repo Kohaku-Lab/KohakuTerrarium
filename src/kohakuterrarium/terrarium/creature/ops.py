@@ -32,7 +32,7 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_tool_inventory,
 )
 from kohakuterrarium.core.config.attention import without_time
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     encode_branch_view,
     selected_branch_view,
 )

@@ -39,9 +39,11 @@ from kohakuterrarium.core.agent.history.raw_history import (
 )
 from kohakuterrarium.core.given.files import keep_given
 from kohakuterrarium.core.incoming.startup_output import output_turn
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     persist_branch_view,
+)
+from kohakuterrarium.session.conversation.continuation import (
     require_no_active_compact,
     require_no_running_jobs,
     require_switch_admissible,
@@ -84,9 +86,6 @@ from kohakuterrarium.llm.message import (
 )
 from kohakuterrarium.session.history.prefix_window import read_prefix_window
 from kohakuterrarium.session.history.replay import REWOUND_EVENT
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    save_agent_snapshot,
-)
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     append_user_event_pair,
@@ -416,12 +415,13 @@ class AgentMessagesMixin:
         )
         prev_content = await self._recorded_content(captured, in_place, source)
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
-        conv = source.adopt(self)
-        conv.truncate_from(last_user + 1)
-        for message in joined:
-            conv.append_message(message)
-        self._branch_id = next_branch
-        question = self._move_turn_to_branch(conv, last_user, source.branch_id)
+        with self.controller.conversation.one_change():
+            conv = source.adopt(self)
+            conv.truncate_from(last_user + 1)
+            for message in joined:
+                conv.append_message(message)
+            self._branch_id = next_branch
+            question = self._move_turn_to_branch(conv, last_user, source.branch_id)
         logger.info(
             "Regenerating",
             dropped=len(behind) - len(joined),
@@ -760,11 +760,16 @@ class AgentMessagesMixin:
             if target_turn_index is not None and self.session_store is not None
             else max(source.branch_id, 1) + 1
         )
-        conv = source.adopt(self)
-        replaced = conv.truncate_from(resolved_idx)[:1]
-        if target_turn_index is not None:
-            self._turn_index = target_turn_index
-        self._branch_id = next_branch
+        # Follow-ups on an earlier turn belong to the branch that is left.
+        with self.controller.conversation.one_change():
+            conv = source.adopt(self)
+            replaced = conv.truncate_from(resolved_idx)[:1]
+            if target_turn_index is not None:
+                self._turn_index = target_turn_index
+            self._branch_id = next_branch
+            path = getattr(self, "_parent_branch_path", None) or []
+            cur_path = [(t, b) for t, b in path if t < self._turn_index]
+            self._parent_branch_path = cur_path
         logger.info(
             "Edited and re-running",
             index=resolved_idx,
@@ -774,12 +779,6 @@ class AgentMessagesMixin:
         # Emit user_input + user_message events for the new branch
         # carrying the edited content. A turn that a rerun opens records
         # none itself.
-        # Edit+rerun on an EARLIER turn drops every later-turn entry
-        # from the parent path — those follow-ups belong to a previous
-        # subtree and the new edit forks from this point.
-        cur_path = list(getattr(self, "_parent_branch_path", []))
-        cur_path = [(t, b) for (t, b) in cur_path if t < self._turn_index]
-        self._parent_branch_path = cur_path
         carry_viewing(self, replaced)
         carry_ways(self, replaced)
         if self.session_store is not None:
@@ -826,20 +825,19 @@ class AgentMessagesMixin:
             await self._wait_for_history_finalization()
             self._ensure_history_mutation_idle()
             conv = self.controller.conversation
+            if (output := getattr(self, "_session_output", None)) is not None:
+                await output.drain()
             messages = list(conv.get_messages())
-            removed = conv.truncate_from(message_idx)
+            with conv.one_change():
+                removed = conv.truncate_from(message_idx)
+                if all(message.role == "system" for message in conv.get_messages()):
+                    self.context_emptied()
             logger.info("Rewound", index=message_idx, dropped=len(removed))
             if self.session_store:
                 try:
                     if removed:
                         turn, kept = place_in_turn(messages, len(conv))
                         await self._record_rewind(turn, kept, len(removed))
-                    save_agent_snapshot(
-                        self.session_store,
-                        self.config.name,
-                        self,
-                        conv.snapshot_messages(),
-                    )
                 except Exception as e:
                     logger.warning(
                         "Failed to save conversation after rewind",

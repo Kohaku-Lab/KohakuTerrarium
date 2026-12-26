@@ -1,25 +1,20 @@
-"""Branch-matching helpers for resume (kept small for the file-size guard).
-
-Split out of :mod:`resume` so it stays under the line limit. These helpers
-decide whether a saved conversation snapshot still matches the branch the
-agent resumes onto, or must be rebuilt from the event log.
-"""
+"""Which branch and turns an older saved conversation belongs to."""
 
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
-from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.session.conversation.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay as snapshot_needs_settled_tool_replay,
-)
-from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
     resolve_selected_branches,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.settled import (
+    replay_with_settled_tools,
+    snapshot_needs_settled_tool_replay as snapshot_needs_settled_tool_replay,
+)
+from kohakuterrarium.session.conversation.older.checkpoint import prepare_snapshot
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 
 # Kinds of ``role=user`` messages that no user wrote.
@@ -219,22 +214,6 @@ def _safe_branch_path(raw: Any) -> list[tuple[int, int]]:
             continue
         out.append((t, b))
     return out
-
-
-def snapshot_mismatches_branch(store: Any, agent: Any, agent_name: str) -> bool:
-    """Whether the saved snapshot belongs to a different branch than the one
-    resume lands on (the latest live subtree, restored by
-    ``_restore_turn_branch_state``).
-
-    A snapshot tagged with a branch that is an ANCESTOR of the target branch
-    is still usable — resume appends the post-snapshot tail. Only a snapshot
-    whose path diverges (a sibling branch) must be discarded and rebuilt.
-    """
-    current = (getattr(agent, "_turn_index", None), getattr(agent, "_branch_id", None))
-    if any(not isinstance(value, int) or value <= 0 for value in current):
-        return False
-    ancestors = getattr(agent, "_parent_branch_path", None) or []
-    return snapshot_mismatches_path(store, agent_name, [*ancestors, current])
 
 
 def snapshot_mismatches_path(store: Any, agent_name: str, path: list) -> bool:

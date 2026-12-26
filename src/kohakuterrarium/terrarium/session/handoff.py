@@ -33,6 +33,7 @@ def hand_off_agent(
         output = getattr(agent, "_session_output", None)
         if output is not None:
             output.rebind(store, ids.exact)
+            output.line_renumbered()
         rebind_attached_agents(previous, store, old_name, name, event_ids)
     if store is not None and previous is not None:
         stage_live_compact_state(agent, store, name)
@@ -47,9 +48,13 @@ def _remap_live_references(agent: Any, ids: EventIdMap) -> None:
     if conversation is not None:
         messages = conversation.get_messages()
         known = [remap_references(one.metadata, ids) for one in messages]
+        # The rows of the copy have it already.
+        watcher = conversation.watcher
+        conversation.watch(None)
         conversation.replace(
             {at: changed(messages[at], metadata=new) for at, new in enumerate(known)}
         )
+        conversation.watch(watcher)
     manager = getattr(agent, "compact_manager", None)
     if manager is not None:
         manager.renumber(lambda metadata: remap_references(metadata, ids))

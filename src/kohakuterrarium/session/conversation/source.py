@@ -10,7 +10,7 @@ from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
 )
-from kohakuterrarium.session.conversation.snapshot import replayed_compact_state
+from kohakuterrarium.session.conversation.replayed import replayed_compact_state
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,6 @@ class PreparedHistorySource:
 
     def adopt(self, agent: Any) -> Conversation:
         """Install the prepared history and its coordinates on ``agent``."""
-        agent.controller.conversation.adopt_contents(self.conversation)
         agent._turn_index = self.turn_index
         agent._branch_id = self.branch_id
         agent._parent_branch_path = list(self.parent_path)
@@ -78,6 +77,7 @@ class PreparedHistorySource:
         if manager is not None and self.compact_state is not None:
             manager._compact_count = self.compact_state["compact_count"]
             manager._last_compact_time = self.compact_state["last_compact_time"]
+        agent.controller.conversation.adopt_contents(self.conversation)
         return agent.controller.conversation
 
 
@@ -85,7 +85,9 @@ def prepare_branch_source(
     agent: Any, source: PreparedHistorySource, prepared: dict
 ) -> PreparedHistorySource:
     """Build a selected branch with existing retention and tool-elision rules."""
-    candidate = build_branch_conversation(source.conversation, prepared["messages"])
+    candidate = build_branch_conversation(
+        source.conversation, prepared["messages"], prepared
+    )
     config = getattr(agent.controller, "config", None)
     compact = getattr(agent, "compact_manager", None)
     if config is not None and getattr(config, "elide_tool_results", False):

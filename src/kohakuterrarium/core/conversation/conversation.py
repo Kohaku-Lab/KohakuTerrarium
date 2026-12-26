@@ -1,7 +1,15 @@
 """Multimodal conversation history, retention, and serialization."""
 
 import json
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
@@ -144,6 +152,10 @@ class Conversation:
         self._messages: MessageList = []
         self._sealed = False
         self._history_token = object()
+        # Hears of every change of the messages.
+        self._watcher: Callable[[], None] | None = None
+        # The messages as the session has them, and the number of the row that says so.
+        self.origin: tuple[MessageList, int] | None = None
 
     @classmethod
     def of(
@@ -166,6 +178,29 @@ class Conversation:
 
     def __deepcopy__(self, memo: dict[int, Any]) -> "Conversation":
         return self.copy()
+
+    def watch(self, watcher: Callable[[], None] | None) -> None:
+        """Have ``watcher`` called after every change of the messages, and by now."""
+        self._watcher = watcher
+        self._tell()
+
+    @property
+    def watcher(self) -> Callable[[], None] | None:
+        return self._watcher
+
+    @contextmanager
+    def one_change(self) -> Iterator[None]:
+        """What changes inside is told as one change, at the end."""
+        watcher, self._watcher = self._watcher, None
+        try:
+            yield
+        finally:
+            self._watcher = watcher
+            self._tell()
+
+    def _tell(self) -> None:
+        if self._watcher is not None:
+            self._watcher()
 
     @property
     def line(self) -> Line:
@@ -218,12 +253,15 @@ class Conversation:
         if not is_whole:
             self._go_on_with(line.grow(*pieces), self._messages)
         self.updated_at = datetime.now()
+        self._tell()
         self._maybe_truncate()
 
     def _take(self, other: "Conversation") -> None:
         self._go_on_with(other.line.grow(slice(None)), list(other._messages))
         self.sent = other.sent
         self.created_at, self.updated_at = other.created_at, other.updated_at
+        self.origin = other.origin
+        self._tell()
 
     @property
     def history_token(self) -> object:
@@ -286,6 +324,7 @@ class Conversation:
             self._regrow(self._without_open_calls())
         self._put(message)
         self.updated_at = datetime.now()
+        self._tell()
         logger.debug("Message appended", role=message.role, messages=len(self))
         self._maybe_truncate()
 
@@ -315,6 +354,7 @@ class Conversation:
             messages.append(self._messages[piece])
         self._go_on_with(self.line.grow(*found), messages)
         self.updated_at = datetime.now()
+        self._tell()
 
     def rebuild(self, pieces: Iterable[int | Message]) -> None:
         """Make the conversation of ``pieces``: places of its messages, and new messages."""

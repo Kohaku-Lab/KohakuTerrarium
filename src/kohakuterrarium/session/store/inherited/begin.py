@@ -8,7 +8,7 @@ from kohakuterrarium.core.config.settings import keep_setting
 from kohakuterrarium.core.scratchpad import entries_until
 from kohakuterrarium.core.slips.saved import slips_key
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     BRANCH_VIEW_STATE_SUFFIX,
     load_persisted_branch_view,
     persist_branch_view,
@@ -17,7 +17,7 @@ from kohakuterrarium.session.store.cut import TEAM_MONEY_KEY, USED_BEFORE_KEY
 from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.session.store.inherited.begun import Beginning
 from kohakuterrarium.session.store.records.allowed import GRANTED
-from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
+from kohakuterrarium.session.store.records.conversation.lines import LineRow
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     branch_path,
     is_checkpoint_key,
@@ -30,6 +30,11 @@ from kohakuterrarium.session.store.records.plugin_state import (
 from kohakuterrarium.session.store.records.limit_told import LIMIT_TOLD_KEY
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
 from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.utils.deferred import deferred
+
+newest_through = deferred(
+    "kohakuterrarium.session.conversation.older.rows:newest_through"
+)
 
 _USAGE = "token_usage"
 _CONTEXT = "last_prompt_tokens"
@@ -137,16 +142,28 @@ def begin_bud(
                 parent_branch_path=[tuple(pair) for pair in path[:-1]],
             )
         persist_branch_view(store, bud, dict(path or ()))
+        begin = _row_of(taken, path or [], store.agent_max_event_id(bud))
         if taken.messages is None:
-            carry_checkpoints(store, store, agent, through, name=bud)
-        else:
-            store.save_branch_snapshot(
-                bud,
-                taken.messages,
-                branch=taken.branch if path else None,
-                watermark=store.agent_max_event_id(bud),
-                compact_state=taken.compact,
-            )
+            begin = _row_until(store, agent, through, dict(path or ()))
+        if begin is not None:
+            store.lines.add(bud, begin)
+
+
+def _row_of(taken: Taken, path: list[list[int]], after: int) -> LineRow:
+    compact = taken.compact or {"compact_count": 0, "last_compact_time": 0.0}
+    cutoff = taken.branch.get("context_cutoff_event_id") or 0
+    return LineRow(0, taken.messages or [], path, after, compact, cutoff)
+
+
+def _row_until(
+    store: Any, agent: str, through: int, view: dict[int, int]
+) -> LineRow | None:
+    """What ``agent`` had at the event ``through``, as the first row of another."""
+    found = newest_through(store, agent, through, view)
+    if found is None:
+        return None
+    place = found["path"], found["after"], found["compact"], found.get("cutoff", 0)
+    return LineRow(0, found["messages"], *place)
 
 
 def _through(store: Any, agent: str, before: int) -> int:

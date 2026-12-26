@@ -112,6 +112,7 @@ def open_store_tables(
     store.conversation = ConversationTable(
         LenientTable(store.conversation), store.messages, store.meta
     )
+    store.lines = store.conversation.lines
 
 
 def clean_settings(store: Any) -> None:

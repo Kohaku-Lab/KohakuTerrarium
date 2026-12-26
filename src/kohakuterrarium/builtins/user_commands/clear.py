@@ -3,9 +3,6 @@
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.token_ledger import reset_context_tokens
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    save_agent_snapshot,
-)
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -18,10 +15,16 @@ from kohakuterrarium.utils.wording.counted import counted
 
 
 async def _do_clear(context: UserCommandContext, say: Say) -> str:
-    """Clear context, emit its activity, persist the empty snapshot, and summarize."""
+    """Clear the context, tell of it, and say how much was removed."""
     agent = context.agent
-    msgs = len(agent.controller.conversation.get_messages())
-    agent.controller.flush()
+    session_output = getattr(agent, "_session_output", None)
+    if session_output is not None:
+        await session_output.drain()
+    conversation = agent.controller.conversation
+    msgs = len(conversation.get_messages())
+    with conversation.one_change():
+        agent.controller.flush()
+        agent.context_emptied()
     reset_context_tokens(agent)
 
     # Activity notification keeps frontends and the session event log synchronized.
@@ -31,17 +34,9 @@ async def _do_clear(context: UserCommandContext, say: Say) -> str:
         metadata={"messages_cleared": msgs, "context_tokens": 0},
     )
 
-    # Persisting after mutation ensures resume restores the cleared state.
-    if agent.session_store:
-        session_output = getattr(agent, "_session_output", None)
-        if session_output is not None:
-            await session_output.drain()
-        save_agent_snapshot(
-            agent.session_store,
-            agent.config.name,
-            agent,
-            agent.controller.conversation.snapshot_messages(),
-        )
+    # What was cleared is saved when the command has answered.
+    if session_output is not None:
+        await session_output.drain()
 
     return say(
         "Conversation cleared ({messages} removed from context).",

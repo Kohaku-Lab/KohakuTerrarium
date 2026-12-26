@@ -12,7 +12,7 @@
 | `from_cache.py`, `worth.py` | the summary asked for behind the conversation as it was sent, which the provider reads from its cache; what each way costs |
 | `carry.py`, `words.py` | exact values and the user's own words that a summary left out |
 | `arguments.py` | the messages that stay, made shorter |
-| `branch.py` | which recorded events a summary stands for, and the checkpoint of the branch |
+| `branch.py` | which recorded events a summary stands for |
 | `shown.py` | why one happened and an end that changed nothing, in words |
 | `idle/` | the one while the creature is idle: `watch.py` waits for the moment before the provider's cache runs out and decides whether a summary pays |
 
@@ -43,8 +43,7 @@ long with each further one, ten minutes at most. The others never pause.
 | plugins | `on_compact_start` may refuse it | the same |
 | captured (`_capture`) | the messages before the cut, and which events they are | the same; a session replaced meanwhile is read anew |
 | written (`_summarize`) | the summary, from the cache or from the text, whichever costs less, while the turn goes on and adds messages behind the cut | the same; a model that fails is also told as an error, or in the row alone while idle |
-| put in place (`_put_in_place`) | the messages must still be the captured ones; without a pause the summary takes their place and `compact_complete` is told | an edit meanwhile: `compact_skipped`. After the change nothing calls it failed any more |
-| stored (`persist_compacted`) | the checkpoint of the branch, behind all events that were queued before | the log has all it takes to do without it |
+| put in place (`_put_in_place`) | the messages must still be the captured ones; without a pause the summary takes their place and `compact_complete` is told; the session records that and then the conversation | an edit meanwhile: `compact_skipped`. After the change nothing calls it failed any more. KT killed between the two rows: the conversation is as before the start |
 
 What the user said last stays: in front of the cut it is put back behind the summary. A call
 whose result is still to come stays announced. An edit or a rerun stops a compaction before

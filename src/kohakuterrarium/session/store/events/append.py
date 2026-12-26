@@ -16,7 +16,6 @@ from kohakuterrarium.session.store.events.counters import (
 from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.store.inherited.begun import BUDDED
-from kohakuterrarium.session.store.records.resume_point import appended_to_point
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.session.vault.states import EVENTS, LAST_ACTIVE, META, event_id
@@ -88,7 +87,6 @@ class EventAppendMixin:
         self._branch_maxima = BranchIndex()
         self._event_seq: dict[str, int] = {}
         # Per namespace, the sequence after its last event other than hook timing.
-        self._content_seq: dict[str, int] = {}
         # Per namespace, the branch path given last and its copy that events carry.
         self._given_paths: dict[str, tuple[list[tuple], list[list[int]]]] = {}
         # ``None`` until a read-only store is first asked for its maximum.
@@ -142,16 +140,10 @@ class EventAppendMixin:
         """The sequence number the agent's next event gets."""
         return self._event_seq.get(agent, 0)
 
-    def content_sequence(self, agent: str) -> int:
-        """Moves with every event this store appends for the agent but hook timing."""
-        return self._content_seq.get(agent, 0)
-
     def _next_event_seq(self, agent: str, event_type: str) -> int:
         """Get and increment the event sequence counter for an agent."""
         seq = self._event_seq.get(agent, 0)
         self._event_seq[agent] = seq + 1
-        if event_type != HOOK_TIMING:
-            self._content_seq[agent] = seq + 1
         return seq
 
     @property
@@ -333,7 +325,6 @@ class EventAppendMixin:
     def finish_workspace_move(self, key: str, event: dict) -> None:
         self._event_keys.record(key, event["event_id"])
         self._digest_record(event["agent"], key, int(key.rsplit(":e", 1)[1]), event)
-        appended_to_point(self, event["agent"], event)
         self.publish_event(key, event)
 
     def _own_path(self, agent: str, path: Iterable[Sequence[int]]) -> list[list[int]]:
@@ -398,7 +389,6 @@ class EventAppendMixin:
             raise
         self._event_keys.record(key, event_id)
         self._digest_record(agent, key, seq, data)
-        appended_to_point(self, agent, data)
         return key, event_id
 
     @property

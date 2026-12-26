@@ -807,7 +807,10 @@ class Controller:
 
     @conversation.setter
     def conversation(self, conversation: Conversation) -> None:
+        watcher = self._conversation.watcher
+        self._conversation.watch(None)
         self._conversation = conversation
+        conversation.watch(watcher)
         if self.loop is not None:
             self.loop.join(conversation)
 

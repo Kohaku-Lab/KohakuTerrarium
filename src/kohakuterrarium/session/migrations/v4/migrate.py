@@ -10,7 +10,7 @@ from kohakuterrarium.core.conversation.file_note import UNREADABLE
 from kohakuterrarium.session.files import version_in_name
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.migrations.v4.branch_paths import convert_events
-from kohakuterrarium.session.migrations.v4.conversations import cut_conversations
+from kohakuterrarium.session.migrations.v4.conversations import give_rows
 from kohakuterrarium.session.migrations.v4.copying import migrate_copy
 from kohakuterrarium.session.repair.mark import SOURCE_KEY, source_record
 from kohakuterrarium.session.store import SessionStore
@@ -52,7 +52,7 @@ def convert_copy(source: Path, building: Path, version: int) -> None:
         records |= _other_files(source)
         lost = convert_events(store, rewrite=version < NODE_FORMAT_VERSION)
         others = _drop_damaged_rows(store)
-        _note(store, lost, cut_conversations(store), others, source_path)
+        _note(store, lost, give_rows(store), others, source_path)
         _record(store, lineage)
         store.meta[SOURCE_KEY] = records
         # The last write: until it, the copy reads as its source's format.

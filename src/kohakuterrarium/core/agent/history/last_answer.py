@@ -18,11 +18,11 @@ from kohakuterrarium.core.conversation.locator import (
     is_summary_message,
 )
 from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.conversation.continuation import normalize_branch_view
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.conversation.chosen import normalize_branch_view
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
 )
-from kohakuterrarium.session.conversation.snapshot import (
+from kohakuterrarium.session.conversation.replayed import (
     replay_context,
     replayed_compact_state,
 )
@@ -159,7 +159,6 @@ def prepare_recorded_turn(
     target: UserMessageSelector | None,
     *,
     events: list[dict] | None = None,
-    records: list[dict] | None = None,
 ) -> PreparedHistorySource | None:
     """Read from the log what the model had before the last answer of any turn."""
     if events is None:
@@ -189,7 +188,6 @@ def prepare_recorded_turn(
         agent,
         replace(_at_turn(source, turn_index, view), cutoff=cutoff),
         events=events,
-        records=records,
     )
 
 
@@ -198,12 +196,11 @@ def prepare_before_last_answer(
     source: PreparedHistorySource,
     *,
     events: list[dict] | None = None,
-    records: list[dict] | None = None,
 ) -> PreparedHistorySource:
     """Read from the log what the model had before its last answer of the turn.
 
-    Messages that joined during that answer are part of it. ``events`` and
-    ``records`` are the agent's log and checkpoints, for a caller that has them.
+    Messages that joined during that answer are part of it. ``events`` is
+    the agent's log, for a caller that has it.
     """
     store = agent.session_store
     if store is None:
@@ -262,7 +259,6 @@ def prepare_before_last_answer(
                 branch_view=view,
                 source=source,
                 events=events,
-                records=records,
             )
             rest = build_branch_conversation(source.conversation, messages[at + 1 :])
             for message in rest.get_messages():

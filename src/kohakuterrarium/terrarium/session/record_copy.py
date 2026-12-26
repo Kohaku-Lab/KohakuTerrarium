@@ -3,7 +3,6 @@
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import suppress
-from dataclasses import replace
 from pathlib import Path
 from shutil import copy2
 from typing import Any
@@ -28,9 +27,10 @@ from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.state import retarget_trigger
+from kohakuterrarium.session.conversation.older.rows import lines_of
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    SavedConversations,
-    is_records_key,
+    forget_conversation,
+    is_checkpoint_key,
     saved_agents,
 )
 from kohakuterrarium.session.store.records.plugin_state import (
@@ -58,9 +58,7 @@ from kohakuterrarium.session.vault.io import (
 )
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
-    remap_checkpoint,
-    remap_messages,
-    remap_state,
+    remap_row,
 )
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
 from kohakuterrarium.terrarium.session.renames import renamed
@@ -154,7 +152,7 @@ class RecordCopy:
         where = (src, dst, self._renames)
         parts: tuple[tuple[str, Callable[[], Any]], ...] = (
             ("plugin state", lambda: _copy_plugin_state(*where, names)),
-            ("agent state", lambda: _copy_state(*where, names, event_ids, duplicate)),
+            ("agent state", lambda: _copy_state(*where, names, duplicate)),
             ("conversations", lambda: _copy_conversations(*where, names, event_ids)),
             ("channel messages", self._channels.finish),
             ("sub-agent runs", lambda: _copy_subagents(*where, names)),
@@ -162,7 +160,6 @@ class RecordCopy:
             ("other tables", lambda: _copy_tables(*where, names)),
             ("artifacts", self._artifacts.finish),
         )
-        dst.checkpoints_replaced()
         failed = []
         for what, copy in parts:
             try:
@@ -214,7 +211,7 @@ def _agents(store: SessionStore, names: Iterable[str]) -> list[str]:
     found = [
         *names,
         *store.event_namespaces(),
-        *map(key_text, scan_keys(store.conversation)),
+        *saved_agents(store),
     ]
     return sorted(dict.fromkeys(found), key=len, reverse=True)
 
@@ -248,7 +245,7 @@ def _state_rows(
         key: None if key.startswith(_UNOWNED_PREFIXES) else _owner(key, agents)
         for key in map(key_text, scan_keys(store.state))
         if not key.startswith(PLUGIN_STATE_PREFIX)
-        and not is_records_key(key)
+        and not is_checkpoint_key(key)
         and not is_of_one_file(key)
     }
     return {
@@ -263,7 +260,6 @@ def _copy_state(
     dst: SessionStore,
     renames: Mapping[str, str],
     names: list[str],
-    event_ids: dict[str, EventIdMap],
     duplicate: bool,
 ) -> None:
     incoming = _state_rows(src, names)
@@ -294,9 +290,6 @@ def _copy_state(
             name, before, after = owner
             target = renamed(name, renames)
             key = f"{before}{target}{after}"
-            if not before:
-                ids = event_ids.get(name) or EventIdMap()
-                value = remap_state(after[1:], value, ids)
             if target != name and after == ":triggers" and isinstance(value, list):
                 value = [retarget_trigger(item, name, target) for item in value]
         elif key.startswith(STEP_PREFIX):
@@ -321,7 +314,7 @@ def _copy_conversations(
     names: list[str],
     event_ids: dict[str, EventIdMap],
 ) -> None:
-    """Copy every checkpoint and the latest conversation; ``dst`` keeps its form."""
+    """Copy the rows of every conversation under their numbers."""
     present = set(saved_agents(dst))
     hidden = src.joined.hidden_names()
     for agent in saved_agents(src):
@@ -329,12 +322,10 @@ def _copy_conversations(
         if agent in hidden or (agent not in names and target in present):
             continue
         ids = event_ids.get(agent) or EventIdMap()
-        saved = SavedConversations.of(src, agent)
-        replace(
-            saved,
-            records=[remap_checkpoint(record, ids) for record in saved.records],
-            latest=remap_messages(saved.latest, ids),
-        ).write(dst, target)
+        forget_conversation(dst, target)
+        for number, row in lines_of(src, agent).heads(agent):
+            if isinstance(row, dict):
+                dst.lines.copy(target, number, remap_row(row, ids))
 
 
 def _message_identity(row: Any) -> str:

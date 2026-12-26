@@ -13,7 +13,6 @@ from kohakuterrarium.llm.media.stored import (
     write_artifact_bytes,
 )
 from kohakuterrarium.session.store.events.counters import persist_event_counter
-from kohakuterrarium.session.store.records.resume_point import publish_point
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.store.lifecycle.resources import OpenedAnew
 from kohakuterrarium.session.store.lifecycle.tables import (
@@ -261,10 +260,9 @@ class StoreHandleMixin:
                     self._flush.flush()
                     self.persist_digests()
                     self._flush.close()
-                    if persist_event_counter(
+                    persist_event_counter(
                         self.state, self.global_max_event_id, self._reserved_event_id
-                    ):
-                        publish_point(self)
+                    )
                 except Exception as e:
                     logger.warning(
                         "Failed to commit buffered events on close",

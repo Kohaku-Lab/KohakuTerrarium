@@ -1,36 +1,22 @@
-"""Conversation snapshots, per-agent runtime state and turn rollups."""
+"""What a session keeps of its conversations, the state of each agent and the totals of
+turns."""
 
-import json
 import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
-from copy import deepcopy
+from collections.abc import Callable
+from contextlib import suppress
 from typing import Any
 
-from kohakuterrarium.core.conversation.slips import loaded_messages
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    SavedCheckpoint,
-    branch_path,
-    clear_checkpoints,
-    load_branch_snapshot,
-    save_branch_snapshot,
+from kohakuterrarium.session.store.records.conversation.lines import (
+    LineLostError,
+    LineRow,
+    Lines,
 )
+from kohakuterrarium.session.store.records.conversation.snapshot import saved_as_a_whole
 from kohakuterrarium.session.store.records.rollup import (
     get_turn_rollup,
     list_turn_rollups,
     save_turn_rollup,
 )
-from kohakuterrarium.session.vault.held import HeldWrites
-
-
-def _parsed(value: str | bytes) -> list[dict] | None:
-    """The messages of a conversation saved as JSON text."""
-    if isinstance(value, bytes):
-        value = value.decode("utf-8", errors="replace")
-    data = json.loads(value)
-    if isinstance(data, dict) and "messages" in data:
-        return data["messages"]
-    return data if isinstance(data, list) else None
 
 
 class ConversationRecordsMixin:
@@ -39,112 +25,31 @@ class ConversationRecordsMixin:
     # Tables opened by the handle part.
     state: Any
     conversation: Any
+    lines: Lines
+    # Owned by the event digest part.
+    event_digest: Callable[[str], Any]
+    digest_lock: threading.RLock
     turn_rollup: Any
-    _writes: HeldWrites
 
-    def _init_conversation(self) -> None:
-        # Held over a whole save, so a record names what the file holds.
-        self._checkpoint_lock = threading.Lock()
-        self._saved_checkpoints: dict[str, SavedCheckpoint] = {}
-
-    def checkpoints_replaced(self) -> None:
-        """Say that checkpoint rows were written other than by a save here."""
-        with self._checkpoint_lock:
-            self._saved_checkpoints.clear()
-            if (segments := self.conversation.segments) is not None:
-                segments.forget()
-
-    @contextmanager
-    def checkpoints_at_rest(self) -> Iterator[None]:
-        """No checkpoint is saved by another thread inside."""
-        with self._checkpoint_lock:
-            yield
-
-    def save_conversation(self, agent: str, messages: list[dict] | str) -> None:
-        """Save a conversation snapshot (overwritten each time).
-
-        Accepts either a list of message dicts (preferred) or a JSON string.
-        """
-        with self._checkpoint_lock:
-            self._resume_candidate = None
-            self._resume_point = None
-            self._saved_checkpoints.pop(agent, None)
-            if (segments := self.conversation.segments) is None:
-                clear_checkpoints(self, agent)
-                self.conversation[agent] = messages
-                return
-            if isinstance(messages, str):
-                messages = _parsed(messages) or []
-            segments.save(agent, messages)
-
-    def save_branch_snapshot(
-        self,
-        agent: str,
-        messages: list[dict],
-        *,
-        branch: dict | None,
-        watermark: int,
-        compact_state: dict | None = None,
-        preserve_other_paths: bool = False,
-        sequence: int | None = None,
-    ) -> None:
-        """Save a branch-local checkpoint alongside the latest conversation.
-
-        ``sequence`` is ``content_sequence(agent)`` from when ``messages`` were
-        taken; a state already saved at that sequence is not written again.
-        """
-        with self._checkpoint_lock, self._writes.as_one():
-            saved = self._saved_checkpoints.pop(agent, None)
-            if (
-                saved is not None
-                and sequence is not None
-                and saved.holds(messages, branch, compact_state, sequence)
-            ):
-                saved.renew(self, agent, watermark)
-                self._saved_checkpoints[agent] = saved
-                return
-            written = save_branch_snapshot(
-                self,
-                agent,
-                messages,
-                branch=branch,
-                watermark=watermark,
-                compact_state=compact_state,
-                preserve_other_paths=preserve_other_paths,
-            )
-            self.persist_digest(agent)
-            if (
-                sequence is not None
-                and compact_state is not None
-                and not preserve_other_paths
-                and branch_path(branch)
-            ):
-                self._saved_checkpoints[agent] = SavedCheckpoint(
-                    written, deepcopy(branch), dict(compact_state), sequence
-                )
-
-    def load_branch_snapshot(
-        self, agent: str, branch_view: dict[int, int]
-    ) -> dict | None:
-        """Load a detached checkpoint on a resolved historical lineage."""
-        return load_branch_snapshot(self, agent, branch_view)
+    def save_conversation(self, agent: str, messages: list[dict]) -> None:
+        """Have ``agent`` go on with ``messages`` from here on, whatever its log says."""
+        if self.conversation.segments is None:
+            self.conversation[agent] = messages
+            return
+        digest = self.event_digest(agent)
+        with self.digest_lock:
+            newest = sorted(digest.select(None).items())
+        path = [[turn, branch] for turn, branch in newest if turn > 0 and branch > 0]
+        compact = {"compact_count": 0, "last_compact_time": 0.0}
+        after = self.agent_max_event_id(agent)
+        self.lines.add(agent, LineRow(0, messages, path, after, compact))
 
     def load_conversation(self, agent: str) -> list[dict] | None:
-        """Load the latest conversation snapshot for an agent.
-
-        Returns a list of message dicts (OpenAI format), or None if not found.
-        """
-        try:
-            val = self.conversation[agent]
-            if isinstance(val, list):
-                return loaded_messages(val)
-            # Older sessions may contain JSON rather than auto-packed lists.
-            if isinstance(val, (str, bytes)):
-                val = _parsed(val)
-                return None if val is None else loaded_messages(val)
-            return None
-        except KeyError:
-            return None
+        """The messages ``agent`` had last, as they were saved; None without any."""
+        with suppress(LineLostError):
+            if (line := self.lines.read(agent)) is not None:
+                return line.messages
+        return saved_as_a_whole(self, agent)
 
     def save_state(
         self,

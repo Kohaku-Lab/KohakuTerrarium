@@ -1,10 +1,12 @@
 """Write turns back into the log of a session whose saved conversation has more."""
 
+from contextlib import suppress
 from typing import Any
 
 from kohakuterrarium.session.history.message_events import events_of_message
+from kohakuterrarium.session.store.records.conversation.lines import LineLostError
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    forget_checkpoints,
+    forget_conversation,
     load_records,
     saved_agents,
 )
@@ -21,10 +23,9 @@ def write_missing_turns(store: Any) -> None:
     A resume trusts the log and leaves out a conversation that goes beyond it.
     """
     for agent in saved_agents(store):
-        records = load_records(store, agent)
-        if not records:
+        newest = _newest(store, agent)
+        if newest is None:
             continue
-        newest = max(records, key=lambda record: record["watermark"])
         path = [(turn, branch) for turn, branch in newest["path"]]
         logged = {
             (event.get("turn_index"), event.get("branch_id"))
@@ -37,8 +38,18 @@ def write_missing_turns(store: Any) -> None:
             if pair in missing:
                 _write(store, agent, message, pair, path[: path.index(pair)])
         # Its place in the log is no longer true; it is made again from the log.
-        forget_checkpoints(store.state, store.conversation, agent)
+        forget_conversation(store, agent)
         logger.warning("Turns written back", agent=agent, turns=len(missing))
+
+
+def _newest(store: Any, agent: str) -> dict[str, Any] | None:
+    """The newest saved conversation of ``agent`` that stands in a turn."""
+    with suppress(LineLostError):
+        if (line := store.lines.read(agent)) is not None:
+            found = {"path": line.row["path"], "messages": line.messages}
+            return found if found["path"] else None
+    records = load_records(store, agent)
+    return max(records, key=lambda record: record["watermark"], default=None)
 
 
 def _by_turn(messages: list[dict], path: list[Pair]) -> list[tuple[Pair, dict]]:

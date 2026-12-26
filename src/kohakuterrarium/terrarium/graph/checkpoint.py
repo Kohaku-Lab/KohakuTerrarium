@@ -13,11 +13,11 @@ from kohakuterrarium.errors import (
 
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.attendance import record_attendance
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.successor import (
     publish_successors,
-    save_idle_branches,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -93,13 +93,16 @@ async def preflight_add(
 
 
 async def save_beside(engine: "Terrarium", graph_id: str) -> None:
-    """Do a coming checkpoint's large writes on the session's own thread.
+    """Commit what the session holds on its own thread, so that a checkpoint writes little.
 
     For a caller that may wait before :func:`checkpoint`; a failure is left for
     the checkpoint to meet again and report.
     """
+    store = engine._session_stores.get(graph_id)
+    if not isinstance(store, SessionStore):
+        return
     try:
-        await save_idle_branches(engine, graph_id)
+        await store.run(store.checkpoint)
     except Exception as exc:
         logger.warning(
             "Saving a graph ahead of its checkpoint failed",
