@@ -166,6 +166,12 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         phone.reload()
         stood = middle(phone)[0]
         pulled(phone, -150)
+        # The page takes back what the sheets left in the history of the browser, which
+        # gives up a reload that is under way then.
+        phone.wait_for_function(
+            "() => (({ ktDepth, ktPages }) => ktDepth === ktPages.length - 1)(history.state)",
+            timeout=SHOWN,
+        )
         phone.reload()
         assert abs(middle(phone)[0] - (stood - 150)) < 3
         assert not phone.get_by_role("menu").count()

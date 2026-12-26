@@ -12,14 +12,19 @@ from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature, build_creature
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
+from tests.helpers.waiting import wait_until
 from tests.unit._fakes.package_backend import (
     install_harness_package,
     kt_home,  # noqa: F401
@@ -266,16 +271,34 @@ class TestStartStop:
         assert not c.is_naturally_idle()
         c.agent._active_handles.clear()
 
-        c.agent._event_inbox = asyncio.Queue()
-        c.agent._event_inbox.put_nowait(object())
+        c.agent.is_processing = True
         assert not c.is_naturally_idle()
-        c.agent._event_inbox.get_nowait()
 
-        c.agent._processing_task = asyncio.create_task(asyncio.sleep(1))
-        assert not c.is_naturally_idle()
-        c.agent._processing_task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await c.agent._processing_task
+    async def test_a_creature_is_at_work_until_its_plugins_ended_the_turn(
+        self, tmp_path
+    ):
+        """What a plugin keeps then is not there before."""
+        ending, kept = asyncio.Event(), asyncio.Event()
+
+        class Keeper(BasePlugin):
+            name = "keeper"
+
+            async def on_turn_end(self, event, interrupted):
+                ending.set()
+                await kept.wait()
+
+        config = _config_shape("creature", tmp_path, {})
+        async with Terrarium() as engine:
+            one = await engine.add_creature(config, llm=ScriptedLLM(["Done."]))
+            one.agent.plugins.register(Keeper())
+            turn = asyncio.create_task(
+                one.agent.inject_event(create_user_input_event("Hi"))
+            )
+            await asyncio.wait_for(ending.wait(), 10)
+            assert is_at_work(one)
+            kept.set()
+            await turn
+            await wait_until(lambda: not is_at_work(one))
 
     async def test_input_loop_exit_keeps_creature_message_eligible(self):
         # The creature-host _running flag flips when its _drive_input task

@@ -320,6 +320,29 @@ describe("useTranscriptViewport and a reader who turns to the end of a growing a
     return { s, el, scrollTo }
   }
 
+  it("lets go of the end for a small turn of the wheel that a busy page draws late", async () => {
+    const s = setup()
+    const el = Object.assign(fakeViewport(), { contains: () => false, children: [] })
+    let top = 0
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set: (to) => (top = Math.min(to, el.scrollHeight - el.clientHeight)),
+    })
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(top).toBe(1600)
+    const at = performance.now()
+    const now = vi.spyOn(performance, "now").mockReturnValue(at)
+    s.viewport.handlers.onWheel({ deltaY: -60 })
+    now.mockReturnValue(at + 900)
+    el.scrollTop = 1540
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect([s.viewport.isNearBottom.value, top]).toEqual([false, 1540])
+    now.mockRestore()
+    s.wrapper.unmount()
+  })
+
   it("follows again from the end as it stood when the wheel turned", async () => {
     const { s, el, scrollTo } = await above()
     s.viewport.handlers.onWheel({ deltaY: 600 })

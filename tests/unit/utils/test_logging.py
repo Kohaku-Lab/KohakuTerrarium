@@ -433,6 +433,8 @@ class TestLogFileTakenAway:
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "first"))
         log = get_logger("kohakuterrarium.gl_taken_along")
         log.info("before")
+        # Written, which another thread does: a line that waits makes the folder again.
+        assert ktlog.current_log_path().parent == tmp_path / "first" / "logs"
         shutil.rmtree(tmp_path / "first")
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "second"))
         path = ktlog.current_log_path()

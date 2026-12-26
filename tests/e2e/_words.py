@@ -1,22 +1,32 @@
-"""What the KT processes of a failed test said last, and which requests were open then.
+"""What the KT processes of a failed test said last, which requests were open then, and
+what its pages showed.
 
-Whoever starts one takes ``telling(log)`` into its environment and calls ``started``. When
-a test fails, ``conftest.py`` puts what ``last_words`` gives into its report.
+Whoever starts one takes ``telling(log)`` into its environment and calls ``started``, and
+who opens a browser calls ``watch``. When a test fails, ``conftest.py`` puts what
+``last_words`` gives into its report.
 """
 
 import os
 import re
 import subprocess
 import time
+from collections import Counter
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.utils.secrets import hide_logins, mask_keys
 
-# So much of a log is shown, and so long the processes may take to say something.
-_LETTERS = 6000
+# So much of a log and of a page is shown, and so long either may take to say something.
+_LETTERS, _SHOWN = 12_000, 3000
 _SECONDS = 3.0
+# Says nothing of what went wrong, and pushes the rest out of the end of the log.
+_LOADED = re.compile(r'^INFO: .* "GET /assets/\S* HTTP/[\d.]+" (200|304)\b.*\n', re.M)
+_PORT = re.compile(r"(?<=127\.0\.0\.1:)\d+")
+# The folder that takes a picture of each page of a failed test.
+PICTURES = "KT_TEST_PICTURES"
 _FOLDER = str(Path(__file__).parents[1] / "helpers" / "system" / "telling")
 # Codes and tokens that KT makes have no known shape but this: long, with a digit.
 _CODE = re.compile(
@@ -36,6 +46,9 @@ class _Process:
 
 
 _started: list[_Process] = []
+_browsers: list[Any] = []
+# What the pages showed when the test failed, before a server of theirs was ended.
+_seen: list[tuple[str, str]] = []
 
 
 def telling(log: Path, env: dict[str, str]) -> dict[str, str]:
@@ -54,8 +67,40 @@ def started(process: subprocess.Popen, name: str, *logs: Path) -> None:
     _started.append(_Process(process, name, logs, _asked(logs[0])))
 
 
+def watch(browser: Any) -> None:
+    """Have the pages of a Playwright browser in the report of the test that runs now.
+
+    They are asked only once it failed: a listener on their requests could stop them.
+    """
+    _browsers.append(browser)
+
+
+def _look_at_pages() -> None:
+    if _seen:
+        return
+    pages = [page for one in _browsers for ctx in one.contexts for page in ctx.pages]
+    for number, page in enumerate(pages, 1):
+        at = urlsplit(page.url)
+        title = f"page {number} of {len(pages)}, at {at.path}?{at.query}"
+        most = _SECONDS * 1000
+        try:
+            text = page.locator("body").inner_text(timeout=most)
+            lines = (line.strip() for line in text.splitlines())
+            text = "\n".join(line for line in lines if line)[-_SHOWN:]
+        except Exception as exc:  # noqa: BLE001 - the report has the rest
+            text = f"it did not answer: {str(exc).splitlines()[0]}"
+        _seen.append((without_codes(title), without_codes(text) or "it is empty"))
+        if folder := os.environ.get(PICTURES):
+            test = os.environ.get("PYTEST_CURRENT_TEST", "test").split(" ")[0]
+            name = re.sub(r"[^\w-]+", "-", test.rpartition("::")[2])
+            with suppress(Exception):
+                page.screenshot(path=f"{folder}/{name}-{number}.png", timeout=most)
+
+
 def ask(process: subprocess.Popen) -> None:
-    """Keep what is open in it now; for whoever ends it because its test failed."""
+    """Keep what is open in it now, and what the pages show; for whoever ends it because
+    its test failed."""
+    _look_at_pages()
     for one in _started:
         if one.process is process and process.poll() is None and not one.told:
             one.told = _ask(one)
@@ -85,9 +130,27 @@ def without_codes(text: str) -> str:
     return _CODE.sub("[masked]", text)
 
 
+def _end_of(log: str) -> str:
+    """The end of a log; what was asked again and again is there once, where it was last."""
+    rows = _LOADED.sub("", log).splitlines()
+    times = Counter(_PORT.sub("", row) for row in rows if '" 200' in row)
+    kept: list[str] = []
+    said: set[str] = set()
+    for row in reversed(rows):
+        same = _PORT.sub("", row)
+        if same in said:
+            continue
+        if times[same] > 1:
+            said.add(same)
+            row = f"{row}  ({times[same]} times)"
+        kept.append(row)
+    return "\n".join(reversed(kept))[-_LETTERS:]
+
+
 def last_words() -> list[tuple[str, str]]:
-    """A title and a text for each process of the test that runs now."""
-    found = []
+    """A title and a text for each process and each page of the test that runs now."""
+    _look_at_pages()
+    found = list(_seen)
     for one in _started:
         ask(one.process)
     for one in _started:
@@ -97,7 +160,7 @@ def last_words() -> list[tuple[str, str]]:
             found.append((f"open requests of {one.name}", "\n".join(one.told)))
         for log in one.logs:
             with suppress(OSError):
-                said = log.read_text(encoding="utf-8", errors="replace")[-_LETTERS:]
+                said = _end_of(log.read_text(encoding="utf-8", errors="replace"))
                 if said.strip():
                     title = f"end of {log.name} of {one.name}, which {how}"
                     found.append((title, without_codes(said)))
@@ -105,7 +168,9 @@ def last_words() -> list[tuple[str, str]]:
 
 
 def forget_ended() -> None:
-    """The next test has nothing to do with the processes that ended."""
+    """The next test has nothing to do with the processes that ended, nor with the pages."""
+    _browsers.clear()
+    _seen.clear()
     _started[:] = [one for one in _started if one.process.poll() is None]
     for one in _started:
         one.told = []

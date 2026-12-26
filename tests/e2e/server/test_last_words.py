@@ -1,4 +1,4 @@
-"""E2E: a server of a test that fails says which requests wait, and where.
+"""E2E: a test that fails says which requests of its server wait, and what its pages show.
 
 Without it a red of another computer shows a page that waits, and nobody learns for what.
 """
@@ -54,3 +54,20 @@ def test_a_request_that_waits_is_named_and_nothing_secret_is(tmp_path):
     assert log.rstrip().endswith("the last line")
     for hidden in ("aB3dE6gH9kL2mN5pQ8sT1vW4", "my-words", "abcd-efgh"):
         assert hidden not in asked + log
+
+
+def test_a_page_is_told_as_it_was_before_its_server_ended(
+    tmp_path, browser, monkeypatch
+):
+    monkeypatch.setenv(_words.PICTURES, str(tmp_path / "pages"))
+    page = browser.new_page()
+    page.set_content("<p>It waits for tea.</p><p>code: abcd-efgh-ijkl</p>")
+    kt = Kt(tmp_path / "home", [])
+    with suppress(LookupError), kt.serve():
+        raise LookupError
+    page.set_content("<p>Nobody answers.</p>")
+    [shown] = [
+        text for title, text in _words.last_words() if title.startswith("page 1 of 1")
+    ]
+    assert "It waits for tea." in shown and "abcd-efgh" not in shown
+    assert len(list((tmp_path / "pages").glob("*.png"))) == 1
