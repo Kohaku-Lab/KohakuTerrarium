@@ -1,5 +1,6 @@
 """What counts as damage of a file; anything else must not cost a row."""
 
+import os
 import sqlite3
 from contextlib import closing
 
@@ -56,14 +57,21 @@ def test_a_value_that_is_no_text_costs_only_its_own_row(tmp_path):
         assert db.execute("SELECT key FROM t").fetchall() == [(b"a",), (b"c",)]
 
 
-def test_a_row_that_ends_in_what_was_never_written_is_left_out(tmp_path):
-    """SQLite reads zeros for it. A counter that stands at 0 also ends in some."""
+@pytest.mark.parametrize("missing", [0, 100])
+def test_only_what_is_cut_off_is_lost(tmp_path, missing):
+    """SQLite reads zeros for the missing end of a page. A row may also end in some."""
     source, target = tmp_path / "s.db", tmp_path / "saved.db"
-    counter = b"\xcb" + bytes(8)
-    with closing(sqlite3.connect(source)) as db, db:
+    rows = [(b"%03d" % n, b"x" * 200 + bytes(50)) for n in range(40)]
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("PRAGMA page_size = 1024")
         db.execute("CREATE TABLE t (key BLOB PRIMARY KEY NOT NULL, value BLOB)")
-        half = b"half of a row" + bytes(9)
-        db.executemany("INSERT INTO t VALUES (?, ?)", [(b"n", counter), (b"r", half)])
-    program.Work(1.0).salvage(str(source), str(target), ["t"], 4096)
+        db.executemany("INSERT INTO t VALUES (?, ?)", rows)
+        db.commit()
+    os.truncate(source, source.stat().st_size - missing)
+    count = program.Work(1.0).salvage(str(source), str(target), ["t"], 1024)
     with closing(sqlite3.connect(target)) as db:
-        assert db.execute("SELECT * FROM t").fetchall() == [(b"n", counter)]
+        found = db.execute("SELECT * FROM t").fetchall()
+    # At most the rows of the last page are gone.
+    assert found == rows[:count] and count >= (36 if missing else 40)
+    assert count < 40 or not missing
+    assert {*tmp_path.iterdir()} == {source, target}

@@ -5,13 +5,14 @@ It needs the standard library alone, for it also runs as a program of its own: s
 """
 
 import filecmp
+import os
 import pickle
 import re
 import shutil
 import sqlite3
 import sys
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -25,8 +26,6 @@ _BEYOND = 4096
 _Row = tuple[bytes, bytes]
 # What reading a row of random bytes can end in, besides SQLite's word for damage.
 _LOST_ROW = ("too big", "Could not decode")
-# SQLite reads zeros where a file is cut within a page; a number 0 ends in eight.
-_WHOLE = "substr(value, -9) <> zeroblob(9)"
 # SQLITE_IOERR_SHORT_READ: the page would lie past the end of the file.
 _PAST_THE_END = 522
 # What SQLite says when it cannot make the file of its shared memory.
@@ -181,7 +180,8 @@ class Work:
         """Copy every readable row of ``source`` into the new file ``target``; how many."""
         count = 0
         with (
-            closing(self._reader(source)) as old,
+            _in_whole_pages(source, f"{target}-pages") as whole,
+            closing(self._reader(whole)) as old,
             closing(sqlite3.connect(target)) as new,
         ):
             new.execute(f"PRAGMA page_size = {page_size}")
@@ -200,6 +200,31 @@ class Work:
                     count += len(rows)
             new.commit()
         return count
+
+
+@contextmanager
+def _in_whole_pages(source: str, copy: str) -> Iterator[str]:
+    """``source``, or while this lasts a ``copy`` without the page it is cut within.
+
+    SQLite reads zeros for the rest of such a page, and a row in it would look whole.
+    """
+    with open(source, "rb") as file:
+        page = int.from_bytes(file.read(18)[16:], "big")
+    size = Path(source).stat().st_size
+    # 1 stands for 65536; without a header SQLite says what is wrong.
+    page = 0x10000 if page == 1 else page
+    if not page or not size % page:
+        yield source
+        return
+    try:
+        shutil.copyfile(source, copy)
+        os.truncate(copy, size - size % page)
+        if Path(f"{source}-wal").exists():
+            shutil.copyfile(f"{source}-wal", f"{copy}-wal")
+        yield copy
+    finally:
+        for name in (copy, f"{copy}-wal", f"{copy}-shm"):
+            Path(name).unlink(missing_ok=True)
 
 
 def _tables_left(db: sqlite3.Connection) -> set[str]:
@@ -275,10 +300,7 @@ def _check_lost(error: sqlite3.DatabaseError) -> None:
 
 
 def _rows(db: sqlite3.Connection, table: str) -> Iterator[list[_Row]]:
-    read = (
-        f"SELECT key, value FROM {table} NOT INDEXED "
-        f"WHERE rowid BETWEEN ? AND ? AND {_WHOLE}"
-    )
+    read = f"SELECT key, value FROM {table} NOT INDEXED WHERE rowid BETWEEN ? AND ?"
     for start in range(1, _last_row(db, table) + 1, _BATCH):
         end = start + _BATCH - 1
         try:
