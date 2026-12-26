@@ -4,6 +4,7 @@
     <string name="host_starting">KohakuTerrarium 启动中…</string>
     <string name="host_late">KohakuTerrarium 启动中…比平时久。</string>
     <string name="host_down">这部手机上的 KohakuTerrarium 停止了。退出应用再打开一次。</string>
+    <string name="host_pages">这部手机现在用的是 16KB 内存页，KohakuTerrarium 在 Android 15 上没法这样运行。到开发者选项里关掉“以 16KB 页面大小启动设备”，或者把手机升级到 Android 16。</string>
     <string name="computer_connecting">正在连接 %1$s…</string>
     <string name="computer_lost">%1$s 没有响应。</string>
     <string name="computer_open">打开 %1$s</string>

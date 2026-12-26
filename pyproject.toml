@@ -367,16 +367,18 @@ build_gradle_dependencies = [
 # minSdk 26 (Android 8.0): MainActivity uses APIs (Files.readAllBytes,
 # String.join, startForegroundService) that need 26 without desugaring.
 min_os_version = "26"
-# targetSdk/compileSdk 35 (Android 15): the Briefcase template references an
-# API-35 attribute, and 35 is the Play Store baseline for new uploads.
+# targetSdk 35 (Android 15): the Briefcase template references an API-35 attribute,
+# and 35 is the Play Store baseline for new uploads.
 target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
 version_code = "20207000"
 # Programs in jniLibs (packaging/android/programs) are started, not only loaded, so they
 # have to lie on the disk as files; stripping again would only touch them.
+# compileSdk 36 knows the attribute pageSizeCompat of the manifest.
 build_gradle_extra_content = """
 android {
+    compileSdk 36
     packagingOptions {
         jniLibs {
             useLegacyPackaging = true
@@ -578,6 +580,9 @@ android:launchMode="singleTop"
 # Cleartext for 127.0.0.1 and for a KT in the home network, which have no TLS;
 # network_security_config.xml in packaging/android/template outweighs it and says the same.
 # allowBackup is flipped to false by postcreate.py instead (the template already emits it).
+# pageSizeCompat: on Android 16 and later, phones with memory pages of 16 KB run libraries
+# laid out for 4 KB too; some of ours are.
 android_manifest_application_attrs_extra_content = """
 android:usesCleartextTraffic="true"
+android:pageSizeCompat="enabled"
 """

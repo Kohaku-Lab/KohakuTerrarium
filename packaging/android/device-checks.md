@@ -73,6 +73,15 @@ Wrong: "it does not start on this phone".  Copy the whole line; it says what the
 | `while True: pass`; then press Stop | The turn ends, and the phone does not get warm |
 | `import os; os.abort()` | "Python exited with code -6" in the result (before Android 11 "code -1"); KT is still there, and Android says nothing about an app that stopped |
 
+## 0c. A phone with memory pages of 16 KB
+
+Only for a phone with the developer option "Boot with 16 KB page size"; to switch it may wipe the phone.
+
+| Do | You must see |
+|---|---|
+| Open KT on Android 16 or later | It starts as on other phones, and a creature answers |
+| Open KT on Android 15 | One sentence that names the option and Android 16; the app stays open |
+
 ## 1. Swipe the app away during a turn
 
 | Do | You must see |

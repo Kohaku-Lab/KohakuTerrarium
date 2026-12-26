@@ -4,6 +4,7 @@
     <string name="host_starting">KohakuTerrarium startet…</string>
     <string name="host_late">KohakuTerrarium startet… Das dauert länger als sonst.</string>
     <string name="host_down">KohakuTerrarium wurde auf diesem Handy beendet. Verlass die App und öffne sie wieder.</string>
+    <string name="host_pages">Dieses Handy verwendet Speicherseiten mit 16 KB. Unter Android 15 kann KohakuTerrarium damit nicht laufen. Schalte in den Entwickleroptionen „Mit Seitengröße von 16 KB starten“ aus oder aktualisiere das Handy auf Android 16.</string>
     <string name="computer_connecting">Verbinde mit %1$s…</string>
     <string name="computer_lost">%1$s antwortet nicht.</string>
     <string name="computer_open">%1$s öffnen</string>

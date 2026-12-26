@@ -191,8 +191,14 @@ public class MainActivity extends Activity {
 
     /** Start the host of this phone and show its page as soon as it answers. */
     private void beginPhone() {
-        startHostService();
         probeHandler.removeCallbacksAndMessages(null);
+        String refusal = Pythons.refusal(this);
+        if (!refusal.isEmpty()) {
+            showStatus(lostNote + refusal);
+            offerComputer();
+            return;
+        }
+        startHostService();
         pollForHostReady();
     }
 
