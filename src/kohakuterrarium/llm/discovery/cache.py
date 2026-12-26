@@ -27,7 +27,6 @@ from pathlib import Path
 
 from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.codex.auth import CodexTokens
-from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.discovery import discovery
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
@@ -79,7 +78,7 @@ def _codex_identity() -> str:
     tokens = CodexTokens.load()
     if tokens is None:
         return ""
-    account = tokens.account_id or account_id_from_id_token(tokens.id_token)
+    account = tokens.account
     return _digest("account", account) if account else _digest(tokens.refresh_token)
 
 

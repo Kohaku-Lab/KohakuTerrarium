@@ -253,6 +253,8 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             "consume",
             {"redeem_request_id": "once", "credit_id": "credit-1"},
         )
+    unnamed = client.post(f"{SETTINGS}/codex-reset-consume", json={"credit_id": ""})
+    assert unnamed.status_code == 422 and not chatgpt.requests
     # Without a key KT makes one and tells it, so that a second try spends nothing more.
     spent = client.post(f"{SETTINGS}/codex-reset-consume", json={}).json()
     assert spent["idempotency_key"]
@@ -280,6 +282,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             "second",
             "r-second",
         )
+        assert chatgpt.accounts["generations"] == "account-7"
         drawn = client.get(f"/api/{where}/history").text
         assert "generated_images" in drawn
 

@@ -62,6 +62,8 @@ class FakeChatGPT:
         self.outcome: str | None = "reset"
         # The account that the last request over HTTP named.
         self.account: str | None = None
+        # The account that each kind of picture request named last.
+        self.accounts: dict[str, str | None] = {}
 
     def _refused(self, request: Request | WebSocket) -> bool:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -139,6 +141,7 @@ class FakeChatGPT:
         @app.post("/codex/images/{what}")
         async def draw(what: str, request: Request):
             self.requests.append((what, await request.json()))
+            self.accounts[what] = self.account
             picture = {"b64_json": PIXEL, "generation_id": "gen_1"}
             return {"data": [picture], "output_format": "png", "usage": self.drew}
 

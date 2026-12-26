@@ -30,6 +30,7 @@ from kohakuterrarium.studio.editors.yaml.manifest import (
     load_manifest,
     save_manifest,
 )
+from kohakuterrarium.utils.file.atomic import write_user_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -212,8 +213,7 @@ def load_sidecar_doc(py_path: Path, root_path: Path) -> dict:
 def save_sidecar_doc(py_path: Path, content: str) -> None:
     """Write the sidecar ``.md`` next to *py_path*."""
     sidecar = py_path.with_suffix(".md")
-    sidecar.parent.mkdir(parents=True, exist_ok=True)
-    sidecar.write_text(content, encoding="utf-8")
+    write_user_text(sidecar, content)
 
 
 def read_sidecar_schema(py_path: Path) -> list | None:
@@ -258,7 +258,7 @@ def write_codegen_sidecars(cg: Any, form: dict, py_path: Path) -> None:
         if content is None:
             target.unlink(missing_ok=True)
         else:
-            target.write_text(content, encoding="utf-8")
+            write_user_text(target, content)
 
 
 def _manifest_path(root_path: Path) -> Path:
