@@ -23,9 +23,10 @@ router = Router()
 
 
 class UIPrefsUpdateRequest(BaseModel):
-    """Carry UI preference keys and replacement values."""
+    """Preferences by name; ``told``: what the browser has, not what was chosen now."""
 
     values: dict[str, Any] = Field(default_factory=dict)
+    told: bool = False
 
 
 @router.get("/ui-prefs")
@@ -63,6 +64,10 @@ async def update_ui_prefs(
     names = known_device(request, response)
     return {
         "values": await run_in_io_executor(
-            save_for, names, req.values or {}, user.id if user else None
+            save_for,
+            names,
+            req.values or {},
+            user.id if user else None,
+            told=req.told,
         )
     }

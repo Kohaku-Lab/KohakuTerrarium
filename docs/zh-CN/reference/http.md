@@ -1097,7 +1097,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 #### `POST /api/settings/ui-prefs`
 
-- 请求体：`UIPrefsUpdateRequest`（`values`）。
+- 请求体：`UIPrefsUpdateRequest`（`values`、`told`）。`told: true` 表示这些值是浏览器里本来就有的，不是现在有人选的：只用来补上这个浏览器还缺的项目。
 - 响应：`{"values": <merged>}`。归设备的设置，存给发请求的那台设备。`null` 删除一项选择。
 
 ### MCP

@@ -1094,7 +1094,7 @@ KT 幾天後刪除[自己的 log](configuration.md#記錄檔-logsjson)：`{"keep
 
 #### `POST /api/settings/ui-prefs`
 
-- Body：`UIPrefsUpdateRequest` (`values`)。
+- Body：`UIPrefsUpdateRequest` (`values`, `told`)。`told: true` 表示這些值是瀏覽器裡本來就有的，不是現在有人選的：只用來補上這個瀏覽器還缺的項目。
 - Response：`{"values": <合併後>}`。屬於裝置的設定，存給發出請求的那台裝置。`null` 會刪掉一項選擇。
 
 ### MCP
