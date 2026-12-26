@@ -238,6 +238,9 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     for closed in (read(guest, other), start(guest, other)):
         assert closed.status_code == 403
         assert closed.json()["detail"]["error"] == "folder_not_open"
+        # It is told the folders of its own, never those of others.
+        own_work, *named = closed.json()["detail"]["folders"]
+        assert Path(own_work).name == "work" and named == [str(open_dir)]
     assert "read" in tools(guest, open_dir) and "bash" not in tools(guest, open_dir)
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
@@ -1386,6 +1389,8 @@ def _a_phone_uses_this_computer(app, folder):
     # Any free port: after the end nobody else answers at the address.
     write_json(folder / "remote-access" / "home.json", {"port": 0})
     remote._ways["home"] = HomeWay(folder / "remote-access", lambda: "127.0.0.1")
+    # A look for what another server removed must not be what ends a socket here.
+    remote.connections._look = 600
     creature = folder / "probe"
     creature.mkdir()
     (creature / "config.yaml").write_text(
@@ -1524,6 +1529,8 @@ def _a_fixed_address_comes_back(app, folder):
         _eventually(lambda: computer.get(base).json()["state"] == "open")
         tunnel = f"http://127.0.0.1:{about(fake)['port']}/api/sessions/active"
         assert httpx.get(tunnel, headers=phone, trust_env=False).status_code == 200
+        # Nobody asked for one more device.
+        assert computer.get(base).json()["code"] is None
         computer.post(f"{base}/close")
     with TestClient(app, **here) as computer:
         assert computer.get(base).json()["state"] == "closed"
@@ -1533,6 +1540,8 @@ def _a_page_of_another_website_is_let_in(client):
     """The page of another KT is refused, brings the code, works, and is removed."""
     base, page = "/api/remote-access", {"Origin": "https://kt.example.com"}
     read = "/api/sessions/active"
+    # A look for what another server removed ends a socket too, but late.
+    client.app.state.remote_access.pages.connections._look = 30
     refused = client.get(read, headers=page)
     assert refused.status_code == 403
     assert refused.json()["detail"]["error"] == "page_not_allowed"
@@ -1565,10 +1574,11 @@ def _a_page_of_another_website_is_let_in(client):
         socket.send_json({"watch": ["active_sessions"]})
         assert socket.receive_json()["type"] == "watching"
         client.delete(f"{base}/devices/{device['id']}")
+        removed_at = time.monotonic()
         with pytest.raises(WebSocketDisconnect) as closed:
             while True:
                 socket.receive_json()
-        assert closed.value.code == 4401
+        assert closed.value.code == 4401 and time.monotonic() - removed_at < 15
     assert client.get(read, headers=known).status_code == 403
 
 

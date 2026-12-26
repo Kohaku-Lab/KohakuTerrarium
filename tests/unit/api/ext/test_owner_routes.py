@@ -127,6 +127,15 @@ def test_a_plugin_is_seen_and_used_by_the_account_of_its_creature_only(l4_users)
         assert info.value.status_code == 401
 
 
+def test_the_routes_of_a_package_reach_the_engine_of_their_caller(ui_package, l4_users):
+    app, client_a, client_b, user_a, _b = l4_users
+    ui_package("alpha")
+    engine_a = app.state.scopes.get_or_create(user_a).engine
+    client_a.portal.call(engine_a.add_creature, _creature("alice"))
+    hello = [c.get("/api/ext/alpha/hello") for c in (client_a, client_b)]
+    assert [answer.json()["creatures"] for answer in hello] == [1, 0]
+
+
 def test_multi_user_refuses_context_blind_package_owners(ui_package, l4_users):
     app, client_a, client_b, _a, _b = l4_users
     ui_package("blind")

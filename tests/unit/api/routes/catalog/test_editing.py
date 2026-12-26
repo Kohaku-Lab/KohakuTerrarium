@@ -126,6 +126,14 @@ async def test_a_module_is_checked_and_tried(shelf):
     assert made["form"]["description"] == said
     tried = await ask("POST", "/modules/tools/tool/try", args={"text": "hi"})
     assert (tried["ok"], tried["output"]) == (True, "hi")
+    # A form that does not fit what the user wrote by hand does not write over it.
+    file = shelf.root / "modules" / "tools" / "tool.py"
+    file.write_text("# no class here\n", encoding="utf-8")
+    form = {"class_name": "Tool", "tool_name": "tool", "description": "d"}
+    sent = {"mode": "simple", "form": form, "execute_body": "return None"}
+    answer = await ask("PUT", "/modules/tools/tool", 422, **sent)
+    assert answer["detail"]["code"] == "roundtrip_failed"
+    assert file.read_text(encoding="utf-8") == "# no class here\n"
 
 
 async def test_a_skill_is_switched_off_and_on(shelf):

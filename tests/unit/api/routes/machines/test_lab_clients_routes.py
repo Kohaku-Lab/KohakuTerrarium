@@ -43,12 +43,18 @@ async def test_a_worker_that_is_too_old_to_stay_off_connects_again(monkeypatch):
         await wait_until(lambda: here.get(WORKER) not in (None, first), timeout=20)
 
 
-async def test_a_blocked_worker_is_out_until_it_may_come_back():
+async def test_a_worker_is_sent_away_or_kept_out_until_it_may_come_back():
     engine = await TestTerrariumBuilder().with_creature("alice").build()
     async with node_under_test(engine, "cluster") as node:
         set_service(SimpleNamespace(host=node.host))
         here = node.host._clients
         async with _client() as web:
+            first = here[WORKER]
+            sent = await web.post(f"/lab/clients/{WORKER}/disconnect")
+            assert sent.json()["stays_off"] is True
+            again = f"/lab/clients/{WORKER}/connect-again"
+            assert (await web.post(again)).status_code == 200
+            await wait_until(lambda: here.get(WORKER) not in (None, first), timeout=20)
             blocked = await web.post(
                 f"/lab/clients/{WORKER}/block", json={"reason": "noisy"}
             )
