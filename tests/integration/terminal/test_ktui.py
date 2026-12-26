@@ -3572,7 +3572,7 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     assert await _up_to(app, "Question 0.") == list(range(30))
     assert mark not in screen()
     await _type(app, "Now I know.")
-    await _until(lambda: "Now I know." in screen(), "a message sent there")
+    await _until(lambda: "› Now I know." in screen(), "a message sent there")
     # what was decided in it, and what was said, is found again
     app.inject({"key": "ctrl+up"}, {"key": "d"})
     await _until(lambda: "✓ decision" in screen(), "the mark")

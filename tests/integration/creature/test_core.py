@@ -3316,7 +3316,8 @@ class TestCoreIntegration:
 
             with monkeypatch.context() as patch:
                 patch.setattr(output, "flush", fail_after_dispatch)
-                await promoted.run("start both", timeout=5, raise_on_error=False)
+                broken = await promoted.run("start both", raise_on_error=False)
+            assert "post-dispatch flush failed" in broken.error
             jobs = {
                 meta["name"]: jid
                 for jid, meta in promoted_agent._direct_job_meta.items()
