@@ -53,7 +53,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "KohakuTerrarium is started, or in config.toml, and start it again.",
     ),
     "settings.damaged": (
-        "Settings files that KohakuTerrarium could not read",
+        "Settings files that KohakuTerrarium could not fully read",
         "A changed setting starts a new file. What was in the old one is kept under "
         "these names: copy back what you need, then delete the kept file and it is no "
         "longer listed here.",

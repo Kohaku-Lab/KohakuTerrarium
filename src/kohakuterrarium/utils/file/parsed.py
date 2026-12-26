@@ -1,4 +1,5 @@
-"""The parsed content of a small settings file, kept until the file changes."""
+"""The parsed content of a small settings file: kept until the file changes, and without
+the single values that mean nothing."""
 
 import errno
 import os
@@ -6,13 +7,24 @@ import pickle
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
-from kohakuterrarium.utils.file.atomic import read_all
+from kohakuterrarium.utils.file.atomic import (
+    keep_damaged,
+    read_all,
+    read_json_to_change,
+)
 from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+T = TypeVar("T")
 
 # A file changed this recently may change again within one step of its clock.
 _SETTLED_NS = 2_000_000_000
+# The refused values that the log has named: file, setting, value.
+_told: set[tuple[Path, str, str]] = set()
 
 
 class ParsedFile:
@@ -72,4 +84,54 @@ def _identity(path: Path, found: os.stat_result) -> tuple:
     )
 
 
-__all__ = ["ParsedFile"]
+def parse_known(path: Path, found: Any, parse: Callable[[Any], T]) -> T:
+    """``found``, the content of ``path``, as ``parse`` gives it, without the entries
+    that it refuses with a ``ValueError``; the log names each of them once.
+
+    ``parse`` takes any part of the entries and judges each one by itself.
+    """
+    try:
+        return parse(found)
+    except ValueError as error:
+        if not isinstance(found, dict):
+            _tell(path, "", found, error)
+            return parse(None)
+    known = {}
+    for key, value in found.items():
+        try:
+            parse({key: value})
+        except ValueError as error:
+            _tell(path, key, value, error)
+        else:
+            known[key] = value
+    return parse(known)
+
+
+def _tell(path: Path, key: str, value: Any, error: ValueError) -> None:
+    this = (path, key, repr(value))
+    if this not in _told:
+        _told.add(this)
+        logger.warning(
+            "A setting counts as not set",
+            path=str(path),
+            setting=key,
+            value=this[-1],
+            error=str(error),
+        )
+
+
+def read_known_to_change(path: Path, parse: Callable[[Any], T]) -> T:
+    """:func:`parse_known` of the JSON in ``path`` for who writes it back.
+
+    What the file held is kept beside it unless all of it was taken. Raises ``OSError``
+    when it cannot be read, so that it is not written over then.
+    """
+    found = read_json_to_change(path)
+    try:
+        return parse(found)
+    except ValueError:
+        keep_damaged(path, read_all(path))
+        return parse_known(path, found, parse)
+
+
+__all__ = ["ParsedFile", "parse_known", "read_known_to_change"]
