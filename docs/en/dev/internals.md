@@ -102,7 +102,7 @@ was seen live.
 What comes next in a turn is decided by the core of the library `karyo`, which has
 no clock and no task. `Loop` (`core/loop/host.py`) stands around it and has the
 creature do each step; a sub-agent runs on the same loop
-([`core/loop/README.md`](../../../src/kohakuterrarium/core/loop/README.md)). Per
+([`core/loop/README.md`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/core/loop/README.md)). Per
 turn:
 
 1. Choose the events, record and show them, and write their messages

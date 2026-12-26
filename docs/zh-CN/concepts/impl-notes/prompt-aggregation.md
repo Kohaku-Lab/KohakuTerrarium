@@ -110,7 +110,7 @@ tools:
 
 `core/tools/schemas.py` 把框架语义只说一次，不在每个工具上重复：
 
-- `run_in_background` 只出现在声明了 `supports_background` 的工具上。直接调用之后才发现很慢的，由中途转后台（`core/jobs/backgroundify.py`）处理；本来就要放后台的命令也归它：启动之后才转过去，所以模型读得到它最初的输出。
+- `run_in_background` 只出现在声明了 `supports_background` 的工具上。直接调用之后才发现很慢的，由中途转后台（`core/agent/tools/dispatch.py`）处理；本来就要放后台的命令也归它：启动之后才转过去，所以模型读得到它最初的输出。
 - 子代理的上下文隔离在 `## Execution model` 里解释，不写进每个 `task` 参数。
 - 工具的 `description` 最多 160 个字符；有容易混淆的兄弟工具时带一句“Not for …”。它是始终加载的那一层，模型就靠这个字段选工具。
 

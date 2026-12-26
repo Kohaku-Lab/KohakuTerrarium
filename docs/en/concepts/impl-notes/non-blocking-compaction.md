@@ -147,8 +147,8 @@ is chronological: every summary in front of the message must match one
 older than the message. The messages up to the edited one are then taken from
 the conversation as it is.
 
-In every other case the framework takes the messages from the session, as the model had
-them when the message was first sent: the message itself went into a summary, the
+In every other case the framework takes the messages from the session, as they stood
+when the message was first sent: the message itself went into a summary, the
 record is missing or not unique, or the message is on another branch. A summary
 that contains the edited message is never kept.
 
