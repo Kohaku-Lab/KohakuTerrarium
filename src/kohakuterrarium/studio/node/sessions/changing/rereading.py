@@ -1,6 +1,8 @@
 """Running creatures take what they are from their files again."""
 
 import asyncio
+import hashlib
+import json
 from collections.abc import Collection, Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -46,6 +48,15 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# What a config says of the model that somebody picked.
+MODEL_KEYS = (
+    "llm_profile",
+    "llm_is_picked",
+    "model",
+    "provider",
+    "variation_selections",
+)
 
 
 def is_at_work(creature: Any) -> bool:
@@ -179,6 +190,50 @@ def as_written(
     return Described(replace(manifest, creatures=creatures), reread=records)
 
 
+def files_state(ref: str) -> str:
+    """A digest of what the files of the creature ``ref`` make of it (requires blocking)."""
+    packed = pack_agent_config(load_agent_config(ref))
+    text = json.dumps(packed, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def take_files(path: Path, creature_id: str, ref: str) -> Described | None:
+    """Put a creature as the files at ``ref`` describe it now into a closed session file.
+
+    What was chosen in the session stays: its name, model, tools and plugins. Returns
+    what :func:`write_into` takes to undo it, None where the file does not say what it
+    is made of. Requires blocking; raises what is wrong with the files.
+    """
+    store = SessionStore(path, writer_lock=True)
+    try:
+        manifest = load_manifest(store)
+    finally:
+        store.close(update_status=False)
+    known = manifest.creatures if manifest is not None else ()
+    if not any(one.creature_id == creature_id for one in known):
+        return None
+    creatures = tuple(
+        (
+            _with_its_choices(one, _reread(one, ref))
+            if one.creature_id == creature_id
+            else one
+        )
+        for one in known
+    )
+    now = Described(replace(manifest, creatures=creatures))
+    return write_into(path, now, from_files=True)
+
+
+def _with_its_choices(
+    before: ManifestCreature, fresh: ManifestCreature
+) -> ManifestCreature:
+    """``fresh`` under the name and with the model that ``before`` was given."""
+    had, config = before.config_snapshot, dict(fresh.config_snapshot)
+    if had.get("llm_is_picked"):
+        config |= {key: had[key] for key in MODEL_KEYS if key in had}
+    return replace(fresh, display_name=before.display_name, config_snapshot=config)
+
+
 def _reread(item: ManifestCreature, moved_to: str) -> ManifestCreature:
     ref = moved_to or item.config_ref
     if not ref or not (moved_to or _is_all_of(item)):
@@ -262,10 +317,12 @@ def _unchosen(
 
 
 __all__ = [
+    "files_state",
     "as_written",
     "is_at_work",
     "renew_prompts",
     "reread_saved",
     "reread_session",
+    "take_files",
     "write_into",
 ]

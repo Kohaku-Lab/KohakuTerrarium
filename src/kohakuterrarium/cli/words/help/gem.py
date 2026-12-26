@@ -99,12 +99,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이름. 생략하면 보석 이름을 씁니다",
         "Sein Name; ohne Angabe der eines Edelsteins",
     ),
-    "What it is for, in your words": (
-        "用你自己的話說它要做什麼",
-        "用你自己的话说它要做什么",
-        "何のためのものか、自分の言葉で",
-        "무엇을 위한 것인지 자신의 말로",
-        "Wofür es da ist, in deinen Worten",
+    "What it is for, who it is and how it speaks": (
+        "它要做什麼、是誰、怎麼講話",
+        "它的任务、个性和说话方式",
+        "役目、性格、話し方",
+        "맡길 일, 성격, 말투",
+        "Aufgabe, Charakter und Sprechweise",
     ),
     "Pay special attention to this folder; it sees all others too": (
         "特別留意這個資料夾；其他的它也看得到",

@@ -1,5 +1,6 @@
 """``api/routes/persistence/lists/kept.py``: which rows of the list are a Gem's own."""
 
+import json
 import math
 
 import pytest
@@ -45,7 +46,7 @@ def save(tmp_path, monkeypatch):
     close_session_index()
 
 
-def _keepers(*folders):
+def _rows(*folders):
     page = _list_via_index(
         search="",
         sort="name",
@@ -59,7 +60,25 @@ def _keepers(*folders):
         full_rescan=False,
         listed=[(folder, None) for folder in folders],
     )
-    return {row["name"]: row["kept_by"] for row in page["sessions"]}
+    return page["sessions"]
+
+
+def _keepers(*folders):
+    return {row["name"]: row["kept_by"] for row in _rows(*folders)}
+
+
+def test_a_session_names_its_gems_as_it_is_called_now(tmp_path, save):
+    """The file keeps the name of the day on which the session was started."""
+    folder = save("own", "work")
+    store = SessionStore(folder / f"work.kohakutr-v{FORMAT_VERSION}")
+    store.meta["started_by"] = {**RUBY, "name": "Ruby"}
+    store.close()
+    gem = tmp_path / "gems" / "ruby" / "gem.json"
+    gem.parent.mkdir(parents=True)
+    for now, former in (("Ruby", []), ("Carnelian", ["Ruby"])):
+        about = {"id": "ruby", "name": now, "state": {"former_names": former}}
+        gem.write_text(json.dumps(about), encoding="utf-8")
+        assert [row["started_by"] for row in _rows(folder)] == [now]
 
 
 def test_a_name_in_two_folders_means_the_first_one(save):

@@ -14,6 +14,13 @@ class GemState:
     session_path: str = ""
     # Its creature in that session, which may have others in it.
     creature_id: str = ""
+    # The name that the session and the creature got from it, and those it had before.
+    called: str = ""
+    former_names: list[str] = field(default_factory=list)
+    # The state of the files of its creature that it was last made of, or last could not
+    # be made of; and what was wrong with them.
+    files_seen: str = ""
+    files_fault: str = ""
     last_wake: float | None = None
     last_end: float | None = None
     # Times up to here belong to a wake that has happened.

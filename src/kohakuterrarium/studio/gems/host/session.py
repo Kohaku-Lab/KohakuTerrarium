@@ -35,6 +35,14 @@ from kohakuterrarium.studio.manage.targets import (
 )
 from kohakuterrarium.studio.manage.unattended import GATE, clear_started, mark_started
 from kohakuterrarium.studio.manage.views import sessions, with_file
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
+from kohakuterrarium.studio.node.sessions.changing.rereading import (
+    files_state,
+    is_at_work,
+    renew_prompts,
+    take_files,
+    write_into,
+)
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
@@ -51,6 +59,7 @@ from kohakuterrarium.terrarium.creature.looks import show_look
 from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
 )
+from kohakuterrarium.terrarium.graph.manifest import GraphManifest
 from kohakuterrarium.terrarium.resume.workspace import WorkspaceResumeError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,6 +103,7 @@ class GemSession:
         self._wakes_at = wakes_at
         self._lock = asyncio.Lock()
         self._replaced = ""
+        self._fault = ""
         # What starts or loads its session now, and whether the Gem goes away.
         self._coming: asyncio.Future[None] | None = None
         self._leaving = False
@@ -128,6 +138,7 @@ class GemSession:
             if creature.agent.paused:
                 creature.agent.resume()
             self.dress()
+            await self._name(creature)
             await self._equip(creature.agent)
             self._desk.places.look()
             return creature
@@ -137,10 +148,73 @@ class GemSession:
         if (creature := self.creature) is not None and self._gem.look:
             show_look(self._engine, creature, self._gem.look)
 
+    async def _name(self, creature: Any) -> None:
+        """Call the loaded creature like the Gem, once for each name the Gem gets.
+
+        A session that was called like it goes with it.
+        """
+        state, name = self._gem.state, self._gem.name
+        if state.called == name:
+            return
+        if creature.name != name:
+            try:
+                await lifecycle.rename_creature(
+                    self._service, creature.creature_id, name
+                )
+            except ValueError as exc:
+                logger.warning("The creature of a Gems keeps its name", error=str(exc))
+        state.called = name
+
+    async def follow_files(self) -> None:
+        """Load the session again when the files of its creature are others now.
+
+        For a moment when no provider has the conversation in its cache any more. One
+        that works, or has company, does it at the next start of KT.
+        """
+        creature = self.creature
+        if creature is None or is_at_work(creature):
+            return
+        if len(residents(self._service, self.id)) > 1 or not await self._new_files():
+            return
+        with reloading(self._engine, self.id):
+            await self.reload()
+            await self.ready()
+
+    async def _new_files(self) -> tuple[str, str] | None:
+        """The creature its user chose and the state of its files, when it is not made of
+        them yet."""
+        try:
+            kind = await asyncio.to_thread(self._kind)
+            files = await asyncio.to_thread(files_state, kind)
+        except Exception as exc:  # noqa: BLE001 - it goes on as it is and says so
+            self._cannot_use(str(exc))
+            return None
+        if files == self._gem.state.files_seen:
+            self._gem.state.files_fault = ""
+            return None
+        return kind, files
+
+    def _cannot_use(self, fault: str) -> None:
+        if fault != self._gem.state.files_fault:
+            logger.warning(
+                "The files of the creature of a Gems cannot be used",
+                gem=self._gem.name,
+                error=fault,
+            )
+            self._gem.state.files_fault = self._fault = fault
+
+    def take_fault(self) -> str:
+        """What is wrong with the files of its creature, once for each fault."""
+        fault, self._fault = self._fault, ""
+        return fault
+
     async def follow(self) -> None:
-        """Know the file again when its graph was joined with another one, or split."""
+        """Know the file again when its graph was joined with another one, or split, and
+        pass on a new name."""
         async with self._lock:
             session_id = self.id
+            if session_id:
+                await self._name(self.creature)
             path = session_path(self._service, session_id) if session_id else ""
             if path and path != lasting_path(self._gem.state.session_path):
                 await self._keep(session_id)
@@ -230,14 +304,8 @@ class GemSession:
                     await self._enter(session.session_id)
                     return
                 self._replaced = "its session file is gone"
-        kind = str(OWN_KIND)
-        if self._gem.creature:
-            chosen = await asyncio.to_thread(
-                find_startable, self._gem.creature, self._reach
-            )
-            if chosen.is_team:
-                raise InvalidRequestError(f"{chosen.name} is a team, not a creature")
-            kind = chosen.ref
+        kind = await asyncio.to_thread(self._kind)
+        files = await asyncio.to_thread(files_state, kind)
         await asyncio.to_thread(stay_open)
         session = await lifecycle.start_creature(
             self._service,
@@ -248,10 +316,21 @@ class GemSession:
             watched=False,
             comes_back=False,
         )
+        state = self._gem.state
+        state.called, state.files_seen, state.files_fault = self._gem.name, files, ""
         await self._enter(session.session_id)
         store = self._engine._session_stores[session.session_id]
         await mark_started(store, "gem", self._gem.id, "")
         await record_owner(self._service, session, self._reach.owner)
+
+    def _kind(self) -> str:
+        """The creature it is made of: the one its user chose, or KT's own."""
+        if not self._gem.creature:
+            return str(OWN_KIND)
+        chosen = find_startable(self._gem.creature, self._reach)
+        if chosen.is_team:
+            raise InvalidRequestError(f"{chosen.name} is a team, not a creature")
+        return chosen.ref
 
     async def _load(self) -> Any:
         """Its saved session, loaded; None when the user has deleted the file.
@@ -266,6 +345,37 @@ class GemSession:
             raise SessionNotFoundError(f"The folder {saved.parent} is not there")
         await asyncio.to_thread(keep, path, self.keeper)
         await self._fetch(saved)
+        return await self._as_its_files_say(saved)
+
+    async def _as_its_files_say(self, saved: Path) -> Any:
+        """The session with what the files of its creature say now, loaded.
+
+        With files that cannot be used it is loaded as it was.
+        """
+        state, before = self._gem.state, None
+        if (new := await self._new_files()) is not None:
+            kind, files = new
+            try:
+                before = await asyncio.to_thread(
+                    take_files, saved, state.creature_id, kind
+                )
+            except Exception as exc:  # noqa: BLE001 - said by the Gems
+                self._cannot_use(str(exc))
+        if before is None:
+            return await self._resume(saved)
+        try:
+            session = await self._resume(saved)
+        except Exception as exc:  # noqa: BLE001 - it may be the new files
+            await asyncio.to_thread(write_into, saved, before)
+            session = await self._resume(saved)
+            self._cannot_use(str(exc))
+        else:
+            state.files_fault = ""
+            renew_prompts(self._engine, session.session_id, _records(before.manifest))
+        state.files_seen = files
+        return session
+
+    async def _resume(self, saved: Path) -> Any:
         try:
             async with self._loading:
                 return await resume_session(self._service, saved, restore_runs=False)
@@ -342,6 +452,10 @@ class GemSession:
             return self._reach.folder
         self._home.mkdir(parents=True, exist_ok=True)
         return str(self._home)
+
+
+def _records(manifest: GraphManifest) -> set[str]:
+    return {one.name for one in manifest.creatures}
 
 
 __all__ = ["GemSession", "is_lost"]
