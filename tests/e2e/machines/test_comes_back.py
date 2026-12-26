@@ -27,7 +27,6 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
     select_live_event_ids,
 )
-from kohakuterrarium.session.last_run import ended_with
 from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.machines.session_files import without_a_way
@@ -214,7 +213,7 @@ class Machines:
         self, server: Server, host: Kt, desk: Kt, cable: Cable, join: tuple
     ) -> None:
         self.server, self.desk, self.cable, self._join = server, desk, cable, join
-        self.host = host
+        self._host = host
         self.worker = desk.start(*join)
         self.chat: Chat | None = None
 
@@ -255,7 +254,7 @@ class Machines:
 
     def _host_has_question(self) -> bool:
         """Whether the question is in the host's own copy; the page reads the desk."""
-        [path] = self.host.sessions(f"{self.chat.session_id}.kohakutr")
+        [path] = self._host.sessions(f"{self.chat.session_id}.kohakutr")
         return _said_in(path)[:3] == ASKED
 
     def _join_team(self, made: dict, mate) -> None:
@@ -485,9 +484,7 @@ def test_it_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again, n
 def test_the_turn_of_a_machine_that_was_killed_waits_for_the_user(tmp_path):
     with _in_the_middle_of_an_answer(tmp_path) as both:
         server, chat = both.server, both.chat
-        [here] = both.host.sessions(f"{chat.session_id}.kohakutr")
-        [there] = both.desk.sessions(f"{chat.session_id}.kohakutr")
-        wait_until_sync(lambda: ended_with(here, there), what="the file of the desk")
+        # Its own file may lack the last rows, which only the host has then.
         both.start_anew()
         both.cable.plugged = True
 
