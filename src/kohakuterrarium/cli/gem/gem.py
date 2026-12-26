@@ -22,6 +22,7 @@ from kohakuterrarium.cli.serve.on_demand import ensure_server
 from kohakuterrarium.studio.setup.readiness import usable_model
 from kohakuterrarium.utils.config_dir import with_home
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.timing.happenings import rules_in
 
 attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
 
@@ -104,6 +105,8 @@ def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
             raise Refused(say("'{pair}' is not key=value", pair=pair))
         if key == "looks_after":
             about[key] = [os.path.abspath(p) for p in text.split(",") if p]
+        elif key == "wakes_on" and key in known:
+            settings[key] = _rules(text)
         elif key in known:
             settings[key] = _value(text, known[key])
         else:
@@ -122,6 +125,14 @@ def _switch(text: str) -> bool:
     if word not in _SWITCH:
         raise Refused(say("'{value}' is not on or off", value=text))
     return _SWITCH[word]
+
+
+def _rules(text: str) -> list[dict[str, Any]]:
+    """What happens on a phone and wakes it: ``when charging; when tag desk``."""
+    try:
+        return rules_in(text)
+    except ValueError as exc:
+        raise Refused(str(exc)) from exc
 
 
 def _value(text: str, default: Any) -> Any:

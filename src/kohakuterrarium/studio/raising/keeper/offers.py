@@ -24,6 +24,12 @@ _WAKES = (
         "0 to 59), every_minutes; beside it, for certain days only: days ([mon, thu], "
         "[5, last]: weekdays, days of the month, its last day)",
     ),
+    (
+        "happening",
+        "something happens on a device of the user; options: what (charging, unplugged, "
+        "tag, arrived, left), which (the name of the NFC tag or of the place), between "
+        "(['18:00', '06:00']), days",
+    ),
     ("channel", "a message in a channel of its team; options: channel, filter_sender"),
     ("context", "its context changed; options: debounce_ms"),
     ("custom", "a trigger of its own; module and class, as for a tool"),

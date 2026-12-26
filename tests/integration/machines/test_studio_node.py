@@ -184,6 +184,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     assert await ask("sessions.questions_since", name=sid) == {}
     await ask("sessions.decline_question", name=sid, question="gone")
+    late = {"action": "submit", "values": {"text": "Blue"}, "ts": 1.0}
+    assert not await ask("sessions.answer_question", name=sid, question="gone", **late)
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
     assert await ask("creatures.outage", creature_id=alice) is False
@@ -323,6 +325,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         "creatures.set_time", **rise, when={"daily_at": "08:00"}, prompt="Rise."
     )
     assert set_to["when"] == "daily at 08:00"
+    await ask("creatures.drop_time", **rise)
+    tag = {"what": "tag", "which": "desk"}
+    set_to = await ask("creatures.set_happening", **rise, when=tag, prompt="Rise.")
+    assert (set_to["when"], set_to["at"]) == ("when tag desk", None)
+    other = {"source": "phone", "what": "tag", "which": "door", "at": 1e9}
+    assert await ask("creatures.happened", happening=other) == []
     await ask("creatures.drop_time", **rise)
     one = {"creature_id": alice, "settings": {"ask": False, "options": {}}}
     await ask("approvals.of_one", **one)

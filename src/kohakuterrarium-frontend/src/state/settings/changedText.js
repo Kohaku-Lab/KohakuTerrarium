@@ -65,6 +65,7 @@ export const LABELS = {
   "gems.creature": "gems.setup.creature",
   "gems.rhythm": "gems.setup.rhythm",
   "gems.slots": "gems.setup.times",
+  "gems.wakes_on": "gems.setup.happens",
   "gems.own_ideas": "gems.setup.ideas",
   "gems.compact_at": "gems.setup.length",
   "gems.stickers": "stickers.gems",

@@ -12,6 +12,7 @@ from itertools import islice
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.rhythm.times import (
+    HAPPENING,
     days_from,
     in_window,
     local,
@@ -21,6 +22,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.manage.record.work import WorkItem
+from kohakuterrarium.utils.timing.happenings import Happening, fits
 
 SLOTS = {
     "day": ("09:00", "21:00"),
@@ -39,6 +41,7 @@ GIVEN = "the user put something new on your list"
 NO_REASON = "no reason noted"
 CHOSEN = "you chose this time: "
 DUE = " is due: "
+HAPPENED = "it happened: "
 SHORTEST_PAUSE_S = 60
 # So long after the last change, several entries wake it once.
 GIVEN_AFTER_S = 60
@@ -89,6 +92,8 @@ def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
     given = [item.changed for item in items if _is_given(item, last_wake)]
     if given:
         yield Cause(max(given) + GIVEN_AFTER_S, GIVEN)
+    for told in state.happened:
+        yield from _of_happening(Happening(**told), settings, items, now)
     steady = settings.rhythm == "steady"
     for item in items:
         if not item.is_open:
@@ -101,6 +106,29 @@ def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
         at = next_by_rule(item.wake, min(item.woken_until, latest), zone)
         if at is not None:
             yield Cause(at, item.id + DUE + item.what, item.id)
+
+
+def waits_for(
+    happening: Happening, settings: GemSettings, items: Iterable[WorkItem]
+) -> bool:
+    """Whether it would wake a Gem with these settings and this list."""
+    return any(_of_happening(happening, settings, items, happening.at))
+
+
+def _of_happening(
+    happening: Happening, settings: GemSettings, items: Iterable[WorkItem], now: float
+) -> Iterator[Cause]:
+    """What it wakes a Gem for: its settings name it, or open entries of the list do."""
+    zone = zone_of(settings.timezone)
+    # The clock of the device may be ahead.
+    at, reason = min(happening.at, now), HAPPENED + happening.said(zone)
+    if any(fits(rule, happening, zone) for rule in settings.wakes_on):
+        yield Cause(at, reason)
+    for item in items:
+        if not item.is_open or (item.wake or {}).get("kind") != HAPPENING:
+            continue
+        if fits(item.wake, happening, zone):
+            yield Cause(at, f"{reason}, so {item.id}{DUE}{item.what}", item.id)
 
 
 def _is_given(item: WorkItem, last_wake: float) -> bool:
@@ -208,4 +236,5 @@ __all__ = [
     "next_morning",
     "next_wake",
     "slot_times",
+    "waits_for",
 ]

@@ -80,7 +80,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "このセッションのプロバイダー標準ツールの設定を確認・上書き（例：/tool_options <tool> <option>=<value>）"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "クリーチャーを起こすものを表示、または決まった時刻に伝える：every 30m <文> | hourly 15 <文> | daily 09:00 <文> | remove <番号>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "クリーチャーを起こすものを表示、または決まった時刻に伝える：every 30m <文> | hourly 15 <文> | daily 09:00 <文> | when charging: <文> | remove <番号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未送信のメッセージ：一覧、send [NUMBER] で送信、drop [NUMBER] で破棄"
     ),
@@ -444,13 +444,24 @@ WORDS = {
     "every hour": "1 時間ごと",
     "every {n} hours": "{n} 時間ごと",
     "{when}, only on {days}": "{when}（{days} のみ）",
+    "when a phone begins to charge": "スマホの充電が始まったとき",
+    "when a phone is unplugged": "スマホの充電をやめたとき",
+    "when the tag “{name}” is touched": "タグ「{name}」にタッチしたとき",
+    "when any tag is touched": "どれかのタグにタッチしたとき",
+    "when a phone arrives at “{name}”": "スマホが「{name}」に着いたとき",
+    "when a phone arrives at a place": "スマホがどれかの場所に着いたとき",
+    "when a phone leaves “{name}”": "スマホが「{name}」を離れたとき",
+    "when a phone leaves a place": "スマホがどれかの場所を離れたとき",
+    "when {what} happens": "{what} が起きたとき",
+    "{when}, between {start} and {end}": "{when}（{start}〜{end}）",
     "next {when}": "次は {when}",
     "A time that comes while it works is left out.": "作業中に来た時刻は飛ばします。",
     "No timed check {which}; /triggers shows them": "{which} という定時の連絡はありません。/triggers で一覧できます",
     "Removed: {what}": "削除しました：{what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <文> | hourly 15 <文> | daily 09:00 on mon,thu <文> | remove <番号>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <文> | hourly 15 <文> | daily 09:00 on mon,thu <文> | when charging: <文> | remove <番号>",
     "timer": "タイマー",
     "schedule": "スケジュール",
+    "happening": "スマホでの出来事",
     "channel": "チャンネル",
     "context change": "コンテキストの変化",
     # /unsent

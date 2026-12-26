@@ -20,6 +20,17 @@ from kohakuterrarium.modules.trigger.when import read_typed, typed_form
             {"daily_at": "9:00", "days": ["mon", "thu"]},
             "look",
         ),
+        ("when charging: look: now", {"what": "charging"}, "look: now"),
+        (
+            "When tag my desk between 18:00-6:00 on fri: look",
+            {
+                "what": "tag",
+                "which": "my desk",
+                "between": ["18:00", "06:00"],
+                "days": ["fri"],
+            },
+            "look",
+        ),
         ("daily 09:00 on your own: look", {"daily_at": "09:00"}, "on your own: look"),
     ],
 )
@@ -29,7 +40,15 @@ def test_the_time_is_read_and_the_text_is_left(typed, when, rest):
 
 @pytest.mark.parametrize(
     "typed",
-    ["", "soon", "every day look", "every 0m look", "daily 25:00 look", "hourly 60 x"],
+    [
+        "",
+        "soon",
+        "every day look",
+        "every 0m look",
+        "daily 25:00 look",
+        "hourly 60 x",
+        "when on fri",
+    ],
 )
 def test_what_is_no_time_is_refused(typed):
     with pytest.raises(ConfigError):
@@ -44,6 +63,8 @@ def test_what_is_no_time_is_refused(typed):
         ({"hourly_at": 0}, "hourly 0"),
         ({"daily_at": "09:00"}, "daily 09:00"),
         ({"interval": 300.0}, "every 5m"),
+        ({"what": "tag", "which": "look on"}, 'when tag "look on"'),
+        ({"what": "charging", "days": ["fri", 5]}, "when charging on fri,5"),
         ({"interval": 7}, ""),
     ],
 )

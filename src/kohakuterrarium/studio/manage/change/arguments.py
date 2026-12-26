@@ -4,7 +4,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
-from kohakuterrarium.modules.trigger.when import read_when
+from kohakuterrarium.modules.trigger.when import read_wake
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import find_startable
 from kohakuterrarium.studio.manage.know.settings.write.kinds import switch
@@ -66,12 +66,13 @@ def _time(given: dict[str, Any]) -> dict[str, Any]:
     if gone := text_of(given, "remove", required=False):
         return {"remove": gone}
     try:
-        when = read_when(given)
+        when = read_wake(given)
     except ConfigError as exc:
         raise InvalidRequestError(
             "args of times: one of daily_at ('09:00'), hourly_at (its minute, 0 to 59) "
             "and every_minutes (1 to 1440); with it days, if not each day ('mon thu', "
-            f"'5 last'), and prompt. What is wrong: {exc}"
+            "'5 last'), and prompt. Or what (charging, unplugged, tag, arrived or left), and "
+            f"if needed which, between (['18:00', '06:00']) and days. What is wrong: {exc}"
         ) from exc
     name = text_of(given, "name", required=False)
     return {"when": when, "prompt": text_of(given, "prompt"), "name": name}

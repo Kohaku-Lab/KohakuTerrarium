@@ -201,7 +201,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 查看插件，开关其中一个：`{enabled}`。[模块](#运行中生物的模块)把插件和工具合在一起管。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供应商那边运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 正在生效的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`、`prompt`、`next_at`（秒）和 `time`：触发时间，写法和配置里一样，不看时间的触发器为 `null`。 |
-| `POST {creature}/triggers` | [定时提醒](../guides/creatures.md#定时提醒)：`{prompt, every_minutes \| hourly_at \| daily_at, days}`。返回 `{id, when, at, prompt}`。 |
+| `POST {creature}/triggers` | [定时提醒](../guides/creatures.md#定时提醒)：`{prompt, every_minutes \| hourly_at \| daily_at, days}` · `{prompt, what, which, between, days}`。返回 `{id, when, at, prompt}`。 |
 | `PUT \| DELETE {creature}/triggers/{trigger_id}` | 给它的某个时间换时间或内容（请求体同上），或者取消它。 |
 | `GET {creature}/system-prompt` | 模型实际拿到的系统提示词：`{"text"}`。 |
 | `GET {creature}/env` | 它所在机器的 `{"pwd", "env"}`，看起来像凭据的值会去掉。受限账号不能用。 |
@@ -642,6 +642,17 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 结束生物对无响应模型服务的等待。请求体 `{"stop": bool}`：`false`（默认）立刻再问一次服务，`true` 放弃。响应：`{"waited": bool}`，本来就没在等时为 `false`。等待期间，生物的 `turn` 带 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、一共几次（0：没有上限），以及在等的子代理名，没有则为空串。`waits_since`（或 null）和 `waited_s` 说明这一轮里有多少时间没在干活。聊天 socket 会把同样的内容作为 `service_outage` 帧发送，等待结束时为 `null`。
 
 服务收到请求 20 秒还没开始回答，不算上面这种等待。聊天 socket 在这个列表变化时发 `service_silence` 帧：`"silence": [{"service", "waits_since", "how", "job"}]`，全部有回应后为空；`session_info` 里也带着它。`how` 是 `silent`、`works`（服务发来了活着的迹象）、`thinks`，或者立刻发出的 `again`：服务没回应，正在重新问，带 `try` 和 `of`，含义同上。`job` 是发问的子代理的任务 id，生物自己发问时为空串。
+
+## 设备事件
+
+账号下的设备向 KT 上报发生的事。在等这件事的都会被叫醒：任意机器上运行中对话里的生物，以及 Gems（`type: happening`、`wakes_on`）。
+
+| 请求 | |
+|---|---|
+| `POST /api/happenings` | `{source, what, which, at}`：`source` 是设备的名字，`what` 是一个词（`charging`、`unplugged`、`tag`、`arrived`、`left`），`which` 指明是哪一个（比如标签名称），`at` 是 1970 年起的秒数，不写就是现在。返回 `{status, woken}`：`status` 是 `taken`、`known`（前后一分钟内已有同一件；不会再叫醒谁，回答相同）或 `late`（超过十二小时）。`woken` 有 `name` 和 `place`（`session/<id>`、`gems/<id>`），页面用 `/?open=<place>` 打开。出错后可以放心重发。 |
+| `GET /api/happenings` | `{happenings}`：最近 50 件，最新的在前，各带叫醒了谁（`woken`）。 |
+
+---
 
 ## Gems
 

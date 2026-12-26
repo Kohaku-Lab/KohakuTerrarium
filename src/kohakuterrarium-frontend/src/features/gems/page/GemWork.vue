@@ -30,6 +30,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { timeText } from "@/features/triggers/timeText"
 import { ruleText } from "@/state/gems/times"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -53,7 +54,8 @@ const done = computed(() => props.items.filter((item) => !OPEN.includes(item.sta
 
 /** Whether it comes back by itself, so that it is never begun or finished. */
 const comesBack = ({ state, wake }) => state === "open" && !!wake && wake.kind !== "once"
-const about = (item) => [comesBack(item) ? "" : t(`gems.work.${item.state}`), ruleText(item.wake, t, locale.locale), item.source === "user" ? t("gems.work.yours") : "", item.note].filter(Boolean).join(" · ")
+const whenOf = ({ wake }) => (wake?.kind === "happening" ? timeText(wake, t) : ruleText(wake, t, locale.locale))
+const about = (item) => [comesBack(item) ? "" : t(`gems.work.${item.state}`), whenOf(item), item.source === "user" ? t("gems.work.yours") : "", item.note].filter(Boolean).join(" · ")
 
 const adding = ref(false)
 function add() {

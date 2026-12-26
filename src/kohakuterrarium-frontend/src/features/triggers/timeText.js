@@ -1,5 +1,6 @@
-/** When a timer or a schedule fires, told in words. */
+/** When a timer, a schedule or a happening fires, told in words. */
 
+import { HAPPENINGS, NAMED, happeningOf } from "@/features/triggers/happenings"
 import { daysOf, timeOf } from "@/features/triggers/schedule"
 import "@/platform/i18n/studioTexts"
 import { daysText } from "@/platform/time/dayNames"
@@ -18,12 +19,27 @@ export function everyText(seconds, t) {
   return n === 1 ? t(`raise.every.${unit}`) : t(`raise.every.${unit}s`, { n })
 }
 
-/** When a timer or a schedule fires, in words. */
+/** What has to happen, in words. */
+function happeningText({ what, which = "", between }, t) {
+  const named = which && NAMED[what] ? `${what}Named` : what
+  const said = HAPPENINGS.includes(what)
+    ? t(`raise.on.${named}`, { name: which })
+    : t("raise.on.other", { what })
+  if (!between) return said
+  return t("raise.on.between", { when: said, start: between[0], end: between[1] })
+}
+
+/** When a trigger fires that has a clock or waits for a happening, in words. */
 export function timeText(trigger, t) {
   if (trigger.interval != null || trigger.type === "timer")
     return everyText(trigger.interval ?? 60, t)
-  const { key, value } = timeOf(trigger)
   const days = daysText(daysOf(trigger), t)
+  const rule = happeningOf(trigger)
+  if (rule) {
+    const happens = happeningText(rule, t)
+    return days ? t("raise.on.days", { days, when: happens }) : happens
+  }
+  const { key, value } = timeOf(trigger)
   if (key === "daily_at")
     return days ? t("raise.at.daysAt", { days, time: value }) : t("raise.at.daily", { time: value })
   const every =

@@ -3,11 +3,12 @@ import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
-import { lookForModel } from "@/features/voice/hearing/model"
+import { hearingModel, lookForModel } from "@/features/voice/hearing/model"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
 import { joined, secondsOf, toWav } from "@/features/voice/microphone/sound"
 import { languageSaid } from "@/features/voice/prefs"
 import { stopReading } from "@/features/voice/reading/reader"
+import { handAndHear, phoneListens } from "@/platform/device/phoneHands"
 
 /** Shorter than this it was a slip of the finger. */
 const SHORTEST_S = 0.4
@@ -62,6 +63,12 @@ export function useVoiceInput({ place, names, write }) {
     if (!at) return
     running?.stop()
     stopReading()
+    if (phoneListens() && !hearingModel.value) {
+      const looked = ++attempt
+      state.value = "opening"
+      if (!(await lookForModel()) && looked === attempt) return hearByPhone(at)
+      if (looked !== attempt) return
+    }
     const here = microphoneProblem()
     if (here) return fail(here)
     const mine = ++attempt
@@ -80,8 +87,25 @@ export function useVoiceInput({ place, names, write }) {
       running = self
       state.value = "recording"
     } catch (error) {
-      if (mine === attempt) fail(reasonOf(error))
+      if (mine !== attempt) return
+      const why = reasonOf(error)
+      // KT was left before anything was heard.
+      if (why === "off") void rest()
+      else fail(why)
     }
+  }
+
+  /** Where KT has no model that hears, a screen of the phone listens and writes. */
+  async function hearByPhone(at) {
+    const mine = ++attempt
+    problem.value = null
+    done.value = null
+    state.value = "writing"
+    const { text } = await handAndHear("speak", { language: languageSaid() || "" }, "spoken")
+    if (mine !== attempt) return
+    if (!text || place() !== at) return rest()
+    done.value = { ...write(at, text), byPhone: true }
+    state.value = "written"
   }
 
   function take(samples, level) {

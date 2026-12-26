@@ -14,7 +14,7 @@ from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.studio.persistence.listed.waiting import noted_in
 from kohakuterrarium.utils.wording.plain import plain_text
 
-WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
+WAITS, ENDED, TOLD, GIVEN, WORKS = "waits", "ended", "told", "given", "works"
 # Stands in ``Item.side`` for the word that a device has for it.
 NOW = "{now}"
 # Begins the row of an agent outside KT, and of a Gems.
@@ -24,13 +24,16 @@ STOPPED_BY_USER = "interrupted"
 # How a turn ended that waits for the user since a restart of KT.
 CUT_OFF, CRASHED, UNEXPECTED = "cut_off", "crashed", "unexpected"
 _GOES_ON = ("running", "waiting")
+# As long as a model may write after its question that it has asked.
+ASKING_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
 class Item:
     """A question or what a restart cut off (``waits``), the end of a turn that a person asked for (``ended``), the
     newest result of a Gems that nobody opened (``told``), or a copy that another account
-    gave and the user has not seen (``given``).
+    gave and the user has not seen (``given``), or a turn that a person asked for and that
+    goes on (``works``).
 
     ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
     ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
@@ -40,7 +43,9 @@ class Item:
     ``place``: where a tap leads, as the page names its places, if not to the session.
     ``called``: the name to show for ``who``, if it is another one; ``side``: which of two
     compared generations of it asks. ``here``: whether its session runs in this server,
-    and is not only read from its file.
+    and is not only read from its file. ``choices``: the options of a question that is
+    answered without its card, None for every other item. ``asks``: the turn ended with a
+    question that waits and tells of it.
     """
 
     id: str
@@ -61,6 +66,8 @@ class Item:
     place: tuple[str, ...] = ()
     called: str = ""
     side: str = ""
+    choices: list[dict[str, str]] | None = None
+    asks: bool = False
 
 
 @dataclass(frozen=True)
@@ -153,9 +160,14 @@ def end_id(row: str, asked: str) -> str:
     return f"{ENDED}:{row}:{asked}"
 
 
+def works_id(row: str, asked: str) -> str:
+    """The id for that turn while it runs."""
+    return f"{WORKS}:{row}:{asked}"
+
+
 def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
-    """When a person last asked a running session for something, "" for never, and how the
-    turn for it ended, once the session rests.
+    """When a person last asked a running session for something, "" for never, and the
+    turn for it: that it runs, or how it ended, once the session rests.
 
     ``before`` is what was known of it: a creature that comes back after a restart of KT
     does not know who asked for the turn it goes on with.
@@ -164,13 +176,14 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
     state = turn["state"]
     if not asked or state == "idle":
         return "", None
+    runs = state == "running"
     goes_on = state in _GOES_ON or (state == STOPPED_BY_USER and turn.get("cut_off"))
-    if goes_on or (turn.get("ended_at") or "") < asked:
+    if not runs and (goes_on or (turn.get("ended_at") or "") < asked):
         return asked, None
-    names = _names(row)
+    names, begun_or_ended = _names(row), asked if runs else turn["ended_at"]
     return asked, Item(
-        id=end_id(str(row["id"]), asked),
-        kind=ENDED,
+        id=(works_id if runs else end_id)(str(row["id"]), asked),
+        kind=WORKS if runs else ENDED,
         row=str(row["id"]),
         scope=names[-1] if names[-1].startswith(GEMS) else names[0],
         names=names,
@@ -179,8 +192,17 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
         called=_called(row, str(turn.get("creature") or "")),
         side=_side(row),
         how=state,
-        at=datetime.fromisoformat(turn["ended_at"]).timestamp(),
+        at=datetime.fromisoformat(begun_or_ended).timestamp(),
         saved=str(row.get("saved_name") or ""),
+    )
+
+
+def _ended_asking(row: dict[str, Any], turn: Item, asked: str) -> bool:
+    """Whether the last that turn did was to put a question to the user, which waits."""
+    since = max(datetime.fromisoformat(asked).timestamp(), turn.at - ASKING_SECONDS)
+    return turn.kind == ENDED and any(
+        one.get("creature") == turn.who and float(one.get("asked_at") or 0) >= since
+        for one in _questions(row)
     )
 
 
@@ -205,6 +227,8 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 side=_side(row),
                 tool=str(one.get("tool") or ""),
                 text=str(one.get("text") or ""),
+                choices=one.get("choices"),
+                at=float(one.get("asked_at") or 0),
                 here=bool(row.get("is_live")),
                 saved=str(row.get("saved_name") or ""),
             )
@@ -217,11 +241,11 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
             if row_id in asked:
                 now[row_id] = asked[row_id]
             continue
-        since, ended = _asked_turn(row, asked.get(row_id, ""))
+        since, turn = _asked_turn(row, asked.get(row_id, ""))
         if since:
             now[row_id] = since
-        if ended is not None:
-            items[ended.id] = ended
+        if turn is not None:
+            items[turn.id] = replace(turn, asks=_ended_asking(row, turn, since))
     ids = frozenset(str(row["id"]) for row in rows)
     return Read(items, ids, frozenset(unclear), now)
 
@@ -243,6 +267,7 @@ def outside_items(symbionts: list[dict[str, Any]]) -> dict[str, Item]:
                 who=str(one.get("name") or ""),
                 tool=asked["tool"],
                 text=asked["text"],
+                choices=asked.get("choices"),
             )
     return found
 
@@ -337,6 +362,7 @@ __all__ = [
     "STOPPED_BY_USER",
     "TOLD",
     "WAITS",
+    "WORKS",
     "Item",
     "Read",
     "end_id",
@@ -346,4 +372,5 @@ __all__ = [
     "read_items",
     "told_items",
     "waiting_in",
+    "works_id",
 ]

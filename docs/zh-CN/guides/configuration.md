@@ -345,9 +345,9 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-内置的有：`timer`、`schedule`、`context`、`channel`、`custom`、`package`。触发时，`prompt` 会作为 `TriggerEvent.prompt_override` 注入。
+内置的有：`timer`、`schedule`、`happening`、`context`、`channel`、`custom`、`package`。触发时，`prompt` 会作为 `TriggerEvent.prompt_override` 注入。
 
-`schedule` 按时钟走：`daily_at`、`hourly_at` 或 `every_minutes`。加上 `days` 就只在某些天触发：星期几（`mon` 到 `sun`）、每月几号（`1` 到 `31`）和 `last`（当月最后一天）。某个月没有你写的那一天时，就算在当月最后一天，所以 `31` 会落在 4 月 30 日和 2 月底。想让生物自己定时间，给它 `add_schedule` 工具；见[怎么加工具？](#怎么加工具)和[内置功能参考](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具)。
+`schedule` 按时钟走：`daily_at`、`hourly_at` 或 `every_minutes`。加上 `days` 就只在某些天触发：星期几（`mon` 到 `sun`）、每月几号（`1` 到 `31`）和 `last`（当月最后一天）。某个月没有你写的那一天时，就算在当月最后一天，所以 `31` 会落在 4 月 30 日和 2 月底。`happening` 则在手机上发生某件事时触发：`what: charging`、`unplugged`、`tag`、`arrived` 或 `left`，见[生物](creatures.md#手机上发生的事)。想让生物自己定时间，给它 `add_schedule` 工具；见[怎么加工具？](#怎么加工具)和[内置功能参考](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具)。
 
 ## 怎么设置压缩？
 

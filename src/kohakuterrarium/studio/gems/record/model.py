@@ -49,6 +49,9 @@ class GemState:
     # When, on the last day, another manager wrote to it, and when it wrote to that one.
     letters_from: dict[str, list[float]] = field(default_factory=dict)
     letters_to: dict[str, list[float]] = field(default_factory=dict)
+    # What happened outside KT since its last wake and is to wake it, as
+    # :class:`kohakuterrarium.utils.timing.happenings.Happening`.
+    happened: list[dict[str, Any]] = field(default_factory=list)
     # Session files it hears from: "always", or "once" until the next end.
     follows: dict[str, str] = field(default_factory=dict)
     # What it was told of sessions on other machines; see ``ListenerState``.

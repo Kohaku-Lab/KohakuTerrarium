@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.command_words.trigger import trigger_name
         ("custom_RainTrigger", "", "RainTrigger"),
         ("trigger_3fa9c1de", "timer", "計時器"),
         ("trigger_3fa9c1de", "SchedulerTrigger", "排程"),
+        ("trigger_3fa9c1de", "HappeningTrigger", Say("zh-TW")("happening")),
         ("trigger_3fa9c1de", "", ""),
         # The names of a user, also those that look like KT's.
         ("timer", "timer", "timer"),

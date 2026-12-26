@@ -9,7 +9,7 @@ import { openSettingsSection } from "@/state/settings/settingsNav"
 /** The model that hears, with the service it belongs to; "" while it is not known. */
 export const hearingModel = ref("")
 
-/** Find it out anew. */
+/** Find it out anew, and give it. */
 export async function lookForModel() {
   try {
     const { model, usual, models } = await voiceAPI.settings()
@@ -18,6 +18,7 @@ export async function lookForModel() {
   } catch {
     hearingModel.value = ""
   }
+  return hearingModel.value
 }
 
 /** Whether the list of models is to be opened as soon as Settings show it. */

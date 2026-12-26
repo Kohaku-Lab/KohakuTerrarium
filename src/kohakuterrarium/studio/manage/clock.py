@@ -30,4 +30,9 @@ def minute(at: float | str) -> str:
     return moment.astimezone(_ZONE.get()).strftime("%Y-%m-%d %H:%M")
 
 
-__all__ = ["clock_of", "minute"]
+def next_at(at: float | None) -> str:
+    """``, next <time>`` behind what wakes a creature; empty where no clock does."""
+    return "" if at is None else f", next {minute(at)}"
+
+
+__all__ = ["clock_of", "minute", "next_at"]

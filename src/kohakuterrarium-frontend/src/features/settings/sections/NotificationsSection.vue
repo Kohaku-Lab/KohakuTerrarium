@@ -2,11 +2,11 @@
   <SectionShell :title="t('settings.section.notifications')" :hint="t('settings.desc.notifications')" bare>
     <div class="flex flex-col gap-6" data-test="settings-notifications">
       <SettingsGroup data-place="notifications" data-attention-group="notifications" :data-desktop-surface="desktopSurface">
-        <SettingsRow :title="t('settings.prefs.systemNotifications')" :hint="permissionHint" :status="permissionStatus" :tone="permissionTone" :inline="permissionMode === 'switch'">
+        <SettingsRow v-if="!appTells" :title="t('settings.prefs.systemNotifications')" :hint="permissionHint" :status="permissionStatus" :tone="permissionTone" :inline="permissionMode === 'switch'">
           <KButton v-if="permissionMode === 'request'" variant="primary" size="sm" data-notification-permission-action :disabled="requestingNotificationPermission" @click="grantNotificationPermission">{{ t("settings.prefs.allowNotifications") }}</KButton>
           <el-switch v-else-if="permissionMode === 'switch'" data-system-notifications :model-value="attentionPrefs.state.systemNotifications" @change="setAttentionPreference('systemNotifications', $event)" />
         </SettingsRow>
-        <template v-if="notificationsAvailable">
+        <template v-if="notificationsAvailable && !appTells">
           <SettingsRow v-for="item in notificationAttentionSettings" :key="item.key" class="!pl-8" :data-attention-setting="item.key" :title="t(item.label)" inline>
             <el-switch :model-value="attentionPrefs.state[item.key]" @change="setAttentionPreference(item.key, $event)" />
           </SettingsRow>
@@ -57,12 +57,16 @@ import { push, switchPushOff } from "@/features/attention/push/push"
 import { requestAttentionAudioUnlock } from "@/features/attention/store/useAttentionEffects"
 import { useNotificationAccess } from "@/features/attention/store/useNotificationAccess"
 import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
+import { appHands } from "@/platform/device/phoneApp"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
 const attentionPrefs = useAttentionPrefs()
 
 const { desktop: desktopSurface, permission: notificationPermission, asking: requestingNotificationPermission, available: notificationsAvailable, mode: permissionMode, request: grantNotificationPermission } = useNotificationAccess()
+
+/** The app of a phone has one switch for all of them. */
+const appTells = appHands()
 
 const inAppAttentionSettings = [
   { key: "dynamicTitle", label: "settings.prefs.dynamicTitle" },

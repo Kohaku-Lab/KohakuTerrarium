@@ -27,6 +27,15 @@ it.each([
   [{ every_minutes: 120 }, "2 raise.every.hours"],
   [{ daily_at: "09:00", days: ["thu", "mon"] }, "09:00 raise.at.daysAt"],
   [{ hourly_at: 5, options: { days: "5, 31" } }, "raise.at.daysEvery"],
+  [{ what: "charging" }, "raise.on.charging"],
+  [{ options: { what: "tag" } }, "raise.on.tag"],
+  [{ what: "tag", which: "desk" }, "raise.on.tagNamed"],
+  [{ what: "arrived", which: "home" }, "raise.on.arrivedNamed"],
+  [{ what: "left" }, "raise.on.left"],
+  [{ what: "charging", which: "desk" }, "raise.on.charging"],
+  [{ what: "rain" }, "raise.on.other"],
+  [{ what: "tag", between: ["18:00", "06:00"] }, "raise.on.between"],
+  [{ what: "tag", days: ["mon"] }, "raise.on.days"],
 ])("tells when %o wakes it", (trigger, words) => {
   expect(timeText({ type: "schedule", ...trigger }, t)).toBe(words)
 })

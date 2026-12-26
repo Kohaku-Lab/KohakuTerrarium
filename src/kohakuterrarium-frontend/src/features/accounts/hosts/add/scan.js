@@ -1,7 +1,18 @@
 /** Whether this device reads a QR code, and what does it: its browser and a reader that comes with the page. */
 
+import { hand, handAndHear } from "@/platform/device/phoneHands"
+
+/** Whether the phone has a screen that scans, which leaves the camera to nobody else. */
+export const phoneScans = () => hand("can").scan === true
+
 /** A browser gives its camera only to a page it holds for secure, which that of the phone app is. */
-export const canScan = Boolean(navigator.mediaDevices?.getUserMedia)
+export const canScan = Boolean(navigator.mediaDevices?.getUserMedia) || phoneScans()
+
+/** The text of the QR code that the screen of the phone read, "" when the user left it, null when it does not work. */
+export async function phoneScan() {
+  const { text = "", failed } = await handAndHear("scan", {}, "scanned")
+  return failed ? null : text
+}
 
 // Enough for a code that fills a third of the picture.
 const WIDEST = 720

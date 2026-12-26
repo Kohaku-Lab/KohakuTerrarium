@@ -58,7 +58,7 @@ No tool imports another tool's implementation except `multi_edit` and
 - Web tools degrade gracefully when `ddgs` or a browser is
   not there; they log a warning and return a
   useful `ToolResult.error`.
-- Setup-able triggers (`add_timer`, `watch_channel`, `add_schedule`) are
+- Setup-able triggers (`add_timer`, `watch_channel`, `add_schedule`, `add_happening`) are
   not defined here; they come from
   `modules/trigger/callable.py:CallableTriggerTool` wrapping each
   `universal = True` trigger class. A creature opts in per-entry with

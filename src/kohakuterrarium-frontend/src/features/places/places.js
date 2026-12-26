@@ -1,7 +1,7 @@
 /**
  * Places of the app that a link names: `/?open=settings/models`,
  * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`,
- * `/?open=session/<id>`, `/?open=history/<saved name>`, `/?open=waiting/<question>/<session>`,
+ * `/?open=session/<id>`, `/?open=talk/<saved name>`, `/?open=history/<saved name>`, `/?open=waiting/<question>/<session>`,
  * `/?open=pearl/<session>/<creature>/<pearl>`, which is also the address while that is shown.
  *
  * A click on such a link in the app goes there without loading the page again; opened in
@@ -31,7 +31,7 @@ const POINT = "point"
 const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
 // The id of a session or the name it is saved under.
 const NAME = /^(?!\.+$)[^/\\?#%\p{Cc}]{1,200}$/u
-const NAMED = { session: 2, history: 2, waiting: 3 }
+const NAMED = { session: 2, talk: 2, history: 2, waiting: 3 }
 const LIBRARY = ["browse", "installed", "modules"]
 
 const pearlAt = ([, ...names]) => readPearlTab(`pearl:${names.join("/")}`)
@@ -83,6 +83,11 @@ const PLACES = {
     const open = tabs.tabs.filter((tab) => tab.kind === "attach")
     if (open.length) tabs.activateTab(open.at(-1).id)
   },
+  /** The conversation of a saved session, which goes on if it slept. */
+  talk: (tabs, name) =>
+    import("@/features/places/talk").then(({ openTalk }) =>
+      openTalk(name, (id) => PLACES.session(tabs, id)),
+    ),
   history: (tabs, name) =>
     name
       ? openSaved({ key: name, label: name })

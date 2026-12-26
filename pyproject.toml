@@ -237,6 +237,7 @@ exclude = ["kohakuterrarium-frontend*"]
 
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
+"kohakuterrarium.hosting" = ["on_phone/skills/**/*.md"]
 "kohakuterrarium.builtins.module_words" = ["*.json"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
 "kohakuterrarium.builtins.tool_words" = ["*.json"]
@@ -356,21 +357,30 @@ build_gradle_dependencies = [
     "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
     # Runs a script before those of a page: PageBridge.java.
     "androidx.webkit:webkit:1.12.1",
+    # Messages while the app does not run, over Google's service or an app such as ntfy:
+    # PushDoor.java.
+    "org.unifiedpush.android:connector:3.3.6",
+    "org.unifiedpush.android:embedded-fcm-distributor:3.1.0",
+    # Google's screen for a QR code, which needs no camera permission: AtHand.java.
+    "com.google.android.gms:play-services-code-scanner:16.1.0",
+    # Notices that the phone arrives at a place or leaves it: Whereabouts.java.
+    "com.google.android.gms:play-services-location:21.3.0",
 ]
 # minSdk 26 (Android 8.0): MainActivity uses APIs (Files.readAllBytes,
 # String.join, startForegroundService) that need 26 without desugaring.
 min_os_version = "26"
-# targetSdk/compileSdk 35 (Android 15): the Briefcase template references an
-# API-35 attribute, KohakuHostService overrides onTimeout(int, int), which
-# exists since 35, and 35 is the Play Store baseline for new uploads.
+# targetSdk 35 (Android 15): the Briefcase template references an API-35 attribute,
+# and 35 is the Play Store baseline for new uploads.
 target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
 version_code = "20207000"
 # Programs in jniLibs (packaging/android/programs) are started, not only loaded, so they
 # have to lie on the disk as files; stripping again would only touch them.
+# compileSdk 36 knows the attribute pageSizeCompat of the manifest.
 build_gradle_extra_content = """
 android {
+    compileSdk 36
     packagingOptions {
         jniLibs {
             useLegacyPackaging = true
@@ -386,21 +396,143 @@ android_abis = ["arm64-v8a"]
 # foreground-service-type sub-permission).
 android_manifest_extra_content = """
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+<uses-permission android:name="android.permission.NFC" />
+<uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+<uses-feature android:name="android.hardware.nfc" android:required="false" />
 <uses-feature android:name="android.hardware.camera" android:required="false" />
+<uses-feature android:name="android.hardware.microphone" android:required="false" />
+<uses-feature android:name="android.hardware.location" android:required="false" />
+<uses-feature android:name="android.hardware.location.gps" android:required="false" />
+<uses-feature android:name="android.hardware.location.network" android:required="false" />
+<queries>
+    <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+</queries>
 """
 # Fully-qualified class name required: Briefcase's generated applicationId
 # differs from our org.kohaku.terrarium namespace, so a relative `.` name
 # wouldn't resolve.
 # Each CodeService$X is a process of its own for one call of the tool `python`
-# (utils/process/in_app).
+# (utils/process/in_app), A to D for the KT of the phone, E to H for the one that
+# works for a computer (CodeHost.java).
 android_manifest_application_extra_content = """
 <service
     android:name="org.kohaku.terrarium.KohakuHostService"
     android:exported="false"
-    android:foregroundServiceType="dataSync" />
+    android:foregroundServiceType="specialUse">
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="KohakuTerrarium itself runs in this service: the agents of the user work on the phone, on tasks that take hours, until the user swipes the app away." />
+</service>
+<service
+    android:name="org.kohaku.terrarium.MemberService"
+    android:exported="false"
+    android:foregroundServiceType="specialUse"
+    android:process=":member">
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="The user has switched on that this phone works for their own computer: the computer gives it work at any time, for as long as the switch is on." />
+</service>
+<service
+    android:name="org.kohaku.terrarium.ChargeJob"
+    android:exported="false"
+    android:permission="android.permission.BIND_JOB_SERVICE" />
+<receiver
+    android:name="org.kohaku.terrarium.Happenings"
+    android:exported="false" />
+<receiver
+    android:name="org.kohaku.terrarium.Whereabouts"
+    android:exported="false" />
+<receiver
+    android:name="org.kohaku.terrarium.BeginAgain"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+    </intent-filter>
+</receiver>
+<activity
+    android:name="org.kohaku.terrarium.PermitActivity"
+    android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
+    android:excludeFromRecents="true"
+    android:exported="false"
+    android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+<activity
+    android:name="org.kohaku.terrarium.TagActivity"
+    android:exported="true"
+    android:excludeFromRecents="true"
+    android:taskAffinity=""
+    android:theme="@android:style/Theme.NoDisplay">
+    <intent-filter>
+        <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="kohakuterrarium" android:host="tag" />
+    </intent-filter>
+</activity>
+<service
+    android:name="org.kohaku.terrarium.PushDoor"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+    </intent-filter>
+</service>
+<service
+    android:name="org.kohaku.terrarium.Errands"
+    android:exported="false"
+    android:permission="android.permission.BIND_JOB_SERVICE" />
+<receiver
+    android:name="org.kohaku.terrarium.AnswerReceiver"
+    android:exported="false" />
+<activity
+    android:name="org.kohaku.terrarium.ShareActivity"
+    android:exported="true"
+    android:excludeFromRecents="true"
+    android:label="@string/give_to_kt"
+    android:taskAffinity=""
+    android:theme="@android:style/Theme.NoDisplay">
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="*/*" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="android.intent.action.PROCESS_TEXT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+    </intent-filter>
+</activity>
+<receiver
+    android:name="org.kohaku.terrarium.Widget"
+    android:exported="true"
+    android:label="KohakuTerrarium">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/kt_widget" />
+</receiver>
+<service
+    android:name="org.kohaku.terrarium.Tile"
+    android:exported="true"
+    android:icon="@drawable/kt_notice"
+    android:label="@string/tile"
+    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+    </intent-filter>
+</service>
 <service
     android:name="org.kohaku.terrarium.CodeService$A"
     android:exported="false"
@@ -442,6 +574,9 @@ android_manifest_activity_extra_content = """
     <category android:name="android.intent.category.BROWSABLE" />
     <data android:scheme="ktconnect" />
 </intent-filter>
+<meta-data
+    android:name="android.app.shortcuts"
+    android:resource="@xml/shortcuts" />
 """
 # singleTop so a ktconnect:// link re-enters the running activity via
 # onNewIntent instead of starting a second Python boot.
@@ -451,6 +586,9 @@ android:launchMode="singleTop"
 # Cleartext for 127.0.0.1 and for a KT in the home network, which have no TLS;
 # network_security_config.xml in packaging/android/template outweighs it and says the same.
 # allowBackup is flipped to false by postcreate.py instead (the template already emits it).
+# pageSizeCompat: on Android 16 and later, phones with memory pages of 16 KB run libraries
+# laid out for 4 KB too; some of ours are.
 android_manifest_application_attrs_extra_content = """
 android:usesCleartextTraffic="true"
+android:pageSizeCompat="enabled"
 """

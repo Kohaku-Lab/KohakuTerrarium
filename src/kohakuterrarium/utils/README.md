@@ -21,6 +21,7 @@ tasks and blocking calls.
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `timing/clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
+| `timing/happenings.py` | `Happening`, and the rules that say which of them count: `fits`, `read_rule`, in words `rule_in` and `say` |
 | `timing/together.py` | `until_next`: parts that look at something every so often wake the process at the same moments |
 | `timing/found_at.py` | `found_at`, `reading`: an answer that was found before it was asked for says so (`refused`: one that lacks a file), and who notes "nothing changed since" beside it hears that |
 | `days.py` | `read_days`, `falls_on`: weekdays and days of the month as a schedule names them; one that a month lacks is its last day |

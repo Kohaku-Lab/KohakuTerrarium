@@ -175,12 +175,12 @@ WORDS = {
         "알려 줄 내용",
         "Was ihr gesagt wird",
     ),
-    "every 30m, every 2h, hourly 15, daily 09:00; on some days: daily 09:00 on mon,thu. A time that comes while it works is left out, but not one of a day": (
-        "every 30m（每 30 分鐘）、every 2h（每 2 小時）、hourly 15（每小時第 15 分）、daily 09:00（每天）；只在某幾天：daily 09:00 on mon,thu。時間到時它正好在忙就跳過，每天一次的不會跳",
-        "every 30m（每 30 分钟）、every 2h（每 2 小时）、hourly 15（每小时第 15 分）、daily 09:00（每天）；只在某几天：daily 09:00 on mon,thu。它在工作时遇到的时间会略过，每天一次的不会",
-        "every 30m（30 分ごと）、every 2h（2 時間ごと）、hourly 15（毎時 15 分）、daily 09:00（毎日）。曜日を限る：daily 09:00 on mon,thu。作業中に来た時刻は飛ばします（毎日のものは飛ばしません）",
-        "every 30m(30분마다), every 2h(2시간마다), hourly 15(매시 15분), daily 09:00(매일); 특정 요일만: daily 09:00 on mon,thu. 작업 중에 온 시각은 건너뛰지만 매일 한 번인 것은 건너뛰지 않습니다",
-        "every 30m (alle 30 Minuten), every 2h (alle 2 Stunden), hourly 15 (jede Stunde zur Minute 15), daily 09:00 (täglich); nur an manchen Tagen: daily 09:00 on mon,thu. Eine Zeit, die kommt, während sie arbeitet, fällt aus, eine tägliche nicht",
+    "every 30m, every 2h, hourly 15, daily 09:00; on some days: daily 09:00 on mon,thu; on a phone: when charging, when tag desk. A time that comes while it works is left out, but not one of a day": (
+        "every 30m（每 30 分鐘）、every 2h（每 2 小時）、hourly 15（每小時第 15 分）、daily 09:00（每天）；只在某幾天：daily 09:00 on mon,thu；手機事件：when charging（開始充電）、when tag 書桌（感應貼紙）。時間到時它正好在忙就跳過，每天一次的不會跳",
+        "every 30m（每 30 分钟）、every 2h（每 2 小时）、hourly 15（每小时第 15 分）、daily 09:00（每天）；只在某几天：daily 09:00 on mon,thu；手机事件：when charging（开始充电）、when tag 书桌（碰一下贴纸）。它在工作时遇到的时间会略过，每天一次的不会",
+        "every 30m（30 分ごと）、every 2h（2 時間ごと）、hourly 15（毎時 15 分）、daily 09:00（毎日）。曜日を限る：daily 09:00 on mon,thu。スマホでの出来事：when charging（充電開始）、when tag desk（タグにタッチ）。作業中に来た時刻は飛ばします（毎日のものは飛ばしません）",
+        "every 30m(30분마다), every 2h(2시간마다), hourly 15(매시 15분), daily 09:00(매일); 특정 요일만: daily 09:00 on mon,thu; 휴대폰에서 일어난 일: when charging(충전 시작), when tag desk(태그에 대기). 작업 중에 온 시각은 건너뛰지만 매일 한 번인 것은 건너뛰지 않습니다",
+        "every 30m (alle 30 Minuten), every 2h (alle 2 Stunden), hourly 15 (jede Stunde zur Minute 15), daily 09:00 (täglich); nur an manchen Tagen: daily 09:00 on mon,thu; was am Handy geschieht: when charging (es lädt), when tag desk (ein Tag wird berührt). Eine Zeit, die kommt, während sie arbeitet, fällt aus, eine tägliche nicht",
     ),
     "for example: Read your rules again and check what you do against them": (
         "例如：重讀一次你的規則，對照你正在做的事",

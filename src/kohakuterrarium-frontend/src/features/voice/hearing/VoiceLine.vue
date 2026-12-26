@@ -20,7 +20,7 @@
     </template>
     <template v-else-if="state === 'written'">
       <span class="i-carbon-microphone shrink-0 text-iolite dark:text-iolite-light" aria-hidden="true" />
-      <span class="flex-1 min-w-0 text-warm-600 dark:text-warm-300 break-words" role="status">{{ t("voice.written", { model: voice.done.value?.model }) }}</span>
+      <span class="flex-1 min-w-0 text-warm-600 dark:text-warm-300 break-words" role="status">{{ voice.done.value?.byPhone ? t("voice.writtenByPhone") : t("voice.written", { model: voice.done.value?.model }) }}</span>
       <button type="button" :class="LOUD" data-test="voice-undo" @mousedown.prevent @click="voice.undo()">{{ t("voice.undo") }}</button>
     </template>
     <template v-else>
