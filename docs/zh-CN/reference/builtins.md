@@ -179,7 +179,7 @@ tags:
 
 **`add_happening`**（包装 `HappeningTrigger`）：用户的设备上发生的事，比如手机开始充电。
 
-- 参数：`what`（`charging`、`unplugged`、`tag`）和 `prompt`（必填）；可选 `which`（贴纸的名字）、`between`（两个时间）和 `days`。
+- 参数：`what`（`charging`、`unplugged`、`tag`、`arrived`、`left`）和 `prompt`（必填）；可选 `which`（标签或地点的名字）、`between`（两个时间）和 `days`。
 
 <a id="组工具图编辑器"></a>
 
@@ -288,7 +288,7 @@ tags:
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 查看模型实际收到的系统提示词。 |
 | `/triggers` | `/trigger` | 列出会唤醒这只生物的东西，其中的时间带编号。 |
 | `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <text>` | | 到这些时间就把这段话告诉生物（[定时检查](../guides/creatures.md#定时提醒)）。 |
-| `/triggers when charging\|unplugged\|tag 书桌: <text>` | | [手机上](../guides/creatures.md#手机上发生的事)发生这件事时就把这段话告诉生物。 |
+| `/triggers when charging\|unplugged\|tag 书桌\|arrived 家里\|left 家里: <text>` | | [手机上](../guides/creatures.md#手机上发生的事)发生这件事时就把这段话告诉生物。 |
 | `/triggers remove <number\|name>` | | 删掉它的某个时间。 |
 | `/workspace [path]` | `/pwd`, `/cwd` | 查看或切换工作目录。 |
 | `/env [filter]` | `/environment` | 列出环境变量。像凭据的值会隐藏。 |

@@ -328,13 +328,13 @@ no time counts. A creature run by another program (Claude Code, Codex) has none.
 ### What happens on your phone
 
 The [KT app on an Android phone](use-from-outside.md#the-android-app) tells your KT when the phone begins to charge
-(`charging`), is unplugged (`unplugged`) or touches an NFC tag (`tag`). A creature that waits for it hears the text you
-gave it, at once or, while it works, between two steps:
+(`charging`), is unplugged (`unplugged`), touches an NFC tag (`tag`), arrives at a place you named (`arrived`) or leaves it
+(`left`). A creature that waits for it hears the text you gave it, at once or, while it works, between two steps:
 
-- **Page and phone:** at the same place as the times; choose what happens instead of a time. A tag has a name, such as
-  `desk`; without one any tag counts.
-- **ktui and every chat:** `/triggers when charging: <text>`, `/triggers when tag desk: <text>`, with the colon before
-  the text. In front of it goes `between 18:00-06:00`, for a phone that is charged more than once a day, and `on mon,thu`.
+- **Page and phone:** at the same place as the times; choose what happens instead of a time. Tags and places have names,
+  such as `desk` or `home`; without one any of them counts.
+- **ktui and every chat:** `/triggers when charging: <text>`, `/triggers when tag desk: <text>`, `/triggers when arrived
+  home: <text>`, with the colon before the text. In front of it goes `between 18:00-06:00`, for a phone that is charged more than once a day, and `on mon,thu`.
   The hours after midnight belong to the evening before.
 - **In its config:** `- {type: happening, what: tag, which: desk, prompt: Tidy the desk list}`; see
   [reference/configuration](../reference/configuration.md#triggers).

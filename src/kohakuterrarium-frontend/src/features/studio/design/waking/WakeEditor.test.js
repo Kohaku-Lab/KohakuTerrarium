@@ -64,6 +64,9 @@ it("makes a time into something that happens on the phone, and back", async () =
     options: { what: "tag", which: "desk", between: ["18:00", "06:00"], days: ["mon"] },
   })
   // The name was that of a tag; the hours fit whatever happens.
+  await kind("left")
+  await editor.at("raise-tag").setValue("home")
+  expect(editor.now().options).toMatchObject({ what: "left", which: "home" })
   await kind("charging")
   expect(editor.now().options).toEqual({
     what: "charging",

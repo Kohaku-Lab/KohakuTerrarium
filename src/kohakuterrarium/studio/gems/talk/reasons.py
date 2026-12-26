@@ -24,7 +24,7 @@ _SESSIONS = {
     "asks": "a session asks something: ",
 }
 _HAPPENED = re.compile(
-    rf'{plan.HAPPENED}(charging|unplugged|tag)(?: "(.+?)")? at \d{{4}}-'
+    rf'{plan.HAPPENED}(charging|unplugged|tag|arrived|left)(?: "(.+?)")? at \d{{4}}-'
 )
 _ALSO = {"gone": "failed", "cut_off": "failed"}
 NAMED = 3

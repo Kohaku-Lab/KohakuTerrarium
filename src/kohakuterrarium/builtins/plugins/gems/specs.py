@@ -212,7 +212,7 @@ TOPICS = {
 | model | model | the model of that creature |
 | switch | name, on? | a tool, plugin or sub-agent of that creature on or off; permgate makes it ask before it changes something |
 | times | daily_at or hourly_at or every_minutes, days?, prompt, name? | the creature wakes by itself at these times and reads the prompt, such as daily_at "09:00", days "mon thu"; the same name replaces one |
-| times | what (charging, unplugged, tag), which?, between?, days?, prompt, name? | the same for something that happens on the phone of the user: it begins to charge, is unplugged, touches the NFC tag called `which`; between ["18:00", "06:00"] |
+| times | what (charging, unplugged, tag, arrived, left), which?, between?, days?, prompt, name? | the same for something that happens on the phone of the user: it begins to charge, is unplugged, touches the NFC tag called `which`, arrives at or leaves the place called `which`; between ["18:00", "06:00"] |
 | times | remove | takes the time with that name away; kt_look at its session names them |
 | add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
 | remove_creature | with_its_team? | it leaves; with its team if true |

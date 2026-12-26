@@ -182,6 +182,20 @@ Give a creature of a running session a time "When your phone touches an NFC tag"
 | Open a session, a file in it, and go Back three times | Each step goes back one page; only the first page leaves KT |
 | Settings, **Version and updates**, "Programs in this app", **Licences** | Each program with the text of its licence |
 
+### A place
+
+Give a creature of a running session a time "When your phone leaves a place" and one "When your phone arrives at a place".
+
+| Do | You must see |
+|---|---|
+| At home, Settings, **Phone and remote**, **Name this place**, 200 m | Android asks for the position, then opens its settings; after "Allow all the time" the place is in the list |
+| Close the app, go at least 500 m away and stay ten minutes | The creature was woken once, "left", with the time it was noticed |
+| Come home | The same, "arrived" |
+| Restart the phone at home, without opening the app | Nothing is told |
+| Restart it away from home, then come home | "arrived" is told |
+
+Write down how many minutes late each one came.
+
 ## 7. Notifications, sharing and the home screen
 
 Once with the KT of a computer on the page and once with **Run on this phone**.  The model must be able to use tools.

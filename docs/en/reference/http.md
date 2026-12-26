@@ -932,7 +932,7 @@ every Gems that waits for it (`type: happening`, `wakes_on`).
 
 | Request | |
 |---|---|
-| `POST /api/happenings` | `{source, what, which, at}`: `source` names the device, `what` is one word (`charging`, `unplugged`, `tag`), `which` the one of that kind, `at` seconds since 1970, now when left out. Answers `{status, woken}`: `status` is `taken`, `known` (the same less than a minute before or after; it wakes nobody again and gets the same answer) or `late` (older than twelve hours). `woken` has `name` and `place` (`session/<id>`, `gems/<id>`), which the page opens as `/?open=<place>`. Safe to send again after an error. |
+| `POST /api/happenings` | `{source, what, which, at}`: `source` names the device, `what` is one word (`charging`, `unplugged`, `tag`, `arrived`, `left`), `which` the one of that kind, `at` seconds since 1970, now when left out. Answers `{status, woken}`: `status` is `taken`, `known` (the same less than a minute before or after; it wakes nobody again and gets the same answer) or `late` (older than twelve hours). `woken` has `name` and `place` (`session/<id>`, `gems/<id>`), which the page opens as `/?open=<place>`. Safe to send again after an error. |
 | `GET /api/happenings` | `{happenings}`: the last 50, the newest first, with whom each has `woken`. |
 
 ## Gems

@@ -293,7 +293,10 @@ async def _happenings(desk: Desk, values: Values) -> Values | None:
     try:
         rules = rules_in(said)
     except ValueError:
-        text = say("Write it as: when charging, when unplugged or when tag desk.")
+        text = say(
+            "Write it as: when charging, when unplugged, when tag desk or when "
+            "arrived home."
+        )
         desk.shell.app.notify(text, "error")
         return None
     return {"settings": {"wakes_on": rules}}

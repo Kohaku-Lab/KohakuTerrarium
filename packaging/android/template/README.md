@@ -106,7 +106,8 @@ KohakuTerrarium ``phone`` or by the address of its computer:
 - ``Happenings.java`` — what happens at the phone goes to each
   KohakuTerrarium the app knows (``POST /api/happenings``):
   ``TagActivity.java`` and ``Tags.java`` for NFC tags, ``Power.java``
-  in a service that runs and ``ChargeJob.java`` while none does.
+  in a service that runs and ``ChargeJob.java`` while none does,
+  ``Whereabouts.java`` for places, whose position stays on the phone.
   Only the main process sends (``Errands.java``).
 
 There's no ``PythonHost.java`` anymore — an earlier iteration

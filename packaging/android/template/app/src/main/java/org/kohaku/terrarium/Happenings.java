@@ -1,5 +1,6 @@
 /*
- * KohakuTerrarium Android — tells what happens at this phone: it charges, a tag is touched.
+ * KohakuTerrarium Android — tells what happens at this phone: it charges, a tag is
+ * touched, it arrives at a place or leaves it.
  *
  * Each KohakuTerrarium the app knows is told, and wakes who waits for it.
  * What cannot be told within the hour is over.
@@ -25,6 +26,8 @@ public class Happenings extends BroadcastReceiver {
     static final String CHARGING = "charging";
     static final String UNPLUGGED = "unplugged";
     static final String TAG_TOUCHED = "tag";
+    static final String ARRIVED = "arrived";
+    static final String LEFT = "left";
     private static final String TAG = "KtHappenings";
     private static final String FILE = "happenings";
     private static final String PLUGGED = "plugged";
@@ -34,7 +37,7 @@ public class Happenings extends BroadcastReceiver {
     private static final long GAP_MS = 120_000;
     private static final long HELD_MS = 9_000;
 
-    /** ``which`` names the tag. */
+    /** ``which`` names the tag or the place. */
     static void tell(Context context, String what, String which) {
         long now = System.currentTimeMillis();
         try {
@@ -82,8 +85,11 @@ public class Happenings extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         power(context, intent.getBooleanExtra(PLUGGED, false));
-        // The process stays until the first try is over; then a job goes on with it.
-        PendingResult held = goAsync();
+        hold(context, goAsync());
+    }
+
+    /** The process stays until what was told is sent once; then a job goes on with it. */
+    static void hold(Context context, PendingResult held) {
         AtomicBoolean ended = new AtomicBoolean();
         Runnable end = () -> {
             if (ended.compareAndSet(false, true)) held.finish();

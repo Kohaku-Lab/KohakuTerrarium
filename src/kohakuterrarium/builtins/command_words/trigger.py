@@ -82,6 +82,14 @@ def _happening_text(rule: dict[str, Any], say: Say) -> str:
             said = say("when the tag “{name}” is touched", name=rule["which"])
         case "tag":
             said = say("when any tag is touched")
+        case "arrived" if rule.get("which"):
+            said = say("when a phone arrives at “{name}”", name=rule["which"])
+        case "arrived":
+            said = say("when a phone arrives at a place")
+        case "left" if rule.get("which"):
+            said = say("when a phone leaves “{name}”", name=rule["which"])
+        case "left":
+            said = say("when a phone leaves a place")
         case what:
             said = say("when {what} happens", what=what)
     if between := rule.get("between"):

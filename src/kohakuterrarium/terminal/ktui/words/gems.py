@@ -708,12 +708,12 @@ WORDS = {
         "휴대폰에서 무슨 일이 있을 때 깨울까요? 예: when charging between 18:00-06:00; when tag desk",
         "Was am Handy weckt es? Zum Beispiel: when charging between 18:00-06:00; when tag desk",
     ),
-    "Write it as: when charging, when unplugged or when tag desk.": (
-        "請寫成 when charging（開始充電）、when unplugged（拔掉充電線）或 when tag 書桌（感應貼紙）。",
-        "请写成 when charging（开始充电）、when unplugged（拔掉充电线）或 when tag 书桌（碰一下贴纸）。",
-        "when charging（充電開始）、when unplugged（充電をやめた）、when tag desk（タグにタッチ）のように書いてください。",
-        "when charging(충전 시작), when unplugged(충전기 분리), when tag desk(태그에 대기)처럼 쓰세요.",
-        "Schreibe es so: when charging, when unplugged oder when tag desk.",
+    "Write it as: when charging, when unplugged, when tag desk or when arrived home.": (
+        "請寫成 when charging（開始充電）、when unplugged（拔掉充電線）、when tag 書桌（感應貼紙）或 when arrived 家裡（到了那裡）。",
+        "请写成 when charging（开始充电）、when unplugged（拔掉充电线）、when tag 书桌（碰一下贴纸）或 when arrived 家里（到了那里）。",
+        "when charging（充電開始）、when unplugged（充電をやめた）、when tag desk（タグにタッチ）、when arrived 家（着いたとき）のように書いてください。",
+        "when charging(충전 시작), when unplugged(충전기 분리), when tag desk(태그에 대기), when arrived 집(도착)처럼 쓰세요.",
+        "Schreibe es so: when charging, when unplugged, when tag desk oder when arrived Zuhause.",
     ),
     "Fixed times": (
         "固定醒來的時間",

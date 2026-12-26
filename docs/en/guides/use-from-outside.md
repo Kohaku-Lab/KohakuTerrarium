@@ -117,12 +117,16 @@ own KT beside it keeps its own. Only one computer at a time. Whoever may use KT 
 phone, in the folder of the app. The sessions and keys of the phone's own KT lie there too; other apps and their data stay out of
 reach, but what Android lets KT use, such as the position, does not.
 
-**The phone wakes a creature.** Charging, unplugging and the touch of an NFC tag are told to every KT the app has opened, and wake
-the [creatures](creatures.md) and [Gems](gems.md) that wait for it.
+**The phone wakes a creature.** Charging, unplugging, the touch of an NFC tag, and arriving at or leaving a place are told to every KT the
+app has opened, and wake the [creatures](creatures.md) and [Gems](gems.md) that wait for it.
 
 - **NFC tags (experimental)**: Settings → **Phone and remote** → **Write an NFC tag** puts a name on a tag that can be written, for
   example an NTAG213 sticker. Touch it with the unlocked phone. It can open a conversation too. Only the name is on the tag, so
   another phone with the app may use the same one.
+- **Places (experimental)**: at the place itself, Settings → **Phone and remote** → **Name this place** gives it a name and a circle
+  of 100 m to 1 km. Android has to allow the position **all the time**. It comes some minutes late, on a phone without Google's
+  services up to half an hour, and a place you only pass may not be noticed. Only the name goes to KT; the position stays on
+  the phone.
 - **Charging** is told at once while a KT runs on the phone or the phone works for a computer, otherwise some minutes later:
   Android starts the app for it when it likes. Unplugging within those minutes is not noticed then.
 - What cannot be told within an hour is dropped.

@@ -452,7 +452,7 @@ sub-agent 的 `compact:` 用[壓縮](#壓縮)的欄位，但預設值不同：`t
 
 - `timer`：`interval` (秒，預設 `60`)、`immediate` (bool，預設 `false`)。
 - `schedule`：`daily_at`（`"HH:MM"`，24 小時制）、`hourly_at`（第幾分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，從午夜算起）三者擇一。三種都可以加上 `days`（選填）：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last` 的清單，清單裡的每一天都觸發；不寫就是每天。當月沒有的日期，算作當月最後一天。
-- `happening`：使用者的裝置回報給 KT 的事件。`what`：`charging`、`unplugged`、`tag`，或別的程式送到 [`POST /api/happenings`](http.md#裝置事件) 的其他字。選填：`which`（貼紙的名稱；不寫就是任何一張）、`between`（兩個時間，`["18:00", "06:00"]`，要加引號），以及和 `schedule` 一樣的 `days`；過了午夜的時間算前一天的。
+- `happening`：使用者的裝置回報給 KT 的事件。`what`：`charging`、`unplugged`、`tag`、`arrived`、`left`，或別的程式送到 [`POST /api/happenings`](http.md#裝置事件) 的其他字。選填：`which`（貼紙或地點的名稱；不寫就是任何一個）、`between`（兩個時間，`["18:00", "06:00"]`，要加引號），以及和 `schedule` 一樣的 `days`；過了午夜的時間算前一天的。
 - `context`：context 改變時觸發，會等 `debounce_ms`（int，預設 `100`）毫秒沒有新的變化才觸發。
 - `channel`：`channel` (名稱)、`filter_sender` (選用)。
 

@@ -645,7 +645,7 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 | 請求 | |
 |---|---|
-| `POST /api/happenings` | `{source, what, which, at}`：`source` 是裝置的名稱，`what` 是一個字（`charging`、`unplugged`、`tag`），`which` 指明是哪一個（例如貼紙名稱），`at` 是 1970 年起的秒數，不寫就是現在。回傳 `{status, woken}`：`status` 是 `taken`、`known`（前後一分鐘內已經有同一件；不會再叫醒誰，回答相同）或 `late`（超過十二小時）。`woken` 有 `name` 與 `place`（`session/<id>`、`gems/<id>`），頁面用 `/?open=<place>` 打開。出錯後可以放心再送一次。 |
+| `POST /api/happenings` | `{source, what, which, at}`：`source` 是裝置的名稱，`what` 是一個字（`charging`、`unplugged`、`tag`、`arrived`、`left`），`which` 指明是哪一個（例如貼紙名稱），`at` 是 1970 年起的秒數，不寫就是現在。回傳 `{status, woken}`：`status` 是 `taken`、`known`（前後一分鐘內已經有同一件；不會再叫醒誰，回答相同）或 `late`（超過十二小時）。`woken` 有 `name` 與 `place`（`session/<id>`、`gems/<id>`），頁面用 `/?open=<place>` 打開。出錯後可以放心再送一次。 |
 | `GET /api/happenings` | `{happenings}`：最近 50 件，最新的在前，各有叫醒了誰（`woken`）。 |
 
 ---

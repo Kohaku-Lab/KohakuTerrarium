@@ -1,8 +1,8 @@
 <template>
-  <template v-if="rule.what === 'tag'">
-    <KInput class="!w-44" :model-value="rule.which || ''" :placeholder="t('raise.on.anyTag')" :aria-label="t('raise.on.which')" :list="listId" maxlength="100" data-test="raise-tag" @update:model-value="put({ which: $event })" />
+  <template v-if="kind">
+    <KInput class="!w-44" :model-value="rule.which || ''" :placeholder="t(`raise.on.any.${kind}`)" :aria-label="t(`raise.on.name.${kind}`)" :list="listId" maxlength="100" data-test="raise-tag" @update:model-value="put({ which: $event })" />
     <datalist :id="listId">
-      <option v-for="name in tags" :key="name" :value="name" />
+      <option v-for="name in names[kind]" :key="name" :value="name" />
     </datalist>
   </template>
   <KSelect :model-value="rule.between ? 'some' : 'any'" :options="hours" :aria-label="t('raise.on.hours')" data-test="raise-happening-hours" @update:model-value="put({ between: $event === 'some' ? EVENING : null })" />
@@ -15,17 +15,19 @@ import { computed, onMounted, ref, useId } from "vue"
 
 import KInput from "@/design/form/KInput.vue"
 import KSelect from "@/design/form/KSelect.vue"
-import { EVENING, knownTags } from "@/features/triggers/happenings"
+import { EVENING, NAMED, knownNames } from "@/features/triggers/happenings"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 
-/** Which tag it is and at which time of day it counts, as the fields of a row that wraps. */
+/** Which tag or place it is and at which time of day it counts, as the fields of a row that wraps. */
 const props = defineProps({ rule: { type: Object, required: true } })
 const emit = defineEmits(["update"])
 
 const { t } = useI18n()
 const listId = useId()
-const tags = ref([])
+const names = ref({})
+/** What its name is that of; undefined for what has none. */
+const kind = computed(() => NAMED[props.rule.what])
 const hours = computed(() => ["any", "some"].map((value) => ({ value, label: t(`raise.on.${value}`) })))
 
 /** Give the rule `values`; one that is empty goes. */
@@ -38,6 +40,6 @@ const setHour = (at, typed) => typed && put({ between: props.rule.between.map((t
 
 onMounted(async () => {
   // Without them the name is typed.
-  tags.value = await knownTags().catch(() => [])
+  names.value = await knownNames().catch(() => ({}))
 })
 </script>

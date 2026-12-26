@@ -319,11 +319,11 @@ ENTRIES = (
         "remote",
         "at-hand",
         "Only in the KT app of an Android phone: creatures, a widget and a tile outside "
-        "the app, a name on an NFC tag that wakes who waits for it, whether the phone "
-        "works for this computer as one of its machines, and what Android lets KT use.",
+        "the app, places and NFC tags with names that wake who waits for them, whether the "
+        "phone works for this computer as one of its machines, and what Android lets KT use.",
         _on_the_phone,
         "use-from-outside",
-        words=("android", "widget", "nfc", "tag", "permission", "machine"),
+        words=("android", "widget", "nfc", "tag", "place", "permission", "machine"),
         cards=("phone-member", "phone-permits"),
         by_user="It is set in the app on the phone itself.",
     ),

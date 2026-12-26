@@ -1,6 +1,6 @@
 /** When a timer, a schedule or a happening fires, told in words. */
 
-import { HAPPENINGS, happeningOf } from "@/features/triggers/happenings"
+import { HAPPENINGS, NAMED, happeningOf } from "@/features/triggers/happenings"
 import { daysOf, timeOf } from "@/features/triggers/schedule"
 import "@/platform/i18n/studioTexts"
 import { daysText } from "@/platform/time/dayNames"
@@ -21,7 +21,7 @@ export function everyText(seconds, t) {
 
 /** What has to happen, in words. */
 function happeningText({ what, which = "", between }, t) {
-  const named = what === "tag" && which ? "tagNamed" : what
+  const named = which && NAMED[what] ? `${what}Named` : what
   const said = HAPPENINGS.includes(what)
     ? t(`raise.on.${named}`, { name: which })
     : t("raise.on.other", { what })

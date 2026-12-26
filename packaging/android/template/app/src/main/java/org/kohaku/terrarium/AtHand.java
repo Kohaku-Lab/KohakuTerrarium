@@ -116,6 +116,7 @@ final class AtHand {
             Errands.hurry(activity);
             Member.resume(activity);
             ChargeJob.watch(activity);
+            Whereabouts.watch(activity);
             tags.listen();
             if (!shown.isEmpty()) Notices.leftBehind(activity, shown);
         } else {
@@ -156,6 +157,7 @@ final class AtHand {
                     .put("voice", Voice.can(activity))
                     .put("tile", Build.VERSION.SDK_INT >= 33)
                     .put("nfc", Tags.can(activity))
+                    .put("places", true)
                     .put("member", true)
                     .put("notices", mayNotify());
             case "wanted":
@@ -237,6 +239,17 @@ final class AtHand {
                 break;
             case "nfcSettings":
                 activity.startActivity(new Intent(Settings.ACTION_NFC_SETTINGS));
+                break;
+            case "places":
+                return Whereabouts.told(activity);
+            case "placeAdd":
+                Whereabouts.add(
+                    activity, given.getString("name"), given.optInt("meters"),
+                    (became) -> tell("place", with("became", became))
+                );
+                break;
+            case "placeDrop":
+                Whereabouts.drop(activity, given.getString("name"));
                 break;
             case "permits":
                 return Permits.told(activity).put("notifications", "granted".equals(mayNotify()));

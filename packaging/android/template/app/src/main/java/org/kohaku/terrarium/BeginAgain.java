@@ -12,5 +12,6 @@ public class BeginAgain extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         Member.resume(context);
         ChargeJob.watch(context);
+        Whereabouts.watch(context);
     }
 }

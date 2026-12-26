@@ -445,6 +445,7 @@ it("offers the time of this device to a Gems with another clock", async () => {
 it("keeps what on the phone wakes a Gems beside its times", async () => {
   const known = [
     { what: "tag", which: "door" },
+    { what: "left", which: "home" },
     { what: "charging", which: "" },
   ]
   const asked = vi.spyOn(api, "get").mockImplementation(async (path) => ({

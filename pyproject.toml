@@ -363,6 +363,8 @@ build_gradle_dependencies = [
     "org.unifiedpush.android:embedded-fcm-distributor:3.1.0",
     # Google's screen for a QR code, which needs no camera permission: AtHand.java.
     "com.google.android.gms:play-services-code-scanner:16.1.0",
+    # Notices that the phone arrives at a place or leaves it: Whereabouts.java.
+    "com.google.android.gms:play-services-location:21.3.0",
 ]
 # minSdk 26 (Android 8.0): MainActivity uses APIs (Files.readAllBytes,
 # String.join, startForegroundService) that need 26 without desugaring.
@@ -400,6 +402,7 @@ android_manifest_extra_content = """
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -446,6 +449,9 @@ android_manifest_application_extra_content = """
     android:permission="android.permission.BIND_JOB_SERVICE" />
 <receiver
     android:name="org.kohaku.terrarium.Happenings"
+    android:exported="false" />
+<receiver
+    android:name="org.kohaku.terrarium.Whereabouts"
     android:exported="false" />
 <receiver
     android:name="org.kohaku.terrarium.BeginAgain"

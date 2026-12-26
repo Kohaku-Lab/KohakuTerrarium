@@ -178,7 +178,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 **`add_happening`**（包裝 `HappeningTrigger`）：使用者的裝置上發生的事，例如手機開始充電。
 
-- 參數：`what`（`charging`、`unplugged`、`tag`）與 `prompt`（必填）；選填 `which`（貼紙的名稱）、`between`（兩個時間）與 `days`。
+- 參數：`what`（`charging`、`unplugged`、`tag`、`arrived`、`left`）與 `prompt`（必填）；選填 `which`（貼紙或地點的名稱）、`between`（兩個時間）與 `days`。
 
 ### 群組工具（圖編輯器）
 
@@ -289,7 +289,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的系統提示詞。 |
 | `/triggers` | `/trigger` | 列出會叫醒生物的東西，其中的時間有編號。 |
 | `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <內容>` | | 到這些時間就告訴生物這句話（[定時提醒](../guides/creatures.md#定時提醒)）。 |
-| `/triggers when charging\|unplugged\|tag 書桌: <內容>` | | [手機上](../guides/creatures.md#手機上發生的事)發生這件事時就告訴生物這句話。 |
+| `/triggers when charging\|unplugged\|tag 書桌\|arrived 家裡\|left 家裡: <內容>` | | [手機上](../guides/creatures.md#手機上發生的事)發生這件事時就告訴生物這句話。 |
 | `/triggers remove <編號\|名稱>` | | 移除其中一個時間。 |
 | `/workspace [path]` | `/pwd`, `/cwd` | 顯示或切換工作資料夾。 |
 | `/env [filter]` | `/environment` | 列出環境變數。看起來像憑證的值會隱藏。 |

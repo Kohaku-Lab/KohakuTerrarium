@@ -334,7 +334,7 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-可用種類：`timer`、`schedule`、`happening`、`context`、`channel`、`custom`、`package`。觸發時 `prompt` 內容送給生物。`schedule` 按鐘點：`daily_at`、`hourly_at`、`every_minutes`。加 `days` 只在某幾天：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last`（當月最後一天）。沒有那一天的月份在當月最後一天觸發，所以 `31` 在四月是 30 日、二月是月底。`happening` 則是在手機上發生某件事時觸發：`what: charging`、`unplugged` 或 `tag`，看[生物](creatures.md#手機上發生的事)。要讓生物自己定時間，給它 `add_schedule` 工具，看[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
+可用種類：`timer`、`schedule`、`happening`、`context`、`channel`、`custom`、`package`。觸發時 `prompt` 內容送給生物。`schedule` 按鐘點：`daily_at`、`hourly_at`、`every_minutes`。加 `days` 只在某幾天：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last`（當月最後一天）。沒有那一天的月份在當月最後一天觸發，所以 `31` 在四月是 30 日、二月是月底。`happening` 則是在手機上發生某件事時觸發：`what: charging`、`unplugged`、`tag`、`arrived` 或 `left`，看[生物](creatures.md#手機上發生的事)。要讓生物自己定時間，給它 `add_schedule` 工具，看[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
 
 ## 怎麼設定壓縮？
 

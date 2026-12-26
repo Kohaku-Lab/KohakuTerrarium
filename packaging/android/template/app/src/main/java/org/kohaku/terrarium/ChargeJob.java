@@ -39,6 +39,7 @@ public class ChargeJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters job) {
         Happenings.power(this, true);
+        Whereabouts.watch(this);
         power = new Power(this, (plugged) -> Happenings.power(this, plugged));
         return true;
     }

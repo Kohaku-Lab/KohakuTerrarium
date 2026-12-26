@@ -13,6 +13,7 @@ import android.app.ActivityManager.RunningAppProcessInfo;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -35,6 +36,10 @@ public final class Permits {
     public static final String YES = "yes";
     public static final String NO = "no";
     public static final String NOT_NOW = "not now";
+    static final String LOCATION = "location";
+    // What the places need beyond the rough position; no creature can ask for it.
+    static final String EXACTLY = "exactly";
+    static final String ALWAYS = "always";
     static final String WHAT = "what";
     static final String ANSWER = "answer";
     private static final long ANSWER_MINUTES = 5;
@@ -43,7 +48,7 @@ public final class Permits {
 
     static {
         ALL.put("microphone", new String[] {Manifest.permission.RECORD_AUDIO});
-        ALL.put("location", new String[] {
+        ALL.put(LOCATION, new String[] {
             Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION
         });
         ALL.put("camera", new String[] {Manifest.permission.CAMERA});
@@ -53,17 +58,17 @@ public final class Permits {
 
     /** {@link #ask(Context, String)} for code in Python. */
     public static String ask(String what) throws InterruptedException {
+        if (!ALL.containsKey(what)) {
+            throw new IllegalArgumentException(what + " is none of " + ALL.keySet());
+        }
         return ask(((AndroidPlatform) Python.getPlatform()).getApplication(), what);
     }
 
     /**
-     * ``yes``, ``no`` or ``not now`` for ``microphone``, ``location`` or ``camera``.
+     * ``yes``, ``no`` or ``not now``.  For ``ALWAYS`` Android opens a page of its settings.
      * Waits for the user, so never on the main thread.
      */
     static String ask(Context context, String what) throws InterruptedException {
-        if (!ALL.containsKey(what)) {
-            throw new IllegalArgumentException(what + " is none of " + ALL.keySet());
-        }
         if (has(context, what)) return YES;
         if (!isInFront(context)) return NOT_NOW;
         BlockingQueue<String> answers = new ArrayBlockingQueue<>(1);
@@ -82,11 +87,19 @@ public final class Permits {
     }
 
     static String[] namesOf(String what) {
+        if (EXACTLY.equals(what)) return ALL.get(LOCATION);
+        if (ALWAYS.equals(what)) return new String[] {Manifest.permission.ACCESS_BACKGROUND_LOCATION};
         return ALL.get(what);
     }
 
     static boolean has(Context context, String what) {
-        for (String name : ALL.get(what)) {
+        if (EXACTLY.equals(what)) {
+            return context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        // Until Android 9 the position is there in the background too.
+        if (ALWAYS.equals(what) && Build.VERSION.SDK_INT < 29) return has(context, LOCATION);
+        for (String name : namesOf(what)) {
             if (context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED) return true;
         }
         return false;

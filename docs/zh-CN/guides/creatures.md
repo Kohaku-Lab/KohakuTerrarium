@@ -290,10 +290,10 @@ triggers:
 
 ### 手机上发生的事
 
-手机开始充电（`charging`）、拔掉充电线（`unplugged`）或碰一下 NFC 标签（`tag`）时，[Android 手机上的 KT App](use-from-outside.md#android-应用) 会通知你的 KT。在等这件事的生物就会收到你写的话；它正忙的话，会在两步之间收到：
+手机开始充电（`charging`）、拔掉充电线（`unplugged`）、碰一下 NFC 标签（`tag`），或到了你起过名字的地点（`arrived`）、离开那里（`left`）时，[Android 手机上的 KT App](use-from-outside.md#android-应用) 会通知你的 KT。在等这件事的生物就会收到你写的话；它正忙的话，会在两步之间收到：
 
 - **网页和手机：** 和设时间是同一个地方，在原来选时间的下拉框里改选手机事件就行。标签可以指定名称，比如“书桌”；不填就是任意一张都算。
-- **ktui 和任何聊天里：** `/triggers when charging: <text>`、`/triggers when tag 书桌: <text>`，内容前面有冒号。手机一天不止充一次电，想限定时段可以在冒号前加 `between 18:00-06:00`，限定星期几就加 `on mon,thu`。时段跨过午夜时，午夜后的部分算在前一天。
+- **ktui 和任何聊天里：** `/triggers when charging: <text>`、`/triggers when tag 书桌: <text>`、`/triggers when arrived 家里: <text>`，内容前面有冒号。手机一天不止充一次电，想限定时段可以在冒号前加 `between 18:00-06:00`，限定星期几就加 `on mon,thu`。时段跨过午夜时，午夜后的部分算在前一天。
 - **写在配置文件里：** `- {type: happening, what: tag, which: 书桌, prompt: 整理书桌清单}`，见[配置参考](../reference/configuration.md)。
 
 同一件事一分钟内只算一次。事情过了十二个多小时 KT 才收到的话，不会叫醒任何生物；对话没在运行时发生的也不会。

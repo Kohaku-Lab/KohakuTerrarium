@@ -37,11 +37,14 @@ class HappeningTrigger(BaseTrigger):
         "properties": {
             "what": {
                 "type": "string",
-                "description": "charging, unplugged, tag (an NFC tag is touched).",
+                "description": (
+                    "charging, unplugged, tag (an NFC tag is touched), arrived or left "
+                    "(a place the user named in the KT app)."
+                ),
             },
             "which": {
                 "type": "string",
-                "description": "Only this one, such as the name of the tag.",
+                "description": "Only this one: the name of the tag or of the place.",
             },
             "between": {
                 "type": "array",

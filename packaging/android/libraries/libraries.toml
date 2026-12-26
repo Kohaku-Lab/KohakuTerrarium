@@ -42,3 +42,8 @@ text = "Apache-2.0.txt"
 name = "com.google.android.gms:play-services-code-scanner"
 licence = "Google APIs Terms of Service"
 says = "Google's own, not open source: https://developers.google.com/ml-kit/terms"
+
+[[library]]
+name = "com.google.android.gms:play-services-location"
+licence = "Android Software Development Kit License"
+says = "Google's own, not open source: https://developer.android.com/studio/terms.html"

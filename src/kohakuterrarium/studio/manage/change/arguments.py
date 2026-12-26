@@ -71,8 +71,8 @@ def _time(given: dict[str, Any]) -> dict[str, Any]:
         raise InvalidRequestError(
             "args of times: one of daily_at ('09:00'), hourly_at (its minute, 0 to 59) "
             "and every_minutes (1 to 1440); with it days, if not each day ('mon thu', "
-            "'5 last'), and prompt. Or what (charging, unplugged or tag), and if needed "
-            f"which, between (['18:00', '06:00']) and days. What is wrong: {exc}"
+            "'5 last'), and prompt. Or what (charging, unplugged, tag, arrived or left), and "
+            f"if needed which, between (['18:00', '06:00']) and days. What is wrong: {exc}"
         ) from exc
     name = text_of(given, "name", required=False)
     return {"when": when, "prompt": text_of(given, "prompt"), "name": name}

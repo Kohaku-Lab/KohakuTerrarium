@@ -290,10 +290,10 @@ triggers:
 
 ### 手機上發生的事
 
-手機開始充電（`charging`）、拔掉充電線（`unplugged`），或感應到一張 NFC 貼紙（`tag`）時，[Android 手機上的 KT App](use-from-outside.md#android-app) 會回報給你的 KT。在等這件事的生物就會收到你寫的話；它正在忙的話，會在兩個步驟之間收到：
+手機開始充電（`charging`）、拔掉充電線（`unplugged`），感應到一張 NFC 貼紙（`tag`），或到了你取過名字的地點（`arrived`）、離開那裡（`left`）時，[Android 手機上的 KT App](use-from-outside.md#android-app) 會回報給你的 KT。在等這件事的生物就會收到你寫的話；它正在忙的話，會在兩個步驟之間收到：
 
 - **網頁和手機：** 和設定時間是同一個地方，原本選時間的選單改選手機事件就好。貼紙可以指定名稱，例如「書桌」；不填就是任何一張都算。
-- **ktui 和任何聊天：** `/triggers when charging: <內容>`、`/triggers when tag 書桌: <內容>`，內容前面有冒號。手機一天不只充一次電，想限定時段可以在冒號前加 `between 18:00-06:00`，限定星期幾加 `on mon,thu`。時段跨過午夜時，午夜後的部分算在前一天。
+- **ktui 和任何聊天：** `/triggers when charging: <內容>`、`/triggers when tag 書桌: <內容>`、`/triggers when arrived 家裡: <內容>`，內容前面有冒號。手機一天不只充一次電，想限定時段可以在冒號前加 `between 18:00-06:00`，限定星期幾加 `on mon,thu`。時段跨過午夜時，午夜後的部分算在前一天。
 - **寫在設定檔裡：** `- {type: happening, what: tag, which: 書桌, prompt: 整理書桌清單}`，看[設定參考](../reference/configuration.md)。
 
 同一件事在一分鐘內只算一次。事情過了超過十二小時 KT 才收到的話，不會叫醒任何生物；對話沒在跑時發生的也不會。

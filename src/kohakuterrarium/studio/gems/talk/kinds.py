@@ -27,6 +27,10 @@ WHY = {
     "unplugged": "You unplugged your phone",
     "tag": "You touched a tag",
     "tagText": "You touched the tag “{text}”",
+    "arrived": "You arrived at a place",
+    "arrivedText": "You arrived at “{text}”",
+    "left": "You left a place",
+    "leftText": "You left “{text}”",
 }
 TROUBLE = {
     "cut": "KT stopped or restarted in the middle of it",
@@ -230,6 +234,34 @@ WORDS = {
         "タグ「{text}」にタッチした",
         "‘{text}’ 태그에 댐",
         "Du hast den Tag „{text}“ berührt",
+    ),
+    "You arrived at a place": (
+        "你到了一個地點",
+        "你到了一个地点",
+        "ある場所に着いた",
+        "어떤 장소에 도착함",
+        "Du bist an einem Ort angekommen",
+    ),
+    "You arrived at “{text}”": (
+        "你到「{text}」了",
+        "你到“{text}”了",
+        "「{text}」に着いた",
+        "‘{text}’에 도착함",
+        "Du bist bei „{text}“ angekommen",
+    ),
+    "You left a place": (
+        "你離開了一個地點",
+        "你离开了一个地点",
+        "ある場所を離れた",
+        "어떤 장소에서 떠남",
+        "Du hast einen Ort verlassen",
+    ),
+    "You left “{text}”": (
+        "你離開「{text}」了",
+        "你离开“{text}”了",
+        "「{text}」を離れた",
+        "‘{text}’에서 떠남",
+        "Du hast „{text}“ verlassen",
     ),
     "A creature wrote to it": (
         "有生物寫訊息給它",

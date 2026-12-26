@@ -27,7 +27,8 @@ _WAKES = (
     (
         "happening",
         "something happens on a device of the user; options: what (charging, unplugged, "
-        "tag), which (the name of the NFC tag), between (['18:00', '06:00']), days",
+        "tag, arrived, left), which (the name of the NFC tag or of the place), between "
+        "(['18:00', '06:00']), days",
     ),
     ("channel", "a message in a channel of its team; options: channel, filter_sender"),
     ("context", "its context changed; options: debounce_ms"),

@@ -15,6 +15,7 @@ vi.mock("@/features/settings/lab/joining/api", () => ({
 
 import MemberRow from "./MemberRow.vue"
 import PermitRows from "./PermitRows.vue"
+import PlaceRow from "./PlaceRow.vue"
 import TagRow from "./TagRow.vue"
 import { useClusterStore } from "@/state/machines/cluster"
 
@@ -50,8 +51,8 @@ async function show(component) {
   await flushPromises()
 }
 
-const tell = async (detail) => {
-  window.dispatchEvent(new CustomEvent("kt-hand", { detail: { what: "tag", detail } }))
+const tell = async (detail, what = "tag") => {
+  window.dispatchEvent(new CustomEvent("kt-hand", { detail: { what, detail } }))
   await flushPromises()
 }
 
@@ -146,4 +147,40 @@ it("shows what Android allows, also after the user changed it there, and only on
   place.phone = "http://127.0.0.1:9"
   await show(PermitRows)
   expect(page.find("[data-test=phone-permits]").exists()).toBe(false)
+})
+
+it("names the place where the phone is, and leads to Android while that does not allow it", async () => {
+  let kept = { places: [], trouble: "no" }
+  const asked = []
+  window.KohakuBridge = {
+    place: () => "{}",
+    hand: (what, json) => {
+      if (what.startsWith("place") && what !== "places") asked.push([what, JSON.parse(json)])
+      if (what === "placeDrop") kept = { places: [], trouble: "" }
+      return JSON.stringify({ can: { places: true }, places: kept }[what] || {})
+    },
+  }
+  await show(PlaceRow)
+  const has = (name) => page.find(`[data-test="${name}"]`).exists()
+  // Before there is a place, that nothing is allowed yet is no trouble.
+  expect(has("phone-place-allow")).toBe(false)
+  await page
+    .get('[data-test="phone-place-name"] input, input[data-test="phone-place-name"]')
+    .setValue(" Home ")
+  await page.get('[data-test="phone-place-circle"] select').setValue("500")
+  await page.get('[data-test="phone-place-add"]').trigger("click")
+  await tell({ became: "always" }, "place")
+  expect(has("phone-place-allow")).toBe(true)
+  await page.get('[data-test="phone-place-add"]').trigger("click")
+  kept = { places: [{ name: "Home", meters: 500 }], trouble: "" }
+  await tell({ became: "kept" }, "place")
+  expect(has("phone-place-allow")).toBe(false)
+  expect(page.findAll('[data-test="phone-place-one"]')).toHaveLength(1)
+  await page.get('[data-test="phone-place-remove"]').trigger("click")
+  expect(has("phone-place-one")).toBe(false)
+  expect(asked).toEqual([
+    ["placeAdd", { name: "Home", meters: 500 }],
+    ["placeAdd", { name: "Home", meters: 500 }],
+    ["placeDrop", { name: "Home" }],
+  ])
 })

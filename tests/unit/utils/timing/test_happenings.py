@@ -5,7 +5,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from kohakuterrarium.utils.timing.happenings import Happening, fits, read_rule
+from kohakuterrarium.utils.timing.happenings import (
+    Happening,
+    fits,
+    read_rule,
+    rule_in,
+    say,
+)
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 NIGHT = {"what": "charging", "between": ["18:00", "06:00"]}
@@ -43,6 +49,16 @@ def test_a_rule_means_some_hours_of_some_days_by_the_clock_of_the_user(rule, at,
 def test_a_tag_is_known_by_its_name(which, touched, wakes):
     rule = read_rule({"what": "tag", "which": which})
     assert fits(rule, Happening("phone", "tag", 1e9, touched), TAIPEI) == wakes
+
+
+@pytest.mark.parametrize(
+    "words", ["when arrived home", "when left between 18:00-06:00"]
+)
+def test_a_place_is_typed_and_told_by_its_name(words):
+    rule = rule_in(words)
+    assert say(rule) == words
+    home = Happening("phone", rule["what"], 1e9, "Home")
+    assert fits(rule, home, ZoneInfo("UTC"))
 
 
 @pytest.mark.parametrize(

@@ -104,7 +104,7 @@ It also wakes when
   listener. What others talk about there does not wake it: it reads that at its next wake.
   While it rests, only its name, an answer to it or `@all` wakes it;
 - something happens on your phone that you chose under **When it wakes** or that an entry of its list waits for: the
-  phone begins to charge, is unplugged, or touches an NFC tag. The [KT app](use-from-outside.md#the-android-app) tells it;
+  phone begins to charge, is unplugged, touches an NFC tag, or arrives at a place you named or leaves it. The [KT app](use-from-outside.md#the-android-app) tells it;
 - you wake it.
 
 A session you started yourself does not wake it, and neither does an answer it has

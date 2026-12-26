@@ -4,9 +4,13 @@
  */
 
 import api from "@/platform/api/api"
+import { hand } from "@/platform/device/phoneHands"
 
 /** Those the app of KT tells of. */
-export const HAPPENINGS = ["charging", "unplugged", "tag"]
+export const HAPPENINGS = ["charging", "unplugged", "tag", "arrived", "left"]
+
+/** What the name of one of them is that of; the others have none. */
+export const NAMED = { tag: "tag", arrived: "place", left: "place" }
 
 /** The keys of a trigger that say what happens. */
 export const RULE = ["what", "which", "between"]
@@ -23,9 +27,12 @@ export function happeningOf(trigger) {
   )
 }
 
-/** The names of the tags that were touched, the last one first. */
-export async function knownTags() {
+/** The names of the tags and places that were told of, the last one first: `{ tag, place }`. */
+export async function knownNames() {
   const { data } = await api.get("/happenings")
-  const tags = data.happenings.filter(({ what, which }) => what === "tag" && which)
-  return [...new Set(tags.map(({ which }) => which))]
+  const known = { tag: new Set(), place: new Set() }
+  for (const { what, which } of data.happenings) if (which) known[NAMED[what]]?.add(which)
+  // On the phone itself also those where nothing has happened yet.
+  for (const { name } of hand("places").places || []) known.place.add(name)
+  return { tag: [...known.tag], place: [...known.place] }
 }

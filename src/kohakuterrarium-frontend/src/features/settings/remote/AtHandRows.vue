@@ -12,6 +12,7 @@
     <SettingsRow v-if="can.tile" :title="t('atHand.tile')" :hint="t('atHand.tileHint')">
       <KButton size="sm" data-test="at-hand-tile" @click="hand('tile')">{{ t("atHand.add") }}</KButton>
     </SettingsRow>
+    <PlaceRow />
     <TagRow />
   </SettingsGroup>
 </template>
@@ -24,6 +25,7 @@ import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { peopleNow, pictured } from "@/features/atHand/people"
+import PlaceRow from "@/features/settings/remote/phone/PlaceRow.vue"
 import TagRow from "@/features/settings/remote/phone/TagRow.vue"
 import { appHands } from "@/platform/device/phoneApp"
 import { hand } from "@/platform/device/phoneHands"
