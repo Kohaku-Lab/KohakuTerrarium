@@ -278,7 +278,7 @@ export default {
     "lab.restore.failed": "有 {n} 段對話帶不回來",
     "lab.restore.killed": "重新啟動時中斷了 {n} 件工作，會告訴負責的生物",
     "lab.restore.retry": "重試",
-    "lab.restore.dismiss": "略過",
+    "lab.restore.dismiss": "忽略",
     "lab.restore.retried": "對話回來了",
     "lab.library.title": "資源庫",
     "lab.title": "實驗室",
