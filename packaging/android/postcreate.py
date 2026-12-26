@@ -409,7 +409,7 @@ _ANDROID_URL_REFS: dict[str, dict[str, object]] = {
         # One wheel per ABI for every Python from 3.10 on, at the release of Karyo itself.
         "wheel_basename": "karyo",
         "release_base": (
-            "https://github.com/KohakuBlueleaf/Karyo/releases/download/v{version}"
+            "https://github.com/Kohaku-Lab/Karyo/releases/download/v{version}"
         ),
         "filename": ("karyo-{version}-cp310-abi3-android_24_{abi_tag}.whl"),
     },
