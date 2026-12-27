@@ -4,7 +4,8 @@
 fields for an ephemeral nightly build. A formal release additionally
 has to move ``__version__``, the Android ``version_code`` (asserted by
 ``tests/unit/packaging/test_android_release_config.py``) and the
-frontend package metadata, which is what this script does.
+frontend package metadata, which is what this script does. A candidate
+(``3.0.0rc1``) is stamped the same way; npm writes it ``3.0.0-rc.1``.
 
 Run from the repo root::
 
@@ -15,6 +16,7 @@ import argparse
 import json
 import re
 import sys
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 PYPROJECT = Path("pyproject.toml")
@@ -22,13 +24,20 @@ INIT_PY = Path("src/kohakuterrarium/__init__.py")
 PACKAGE_JSON = Path("src/kohakuterrarium-frontend/package.json")
 PACKAGE_LOCK = Path("src/kohakuterrarium-frontend/package-lock.json")
 
-RELEASE_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+RELEASE_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?$")
+
+_spec = spec_from_file_location(
+    "set_pyproject_version", Path(__file__).with_name("set_pyproject_version.py")
+)
+_versions = module_from_spec(_spec)
+_spec.loader.exec_module(_versions)
+android_version_code = _versions.android_version_code
 
 
 def parse_args() -> argparse.Namespace:
     """Parse the target release version."""
     p = argparse.ArgumentParser(description="Stamp a release version everywhere.")
-    p.add_argument("version", help="Release version, e.g. 2.1.1.")
+    p.add_argument("version", help="Release version, e.g. 2.1.1 or 3.0.0rc1.")
     p.add_argument(
         "--repo-root",
         type=Path,
@@ -36,12 +45,6 @@ def parse_args() -> argparse.Namespace:
         help="Checkout to rewrite (default: the working directory).",
     )
     return p.parse_args()
-
-
-def android_version_code(version: str) -> str:
-    """Encode ``X.Y.Z`` as the ``<major><minor:02><patch:02><build:03>`` code."""
-    major, minor, patch = (int(part) for part in version.split("."))
-    return f"{major}{minor:02}{patch:02}000"
 
 
 def _patch_pyproject(path: Path, version: str) -> None:
@@ -81,6 +84,7 @@ def _patch_init(path: Path, version: str) -> None:
 
 def _patch_json(path: Path, version: str, *, lockfile: bool) -> None:
     """Rewrite npm metadata versions, preserving npm's 2-space formatting."""
+    version = version.replace("rc", "-rc.")
     data = json.loads(path.read_text(encoding="utf-8"))
     data["version"] = version
     if lockfile:
@@ -94,7 +98,9 @@ def _patch_json(path: Path, version: str, *, lockfile: bool) -> None:
 def bump(repo_root: Path, version: str) -> list[Path]:
     """Stamp ``version`` across the checkout and return the files touched."""
     if not RELEASE_VERSION_RE.match(version):
-        raise SystemExit(f"not a release version: {version!r} (expected X.Y.Z)")
+        raise SystemExit(
+            f"not a release version: {version!r} (expected X.Y.Z or X.Y.ZrcN)"
+        )
     _patch_pyproject(repo_root / PYPROJECT, version)
     _patch_init(repo_root / INIT_PY, version)
     _patch_json(repo_root / PACKAGE_JSON, version, lockfile=False)

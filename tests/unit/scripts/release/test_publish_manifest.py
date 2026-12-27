@@ -53,10 +53,20 @@ def test_a_release_names_the_archive_and_checksum_of_every_system(publish):
 
 
 def test_the_feed_keeps_the_newest_releases_and_each_version_once(publish):
-    before = [{"version": version} for version in (VERSION, "2", "1")]
+    before = [{"version": version} for version in (VERSION, "1.9", "1")]
     releases = publish({}, before=before, args=["--max-releases", 2])
-    assert [release["version"] for release in releases] == [VERSION, "2"]
+    assert [release["version"] for release in releases] == [VERSION, "1.9"]
     assert releases[0]["artifacts"]
+
+
+def test_a_candidate_stays_on_top_when_an_older_line_gets_a_release(publish, tmp_path):
+    stable = tmp_path / "stable.json"
+    known = {"version": "2.2.7", "build_id": "20261218"}
+    stable.write_text(json.dumps({"releases": [known]}), encoding="utf-8")
+    before = [{"version": "3.0.0rc1", "build_id": "20261230"}, known]
+    late = {"version": "2.2.8", "build_id": "20270105"}
+    releases = publish(late, before=before, args=["--previous-manifest", stable])
+    assert [one["version"] for one in releases] == ["3.0.0rc1", "2.2.8", "2.2.7"]
 
 
 def test_macos_files_that_come_later_complete_their_release_where_it_stands(publish):

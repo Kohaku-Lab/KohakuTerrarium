@@ -29,6 +29,13 @@ def test_a_nightly_is_newer_than_its_release_and_older_than_the_next(current, fo
     assert Version(current) < Version(version) < Version(follows)
 
 
+def test_a_nightly_after_a_candidate_is_older_than_the_next_one_and_the_release():
+    days = {_today()}
+    version = script.nightly("3.0.0rc1")
+    assert version in {f"3.0.0rc2.dev{day}" for day in days | {_today()}}
+    assert Version("3.0.0rc1") < Version(version) < Version("3.0.0rc2")
+
+
 def test_a_version_that_is_none_has_no_nightly():
     with pytest.raises(SystemExit):
         script.nightly("not-a-version")
@@ -45,6 +52,11 @@ def test_a_version_that_is_none_has_no_nightly():
         (f"2.2.8.dev{RELEASED + timedelta(days=998):%Y%m%d}", 20207999),
         ("2.2.8", 20208000),
         ("10.4.9", 100409000),
+        ("3.0.0rc1", 29999100),
+        ("3.0.0rc2.dev20261218", 29999101),
+        ("3.0.0rc2.dev20270326", 29999199),
+        ("3.0.0rc2", 29999200),
+        ("3.0.0", 30000000),
     ],
 )
 def test_android_installs_a_nightly_over_its_release_and_under_the_next(version, code):
@@ -58,10 +70,15 @@ def test_android_installs_a_nightly_over_its_release_and_under_the_next(version,
         ("2.2.8.dev20261217", RELEASED),
         ("2.3.0.dev20261220", RELEASED),
         ("2.2.8.dev20261220", None),
-        ("2.2.8rc1", None),
+        ("2.2.8rc10", None),
+        ("3.0.0rc2.dev20270327", RELEASED),
+        ("3.0.0rc1.dev20261220", RELEASED),
         ("2.2.8.dev5", RELEASED),
     ],
-    ids=["codes-used-up", "before", "no-patch", "no-release", "candidate", "no-date"],
+    ids=[
+        *("codes-used-up", "before", "no-patch", "no-release", "tenth-candidate"),
+        *("codes-of-a-candidate-used-up", "before-the-first-candidate", "no-date"),
+    ],
 )
 def test_a_version_android_cannot_order_is_refused(version, released):
     with pytest.raises(SystemExit):
@@ -108,8 +125,14 @@ def test_a_version_is_written_everywhere_it_is_told(checkout, monkeypatch, args,
     assert init == f'"""KT."""\n\n__version__ = "{version}"\n'
 
 
-def test_a_nightly_of_a_release_without_a_tag_stops_the_build(checkout, monkeypatch):
-    monkeypatch.setattr(script.sys, "argv", ["set", "android", "2.4.8.dev20261220"])
-    with pytest.raises(SystemExit, match="v2.4.7"):
+@pytest.mark.parametrize(
+    ("version", "tag"),
+    [("2.4.8.dev20261220", "v2.4.7"), ("3.0.0rc2.dev20261220", "v3.0.0rc1")],
+)
+def test_a_nightly_of_a_release_without_a_tag_stops_the_build(
+    checkout, monkeypatch, version, tag
+):
+    monkeypatch.setattr(script.sys, "argv", ["set", "android", version])
+    with pytest.raises(SystemExit, match=tag):
         script.main()
     assert script.read() == "2.2.7"

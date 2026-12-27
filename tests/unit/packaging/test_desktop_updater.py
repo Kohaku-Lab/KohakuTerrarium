@@ -83,6 +83,7 @@ def test_a_nightly_has_its_own_version_beside_the_one_of_its_installer(publish):
         ("2.2.1b2", "2.2.1-b.2"),
         ("2.2.1rc1", "2.2.1-rc.1"),
         ("2.2.1.post3", "2.2.1"),
+        ("3.0.0rc2.dev20261230", "3.0.0-rc.1.dev.20261230"),
     ],
 )
 def test_the_shell_build_records_the_version_as_semver(capsys, version, semver):

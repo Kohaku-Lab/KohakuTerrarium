@@ -43,18 +43,24 @@ def _versions(root) -> set[str]:
 
 
 def test_the_repository_carries_one_version(repo_root):
-    assert len(_versions(repo_root)) == 1
+    versions = _versions(repo_root)
+    assert len({version.replace("-rc.", "rc") for version in versions}) == 1
 
 
 @pytest.mark.parametrize(
-    ("version", "code"), [("9.8.7", "90807000"), ("13.12.34", "131234000")]
+    ("version", "code", "npm"),
+    [
+        ("9.8.7", "90807000", "9.8.7"),
+        ("13.12.34", "131234000", "13.12.34"),
+        ("9.0.0rc1", "89999100", "9.0.0-rc.1"),
+    ],
 )
 def test_a_new_version_reaches_every_file_and_changes_nothing_else(
-    run, checkout, version, code
+    run, checkout, version, code, npm
 ):
     before = _texts(checkout)
     assert run("bump_version", version, "--repo-root", checkout) == 0
-    assert _versions(checkout) == {version}
+    assert _versions(checkout) == {version, npm}
     after = _texts(checkout)
     android = tomllib.loads(after["project"])["tool"]["briefcase"]["app"]
     assert android["kohakuterrarium"]["android"]["version_code"] == code

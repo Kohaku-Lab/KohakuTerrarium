@@ -36,6 +36,7 @@ PLATFORMS = {
 
 
 PRE_RELEASE = re.compile(r"^(\d+\.\d+\.\d+)\.?(dev|a|b|rc|alpha|beta)\.?(\d+)")
+BEFORE_CANDIDATE = re.compile(r"^(\d+\.\d+\.\d+)rc(\d+)\.dev(\d+)$")
 
 
 class ManifestError(Exception):
@@ -43,7 +44,14 @@ class ManifestError(Exception):
 
 
 def semver_of(version: str) -> str:
-    """The semantic version of a PEP 440 one: ``2.2.1.dev5`` is ``2.2.1-dev.5``, ``2.2.1`` stays."""
+    """The semantic version of a PEP 440 one: ``2.2.1.dev5`` is ``2.2.1-dev.5``, ``2.2.1`` stays.
+
+    ``3.0.0rc2.dev5`` is ``3.0.0-rc.1.dev.5``, for only so it comes between ``rc1`` and ``rc2``.
+    """
+    before = BEFORE_CANDIDATE.match(version)
+    if before:
+        core, number, dev = before.groups()
+        return f"{core}-rc.{int(number) - 1}.dev.{dev}"
     pre = PRE_RELEASE.match(version)
     if pre:
         return f"{pre.group(1)}-{pre.group(2)}.{pre.group(3)}"
