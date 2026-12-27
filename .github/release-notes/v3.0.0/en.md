@@ -11,6 +11,7 @@ Creatures wake by themselves and work, find their own helpers, and are with you 
 - **Update soon** if your server has user accounts: [why](#security).
 - **Wait** if you need the old view with movable panels, or have a worker that you cannot update yet: its creatures do
   not answer a 3.0 host.
+- **From 3.0.0rc1?** This is [what changed since](#since-300rc1).
 
 Eleven things matter. Seven are new, or go much further than in 2.x:
 
@@ -105,6 +106,10 @@ used in the last days. [Guide](../../../docs/en/guides/cost.md)
 
 Also: `/persistent` keeps a creature working, the commands and MCP servers that you set up for Claude Code and Codex work
 here too, and MCP servers no longer hold up the start.
+
+**MCP servers for whom you want.** A server can now be for one creature, for every creature in a session, or for every session of a project.
+Before, it was in the config of a creature, or for all. In the settings of a session each creature has a list of its servers, with a switch for each.
+[Guide](../../../docs/en/guides/mcp.md#for-whom-a-server-is)
 
 ### Teams and machines
 
@@ -487,6 +492,8 @@ left out without an error; list `ask` instead.
 - After the update the first page, ktui and `kt run` name the packages with a newer version; one press on **Update all**, or
   `kt update --all`, brings them. If an old package uses a part that is gone, its creature starts without that part and KT
   says which package it is. Saved sessions of old packages open as before.
+- `kt update` and **Update** also bring the Python libraries that a package names to the newest version it accepts, except those that KT needs itself.
+  Before, only what was missing or too old for the package was installed. [Guide](../../../docs/en/guides/packages.md)
 - KT needs KohakuVault 1.4.1 or newer, and Karyo, the library that decides what comes next in a turn. pip brings both.
 - Python 3.12, 3.13 and 3.14 are tested, 3.14 now on Windows too. Python 3.15 can be used from 3.15.2 on, but the automatic tests do
   not run on it yet; 2.2 did not install there without a compiler. 3.10 and 3.11 still install, without tests.
@@ -597,6 +604,23 @@ or change another session.
 - **Linux and Android:** the AppImage starts, and the app installed with apt or dnf opens session files. The Android app
   builds again, and each `python` call in it has a process of its own: **Stop** and a time limit end it, and a crash ends only that call. When the part of
   the phone that shows pages is too old, the app says what to update.
+
+## Since 3.0.0rc1
+
+New:
+
+- You choose [for whom an MCP server is](#creatures): one creature, a session, a project, or everybody.
+- An update of a package also brings [its Python libraries](#packages-and-python) forward.
+
+Repaired:
+
+- Lists no longer wait for a long session on another machine.
+- A session that you end while its machine is away stays ended when the machine comes back.
+- On the phone, the sheet with a question no longer closes by itself.
+- What a Gems points at also appears when the page was just loading again.
+- A graph in which creatures work takes less processor time in the browser.
+- Two searches by meaning at the same moment pay a service only once. In rc1 it could still be twice.
+- When a turn ends before a goal is reached, the creature is told that the goal is still open.
 
 ## Thank you
 
