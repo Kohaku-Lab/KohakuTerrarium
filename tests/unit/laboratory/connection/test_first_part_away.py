@@ -10,6 +10,8 @@ import pytest
 from kohakuterrarium.api.node import take_in
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle, rooms
 from kohakuterrarium.terrarium.graph import topology
@@ -200,3 +202,39 @@ async def test_a_team_nobody_named_is_called_by_what_was_said(
         await one.leave()
         await lifecycle.rename_session(one.service, team, "Pier")
         await called_so(("Pier", "Blue"))
+
+
+async def test_a_team_that_grew_here_is_one_after_a_restart_without_its_machine(
+    tmp_path, monkeypatch
+):
+    """Fault: when a session of this computer joined, the other machine's part went on
+    naming the team by a former file. After a restart it had left the team."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        far_session, far = await _creature(one, "far", "w1")
+        _, lead = await _creature(one, "lead", "_host")
+        await one.service.connect(lead, far, channel="quay")
+        copy = one.service.mirror.path_of(far_session)
+
+        def names(file):
+            """The sessions a file names as its team."""
+            team = read_session_meta(file).get(TEAM_KEY) if file.exists() else ()
+            return {member["sid"] for member in team or ()}
+
+        await wait_until(lambda: len(names(copy)) == 2, timeout=10, what="the team")
+        _, near = await _creature(one, "near", "_host")
+        await one.service.connect(lead, near, channel="quay")
+        saved = Path(one.node.engine.get_creature(lead).agent.session_store.path)
+        await wait_until(
+            lambda: saved.stem in names(copy),
+            timeout=10,
+            what="the new name of the team",
+        )
+        assert names(copy) == names(saved) == {saved.stem, far_session}
+
+        await one.leave()
+        await one.restart_host()
+        await resume_session(one.service, saved, restore_runs=False)
+        await bring_back(one.service, saved)
+        [row] = (await one.http.get("/sessions/open")).json()
+        assert {each["name"] for each in row["creatures"]} == {"lead", "near"}
+        assert row["parts_away"] == ["w1"]
