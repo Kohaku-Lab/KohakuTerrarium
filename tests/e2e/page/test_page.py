@@ -287,7 +287,9 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     def talk():
         """What the conversation shows of the words that matter, in order."""
         # Without the hidden lines beside it that tell a screen reader the same.
-        found = page.locator("#app").evaluate("(app) => app.innerText")
+        # The session is called by its first words elsewhere on the page.
+        shown = page.locator("[data-test=v2-chat-area]").last
+        found = shown.evaluate("(area) => area.innerText")
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
