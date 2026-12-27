@@ -53,6 +53,7 @@ framework: ">=2.2.0,<4.0.0"
 | `show_card` | 略過 | 移除；要讓使用者選擇就用 `ask` |
 | sub-agent `response` | 略過 | 移除；生物自己回答 |
 | sub-agent 的 `interactive`、`context_mode`、`output_to`、`output_module` | 沒有作用 | 移除；結果交給叫它的生物 |
+| kt-biome 的 `cost_tracker`，設了 `budget_usd: 5` | 上限改由外掛 `budget` 繼續負責，生物會告訴你 | 在 `budget` 下寫 `cost_budget: {soft: 4, hard: 5}`，移除 `cost_tracker` |
 | `memory: {path: X}` | `memory_read` 與 `memory_write` 用的是 `X`；2.2 一律用設定檔旁邊的 `memory` | 把 `memory` 裡的檔案搬到 `X`，或拿掉 `path` |
 
 ```yaml

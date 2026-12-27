@@ -8,7 +8,7 @@ them with it, so that they also reach one whose process ended before it had them
 from collections.abc import Mapping
 from typing import Any, Protocol
 
-from kohakuterrarium.core.agent.notes.parts import check_lost_limits, tell_lost_limits
+from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.terrarium.creature.modules import (
     agent_list_modules,
     agent_set_module_options,
@@ -44,8 +44,14 @@ async def give_settings(agent: Any, settings: Mapping[str, Any]) -> None:
     defaults = settings.get("defaults") or {}
     await apply_defaults(_OwnModules(agent), "", defaults)
     for name, saved in (defaults.get("plugin") or {}).items():
-        if saved.get("enabled") and agent.plugins.get_plugin(name) is None:
-            tell_lost_limits(agent, name, saved.get("options"))
+        if agent.plugins.get_plugin(name) is not None:
+            continue
+        by_config = agent.lost_limits.is_in_config(name)
+        if saved.get("enabled") if by_config is None else by_config:
+            held = agent.lost_limits.carry(name, saved.get("options"), weaker=True)
+            for holder, options in held.items():
+                agent_set_module_options(agent, "plugin", holder, options)
+                await agent_toggle_plugin(agent, holder, True, by_hand=False)
     check_lost_limits(agent)
     await take_options(
         agent, settings.get("plugins") or {}, settings.get("by_hand") or ()

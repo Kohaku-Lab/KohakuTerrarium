@@ -4,14 +4,18 @@ import types
 from typing import Any
 
 import pytest
+import yaml
 
 from kohakuterrarium.bootstrap.plugins import init_plugins
+from kohakuterrarium.core.agent.history.selection import restore_plugin_selection
+from kohakuterrarium.core.agent.notes.limits import LostLimits
 from kohakuterrarium.core.agent.tools.plugin_options import (
     PLUGIN_OPTIONS_STATE_SUFFIX,
     PluginOptions,
 )
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.packages.locations import packages_dir
 
 
 class _Tide(BasePlugin):
@@ -62,6 +66,20 @@ def test_a_saved_value_that_is_refused_now_stays_saved():
     opts.apply()
     assert opts.list() == {}
     assert store.state[key] == {"tide": {"height": 99}}
+
+
+def test_a_lost_limit_without_a_new_place_is_told_after_a_resume_too():
+    folder = packages_dir() / "pots"
+    folder.mkdir(parents=True)
+    manifest = {"name": "pots", "plugins": [{"name": "jar", "gone": True}]}
+    manifest["plugins"][0]["limits"] = {"flies": None}
+    (folder / "kohaku.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    agent = _make_agent(manager=_manager(_Tide()), store=_FakeStore())
+    agent.lost_limits = LostLimits(agent)
+    agent.lost_limits.of_config([{"name": "jar", "options": {"flies": 3}}])
+    agent.session_store.state["alice:plugin_selection"] = '["jar"]'
+    restore_plugin_selection(agent)
+    assert len(agent.config_notes) == 1 and "`flies: 3`" in agent.config_notes[0]
 
 
 def test_partial_runtime_overrides_preserve_constructor_options_across_resume():

@@ -9,8 +9,9 @@ from kohakuterrarium.bootstrap import plugins as plug_mod
 from kohakuterrarium.bootstrap.plugins import _load_one, init_plugins
 from kohakuterrarium.bootstrap.problems import noting
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
-from kohakuterrarium.core.config.words import translated
+from kohakuterrarium.core.config.words import LANGUAGES, in_all_languages, translated
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.packages.gone import lost_limits
 from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.studio.catalog.builtins import (
     get_extension_modules,
@@ -141,9 +142,41 @@ def test_a_limit_that_no_longer_holds_is_told_first_and_with_its_value(
         init_plugins([{"name": "old_jar"}, {"name": "old_purse", **written}])
     assert len(notes) == 2
     assert ("`budget: 5.0`" in notes[0]) is is_told
-    assert ("`turn_budget: {hard: 5.0}`" in translated(notes[0], "de")) is is_told
+    where = "`turn_budget: {soft: 4.0, hard: 5.0}`"
+    assert (where in translated(notes[0], "de")) is is_told
     assert "old_purse" in notes[0 if is_told else 1]
     assert translated(notes[0], "de") != notes[0]
+
+
+@pytest.mark.parametrize(
+    "options, value",
+    [
+        ({"purse": 5}, {"soft": 4.0, "hard": 5}),
+        ({"purse": 5, "warn": 0.5, "stop": True}, {"soft": 2.5, "hard": 5}),
+        ({"purse": 5, "warn": 1}, {"hard": 5}),
+        ({"options": {"purse": 5, "stop": False}}, {"soft": 4.0}),
+        ({"purse": 5, "warn": 0, "stop": False}, {"soft": 5}),
+        ({"purse": -1}, None),
+    ],
+)
+def test_a_lost_limit_is_what_it_was_at_its_new_place(options, value):
+    folder = packages_dir() / "pots"
+    folder.mkdir(parents=True)
+    (folder / "kohaku.yaml").write_text(
+        "name: pots\nplugins:\n  - name: old_purse\n    module: pots.old_purse\n"
+        "    gone: true\n    limits: {purse: budget.cost_budget.hard}\n"
+        "    limit_options: {soft: warn, stops: stop}\n",
+        encoding="utf-8",
+    )
+    assert [one.value for one in lost_limits("old_purse", options)] == (
+        [value] if value else []
+    )
+    # A config may call it something else.
+    for limit in lost_limits("mine", options, "pots.old_purse"):
+        assert limit.value == value and "'mine'" in limit.held
+        said = in_all_languages(limit.held)
+        assert len(said) == len(LANGUAGES)
+        assert all("Write that" not in text for text in said.values())
 
 
 @pytest.mark.parametrize(

@@ -154,8 +154,14 @@ plugins:
 If the plugin held a creature back, name the options that did under `limits`, each with
 the `plugin.option` that does so now, or with nothing: `limits: {max_flies: feeder.flies}`.
 For an option with steps, name the step that holds too: `budget.turn_budget.hard`.
-Who has set one of them, in a config, in a saved session or as a default in Settings, reads
-first of all that this limit does not hold any more, until it is set at its new place.
+Who has set one of them, in a config, in a saved session or as a default in Settings, keeps
+the limit: KohakuTerrarium sets it at its new place for the creature, says so first of all
+with the line to write, and changes no file. What the user set there goes before. Where the
+limit has no new place, the user reads that it does not hold any more.
+
+Under `limit_options` you can name two options that went with the limit: `soft`, the share of
+it at which the user was reminded (0.8 when you name none), and `stops`, which was false when
+the limit only reminded: `limit_options: {soft: warn_at, stops: stop_at_limit}`.
 
 Under `description_i18n` a `description`, of the package or of one entry, is said in other
 languages; the page and ktui show the one of the user:
