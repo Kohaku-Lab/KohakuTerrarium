@@ -60,6 +60,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
 from kohakuterrarium.studio.persistence.session_index.first_said import (
     first_said,
     heard_before,
+    is_same_session,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -166,11 +167,13 @@ def _has_vector_index(reader: SessionReadView, path: Path) -> bool:
 
 
 def read_entry_from_disk(
-    path: Path, known: dict[str, Any] | None = None
+    path: Path, known: dict[str, Any] | None = None, *, leave_talk: bool = False
 ) -> SessionIndexEntry | None:
     """Build an index entry from a session file, or return ``None`` on failure.
 
-    ``known`` is its row so far: what that heard of the session is not read again.
+    ``known`` is its row so far: what that heard of the session is not read again. With
+    ``leave_talk`` a conversation that had to be made from the whole record is left as
+    that row has it.
 
     A damaged file has an entry that says so. Other failures are retried by later
     reconciliation. The fingerprint is captured
@@ -194,6 +197,22 @@ def read_entry_from_disk(
         if known_damage(path) or is_empty_file(path):
             return damaged()
         with SessionReadView(path) as reader:
+            if leave_talk and known:
+                meta = reader.load_meta(discover_agents=False)
+                leave_talk = is_same_session(known, meta)
+            if leave_talk and known:
+                # Those that only the record names are found with what was said.
+                names = [*meta["agents"], *known["agents"]]
+                meta["agents"] = list(dict.fromkeys(names))
+                return SessionIndexEntry.from_meta(
+                    path=path,
+                    meta=meta,
+                    preview="",
+                    has_vector_index=_has_vector_index(reader, path),
+                    file_mtime=pre_mtime,
+                    file_size=pre_size,
+                    runs=saved_runs(partial(reader.get, "state"), meta),
+                ).with_talk_of(known)
             meta = reader.load_meta()
             if not meta and is_damaged(path):
                 return damaged()
@@ -255,6 +274,7 @@ def reconcile(
     running: Collection[str] = (),
     on_read: Callable[[int, int], None] | None = None,
     scan: Scan | None = None,
+    leave_talk: bool = False,
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -266,6 +286,8 @@ def reconcile(
     to date themselves; those are not opened. ``on_read`` hears how many files of how
     many are read. A pass whose index is being closed ends early, as an aborted one.
     ``scan`` is what another pass saw, to go by instead of looking at the folder.
+    With ``leave_talk`` a changed file of a session that has been on another machine is
+    not read for what was said in it: its row stays without that (``talk_due``).
     """
     with index._reconcile_lock:
         if index._closed:
@@ -278,6 +300,7 @@ def reconcile(
             running=running,
             on_read=on_read,
             scan=scan,
+            leave_talk=leave_talk and not full,
         )
 
 
@@ -333,6 +356,7 @@ def _entries_of(
     workers: int | None,
     known: Callable[[str], dict | None],
     ending: threading.Event,
+    leave_talk: bool,
 ) -> Iterator[SessionIndexEntry | None]:
     """The entry of each path; the paths not reached are left when this is closed.
 
@@ -340,7 +364,11 @@ def _entries_of(
     """
 
     def read(path: Path, row: dict | None) -> SessionIndexEntry | None:
-        return None if ending.is_set() else read_entry_from_disk(path, row)
+        if ending.is_set():
+            return None
+        if leave_talk and row and row.get("workers"):
+            return read_entry_from_disk(path, row, leave_talk=True)
+        return read_entry_from_disk(path, row)
 
     count = workers if workers is not None else min(_worker_budget(), len(paths))
     rows = (known(path.name) for path in paths)
@@ -360,6 +388,7 @@ def _reconcile(
     running: Collection[str],
     on_read: Callable[[int, int], None] | None,
     scan: Scan | None,
+    leave_talk: bool,
 ) -> ReconcileReport:
     started = time.monotonic()
     if not session_dir.exists():
@@ -425,6 +454,8 @@ def _reconcile(
             continue
         if not current or _damage_met_since(index, found):
             to_read.append(found)
+        elif not leave_talk and (index.stored_row(fname) or {}).get("talk_due"):
+            to_read.append(found)
 
     # The newest first: those stand at the top of a list that is shown meanwhile.
     to_read.sort(key=lambda one: one.stat.st_mtime if one.stat else 0, reverse=True)
@@ -433,7 +464,9 @@ def _reconcile(
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
     paths, taken_in = [found.path for found in to_read], 0
-    with closing(_entries_of(paths, workers, known, index._ending)) as entries:
+    with closing(
+        _entries_of(paths, workers, known, index._ending, leave_talk)
+    ) as entries:
         for done, (path, entry) in enumerate(zip(paths, entries), 1):
             if entry is None:
                 unread.append(path)

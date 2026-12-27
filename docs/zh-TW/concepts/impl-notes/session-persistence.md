@@ -165,6 +165,8 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 
 2. **Pull reconcile**（`studio/persistence/session_index/reconcile.py`）。走訪對話目錄，把每個檔案做指紋比對，只打開 `(mtime, size)` 和索引不同（或索引中尚未存在）的檔案，重新讀取它們的 meta 與 preview。已刪除的檔案會從索引剔除。這就是 API 在 `?refresh=true` 時觸發的路徑。`?full_rescan=true` 則強制重新讀取所有檔案，用在手動修改 `.kohakutr` 之後。
 
+   在另一台電腦上跑的對話，這裡的副本沒有整理好的對話內容，最後說了什麼要從整份紀錄算出來。清單不等這一步：標題和狀態立刻是新的，最後幾句先顯示已知的。一個執行緒（`session_index/late_talk.py`）一份一份讀這些副本；同一份要隔上次讀取所花時間的 20 倍才會再讀，一輪結束或有人打開這個對話時則不必等。
+
 3. **Startup reconcile**。`get_session_index_default` 這個 singleton 在每個 process 第一次打開時跑 reconcile。第一次開啟時跑 full reconcile（bootstrap）並設定 `bootstrap_completed` 標記；之後的每次開啟（server 重啟）跑增量路徑，於是另一個 process 在 server 關閉期間產出的對話（例如另一個終端機跑的 `kt run`）會被自動接進來。這裡失敗的話會在 log 裡寫得很清楚，但不會擋住伺服器啟動；給舊資料總比完全不能用好。KT 更新後若索引的版本不同，新的 sidecar 會先接收舊的條目（`older_rows.py`），列表立就可以用；檔案則在背景重新讀取，最新的先讀。
 
 ### 為什麼要用 sidecar（而不是只放在記憶體）
