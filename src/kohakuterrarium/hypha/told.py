@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.hypha.place import SSH
 from kohakuterrarium.hypha.saved import not_open
 
 
@@ -23,6 +24,11 @@ def place_section(hands: Any) -> str:
         "and addresses such as localhost are those of that computer. The user does not "
         "sit there: hand over a file with a tool that shows it."
     )
+    if hands.place.kind == SSH:
+        text += (
+            " A page you serve on localhost there opens in the browser of whoever logs "
+            "in with `ssh -L 8000:localhost:8000 LOGIN`."
+        )
     if about.get("user") and not about.get("is_root"):
         text += (
             " `sudo` works where it asks for no password; for anything else, give the "

@@ -415,8 +415,9 @@ class Hands(CarriedFiles):
             keep = bool(answer.get("cut"))
         except LineLostError as lost:
             raise LineLostError(
-                f"The line to {self.place.label} was lost while this ran: {lost}. How "
-                "far it came is not known; look before you do it again.",
+                f"The line to {self.place.label} was lost while this ran: "
+                f"{str(lost).rstrip('.')}. How far it came is not known; look before "
+                "you do it again.",
                 lost.code,
             ) from lost
         finally:
