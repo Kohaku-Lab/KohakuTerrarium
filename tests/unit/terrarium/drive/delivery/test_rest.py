@@ -217,7 +217,9 @@ async def test_a_time_that_passed_while_the_session_was_closed_fires_at_the_star
         assert await again.delivered(1)
 
 
-@pytest.mark.parametrize("turns, renamed", [(0, False), (1, False), (1, True)])
+@pytest.mark.parametrize(
+    "turns, renamed", [(0, False), (0, True), (1, False), (1, True)]
+)
 async def test_a_paused_creature_costs_nothing_and_gets_its_drive_afterwards(
     turns, renamed
 ):

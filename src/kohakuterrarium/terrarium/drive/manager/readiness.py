@@ -236,8 +236,9 @@ class ManagerReadinessMixin:
         return has_live(await self._repo.list_deliveries(drive_id), revision)
 
     async def _has_epoch_delivery(self, drive_id: str, epoch: int) -> bool:
+        """Whether the epoch gave a turn; one dropped before it began is none."""
         for delivery in await self._repo.list_deliveries(drive_id):
-            if delivery.lifecycle_epoch == epoch:
+            if delivery.lifecycle_epoch == epoch and delivery.state != "superseded":
                 return True
         return False
 
