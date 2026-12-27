@@ -2477,7 +2477,7 @@ class TestKtuiWorkflow:
             form = asyncio.create_task(shell.forms.ask("A form", fields))
             await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
             await tab_shows("form", 3)
-            app.inject({"key": "esc"}, {"key": "esc"})
+            app.inject({"key": "esc"})
             assert await asyncio.wait_for(form, 10) is None
             await _until(lambda: "A form" not in "\n".join(app.screen()), "it closed")
             # a field that a choice brings along comes and goes with it, and so does

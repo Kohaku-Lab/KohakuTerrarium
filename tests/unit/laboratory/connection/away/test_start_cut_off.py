@@ -166,7 +166,10 @@ async def test_a_start_that_cannot_ask_before_changes_leaves_nothing(
             await _start(one, kind, team)
         await wait_until(lambda: not _saved(one), timeout=10)
         assert not _runs(one)
-        assert await _listed(one) == []
+        # A worker that answers one reading of the list late is asked again by the next.
+        async with asyncio.timeout(10):
+            while await _listed(one):
+                await asyncio.sleep(0.02)
 
 
 @pytest.mark.parametrize("kind", ["creature", "team"])
