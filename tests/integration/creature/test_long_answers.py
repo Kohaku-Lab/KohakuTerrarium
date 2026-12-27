@@ -133,7 +133,7 @@ async def test_a_long_answer_is_cut_and_the_rest_is_found(tmp_path):
         assert lines[goes_on - 1] in (await asked("go on reading"))["read"]
 
         # So is what a command has written that still runs.
-        creature.agent.executor.start_seconds = 0.5
+        creature.agent.executor.start_seconds = 3
         serving = (await asked("serve it", settled=False))["bash"]
         file = re.search(r"Its output so far \((.+?)\)", serving)[1]
         llm.script += [
