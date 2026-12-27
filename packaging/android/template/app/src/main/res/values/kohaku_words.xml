@@ -46,4 +46,10 @@
     <string name="member_of">This phone works for %1$s</string>
     <string name="member_off">Turn off</string>
     <string name="tag_told">Tag read: %1$s</string>
+    <string name="folders_about">What creatures write on this phone</string>
+    <string name="folders_own">Creatures you made</string>
+    <string name="folders_buds">Project copies of creatures that became two</string>
+    <string name="folders_member">Project copies of creatures that became two, for a computer</string>
+    <string name="folders_gems">Gems</string>
+    <string name="folders_ideas">%1$s: ideas of its own</string>
 </resources>

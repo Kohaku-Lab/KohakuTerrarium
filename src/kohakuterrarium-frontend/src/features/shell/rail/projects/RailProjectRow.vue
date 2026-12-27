@@ -57,6 +57,7 @@ import RailItem from "@/features/shell/rail/running/RailItem.vue"
 import TeamsHere from "@/features/history/list/TeamsHere.vue"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
 import RailProjectSession from "@/features/shell/rail/projects/RailProjectSession.vue"
+import { openPhoneFiles } from "@/features/files/phoneFiles"
 import { projectMenuItems } from "@/features/shell/rail/projects/projectMenu"
 import { projectLabel } from "@/state/sessions/projects/projectName"
 import { newHereBlocker } from "@/state/sessions/projects/newHere"
@@ -89,6 +90,7 @@ const MENU_ICONS = {
   "new-session": "i-carbon-add-large",
   "open-history": "i-carbon-recently-viewed",
   servers: "i-carbon-plug",
+  "phone-files": "i-carbon-folder",
   rename: "i-carbon-edit",
   pin: "i-carbon-pin",
   unpin: "i-carbon-pin-filled",
@@ -187,6 +189,8 @@ function choose(id) {
     case "servers":
       serversOpen.value = true
       return
+    case "phone-files":
+      return openPhoneFiles(t, props.project.path)
     case "rename":
       return void rename()
     case "pin":

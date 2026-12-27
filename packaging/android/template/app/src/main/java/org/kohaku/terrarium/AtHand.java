@@ -159,7 +159,15 @@ final class AtHand {
                     .put("nfc", Tags.can(activity))
                     .put("places", true)
                     .put("member", true)
+                    .put("files", Folders.areThere(activity))
                     .put("notices", mayNotify());
+            // The page of a computer learns nothing of the files of the phone.
+            case "filesHave":
+                return with("ok", Kt.PHONE.equals(kt)
+                    && Folders.have(activity, given.optString("path")));
+            case "filesShow":
+                return with("ok", Kt.PHONE.equals(kt)
+                    && Folders.show(activity, given.optString("path")));
             case "wanted":
                 return takeWanted();
             case "taken":

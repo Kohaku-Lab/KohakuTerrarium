@@ -116,6 +116,7 @@ public class KohakuHostService extends Service {
         showNotification();
         configDir = new File(getFilesDir(), ".kohakuterrarium");
         configDir.mkdirs();
+        Folders.begin(this);
         portFile = new File(configDir, PORT_FILENAME);
         shutdownFile = new File(configDir, SHUTDOWN_FILENAME);
         Happenings.begin(this);

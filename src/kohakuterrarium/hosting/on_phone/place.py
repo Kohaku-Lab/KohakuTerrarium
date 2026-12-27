@@ -17,6 +17,9 @@ LOADER = "libktmusl.so"
 TOOLS = {
     "bash": "libbash.so",
     "git": "libgit.so",
+    # What git starts for a repository that lies on the phone itself.
+    "git-upload-pack": "libgit.so",
+    "git-receive-pack": "libgit.so",
     "git-remote-http": "libgitremote.so",
     "git-remote-https": "libgitremote.so",
 }
