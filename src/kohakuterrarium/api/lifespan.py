@@ -32,10 +32,12 @@ from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+install_go_on = deferred("kohakuterrarium.hosting.on_phone.installed:go_on")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
 follow_this_kt = deferred("kohakuterrarium.hosting.installs.follow:follow_this_kt")
@@ -110,6 +112,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))
         parts.ends("libraries of packages", libraries)
     parts.ends("newer packages", asyncio.create_task(keep_looking()))
+    if is_mobile_profile():
+        install_go_on()
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)

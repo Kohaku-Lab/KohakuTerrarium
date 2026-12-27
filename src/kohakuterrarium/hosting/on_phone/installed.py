@@ -13,14 +13,17 @@ from typing import Any, BinaryIO
 
 from kohakuterrarium.hosting.on_phone import place
 from kohakuterrarium.hosting.on_phone.makers import MAKERS, Maker, Release, machine
+from kohakuterrarium.hosting.on_phone.told import Told
+from kohakuterrarium.launcher.outside.told import causes, way_of
 from kohakuterrarium.skills.settings import APP_SKILLS
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.fetching.errors import FetchError
+from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
 from kohakuterrarium.utils.fetching.files import continue_file
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.disk_room import tells_full
 
+httpx = deferred_module("httpx")
 zstandard = deferred_module("zstandard")
 
 logger = get_logger(__name__)
@@ -28,17 +31,25 @@ logger = get_logger(__name__)
 SKILLS = Path(__file__).with_name("skills")
 TRY_SECONDS = 90
 LOOK_SECONDS = 24 * 3600
+# Before each new try while the maker cannot be reached; the last one again and again.
+AGAIN_SECONDS = (5, 15, 30, 60)
+# Lies in the folder of a program from the press on "Install" until it is over.
+WANTED = "wanted"
 _CHUNK = 1 << 20
 _MB = 1_000_000
 
 
 class PhoneProgram:
     """The program of ``maker``: what is installed, and the work on it that goes on
-    when nobody watches. A download that was broken off goes on where it was."""
+    when nobody watches. A download that was broken off goes on where it was: by itself
+    once the maker can be reached again, and after a restart of KT with :meth:`go_on`.
+    """
 
     def __init__(self, maker: Maker) -> None:
         self.maker = maker
         self._work = SetUp()
+        self._told = Told(maker.name)
+        self._rests = False
         self._waiting: asyncio.Task | None = None
         self._looking: asyncio.Task | None = None
         self._looked = 0.0
@@ -78,7 +89,7 @@ class PhoneProgram:
             "version": self.version,
             "size": size,
             "newer": self._newest if self._newest != self.version else "",
-            "stage": (self._work.stage or "asking") if self.busy else "",
+            "stage": self._stage(),
             "done": self._done,
             "total": self._total,
             "begun": any(self.folder.glob("*.part")),
@@ -89,24 +100,68 @@ class PhoneProgram:
             },
         }
 
+    def _stage(self) -> str:
+        if not self.busy:
+            return ""
+        return "waiting" if self._rests else self._work.stage or "asking"
+
     def begin(self) -> None:
         """Install the newest version, or go on with it; needs a running loop."""
         if not self.busy:
             self._done = self._total = 0
+            self._rests = False
+            self._want(True)
             self._waiting = asyncio.create_task(self._begin())
+
+    def go_on(self) -> None:
+        """Begin again what the end of KT broke off; needs a running loop."""
+        if (self.folder / WANTED).is_file():
+            self.begin()
 
     async def _begin(self) -> None:
         try:
-            await self._work.run(self._install, lambda stage: None)
+            await self._until_reached()
         except Exception as error:
             logger.warning(
                 "a program was not installed",
                 program=self.maker.command,
                 error=str(error),
             )
+        finally:
+            self._told.rests()
+        self._want(False)
+
+    async def _until_reached(self) -> None:
+        """Install it; while the maker cannot be reached, try again after a pause."""
+        pauses, arrived = iter(AGAIN_SECONDS), 0
+        while True:
+            self._told.goes_on(self._done, self._total)
+            try:
+                return await self._work.run(self._install, lambda stage: None)
+            except UnreachableError as error:
+                if not _may_come_back(error):
+                    raise
+                logger.info("a program waits for its maker", error=str(error))
+            if self._done > arrived:
+                pauses, arrived = iter(AGAIN_SECONDS), self._done
+            self._rests = True
+            await asyncio.sleep(next(pauses, AGAIN_SECONDS[-1]))
+            self._rests = False
+
+    def _want(self, wanted: bool) -> None:
+        """Remember over the end of KT whether the program is to be installed."""
+        try:
+            if wanted:
+                self.folder.mkdir(parents=True, exist_ok=True)
+                (self.folder / WANTED).touch()
+            else:
+                (self.folder / WANTED).unlink(missing_ok=True)
+        except OSError as error:
+            logger.warning("an installation is not remembered", error=str(error))
 
     def stop(self) -> None:
         """Break off what is being done; what has arrived stays."""
+        self._want(False)
         self._work.stop()
         if self.busy:
             self._waiting.cancel()
@@ -170,6 +225,7 @@ class PhoneProgram:
 
     def _arrived(self, done: int) -> None:
         self._done = done
+        self._told.goes_on(done, self._total)
 
     def _try(self, program: Path) -> None:
         """Start ``program`` once under a name of its own; one that does not run goes."""
@@ -216,6 +272,16 @@ class PhoneProgram:
         fresh = self.folder / "installed.new"
         fresh.write_text(json.dumps(record), encoding="utf-8")
         fresh.replace(self.folder / "installed.json")
+
+
+def _may_come_back(error: UnreachableError) -> bool:
+    """Whether a later try can go better: not after a refusal of the maker, a proxy or a
+    network that lets nobody through."""
+    for cause in causes(error):
+        if isinstance(cause, httpx.HTTPStatusError):
+            return cause.response.status_code >= 500
+    way = way_of(error)
+    return way is None or not way.stays
 
 
 def _unpack(archive: Path, program: Path, release: Release) -> None:
@@ -272,6 +338,15 @@ def phone_program(command: str) -> PhoneProgram | None:
     return _programs.setdefault(command, PhoneProgram(maker))
 
 
+def go_on() -> None:
+    """Go on with every installation that the end of KT broke off; needs a running loop."""
+    if place.libraries() is None:
+        return
+    for command in MAKERS:
+        if program := phone_program(command):
+            program.go_on()
+
+
 def start_up(certificates: str = "") -> None:
     """Make the programs and skills of this phone ready; for the start of the app, before
     any creature runs."""
@@ -286,4 +361,4 @@ def start_up(certificates: str = "") -> None:
             program.clear()
 
 
-__all__ = ["PhoneProgram", "phone_program", "start_up"]
+__all__ = ["PhoneProgram", "go_on", "phone_program", "start_up"]

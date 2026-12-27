@@ -79,6 +79,8 @@ it("keeps showing the download when an older answer comes late", async () => {
 
   await next(answer({ stage: "fetching", done: 63e6, total: 126e6 }))
   expect(card.get("[role=progressbar]").attributes("aria-valuenow")).toBe("50")
+  await next(answer({ stage: "waiting", done: 63e6, total: 126e6, fault: "No network." }))
+  expect(card.get("[data-test=kept-fault]").text()).toBe("No network.")
   await next(answer({ version: "2.0.1", size: 317e6 }))
   expect(card.emitted("search")).toHaveLength(1)
 })
