@@ -174,12 +174,15 @@ async def _receive(
         goes_on = answer.status_code == httpx.codes.PARTIAL_CONTENT
         done = done if goes_on else 0
         with part.open("ab" if goes_on else "wb") as stream:
+            watch.waits()
             async for chunk in answer.aiter_bytes():
+                better = watch.arrived(len(chunk))
                 stream.write(chunk)
                 done += len(chunk)
                 progress(done)
-                if better := watch.arrived(len(chunk)):
+                if better:
                     return better
+                watch.waits()
     return ""
 
 

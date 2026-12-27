@@ -14,6 +14,8 @@ ANSWER_S = 6.0
 CRAWL = 100_000
 LOOK_AFTER_S, LOOK_AGAIN_S = 8.0, 60.0
 _CLEARLY = 2.0
+# How long a piece has to be waited for before a speed is told from it.
+_LEAST_S = 1.0
 _SAMPLE, _SAMPLE_S = 512 * 1024, 4.0
 
 
@@ -60,25 +62,36 @@ class Watch:
     """Looks after a download from one of several ways.
 
     While it crawls, the ``others`` are measured beside it, and it goes on meanwhile.
+    Only the time in which a piece is waited for counts (:meth:`waits`), so a busy
+    computer is not taken for a slow network.
     """
 
     def __init__(self, others: list[str]) -> None:
         self._others = others
-        self._since, self._bytes = time.monotonic(), 0
+        self._from, self._waited, self._bytes = time.monotonic(), 0.0, 0
         self._after = LOOK_AFTER_S
+        self._before = 0.0
         self._found: dict[str, float] | None = None
         self._looking = False
+
+    def waits(self) -> None:
+        """From now on the next piece is waited for; it is not before that."""
+        self._from = time.monotonic()
 
     def arrived(self, count: int) -> str:
         """Count what came; the address that is clearly faster, once one is known."""
         if not self._others:
             return ""
         self._bytes += count
-        passed = time.monotonic() - self._since
-        if passed < self._after:
+        self._waited += time.monotonic() - self._from
+        self.waits()
+        found = self._found is not None
+        if self._waited < (min(_LEAST_S, self._after) if found else self._after):
             return ""
-        speed = self._bytes / passed
-        if self._found is not None:
+        speed = self._bytes / max(self._waited, 0.001)
+        if found:
+            # What the computer or its line is too slow for, the others are slow at too.
+            speed = max(speed, self._before)
             best = max(self._found, key=self._found.get)
             faster = self._found[best] > max(speed, 1.0) * _CLEARLY
             self._begin_again()
@@ -87,6 +100,7 @@ class Watch:
             self._begin_again()
         elif not self._looking:
             self._looking = True
+            self._before, self._waited, self._bytes = speed, 0.0, 0
             threading.Thread(target=self._look, daemon=True).start()
         return ""
 
@@ -94,7 +108,7 @@ class Watch:
         self._found = speeds_of(self._others)
 
     def _begin_again(self) -> None:
-        self._since, self._bytes = time.monotonic(), 0
+        self._waited, self._bytes = 0.0, 0
         # One that is slow without a better way is not asked about all the time.
         self._after = LOOK_AGAIN_S if self._looking else LOOK_AFTER_S
         self._found, self._looking = None, False
