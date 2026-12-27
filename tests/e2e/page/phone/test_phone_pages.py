@@ -379,7 +379,9 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             # Above a keyboard the conversation keeps its part of what is left.
             page.goto(f"{server.url}/?open=session/{jars}")
             # With large letters and a question that waits the box has its two rows as well.
-            page.locator("[data-test=chat-folder].is-asking:visible").wait_for(timeout=SHOWN)
+            page.locator("[data-test=chat-folder].is-asking:visible").wait_for(
+                timeout=SHOWN
+            )
             has_two_rows(page)
             page.locator("[data-test=v2-composer-area] textarea").tap()
             page.set_viewport_size({"width": 390, "height": 500})
