@@ -5,6 +5,7 @@ import sys
 
 import pytest
 from dulwich import porcelain
+from dulwich.repo import Repo
 
 from kohakuterrarium.packages import git_backend
 from tests.unit.packages.repository import AUTHOR, Origin, version_at
@@ -76,6 +77,25 @@ def test_a_pull_only_goes_forward(backend, tmp_path):
         git_backend.pull_repo(clone)
     with pytest.raises(RuntimeError):
         git_backend.pull_repo(tmp_path)
+
+
+def test_what_the_repository_has_beyond_a_clone(backend, tmp_path):
+    """The newest commit is asked for without a fetch, and told from one that is here."""
+    origin = Origin(tmp_path)
+    first, newest = origin.publish("1.0", tag=True), origin.publish("2.0")
+    origin.branch("feature", first)
+    clone = tmp_path / "clone"
+    git_backend.clone_repo(str(origin.bare), clone)
+    assert git_backend.upstream_commit(clone) == newest
+    assert git_backend.contains(clone, newest)
+
+    with Repo(str(clone)) as repo:
+        repo.refs[b"refs/heads/master"] = first.encode()
+    assert git_backend.upstream_commit(clone) == newest
+    assert not git_backend.contains(clone, newest)
+
+    shutil.rmtree(origin.bare)
+    assert git_backend.upstream_commit(clone) == ""
 
 
 def test_without_any_git_it_says_what_to_install(monkeypatch, tmp_path):

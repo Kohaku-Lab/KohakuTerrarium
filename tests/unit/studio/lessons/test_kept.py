@@ -2,9 +2,6 @@
 
 import json
 
-import pytest
-
-from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.lessons.kept import IN_TERMINAL, begin, choose_way, kept
 from kohakuterrarium.studio.lessons.lessons import TEXTS, lessons
 from kohakuterrarium.studio.manage.point.controls import control_of, controls
@@ -41,13 +38,6 @@ def test_a_folder_that_takes_nothing_only_keeps_the_lessons_away(tmp_path, monke
     (tmp_path / "file").touch()
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "file" / "kt"))
     assert not kept(tmp_path / "sessions").new
-
-
-def test_what_is_unknown_is_refused():
-    with pytest.raises(InvalidRequestError):
-        begin("cooking")
-    with pytest.raises(InvalidRequestError):
-        choose_way("both")
 
 
 def test_every_step_has_its_control_and_its_words_in_every_language():

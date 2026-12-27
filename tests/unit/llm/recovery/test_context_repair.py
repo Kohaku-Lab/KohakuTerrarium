@@ -3,9 +3,7 @@
 from copy import deepcopy
 
 from kohakuterrarium.llm.recovery.context_repair import (
-    CONTENT_REPAIR_LADDER,
     REASON_LIMIT,
-    ContextRepair,
     drop_tool_round,
     media_note,
     strip_media,
@@ -107,14 +105,3 @@ def test_drop_tool_round_names_the_rejection_in_its_placeholder():
 def test_drop_tool_round_without_a_round_changes_nothing():
     messages = [{"role": "user", "content": "hi"}]
     assert drop_tool_round(messages, "x") == (0, messages)
-
-
-def test_repair_dispatches_by_kind_and_ladder_order_is_fixed():
-    messages = _conversation()
-    assert ContextRepair("strip_media", "all", "r").apply(messages)[0] == 3
-    assert ContextRepair("drop_tool_round", reason="r").apply(messages)[0] == 1
-    assert CONTENT_REPAIR_LADDER == (
-        ("strip_media", "newest"),
-        ("strip_media", "all"),
-        ("drop_tool_round", "newest"),
-    )

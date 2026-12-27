@@ -36,16 +36,6 @@ class LineageTree:
             node = found
         return node
 
-    def path_of(self, node: int) -> list[tuple[int, int]]:
-        """The lineage a node stands for, oldest turn first."""
-        out = []
-        while node != ROOT:
-            parent, turn, branch = self.nodes[node]
-            out.append((turn, branch))
-            node = parent
-        out.reverse()
-        return out
-
     def _matches(
         self, node: int, selected: dict[int, int], turn: int, memo: dict[int, bool]
     ) -> bool:

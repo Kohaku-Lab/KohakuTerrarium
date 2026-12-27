@@ -84,14 +84,10 @@ async def test_the_data_folder_is_the_one_of_the_creatures_machine(
     node.engine._data_dir = str(tmp_path / "users" / "7")
     user = tmp_path / "users" / "7" / "plugins" / "counter"
     assert await _call(node, "folder") == user.as_posix()
-    context = _plugin_context(node)
-    assert context.data_dir() == user
-
-
-def _plugin_context(node):
-    agent = node.engine.get_creature("alice").agent
-    host = SimpleNamespace(account_dir=engine_of(agent).data_dir)
-    return PluginContext(_host_agent=host, _plugin_name="counter")
+    # The plugin itself works in the same one.
+    account = engine_of(node.engine.get_creature("alice").agent).data_dir
+    host = SimpleNamespace(account_dir=account)
+    assert PluginContext(_host_agent=host, _plugin_name="counter").data_dir() == user
 
 
 async def test_refusals_keep_their_meaning(node):

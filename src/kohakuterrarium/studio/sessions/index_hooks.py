@@ -40,21 +40,25 @@ def attach(sid: str, store: SessionStore) -> None:
 
     Best-effort: a failure here doesn't break the session — the
     startup reconcile + ``?refresh=true`` paths still keep the
-    sidecar honest, just with a delay.  Idempotent on ``sid`` —
-    a re-attach (e.g. cluster member adoption) detaches the prior
-    hook first.
+    sidecar honest, just with a delay.  Idempotent on ``sid``: a hook that
+    follows ``store`` already stays, and hears that the session changed;
+    one of another store is detached first.
     """
     try:
         with _attaching:
-            existing = _session_index_hooks.pop(sid, None)
+            index = open_session_index(listing_folder(store.path))
+            existing = _session_index_hooks.get(sid)
+            if existing is not None and existing.follows(store, index):
+                existing.changed()
+                return
             if existing is not None:
+                del _session_index_hooks[sid]
                 try:
                     existing.detach()
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
                         "prior index-hook detach failed", error=str(exc), exc_info=True
                     )
-            index = open_session_index(listing_folder(store.path))
             _session_index_hooks[sid] = SessionIndexHook(store, index)
     except Exception as exc:  # noqa: BLE001
         logger.warning(

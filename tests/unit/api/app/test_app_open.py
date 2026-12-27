@@ -4,56 +4,22 @@ import asyncio
 import sqlite3
 
 import httpx
-import pytest
 from fastapi import FastAPI
-from starlette.testclient import TestClient
 
 from kohakuterrarium.api.routes.app import open as app_open
 from tests.helpers.loop_witness import LoopWitness
 
 
-@pytest.fixture
-def sessions(monkeypatch, tmp_path):
-    folder = tmp_path / "sessions"
-    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
-    return folder
-
-
-def _client(address="127.0.0.1"):
-    app = FastAPI()
-    app.include_router(app_open.router, prefix="/api/app")
-    return TestClient(app, client=(address, 5000))
-
-
-def _session_file(path):
-    connection = sqlite3.connect(path)
+async def test_a_session_file_is_copied_beside_the_loop_and_another_file_refused(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    source, notes = tmp_path / "shared.kohakutr", tmp_path / "notes.txt"
+    connection = sqlite3.connect(source)
     connection.execute("CREATE TABLE events (body TEXT)")
     connection.commit()
     connection.close()
-
-
-@pytest.mark.parametrize("address", ["127.0.0.1", "203.0.113.9"])
-def test_a_session_file_is_imported_and_named(sessions, tmp_path, address):
-    source = tmp_path / "shared.kohakutr"
-    _session_file(source)
-    answer = _client(address).post("/api/app/open-session", json={"path": str(source)})
-    assert answer.json() == {"session_name": "shared"}
-    assert (sessions / "shared.kohakutr").is_file()
-
-
-def test_a_bad_file_is_a_client_error(sessions, tmp_path):
-    source = tmp_path / "notes.txt"
-    source.write_text("x")
-
-    response = _client().post("/api/app/open-session", json={"path": str(source)})
-
-    assert response.status_code == 400
-    assert "not a .kohakutr file" in response.json()["detail"]
-
-
-async def test_the_session_copy_runs_off_the_loop(sessions, tmp_path, monkeypatch):
-    source = tmp_path / "shared.kohakutr"
-    _session_file(source)
+    notes.write_text("x")
     witness = LoopWitness(asyncio.get_running_loop())
     import_file = app_open.import_session_file
 
@@ -64,12 +30,13 @@ async def test_the_session_copy_runs_off_the_loop(sessions, tmp_path, monkeypatc
     monkeypatch.setattr(app_open, "import_session_file", observed_import)
     app = FastAPI()
     app.include_router(app_open.router, prefix="/api/app")
-    transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 5000))
-
+    transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as client:
-        response = await client.post(
-            "/api/app/open-session", json={"path": str(source)}
-        )
 
+        async def opens(path):
+            return await client.post("/api/app/open-session", json={"path": str(path)})
+
+        assert (await opens(source)).json() == {"session_name": "shared"}
+        assert (tmp_path / "sessions" / "shared.kohakutr").is_file()
+        assert (await opens(notes)).status_code == 400
     assert witness.never_blocked
-    assert response.status_code == 200

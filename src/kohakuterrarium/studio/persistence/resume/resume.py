@@ -12,7 +12,11 @@ from typing import Any
 
 from kohakuterrarium.errors import EndedMeanwhileError, SessionNotFoundError
 from kohakuterrarium.session.last_run import leave_open_turns
-from kohakuterrarium.session.machines.holder import is_of_worker, take_from_worker
+from kohakuterrarium.session.machines.holder import (
+    NODE_KEY,
+    is_of_worker,
+    take_from_worker,
+)
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -22,6 +26,7 @@ from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.machines.unanswered import cut_short, note_unanswered
 from kohakuterrarium.session.store.lifecycle.open import finish_owned
+from kohakuterrarium.session.store.workspace_move import PENDING_KEY
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
@@ -112,7 +117,9 @@ async def _resume_from(
     service: "TerrariumService", path: Path, **asked: Any
 ) -> Session:
     """Resume a session that does not run; ``asked`` goes to its node as it is."""
-    owner = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
+    owner = await asyncio.to_thread(
+        read_session_meta, path, keys=(NODE_KEY, PENDING_KEY)
+    )
     from_worker = is_of_worker(owner)
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
     if from_worker:
@@ -126,7 +133,8 @@ async def _resume_from(
             path=str(path),
             **asked,
             from_worker=from_worker,
-            ends=known,
+            # A move that is settled before the file is opened adds events of its own.
+            ends=known if owner.get(PENDING_KEY) else None,
             cut=cut,
             apart=ids_taken(service, resumes=normalize_session_stem(path)),
         )
@@ -188,8 +196,8 @@ async def _resume(
 ) -> dict[str, Any]:
     """Adopt a saved session; no id that it gives is one of ``apart``.
 
-    ``ends`` counts the events it had until then. ``cut`` tells of the machine that
-    may have been answering then.
+    ``ends`` counts the events its worker recorded, None for those the file is opened
+    with. ``cut`` tells of the machine that may have been answering then.
     """
     engine = as_engine(service)
     file = Path(path)
@@ -255,7 +263,7 @@ async def _register(
     # treat them like newly started sessions.
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
-        await store.run(take_from_worker, store.meta, ends)
+        await store.run(take_from_worker, store.meta, ends or store.opened_ends)
         if cut:
             await store.run(note_unanswered, store, **cut)
     meta = await store.run(store.load_meta) if store is not None else {}

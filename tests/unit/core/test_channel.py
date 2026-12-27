@@ -19,85 +19,42 @@ from kohakuterrarium.core.channel import (
 
 
 class TestSubAgentChannel:
-    async def test_send_receive_roundtrip(self):
+    async def test_a_message_is_taken_once_and_a_wait_for_the_next_ends(self):
         ch = SubAgentChannel("worker")
         await ch.send(ChannelMessage(sender="a", content="hi"))
         msg = await ch.receive()
-        assert msg.content == "hi"
-        assert msg.channel == "worker"
-
-    async def test_history_recorded(self):
-        ch = SubAgentChannel("x")
-        for i in range(3):
-            await ch.send(ChannelMessage(sender="a", content=f"m{i}"))
-        # Drain queue.
-        for _ in range(3):
-            await ch.receive()
-        assert [m.content for m in ch.history] == ["m0", "m1", "m2"]
-
-    async def test_history_capped(self):
-        ch = SubAgentChannel("x")
-        ch._max_history = 3
-        for i in range(10):
-            await ch.send(ChannelMessage(sender="a", content=str(i)))
-        assert [m.content for m in ch.history] == ["7", "8", "9"]
-
-    async def test_receive_timeout(self):
-        ch = SubAgentChannel("x")
+        assert (msg.content, msg.channel) == ("hi", "worker")
         with pytest.raises(asyncio.TimeoutError):
             await ch.receive(timeout=0.01)
 
-    async def test_on_send_callback(self):
-        ch = SubAgentChannel("x")
-        seen: list[ChannelMessage] = []
 
-        def cb(name, message):
-            seen.append((name, message))
+@pytest.mark.parametrize("kind", [SubAgentChannel, AgentChannel])
+class TestEveryChannel:
+    async def test_the_history_keeps_the_newest_messages(self, kind):
+        ch = kind("x")
+        for i in range(205):
+            await ch.send(ChannelMessage(sender="a", content=str(i)))
+        assert [m.content for m in ch.history] == [str(i) for i in range(5, 205)]
 
-        ch.on_send(cb)
-        await ch.send(ChannelMessage(sender="a", content="hi"))
-        assert seen[0][0] == "x"
-        assert seen[0][1].content == "hi"
-
-    async def test_remove_on_send(self):
-        ch = SubAgentChannel("x")
+    async def test_who_watches_neither_stops_a_message_nor_hears_after_leaving(
+        self, kind
+    ):
+        ch = kind("x")
         seen = []
-
-        def cb(name, msg):
-            seen.append(1)
-
-        ch.on_send(cb)
-        ch.remove_on_send(cb)
-        await ch.send(ChannelMessage(sender="a", content="hi"))
-        assert seen == []
-
-    async def test_callback_exception_is_swallowed(self):
-        ch = SubAgentChannel("x")
 
         def boom(name, message):
             raise RuntimeError("nope")
 
+        def watch(name, message):
+            seen.append((name, message.content))
+
         ch.on_send(boom)
-        # Send must NOT raise.
-        await ch.send(ChannelMessage(sender="a", content="hi"))
-        assert ch.qsize == 1
-
-    async def test_bounded_queue_backpressure(self):
-        ch = SubAgentChannel("x", maxsize=1)
-        await ch.send(ChannelMessage(sender="a", content="first"))
-        # Consumer task drains after delay to unblock the second send.
-
-        async def consumer():
-            await asyncio.sleep(0.02)
-            await ch.receive()
-
-        consumer_task = asyncio.create_task(consumer())
-        # Second send must wait until consumer drains the slot.
-        await ch.send(ChannelMessage(sender="a", content="second"))
-        await consumer_task
-        # Final message still queued.
-        msg = await ch.receive()
-        assert msg.content == "second"
+        ch.on_send(watch)
+        await ch.send(ChannelMessage(sender="a", content="one"))
+        ch.remove_on_send(watch)
+        await ch.send(ChannelMessage(sender="a", content="two"))
+        assert seen == [("x", "one")]
+        assert [m.content for m in ch.history] == ["one", "two"]
 
 
 # ── AgentChannel (broadcast) ──────────────────────────────────────
@@ -105,22 +62,13 @@ class TestSubAgentChannel:
 
 class TestAgentChannel:
 
-    async def test_subscribe_twice_same_id_reuses(self):
+    async def test_subscribing_again_loses_nothing_that_came_before(self):
         ch = AgentChannel("x")
-        a = ch.subscribe("alice")
-        b = ch.subscribe("alice")
-        # Same queue → both subscriptions see the same messages.
+        ch.subscribe("alice")
+        await ch.send(ChannelMessage(sender="bob", content="hi"))
+        again = ch.subscribe("alice")
         assert ch.subscriber_count == 1
-        assert a._queue is b._queue
-
-    async def test_broadcast_delivers_to_all(self):
-        ch = AgentChannel("x")
-        a = ch.subscribe("alice")
-        b = ch.subscribe("bob")
-        await ch.send(ChannelMessage(sender="ext", content="hi"))
-        msg_a = await a.receive()
-        msg_b = await b.receive()
-        assert msg_a.content == msg_b.content == "hi"
+        assert again.try_receive().content == "hi"
 
     async def test_sender_does_not_echo(self):
         ch = AgentChannel("x")
@@ -130,22 +78,6 @@ class TestAgentChannel:
         # Bob receives, Alice does not.
         assert (await bob.receive()).content == "self"
         assert alice.empty is True
-
-    async def test_unsubscribe(self):
-        ch = AgentChannel("x")
-        ch.subscribe("alice")
-        ch.unsubscribe("alice")
-        assert ch.subscriber_count == 0
-        # Subsequent broadcast goes nowhere.
-        await ch.send(ChannelMessage(sender="bob", content="x"))
-        assert ch.qsize == 0
-
-    async def test_broadcast_history_capped(self):
-        ch = AgentChannel("x")
-        ch._max_history = 2
-        for i in range(5):
-            await ch.send(ChannelMessage(sender="s", content=str(i)))
-        assert [m.content for m in ch.history] == ["3", "4"]
 
 
 # ── ChannelRegistry ───────────────────────────────────────────────

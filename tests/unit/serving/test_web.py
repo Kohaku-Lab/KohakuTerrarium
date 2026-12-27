@@ -83,6 +83,15 @@ def _app(**settings) -> SimpleNamespace:
     return SimpleNamespace(state=state)
 
 
+def _prepared(monkeypatch, app) -> None:
+    """``run_web_server`` serves ``app`` at port 8123 and leaves the process as it is."""
+    for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
+        monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
+    monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
+    monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
+
+
 def _serve_nothing(monkeypatch, state=None) -> list[str]:
     """Replace uvicorn's start and loop; returns ``state``'s text when it started."""
     seen = []
@@ -115,12 +124,7 @@ def test_who_starts_a_server_in_a_terminal_hears_its_address_once_it_answers(
     monkeypatch, capsys, caplog
 ):
     """And nothing of a browser that goes away, which asyncio calls an error."""
-    app = _app()
-    for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
-        monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
-    monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
-    monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
+    _prepared(monkeypatch, _app())
     monkeypatch.setattr(web_mod, "WEB_DIST_DIR", Path(__file__).parent)
     heard = []
     person = SimpleNamespace(
@@ -211,11 +215,7 @@ class TestAddressLines:
         self, monkeypatch, tmp_path, capsys, settings, warned
     ):
         app = _app(**settings)
-        for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
-            monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
-        monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
-        monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
-        monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
+        _prepared(monkeypatch, app)
         state = tmp_path / "web.json"
         state.write_text("{}", encoding="utf-8")
         before = _serve_nothing(monkeypatch, state)

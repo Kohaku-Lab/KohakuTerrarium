@@ -3,7 +3,6 @@
 import re
 from collections.abc import Callable
 
-from kohakuterrarium.session.history.replay import select_live_event_ids
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.store.events.digest import job_of
 
@@ -29,33 +28,11 @@ def replay_context(
     events: list[dict],
     selected: dict[int, int],
     cutoff: int,
-    before_turn: int | None,
     replay: Callable,
-    parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[dict]:
     """Replay the selected branches after ``cutoff``, with calls whose results came later."""
     events = as_function_calls(events)
-    live_ids = select_live_event_ids(
-        events, branch_view=selected, parent_paths=parent_paths
-    )
-    ancestor_jobs = {
-        job_of(event)
-        for event in events
-        if event.get("type") == "tool_call"
-        and event.get("event_id") in live_ids
-        and (before_turn is None or event.get("turn_index", before_turn) < before_turn)
-    }
-    retained = [
-        event
-        for event in events
-        if event.get("event_id", 0) > cutoff
-        and (
-            before_turn is None
-            or event.get("turn_index", before_turn) < before_turn
-            or event.get("type") == "tool_result"
-            and job_of(event) in ancestor_jobs
-        )
-    ]
+    retained = [event for event in events if event.get("event_id", 0) > cutoff]
     jobs = {job_of(event) for event in retained if event.get("type") == "tool_result"}
     calls = [
         event

@@ -1,6 +1,7 @@
 """Calls of the outputs: one from outside KT that fails holds up nobody else."""
 
 from collections.abc import Iterable
+from inspect import isawaitable
 from typing import Any
 
 from kohakuterrarium.modules.output.base import OutputModule
@@ -62,11 +63,14 @@ class OutputDeliveryMixin:
     async def give(self, output: OutputModule, hook: str, *args: Any) -> None:
         """Call one method of ``output``; only what one of KT itself raises goes on."""
         known = self.part_of(output)
+        if known is None:
+            answer = getattr(output, hook)(*args)
+            if isawaitable(answer):
+                await answer
+            return
         try:
             await in_steps(known, getattr(output, hook), *args)
         except Exception as e:
-            if known is None:
-                raise
             self.output_failed(output, hook, e)
 
     async def give_all(

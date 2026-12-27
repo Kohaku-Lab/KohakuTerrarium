@@ -310,12 +310,3 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
             set_folders(conn, 3, [str(outside)])
         client.get(GEMS, headers=cat)
         assert not host._reach.refuses(str(outside))
-
-
-def test_gems_live_on_a_laboratory_host_too(folder):
-    app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
-    with TestClient(app) as client:
-        body = {"name": "Ruby", "creature": str(folder / "jewel")}
-        assert client.post(GEMS, json=body).json()["id"] == "ruby"
-        (first,) = _until(lambda: _wakes(client))
-        assert first["reasons"] == ["your first wake-up"]

@@ -1,15 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.store_attach`.
-
-The attach body itself (mint / reuse / meta-append) is exercised end to
-end through the ``lifecycle`` re-export in ``test_lifecycle_full.py``;
-this file pins the pieces that live ONLY here: the session-dir resolver
-and the retroactive channel-persistence walk.
-"""
+"""The session a creature is recorded in, from before its first turn."""
 
 import asyncio
 import contextlib
 import threading
-from types import SimpleNamespace
 
 import pytest
 
@@ -26,97 +19,28 @@ from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.loop_witness import LoopWitness
 
 
-class TestStaleClosedStoreSelfHeal:
-    """A stale closed handle in the studio registry (left behind by a graph
-    merge/split that replaced the store without refreshing stores_for) must
-    be discarded in favor of the engine's live store — otherwise the newly
-    added creature attaches a closed KVault and loses its whole session."""
+@pytest.mark.parametrize("engine_has_one", [True, False])
+async def test_a_creature_is_not_recorded_in_a_store_that_a_merge_closed(
+    tmp_path, monkeypatch, engine_has_one
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    async with await TestTerrariumBuilder().with_creature("alice").build() as engine:
+        service = LocalTerrariumService(engine)
+        alice = engine.get_creature("alice")
+        closed, live = [SessionStore(tmp_path / f"{n}.kohakutr") for n in "ab"]
+        for store in (closed, live):
+            store.init_meta(alice.graph_id, "agent", "", "", ["bob"])
+        closed.close()
+        lifecycle.stores_for(service)[alice.graph_id] = closed
+        engine._session_stores[alice.graph_id] = live if engine_has_one else closed
 
-    async def test_registry_closed_engine_open_prefers_engine(
-        self, monkeypatch, tmp_path
-    ):
-        registry = {}
-        closed = SimpleNamespace(_closed=True)
-        live = SimpleNamespace(_closed=False)
-        attached = []
-        agent = SimpleNamespace(
-            config=SimpleNamespace(name="alice"),
-            attach_session_store=lambda store: attached.append(store),
-        )
-        creature = SimpleNamespace(
-            graph_id="graph_1", creature_id="alice_1", agent=agent
-        )
-        engine = SimpleNamespace(
-            _session_stores={"graph_1": live},
-            _environments={},
-            _topology=SimpleNamespace(graphs={"graph_1": object()}),
-        )
-        monkeypatch.setattr(store_attach, "as_engine", lambda svc: engine)
-        monkeypatch.setattr(store_attach, "stores_for", lambda svc: registry)
-        monkeypatch.setattr(
-            store_attach._autosession,
-            "register_agents_in_meta",
-            lambda store, names: None,
-        )
-        monkeypatch.setattr(
-            store_attach._index_hooks,
-            "attach",
-            lambda sid, store: None,
-        )
-        monkeypatch.setattr(
-            store_attach._manifest,
-            "checkpoint_graph",
-            lambda engine, sid: None,
-        )
-
-        registry["graph_1"] = closed  # stale handle
-        await store_attach.attach_session_store_for_creature(engine, creature)
-
-        assert attached == [live], "must attach the engine's live store"
-        assert registry["graph_1"] is live, "registry must be refreshed"
-
-    async def test_registry_closed_engine_closed_mints_new(self, monkeypatch, tmp_path):
-        registry = {}
-        closed = SimpleNamespace(_closed=True)
-        minted = SimpleNamespace(_closed=False, path=str(tmp_path / "new.kohakutr"))
-        attached = []
-        agent = SimpleNamespace(
-            config=SimpleNamespace(name="alice"),
-            attach_session_store=lambda store: attached.append(store),
-        )
-        creature = SimpleNamespace(
-            graph_id="graph_1", creature_id="alice_1", agent=agent
-        )
-        engine = SimpleNamespace(
-            _session_stores={"graph_1": closed},
-            _owned_sessions=set(),
-            _environments={},
-            _creatures={"alice_1": creature},
-            _topology=SimpleNamespace(graphs={"graph_1": object()}),
-        )
-        monkeypatch.setattr(store_attach, "as_engine", lambda svc: engine)
-        monkeypatch.setattr(store_attach, "stores_for", lambda svc: registry)
-        monkeypatch.setattr(
-            store_attach._autosession,
-            "mint_store",
-            lambda engine, sid, **kwargs: minted,
-        )
-        monkeypatch.setattr(
-            store_attach._index_hooks,
-            "attach",
-            lambda sid, store: None,
-        )
-        monkeypatch.setattr(
-            store_attach._manifest,
-            "checkpoint_graph",
-            lambda engine, sid: None,
-        )
-
-        registry["graph_1"] = closed
-        await store_attach.attach_session_store_for_creature(engine, creature)
-
-        assert attached == [minted], "must mint a fresh store"
-        assert registry["graph_1"] is minted
+        await store_attach.attach_session_store_for_creature(service, alice)
+        store = alice.agent.session_store
+        assert (store is live) is engine_has_one
+        assert lifecycle.get_session_store(service, alice.graph_id) is store
+        store.append_event("alice", "note", {"content": "kept"})
+        assert store.get_events("alice")[-1]["content"] == "kept"
+        live.close()
 
 
 def _start(service, kind, base_dir):

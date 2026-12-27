@@ -1,7 +1,5 @@
 """``kt app --quit``."""
 
-import argparse
-
 import pytest
 
 from kohakuterrarium.cli.commands import build_parser
@@ -22,6 +20,5 @@ def test_it_ends_the_server_without_a_window(monkeypatch, capsys, found, code, s
         command, "launch_desktop_app", lambda **_kw: pytest.fail("a window opened")
     )
     args = build_parser().parse_args(["app", "--quit"])
-    assert isinstance(args, argparse.Namespace)
     assert command.app_command(args) == code
     assert says in capsys.readouterr().out

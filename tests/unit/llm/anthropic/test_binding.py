@@ -95,21 +95,20 @@ class TestRefusedThinkingBinding:
         assert await send(refusing_provider(wire), True) == ANSWER
         assert wire[1][0]["thinking"]["type"] == "adaptive"
 
-    async def test_configured_beta_headers_are_kept(self):
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            {"extra_headers": {"Anthropic-Beta": "a-beta"}},
+            {
+                "extra_body": {
+                    "extra_headers": {"anthropic-beta": "a-beta", "x-trace": "1"}
+                }
+            },
+        ],
+    )
+    async def test_other_beta_headers_are_kept(self, settings):
         wire = []
-        provider = refusing_provider(
-            wire, extra_headers={"Anthropic-Beta": "context-1m-2025-08-07"}
-        )
-        assert await send(provider, False) == ANSWER
-        assert wire[1][1] == f"context-1m-2025-08-07,{BETA}"
-
-    async def test_per_request_headers_are_kept(self):
-        wire = []
-        provider = refusing_provider(
-            wire,
-            extra_body={"extra_headers": {"anthropic-beta": "a-beta", "x-trace": "1"}},
-        )
-        assert await send(provider, False) == ANSWER
+        assert await send(refusing_provider(wire, **settings), False) == ANSWER
         assert wire[1][1] == f"a-beta,{BETA}"
 
     @pytest.mark.parametrize(

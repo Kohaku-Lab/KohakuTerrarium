@@ -1,4 +1,4 @@
-"""``studio/chat/pieces.py``."""
+"""A text and its files, cut into messages that a chat app takes."""
 
 import re
 

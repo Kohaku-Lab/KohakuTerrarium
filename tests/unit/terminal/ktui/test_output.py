@@ -108,6 +108,33 @@ def test_a_call_that_waits_for_another_job_says_so_until_it_goes_on():
     assert [r[:2] for r in view.rendered] == [("tool_waits", "edit_1")] * 2
 
 
+def test_a_call_and_an_output_name_the_machine_they_wait_for():
+    view = _View()
+    view.jobs["send_1"] = job = Job("send_1", "send_channel", kind="tool")
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+    slow = {"waiting_for": "machine:my_desk", "waiting_for_tool": "my_desk"}
+    output.on_activity_with_metadata("tool_waiting", "", {"job_id": "send_1", **slow})
+    assert job.where == "waiting for my_desk"
+
+    def said():
+        found = [one[1] for one in view.rendered if one[0] == "notice"]
+        view.rendered.clear()
+        return found
+
+    first = {"turn": 1, "to": "far", "machine": "my_desk"}
+    second = {"turn": 2, "to": "far", "machine": ""}
+    for outputs, words in (
+        ([first], ["my_desk"]),
+        ([first, second], ["team"]),
+        ([second], []),
+        ([], []),
+    ):
+        output.on_activity_with_metadata("output_waits", "", {"outputs": outputs})
+        lines = said()
+        assert len(lines) == len(words)
+        assert all(word in line for word, line in zip(words, lines, strict=True))
+
+
 def test_a_call_that_never_ran_is_listed_as_not_started_not_as_failed():
     view = _View()
     ended = []

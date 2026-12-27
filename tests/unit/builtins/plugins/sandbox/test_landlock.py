@@ -137,20 +137,6 @@ class TestWriteGrants:
         profile = _profile(fs_deny=("%secrets",))
         assert str(workspace) in landlock.write_grants(profile, workspace)
 
-    def test_confine_argv_runs_the_launcher_by_path(self):
-        argv = landlock.confine_argv(["ls", "-l"], 7)
-        assert argv == [
-            sys.executable,
-            "-I",
-            "-S",
-            str(landlock.LAUNCHER),
-            "--grants-fd",
-            "7",
-            "--",
-            "ls",
-            "-l",
-        ]
-
     def test_a_long_deny_list_does_not_hold_up_a_command(self, crowded):
         """Every shell command waits for its grants."""
         workspace, denied = crowded
@@ -199,18 +185,41 @@ class TestGrantsHandOff:
 
 
 class TestLauncher:
+    def test_confine_argv_runs_the_launcher_by_path(self):
+        argv = landlock.confine_argv(["ls", "-l"], 7)
+        assert argv == [
+            sys.executable,
+            "-I",
+            "-S",
+            str(landlock.LAUNCHER),
+            "--grants-fd",
+            "7",
+            "--",
+            "ls",
+            "-l",
+        ]
+
     def test_handled_rights_follow_the_kernel_abi(self):
         abi1 = landlock_exec.handled_writes(1)
         assert not abi1 & landlock_exec.REFER
         assert landlock_exec.handled_writes(2) == abi1 | landlock_exec.REFER
         assert landlock_exec.handled_writes(3) & landlock_exec.TRUNCATE
 
-    def test_usage_error_without_separator(self, capsys):
-        assert landlock_exec.main(["--grants-fd", "3", "true"]) == 2
-
-    def test_usage_error_for_grants_on_the_command_line(self, capsys):
-        assert landlock_exec.main(["[]", "--", "true"]) == 2
-        assert "--grants-fd" in capsys.readouterr().err
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["--grants-fd", "3", "true"],
+            ["[]", "--", "true"],
+            ["--grants-fd", "999999", "true", "--"],
+            ["[]", "999999", "--", "true"],
+        ],
+    )
+    def test_without_a_separator_or_a_descriptor_nothing_starts(
+        self, monkeypatch, argv
+    ):
+        execs: list[list[str]] = []
+        monkeypatch.setattr(landlock_exec.os, "execvp", lambda f, a: execs.append(a))
+        assert landlock_exec.main(argv) == 2 and execs == []
 
     def test_fails_closed_when_the_policy_cannot_be_applied(self, monkeypatch, capsys):
         execs: list[list[str]] = []

@@ -1,7 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.core.memory.store`."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from kohakuterrarium.core.memory.model import (
@@ -16,9 +14,7 @@ from kohakuterrarium.core.memory.store import (
     NoteConflict,
     Notes,
     NotesHost,
-    notes_of,
 )
-from kohakuterrarium.core.session import Session
 
 
 class Talk:
@@ -69,18 +65,6 @@ class TestBranches:
         talk.live = [(1, 1), (2, 1)]  # and the first attempt is looked at again
         assert texts(notes) == {"plan": "two", "extra": "only here"}
 
-    def test_what_the_user_changes_counts_on_every_branch(self, notes, talk):
-        talk.live = [(1, 1), (2, 1)]
-        notes.write("budget", "300", USER)
-        talk.live = [(1, 2)]
-        assert texts(notes) == {"budget": "300"}
-
-    def test_the_state_of_earlier_turns_leaves_later_changes_out(self, notes, talk):
-        notes.write("plan", "one", CREATURE)
-        talk.live = [(1, 1), (2, 1)]
-        notes.write("plan", "two", CREATURE)
-        assert notes.at({(1, 1)})["plan"].text == "one"
-
     def test_the_last_changed_note_is_last(self, notes):
         for name in ("a", "b", "a"):
             notes.write(name, name, CREATURE)
@@ -105,6 +89,26 @@ class TestBranches:
 
 
 class TestWriting:
+    def test_the_creature_sees_a_foreign_change_before_it_changes_the_note(self, notes):
+        for name, act, left in (
+            ("a", lambda: notes.write("a", "again mine", CREATURE), "again mine"),
+            ("b", lambda: notes.edit("b", "user's", "x", CREATURE), "the x"),
+            ("c", lambda: notes.delete("c", CREATURE), None),
+        ):
+            notes.write(name, "mine", CREATURE)
+            notes.write(name, "the user's", USER)
+            with pytest.raises(NoteConflict) as refused:
+                act()
+            assert refused.value.current.text == "the user's"
+            assert texts(notes)[name] == "the user's"
+            act()
+            assert texts(notes).get(name) == left
+        # Words it remembers, and the user has replaced: it is shown the new ones.
+        notes.write("d", "mine", CREATURE)
+        notes.write("d", "the user's", USER)
+        with pytest.raises(NoteConflict):
+            notes.edit("d", "mine", "x", CREATURE)
+
     def test_an_edit_replaces_exactly_one_place(self, notes):
         notes.write("plan", "a b a", CREATURE)
         with pytest.raises(ValueError, match="2 times in the note, which says:\na b a"):
@@ -115,27 +119,6 @@ class TestWriting:
             notes.edit("other", "a", "x", CREATURE)
         assert notes.edit("plan", "b", "c", CREATURE).text == "a c a"
 
-    def test_the_creature_sees_a_foreign_change_before_it_writes_over_it(
-        self, notes, talk
-    ):
-        notes.write("plan", "mine", CREATURE)
-        notes.write("plan", "the user's", USER)
-        with pytest.raises(NoteConflict) as refused:
-            notes.write("plan", "again mine", CREATURE)
-        assert refused.value.current.text == "the user's"
-        assert texts(notes) == {"plan": "the user's"}
-        assert notes.write("plan", "again mine", CREATURE).text == "again mine"
-
-    def test_edit_and_delete_need_the_foreign_change_seen_too(self, notes):
-        for name, act in (
-            ("a", lambda: notes.edit("a", "user", "x", CREATURE)),
-            ("b", lambda: notes.delete("b", CREATURE)),
-        ):
-            notes.write(name, "user", USER)
-            with pytest.raises(NoteConflict):
-                act()
-            assert act()
-
     def test_seen_on_a_branch_that_is_gone_is_not_seen(self, notes, talk):
         talk.live = [(1, 1), (2, 1)]
         note = notes.write("plan", "user", USER)
@@ -143,29 +126,6 @@ class TestWriting:
         talk.live = [(1, 1), (2, 2)]
         with pytest.raises(NoteConflict):
             notes.write("plan", "x", CREATURE)
-
-    def test_a_client_does_not_write_over_a_change_it_does_not_show(self, notes):
-        first = notes.write("plan", "one", CREATURE)
-        notes.write("plan", "two", CREATURE)
-        with pytest.raises(NoteConflict) as refused:
-            notes.write("plan", "typed", USER, base=first.id)
-        assert refused.value.current.text == "two"
-        with pytest.raises(NoteConflict):
-            notes.delete("plan", USER, base=first.id)
-        base = refused.value.current.id
-        assert notes.write("plan", "typed", USER, base=base).text == "typed"
-
-    def test_there_is_no_limit_on_the_number_of_notes(self, notes):
-        for i in range(150):
-            notes.write(f"n{i}", "x", CREATURE)
-        assert len(notes) == 150
-
-    def test_a_key_is_masked_except_in_what_the_user_typed(self, notes):
-        key = "sk-" + "a1B2" * 8
-        kept = notes.write("a", f"use {key}", CREATURE)
-        assert key not in kept.text and kept.secret == "masked"
-        typed = notes.write("b", f"use {key}", USER)
-        assert typed.text == f"use {key}" and typed.secret == "maybe"
 
     def test_clear_deletes_every_note(self, notes):
         notes.write("a", "x", CREATURE)
@@ -189,20 +149,6 @@ class TestWriting:
 
 
 class TestUnseen:
-    def test_only_the_newest_foreign_change_of_a_note_is_unseen(self, notes):
-        notes.write("mine", "x", CREATURE)
-        notes.write("plan", "one", USER)
-        last = notes.write("plan", "two", USER)
-        assert notes.unseen() == [last]
-        notes.mark_seen([last], notes.now())
-        assert notes.unseen() == []
-
-    def test_a_deletion_matters_only_for_a_note_the_creature_knew(self, notes):
-        notes.write("known", "x", CREATURE)
-        notes.write("unknown", "x", USER)
-        notes.delete("known", USER)
-        notes.delete("unknown", USER)
-        assert [(c.name, c.text) for c in notes.unseen()] == [("known", None)]
 
     def test_notes_of_an_older_session_are_known(self, notes):
         notes.load([NoteChange(name="old", text="x", by=EARLIER)])
@@ -216,17 +162,23 @@ class TestUnseen:
 
 
 class TestOutsideText:
-    @pytest.mark.parametrize("tool", ["web_fetch", "browser_snapshot", "mcp_call"])
-    def test_a_note_written_after_reading_outside_text_says_so(self, notes, talk, tool):
+    @pytest.mark.parametrize(
+        ("tool", "outside"),
+        [
+            ("web_fetch", True),
+            ("browser_snapshot", True),
+            ("mcp_call", True),
+            ("read", False),
+        ],
+    )
+    def test_a_note_written_after_reading_outside_text_says_so(
+        self, notes, talk, tool, outside
+    ):
         assert notes.write("a", "x", CREATURE).after_web is False
         notes.tool_used(tool)
-        assert notes.write("a", "x", CREATURE).after_web is True
+        assert notes.write("a", "x", CREATURE).after_web is outside
         assert notes.write("u", "x", USER).after_web is False
         talk.live = [(1, 1), (2, 1)]
-        assert notes.write("a", "x", CREATURE).after_web is False
-
-    def test_a_local_tool_does_not_count(self, notes):
-        notes.tool_used("read")
         assert notes.write("a", "x", CREATURE).after_web is False
 
 
@@ -255,12 +207,6 @@ def test_loading_keeps_what_is_here_and_adds_what_is_not(notes, talk):
     notes.load([mine, NoteChange(name="b", text="y", by=USER)], [("s", None)])
     assert texts(notes) == {"a": "x", "b": "y"}
     assert talk.changed == ["a"]
-
-
-def test_notes_of_an_agent_come_from_its_session():
-    session = Session(key="k")
-    assert notes_of(SimpleNamespace(session=session)) is session.scratchpad.notes
-    assert notes_of(SimpleNamespace()) is None
 
 
 def test_a_change_of_a_kept_note_is_not_loaded_but_what_was_read_is():

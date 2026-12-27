@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
@@ -14,14 +15,9 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 @pytest.mark.parametrize("name", ["explore", "critic", "fork"])
-def test_those_that_look_around_change_nothing_and_have_no_hard_limit(name):
-    config = get_builtin_subagent_config(name)
-    assert set(config.tools) == {"read", "glob", "grep", "tree"}
-    assert config.can_modify is False
-    assert (config.max_turns, config.timeout) == (0, 0)
-    (budget,) = config.plugins
-    assert budget["options"] == {"turn_budget": [12, 0], "tool_call_budget": [40, 0]}
-    assert config.fork_context is (name == "fork")
+def test_those_that_look_around_have_no_tool_that_changes_anything(name):
+    tools = [get_builtin_tool(tool) for tool in get_builtin_subagent_config(name).tools]
+    assert tools and all(tool.changes_nothing for tool in tools)
 
 
 def test_catalog_copies_do_not_share_mutable_defaults():
@@ -31,7 +27,6 @@ def test_catalog_copies_do_not_share_mutable_defaults():
     second = get_builtin_subagent_config("explore")
     assert second.plugins[0]["options"]["turn_budget"] == [12, 0]
     assert "write" not in second.tools
-    assert get_builtin_subagent_config("critic").model == "inherit"
 
 
 @pytest.mark.parametrize("name", ["explore", "critic"])

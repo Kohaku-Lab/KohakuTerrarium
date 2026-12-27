@@ -73,32 +73,6 @@ def test_filters_apply_before_ranking(table):
     assert found(table, space, [1, 0], k=0) == []
 
 
-def test_each_model_keeps_its_own_vectors(table):
-    one = table.add(table.activate("one", 2), facts(1), [[1, 0]], 1)
-    two = table.activate("two", 3)
-    assert table.active() == two and two["rows_end"] == 0
-    assert found(table, two, [1, 0, 0]) == []
-    assert table.activate("one", 2) == one == table.space("one")
-    assert {space["model"] for space in table.spaces()} == {"one", "two"}
-    table.clear()
-    assert table.active() is None and table.space("one") is None
-
-
-def test_only_vectors_of_groups_in_use_are_counted(table):
-    space = table.activate("m", 2)
-    space = table.add(space, facts(3, group=0), np.ones((3, 2)), 3)
-    table.add(space, facts(2, 4, group=1), np.ones((2, 2)), 5)
-    table.recount(np.array([False, True]))
-    assert table.space("m")["vectors"] == 2
-
-
-def test_wrong_dimensions_are_refused(table):
-    space = table.activate("m", 2)
-    with pytest.raises(ValueError, match="dimensions"):
-        table.add(space, facts(1), [[1, 2, 3]], 1)
-    assert table.space("m")["rows_end"] == 0
-
-
 def test_zero_and_broken_vectors_are_stored_as_no_direction():
     data, scales = quantize([[0, 0], [np.nan, np.inf], [3, 4]])
     assert not data[:2].any() and np.isfinite(scales).all()

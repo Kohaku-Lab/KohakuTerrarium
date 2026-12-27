@@ -120,6 +120,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "컴파일된 라이브러리",
         "kompilierte Bibliotheken",
     ),
+    "Python {version} has a fault that can keep KT from starting now and then. "
+    "Python 3.15.2 and newer do not have it.": (
+        "Python {version} 有個 bug，偶爾會讓 KT 啟動不了。"
+        "Python 3.15.2 和更新的版本沒有這個問題。",
+        "Python {version} 有个缺陷，偶尔会导致 KT 无法启动。"
+        "Python 3.15.2 及更新版本没有这个问题。",
+        "Python {version} には、KT がときどき起動できなくなる不具合があります。"
+        "Python 3.15.2 以降にはありません。",
+        "Python {version}에는 KT가 가끔 시작되지 않는 결함이 있습니다. "
+        "Python 3.15.2부터는 없습니다.",
+        "Python {version} hat einen Fehler, durch den KT manchmal nicht startet. "
+        "Ab Python 3.15.2 ist er behoben.",
+    ),
     "llm resolves ({name})": (
         "找得到模型（{name}）",
         "找得到模型（{name}）",

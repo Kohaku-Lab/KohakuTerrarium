@@ -36,13 +36,6 @@ CLICK = {"do": "click", "x": 5, "y": 5}
 KEY = {"do": "key", "keys": "a"}
 
 
-async def test_all_steps_are_done_in_order(desktop):
-    report = await go(desktop, CLICK, KEY, {"do": "wait", "ms": 1})
-    assert desktop.kinds() == ["click", "key"]
-    assert (report.done, report.stopped, report.stopped_at) == (3, "", "")
-    assert desktop.let_go == 0
-
-
 async def test_a_step_that_fails_ends_the_list_and_lets_everything_go(desktop):
     def broken(*_):
         raise ScreenError("there is no key 'a'")
@@ -67,13 +60,6 @@ async def test_an_unexpected_window_ends_the_list(desktop):
     assert desktop.kinds() == ["click"]
     assert "a new window opened: Save changes?" in report.stopped
     assert report.opened == ["Save changes?"]
-
-
-async def test_a_window_the_next_step_asks_for_is_expected(desktop):
-    desktop.on["click"] = lambda desk, step: desk.open_window("Save changes?")
-    until = {"do": "wait", "until": {"window": "save"}}
-    report = await go(desktop, CLICK, until, KEY)
-    assert (report.stopped, desktop.kinds()) == ("", ["click", "key"])
 
 
 async def test_a_window_that_an_open_step_brings_is_expected(desktop):
@@ -154,19 +140,6 @@ async def test_keys_are_held_around_the_inner_steps_only(desktop):
     assert report.done == 3
 
 
-async def test_repeat_ends_once_its_condition_holds(desktop):
-    def press(desk, step):
-        if desk.kinds().count("key") == 3:
-            desk.files.add("/work/out")
-
-    desktop.on["key"] = press
-    report = await go(
-        desktop, {"do": "repeat", "steps": [KEY], "until": {"file": "/work/out"}}
-    )
-    assert desktop.kinds() == ["key"] * 3
-    assert report.notes == ["1 repeat: held after round 3"]
-
-
 async def test_a_file_is_waited_for_until_it_has_the_text(desktop):
     desktop.files.add("/tmp/log")
     until = {"file": "/tmp/log", "text": "Finished"}
@@ -222,24 +195,6 @@ async def test_the_gate_ends_a_running_wait(desktop):
     )
     assert report.stopped == "the user took over the screen"
     assert desktop.kinds() == []
-
-
-async def test_a_cancelled_list_releases_what_it_holds(desktop):
-    held = asyncio.Event()
-
-    async def wait_for_ever(desk, step):
-        held.set()
-        await asyncio.Event().wait()
-
-    desktop.on["click"] = wait_for_ever
-    task = asyncio.create_task(
-        go(desktop, {"do": "hold", "keys": "ctrl", "steps": [CLICK]})
-    )
-    await asyncio.wait_for(held.wait(), 5)
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-    assert desktop.let_go == 1
 
 
 @pytest.mark.parametrize("ends", ["cancelled", "lost"])

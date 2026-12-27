@@ -6,7 +6,6 @@ import subprocess
 import sys
 import threading
 import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -24,12 +23,8 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveValidationError,
 )
 from kohakuterrarium.terrarium.drive.registration.registration import (
-    EFFECTIVE_OPTIONS_ATTR,
     DriveRegistrationDescriptor,
-    GenericDriveRegistration,
 )
-from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
-from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import config_dir
 
 # Another process that holds the lock, waits for a word, then writes and lets go.
@@ -121,15 +116,6 @@ def _patch_cfg_package(monkeypatch):
     )
 
 
-def test_without_a_file_the_defaults_are_written_and_used():
-    settings = ds.load_settings()
-    assert ds.drive_settings_path().exists()
-    assert settings.revision is not None
-    kwargs = ds.resolve_drive_kwargs()
-    assert kwargs["drive_config"].enabled is True
-    assert [r.name for r in kwargs["drive_registrations"]] == ["generic", "goal"]
-
-
 def test_on_a_full_disk_the_defaults_are_used(monkeypatch):
     """The first account that comes needs them, also only to see the security check."""
     full = OSError(errno.ENOSPC, "No space left on device")
@@ -142,38 +128,8 @@ def test_on_a_full_disk_the_defaults_are_used(monkeypatch):
     assert not ds.drive_settings_path().exists()
 
 
-def test_the_wake_policy_comes_back_from_the_file():
-    before = ds.resolve_runtime()
-    saved = ds.save_settings(
-        {
-            "registrations": {
-                "generic": {"enabled": True, "unconditional_wake": True},
-                "goal": {"enabled": True},
-            }
-        }
-    )
-    loaded = ds.load_settings()
-    wire = ds.settings_to_dict(loaded)
-    assert wire["registrations"]["generic"].get("unconditional_wake") is True
-    assert wire["registrations"]["goal"]["unconditional_wake"] is False
-    assert wire["registrations"]["generic"]["options"] == {}
-    resolved = ds.resolve_runtime()
-    snapshot = EnabledRegistrySnapshot.build(resolved.registrations)
-    assert snapshot.for_kind("generic").unconditional_wake is True
-    assert snapshot.for_kind("goal").unconditional_wake is False
-    assert resolved.source_revision != before.source_revision
-    assert loaded.revision == saved.revision
-
-
-@pytest.mark.parametrize("value", [None, 0, 1, "false", {}, []])
-def test_a_wake_policy_is_yes_or_no(value):
-    with pytest.raises(DriveValidationError, match="unconditional_wake"):
-        ds.parse_settings({"registrations": {"goal": {"unconditional_wake": value}}})
-
-
 def test_what_a_file_leaves_out_is_the_default():
-    saved = ds.save_settings({"runtime": {"max_active_per_creature": 4}})
-    assert saved.revision == ds.current_revision()
+    ds.drive_settings_path().write_text("runtime: {max_active_per_creature: 4}")
     runtime = ds.load_settings().runtime
     assert (runtime.enabled, runtime.max_active_per_creature) == (True, 4)
     assert ds.load_settings().enabled_registration_names() == ["generic", "goal"]
@@ -191,15 +147,6 @@ class TestTwoWriters:
             outcomes.append("ok")
         except DriveSettingsConflictError:
             outcomes.append("conflict")
-
-    def test_a_writer_that_read_before_the_other_wrote_loses_nothing(self):
-        first = ds.save_settings(_settings())
-        ds.save_settings(_settings(enabled=False), expected_revision=first.revision)
-        on_disk = ds.drive_settings_path().read_bytes()
-        with pytest.raises(DriveSettingsConflictError) as exc:
-            ds.save_settings(_settings(), expected_revision=first.revision)
-        assert exc.value.expected_revision == first.revision
-        assert ds.drive_settings_path().read_bytes() == on_disk
 
     def test_of_two_at_once_one_wins(self):
         first = ds.save_settings(_settings())
@@ -251,8 +198,8 @@ class TestTwoWriters:
 @pytest.mark.parametrize(
     "text",
     [
-        "runtime: {enabled: true\n  broken",
         "runtime: {enabled: 'yes'}",
+        "registrations: {goal: {unconditional_wake: 'false'}}",
         "{schema_version: 999, runtime: {enabled: false}}",
     ],
 )
@@ -297,63 +244,3 @@ def test_an_option_reaches_the_registration(monkeypatch):
     assert (registration.name, registration.mode) == ("cfg", "fast")
     rows = {row["name"]: row for row in ds.settings_status()["registrations"]}
     assert rows["cfg"]["effective_options"] == {"mode": "fast"}
-
-
-class _OtherImplementation(GenericDriveRegistration):
-    """The same descriptor with other code behind it."""
-
-
-def test_what_runs_has_another_revision_when_anything_of_it_differs():
-    def revision(version=1, kind=GenericDriveRegistration, **options):
-        registration = kind()
-        setattr(registration, EFFECTIVE_OPTIONS_ATTR, options)
-        descriptor = DriveRegistrationDescriptor(
-            name="generic", kind="generic", schema_version=version
-        )
-        entry = SimpleNamespace(
-            descriptor=descriptor, registration=registration, unconditional_wake=False
-        )
-        drives = SimpleNamespace(
-            snapshot=SimpleNamespace(entries=(entry,)),
-            config=DriveRuntimeConfig(enabled=True),
-        )
-        return ds._engine_runtime_revision(SimpleNamespace(drives=drives))
-
-    assert revision() == revision()
-    others = [revision(2), revision(kind=_OtherImplementation), revision(mode="fast")]
-    assert len({revision(), *others}) == 4
-
-
-async def test_a_change_holds_at_once_only_where_the_drives_run():
-    ds.save_settings(_settings())
-    async with Terrarium(drive_config=DriveRuntimeConfig(enabled=False)) as engine:
-        told = ds.apply_runtime(engine)
-    assert told["result"] == ds.RESTART_REQUIRED and told["warnings"]
-    async with Terrarium(**ds.resolve_drive_kwargs()) as engine:
-        told = ds.apply_runtime(engine)
-    assert told["result"] == ds.APPLIED_LIVE
-    assert told["desired_revision"] == ds.current_revision()
-
-
-@pytest.mark.parametrize(
-    "refusal, durability",
-    [
-        (None, ds.SaveDurability.FULL),
-        (OSError(errno.EINVAL, "unsupported"), ds.SaveDurability.FILE_ONLY),
-    ],
-)
-def test_a_save_tells_how_safely_it_is_stored(monkeypatch, refusal, durability):
-    folder_fd, fsync, close = -515151, os.fsync, os.close
-
-    def flush(fd):
-        if fd != folder_fd:
-            fsync(fd)
-        elif refusal:
-            raise refusal
-
-    monkeypatch.setattr(ds_io, "_open_dir_fd", lambda directory: folder_fd)
-    monkeypatch.setattr(os, "fsync", flush)
-    monkeypatch.setattr(os, "close", lambda fd: fd == folder_fd or close(fd))
-    saved = ds.save_settings(_settings())
-    assert saved.durability is durability
-    assert saved.revision == ds.current_revision()

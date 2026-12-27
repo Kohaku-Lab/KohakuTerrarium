@@ -50,7 +50,11 @@ class TestApiLocalRemoteAudit:
                 # Spawn alpha on w1 to get a remote-hosted session id.
                 spawn = await host.http.post(
                     "/api/sessions/active/creature",
-                    json={"config_path": str(cfg_a), "on_node": "w1"},
+                    json={
+                        "config_path": str(cfg_a),
+                        "on_node": "w1",
+                        "pwd": str(tmp_path),
+                    },
                 )
                 assert spawn.status_code == 200, spawn.text
                 sid = spawn.json()["session_id"]
@@ -62,7 +66,7 @@ class TestApiLocalRemoteAudit:
                 resp = await host.http.post(
                     f"/api/sessions/active/{sid}/creatures",
                     json={
-                        "name": "bravo",
+                        "name": "scout",
                         "config_path": str(cfg_b / "config.yaml"),
                         "listen_channels": [],
                         "send_channels": [],
@@ -71,9 +75,18 @@ class TestApiLocalRemoteAudit:
                 )
                 assert resp.status_code == 200, resp.text
                 added = worker.engine.get_creature(resp.json()["creature_id"])
-                assert added.name == "bravo"
-                assert added.graph_id == sid
+                assert added.name == "scout"
+                assert Path(added.agent.executor.working_folder) == tmp_path
                 assert added.is_running
+                # Nothing connects it, and a change elsewhere leaves it in the session.
+                channels = f"/api/sessions/topology/{sid}/channels"
+                for change in (
+                    host.http.post(channels, json={"name": "news"}),
+                    host.http.delete(f"{channels}/news"),
+                ):
+                    changed = await change
+                    assert changed.status_code == 200, changed.text
+                assert added.graph_id == sid
 
     async def test_a_creature_is_removed_from_a_session_on_a_worker(
         self, tmp_path, monkeypatch

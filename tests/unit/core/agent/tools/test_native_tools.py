@@ -1,218 +1,87 @@
-"""Unit tests for :mod:`kohakuterrarium.core.agent.tools.native_tools`."""
+"""Options of a tool the provider runs: set for a session, saved with it, read again."""
 
 import json
-import types
-from typing import Any
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.core.agent.tools.native_tools import (
     NATIVE_TOOL_OPTIONS_KEY,
-    NATIVE_TOOL_OPTIONS_STATE_SUFFIX,
     NativeToolOptions,
 )
 
-# ── helpers ──────────────────────────────────────────────────────
+SAVED = "alice:native_tool_options"
 
 
-class _FakeTool:
-    """Fake provider-native tool with a fixed option schema."""
+class _ImageGen:
+    """A provider-native tool with two options."""
 
     is_provider_native = True
 
-    def __init__(self, schema=None):
-        self._schema = schema or {
+    def __init__(self):
+        self.config = SimpleNamespace(extra={})
+        self.used = {}
+
+    @staticmethod
+    def provider_native_option_schema():
+        return {
             "temperature": {"type": "float", "min": 0, "max": 1},
             "size": {"type": "string"},
         }
-        self.config = types.SimpleNamespace(extra={})
-        self.refreshed_count = 0
-
-    @classmethod
-    def make(cls, schema=None):
-        # Bind a schema function onto the *class*, not the instance —
-        # the helper reads from ``type(tool).provider_native_option_schema``.
-        instance = cls(schema=schema)
-        type(instance).provider_native_option_schema = staticmethod(
-            lambda: instance._schema
-        )
-        return instance
 
     def refresh_native_options(self):
-        self.refreshed_count += 1
+        self.used = dict(self.config.extra)
 
 
-class _FakeRegistry:
-    def __init__(self, tools=None):
-        self._tools = dict(tools or {})
-
-    def get_tool(self, name):
-        return self._tools.get(name)
-
-
-class _FakeScratchpad:
-    def __init__(self, initial=None):
-        self._data = dict(initial or {})
-        self.deletes: list[str] = []
-        self.sets: list[tuple] = []
-
-    def get(self, key):
-        return self._data.get(key)
-
-    def delete(self, key):
-        self.deletes.append(key)
-        self._data.pop(key, None)
-
-    def set(self, key, value, size=None):
-        self.sets.append((key, value))
-        self._data[key] = value
-
-
-class _FakeSession:
-    def __init__(self, scratchpad=None, extra=None):
-        self.scratchpad = scratchpad
-        self.extra = extra if extra is not None else {}
-
-
-class _FakeStore:
-    def __init__(self):
-        self.state: dict[str, Any] = {}
-
-
-def _make_agent(*, registry=None, session=None, store=None, name="alice"):
-    return types.SimpleNamespace(
-        config=types.SimpleNamespace(name=name),
-        registry=registry,
-        session=session,
-        session_store=store,
+def _options(*, state=None, scratchpad=None):
+    """The options of an agent that has the tool, and the tool."""
+    tool = _ImageGen()
+    agent = SimpleNamespace(
+        config=SimpleNamespace(name="alice"),
+        registry=SimpleNamespace(get_tool={"image_gen": tool}.get),
+        session=SimpleNamespace(scratchpad=scratchpad, extra={}),
+        session_store=None if state is None else SimpleNamespace(state=state),
     )
+    return NativeToolOptions(agent), tool
 
 
-# ── set: explicit reset (empty dict) ─────────────────────────────
+def test_a_change_keeps_the_other_options_and_an_empty_one_resets():
+    options, tool = _options()
+    options.set("image_gen", {"temperature": 0.5, "size": "1024x1024"})
+    both = {"temperature": 0.5, "size": "512x512"}
+    assert options.set("image_gen", {"size": "512x512"}) == both == tool.used
+    with pytest.raises(ValueError):
+        options.set("image_gen", {"temperature": 99.0})
+    assert options.get("image_gen") == both == tool.used
+    left = {"temperature": 0.5}
+    assert options.set("image_gen", {"size": None}) == left == tool.used
+    assert options.set("image_gen", {}) == {} == tool.used
+    assert options.list() == {}
 
 
-class TestExplicitReset:
-    def test_empty_dict_resets(self):
-        tool = _FakeTool.make()
-        agent = _make_agent(registry=_FakeRegistry({"image_gen": tool}))
-        opts = NativeToolOptions(agent)
-        opts._values["image_gen"] = {"temperature": 0.5}
-        result = opts.set("image_gen", {})
-        assert result == {}
-        assert opts.list() == {}
-        # Registry refresh emptied extras.
-        assert tool.config.extra == {}
-        assert tool.refreshed_count >= 1
+def test_what_is_set_is_saved_and_used_by_the_next_agent():
+    state = {}
+    _options(state=state)[0].set("image_gen", {"temperature": 0.5})
+    assert state == {SAVED: {"image_gen": {"temperature": 0.5}}}
+    options, tool = _options(state=state)
+    options.apply()
+    assert options.get("image_gen") == {"temperature": 0.5} == tool.used
 
 
-# ── set: partial merge ───────────────────────────────────────────
+def test_a_saved_value_that_is_refused_now_is_not_used_and_stays_saved():
+    state = {SAVED: {"image_gen": {"temperature": 99.0}}}
+    options, tool = _options(state=state)
+    options.apply()
+    assert options.list() == {} == tool.used
+    assert state == {SAVED: {"image_gen": {"temperature": 99.0}}}
 
 
-class TestSetMerge:
-
-    def test_partial_merge_preserves_prior_keys(self):
-        tool = _FakeTool.make()
-        agent = _make_agent(registry=_FakeRegistry({"image_gen": tool}))
-        opts = NativeToolOptions(agent)
-        opts.set("image_gen", {"temperature": 0.5, "size": "1024x1024"})
-        # Now patch only size.
-        out = opts.set("image_gen", {"size": "512x512"})
-        # Temperature survives.
-        assert out["temperature"] == 0.5
-        assert out["size"] == "512x512"
-
-    def test_explicit_none_deletes_key(self):
-        tool = _FakeTool.make()
-        agent = _make_agent(registry=_FakeRegistry({"image_gen": tool}))
-        opts = NativeToolOptions(agent)
-        opts.set("image_gen", {"temperature": 0.5, "size": "1024x1024"})
-        out = opts.set("image_gen", {"size": None})
-        assert "size" not in out
-        assert out == {"temperature": 0.5}
-
-    def test_validation_runs(self):
-        tool = _FakeTool.make()
-        agent = _make_agent(registry=_FakeRegistry({"image_gen": tool}))
-        opts = NativeToolOptions(agent)
-        with pytest.raises(ValueError):
-            opts.set("image_gen", {"temperature": 99.0})  # out of [0,1]
-
-    def test_unknown_tool_rejected(self):
-        agent = _make_agent(registry=_FakeRegistry({}))
-        opts = NativeToolOptions(agent)
-        with pytest.raises(ValueError, match="Unknown provider-native tool"):
-            opts.set("ghost", {"x": 1})
-
-
-# ── persistence ──────────────────────────────────────────────────
-
-
-class TestPersistence:
-    def test_session_store_state_written(self):
-        tool = _FakeTool.make()
-        store = _FakeStore()
-        agent = _make_agent(
-            registry=_FakeRegistry({"image_gen": tool}),
-            store=store,
-        )
-        opts = NativeToolOptions(agent)
-        opts.set("image_gen", {"temperature": 0.5})
-        key = f"alice:{NATIVE_TOOL_OPTIONS_STATE_SUFFIX}"
-        assert key in store.state
-        assert store.state[key]["image_gen"]["temperature"] == 0.5
-
-
-# ── apply: load + migrate legacy scratchpad ──────────────────────
-
-
-class TestApply:
-    def test_loads_from_session_store(self):
-        tool = _FakeTool.make()
-        store = _FakeStore()
-        agent = _make_agent(
-            registry=_FakeRegistry({"image_gen": tool}),
-            store=store,
-            session=_FakeSession(extra={}),
-        )
-        key = f"alice:{NATIVE_TOOL_OPTIONS_STATE_SUFFIX}"
-        store.state[key] = {"image_gen": {"temperature": 0.5}}
-        opts = NativeToolOptions(agent)
-        opts.apply()
-        assert opts.get("image_gen") == {"temperature": 0.5}
-        # Registry was refreshed.
-        assert tool.config.extra == {"temperature": 0.5}
-
-    def test_legacy_scratchpad_migrated(self):
-        tool = _FakeTool.make()
-        scratchpad = _FakeScratchpad(
-            initial={
-                NATIVE_TOOL_OPTIONS_KEY: json.dumps({"image_gen": {"temperature": 0.5}})
-            }
-        )
-        session = _FakeSession(scratchpad=scratchpad)
-        agent = _make_agent(
-            registry=_FakeRegistry({"image_gen": tool}),
-            session=session,
-        )
-        opts = NativeToolOptions(agent)
-        opts.apply()
-        assert opts.get("image_gen") == {"temperature": 0.5}
-        # Legacy key wiped during migration.
-        assert NATIVE_TOOL_OPTIONS_KEY in scratchpad.deletes
-
-    def test_invalid_values_logged_and_skipped(self):
-        tool = _FakeTool.make()
-        store = _FakeStore()
-        agent = _make_agent(
-            registry=_FakeRegistry({"image_gen": tool}),
-            store=store,
-            session=_FakeSession(extra={}),
-        )
-        key = f"alice:{NATIVE_TOOL_OPTIONS_STATE_SUFFIX}"
-        store.state[key] = {"image_gen": {"temperature": 99.0}}
-        opts = NativeToolOptions(agent)
-        opts.apply()
-        assert opts.list() == {}
-
-
-# ── _load_private_state store.state.get raises (lines 178-179) ──
+def test_options_of_an_older_session_move_out_of_its_scratchpad():
+    saved = {NATIVE_TOOL_OPTIONS_KEY: json.dumps({"image_gen": {"temperature": 0.5}})}
+    scratchpad = SimpleNamespace(
+        get=saved.get, delete=lambda key: saved.pop(key, None), set=saved.__setitem__
+    )
+    options, tool = _options(scratchpad=scratchpad)
+    options.apply()
+    assert options.get("image_gen") == {"temperature": 0.5} == tool.used
+    assert saved == {}

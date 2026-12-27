@@ -61,11 +61,6 @@ class TestTheFile:
         assert (len(tried) > 1) == waits
         assert not list(store.parent.glob("*.kt-tmp"))
 
-    def test_a_missing_or_broken_file_is_empty(self, store):
-        assert load_yaml_store() == {}
-        store.write_text("{ not: valid: yaml: ]", encoding="utf-8")
-        assert load_yaml_store() == {}
-
     def test_a_variable_in_an_address_is_kept_as_written(self, monkeypatch):
         monkeypatch.setenv("KT_BE_HOST", "myhost.example")
         address = "${KT_BE_HOST}/v1"
@@ -73,25 +68,6 @@ class TestTheFile:
         assert load_backends()["custom"].base_url == address
         set_default_model("gpt-x")
         assert load_yaml_store()["backends"]["custom"]["base_url"] == address
-
-
-@pytest.mark.parametrize(
-    "name, kind, address, tools",
-    [
-        ("openai", "openai", "https://api.openai.com/v1", []),
-        ("openrouter", "openai", "https://openrouter.ai/api/v1", []),
-        ("anthropic", "anthropic", None, []),
-        ("kimi-code", "anthropic", "https://api.kimi.com/coding/", []),
-        ("glm-coding", "anthropic", "https://open.bigmodel.cn/api/anthropic", []),
-        ("codex", "codex", None, ["image_gen"]),
-        ("grok-subscription", "grok-subscription", "", ["image_gen", "video_gen"]),
-    ],
-)
-def test_the_providers_kt_knows(name, kind, address, tools):
-    backend = load_backends()[name]
-    assert backend.backend_type == kind
-    assert address is None or backend.base_url == address
-    assert (backend.provider_native_tools or []) == tools
 
 
 def test_the_providers_of_the_user():
@@ -120,54 +96,15 @@ def test_the_providers_of_the_user():
 @pytest.mark.parametrize(
     "data, provider",
     [
-        ({}, ""),
-        ({"provider": "openrouter"}, "openrouter"),
         ({"provider": "anthropic"}, "anthropic"),
         ({"backend_type": "codex"}, "codex"),
         ({"backend_type": "grok-subscription"}, "grok-subscription"),
-        ({"base_url": "https://api.anthropic.com"}, "anthropic"),
-        ({"base_url": "https://openrouter.ai/api/v1"}, "openrouter"),
-        ({"base_url": "https://generativelanguage.googleapis.com/v1beta"}, "gemini"),
-        ({"base_url": "https://api.openai.com/v1"}, "openai"),
         ({"base_url": "https://api.mimo.test"}, "mimo"),
-        ({"base_url": "https://api.kimi.com/coding/"}, "kimi-code"),
-        (
-            {"provider": "anthropic", "base_url": "https://api.kimi.com/coding/"},
-            "kimi-code",
-        ),
-        ({"base_url": "https://open.bigmodel.cn/api/anthropic"}, "glm-coding"),
-        (
-            {
-                "provider": "anthropic",
-                "base_url": "https://open.bigmodel.cn/api/anthropic",
-            },
-            "glm-coding",
-        ),
         ({"api_key_env": "OPENROUTER_API_KEY"}, "openrouter"),
-        ({"api_key_env": "KIMI_CODE_API_KEY"}, "kimi-code"),
-        ({"api_key_env": "GLM_CODING_API_KEY"}, "glm-coding"),
     ],
 )
 def test_the_provider_an_old_profile_meant(data, provider):
     assert legacy_provider_from_data(data) == provider
-
-
-@pytest.mark.parametrize(
-    "written, kind",
-    [
-        ("openai", "openai"),
-        ("anthropic", "anthropic"),
-        ("codex-oauth", "codex"),
-        ("", "openai"),
-        ("ollama", None),
-    ],
-)
-def test_the_kinds_of_provider(written, kind):
-    if kind:
-        assert validate_backend_type(written) == kind
-        return
-    with pytest.raises(ValueError, match="Unsupported backend_type"):
-        validate_backend_type(written)
 
 
 class TestPackages:

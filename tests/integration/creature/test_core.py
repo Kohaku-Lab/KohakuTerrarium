@@ -2181,10 +2181,7 @@ class TestCoreIntegration:
         agent.subagent_manager.register(plan_cfg)
         agent.registry.register_subagent("planner", plan_cfg)
         # The sub-agents share one deterministic LLM; each spawn consumes
-        # the next scripted reply in order. The gate plugin appends
-        # " [gated]" to every task — the explore sub-agent's third spawn
-        # receives a task ending in "[gated]", so its scripted reply is
-        # keyed on that exact substring.
+        # the next scripted reply in order.
         agent.subagent_manager.llm = ScriptedLLM(
             [
                 "explored:done",
@@ -2233,10 +2230,8 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 4
 
             # --- Turn 3: pre_subagent_run rewrites the task -------------
-            # The gate plugin appends "[gated]" to the dispatched task.
-            # The explore sub-agent's scripted reply is keyed on that
-            # exact suffix, so a green turn here PROVES the rewrite
-            # reached ``spawn_from_event``.
+            # The gate plugin appends "[gated]" to the dispatched task, and the
+            # sub-agent is asked with it.
             agent.plugins.register(_SubagentGatePlugin("planner"))
             await _drain_chat(creature, "gated rerun please")
             await _settle(lambda: agent.llm.call_count == 6 and not agent.is_processing)
@@ -2246,6 +2241,8 @@ class TestCoreIntegration:
                 for m in agent.controller.conversation.get_messages()
             )
             assert "explored:gated ok" in convo_text3
+            asked = str(agent.subagent_manager.llm.call_log[-1])
+            assert "check again [gated]" in asked
             assert agent.llm.call_count == 6
 
             # --- Turn 4: pre_subagent_run VETOES a forbidden delegate --
@@ -4220,6 +4217,7 @@ class TestCoreIntegration:
             )
             new_dir = agent_path / "subtree"
             new_dir.mkdir()
+            store.meta["last_active"] = ""
             resolved = agent.workspace.set(new_dir)
             assert resolved == str(new_dir.resolve())
             # The switch took on the executor — every fresh ToolContext
@@ -4227,8 +4225,9 @@ class TestCoreIntegration:
             assert str(agent.executor._working_dir) == str(new_dir.resolve())
             assert agent.workspace.get() == str(new_dir.resolve())
             # The session store's meta picked up the new pwd so resume
-            # restores the latest cwd.
+            # restores the latest cwd; the session counts as used now.
             assert store.meta["pwd"] == str(new_dir.resolve())
+            assert store.meta["last_active"]
             # A non-existent path is rejected before any state changes.
             with pytest.raises(ValueError):
                 agent.workspace.set(agent_path / "does-not-exist")

@@ -16,7 +16,7 @@ from typing import Any
 
 from kohakuterrarium.errors import LLMError, LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
-from kohakuterrarium.llm.codex.claims import end_of_token
+from kohakuterrarium.llm.codex.claims import account_id_from_id_token, end_of_token
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir, to_run
 from kohakuterrarium.utils.deferred import deferred_module
@@ -112,7 +112,8 @@ class LoginServiceError(LLMError, ConnectionError):
 class CodexTokens:
     """OAuth credentials and account identity used by the Codex backend.
 
-    ``source`` is the Codex CLI's file when the login belongs to the CLI.
+    ``source`` is the Codex CLI's file when the login belongs to the CLI, and
+    ``account_id`` what that file says; a request names :attr:`account`.
     """
 
     access_token: str
@@ -121,6 +122,11 @@ class CodexTokens:
     id_token: str = ""
     account_id: str = ""
     source: Path | None = field(default=None, compare=False)
+
+    @property
+    def account(self) -> str:
+        """The ChatGPT account of the login, "" when it does not say."""
+        return self.account_id or account_id_from_id_token(self.id_token)
 
     def is_expired(self) -> bool:
         """Check if the access token is expired (with 60s safety buffer)."""

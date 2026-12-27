@@ -2,7 +2,9 @@
 
 import json
 
-from kohakuterrarium.core.compact.arguments import after_compact, compact_tool_arguments
+import pytest
+
+from kohakuterrarium.core.compact.arguments import compact_tool_arguments
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
@@ -81,37 +83,12 @@ def _registry():
     return reg
 
 
-def test_old_calls_shrink_and_the_latest_round_is_kept():
-    conv = _conversation(tail_tool=True)
-    assert compact_tool_arguments(conv, _registry()) == 1
+@pytest.mark.parametrize("tail_tool", [True, False])
+def test_old_calls_shrink_and_those_the_model_has_yet_to_answer_stay(tail_tool):
+    conv = _conversation(tail_tool)
+    compact_tool_arguments(conv, _registry())
     assert _args(conv, "c1") == {"body": "short"}
     assert _args(conv, "c2") == {"body": "y" * 500}, "default hook keeps arguments"
-    assert _args(conv, "c4") == {"body": "new"}, "latest feedback round untouched"
+    assert _args(conv, "c3") == {"body": "z"}, "of a tool that is not there"
+    assert _args(conv, "c4") == {"body": "new" if tail_tool else "short"}
     assert compact_tool_arguments(conv, _registry()) == 0, "idempotent"
-
-
-def test_without_a_trailing_tool_round_every_call_is_old():
-    conv = _conversation(tail_tool=False)
-    assert compact_tool_arguments(conv, _registry())
-    assert _args(conv, "c1") == {"body": "short"}
-    assert _args(conv, "c4") == {"body": "short"}
-
-
-def test_no_conversation_or_registry_is_a_no_op():
-    assert compact_tool_arguments(None, _registry()) == 0
-    assert compact_tool_arguments(_conversation(True), None) == 0
-
-
-def test_after_compact_elides_results_then_shrinks_arguments():
-    class _Controller:
-        config = None
-
-        def __init__(self, conv):
-            self.conversation = conv
-
-    class _Agent:
-        registry = _registry()
-
-    conv = _conversation(tail_tool=False)
-    after_compact(_Controller(conv), _Agent())
-    assert _args(conv, "c1") == {"body": "short"}

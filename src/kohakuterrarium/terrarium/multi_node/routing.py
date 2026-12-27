@@ -43,6 +43,7 @@ from kohakuterrarium.terrarium.multi_node.late import NotYetError
 from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
+    Link,
     is_being_resumed,
     record_of,
 )
@@ -149,10 +150,14 @@ def graph_members(service: object, graph_id: str) -> set[str]:
     }
 
 
-def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
-    """Whether the team of a graph may get creatures back that are not there now.
+def may_return(
+    service: "MultiNodeTerrariumService", graph_id: str, target: str = ""
+) -> bool:
+    """Whether the team of a graph may get creatures back that are not there now, or
+    one with the id or name ``target``.
 
     Their machine is away, or it was started again and their session is not resumed.
+    While sessions are being resumed any creature may come.
     """
     record = record_of(service)
     if (
@@ -161,9 +166,47 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
         or any(claim.resumes for claim in service._id_claims)
     ):
         return True
+    broken = _broken_links(service, graph_id)
+    if not target:
+        return bool(broken)
+    homes, record = graph_homes(service), record_of(service)
+    missed = {end for link in broken for end in link if homes.get(end[1]) != end[0]}
+    known = [record.creatures_of(place) for place in missed]
+    return any(not creatures or _has(creatures, target) for creatures in known)
+
+
+def is_coming(service: "MultiNodeTerrariumService", graph_id: str, target: str) -> bool:
+    """Whether the creature with the id or name ``target`` may just be coming back to
+    the team of a graph.
+
+    That is one of a session that is about to be resumed, and any while one is resumed.
+    """
+    record = record_of(service)
+    team = record.team_of(service, graph_id)
+    if record.gathering or any(is_being_resumed(service, one) for one in team):
+        return True
+    return any(
+        graph in team and _has(creatures, target)
+        for (_node, graph), creatures in record.coming().items()
+    )
+
+
+def _has(creatures: Collection[CreatureInfo], target: str) -> bool:
+    return any(target in (o.creature_id, o.name, *o.former_ids) for o in creatures)
+
+
+def machines_missed(service: "MultiNodeTerrariumService", graph_id: str) -> list[str]:
+    """The machines of a team that are not connected now."""
+    nodes = {node for link in _broken_links(service, graph_id) for node, _ in link}
+    return sorted(nodes - {HOST_NODE, *service.connected_nodes()})
+
+
+def _broken_links(service: "MultiNodeTerrariumService", graph_id: str) -> list[Link]:
+    """The links of a team that wait for one of their two ends."""
+    record = record_of(service)
     broken = {*record.links, *(one.link for one in record.unheard)}
     team = record.team_of(service, graph_id)
-    return any(graph in team for link in broken for _node, graph in link)
+    return [link for link in broken if any(graph in team for _node, graph in link)]
 
 
 def is_starting(service: "MultiNodeTerrariumService", creature_id: str) -> bool:
@@ -635,8 +678,10 @@ __all__ = [
     "creatures_called",
     "creatures_in",
     "graph_homes",
+    "is_coming",
     "is_here",
     "is_missed",
+    "machines_missed",
     "machines_of",
     "purge_node_caches",
     "resolve_cluster_target",

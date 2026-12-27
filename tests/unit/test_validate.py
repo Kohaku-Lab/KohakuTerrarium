@@ -7,6 +7,7 @@ import pytest
 from kohakuterrarium import validate
 from kohakuterrarium.cli.doctor import doctor
 from kohakuterrarium.cli.doctor.doctor import doctor_cli
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.errors import (
     ConfigError,
     ConfigNotFoundError,
@@ -224,3 +225,30 @@ class TestSubscriptionSignIn:
         assert validate.llm("codex/gpt-6-astra").startswith("codex/")
         assert doctor_cli(llm="codex/gpt-6-astra") == 0
         assert "not contacted: --ping" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("path", "files", "told"),
+    [
+        ("notes", ["memory/a.md"], True),
+        ("notes", ["memory/a.md", "notes/b.md"], False),
+        ("notes", [], False),
+        ("./memory", ["memory/a.md"], False),
+    ],
+)
+async def test_notes_that_a_setting_leaves_behind_are_told_once(
+    tmp_path, path, files, told
+):
+    folder = _write_creature(tmp_path)
+    with (folder / "config.yaml").open("a", encoding="utf-8") as config:
+        config.write(f"memory: {{path: {path}}}\n")
+        config.write("subagents: [{name: memory_read}, {name: memory_write}]\n")
+    for file in files:
+        (folder / file).parent.mkdir()
+        (folder / file).write_text("x", encoding="utf-8")
+    checked = validate.creature(folder, llm_binding=ScriptedLLM([])).warnings
+    agent = await Agent.build(folder, llm=ScriptedLLM([]), io="headless")
+    for notes in (checked, agent.config_notes):
+        about = [note for note in notes if "`memory.path`" in note]
+        assert len(about) == told
+        assert all(str(folder / "memory") in note for note in about)

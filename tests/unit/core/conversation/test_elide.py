@@ -55,22 +55,14 @@ class TestElideStaleToolResults:
         assert elide_stale_tool_results(conv) == 1
         assert ELISION_MARKER in _now(conv, result).content
 
-    def test_all_results_stale_once_the_turn_ended(self):
-        conv = Conversation()
-        conv.append("system", "sys")
-        last = _feedback(conv, "final round " + BIG)
-        conv.append("assistant", "answer")
-        assert elide_stale_tool_results(conv) == 1
-        assert ELISION_MARKER in _now(conv, last).content
-
-    def test_native_tool_messages_preserve_tool_call_id(self):
+    def test_a_native_stub_names_its_call_and_still_answers_it(self):
         conv = Conversation()
         conv.append("system", "sys")
         calls = [
             {
                 "id": "call_1",
                 "type": "function",
-                "function": {"name": "grep", "arguments": "{}"},
+                "function": {"name": "read", "arguments": '{"path": "big.py"}'},
             }
         ]
         conv.append("assistant", "dispatch", tool_calls=calls)
@@ -84,6 +76,7 @@ class TestElideStaleToolResults:
 
         assert elide_stale_tool_results(conv) == 1
         assert ELISION_MARKER in _now(conv, old).content
+        assert 'read({"path": "big.py"})' in _now(conv, old).content
         assert _now(conv, old).tool_call_id == "call_1"
         assert _now(conv, old).role == "tool"
         assert _now(conv, latest).content.endswith(BIG)
@@ -133,48 +126,8 @@ class TestElideStaleToolResults:
         assert elide_stale_tool_results(conv) == 0
         assert _now(conv, big).content == stubbed
 
-    def test_stub_names_the_originating_tool_call(self):
-        conv = Conversation()
-        conv.append("system", "sys")
-        calls = [
-            {
-                "id": "call_1",
-                "type": "function",
-                "function": {"name": "read", "arguments": '{"path": "big.py"}'},
-            }
-        ]
-        conv.append("assistant", "dispatch", tool_calls=calls)
-        old = conv.append("tool", "file content " + BIG, tool_call_id="call_1")
-        conv.append("assistant", "again", tool_calls=[{**calls[0], "id": "call_2"}])
-        latest = conv.append("tool", "new content " + BIG, tool_call_id="call_2")
-
-        assert elide_stale_tool_results(conv) == 1
-        assert 'read({"path": "big.py"})' in _now(conv, old).content
-        assert _now(conv, latest).content.endswith(BIG)
-
-    def test_stub_without_call_id_falls_back_to_generic(self):
-        conv = Conversation()
-        conv.append("system", "sys")
-        first = _feedback(conv, "[tool result] round1 " + BIG)
-        conv.append("assistant", "more tools")
-        _feedback(conv, "[tool result] round2 " + BIG)
-
-        assert elide_stale_tool_results(conv) == 1
-        assert "characters of a tool" in _now(conv, first).content
-
 
 class TestEstimateTokens:
-    def test_scales_with_content_length(self):
-        conv = Conversation()
-        conv.append("system", "sys")
-        conv.append("user", "x" * 1000)
-        small = estimate_tokens(conv)
-        conv.append("user", "x" * 100_000)
-        large = estimate_tokens(conv)
-        assert small > 0
-        assert large > small
-        # Conservative: ~3.5 chars/token → 100KB content is at least ~20K tokens.
-        assert large >= 20_000
 
     def test_counts_tool_call_arguments(self):
         conv = Conversation()

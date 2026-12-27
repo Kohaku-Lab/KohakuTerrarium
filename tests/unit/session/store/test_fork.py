@@ -35,18 +35,28 @@ def source(open_store):
 
 
 @pytest.fixture
-def fork(source, tmp_path):
-    """Fork ``source`` into a file of its own, which is closed in the end."""
+def fork_of(tmp_path):
+    """Fork a store into a file of its own, which is closed in the end."""
     children = []
 
-    def fork(name="child", at_event_id=3, **options):
+    def fork_of(store, name="child", **options):
         path = str(tmp_path / f"{name}.kohakutr")
-        children.append(perform_fork(source, path, at_event_id=at_event_id, **options))
+        children.append(perform_fork(store, path, **options))
         return children[-1]
 
-    yield fork
+    yield fork_of
     for child in children:
         child.close()
+
+
+@pytest.fixture
+def fork(source, fork_of):
+    """Fork ``source``."""
+
+    def fork(name="child", at_event_id=3, **options):
+        return fork_of(source, name, at_event_id=at_event_id, **options)
+
+    return fork
 
 
 def _said(store):
@@ -140,7 +150,7 @@ def test_a_fork_and_its_original_go_their_own_ways(source, open_store):
     ],
 )
 def test_the_selected_branch_goes_as_far_as_the_fork(
-    open_store, tmp_path, fork_point, drop_last, expected
+    open_store, fork_of, fork_point, drop_last, expected
 ):
     source = open_store()
     points = {}
@@ -158,33 +168,26 @@ def test_the_selected_branch_goes_as_far_as_the_fork(
             parent_branch_path=parent,
         )
     source.state["alice:branch_view"] = {"1": 1, "2": 1}
-    child = perform_fork(
-        source,
-        str(tmp_path / "child.kohakutr"),
-        at_event_id=points[fork_point],
-        mutate=(lambda event: None) if drop_last else None,
-    )
-    with closing(child):
-        events = child.get_events("alice")
-        assert all(e["event_id"] <= points[fork_point] for e in events)
-        view = load_persisted_branch_view(child, "alice")
-        resolve_branch_view_strict(events, view)
-        assert [
-            message["content"]
-            for message in replay_conversation(events, branch_view=view)
-            if message["role"] == "user"
-        ] == expected
+    mutate = (lambda event: None) if drop_last else None
+    child = fork_of(source, at_event_id=points[fork_point], mutate=mutate)
+    events = child.get_events("alice")
+    assert all(e["event_id"] <= points[fork_point] for e in events)
+    view = load_persisted_branch_view(child, "alice")
+    resolve_branch_view_strict(events, view)
+    assert [
+        message["content"]
+        for message in replay_conversation(events, branch_view=view)
+        if message["role"] == "user"
+    ] == expected
 
 
-def test_damaged_events_are_left_out(source, open_store, damage, tmp_path):
+def test_damaged_events_are_left_out(source, open_store, damage, fork_of):
     source.events["alice:not-a-dict"] = ["junk"]
     source.events["alice:no-event-id"] = {"type": "x", "event_id": "oops"}
     source.close()
     damage(source.path, "events", "alice:e000001")
     source = open_store("src.kohakutr")
-    child = perform_fork(source, str(tmp_path / "own.kohakutr"), at_event_id=3)
-    with closing(child):
-        assert _said(child) == ["one", "three"]
+    assert _said(fork_of(source, at_event_id=3)) == ["one", "three"]
 
 
 @pytest.mark.parametrize(
@@ -391,18 +394,12 @@ def test_files_are_copied_but_never_over_others(source, fork, tmp_path):
 
 def test_a_fork_has_no_creature_that_joined_after_its_cut(source, fork):
     """It would sit there without a past, and the outputs of the others lead to it."""
-
-    def creature(name, parent=None, wired=()):
-        config = {"name": name, "output_wiring": [{"to": to} for to in wired]}
-        about = {"creature_id": f"{name}_1", "name": name, "config_snapshot": config}
-        return {**about, "parent_creature_id": parent}
-
     source.meta["agents"] = ["alice", "quiet", "late"]
     source.meta["live_graph_manifest"] = {
         "creatures": [
-            creature("alice", wired=("late_1", "late", "quiet")),
-            creature("quiet", parent="late_1"),
-            creature("late", parent="alice_1"),
+            _member("alice", wired=("late_1", "late", "quiet")),
+            _member("quiet", parent="late_1"),
+            _member("late", parent="alice_1"),
         ],
         "channels": [
             {"name": "all", "creator": "alice_1"},
@@ -446,112 +443,81 @@ def _become(store, graph):
     store.meta["agents"] = [one["name"] for one in graph["creatures"]]
 
 
-@pytest.mark.parametrize("clock", ["runs", "stands"])
-def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path, monkeypatch, clock):
-    """Who, and which channel, was taken out after the cut would be lost for good."""
-    if clock == "stands":
+@pytest.fixture(params=["runs", "stands"])
+def clock(request, monkeypatch):
+    """The time goes on, or two steps have the same."""
+    if request.param == "stands":
         monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
+
+
+@pytest.mark.usefixtures("clock")
+def test_a_fork_has_the_team_of_its_moment(open_store, fork_of):
+    """Who, and which channel, was taken out after the cut would be lost for good."""
     source = open_store("team.kohakutr")
-    news = {
-        "name": "news",
-        "creator": "gone_1",
-        "attendance": [["lead_1", "lead", 0, True]],
-    }
-    lead = _member("lead", wired=("gone_1",))
-    try:
-        _become(
-            source,
-            _graph(
-                lead,
-                _member("gone", parent="lead_1"),
-                _member("below", parent="gone_1"),
-                channels=[news],
-                listen=[["lead_1", "news"], ["gone_1", "news"]],
-            ),
-        )
-        cut = source.append_event("lead", "text", {"content": "a"}, turn_index=1)[1]
-        source.append_event("gone", "text", {"content": "later"}, turn_index=1)
-        renamed = {**_member("lead"), "display_name": "boss"}
-        _become(source, _graph(renamed, _member("below", parent="lead_1")))
-        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
-        now = perform_fork(
-            source,
-            str(tmp_path / "now.kohakutr"),
-            at_event_id=source.global_max_event_id,
-            moment=float("inf"),
-        )
-        try:
-            then = child.meta["live_graph_manifest"]
-            first, gone, below = then["creatures"]
-            assert [first["name"], gone["name"]] == ["lead", "gone"]
-            assert "display_name" not in first
-            assert first["config_snapshot"]["output_wiring"] == [{"to": "gone_1"}]
-            assert gone["config_snapshot"]["name"] == "gone"
-            assert below["parent_creature_id"] == "gone_1"
-            assert [(c["name"], c["creator"]) for c in then["channels"]] == [
-                ("news", "gone_1")
-            ]
-            assert then["listen"] == [["lead_1", "news"], ["gone_1", "news"]]
-            assert child.meta["agents"] == ["lead", "gone", "below"]
-            assert "missing" not in child.meta["lineage"]["fork"]
-            present = source.meta["live_graph_manifest"]
-            assert now.meta["live_graph_manifest"] == present
-        finally:
-            child.close()
-            now.close()
-    finally:
-        source.close()
+    there = [["lead_1", "lead", 0, True]]
+    news = {"name": "news", "creator": "gone_1", "attendance": there}
+    _become(
+        source,
+        _graph(
+            _member("lead", wired=("gone_1",)),
+            _member("gone", parent="lead_1"),
+            _member("below", parent="gone_1"),
+            channels=[news],
+            listen=[["lead_1", "news"], ["gone_1", "news"]],
+        ),
+    )
+    cut = source.append_event("lead", "text", {"content": "a"}, turn_index=1)[1]
+    source.append_event("gone", "text", {"content": "later"}, turn_index=1)
+    renamed = {**_member("lead"), "display_name": "boss"}
+    _become(source, _graph(renamed, _member("below", parent="lead_1")))
+    child = fork_of(source, at_event_id=cut)
+    last = source.global_max_event_id
+    now = fork_of(source, "now", at_event_id=last, moment=float("inf"))
+
+    then = child.meta["live_graph_manifest"]
+    first, gone, below = then["creatures"]
+    assert [first["name"], gone["name"]] == ["lead", "gone"]
+    assert "display_name" not in first
+    assert first["config_snapshot"]["output_wiring"] == [{"to": "gone_1"}]
+    assert gone["config_snapshot"]["name"] == "gone"
+    assert below["parent_creature_id"] == "gone_1"
+    assert [(c["name"], c["creator"]) for c in then["channels"]] == [("news", "gone_1")]
+    assert then["listen"] == [["lead_1", "news"], ["gone_1", "news"]]
+    assert child.meta["agents"] == ["lead", "gone", "below"]
+    assert "missing" not in child.meta["lineage"]["fork"]
+    assert now.meta["live_graph_manifest"] == source.meta["live_graph_manifest"]
 
 
-def test_a_fork_says_who_an_older_session_does_not_know(open_store, tmp_path):
+def test_a_fork_says_who_an_older_session_does_not_know(open_store, fork_of):
     """A team that is silently smaller than it was looks whole."""
     source = open_store("team.kohakutr")
-    try:
-        for name in ("lead", "worked", "quiet"):
-            source.append_event(name, "text", {"content": "a"}, turn_index=1)
-        cut = source.global_max_event_id
-        source.append_event("worked", "text", {"content": "b"}, turn_index=2)
-        source.meta["live_graph_manifest"] = _graph(_member("lead"))
-        source.meta["agents"] = ["lead"]
-        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
-        try:
-            note = child.get_events("lead")[-1]
-            told = note["kind"], note["were"], note["maybe"]
-            assert told == ("not_in_branch", ["worked"], ["quiet"])
-            assert child.meta["lineage"]["fork"]["missing"] == ["worked", "quiet"]
-        finally:
-            child.close()
-    finally:
-        source.close()
+    for name in ("lead", "worked", "quiet"):
+        source.append_event(name, "text", {"content": "a"}, turn_index=1)
+    cut = source.global_max_event_id
+    source.append_event("worked", "text", {"content": "b"}, turn_index=2)
+    source.meta["live_graph_manifest"] = _graph(_member("lead"))
+    source.meta["agents"] = ["lead"]
+    child = fork_of(source, at_event_id=cut)
+    note = child.get_events("lead")[-1]
+    told = note["kind"], note["were"], note["maybe"]
+    assert told == ("not_in_branch", ["worked"], ["quiet"])
+    assert child.meta["lineage"]["fork"]["missing"] == ["worked", "quiet"]
 
 
-@pytest.mark.parametrize("clock", ["runs", "stands"])
-def test_a_fork_of_a_merged_session_is_apart_again(
-    open_store, tmp_path, monkeypatch, clock
-):
+@pytest.mark.usefixtures("clock")
+def test_a_fork_of_a_merged_session_is_apart_again(open_store, fork_of):
     """The creatures of the other session would sit in a team they were not in then."""
-    if clock == "stands":
-        monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     source = open_store("team.kohakutr")
-    one, two = _graph(_member("ann"), graph_id="a"), _graph(
-        _member("bob"), graph_id="b"
-    )
-    try:
-        cut = source.append_event("ann", "text", {"content": "a"}, turn_index=1)[1]
-        source.append_event("bob", "text", {"content": "b"}, turn_index=1)
-        source.meta["merged_at"] = time.time()
-        source.state[BEFORE_KEY] = {"graphs": [two, one], "since": 0.0}
-        _become(source, _graph(_member("ann"), _member("bob"), graph_id="a"))
-        last = source.append_event("ann", "text", {"content": "c"}, turn_index=2)[1]
-        for at, team in ((cut, ["ann"]), (last, ["ann", "bob"])):
-            child = perform_fork(
-                source, str(tmp_path / f"{at}.kohakutr"), at_event_id=at
-            )
-            try:
-                graph = child.meta["live_graph_manifest"]
-                assert [one["name"] for one in graph["creatures"]] == team
-                assert bool(child.get_events("bob")) == ("bob" in team)
-            finally:
-                child.close()
-    finally:
-        source.close()
+    one = _graph(_member("ann"), graph_id="a")
+    two = _graph(_member("bob"), graph_id="b")
+    cut = source.append_event("ann", "text", {"content": "a"}, turn_index=1)[1]
+    source.append_event("bob", "text", {"content": "b"}, turn_index=1)
+    source.meta["merged_at"] = time.time()
+    source.state[BEFORE_KEY] = {"graphs": [two, one], "since": 0.0}
+    _become(source, _graph(_member("ann"), _member("bob"), graph_id="a"))
+    last = source.append_event("ann", "text", {"content": "c"}, turn_index=2)[1]
+    for at, team in ((cut, ["ann"]), (last, ["ann", "bob"])):
+        child = fork_of(source, f"{at}", at_event_id=at)
+        graph = child.meta["live_graph_manifest"]
+        assert [one["name"] for one in graph["creatures"]] == team
+        assert bool(child.get_events("bob")) == ("bob" in team)

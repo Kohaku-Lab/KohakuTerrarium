@@ -41,6 +41,18 @@ from kohakuterrarium.terrarium.service.remote import RemoteEngineError
 from kohakuterrarium.utils.file.computer import computer_refusal
 
 
+async def _answer(error):
+    app = create_app()
+
+    @app.get("/api/fails")
+    async def fails():
+        raise error
+
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+        return await http.get("/api/fails")
+
+
 @pytest.mark.parametrize(
     "error, status",
     [
@@ -71,15 +83,7 @@ from kohakuterrarium.utils.file.computer import computer_refusal
 async def test_an_error_reaches_the_page_with_its_status_and_its_words(
     error, status, caplog
 ):
-    app = create_app()
-
-    @app.get("/api/fails")
-    async def fails():
-        raise error
-
-    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-        answer = await http.get("/api/fails")
+    answer = await _answer(error)
     assert answer.status_code == status
     words = "why" if "why" in str(error) else type(error).__name__
     assert words in str(answer.json()["detail"])
@@ -108,15 +112,7 @@ FULL_AS_TOLD = computer_refusal(OSError(errno.ENOSPC, "No space"), "garden.kohak
     ],
 )
 async def test_a_full_disk_is_told_wherever_it_showed(error, status):
-    app = create_app()
-
-    @app.get("/api/fails")
-    async def fails():
-        raise error
-
-    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-        answer = await http.get("/api/fails")
+    answer = await _answer(error)
     assert answer.status_code == status
     if status == 507:
         assert "ja" in answer.json()["said"]

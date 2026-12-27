@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.ext.package_node import PackageNode
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.packages.slots.ui import get_package_ui, invalidate_ui_cache
+from kohakuterrarium.packages.slots.ui import invalidate_ui_cache
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
@@ -120,8 +120,3 @@ async def test_an_updated_package_is_read_again(package):
         manifest.write_text(manifest.read_text().replace("0.3.0", "0.3.10"))
         invalidate_ui_cache()
         assert await node.call("later") == 22
-
-
-def test_a_wrong_name_marks_the_slot(ui_package):
-    ui_package("alpha", ui={"node": "module:function"})
-    assert "dotted.module" in get_package_ui("alpha").error

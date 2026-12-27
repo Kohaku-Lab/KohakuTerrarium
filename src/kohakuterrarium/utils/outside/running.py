@@ -81,9 +81,10 @@ def run_pip(*args: str) -> subprocess.CompletedProcess[str]:
     """Run pip and return what it said; blocks."""
     return subprocess.run(
         [*python_command(), "-m", "pip", *args],
-        env=program_environment(hurried=True),
+        env={**program_environment(hurried=True), "PYTHONIOENCODING": "utf-8"},
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 

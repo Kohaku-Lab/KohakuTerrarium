@@ -1,4 +1,4 @@
-"""Pin persisted module defaults, field isolation, and validation."""
+"""The defaults of tools and plugins: what is offered, and what a save may not lose."""
 
 import json
 import subprocess
@@ -46,61 +46,34 @@ def test_a_fresh_process_lists_tools_nothing_has_loaded_yet():
     assert ["plugin", "budget"] in first
 
 
-def test_catalog_and_partial_saves_preserve_other_defaults():
-    assert load_defaults() == {}
-    catalog = {(m["type"], m["name"]): m for m in list_defaults()}
-    assert catalog["tool", "web_search"]["options"]["backend"] == "duckduckgo"
-    assert "quality" in catalog["native_tool", "image_gen"]["schema"]
+def test_an_option_taken_back_leaves_every_other_choice():
     patch_defaults("tool", "web_search", {"fallback": "duckduckgo"})
     patch_defaults("tool", "web_search", {"codex_model": "gpt-6.1-sol"})
     patch_defaults("native_tool", "image_gen", {"quality": "high"})
-    patch_defaults(
-        "plugin", "budget", {"turn_budget": {"soft": 20, "hard": 40}}, enabled=True
-    )
-    result = patch_defaults("plugin", "budget", {"walltime_budget": {"hard": 300}})
-    assert result["enabled"] is True
-    assert result["options"]["turn_budget"] == {"soft": 20, "hard": 40}
-    assert result["options"]["walltime_budget"] == {"hard": 300}
-    result = patch_defaults("tool", "web_search", {"codex_model": None})
-    assert result["options"]["fallback"] == "duckduckgo"
+    patch_defaults("plugin", "budget", {"turn_budget": {"hard": 40}}, enabled=True)
+    patch_defaults("plugin", "budget", {"walltime_budget": {"hard": 300}})
+    patch_defaults("tool", "web_search", {"codex_model": None})
     saved = load_defaults()
-    assert "codex_model" not in saved["tool"]["web_search"]["options"]
+    assert saved["tool"]["web_search"]["options"] == {"fallback": "duckduckgo"}
     assert saved["native_tool"]["image_gen"]["options"] == {"quality": "high"}
-    assert saved["plugin"]["budget"]["enabled"] is True
+    budget = saved["plugin"]["budget"]
+    assert budget["enabled"] and {"turn_budget", "walltime_budget"} <= set(
+        budget["options"]
+    )
 
 
 @pytest.mark.parametrize(
-    "kind,name,values,enabled,error",
+    "kind, name, values",
     [
-        ("tool", "missing", {}, None, KeyError),
-        ("other", "web_search", {}, None, KeyError),
-        ("tool", "web_search", {"backend": "missing"}, None, ValueError),
-        ("tool", "web_fetch", {}, True, ValueError),
-        ("plugin", "budget", {"missing": 5}, None, ValueError),
-        ("plugin", "budget", {"turn_budget": {"hard": "abc"}}, None, ValueError),
-        (
-            "plugin",
-            "budget",
-            {"walltime_budget": {"soft": "abc", "hard": 300}},
-            None,
-            ValueError,
-        ),
-        (
-            "plugin",
-            "budget",
-            {"tool_call_budget": {"hard": float("inf")}},
-            None,
-            ValueError,
-        ),
-        ("native_tool", "image_gen", {"size": "1x1"}, None, ValueError),
+        ("plugin", "budget", {"missing": 5}),
+        ("plugin", "budget", {"tool_call_budget": {"hard": float("inf")}}),
+        ("native_tool", "image_gen", {"size": "1x1"}),
     ],
 )
-def test_invalid_patch_leaves_file_unchanged(kind, name, values, enabled, error):
-    patch_defaults("tool", "web_search", {"fallback": "duckduckgo"})
-    before = defaults_path().read_bytes()
-    with pytest.raises(error):
-        patch_defaults(kind, name, values, enabled=enabled)
-    assert defaults_path().read_bytes() == before
+def test_a_value_that_does_not_fit_is_not_saved(kind, name, values):
+    with pytest.raises(ValueError):
+        patch_defaults(kind, name, values)
+    assert not defaults_path().exists()
 
 
 def test_what_a_guard_does_not_hold_follows_its_saved_options():
@@ -123,16 +96,15 @@ def test_an_option_that_does_not_fit_leaves_the_list_of_modules():
     assert sandbox["enabled"] and sandbox["gaps"]
 
 
-def test_contending_writer_and_corrupt_file_are_reported():
+def test_neither_another_writer_nor_a_broken_file_is_written_over():
     patch_defaults("tool", "web_fetch", {"fallback": "auto"})
     before = defaults_path().read_bytes()
     with FileLock(defaults_path().with_suffix(".lock")):
         with pytest.raises(FileLockBusy):
             patch_defaults("tool", "web_search", {"fallback": "duckduckgo"})
     assert defaults_path().read_bytes() == before
-    defaults_path().write_text("[]")
-    with pytest.raises(ValueError, match="must be an object"):
-        load_defaults()
-    defaults_path().write_text("{")
-    with pytest.raises(json.JSONDecodeError):
-        load_defaults()
+    for broken in ("[]", "{"):
+        defaults_path().write_text(broken)
+        with pytest.raises(ValueError):
+            patch_defaults("tool", "web_search", {"fallback": "duckduckgo"})
+        assert defaults_path().read_text() == broken

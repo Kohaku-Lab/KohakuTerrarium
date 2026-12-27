@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from concurrent.futures import Future
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
@@ -83,6 +84,7 @@ class StoreHandleMixin:
         self._companion_closers: list[Callable[[], None]] = []
         # Awaited while the store still takes rows.
         self._work_enders: list[Callable[[], Awaitable[None]]] = []
+        self._moving_wal: Future[None] | None = None
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only, brief=brief)
@@ -259,6 +261,19 @@ class StoreHandleMixin:
             commit()
         except Exception:  # pragma: no cover - the checkpoint still runs
             logger.warning("checkpoint: flush failed", exc_info=True)
+        self._move_wal()
+
+    def checkpoint_soon(self) -> None:
+        """Commit what waits now, and checkpoint the WAL on the thread of the session."""
+        self.flush_or_hold()
+        if self._moving_wal is not None and not self._moving_wal.done():
+            return
+        try:
+            self._moving_wal = self.submit(self._move_wal)
+        except RuntimeError:
+            logger.debug("checkpoint: the session is closing", path=self._path)
+
+    def _move_wal(self) -> None:
         # One WAL serves every table of the file.
         try:
             self.events.checkpoint()

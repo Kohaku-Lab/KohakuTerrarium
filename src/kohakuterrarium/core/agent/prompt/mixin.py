@@ -113,6 +113,10 @@ class AgentPromptMixin:
             self._managed_prompt_sections.pop(owner, None)
         self.refresh_system_prompt()
 
+    def has_system_prompt_section(self, owner: str, content: str) -> bool:
+        """Whether the section of ``owner`` is ``content`` already."""
+        return self._managed_prompt_sections.get(owner, "") == content
+
     def refresh_system_prompt(self) -> None:
         """Compose what holds now, or once when ``one_prompt_refresh`` ends.
 
@@ -183,9 +187,7 @@ class AgentPromptMixin:
         """Take over the sections whose owners say something else now."""
         for owner, source in self.prompt_sources.items():
             text = source()
-            if text is not None and text != self._managed_prompt_sections.get(
-                owner, ""
-            ):
+            if text is not None and not self.has_system_prompt_section(owner, text):
                 self.set_system_prompt_section(owner, text)
 
     def follow_room(self) -> None:

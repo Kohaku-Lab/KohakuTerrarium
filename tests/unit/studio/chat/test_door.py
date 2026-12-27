@@ -1,4 +1,4 @@
-"""``studio/chat/door.py``: setting up links and places, and what is kept of them."""
+"""Setting up links and places of a chat app, and what is kept of them."""
 
 import json
 from dataclasses import replace
@@ -49,28 +49,18 @@ async def test_the_same_bot_gets_the_new_token(house, chat):
     await until(lambda: [app.token for app in chat.online] == ["token-2"])
 
 
-async def test_what_the_setup_shows(house, chat):
-    link = await house.link()
-    await until(lambda: house.door.show()[0]["state"] == "connected")
-    house.write("dm", "ann", "hi")
+async def test_somebody_who_is_not_heard_can_be_added(house, chat):
+    await house.link()
     house.write("#work", "ann", "hi", to_bot=True)
     house.write("#work", "eve", "psst", to_bot=True)
-    (row,) = await until(
-        lambda: [r for r in house.door.show() if len(r["places"]) == 2]
-    )
-    dm, work = row["places"]
-    assert (row["name"], row["owner"], row["problems"]) == ("Ruby", "ann", [])
-    assert (dm["address"], dm["kind"], dm["people"]) == ("dm", "mine", {"ann": "ann"})
-    assert (work["kind"], work["where"], work["everybody"]) == (
-        "group",
-        "Office",
-        False,
-    )
-    await until(lambda: house.door.show()[0]["places"][1]["passers_by"])
-    assert house.door.show()[0]["places"][1]["passers_by"] == {"eve": "eve"}
-    house.door.change_place(work["key"], {"people": {"ann": "ann", "eve": "Eve"}})
-    assert house.door.show()[0]["places"][1]["passers_by"] == {}
-    assert link.id in work["key"]
+
+    def passers_by():
+        return [p["passers_by"] for p in house.door.show()[0]["places"]]
+
+    await until(lambda: passers_by() == [{"eve": "eve"}])
+    (work,) = house.door.record.places
+    house.door.change_place(work.key, {"people": {"ann": "ann", "eve": "Eve"}})
+    assert passers_by() == [{}]
 
 
 async def test_changes_are_taken_whole_or_not_at_all(house, chat):

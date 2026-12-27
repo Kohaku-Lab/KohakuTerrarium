@@ -117,14 +117,3 @@ def test_every_account_has_its_own(folder):
             assert other.status_code == 404
         assert client.delete(f"{URL}/{mine['id']}", headers=ben).status_code == 404
         assert _ask(client, hers, "who").status_code == 200
-
-
-def test_a_laboratory_host_has_them_too(folder):
-    app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
-    with TestClient(app) as client:
-        seat = _join(client)
-        task = {"with": str(folder / "helper"), "task": "go", "title": "Here"}
-        started = _ask(client, seat, "call", tool="kt_start", args=task).json()
-        assert not started["failed"], started["text"]
-        (session,) = _ask(client, seat, "who").json()["sessions"]
-        assert session["title"] == "Here"

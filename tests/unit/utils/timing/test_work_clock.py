@@ -172,14 +172,6 @@ class TestWithin:
             await within(slow(), 0.02)
         assert cancelled.is_set()
 
-    async def test_a_question_longer_than_the_limit_does_not_end_the_work(self):
-        async def ask():
-            with waiting_for_person():
-                await asyncio.sleep(QUESTION)
-            return "answered"
-
-        assert await within(ask(), LIMIT) == "answered"
-
     async def test_the_limit_goes_on_after_the_answer(self):
         async def ask_then_hang():
             with waiting_for_person():
@@ -189,7 +181,7 @@ class TestWithin:
         with pytest.raises(asyncio.TimeoutError):
             await asyncio.wait_for(within(ask_then_hang(), LIMIT), 10)
 
-    async def test_the_limit_stands_still_while_one_of_two_questions_is_open(self):
+    async def test_every_limit_stands_still_while_one_of_two_questions_is_open(self):
         async def ask(seconds):
             with waiting_for_person():
                 await asyncio.sleep(seconds)
@@ -198,15 +190,7 @@ class TestWithin:
             await asyncio.gather(ask(0.01), ask(QUESTION))
             return "both"
 
-        assert await within(both(), LIMIT) == "both"
-
-    async def test_nested_limits_all_stand_still(self):
-        async def ask():
-            with waiting_for_person():
-                await asyncio.sleep(QUESTION)
-            return "answered"
-
-        assert await within(within(ask(), LIMIT), LIMIT) == "answered"
+        assert await within(within(both(), LIMIT), LIMIT) == "both"
 
     async def test_work_that_finishes_despite_the_cancel_keeps_its_result(self):
         async def stubborn():

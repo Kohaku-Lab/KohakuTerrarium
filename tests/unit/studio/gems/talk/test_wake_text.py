@@ -2,6 +2,8 @@
 
 from datetime import datetime, timezone
 
+import pytest
+
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.rhythm.plan import EVENING, FIRST, LOOK, MORNING
@@ -10,6 +12,7 @@ from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
 from kohakuterrarium.studio.manage.record.work import WorkItem
 
 NOW = datetime(2027, 1, 5, 9, tzinfo=timezone.utc).timestamp()
+NEWS = [{"kind": "failed", "session": "", "title": "", "creature": "x"}]
 
 
 def _text(**over):
@@ -21,46 +24,37 @@ def _text(**over):
 
 
 def test_a_quiet_wake_has_only_what_applies():
-    text = _text()
+    text = _text(since=NOW - 60)
     assert text.startswith(
         "You wake up. It is Tuesday, 2027-01-05 17:00.\nWhy: a\nWhy: b\n"
     )
-    for absent in ("This was due", "did not finish", "What happened"):
+    for absent in ("This was due", "did not finish", "What happened", "results"):
         assert absent not in text
-    assert "Your list:\n- empty" in text
+    assert "What runs now" not in text and "Your list:\n- empty" in text
 
 
-def test_what_goes_on_is_told_where_it_is_known():
-    text = _text(around=("Ada: idle", "- none"))
-    assert "What runs now:\nAda: idle\n" in text
-    assert "What runs now" not in _text()
+@pytest.mark.parametrize(
+    ("reasons", "news", "own"),
+    [
+        ([MORNING], [], True),
+        ([LOOK], [], True),
+        ([MORNING, "g1 is due: x"], [], False),
+        ([MORNING], NEWS, False),
+        ([EVENING], [], False),
+    ],
+)
+def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own(reasons, news, own):
+    assert ("this time is your own" in _text(reasons=reasons, news=news)) is own
 
 
-def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own():
-    own = "this time is your own"
-    news = [{"kind": "failed", "session": "", "title": "", "creature": "x"}]
-    assert own in _text(reasons=[MORNING]) and own in _text(reasons=[LOOK])
-    assert own not in _text(reasons=[MORNING, "g1 is due: x"])
-    assert own not in _text(reasons=[MORNING], news=news)
-    assert own not in _text(reasons=[EVENING])
+@pytest.mark.parametrize("reasons", [[FIRST], [MORNING, FIRST], [MORNING]])
+def test_a_first_wake_speaks_to_the_user_also_when_it_is_tried_again(reasons):
+    text, first = _text(reasons=reasons), FIRST in reasons
+    assert ("looking at your page" in text) is first
+    assert ("Your diary reaches nobody" in text) is not first
 
 
-def test_a_first_wake_speaks_to_the_user_also_when_it_is_tried_again():
-    for reasons in ([FIRST], [MORNING, FIRST]):
-        text = _text(reasons=reasons)
-        assert "looking at your page" in text and "one short sentence" not in text
-    assert "looking at your page" not in _text(reasons=[MORNING])
-
-
-def test_a_late_wake_after_a_failure():
-    text = _text(since=NOW - 7200, error="no model")
-    assert "This was due at" in text and "15:00" in text
-    assert "The wake before did not finish: no model" in text
-    assert "This was due" not in _text(since=NOW - 60)
-
-
-def test_what_nobody_opened_is_told_once():
-    assert "results" not in _text()
+def test_of_what_nobody_opened_the_newest_are_told():
     text = _text(unopened=[f"finding {n} " + "x" * 300 for n in range(7)])
     assert "has not opened them" in text and "- and 2 older ones" in text
     assert '- "finding 0' in text and "finding 5" not in text
@@ -78,7 +72,7 @@ def test_news_and_entries_are_told_and_long_ones_cut():
             "question": "q7",
             "choices": ["Yes", "No"],
         },
-        {"kind": "failed", "session": "", "title": "", "creature": "x"},
+        *NEWS,
     ]
     items = [
         WorkItem("g1", "gone", state="done"),

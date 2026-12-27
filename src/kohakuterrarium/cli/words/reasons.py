@@ -372,6 +372,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}은(는) 패키지 이름으로 쓸 수 없습니다",
         "{name} geht nicht als Name eines Pakets",
     ),
+    "Preset not found: {name}. Did you mean {names}?": (
+        "沒有叫「{name}」的模型。是不是 {names}？",
+        "没有叫“{name}”的模型。是不是 {names}？",
+        "「{name}」というモデルはありません。{names} のことですか？",
+        "'{name}'(이)라는 모델이 없습니다. 혹시 {names}인가요?",
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?",
+    ),
     "Preset not found: {name}": (
         "沒有叫 {name} 的模型",
         "没有叫 {name} 的模型",

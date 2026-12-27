@@ -144,7 +144,7 @@ def test_a_task_in_the_encoding_of_the_system_arrives_whole(
     creature, kt, model, monkeypatch, tmp_path
 ):
     # A script on Windows writes and pipes its text like this.
-    monkeypatch.setattr("locale.getpreferredencoding", lambda *_: "cp950")
+    monkeypatch.setattr("locale.getencoding", lambda: "cp950")
     read = ScriptEntry("READ", match="整理這份")
     model(ScriptedLLM([read, read, ScriptEntry("LOST"), ScriptEntry("LOST")]))
     folder, task = creature(), "整理這份筆記".encode("cp950")

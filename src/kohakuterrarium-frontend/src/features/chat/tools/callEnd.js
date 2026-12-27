@@ -35,6 +35,11 @@ export function heldFor({ name, status, result }) {
   return found ? [JSON.parse(found[1])].flat().join(", ") : ""
 }
 
+/** Whether the message of the call waits until its team, which was just coming back, is whole. */
+export function waitsForTeam({ name, status, result }) {
+  return SENDS.has(name) && status === "done" && /"team_comes_back": ?true/.test(result)
+}
+
 /** Whether `result` says that the call was refused, so that it never ran. */
 export function wasRefused(result) {
   return Boolean(plainEnd(result)?.values.tool)

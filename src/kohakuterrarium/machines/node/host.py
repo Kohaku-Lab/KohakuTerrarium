@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -33,7 +34,11 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
     NAMESPACE as CHANNELS,
 )
-from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
+from kohakuterrarium.terrarium.multi_node.routing import (
+    is_starting,
+    machines_missed,
+    may_return,
+)
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
@@ -134,8 +139,9 @@ class HostNode:
         wires.set_cluster_members(
             lambda graph_id: self.record.team_of(self.service, graph_id)
         )
-        wires.set_is_away(self.record.is_away)
-        wires.set_may_return(lambda graph_id: may_return(self.service, graph_id))
+        wires.set_away_at(self.record.away_at)
+        wires.set_may_return(partial(may_return, self.service))
+        wires.set_missed(lambda graph_id: machines_missed(self.service, graph_id))
         wires.set_is_starting(
             lambda creature_id: is_starting(self.service, creature_id)
         )

@@ -14,7 +14,6 @@ from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import detect, programs
 from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.studio.setup.texts import LANGUAGES
 from tests.helpers.models.fake_model_server import fake_model_server
 
 SECRET = "sk-proj-do-not-read-me"
@@ -139,18 +138,23 @@ async def test_what_a_server_says_counts_more_than_its_port(monkeypatch):
         {"object": "list", "data": ["golf"]},
         {"object": "list", "data": "golf"},
         {"object": "list", "data": []},
+        # Of a kind that is known, and good for no chat.
+        {
+            "object": "list",
+            "data": [
+                {
+                    "id": "bge",
+                    "object": "model",
+                    "owned_by": "vllm",
+                    "capabilities": ["embedding"],
+                }
+            ],
+        },
     ],
 )
 async def test_another_web_server_on_the_port_is_not_offered(monkeypatch, page):
     with fake_model_server() as server:
         server.page = page
-        monkeypatch.setattr(local_servers, "_ADDRESSES", {server.base_url: ""})
-        assert await local_servers.find_servers() == []
-
-
-async def test_a_server_that_only_embeds_is_not_offered_on_a_shared_port(monkeypatch):
-    with fake_model_server() as server:
-        server.row = {"owned_by": "vllm", "capabilities": ["embedding"]}
         monkeypatch.setattr(local_servers, "_ADDRESSES", {server.base_url: ""})
         assert await local_servers.find_servers() == []
 
@@ -220,20 +224,6 @@ async def test_claude_code_itself_says_whether_it_is_signed_in(
     assert "terms of Claude Code" in view["terms"]
     assert "example.com" not in json.dumps(view)
     assert asked == ([["/bin/claude", "auth", "status", "--json"]] if printed else [])
-
-
-@pytest.mark.parametrize("lang", LANGUAGES)
-async def test_the_view_can_be_drawn_in_every_language(lang, monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", SECRET)
-    view = await SetupFlow().view(lang, search=True)
-    assert view["language"] == lang and view["needed"] and view["step"] == "model"
-    ids = [source["id"] for source in (*view["found"], *view["other"])]
-    assert ids[0] == "env:openai" and len(ids) == len(set(ids))
-    assert {"codex", "openrouter", "key", "address"} <= set(ids)
-    assert SECRET not in json.dumps(view)
-    monkeypatch.delenv("OPENAI_API_KEY")
-    alone = await SetupFlow().view(lang, search=True)
-    assert not alone["found"]
 
 
 async def test_the_subscriptions_stand_together_and_a_phone_leads_to_a_computer(

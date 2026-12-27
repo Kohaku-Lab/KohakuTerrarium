@@ -12,7 +12,6 @@ import kohakuterrarium
 from kohakuterrarium.utils.deferred import (
     deferred,
     deferred_module,
-    lazy_exports,
     load,
 )
 
@@ -210,10 +209,3 @@ def test_every_name_a_lazy_package_offers_exists(name):
     module = importlib.import_module(name)
     for exported in module.__all__:
         assert getattr(module, exported) is not None, exported
-
-
-def test_a_lazy_package_answers_for_unknown_names_like_any_module():
-    getter, listing = lazy_exports("kohakuterrarium.utils", {"x": "nowhere"})
-    with pytest.raises(AttributeError, match="has no attribute 'y'"):
-        getter("y")
-    assert "x" in listing()

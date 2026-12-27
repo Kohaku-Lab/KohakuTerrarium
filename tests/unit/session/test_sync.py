@@ -500,14 +500,20 @@ class TestWithdraw:
 
     async def test_only_a_mirror_of_the_named_creatures_goes(self, mirror, tmp_path):
         folder = tmp_path / "mirror"
+
+        def left():
+            return {one.name for one in folder.glob("s.kohakutr*")} - {
+                "s.kohakutr.lock"
+            }
+
         await self._ask(mirror, ["a"])
-        assert not list(folder.glob("s.kohakutr*"))
+        assert not left()
         for name in ("a", "guest"):
             await mirror._dispatch(_message("event", _event("s", name)))
         await self._ask(mirror, ["a"])
         assert mirror.store_for("s").get_events("guest")
         await self._ask(mirror, ["a", "guest"])
-        assert not list(folder.glob("s.kohakutr*"))
+        assert not left()
 
     @pytest.mark.parametrize("empty", [True, False])
     async def test_only_the_worker_it_came_from_can_withdraw_it(

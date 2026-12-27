@@ -83,11 +83,14 @@ def _keep_known(name: str, text: str) -> None:
         logger.warning("secret of a session not kept again", error=str(exc))
 
 
-def hidden_config(config: Any, *, file_wins: bool = False) -> Any:
+def hidden_config(
+    config: Any, *, file_wins: bool = False, given: Collection[str] | None = None
+) -> Any:
     """A packed creature config with its secrets kept elsewhere.
 
     ``file_wins`` is for one saved earlier: what the config file has at the place of a
-    secret now counts, also when it is another one.
+    secret now counts, also when it is another one. ``given`` are the
+    :func:`given_values`, for who has them already.
     """
     source = str(config.get("agent_path") or "") if isinstance(config, Mapping) else ""
     if file_wins and share_of(source):
@@ -117,7 +120,7 @@ def hidden_config(config: Any, *, file_wins: bool = False) -> Any:
         _decided[known] = name, _keys_stamp()
         return name
 
-    return _hidden(config, keep)
+    return _hidden(config, keep, given)
 
 
 def hidden_options(options: Any) -> Any:
@@ -125,7 +128,7 @@ def hidden_options(options: Any) -> Any:
     return _hidden(options, lambda place, text: _kept_as(text, _seal(options, place)))
 
 
-def _hidden(config: Any, keep: Any) -> Any:
+def _hidden(config: Any, keep: Any, given: Collection[str] | None = None) -> Any:
     def kept(place: Place, text: str) -> str | None:
         try:
             with _lock:
@@ -136,7 +139,7 @@ def _hidden(config: Any, keep: Any) -> Any:
             )
             return None
 
-    return hide(config, kept, given_values())
+    return hide(config, kept, given_values() if given is None else given)
 
 
 def file_config(*sources: str | None) -> dict[str, Any] | None:

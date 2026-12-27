@@ -92,8 +92,9 @@ HEAVY_AT_A_CREATURE = (
     "kohakuterrarium.computer.desks",
     "kohakuterrarium.computer.session.session",
 )
-# A module more is no failure; hundreds more are a slower start for everyone.
-MOST_MODULES_AT_START = 2650
+# A module more is no failure; hundreds more are a slower start for everyone. Python's
+# own are not counted: each version of it has others.
+MOST_MODULES_AT_START = 2400
 
 START = """
 import asyncio, gc, json, sys
@@ -138,7 +139,8 @@ def test_a_server_starts_without_what_nobody_used_yet(tmp_path, monkeypatch):
     loaded = _loaded_modules(START)
     assert "kohakuterrarium.terrarium.engine.engine" in loaded
     assert _those_of(HEAVY_AT_START, loaded) == []
-    assert len(loaded) < MOST_MODULES_AT_START
+    ours = [m for m in loaded if m.split(".")[0] not in sys.stdlib_module_names]
+    assert len(ours) < MOST_MODULES_AT_START
 
 
 def test_a_creature_starts_without_what_its_tools_need(tmp_path, monkeypatch):

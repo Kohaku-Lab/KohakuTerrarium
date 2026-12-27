@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.sessions_v2 import active, topology, wiring
+from kohakuterrarium.api.routes.sessions_v2 import active, topology
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
@@ -21,7 +21,6 @@ async def kt(tmp_path):
     app.dependency_overrides[get_service] = lambda: service
     app.include_router(active.router, prefix="/active")
     app.include_router(topology.router, prefix="/topology")
-    app.include_router(wiring.router, prefix="/wiring")
 
     def config(name: str) -> str:
         folder = tmp_path / "creatures" / name
@@ -36,7 +35,5 @@ async def kt(tmp_path):
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-        yield SimpleNamespace(
-            http=http, engine=engine, service=service, config=config, start=start
-        )
+        yield SimpleNamespace(http=http, engine=engine, start=start)
     await engine.shutdown()

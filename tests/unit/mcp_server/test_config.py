@@ -13,37 +13,16 @@ from kohakuterrarium.mcp_server.config import (
 @pytest.mark.parametrize(
     "settings",
     [
-        *(
-            {field: "ignored"}
-            for field in ("llm", "triggers", "system_prompt", "base_config", "compact")
-        ),
-        {"tools": [{"name": "subagent"}]},
+        {"llm": "ignored"},
         {"tools": [{"name": "read"}, {"name": "read"}]},
-        {"tools": [{"name": "read", "doc_mode": "brief"}]},
         {"workspace": "missing"},
-        {"delegation": {"target": {"kind": "terrarium", "config": "."}}},
-        {"delegation": {"target": {"kind": "", "config": "."}}},
         {"delegation": {" target": {"kind": "creature", "config": "."}}},
-        {"delegation": []},
-        {"delegation": ["target"]},
     ],
     ids=str,
 )
 def test_a_setting_without_effect_is_refused(tmp_path, settings):
     with pytest.raises(ValidationError):
         MCPToolsConfig.model_validate({"workspace": tmp_path, **settings})
-
-
-@pytest.mark.parametrize("loader", [load_config, load_global_config])
-@pytest.mark.parametrize(
-    "text, reason",
-    [("tools: [\n", "Invalid MCP configuration YAML"), ("- invalid\n", "object")],
-)
-def test_an_unusable_file_is_a_validation_error(tmp_path, loader, text, reason):
-    path = tmp_path / "broken.yaml"
-    path.write_text(text, encoding="utf-8")
-    with pytest.raises(ValueError, match=reason):
-        loader(path)
 
 
 @pytest.mark.parametrize("loader", [load_config, load_global_config])

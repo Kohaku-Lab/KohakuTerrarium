@@ -138,6 +138,8 @@ def add_or_update_cli(name: str | None = None) -> int:
         return 1
 
     providers = sorted(load_backends().keys())
+    if arg_provider and arg_provider not in providers and not existing:
+        arg_provider, profile_name = "", name
     default_prov = arg_provider or (
         existing.provider if existing and existing.provider else providers[0]
     )

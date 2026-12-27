@@ -8,35 +8,24 @@ from kohakuterrarium.core.metrics_hook import llm_identity, metrics, observe_usa
 from kohakuterrarium.llm.usage import lost_usage
 
 
-class _LLMCallTimer:
-    """Carry mutable completion status across a streaming call."""
-
-    __slots__ = ("status",)
-
-    def __init__(self) -> None:
-        self.status = "ok"
-
-
 @contextmanager
 def time_llm_call(llm: Any):
     """Measure an LLM stream and emit status, latency, error, and token metrics.
 
-    The yielded timer lets callers mark interruption without raising. Exceptions
-    are recorded as errors and re-raised, while latency is observed in all cases.
+    Exceptions are recorded as errors and re-raised, while latency is observed in
+    all cases.
     """
     provider, model = llm_identity(llm)
     t0 = time.monotonic()
-    timer = _LLMCallTimer()
+    status = "ok"
     try:
-        yield timer
+        yield
     except Exception:
-        timer.status = "error"
+        status = "error"
         metrics.observe_error("controller")
         raise
     finally:
-        metrics.observe_llm(
-            provider, model, timer.status, (time.monotonic() - t0) * 1000.0
-        )
+        metrics.observe_llm(provider, model, status, (time.monotonic() - t0) * 1000.0)
         emit_token_metrics(llm)
 
 

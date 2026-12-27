@@ -19,7 +19,6 @@ from kohakuterrarium.llm.codex.auth import (
     LoginServiceError,
     valid_subscription_tokens,
 )
-from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
 from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near, listens
@@ -560,9 +559,8 @@ async def _catalog_connection(backend, kind, base_url):
         except LoginServiceError as exc:
             raise ModelDiscoveryError(str(exc), 503) from exc
         headers["Authorization"] = f"Bearer {tokens.access_token}"
-        account = tokens.account_id or account_id_from_id_token(tokens.id_token)
-        if account:
-            headers["ChatGPT-Account-ID"] = account
+        if tokens.account:
+            headers["ChatGPT-Account-ID"] = tokens.account
         return CODEX_BASE_URL, headers
     key = await asyncio.to_thread(backend_api_key, backend.name, backend.api_key_env)
     optional_key = kind in {"opencode-go", "openrouter"} or (

@@ -12,24 +12,73 @@ ROOT = Path(__file__).resolve().parents[4]
 ci_matrix = load_script("scripts/ci_matrix.py")
 
 
-def _versions(event: str, system: str) -> list[str]:
-    cells = ci_matrix.python_cells(event)
-    return sorted({cell["python-version"] for cell in cells if cell["os"] == system})
+def _versions(event: str, others: bool) -> dict[str, list[str]]:
+    found: dict[str, set[str]] = {}
+    for cell in ci_matrix.python_cells(event, others):
+        found.setdefault(cell["os"], set()).add(cell["python-version"])
+    return {system: sorted(versions) for system, versions in found.items()}
+
+
+EVERY = ["3.12", "3.13", "3.14"]
 
 
 @pytest.mark.parametrize(
-    ("event", "macos"),
+    ("event", "others", "windows", "linux", "macos", "arm"),
     [
-        ("pull_request", ["3.13"]),
-        ("push", ["3.13"]),
-        ("schedule", ["3.12", "3.13", "3.14"]),
-        ("workflow_dispatch", ["3.12", "3.13", "3.14"]),
+        ("push", False, ["3.13"], ["3.13"], ["3.13"], None),
+        ("pull_request", False, ["3.13"], ["3.13"], ["3.13"], None),
+        ("push", True, EVERY, EVERY, ["3.13"], None),
+        ("schedule", False, EVERY, EVERY, EVERY, ["3.13"]),
+        ("workflow_dispatch", False, EVERY, EVERY, EVERY, ["3.13"]),
     ],
 )
-def test_only_full_runs_take_every_macos_version(event, macos):
-    assert _versions(event, "macos-latest") == macos
-    assert _versions(event, "ubuntu-latest") == ["3.12", "3.13", "3.14"]
-    assert _versions(event, "windows-latest") == ["3.12", "3.13"]
+def test_every_system_is_there_and_every_python_in_a_full_run(
+    event, others, windows, linux, macos, arm
+):
+    systems = {
+        "windows-latest": windows,
+        "ubuntu-latest": linux,
+        "macos-latest": macos,
+        "ubuntu-22.04-arm": arm,
+    }
+    there = {system: versions for system, versions in systems.items() if versions}
+    assert _versions(event, others) == there
+    assert ("ubuntu-22.04-arm" in ci_matrix.browser_systems(event)) is bool(arm)
+
+
+@pytest.mark.parametrize(
+    ("changed", "before", "every"),
+    [
+        (["src/a.py", "tests/helpers/a.py", "tests/conftest.py"], "x>=1", False),
+        (["src/a.py", "pyproject.toml"], "x>=1", False),
+        (["pyproject.toml"], "x>=2", True),
+        (["pyproject.toml"], None, True),
+        (["pyproject.toml"], '"', True),
+        (["scripts/ci_parts.py"], "x>=1", True),
+        ([".github/actions/install-kt/action.yml"], "x>=1", True),
+        ([".github/workflows/ci.yml"], "x>=1", True),
+        ([".github/workflows/android.yml"], "x>=1", False),
+        (None, "x>=1", True),
+    ],
+)
+def test_other_packages_or_another_ci_bring_every_python(
+    monkeypatch, tmp_path, changed, before, every
+):
+    def project(name: str, package: str, lines: int) -> Path:
+        file = tmp_path / name
+        text = f'[project]\ndependencies = ["{package}"]\n[tool.ruff]\nline-length = {lines}\n'
+        file.write_text(text, "utf-8")
+        return file
+
+    monkeypatch.setattr(ci_matrix, "PROJECT", project("pyproject.toml", "x>=1", 88))
+    was = tmp_path / "missing" if before is None else project("before.toml", before, 80)
+    assert ci_matrix.every_python(changed, was) is every
+
+
+def test_the_first_twenty_jobs_have_every_system():
+    """GitHub gives an organisation twenty at once."""
+    first = ci_matrix.python_cells("schedule")[:20]
+    assert {cell["os"] for cell in first} >= set(ci_matrix.AT_A_PUSH)
 
 
 @pytest.mark.parametrize(
