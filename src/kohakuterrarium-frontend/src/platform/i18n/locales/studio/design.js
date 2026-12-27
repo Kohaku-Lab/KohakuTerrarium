@@ -377,7 +377,7 @@ export default {
     "design.unsaid.write": "写它是做什么的",
     "design.keepMine": "留我的",
     "design.mind.change": "换模型",
-    "design.mind.none": "还没连接模型",
+    "design.mind.none": "还没有模型",
     "design.wakes.title": "什么叫醒它",
     "design.wakes.always": "随时都可以",
     "design.wakes.change": "改这个时间",

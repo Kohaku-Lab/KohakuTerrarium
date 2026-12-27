@@ -1,6 +1,6 @@
 ---
 title: 快速開始
-summary: 安裝 KohakuTerrarium，連接模型，幾分鐘內和第一隻生物說話。
+summary: 安裝 KohakuTerrarium，加入供應商，幾分鐘內和第一隻生物說話。
 tags:
   - guides
   - install
@@ -93,7 +93,7 @@ kt setup
 
 還沒有帳號的話，選清單最下面的示範：在練習資料夾裡上五堂短課，回答是事先寫好的。想用自己的模型上同樣的課，到「設定」→ **認識 KT**，或打 `kt setup --tutorial`。上完課後，只要你開一段自己的對話，練習那段就會自己結束，紀錄還留在歷史裡。
 
-網頁、桌面應用程式和終端機介面會先問你想要什麼：一隻跟你一起做事的生物，或一隻自己幫你顧東西的 [Gems](gems.md)。其他需要的東西，走到那一步才問：沒有模型時才問模型，選生物時再問上面那兩件事。在你得到第一個回答之前，開始頁會一直提供這些選項。按那裡的**一步一步帶我做**，或「設定」→ **供應商**最上面的**連接模型**（已經接過模型時叫**連接其他模型**），KT 會帶你走完其中一種方式：ChatGPT 訂閱、Claude Code 或 Google Antigravity（從安裝開始）、OpenRouter 金鑰，或其他供應商。之後想改：模型在「設定」→ **供應商**，要不要先問你在「設定」→ **行為**。有帳號功能的伺服器只有管理員能做設定，其他人會看到主機還沒準備好。
+網頁、桌面應用程式和終端機介面會先問你想要什麼：一隻跟你一起做事的生物，或一隻自己幫你顧東西的 [Gems](gems.md)。其他需要的東西，走到那一步才問：沒有模型時才問模型，選生物時再問上面那兩件事。路上要裝的東西（例如 Claude Code 或 `kt-biome`），離開頁面、重新整理或先去做別的都會繼續裝，開始頁有一行字告訴你還剩什麼。接上模型之後就是平常的開始頁，上面多了「你想怎麼開始？」：可以關掉，關了就不再出現，開過對話後也會消失。選現成的生物或自己的生物，會打開新對話的視窗讓你選資料夾；只想試試看，那裡有練習資料夾。按那裡的**一步一步帶我做**，或「設定」→ **供應商**裡的**加入供應商**，KT 會帶你走完其中一種方式：ChatGPT 訂閱、Claude Code 或 Google Antigravity（從安裝開始）、OpenRouter 金鑰，或其他供應商。之後想改：模型在「設定」→ **供應商**，要不要先問你在「設定」→ **行為**。有帳號功能的伺服器只有管理員能做設定，其他人會看到主機還沒準備好。
 
 KT 推薦的套件也列在旁邊，有沒有接模型都能裝：`kt-biome` 是現成的生物和團隊（應用程式裡已經附了）；電腦上有 Claude Code 或 Google Antigravity 時，還有 `kt-claude-code` 或 `kt-agy`。`kt-biome` 按一下就裝好；那兩個程式用的套件，會在你[連接它](connect-agents.md)時一起裝。還沒裝的，之後實驗室頁和終端機介面的一行字會提醒你，直到你安裝或按**不用了**；在終端機裡用 `/setup`。資源庫會把它們排在最前面。
 
@@ -212,7 +212,7 @@ kt serve stop
 - **`kt login codex` 沒有打開瀏覽器。** 在同一台電腦的瀏覽器打開 CLI 印出的網址，或改用 `kt login codex --device-auth`，在任何裝置上輸入代碼。瀏覽器會跳回這台電腦的 1455 或 1457 埠；兩個都被占用時，KT 會自動改用代碼。
 - **`kt web` 說找不到 `web_dist`。** 網頁還沒 build。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。用 pip 從 PyPI 裝的已經附好了。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** KT 第一次執行時會建立這個資料夾。如果它已經存在、但屬於別的使用者（常見於用過 `sudo pip install` 之後），改回你自己的：`chown -R $USER ~/.kohakuterrarium`。
-- **`kt run` 顯示 "no model set"。** 還沒有連接模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
+- **`kt run` 顯示 "no model set"。** 還沒有能用的模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
 - **生物說沒有可用的模型，或你沒有登入 Codex。** 設好金鑰或執行 `kt login codex`，再送一次訊息就好：已經開著的對話會直接用上，內容也還在。
 - **Claude Code 或 Antigravity 需要登入。** KT 沒辦法替你登入。到生物工作的那台電腦開終端機，打訊息裡寫的指令（`claude auth login`、`agy acp --login`），再回聊天裡按繼續。手機 App 裡：「設定」→ **Claude Code、Codex、agy…** → **在團隊裡工作**，打開那一列按**登入**。
 - **方案用量用完了。** 6 小時內會恢復的話，生物會等，之後自己接著做。要更久的話，訊息裡會寫什麼時候恢復；在那之前可以換模型。

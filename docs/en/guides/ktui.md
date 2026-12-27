@@ -159,8 +159,8 @@ one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for 
 that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.
 If you have begun a message, the question is only announced.
 
-At the very first start one opens by itself as well: how to connect a model. `esc` leaves it
-waiting like the others. Leaving a way to connect one leads back to the list, and in the tutorial a
+At the very first start one opens by itself as well: how to add a provider. `esc` leaves it
+waiting like the others. Leaving one of the ways leads back to the list, and in the tutorial a
 lesson you go on to opens as well.
 
 ## Several creatures
@@ -229,7 +229,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model, or install the packages KT recommends (`kt-biome`); sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
+| `/setup`, `/login <provider>` | Add a provider, or install the packages KT recommends (`kt-biome`); sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/lesson [work\|graph\|palette]` | Show how the Work page, the Graph page or `ctrl+k` works, by doing it. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |

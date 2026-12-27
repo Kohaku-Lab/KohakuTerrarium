@@ -53,7 +53,7 @@ irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 
 ```bash
 pip install "kohakuterrarium[ktui]"
-kt setup                  # 接上模型
+kt setup                  # 加入供應商
 kt install @kt-biome      # 下面用到的生物
 ```
 
