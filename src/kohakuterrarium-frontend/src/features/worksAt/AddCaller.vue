@@ -98,6 +98,7 @@ async function look() {
 }
 
 function openAddress() {
+  places.needsAddress = true
   openSettingsSection("remote")
   emit("left")
 }

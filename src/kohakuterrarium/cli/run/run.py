@@ -32,6 +32,7 @@ from kohakuterrarium.cli.notes import (
     packages_watched,
     tell_config_notes,
     tell_guards,
+    tell_places,
     warn,
 )
 from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
@@ -444,6 +445,8 @@ async def _run(
         if io_mode != "ktui":
             tell_config_notes(engine.list_creatures())
             tell_guards(engine.list_creatures())
+            if task is None and not on_screen:
+                tell_places(engine.list_creatures())
             prompt_line.again()
         if only_errors and (
             task is not None

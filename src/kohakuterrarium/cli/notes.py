@@ -13,6 +13,7 @@ from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
 from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 notes_to_tell = deferred("kohakuterrarium.core.agent.notes.standing:notes_to_tell")
@@ -44,6 +45,16 @@ def tell_guards(creatures: Iterable[Any]) -> None:
     for creature in creatures:
         for guard in guards_in(standing_of(creature.agent)):
             warn("\n".join(guard_lines(creature.name, guard, say)))
+
+
+def tell_places(creatures: Iterable[Any]) -> None:
+    """Where the tools of a team work, for each creature that works elsewhere."""
+    for creature in creatures:
+        if at := creature.agent.place_facts():
+            place = signs_shown(f"{at['label']} · {at['folder']}")
+            prompt_line.leave()
+            told = say("{name} works on {place}", name=creature.name, place=place)
+            print(told, file=sys.stderr)
 
 
 @asynccontextmanager

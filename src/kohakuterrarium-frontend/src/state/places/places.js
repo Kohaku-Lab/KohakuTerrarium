@@ -17,6 +17,8 @@ export const usePlacesStore = defineStore("places", {
     mayOpen: false,
     known: false,
     error: null,
+    /** Somebody went to open an address of KT so that a machine can call it. */
+    needsAddress: false,
   }),
   getters: {
     /**

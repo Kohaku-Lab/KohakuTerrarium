@@ -149,6 +149,9 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
             assert team["mate"]["works_at"]["label"] == "shed"
             assert team["stays"]["works_at"] is None
             assert team["stays"]["pwd"] == str(kt.work)
+            # Whoever removes the place is told whom that leaves without it.
+            there = server.get("/api/places/at?name=Shed")["creatures"]
+            assert sorted(there) == sorted([named["speaker"], "mate"])
 
         _until_calling(server, [])
         said = json.dumps(_turn(server, session, creature, "again"))
