@@ -40,6 +40,7 @@ Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04
 From KT 3.0 on, apt, dnf, Homebrew and winget (as soon as Microsoft has accepted the packages) work too:
 [Package managers](package-managers.md).
 Behind a proxy or on a company network: [Company and school networks](company-networks.md).
+Where downloads are slow or do not arrive, as in mainland China: [Downloads that do not arrive](downloads.md).
 
 ### With pip (to use KT from your own Python code)
 

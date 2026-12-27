@@ -27,6 +27,7 @@ import time
 from dataclasses import dataclass
 
 from kohakuterrarium import __version__
+from kohakuterrarium.launcher.outside.ways import came_from, ways_to
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.atomic import replace_file
@@ -600,10 +601,7 @@ async def _check(transport: "httpx.AsyncBaseTransport | None") -> None:
             headers={"User-Agent": f"KohakuTerrarium/{__version__}"},
             transport=transport,
         ) as client:
-            response = await asyncio.wait_for(
-                client.get(_MODELS_DEV_URL, headers=headers),
-                timeout=_FETCH_BUDGET,
-            )
+            response = await _by_some_way(client, headers)
     except Exception as exc:
         if _is_test_network_block(exc):
             # The test-suite socket guard blocked a real models.dev request
@@ -636,6 +634,22 @@ async def _check(transport: "httpx.AsyncBaseTransport | None") -> None:
     _cache.backoff = None
     _cache.failures = 0
     _write_disk()
+
+
+async def _by_some_way(client, headers: dict[str, str]):
+    """The answer of models.dev, or of the copy at KT's own address."""
+    ways = await asyncio.to_thread(ways_to, _MODELS_DEV_URL, checked=False)
+    for way in ways:
+        try:
+            asked = client.get(way, headers=headers)
+            response = await asyncio.wait_for(asked, timeout=_FETCH_BUDGET)
+        except Exception as exc:
+            if way == ways[-1] or _is_test_network_block(exc):
+                raise
+            continue
+        if response.status_code in (200, 304) or way == ways[-1]:
+            await asyncio.to_thread(came_from, _MODELS_DEV_URL, way)
+            return response
 
 
 def _record_failure() -> None:

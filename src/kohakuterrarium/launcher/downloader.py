@@ -23,6 +23,14 @@ from typing import BinaryIO, Callable
 from kohakuterrarium.launcher.feeds import USER_AGENT
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
+from kohakuterrarium.launcher.outside.waiting import CONNECT_S
+from kohakuterrarium.launcher.outside.ways import (
+    came_from,
+    elsewhere,
+    goes_by,
+    ways_to,
+)
+from kohakuterrarium.launcher.outside.ways.watch import ANSWER_S, Watch
 from kohakuterrarium.launcher.urls import allowed_url, landed_url
 
 
@@ -56,8 +64,9 @@ def download_to(
 ) -> None:
     """Download an HTTPS resource and atomically verify it into ``dest``.
 
-    Data is streamed through SHA-256 into a temporary file. Network, file, or
-    checksum failures remove the temporary file and raise :class:`DownloadError`.
+    Data is streamed into a temporary file, by another way that KT knows when the first
+    one does not answer or crawls. Network, file, or checksum failures remove the
+    temporary file and raise :class:`DownloadError`.
     """
     log = get_logger()
     if not allowed_url(url):
@@ -65,51 +74,95 @@ def download_to(
     progress = progress or _noop_progress
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".tmp")
-    if tmp.exists():
-        tmp.unlink()
-
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    h = hashlib.sha256()
-    done = 0
-    total = 0
+    tmp.unlink(missing_ok=True)
+    ways, first = ways_to(url, checked=True), None
     try:
-        with opened(req, timeout=timeout) as resp:
-            landed = landed_url(resp, url)
-            if not allowed_url(landed):
-                raise DownloadError(f"refusing a redirect to {landed!r}")
-            cl = resp.headers.get("Content-Length")
-            if cl is not None:
-                try:
-                    total = int(cl)
-                except ValueError:
-                    total = 0
-            with tmp.open("wb") as out:
-                while True:
-                    chunk = resp.read(chunk_size)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-                    h.update(chunk)
-                    done += len(chunk)
-                    try:
-                        progress(done, total)
-                    except Exception as e:  # pragma: no cover - callback isolation
-                        log.debug("progress callback raised: %s", e)
-    except OSError as e:
-        if tmp.exists():
+        while ways:
+            way, *ways = ways
+            goes_by(url, way)
+            whole = not tmp.exists()
+            try:
+                if better := _receive(way, tmp, progress, chunk_size, timeout, ways):
+                    ways = [better, *(one for one in ways if one != better), way]
+                    continue
+                actual = _sha256_of(tmp)
+            except OSError as e:
+                if isinstance(e, NotReachedError):
+                    first = first or DownloadError(str(e))
+                else:
+                    first = first or DownloadError(f"download failed: {e}")
+                continue
+            except DownloadError as e:
+                first = first or e
+                continue
+            if actual == expected_sha256.lower():
+                came_from(url, way)
+                tmp.replace(dest)
+                source = f" from {elsewhere(url)}" if elsewhere(url) else ""
+                size = dest.stat().st_size
+                log.info(
+                    "downloader: wrote %s%s (%d bytes, sha256 ok)", dest, source, size
+                )
+                return
             tmp.unlink()
-        if isinstance(e, NotReachedError):
-            raise DownloadError(str(e)) from e
-        raise DownloadError(f"download failed: {e}") from e
+            first = first or DownloadError(
+                f"sha256 mismatch for {way}: expected {expected_sha256!r}, got {actual!r}"
+            )
+            # Pieces of several ways: this one is asked again for all of it.
+            if not whole:
+                ways = [way, *ways]
+    finally:
+        tmp.unlink(missing_ok=True)
+    raise first
 
-    actual = h.hexdigest()
-    if actual.lower() != expected_sha256.lower():
-        tmp.unlink()
-        raise DownloadError(
-            f"sha256 mismatch for {url}: expected {expected_sha256!r}, got {actual!r}"
-        )
-    tmp.replace(dest)
-    log.info("downloader: wrote %s (%d bytes, sha256 ok)", dest, done)
+
+def _receive(
+    url: str,
+    tmp: Path,
+    progress: ProgressCallback,
+    chunk_size: int,
+    timeout: float,
+    others: list[str],
+) -> str:
+    """Add to ``tmp`` what it lacks; stops early with the better one of ``others``."""
+    log, watch = get_logger(), Watch(others)
+    done = tmp.stat().st_size if tmp.exists() else 0
+    headers = {"User-Agent": USER_AGENT}
+    if done:
+        headers["Range"] = f"bytes={done}-"
+    request = urllib.request.Request(url, headers=headers)
+    connect = ANSWER_S if others else CONNECT_S
+    with opened(request, timeout=timeout, connect=connect) as resp:
+        landed = landed_url(resp, url)
+        if not allowed_url(landed):
+            raise DownloadError(f"refusing a redirect to {landed!r}")
+        goes_on = bool(done) and resp.getcode() == 206
+        done = done if goes_on else 0
+        try:
+            total = done + int(resp.headers.get("Content-Length") or 0)
+        except ValueError:
+            total = 0
+        with tmp.open("ab" if goes_on else "wb") as out:
+            while chunk := resp.read(chunk_size):
+                out.write(chunk)
+                done += len(chunk)
+                try:
+                    progress(done, total)
+                except Exception as e:  # pragma: no cover - callback isolation
+                    log.debug("progress callback raised: %s", e)
+                if better := watch.arrived(len(chunk)):
+                    return better
+    if total and done < total:
+        raise OSError(f"{url} broke off after {done} of {total} bytes")
+    return ""
+
+
+def _sha256_of(file: Path) -> str:
+    seen = hashlib.sha256()
+    with file.open("rb") as stream:
+        while block := stream.read(1 << 20):
+            seen.update(block)
+    return seen.hexdigest()
 
 
 @contextmanager

@@ -44,6 +44,11 @@ class Registry:
             return httpx.Response(304)
         return httpx.Response(200, json=self.payload, headers={"ETag": '"1"'})
 
+    @property
+    def checks(self) -> int:
+        """How often models.dev was asked; after a failure so is the copy of KT."""
+        return sum(one.url.host == "models.dev" for one in self.requests)
+
     async def load(self, **options):
         """The size of the model as it is known, once every request has ended."""
         index = await load_index(httpx.MockTransport(self.answer), **options)
@@ -197,14 +202,14 @@ async def test_after_a_failure_it_waits_twice_as_long(registry, clock, known):
     size = 1000 if known else None
     waits = [10, 20, 40, 80, 160, 320, 640, 1280, 1440, 1440]
     for wait in waits:
-        asked = len(registry.requests)
+        asked = registry.checks
         assert await registry.load() == size
-        assert len(registry.requests) == asked + 1
+        assert registry.checks == asked + 1
         if known:
             reset()  # the wait outlives a restart
         clock.now += wait * MINUTE - 1
         assert await registry.load(refresh=True) == size
-        assert len(registry.requests) == asked + 1
+        assert registry.checks == asked + 1
         clock.now += 1
     registry.failing = False
     assert await registry.load() == (size or 1000)
@@ -212,9 +217,9 @@ async def test_after_a_failure_it_waits_twice_as_long(registry, clock, known):
     registry.failing = True
     await registry.load()
     clock.now += 10 * MINUTE
-    asked = len(registry.requests)
+    asked = registry.checks
     await registry.load()
-    assert len(registry.requests) == asked + 1, "a success starts the waits anew"
+    assert registry.checks == asked + 1, "a success starts the waits anew"
 
 
 @pytest.mark.parametrize("failing", [False, True])
@@ -227,11 +232,11 @@ async def test_all_who_need_it_at_once_share_one_request(registry, clock, failin
     registry.gate.set()
     found = await asyncio.gather(*callers)
     assert all(index is found[0] or index == {} for index in found)
-    assert len(registry.requests) == 1
+    assert registry.checks == 1
     if failing:
         clock.now += 10 * MINUTE  # one failure, one step
         await registry.load()
-        assert len(registry.requests) == 2
+        assert registry.checks == 2
 
 
 async def test_an_old_copy_answers_while_a_new_one_is_fetched(registry, clock):

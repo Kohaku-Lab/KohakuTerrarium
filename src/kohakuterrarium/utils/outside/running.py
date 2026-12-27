@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.launcher.outside.programs import program_environment
 from kohakuterrarium.launcher.outside.told import Way, way_of
@@ -18,13 +19,19 @@ _PATIENCE_S = 10.0
 
 
 def run_outside(
-    command: list[str], url: str, elsewhere: Callable[[], bool], **given: Any
+    command: list[str],
+    url: str,
+    elsewhere: Callable[[], bool],
+    *,
+    slow: Callable[[], bool] | None = None,
+    **given: Any,
 ) -> None:
     """As ``subprocess.run`` with ``check``, but not in vain for minutes; blocks.
 
     One that takes long is ended when nobody is reached at ``url``, and the ``stderr``
     of the error says why. ``elsewhere`` tells whether the program's own settings lead
-    it to another address or through another proxy: then it is left alone.
+    it to another address or through another proxy: then it is left alone. ``slow`` is
+    asked beside a program that takes long: it is ended too when there is a better way.
     """
     # Into files: what the program started may hold a pipe open after its end.
     with tempfile.TemporaryFile() as said, tempfile.TemporaryFile() as answer:
@@ -33,7 +40,11 @@ def run_outside(
         try:
             process.wait(_PATIENCE_S)
         except subprocess.TimeoutExpired:
-            closed = "" if elsewhere() else _closed(url)
+            alone = elsewhere()
+            closed = "" if alone else _closed(url)
+            asked = slow is not None and not (alone or closed)
+            if asked and slow() and process.poll() is None:
+                closed = f"\nConnection to {urlsplit(url).hostname} failed: too slow"
             if not closed:
                 process.wait()
         finally:
@@ -96,10 +107,27 @@ def pip_is_set(*names: str) -> bool:
 
 def pip_setting(name: str) -> str:
     """The value the user gave pip for ``name``, or ``""``; blocks."""
-    lines = run_pip("config", "list").stdout.splitlines()
-    values = (line.partition("=") for line in lines)
-    own = (value for key, _, value in values if key.rpartition(".")[2] == name)
-    return next(own, "").strip("'\"")
+    return pip_settings().get(name, "")
 
 
-__all__ = ["pip_is_set", "pip_setting", "run_outside", "run_pip", "way_to"]
+def pip_settings() -> dict[str, str]:
+    """What the user gave pip, by the name of each setting; blocks."""
+    found: dict[str, str] = {}
+    for line in run_pip("config", "list").stdout.splitlines():
+        key, _, value = line.partition("=")
+        found.setdefault(key.rpartition(".")[2], value.strip("'\""))
+    # A Python without pip does not tell them, and uv is run in its place.
+    for name in ("index-url", "extra-index-url", "trusted-host", "no-index"):
+        if given := os.environ.get(f"PIP_{name.replace('-', '_').upper()}"):
+            found.setdefault(name, given)
+    return found
+
+
+__all__ = [
+    "pip_is_set",
+    "pip_setting",
+    "pip_settings",
+    "run_outside",
+    "run_pip",
+    "way_to",
+]

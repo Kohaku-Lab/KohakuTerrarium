@@ -14,6 +14,9 @@ from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
+from kohakuterrarium.launcher.outside.waiting import CONNECT_S
+from kohakuterrarium.launcher.outside.ways import came_from, ways_to
+from kohakuterrarium.launcher.outside.ways.watch import ANSWER_S
 from kohakuterrarium.launcher.package_install import SITE, package_install
 from kohakuterrarium.launcher.paths import manifest_cache_dir
 from kohakuterrarium.launcher.settings import AppSettings
@@ -135,6 +138,41 @@ def _write_cached_manifest(channel: str, data: dict) -> None:
     tmp.replace(p)
 
 
+def _written(manifest: dict) -> str:
+    """When a list was made, in a form that sorts by time."""
+    return str(manifest.get("generated_at") or "")
+
+
+def _ask(
+    url: str, meta: dict, *, hurried: bool
+) -> tuple[bytes, str | None, str | None] | None:
+    """The list at ``url`` with its validators; None when it is still the one of ``meta``."""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    if meta.get("etag"):
+        req.add_header("If-None-Match", meta["etag"])
+    if meta.get("last_modified"):
+        req.add_header("If-Modified-Since", meta["last_modified"])
+    try:
+        with opened(
+            req, timeout=20, connect=ANSWER_S if hurried else CONNECT_S
+        ) as resp:
+            landed = landed_url(resp, url)
+            if not allowed_url(landed):
+                raise FeedError(f"manifest fetch redirected to {landed!r}; refused")
+            if resp.getcode() == 304:
+                return None
+            found = resp.headers.get("ETag"), resp.headers.get("Last-Modified")
+            return resp.read(), *found
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            return None
+        raise FeedError(f"manifest fetch failed: HTTP {e.code} for {url}") from e
+    except NotReachedError as e:
+        raise FeedError(str(e)) from e
+    except OSError as e:
+        raise FeedError(f"manifest fetch network error: {e}") from e
+
+
 def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dict:
     """Fetch and validate the channel manifest with conditional caching.
 
@@ -149,41 +187,25 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     cached = None if force_refresh else _read_cached_manifest(channel)
     meta = _read_etag_meta(channel) if not force_refresh else {}
 
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    if meta.get("etag"):
-        req.add_header("If-None-Match", meta["etag"])
-    if meta.get("last_modified"):
-        req.add_header("If-Modified-Since", meta["last_modified"])
-
-    try:
-        with opened(req, timeout=20) as resp:
-            landed = landed_url(resp, url)
-            if not allowed_url(landed):
-                raise FeedError(f"manifest fetch redirected to {landed!r}; refused")
-            status = resp.getcode()
-            if status == 304 and cached is not None:
-                return cached
-            body = resp.read()
-            etag = resp.headers.get("ETag")
-            last_mod = resp.headers.get("Last-Modified")
-    except urllib.error.HTTPError as e:
-        if e.code == 304 and cached is not None:
-            return cached
-        if cached is not None:
-            log.warning(
-                "feeds: manifest fetch HTTP %d for %s; using stale cache", e.code, url
-            )
-            return cached
-        raise FeedError(f"manifest fetch failed: HTTP {e.code} for {url}") from e
-    except OSError as e:
-        if cached is not None:
-            log.warning(
-                "feeds: manifest fetch network error (%s); using stale cache", e
-            )
-            return cached
-        if isinstance(e, NotReachedError):
-            raise FeedError(str(e)) from e
-        raise FeedError(f"manifest fetch network error: {e}") from e
+    error: FeedError | None = None
+    ways = ways_to(url, checked=False)
+    for at, way in enumerate(ways):
+        try:
+            answer = _ask(way, meta, hurried=at + 1 < len(ways))
+            break
+        except FeedError as e:
+            error = error or e
+    else:
+        if cached is None:
+            raise error
+        log.warning("feeds: %s; using stale cache", error)
+        return cached
+    came_from(url, way)
+    if answer is None:
+        if cached is None:
+            raise FeedError(f"manifest fetch failed: HTTP 304 for {url}")
+        return cached
+    body, etag, last_mod = answer
 
     try:
         data = json.loads(body.decode("utf-8"))
@@ -200,6 +222,10 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
             data.get("channel"),
             channel,
         )
+    known = _read_cached_manifest(channel) if way != url else None
+    if known is not None and _written(data) < _written(known):
+        log.warning("feeds: the list from %s is older than the one here", way)
+        return known
     _write_cached_manifest(channel, data)
     _write_etag_meta(channel, etag, last_mod)
     return data

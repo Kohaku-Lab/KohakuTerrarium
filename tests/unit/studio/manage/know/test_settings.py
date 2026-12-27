@@ -114,6 +114,7 @@ ROUTES = {
     "/api/settings/compact-model": "compaction-model",
     "/api/settings/drives": "drives",
     "/api/settings/keys": "keys",
+    "/api/settings/downloads": "downloads",
     "/api/settings/logs": "logs",
     "/api/settings/mcp": "mcp",
     "/api/settings/media": "computer-places",

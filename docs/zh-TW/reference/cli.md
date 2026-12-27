@@ -602,6 +602,14 @@ kt config voice words [--remove] [<詞> …]
 kt config voice {download | delete} <名稱>
 ```
 
+### `kt config downloads`
+
+KT 從哪裡下載檔案（[下載不動時](../guides/downloads.md)）。`show` 也會列出這個網路目前從別處下載的東西。
+
+```
+kt config downloads {show | set kind <automatic|official|china|default> | set own <https://START/=https://MIRROR/ ...|default>}
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[log](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
@@ -1170,6 +1178,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允許放寬已鎖定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 伺服器 process：另外尋找生物與 recipe 的資料夾，以逗號分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | marketplace 的來源（以逗號分隔），以及清單保留幾秒（預設 `3600`）。見[套件](../guides/packages.md)。 |
+| `KT_DOWNLOAD_SOURCES` | `automatic`、`official` 或 `china`，以及 `https://START/=https://MIRROR/`，用空白隔開。有設時以它為準。見[下載不動時](../guides/downloads.md)。 |
 | `KT_AUTH_*` | token 與帳號：見[登入與 token](../guides/authentication.md)。 |
 | `KT_UI_DEV` | 開發 [UI 擴充](../guides/ui-extensions.md)時使用。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器 process（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長對話期間其他請求越慢。 |

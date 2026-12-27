@@ -42,6 +42,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
     ATTENTION,
     DRAWING,
     IDLE,
+    DOWNLOADS,
     LOGS,
     MEDIA,
     PICTURES,
@@ -327,6 +328,9 @@ class Settings:
             items.append(_item(opens, used_words(told), "converter:"))
         if told := kept.now(LOGS):
             items.append(_item(say("Log files"), _kept(told["keep_days"]), "logs:"))
+        if told := kept.now(DOWNLOADS):
+            detail = say(_DOWNLOADS[told["kind"]])
+            items.append(_item(say("Download sources"), detail, "downloads:"))
         items += [
             _item(say(label), say(about), f"around:{command}")
             for command, label, about in AROUND
@@ -433,6 +437,8 @@ class Settings:
                 await self.set_pictures()
             case "logs":
                 await self.set_logs()
+            case "downloads":
+                await self.set_downloads()
             case "idle":
                 await self.set_idle()
             case "voice":
@@ -561,6 +567,21 @@ class Settings:
         if now:
             said = say("log files: {kept}", kept=_kept(now["keep_days"]))
             self.shell.app.notify(said, "success")
+
+    async def set_downloads(self) -> None:
+        """Where KT downloads from; addresses of one's own are set on the page or with
+        ``kt config downloads``."""
+        now = self.shell.kept.now(DOWNLOADS)["kind"]
+        rows = [
+            {"label": say(said), "value": kind, "current": kind == now}
+            for kind, said in _DOWNLOADS.items()
+        ]
+        picker = Picker(
+            items=rows, title=say("Download sources"), placeholder=" ", esc=say("back")
+        )
+        if kind := await self.shell.panel(picker):
+            await self.shell.kept.save(DOWNLOADS, {"kind": str(kind)})
+            self.shell.app.notify(say(_DOWNLOADS[str(kind)]), "success")
 
     async def set_idle(self) -> None:
         """Whether idle conversations are compacted before the cache of their model runs
@@ -856,6 +877,13 @@ def shown_item(item: dict, at: str = "") -> dict:
 def _idle(tokens: int) -> str:
     """From where on idle conversations are compacted, in words."""
     return say("from {tokens} tokens on", tokens=f"{tokens:,}") if tokens else say(OFF)
+
+
+_DOWNLOADS = {
+    "automatic": "official places, a faster mirror when one fails or crawls",
+    "official": "official places only",
+    "china": "mirrors in mainland China first",
+}
 
 
 def _kept(days: int) -> str:

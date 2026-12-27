@@ -37,6 +37,8 @@ LABELS = {
     "spawn.ratio": "Each further generation gets",
     "approvals.ask": "Ask before changes",
     "logs.keep_days": "Delete after days",
+    "downloads.kind": "Where files come from",
+    "downloads.own": "Addresses of your own",
     "open-file.tell": "Tell creatures which file is open",
     "pictures.shown": "Pictures of creatures and Gems",
     "pictures.size": "Size in the chat",

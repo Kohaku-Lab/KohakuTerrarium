@@ -1,7 +1,6 @@
 """A Python brought to a computer that has none KT can use."""
 
 import asyncio
-import hashlib
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -9,8 +8,8 @@ from typing import Any
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines.line import Line, NoPythonError
 from kohakuterrarium.utils.config_dir import config_subdir
-from kohakuterrarium.utils.file.atomic import replace_file
-from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.fetching.errors import FetchError
+from kohakuterrarium.utils.fetching.files import fetch_file
 
 RELEASE, VERSION = "20261215", "3.13.18"
 _FROM = "https://github.com/astral-sh/python-build-standalone/releases/download"
@@ -85,22 +84,9 @@ async def archive(missing: NoPythonError) -> Path:
 
 async def _fetch(build: str, digest: str, target: Path) -> None:
     name = f"cpython-{VERSION}%2B{RELEASE}-{build}-install_only_stripped.tar.gz"
-    part, seen = target.with_suffix(".part"), hashlib.sha256()
     try:
-        async with (
-            async_client(follow_redirects=True, timeout=60.0) as client,
-            client.stream("GET", f"{_FROM}/{RELEASE}/{name}") as answer,
-        ):
-            answer.raise_for_status()
-            with part.open("wb") as file:
-                async for data in answer.aiter_bytes(_PIECE):
-                    seen.update(data)
-                    await asyncio.to_thread(file.write, data)
-        if seen.hexdigest() != digest:
-            raise OSError("it is not the file that KT expects")
-        await asyncio.to_thread(replace_file, part, target)
-    except Exception as error:
-        part.unlink(missing_ok=True)
+        await fetch_file(f"{_FROM}/{RELEASE}/{name}", target, digest)
+    except (FetchError, OSError) as error:
         raise LineError(
             f"There is no Python 3.10 or newer there, and KT could not fetch one: {error}",
             "no_python",

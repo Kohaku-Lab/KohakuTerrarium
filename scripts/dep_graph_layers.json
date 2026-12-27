@@ -171,6 +171,10 @@
     }
   ],
   "large_folders": {
+    "api/routes/identity": {
+      "files": 21,
+      "reason": "One small route per setting, each with its own page."
+    },
     "builtins/user_commands": {
       "files": 28,
       "reason": "One command per file, that of /model with a second one for pictures."

@@ -21,6 +21,7 @@ from kohakuterrarium.cli.doctor.left_libraries import left_lines
 from kohakuterrarium.cli.doctor.left_programs import program_lines
 from kohakuterrarium.cli.doctor.open_things import open_things_lines
 from kohakuterrarium.cli.validate import fault_line, summary
+from kohakuterrarium.cli.doctor.speeds import speed_lines
 from kohakuterrarium.cli.doctor.way_out import out_of_reach, places, way_out
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
@@ -343,6 +344,8 @@ def doctor_cli(
     for text in closed:
         first, *more = text.splitlines()
         print("\n".join([f" ! {first}", *(f"     {one}" for one in more)]))
+    for line in speed_lines():
+        print(f"   {line}")
     for line in _packages_behind(ask=len(closed) < len(asked)):
         print(f" ! {line}")
 

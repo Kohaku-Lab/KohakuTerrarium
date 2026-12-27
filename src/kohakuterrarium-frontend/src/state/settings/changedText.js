@@ -46,6 +46,8 @@ export const LABELS = {
   "attention.active_turns": "attention.active_turns",
   "approvals.ask": "behaviour.ask",
   "logs.keep_days": "settings.logs.keep",
+  "downloads.kind": "settings.downloads.kind",
+  "downloads.own": "settings.downloads.own",
   "open-file.tell": "settings.workspace.openFile",
   "pictures.shown": "looks.title",
   "pictures.faces": "looks.faces",

@@ -22,6 +22,7 @@ from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import MarketplaceError
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.files import continue_file
+from kohakuterrarium.utils.outside import index
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.refusal import told_apart
 from tests.helpers.network.company_network import CompanyNetwork
@@ -216,7 +217,7 @@ def test_a_library_that_did_not_come_says_what_stood_in_the_way(
     def pip(command, *_, **__):
         raise subprocess.CalledProcessError(1, command, stderr=said)
 
-    monkeypatch.setattr(manifest, "run_outside", pip)
+    monkeypatch.setattr(index, "run_outside", pip)
     (tmp_path / "kohaku.yaml").write_text("python_dependencies: [x]", "utf-8")
     with pytest.raises(PackageError) as error:
         manifest._install_python_deps(tmp_path)

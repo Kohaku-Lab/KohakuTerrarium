@@ -1,10 +1,12 @@
-"""Write ``browser/program/wheels.py``: the files of Playwright that KT fetches itself.
+"""Write ``browser/program/wheels.py``: the files of Playwright that KT fetches itself,
+and the checksums of the Chromium it is made for, which are 1.2 GB to read.
 
-    python scripts/browser_wheels.py PLAYWRIGHT_VERSION GREENLET_VERSION
+    python scripts/browser_wheels.py PLAYWRIGHT_VERSION GREENLET_VERSION CHROMIUM_VERSION
 
 Run it when the ``browser-use`` extra moves to another version.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -25,6 +27,24 @@ HEAD = '''"""The files of Playwright for each system; written by ``scripts/brows
 from kohakuterrarium.utils.fetching.wheels import FILES, Wheel
 
 '''
+
+
+CHROMIUM = "https://cdn.playwright.dev/builds/cft/"
+CHROMIUMS = (
+    "linux-arm64/chrome-linux-arm64.zip",
+    "linux64/chrome-linux64.zip",
+    "mac-arm64/chrome-mac-arm64.zip",
+    "mac-x64/chrome-mac-x64.zip",
+    "win64/chrome-win64.zip",
+)
+
+
+def checksum_of(url: str) -> str:
+    seen = hashlib.sha256()
+    with urllib.request.urlopen(url) as answer:
+        while block := answer.read(1 << 20):
+            seen.update(block)
+    return seen.hexdigest()
 
 
 def files_of(name: str, version: str) -> list[dict]:
@@ -49,7 +69,7 @@ def entry(file: dict) -> str:
 
 
 def main() -> None:
-    playwright, greenlet = sys.argv[1:]
+    playwright, greenlet, chromium = sys.argv[1:]
     drivers, binders = {}, {}
     for file in files_of("playwright", playwright):
         if file["filename"].endswith(".whl") and "universal2" not in file["filename"]:
@@ -63,6 +83,9 @@ def main() -> None:
     for name, found in (("PLAYWRIGHT", drivers), ("GREENLET", binders)):
         rows = "".join(f'"{key}": {found[key]},\n' for key in sorted(found))
         text += f"{name} = {{\n{rows}}}\n"
+    paths = [f"{chromium}/{path}" for path in CHROMIUMS]
+    rows = "".join(f'"{path}": "{checksum_of(CHROMIUM + path)}",\n' for path in paths)
+    text += f"# SHA-256 by the end of the address.\nCHROMIUM = {{\n{rows}}}\n"
     OUT.write_text(text, encoding="utf-8", newline="\n")
 
 

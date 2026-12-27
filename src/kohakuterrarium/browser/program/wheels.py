@@ -253,3 +253,5 @@ GREENLET = {
         311715,
     ),
 }
+# SHA-256 by the end of the address.
+CHROMIUM: dict[str, str] = {}

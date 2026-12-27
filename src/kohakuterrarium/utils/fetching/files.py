@@ -10,15 +10,30 @@ from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.launcher.outside.told import way_of
+from kohakuterrarium.launcher.outside.ways import (
+    came_from,
+    elsewhere,
+    goes_by,
+    ways_to,
+)
+from kohakuterrarium.launcher.outside.ways.watch import ANSWER_S, Watch
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
+from kohakuterrarium.utils.fetching.errors import (
+    DamagedError,
+    FetchError,
+    UnreachableError,
+)
 from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached
 
 httpx = deferred_module("httpx")
+logger = get_logger(__name__)
 
 WAIT_S = 60.0
+# The longest silence of a way when there is another one.
+SILENT_S = 20.0
 # Seconds before each new try of a file that may be continued.
 PAUSES = (1.0, 2.0, 5.0, 10.0, 20.0)
 _LEADS_OUT = "the archive has a link that leads out: {}"
@@ -46,12 +61,9 @@ async def fetch_file(
     What cannot be had whole leaves nothing behind.
     """
     part = _part_of(target)
+    part.unlink(missing_ok=True)
     try:
-        part.unlink(missing_ok=True)
-        await _receive(url, part, progress)
-        await _finish(url, part, target, checksum)
-    except httpx.HTTPError as exc:
-        raise _failed(url, exc) from exc
+        await _by_some_way(url, target, checksum, progress, None)
     finally:
         part.unlink(missing_ok=True)
 
@@ -69,42 +81,93 @@ async def continue_file(
     there by then stays, and the next call goes on behind it. Nothing is tried again
     where nobody was reached. Without a ``checksum`` the length alone is checked.
     """
-    part, waits = _part_of(target), iter(pauses)
-    at_first = _size_of(part)
+    await _by_some_way(url, target, checksum, progress, pauses)
+
+
+async def _by_some_way(
+    url: str,
+    target: Path,
+    checksum: str,
+    progress: Progress,
+    pauses: tuple[float, ...] | None,
+) -> None:
+    """Fetch ``url``, by another way that KT knows when the first one is no good.
+
+    All ways lead to the same bytes, so each goes on where the one before left off. What
+    is damaged in the end is fetched again whole, and then it is known whose fault it is.
+    """
+    part, first = _part_of(target), None
+    ways = await asyncio.to_thread(ways_to, url, checked=bool(checksum))
+    while ways:
+        way, *ways = ways
+        goes_by(url, way)
+        whole = not _size_of(part)
+        try:
+            if better := await _receive_all(way, part, progress, pauses, ways):
+                ways = [better, *(one for one in ways if one != better), way]
+                continue
+            await _finish(way, part, target, checksum)
+        except DamagedError as exc:
+            first = first or exc
+            if not whole:
+                ways = [way, *ways]
+        except FetchError as exc:
+            first = first or exc
+        else:
+            await asyncio.to_thread(came_from, url, way)
+            if host := elsewhere(url):
+                logger.info("Fetched from a mirror", file=target.name, source=host)
+            return
+    raise first
+
+
+async def _receive_all(
+    way: str,
+    part: Path,
+    progress: Progress,
+    pauses: tuple[float, ...] | None,
+    others: list[str],
+) -> str:
+    """Bring ``part`` to its end by ``way``; the better one of ``others`` once there is one."""
+    waits, at_first, watch = iter(pauses or ()), _size_of(part), Watch(others)
     while True:
         before = _size_of(part)
         try:
-            await _receive(url, part, progress)
-            break
+            return await _receive(way, part, progress, watch, bool(others))
         except httpx.HTTPStatusError as exc:
-            raise _failed(url, exc) from exc
+            raise _failed(way, exc) from exc
         except httpx.HTTPError as exc:
-            if _size_of(part) > before:
+            if _size_of(part) > before and pauses is not None:
                 waits = iter(pauses)
             if way_of(exc) and _size_of(part) == at_first:
-                raise _failed(url, exc) from exc
+                raise _failed(way, exc) from exc
             pause = next(waits, None)
             if pause is None:
-                raise _failed(url, exc) from exc
+                raise _failed(way, exc) from exc
             await asyncio.sleep(pause)
-    await _finish(url, part, target, checksum)
 
 
-async def _receive(url: str, part: Path, progress: Progress) -> None:
-    """Add to ``part`` what it lacks; the server decides whether it starts again."""
+async def _receive(
+    url: str, part: Path, progress: Progress, watch: Watch, hurried: bool
+) -> str:
+    """Add to ``part`` what it lacks; the server decides whether it starts again.
+
+    Stops early with the address that ``watch`` found to be better.
+    """
     part.parent.mkdir(parents=True, exist_ok=True)
     done = _size_of(part)
     headers = {"Accept-Encoding": "identity"}
     if done:
         headers["Range"] = f"bytes={done}-"
+    given = {"timeout": httpx.Timeout(SILENT_S, connect=ANSWER_S)} if hurried else {}
     async with (
         _client() as client,
-        client.stream("GET", url, headers=headers) as answer,
+        client.stream("GET", url, headers=headers, **given) as answer,
     ):
         if answer.status_code == httpx.codes.REQUESTED_RANGE_NOT_SATISFIABLE:
             whole = answer.headers.get("Content-Range", "").rpartition("/")[2]
             if whole == str(done):
-                return
+                return ""
             part.unlink()
             raise httpx.ReadError("the file is another one than before")
         answer.raise_for_status()
@@ -115,12 +178,15 @@ async def _receive(url: str, part: Path, progress: Progress) -> None:
                 stream.write(chunk)
                 done += len(chunk)
                 progress(done)
+                if better := watch.arrived(len(chunk)):
+                    return better
+    return ""
 
 
 async def _finish(url: str, part: Path, target: Path, checksum: str) -> None:
     if checksum and await asyncio.to_thread(_digest, part, checksum) != checksum:
         part.unlink()
-        raise FetchError(f"{url} arrived damaged; try again")
+        raise DamagedError(f"{url} arrived damaged; try again")
     await asyncio.to_thread(replace_file, part, target)
 
 
