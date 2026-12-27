@@ -2,13 +2,13 @@
  * `/get/…`: the file as it is at its source now, kept for a few minutes, else the copy of the last build of the site.
  * So a release and a new package are there without a build, and an outage of GitHub is not seen here.
  */
-import { archiveOf, fileOf, keyOf, sha256, versionsIn } from '../../src/get/copies.mjs'
+import { archiveOf, bytesOf, fileOf, keyOf, sha256, versionsIn } from '../../src/get/copies.mjs'
 import { INDEX_TYPE, MARKET, pageOf, sourceOf, typeOf, withFiles } from '../../src/get/places.mjs'
 
 const MINUTES = 60
 const DAY = 24 * 60 * MINUTES
-/** More than a package has. */
-const LARGEST = 20_000_000
+/** `NEW_AT_ONCE` of these are held at once, of the 128 MB there are. A larger package waits for the next build. */
+const LARGEST = 5_000_000
 /** Cloudflare gives one request of a visitor 50 requests of its own. */
 const NEW_AT_ONCE = 10
 
@@ -40,8 +40,8 @@ async function listed(context) {
   await Promise.all(
     missing.slice(0, NEW_AT_ONCE).map(async (version) => {
       const answer = await live(archiveOf(version), DAY)
-      if (!answer || Number(answer.headers.get('Content-Length')) > LARGEST) return
-      copies[keyOf(version)] = { file: fileOf(version), sha256: await sha256(await answer.arrayBuffer()) }
+      const bytes = answer && (await bytesOf(answer, LARGEST).catch(() => null))
+      if (bytes) copies[keyOf(version)] = { file: fileOf(version), sha256: await sha256(bytes) }
     }),
   )
   return copies

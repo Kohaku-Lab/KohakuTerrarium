@@ -46,6 +46,12 @@ await read(`https://ghcr.io/v2/${IMAGE}/manifests/${version}`, {
   accept: 'application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json',
 })
 
+// `/install.sh` of the site leads to these.
+for (const name of ['install.sh', 'install.ps1']) {
+  const url = `https://github.com/${REPOSITORY}/releases/download/manifests-${candidate ? 'beta' : 'stable'}/${name}`
+  if (!(await fetch(url, { method: 'HEAD' })).ok) throw new Error(`${url} is not there yet`)
+}
+
 const data = {
   version,
   published: latest.published_at.slice(0, 10),

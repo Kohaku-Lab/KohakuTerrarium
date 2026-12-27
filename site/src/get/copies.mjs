@@ -25,6 +25,18 @@ export const keyOf = (version) => `https://github.com/${version.repo}@${refOf(ve
 export const archiveOf = ({ repo, tag, commit }) => `https://codeload.github.com/${repo}/zip/${commit || `refs/tags/${encodeURIComponent(tag)}`}`
 export const fileOf = (version) => `${version.name}/${refOf(version)}.zip`
 
+/** The content of an answer; null once more than `most` bytes came, whatever its headers say: GitHub names no length. */
+export async function bytesOf(answer, most) {
+  const parts = []
+  let size = 0
+  for await (const part of answer.body ?? []) {
+    size += part.length
+    if (size > most) return null
+    parts.push(part)
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer())
+}
+
 export async function sha256(bytes) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   return [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')
