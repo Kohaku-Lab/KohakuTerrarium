@@ -1086,7 +1086,7 @@ kt extension new <name> [--ui] [--dir .]
 kt mcp list --agent <path>
 ```
 
-MCP 服务器也可以放在全局目录 `~/.kohakuterrarium/mcp_servers.yaml` 里，用 [`kt config mcp`](#kt-config-mcp) 管理。全局目录里的服务器每只生物都能用到；生物自己有同名条目时，以自己的为准。`kt mcp list` 两种都列出来，写明是所有生物都有的还是它自己的，也写明哪些在这只生物关掉了。
+MCP 服务器也可以放在全局目录 `~/.kohakuterrarium/mcp_servers.yaml` 里，用 [`kt config mcp`](#kt-config-mcp) 管理。全局目录里的服务器每只生物都能用到；生物自己有同名条目时，以自己的为准。`kt mcp list` 两种都列出来，也列出当前文件夹所属[项目](../guides/mcp.md#服务器给谁用)的，写明各从哪来，也写明哪些对这只生物已关闭。
 
 ### `kt mcp logout`
 

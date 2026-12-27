@@ -565,8 +565,10 @@ its filter shows one project only.
 - The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
   in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
-- **Forget** removes only that record. The sessions stay, and a folder
-  that still has sessions is still listed.
+- **MCP servers** in the menu of a project are for
+  [every session in it](mcp.md#for-whom-a-server-is). They are kept in the same file.
+- **Forget** removes only that record, with the MCP servers in it. The sessions stay, and
+  a folder that still has sessions is still listed.
 - Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.

@@ -582,6 +582,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 }
 ```
 
+`mcp_servers` 是这个项目的每个对话都有的 MCP 服务器有几个，一个都没有时就没有这个字段。用 `/api/projects/{id}/mcp` 列出、添加和移除。
+
 这台主机的 `node` 是 `null`，否则是 worker 节点 id。`name` 默认取目录的最后一段。`exists` 表示这个目录在本机上是否存在（远程节点为 `null`）。`running_count` 数运行中的对话；`session_count` / `last_active` 来自对话索引。
 
 ### `GET /api/projects`

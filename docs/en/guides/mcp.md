@@ -26,29 +26,48 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
 | See which servers a creature has, and how they stand | The session's **Settings** → **Tools & Plugins** → **MCP servers** | **Settings** → **Its MCP servers** | `kt mcp list --agent <path>` |
 | Leave one out for one running creature | The same list: its switch | The same list: space | `/module disable mcp/<name>` in the chat |
-| Give a server to one running creature | The same list → **Add for this creature only** | The same list → **+ add one for this creature only** | |
+| Give a server to one running creature, its session or its project | The same list → **Add an MCP server** → **For whom?** | The same list → **+ add an MCP server** | |
+| See and change the servers of a project | The project in the sidebar → **⋯** → **MCP servers** | | |
 | Give a server to a creature for good, or leave one out | **Studio** → the creature → **What it is made of** → **+** at **Tools** → **Connect MCP**, or the server → **Use it** | | `mcp_servers:` in its config |
 
 A running creature follows the servers of your settings: from its next message on it has
 what you added and changed, and no longer what you removed. Those in its own config are
 read when its session is opened.
 
-## Other servers for one creature
+## For whom a server is
 
-The servers of your settings are for every creature. In the settings of a session each
-creature has a list of its own: the servers for every creature, those of its config, and
-those that were added there for it alone, each with a switch. On a phone the list is
-under **Plugins** of the session.
+The settings of a session have a list of the servers of each creature. Every server says
+whence it is and has a switch. On a phone the list is under **Plugins** of the session.
+**Add an MCP server** takes what you would paste in Settings and asks for whom it is:
 
+| For whom | Who has it |
+|---|---|
+| Only this creature, in this conversation | This creature, until you remove the server or the session ends for good |
+| Every creature in this conversation | All that are in it, and those that join it or are started there later |
+| Every conversation of this project | Every session that works in the folder of the project or in one below it, new ones too |
+| Every creature | The same as **Settings** → **MCP Servers** |
+
+- **The narrower one counts.** When two servers have the same name, that of the creature
+  goes before that of the session, then the one in its config, then the project's, then
+  the one for every creature.
+- **To change for whom it is,** click the grey words beside its name. For a server from
+  the config of the creature they lead to Studio.
 - **A switch** is for this creature only. Off, KT ends its connection and it can no
   longer call the tools of the server; its sub-agents cannot either. While the creature
   works, that happens with the next message.
-- **Add for this creature only** takes what you would paste in Settings. A server of the
-  same name takes the place of the other for this creature, until you remove it.
 
-Both are kept with the session: after a restart, in a fork and when the creature is
-started anew. A key in such a server is kept beside your other keys and not in the
-session file, so whoever gets the file does not get the key.
+Switches and the servers of a creature and of a session are kept with the session: after
+a restart, in a fork, and when the creature is started anew. When two sessions become one,
+its creatures share the servers of both; of two different servers with one name the newer
+is for the session, and the creatures that had the other keep it. A key in such a server
+is kept beside your other keys and not in the session file, so whoever gets the file does
+not get the key.
+
+The servers of a project are kept in `projects.json` in the config folder of KT, never in
+the folder of the project. [Which project](sessions.md#projects) a session belongs to is
+decided as in the sidebar. For a creature on another machine these are the projects of
+that machine, and the servers start there. Removing the project from the list removes its
+servers as well.
 
 In a config, `enabled: false` says the same. An entry with only the name and `enabled`
 is about the server of that name in your settings or in the config it builds on:
@@ -114,7 +133,7 @@ mcp_servers:
 ```
 
 Only this creature connects to these servers. `enabled: false` leaves one
-out, also [one of your settings](#other-servers-for-one-creature).
+out, also [one of your settings](#for-whom-a-server-is).
 
 ### Global
 

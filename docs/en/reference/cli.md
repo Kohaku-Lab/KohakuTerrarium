@@ -1337,7 +1337,8 @@ kt mcp list --agent <path>
 MCP servers can also live in the global catalog at
 `~/.kohakuterrarium/mcp_servers.yaml`, managed by
 [`kt config mcp`](#kt-config-mcp). Every creature gets those servers too; an entry of
-its own with the same name goes before. `kt mcp list` shows both,
+its own with the same name goes before. `kt mcp list` shows both and
+the servers of the [project](../guides/mcp.md#for-whom-a-server-is) of the current folder,
 which is which, and which are off for this creature.
 
 ### `kt mcp logout`

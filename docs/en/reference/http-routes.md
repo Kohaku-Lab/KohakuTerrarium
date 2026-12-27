@@ -103,9 +103,11 @@ server shows the types.
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp` | Give this creature servers of its own; the answer lists all it has then. | `{servers*}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/mcp` | For whom the caller may add a server to this creature (`for_whom`), its `project`, and its name in `studio` when its config can be opened there. |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp` | Give servers to whom they are for; the answer lists all this creature has then. | `{servers*, whose}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp/read` | The servers a pasted text describes, and what it leaves open; nothing is saved. | `{text*}` |
-| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/mcp/{name}` | Take away a server that was added to this creature alone. |  |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/mcp/{name}` | Take a server away from whom it is for. | `?whose` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/mcp/{name}` | Have a server be for others than before. | `{whose*, to*}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory` | The notes; while its machine is away, those this server has of it. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory` |  | `{name*, text, base, where}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory/earlier` | What a note said before it was changed or deleted, the newest text first. | `?name*, where` |
@@ -275,6 +277,10 @@ server shows the types.
 | `PUT /api/projects/order` | Replace the displayed order of one node and pin group. | `{order*, node, pinned, include_hidden}` |
 | `DELETE /api/projects/{project_id}` | Forget a saved project; its sessions stay and it may reappear as found. |  |
 | `PATCH /api/projects/{project_id}` | Rename, pin, or hide a project; `name: null` restores the default. | `{name, pinned, hidden}` |
+| `GET /api/projects/{project_id}/mcp` | The servers of a project, without what they are given in secret. |  |
+| `POST /api/projects/{project_id}/mcp` | Give every session of a project servers, which saves the project. | `{servers*}` |
+| `POST /api/projects/{project_id}/mcp/read` | The servers a pasted text describes, and what it leaves open; nothing is saved. | `{text*}` |
+| `DELETE /api/projects/{project_id}/mcp/{name}` | Take a server away from every session of a project. |  |
 | `GET /api/projects/{project_id}/session-order` | Return or initialize the stored order for a project's saved sessions. |  |
 | `PUT /api/projects/{project_id}/session-order` | Replace the stored order for a project's saved sessions. | `{order*}` |
 
