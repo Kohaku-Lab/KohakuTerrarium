@@ -43,7 +43,7 @@ export default {
       "From anywhere, without an account. The address is new each time. Everything passes through Cloudflare, which can read it, and Cloudflare does not promise that it keeps working.",
     "remote.download": "Download",
     "remote.download.about":
-      "KT downloads {name}, a program by Cloudflare, from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms",
+      "KT downloads {name}, a program by Cloudflare, from {source} ({size} MB). Cloudflare's terms apply: cloudflare.com/website-terms",
     "remote.download.progress": "Downloading… {done} of {size} MB",
     "remote.way.cloudflare_fixed": "Your own domain at Cloudflare",
     "remote.way.cloudflare_fixed.hint":
@@ -70,10 +70,7 @@ export default {
     "remote.open": "Open",
     "remote.close": "Close",
     "remote.state.opening": "Opening…",
-    "remote.state.checking": "Checking that nobody gets in without pairing…",
     "remote.state.open": "Open. Only paired devices get in.",
-    "remote.reason.not_protected":
-      "Closed: KT tested its own address and got in without pairing. Please report this.",
     "remote.reason.unreachable": "Closed: KT could not reach its own address.",
     "remote.reason.entrance_stopped": "Closed: the entrance stopped. Open it again.",
     "remote.reason.network_changed":
@@ -196,7 +193,7 @@ export default {
       "在任何地方都能用，不需要帳號。每次開啟都是新的網址。所有內容都會經過 Cloudflare，它看得到；Cloudflare 也不保證網址一直能用。",
     "remote.download": "下載",
     "remote.download.about":
-      "KT 會從 {source} 下載 Cloudflare 的程式 {name}（{size} MB），並核對它的指紋。使用時適用 Cloudflare 的條款：cloudflare.com/website-terms",
+      "KT 會從 {source} 下載 Cloudflare 的程式 {name}（{size} MB）。使用時適用 Cloudflare 的條款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下載… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare 上你自己的網域",
     "remote.way.cloudflare_fixed.hint":
@@ -223,10 +220,7 @@ export default {
     "remote.open": "開啟",
     "remote.close": "關閉",
     "remote.state.opening": "正在開啟…",
-    "remote.state.checking": "正在確認未配對的裝置進不來…",
     "remote.state.open": "已開啟，只有配對過的裝置能進來。",
-    "remote.reason.not_protected":
-      "已關閉：KT 測試時發現，不配對也能從這個網址進來。請回報這個問題。",
     "remote.reason.unreachable": "已關閉：KT 連不到自己的網址。",
     "remote.reason.entrance_stopped": "已關閉：入口停止了，請重新開啟。",
     "remote.reason.network_changed": "已關閉：這台電腦的網路位址變了，請重新開啟。",
@@ -341,7 +335,7 @@ export default {
       "在任何地方都能用，不需要账号。每次打开都是新的网址。所有内容都会经过 Cloudflare，它看得到；Cloudflare 也不保证网址一直能用。",
     "remote.download": "下载",
     "remote.download.about":
-      "KT 会从 {source} 下载 Cloudflare 的程序 {name}（{size} MB），并核对它的指纹。使用时适用 Cloudflare 的条款：cloudflare.com/website-terms",
+      "KT 会从 {source} 下载 Cloudflare 的程序 {name}（{size} MB）。使用时适用 Cloudflare 的条款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下载… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare 上你自己的域名",
     "remote.way.cloudflare_fixed.hint":
@@ -368,10 +362,7 @@ export default {
     "remote.open": "打开",
     "remote.close": "关闭",
     "remote.state.opening": "正在打开…",
-    "remote.state.checking": "正在确认未配对的设备进不来…",
     "remote.state.open": "已打开，只有配对过的设备能进来。",
-    "remote.reason.not_protected":
-      "已关闭：KT 测试时发现，不配对也能从这个网址进来。请反馈这个问题。",
     "remote.reason.unreachable": "已关闭：KT 连不上自己的网址。",
     "remote.reason.entrance_stopped": "已关闭：入口停止了，请重新打开。",
     "remote.reason.network_changed": "已关闭：这台电脑的网络地址变了，请重新打开。",
@@ -491,7 +482,7 @@ export default {
       "どこからでも、アカウントなしで使えます。アドレスは開くたびに変わります。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。使い続けられる保証もありません。",
     "remote.download": "ダウンロード",
     "remote.download.about":
-      "KT は Cloudflare のプログラム {name} を {source} からダウンロードし（{size} MB）、フィンガープリントを確認します。Cloudflare の規約が適用されます：cloudflare.com/website-terms",
+      "KT は Cloudflare のプログラム {name} を {source} からダウンロードします（{size} MB）。Cloudflare の規約が適用されます：cloudflare.com/website-terms",
     "remote.download.progress": "ダウンロード中… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare の自分のドメイン",
     "remote.way.cloudflare_fixed.hint":
@@ -518,10 +509,7 @@ export default {
     "remote.open": "開く",
     "remote.close": "閉じる",
     "remote.state.opening": "開いています…",
-    "remote.state.checking": "ペアリングなしでは入れないことを確認しています…",
     "remote.state.open": "開いています。ペアリング済みのデバイスだけが入れます。",
-    "remote.reason.not_protected":
-      "閉じました：KT が自分のアドレスにペアリングなしで入れました。この問題を報告してください。",
     "remote.reason.unreachable": "閉じました：KT が自分のアドレスに接続できませんでした。",
     "remote.reason.entrance_stopped": "閉じました：入口が停止しました。もう一度開いてください。",
     "remote.reason.network_changed":
@@ -653,7 +641,7 @@ export default {
       "어디서나 계정 없이 쓸 수 있습니다. 주소는 열 때마다 바뀝니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있고, 계속 작동한다는 보장도 없습니다.",
     "remote.download": "다운로드",
     "remote.download.about":
-      "KT가 Cloudflare의 프로그램 {name}을(를) {source}에서 다운로드하고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
+      "KT가 Cloudflare의 프로그램 {name}을(를) {source}에서 다운로드합니다({size} MB). Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
     "remote.download.progress": "다운로드 중… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare의 내 도메인",
     "remote.way.cloudflare_fixed.hint":
@@ -680,10 +668,7 @@ export default {
     "remote.open": "열기",
     "remote.close": "닫기",
     "remote.state.opening": "여는 중…",
-    "remote.state.checking": "페어링 없이는 들어올 수 없는지 확인하는 중…",
     "remote.state.open": "열려 있습니다. 페어링한 기기만 들어올 수 있습니다.",
-    "remote.reason.not_protected":
-      "닫힘: KT가 자신의 주소에 페어링 없이 들어갈 수 있었습니다. 이 문제를 알려 주세요.",
     "remote.reason.unreachable": "닫힘: KT가 자신의 주소에 연결할 수 없었습니다.",
     "remote.reason.entrance_stopped": "닫힘: 입구가 멈췄습니다. 다시 여세요.",
     "remote.reason.network_changed": "닫힘: 이 컴퓨터의 네트워크 주소가 바뀌었습니다. 다시 여세요.",
@@ -810,7 +795,7 @@ export default {
       "Von überall, ohne Konto. Die Adresse ist jedes Mal neu. Alles läuft über Cloudflare, das mitlesen kann, und Cloudflare verspricht nicht, dass sie dauerhaft funktioniert.",
     "remote.download": "Herunterladen",
     "remote.download.about":
-      "KT lädt {name}, ein Programm von Cloudflare, von {source} herunter ({size} MB) und prüft den Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
+      "KT lädt {name}, ein Programm von Cloudflare, von {source} herunter ({size} MB). Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
     "remote.download.progress": "Wird heruntergeladen… {done} von {size} MB",
     "remote.way.cloudflare_fixed": "Eigene Domain bei Cloudflare",
     "remote.way.cloudflare_fixed.hint":
@@ -838,10 +823,7 @@ export default {
     "remote.open": "Öffnen",
     "remote.close": "Schließen",
     "remote.state.opening": "Wird geöffnet…",
-    "remote.state.checking": "KT prüft, ob wirklich niemand ohne Kopplung hineinkommt…",
     "remote.state.open": "Offen. Nur gekoppelte Geräte kommen hinein.",
-    "remote.reason.not_protected":
-      "Geschlossen: KT kam an der eigenen Adresse ohne Kopplung hinein. Bitte melde das.",
     "remote.reason.unreachable": "Geschlossen: KT konnte die eigene Adresse nicht erreichen.",
     "remote.reason.entrance_stopped":
       "Geschlossen: Der Eingang wurde beendet. Öffne ihn noch einmal.",

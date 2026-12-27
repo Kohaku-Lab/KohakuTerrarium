@@ -104,6 +104,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
 from tests.helpers.network.fake_internet import FakeInternet, name_known
+from tests.helpers.network.stranger import got_in
 from tests.helpers.network.fake_tunnel_programs import about, launcher
 from tests.helpers.packages.git_tree import Tree
 from tests.helpers.machines.lab_sockets import join
@@ -1473,12 +1474,13 @@ def _the_same_phone_through_a_tunnel(app, folder):
     remote = app.state.remote_access
     way = CloudflareQuickWay(folder, ProgramDownload(program), name_known)
     remote._ways[way.id] = way
-    remote._check = FakeInternet(fake).check
+    remote._leads_here = FakeInternet(fake).leads_here
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
     with TestClient(app, **here) as computer:
         computer.post(f"{base}/open", json={"way": way.id})
         link = _eventually(lambda: computer.get(base).json()["code"])["link"]
         address, _, code = link.partition("/#pair=")
+        assert asyncio.run(got_in(FakeInternet(fake), address)) == []
         public = {"Host": address.removeprefix("https://")}
         tunnel = f"http://127.0.0.1:{about(fake)['port']}"
         with httpx.Client(base_url=tunnel, headers=public, trust_env=False) as phone:
@@ -1516,7 +1518,7 @@ def _a_fixed_address_comes_back(app, folder):
     program = str(launcher(fake, "ngrok"))
     remote = app.state.remote_access
     remote._ways["ngrok"] = NgrokWay(folder, name_known, lambda _: program)
-    remote._check = FakeInternet(fake).check
+    remote._leads_here = FakeInternet(fake).leads_here
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
     with TestClient(app, **here) as computer:
         key = {"key": "2abcDEF_" * 5}

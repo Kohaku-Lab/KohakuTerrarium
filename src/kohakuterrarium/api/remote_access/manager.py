@@ -13,15 +13,15 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.gates.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.agents.agents import Agents
 from kohakuterrarium.api.remote_access.audience import Audience, Devices
-from kohakuterrarium.api.remote_access.check.outside import try_to_get_in
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
-from kohakuterrarium.api.remote_access.opening import Check, Entrance, Opening, Timing
+from kohakuterrarium.api.remote_access.opening import Entrance, Opening, Timing
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
-from kohakuterrarium.api.remote_access.pairing.desk import shown
+from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk, shown
 from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
+from kohakuterrarium.api.remote_access.reached import LeadsHere, leads_here
 from kohakuterrarium.api.remote_access.ways.base import Way, WayError
 from kohakuterrarium.utils.config_dir import config_path, with_home
 from kohakuterrarium.utils.deferred import deferred
@@ -47,7 +47,7 @@ class RemoteAccess:
         *,
         ways: Iterable[Way] | None = None,
         timing: Timing = Timing(),
-        check: Check = try_to_get_in,
+        leads_here: LeadsHere = leads_here,
         public: PublicRequests | None = None,
         keeper: "Callable[[], Keeper]" = _no_keeper,
     ) -> None:
@@ -67,7 +67,7 @@ class RemoteAccess:
             folder / "reopen.json", self.desks, self.devices, self.connections
         )
         self._timing = timing
-        self._check = check
+        self._leads_here = leads_here
         self._lock = asyncio.Lock()
         self._works: set[asyncio.Task[None]] = set()
         self._qr: tuple[str, dict[str, Any]] | None = None
@@ -136,7 +136,7 @@ class RemoteAccess:
                 entrance=self._entrance,
                 folder=self.folder,
                 timing=self._timing,
-                check=lambda origin, proof: self._check(origin, proof),
+                leads_here=lambda origin, proof: self._leads_here(origin, proof),
                 changed=self._note_change,
                 shared=lambda: self._is_shared(way),
             )
@@ -263,11 +263,16 @@ class RemoteAccess:
             if way.setup is not None:
                 await way.setup.stop()
 
-    def new_code(self) -> None:
-        """Show a code for one more device."""
-        if self._phones.state != "open":
+    def new_code(self, desk: PairingDesk | None = None) -> None:
+        """Show a code for one more device, at ``desk`` or at the one of this KT.
+
+        It goes away again when the address turns out to lead here no more.
+        """
+        opening = self._phones.opening
+        if opening is None or opening.state != "open":
             raise WayError("not_open")
-        self.desk.new_code()
+        opening.ask_again()
+        (desk or self.desk).new_code()
 
     async def remove_device(self, device_id: str) -> bool:
         """Forget a device and end what it has open."""

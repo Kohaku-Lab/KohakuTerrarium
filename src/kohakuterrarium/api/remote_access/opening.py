@@ -1,4 +1,4 @@
-"""One address from its opening to its end: started, checked, watched, closed."""
+"""One address from its opening to its end: started, reached, watched, closed."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -11,13 +11,13 @@ from starlette.types import ASGIApp
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.remote_access.audience import Audience, State
-from kohakuterrarium.api.remote_access.check.outside import Outcome
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import (
     ADDRESS_CLOSED,
     ENTRANCE_CLOSED,
 )
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
+from kohakuterrarium.api.remote_access.reached import LeadsHere
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
@@ -30,14 +30,11 @@ new_listener = deferred("kohakuterrarium.api.remote_access.entrance.listener:Lis
 
 logger = get_logger(__name__)
 
-Check = Callable[[str, Callable[[str], str]], Awaitable[Outcome]]
-
 
 @dataclass(frozen=True)
 class Timing:
     """How long the switch waits for what, in seconds."""
 
-    recheck: float = 30 * 60
     first_answer: float = 60
     retry: float = 1
     longest_retry: float = 30
@@ -85,7 +82,7 @@ class Opening:
         entrance: Callable[["Opening"], Entrance],
         folder: Path,
         timing: Timing,
-        check: Check,
+        leads_here: LeadsHere,
         changed: Callable[[], None],
         shared: Callable[[], bool] = lambda: False,
     ) -> None:
@@ -99,7 +96,7 @@ class Opening:
         self._entrance = entrance
         self._folder = folder
         self._timing = timing
-        self._check = check
+        self._leads_here = leads_here
         self._changed = changed
         self._shared = shared
         # Whether another program had the address open when somebody looked last.
@@ -131,12 +128,17 @@ class Opening:
         self._running = asyncio.create_task(self._hold())
 
     async def join(self, audience: Audience) -> None:
-        """Let one more audience in; at once when the address is checked already."""
+        """Let one more audience in; at once when the address works already."""
         self.audiences.append(audience)
         self._now.set()
         if self.state == "open":
             await self._welcome()
             self._let_in(True)
+
+    def ask_again(self) -> None:
+        """Ask the address now whether it still leads here."""
+        if self._line is not None:
+            self._line.changed.set()
 
     async def part(self, audience: Audience) -> None:
         """Close for one audience while another one stays."""
@@ -268,52 +270,48 @@ class Opening:
         return self._line.place if temporary else None
 
     async def _watch(self, gate: EntranceGate, listener: "Listener", line: Line) -> str:
-        """Check the address again and again; returns why the way has to close."""
+        """Follow the address until the way has to close; returns why it does."""
         loop = asyncio.get_running_loop()
         gate.address = Address(line.origin, line.place)
         self.origin = line.origin
-        self._set_state("checking")
+        self._changed()
         ended = asyncio.create_task(_first_end(listener, line))
         deadline = loop.time() + self._timing.first_answer
         retry = self._timing.retry
-        verified = False
+        worked = False
         try:
             while True:
-                outcome = await _unless(ended, self._look(gate, line))
+                line.changed.clear()
+                reached = await _unless(ended, self._is_reached(gate, line))
                 if ended.done():
                     return ended.result()
-                if outcome == "open":
-                    logger.error("KT got in unpaired; closing", address=line.origin)
-                    for audience in self.audiences:
-                        audience.remembered.forget()
-                    return "not_protected"
-                if outcome == "blocked":
-                    pause, retry = self._timing.recheck, self._timing.retry
+                if reached:
+                    pause, retry = None, self._timing.retry
                     await self._welcome()
-                    verified = True
+                    worked = True
+                    self.reason = None
                     self._let_in(True)
                     self._set_state("open")
                 else:
-                    if not verified and loop.time() > deadline:
+                    if not worked and loop.time() > deadline:
                         return "unreachable"
+                    pause = retry
                     self._let_in(False)
-                    self._set_state("checking")
-                    pause, retry = retry, min(retry * 2, self._timing.longest_retry)
+                    if worked:
+                        retry = min(retry * 2, self._timing.longest_retry)
+                        self.reason = "unreachable"
+                        self._set_state("waiting")
                 await _unless(ended, line.changed.wait(), timeout=pause)
                 if ended.done():
                     return ended.result()
-                if line.changed.is_set():
-                    line.changed.clear()
-                    self._let_in(False)
-                    self._set_state("checking")
         finally:
             ended.cancel()
 
-    async def _look(self, gate: EntranceGate, line: Line) -> Outcome:
-        """Whether the address leads here, and lets nobody in who was not allowed."""
-        if not await line.is_reached():
-            return "unreachable"
-        return await self._check(line.origin, gate.proof)
+    async def _is_reached(self, gate: EntranceGate, line: Line) -> bool:
+        """Whether the address leads here now."""
+        return await line.is_reached() and await self._leads_here(
+            line.origin, gate.proof
+        )
 
     async def _welcome(self) -> None:
         """Tell every audience that did not hear it yet that the address works."""
@@ -363,4 +361,4 @@ async def _unless(
         task.cancel()
 
 
-__all__ = ["Check", "Entrance", "Opening", "Timing", "way_lock"]
+__all__ = ["Entrance", "Opening", "Timing", "way_lock"]

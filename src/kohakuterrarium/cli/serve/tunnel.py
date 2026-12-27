@@ -29,7 +29,6 @@ NGROK_KEY_PAGE = "https://dashboard.ngrok.com/get-started/your-authtoken"
 _STATES = {
     "open": "Use from other devices is open.",
     "opening": "Use from other devices is being opened.",
-    "checking": "Use from other devices is being opened.",
 }
 # Fixed addresses, which open again when KT starts.
 _REOPENING = ("cloudflare_fixed", "ngrok")
@@ -53,7 +52,6 @@ REASONS = {
     "not_needed": "this KT has a login or is protected by you, so no page needs a code",
     "not_open": "it is not open; run `{command}` first",
     "not_supported": "there is no cloudflared for this computer",
-    "not_protected": "KT could get in without pairing, so it was closed at once",
     "entrance_stopped": "the entrance stopped",
     "open_elsewhere": "another KohakuTerrarium on this computer has it open",
     "page_invalid": "this is not an address like https://kt.example.com",
@@ -174,7 +172,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
 
 
 def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
-    if status["state"] in ("closed", "waiting") or status["way"] != way:
+    if _is_not_there(status) or status["way"] != way:
         if not _have_program(server, status, way) or not _set_up(server, way):
             return 1
         if way == "cloudflare_quick":
@@ -182,12 +180,14 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
                 "Experimental. Everything passes through Cloudflare, which can read "
                 "it, and Cloudflare does not promise that the address keeps working."
             )
-        print(say("Opening and checking the address ..."))
+        print(say("Opening the address ..."))
         status = server.ask("POST", "/open", {"way": way})
-    while status["state"] in ("opening", "checking"):
+    elif status["state"] == "waiting":
+        _print_reason(status)
+    while status["state"] != "open" and not _is_not_there(status):
         time.sleep(_POLL_SECONDS)
         status = server.ask("GET")
-    if status["state"] in ("closed", "waiting"):
+    if _is_not_there(status):
         reason = status["reason"]
         said = _reason(reason, status["reason_detail"]) or say("it was closed")
         print(say("Not open: {reason}.", reason=said))
@@ -213,6 +213,12 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     if way in _REOPENING:
         print(say("When KT starts again, it opens by itself."))
     return 0
+
+
+def _is_not_there(status: dict[str, Any]) -> bool:
+    """Whether there is no address, not even one that KT is just opening or has lost."""
+    lost = status["state"] == "waiting" and not status["address"]
+    return status["state"] == "closed" or lost
 
 
 def _allow_page(server: _Server, page: str) -> int:
@@ -375,15 +381,19 @@ def _print_other_program(status: dict[str, Any]) -> None:
     _print_wrapped(only_one if way == "ngrok" else either, command=stop)
 
 
+def _print_reason(status: dict[str, Any]) -> None:
+    said = _reason(status["reason"], status["reason_detail"])
+    again = "Not open because {reason}; trying again by itself."
+    waits = status["state"] == "waiting"
+    print("  " + say(again if waits else "Not open: {reason}.", reason=said))
+
+
 def _print_status(status: dict[str, Any]) -> None:
     print(say(_STATES.get(status["state"], "Use from other devices is closed.")))
     if status["address"]:
         print("\n".join(facts([(say("address"), status["address"])])))
     if status["reason"]:
-        said = _reason(status["reason"], status["reason_detail"])
-        again = "Not open because {reason}; trying again by itself."
-        waits = status["state"] == "waiting"
-        print("  " + say(again if waits else "Not open: {reason}.", reason=said))
+        _print_reason(status)
     _print_other_program(status)
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))

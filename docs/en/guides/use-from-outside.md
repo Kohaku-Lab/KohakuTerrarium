@@ -38,7 +38,7 @@ was open opens again by itself.
 ## Turn it on
 
 1. At the computer, open **Settings → Phone and remote** and press **Open** next to
-   **Home network**. KT checks that nobody gets in without pairing, then shows a QR code.
+   **Home network**. KT shows a QR code as soon as the address can be reached.
 2. Scan the code with the camera of the phone. The phone shows a number.
 3. The computer asks whether to allow the phone. Compare the number and allow it. A paired
    device and the page of an administrator who signed in ask the same, so you can add one
@@ -370,8 +370,6 @@ no page needs a code.
   listens on is never exposed.
 - A device that is not paired gets the pairing page and nothing else, whatever path it asks
   for.
-- KT visits its own address like a stranger before it shows the code, and again every 30
-  minutes. If it gets in, it closes the address.
 - KT stores only a hash of a device's secret.
 
 ## A login of Cloudflare in front
@@ -388,8 +386,6 @@ Access, part of Zero Trust). It is not needed: KT checks every request itself.
 5. For agents, open the application again: **Edit → Destinations → Manage public paths**. Add
    `/agents/*` and `/.well-known/*`. There KT checks alone; the page with the number stays
    behind the login.
-
-KT recognizes the login of Cloudflare when it visits its own address, and leaves the address open.
 
 ## Tunnels you run yourself
 

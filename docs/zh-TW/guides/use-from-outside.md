@@ -31,7 +31,7 @@ tags:
 
 ## 開啟
 
-1. 在電腦上打開「設定」→ **手機與遠端**，按**家中網路**旁的**開啟**。KT 先確認沒配對就進不來，才顯示 QR code。
+1. 在電腦上打開「設定」→ **手機與遠端**，按**家中網路**旁的**開啟**。網址一連得到，KT 就顯示 QR code。
 2. 用手機相機掃 QR code，手機會顯示一組數字。
 3. 電腦問要不要允許這支手機。核對數字後按允許。已配對的裝置和登入的管理員網頁也會問，所以人在外面也能加新裝置。問題被關掉的話，手機最多再等五分鐘；可以到設定的同一個地方回答。
 
@@ -228,7 +228,6 @@ ChatGPT、Claude、Claude Code 和其他支援 MCP 的 agent，都能在這台�
 
 - 網址通到一個獨立的連接埠，每個請求都先檢查。KT 自己的連接埠不對外開放。
 - 沒配對的裝置不管要哪個路徑，都只拿到配對頁面。
-- 顯示 QR code 前，KT 像陌生人一樣連自己的網址，之後每 30 分鐘再試一次。進得去的話就把網址關掉。
 - KT 只存裝置密鑰的雜湊值。
 
 ## 前面再加一道 Cloudflare 登入
@@ -240,8 +239,6 @@ ChatGPT、Claude、Claude Code 和其他支援 MCP 的 agent，都能在這台�
 3. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**，選 KT 的網址。
 4. 加一條規則，動作選 **Allow**，對象選 **Emails**，填你自己的信箱。
 5. 也要給 agent 用的話，再打開這個應用程式：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`。這些路徑只由 KT 檢查；有數字的那個頁面仍在登入後面。
-
-KT 檢查自己的網址時認得 Cloudflare 的登入，會讓網址繼續開著。
 
 ## 自己架的 tunnel
 

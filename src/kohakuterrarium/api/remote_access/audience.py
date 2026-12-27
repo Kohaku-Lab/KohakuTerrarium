@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.opening import Opening
 
 # "waiting": the address was open, is not now, and KT tries again by itself.
-State = Literal["closed", "opening", "checking", "open", "waiting"]
+State = Literal["closed", "opening", "open", "waiting"]
 
 
 class Audience:
@@ -31,7 +31,7 @@ class Audience:
         self.remembered = RememberedWay(remembered)
         self.way: str | None = None
         self.opening: "Opening | None" = None
-        # Somebody pressed Open, and the address was not checked yet.
+        # Somebody pressed Open, and the address does not work yet.
         self.asked = False
         self._missing: str | None = None
 
@@ -68,7 +68,7 @@ class Audience:
         self.way, self.opening, self._missing = way_id, None, reason
 
     async def welcome(self, asked: bool) -> None:
-        """The address was checked: let them in."""
+        """The address works: let them in."""
 
     async def say_goodbye(self, code: int) -> bool:
         """Tell those who are in that it closes; whether anybody was."""

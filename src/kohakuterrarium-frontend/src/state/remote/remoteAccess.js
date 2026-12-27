@@ -1,18 +1,21 @@
 /** Use from other devices: who this page is, and the switch for whoever runs this KT. */
 
 import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { translate } from "@/platform/i18n/i18n"
+import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { remoteAccessAPI, remoteAgentsAPI } from "@/state/remote/api"
 import { reasonOf } from "@/platform/api/refusals"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_MS = 4000
+/** While somebody waits for an address to open. */
+const OPENING_MS = 500
 const NOBODY = { can_manage: false, can_answer: false, at_computer: false, device: null }
 
 export const useRemoteAccessStore = defineStore("remoteAccess", () => {
@@ -57,6 +60,13 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   }
 
   const poller = createChangePoller("remote_access", refresh, POLL_MS, { immediate: true })
+  const waiting = createVisibilityInterval(async () => {
+    if (!(await refresh())) waiting.stop()
+  }, OPENING_MS)
+  const isOpening = computed(() =>
+    [status.value, status.value?.agents].some((side) => side?.state === "opening"),
+  )
+  watch(isOpening, (now) => (now ? waiting.start() : waiting.stop()))
 
   async function identify() {
     poller.stop()
@@ -80,6 +90,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     stopScopeWatch?.()
     stopScopeWatch = null
     poller.stop()
+    waiting.stop()
   }
 
   async function act(call) {

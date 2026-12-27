@@ -38,7 +38,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# A checker sends a random value; the gate's refusal carries its keyed hash.
+# KT asks its address with a random value; the gate's refusal carries its keyed hash.
 CHECK_HEADER = "x-kt-check"
 PROOF_HEADER = "x-kt-entrance"
 _MAX_CHECK_CHARS = 64
@@ -84,7 +84,7 @@ class EntranceGate:
         self.closing = False
 
     def proof(self, check: str) -> str:
-        """What only this gate can answer to a checker's random value."""
+        """What only this gate can answer to a random value."""
         return hmac.new(self._proof_key, check.encode(), hashlib.sha256).hexdigest()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -156,7 +156,7 @@ class EntranceGate:
                 body = await read_small_json(Request(scope, receive))
                 answer = await step(body, headers)
             else:
-                # the page asks again: the address is only being checked
+                # the page asks again: the address does not answer at the moment
                 answer = Response(status_code=503)
             answer.headers.update(_COMMON_HEADERS)
         else:

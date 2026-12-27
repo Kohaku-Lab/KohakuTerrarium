@@ -110,7 +110,7 @@ const stateText = computed(() => {
   const { state, reason } = agents.value
   if (state === "waiting" && reason === "open_elsewhere") return t("remote.reason.open_elsewhere")
   if (state === "open" && isTunnel.value) return t("remote.agents.openai.open")
-  return t({ open: "remote.agents.open", checking: "remote.agents.checking" }[state] || `remote.state.${state}`)
+  return t(state === "open" ? "remote.agents.open" : `remote.state.${state}`)
 })
 
 async function open() {

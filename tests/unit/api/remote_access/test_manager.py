@@ -15,7 +15,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 
-QUICK = Timing(recheck=60, first_answer=0.3, retry=0.02, longest_retry=0.05, again=0.02)
+QUICK = Timing(first_answer=0.3, retry=0.02, longest_retry=0.05, again=0.02)
 
 
 class _Line(Line):
@@ -111,41 +111,58 @@ async def _pair(remote) -> tuple[str, dict[str, str]]:
         return status["address"], {"Cookie": f"{name}={value}"}
 
 
-async def test_a_later_open_door_closes_too_and_a_new_connection_is_checked(remote_of):
-    answers = ["blocked", "blocked", "open"]
-    checks = []
+@pytest.mark.parametrize("news", ["a new connection", "a code"])
+async def test_a_lost_address_waits_without_a_code_and_comes_back(remote_of, news):
+    here, asked = True, []
 
-    async def check(origin, proof):
-        checks.append(origin)
-        return answers[len(checks) - 1]
+    async def leads_here(origin, proof):
+        asked.append(origin)
+        return here
 
     way = _Way()
-    remote = remote_of(way, check=check)
+    remote = remote_of(way, leads_here=leads_here)
+
+    def tell():
+        remote.new_code() if news == "a code" else way.line.changed.set()
+
     await remote.open("fake")
     await _until(remote, "open")
+    tell()
+    async with asyncio.timeout(5):
+        while len(asked) < 2:
+            await asyncio.sleep(0.01)
+    assert remote.status()["code"] is not None
+
+    here = False
+    tell()
     code = remote.desk.code
-    way.line.changed.set()
-    await asyncio.sleep(0.05)
-    assert len(checks) == 2 and remote.status()["state"] == "open"
-    assert remote.desk.code == code
-    way.line.changed.set()
-    assert (await _until(remote, "closed"))["reason"] == "not_protected"
-    # The tunnel ended while its entrance still stood.
-    assert way.log == [("line closed", True)] and not way.listener.running
+    status = await _until(remote, "waiting")
+    assert (status["reason"], status["code"]) == ("unreachable", None)
+    # It is the same address that comes back, with all that belongs to it.
+    assert remote.is_open and way.listener.running and not way.log
+    with pytest.raises(WayError, match="not_open"):
+        remote.new_code()
+    here = True
+    status = await _until(remote, "open")
+    assert status["reason"] is None and remote.desk.code == code
 
 
 async def test_no_code_is_shown_until_the_address_answers(remote_of):
-    reachable = asyncio.Event()
+    reachable, asked = asyncio.Event(), asyncio.Event()
 
-    async def check(origin, proof):
-        return "blocked" if reachable.is_set() else "unreachable"
+    async def leads_here(origin, proof):
+        asked.set()
+        return reachable.is_set()
 
     remote = remote_of(
-        _Way(), check=check, timing=dataclasses.replace(QUICK, first_answer=60)
+        _Way(),
+        leads_here=leads_here,
+        timing=dataclasses.replace(QUICK, first_answer=60),
     )
     await remote.open("fake")
-    status = await _until(remote, "checking")
-    assert status["code"] is None and status["address"]
+    await asyncio.wait_for(asked.wait(), 5)
+    status = remote.status()
+    assert (status["state"], status["code"]) == ("opening", None) and status["address"]
     with pytest.raises(WayError, match="not_open"):
         remote.new_code()
     reachable.set()
@@ -153,7 +170,7 @@ async def test_no_code_is_shown_until_the_address_answers(remote_of):
 
 
 async def _no_answer(origin, proof):
-    return "unreachable"
+    return False
 
 
 async def test_the_way_ends_with_the_entrance_and_with_the_tunnel(remote_of):
@@ -219,22 +236,10 @@ async def test_a_fixed_address_that_was_lost_is_opened_again(remote_of):
     assert remote.status()["state"] == "closed" and remote.status()["reason"] is None
 
 
-async def test_an_address_that_never_worked_or_let_kt_in_is_not_tried_again(remote_of):
-    never = remote_of(_fixed(), check=_no_answer)
+async def test_an_address_that_never_worked_is_not_tried_again(remote_of):
+    never = remote_of(_fixed(), leads_here=_no_answer)
     await never.open("fake")
     assert (await _until(never, "closed", seconds=20))["reason"] == "unreachable"
-
-    answers = ["blocked", "open"]
-
-    async def check(origin, proof):
-        return answers.pop(0)
-
-    way = _fixed()
-    remote = remote_of(way, check=check)
-    await remote.open("fake")
-    await _until(remote, "open")
-    way.line.changed.set()
-    assert (await _until(remote, "closed"))["reason"] == "not_protected"
     after = remote_of(_fixed())
     await after.reopen()
     assert not after.is_open

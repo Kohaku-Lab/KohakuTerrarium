@@ -27,7 +27,7 @@ class Line:
     def __init__(self, origin: str, place: str) -> None:
         self.origin = origin
         self.place = place
-        # Set after every new connection, which makes KT check the address again.
+        # Set when the address may have come or gone, so that KT asks it again.
         self.changed = asyncio.Event()
         self._ended: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 

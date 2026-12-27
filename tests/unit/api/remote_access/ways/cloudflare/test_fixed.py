@@ -43,8 +43,8 @@ async def make(tmp_path, monkeypatch):
         way = CloudflareFixedWay(
             tmp_path, ProgramDownload(Program()), name_known, tmp_path / "home"
         )
-        check = FakeInternet(tmp_path).check
-        made.append(RemoteAccess(_kt, ways=[way], timing=TIMING, check=check))
+        reached = FakeInternet(tmp_path).leads_here
+        made.append(RemoteAccess(_kt, ways=[way], timing=TIMING, leads_here=reached))
         return made[-1]
 
     yield make

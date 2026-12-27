@@ -4,7 +4,7 @@ from pathlib import Path
 
 import httpx
 
-from kohakuterrarium.api.remote_access.check.outside import try_to_get_in
+from kohakuterrarium.api.remote_access.reached import leads_here
 
 from tests.helpers.network.fake_tunnel_programs import about
 
@@ -24,9 +24,9 @@ class FakeInternet(httpx.AsyncBaseTransport):
         )
         return await self._inner.handle_async_request(sent)
 
-    async def check(self, origin, proof):
-        """The look from outside, over this internet."""
-        return await try_to_get_in(origin, proof, self)
+    async def leads_here(self, origin, proof):
+        """KT's question to its address, over this internet."""
+        return await leads_here(origin, proof, self)
 
 
 async def name_known(_name: str) -> None:

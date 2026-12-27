@@ -155,7 +155,7 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     )
     way.setup.on_change = remote._note_change
     remote._ways[way.id] = way
-    remote._check = FakeInternet(folder).check
+    remote._leads_here = FakeInternet(folder).leads_here
     answers = ["", "taken.example.com", "kt.example.com"]
 
     def answer(question):

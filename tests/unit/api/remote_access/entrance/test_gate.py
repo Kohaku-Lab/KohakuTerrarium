@@ -127,10 +127,10 @@ class TestPairing:
         assert foreign.json()["detail"]["error"] == "pairing_required"
         assert entrance.desk.code == code
 
-    def test_a_waiting_device_goes_on_after_the_address_was_checked(
+    def test_a_waiting_device_goes_on_once_the_address_answers_again(
         self, client, entrance
     ):
-        """Fault: its page took the check for the end, and Allow led nowhere."""
+        """Fault: its page took the pause for the end, and Allow led nowhere."""
         entrance.gate.pairing_open = False
         assert _start(client, entrance).status_code == 503
         assert entrance.desk.request is None
@@ -168,7 +168,7 @@ class TestStrangers:
         assert known.json()["detail"]["error"] == "pairing_required"
         assert mark not in client.get("/api/sessions", headers=page).headers
 
-    def test_a_refusal_is_signed_for_a_checker(self, client, entrance):
+    def test_a_refusal_is_signed_for_whoever_asks_with_a_value(self, client, entrance):
         answer = client.get("/api/x", headers={CHECK_HEADER: "abc"})
         assert answer.headers[PROOF_HEADER] == entrance.gate.proof("abc")
         assert entrance.gate.proof("abc") != entrance.gate.proof("abd")

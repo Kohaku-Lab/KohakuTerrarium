@@ -26,8 +26,8 @@ async def remote(tmp_path, monkeypatch):
     installed = {"ngrok": str(launcher(tmp_path, "ngrok"))}
     way = NgrokWay(tmp_path, name_known, installed.get)
     timing = Timing(first_answer=2, retry=0.05, longest_retry=0.1)
-    check = FakeInternet(tmp_path).check
-    remote = RemoteAccess(_kt, ways=[way], timing=timing, check=check)
+    reached = FakeInternet(tmp_path).leads_here
+    remote = RemoteAccess(_kt, ways=[way], timing=timing, leads_here=reached)
     remote.installed = installed
     yield remote
     await remote.shut_down()

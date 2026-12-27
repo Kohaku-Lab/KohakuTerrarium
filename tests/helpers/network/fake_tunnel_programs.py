@@ -3,8 +3,7 @@
 Whatever address it announces leads to this computer only; nothing leaves it.
 ``launcher(folder, name)`` makes a program that writes to and is steered by files in
 ``folder``: ``about.json`` says how it was started, ``again`` makes it connect again,
-``end`` ends it, ``refuse`` makes it fail, ``name`` holds another temporary name, and
-``past_the_entrance`` names another port.
+``end`` ends it, ``refuse`` makes it fail, and ``name`` holds another temporary name.
 """
 
 import json
@@ -79,9 +78,6 @@ def _accept(server: socket.socket, port: int) -> None:
 
 def _forward(folder: Path, args: list[str], target: str) -> None:
     port = int(target.rpartition(":")[2])
-    past = folder / "past_the_entrance"
-    if past.exists():
-        port = int(past.read_text(encoding="utf-8"))
     server = socket.create_server(("127.0.0.1", 0))
     threading.Thread(target=_accept, args=(server, port), daemon=True).start()
     about = {
