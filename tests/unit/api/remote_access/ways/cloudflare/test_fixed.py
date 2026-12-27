@@ -5,7 +5,7 @@ import asyncio
 import httpx
 import pytest
 
-from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.fixed import CloudflareFixedWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
@@ -19,7 +19,6 @@ from tests.helpers.network.fake_tunnel_programs import (
 )
 
 WAY = "cloudflare_fixed"
-TIMING = Timing(first_answer=2, retry=0.05, longest_retry=0.1)
 
 
 async def _kt(scope, receive, send):
@@ -43,8 +42,7 @@ async def make(tmp_path, monkeypatch):
         way = CloudflareFixedWay(
             tmp_path, ProgramDownload(Program()), name_known, tmp_path / "home"
         )
-        reached = FakeInternet(tmp_path).leads_here
-        made.append(RemoteAccess(_kt, ways=[way], timing=TIMING, leads_here=reached))
+        made.append(RemoteAccess(_kt, ways=[way]))
         return made[-1]
 
     yield make

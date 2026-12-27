@@ -15,7 +15,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 
-QUICK = Timing(first_answer=0.3, retry=0.02, longest_retry=0.05, again=0.02)
+QUICK = Timing(again=0.02)
 
 
 class _Line(Line):
@@ -111,66 +111,39 @@ async def _pair(remote) -> tuple[str, dict[str, str]]:
         return status["address"], {"Cookie": f"{name}={value}"}
 
 
-@pytest.mark.parametrize("news", ["a new connection", "a code"])
-async def test_a_lost_address_waits_without_a_code_and_comes_back(remote_of, news):
-    here, asked = True, []
-
-    async def leads_here(origin, proof):
-        asked.append(origin)
-        return here
-
+async def test_the_way_itself_says_whether_it_is_connected(remote_of):
+    """And a request that comes in through the address is heard by it."""
     way = _Way()
-    remote = remote_of(way, leads_here=leads_here)
+    remote = remote_of(way)
+    heard = []
 
-    def tell():
-        remote.new_code() if news == "a code" else way.line.changed.set()
+    def tell(connected):
+        way.line.is_connected = connected
+        way.line.changed.set()
 
     await remote.open("fake")
     await _until(remote, "open")
-    tell()
-    async with asyncio.timeout(5):
-        while len(asked) < 2:
-            await asyncio.sleep(0.01)
-    assert remote.status()["code"] is not None
-
-    here = False
-    tell()
+    way.line.heard = lambda: heard.append(1)
+    code, (address, _) = remote.desk.code, await _pair(remote)
+    assert heard
+    remote.new_code()
     code = remote.desk.code
+    tell(False)
     status = await _until(remote, "waiting")
-    assert (status["reason"], status["code"]) == ("unreachable", None)
+    assert (status["reason"], status["code"]) == ("not_connected", None)
     # It is the same address that comes back, with all that belongs to it.
     assert remote.is_open and way.listener.running and not way.log
     with pytest.raises(WayError, match="not_open"):
         remote.new_code()
-    here = True
+    tell(True)
     status = await _until(remote, "open")
-    assert status["reason"] is None and remote.desk.code == code
+    assert (status["reason"], status["address"]) == (None, address)
+    assert remote.desk.code == code
 
-
-async def test_no_code_is_shown_until_the_address_answers(remote_of):
-    reachable, asked = asyncio.Event(), asyncio.Event()
-
-    async def leads_here(origin, proof):
-        asked.set()
-        return reachable.is_set()
-
-    remote = remote_of(
-        _Way(),
-        leads_here=leads_here,
-        timing=dataclasses.replace(QUICK, first_answer=60),
-    )
-    await remote.open("fake")
-    await asyncio.wait_for(asked.wait(), 5)
-    status = remote.status()
-    assert (status["state"], status["code"]) == ("opening", None) and status["address"]
-    with pytest.raises(WayError, match="not_open"):
-        remote.new_code()
-    reachable.set()
-    assert (await _until(remote, "open"))["code"] is not None
-
-
-async def _no_answer(origin, proof):
-    return False
+    heard.clear()
+    async with httpx.AsyncClient(trust_env=False) as other:
+        await other.get(address, headers={"Host": "evil.example"})
+    assert not heard
 
 
 async def test_the_way_ends_with_the_entrance_and_with_the_tunnel(remote_of):
@@ -237,9 +210,15 @@ async def test_a_fixed_address_that_was_lost_is_opened_again(remote_of):
 
 
 async def test_an_address_that_never_worked_is_not_tried_again(remote_of):
-    never = remote_of(_fixed(), leads_here=_no_answer)
+    way = _fixed()
+
+    async def connect(_listener):
+        raise WayError("tunnel_failed")
+
+    way.connect = connect
+    never = remote_of(way)
     await never.open("fake")
-    assert (await _until(never, "closed", seconds=20))["reason"] == "unreachable"
+    assert (await _until(never, "closed"))["reason"] == "tunnel_failed"
     after = remote_of(_fixed())
     await after.reopen()
     assert not after.is_open

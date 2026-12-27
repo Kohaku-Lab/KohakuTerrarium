@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.hosting.records import read_json, write_json
-from kohakuterrarium.utils.network.lan_address import lan_address
+from kohakuterrarium.utils.network.lan_address import is_own_address, lan_address
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.entrance.listener import Listener
@@ -47,10 +47,14 @@ class HomeWay:
     setup = None
 
     def __init__(
-        self, folder: Path, find_address: Callable[[], str | None] = lan_address
+        self,
+        folder: Path,
+        find_address: Callable[[], str | None] = lan_address,
+        is_ours: Callable[[str], bool] = is_own_address,
     ) -> None:
         self._port_file = folder / "home.json"
         self._find_address = find_address
+        self._is_ours = is_ours
 
     def missing(self) -> str | None:
         return None if self._find_address() else "no_network"
@@ -74,7 +78,7 @@ class HomeWay:
         host = f"[{listener.host}]" if ":" in listener.host else listener.host
         return _HomeLine(
             f"http://{host}:{listener.port}",
-            lambda: self._find_address() == listener.host,
+            lambda: self._is_ours(listener.host),
         )
 
 

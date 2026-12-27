@@ -50,6 +50,7 @@ REASONS = {
     "ngrok_missing": "ngrok is not installed; get it from https://ngrok.com/download",
     "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",
+    "not_connected": "the tunnel program has no connection at the moment",
     "not_needed": "this KT has a login or is protected by you, so no page needs a code",
     "not_open": "it is not open; run `{command}` first",
     "not_supported": "there is no cloudflared for this computer",
@@ -61,7 +62,6 @@ REASONS = {
     "setup_failed": "the setup failed; see `{command}`",
     "tunnel_ended": "the tunnel program ended",
     "tunnel_failed": "the tunnel gave no address; see `{command}`",
-    "unreachable": "KT could not reach its own address",
     "wrong_domain": "the login at Cloudflare is for another domain",
 }
 

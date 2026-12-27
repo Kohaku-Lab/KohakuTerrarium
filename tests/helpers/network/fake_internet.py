@@ -4,8 +4,6 @@ from pathlib import Path
 
 import httpx
 
-from kohakuterrarium.api.remote_access.reached import leads_here
-
 from tests.helpers.network.fake_tunnel_programs import about
 
 
@@ -23,10 +21,6 @@ class FakeInternet(httpx.AsyncBaseTransport):
             request.method, here, headers=request.headers, stream=request.stream
         )
         return await self._inner.handle_async_request(sent)
-
-    async def leads_here(self, origin, proof):
-        """KT's question to its address, over this internet."""
-        return await leads_here(origin, proof, self)
 
 
 async def name_known(_name: str) -> None:

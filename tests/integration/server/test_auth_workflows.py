@@ -1474,7 +1474,6 @@ def _the_same_phone_through_a_tunnel(app, folder):
     remote = app.state.remote_access
     way = CloudflareQuickWay(folder, ProgramDownload(program), name_known)
     remote._ways[way.id] = way
-    remote._leads_here = FakeInternet(fake).leads_here
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
     with TestClient(app, **here) as computer:
         computer.post(f"{base}/open", json={"way": way.id})
@@ -1518,7 +1517,6 @@ def _a_fixed_address_comes_back(app, folder):
     program = str(launcher(fake, "ngrok"))
     remote = app.state.remote_access
     remote._ways["ngrok"] = NgrokWay(folder, name_known, lambda _: program)
-    remote._leads_here = FakeInternet(fake).leads_here
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
     with TestClient(app, **here) as computer:
         key = {"key": "2abcDEF_" * 5}

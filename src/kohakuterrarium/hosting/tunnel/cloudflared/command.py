@@ -5,9 +5,6 @@ from typing import Any
 
 from kohakuterrarium.hosting.records import write_json
 
-# cloudflared prints this for each of its connections to Cloudflare.
-CONNECTED = "Registered tunnel connection"
-
 
 def base_command(program: Path, config: Path, settings: dict[str, Any]) -> list[str]:
     """Run a tunnel with ``settings`` alone.
@@ -28,4 +25,4 @@ def base_command(program: Path, config: Path, settings: dict[str, Any]) -> list[
     ]
 
 
-__all__ = ["CONNECTED", "base_command"]
+__all__ = ["base_command"]

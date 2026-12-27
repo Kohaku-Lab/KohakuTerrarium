@@ -37,7 +37,7 @@ class TemporaryAddress:
         try:
             path = await asyncio.to_thread(program.path)
             command = await asyncio.to_thread(quick_command, path, port, config)
-            tunnel = Tunnel(command, QuickReader(), lambda: None)
+            tunnel = Tunnel(command, QuickReader(), lambda _: None)
             try:
                 origin = await tunnel.address()
                 await wait_for_name(urlsplit(origin).hostname or "")

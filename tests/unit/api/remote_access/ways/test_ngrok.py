@@ -6,10 +6,10 @@ import logging
 
 import pytest
 
-from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 
-from tests.helpers.network.fake_internet import FakeInternet, name_known
+from tests.helpers.network.fake_internet import name_known
 from tests.helpers.network.fake_tunnel_programs import NGROK_NAME, about, launcher
 
 KEY = "2abcDEF_" * 5
@@ -25,9 +25,7 @@ async def remote(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     installed = {"ngrok": str(launcher(tmp_path, "ngrok"))}
     way = NgrokWay(tmp_path, name_known, installed.get)
-    timing = Timing(first_answer=2, retry=0.05, longest_retry=0.1)
-    reached = FakeInternet(tmp_path).leads_here
-    remote = RemoteAccess(_kt, ways=[way], timing=timing, leads_here=reached)
+    remote = RemoteAccess(_kt, ways=[way])
     remote.installed = installed
     yield remote
     await remote.shut_down()

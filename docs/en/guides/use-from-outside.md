@@ -38,7 +38,7 @@ was open opens again by itself.
 ## Turn it on
 
 1. At the computer, open **Settings → Phone and remote** and press **Open** next to
-   **Home network**. KT shows a QR code as soon as the address can be reached.
+   **Home network**. KT shows a QR code.
 2. Scan the code with the camera of the phone. The phone shows a number.
 3. The computer asks whether to allow the phone. Compare the number and allow it. A paired
    device and the page of an administrator who signed in ask the same, so you can add one

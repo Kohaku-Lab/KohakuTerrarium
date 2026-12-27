@@ -71,7 +71,6 @@ export default {
     "remote.close": "Close",
     "remote.state.opening": "Opening…",
     "remote.state.open": "Open. Only paired devices get in.",
-    "remote.reason.unreachable": "Closed: KT could not reach its own address.",
     "remote.reason.entrance_stopped": "Closed: the entrance stopped. Open it again.",
     "remote.reason.network_changed":
       "Closed: this computer has another network address now. Open it again.",
@@ -221,7 +220,6 @@ export default {
     "remote.close": "關閉",
     "remote.state.opening": "正在開啟…",
     "remote.state.open": "已開啟，只有配對過的裝置能進來。",
-    "remote.reason.unreachable": "已關閉：KT 連不到自己的網址。",
     "remote.reason.entrance_stopped": "已關閉：入口停止了，請重新開啟。",
     "remote.reason.network_changed": "已關閉：這台電腦的網路位址變了，請重新開啟。",
     "remote.reason.no_network": "這台電腦沒有連上網路。",
@@ -363,7 +361,6 @@ export default {
     "remote.close": "关闭",
     "remote.state.opening": "正在打开…",
     "remote.state.open": "已打开，只有配对过的设备能进来。",
-    "remote.reason.unreachable": "已关闭：KT 连不上自己的网址。",
     "remote.reason.entrance_stopped": "已关闭：入口停止了，请重新打开。",
     "remote.reason.network_changed": "已关闭：这台电脑的网络地址变了，请重新打开。",
     "remote.reason.no_network": "这台电脑没有连上网络。",
@@ -510,7 +507,6 @@ export default {
     "remote.close": "閉じる",
     "remote.state.opening": "開いています…",
     "remote.state.open": "開いています。ペアリング済みのデバイスだけが入れます。",
-    "remote.reason.unreachable": "閉じました：KT が自分のアドレスに接続できませんでした。",
     "remote.reason.entrance_stopped": "閉じました：入口が停止しました。もう一度開いてください。",
     "remote.reason.network_changed":
       "閉じました：このコンピューターのネットワークアドレスが変わりました。もう一度開いてください。",
@@ -669,7 +665,6 @@ export default {
     "remote.close": "닫기",
     "remote.state.opening": "여는 중…",
     "remote.state.open": "열려 있습니다. 페어링한 기기만 들어올 수 있습니다.",
-    "remote.reason.unreachable": "닫힘: KT가 자신의 주소에 연결할 수 없었습니다.",
     "remote.reason.entrance_stopped": "닫힘: 입구가 멈췄습니다. 다시 여세요.",
     "remote.reason.network_changed": "닫힘: 이 컴퓨터의 네트워크 주소가 바뀌었습니다. 다시 여세요.",
     "remote.reason.no_network": "이 컴퓨터가 네트워크에 연결되어 있지 않습니다.",
@@ -824,7 +819,6 @@ export default {
     "remote.close": "Schließen",
     "remote.state.opening": "Wird geöffnet…",
     "remote.state.open": "Offen. Nur gekoppelte Geräte kommen hinein.",
-    "remote.reason.unreachable": "Geschlossen: KT konnte die eigene Adresse nicht erreichen.",
     "remote.reason.entrance_stopped":
       "Geschlossen: Der Eingang wurde beendet. Öffne ihn noch einmal.",
     "remote.reason.network_changed":

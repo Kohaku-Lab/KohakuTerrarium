@@ -14,7 +14,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 | Part | What it does |
 |---|---|
 | `manager.py` | `RemoteAccess`: brings an audience in through an opening and takes it out; two audiences with the same way share one |
-| `opening.py` | one address: opened, reached, watched, closed (tunnel first, entrance second), and a lost fixed one opened again |
+| `opening.py` | one address: opened, watched, closed (tunnel first, entrance second), and a lost fixed one opened again |
 | `shared_address.py` | whether the page has a fixed address open, for `kt mcp-serve`, which can have the same one |
 | `audience.py` | what an audience does when its address opens and closes, and the way it uses; `Devices` is the one of phones |
 | `agents/` | the other audience: `agents.py` (all of it together), `door.py` (in front of the gate), `desk.py` (who waits), `store.py` (who was allowed), `routes.py` |
@@ -26,7 +26,6 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 | `entrance/connections.py` | what a device has open, so removing it ends that |
 | `pairing/` | code, number and answer (`desk.py`), the desks of the accounts (`desks.py`), stored devices with their owner (`devices.py`), the page an unpaired device gets, a small JSON body (`body.py`), a code as a picture (`qr.py`) |
 | `pages/` | pages of other websites on KT's own port: which are foreign (`rule.py`), what they get (`gate.py`), their code (`desk.py`) and link (`link.py`), all of it together (`pages.py`) |
-| `reached.py` | whether an address leads to this KT: one request, answered by the gate with a signed refusal |
 | `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
 | `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
 | `hosting/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
@@ -45,9 +44,15 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
   `/healthz`, which says nothing but that, can be read by a page of another address.
 - When an address closes, the open pages hear it before the tunnel ends: 1001 when it opens
   again by itself, 4410 when somebody has to open it. From then on the gate answers 503.
-- An address is shown as a QR code only once it leads here; until then the state is
-  "opening". It is asked again when its tunnel connects anew and when somebody wants a code. One that does not answer any more
-  is "waiting", with no code, until it does.
+- KT never asks its own address whether it works: a proxy, a name service or a router can keep
+  this computer from an address that every phone reaches. Who knows decides (`Line.is_connected`):
+  the home network's address is open while the entrance listens, a tunnel's while its program says
+  that it is connected, and a request that comes in through the address proves it. Without a
+  connection the state is "waiting", with no code, until it is back; paired devices and the
+  pairing of a new one are never held up by it.
+- A tunnel's first QR code waits until the servers of the name know it (`hosting/tunnel/names.py`),
+  because whoever asks too early is told "no such name" for a minute. It comes after a few seconds
+  when nobody can say, and after 30 seconds in any case.
 - That a stranger gets nowhere is proven by the tests (`test_every_route.py`,
   `tests/helpers/network/stranger.py`), never tried at the user.
 - A tunnel program ends when KT does, also when KT crashes: `hosting/tunnel/owner.py` holds

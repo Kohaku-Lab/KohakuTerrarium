@@ -177,12 +177,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "터널이 주소를 주지 않았습니다. `{command}`을(를) 보세요",
         "der Tunnel hat keine Adresse geliefert; siehe `{command}`",
     ),
-    "KT could not reach its own address": (
-        "KT 連不到自己的位址",
-        "KT 连不上自己的地址",
-        "KT が自分のアドレスにつながりませんでした",
-        "KT가 자기 주소에 연결하지 못했습니다",
-        "KT hat seine eigene Adresse nicht erreicht",
+    "the tunnel program has no connection at the moment": (
+        "tunnel 程式目前沒有連線",
+        "隧道程序目前没有连接",
+        "トンネルのプログラムが今は接続していません",
+        "터널 프로그램이 지금 연결되어 있지 않습니다",
+        "das Tunnelprogramm hat gerade keine Verbindung",
     ),
     "the login at Cloudflare is for another domain": (
         "Cloudflare 登入的是另一個網域",

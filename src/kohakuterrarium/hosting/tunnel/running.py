@@ -27,8 +27,8 @@ class Reader:
         self.address: str | None = None
         self._last_line = ""
 
-    def read(self, line: str) -> bool:
-        """Take in a line; True when it reports a new connection."""
+    def read(self, line: str) -> bool | None:
+        """Take in a line; whether the program is connected now, when the line says it."""
         self._last_line = self.without_secrets(line) or self._last_line
         logger.debug("tunnel program", line=self._last_line)
         return self._connected(line)
@@ -37,7 +37,7 @@ class Reader:
         """The line as it may be written to a log."""
         return line
 
-    def _connected(self, line: str) -> bool:
+    def _connected(self, line: str) -> bool | None:
         raise NotImplementedError
 
     def problem(self) -> TunnelError:
@@ -50,11 +50,12 @@ class Reader:
 class Tunnel:
     """One running tunnel program.
 
-    ``on_connected`` is called for every connection after the first.
+    ``on_connected`` is told every time the program says, after its first connection,
+    whether it is connected.
     """
 
     def __init__(
-        self, command: list[str], reader: Reader, on_connected: Callable[[], None]
+        self, command: list[str], reader: Reader, on_connected: Callable[[bool], None]
     ) -> None:
         self._reader = reader
         self._on_connected = on_connected
@@ -85,11 +86,13 @@ class Tunnel:
         await self._process.stop()
 
     def _read(self, line: str) -> None:
-        if not self._reader.read(line) or self._reader.address is None:
+        connected = self._reader.read(line)
+        if connected is None or self._reader.address is None:
             return
         if self._ready.is_set():
-            self._on_connected()
-        self._ready.set()
+            self._on_connected(connected)
+        elif connected:
+            self._ready.set()
 
 
 __all__ = ["Reader", "Tunnel", "TunnelError"]

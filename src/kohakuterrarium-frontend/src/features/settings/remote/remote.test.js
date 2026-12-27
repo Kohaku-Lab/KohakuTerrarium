@@ -215,10 +215,10 @@ describe("at the computer", () => {
   })
 
   it("says why it is closed or cannot open", async () => {
-    server.status = { ...CLOSED, way: "home", reason: "unreachable" }
+    server.status = { ...CLOSED, way: "home", reason: "network_changed" }
     await show(DeviceRequest)
     const section = await show(RemoteSection)
-    expect(section.get("[data-row-status]").text()).toContain("reach")
+    expect(section.get("[data-row-status]").text()).toContain("another network address")
     server.status = { ...CLOSED, ways: [{ id: "home", missing: "no_network" }] }
     await poller.callback()
     await flushPromises()

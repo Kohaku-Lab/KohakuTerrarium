@@ -21,7 +21,6 @@ from mcp.shared.auth import OAuthClientMetadata
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.remote_access.opening import Timing
-from kohakuterrarium.api.remote_access.reached import leads_here
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways import openai
@@ -73,7 +72,6 @@ class _Computer:
         self.internet = FakeInternet(self.fake)
         self.app = create_app()
         self.remote = self.app.state.remote_access
-        self.remote._leads_here = self.internet.leads_here
         self.installed = {"ngrok": str(launcher(self.fake, "ngrok"))}
         cloudflared = SimpleNamespace(present=True, available=True)
         cloudflared.path = lambda: launcher(self.fake, "cloudflared")
@@ -459,8 +457,6 @@ async def test_chatgpt_comes_through_openais_tunnel(tmp_path, monkeypatch):
         )
 
     async with _Computer(tmp_path).on() as computer:
-        # Its address is on this computer, so KT can ask it itself.
-        computer.remote._leads_here = leads_here
         for wrong, reason in (
             ({"name": "my-tunnel"}, "tunnel_id_invalid"),
             ({"key": "two words"}, "openai_key_invalid"),
@@ -512,7 +508,6 @@ async def test_chatgpt_comes_through_openais_tunnel(tmp_path, monkeypatch):
         await computer.until(lambda s: s["agents"]["state"] == "open")
 
     again = _Computer(tmp_path)
-    again.remote._leads_here = leads_here
     async with again.on() as computer:
         await computer.until(lambda s: s["agents"]["state"] == "open")
         said = await calls("read", workspace_id="project", path="notes.txt")
