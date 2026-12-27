@@ -985,23 +985,27 @@ class TestProgTerrariumJourney:
             # The creature processed a real turn off the drive event.
             assert len(worker.agent.conversation_history) > conv_before
 
-            # --- close / reopen: the active Drive CONTINUES (§6.1). Stopping
-            # the creature keeps the canonical Drive durable; restarting it
-            # reconciles behind the restoration barrier (§6.5) and redelivers.
+            # --- close / reopen: the active Drive stays while its creature is
+            # stopped, and what is changed on it meanwhile gives the creature
+            # one more turn when it starts.
             await engine.stop("worker")
-            assert (
-                await manager.get_drive(record.drive_id)
-            ).status is DriveStatus.ACTIVE
+            stopped = await manager.get_drive(record.drive_id)
+            assert stopped.status is DriveStatus.ACTIVE
+            await manager.update_drive(
+                record.drive_id,
+                DrivePatch(spec={"instruction": "monitor the new address"}),
+                expected_revision=stopped.revision,
+                actor=actor,
+            )
             await engine.start("worker")
             for _ in range(300):
                 deliveries = await manager.list_deliveries(record.drive_id)
-                if any(d.reason in ("resume", "recovery") for d in deliveries):
+                settled = [d for d in deliveries if d.state == "acknowledged"]
+                if len(settled) == 2:
                     break
                 await asyncio.sleep(0.03)
-            deliveries = await manager.list_deliveries(record.drive_id)
-            assert any(
-                d.reason in ("resume", "recovery") for d in deliveries
-            ), "active Drive did not continue (redeliver) after creature restart"
+            assert len(settled) == 2, [(d.reason, d.state) for d in deliveries]
+            assert "monitor the new address" in str(worker.agent.conversation_history)
 
             # Terminal proposal -> COMPLETED in the repository (generic kind
             # has verifier "none", so the authorized proposal is accepted).
