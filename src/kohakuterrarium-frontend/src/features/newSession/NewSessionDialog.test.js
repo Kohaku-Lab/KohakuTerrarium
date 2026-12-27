@@ -32,19 +32,13 @@ vi.mock("@/design/dialog/DirectoryPickerDialog.vue", () => ({
     template: `<button v-if="modelValue" type="button" data-test="pick-folder" @click="$emit('pick', '/browsed')">{{ initialPath }}</button>`,
   },
 }))
-vi.mock("@/features/cluster/SitePicker.vue", () => ({
-  default: {
-    name: "SitePicker",
-    props: ["modelValue", "label", "executionTarget"],
-    emits: ["update:modelValue"],
-    template: `<select data-testid="site" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
-      <option value="">none</option><option value="_host">host</option><option value="worker-1">worker-1</option><option value="worker-2">worker-2</option>
-    </select>`,
-  },
+vi.mock("@/state/places/placesApi", () => ({
+  placesAPI: { list: vi.fn().mockResolvedValue({ places: [], callers: [] }) },
 }))
 
 import { configAPI, projectsAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
+import { useClusterStore } from "@/state/machines/cluster"
 import { rememberWorkdir } from "@/state/newSession/lastWorkdir"
 import NewSessionDialog from "./NewSessionDialog.vue"
 
@@ -60,12 +54,24 @@ const deferred = () => {
 }
 const submit = (w) => w.find('[data-test="new-submit"]')
 const pwdInput = (w) => w.find('[data-test="new-pwd-input"]')
+const machines = (...names) =>
+  useClusterStore().$patch({
+    mode: "lab-host",
+    sites: names.map((nodeId) => ({ nodeId, isHost: nodeId === "_host" })),
+  })
+/** Choose a machine in "Where it works". */
+async function goTo(w, machine) {
+  const line = w.get('[data-test="works-at-open"]')
+  if (line.attributes("aria-expanded") === "false") await line.trigger("click")
+  await w.get(`[data-test="place-${machine === "_host" ? "here" : machine}"]`).trigger("click")
+}
 const configInput = (w) => w.find('[data-test="new-config-path-input"]')
 
 beforeEach(() => {
   localStorage.clear()
   _resetUIPrefsForTests()
   setActivePinia(createPinia())
+  machines("_host", "worker-1", "worker-2")
   configAPI.beforeStart.mockReset().mockResolvedValue({ description: "", wakes_at: null })
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
@@ -94,6 +100,9 @@ describe("NewSessionDialog: creature", () => {
     expect(configAPI.listCreatures).toHaveBeenCalledWith({ onNode: "_host" })
     expect(configAPI.getServerInfo).toHaveBeenCalledWith({ onNode: "_host" })
     expect(pwdInput(w).element.value).toBe("/host")
+    // The machine decides whose folders are meant, so it is chosen first.
+    const where = w.get('[data-test="works-at-open"]').element
+    expect(where.compareDocumentPosition(pwdInput(w).element)).toBe(4)
     expect(submit(w).element.disabled).toBe(true)
     await w.find('[data-test="add-config-general"]').trigger("click")
     expect(submit(w).element.disabled).toBe(false)
@@ -148,7 +157,7 @@ describe("NewSessionDialog: creature", () => {
     const w = mount(NewSessionDialog, { attachTo: document.body })
     await flushPromises()
     await w.find('[data-test="add-config-host-only"]').trigger("click")
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     expect(submit(w).element.disabled).toBe(true)
     await flushPromises()
     expect(configAPI.listCreatures).toHaveBeenLastCalledWith({ onNode: "worker-1" })
@@ -172,7 +181,7 @@ describe("NewSessionDialog: creature", () => {
         .mockReturnValueOnce(oldDirectory.promise)
         .mockResolvedValueOnce({ cwd: "/worker" })
       const w = mount(NewSessionDialog, { attachTo: document.body })
-      await w.find('[data-testid="site"]').setValue("worker-1")
+      await goTo(w, "worker-1")
       await flushPromises()
       if (outcome === "success") oldCatalog.resolve([row("stale-host")])
       else oldCatalog.reject(new Error("stale failure"))
@@ -188,15 +197,22 @@ describe("NewSessionDialog: creature", () => {
   it("asks for a machine and sends nothing when the machine goes away", async () => {
     const w = mount(NewSessionDialog, { attachTo: document.body })
     await flushPromises()
+    await goTo(w, "worker-1")
+    await flushPromises()
     await w.find('[data-test="add-config-general"]').trigger("click")
+    expect(submit(w).element.disabled).toBe(false)
     configAPI.listCreatures.mockClear()
     configAPI.getServerInfo.mockClear()
-    await w.find('[data-testid="site"]').setValue("")
+    machines("_host", "worker-2")
     await flushPromises()
     expect(configAPI.listCreatures).not.toHaveBeenCalled()
     expect(configAPI.getServerInfo).not.toHaveBeenCalled()
     expect(w.find('[role="alert"]').text()).toBe("Select a machine to run on.")
+    expect(w.get('[data-test="works-at-open"]').text()).toBe("site.select")
     expect(submit(w).element.disabled).toBe(true)
+    await goTo(w, "_host")
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/host")
     w.unmount()
   })
 
@@ -212,7 +228,6 @@ describe("NewSessionDialog: creature", () => {
     })
     const w = mount(NewSessionDialog, { props: { initialPwd: "/alpha" }, attachTo: document.body })
     const input = pwdInput(w)
-    const sites = w.get('[data-testid="site"]')
     const options = () => w.findAll('[role="listbox"] [role="option"]')
     const choices = () =>
       options().map((option) => option.get("[title]:last-child").attributes("title"))
@@ -244,14 +259,14 @@ describe("NewSessionDialog: creature", () => {
     expect(input.attributes("aria-expanded")).toBe("false")
     expect(w.emitted("close")).toBeUndefined()
 
-    await sites.setValue("worker-1")
+    await goTo(w, "worker-1")
     expect(input.element.value).toBe("/work/gamma-folder")
     await input.setValue("[DEV")
     expect(choices()).toEqual(["/worker-team"])
     await key("ArrowDown")
     await key("Enter")
     expect(input.element.value).toBe("/worker-team")
-    await sites.setValue("worker-2")
+    await goTo(w, "worker-2")
     await input.trigger("focus")
     expect(choices()).toEqual([])
     expect(w.find('[role="listbox"]').exists()).toBe(false)
@@ -261,7 +276,7 @@ describe("NewSessionDialog: creature", () => {
     expect(w.find('[role="listbox"]').exists()).toBe(false)
     expect(input.attributes("aria-expanded")).toBe("false")
     expect(w.find('[data-test="new-pwd-projects-toggle"]').exists()).toBe(false)
-    await sites.setValue("_host")
+    await goTo(w, "_host")
     const toggle = w.get('[data-test="new-pwd-projects-toggle"]')
     expect(toggle.attributes("aria-label")).toBe("lab.new.projectList")
     expect(toggle.attributes("title")).toBe("lab.new.projectList")
@@ -284,7 +299,7 @@ describe("NewSessionDialog: creature", () => {
     await toggle.trigger("click")
     expect(w.find('[role="listbox"]').exists()).toBe(false)
     expect(input.attributes("aria-expanded")).toBe("false")
-    await sites.setValue("worker-2")
+    await goTo(w, "worker-2")
     await input.setValue("")
     expect(w.find('[role="listbox"]').exists()).toBe(false)
     expect(input.attributes("aria-expanded")).toBe("false")
@@ -310,7 +325,7 @@ describe("NewSessionDialog: creature", () => {
     const w = mount(NewSessionDialog, { attachTo: document.body })
     await flushPromises()
     await pwdInput(w).setValue("/my/project")
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     await flushPromises()
     expect(configAPI.getServerInfo).toHaveBeenLastCalledWith({ onNode: "worker-1" })
     expect(pwdInput(w).element.value).toBe("/my/project")
@@ -346,7 +361,7 @@ describe("NewSessionDialog: what was started last", () => {
     w.unmount()
 
     w = await open()
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     await flushPromises()
     expect(submit(w).element.disabled).toBe(true)
     w.unmount()
@@ -384,7 +399,7 @@ describe("NewSessionDialog: what was started last", () => {
       const w = mount(NewSessionDialog, { attachTo: document.body })
       await flushPromises()
       expect(pwdInput(w).element.value).toBe("/code/shop")
-      await w.find('[data-testid="site"]').setValue("worker-1")
+      await goTo(w, "worker-1")
       await flushPromises()
       expect(pwdInput(w).element.value).toBe("/host")
       w.unmount()
@@ -426,17 +441,17 @@ describe("NewSessionDialog: what was started last", () => {
       cwd: `/default/${onNode}`,
     }))
     let w = await open()
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     await flushPromises()
     await start(w, "/srv/app")
     w.unmount()
 
     w = await open()
     expect(pwdInput(w).element.value).toBe("/default/_host")
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/srv/app")
-    await w.find('[data-testid="site"]').setValue("worker-2")
+    await goTo(w, "worker-2")
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/default/worker-2")
     w.unmount()
@@ -475,7 +490,7 @@ describe("NewSessionDialog: what was started last", () => {
 
   it("is not overwritten by another machine's late default", async () => {
     let w = await open()
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     await flushPromises()
     await start(w, "/srv/app")
     w.unmount()
@@ -483,7 +498,7 @@ describe("NewSessionDialog: what was started last", () => {
     const late = deferred()
     configAPI.getServerInfo.mockReset().mockReturnValueOnce(late.promise)
     w = mount(NewSessionDialog, { attachTo: document.body })
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     late.resolve({ cwd: "/late-host" })
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/srv/app")
@@ -498,7 +513,7 @@ describe("NewSessionDialog: terrarium", () => {
     expect(configAPI.listTerrariums).toHaveBeenCalled()
     await w.find('[data-test="add-config-swe_team"]').trigger("click")
     expect(submit(w).element.disabled).toBe(false)
-    await w.find('[data-testid="site"]').setValue("worker-1")
+    await goTo(w, "worker-1")
     await flushPromises()
     await w.find('[data-test="add-config-swe_team"]').trigger("click")
     expect(submit(w).element.disabled).toBe(false)

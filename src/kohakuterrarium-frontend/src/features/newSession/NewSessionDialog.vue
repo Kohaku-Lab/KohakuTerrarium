@@ -24,7 +24,7 @@
             </div>
           </label>
 
-          <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @left="$emit('close')" />
+          <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
 
           <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
           <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />

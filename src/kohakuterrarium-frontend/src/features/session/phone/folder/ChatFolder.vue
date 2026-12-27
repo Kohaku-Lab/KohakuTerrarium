@@ -18,7 +18,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import FolderButton from "@/design/folder/FolderButton.vue"
+import FolderButton from "@/design/FolderButton.vue"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import { ASKS_SIGN } from "@/design/signs"
 import { rowWords, stateWords } from "@/design/stateWords"

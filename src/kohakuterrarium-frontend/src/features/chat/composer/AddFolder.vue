@@ -6,7 +6,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import FolderButton from "@/design/folder/FolderButton.vue"
+import FolderButton from "@/design/FolderButton.vue"
 import { attachRows } from "@/features/chat/composer/attachRows"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
