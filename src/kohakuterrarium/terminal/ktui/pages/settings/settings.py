@@ -19,7 +19,7 @@ from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.terminal.ktui.pages.settings.facts import installed_rows
-from kohakuterrarium.terminal.ktui.pages.settings.modules import Modules
+from kohakuterrarium.terminal.ktui.pages.settings.modules import SERVER, Modules
 from kohakuterrarium.terminal.ktui.pages.settings.rows import (
     Row,
     item,
@@ -387,8 +387,12 @@ class SettingsPage:
         what, _, which = row.action.partition(":")
         entry, settings = self.entry(), self.shell.settings
         match what:
+            case "module" if row.enter and which.startswith(f"{SERVER}:"):
+                self._start(self.modules.server(entry, which.partition(":")[2]))
             case "module" if row.enter:
                 self._start(self.modules.options(entry, which))
+            case "server":
+                self._start(self.modules.add_server(entry))
             case "folder":
                 self._start(self._folder(entry))
             case "time":

@@ -1,10 +1,11 @@
-"""A creature's modules (plugins, tools, sub-agents) for the Settings page: their inventory,
-switching one on or off, and its options in a form. Works on a local engine and on a session
+"""A creature's modules (plugins, tools, sub-agents, MCP servers) for the Settings page: their
+inventory, switching one on or off, and its options in a form. Works on a local engine and on a session
 in a server alike.
 """
 
 import re
 import time
+from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
@@ -25,7 +26,8 @@ from kohakuterrarium.terminal.ktui.pages.settings.options import (
 )
 from kohakuterrarium.terminal.ktui.pages.settings.rows import Row
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
-from kohakuterrarium.terminal.ktui.words import reason_of, say
+from kohakuterrarium.studio.sessions.creature.servers import add_servers, remove_server
+from kohakuterrarium.terminal.ktui.words import many, reason_of, said_by_server, say
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.language import system_language
@@ -37,6 +39,14 @@ logger = get_logger(__name__)
 
 PLUGIN = "plugin"
 TOOLS = ("native_tool", "tool", "subagent")
+SERVER = "mcp"
+# the row that gives this creature a server of its own
+ADD_SERVER = "server:"
+_WHOSE = {
+    "everyone": "for every creature",
+    "config": "from its config",
+    "session": "only this one",
+}
 # What a kind is called where its rows stand among others.
 _KINDS = {"native_tool": "native tool", "subagent": "sub-agent"}
 # the one field of a module that keeps values it has no schema for
@@ -61,6 +71,29 @@ def _about(module: dict) -> str:
     label = said_origin(module, say)
     description = plain(ModuleWords(module, system_language()).about, 300)
     return " · ".join(part for part in (kind, label, description) if part)
+
+
+def _server(module: dict) -> Row:
+    """An MCP server: whence it is, and how it stands."""
+    said = [say(_WHOSE.get(module["source"], module["source"]))]
+    match module["status"]:
+        case "connected":
+            count = len(module["tools"])
+            said.append(many(count, "{n} tool", "{n} tools"))
+        case "connecting":
+            said.append(say("connecting…"))
+        case "waiting":
+            said.append(say("connects with the next message"))
+        case "failed":
+            said.append(one_line(said_by_server(module["error"]), 200))
+    added = module["source"] == "session"
+    return Row(
+        label=module["name"],
+        detail=" · ".join(said),
+        action=f"module:{SERVER}:{module['name']}",
+        enter="actions" if added or module["status"] == "failed" else "",
+        on=module["enabled"],
+    )
 
 
 def _switch(module: dict) -> Row:
@@ -94,6 +127,8 @@ def _held(tool: dict, loaded: list[dict]) -> Row:
 def _entry(modules: list[dict], loaded: list[dict]) -> list[Row]:
     """A module, or what several of them are together: a row that leads to their page
     and a switch for each."""
+    if modules[0]["type"] == SERVER:
+        return [_server(m) for m in modules]
     rows = [row for m in modules for row in (_switch(m), *_gaps(m))]
     if modules[0].get("held_back_by"):
         return [_held(modules[0], loaded), *rows]
@@ -266,6 +301,60 @@ class Modules:
             if result.get("warning"):
                 shell.app.notify(one_line(result["warning"], 120), "warning")
         await self.load(cid)
+
+    async def server(self, entry: "Entry", name: str) -> None:
+        """What can be done with an MCP server beside its switch."""
+        module = self._find(entry.creature.creature_id, f"{SERVER}:{name}")
+        if module is None:
+            return
+        actions = []
+        if module["status"] == "failed":
+            actions.append({"label": say("try it again"), "value": "again"})
+        if module["source"] == "session":
+            actions.append({"label": say("remove"), "value": "remove"})
+        title = say("MCP server {name}", name=name)
+        match await self.shell.panel(Picker(items=actions, title=title)):
+            case "again":
+                service, cid = module_service(self.shell), entry.creature.creature_id
+                await self._change(
+                    entry, service.toggle_module(cid, SERVER, name, True)
+                )
+            case "remove":
+                await self._change(entry, self._remove_server(entry, name))
+
+    async def add_server(self, entry: "Entry") -> None:
+        """Give this creature alone the servers of a pasted text."""
+        servers = await self.shell.config_edit.pasted_servers()
+        if servers and await self._change(entry, self._add_servers(entry, servers)):
+            names = ", ".join(one["name"] for one in servers)
+            said = say(
+                "{names} added for {whom} only", names=names, whom=entry.view.name
+            )
+            self.shell.app.notify(said, "success")
+
+    async def _add_servers(self, entry: "Entry", servers: list[dict]) -> None:
+        engine, cid = self.shell.engine, entry.creature.creature_id
+        if (remote := getattr(engine, "remote_service", None)) is not None:
+            await remote.add_servers(cid, servers)
+        else:
+            await add_servers(LocalTerrariumService(engine), cid, servers)
+
+    async def _remove_server(self, entry: "Entry", name: str) -> None:
+        engine, cid = self.shell.engine, entry.creature.creature_id
+        if (remote := getattr(engine, "remote_service", None)) is not None:
+            await remote.remove_server(cid, name)
+        else:
+            await remove_server(LocalTerrariumService(engine), cid, name)
+
+    async def _change(self, entry: "Entry", change: Awaitable[Any]) -> bool:
+        """Do it and read the modules again; False when it was refused, which is told."""
+        try:
+            await change
+        except Exception as exc:
+            self.shell.app.notify(one_line(reason_of(exc), 300), "error")
+            return False
+        await self.load(entry.creature.creature_id)
+        return True
 
     async def options(self, entry: "Entry", what: str) -> None:
         """The module's options as typed fields; a value it does not take stays in the form,

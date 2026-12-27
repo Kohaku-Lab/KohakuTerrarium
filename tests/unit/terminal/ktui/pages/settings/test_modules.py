@@ -2,14 +2,17 @@
 creature's plugins and tools, switched and set through the page's rows."""
 
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.terminal.ktui.pages.settings.modules import (
     PLUGIN,
+    SERVER,
     TOOLS,
 )
 from tests.helpers.terminal.ktui_settings import hosted
+from tests.helpers.waiting import wait_until
 
 
 @asynccontextmanager
@@ -150,3 +153,33 @@ async def test_tools_of_a_browser_that_is_not_on_stand_below_the_reason(tmp_path
         await modules.load("alice")
         [head] = [r for r in modules.rows(entry, TOOLS) if r.label == "Browser"]
         assert "not turned on" not in head.detail and not head.action
+
+
+async def test_a_server_is_added_for_the_creature_switched_and_removed(tmp_path):
+    async with _shown(tmp_path, choices=["again", "remove"]) as (shell, modules, entry):
+
+        def said():
+            [row] = modules.rows(entry, (SERVER,))
+            return row.on, row.detail
+
+        async def pasted():
+            return [{"name": "notes", "command": "no-such-program"}]
+
+        await entry.creature.start()
+        shell.config_edit = SimpleNamespace(pasted_servers=pasted)
+        assert modules.rows(entry, (SERVER,)) == []
+        await modules.add_server(entry)
+        assert shell.notices[-1] == ("notes added for alice only", "success")
+        there = entry.agent.mcp_inventory
+        await wait_until(lambda: there()[0]["status"] == "failed", what="the answer")
+        await modules.load("alice")
+        assert said()[0] is True and said()[1].startswith("only this one · ")
+        assert "no-such-program" in said()[1]
+        await modules.toggle(entry, "mcp:notes")
+        assert said() == (False, "only this one")
+        await modules.toggle(entry, "mcp:notes")
+        await wait_until(lambda: there()[0]["status"] == "failed", what="the answer")
+        await modules.load("alice")
+        await modules.server(entry, "notes")
+        await modules.server(entry, "notes")
+        assert modules.rows(entry, (SERVER,)) == []

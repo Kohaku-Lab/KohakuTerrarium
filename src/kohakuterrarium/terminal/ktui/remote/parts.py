@@ -151,6 +151,17 @@ class RemoteModules:
         path = self._path(cid, f"{kind}/{name}/toggle")
         return await self.session.post(path, {"enabled": enabled}) or {}
 
+    def _servers(self, cid: str) -> str:
+        return f"/api/sessions/{self.session.session_id}/creatures/{cid}/mcp"
+
+    async def add_servers(self, cid: str, servers: list[dict[str, Any]]) -> dict:
+        """Give a creature MCP servers of its own."""
+        return await self.session.post(self._servers(cid), {"servers": servers})
+
+    async def remove_server(self, cid: str, name: str) -> dict:
+        path = f"{self._servers(cid)}/{quote(name, safe='')}"
+        return await self.session.delete(path)
+
     def _asking(self, cid: str) -> str:
         return f"/api/sessions/{self.session.session_id}/creatures/{cid}/asking"
 
