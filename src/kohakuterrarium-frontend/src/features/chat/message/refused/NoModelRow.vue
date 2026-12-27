@@ -10,7 +10,7 @@
       <p v-if="error" class="m-0 mt-1 kt-text-caption break-words" role="alert">{{ error }}</p>
     </div>
     <template v-if="auth.mayChangeHost">
-      <KButton v-if="!missing" size="sm" variant="primary" data-action="connect-model" @click="openSettingsSection('providers')">{{ t("chat.noModel.open") }}</KButton>
+      <KButton v-if="!missing" size="sm" variant="primary" data-action="connect-model" @click="connectModel()">{{ t("chat.noModel.open") }}</KButton>
       <KButton v-else-if="!installed" size="sm" variant="primary" :disabled="state === 'running'" data-action="install-package" @click="install">{{ t(state === "running" ? "chat.noModel.package.running" : "chat.noModel.package.install", { machine }) }}</KButton>
     </template>
   </div>
@@ -20,7 +20,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import { openSettingsSection } from "@/state/settings/settingsNav"
+import { connectModel } from "@/state/setup/state"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -28,7 +28,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { missingPackage, noModelText } from "./messageError.js"
 
 /**
- * A turn that failed because no model is connected, and the way to connect one. Where
+ * A turn that failed because no model can be used, and the way to add a provider. Where
  * `machine`, another one, only lacks the package of the model, the way is to install it there.
  */
 const props = defineProps({ reason: { type: String, default: "" }, machine: { type: String, default: "" } })

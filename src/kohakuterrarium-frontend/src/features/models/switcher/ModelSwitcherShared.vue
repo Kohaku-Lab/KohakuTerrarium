@@ -47,6 +47,7 @@
                 <span v-if="!provider.discoverable" class="provider-tab-count">{{ provider.count }}</span>
               </button>
             </div>
+            <button v-if="mayAdd" type="button" class="mt-1 min-h-8 max-md:min-h-11 px-1 flex items-center gap-1.5 text-left kt-text-caption text-warm-600 dark:text-warm-300 hover:text-iolite dark:hover:text-iolite-light" data-test="model-add-provider" @click="addProvider"><span class="i-carbon-add shrink-0" aria-hidden="true" />{{ t("setup.connect") }}</button>
           </div>
 
           <div class="model-switcher-list">
@@ -168,6 +169,10 @@ import { modelLine, optionLine, optionTitle, optionWords, sameChoice } from "@/f
 import { parseSelector } from "@/features/models/named/selector"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
+import { getActivePinia } from "pinia"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { connectModel } from "@/state/setup/state"
+
 // The model picker. Which instance it is for, how a switch is sent and which
 // models there are comes from its context, so the status bar, the settings and
 // the graph draw the same picker.
@@ -175,6 +180,13 @@ const ctx = useModelSwitcherContext()
 const t = useSharedT()
 
 const { models, initialLoading: loading, refreshing, error: inventoryError, ensureLoaded: loadModels, revalidateIfStale, refresh: refreshModels } = ctx.inventory
+
+/** The settings of the host are open to this account; an app that embeds the picker has none. */
+const mayAdd = computed(() => Boolean(getActivePinia()) && useAuthStore().mayChangeHost)
+function addProvider() {
+  popoverVisible.value = false
+  connectModel()
+}
 
 const isTerrarium = ctx.isTerrarium
 const targetOptions = ctx.targetOptions

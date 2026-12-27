@@ -257,7 +257,7 @@ ENTRIES = (
     setting(
         "providers",
         "keys",
-        "API keys of the providers KT knows.",
+        "API keys of the providers KT knows; one without a key is under 'Add a provider'.",
         _keys,
         "models-and-keys",
         words=("api key", "openai", "anthropic", "gemini"),

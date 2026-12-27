@@ -210,7 +210,9 @@ class Attempt:
             "done",
             model="",
             creature="" if stays else program.creature,
+            name=program.name,
             stays=stays,
+            limit=bool(limit),
             text=limit or (self._beside(program.name) if stays else done),
         )
 
@@ -287,7 +289,9 @@ class Attempt:
             "done",
             model=choice.identifier,
             creature="",
+            name=name,
             stays=stays,
+            limit=bool(limit),
             text=limit
             or (
                 self._beside(name)

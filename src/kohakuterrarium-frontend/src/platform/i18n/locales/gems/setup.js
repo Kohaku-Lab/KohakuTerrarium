@@ -19,7 +19,7 @@ export default {
     "gems.setup.noModel": "No model yet",
     "gems.setup.noModelHint":
       "KT has no model yet, and without one it can do nothing when it wakes.",
-    "gems.setup.connect": "Connect a model",
+    "gems.setup.connect": "Add a provider",
     "gems.setup.standardModel": "The default model ({name})",
     "gems.setup.length": "Length of its conversation",
     "gems.setup.lengthTokens": "Up to {n}K tokens",
@@ -99,7 +99,7 @@ export default {
     "gems.setup.model": "模型",
     "gems.setup.noModel": "還沒有模型",
     "gems.setup.noModelHint": "KT 還沒有連接模型。沒有模型，它醒來也做不了事。",
-    "gems.setup.connect": "連接模型",
+    "gems.setup.connect": "加入供應商",
     "gems.setup.standardModel": "預設模型（{name}）",
     "gems.setup.length": "對話留多長",
     "gems.setup.lengthTokens": "最多 {n}K token",
@@ -177,7 +177,7 @@ export default {
     "gems.setup.model": "模型",
     "gems.setup.noModel": "还没有模型",
     "gems.setup.noModelHint": "KT 还没有连接模型。没有模型，它醒来也做不了事。",
-    "gems.setup.connect": "连接模型",
+    "gems.setup.connect": "添加供应商",
     "gems.setup.standardModel": "默认模型（{name}）",
     "gems.setup.length": "聊天记录留多长",
     "gems.setup.lengthTokens": "最多 {n}K Token",
@@ -256,7 +256,7 @@ export default {
     "gems.setup.noModel": "モデルがありません",
     "gems.setup.noModelHint":
       "KT にまだモデルが接続されていません。モデルがないと、起きても何もできません。",
-    "gems.setup.connect": "モデルを接続",
+    "gems.setup.connect": "プロバイダーを追加",
     "gems.setup.standardModel": "既定のモデル（{name}）",
     "gems.setup.length": "会話の長さ",
     "gems.setup.lengthTokens": "最大 {n}K トークン",
@@ -336,7 +336,7 @@ export default {
     "gems.setup.noModel": "아직 모델 없음",
     "gems.setup.noModelHint":
       "KT에 아직 모델이 연결되지 않았습니다. 모델이 없으면 깨어나도 아무것도 할 수 없습니다.",
-    "gems.setup.connect": "모델 연결",
+    "gems.setup.connect": "제공자 추가",
     "gems.setup.standardModel": "기본 모델 ({name})",
     "gems.setup.length": "대화 길이",
     "gems.setup.lengthTokens": "최대 {n}K 토큰",
@@ -418,7 +418,7 @@ export default {
     "gems.setup.noModel": "Noch kein Modell",
     "gems.setup.noModelHint":
       "KT hat noch kein Modell. Ohne eines kann es nach dem Aufwachen nichts tun.",
-    "gems.setup.connect": "Modell verbinden",
+    "gems.setup.connect": "Anbieter hinzufügen",
     "gems.setup.standardModel": "Das Standardmodell ({name})",
     "gems.setup.length": "Länge seines Gesprächs",
     "gems.setup.lengthTokens": "Bis zu {n}K Tokens",

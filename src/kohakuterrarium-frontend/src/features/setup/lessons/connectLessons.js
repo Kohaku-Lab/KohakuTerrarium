@@ -82,6 +82,13 @@ const LESSONS = {
 /** What somebody may have, in the order it is offered. */
 export const LESSON_IDS = Object.keys(LESSONS)
 
+/** Those whose way is among `sources`, as setup lists them. */
+export const lessonsOf = (sources) =>
+  LESSON_IDS.filter((id) => {
+    const [{ control }] = LESSONS[id]
+    return sources.some((source) => control === `setup.way:${source.id}`)
+  })
+
 /** Lead the user through lesson `id`, in the words of `t`; `sources` are the ways on the page. */
 export function showLesson(id, t, sources = []) {
   const [provider] = PROGRAMS[id] || []

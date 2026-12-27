@@ -11,6 +11,7 @@ const empty = () => ({
   signIn: null,
   models: null,
   problem: null,
+  done: null,
   error: "",
 })
 
@@ -65,6 +66,9 @@ export function useAttempt(onDone) {
       case "problem":
         state.problem = event.problem
         state.checks = state.checks.filter((row) => row.done)
+        break
+      case "done":
+        state.done = event
     }
   }
 

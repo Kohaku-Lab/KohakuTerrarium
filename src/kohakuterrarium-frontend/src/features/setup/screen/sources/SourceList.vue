@@ -7,7 +7,7 @@
         <h3 class="kt-text-micro m-0 text-warm-500">{{ part.title }}</h3>
         <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
           <div v-for="source in part.sources" :key="source.id" :data-control="source.usable ? `setup.use:${source.id}` : undefined" :data-test="`setup-source-${source.id}`">
-            <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="opens(source) ? open === source.id : undefined" :data-control="`setup.way:${source.id}`" @click="pick(source)">
+            <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="opens(source) ? open === source.id : undefined" :data-control="`setup.way:${source.id}`" :data-control-as="source.kind === 'codex' ? 'subscription.sign-in:codex' : null" @click="pick(source)">
               <span :class="[ICONS[source.kind] || 'i-carbon-password', disabled(source) ? 'text-warm-400' : 'text-iolite']" class="mt-0.5 shrink-0 kt-text-title" aria-hidden="true" />
               <span class="flex-1 min-w-0">
                 <span class="block kt-text-body font-medium" :class="disabled(source) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ source.title.text }}</span>
@@ -34,6 +34,7 @@
             </div>
           </div>
           <slot v-if="part.id === 'subscriptions'" name="subscriptions" />
+          <slot v-if="part.id === 'other'" name="others" />
         </div>
       </section>
     </template>
@@ -54,7 +55,7 @@ import ValueForm from "@/features/setup/screen/ValueForm.vue"
  * typed, or done outside KT first, opens under its row. `pick` carries the source
  * and what was typed, `{value, api, key}`; `search` looks at the host again. A program whose
  * steps are done by then is picked by itself.
- * The slot `subscriptions` is the last row under these. The slot `first` stands under what was found, the default one before the other ways.
+ * The slots `subscriptions` and `others` are the last rows under these. The slot `first` stands under what was found, the default one before the other ways.
  */
 const props = defineProps({
   view: { type: Object, required: true },

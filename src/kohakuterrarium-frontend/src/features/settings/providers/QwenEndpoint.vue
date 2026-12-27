@@ -1,5 +1,5 @@
 <template>
-  <details class="px-4 pb-3 kt-text-body">
+  <details class="kt-text-body">
     <FoldSummary class="kt-text-caption">{{ t("discovery.region") }}</FoldSummary>
     <form class="flex items-end gap-2 flex-wrap mt-2" @submit.prevent="save">
       <label class="flex-1 min-w-32"

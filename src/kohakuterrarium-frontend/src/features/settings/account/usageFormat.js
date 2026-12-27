@@ -67,3 +67,14 @@ export function formatCreditExpiry(iso, style = "compact") {
   if (typeof iso !== "string" || !iso.trim()) return ""
   return formatDateTime(Date.parse(iso) / 1000, style)
 }
+
+/** How long a window of a limit is, from its `minutes`: "5 hours", "7 days"; by a plain word when that is not known. */
+export function windowLabel(minutes, t) {
+  const n = finiteNumber(minutes)
+  if (!n || n <= 0) return t("providers.window")
+  // A service may tell a minute less than the hour is.
+  const hours = Math.round(n / 60)
+  if (hours < 1) return t("providers.window.minutes", { count: n })
+  if (hours < 24 || hours % 24) return t("providers.window.hours", { count: hours })
+  return t("providers.window.days", { count: hours / 24 })
+}

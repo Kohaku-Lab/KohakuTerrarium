@@ -16,21 +16,22 @@
     <GuestCard v-else-if="guest" :view="view" @entered="open" />
 
     <template v-else-if="attempt.request.value">
-      <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
+      <h2 v-if="!again" :class="TITLE">{{ view.texts.title.text }}</h2>
       <AttemptCard :state="attempt.state" :request="attempt.request.value" :apis="apis" :closable="!again" @act="act" @code="sendCode" @by-code="byCode" @cancel="attemptOver" />
     </template>
 
     <template v-else-if="stage === 'model'">
       <header>
-        <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
-        <p class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
+        <h2 v-if="!again" :class="TITLE">{{ view.texts.title.text }}</h2>
+        <p v-if="!again" class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
         <p v-if="remote" class="m-0 mt-1 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
-      <LessonList v-if="showing" @pick="lead" />
-      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search">
-        <template #first><StarterCard v-if="view.starter" :offer="view.starter" :again="again" /></template>
-        <template #subscriptions>
+      <LessonList v-if="showing" :sources="[...ways.found, ...ways.other]" @pick="lead" />
+      <SourceList v-if="view.searched" :view="ways" :searching="searching" @pick="pick" @search="search">
+        <template #first><StarterCard v-if="view.starter && !again" :offer="view.starter" /></template>
+        <template #others><slot name="others" /></template>
+        <template v-if="!again" #subscriptions>
           <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
             <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
             <span class="flex-1 min-w-0">
@@ -40,11 +41,11 @@
             <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
           </button>
         </template>
-        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="!again && !view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </SourceList>
       <template v-else>
         <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="!again && !view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <button v-if="kept.way && kept.isNew && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-back" @click="choose('')">{{ t("common.back") }}</button>
@@ -70,7 +71,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount } from "vue"
+import { computed, nextTick, onBeforeUnmount, watch } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import { openConnect } from "@/state/connect/openConnect"
@@ -94,10 +95,13 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Setup in a page, from no model to the first session or the first Gems: in the app of a
  * phone where KT runs, then which of the two, both asked of somebody new, the ways to a model,
- * one attempt, whether creatures ask, and how to begin. `again` starts over
- * with the model, on a page that has a Back of its own.
+ * one attempt, whether creatures ask, and how to begin. `again` shows only the ways to a
+ * provider and the attempt, on a page that has a title and a Back of its own; `hides(source)`
+ * leaves one out, and the slot `others` adds rows to the last ones. It emits `added` with the end of the
+ * attempt once a provider was added to what is there.
  */
-const props = defineProps({ again: { type: Boolean, default: false } })
+const props = defineProps({ again: { type: Boolean, default: false }, hides: { type: Function, default: null } })
+const emit = defineEmits(["added"])
 
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
@@ -108,6 +112,19 @@ defineExpose({
   trying: computed(() => Boolean(attempt.request.value)),
   back: attemptOver,
 })
+const ways = computed(() => {
+  const shown = (sources) => (props.hides ? sources.filter((source) => !props.hides(source)) : sources)
+  return { ...view.value, found: shown(view.value.found), other: shown(view.value.other) }
+})
+
+// One more provider, or the first one of somebody who began before: there is nothing to begin.
+const added = computed(() => {
+  const { done } = attempt.state
+  if (!props.again || !done || attempt.request.value || ownFolder.value) return null
+  return stage.value === "done" || (stage.value === "start" && done.stays) ? done : null
+})
+watch(added, (done) => done && emit("added", done))
+
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 
 /** A link meant for a page of its own goes the way of the list of servers, which takes it from the address. */

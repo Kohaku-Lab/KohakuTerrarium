@@ -100,7 +100,7 @@ const about = (one) => [one.name !== one.model && one.model, !one.available && t
 const tone = (chosen) => (chosen ? "font-medium text-iolite dark:text-iolite-light" : "text-warm-800 dark:text-warm-100")
 
 function use(one) {
-  if (!one.available && mayChange.value) return openSettingsSection("providers")
+  if (!one.available && mayChange.value) return openSettingsSection("providers", { anchor: `provider:${one.provider}` })
   emit("choose", { model: one.selector })
 }
 </script>
