@@ -413,6 +413,62 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert client.get(f"{SETTINGS}/codex-usage").status_code == 401
 
 
+def _connect(client: TestClient, request: dict, bring=None) -> list[dict]:
+    """The events of an attempt of the setup page; ``bring`` gives what is pasted."""
+    seen, name = [], ""
+    with client.stream("POST", "/api/setup/connect", json=request) as answer:
+        for line in answer.iter_lines():
+            event = json.loads(line)
+            name = event.get("attempt", name)
+            if event["type"] in ("ping", "attempt"):
+                continue
+            seen.append(event)
+            for status, code in bring(event) if event["type"] == "sign_in" else ():
+                body = {"attempt": name, "code": code}
+                pasted = client.post("/api/setup/code", json=body)
+                assert pasted.status_code == status, pasted.text
+    return seen
+
+
+def test_chatgpt_from_a_server_far_away_for_an_account_without_the_first_model(
+    client, chatgpt
+):
+    """The setup page signs in once, whatever is refused after it, and counts the
+    account as connected only when a model has answered."""
+    chatgpt.issuer.user_code = (404, {})
+    chatgpt.models = ["gpt-6.2-sol", "gpt-6-luna"]
+    chatgpt.withheld = {"gpt-6.2-sol"}
+    chatgpt.sockets = False
+    request = {"kind": "codex"}
+    problem = _connect(client, request)[-1]["problem"]
+    way = problem["actions"][0]
+    assert (problem["id"], way["id"]) == ("sign_in_failed", "by_browser")
+
+    def bring(event):
+        """The address of the page itself first, then the one at which it ended."""
+        query = query_of(event["url"])
+        ended = f"{query['redirect_uri']}?code=the-code&state={query['state']}"
+        return [(400, event["url"].partition("&state=")[0]), (200, ended)]
+
+    request |= way["set"]
+    problem = _connect(client, request, bring)[-1]["problem"]
+    assert problem["id"] == "model_unavailable"
+    assert "with a ChatGPT account" in problem["said"]["text"]
+    choose = problem["actions"][0]
+    assert (choose["id"], choose["models"]) == ("choose_model", ["gpt-6-luna"])
+    view = client.get("/api/setup").json()
+    assert view["needed"] and not view["connected"]
+
+    chatgpt.turns = [says("ok")]
+    request |= {"model": choose["models"][0], **choose["set"]}
+    events = _connect(client, request)
+    assert "sign_in" not in {event["type"] for event in events}
+    assert events[-1]["model"] == "codex/gpt-6-luna", events[-1]
+    assert client.get("/api/setup").json()["connected"]
+    exchanges = [path for path, _ in chatgpt.issuer.requests if path == "/oauth/token"]
+    assert len(exchanges) == 1
+
+
 def test_the_login_of_the_codex_command_is_used_and_stays_its_own(
     client: TestClient, chatgpt: FakeChatGPT, tmp_path: Path
 ) -> None:

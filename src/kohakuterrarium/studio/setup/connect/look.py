@@ -23,7 +23,7 @@ async def look(name: str, model: str = "", lang: str = "en") -> dict[str, Any] |
     """What is right or wrong with the provider ``name``, and with its ``model``.
 
     The answer has ``ok``, a ``title``, a ``cause``, the ``base_url`` and, for an
-    unknown fault, the raw ``detail``. An address that only lacks its ending is corrected and saved.
+    unknown fault, the raw ``detail``; what the service answered is always there. An address that only lacks its ending is corrected and saved.
     None for a provider that has no address to look at.
     """
     backend = load_backends().get(name)
@@ -38,7 +38,7 @@ async def look(name: str, model: str = "", lang: str = "en") -> dict[str, Any] |
             "ok": False,
             "title": view["title"]["text"],
             "cause": view["cause"]["text"],
-            "detail": view["detail"] if view["id"] == "unknown" else "",
+            "detail": _detail(view),
             "base_url": backend.base_url,
         }
     cause = ""
@@ -56,6 +56,12 @@ async def look(name: str, model: str = "", lang: str = "en") -> dict[str, Any] |
         "detail": "",
         "base_url": found.base_url,
     }
+
+
+def _detail(view: dict[str, Any]) -> str:
+    if view["said"]:
+        return view["said"]["text"]
+    return view["detail"] if view["id"] == "unknown" else ""
 
 
 def _target(backend: LLMBackend) -> Target:

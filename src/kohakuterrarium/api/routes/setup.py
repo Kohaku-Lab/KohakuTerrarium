@@ -64,10 +64,13 @@ class ConnectBody(BaseModel):
     api: str = ""
     same_computer: bool = False
     beside: bool = False
+    signed_in: bool = False
+    way: str = ""
 
 
 class CodeBody(BaseModel):
-    """The code a sign-in page showed, for the attempt that waits for it."""
+    """The code a sign-in page showed, or the address at which it ended, for the attempt
+    that waits for it."""
 
     attempt: str
     code: str = Field(repr=False)

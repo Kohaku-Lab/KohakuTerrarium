@@ -2,16 +2,18 @@
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import ExitStack
 from dataclasses import replace
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.discovery.cache import invalidate_discovery
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.sign_in.browser import SECONDS as PAGE_SECONDS
-from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
+from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE as CHATGPT
+from kohakuterrarium.llm.codex.sign_in.flow import WAYS, oauth_login
 from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
@@ -22,6 +24,14 @@ from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.connect.locate import locate
+from kohakuterrarium.studio.setup.connect.ways import (
+    BROWSER,
+    CODE,
+    PASTE,
+    fitted,
+    kept,
+    sign_in_problem,
+)
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.programs import (
     check_program,
@@ -44,8 +54,12 @@ from kohakuterrarium.studio.setup.problems import (
     explain,
     problem,
 )
-from kohakuterrarium.studio.setup.texts import message
+from kohakuterrarium.studio.setup.texts import message, text
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+code_of_address = deferred("kohakuterrarium.llm.sign_in.callback:code_of_address")
+creature_answers = deferred("kohakuterrarium.validate:creature_answers")
 
 logger = get_logger(__name__)
 
@@ -64,16 +78,33 @@ class Attempt:
             raise InvalidRequestError(f"Unknown way to connect: {request.kind}")
         if request.api and request.api not in APIS:
             raise InvalidRequestError(f"Unknown kind of API: {request.api}")
+        if request.way not in WAYS:
+            raise InvalidRequestError(f"Unknown way to sign in: {request.way}")
         self._request = request
         self._lang = lang
         self._events: asyncio.Queue[Event | None] = asyncio.Queue()
         self._code: asyncio.Future[str] | None = None
+        # Reads the code out of what the user brings back.
+        self._read_code: Callable[[str], str] = str
+        # Whether the user has signed in for this attempt, and the models of the account.
+        self._signed_in = False
+        self._models: list[str] | None = None
 
     def paste_code(self, code: str) -> None:
-        """Hand over the code a sign-in page showed."""
+        """Hand over the code a sign-in page showed, or the address at which it ended.
+
+        Raises:
+            InvalidRequestError: Nothing waits for it, or it is another address.
+        """
         if self._code is None or self._code.done():
             raise InvalidRequestError("No sign-in is waiting for a code")
-        self._code.set_result(code)
+        try:
+            self._code.set_result(self._read_code(code))
+        except ValueError:
+            said = text("sign_in.other_address", self._lang)
+            raise InvalidRequestError(said) from None
+        except SignInFailed as failed:
+            self._code.set_exception(failed)
 
     async def events(self) -> AsyncIterator[Event]:
         """Run the attempt; closing the iterator cancels it.
@@ -95,7 +126,7 @@ class Attempt:
         try:
             await self._connect()
         except SetupProblem as failed:
-            self._emit("problem", problem=failed.problem.view(self._lang))
+            self._fail(failed.problem)
         except asyncio.CancelledError:
             raise
         except Exception as error:
@@ -106,9 +137,14 @@ class Attempt:
                 base_url=self._request.base_url,
                 secrets=(self._request.key,),
             )
-            self._emit("problem", problem=found.view(self._lang))
+            self._fail(found)
         finally:
             self._events.put_nowait(None)
+
+    def _fail(self, found: Problem) -> None:
+        signed_in, models = self._signed_in, self._models
+        shown = fitted(found, self._request, signed_in=signed_in, models=models)
+        self._emit("problem", problem=shown.view(self._lang))
 
     async def _connect(self) -> None:
         if self._request.kind == "program":
@@ -120,8 +156,8 @@ class Attempt:
 
     @property
     def _has_login(self) -> bool:
-        """Whether KT reads a key or a login for this; an own server has neither."""
-        return self._request.kind not in ("server", "program")
+        """Whether a login is read for this: a key is there at once."""
+        return self._request.kind not in ("key", "env", "server", "program")
 
     async def _connect_program(self) -> None:
         program = PROGRAMS.get(self._request.provider)
@@ -148,16 +184,30 @@ class Attempt:
         except (ModelDiscoveryError, asyncio.TimeoutError) as error:
             raise program_problem(program, error) from error
         self._check("program", "ok", program=program.name)
+        self._say("notice", "notice.request", provider=program.name)
+        self._check("answer", "running", model=program.name)
+        limit = None
+        try:
+            await creature_answers(program.creature, timeout=check.LOADING_SECONDS)
+        except Exception as error:
+            failed = program_problem(program, error, asked=True)
+            if failed.problem.id != "limit_used":
+                raise failed from error
+            limit = self._used_up(failed.problem, program.name)
+        else:
+            self._check("answer", "ok", model=program.name)
         stays = await asyncio.to_thread(self._stays)
         if not stays:
-            await asyncio.to_thread(state.update, creature=program.creature)
+            await asyncio.to_thread(
+                state.update, creature=program.creature, unanswered=""
+            )
         await asyncio.to_thread(approvals.decide)
-        text = message("done.creature", self._lang, creature=program.creature)
+        done = message("done.creature", self._lang, creature=program.creature)
         self._emit(
             "done",
             model="",
             creature=program.creature,
-            text=self._beside(program.name) if stays else text,
+            text=limit or (self._beside(program.name) if stays else done),
         )
 
     def _stays(self) -> bool:
@@ -193,9 +243,9 @@ class Attempt:
             if target is not typed:
                 self._say("note", "note.address", address=target.base_url)
             if isinstance(choice, list):
-                self._emit(
-                    "models", models=choice, title=message("models.choose", self._lang)
-                )
+                title = message("models.choose", self._lang)
+                keeps = kept({})["set"] if self._signed_in else {}
+                self._emit("models", models=choice, title=title, set=keeps)
                 return
 
             model = choice.preset.model
@@ -203,14 +253,15 @@ class Attempt:
             self._check("answer", "loading" if loading else "running", model=model)
             preset = choice.preset if choice.new else None
             tools = True
+            limit = None
             with model_trial(choice.identifier, target.backend, preset):
                 try:
                     tools = await check.answer(target, choice)
                 except SetupProblem as failed:
                     if failed.problem.id != "limit_used":
-                        self._offer_models(failed, models or [])
-                        raise
-                    self._tell_used_up(failed.problem, name)
+                        self._models = check.others(target, choice, models)
+                        raise check.without_any(target, failed, models)
+                    limit = self._used_up(failed.problem, model)
                 else:
                     self._check("answer", "ok", model=model)
             choice, room = await check.fitted(target, choice)
@@ -218,8 +269,10 @@ class Attempt:
         # One that begins with a creature of its own may have no model yet.
         default = await asyncio.to_thread(readiness.usable_model) if stays else ""
         await asyncio.to_thread(_save, target, choice, default)
-        if not stays:
-            await asyncio.to_thread(state.update, creature="")
+        if self._request.kind == "openrouter":
+            openrouter.keep_waiting("")
+        answered = {} if stays else {"creature": ""}
+        await asyncio.to_thread(state.update, unanswered="", **answered)
         await asyncio.to_thread(approvals.decide)
         if not tools:
             self._say("note", "note.no_tools", model=model)
@@ -229,7 +282,8 @@ class Attempt:
             "done",
             model=choice.identifier,
             creature="",
-            text=(
+            text=limit
+            or (
                 self._beside(name)
                 if default
                 else message("done.connected", self._lang, model=model)
@@ -246,10 +300,18 @@ class Attempt:
             case "server":
                 return await asyncio.to_thread(_from_address, request)
             case "codex":
-                await self._sign_in_codex()
-                return Target("codex", signed_in=True)
+                there = request.signed_in and await asyncio.to_thread(CodexTokens.load)
+                if not there:
+                    await self._sign_in_codex()
+                    await asyncio.to_thread(state.update, unanswered="codex")
+                self._signed_in = True
+                return Target("codex", signed_in=True, fresh=True)
             case "openrouter":
-                return Target("openrouter", key=await self._sign_in_openrouter())
+                key = openrouter.waiting_key() if request.signed_in else ""
+                key = key or await self._sign_in_openrouter()
+                openrouter.keep_waiting(key)
+                self._signed_in = True
+                return Target("openrouter", key=key, fresh=True)
             case source:
                 provider = login_consent.SOURCES[source]
                 return Target(provider, login=source, signed_in=True)
@@ -262,32 +324,45 @@ class Attempt:
         else:
             found = await asyncio.to_thread(GrokTokens.load_bootstrap_candidates)
         if not found:
-            raise problem("login_missing", "retry", "other_way")
+            again = action("new_code", says="sign_in")
+            raise problem("login_missing", again, "other_way")
 
     async def _sign_in_codex(self) -> None:
+        way = self._request.way or (BROWSER if self._request.same_computer else CODE)
+        shown = way
+        self._code = asyncio.get_running_loop().create_future()
+
         def show_page(url: str) -> None:
-            text = message("sign_in.browser", self._lang, url=url)
-            self._emit("sign_in", url=url, paste=False, seconds=PAGE_SECONDS, text=text)
+            [state] = parse_qs(urlsplit(url).query)["state"]
+            self._read_code = lambda typed: code_of_address(typed, state, CHATGPT)
+            brings = way == PASTE
+            self._emit(
+                "sign_in",
+                url=url,
+                paste=brings,
+                field="address",
+                returns=not brings,
+                seconds=PAGE_SECONDS,
+                text=message("sign_in.browser", self._lang, url=url),
+                paste_text=message("sign_in.returned", self._lang),
+            )
 
         def show_code(url: str, code: str, seconds: int) -> None:
-            text = message("sign_in.code", self._lang, url=url, code=code)
-            self._emit("sign_in", url=url, code=code, seconds=seconds, text=text)
+            nonlocal shown
+            shown = CODE
+            told = message("sign_in.code", self._lang, url=url, code=code)
+            self._emit("sign_in", url=url, code=code, seconds=seconds, text=told)
 
         try:
             await oauth_login(
-                way="browser" if self._request.same_computer else "code",
+                way=way,
                 on_browser_url=show_page,
                 on_device_code=show_code,
                 open_browser=False,
+                pasted=self._code,
             )
         except (TimeoutError, SignInFailed) as failed:
-            if getattr(failed, "kind", "") == "unreachable":
-                raise
-            if isinstance(failed, TimeoutError) and not self._request.same_computer:
-                raise problem("code_expired", "new_code", "other_way") from None
-            raise problem(
-                "sign_in_failed", "retry", "other_way", detail=str(failed)
-            ) from failed
+            raise sign_in_problem(failed, "codex", shown) from failed
 
     async def _sign_in_openrouter(self) -> str:
         self._code = asyncio.get_running_loop().create_future()
@@ -297,6 +372,7 @@ class Attempt:
                 "sign_in",
                 url=url,
                 paste=paste,
+                field="code",
                 seconds=openrouter.LIFETIME,
                 text=message("sign_in.browser", self._lang, url=url),
                 paste_text=message("sign_in.paste", self._lang) if paste else None,
@@ -306,16 +382,13 @@ class Attempt:
             show, self._code, same_computer=self._request.same_computer
         )
 
-    def _tell_used_up(self, limit: Problem, provider: str) -> None:
-        """The login works; only the allowance of the account is used up for now."""
-        self._check("answer", "limit", provider=provider)
-        self._say("note", "problem.limit_used.title", **limit.values)
-        self._say("note", f"problem.limit_used.{limit.cause}", **limit.values)
-
-    def _offer_models(self, failed: SetupProblem, models: list[Any]) -> None:
-        for entry in failed.problem.actions:
-            if entry["id"] == "choose_model":
-                entry["models"] = [model.id for model in models]
+    def _used_up(self, limit: Problem, model: str) -> dict[str, Any]:
+        """The login works, and the allowance of the account is used up for now: what
+        is said in place of an answer."""
+        self._check("answer", "limit", provider=limit.values["provider"])
+        ending = limit.cause.removeprefix("cause")
+        values = {**limit.values, "model": model}
+        return message(f"done.limit{ending}", self._lang, **values)
 
     def _emit(self, kind: str, **data: Any) -> None:
         self._events.put_nowait({"type": kind, **data})
@@ -344,7 +417,7 @@ def _from_environment(provider: str) -> Target:
 
 def _from_key(request: ConnectRequest) -> Target:
     key = request.key.strip()
-    provider = request.provider or providers.provider_of_key(key)
+    provider = providers.provider_of_key(key) or request.provider
     if not key:
         raise InvalidRequestError("A key is required")
     if not provider:

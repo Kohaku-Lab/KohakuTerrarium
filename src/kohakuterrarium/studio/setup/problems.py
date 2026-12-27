@@ -28,10 +28,17 @@ from kohakuterrarium.launcher.outside.told import (
 from kohakuterrarium.llm.discovery.discovery import NothingAnswers
 from kohakuterrarium.llm.endpoint import is_local_endpoint, is_this_computer
 from kohakuterrarium.llm.profiles import companies as providers
-from kohakuterrarium.llm.recovery.errors import NO_CREDIT, SPENT, provider_error_text
+from kohakuterrarium.llm.recovery.errors import (
+    NO_CREDIT,
+    SPENT,
+    own_words,
+    provider_error_text,
+    said_words,
+)
 from kohakuterrarium.llm.recovery.outage import told_time
 from kohakuterrarium.llm.recovery.refusal import (
     BAD_KEY,
+    NO_ACCESS,
     NO_MODEL,
     NO_TOOLS,
     REGION,
@@ -42,6 +49,10 @@ from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.known_servers import PORTS, START
 from kohakuterrarium.studio.setup.texts import message, text
+from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.platform.container import in_container
+
+httpx = deferred_module("httpx")
 
 _DETAIL_LIMIT = 600
 _DEFAULT_WAIT = 30
@@ -53,6 +64,12 @@ _SECRETS = re.compile(
 )
 
 _NO_CREDIT = (*NO_CREDIT, "exceeded your current quota")
+# A program tells the end of an allowance in words alone.
+_SPENT_IN_WORDS = ("resource_exhausted", "quota exceeded", "quota reached")
+# What TLS finds at a port that speaks plain HTTP.
+_PLAIN_HTTP = ("wrong_version_number", "record_layer_failure", "[ssl: http_request]")
+# Companies whose subscription does not pay for what an API key uses.
+_PAID_APART = ("openai", "anthropic")
 # The problem behind what an error of a package states about itself.
 _STATED = {
     "expired": "sign_in_expired",
@@ -76,21 +93,25 @@ _IN_THE_WAY = {
 
 @dataclass(frozen=True)
 class Problem:
-    """One failure as every screen shows it."""
+    """One failure as every screen shows it; ``said`` is what the service wrote."""
 
     id: str
     values: dict[str, Any] = field(default_factory=dict)
     actions: tuple[dict[str, Any], ...] = ()
     detail: str = ""
     cause: str = "cause"
+    said: str = ""
 
     def view(self, lang: str) -> dict[str, Any]:
-        """Title, cause, actions and the raw text, in ``lang``."""
+        """Title, cause, the words of the service, actions and the raw text, in ``lang``."""
         return {
             "id": self.id,
             "title": message(f"problem.{self.id}.title", lang, **self.values),
             "cause": message(f"problem.{self.id}.{self.cause}", lang, **self.values),
             "actions": [_action_view(action, lang) for action in self.actions],
+            "said": (
+                message("problem.said", lang, said=self.said) if self.said else None
+            ),
             "detail": translated(self.detail, lang),
         }
 
@@ -106,15 +127,18 @@ class SetupProblem(Exception):
 def action(name: str, **extra: Any) -> dict[str, Any]:
     """An action by its id with what a screen needs to carry it out.
 
-    ``says`` names another text for its label.
+    ``says`` names another text for its label, and ``set`` holds fields of the
+    :class:`ConnectRequest` that carries it out.
     """
     return {"id": name, **extra}
 
 
-def problem(name: str, *actions: Any, detail: str = "", **values: Any) -> SetupProblem:
+def problem(
+    name: str, *actions: Any, detail: str = "", cause: str = "cause", **values: Any
+) -> SetupProblem:
     """A raisable problem; an action is an id or the result of :func:`action`."""
     ready = tuple(action(a) if isinstance(a, str) else a for a in actions)
-    return SetupProblem(Problem(name, values, ready, detail))
+    return SetupProblem(Problem(name, values, ready, detail, cause))
 
 
 def without_secrets(raw: str, *secrets: str) -> str:
@@ -134,16 +158,23 @@ def explain(
     secrets: tuple[str, ...] = (),
     seconds: int = 20,
     signed_in: bool = False,
+    fresh: bool = False,
 ) -> Problem:
-    """The problem behind ``error``, which happened while talking to ``provider``."""
+    """The problem behind ``error``, which happened while talking to ``provider``.
+
+    ``fresh`` is a sign-in of a moment ago, which cannot have run out.
+    """
     if isinstance(error, SetupProblem):
         return error.problem
     chain = list(causes(error))
     told = (e for e in chain if not isinstance(e, asyncio.CancelledError))
     raw = " ".join(dict.fromkeys(map(provider_error_text, told))).strip()
     raw = _MORE.sub("", raw)
-    detail = without_secrets(raw or type(error).__name__, *secrets)
-    found = _name(chain, raw.lower(), base_url, bool(model), signed_in)
+    said = without_secrets(_said(chain), *secrets)
+    detail = "" if said else without_secrets(raw or type(error).__name__, *secrets)
+    if not _is_page(chain):
+        raw = " ".join([raw, *map(_text, chain)])
+    found = _name(chain, raw.lower(), base_url, bool(model), signed_in, fresh)
     known = providers.info(provider)
     host = _host(base_url) or known.name
     values: dict[str, Any] = {}
@@ -153,7 +184,24 @@ def explain(
             values = {"provider": known.name}
             actions = ["edit_key", *_page("key_page", known.key_page), "other_way"]
         case "sign_in_expired":
-            actions = ["new_code", "other_way"]
+            actions = [action("new_code", says="sign_in_again"), "other_way"]
+        case "no_access":
+            values = {"provider": known.name}
+            actions = [action("new_code", says="other_account")]
+            actions += ["choose_model"] if model else []
+            actions += ["other_way"]
+            if program := PROGRAMS.get(provider):
+                values["command"], cause = program.sign_in, "cause_program"
+                actions = sign_in_actions(provider, program.sign_in)
+        case "key_limited":
+            values = {"provider": known.name}
+            actions = [
+                *_page("key_page", known.key_page),
+                action("edit_key", says="other_key"),
+                *(["choose_model"] if model else []),
+                "retry",
+                "other_way",
+            ]
         case "signed_out":
             command = next(s["command"] for s in map(stated_refusal, chain) if s)
             values = {"program": known.name}
@@ -167,6 +215,7 @@ def explain(
             actions = ["retry", "other_way"]
         case "no_credit":
             values = {"provider": known.name}
+            cause = "cause_apart" if provider in _PAID_APART else "cause"
             page = known.billing_page or known.key_page
             actions = [*_page("billing_page", page), "retry", "other_way"]
         case "rate_limited":
@@ -177,6 +226,16 @@ def explain(
             values = {"host": host, "proxy": proxy}
             cause = "cause_proxy" if proxy else "cause"
             actions = ["retry", _explained("set_proxy"), "other_way", "demo"]
+        case "kept_out" | "region":
+            proxy = _proxy(base_url)
+            values = {"provider": host, "proxy": proxy}
+            cause = "cause_proxy" if proxy else "cause"
+            first = [] if proxy else [_explained("set_proxy")]
+            actions = [*first, "retry", "other_way"]
+        case "no_https":
+            values = {"host": host}
+            actions = ["edit_address", "other_way"]
+            detail = ""
         case "proxy_sign_in" | "proxy_refused":
             values = {"host": host, "proxy": _proxy(base_url)}
             actions = [_explained(found.replace("_refused", "")), "retry", "other_way"]
@@ -190,15 +249,19 @@ def explain(
         case "server_down":
             values = {"host": host}
             server = _server(provider, base_url)
+            if in_container() and is_this_computer(base_url):
+                server = "container"
             cause = f"cause_{server}" if server else "cause"
             start = START.get(server)
             ways = [action("copy_command", command=start)] if start else []
             actions = ["retry", *ways, "edit_address", "other_way"]
+            if server == "container":
+                actions = ["edit_address", "retry", "other_way"]
             detail = ""
         case "model_unavailable":
             values = {"model": model}
             actions = ["choose_model", "other_way"]
-        case "region" | "service_down":
+        case "service_down" | "refused":
             values = {"provider": known.name}
             actions = ["retry", "other_way"]
         case "no_answer":
@@ -213,7 +276,7 @@ def explain(
         case _:
             actions = ["retry", "other_way"]
     ready = tuple(action(a) if isinstance(a, str) else a for a in actions)
-    return Problem(found, values, ready, detail, cause)
+    return Problem(found, values, ready, detail, cause, said)
 
 
 def _name(
@@ -222,6 +285,7 @@ def _name(
     base_url: str,
     asked_model: bool,
     signed_in: bool,
+    fresh: bool,
 ) -> str:
     status = next((s for s in map(_status, chain) if s), 0)
     if any(isinstance(e, ConfigError) for e in chain):
@@ -231,34 +295,45 @@ def _name(
     if stated := next(filter(None, map(stated_refusal, chain)), None):
         if stated["kind"] == "sign_in":
             return "signed_out" if stated.get("command") else "sign_in_expired"
-        if named := _STATED.get(stated["kind"]):
-            return named
+        if stated["kind"] != "credit" or not _has(raw, NO_ACCESS):
+            if named := _STATED.get(stated["kind"]):
+                return named
     if any(isinstance(e, LLMNotConfiguredError) for e in chain):
         return "sign_in_expired" if signed_in else "key_rejected"
     if any(isinstance(e, UnusableResponseError) for e in chain):
         return "no_text"
     if _has(raw, REGION):
         return "region"
-    if _has(raw, SPENT):
+    if _has(raw, NO_ACCESS):
+        return "no_access" if signed_in or not status else "key_limited"
+    if _has(raw, SPENT) or (not status and _has(raw, _SPENT_IN_WORDS)):
         return "limit_used"
     if status == 402 or _has(raw, _NO_CREDIT):
         return "no_credit"
     if status == 429:
         return "rate_limited"
-    if status in (401, 403) or _has(raw, BAD_KEY):
+    if status == 403 and _is_page(chain):
+        return "kept_out"
+    if status == 401 or _has(raw, BAD_KEY):
+        if fresh:
+            return "no_access"
         return "sign_in_expired" if signed_in else "key_rejected"
     if asked_model and (status == 404 or (status and _has(raw, NO_MODEL))):
         return "model_unavailable"
+    if status == 403:
+        return "no_access" if signed_in else "key_limited"
     if status >= 500:
         return "service_down"
-    if status:
-        return "unknown"
+    if status or any(getattr(e, "said", "") for e in chain):
+        return "refused"
     return _transport(chain, raw, base_url, asked_model)
 
 
 def _transport(
     chain: list[BaseException], raw: str, base_url: str, asked_model: bool
 ) -> str:
+    if _has(raw, _PLAIN_HTTP):
+        return "no_https"
     way = next(filter(None, map(way_of, chain)), None)
     if way is not None and (known := _IN_THE_WAY.get(way.kind)):
         return known
@@ -302,6 +377,39 @@ def _status(error: BaseException) -> int:
         if isinstance(value, int):
             return value
     return 0
+
+
+def _is_page(chain: list[BaseException]) -> bool:
+    """Whether a web page came in place of an answer."""
+    return any(_text(error).lstrip()[:1] == "<" for error in chain)
+
+
+def _text(error: BaseException) -> str:
+    """The answer behind ``error`` as it came, empty without one."""
+    try:
+        text = getattr(getattr(error, "response", None), "text", "")
+    except httpx.StreamError:
+        text = getattr(error, "body", "")
+    return text if isinstance(text, str) else ""
+
+
+def _said(chain: list[BaseException]) -> str:
+    """What the service wrote, in one line; empty when nothing came from it."""
+    for error in chain:
+        if isinstance(told := getattr(error, "said", ""), str) and told:
+            return said_words(told)
+        if status := _status(error):
+            words = own_words(error)
+            # httpx itself says no more than the status.
+            unsaid = isinstance(error, httpx.HTTPStatusError) and words == said_words(
+                str(error)
+            )
+            if unsaid or _is_page([error]):
+                words = said_words(_text(error)) or words
+            words = words or said_words(_text(error))
+            return f"HTTP {status} · {words}" if words else f"HTTP {status}"
+    stated = next(filter(None, map(stated_refusal, chain)), {})
+    return said_words(stated.get("said", ""))
 
 
 def _wait_seconds(chain: list[BaseException]) -> int:

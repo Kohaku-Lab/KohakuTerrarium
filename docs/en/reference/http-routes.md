@@ -212,7 +212,7 @@ server shows the types.
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
-| `GET /api/sessions/rooms` | Per running session and channel: its `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` it has. |  |
+| `GET /api/sessions/rooms` | Per running session and channel: its `last` message, how many are `new` to the user from `first_new` on, how many of those speak `to_you`, and how many `decisions` it has. |  |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages of a channel that settled something, newest first. |  |
 | `DELETE /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Take the mark of a decision from a message. |  |
 | `PUT /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Mark a message as one that settles something. |  |
@@ -592,7 +592,7 @@ server shows the types.
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
 | `POST /api/setup/code` | Hand the pasted code to a waiting sign-in. | `{attempt*, code*}` |
-| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, beside}` |
+| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, beside, signed_in, way}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
 | `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |

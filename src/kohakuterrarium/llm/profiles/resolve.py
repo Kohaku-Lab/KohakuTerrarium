@@ -366,6 +366,17 @@ def provider_default(provider: str) -> str:
     return next(iter(recommended(provider)), "")
 
 
+def known_models(provider: str) -> list[str]:
+    """The names of the presets of ``provider`` that one would choose today."""
+    return [
+        row["name"]
+        for row in list_all()
+        if row["provider"] == provider
+        and not row["successor"]
+        and not row["background"]
+    ]
+
+
 def first_model(provider: str, listed: Iterable[str]) -> str:
     """The best start among the models an account has at ``provider``.
 

@@ -48,8 +48,18 @@ def described(source: dict[str, Any]) -> str:
     return f"{detail}{between}{source['note']}" if source.get("note") else detail
 
 
-def changed(request: ConnectRequest, action: str, value: str = "") -> ConnectRequest:
-    """The next request after an action of a problem; ``value`` is its answer."""
+def changed(
+    request: ConnectRequest,
+    action: str,
+    value: str = "",
+    given: dict[str, Any] | None = None,
+) -> ConnectRequest:
+    """The next request after an action of a problem; ``value`` is its answer, and
+    ``given`` the fields that the action, or the list of models, sets."""
+    return replace(_answered(request, action, value), **(given or {}))
+
+
+def _answered(request: ConnectRequest, action: str, value: str) -> ConnectRequest:
     match action:
         case "edit_key":
             kind = "server" if request.kind == "server" else "key"

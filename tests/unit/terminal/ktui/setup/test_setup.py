@@ -585,10 +585,12 @@ async def test_a_pasted_code_ends_the_sign_in_and_esc_stops_it(monkeypatch):
                 await asyncio.Event().wait()
             return await super().panel(spec, on_open)
 
-    shell, attempt = Shell(" code "), _Attempt()
+    # Enter alone does not end it: the address is copied once more.
+    shell, attempt = Shell("", " code "), _Attempt()
     event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
     assert event == {"type": "done", "code": "code"} and attempt.stopped
     assert "Open https://x" in shell.panels[0].question
+    assert shell.copied == "https://x"
 
     shell, attempt = Shell(None), _Attempt()
     assert await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5) is None

@@ -54,9 +54,10 @@ def test_a_locale_picks_the_nearest_language(asked, used):
     assert texts.language(asked) == used
 
 
-def _status(code: int, text: str = "x") -> Exception:
+def _status(code: int, text: str = "x", page: str = "") -> Exception:
     request = httpx.Request("POST", "https://api.example/v1")
-    response = httpx.Response(code, request=request, json={"error": {"message": text}})
+    told = {"text": page} if page else {"json": {"error": {"message": text}}}
+    response = httpx.Response(code, request=request, **told)
     return openai.APIStatusError(text, response=response, body=None)
 
 
@@ -101,12 +102,17 @@ FAILURES = {
         {"base_url": "http://127.0.0.1:1/v1"},
     ),
     "model_unavailable": (_status(404), {"model": "m"}),
+    "key_limited": (_status(403), {}),
+    "no_access": (_status(403), {"provider": "codex", "signed_in": True}),
+    "kept_out": (_status(403, page="<!DOCTYPE html><title>x</title>"), {}),
+    "no_https": (_caused(httpx.ConnectError("[SSL: WRONG_VERSION_NUMBER] x")), {}),
     "region": (_status(403, "unsupported_country_region_territory"), {}),
     "service_down": (_status(503), {}),
     "no_answer": (TimeoutError(), {"model": "m"}),
     "no_text": (UnusableResponseError("none", reason="empty"), {"model": "m"}),
     "config_damaged": (ConfigError("bad yaml"), {}),
-    "unknown": (_status(418), {}),
+    "refused": (_status(418), {}),
+    "unknown": (RuntimeError("odd"), {}),
 }
 
 

@@ -29,6 +29,8 @@ class SetupState:
     ``begun`` means that sessions saved from now on are part of the first run,
     ``started`` that a terminal has shown the first question. ``start`` is how the
     user chose to begin: ``ready``, ``own``, or empty before they were asked.
+    ``unanswered`` is a provider that setup signed in to and whose model has not
+    answered yet.
     """
 
     version: int = _VERSION
@@ -41,6 +43,7 @@ class SetupState:
     lesson: str = ""
     lessons_done: tuple[str, ...] = ()
     practice_dir: str = ""
+    unanswered: str = ""
 
 
 def load() -> SetupState:

@@ -14,8 +14,16 @@ export function requestFor(source, { value = "", api = "", key = "", same = fals
   }
 }
 
-/** The next request after `action` of a problem; `value` is its answer, `{value, api, key}` for an address. */
-export function changed(request, action, value = "") {
+/**
+ * The next request after `action` of a problem; `value` is its answer, `{value, api, key}`
+ * for an address, and `given` the fields that the action sets.
+ */
+export const changed = (request, action, value = "", given = {}) => ({
+  ...answered(request, action, value),
+  ...given,
+})
+
+function answered(request, action, value) {
   switch (action) {
     case "edit_key":
       return { ...request, kind: request.kind === "server" ? "server" : "key", key: value }

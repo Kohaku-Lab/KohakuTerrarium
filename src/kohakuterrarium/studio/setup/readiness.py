@@ -40,6 +40,8 @@ def connected(state: SetupState) -> bool:
     if load_yaml_store().get("default_model"):
         return True
     provider = model.partition("/")[0]
+    if provider == state.unanswered and not state.first_answer:
+        return False
     own_login = provider == "codex" and (config_path() / "codex-auth.json").is_file()
     return own_login or bool(stored_key(provider))
 

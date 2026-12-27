@@ -49,9 +49,14 @@ class Steps:
                     return event
                 case "models":
                     model = await self._pick(event["title"]["text"], event["models"])
-                    request = changed(request, "choose_model", model) if model else None
+                    given = event.get("set")
+                    request = (
+                        changed(request, "choose_model", model, given)
+                        if model
+                        else None
+                    )
                 case "by_code":
-                    request = replace(request, same_computer=False)
+                    request = replace(request, same_computer=False, way="")
                 case "problem":
                     request = await self._after_problem(request, event["problem"])
                     if request is DEMO:
@@ -127,14 +132,15 @@ class Steps:
         self, request: ConnectRequest, problem: dict[str, Any]
     ) -> ConnectRequest | dict[str, Any] | None:
         name = await self.solve(problem)
-        if name in ("retry", "new_code"):
-            return request
         if name == "demo":
             return DEMO
+        action = next((a for a in problem["actions"] if a["id"] == name), {})
+        given = action.get("set")
+        if name in ("retry", "new_code", "by_browser"):
+            return changed(request, name, given=given)
         if name.startswith(("edit_", "choose_")):
-            action = next(a for a in problem["actions"] if a["id"] == name)
             if value := await self._value(name, action, request):
-                return changed(request, name, value)
+                return changed(request, name, value, given)
             return await self._after_problem(request, problem)
         return None
 
@@ -144,6 +150,8 @@ class Steps:
         Actions that only tell or open something are carried out here.
         """
         said = [problem["cause"]["text"]]
+        if answered := problem.get("said"):
+            said.append(literal(answered["text"]))
         if problem["detail"]:
             said.append(
                 text("cli.details", self._lang, text=literal(problem["detail"]))
