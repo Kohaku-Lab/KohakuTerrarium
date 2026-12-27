@@ -3400,6 +3400,19 @@ class TestKtuiWorkflow:
         assert "[✓] budget" in screen() and "back again" not in screen()
         listed = await session.engine.remote_service.list_modules(focus.creature_id)
         assert next(m for m in listed if m["name"] == "budget")["enabled"]
+        # an MCP server given to the creature there, then to its session, and taken away
+        remote = session.engine.remote_service
+        servers = remote.servers_of(focus.creature_id)
+        assert (await servers.choices())["for_whom"][:2] == ["creature", "session"]
+        notes = {"name": "my notes", "command": "no-such-program"}
+        for change, whence in (
+            (servers.put([notes], "creature"), ["creature"]),
+            (servers.move("my notes", "creature", "session"), ["session"]),
+            (servers.take("my notes", "session"), []),
+        ):
+            await change
+            listed = await remote.list_modules(focus.creature_id)
+            assert [m["source"] for m in listed if m["type"] == "mcp"] == whence
         # what holds for the whole KT is read and saved there too
         page = shell.chrome.pages.settings
         for name, values in KEPT_IN_SERVER.items():

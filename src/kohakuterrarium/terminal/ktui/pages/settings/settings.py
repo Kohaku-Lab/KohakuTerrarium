@@ -19,7 +19,8 @@ from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.terminal.ktui.pages.settings.facts import installed_rows
-from kohakuterrarium.terminal.ktui.pages.settings.modules import SERVER, Modules
+from kohakuterrarium.terminal.ktui.pages.settings.modules import Modules
+from kohakuterrarium.terminal.ktui.pages.settings.servers import SERVER, Servers
 from kohakuterrarium.terminal.ktui.pages.settings.rows import (
     Row,
     item,
@@ -71,6 +72,7 @@ class SettingsPage:
         self.shell = shell
         self.frame = ListDetail(shell, SETTINGS, least=NAMES)
         self.modules = Modules(shell)
+        self.servers = Servers(self.modules)
         self.source = Source(shell, self.modules)
         # the section the list is on, and the row each section was left on
         self.at = SECTIONS[0].id
@@ -388,11 +390,11 @@ class SettingsPage:
         entry, settings = self.entry(), self.shell.settings
         match what:
             case "module" if row.enter and which.startswith(f"{SERVER}:"):
-                self._start(self.modules.server(entry, which.partition(":")[2]))
+                self._start(self.servers.menu(entry, which.partition(":")[2]))
             case "module" if row.enter:
                 self._start(self.modules.options(entry, which))
             case "server":
-                self._start(self.modules.add_server(entry))
+                self._start(self.servers.add(entry))
             case "folder":
                 self._start(self._folder(entry))
             case "time":

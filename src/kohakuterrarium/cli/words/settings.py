@@ -750,9 +750,16 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정 파일에서",
         "aus ihrer Konfiguration",
     ),
+    "for the project of this folder": (
+        "這個資料夾的專案",
+        "这个文件夹所在的项目",
+        "このフォルダーのプロジェクト",
+        "이 폴더의 프로젝트",
+        "für das Projekt dieses Ordners",
+    ),
     "off for this creature": (
         "這隻生物關掉了",
-        "这只生物关掉了",
+        "对这只生物已关闭",
         "このクリーチャーではオフ",
         "이 크리처에서는 꺼짐",
         "für diese Kreatur aus",

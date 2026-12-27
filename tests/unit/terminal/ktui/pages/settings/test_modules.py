@@ -155,8 +155,10 @@ async def test_tools_of_a_browser_that_is_not_on_stand_below_the_reason(tmp_path
         assert "not turned on" not in head.detail and not head.action
 
 
-async def test_a_server_is_added_for_the_creature_switched_and_removed(tmp_path):
-    async with _shown(tmp_path, choices=["again", "remove"]) as (shell, modules, entry):
+async def test_a_server_is_added_switched_given_to_the_session_and_removed(tmp_path):
+    choices = ["creature", "again", "whose", "session", "remove"]
+    async with _shown(tmp_path, choices=choices) as (shell, modules, entry):
+        servers = shell.page.servers
 
         def said():
             [row] = modules.rows(entry, (SERVER,))
@@ -168,8 +170,8 @@ async def test_a_server_is_added_for_the_creature_switched_and_removed(tmp_path)
         await entry.creature.start()
         shell.config_edit = SimpleNamespace(pasted_servers=pasted)
         assert modules.rows(entry, (SERVER,)) == []
-        await modules.add_server(entry)
-        assert shell.notices[-1] == ("notes added for alice only", "success")
+        await servers.add(entry)
+        assert shell.notices[-1] == ("notes added · only this one", "success")
         there = entry.agent.mcp_inventory
         await wait_until(lambda: there()[0]["status"] == "failed", what="the answer")
         await modules.load("alice")
@@ -180,6 +182,9 @@ async def test_a_server_is_added_for_the_creature_switched_and_removed(tmp_path)
         await modules.toggle(entry, "mcp:notes")
         await wait_until(lambda: there()[0]["status"] == "failed", what="the answer")
         await modules.load("alice")
-        await modules.server(entry, "notes")
-        await modules.server(entry, "notes")
+        await servers.menu(entry, "notes")
+        await servers.menu(entry, "notes")
+        assert said()[1].startswith("this conversation · ")
+        assert shell.menus[-1][-1] == "everyone"
+        await servers.menu(entry, "notes")
         assert modules.rows(entry, (SERVER,)) == []
