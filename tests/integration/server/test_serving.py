@@ -813,7 +813,11 @@ class TestServingIntegration:
             assert code == 0 and told, f"{out}\n{log}"
             assert log.count("Application shutdown complete") == 1
             second = serve._load_state()
-            assert second["process"] != first["process"]
+            # On macOS the start of a process is known to the second.
+            assert (second["pid"], second["process"]) != (
+                first["pid"],
+                first["process"],
+            )
             assert match(first["pid"], first["process"], None).ended
             assert answers(second["url"])
             history = f"{second['url']}/api/sessions/{alice}/history"

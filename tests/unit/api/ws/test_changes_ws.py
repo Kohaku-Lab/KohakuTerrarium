@@ -273,11 +273,14 @@ class TestAtRest:
         lists.values = {"fast": 0, "runs": 0, "saved": 0, "prefs": 0, "timed": []}
         return _Node()
 
-    def _beats(self, lists, count=4):
-        """The kinds that ``count`` more beats have read."""
+    def _beats(self, lists, count=4, awaited=None):
+        """The kinds that ``count`` more beats have read, and more of them until the
+        ``awaited`` one is: a look at the files may take several beats."""
         lists.reads.clear()
         deadline = time.monotonic() + 20
-        while lists.reads.count("fast") < count:
+        while lists.reads.count("fast") < count or (
+            awaited and awaited not in lists.reads
+        ):
             assert time.monotonic() < deadline
             time.sleep(0.01)
         return set(lists.reads) - {"fast"}
@@ -302,9 +305,9 @@ class TestAtRest:
             self._beats(lists)
             for name in ("one.kohakutr", "mirror/two.kohakutr"):
                 (tmp_path / "sessions" / name).write_bytes(b"")
-                assert self._beats(lists) == {"saved"}
+                assert self._beats(lists, awaited="saved") == {"saved"}
             (tmp_path / "config" / "ui_prefs.json").write_text("{}")
-            assert self._beats(lists) == {"prefs"}
+            assert self._beats(lists, awaited="prefs") == {"prefs"}
 
             # What it tells changes with the time, once there is something to tell.
             lists.values["timed"] = [{"until": "noon"}]
