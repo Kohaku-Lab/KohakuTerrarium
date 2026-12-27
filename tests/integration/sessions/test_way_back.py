@@ -349,3 +349,89 @@ def test_the_words_are_read_without_a_search_and_go_on_after_a_restart(
 
             [row] = wait_until_sync(found, what=f"{word} to be read")
             assert row["said"]["turn"] == turn_of_it
+
+
+@pytest.mark.parametrize(
+    "copied, then",
+    [("fork", "joined"), ("import", "joined"), ("fork", "divided")],
+)
+def test_a_copy_goes_on_beside_the_session_it_comes_from(
+    client, tmp_path, copied, then
+):
+    """The file of a changed team is called after its graph id, which a copy brings along."""
+
+    def did(answer) -> dict:
+        assert answer.status_code < 300, answer.text
+        return answer.json()
+
+    def start(name: str) -> str:
+        home = tmp_path / f"home-{name}"
+        home.mkdir()
+        (home / "config.yaml").write_text(f"name: {name}\n", encoding="utf-8")
+        body = {"config_path": str(home), "pwd": str(home)}
+        made = did(client.post("/api/sessions/active/creature", json=body))
+        return made["session_id"]
+
+    def say(session: str, name: str, text: str) -> None:
+        url = f"/api/sessions/{session}/creatures/{name}/chat"
+        did(client.post(url, json={"message": text}))
+
+    def join(session: str, other: str) -> str:
+        url = f"/api/sessions/topology/{session}/merge/{other}"
+        return did(client.post(url, params={"channel": "team"}))["session_id"]
+
+    def running() -> dict[str, str]:
+        """The file name of each session that runs."""
+        rows = did(client.get("/api/sessions/open"))
+        return {r["runtime_id"]: r["saved_name"] for r in rows if r["is_live"]}
+
+    def copy_of(name: str) -> str:
+        if copied == "fork":
+            asked = {"at_turn": 1 if then == "joined" else 2, "agent": "alice"}
+            return did(client.post(f"/api/sessions/{name}/fork", json=asked))["name"]
+        whole = client.get(f"/api/sessions/{name}/file", params={"whole": True})
+        asked = {"name": "again.kohakutr"}
+        sent = client.post("/api/sessions/import", params=asked, content=whole.content)
+        return did(sent)["name"]
+
+    def said(name: str) -> str:
+        told = did(client.get(f"/api/sessions/{name}/history"))
+        agents = told["targets"]
+        return json.dumps(
+            [did(client.get(f"/api/sessions/{name}/history/{one}")) for one in agents]
+        )
+
+    first = start("alice")
+    say(first, "alice", "Hello.")
+    if then == "joined":
+        copy = copy_of(running()[first])
+    team = join(first, start("bob"))
+    say(team, "bob", "Only for the first one.")
+    original = running()[team]
+    if then == "divided":
+        say(team, "alice", "And now?")
+        copy = copy_of(original)
+    did(client.delete(f"/api/sessions/active/{team}"))
+
+    did(client.post(f"/api/sessions/{copy}/resume", json={}))
+    [again] = running()
+    if then == "joined":
+        again = join(again, start("carol"))
+        say(again, "carol", "Only for the copy.")
+    else:
+        ends = {"sender": "alice", "receiver": "bob", "channel": "team"}
+        did(client.post(f"/api/sessions/topology/{again}/disconnect", json=ends))
+        say(again, "alice", "Only for the copy.")
+    # While it runs, the name of the first one still leads to the first one.
+    assert original not in {*running(), *running().values()}
+    assert "Only for the copy." not in said(original)
+    did(client.put(f"/api/sessions/{original}/title", json={"title": "The first"}))
+    rows = did(client.get("/api/sessions", params={"refresh": True}))["sessions"]
+    called = [row["name"] for row in rows if row["title"] == "The first"]
+    assert called == [original]
+    for session in running():
+        did(client.delete(f"/api/sessions/active/{session}"))
+    assert "Only for the first one." in said(original)
+    assert "Only for the copy." not in said(original)
+    did(client.post(f"/api/sessions/{original}/resume", json={}))
+    assert list(running().values()) == [original]

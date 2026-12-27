@@ -1376,6 +1376,8 @@ export default {
   "graph.ws.reconnecting": "重新连接中",
   "graph.toast.sampleReadOnly": "示例数据为只读。",
   "graph.toast.connectFailed": "无法连接",
+  "graph.toast.notHeardYet": "还收不到这个频道",
+  "graph.toast.triedAgain": "对方暂时收不到 {channel} 的消息，KT 会自动重试。",
   "graph.toast.removeFailed": "无法移除",
   "graph.toast.updateFailed": "无法更新转发",
   "graph.toast.actionFailed": "操作失败",

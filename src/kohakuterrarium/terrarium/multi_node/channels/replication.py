@@ -28,6 +28,7 @@ from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.channels.hearing import (
     forget_hearing,
     hearing,
+    note_hearing,
     stop_hearing,
 )
 from kohakuterrarium.terrarium.multi_node.channels.reading import (
@@ -36,7 +37,11 @@ from kohakuterrarium.terrarium.multi_node.channels.reading import (
 )
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
 from kohakuterrarium.terrarium.multi_node.late import SOON_SECONDS, NotYetError
-from kohakuterrarium.terrarium.multi_node.record import record_of, teams_changed
+from kohakuterrarium.terrarium.multi_node.record import (
+    Bridge,
+    record_of,
+    teams_changed,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -113,13 +118,15 @@ async def subscribe(
 ) -> str:
     """Let one worker graph hear another's channel; why it failed, or empty.
 
-    ``others`` of its machine begin to hear the same with it.
+    ``others`` of its machine begin to hear the same with it. What failed is tried
+    again in the background until it is heard or taken off.
     """
     (my_node, my_graph), (peer_node, peer_graph) = hearer, sender
     key = (my_node, peer_node, peer_graph, channel)
     bcast = await local_broadcast_adapter(service)
     now = service._cross_subs.get(key, frozenset())
-    if bcast is None or my_graph in now:
+    unheard, bridge = record_of(service).unheard, Bridge(hearer, sender, channel)
+    if bcast is None or (my_graph in now and bridge not in unheard):
         return ""
     try:
         await bcast.proxy_subscribe(
@@ -132,8 +139,12 @@ async def subscribe(
         )
     except Exception as exc:
         logger.exception("cross-node broadcast subscribe failed", channel=channel)
+        note_hearing(service, key, my_graph)
+        record_of(service).unheard.add(bridge)
+        service.group.kin.look_now()
         return f"{my_node!r} does not hear {channel!r} of {peer_node!r}: {exc}"
     service._cross_subs[key] = service._cross_subs.get(key, frozenset()) | {my_graph}
+    record_of(service).unheard.discard(bridge)
     return ""
 
 
@@ -312,11 +323,12 @@ async def cross_node_connect(
     # subscribe-side records the *calling* node, and that's the host,
     # not receiver_home.  ``proxy_subscribe`` round-trips so the
     # subscription topology matches the wire direction.
-    await subscribe(service, receiver, sender, chan_name)
+    failed = await subscribe(service, receiver, sender, chan_name)
     return ConnectionResult(
         channel=chan_name,
         graph_id=info_send.graph_id,
         delta_kind="cross_node",
+        not_heard_yet=failed,
     )
 
 

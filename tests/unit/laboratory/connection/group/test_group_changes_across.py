@@ -2,6 +2,7 @@
 
 import json
 import re
+from functools import partial
 
 import pytest
 
@@ -12,7 +13,10 @@ from kohakuterrarium.machines.answers.terrarium.broadcast import (
 )
 from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.studio.sessions.topology import waits_to_be_heard
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
+from kohakuterrarium.terrarium.multi_node.away.left_behind import is_due
+from kohakuterrarium.terrarium.multi_node.group import looking
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.terrarium.tools.lifecycle import (
@@ -123,18 +127,30 @@ async def test_a_channel_works_across_machines_from_wiring_to_deletion(monkeypat
         await wait_until(lambda: "are you there" in read_by(a), timeout=10)
         await use(a, channel, action="delete", channel="later")
 
-        # One that could not be heard at first is, once it is connected again.
+        # One that could not be heard at first is told of, and heard later: by itself, or
+        # once it is connected again.
         async def fails(*_args, **_more):
             raise RuntimeError("the line is busy")
 
         ends = (b.creature_id, a.creature_id)
-        with monkeypatch.context() as busy:
-            busy.setattr(TerrariumBroadcastAdapter, "subscribe_remote", fails)
-            await service.connect(*ends, channel="retried")
-        await service.connect(*ends, channel="retried")
-        await say(b, "retried", "now it works")
-        await wait_until(lambda: "now it works" in read_by(a), timeout=10)
-        await use(a, channel, action="delete", channel="retried")
+        for name, seconds in (("connected again", 60), ("by itself", 0.05)):
+            monkeypatch.setattr(looking, "RETRY_SECONDS", seconds)
+            with monkeypatch.context() as busy:
+                busy.setattr(TerrariumBroadcastAdapter, "subscribe_remote", fails)
+                tried = await service.connect(*ends, channel=name)
+            assert "the line is busy" in tried.not_heard_yet
+            told = waits_to_be_heard(service, b.graph_id, name)
+            assert told == {"not_heard_yet": name}
+            if name == "connected again":
+                again = await service.connect(*ends, channel=name)
+                assert again.not_heard_yet == ""
+            else:
+                await wait_until(lambda: not is_due(service), timeout=10)
+            await say(b, name, f"it works, {name}")
+            heard = partial(lambda text: text in read_by(a), f"it works, {name}")
+            await wait_until(heard, timeout=10)
+            assert waits_to_be_heard(service, b.graph_id, name) == {}
+            await use(a, channel, action="delete", channel=name)
 
         # One of two channels goes: the graph stays whole.
         done = await use(a, channel, action="delete", channel="plans")

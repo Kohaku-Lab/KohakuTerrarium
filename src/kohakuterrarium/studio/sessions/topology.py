@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.studio.sessions.handles import channel_row
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.multi_node.channels.hearing import not_heard_yet
 from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.utils.logging import get_logger
@@ -228,7 +229,17 @@ def _connection_result_to_dict(result: Any) -> dict[str, Any]:
     elif hasattr(result, "delta_kind"):
         out["delta"] = {"kind": getattr(result, "delta_kind", "nothing")}
     out["graph_id"] = getattr(result, "graph_id", "")
+    if getattr(result, "not_heard_yet", ""):
+        out["not_heard_yet"] = out["channel"]
     return out
+
+
+def waits_to_be_heard(
+    service: "TerrariumService", session_id: str, channel: str
+) -> dict[str, str]:
+    """What the answer to a new wire says when another machine does not hear yet."""
+    waits = not_heard_yet(service, session_id, channel)
+    return {"not_heard_yet": channel} if waits else {}
 
 
 def _disconnection_result_to_dict(result: Any) -> dict[str, Any]:

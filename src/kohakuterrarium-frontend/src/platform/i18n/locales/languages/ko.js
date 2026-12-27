@@ -806,6 +806,9 @@ export default {
   "graph.ws.reconnecting": "다시 연결 중",
   "graph.toast.sampleReadOnly": "예시 데이터는 읽기 전용입니다.",
   "graph.toast.connectFailed": "연결하지 못했습니다",
+  "graph.toast.notHeardYet": "아직 전달되지 않습니다",
+  "graph.toast.triedAgain":
+    "상대 쪽에서는 아직 {channel}의 메시지를 받지 못합니다. KT가 자동으로 다시 시도합니다.",
   "graph.toast.removeFailed": "제거하지 못했습니다",
   "graph.toast.updateFailed": "연결을 업데이트하지 못했습니다",
   "graph.toast.actionFailed": "작업에 실패했습니다",
