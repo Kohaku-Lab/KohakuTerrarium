@@ -107,6 +107,7 @@ describe("what an answer for the session covers", () => {
     [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
     [{ tool: "group_add_node" }, "touch.ask.allAdding"],
     [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
+    [{ at: "Shed" }, "bash (Shed)"],
   ])("is said on that answer alone: %o", (extra, covers) => {
     const [once, always, deny] = words(extra)
     expect(always).toBe(`touch.ask.always ${covers}`)

@@ -64,8 +64,11 @@ const FAMILIES = {
   group_add_node: "touch.ask.allAdding",
 }
 
-/** What an "always allow" holds for, in words: a family such as `browser_*`, adding creatures, or a tool by its name. */
-export const allowedName = (covers, t) => (FAMILIES[covers] ? t(FAMILIES[covers]) : covers)
+/** What an "always allow" holds for, in words: a family such as `browser_*`, adding creatures, or a tool by its name; and the place `at` which alone it holds. */
+export const allowedName = (covers, t, at = "") => {
+  const name = FAMILIES[covers] ? t(FAMILIES[covers]) : covers
+  return at ? `${name} (${at})` : name
+}
 
 const value = (args, name) => args?.find((arg) => arg.name === name)?.value || ""
 // Where only the first words of a call are known, they are the path of a file tool.
@@ -116,7 +119,7 @@ export function confirmWords(payload, t) {
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
   const label = ({ id, label }) => {
     const key = id === "allow_session" ? always : OPTIONS[id]
-    const named = id === "allow_session" ? allowedName(covers || tool, t) : tool
+    const named = id === "allow_session" ? allowedName(covers || tool, t, at) : tool
     return key ? t(key, { tool: named }) : label
   }
   const what = deedOf(payload, t)

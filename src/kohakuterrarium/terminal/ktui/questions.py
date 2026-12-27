@@ -104,6 +104,8 @@ def _said_option(payload: dict[str, Any], option: dict[str, Any]) -> dict[str, A
         tool = say(_FAMILIES[tool]) if tool in _FAMILIES else tool
         if payload.get("subagent"):
             sentence = "Always allow {tool} in this run"
+        if at := payload.get("at"):
+            tool = f"{tool} ({at})"
     return {**option, "label": say(sentence, tool=tool)} if sentence else option
 
 
