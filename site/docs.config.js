@@ -125,6 +125,7 @@ const pages = [
       "guides/vscode.md",
       "guides/package-managers.md",
       "guides/company-networks.md",
+      "guides/downloads.md",
       "guides/app-update.md",
     ],
     [
@@ -246,8 +247,8 @@ function nav(locale) {
   ]
 }
 
-/** The release that always holds the current terminal installers, of a candidate while there is one. */
-const installers = `https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-${candidate ? "beta" : "stable"}`
+/** The current terminal installers, of a candidate while there is one; handed on by this site itself (`functions/get/`). */
+const installers = `/get/releases/${candidate ? "beta" : "stable"}`
 
 const brand = {
   title: "KohakuTerrarium",
