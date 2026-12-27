@@ -469,10 +469,12 @@ class Controller:
             self.answer_stands.clear()
         await end_assistant(self)
 
-    async def _note_fault(self, content: str, exc: Exception) -> None:
-        """Keep what an answer said before the request failed with ``exc``."""
+    async def _note_fault(
+        self, content: str, exc: Exception, *, called: bool = False
+    ) -> None:
+        """Keep what an answer said, and that it ``called``, before it failed with ``exc``."""
         self.model_fault = exc
-        self.answer = incomplete_assistant(content, exc)
+        self.answer = incomplete_assistant(content, exc, called=called)
         await self._tell_answer()
 
     async def _run_native_completion(
@@ -646,7 +648,7 @@ class Controller:
                     if isinstance(event, TextEvent):
                         yield event
                 self.repeat_is_due = of_answer.repeat_is_due
-                await self._note_fault(assistant_content, exc)
+                await self._note_fault(assistant_content, exc, called=of_answer.begun)
                 raise
             # Flush remaining parser state
             for event in self._parser.flush():

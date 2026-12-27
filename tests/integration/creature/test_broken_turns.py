@@ -307,7 +307,7 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     assert "look around" in (calls if tool_format == "native" else told + calls)
 
 
-@pytest.mark.parametrize("end", ["breaks"])
+@pytest.mark.parametrize("end", ["breaks", "fails"])
 async def test_what_a_call_did_is_known_once_its_answer_broke_off(tmp_path, end):
     """The call ran while the answer was written, and the rest of that never came."""
     ran: list[str] = []

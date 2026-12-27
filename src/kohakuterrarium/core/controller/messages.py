@@ -13,6 +13,9 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.modules.output.event import OutputEvent
 
+# The outcome of an answer that nobody has confirmed as whole.
+_UNCONFIRMED = ResponseStreamError().response_outcome
+
 
 def _merge_text_and_parts(
     text: str, structured_parts: list[ContentPart]
@@ -43,13 +46,20 @@ def broken_off(error: BaseException) -> dict[str, str] | None:
     if isinstance(error, (ResponseStreamError, UnusableResponseError)):
         return error.response_outcome if error.keep_text else None
     if passing_fault(error) is not None:
-        return ResponseStreamError().response_outcome
+        return _UNCONFIRMED
     return None
 
 
-def incomplete_assistant(content: str, error: BaseException) -> Message | None:
-    """What stays of an answer that broke off with ``error``, if anything does."""
+def incomplete_assistant(
+    content: str, error: BaseException, *, called: bool = False
+) -> Message | None:
+    """What stays of an answer that broke off with ``error``, if anything does.
+
+    One of whose calls has begun (``called``) stays after every error.
+    """
     outcome = broken_off(error)
+    if outcome is None and called:
+        outcome = getattr(error, "response_outcome", _UNCONFIRMED)
     if not content.strip() or outcome is None:
         return None
     return create_message("assistant", content, metadata={"response_outcome": outcome})
