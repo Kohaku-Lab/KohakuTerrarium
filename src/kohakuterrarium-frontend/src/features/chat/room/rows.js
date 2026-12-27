@@ -113,20 +113,38 @@ export function clockOf(row, locale) {
   return ms ? dateText(new Date(ms), TIME, locale) : ""
 }
 
+/** "Today" or "Yesterday" for the moment `ms`, else "". */
+function nearDay(ms, locale, now) {
+  const midnight = (at) => new Date(at).setHours(0, 0, 0, 0)
+  const days = Math.round((midnight(ms) - midnight(now)) / 86400000)
+  if (days !== 0 && days !== -1) return ""
+  const word = new Intl.RelativeTimeFormat(dateLanguage(locale), { numeric: "auto" })
+  const day = word.format(days, "day")
+  return `${day[0].toLocaleUpperCase(dateLanguage(locale))}${day.slice(1)}`
+}
+
+/** What a date shows: the year only when it is another one. */
+function dateParts(ms, now) {
+  const sameYear = new Date(ms).getFullYear() === now.getFullYear()
+  return { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) }
+}
+
 /** The day and time of a row: "Today 14:02", "Yesterday 09:10", "Dec 3, 09:10". */
 export function momentOf(row, locale, now = new Date()) {
   const ms = timeOf(row)
   if (!ms) return ""
-  const midnight = (at) => new Date(at).setHours(0, 0, 0, 0)
-  const days = Math.round((midnight(ms) - midnight(now)) / 86400000)
-  if (days === 0 || days === -1) {
-    const word = new Intl.RelativeTimeFormat(dateLanguage(locale), { numeric: "auto" })
-    const day = word.format(days, "day")
-    return `${day[0].toLocaleUpperCase(dateLanguage(locale))}${day.slice(1)} ${clockOf(row, locale)}`
-  }
-  const sameYear = new Date(ms).getFullYear() === now.getFullYear()
-  const day = { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) }
-  return dateText(new Date(ms), { ...day, ...TIME }, locale)
+  const near = nearDay(ms, locale, now)
+  if (near) return `${near} ${clockOf(row, locale)}`
+  return dateText(new Date(ms), { ...dateParts(ms, now), ...TIME }, locale)
+}
+
+/** The day of `row` when it is another one than that of the row `before` it, else "". */
+export function dayWords(row, before, locale, now = new Date()) {
+  const ms = timeOf(row)
+  const last = before?.role === "channel" ? timeOf(before) : 0
+  if (!ms || (last && dayOf(last) === dayOf(ms))) return ""
+  const near = nearDay(ms, locale, now)
+  return near || dateText(new Date(ms), { weekday: "short", ...dateParts(ms, now) }, locale)
 }
 
 /** The text of a message as it was written; pictures and files as short words. */

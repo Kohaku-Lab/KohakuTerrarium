@@ -12,6 +12,11 @@ export default {
     "density.compact": "Phone",
     "density.tablet": "Tablet",
     "density.desktop": "Desktop",
+    "density.room": "Messages in a channel",
+    "density.roomHint":
+      "Beside the name the face leaves the text the whole width. In a column of their own the faces show at a glance who speaks.",
+    "density.room.beside": "Beside the name",
+    "density.room.column": "In a column",
   },
   "zh-CN": {
     "density.desktopOn": "正在使用桌面布局",
@@ -24,6 +29,10 @@ export default {
     "density.compact": "手机",
     "density.tablet": "平板",
     "density.desktop": "桌面",
+    "density.room": "频道里的消息",
+    "density.roomHint": "头像在名字旁，文字可以占满整个宽度；头像单独一列，一眼就能看出谁在说话。",
+    "density.room.beside": "头像在名字旁",
+    "density.room.column": "头像单独一列",
   },
   "zh-TW": {
     "density.desktopOn": "正在使用桌面版面",
@@ -37,6 +46,10 @@ export default {
     "density.compact": "手機",
     "density.tablet": "平板",
     "density.desktop": "桌面",
+    "density.room": "頻道裡的訊息",
+    "density.roomHint": "頭像在名字旁，文字可以用整個寬度；頭像獨立一欄，一眼就看得出誰在說話。",
+    "density.room.beside": "頭像在名字旁",
+    "density.room.column": "頭像獨立一欄",
   },
   ja: {
     "density.desktopOn": "デスクトップ表示中",
@@ -50,6 +63,11 @@ export default {
     "density.compact": "スマホ",
     "density.tablet": "タブレット",
     "density.desktop": "デスクトップ",
+    "density.room": "チャンネルのメッセージ",
+    "density.roomHint":
+      "アイコンを名前の横に置くと、文章に幅をいっぱいに使えます。左の列に並べると、誰の発言かがひと目で分かります。",
+    "density.room.beside": "名前の横にアイコン",
+    "density.room.column": "アイコンを左の列に",
   },
   ko: {
     "density.desktopOn": "데스크톱 레이아웃 사용 중",
@@ -63,6 +81,11 @@ export default {
     "density.compact": "휴대폰",
     "density.tablet": "태블릿",
     "density.desktop": "데스크톱",
+    "density.room": "채널의 메시지",
+    "density.roomHint":
+      "얼굴이 이름 옆에 있으면 글이 전체 너비를 씁니다. 얼굴을 따로 한 줄로 세우면 누가 말하는지 한눈에 보입니다.",
+    "density.room.beside": "이름 옆에 얼굴",
+    "density.room.column": "얼굴을 왼쪽에 따로",
   },
   de: {
     "density.desktopOn": "Desktop-Ansicht ist aktiv",
@@ -76,5 +99,10 @@ export default {
     "density.compact": "Handy",
     "density.tablet": "Tablet",
     "density.desktop": "Desktop",
+    "density.room": "Nachrichten im Kanal",
+    "density.roomHint":
+      "Neben dem Namen lässt das Gesicht dem Text die ganze Breite. In einer eigenen Spalte zeigen die Gesichter auf einen Blick, wer spricht.",
+    "density.room.beside": "Neben dem Namen",
+    "density.room.column": "In einer Spalte",
   },
 }
