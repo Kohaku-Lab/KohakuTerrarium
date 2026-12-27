@@ -142,11 +142,11 @@ WORDS = {
         "was nicht committet ist, kommt mit; seine Arbeit kommt durch einen Merge zurück",
     ),
     "it hears the channels {name} hears; the output wires stay with {name}": (
-        "它收聽 {name} 收聽的頻道；output wiring 留在 {name} 那邊",
-        "它收听 {name} 收听的频道；输出转发仍归 {name}",
-        "{name} が聞くチャンネルを聞きます。出力の配線は {name} に残ります",
-        "{name}이(가) 듣는 채널을 듣습니다. 출력 연결은 {name}에 남습니다",
-        "es hört die Kanäle von {name}; die Ausgabeverbindungen bleiben bei {name}",
+        "它收聽 {name} 收聽的頻道；交接線留在 {name} 那邊",
+        "它收听 {name} 收听的频道；交接线留在 {name} 那边",
+        "{name} が聞くチャンネルを聞きます。回答の引き渡しは {name} に残ります",
+        "{name}이(가) 듣는 채널을 듣습니다. 답 넘기기는 {name}에 남습니다",
+        "es hört die Kanäle von {name}; die Übergaben bleiben bei {name}",
     ),
     "Knows": (
         "知道",

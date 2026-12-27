@@ -6,7 +6,7 @@
     </template>
     <div v-if="hasMachines" data-place="machines" class="flex flex-col gap-2">
       <div class="flex items-center gap-2">
-        <h3 class="flex-1 min-w-0 m-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ t("cluster.popover.title") }}</h3>
+        <h3 class="flex-1 min-w-0 m-0 kt-text-micro text-warm-500">{{ t("cluster.popover.title") }}</h3>
         <KButton size="sm" icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
       </div>
 
@@ -15,7 +15,7 @@
       <div v-else class="overflow-x-auto [container-type:inline-size]">
         <table class="w-full kt-text-body border-collapse min-w-[600px]">
           <thead>
-            <tr class="kt-text-micro uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
+            <tr class="kt-text-micro text-warm-500 border-b border-warm-200 dark:border-warm-700">
               <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
               <th class="text-left py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.status") }}</th>
               <th class="text-right py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.creatures") }}</th>

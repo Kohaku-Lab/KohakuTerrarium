@@ -801,7 +801,7 @@ export default {
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "Refresh",
-  "studio.model.userDefault": "default",
+  "studio.model.userDefault": "Default",
   "studio.model.notAvailable": "(unavailable)",
 
   // ─── Module options dialog ──────────────────────────────────
@@ -1210,7 +1210,7 @@ export default {
   "cluster.popover.title": "Connected machines",
   "cluster.popover.close": "Close",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
-  "cluster.chat.crossSiteBadge": "cross-machine",
+  "cluster.chat.crossSiteBadge": "Cross-machine",
   "cluster.spawn.label": "Run on",
   "cluster.disconnect.title": "Machine away",
   "cluster.disconnect.body": ({ site }) => `${site} is away. The chat goes on when it is back.`,
@@ -1362,15 +1362,15 @@ export default {
   "graph.flow.hubHint": "Links every privileged node of this session shares start here",
   "graph.flow.privilegedHint":
     "Privileged node: can reach every channel. Drawn links are where it sends work in and receives results",
-  "graph.group.privileged": "Privileged nodes",
+  "graph.group.privileged": "Privileged",
   "graph.layer.privilegedListen": "Privileged listens",
   "graph.layer.privilegedSend": "Privileged sends",
   "graph.layer.direct": "Direct links",
   "graph.tiers.user": "User",
   "graph.tiers.privileged": "privileged",
-  "graph.tiers.listens": "listens",
-  "graph.tiers.sends": "sends",
-  "graph.tiers.wires": "wires",
+  "graph.tiers.listens": "Listens",
+  "graph.tiers.sends": "Sends",
+  "graph.tiers.wires": "Hands to",
   "graph.toolbar.edgeStyle": "Edge style",
   "graph.edgeStyle.orthogonal": "Edges: right-angle",
   "graph.edgeStyle.straight": "Edges: straight",
@@ -1385,7 +1385,7 @@ export default {
   "graph.view.flowHint":
     "How work moves: privileged nodes at the head, then workers in order, with channels on the path",
   "graph.view.tiersHint":
-    "Who spawned whom: a tree from the user, each creature under the one that spawned it; cards list what each listens to, sends and wires",
+    "Who spawned whom: a tree from the user, each creature under the one that spawned it; cards list which channels each listens to and sends to, and whom it hands its answer to",
   "graph.view.busHint":
     "Who is on which channel: channels and wires as rows, creatures as columns; click a cell to change membership",
   "graph.edge.mode.send": "sends to the channel",
@@ -1462,7 +1462,8 @@ export default {
   "graph.summary.sample": "sample data",
   "graph.summary.sampleData": "sample",
   "graph.summary.keys": "drag a port to connect · Del remove · Enter chat · F fit · / search",
-  "graph.legend.wire": "Output wire: turn-end text to another creature",
+  "graph.legend.wire":
+    "Output wiring: when its turn ends, a creature hands its answer to another one",
   "graph.legend.ping": "Ping only: a wire without content",
   "graph.legend.sendPort": "Send port: drag to a channel, or to a creature for a new channel",
   "graph.legend.wirePort": "Wire port: drag to a creature to wire its output",
@@ -1510,7 +1511,8 @@ export default {
   "graph.quickAdd.nameTaken": "That name is already used in this session.",
   "graph.quickAdd.creature": "Creature",
   "graph.quickAdd.channel": "Channel",
-  "graph.quickAdd.wireFrom": ({ name }) => `The new creature receives ${name}'s turn output.`,
+  "graph.quickAdd.wireFrom": ({ name }) =>
+    `The new creature gets ${name}'s answer at the end of each turn.`,
   "graph.quickAdd.sendFrom": ({ name }) => `${name} sends to this channel.`,
   "graph.ws.open": "live",
   "graph.ws.closed": "offline",

@@ -14,7 +14,7 @@
 
       <!-- Picker card -->
       <div class="rounded-xl border border-warm-200 dark:border-warm-800 bg-white dark:bg-warm-900 p-5 mb-6">
-        <div class="kt-text-micro uppercase tracking-wider font-medium text-warm-500 mb-3">
+        <div class="kt-text-micro font-medium text-warm-500 mb-3">
           {{ t("studio.home.openWorkspace") }}
         </div>
         <div class="flex gap-2 mb-3">
@@ -38,7 +38,7 @@
       <!-- Recent -->
       <div>
         <div class="flex items-center justify-between mb-2">
-          <div class="kt-text-micro uppercase tracking-wider font-medium text-warm-500">
+          <div class="kt-text-micro font-medium text-warm-500">
             {{ t("studio.home.recent") }}
           </div>
           <button v-if="ws.recent.length" class="kt-text-body text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="ws.clearRecent()">

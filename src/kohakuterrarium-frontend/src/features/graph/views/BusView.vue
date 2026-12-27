@@ -12,7 +12,7 @@
 
         <div class="kt-bus-sticky-top kt-bus-colheads flex" :style="{ top: bus.bands.length ? '28px' : '0' }">
           <div class="kt-bus-corner shrink-0" :style="{ width: `${HEAD}px` }">
-            <span class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("graph.bus.creatures") }}</span>
+            <span class="kt-text-micro text-warm-500">{{ t("graph.bus.creatures") }}</span>
           </div>
           <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-col" :class="opened[col.id] ? 'is-open' : ''" :style="{ width: `${widths[i]}px` }">
             <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : asksUser(col.creature) ? 'kt-bus-colcard--asks' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id" role="group" :aria-label="col.creature.name">
@@ -61,7 +61,7 @@
         </template>
 
         <template v-if="bus.wireRows.length">
-          <div class="kt-bus-section kt-bus-section--wire" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.wires") }}</div>
+          <div class="kt-bus-section kt-bus-section--wire" :title="t('graph.legend.wire')" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.wires") }}</div>
           <div v-for="row in bus.wireRows" :key="row.id" class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]" :title="wireTitle(row)">
             <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
               <div class="kt-bus-wirechip group" :class="isSelected(row.id) ? 'kt-bus-wirechip--selected' : ''" role="button" tabindex="0" @click="openLine($event, row.id)" @keydown.enter.space.self.stop.prevent="lineByKey($event, row.id)" @contextmenu.prevent="menu($event, { kind: 'edge', item: row.edge }, row.id)">

@@ -4,20 +4,30 @@
       <span class="i-carbon-activity text-aquamarine" />
       <h3 class="kt-text-body font-semibold text-warm-700 dark:text-warm-200">{{ t("status.health") }}</h3>
     </div>
-    <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 kt-text-caption">
-      <dt class="text-warm-400">{{ t("status.connection") }}</dt>
-      <dd class="flex items-center gap-1.5 justify-end">
-        <span class="w-1.5 h-1.5 rounded-full" :class="connectionDot" />
-        <span class="font-mono text-warm-700 dark:text-warm-300">{{ connection }}</span>
-      </dd>
-      <dt class="text-warm-400">{{ t("status.recovering") }}</dt>
-      <dd class="font-mono text-right" :class="recovering ? 'text-amber' : 'text-warm-500'">{{ recovering }}</dd>
-      <dt class="text-warm-400">{{ t("status.stoppedAgents") }}</dt>
-      <dd class="font-mono text-right" :class="stopped ? 'text-coral' : 'text-warm-500'">{{ pending ? "–" : stopped }}</dd>
-      <dt class="text-warm-400">{{ t("status.runningJobs") }}</dt>
-      <dd class="font-mono text-right text-warm-700 dark:text-warm-300">{{ pending ? "–" : jobs }}</dd>
-      <dt class="text-warm-400">{{ t("status.unread") }}</dt>
-      <dd class="font-mono text-right" :class="unread ? 'text-amber' : 'text-warm-500'">{{ unread }}</dd>
+    <dl class="flex flex-col gap-1.5 kt-text-caption">
+      <div class="flex justify-between gap-3">
+        <dt class="text-warm-400">{{ t("status.connection") }}</dt>
+        <dd class="flex items-center gap-1.5 justify-end">
+          <span class="w-1.5 h-1.5 rounded-full" :class="connectionDot" />
+          <span class="font-mono text-warm-700 dark:text-warm-300">{{ connection }}</span>
+        </dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-warm-400">{{ t("status.recovering") }}</dt>
+        <dd class="font-mono text-right" :class="recovering ? 'text-amber' : 'text-warm-500'">{{ recovering }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-warm-400">{{ t("status.stoppedAgents") }}</dt>
+        <dd class="font-mono text-right" :class="stopped ? 'text-coral' : 'text-warm-500'">{{ pending ? "–" : stopped }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-warm-400">{{ t("status.runningJobs") }}</dt>
+        <dd class="font-mono text-right text-warm-700 dark:text-warm-300">{{ pending ? "–" : jobs }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-warm-400">{{ t("status.unread") }}</dt>
+        <dd class="font-mono text-right" :class="unread ? 'text-amber' : 'text-warm-500'">{{ unread }}</dd>
+      </div>
     </dl>
   </div>
 </template>

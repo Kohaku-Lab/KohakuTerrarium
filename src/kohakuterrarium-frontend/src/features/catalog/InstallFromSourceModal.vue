@@ -8,7 +8,7 @@
       </dl>
 
       <div>
-        <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
+        <label class="block kt-text-micro text-warm-500 mb-1">{{ t("library.source.label") }}</label>
         <el-input :aria-label="t('library.source.label')" v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" :disabled="phase === 'installing'" @input="file = null" @keydown.enter="onInstall" />
         <div class="flex flex-wrap gap-2 mt-2">
           <button type="button" class="btn-secondary !py-1 !px-2 !kt-text-body" :disabled="phase === 'installing'" data-test="source-folder" @click="pickingFolder = true"><span class="i-carbon-folder kt-text-body mr-1" />{{ t("library.source.pickFolder") }}</button>
@@ -19,7 +19,7 @@
       </div>
 
       <div v-if="!file">
-        <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.name") }}</label>
+        <label class="block kt-text-micro text-warm-500 mb-1">{{ t("library.source.name") }}</label>
         <el-input :aria-label="t('library.source.name')" v-model="nameOverride" size="small" :placeholder="t('library.source.nameHint')" />
       </div>
 

@@ -21,7 +21,7 @@ export default {
     "studio.creature.modules.inherited": "inherited",
     "studio.field.onePerLine": "one per line",
     "studio.field.json": "JSON value",
-    "studio.field.readOnly": "read-only",
+    "studio.field.readOnly": "Read-only",
     "studio.workspace.kind": "Workspace",
   },
   "zh-TW": {
@@ -136,7 +136,7 @@ export default {
     "studio.creature.modules.inherited": "geerbt",
     "studio.field.onePerLine": "eins pro Zeile",
     "studio.field.json": "JSON-Wert",
-    "studio.field.readOnly": "nur lesen",
+    "studio.field.readOnly": "Nur lesen",
     "studio.workspace.kind": "Arbeitsbereich",
   },
 }

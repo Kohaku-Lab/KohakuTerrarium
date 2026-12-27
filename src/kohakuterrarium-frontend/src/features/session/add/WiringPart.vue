@@ -15,7 +15,7 @@
         <button type="button" class="kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body font-medium text-iolite dark:text-iolite-light hover:border-iolite/50 disabled:text-warm-400 disabled:cursor-not-allowed" :disabled="!newChannel.trim()" data-test="add-new-channel-btn" @click="addNewChannel">+ {{ t("add.createChannel") }}</button>
         <span v-if="newChannelError || errors.newChannels" class="kt-text-caption text-coral">{{ newChannelError ? t(newChannelError) : errors.newChannels }}</span>
       </div>
-      <div class="grid grid-cols-[150px_minmax(0,1fr)] max-sm:grid-cols-1 gap-x-3 gap-y-3 max-sm:gap-y-1.5 items-start kt-text-body">
+      <div class="grid grid-cols-[max-content_minmax(0,1fr)] max-sm:grid-cols-1 gap-x-3 gap-y-3 max-sm:gap-y-1.5 items-start kt-text-body">
         <span class="pt-1.5 text-warm-500">{{ t("add.listens") }}</span>
         <ChipToggles v-model="listen" :label="t('add.listens')" v-bind="chips" @remove="removeNewChannel" />
         <span class="pt-1.5 text-warm-500">{{ t("add.sends") }}</span>

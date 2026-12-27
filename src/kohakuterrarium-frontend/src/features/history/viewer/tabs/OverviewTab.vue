@@ -23,7 +23,7 @@
 
       <!-- Counts -->
       <div class="card p-4 flex flex-col gap-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.counts") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.overview.counts") }}</div>
         <div class="grid grid-cols-[repeat(auto-fill,minmax(max(9.5rem,25%-0.75rem),1fr))] gap-3 kt-text-body">
           <Stat :label="t('sessionViewer.overview.turns')" :value="totals.turns" />
           <Stat :label="t('sessionViewer.overview.toolCalls')" :value="totals.tool_calls" />
@@ -36,13 +36,13 @@
 
       <!-- Tokens + cost -->
       <div class="card p-4 flex flex-col gap-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.tokens") }} / {{ t("sessionViewer.overview.cost") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.overview.tokens") }} / {{ t("sessionViewer.overview.cost") }}</div>
         <div class="grid grid-cols-[repeat(auto-fill,minmax(max(9.5rem,25%-0.75rem),1fr))] gap-3 kt-text-body">
           <Stat :label="t('common.in')" :value="formatTokens(totals.tokens && totals.tokens.prompt)" />
           <Stat :label="t('common.completion')" :value="formatTokens(totals.tokens && totals.tokens.completion)" />
           <Stat :label="t('common.cached')" :value="formatTokens(totals.tokens && totals.tokens.cached)" />
           <div class="flex flex-col gap-0.5" data-test="overview-cost">
-            <span class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.cost") }}</span>
+            <span class="kt-text-micro text-warm-400">{{ t("sessionViewer.overview.cost") }}</span>
             <CostAmount v-if="cost" class="font-medium" :cost="cost" :digits="2" />
             <span v-else class="font-medium text-warm-700 dark:text-warm-300">{{ t("sessionViewer.overview.noCost") }}</span>
           </div>
@@ -51,7 +51,7 @@
 
       <!-- Hot turns -->
       <div v-if="summary.hot_turns && summary.hot_turns.length" class="card p-4 flex flex-col gap-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.hotTurns") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.overview.hotTurns") }}</div>
         <div class="grid grid-cols-1 gap-1.5">
           <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="openTurn(ht)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
@@ -82,7 +82,7 @@
 
       <!-- Errors / compactions index -->
       <div v-if="(summary.error_turns || []).length || (summary.compact_turns || []).length" class="card p-4 flex flex-col gap-2 kt-text-caption">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.errors") }} / {{ t("sessionViewer.overview.compacts") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.overview.errors") }} / {{ t("sessionViewer.overview.compacts") }}</div>
         <div v-if="(summary.error_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
           <span class="text-coral-shadow dark:text-coral-light kt-text-caption mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
           <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 font-mono kt-text-caption" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
@@ -180,13 +180,13 @@ function onGive() {
 
 // Inline tiny presentational components.
 const Field = (props, { slots }) => {
-  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: "text-warm-700 dark:text-warm-300" }, slots.default ? slots.default() : props.value || "—")])
+  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro text-warm-400" }, props.label), h("span", { class: "text-warm-700 dark:text-warm-300" }, slots.default ? slots.default() : props.value || "—")])
 }
 Field.props = ["label", "value"]
 
 const Stat = (props) => {
   const toneClass = props.tone === "error" ? (Number(props.value) > 0 ? "text-coral-shadow dark:text-coral-light" : "text-warm-500") : "text-warm-700 dark:text-warm-300"
-  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: `font-medium ${toneClass}` }, String(props.value ?? "—"))])
+  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro text-warm-400" }, props.label), h("span", { class: `font-medium ${toneClass}` }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value", "tone"]
 </script>

@@ -2,7 +2,7 @@
   <LaterDialog v-model="open" :title="t('shortcuts.title')" width="460px" :close-on-click-modal="true" append-to-body>
     <div class="flex flex-col gap-3 kt-text-body">
       <section v-for="group in groups" :key="group.label" class="flex flex-col gap-1.5">
-        <h3 class="kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
+        <h3 class="kt-text-micro font-semibold text-warm-400">
           {{ group.label }}
         </h3>
         <div v-for="row in group.rows" :key="row.keys.join('+')" class="flex items-center gap-3">

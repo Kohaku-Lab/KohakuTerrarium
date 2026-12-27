@@ -110,7 +110,7 @@ export default {
     "remote.way.openai": "OpenAI 的 tunnel",
     "remote.agents.way.openai":
       "只給 ChatGPT 用，沒有公開網址。需要 OpenAI 平台帳號，和 OpenAI 的程式 tunnel-client。",
-    "remote.agents.openai.title": "tunnel ID",
+    "remote.agents.openai.title": "Tunnel ID",
     "remote.agents.openai.open": "已開啟。只有 ChatGPT 能從你的 tunnel 進來。",
     "remote.agents.openai.only": "只有 ChatGPT 能從你的 tunnel 進來。",
     "remote.agents.openai.1": "打開 chatgpt.com/plugins，按 +，選「Add custom MCP server」。",
@@ -147,7 +147,7 @@ export default {
     "remote.agents.checking": "正在確認未經你允許的人進不來…",
     "remote.agents.quickEnds":
       "KT 結束或連線中斷後，這個網址就失效。那時要在 ChatGPT 或 Claude 裡移除 KT、用新網址重新加入，再回來允許一次。",
-    "remote.agents.ways.title": "agent 如何連到這台電腦",
+    "remote.agents.ways.title": "Agent 如何連到這台電腦",
     "remote.agents.ways.hint": "固定的網址在 KT 重新啟動後會自動再開啟，agent 可以直接繼續用。",
     "remote.agents.way.cloudflare_quick":
       "不用帳號，適合試用。網址每次都不同，所以每次重新啟動後，都要在 ChatGPT 或 Claude 裡重新加入 KT。",
