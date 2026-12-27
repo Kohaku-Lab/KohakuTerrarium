@@ -6,7 +6,12 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from kohakuterrarium.packages import git_backend
-from kohakuterrarium.packages.fingerprint import INFO_NAME, digest, file_digests
+from kohakuterrarium.packages.fingerprint import (
+    INFO_NAME,
+    digest,
+    file_digests,
+    is_same_text,
+)
 from kohakuterrarium.packages.installed.record import read_record
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import packages_dir
@@ -60,10 +65,11 @@ def carry_over(
     stay, aside = [], []
     for file, came in changed.items():
         mine, theirs = old / file, new / file
-        now = digest(theirs) if theirs.is_file() else ADDED
-        if now == digest(mine):
+        there = theirs.is_file()
+        if there and is_same_text(theirs, digest(mine)):
             continue
-        kept = came == now and _copy(mine, theirs)
+        as_it_came = is_same_text(theirs, came or "") if there else came == ADDED
+        kept = as_it_came and _copy(mine, theirs)
         (stay if kept else aside).append(file)
     if stay:
         report.notes.append(f"{name}: your own changes stay ({_listed(stay)})")

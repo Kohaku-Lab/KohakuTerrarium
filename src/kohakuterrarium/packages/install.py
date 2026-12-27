@@ -379,7 +379,7 @@ def update_package(
             return name
     # A detached HEAD cannot fast-forward. Git reports success and does
     # nothing, so refuse rather than claim an update that did not happen.
-    elif git_backend.is_detached(target):
+    elif not (target / ".git").exists() or git_backend.is_detached(target):
         if record.get("ref"):
             _require_answer(None)
         raise PackageError(

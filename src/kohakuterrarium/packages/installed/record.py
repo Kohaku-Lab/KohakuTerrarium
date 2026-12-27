@@ -14,6 +14,7 @@ from kohakuterrarium.packages.locations import (
 )
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.packages.sources import GIT, kind_of
 from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
@@ -87,8 +88,11 @@ def can_update(root: Path) -> bool:
     """Whether the package at ``root`` came from git or from the marketplace."""
     if (root / ".git").exists() and _has_remote(root / ".git"):
         return True
-    spec = (read_record(root) or {}).get("spec")
-    return bool(spec) and marketplace.is_spec(spec)
+    record = read_record(root) or {}
+    if (spec := record.get("spec")) and marketplace.is_spec(spec):
+        return True
+    # A version of a repository that came as KT's own copy.
+    return bool(record.get("ref")) and kind_of(record["source"]) == GIT
 
 
 def _has_remote(git: Path) -> bool:

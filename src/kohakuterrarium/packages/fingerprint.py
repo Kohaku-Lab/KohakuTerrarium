@@ -23,6 +23,17 @@ def digest(file: Path) -> str:
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
+def is_same_text(file: Path, known: str) -> bool:
+    """Whether ``known`` is the digest of ``file``, whatever ends its lines.
+
+    A clone that git made on Windows and a copy of the same version differ in that.
+    """
+    held = file.read_bytes()
+    unix = held.replace(b"\r\n", b"\n")
+    ways = (held, unix, unix.replace(b"\n", b"\r\n"))
+    return known in {hashlib.sha256(way).hexdigest() for way in ways}
+
+
 def fingerprint(root: Path) -> str:
     """Names and contents of the files of a package, without what running it leaves there."""
     found = hashlib.sha256()
@@ -45,4 +56,11 @@ def code_digests(root: Path) -> dict[str, str]:
     }
 
 
-__all__ = ["INFO_NAME", "code_digests", "digest", "file_digests", "fingerprint"]
+__all__ = [
+    "INFO_NAME",
+    "code_digests",
+    "digest",
+    "file_digests",
+    "fingerprint",
+    "is_same_text",
+]
