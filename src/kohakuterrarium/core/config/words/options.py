@@ -43,6 +43,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}은(는) 문자열이어야 합니다",
         "{name} muss ein Text sein",
     ),
+    "works_at must be text such as user@host:/folder; got {given}": (
+        "works_at 必須是文字（例如 user@host:/資料夾），不能是 {given}",
+        "works_at 必须是文字（例如 user@host:/文件夹），不能是 {given}",
+        "works_at は文字列にしてください（例: user@host:/フォルダー）。{given} は使えません",
+        "works_at은(는) user@host:/폴더 같은 문자열이어야 합니다. {given}은(는) 쓸 수 없습니다",
+        "works_at muss ein Text wie user@host:/ordner sein, nicht {given}",
+    ),
     "'{name}' must be an integer": (
         "{name} 必須是整數",
         "{name} 必须是整数",

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
@@ -57,7 +58,7 @@ def normalize_pwd(pwd: str | None) -> str | None:
 def _folder_of(members: list[Any], pwd: str | None) -> str:
     """The folder a session is listed under: that of members at another place stands
     here for the one there."""
-    away = [one for one in members if one.agent.hands is not None]
+    away = [one for one in members if hands_of(one.agent) is not None]
     if away and len(away) == len(members):
         return away[0].agent.workspace.get()
     return pwd or str(default_workdir())

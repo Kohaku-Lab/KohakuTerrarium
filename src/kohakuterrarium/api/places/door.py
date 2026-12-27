@@ -9,13 +9,15 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.calling.desk import CallDesk
-from kohakuterrarium.hypha.calling.script import script_for
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines.line import NoPythonError
-from kohakuterrarium.hypha.lines.python import archive
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+script_for = deferred("kohakuterrarium.hypha.calling.script:script_for")
+NoPythonError = deferred("kohakuterrarium.hypha.lines.line:NoPythonError")
+archive = deferred("kohakuterrarium.hypha.lines.python:archive")
 
 logger = get_logger(__name__)
 
@@ -56,7 +58,8 @@ class HandDoor:
         if found is None or self._desk.state(found[1]) != "waiting":
             return Response(status_code=404)
         try:
-            return FileResponse(await archive(NoPythonError(*found.groups()[1:])))
+            file = await archive(NoPythonError(*found.groups()[1:]))
+            return FileResponse(file, media_type="application/gzip")
         except LineError as error:
             return PlainTextResponse(str(error), 404)
 

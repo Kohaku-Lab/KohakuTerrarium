@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
@@ -150,7 +151,7 @@ class BaseInputModule(ABC):
 
         # Replace slash syntax with the skill's explicit user-turn preamble.
         injected = await skill_at_place(
-            getattr(ctx.agent, "hands", None), skill, build_user_skill_turn(skill, args)
+            hands_of(ctx.agent), skill, build_user_skill_turn(skill, args)
         )
         return UserCommandResult(
             output=injected,

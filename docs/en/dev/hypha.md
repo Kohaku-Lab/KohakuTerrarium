@@ -77,11 +77,11 @@ their bytes, a change of a file, facts about a cut. `hands._result` makes a new 
 - **What a creature named before stays where it was.** The session keeps in `worked_elsewhere` who ever worked at
   another place. When such a creature works here again, only files in its folder count as files of here; of one
   that left the session none do.
-- **Of the project only texts come here** that the model reads: the names in `there/project.py`, and `.md` files
+- **Of the project only texts come here** that the model reads: the names in `hypha/there/project.py`, and `.md` files
   of skills and sub-agents (`project.is_readable`). Nothing that KT imports or runs.
 - **Nobody looks above the folder that stands for a place.** `config_dir.stands_for_place` says which it is; what
   walks up from a working folder (`project_root`, `project_folders`, the rule files of kt-biome) stops there.
-- **No word of a server gets into a command that a user pastes.** `lines/ssh.py` builds it from the place and what
+- **No word of a server gets into a command that a user pastes.** `hypha/lines/ssh.py` builds it from the place and what
   `ssh -G` says here. A key is compared before it is kept (`known_host.py`).
 - **Names and types are given here:** a copy gets a name made by `safe_name` in a folder made of a hash, and the
   type of a file that the page shows comes from its name, not from there.
@@ -90,9 +90,9 @@ A new question needs its shape in `ANSWERS`, `FRAMES` or `TOLD`; `KeyError` says
 
 ## The line
 
-A `Line` is two streams of bytes. `lines/ssh.py` starts the user's own `ssh`, without questions, agent, port or
-X forwarding; `lines/docker.py` starts `docker exec`; `lines/called.py` takes the WebSocket of a machine that
-called. `lines/python.py` finds a Python from 3.10 on, or brings one, checked by its hash, to
+A `Line` is two streams of bytes. `hypha/lines/ssh.py` starts the user's own `ssh`, without questions, agent, port or
+X forwarding; `hypha/lines/docker.py` starts `docker exec`; `hypha/lines/called.py` takes the WebSocket of a machine that
+called. `hypha/lines/python.py` finds a Python from 3.10 on, or brings one, checked by its hash, to
 `~/.cache/kohakuterrarium` there.
 
 Frames are a JSON head and bytes behind it (`frames.py`). KT may ask the hand anything, the hand may ask KT only
@@ -106,7 +106,7 @@ gives up after the other was silent: KT after 45 seconds, the hand after 60, whi
 A program that a finished command left behind is not touched.
 
 Stop returns at once here; the other side is told behind it and ends the programs. What writes to files over there
-goes through `there/state.alone`, one at a time for each file: tools, what was sent, the page and Undo.
+goes through `hypha/there/state.alone`, one at a time for each file: tools, what was sent, the page and Undo.
 
 ## What a creature may not get this way
 
@@ -118,7 +118,7 @@ goes through `there/state.alone`, one at a time for each file: tools, what was s
 
 ## A machine that calls
 
-`/hand/<code>` gives a shell script with `calling/caller.py` in it; the script opens a WebSocket at the same door
+`/hand/<code>` gives a shell script with `hypha/calling/caller.py` in it; the script opens a WebSocket at the same door
 (`api/places/door.py`), which lies before the login. The code works once, within five minutes; a caller that was
 cut off comes back with a token that only the memory of both sides holds and that travels in a header, not in an
 address. A machine lends itself to the account that made its line and to no other. It tells a hash of its

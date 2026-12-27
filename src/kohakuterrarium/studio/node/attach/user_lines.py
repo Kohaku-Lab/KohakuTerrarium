@@ -14,6 +14,7 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.builtins.tools.subprocess.user_line import UserLine
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.studio.node.at_place.streams import user_line
 from kohakuterrarium.studio.node.attach.pty.router import session_cwd
 from kohakuterrarium.studio.node.attach.running import lines
@@ -76,7 +77,7 @@ async def run_line(
     if current_limits() is not None:
         raise PermissionError("Your account is limited and has no terminal.")
     creature = service.engine.get_creature(creature_id)
-    hands = creature.agent.hands
+    hands = hands_of(creature.agent)
     folder = session_cwd(creature) if hands is None else hands.folder
     if _held(service, creature_id, line_id) is None:
         held = _Held(creature_id, user_line(creature.agent, line, folder, apart=True))

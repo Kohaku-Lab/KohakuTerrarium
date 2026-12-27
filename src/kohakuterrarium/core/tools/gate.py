@@ -7,6 +7,7 @@ through :func:`visible_catalog`, so a tool hidden here is hidden everywhere.
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.modules.plugin.base import ToolVisibility
 from kohakuterrarium.modules.plugin.tool_visibility import merge_visibility
 from kohakuterrarium.utils.logging import get_logger
@@ -86,7 +87,7 @@ def enabled_visibility(registry: Any) -> ToolVisibility | None:
 def place_visibility(registry: Any) -> ToolVisibility | None:
     """Restriction hiding tools that a creature has not at the place it works at; None
     for one that works here."""
-    hands = getattr(registry, "hands", None)
+    hands = hands_of(registry)
     if hands is None:
         return None
     tools = [registry.get_tool(name) for name in registry.list_tools()]

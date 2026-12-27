@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.studio.node.files import access
 from kohakuterrarium.terrarium.creature.undone import (
     describe,
@@ -38,7 +39,7 @@ async def undo(
     """
     creature = service.engine.get_creature(creature_id)
     check = access.checker(private_closed, "write", here)
-    hands = creature.agent.hands
+    hands = hands_of(creature.agent)
     where = hands.place.base if hands else ""
     # A file of another computer has nothing to do with one of that name here.
     ours = [one for one in changes if str(one.get("at") or "") == where]

@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.tools.ask.shown import (
     path_of,
     shown_items,
 )
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
@@ -182,7 +183,7 @@ async def _spec(
         spec["options"] = options
     if then:
         spec["then"] = then
-        if (hands := getattr(shelf.agent, "hands", None)) is not None:
+        if (hands := hands_of(shelf.agent)) is not None:
             spec |= {"at": hands.place.label, "at_folder": hands.folder}
     if ran := [str(one) for one in _entries(args.get("ran"))]:
         spec["ran"] = ran

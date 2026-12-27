@@ -4,6 +4,7 @@ import asyncio
 from pathlib import PurePosixPath
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import EndedMeanwhileError, KTError
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.session.unread_mail import until_kept
@@ -61,7 +62,7 @@ def _contradicts(gctx: GroupContext, original: Any, asked: SpawnAsked) -> str:
     link = host_link(gctx)
     if asked.machine and (link is None or asked.machine != link.machine):
         return "A bud starts on the machine of the creature it comes from."
-    if asked.pwd and (hands := original.agent.hands) is not None:
+    if asked.pwd and (hands := hands_of(original.agent)) is not None:
         at = PurePosixPath(hands.folder)
         if at / asked.pwd != at:
             return (

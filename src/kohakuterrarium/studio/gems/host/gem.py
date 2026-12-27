@@ -6,6 +6,7 @@ from dataclasses import asdict, replace
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Around, Desk
@@ -512,7 +513,7 @@ class LivingGem:
                 if report.commands and not (report.changed or self.desk.did):
                     places = self.gem.looks_after
                     # What ran on another computer left nothing to look at here.
-                    report.changed = creature.agent.hands is not None or (
+                    report.changed = hands_of(creature.agent) is not None or (
                         await asyncio.to_thread(
                             left_behind, report.commands, places, began
                         )

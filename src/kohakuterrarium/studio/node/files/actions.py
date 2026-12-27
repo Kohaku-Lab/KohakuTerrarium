@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
@@ -234,7 +235,7 @@ async def session_part(
 def _elsewhere(creature: Any, path: str) -> Any:
     """What works at another place for ``creature``, when ``path`` is one of there: what
     its session keeps is here."""
-    hands = getattr(creature.agent, "hands", None)
+    hands = hands_of(creature.agent)
     return None if conversation.is_artifact(path) else hands
 
 
@@ -283,7 +284,7 @@ async def creature_save(
     It gets a name not taken yet; the last answer also carries its ``path``.
     """
     creature = service.engine.get_creature(creature_id)
-    if hands := creature.agent.hands:
+    if hands := hands_of(creature.agent):
         asked = {"folder": hands.place.folder, "inside": folder, "name": name}
         path = await ask_page(hands, "new_name", **asked)
         await port.send({**await save(hands, path, _sent(port)), "path": path})

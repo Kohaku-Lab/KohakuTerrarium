@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.modules.tool.base import ToolContext, resolve_tool_path
@@ -104,7 +105,7 @@ async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if shelf.agent is not None and (pearl := await _pearl(shelf.agent, text)):
         return pearl
     context, found = shelf.context, False
-    if (hands := getattr(context, "hands", None)) is not None:
+    if (hands := hands_of(context)) is not None:
         return await _of_there(hands, text, shelf, question_id)
     if context is not None:
         try:
@@ -172,7 +173,7 @@ async def _diff(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if (asked := _GIT_DIFF.fullmatch(text)) is None:
         raise ValueError("`show` takes `git diff`, `git diff main` or `git diff A...B`")
     folder = str(getattr(shelf.context, "working_dir", None) or Path.cwd())
-    hands = getattr(shelf.context, "hands", None)
+    hands = hands_of(shelf.context)
     try:
         if hands is not None:
             folder = hands.folder

@@ -250,7 +250,8 @@ async def set_place(
     asked: dict[str, Any] = {"creature_id": cid}
     if req.works_at is None:
         asked["allowed"] = bool(req.package_tools_here)
-        return await service.node_call("places.let_package_tools", asked, creature=cid)
+        do = "places.let_package_tools"
+        return await _at_the_creature(service, creature_id, do, asked)
     if req.works_at:
         asked["works_at"] = await chosen_place(req.works_at, paths)
     else:
@@ -262,7 +263,7 @@ async def set_place(
         asked["folder"] = asked["folder"] or ""
     asked["package_tools_here"] = req.package_tools_here
     try:
-        return await service.node_call("places.work_at", asked, creature=cid)
+        return await _at_the_creature(service, creature_id, "places.work_at", asked)
     except (RuntimeError, PluginLockedError) as e:
         raise HTTPException(409, str(e))
 
@@ -275,7 +276,18 @@ async def reach_place_again(
 ):
     """Try the line to the place of a creature again now."""
     cid = await resolve_creature_id(service, creature_id, session_id)
-    return await service.node_call("places.again", {"creature_id": cid}, creature=cid)
+    asked = {"creature_id": cid}
+    return await _at_the_creature(service, creature_id, "places.again", asked)
+
+
+async def _at_the_creature(
+    service: TerrariumService, name: str, do: str, asked: dict[str, Any]
+) -> dict[str, Any]:
+    """Ask the machine of a creature; 404 for one that is gone by now, by its ``name``."""
+    try:
+        return await service.node_call(do, asked, creature=asked["creature_id"])
+    except KeyError:
+        raise HTTPException(404, f"creature {name!r} not found")
 
 
 async def _set_folder(

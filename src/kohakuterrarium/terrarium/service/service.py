@@ -35,6 +35,7 @@ from contextlib import aclosing, suppress
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.jobs.job import in_background, running_jobs
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.history.raw import UserMessageSelector
@@ -1049,7 +1050,7 @@ class LocalTerrariumService(
     async def get_env(self, creature_id: str) -> dict[str, Any]:
         agent = self._agent(creature_id)
         found = _agent_env(agent)
-        if (hands := getattr(agent, "hands", None)) is not None:
+        if (hands := hands_of(agent)) is not None:
             # Never that of this computer in its place.
             found["env"] = {}
             with suppress(KTError):
@@ -1061,13 +1062,13 @@ class LocalTerrariumService(
 
     async def get_working_dir(self, creature_id: str) -> str:
         agent = self._agent(creature_id)
-        if getattr(agent, "hands", None) is not None:
+        if hands_of(agent) is not None:
             return agent.told_folder
         return _agent_working_dir(agent)
 
     async def set_working_dir(self, creature_id: str, new_path: str) -> str:
         creature = self._engine.get_creature(creature_id)
-        if (hands := getattr(creature.agent, "hands", None)) is not None:
+        if (hands := hands_of(creature.agent)) is not None:
             there = await hands.resolved(new_path)
             await creature.agent.work_at(hands.place.at(there).written)
             await self._engine.checkpoint_graph(creature.graph_id)

@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.plugins.permgate.card import (
 from kohakuterrarium.builtins.plugins.permgate.inherit import asks_less, child_options
 from kohakuterrarium.builtins.plugins.permgate.ordered import is_ordered
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.modules.output.questions.calls import call_key
 from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
@@ -66,7 +67,7 @@ def _explained(tool: Any, args: dict, context: Any) -> dict:
 
 def _place_of_call(ctx: Any, tool: Any) -> str:
     """The place where a call of ``tool`` runs; empty for this computer."""
-    hands = getattr(getattr(ctx, "host_agent", None), "hands", None)
+    hands = hands_of(getattr(ctx, "host_agent", None))
     if hands is None or tool is None or hands.runs(tool) != "there":
         return ""
     return hands.place.base
@@ -325,7 +326,7 @@ class PermGatePlugin(BasePlugin):
         shown = shown_args(_explained(tool, args, context))
         always = _allowed_as(tool, tool_name)
         choice_file = asking.file_for(ctx)
-        place = ctx.host_agent.hands if _place_of_call(ctx, tool) else None
+        place = hands_of(ctx.host_agent) if _place_of_call(ctx, tool) else None
         folder = cwd if place is None else place.folder
         event = approval_card(
             tool_name,

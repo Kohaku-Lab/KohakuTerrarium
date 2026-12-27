@@ -8,6 +8,7 @@ import os
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.core.memory.as_user import agent_patch_scratchpad
 from kohakuterrarium.terrarium.creature.modules import agent_native_tool_inventory
@@ -53,7 +54,7 @@ def _agent_working_dir(agent: Any) -> str:
     ``get_env`` and ``get_working_dir`` route through this helper so
     they can never report different paths for the same creature.
     """
-    if getattr(agent, "hands", None) is not None:
+    if hands_of(agent) is not None:
         return agent.told_folder
     ws = getattr(agent, "workspace", None)
     if ws is None:
@@ -93,7 +94,7 @@ def get_env(
     engine = as_engine(service)
     agent = _get_agent(engine, session_id, creature_id)
     pwd = _agent_working_dir(agent) or os.getcwd()
-    is_here = getattr(agent, "hands", None) is None
+    is_here = hands_of(agent) is None
     return {"pwd": str(pwd), "env": _redacted_env() if is_here else {}}
 
 

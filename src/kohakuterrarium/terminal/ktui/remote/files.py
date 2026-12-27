@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.core.given.part import part_of
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.session.machines.holder import HOST_NODE
@@ -207,7 +208,7 @@ class FilesAtPlace(FilesElsewhere):
 
 def files_of(agent: Any) -> FilesElsewhere | None:
     """The files of a creature that works on another computer; None for this one."""
-    if getattr(agent, "hands", None) is None:
+    if hands_of(agent) is None:
         return getattr(agent, "files", None)
     kept = _AT_PLACES.get(agent)
     if kept is None:

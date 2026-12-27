@@ -13,11 +13,9 @@ from kohakuterrarium.computer.linux.docker.command import (
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines.line import START, broke_off
 from kohakuterrarium.hypha.lines.program import ProgramLine
-from kohakuterrarium.hypha.place import CONTAINER, Place
+from kohakuterrarium.hypha.place import CONTAINER, IMAGE, Place
 
 LABEL = "kohakuterrarium.place"
-# Debian with Python, pip, Git and compilers; an official image.
-IMAGE = "python:3.13-trixie"
 WORK_FOLDER = "/work"
 PULL_S = 1800.0
 _NO_DOCKER = "Docker is not installed on this computer. Get it at https://docker.com"
@@ -119,7 +117,6 @@ async def remove_container(name: str) -> bool:
 
 
 __all__ = [
-    "IMAGE",
     "containers",
     "new_container",
     "open_container",

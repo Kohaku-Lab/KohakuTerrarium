@@ -6,6 +6,7 @@ creature. Every change of a pearl is a version kept in the session.
 
 import asyncio
 import json
+from collections.abc import Awaitable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
@@ -44,6 +45,7 @@ from kohakuterrarium.builtins.tools.media.svg import (
     without_pictures,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.tools.gate import router_renderers
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.errors import NotFoundError
@@ -234,7 +236,7 @@ class CanvasTool(BaseTool):
         Of a creature that works on another computer it is a copy; blocks until it is
         here.
         """
-        if (hands := getattr(context, "hands", None)) is not None:
+        if (hands := hands_of(context)) is not None:
             return hands.brought_now(path, context)
         found = resolve_tool_path(path, context)
         if context and context.path_guard:
@@ -330,8 +332,8 @@ class CanvasTool(BaseTool):
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
-        shown += await asyncio.to_thread(self._faults, html, context)
-        return await self._shown(handle, call, shown, context)
+        faults = asyncio.to_thread(self._faults, html, context)
+        return await self._shown(handle, call, shown, context, faults)
 
     async def _make_text(
         self, call: CanvasCall, book: PearlBook, context: ToolContext
@@ -443,7 +445,7 @@ class CanvasTool(BaseTool):
 
         def read(name: str) -> str:
             beside = file.parent / name if file is not None else None
-            hands = getattr(context, "hands", None)
+            hands = hands_of(context)
             if hands is not None and beside is not None:
                 return file_data_url(hands.beside_now(file, name, context))
             there = beside is not None and beside.is_file()
@@ -498,12 +500,11 @@ class CanvasTool(BaseTool):
                 said += f', now called "{call.title}"'
         else:
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
-            if kept.kind == "page" and kept.text != newest.text:
-                no_picture, there = desk.pictures()
-                meanwhile += await asyncio.to_thread(
-                    self._faults, kept.text, there, no_picture
-                )
-        return await self._shown(handle, call, said + meanwhile, context)
+        faults = None
+        if kept is not newest and kept.kind == "page" and kept.text != newest.text:
+            no_picture, there = desk.pictures()
+            faults = asyncio.to_thread(self._faults, kept.text, there, no_picture)
+        return await self._shown(handle, call, said + meanwhile, context, faults)
 
     def _is_based_on(self, call: CanvasCall, newest: KeptVersion, caller: str) -> bool:
         """Whether the creature knows the newest version it is about to change."""
@@ -685,13 +686,29 @@ class CanvasTool(BaseTool):
         self._seen[kept.pearl_id] = kept
 
     async def _shown(
-        self, handle: Any, call: CanvasCall, said: str, context: ToolContext
+        self,
+        handle: Any,
+        call: CanvasCall,
+        said: str,
+        context: ToolContext,
+        faults: Awaitable[str] | None = None,
     ) -> ToolResult:
-        if call.wait_for and not _anybody_looks(context):
+        """What to say of a page that is shown now, with its ``faults``, which may take
+        a while to find, and the message it was to wait for."""
+        looking = _anybody_looks(context)
+        if call.wait_for and looking and handle is not None:
+            # The page runs already: its message is listened for first.
+            answer = page_answer(handle, call.wait_for, call.timeout_s)
+            told, found = await asyncio.gather(answer, faults or _no_faults())
+            return ToolResult(output=f"{said}{found}{told}", exit_code=0)
+        said += await faults if faults is not None else ""
+        if call.wait_for and not looking:
             said = f"{said}; {NOBODY}, so there is no message to wait for"
-        elif call.wait_for and handle is not None:
-            said = await page_answer(handle, call.wait_for, call.timeout_s, said)
         return ToolResult(output=said, exit_code=0)
+
+
+async def _no_faults() -> str:
+    return ""
 
 
 def _anybody_looks(context: ToolContext | None) -> bool:

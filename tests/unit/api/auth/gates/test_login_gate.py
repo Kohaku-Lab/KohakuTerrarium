@@ -71,6 +71,10 @@ FOR_USERS = {
     "/api/pearls/": "session",
     "/api/projects": "session",
     "/api/projects/": "session",
+    # Who may run commands here may run them elsewhere; an account with limits is refused
+    # but for a look at a place that is open to it (test_account_kinds.py).
+    "/api/places": "own work",
+    "/api/places/": "own work",
     "/ws/files/": "session",
     # Work the caller started; nobody else knows its number.
     "/api/jobs/": "session",

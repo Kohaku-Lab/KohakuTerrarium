@@ -191,7 +191,7 @@ class TestLauncher:
             sys.executable,
             "-I",
             "-S",
-            str(landlock.LAUNCHER),
+            landlock_exec.__file__,
             "--grants-fd",
             "7",
             "--",

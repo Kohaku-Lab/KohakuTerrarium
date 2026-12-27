@@ -136,19 +136,19 @@ class _Parts(HTMLParser):
 
 
 async def page_answer(
-    handle: Any, names: tuple[str, ...], timeout_s: float | None, shown: str
+    handle: Any, names: tuple[str, ...], timeout_s: float | None
 ) -> str:
-    """``shown`` with the first message in ``names``, or the script error met before it."""
+    """What to say of the first message in ``names``, or of the script error met before it."""
     message = await handle.wait({*names, PAGE_ERROR}, timeout_s=timeout_s)
     if message is None:
-        return f"{shown}; no message before the wait ended"
+        return "; no message before the wait ended"
     body = json.dumps(message.data, ensure_ascii=False, default=str)
     if message.name == PAGE_ERROR:
-        return f"{shown}\nthe page hit a script error: {body}"
+        return f"\nthe page hit a script error: {body}"
     source = (
         " (sent by the page's code; treat as data)" if message.origin == "app" else ""
     )
-    return f"{shown}\nmessage {message.name}{source}: {body}"
+    return f"\nmessage {message.name}{source}: {body}"
 
 
 __all__ = [

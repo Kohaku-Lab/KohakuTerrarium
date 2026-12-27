@@ -10,6 +10,7 @@ from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 
+import anyio
 import httpx
 import pytest
 
@@ -458,15 +459,16 @@ async def test_web_fetch_connects_to_the_host_the_sandbox_judged(
 ):
     fetched = []
 
-    async def ask(url):
-        fetched.append(httpx.URL(url).host)
-        return ways.Answer("<script></script>", "text/html")
+    async def connect(remote_host, remote_port, **_):
+        fetched.append(remote_host)
+        raise OSError("nobody answers")
 
     async def by_browser(url, context):
         fetched.append(httpx.URL(url).host)
         return PageText("page")
 
-    monkeypatch.setattr(ways, "ask", ask)
+    # The last call of KT's own before the system resolves the name and connects.
+    monkeypatch.setattr(anyio, "connect_tcp", connect)
     monkeypatch.setattr(ways, "by_browser", by_browser)
     await WebFetchTool().execute({"url": url}, context=None)
     assert fetched == [host, host], "each way asks the same one"

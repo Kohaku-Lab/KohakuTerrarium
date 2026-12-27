@@ -25,15 +25,16 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api.remote_access.pages.link import web_origin
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.hypha.calling.desk import CODE_S, CallDesk
-from kohakuterrarium.hypha.calling.script import line_for
 from kohakuterrarium.hypha.errors import PlaceTextError
-from kohakuterrarium.hypha.lines.docker import IMAGE
-from kohakuterrarium.hypha.place import Place
+from kohakuterrarium.hypha.place import IMAGE, Place
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.network.host_api import is_loopback
 from kohakuterrarium.utils.network.lan_address import lan_address
+
+line_for = deferred("kohakuterrarium.hypha.calling.script:line_for")
 
 router = Router()
 
