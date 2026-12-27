@@ -420,10 +420,11 @@ ENTRIES = (
     setting(
         "providers",
         "first-model",
-        "The guided way to connect a first model.",
+        "What can be connected and is not yet: every way to a provider, the first and any further.",
         _first_model,
         "models-and-keys",
         words=("begin", "start", "first run"),
+        cards=("add-provider",),
         matters_in=("getting-started",),
         by_user=ACCESS,
     ),

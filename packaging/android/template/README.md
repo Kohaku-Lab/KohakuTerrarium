@@ -109,7 +109,9 @@ KohakuTerrarium ``phone`` or by the address of its computer:
   ``kohakuterrarium.serving.android.main()``.  The service
   outlives the activity (the activity is just chrome).  When the
   user swipes the app from Recents (``onTaskRemoved``), it writes a shutdown marker, stays until Python
-  has saved the sessions, and only then stops itself.
+  has saved the sessions, and only then stops itself.  Its notification
+  says what is being installed (``Installs.java``, told by
+  ``hosting/on_phone/told.py``); as long the phone does not sleep.
 
 - ``MemberService.java``, ``Member.java`` — a second foreground
   service in the process ``:member``, with a Python of its own that

@@ -11,7 +11,9 @@
         <div class="px-4 pt-4 pb-1 kt-text-micro text-warm-400">{{ groupLabel(group) }}</div>
         <button v-for="section in group.sections" :key="section.id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-section="section.id" @click="pick(section.id)">
           <span :class="section.icon" class="kt-text-title text-warm-500 shrink-0" />
-          <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100">{{ sectionLabel(section) }}</span>
+          <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100"
+            >{{ sectionLabel(section) }}<span v-if="noteOf(section)" class="block kt-text-caption font-normal text-warm-500" :data-note="section.id">{{ noteOf(section) }}</span></span
+          >
           <span v-if="badgeOf(section)" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" :data-badge="section.id" />
           <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
         </button>
@@ -38,7 +40,9 @@
         <div class="px-3 pt-3 pb-1 kt-text-micro text-warm-400">{{ groupLabel(group) }}</div>
         <button v-for="section in group.sections" :key="section.id" type="button" class="shrink-0 min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left transition-colors" :class="section.id === modelValue ? 'bg-iolite/10 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="section.id === modelValue ? 'page' : null" :data-region-start="section.id === modelValue ? '' : null" :data-section="section.id" @click="pick(section.id)">
           <span :class="section.icon" class="shrink-0" />
-          <span class="flex-1 min-w-0">{{ sectionLabel(section) }}</span>
+          <span class="flex-1 min-w-0"
+            >{{ sectionLabel(section) }}<span v-if="noteOf(section)" class="block kt-text-caption font-normal text-warm-500" :data-note="section.id">{{ noteOf(section) }}</span></span
+          >
           <span v-if="badgeOf(section)" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" :data-badge="section.id" />
         </button>
       </template>
@@ -102,6 +106,7 @@ const current = computed(() => props.groups.flatMap((group) => group.sections).f
 const sectionLabel = (section) => (section.labelKey ? t(section.labelKey) : section.label)
 const groupLabel = (group) => (group.labelKey ? t(group.labelKey) : group.label)
 const badgeOf = (section) => (section.badge ? section.badge() : null)
+const noteOf = (section) => section.note?.() || ""
 
 const needle = computed(() => query.value.trim())
 const shown = computed(() => {

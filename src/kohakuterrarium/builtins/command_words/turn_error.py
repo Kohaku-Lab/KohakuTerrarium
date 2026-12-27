@@ -86,7 +86,7 @@ def said_error(
     reason = error.removeprefix(NO_USABLE_MODEL).partition(". Once ")[0].strip(": ")
     if reason and not reason.startswith(NO_MODEL_CHOSEN):
         text = f"{text}\n{said_reason(reason)}"
-    return say("No model is connected"), text
+    return say("There is no model yet"), text
 
 
 def beside_title(meta: dict[str, Any]) -> str:

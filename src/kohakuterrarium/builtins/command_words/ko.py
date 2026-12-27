@@ -614,7 +614,7 @@ WORDS = {
     "{name} is deleted.": "{name}을(를) 삭제했습니다.",
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
-    "No model is connected": "연결된 모델이 없습니다",
+    "There is no model yet": "쓸 수 있는 모델이 없습니다",
     "Model profile not found: {name}. Did you mean {names}?": (
         "'{name}'(이)라는 모델이 없습니다. 혹시 {names}인가요?"
     ),

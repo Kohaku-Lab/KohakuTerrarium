@@ -26,10 +26,10 @@ tags:
 | `kt config llm list/show/add/edit/delete` | 设置 → **模型** | ✅ |
 | `kt config llm default <name>` | 设置 → 模型 → **默认模型** | ✅ |
 | `kt model list/show/default` | 设置 → **模型**（`config llm *` 的别名） | ✅ |
-| `kt config key list/set` | 设置 → 供应商 → 行内的密钥输入框 | ✅ |
-| `kt config key delete` | 设置 → 供应商 → 密钥旁的 **···** → **删除 API 密钥** | ✅ |
-| `kt login codex` | 设置 → 供应商 → Codex 那一行 → **登录** | ✅ |
-| `kt login <openai/anthropic/...>` | 设置 → 供应商 → 行内的密钥输入框（这些供应商用 API 密钥，不用 OAuth） | ✅ |
+| `kt config key list/set` | 设置 → 供应商 → 那家公司，或 **···** → **更换密钥** | ✅ |
+| `kt config key delete` | 设置 → 供应商 → 那个供应商的 **···** → **删除 API 密钥** | ✅ |
+| `kt login codex` | 设置 → 供应商 → **ChatGPT** → **登录** | ✅ |
+| `kt login <openai/anthropic/...>` | 设置 → 供应商 → 那家公司（这些供应商用 API 密钥，不用 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 设置 → **MCP 服务器** | ✅ |
 | `kt config mcp edit` | 设置 → MCP 服务器 → 那一行的**编辑**按钮 → 弹窗 | ✅ |
 | `kt config spawn show/set` | 设置 → **行为** → 生物能创建多少帮手 | ✅ |
@@ -43,7 +43,7 @@ tags:
 | `kt config moved` | **资源库** → **已安装**会标出文件夹找不到了的链接包 | 只有命令行 |
 | `kt config show / path` | 设置 → **文件** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 文件 → 文件行上的**编辑** | ✅ |
-| `kt setup` | 设置 → **供应商** → **连接模型**；教程在设置 → **认识 KT** 里 | ✅ |
+| `kt setup` | 设置 → **供应商**；教程在设置 → **认识 KT** 里 | ✅ |
 | `kt config drive` | 设置 → 行为 → **高级** → **Drive** | ✅ |
 
 ## 对话

@@ -147,7 +147,7 @@ describe("the phone's model sheet", () => {
     rememberModels(["openai/mini", "codex/gpt-6@reasoning=low", "gone/model"])
     const { wrapper } = await open("worker")
     expect(ids(wrapper, "model-recent-")).toEqual(["mini", "gpt-6"])
-    expect($(wrapper, "model-recent-gpt-6").text()).toContain("Codex · Reasoning low")
+    expect($(wrapper, "model-recent-gpt-6").text()).toContain("ChatGPT · Reasoning low")
     await $(wrapper, "model-recent-gpt-6").trigger("click")
     await flushPromises()
     expect(switched).toHaveBeenCalledWith("g1", "worker", "codex/gpt-6@reasoning=low")

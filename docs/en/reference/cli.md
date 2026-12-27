@@ -23,7 +23,7 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 - `kt`: installed console script.
 - `python -m kohakuterrarium`: equivalent.
 - `kt` with no subcommand opens the terminal UI ([`kt ui`](#kt-ui-kt-cli-kt-tui)).
-  On a new install it connects a model first.
+  On a new install it adds a provider first.
   Without a terminal (a script, a pipe) it prints the help. `kt app` opens the desktop window; so
   does the packaged app when it is opened by its icon.
 
@@ -270,8 +270,9 @@ the token without a question. What happens when the line to the server breaks:
 
 ### `kt setup`
 
-Connect a model. In a terminal it asks, and offers `kt-biome` below the ways to a model; with
-`--source` it asks nothing and suits scripts.
+Add a provider, the source of KT's models. In a terminal it asks, and offers `kt-biome` below the
+ways to one. What else was asked for and is not finished, such as a program without its sign-in, it
+names after that. With `--source` it asks nothing and suits scripts.
 
 ```
 kt setup
@@ -308,7 +309,7 @@ kt setup --check [--json]
   folder): a creature, a question before a change, a channel, background work, and a
   session that is closed and resumed. Without a model it is a demo whose answers were
   written beforehand; tools, files and questions are real.
-- `--check`: only say whether a model is connected. Exit code `0` when it is.
+- `--check`: only say whether KT has a model to use. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
 - `--forget NAME`: stop using the login of another program, until you choose it again.

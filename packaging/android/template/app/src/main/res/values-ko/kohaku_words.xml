@@ -16,6 +16,7 @@
     <string name="note_kind">이 휴대폰에서 KohakuTerrarium 실행 중</string>
     <string name="note_kind_about">백그라운드에서 작업하는 동안 표시됩니다.</string>
     <string name="note_running">이 휴대폰에서 실행 중입니다. 탭하면 열립니다.</string>
+    <string name="note_installing">%1$s 설치 중</string>
     <string name="note_saving">세션을 저장하는 중입니다. 끝나면 저절로 종료됩니다.</string>
     <string name="kind_asks">답을 기다리는 질문</string>
     <string name="kind_news">끝난 작업과 새로 찾은 것</string>

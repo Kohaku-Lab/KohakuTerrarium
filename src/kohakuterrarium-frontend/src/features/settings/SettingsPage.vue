@@ -8,61 +8,14 @@
           <component :is="section.component" :active="true" />
         </SectionShell>
 
-        <!-- ════════════════════════ Providers (custom backends) ════════════════════════ -->
-        <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <template #aside><NodeScope v-if="!connecting" v-model="providerNode" :hint="t('settings.providers.targetNodeHint')" /></template>
-          <ConnectPart v-if="connecting" />
-          <div v-else class="flex flex-col gap-6">
-            <ConnectedGroup v-if="providerNode === '_host'" />
-            <SettingsGroup v-if="oauthBackends.length" :title="t('settings.providers.oauthTitle')" :description="t('settings.providers.oauthHint')" data-place="subscriptions" data-provider-section="oauth">
-              <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" @login="runCodexLogin" />
-            </SettingsGroup>
-            <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
-            <SettingsGroup :title="t('settings.providers.keysTitle')" :description="keysPlace ? t('settings.keys.storageHint', { place: keysPlace }) : t('settings.keys.inKeychain')" class="[overflow-wrap:anywhere]" data-place="keys" data-provider-section="keys">
-              <div v-for="backend in shownKeyBackends" :key="backend.name">
-                <ProviderKeyRow v-model="keyInput" :backend="backend" :editing="editingKey === backend.name" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)" />
-                <ProviderLook :look="looks[backend.name]" />
-                <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
-              </div>
-              <button v-if="foldableKeyCount" type="button" class="w-full min-h-10 px-4 flex items-center gap-2 text-left kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" :aria-expanded="showUnconfiguredKeys" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys"><span class="shrink-0" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />{{ foldToggleLabel }}</button>
-            </SettingsGroup>
-            <SettingsGroup v-if="packageBackends.length" :title="t('settings.providers.packageTitle')" :description="t('settings.providers.packageHint')" data-place="package-providers" data-provider-section="package">
-              <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
-            </SettingsGroup>
-            <SettingsGroup :title="t('settings.providers.customTitle')" :description="t('settings.providers.customHint')" data-place="own-providers" data-provider-section="custom">
-              <template #action>
-                <KButton size="sm" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</KButton>
-              </template>
-              <p v-if="!customBackends.length && !showBackendForm" class="px-4 py-3 kt-text-caption text-warm-500">{{ t("settings.providers.noCustom") }}</p>
-              <div v-for="backend in customBackends" :key="backend.name">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
-                  <template #actions>
-                    <el-button v-if="backend.base_url && providerNode === '_host'" size="small" data-look :loading="looks[backend.name]?.busy" @click="testBackend(backend.name)">{{ t("settings.providers.look") }}</el-button>
-                    <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
-                    <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
-                  </template>
-                </component>
-                <ProviderLook :look="looks[backend.name]" />
-                <div v-if="showBackendForm && editingBackendName === backend.name" class="kt-v2-line border-t px-4 py-3">
-                  <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
-                </div>
-              </div>
-              <div v-if="showBackendForm && !editingBackendName" class="px-4 py-3">
-                <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="false" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
-              </div>
-            </SettingsGroup>
-            <SettingsFold v-if="providerNode === '_host' && hasOutage(backends)" :inside="[t('settings.outage.title')]" :places="['service-outage']">
-              <OutageSettings :backends="backends" @saved="loadBackends" />
-            </SettingsFold>
-          </div>
-        </SectionShell>
+        <ProvidersSection v-if="section.id === 'providers'" :providers="providers" :title="sectionTitle(section)" :hint="sectionHint(section)" />
 
         <SectionShell v-if="section.id === 'modules'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <ModuleSettings data-place="modules" />
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="providers.backends" @configure="configureProvider" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <McpSection v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" @not-loaded="sayNotLoaded" />
@@ -103,49 +56,31 @@
         <RemoteSection v-if="section.id === 'remote'" />
       </template>
     </SettingsLayout>
-    <CodexLoginModal :open="codexModalOpen" :node="codexModalNode" @close="codexModalOpen = false" @done="onCodexLoginDone" />
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref, onMounted, watch, onBeforeUnmount, watchEffect } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { computed, onMounted, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
 
-import KButton from "@/design/ActionButton.vue"
-import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import AccountSection from "@/features/accounts/people/AccountSection.vue"
 import PeopleSwitch from "@/features/accounts/people/PeopleSwitch.vue"
-import AccountUsagePanel from "@/features/settings/account/AccountUsagePanel.vue"
 import BehaviourSection from "@/features/settings/behaviour/BehaviourSection.vue"
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"
 import FilesSection from "@/features/settings/storage/FilesSection.vue"
 import AuditSection from "@/features/settings/audit/AuditSection.vue"
-import BackendForm from "@/features/settings/providers/BackendForm.vue"
-import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
 import DesktopAppSettings from "@/features/settings/sections/DesktopAppSettings.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
-import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"
-import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
-import { hasOutage } from "@/features/settings/providers/outage"
-import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
-import ProviderLook from "@/features/settings/providers/ProviderLook.vue"
-import { useProviderLooks } from "@/features/settings/providers/useProviderLooks"
-import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
-import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
-import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
-import ConnectedGroup from "@/features/setup/settings/ConnectedGroup.vue"
-import { connecting } from "@/state/setup/state"
-import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
+import ProvidersSection from "@/features/settings/providers/ProvidersSection.vue"
+import { HOST, useProviders } from "@/features/settings/providers/useProviders"
+import { cameBack } from "@/state/setup/state"
 import McpSection from "@/features/settings/mcp/McpSection.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
 import ModelsSection from "@/features/settings/sections/ModelsSection.vue"
 import NotificationsSection from "@/features/settings/sections/NotificationsSection.vue"
 import VoiceSection from "@/features/settings/sections/VoiceSection.vue"
-import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsLayout from "@/features/settings/layout/SettingsLayout.vue"
-import { step } from "@/features/pointing/pointing"
-import NodeScope from "@/features/cluster/NodeScope.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
@@ -162,9 +97,7 @@ import { visibleSettingsGroups } from "@/state/settings/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import "@/platform/i18n/settingsTexts"
-import { invalidateProviderModels } from "@/platform/api/providerModels"
 
-import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
@@ -220,312 +153,24 @@ watch(
 const sectionTitle = (section) => (section.labelKey ? t(section.labelKey) : section.label)
 const sectionHint = (section) => (section.descriptionKey ? t(section.descriptionKey) : section.description)
 
-// A guide to a model points at what stands on that page.
-watchEffect(() => activeTab.value === "providers" && step.value?.control.startsWith("setup.") && (connecting.value = true))
+const providers = useProviders()
 
-// ───────── Provider auth state ─────────
-
-const providerKeys = ref([])
-const editingKey = ref("")
-const keyInput = ref("")
-
-// Multi-node: which node's identity store are we managing? "_host" by
-// default (today's behaviour). When the user picks a worker, every
-// key + Codex-OAuth op routes to THAT worker's local config so OAuth
-// tokens stay process-local and api_keys.yaml lives in the worker's
-// own ``--home-dir`` instead of the host's.
-const providerNode = ref("_host")
-
-// Where the server keeps them; empty: keys are in the keychain of the system.
-const KEYS_FILE = "api_keys.yaml"
-const keysPlace = ref(KEYS_FILE)
-
-function configureDiscovery(name) {
-  providerNode.value = "_host"
+/** Lead to the provider `name`, or to the way to add it. */
+function configureProvider(name) {
+  providers.lookAt(HOST)
   selectSection("providers")
-  if (keyBackends.value.some((backend) => backend.name === name)) startEditKey(name)
+  askedAnchor.value = `provider:${name}`
 }
-
-async function loadKeys() {
-  const node = providerNode.value
-  const data = await settingsAPI.getKeys(node).catch(() => ({}))
-  if (node !== providerNode.value) return
-  providerKeys.value = data.providers || []
-  keysPlace.value = data.stored_in ?? KEYS_FILE
-}
-
-function startEditKey(provider) {
-  editingKey.value = provider
-  keyInput.value = ""
-}
-
-// What the server keeps for a provider that asks for no key.
-const NO_KEY = "not-needed"
-
-const { looks, look } = useProviderLooks()
-/** Say under the provider whether it can be used; its address may come back corrected. */
-async function testBackend(name) {
-  if (providerNode.value !== "_host") return
-  const found = await look(name)
-  const shown = backends.value.find((backend) => backend.name === name)
-  if (found?.base_url && shown && found.base_url !== shown.base_url) await loadBackends()
-}
-
-async function saveKey(provider, key = keyInput.value) {
-  if (!key) return
-  try {
-    await settingsAPI.saveKey(provider, key, providerNode.value)
-    ElMessage.success(key === NO_KEY ? `${provider} · ${t("settings.providers.noKeyNeeded")}` : t("settings.keys.saved", { provider }))
-    keyInput.value = ""
-    // Close the editor only after both reloads so a newly keyed row never folds away in between.
-    await loadKeys()
-    await loadBackends()
-    if (editingKey.value === provider) editingKey.value = ""
-    testBackend(provider)
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.keys.saveFailed"))
-  }
-}
-
-async function deleteKey(provider) {
-  try {
-    await settingsAPI.removeKey(provider, providerNode.value)
-    ElMessage.success(t("settings.keys.deleted", { provider }))
-    await loadKeys()
-    await loadBackends()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.keys.deleteFailed"))
-  }
-}
-
-const codexModalOpen = ref(false)
-const codexModalNode = ref("_host")
-
-// A codex (Responses-API) backend uses ChatGPT OAuth login ONLY when it
-// has no custom endpoint. With a base_url it authenticates via an API key,
-// so we show the normal key-entry UI instead of the OAuth-only login.
-function isOAuthCodex(backend) {
-  return backend.backend_type === "codex" && !backend.base_url
-}
-
-function isGrokSubscription(backend) {
-  return backend.backend_type === "grok-subscription"
-}
-
-function isOAuthBackend(backend) {
-  return isOAuthCodex(backend) || isGrokSubscription(backend)
-}
-
-function runCodexLogin() {
-  codexModalNode.value = providerNode.value || "_host"
-  codexModalOpen.value = true
-}
-
-// How often a Codex login ended well here: the usage is asked for again.
-const logins = ref(0)
-
-async function onCodexLoginDone() {
-  logins.value++
-  invalidateProviderModels()
-  ElMessage.success(t("settings.codex.done"))
-  await loadKeys()
-  await loadBackends()
-}
-
-// Backends and presets are the host's; keys and logins are each node's own.
-watch(providerNode, () => {
-  loadKeys()
-})
-
-// ───────── Backends / providers ─────────
-
-const backends = ref([])
-const justSaved = ref("")
-const showBackendForm = ref(false)
-const editingBackendName = ref("")
-const backendForm = reactive({
-  name: "",
-  backend_type: "openai",
-  base_url: "",
-  provider_name: "",
-  provider_native_tools: [],
-  api_dialect: null,
-  effective_api_dialect: null,
-})
-const nativeToolCatalog = ref([])
-
-const backendsWithAuth = computed(() => {
-  const keyMetaByProvider = new Map(providerKeys.value.map((provider) => [provider.provider, provider]))
-  const backendNames = new Set(backends.value.map((backend) => backend.name))
-  const configuredBackends = backends.value.map((backend) => {
-    const keyMeta = keyMetaByProvider.get(backend.name) || {}
-    return {
-      ...backend,
-      available: keyMeta.available ?? backend.available,
-      env_var: keyMeta.env_var || backend.api_key_env || "",
-      has_key: keyMeta.has_key ?? backend.has_token,
-      masked_key: keyMeta.masked_key || "",
-    }
-  })
-  const credentialOnlyProviders = providerKeys.value
-    .filter((provider) => !backendNames.has(provider.provider))
-    .map((provider) => ({
-      name: provider.provider,
-      backend_type: provider.backend_type || "credential",
-      base_url: "",
-      available: provider.available === true,
-      built_in: provider.built_in === true,
-      env_var: provider.env_var || "",
-      has_key: provider.has_key === true,
-      masked_key: provider.masked_key || "",
-      credential_only: true,
-    }))
-  return [...configuredBackends, ...credentialOnlyProviders]
-})
-
-const oauthBackends = computed(() => backendsWithAuth.value.filter((b) => b.built_in && isOAuthBackend(b)))
-const keyBackends = computed(() => backendsWithAuth.value.filter((b) => b.built_in && !isOAuthBackend(b)))
-// Built-in key providers without a key fold away; the one being edited stays.
-const showUnconfiguredKeys = ref(false)
-const isFoldableKey = (backend) => !backend.has_key && backend.name !== editingKey.value
-const foldableKeyCount = computed(() => keyBackends.value.filter(isFoldableKey).length)
-const foldToggleLabel = computed(() => (showUnconfiguredKeys.value ? t("settings.providers.hideUnconfigured") : t("settings.providers.showUnconfigured", { n: foldableKeyCount.value })))
-const shownKeyBackends = computed(() => (showUnconfiguredKeys.value ? keyBackends.value : keyBackends.value.filter((b) => !isFoldableKey(b))))
-// Somebody who is led to a provider without a key finds it unfolded.
-watch(
-  [askedAnchor, keyBackends],
-  ([anchor, backends]) => {
-    if (!backends.some((b) => anchor === `provider:${b.name}`)) return
-    if (backends.some((b) => anchor === `provider:${b.name}` && isFoldableKey(b))) showUnconfiguredKeys.value = true
-    askedAnchor.value = ""
-  },
-  { immediate: true },
-)
-const packageBackends = computed(() => backendsWithAuth.value.filter((b) => b.source === "package"))
-const customBackends = computed(() => backendsWithAuth.value.filter((b) => !b.built_in && !packageBackends.value.includes(b)))
 
 /** Tell why a list stays empty; an account that may not read it is told by the page. */
 function sayNotLoaded(err) {
   if (err?.response?.status !== 403) ElMessage.error(t("settings.listNotLoaded", { error: apiErrorDetail(err) }))
 }
 
-async function loadBackends() {
-  try {
-    const data = await settingsAPI.getBackends()
-    backends.value = data.backends || []
-  } catch (err) {
-    sayNotLoaded(err)
-  }
-}
-
-async function loadNativeTools() {
-  try {
-    const data = await settingsAPI.getNativeTools()
-    nativeToolCatalog.value = data.tools || []
-  } catch {
-    nativeToolCatalog.value = []
-  }
-}
-
-function resetBackendForm() {
-  editingBackendName.value = ""
-  backendForm.name = ""
-  backendForm.backend_type = "openai"
-  backendForm.base_url = ""
-  backendForm.provider_name = ""
-  backendForm.provider_native_tools = []
-  backendForm.api_dialect = null
-  backendForm.effective_api_dialect = null
-}
-
-function closeBackendForm() {
-  resetBackendForm()
-  showBackendForm.value = false
-}
-
-function toggleBackendForm() {
-  if (showBackendForm.value) {
-    closeBackendForm()
-    return
-  }
-  resetBackendForm()
-  showBackendForm.value = true
-}
-
-function startEditBackend(backend) {
-  editingBackendName.value = backend.name
-  backendForm.name = backend.name
-  backendForm.backend_type = backend.backend_type || "openai"
-  backendForm.base_url = backend.base_url || ""
-  backendForm.provider_name = backend.provider_name || ""
-  backendForm.provider_native_tools = Array.from(backend.provider_native_tools || [])
-  backendForm.api_dialect = backend.api_dialect ?? null
-  backendForm.effective_api_dialect = backend.effective_api_dialect ?? null
-  showBackendForm.value = true
-}
-
-function onBackendFormUpdate({ key, value }) {
-  if (key === "backend_type" && value !== backendForm.backend_type) {
-    backendForm.api_dialect = null
-    backendForm.effective_api_dialect = null
-  }
-  backendForm[key] = key === "provider_native_tools" ? Array.from(value || []) : value
-}
-
-async function saveBackend() {
-  if (!backendForm.name || !backendForm.backend_type) return
-  const backendName = backendForm.name.trim()
-  const nativeTools = new Set(backendForm.provider_native_tools)
-  if (backendForm.backend_type === "codex" && (backendForm.provider_name || backendName) === "codex") nativeTools.add("image_gen")
-  const savedBackend = backends.value.find((backend) => backend.name === editingBackendName.value)
-  try {
-    await settingsAPI.saveBackend({
-      name: backendName,
-      backend_type: backendForm.backend_type,
-      base_url: backendForm.base_url,
-      provider_name: backendForm.provider_name || backendName,
-      provider_native_tools: Array.from(nativeTools),
-      ...(backendForm.backend_type === "openai" ? { api_dialect: backendForm.api_dialect } : savedBackend?.backend_type === "openai" ? { api_dialect: null } : {}),
-    })
-    ElMessage.success(t("settings.provider.saved", { name: backendName }))
-    if (!editingBackendName.value) justSaved.value = backendName
-    closeBackendForm()
-    await loadBackends()
-    await loadKeys()
-    testBackend(backendName)
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.provider.saveFailed"))
-  }
-}
-
-let closed = false
-let asking = false
-// The question belongs to this page: it goes with it, also when the layout changes.
-onBeforeUnmount(() => {
-  closed = true
-  if (asking) ElMessageBox.close()
-})
-async function deleteBackend(name) {
-  asking = true
-  const deleted = await deleteProvider(t, name, () => !closed)
-  asking = false
-  if (!deleted) return
-  if (editingBackendName.value === name) closeBackendForm()
-  await loadBackends()
-  await loadKeys()
-}
-
-// ───────── Lifecycle ─────────
-
-onMounted(async () => {
-  await loadKeys()
-  await loadBackends()
-  await loadNativeTools()
-})
-useServerChanged(["settings", "packages"], () => {
-  loadKeys()
-  loadBackends()
-})
+onMounted(providers.load)
+// A page that was loaded anew goes on where the user was.
+onMounted(cameBack)
+useServerChanged(["settings", "packages"], providers.load)
 </script>
 
 <style>

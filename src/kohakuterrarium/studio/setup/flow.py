@@ -9,12 +9,15 @@ from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import (
     approvals,
+    installs,
     offers,
     readiness,
     start,
     state,
     view,
 )
+from kohakuterrarium.studio.setup.connect import kept as kept_attempts
+from kohakuterrarium.studio.setup.connect.kept import KeptAttempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import Sources, find_sources
 from kohakuterrarium.studio.setup.problems import SetupProblem
@@ -36,6 +39,7 @@ class SetupFlow:
     def __init__(self) -> None:
         self._sources: Sources | None = None
         self._beginning = asyncio.Lock()
+        self._attempt: KeptAttempt | None = None
 
     def needed(self) -> bool:
         """Whether setup should open by itself."""
@@ -77,9 +81,11 @@ class SetupFlow:
                 if await asyncio.to_thread(self.begin):
                     await asyncio.to_thread(self._bring_creatures)
             self._sources = await find_sources()
-        return await asyncio.to_thread(
+        shown = await asyncio.to_thread(
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)
         )
+        attempt = await self.attempt(lang)
+        return {**shown, "attempt": attempt.view() if attempt else None}
 
     def _bring_creatures(self) -> None:
         """Whichever way the user goes on, there are creatures to choose from."""
@@ -94,15 +100,69 @@ class SetupFlow:
         """Prepare an attempt; iterate its ``events()`` to run it."""
         return new_attempt(request, lang)
 
+    async def begin_attempt(
+        self, request: ConnectRequest, lang: str = "en"
+    ) -> KeptAttempt:
+        """Run an attempt that goes on without a screen, in place of the one before."""
+        request = kept_attempts.with_key(request, self._attempt)
+        attempt = KeptAttempt(request, self.connect(request, lang))
+        await self.end_attempt()
+        trying = kept_attempts.remembered(request)
+        await asyncio.to_thread(state.update, trying=trying)
+        self._attempt = attempt
+        attempt.begin()
+        return attempt
+
+    async def attempt(self, lang: str = "en") -> KeptAttempt | None:
+        """The attempt a screen can come back to: one that runs, or whose end the user
+        has not answered. One that ended with KT is told as broken off."""
+        if self._attempt is None:
+            if trying := (await asyncio.to_thread(state.load)).trying:
+                self._attempt = kept_attempts.broken_off(trying, lang)
+        elif self._attempt.connected and not self._attempt.running:
+            self._attempt = None
+            await asyncio.to_thread(kept_attempts.forget)
+        return self._attempt
+
+    async def end_attempt(self) -> None:
+        """Stop the attempt; there is nothing to come back to."""
+        attempt, self._attempt = self._attempt, None
+        if attempt is not None:
+            await attempt.cancel()
+        await asyncio.to_thread(kept_attempts.forget)
+
     async def choose_start(self, choice: str) -> str:
-        """Begin with ready-made creatures or with an own one; returns its reference."""
-        prepare = {"ready": start.prepare_ready_made, "own": start.prepare_own}
-        if choice not in prepare:
+        """Prepare to begin with ready-made creatures or with an own one; returns the
+        reference. The creature of a program stays the first one where KT has no model.
+        """
+        if choice not in ("ready", "own"):
             raise InvalidRequestError(f"Unknown start: {choice}")
-        creature = await asyncio.to_thread(prepare[choice])
-        chosen = "" if choice == "ready" else creature
+        known = await asyncio.to_thread(state.load)
+        if model := await asyncio.to_thread(readiness.own_model, known):
+            await asyncio.to_thread(state.update, start=choice)
+            if choice == "ready":
+                return known.creature
+            return await asyncio.to_thread(start.prepare_own, model)
+        ready = choice == "ready"
+        prepare = start.prepare_ready_made if ready else start.prepare_own
+        creature = await asyncio.to_thread(prepare)
+        chosen = "" if ready else creature
         await asyncio.to_thread(state.update, creature=chosen, start=choice)
         return creature
+
+    async def begin_with(self, choice: str) -> dict[str, str]:
+        """The creature of :meth:`choose_start` for a screen that does not wait for it:
+        ``waits`` names the package that is being fetched for it, or is empty."""
+        fetched = choice != "ready" or await asyncio.to_thread(self._is_here)
+        if fetched:
+            return {"creature": await self.choose_start(choice), "waits": ""}
+        await installs.begin(installs.STARTER)
+        await asyncio.to_thread(self.take_ready_made)
+        return {"creature": start.READY_CREATURE, "waits": installs.STARTER}
+
+    @staticmethod
+    def _is_here() -> bool:
+        return bool(readiness.own_model(state.load())) or start.ready_made_available()
 
     def take_ready_made(self) -> None:
         """Begin with the ready-made creatures that have just been installed."""
@@ -143,8 +203,12 @@ class SetupFlow:
         """Whether creatures ask before they change something, in the whole KT.
 
         ``ask`` holds for the sessions from now on; ``free`` also for every
-        creature that is running, and for what it is asking right now.
+        creature that is running, and for what it is asking right now. ``later`` leaves
+        what holds, and the question is not put again.
         """
+        if choice == "later":
+            state.update(approvals_later=True)
+            return
         if choice not in ("ask", "free"):
             raise InvalidRequestError(f"Unknown answer: {choice}")
         approvals.choose(choice == "ask")
@@ -166,6 +230,10 @@ class SetupFlow:
         """Remember that the first question was answered."""
         if not state.load().first_answer:
             state.update(first_answer=True)
+
+    def close_offer(self) -> None:
+        """The start page asks no more how to begin."""
+        state.update(offer_closed=True)
 
     def dismiss(self) -> None:
         """Leave setup; it does not open by itself again."""

@@ -30,10 +30,10 @@ Legend:
 | `kt config llm list/show/add/edit/delete` | Settings → **Models** | ✅ |
 | `kt config llm default <name>` | Settings → Models → **Default model** | ✅ |
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
-| `kt config key list/set` | Settings → Providers → inline key field | ✅ |
-| `kt config key delete` | Settings → Providers → **···** beside the key → **Delete API key** | ✅ |
-| `kt login codex` | Settings → Providers → Codex row → **Log in** | ✅ |
-| `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
+| `kt config key list/set` | Settings → Providers → the company, or **···** → **Change key** | ✅ |
+| `kt config key delete` | Settings → Providers → **···** of the provider → **Delete API key** | ✅ |
+| `kt login codex` | Settings → Providers → **ChatGPT** → **Log in** | ✅ |
+| `kt login <openai/anthropic/...>` | Settings → Providers → the company (those providers use API keys, not OAuth) | ✅ |
 | `kt config mcp list/add/delete` | Settings → **MCP Servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP Servers → row **Edit** button → modal | ✅ |
 | `kt config spawn show/set` | Settings → **Behaviour** → How many creatures a creature may add | ✅ |
@@ -47,7 +47,7 @@ Legend:
 | `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
 | `kt config show / path` | Settings → **Files** → file table | ✅ |
 | `kt config edit <name>` | Settings → Files → **Edit** on a file row | ✅ |
-| `kt setup` | Settings → **Providers** → **Connect a model**; the lessons under Settings → **Learn KT** | ✅ |
+| `kt setup` | Settings → **Providers**; the lessons under Settings → **Learn KT** | ✅ |
 | `kt config drive` | Settings → Behaviour → **Advanced** → **Drives** | ✅ |
 
 ## Sessions

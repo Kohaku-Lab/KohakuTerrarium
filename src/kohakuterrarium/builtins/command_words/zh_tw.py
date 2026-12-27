@@ -600,14 +600,14 @@ WORDS = {
     "{name} is deleted.": "已刪除 {name}。",
     "size unknown": "大小不明",
     "session {id}": "對話 {id}",
-    "No model is connected": "還沒有連接模型",
+    "There is no model yet": "還沒有模型可用",
     "Model profile not found: {name}. Did you mean {names}?": (
         "沒有叫「{name}」的模型。是不是 {names}？"
     ),
     "Model profile not found: {name}": "沒有叫「{name}」的模型。",
     "The service of the model cannot be reached": "連不上模型的服務",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
-        "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
+        "先用 {command} 加入供應商，再把訊息送一次。對話都還在。"
     ),
     # While a service has a request and has not begun to answer
     "The service of {service} has the request and has not begun to answer": (

@@ -47,6 +47,7 @@
                 <span v-if="!provider.discoverable" class="provider-tab-count">{{ provider.count }}</span>
               </button>
             </div>
+            <button v-if="mayAdd" type="button" class="mt-1 min-h-8 max-md:min-h-11 px-1 flex items-center gap-1.5 text-left kt-text-caption text-warm-600 dark:text-warm-300 hover:text-iolite dark:hover:text-iolite-light" data-test="model-add-provider" @click="addProvider"><span class="i-carbon-add shrink-0" aria-hidden="true" />{{ t("setup.connect") }}</button>
           </div>
 
           <div class="model-switcher-list">
@@ -151,6 +152,7 @@ import { ArrowDown } from "@element-plus/icons-vue"
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { modelName } from "@/features/models/inventory/modelName"
 import { byFamily, fold } from "@/features/models/inventory/modelOrder"
+import { alsoOf } from "@/features/models/inventory/companies"
 import { providerName } from "@/features/models/inventory/providerName"
 import { useDensity } from "@/platform/device/useDensity"
 import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
@@ -168,6 +170,10 @@ import { modelLine, optionLine, optionTitle, optionWords, sameChoice } from "@/f
 import { parseSelector } from "@/features/models/named/selector"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
+import { getActivePinia } from "pinia"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { connectModel } from "@/state/setup/state"
+
 // The model picker. Which instance it is for, how a switch is sent and which
 // models there are comes from its context, so the status bar, the settings and
 // the graph draw the same picker.
@@ -175,6 +181,13 @@ const ctx = useModelSwitcherContext()
 const t = useSharedT()
 
 const { models, initialLoading: loading, refreshing, error: inventoryError, ensureLoaded: loadModels, revalidateIfStale, refresh: refreshModels } = ctx.inventory
+
+/** The settings of the host are open to this account; an app that embeds the picker has none. */
+const mayAdd = computed(() => Boolean(getActivePinia()) && useAuthStore().mayChangeHost)
+function addProvider() {
+  popoverVisible.value = false
+  connectModel()
+}
 
 const isTerrarium = ctx.isTerrarium
 const targetOptions = ctx.targetOptions
@@ -249,6 +262,9 @@ const heardAs = computed(() => {
   return [`${t("graph.field.model")}: ${label}`, optionLine(currentOptions.value)].filter(Boolean).join(", ")
 })
 
+/** Whether a search for `query` finds a model of `provider`, by its own name or one of the company. */
+const answers = (model, provider, query) => [model.name, model.model, provider, model.provider_title, alsoOf(provider)].join(" ").toLowerCase().includes(query)
+
 // Provider tabs: group available models by provider, keep availability info
 const providerOptions = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
@@ -256,8 +272,7 @@ const providerOptions = computed(() => {
   for (const model of selectableModels.value) {
     const provider = model.provider || model.login_provider || "unknown"
     if (query) {
-      const hay = `${model.name} ${model.model} ${provider}`.toLowerCase()
-      if (!hay.includes(query)) continue
+      if (!answers(model, provider, query)) continue
     }
     if (!map.has(provider)) {
       map.set(provider, { name: provider, title: model.provider_title, count: 0, available: false })
@@ -289,7 +304,7 @@ const filteredPresets = computed(() => {
     .filter((m) => (m.provider || m.login_provider) === draftProvider.value)
     .filter((m) => {
       if (!query) return true
-      return `${m.name} ${m.model} ${draftProvider.value}`.toLowerCase().includes(query)
+      return answers(m, draftProvider.value, query)
     })
   return byFamily(found).sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1
@@ -310,7 +325,7 @@ const tabStop = computed(() => {
 watch([searchQuery, catalogBusy], () => {
   if (!searchQuery.value.trim() || catalogBusy.value || (showCatalog.value ? filteredCatalog : filteredPresets).value.length) return
   const query = searchQuery.value.trim().toLowerCase()
-  const holds = (name) => selectableModels.value.some((m) => providerOf(m) === name && `${m.name} ${m.model} ${name}`.toLowerCase().includes(query))
+  const holds = (name) => selectableModels.value.some((m) => providerOf(m) === name && answers(m, name, query))
   const provider = [draftProvider.value, ...providerOptions.value.map((p) => p.name)].find(holds)
   if (!provider) {
     if (catalogBackend.value) showSaved.value = false

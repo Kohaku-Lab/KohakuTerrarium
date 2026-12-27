@@ -59,7 +59,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue"
 
 import { ERROR, HINT, INPUT, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import SitePicker from "@/features/cluster/SitePicker.vue"
-import { programsAPI } from "@/features/connect/programsApi"
+import { programsAPI } from "@/state/connect/programsApi"
 import LocalPathField from "@/features/newSession/LocalPathField.vue"
 import { buildAddPlan, emptyAddForm, joinedChannels, suggestName, validateAddForm } from "@/state/sessions/adding/addPlan"
 import { errorText, runAddPlan } from "@/state/sessions/adding/runAddPlan"

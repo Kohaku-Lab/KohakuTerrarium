@@ -47,13 +47,13 @@ curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-装好会带你连接模型，再打开第一个对话。不想用终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口。
+装好会带你添加供应商，再打开第一个对话。不想用终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口。
 
 装进你自己的 Python 环境（3.12 到 3.14）：
 
 ```bash
 pip install "kohakuterrarium[ktui]"
-kt setup                  # 连接模型
+kt setup                  # 添加供应商
 kt install @kt-biome      # 下面用到的生物
 ```
 

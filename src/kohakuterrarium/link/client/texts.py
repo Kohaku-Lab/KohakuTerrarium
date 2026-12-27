@@ -154,8 +154,8 @@ _WHOLE_KT = """\
   "How do I ...?", and what only they can do (keys, signing in, use from outside,
   accounts): show it in the page they have open, instead of describing it:
     kt-link call kt_look "at=page"       where they are, and the name of every control
-    kt-link call kt_point "steps.1.control=keys.unfold" "steps.1.text=Open the list" \\
-        "steps.2.control=key.edit:openrouter" "steps.2.text=Press here"
+    kt-link call kt_point "steps.1.control=key.edit:deepseek" "steps.1.text=Press here" \\
+        "steps.2.control=key.field:deepseek" "steps.2.text=Put the key in"
   frames them one after the other, with your words. Then say in one sentence that it is
   there. How a whole part of KT works (Studio, the graph, channels, the canvas, the
   Library, other machines, the phone, the browser) KT teaches itself, in their page:

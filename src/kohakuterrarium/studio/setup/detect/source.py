@@ -5,8 +5,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.llm.profiles import companies as providers
+from kohakuterrarium.llm.profiles.backends import SUBSCRIPTION_PROVIDERS
 from kohakuterrarium.studio.setup.connect.request import APIS
-from kohakuterrarium.studio.setup.texts import message, text
+from kohakuterrarium.studio.setup.texts import language, message, text
 
 PROGRAM_READY = ("detail", "unknown")
 # This device cannot have the program; the KT of a computer has it.
@@ -56,7 +57,8 @@ class Source:
 
     def view(self, lang: str) -> dict[str, Any]:
         """Everything a screen needs to offer this source, in ``lang``."""
-        name = providers.info(self.provider).name if self.provider else ""
+        lang = language(lang)
+        name = providers.info(self.provider).name_in(lang) if self.provider else ""
         title = f"source.{self.kind}.title"
         if self.kind == "server" and not self.provider:
             title = "source.server.unnamed"
@@ -119,7 +121,17 @@ class Source:
             }
         if self.kind == "key":
             shown["pages"] = [
-                {"id": known.id, "name": known.name, "url": known.key_page}
+                {
+                    "id": known.id,
+                    "name": known.name_in(lang),
+                    "url": known.key_page,
+                    "pages": [
+                        {"url": url, "site": text(f"site.{at}", lang) if at else ""}
+                        for url, at in known.key_pages
+                    ],
+                    "note": text("site.both", lang) if len(known.key_pages) > 1 else "",
+                    "plan": known.id in SUBSCRIPTION_PROVIDERS,
+                }
                 for known in map(providers.info, providers.KEY_PROVIDERS)
             ]
         return shown

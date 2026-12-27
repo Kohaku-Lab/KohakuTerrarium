@@ -110,12 +110,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션 재개(제목, 이름, 경로로 지정, 생략하면 최근 목록)",
         "Eine Sitzung fortsetzen (Titel, Name oder Pfad; ohne: Liste der letzten)",
     ),
-    "Connect a model: sign in, use a key or a local server, then start": (
-        "連接模型：登入、用金鑰或這台電腦上的模型，然後就能開始",
-        "连接模型：登录、用密钥或这台电脑上的模型，然后就能开始",
-        "モデルに接続：ログイン、キー、ローカルサーバーのどれかで、すぐ始められます",
-        "모델 연결: 로그인, 키 또는 이 컴퓨터의 모델로 연결하고 바로 시작",
-        "Ein Modell verbinden: anmelden, Schlüssel oder eigener Server, dann loslegen",
+    "Add a provider: sign in, use a key or a local server, then start": (
+        "加入供應商：登入、用金鑰或這台電腦上的模型，然後就能開始",
+        "添加供应商：登录、用密钥或这台电脑上的模型，然后就能开始",
+        "プロバイダーを追加：ログイン、キー、ローカルサーバーのどれかで、すぐ始められます",
+        "제공자 추가: 로그인, 키 또는 이 컴퓨터의 모델로 바로 시작",
+        "Einen Anbieter hinzufügen: anmelden, Schlüssel oder eigener Server, dann loslegen",
     ),
     "Validate your setup (config dir, packages, model, creature)": (
         "檢查設定是否正常（設定資料夾、套件、模型、生物）",

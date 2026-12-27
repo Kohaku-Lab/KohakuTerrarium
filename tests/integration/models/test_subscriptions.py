@@ -399,6 +399,17 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
                 open_now = client.get(f"/api/sessions/active/{session}").json()
                 cut_off = open_now["creatures"][0]["turn"].get("cut_off")
 
+    # A token refused before its time is renewed for the usage as well, and only a login
+    # that cannot be renewed is told as ended.
+    assert client.get(f"{SETTINGS}/codex-usage").json()["status"] == "auth_expired"
+    _renews_to(chatgpt, "for the usage")
+    login = config_dir() / "codex-auth.json"
+    stale = {**_saved_login(), "access_token": "refused", "expires_at": 9e9}
+    login.write_text(json.dumps(stale), encoding="utf-8")
+    usage = client.get(f"{SETTINGS}/codex-usage").json()
+    assert (usage["status"], usage["source"]) == ("ok", "live")
+    assert _saved_login()["access_token"] == "for the usage"
+
     # The usage page is down: what the last answers said is shown in its place.
     chatgpt.usage = None
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -406,11 +417,11 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert usage["promo_message"] == "Twice the limits this week"
     assert [s["primary"]["used_percent"] for s in usage["snapshots"]] == [61.5, 7.0]
 
-    # Nothing renews the login any more: the chat says what to do.
-    login = config_dir() / "codex-auth.json"
+    # Nothing renews the login any more: the page says so before anybody writes.
+    chatgpt.issuer.token = (400, {"error": "invalid_grant"})
     login.write_text(json.dumps({**_saved_login(), "expires_at": 1}), encoding="utf-8")
     assert client.get(f"{SETTINGS}/codex-status").json()["expired"] is True
-    assert client.get(f"{SETTINGS}/codex-usage").status_code == 401
+    assert client.get(f"{SETTINGS}/codex-usage").json()["status"] == "auth_expired"
 
 
 def _connect(client: TestClient, request: dict, bring=None) -> list[dict]:

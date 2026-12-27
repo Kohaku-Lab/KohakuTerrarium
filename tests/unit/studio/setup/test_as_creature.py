@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.discovery.discovery import DiscoveredModel, ModelDiscoveryError
-from kohakuterrarium.studio.setup import as_creature, programs, state
+from kohakuterrarium.studio.setup import as_creature, installs, programs, state
 
 ORDINARY = "@kt-biome/creatures/general"
 
@@ -47,14 +47,15 @@ def world(monkeypatch):
         return None
 
     monkeypatch.setattr(as_creature, "list_all", lambda: rows)
-    monkeypatch.setattr(as_creature, "install", install)
+    monkeypatch.setattr(installs, "install", install)
     monkeypatch.setattr(as_creature, "discover_models", models)
     monkeypatch.setattr(as_creature, "check_program", fine)
     monkeypatch.setattr(as_creature, "runs_itself", lambda one: bool(one.creature))
-    monkeypatch.setattr(as_creature, "lists_changed", lambda: None)
-    monkeypatch.setattr(
-        as_creature, "installed", lambda program: program.package in world.packages
-    )
+    monkeypatch.setattr(installs.start, "lists_changed", lambda: None)
+    for module in (as_creature, installs):
+        monkeypatch.setattr(
+            module, "installed", lambda program: program.package in world.packages
+        )
     monkeypatch.setattr(as_creature, "provider_default", lambda _provider: "")
     monkeypatch.setattr(as_creature, "provider_available", lambda _p: world.signed_in)
     monkeypatch.setattr(as_creature.login_consent, "waiting", lambda _p: False)

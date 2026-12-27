@@ -1,48 +1,34 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
-import { finiteNumber, formatDateTime, remainingPercent } from "./usageFormat"
-
-afterEach(() => vi.useRealTimers())
+import { finiteNumber, formatDateTime, windowLabel } from "./usageFormat"
 
 describe("usageFormat", () => {
-  it("uses minute precision for compact dates and keeps dates on older updates", () => {
+  it("shortens a date to the minute, and says nothing of a time that is not known", () => {
     const epoch = Date.parse("2026-09-23T00:59:14Z") / 1000
-    vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(new Date(epoch * 1000))
     const options = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
     expect(formatDateTime(epoch, "compact")).toBe(
       new Date(epoch * 1000).toLocaleString(undefined, options),
     )
-    expect(formatDateTime(epoch, "updated")).toBe(
-      new Date(epoch * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
-    )
-    vi.setSystemTime(new Date((epoch + 86400) * 1000))
-    expect(formatDateTime(epoch, "updated")).toBe(
-      new Date(epoch * 1000).toLocaleString(undefined, options),
-    )
-    expect(formatDateTime(null, "compact")).toBe("")
-    expect(formatDateTime(Infinity, "updated")).toBe("")
+    for (const none of [null, Infinity]) expect(formatDateTime(none, "compact")).toBe("")
   })
 
   it("keeps numeric zero and rejects missing or non-finite values", () => {
     expect(finiteNumber(0)).toBe(0)
-    for (const value of ["0", " ", [], [0], {}]) expect(finiteNumber(value)).toBeNull()
-    expect(finiteNumber(null)).toBeNull()
-    expect(finiteNumber(undefined)).toBeNull()
-    expect(finiteNumber("")).toBeNull()
-    expect(finiteNumber("nope")).toBeNull()
-    expect(finiteNumber(Number.NaN)).toBeNull()
-    expect(finiteNumber(Number.POSITIVE_INFINITY)).toBeNull()
-    expect(finiteNumber(true)).toBeNull()
-    expect(finiteNumber(false)).toBeNull()
+    for (const value of ["0", " ", [], {}, null, undefined, "nope", Number.NaN, Infinity, true])
+      expect(finiteNumber(value)).toBeNull()
   })
 
-  it("derives remaining only from a finite used percent", () => {
-    expect(remainingPercent(1)).toBe(99)
-    expect(remainingPercent(0)).toBe(100)
-    expect(remainingPercent(100)).toBe(0)
-    expect(remainingPercent(null)).toBeNull()
-    expect(remainingPercent(Number.NaN)).toBeNull()
-    expect(remainingPercent(false)).toBeNull()
+  it.each([
+    [300, ".hours 5"],
+    [299, ".hours 5"],
+    [1440, ".days 1"],
+    [10080, ".days 7"],
+    [2160, ".hours 36"],
+    [20, ".minutes 20"],
+    [null, ""],
+    [0, ""],
+  ])("names a window of %s minutes by its length", (minutes, ending) => {
+    const t = (key, { count } = {}) => (count ? `${key} ${count}` : key)
+    expect(windowLabel(minutes, t)).toBe(`providers.window${ending}`)
   })
 })

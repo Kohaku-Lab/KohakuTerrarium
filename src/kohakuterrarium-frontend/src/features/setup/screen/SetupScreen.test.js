@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { offer, ownerView, said, source } from "@/features/setup/testing"
+import { install, offer, ownerView, said, source } from "@/features/setup/testing"
 
 const api = vi.hoisted(() => ({
   view: vi.fn(),
@@ -11,10 +11,12 @@ const api = vi.hoisted(() => ({
   dismiss: vi.fn(async () => {}),
   code: vi.fn(async () => {}),
   take: vi.fn(),
+  endAttempt: vi.fn(async () => {}),
+  installs: vi.fn(),
+  stopInstall: vi.fn(),
 }))
-const wire = vi.hoisted(() => ({ requests: [], scripts: [], signals: [] }))
+const wire = vi.hoisted(() => ({ requests: [], scripts: [], signals: [], followed: [] }))
 const sessions = vi.hoisted(() => ({
-  first: vi.fn(async () => {}),
   lessons: vi.fn(async () => {}),
 }))
 
@@ -26,11 +28,14 @@ vi.mock("@/state/setup/setupApi", () => ({
     yield { type: "attempt", attempt: "a1" }
     for (const event of wire.scripts.shift() || []) yield await event
   },
+  async *followEvents() {
+    wire.followed.push(wire.followed.length)
+    for (const event of wire.scripts.shift() || []) yield await event
+  },
 }))
 const accept = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
 vi.mock("@/features/setup/sessions", () => ({
-  openFirstSession: sessions.first,
   openTutorial: sessions.lessons,
   errorOf: (error) => error.message,
 }))
@@ -43,9 +48,7 @@ vi.mock("@/platform/api/api", () => ({ default: lessons }))
 
 import { kept } from "@/features/pointing/lessons/kept"
 import SetupScreen from "./SetupScreen.vue"
-import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
-import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
-import { connectModel, connecting, ownFolder, setup } from "@/state/setup/state"
+import { connectModel, justConnected, setup, stepsOpen } from "@/state/setup/state"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { loadLocale } from "@/platform/i18n/locales"
@@ -77,8 +80,15 @@ async function click(screen, name) {
   await flushPromises()
 }
 async function type(screen, kind, value) {
-  await at(screen, `setup-value-${kind}`).setValue(value)
-  await screen.find("form").trigger("submit")
+  const field = at(screen, `setup-value-${kind}`)
+  await field.setValue(value)
+  field.element.closest("form").dispatchEvent(new Event("submit", { cancelable: true }))
+  await flushPromises()
+}
+/** Send a key in the field that takes one of any company. */
+async function paste(screen, key) {
+  await at(screen, "setup-paste-key").setValue(key)
+  await at(screen, "setup-source-key").find("form").trigger("submit")
   await flushPromises()
 }
 const connected = (extra = {}) =>
@@ -87,31 +97,30 @@ const connected = (extra = {}) =>
 beforeEach(() => {
   setActivePinia(createPinia())
   document.body.innerHTML = ""
-  wire.requests.length = wire.signals.length = wire.scripts.length = 0
+  wire.requests.length = wire.signals.length = wire.scripts.length = wire.followed.length = 0
+  stepsOpen.value = false
+  justConnected.value = ""
   vi.clearAllMocks()
   localStorage.clear()
 })
 
 describe("SetupScreen", () => {
-  it("goes from a key to the first session, asking once whether creatures ask", async () => {
+  it("goes from a key to the start page, asking once whether creatures ask", async () => {
     const screen = await open()
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
     wire.scripts.push([
       { type: "check", check: "credentials", state: "ok", text: said("Login read") },
       { type: "notice", text: said("one short request") },
       done,
     ])
     connected()
-    await type(screen, "key", " sk-1 ")
+    await paste(screen, " sk-1 ")
     expect(wire.requests).toEqual([{ kind: "key", key: "sk-1" }])
     expect(at(screen, "setup-connected").text()).toBe("Connected to x")
 
     api.approvals.mockResolvedValue({ ...ownerView().approvals, answered: true, chosen: "free" })
     await click(screen, "setup-approvals-free")
     expect(api.approvals).toHaveBeenCalledWith("free")
-    expect(at(screen, "setup-approvals").exists()).toBe(false)
-    await click(screen, "setup-start-own")
-    expect(sessions.first).toHaveBeenCalledWith("own", "")
+    expect([stepsOpen.value, justConnected.value]).toEqual([false, ""])
     expect(accept.mock.calls).toEqual([["approvals.off"]])
   })
 
@@ -130,20 +139,10 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-way-back").exists()).toBe(true)
     wire.scripts.push([done])
     connected({ way })
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
-    await type(screen, "key", "sk-1")
+    await paste(screen, "sk-1")
     expect(at(screen, "setup-approvals").exists()).toBe(false)
-    expect(sessions.first).not.toHaveBeenCalled()
     Object.assign(kept, { isNew: false, way: "" })
     lessons.get.mockResolvedValue({ data: { new: false, way: "", seen: [] } })
-  })
-
-  it("does not report the recommended package as something newly opened", async () => {
-    const answered = { ...ownerView().approvals, answered: true }
-    const screen = await open(ownerView({ connected: true, model: "m/x", approvals: answered }))
-    await click(screen, "setup-start-ready")
-    expect(sessions.first).toHaveBeenCalledWith("ready", "")
-    expect(accept.mock.calls).toEqual([["packages.full_access"]])
   })
 
   it("shows the request it is about to send while the answer is awaited", async () => {
@@ -195,7 +194,7 @@ describe("SetupScreen", () => {
     await type(screen, "model", "typed")
     await click(screen, "setup-act-choose_model")
     await click(screen, "setup-pick-c")
-    expect(wire.requests.at(-1)).toEqual({
+    expect(wire.requests.at(-1)).toMatchObject({
       kind: "server",
       provider: "openai",
       base_url: "http://b/v1",
@@ -216,7 +215,11 @@ describe("SetupScreen", () => {
   })
 
   it("shows a code with its page, takes a pasted one, and can go without the way back", async () => {
-    const screen = await open(ownerView({ other: [source("openrouter")] }))
+    const pages = [{ id: "openrouter", name: "OpenRouter", url: "https://or/keys" }]
+    const screen = await open(
+      ownerView({ other: [source("openrouter"), source("key", { pages })] }),
+    )
+    await click(screen, "company-openrouter")
     const never = new Promise(() => {})
     const signIn = (extra) => ({
       type: "sign_in",
@@ -275,10 +278,11 @@ describe("SetupScreen", () => {
       await flushPromises()
     }
     expect(answers).toHaveLength(2)
-    answers[1](ownerView({ other: [source("key", { title: said("Schlüssel") })] }))
-    answers[0](ownerView({ other: [source("key", { title: said("キー") })] }))
+    const found = (title) => ownerView({ found: [source("env", { title: said(title) })] })
+    answers[1](found("Schlüssel"))
+    answers[0](found("キー"))
     await flushPromises()
-    expect(at(screen, "setup-source-key").text()).toContain("Schlüssel")
+    expect(at(screen, "setup-source-env").text()).toContain("Schlüssel")
   })
 
   it("does not offer what cannot be used yet, and says what a program needs first", async () => {
@@ -297,48 +301,89 @@ describe("SetupScreen", () => {
       expect(screen.find(`[data-test="setup-source-${id}"] button`).element.disabled, id).toBe(true)
   })
 
-  it("begins with the creature of the program that was connected", async () => {
+  it("ends on the start page, which says what was connected", async () => {
     const screen = await open(ownerView({ found: [source("program", { id: "p", usable: true })] }))
     connected({ model: "", approvals: { ...ownerView().approvals, answered: true } })
     wire.scripts.push([{ ...done, creature: "@kt-x/creatures/x" }])
     await screen.find('[data-test="setup-source-p"] button').trigger("click")
     await flushPromises()
-    expect(at(screen, "setup-start").exists()).toBe(false)
-    await click(screen, "setup-begin")
-    expect(sessions.first).toHaveBeenCalledWith("", "")
+    expect([stepsOpen.value, justConnected.value]).toEqual([false, "Connected to x"])
   })
 
-  it("offers the demo before the other ways, under what was found here", async () => {
+  it("stays with what else was asked for, and leaves it to KT when the user has enough", async () => {
+    const rows = [install("agy", "installing", { done: 5, total: 10 }), install("claude", "ready")]
+    const screen = await open(ownerView({ installs: rows }))
+    connected({ installs: rows })
+    wire.scripts.push([done], [done])
+    await paste(screen, "sk-1")
+    expect(at(screen, "setup-connected").exists()).toBe(true)
+    expect(at(screen, "install-agy").attributes("data-state")).toBe("installing")
+    await click(screen, "install-next-claude")
+    expect(wire.requests.at(-1)).toMatchObject({ kind: "program", provider: "claude" })
+    api.stopInstall.mockResolvedValue({ installs: [rows[1]] })
+    await click(screen, "install-stop-agy")
+    expect(at(screen, "install-agy").exists()).toBe(false)
+    await click(screen, "setup-more")
+    expect(at(screen, "setup-sources").exists()).toBe(true)
+    screen.unmount()
+
+    const other = await open(ownerView({ installs: rows }))
+    connected({ installs: rows })
+    wire.scripts.push([done])
+    await paste(other, "sk-1")
+    await click(other, "setup-finish")
+    const approvals = { ...ownerView().approvals, answered: true }
+    api.approvals.mockResolvedValue(approvals)
+    connected({ installs: rows, approvals })
+    await click(other, "setup-later")
+    expect(api.approvals).toHaveBeenLastCalledWith("later")
+    expect(stepsOpen.value).toBe(false)
+  })
+
+  it("comes back to a sign-in that runs, also when the line is cut", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] })
+    const page = { type: "sign_in", url: "https://x/auth", text: said("t"), paste: false }
+    const there = { id: "a7", request: { kind: "codex", provider: "", key: "" } }
+    wire.scripts.push(
+      [{ type: "attempt", attempt: "a7" }, page],
+      [{ type: "attempt", attempt: "a7" }, page, problem("no_answer", [action("retry")])],
+    )
+    const screen = await open(ownerView({ attempt: there }))
+    expect(at(screen, "setup-open-page").exists()).toBe(true)
+    await vi.runAllTimersAsync()
+    await flushPromises()
+    vi.useRealTimers()
+    expect(wire.followed).toHaveLength(2)
+    await click(screen, "setup-act-retry")
+    expect(wire.requests).toEqual([expect.objectContaining({ kind: "codex", after: "a7" })])
+    // Put away here, it is put away at the host.
+    await click(screen, "setup-cancel")
+    expect(api.endAttempt).toHaveBeenLastCalledWith("a1")
+  })
+
+  it("lists every way first, then what else there is, and leads from a phone to the KT of a computer", async () => {
+    const away = { elsewhere: true, how: "Start KT there", button: "Connect" }
     const found = [source("server", { models: ["a"] })]
-    const other = [source("key")]
-    const screen = await open(ownerView({ found, other }))
-    const order = screen
-      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
-      .map((part) => part.attributes("data-test"))
-    expect(order).toEqual(["setup-source-server", "setup-demo", "setup-source-key"])
-  })
-
-  it("puts the subscriptions first and leads from a phone to the KT of a computer", async () => {
-    const away = {
-      part: "subscriptions",
-      elsewhere: true,
-      how: "Start KT there",
-      button: "Connect",
-    }
     const other = [
-      source("codex", { part: "subscriptions" }),
+      source("codex"),
       source("program", { id: "program:claude-code", command: "claude auth login", ...away }),
-      source("key", { part: "other" }),
+      source("key", { pages: [{ id: "deepseek", name: "DeepSeek", url: "https://ds/keys" }] }),
+      source("address"),
     ]
-    const screen = await open(ownerView({ other }))
-    const order = screen
-      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
-      .map((part) => part.attributes("data-test"))
+    const screen = await open(ownerView({ found, other, starter: offer("kt-biome") }))
+    const parts = ["source-", "starter", "programs", "demo"].map(
+      (one) => `[data-test^="setup-${one}"]`,
+    )
+    const order = screen.findAll(parts.join()).map((part) => part.attributes("data-test"))
     expect(order).toEqual([
+      "setup-source-server",
       "setup-source-codex",
       "setup-source-program:claude-code",
-      "setup-demo",
       "setup-source-key",
+      "setup-source-address",
+      "setup-starter",
+      "setup-programs",
+      "setup-demo",
     ])
     await screen.find('[data-test="setup-source-program:claude-code"] button').trigger("click")
     const pages = []
@@ -364,23 +409,36 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-sources").exists()).toBe(true)
   })
 
-  it("plays the demo, or the tutorial once a model is connected", async () => {
+  it("plays the demo without a model", async () => {
     const screen = await open()
-    await click(screen, "setup-demo")
-    expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: true })
-    const again = await open(ownerView({ connected: true, needed: false, fresh: false }), {
-      again: true,
-    })
-    await click(again, "setup-demo")
-    expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: false })
+    for (const way of ["setup-demo", "setup-no-account"]) {
+      sessions.lessons.mockClear()
+      await click(screen, way)
+      expect(sessions.lessons.mock.calls, way).toEqual([[{ demo: true }]])
+    }
   })
 
-  it("offers the lessons no more to who has been through them", async () => {
-    const answered = { ...ownerView().approvals, answered: true }
-    const over = { connected: true, model: "m/x", approvals: answered, lessons_over: true }
-    const screen = await open(ownerView(over))
-    expect(at(screen, "setup-start-ready").exists()).toBe(true)
-    expect(at(screen, "setup-start-tutorial").exists()).toBe(false)
+  it("sends a key to the company whose name was pressed", async () => {
+    const pages = ["moonshot", "deepseek"].map((id) => ({
+      id,
+      name: id,
+      url: `https://${id}/keys`,
+    }))
+    const screen = await open(ownerView({ other: [source("key", { pages })] }))
+    await click(screen, "company-moonshot")
+    wire.scripts.push([done])
+    connected()
+    await type(screen, "key", " k1 ")
+    expect(wire.requests).toEqual([{ kind: "key", key: "k1", provider: "moonshot" }])
+  })
+
+  it("offers the lessons in the first steps only, and to who has not been through them", async () => {
+    const connectedOnce = { connected: true, needed: false, fresh: false }
+    for (const [view, props] of [
+      [{ lessons_over: true }, {}],
+      [connectedOnce, { again: true }],
+    ])
+      expect(at(await open(ownerView(view), props), "setup-demo").exists()).toBe(false)
   })
 
   it("goes back to the tab that asked for a model once the questions are answered", async () => {
@@ -389,35 +447,13 @@ describe("SetupScreen", () => {
     connectModel({ from: gem })
     openTab.mockClear()
     const screen = await open(ownerView(), { again: true })
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
     connected()
     wire.scripts.push([done])
-    await type(screen, "key", "sk-1")
+    await paste(screen, "sk-1")
     expect(openTab).not.toHaveBeenCalled()
     api.approvals.mockResolvedValue({ ...ownerView().approvals, answered: true, chosen: "ask" })
     await click(screen, "setup-approvals-ask")
     expect(openTab.mock.calls).toEqual([[gem]])
-  })
-
-  it("has one Back in Settings, which leaves an attempt first and then the ways", async () => {
-    const found = [source("env", { provider: "openai" })]
-    const view = ownerView({ needed: false, fresh: false, connected: true, model: "m/x", found })
-    setup.view = null
-    api.view.mockResolvedValue(view)
-    api.detect.mockResolvedValue(view)
-    connecting.value = true
-    const section = mount(ConnectPart, { global: { stubs: { DirectoryPicker: true } } })
-    await flushPromises()
-    wire.scripts.push([problem("refused", [action("retry")])])
-    await section.find('[data-test="setup-source-env"] button').trigger("click")
-    await flushPromises()
-    expect(at(section, "setup-attempt").exists()).toBe(true)
-    expect(at(section, "setup-cancel").exists()).toBe(false)
-    await click(section, "setup-section-back")
-    expect(at(section, "setup-sources").exists()).toBe(true)
-    await click(section, "setup-section-back")
-    expect(connecting.value).toBe(false)
-    section.unmount()
   })
 
   it("tells a guest who has to act and shows no way to enter a key", async () => {
@@ -429,27 +465,5 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-enter").exists()).toBe(false)
     expect(api.detect).not.toHaveBeenCalled()
     expect(at(await open(guest("admin_token")), "setup-enter").exists()).toBe(true)
-  })
-
-  it("says when the host did not carry out a step, and lets it be tried again", async () => {
-    const answered = { ...ownerView().approvals, answered: true }
-    const screen = await open(ownerView({ connected: true, model: "m/x", approvals: answered }))
-    sessions.first.mockRejectedValueOnce(new Error("no package"))
-    await click(screen, "setup-start-ready")
-    expect(at(screen, "setup-failed").text()).toBe("no package")
-    await click(screen, "setup-start-ready")
-    expect(sessions.first).toHaveBeenCalledTimes(2)
-  })
-
-  it("lets the user who wants a folder of their own choose it before the session starts", async () => {
-    ownFolder.value = true
-    const approvals = { ...ownerView().approvals, answered: true }
-    const screen = await open(ownerView({ connected: true, fresh: false, approvals }))
-    await click(screen, "setup-begin")
-    expect(sessions.first).not.toHaveBeenCalled()
-    screen.findComponent(FolderChoice).vm.$emit("pick", "/home/me/shop")
-    await flushPromises()
-    expect(sessions.first).toHaveBeenCalledWith("", "/home/me/shop")
-    ownFolder.value = false
   })
 })

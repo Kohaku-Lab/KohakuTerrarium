@@ -47,6 +47,10 @@ NAMED_BY_THINGS = {
     *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
     "service-outage",
 }
+# A card whose place is given by the script of its component.
+GIVEN = {
+    "package-providers": FRONTEND / "features/settings/providers/ProvidersSection.vue"
+}
 PLACES = FRONTEND / "features/places/places.js"
 ROW = re.compile(r'<SettingsRow\b(?:[^>"]|"[^"]*")*?\s:?title="([^"]+)"')
 TEXT = re.compile(r"t\([`']([^`']+)[`']")
@@ -71,6 +75,7 @@ TOLD_ROWS = {
     "people.": "people",
     "phone.": "at-hand",
     "phonePrograms.title": "version",
+    "providers.name.codex": "subscriptions",
     "remote.agents.": "agents",
     "remote.ask.waits": "devices",
     "remote.pages.": "public-requests",
@@ -89,7 +94,6 @@ TOLD_ROWS = {
     "settings.people.row": "disk-space",
     "settings.prefs.inAppIndicators": "notifications",
     "settings.push.": "notifications",
-    "setup.connected": "first-model",
     "setup.practice": "learn",
     "shell.stats.savedSessions": "disk-space",
     "software.help": "details",
@@ -163,7 +167,9 @@ ROUTES = {
     "/api/setup/connect": "first-model",
     "/api/setup/detect": "first-model",
     "/api/setup/dismiss": None,
+    "/api/setup/installs": "packages",
     "/api/setup/offers": "packages",
+    "/api/setup/quiet": None,
     "/api/setup/reopen": "first-model",
     "/api/setup/start": None,
     "/api/setup/tutorial": "learn",
@@ -230,7 +236,7 @@ def test_every_section_and_card_of_the_page_has_an_entry():
     }
     assert sections == {section for section, _ in in_page}
     drawn: dict[str, str] = {}
-    folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    folders = "features/settings", "features/setup", "features/accounts/people"
     folders += ("features/converter",)
     for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):
@@ -240,7 +246,9 @@ def test_every_section_and_card_of_the_page_has_an_entry():
     claimed = [
         card for (_, first), entry in in_page.items() for card in (first, *entry.cards)
     ]
-    assert sorted(drawn) == sorted(claimed)
+    for card, file in GIVEN.items():
+        assert f'"{card}"' in file.read_text("utf-8")
+    assert sorted([*drawn, *GIVEN]) == sorted(claimed)
 
 
 def test_every_card_in_a_section_can_be_pointed_at():
@@ -257,7 +265,7 @@ def test_every_row_of_the_page_is_changed_or_told_of():
     """A switch added to a card that is there already is not missed."""
     changed = set(re.findall(r'": "([\w.]+)",$', CHANGED.read_text("utf-8"), re.M))
     found = set()
-    folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    folders = "features/settings", "features/setup", "features/accounts/people"
     folders += ("features/converter",)
     for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):

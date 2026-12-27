@@ -1,6 +1,6 @@
 ---
 title: Models and keys
-summary: Connect a model provider, store its key or sign in, choose the default model, and change the model of one session.
+summary: Add a provider, store its key or sign in, choose the default model, and change the model of one session.
 tags:
   - guides
   - models
@@ -17,7 +17,7 @@ is already there.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Connect a first model | Settings → **Providers** → **Connect a model** | `/setup` | `kt setup` |
+| Add the first provider | Settings → **Providers** | `/setup` | `kt setup` |
 | Enter a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config key set <provider>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
@@ -36,39 +36,57 @@ With [accounts](authentication.md) on, only an administrator sees Providers and 
 
 ## What you have
 
+Settings → **Providers** begins with the providers you have, each with its state, what is left of a
+subscription and the next step. Below stands everything you can add, by its name: what KT found on this
+computer, the subscriptions, the companies, and your own server. What you add there stays in the list;
+the default model changes only under **Models**. The first provider is the exception: with it comes the
+first default model.
+
 ### A subscription
 
-ChatGPT, Grok, Kimi Code, GLM Coding and OpenCode Go need no address. ChatGPT: `kt login codex`, or
-**Log in** under Settings → **Providers**. Grok: KT uses the sign-in of the Grok CLI. The others give
-you a key on their page; enter it at their name. Claude and Antigravity work through the packages
-`kt-claude-code` and `kt-agy`; **Connect a model** installs them as models, and [connecting them](connect-agents.md) as creatures of a team. What is left of a subscription is under Settings → **Providers**.
+ChatGPT and Grok: press **Log in**, or `kt login codex` for ChatGPT; for Grok, KT also uses the sign-in of
+the Grok CLI. Kimi Code, GLM Coding Plan and OpenCode Go give you a key on their page; enter it at their
+name. Claude and Antigravity work through the packages `kt-claude-code` and `kt-agy`, which KT installs when
+you choose them; [connecting them](connect-agents.md) makes them creatures of a team. When a sign-in has
+expired, its row says so and has **Log in again**.
 
-### OpenRouter
+### A key of a company
 
-One key for the models of many companies. In **Connect a model** you sign in on the page of OpenRouter
-and KT gets a key by itself, or enter a key at **OpenRouter**. Then choose models under
-Settings → **Models** → **Add a model**.
+Choose the company, open its page for keys from there, and paste the key. KT tries it with one short
+request, then asks which model you want if you may use several.
 
-### Another provider with an address and a key
+| Company | Its models |
+|---|---|
+| OpenAI, Anthropic, Google Gemini, xAI, Mistral AI | their own |
+| DeepSeek, Qwen, Kimi (Moonshot AI), Z.ai (Zhipu GLM), MiniMax, Xiaomi MiMo | their own |
+| OpenRouter, SiliconFlow, Together AI, Fireworks AI, DeepInfra, Hugging Face | those of many companies |
+| Groq, Cerebras | open models, answered fast |
 
-DeepSeek and Qwen are in the list of providers: enter the key there. For any other, choose
-**Add provider** under Settings → **Providers**:
+- **Two sites.** Qwen, Kimi, Z.ai, MiniMax and SiliconFlow have an international site and one for China,
+  and a key works only at the site that made it. Paste it all the same: KT tries the sites of that company, uses
+  the one that takes it, and says which one it was.
+- **Where a key goes.** Only to the company it is for. A key whose beginning tells whose it is goes there also when
+  it was pasted at another name; one that could be of several companies goes nowhere until you choose.
+- **OpenRouter** also has a sign-in: you allow it on its page, and KT gets a key by itself.
+- **No list of models.** Some keys may not read it. Then type the name of the model as the company writes it.
 
-1. Give it a name, and the *base URL* from the page of the provider. Kimi: `https://api.moonshot.ai/v1`,
-   GLM: `https://api.z.ai/api/paas/v4`, Mistral: `https://api.mistral.ai/v1`, SiliconFlow:
-   `https://api.siliconflow.com/v1`. The type stays `openai`, unless the provider says that its address
-   is for Anthropic clients.
-2. Set the key. KT then reads the list of models and says under the provider whether the address and
-   the key are right; **Test** does it again. No model is asked, so it costs nothing. An address that
-   only lacks its end, such as `/v1`, is completed.
-3. Add a model under Settings → **Models**. When the provider has no model of that name, KT says so and
-   names the nearest ones.
+More models of a provider are under Settings → **Models** → **Add a model**.
 
-These services differ in what they accept. KT learns it from the first refusal, and goes on by itself.
+### Another service with an address and a key
+
+Choose **My own server or another provider** and enter the address its page calls *base URL*, with the key.
+KT completes an address that only lacks its end, such as `/v1`, finds out which kind of API it is, and
+goes on as above. A search in Settings for the name of a service leads to the same place.
+
+For a name of your own, a type or an environment variable open **Set everything myself** below the address. A
+provider added in this form is only looked at: KT reads its list of models and says whether address and key are
+right, and no model is asked. When the provider has no model of the name you add, KT names the nearest ones.
+
+Services differ in what they accept. KT learns it from the first refusal, and goes on by itself.
 
 ### A model on your own computer
 
-Start the server first; **Connect a model** finds Ollama, LM Studio, vLLM and llama.cpp on this
+Start the server first; Settings → **Providers** finds Ollama, LM Studio, vLLM and llama.cpp on this
 computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
 
 - **Room.** KT works best with a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
@@ -181,7 +199,7 @@ accounts have a switch for it: look at the privacy page of your provider.
 
 ## When connecting does not work
 
-**Connect a model** counts a login or a key as connected once a model has answered. Until then it says
+KT counts a login or a key as connected once a model has answered. Until then it says
 what is in the way, what the service answered, and has a button that leads on:
 
 - **KT runs on another computer, in a container or over SSH.** ChatGPT shows a code to enter on its

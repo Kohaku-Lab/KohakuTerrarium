@@ -15,6 +15,7 @@ from kohakuterrarium.studio.setup.connect.choice import (
     PAGES,
     changed,
     described,
+    finishing,
     request_for,
 )
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -59,22 +60,45 @@ class Dialog:
             request = self._choose_source()
             if request is DEMO:
                 return DEMO
-            while request is not None:
-                event = self._attempt(request)
-                match event["type"]:
-                    case "done":
-                        self._prompts.say(event["text"]["text"])
-                        return event
-                    case "models":
-                        models = event["models"]
-                        picked = self._prompts.pick(event["title"]["text"], models)
-                        request = changed(
-                            request, "choose_model", models[picked], event.get("set")
-                        )
-                    case _:
-                        request = self._after_problem(request, event["problem"])
-                        if request is DEMO:
-                            return DEMO
+            if event := self._carry_out(request):
+                return event
+
+    def _carry_out(self, request: ConnectRequest | None) -> dict[str, Any] | None:
+        """Try until the ``done`` event or ``DEMO``; None goes back to the list."""
+        while request is not None:
+            event = self._attempt(request)
+            match event["type"]:
+                case "done":
+                    self._prompts.say(event["text"]["text"])
+                    return event
+                case "models":
+                    models = event["models"]
+                    picked = self._prompts.pick(event["title"]["text"], models)
+                    request = changed(
+                        request, "choose_model", models[picked], event.get("set")
+                    )
+                case _:
+                    request = self._after_problem(request, event["problem"])
+                    if request is DEMO:
+                        return DEMO
+        return None
+
+    def finish_others(self) -> None:
+        """Go on with what else was asked for and is not connected, until the user has
+        enough."""
+        prompts = self._prompts
+        while rows := asyncio.run(self._flow.view(self._lang))["installs"]:
+            options = [row["text"] for row in rows]
+            options.append(prompts.text("installs.enough"))
+            prompts.say()
+            picked = prompts.pick(prompts.text("installs.title"), options)
+            if picked == len(rows):
+                return
+            if rows[picked]["id"] == STARTER:
+                self._take(STARTER)
+            else:
+                here = has_browser()
+                self._carry_out(finishing(rows[picked], same_computer=here))
 
     def choose_approvals(self) -> None:
         """Ask once whether creatures ask before they change something."""
@@ -86,10 +110,12 @@ class Dialog:
             f"{option['title']['text']}\n     {option['detail']['text']}"
             for option in question["options"]
         ]
+        options.append(prompts.text("ktui.later"))
         prompts.say()
         prompts.say(question["detail"]["text"])
         picked = prompts.pick(question["title"]["text"], options)
-        self._flow.choose_approvals(question["options"][picked]["id"])
+        answers = [*(option["id"] for option in question["options"]), "later"]
+        self._flow.choose_approvals(answers[picked])
 
     def choose_creature(self) -> str:
         """Ask how to begin; the creature to start with, empty for the tutorial.
@@ -191,7 +217,8 @@ class Dialog:
             case "key":
                 width = max(len(page["name"]) for page in source["pages"])
                 for page in source["pages"]:
-                    prompts.say(f"  {page['name']:<{width}}  {page['url']}")
+                    urls = "  ".join(one["url"] for one in page["pages"])
+                    prompts.say(f"  {page['name']:<{width}}  {urls}")
                 key = prompts.secret(prompts.text("cli.key"))
                 return request_for(source, value=key) if key else None
             case "address":

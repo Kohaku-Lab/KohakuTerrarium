@@ -8,13 +8,14 @@
 <script setup>
 import { computed } from "vue"
 
-import { LESSON_IDS } from "@/features/setup/lessons/connectLessons"
+import { lessonsOf } from "@/features/setup/lessons/connectLessons"
 import PickList from "@/features/setup/screen/PickList.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What the user may have already; each leads through its own way to a model. */
+/** What the user may have already; each leads through its own way to a model, one of `sources`. */
+const props = defineProps({ sources: { type: Array, required: true } })
 defineEmits(["pick"])
 
 const { t } = useI18n()
-const rows = computed(() => LESSON_IDS.map((id) => ({ id, name: t(`connect.have.${id}`) })))
+const rows = computed(() => lessonsOf(props.sources).map((id) => ({ id, name: t(`connect.have.${id}`) })))
 </script>

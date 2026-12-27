@@ -98,18 +98,21 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             server_of_mine = page.locator("[data-control='setup.way:address']:visible")
             address = part("setup-value-address")
 
-            def opened():
+            def open_with(button, field):
                 # The page drops what comes as the second half of a double tap.
-                address.is_visible() or server_of_mine.tap()
-                return address.is_visible()
+                def opened():
+                    field.is_visible() or button.tap()
+                    return field.is_visible()
 
-            wait_until_sync(opened, interval=0.2, what="the form for an address")
+                wait_until_sync(opened, interval=0.2, what="the form to open")
+
+            open_with(server_of_mine, address)
             address.fill(models.base_url)
             part("setup-value-key").fill("sk-of-somebody-else")
             part("setup-value-send").tap()
             # What the service wrote stands there, and the first button leads on.
             part("setup-problem-said").get_by_text("Incorrect API key").wait_for()
-            part("setup-act-edit_key").tap()
+            open_with(part("setup-act-edit_key"), part("setup-value-key"))
             part("setup-value-key").fill(models.key)
             part("setup-value-send").tap()
             part("setup-approvals-ask").tap()

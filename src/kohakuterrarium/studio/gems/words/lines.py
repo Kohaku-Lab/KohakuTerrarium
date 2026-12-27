@@ -50,12 +50,12 @@ WORDS = {
         "지난번에 끝내지 못했습니다: {error}",
         "Zuletzt nicht fertig geworden: {error}",
     ),
-    "It cannot work yet: no model is connected. Connect one, then wake it:": (
-        "它還不能工作：還沒有連接模型。先連接一個，再叫醒它：",
-        "它还不能工作：还没有连接模型。先连接一个，再叫醒它：",
-        "まだ働けません。モデルが接続されていません。接続してから起こしてください：",
-        "아직 일할 수 없습니다. 연결된 모델이 없습니다. 하나를 연결한 뒤 깨우세요:",
-        "Es kann noch nicht arbeiten: Kein Modell ist verbunden. Verbinde eines und wecke es dann:",
+    "It cannot work yet: KT has no provider. Add one, then wake it:": (
+        "它還不能工作：KT 還沒有供應商。先加入一個，再叫醒它：",
+        "它还不能工作：KT 还没有供应商。先添加一个，再叫醒它：",
+        "まだ働けません。KT にプロバイダーがありません。追加してから起こしてください：",
+        "아직 일할 수 없습니다. KT에 제공자가 없습니다. 하나를 추가한 뒤 깨우세요:",
+        "Es kann noch nicht arbeiten: KT hat keinen Anbieter. Füge einen hinzu und wecke es dann:",
     ),
     "Talk with it: {command}": (
         "跟它說話：{command}",

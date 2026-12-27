@@ -16,6 +16,7 @@
     <string name="note_kind">KohakuTerrarium runs on this phone</string>
     <string name="note_kind_about">Shown as long as it works in the background.</string>
     <string name="note_running">Runs on this phone. Tap to open.</string>
+    <string name="note_installing">Installing %1$s</string>
     <string name="note_saving">Saving your sessions, then it stops by itself.</string>
     <string name="kind_asks">Questions for you</string>
     <string name="kind_news">What is finished or was found</string>

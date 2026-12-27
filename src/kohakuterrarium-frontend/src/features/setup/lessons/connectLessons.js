@@ -50,8 +50,20 @@ const kept = (id, name) => {
   const values = { program: name }
   return [
     step(`setup.way:program:${id}`, "program.way", "click", [], values),
-    step("setup.keep", "program.keep", "click", ["setup.keep.sign-in", ...STARTED], values),
-    step("setup.keep.sign-in", "program.keepSignIn", "click", STARTED, values),
+    step(
+      "setup.keep",
+      "program.keep",
+      "click",
+      ["setup.keep.sign-in", "setup.installed", ...STARTED],
+      values,
+    ),
+    step(
+      "setup.keep.sign-in",
+      "program.keepSignIn",
+      "click",
+      ["setup.installed", ...STARTED],
+      values,
+    ),
     ...result("done.program", values),
   ]
 }
@@ -65,7 +77,7 @@ const LESSONS = {
   claude: program(...PROGRAMS.claude),
   agy: program(...PROGRAMS.agy),
   openrouter: [
-    step("setup.way:key", "openrouter.way", "click"),
+    step("setup.way:key:openrouter", "openrouter.way", "click"),
     step("setup.key-page:openrouter", "openrouter.page", "click", STARTED),
     step("setup.value:key", "openrouter.key", "filled", STARTED),
     ...checked,
@@ -81,6 +93,12 @@ const LESSONS = {
 
 /** What somebody may have, in the order it is offered. */
 export const LESSON_IDS = Object.keys(LESSONS)
+
+/** Those whose way is among `sources`, as setup lists them. */
+export function lessonsOf(sources) {
+  const ways = sources.flatMap(({ id, pages = [] }) => [id, ...pages.map((one) => `key:${one.id}`)])
+  return LESSON_IDS.filter((id) => ways.includes(LESSONS[id][0].control.replace("setup.way:", "")))
+}
 
 /** Lead the user through lesson `id`, in the words of `t`; `sources` are the ways on the page. */
 export function showLesson(id, t, sources = []) {

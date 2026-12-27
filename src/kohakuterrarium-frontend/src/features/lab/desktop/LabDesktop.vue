@@ -18,6 +18,7 @@
       <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden" :class="{ 'kt-lab-under': covered }" data-test="lab-under">
         <LabRestoreBanner @restored="live.refresh()" />
         <NewerPackagesLine />
+        <InstallsLine />
         <LabOffers />
         <template v-if="sessions.length">
           <ConnectLine />
@@ -66,6 +67,7 @@ import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
+import InstallsLine from "@/features/setup/installs/InstallsLine.vue"
 import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import { railCollapsed } from "@/design/split/useRailWidth"
 import { ownScreen } from "@/platform/device/pageZoom"

@@ -120,6 +120,9 @@ public class KohakuHostService extends Service {
         portFile = new File(configDir, PORT_FILENAME);
         shutdownFile = new File(configDir, SHUTDOWN_FILENAME);
         Happenings.begin(this);
+        Installs.begin(this, () -> main.post(() -> {
+            if (!gone) updateNotification();
+        }));
         power = new Power(this, (plugged) -> Happenings.power(this, plugged));
     }
 
@@ -302,6 +305,7 @@ public class KohakuHostService extends Service {
             } finally {
                 final Thread self = Thread.currentThread();
                 CodeHost.endAll();
+                Installs.end();
                 main.post(() -> {
                     if (hostThread == self) hostDown = true;
                     hostOver();
@@ -346,12 +350,14 @@ public class KohakuHostService extends Service {
             openIntent,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
-        return new Notification.Builder(this, CHANNEL_ID)
-            // Android writes the name of the app above it.
-            .setContentTitle(Words.of(this, ending ? "note_saving" : "note_running"))
+        Notification.Builder note = new Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(Words.id(this, "drawable", "kt_notice"))
             .setContentIntent(pending)
-            .setOngoing(true)
-            .build();
+            .setOnlyAlertOnce(true)
+            .setOngoing(true);
+        // Android writes the name of the app above it.
+        if (ending) note.setContentTitle(Words.of(this, "note_saving"));
+        else if (!Installs.show(this, note)) note.setContentTitle(Words.of(this, "note_running"));
+        return note.build();
     }
 }

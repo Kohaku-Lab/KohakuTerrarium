@@ -1,6 +1,6 @@
 <template>
-  <NewSessionSheet v-if="isCompact" :mode="mode" :initial-config="initialConfig" :initial-pwd="initialPwd" :initial-node="initialNode" :given="given" @close="$emit('close')" @started="$emit('started', $event)" />
-  <NewSessionDialog v-else :mode="mode" :silent="silent" :initial-config="initialConfig" :initial-pwd="initialPwd" :initial-node="initialNode" @close="$emit('close')" @started="onStarted" />
+  <NewSessionSheet v-if="isCompact" :mode="mode" :initial-config="initialConfig" :initial-pwd="initialPwd" :initial-node="initialNode" :given="given" :begin="begin" @close="$emit('close')" @started="$emit('started', $event)" />
+  <NewSessionDialog v-else :mode="mode" :silent="silent" :initial-config="initialConfig" :initial-pwd="initialPwd" :initial-node="initialNode" :begin="begin" @close="$emit('close')" @started="onStarted" />
 </template>
 
 <script setup>
@@ -18,6 +18,8 @@ const props = defineProps({
   initialNode: { type: String, default: "_host" },
   /** `{text, attachments}` that its first message begins with. */
   given: { type: Object, default: null },
+  /** `{practice, message, waits, waiting}` for the first one: the folder is asked, with the practice folder as a choice; `waiting` shows the package `waits` that is on its way. */
+  begin: { type: Object, default: null },
 })
 const emit = defineEmits(["close", "started"])
 

@@ -48,7 +48,7 @@ from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.known_servers import PORTS, START
-from kohakuterrarium.studio.setup.texts import message, text
+from kohakuterrarium.studio.setup.texts import language, message, text
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.platform.container import in_container
 
@@ -103,9 +103,13 @@ class Problem:
     said: str = ""
 
     def view(self, lang: str) -> dict[str, Any]:
-        """Title, cause, the words of the service, actions and the raw text, in ``lang``."""
+        """Title, cause, the words of the service, actions and the raw text, in ``lang``.
+
+        ``step`` is one that only says what comes next.
+        """
         return {
             "id": self.id,
+            "step": self.id == "signed_out",
             "title": message(f"problem.{self.id}.title", lang, **self.values),
             "cause": message(f"problem.{self.id}.{self.cause}", lang, **self.values),
             "actions": [_action_view(action, lang) for action in self.actions],
@@ -204,8 +208,7 @@ def explain(
             ]
         case "signed_out":
             command = next(s["command"] for s in map(stated_refusal, chain) if s)
-            values = {"program": known.name}
-            actions = sign_in_actions(provider, command)
+            return signed_out(provider, known.name, command)
         case "program_failed":
             values = {"program": known.name}
             actions = program_actions(provider)
@@ -444,7 +447,19 @@ def sign_in_actions(provider: str, command: str) -> list[Any]:
     program = PROGRAMS.get(provider)
     if program is not None and kept_program(program):
         return [action("sign_in_here", says="sign_in"), "other_way"]
-    return [action("copy_command", command=command), "retry", "other_way"]
+    done = action("retry", says="signed_in_now")
+    return [action("copy_command", command=command), done, "other_way"]
+
+
+def signed_out(provider: str, name: str, command: str) -> Problem:
+    """The sign-in to a program is what comes next, and no failure: one sentence that
+    says where, without the words of the program."""
+    program = PROGRAMS.get(provider)
+    here = program is not None and kept_program(program) is not None
+    ready = sign_in_actions(provider, command)
+    ways = tuple(action(a) if isinstance(a, str) else a for a in ready)
+    values = {"program": name, "command": command}
+    return Problem("signed_out", values, ways, "", "cause_here" if here else "cause")
 
 
 def _has(raw: str, markers: tuple[str, ...]) -> bool:
@@ -480,6 +495,11 @@ def _action_view(entry: dict[str, Any], lang: str) -> dict[str, Any]:
     values = entry.get("values", {})
     shown = {k: v for k, v in entry.items() if k not in ("explain", "says")}
     shown["label"] = text(f"action.{entry.get('says', entry['id'])}", lang, **values)
+    if companies := entry.get("providers"):
+        shown["providers"] = [
+            {**one, "name": providers.name_in(one["name"], language(lang))}
+            for one in companies
+        ]
     if key := entry.get("explain"):
         shown["text"] = text(key, lang)
     return shown
@@ -495,5 +515,6 @@ __all__ = [
     "problem",
     "program_actions",
     "sign_in_actions",
+    "signed_out",
     "without_secrets",
 ]

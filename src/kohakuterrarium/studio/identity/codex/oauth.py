@@ -12,10 +12,15 @@ import uuid
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
+
 from kohakuterrarium.llm.codex.auth import (
+    BorrowedLoginError,
     CodexTokens,
+    LoginExpiredError,
     _default_token_path,
     refresh_tokens,
+    renewal_fault,
 )
 from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usage
 from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE
@@ -164,29 +169,61 @@ def get_status() -> dict[str, Any]:
     return {"authenticated": True, "expired": tokens.is_expired()}
 
 
+# The faults of a login that no waiting repairs.
+_ENDED = (LoginExpiredError, BorrowedLoginError)
+
+
+def _no_usage(status: str) -> dict[str, Any]:
+    return {
+        "status": status,
+        "source": "live",
+        "captured_at": None,
+        "snapshots": [],
+        "promo_message": None,
+        "reset_credits": dict(_EMPTY_RESET_CREDITS),
+    }
+
+
+async def _renewed(tokens: CodexTokens) -> CodexTokens:
+    """The login renewed; a failure says whether a new sign-in is the only way on."""
+    try:
+        return await refresh_tokens(tokens)
+    except Exception as error:
+        raise renewal_fault(error) from error
+
+
+async def _fetch_renewed(tokens: CodexTokens) -> tuple[CodexTokens, dict[str, Any]]:
+    """The usage, with a login that is renewed once when the service refuses its token."""
+    try:
+        return tokens, await fetch_usage(tokens)
+    except httpx.HTTPStatusError as refused:
+        if refused.response.status_code != 401:
+            raise
+    tokens = await _renewed(tokens)
+    return tokens, await fetch_usage(tokens)
+
+
 async def get_usage_async() -> dict[str, Any]:
     """Return the host account's Codex rate-limit and credit snapshot.
 
     A live WHAM request is authoritative and does not consume a model round.
     The passive header/SSE cache is used only when the live request fails.
-    ``source`` identifies which path produced the response.
+    ``source`` identifies which path produced the response. The status is ``ok``,
+    ``no_data_yet``, ``not_logged_in``, or ``auth_expired`` when only a new sign-in helps.
     """
     tokens = CodexTokens.load()
     if not tokens:
-        return {
-            "status": "not_logged_in",
-            "source": "live",
-            "captured_at": None,
-            "snapshots": [],
-            "promo_message": None,
-            "reset_credits": dict(_EMPTY_RESET_CREDITS),
-        }
+        return _no_usage("not_logged_in")
     if tokens.is_expired():
-        # Preserve refresh failures so the route layer can retain its 401 mapping.
-        tokens = await refresh_tokens(tokens)
+        try:
+            tokens = await _renewed(tokens)
+        except _ENDED:
+            return _no_usage("auth_expired")
 
     try:
-        usage = await fetch_usage(tokens)
+        tokens, usage = await _fetch_renewed(tokens)
+    except _ENDED:
+        return _no_usage("auth_expired")
     except Exception as exc:
         logger.warning(
             "Codex live usage fetch failed; using passive cache", error=str(exc)

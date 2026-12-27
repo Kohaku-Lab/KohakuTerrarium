@@ -90,6 +90,9 @@ def fitted(
     actions: list[dict[str, Any]] = []
     for entry in found.actions:
         match entry["id"]:
+            case "edit_address" if request.kind == "key":
+                # KT knows where the company answers.
+                continue
             case "new_code":
                 actions += _sign_in(entry, request)
                 continue

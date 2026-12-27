@@ -79,6 +79,8 @@ iOS lets no app start another program.
 1. Open the row and press **Install here**. KT gets the program from its maker, checks it and
    starts it once: about 126 MB to download and 342 MB on the phone for Claude Code, 89 MB and
    288 MB for Antigravity. **Stop** breaks the download off, and it goes on later where it was.
+   It goes on while you are in another app, and a notification shows how far it is. When the
+   network was away, or Android ended KT, it goes on by itself too.
 2. Press **Sign in**. The program itself opens in a terminal and asks for your login. **Open the
    page**, sign in there, copy the code that the page shows, come back and press **Paste the
    code**. You sign in to the program, not to KT: the program keeps the login, KT stores nothing

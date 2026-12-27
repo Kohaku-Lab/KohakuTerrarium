@@ -9,7 +9,6 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.api.deps import live_nodes, live_services
-from kohakuterrarium.api.routes.setup import is_connecting
 from kohakuterrarium.machines.node.apart.keeper import READY
 from kohakuterrarium.machines.node.apart.node import ApartNode
 from kohakuterrarium.machines.node.host import HostNode
@@ -23,10 +22,13 @@ from kohakuterrarium.packages.in_use import (
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.identity.node_settings import can_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
-from kohakuterrarium.studio.setup.kept import is_at_work
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.together import until_next
+
+is_connecting = deferred("kohakuterrarium.studio.setup.connect.kept:is_connecting")
+is_at_work = deferred("kohakuterrarium.studio.setup.installs:is_at_work")
 
 logger = get_logger(__name__)
 

@@ -1296,16 +1296,14 @@ def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
         "codex": "codex",
         "claude": "program:claude-code",
         "agy": "program:agy",
-        "openrouter": "key",
+        "openrouter": "key:openrouter",
         "own": "address",
     }
     show = "[data-test=setup-show]"
     begins = {}
     with Kt(tmp_path / "home", SCRIPT).serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
-        page.goto(f"{server.url}/?place=settings/providers")
-        page.get_by_text("Settings", exact=True).last.click()
-        page.locator("[data-test=providers-show] button").click()
+        page.goto(f"{server.url}/?open=settings/providers")
         for lesson in ways:
             if page.locator(show).get_attribute("aria-expanded") != "true":
                 page.locator(show).click()

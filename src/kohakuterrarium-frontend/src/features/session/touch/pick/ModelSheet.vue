@@ -17,7 +17,7 @@
       <p v-if="error" class="m-0 px-4 pb-2 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="model-error">{{ error }}</p>
       <div v-if="keyless" class="px-4 pb-3 flex items-center gap-3" role="alert" data-test="model-no-key">
         <p class="m-0 flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100 break-words">{{ t("touch.model.needsKey", { model: keyless.name, provider: nameOf(keyless) }) }}</p>
-        <KButton v-if="auth.mayChangeHost" size="sm" variant="primary" class="shrink-0 min-h-11" data-test="model-connect" @click="openSettingsSection('providers')">{{ t("chat.noModel.open") }}</KButton>
+        <KButton v-if="auth.mayChangeHost" size="sm" variant="primary" class="shrink-0 min-h-11" data-test="model-connect" @click="openSettingsSection('providers', { anchor: `provider:${providerOf(keyless)}` })">{{ t("chat.noModel.open") }}</KButton>
       </div>
 
       <template v-if="searching">
@@ -35,6 +35,7 @@
         <OlderPackage v-if="behind" :provider="behind" class="m-0 px-4 pb-2" @leave="ctx.closeSheet()" />
         <ModelRow v-for="m in shown" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
         <button v-if="shown.length < presets.length" type="button" class="w-full min-h-11 px-4 flex items-center gap-2 text-left text-sm text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="model-more" @click="unfolded = provider"><span class="i-carbon-chevron-down text-warm-500" />{{ t("switcher.showMore", { count: presets.length - shown.length }) }}</button>
+        <button v-if="auth.mayChangeHost" type="button" class="w-full min-h-11 px-4 flex items-center gap-2 text-left text-sm text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="model-add-provider" @click="connectModel()"><span class="i-carbon-add text-warm-500" aria-hidden="true" />{{ t("setup.connect") }}</button>
       </template>
       <p v-if="!(searching ? found : presets).length" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(inventory.initialLoading.value ? "touch.session.loading" : "touch.model.none") }}</p>
     </template>
@@ -46,6 +47,7 @@ import { ElMessage } from "element-plus"
 import { computed, onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import { connectModel } from "@/state/setup/state"
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { usePictures } from "@/features/models/pictures/usePictures"

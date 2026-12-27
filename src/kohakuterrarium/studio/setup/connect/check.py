@@ -12,6 +12,7 @@ from kohakuterrarium.llm.discovery.discovery import (
 )
 from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near
 from kohakuterrarium.llm.openai.manners import CALLS_IN_TEXT, manners_of
+from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.resolve import (
     find_preset,
     first_model,
@@ -124,7 +125,8 @@ def choose(
         return Choice(preset)
     if models is None:
         ways = (_TYPE_MODEL, *_own_address(target), "other_way")
-        raise problem("no_list", *ways, provider=named(target))
+        cause = "cause_company" if is_company(target) else "cause"
+        raise problem("no_list", *ways, cause=cause, provider=named(target))
     if len(models) == 1:
         return Choice(*preset_for_model(provider, models[0]))
     if models:
@@ -166,7 +168,7 @@ def others(
     tried = choice.preset
     if models is not None:
         return [model.id for model in models if model.id != tried.model]
-    if target.backend is not None:
+    if target.backend is not None and not is_builtin_backend(target.backend):
         return []
     return [name for name in known_models(target.provider) if name != tried.name]
 
@@ -220,7 +222,8 @@ def _own_address(target: Target) -> tuple[str, ...]:
 
 def named(target: Target) -> str:
     """The name of a known provider, else the host of its address."""
-    known = providers.info(target.provider).name
+    known = providers.title_at(target.provider, target.base_url)
+    known = known or providers.info(target.provider).name
     if known != target.provider or not target.base_url:
         return known
     return urlsplit(target.base_url).netloc
@@ -255,8 +258,23 @@ async def fitted(target: Target, choice: Choice) -> tuple[Choice, int]:
     return replace(choice, preset=preset), served.room
 
 
+def is_company(target: Target) -> bool:
+    """Whether KT knows whose service this is: its address needs no change."""
+    return bool(
+        providers.info(target.provider).key_page
+        or providers.title_at(target.provider, target.base_url)
+    )
+
+
 def _no_models(target: Target) -> SetupProblem:
     actions: list = ["retry", "other_way"]
+    if is_company(target):
+        page = providers.info(target.provider).key_page
+        if page:
+            actions.insert(0, action("key_page", url=page))
+        return problem(
+            "no_models", *actions, cause="cause_account", provider=named(target)
+        )
     if target.provider == "ollama":
         model, memory = suggested_model()
         pull = action(

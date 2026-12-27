@@ -76,21 +76,51 @@ async def _look(
     target: Target, loading: Callable[[], None]
 ) -> tuple[Target, list[DiscoveredModel] | None]:
     silent = None
-    for place in (target, *target.elsewhere):
+    failures = []
+    places = (target, *target.elsewhere)
+    for at, place in enumerate(places):
         with ExitStack() as trials:
             if place.key:
                 trials.enter_context(trial_key(place.provider, place.key))
             trials.enter_context(model_trial("", place.backend))
-            models = await check.reach(place, loading)
+            try:
+                models = await check.reach(place, loading)
+            except SetupProblem as failed:
+                failures.append(failed)
+                if _moves_on(places, at) or _is_apart(silent, place):
+                    continue
+                raise _of_all(failures) from failed
         if models is not None:
             return place, models
         if silent is None and await _takes_requests(place):
             silent = place
+    if silent is None and failures:
+        raise _of_all(failures)
     if silent is None:
         raise problem(
             "address_wrong", "edit_address", "other_way", address=target.base_url
         )
     return silent, None
+
+
+def _is_apart(place: Target | None, other: Target) -> bool:
+    if place is None:
+        return False
+    return urlsplit(place.base_url).netloc != urlsplit(other.base_url).netloc
+
+
+def _of_all(failures: list[SetupProblem]) -> SetupProblem:
+    """What to tell when no site of a company takes the key: the one that did not answer
+    may be the one that made it."""
+    others = [one for one in failures if one.problem.id != "key_rejected"]
+    if others or len(failures) == 1:
+        return (others or failures)[0]
+    return SetupProblem(replace(failures[0].problem, cause="cause_sites"))
+
+
+def _moves_on(places: tuple[Target, ...], at: int) -> bool:
+    """Whether a place after ``at`` is another site of the same company."""
+    return any(_is_apart(places[at], place) for place in places[at + 1 :])
 
 
 async def _takes_requests(place: Target) -> bool:

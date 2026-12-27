@@ -26,10 +26,10 @@ KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介�
 | `kt config llm list/show/add/edit/delete` | 設定 → **模型** | ✅ |
 | `kt config llm default <name>` | 設定 → 模型 → **預設模型** | ✅ |
 | `kt model list/show/default` | 設定 → **模型**（`config llm *` 的別名） | ✅ |
-| `kt config key list/set` | 設定 → 供應商 → 列上的金鑰欄位 | ✅ |
-| `kt config key delete` | 設定 → 供應商 → 金鑰旁的 **···** → **刪除 API 金鑰** | ✅ |
-| `kt login codex` | 設定 → 供應商 → Codex 列 → **登入** | ✅ |
-| `kt login <openai/anthropic/...>` | 設定 → 供應商 → 列上的金鑰欄位（這些供應商用 API 金鑰，沒有 OAuth） | ✅ |
+| `kt config key list/set` | 設定 → 供應商 → 那家公司，或 **···** → **更換金鑰** | ✅ |
+| `kt config key delete` | 設定 → 供應商 → 那個供應商的 **···** → **刪除 API 金鑰** | ✅ |
+| `kt login codex` | 設定 → 供應商 → **ChatGPT** → **登入** | ✅ |
+| `kt login <openai/anthropic/...>` | 設定 → 供應商 → 那家公司（這些供應商用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 那一列的**編輯** → 彈出視窗 | ✅ |
 | `kt config spawn show/set` | 設定 → **行為** → 生物能開多少幫手 | ✅ |
@@ -43,7 +43,7 @@ KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介�
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
 | `kt config show / path` | 設定 → **檔案** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 檔案 → 那一列的**編輯** | ✅ |
-| `kt setup` | 設定 → **供應商** → **連接模型**；課程在設定 → **認識 KT** | ✅ |
+| `kt setup` | 設定 → **供應商**；課程在設定 → **認識 KT** | ✅ |
 | `kt config drive` | 設定 → 行為 → **進階** → **Drive** | ✅ |
 
 ## 對話（sessions）

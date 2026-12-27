@@ -23,11 +23,17 @@ export const setup = reactive({ view: null, failed: false })
 /** The session with a bar over it: the practice session, or the first one until it has answered. */
 export const followed = ref(readFollowed())
 
-/** Whether Settings shows the ways to connect a model in place of its providers. */
+/** Whether somebody was led to the ways to connect a provider and has not left them. */
 export const connecting = ref(false)
 
-/** Whether the first session begins with choosing its folder. */
-export const ownFolder = ref(false)
+/** Whether the first steps stand in place of the lab although a model answers already. */
+export const stepsOpen = ref(false)
+
+/** What the start page says of a provider that was connected a moment ago. */
+export const justConnected = ref("")
+
+/** The provider whose row the ways are opened at, or "". */
+export const wantedRow = ref("")
 
 /** Whether the ways to connect a model offer to lead through one. */
 export const showing = ref(false)
@@ -42,21 +48,31 @@ function whereNow() {
 }
 
 /**
- * Open Settings on the ways to connect a model; `own` lets the user choose the folder after
- * it, `show` offers to lead through a way. Leaving them goes back to where the user was; the
- * tab `from` waits for the model and is shown again as soon as there is one, which calls `then`.
+ * Open Settings at the list of what can be connected; `show` offers to lead through a way, and
+ * `row` names the provider to show. Leaving it goes back to where the user was; the tab `from`
+ * waits for the model and is shown again as soon as there is one, which calls `then`.
  */
-export function connectModel({ own = false, show = false, from = null, then = null } = {}) {
+export function connectModel({ show = false, row = "", from = null, then = null } = {}) {
   before = { tab: from || whereNow(), pages: currentPages(), returns: Boolean(from), then }
   showing.value = show
+  wantedRow.value = row
   connecting.value = true
-  ownFolder.value = own
-  openSettingsSection("providers")
+  openSettingsSection("providers", { anchor: row ? `provider:${row}` : "add-provider" })
 }
 
-/** Settings shows its providers again. */
+let looked = false
+
+/** On the first call since the page was loaded: open the ways again where an attempt was left in Settings. */
+export async function cameBack() {
+  if (looked) return
+  looked = true
+  if (!setup.view) await loadSetup()
+  if (setup.view?.attempt && !unfinished(setup.view) && !connecting.value) connectModel()
+}
+
+/** Forget where the user was led from. */
 export function leaveConnecting() {
-  connecting.value = ownFolder.value = false
+  connecting.value = false
   before = null
 }
 

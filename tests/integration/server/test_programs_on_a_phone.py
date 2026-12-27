@@ -1,10 +1,11 @@
-"""Workflow: the app on a phone installs Claude Code, signs it in, brings the package that
-uses it, updates and removes it.
+"""Workflow: the app on a phone installs Claude Code, also when the network goes away
+meanwhile, signs it in, brings the package that uses it, updates and removes it.
 
 The program and the loader of the app are small shell scripts, and its maker answers from
 here; the links, the download, the first start and the sign-in are real.
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.hosting.on_phone import installed, told
 from kohakuterrarium.hosting.on_phone.installed import start_up
 from tests.helpers.packages.git_tree import Tree
 
@@ -79,11 +81,13 @@ class Provider(ScriptedLLM):
 
 
 class Maker:
-    """The download address: ``latest``, and a program that breaks off once if told so;
-    and the marketplace, which cannot be reached before it has ``offers``."""
+    """The download address: ``latest``, and a program that breaks off once if told so
+    or never comes to its end; and the marketplace, which cannot be reached before it has
+    ``offers``. ``refuses`` is how it answers instead, 0 for not at all."""
 
     def __init__(self) -> None:
         self.latest, self.code, self.breaks = "2.0.1", 0, False
+        self.stalls, self.refuses = False, None
         self.offers: list[dict] = []
         self.ranges: list[str] = []
 
@@ -97,6 +101,10 @@ class Maker:
                 raise httpx.ConnectError("no network", request=request)
             return httpx.Response(200, text=json.dumps({"packages": self.offers}))
         assert request.url.host == "downloads.claude.ai"
+        if self.refuses == 0:
+            raise httpx.ConnectError("no network", request=request)
+        if self.refuses:
+            return httpx.Response(self.refuses, request=request)
         program = self.program()
         match request.url.path.rpartition("/")[2]:
             case "latest":
@@ -115,6 +123,9 @@ class Maker:
                 yield program[start : start + 20_000]
                 self.breaks = False
                 raise httpx.ReadError("broke off", request=request)
+            if self.stalls:
+                yield program[start : start + 20_000]
+                await asyncio.sleep(3600)
             yield program[start:]
 
         return httpx.Response(206 if start else 200, content=body())
@@ -203,9 +214,12 @@ def _signed_in(phone, code: str) -> tuple[int, str]:
     return frame["code"], text
 
 
-def _offered(phone) -> list[str]:
+def _left(phone) -> list[tuple[str, str]]:
+    """What the start page still says of programs, each in one place only."""
     offers = phone.get("/api/setup/offers").json()["offers"]
-    return [one["package"] for one in offers if one["program"]]
+    assert not [one for one in offers if one["program"]]
+    rows = phone.get("/api/setup/installs").json()["installs"]
+    return [(one["package"], one["state"]) for one in rows]
 
 
 def _finish(phone) -> dict:
@@ -248,14 +262,14 @@ def test_a_program_from_its_download_to_its_removal(
     assert failed["id"] == "package_install" and failed["actions"][0]["id"] == "retry"
     row = _row(phone)
     assert row["usable"] and row["installs"] and "kt-claude-code" in row["detail"]
-    assert _offered(phone) == ["kt-claude-code"]
+    assert _left(phone) == [("kt-claude-code", "failed")]
 
     # Nor is it whole without a library, which only the app itself can bring.
     _publish(maker, tmp_path)
     failed = _finish(phone)["problem"]
     assert failed["id"] == "package_version"
     assert "kt-library-of-the-app" in failed["detail"]
-    assert _row(phone)["installs"] and _offered(phone) == ["kt-claude-code"]
+    assert _row(phone)["installs"] and _left(phone) == [("kt-claude-code", "failed")]
     brought = tmp_path / "newer app" / "kt_library_of_the_app-1.0.dist-info"
     brought.mkdir(parents=True)
     library = "Metadata-Version: 2.1\nName: kt-library-of-the-app\nVersion: "
@@ -269,7 +283,7 @@ def test_a_program_from_its_download_to_its_removal(
         "claude-code/claude-code-sonnet",
     ), done
     row = _row(phone)
-    assert row["usable"] and not row["installs"] and _offered(phone) == []
+    assert row["usable"] and not row["installs"] and _left(phone) == []
     assert phone.get("/api/setup").json()["connected"]
 
     # A version that does not start here leaves the one that does.
@@ -292,6 +306,39 @@ def test_a_program_from_its_download_to_its_removal(
 
     phone.delete(f"{PROGRAMS}/kept")
     assert _row(phone)["kept"]["version"] == "" and not folder.exists()
+
+
+class _App:
+    """The part of the app that hears of installations, as Python calls it."""
+
+    def __init__(self) -> None:
+        self.shown: dict[str, int] = {}
+
+    def now(self, name: str, percent: int) -> None:
+        self.shown[name] = percent
+        if percent < 0:
+            del self.shown[name]
+
+
+def test_an_installation_waits_for_the_network(phone, maker, monkeypatch):
+    app = _App()
+    monkeypatch.setattr(told, "app_class", lambda name: app)
+    monkeypatch.setattr(installed, "AGAIN_SECONDS", (0.05,))
+    maker.refuses, maker.stalls = 0, True
+    phone.post(f"{PROGRAMS}/kept")
+    waits = _until(phone, lambda told: told["kept"]["stage"] == "waiting")["kept"]
+    assert "cannot be reached" in waits["fault"] and app.shown == {"Claude Code": 0}
+    maker.refuses = None
+    _until(phone, lambda told: told["kept"]["done"] == 20_000)
+    assert 0 < app.shown["Claude Code"] < 100
+    phone.post(f"{PROGRAMS}/kept/stop")
+
+    # A refusal is no reason to wait.
+    maker.refuses, maker.stalls = 403, False
+    assert "403" in _installed(phone)["fault"] and app.shown == {}
+    maker.refuses = None
+    assert _installed(phone)["version"] == "2.0.1"
+    assert maker.ranges[-1] == "bytes=20000-" and app.shown == {}
 
 
 def test_git_of_the_app_clones_what_lies_on_the_phone(phone, tmp_path):

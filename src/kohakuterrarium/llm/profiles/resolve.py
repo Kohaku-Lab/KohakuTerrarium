@@ -51,6 +51,7 @@ from kohakuterrarium.llm.profiles.backends import (
     validate_backend_type,
     validate_persistable_backend_dialect,
 )
+from kohakuterrarium.llm.profiles.companies import title_at
 from kohakuterrarium.llm.profiles.efforts import in_order
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
@@ -1047,7 +1048,10 @@ def list_all() -> list[dict[str, Any]]:
     backends = load_backends()
     availability: dict[str, bool] = {}
     owners: dict[str, str | None] = {}
-    titles = {name: provider_title(name) for name in backends}
+    titles = {
+        name: provider_title(name) or title_at(name, backend.base_url)
+        for name, backend in backends.items()
+    }
 
     def _exclusive_to(backend_type: str) -> str | None:
         if backend_type not in owners:

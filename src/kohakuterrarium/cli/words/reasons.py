@@ -169,12 +169,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}은(는) 모델에 내장된 도구 호출을 쓰지만 이 모델은 지원하지 않습니다. 설정에 tool_format: bracket을 쓰거나 다른 모델을 고르세요.",
         "{name} nutzt die Werkzeugaufrufe des Modells, doch dieses Modell kann das nicht. Setze tool_format: bracket oder wähle ein anderes Modell.",
     ),
-    "No model is connected yet — run: {command}": (
-        "還沒有連接模型，請執行：{command}",
-        "还没有连接模型，请执行：{command}",
-        "まだモデルに接続していません。実行: {command}",
-        "아직 연결된 모델이 없습니다. 실행: {command}",
-        "Es ist noch kein Modell verbunden. Ausführen: {command}",
+    "KT has no provider yet — run: {command}": (
+        "KT 還沒有供應商，請執行：{command}",
+        "KT 还没有供应商，请执行：{command}",
+        "KT にまだプロバイダーがありません。実行: {command}",
+        "KT에 아직 제공자가 없습니다. 실행: {command}",
+        "KT hat noch keinen Anbieter. Ausführen: {command}",
     ),
     "The model returned no text.": (
         "模型沒有回傳文字。",

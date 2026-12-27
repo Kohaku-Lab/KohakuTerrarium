@@ -303,7 +303,7 @@ class Settings:
     def _kt_items(self) -> list[dict]:
         kept = self.shell.kept
         items = [
-            _item(say("Setup"), say("connect a model, take the tutorial"), "setup:"),
+            _item(say("Setup"), say("add a provider, take the tutorial"), "setup:"),
             _item(
                 say("Show me how it works"),
                 say("how the Work page, the Graph page or ctrl+k works, by doing it"),

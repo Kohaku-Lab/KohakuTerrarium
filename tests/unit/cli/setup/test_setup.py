@@ -104,9 +104,13 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     monkeypatch.chdir(tmp_path)
     assert _setup() == 1
     choice = _number(capsys, "Paste an API key")
-    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", "1", "2", ""]
+    # Something else was asked for and never came: that is enough for now.
+    state.update(asked=("agy",))
+    ways = ["2", "2", "1", "2", ""]
+    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, *ways]
     assert _setup() == 0
     printed = capsys.readouterr().out
+    assert "Google Antigravity is not fully installed yet" in printed
     assert "OpenAI does not accept this key" in printed
     assert "one short request to OpenAI" in printed
     assert KEY not in printed and "wrong-0123" not in printed

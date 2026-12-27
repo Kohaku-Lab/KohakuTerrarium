@@ -226,16 +226,19 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次設定
 
-從畫面連接模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理 token。`lang` 為 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
+從畫面加入供應商。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理 token。`lang` 為 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | route | 作用 |
 |---|---|
-| `GET /api/setup` | 設定畫面要顯示的內容；第一段對話回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾，`lessons_over` 表示使用者已經上完課。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入就可以讀取。 |
+| `GET /api/setup` | 設定畫面要顯示的內容；模型已經能回答、第一次設定還有問題沒問完時 `fresh` 為真，開始頁還要問「你想怎麼開始？」時 `beginning` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾，`lessons_over` 表示使用者已經上完課。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入就可以讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
-| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。`problem` 的每個動作和 `models` 都用 `set` 帶著下一次請求的欄位：`signed_in` 沿用已有的登入，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服務的回覆。`done` 的 `model` 是回答的模型；原本就有能用的預設模型或起始生物時，兩者都保持原樣，`stays` 為 true；`creature` 是新的起始生物。關閉連線即取消。 |
+| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。`problem` 的每個動作和 `models` 都用 `set` 帶著下一次請求的欄位：`signed_in` 沿用已有的登入，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服務的回覆。`done` 的 `model` 是回答的模型；原本就有能用的預設模型或起始生物時，兩者都保持原樣，`stays` 為 true；`creature` 是新的起始生物。關閉連線後會繼續；新的嘗試會取代它。內容裡的 `after` 是前一次的 `attempt`，沿用它的 key。 |
+| `GET /api/setup/connect`、`DELETE /api/setup/connect` | 從頭讀取現有嘗試的同樣內容；沒有時回傳 404。`DELETE` 停止它，或收起它的結果；帶 `?attempt=` 時只處理那一個。`GET /api/setup` 的 `attempt` 是 `{id, request}`（不含 key）或 null。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼，或它最後停在的網址：`{attempt, code}`。 |
-| `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
-| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
+| `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask`、`free`，或 `later`（維持原樣）。`free` 對正在執行的生物也生效。 |
+| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message, waits}`；`waits` 是還在為它安裝的套件，沒有時是空字串。 |
+| `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替使用者安裝、還沒連接好的東西，`GET /api/setup` 裡也有：`{installs}`，每個是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 裡的程式或 `kt-biome`。`POST` 安裝或繼續，`DELETE` 停止。不需要開著頁面，重新啟動後會繼續。 |
+| `POST /api/setup/quiet` | 從開始頁拿掉一行：`{about}` 是 `begin`（你想怎麼開始）或某個安裝的 `id`。 |
 | `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 這時是它在 `/api/programs` 的 id；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安裝其中一個：`{offer, problem}`，其中一個是 null。 |
 | `DELETE /api/setup/offers/{package}` | 不再向這位使用者提起它。 |
@@ -245,7 +248,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `GET /api/programs` | 可以當生物的 Claude Code、Codex 和 Antigravity，每個是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台電腦上、有沒有登入。查詢參數：`lang`、`node`（一台已連接的電腦）。 |
 | `POST /api/programs/{program}/prepare` | 缺少套件時安裝，檢查程式，並回傳啟動它的生物所需的 `{creature, models: [{id, name}], model}`；要使用者先做的事以 `{problem}` 回傳，和首次設定相同。`program` 是 `claude-code`、`codex` 或 `agy`。不會問任何模型。查詢參數：`lang`、`node`。 |
-| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手機的 KT App 裡，用於 `claude-code` 和 `agy`：查看程式的進度；安裝、更新到最新版本或繼續；刪除；中斷下載。都回傳 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空字串。`GET /api/programs` 的每一列也有同樣的 `kept`，在電腦上是 `null`，這時這些 route 回傳 404。 |
+| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手機的 KT App 裡，用於 `claude-code` 和 `agy`：查看程式的進度；安裝、更新到最新版本或繼續；刪除；中斷下載。都回傳 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying`、`waiting`（等網路，原因在 `fault`）或空字串。`GET /api/programs` 的每一列也有同樣的 `kept`，在電腦上是 `null`，這時這些 route 回傳 404。 |
 | `DELETE /api/programs/{program}/sign-in` | 同樣在那裡：結束在終端機裡等待登入的程式，見 [`WS /ws/programs/{program}/sign-in`](#ws-wsprogramsprogramsign-in)。回傳相同。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 | `GET /api/lessons` | 使用者看過哪些頁面示範：`{new, way, seen}`。`new`：KT 第一次詢問時，他還沒有存下的對話。`way`：他想先要什麼，`creature`、`gem` 或空字串。`seen`：示範的 id。 |
@@ -945,13 +948,13 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/codex-usage`
 
-抓 Codex 過去 14 天的用量。狀態：`200`、`401` (token refresh 失敗)、`404` (沒登入)。
+Codex 的用量和各項上限還剩多少。沒登入時 `status` 是 `not_logged_in`；要重新登入才能用時是 `auth_expired`。`401`：這次沒能更新登入。
 
 ### Backend
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`。`model_fields` 列出送往它的請求會帶 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 之中的哪些。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`。公司分國際站和中國站時，`site` 是 `international` 或 `china`，其他是空字串。`model_fields` 列出送往它的請求會帶 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 之中的哪些。
 
 #### `GET /api/settings/native-tools`
 

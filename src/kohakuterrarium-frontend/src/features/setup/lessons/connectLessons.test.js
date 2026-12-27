@@ -16,7 +16,7 @@ vi.mock("@/state/setup/setupApi", () => ({
     for (const event of wire.scripts.shift() || []) yield await event
   },
 }))
-vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({}) }))
+vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept: async () => {} }) }))
 vi.mock("@/platform/links/openLinks", () => ({ openExternal: (url) => opened.push(url) }))
 vi.mock("@/state/connect/keptApi", () => ({ keptAPI: { look: vi.fn() } }))
 vi.mock("@/features/setup/screen/sources/ProgramSignIn.vue", () => ({
@@ -164,8 +164,8 @@ it("goes on with a server that needs no key when its form is sent at once", asyn
 })
 
 it("leads to the page of the key and back", async () => {
-  expect(await begin("openrouter")).toBe("setup.way:key")
-  expect(await press("setup.way:key")).toBe("setup.key-page:openrouter")
+  expect(await begin("openrouter")).toBe("setup.way:key:openrouter")
+  expect(await press("setup.way:key:openrouter")).toBe("setup.key-page:openrouter")
   expect(await press("setup.key-page:openrouter")).toBe("setup.value:key")
   expect(opened).toEqual(["https://or/keys"])
   expect(await fill("setup.value:key", "sk-or-1")).toBe("setup.send")

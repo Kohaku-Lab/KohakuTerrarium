@@ -16,6 +16,7 @@
     <string name="note_kind">KohakuTerrarium läuft auf diesem Handy</string>
     <string name="note_kind_about">Sichtbar, solange es im Hintergrund arbeitet.</string>
     <string name="note_running">Läuft auf diesem Handy. Tippen zum Öffnen.</string>
+    <string name="note_installing">%1$s wird installiert</string>
     <string name="note_saving">Speichert die Sitzungen und beendet sich dann selbst.</string>
     <string name="kind_asks">Fragen an dich</string>
     <string name="kind_news">Fertiges und Gefundenes</string>

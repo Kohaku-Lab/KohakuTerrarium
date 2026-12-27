@@ -25,6 +25,8 @@
       <LockedProvider v-for="group in groups.locked" :key="group.name" :group="group" :uses-of="usesOf" :all="searching" @open="(model) => emit('open', model)" @configure="(name) => emit('configure', name)" />
     </SettingsGroup>
 
+    <KButton v-if="groups.ready.length && !searching" variant="ghost" class="self-start -ml-3" data-test="models-add-provider" @click="connectModel()"><span class="i-carbon-add" aria-hidden="true" />{{ t("setup.connect") }}</KButton>
+
     <div v-if="searching && !found" class="py-6 flex flex-col items-center gap-3 text-center" data-no-match>
       <p class="kt-text-body text-warm-500">{{ t("settings.models.noMatch") }}</p>
       <KButton size="sm" @click="emit('add', '')">{{ t("settings.models.askProvider") }}</KButton>
@@ -41,8 +43,9 @@ import LockedProvider from "@/features/settings/models/list/LockedProvider.vue"
 import ReadyProvider from "@/features/settings/models/list/ReadyProvider.vue"
 import { presetKey, providerOf } from "@/features/settings/models/presetModel"
 import { useI18n } from "@/platform/i18n/i18n"
+import { connectModel } from "@/state/setup/state"
 
-/** Every model: those that can be used first, then the ones without a provider, then the providers to connect. */
+/** Every model: those that can be used first, then the ones without a provider, then the providers without a key, and the way to add one. */
 const props = defineProps({
   groups: { type: Object, required: true }, // of `modelGroups`
   usesOf: { type: Function, required: true },

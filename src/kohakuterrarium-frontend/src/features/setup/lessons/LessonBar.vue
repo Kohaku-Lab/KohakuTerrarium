@@ -40,7 +40,7 @@
         <button type="button" :class="SECONDARY" data-test="lesson-close" @click="follow(null)">{{ t("common.close") }}</button>
       </div>
     </template>
-    <FolderChoice v-model="choosing" @pick="(folder) => run(() => openFirstSession('', folder))" />
+    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" />
     <p v-if="error" :class="ERROR" role="alert" data-test="lesson-error">{{ error }}</p>
   </section>
 </template>
@@ -49,10 +49,10 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { ERROR, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import { errorOf, openFirstSession, showPractice } from "@/features/setup/sessions"
+import { beginWith, errorOf, showPractice } from "@/features/setup/sessions"
 import { connectModel, follow, followedReturns, loadSetup, setup } from "@/state/setup/state"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
-import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
+import NewSession from "@/features/newSession/NewSession.vue"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useDensity } from "@/platform/device/useDensity"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
@@ -83,7 +83,7 @@ const tabs = useTabsStore()
 const view = ref(null)
 const card = ref(null)
 const busy = ref(false)
-const choosing = ref(false)
+const opening = ref(null)
 const error = ref("")
 const lesson = computed(() => view.value?.lesson || null)
 const { isCompact } = useDensity()
@@ -99,7 +99,7 @@ const ways = computed(() =>
     {
       id: "own_folder",
       label: connected.value ? "setup.chooseFolder" : "setup.connect",
-      go: () => (connected.value ? (choosing.value = true) : connectModel({ own: true })),
+      go: () => (connected.value ? run(async () => (opening.value = await beginWith())) : connectModel()),
     },
     // For somebody who is not on a phone.
     { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant && !bringsOwnPhone(), absent: isCompact.value },

@@ -1241,12 +1241,12 @@ WORDS = {
         "각각 아래에: {limits}",
         "unter jeder: {limits}",
     ),
-    "connect a model, take the tutorial": (
-        "接上模型、跟著教學走一遍",
-        "连接模型、看教程",
-        "モデルの接続とチュートリアル",
-        "모델 연결과 튜토리얼",
-        "ein Modell verbinden, das Tutorial machen",
+    "add a provider, take the tutorial": (
+        "加入供應商、跟著教學走一遍",
+        "添加供应商、看教程",
+        "プロバイダーの追加とチュートリアル",
+        "제공자 추가와 튜토리얼",
+        "einen Anbieter hinzufügen, das Tutorial machen",
     ),
     "applies from the next start of KT": (
         "下次啟動 KT 時生效",

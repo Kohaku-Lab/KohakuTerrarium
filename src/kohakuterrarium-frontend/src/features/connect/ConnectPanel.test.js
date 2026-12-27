@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import ConnectPanel from "@/features/connect/ConnectPanel.vue"
-import { programsAPI } from "@/features/connect/programsApi"
+import { programsAPI } from "@/state/connect/programsApi"
 import { guestsAPI } from "@/features/symbionts/guests/guestsApi"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { symbiontsAPI } from "@/features/symbionts/api"
@@ -11,7 +11,7 @@ import { addApi } from "@/state/sessions/adding/runAddPlan"
 import { configAPI } from "@/platform/api/api"
 import { useTabsStore } from "@/state/tabs/tabs"
 
-vi.mock("@/features/connect/programsApi", () => ({
+vi.mock("@/state/connect/programsApi", () => ({
   programsAPI: { list: vi.fn(), prepare: vi.fn() },
 }))
 vi.mock("@/features/symbionts/api", () => ({

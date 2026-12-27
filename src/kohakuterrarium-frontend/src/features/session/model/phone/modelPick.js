@@ -6,6 +6,7 @@
  * is_default, variation_groups}.
  */
 
+import { alsoOf } from "@/features/models/inventory/companies"
 import { byFamily } from "@/features/models/inventory/modelOrder"
 import { findEntry, parseSelector, providerOf } from "@/features/models/named/selector"
 
@@ -23,7 +24,11 @@ export function buildSelector(provider, name, selections = {}) {
 }
 
 const matches = (m, query) =>
-  !query || `${m.name} ${m.model || ""} ${providerOf(m)}`.toLowerCase().includes(query)
+  !query ||
+  [m.name, m.model, providerOf(m), m.provider_title, alsoOf(providerOf(m))]
+    .join(" ")
+    .toLowerCase()
+    .includes(query)
 const byFront = (a, b) => Number(b.front !== false) - Number(a.front !== false)
 const byAvailability = (a, b) => Number(!!b.available) - Number(!!a.available)
 

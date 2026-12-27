@@ -6,8 +6,9 @@ from typing import Any
 
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.lessons.lessons import WAYS
-from kohakuterrarium.studio.setup import approvals, readiness, start
-from kohakuterrarium.studio.setup.detect import Sources
+from kohakuterrarium.studio.setup import approvals, installs, readiness, start
+from kohakuterrarium.studio.setup.detect import Sources, known_sources
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.offers import STARTER_OFFER
 from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.studio.setup.texts import language, message, text
@@ -23,9 +24,10 @@ def build(
 ) -> dict[str, Any]:
     """Everything a screen shows, as plain data in ``lang``.
 
-    ``sources`` is None until detection ran. Texts carry their key and values
-    next to the finished sentence.
+    ``sources`` is None until detection ran; until then only the ways there always are
+    are shown. Texts carry their key and values next to the finished sentence.
     """
+    ways = sources or known_sources()
     model = readiness.usable_model()
     creature = start.creature(state)
     folder = start.start_folder(here)
@@ -34,29 +36,26 @@ def build(
     practiced = start.practice_folder()
     practice = folder == practiced
     ask = "ask" if approvals.asks() else "free"
+    prepared = connected and not model
     return {
         "audience": "owner",
         "language": language(lang),
         "host_name": host,
         "needed": readiness.needed(state),
         "connected": connected,
-        "fresh": state.begun and not (state.first_answer or state.dismissed),
+        "fresh": readiness.unfinished(state),
+        "beginning": readiness.may_begin(state),
+        "installs": installs.rows(lang),
         "step": _step(state),
         "model": model,
         "searched": sources is not None,
-        "found": [
-            {**source.view(lang), "part": "found"}
-            for source in (sources.found if sources else ())
-        ],
-        "other": [
-            {**source.view(lang), "part": source.part}
-            for source in (sources.other if sources else ())
-        ],
+        "found": [{**source.view(lang), "part": "found"} for source in ways.found],
+        "other": [{**source.view(lang), "part": source.part} for source in ways.other],
         "starter": STARTER_OFFER.view(lang),
         "way": _way(lang),
-        "start": _start(lang),
+        "start": _start(lang, state),
         "lessons_over": all_taken(state.lessons_done),
-        "approvals": _approvals(lang),
+        "approvals": _approvals(lang, later=state.approvals_later),
         "logins": _logins(lang),
         "practice": str(practiced) if practiced.is_dir() else "",
         "defaults": {
@@ -90,7 +89,11 @@ def build(
             "demo_title": message("view.demo.title", lang),
             "demo": message("view.demo.detail", lang),
             "tutorial_title": message("view.tutorial.title", lang),
-            "tutorial": message("view.tutorial.detail", lang),
+            "tutorial": message(
+                "view.tutorial.program" if prepared else "view.tutorial.detail",
+                lang,
+                name=_program_name(creature),
+            ),
         },
     }
 
@@ -139,27 +142,36 @@ def _way(lang: str) -> dict[str, Any]:
     }
 
 
-def _start(lang: str) -> dict[str, Any]:
+def _start(lang: str, state: SetupState) -> dict[str, Any]:
+    """The ways to begin; the creature of a program goes before those of kt-biome, which
+    need a model of KT."""
+    own = "" if readiness.usable_model() else readiness.own_creature(state)
+    values = {"name": _program_name(own)}
     options = [
         {
             "id": name,
-            "title": message(f"start.{name}.title", lang),
-            "detail": message(f"start.{name}.detail", lang),
+            "title": message(f"start.{key}.title", lang, **values),
+            "detail": message(f"start.{key}.detail", lang, **values),
         }
-        for name in ("ready", "own")
+        for name, key in (("ready", "program" if own else "ready"), ("own", "own"))
     ]
     return {
         "title": message("start.title", lang),
         "options": options,
         "package": start.STARTER_PACKAGE,
-        "available": start.ready_made_available(),
+        "available": bool(own) or start.ready_made_available(),
     }
 
 
-def _approvals(lang: str) -> dict[str, Any]:
+def _program_name(creature: str) -> str:
+    named = (p.name for p in PROGRAMS.values() if creature and p.creature == creature)
+    return next(named, "")
+
+
+def _approvals(lang: str, *, later: bool) -> dict[str, Any]:
     """The question whether creatures ask, and what holds now."""
     return {
-        "answered": approvals.answered(),
+        "answered": later or approvals.answered(),
         "chosen": "ask" if approvals.asks() else "free",
         "title": message("approvals.title", lang),
         "detail": message("approvals.detail", lang),

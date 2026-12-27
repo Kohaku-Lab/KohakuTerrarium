@@ -28,6 +28,7 @@ from kohakuterrarium.llm.discovery.endpoints import (
     SPEECH_ENDPOINTS,
     SPEECH_KEY_ENVS,
     catalog_kind,
+    is_site_of,
 )
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.dialect import validate_api_dialect
@@ -102,7 +103,7 @@ def is_builtin_backend(backend: LLMBackend) -> bool:
     if backend.name in SPEECH_ENDPOINTS:
         is_there = (backend.base_url or "").rstrip("/") == default.base_url
     else:
-        is_there = catalog_kind(backend.base_url) == backend.name
+        is_there = is_site_of(backend.name, backend.base_url)
     return is_there and backend == replace(
         default,
         base_url=backend.base_url,

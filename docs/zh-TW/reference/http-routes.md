@@ -591,14 +591,20 @@ tags:
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
 | `POST /api/setup/code` | Hand the pasted code to a waiting sign-in. | `{attempt*, code*}` |
-| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, signed_in, way}` |
+| `DELETE /api/setup/connect` | Stop the attempt, or put away how it ended; one named here only if it is that. | `?attempt` |
+| `GET /api/setup/connect` | The attempt that runs or ended with a question, from its beginning on. | `?lang` |
+| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, signed_in, way, after}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
+| `GET /api/setup/installs` | What the user asked KT to install and has not connected yet, with its state. | `?lang` |
+| `DELETE /api/setup/installs/{name}` | Break off an installation; what has arrived stays for the next time. | `?lang` |
+| `POST /api/setup/installs/{name}` | Install a program or a package, or go on with it; it needs no page to go on. | `?lang` |
 | `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |
 | `DELETE /api/setup/offers/{package}` | Do not mention a recommended package to this user again. |  |
 | `POST /api/setup/offers/{package}` | Install a recommended package; `offer` as it is then, or the `problem`. | `?lang` |
+| `POST /api/setup/quiet` | Take a line off the start page for good; what it is about stays as it is. | `{about*}` |
 | `POST /api/setup/reopen` | Offer setup again. |  |
-| `POST /api/setup/start` | Prepare the first creature and its folder; the screen opens the session. | `?lang` `{choice}` |
+| `POST /api/setup/start` | Prepare the first creature and the practice folder; the screen opens the session. | `?lang` `{choice}` |
 | `GET /api/setup/tutorial` | The practice session and the lesson the user is in. | `?lang` |
 | `POST /api/setup/tutorial` | One step of the tutorial; returns the view, and in `todo` what the screen does. | `?lang` `{action*, demo, lesson}` |
 | `POST /api/setup/withdraw` | Stop using the login of another application. | `{source*}` |

@@ -68,6 +68,6 @@ WORDS: dict[str, Any] = {
     ),
     "checked": ("The check in the background is done. All files are fine."),
     "free": (
-        "This is the demo: my answers were written beforehand. Connect a model to ask your own questions."
+        "This is the demo: my answers were written beforehand. Add a provider to ask your own questions."
     ),
 }

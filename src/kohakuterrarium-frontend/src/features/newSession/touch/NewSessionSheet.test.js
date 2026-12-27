@@ -25,6 +25,12 @@ vi.mock("@/state/machines/cluster", () => ({
 vi.mock("@/features/newSession/randomName", () => ({ randomNameFor: () => "amber-tide" }))
 vi.mock("@/platform/navigation/useBackClose", () => ({ useBackClose: vi.fn() }))
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
+const setupApi = vi.hoisted(() => ({
+  installs: vi.fn(),
+  stopInstall: vi.fn(async () => ({ installs: [] })),
+  view: vi.fn(async () => ({ audience: "owner", installs: [] })),
+}))
+vi.mock("@/state/setup/setupApi", () => ({ setupAPI: setupApi }))
 vi.mock("@/state/newSession/firstMessage", () => ({ leaveFirstMessage: leave }))
 
 import { configAPI, filesAPI, projectsAPI, sessionAPI } from "@/platform/api/api"
@@ -33,6 +39,8 @@ import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import FolderSheet from "@/features/files/choosing/FolderSheet.vue"
+import WaitsFor from "@/features/setup/installs/WaitsFor.vue"
+import { setup } from "@/state/setup/state"
 import NewSessionSheet from "./NewSessionSheet.vue"
 
 const $ = (id) => document.querySelector(`[data-test='${id}']`)
@@ -117,6 +125,51 @@ describe("the phone's New session sheet", () => {
     w.unmount()
     await open()
     expect(box().value).toBe("")
+  })
+
+  it("asks for the folder of the first session, and hands its message over", async () => {
+    const waiting = [{ id: "kt-biome", name: "kt-biome", state: "installing", text: "…" }]
+    setupApi.installs.mockResolvedValue({ installs: waiting })
+    setup.view = { installs: waiting }
+    localStorage.setItem("kt.newSession.workdir", JSON.stringify({ _host: "/last" }))
+    const begin = {
+      practice: "/kt/practice",
+      message: "Look around",
+      waits: "kt-biome",
+      waiting: WaitsFor,
+    }
+    await open({ initialConfig: "@kt-biome/creatures/general", begin })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect($("new-session-sheet").textContent).toContain("Docs")
+    await click($("new-practice"))
+    await click($("new-empty"))
+    expect(createSession, "its package is not here yet").not.toHaveBeenCalled()
+    setup.view = { installs: [] }
+    await flushPromises()
+    await click($("new-empty"))
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ pwd: "/kt/practice" }))
+    expect(leave).toHaveBeenCalledWith("sid", { text: "Look around", send: false })
+    w.unmount()
+    // Who only tried has not worked there: another window does not begin with that folder.
+    await open()
+    await type(box(), "real work")
+    await click(send())
+    expect(createSession.mock.calls.at(-1)[0].pwd).not.toBe("/kt/practice")
+    w.unmount()
+    // Another creature waits for nothing, and stopping the package gives up beginning with this one.
+    setup.view = { installs: waiting }
+    await open({ initialConfig: "@kt-biome/creatures/general", begin })
+    await click($("install-stop-kt-biome"))
+    expect(w.emitted("close")).toHaveLength(1)
+    w.unmount()
+    setup.view = { installs: waiting }
+    createSession.mockClear()
+    await open({ initialConfig: "@kt-biome/creatures/general", begin })
+    await click($("new-practice"))
+    await click($("new-who-coder"))
+    await click(send())
+    expect(createSession.mock.calls[0][0].configPath).toBe("@b/creatures/coder")
   })
 
   it("starts at Enter from a real keyboard, not from one on the screen", async () => {

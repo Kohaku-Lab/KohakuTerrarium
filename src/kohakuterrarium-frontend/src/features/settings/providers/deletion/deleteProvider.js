@@ -10,12 +10,12 @@ import { settingsAPI } from "@/platform/api/api"
 const CLEARED = ["subagent", "child", "compact"]
 
 /**
- * Resolves to whether the provider called `name` was deleted; says itself how it went.
+ * Resolves to whether the provider `name`, on the page called `title`, was deleted; says itself how it went.
  * Nothing is deleted when `stillHere()` is false once the question is answered.
  */
-export async function deleteProvider(t, name, stillHere = () => true) {
+export async function deleteProvider(t, name, stillHere = () => true, title = name) {
   let presets = false
-  const question = h(DeleteProviderQuestion, { name, onPresets: (all) => (presets = all) })
+  const question = h(DeleteProviderQuestion, { name, title, onPresets: (all) => (presets = all) })
   try {
     await ElMessageBox.confirm(question, t("settings.providers.removeProvider"), {
       type: "warning",
@@ -27,7 +27,7 @@ export async function deleteProvider(t, name, stillHere = () => true) {
   }
   if (!stillHere()) return false
   try {
-    tell(t, name, await settingsAPI.deleteBackend(name, { presets }))
+    tell(t, title, await settingsAPI.deleteBackend(name, { presets }))
     return true
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || t("settings.provider.deleteFailed"))
