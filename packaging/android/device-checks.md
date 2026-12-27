@@ -59,6 +59,11 @@ Needs a subscription of the tester.  Claude Code once, Antigravity once.
 | "Sign in": the program itself opens in a terminal. "Open the page", sign in there, copy the code, come back, "Paste the code" | The row says "installed and signed in on this phone" |
 | "Use it", choose a model, start the session, ask for `git clone` of a small project and a file | The answer comes, the files are there |
 | Ask for something that takes a minute, turn the screen off, look again after two minutes | The turn is done |
+| During the download open the browser and turn the screen off for two minutes | The notification of KT counts up; the download went on |
+| Antigravity: after "Sign in" look at its models, then start two sessions with it at once | The models are listed, never "not signed in"; both answer |
+| Go on in both sessions more than an hour later (agy has renewed its login) | Both answer without a new sign-in |
+| Swipe KT away, open it again, go on in one of them | It answers without a new sign-in |
+| Run `agy logout` with the tool `bash`, then "Sign in" with another account and start a new session | Between the two KT says "not signed in"; then the new session answers |
 | Install a newer APK over it and open the session | It answers; nothing has to be installed or signed in again |
 | "Remove" | About 300 MB are free again |
 
