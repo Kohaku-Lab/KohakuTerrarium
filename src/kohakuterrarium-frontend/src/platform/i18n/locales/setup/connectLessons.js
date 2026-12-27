@@ -4,7 +4,6 @@ export default {
     "connect.show": "Show me step by step",
     "connect.ask": "What do you have?",
     "connect.providers": "KT can show you each step and tests the model at the end.",
-    "connect.another": "Connect another model",
     "behaviour.ask": "Ask before changes",
     "behaviour.ask.more": "What it asks about, and how",
     "behaviour.ask.hint":
@@ -60,7 +59,6 @@ export default {
     "connect.show": "一步一步帶我做",
     "connect.ask": "你手上有什麼？",
     "connect.providers": "KT 可以一步一步帶你做，最後會測試模型。",
-    "connect.another": "連接其他模型",
     "behaviour.ask": "改東西前先問我",
     "behaviour.ask.more": "會問哪些事、怎麼問",
     "behaviour.ask.hint": "生物執行指令或更改檔案前，會等你同意。",
@@ -105,7 +103,6 @@ export default {
     "connect.show": "一步一步带我做",
     "connect.ask": "你手上有什么？",
     "connect.providers": "KT 可以一步一步带你做，最后会测试模型。",
-    "connect.another": "连接其他模型",
     "behaviour.ask": "改东西前先问我",
     "behaviour.ask.more": "会问哪些事、怎么问",
     "behaviour.ask.hint": "生物执行命令或修改文件之前，会先等你同意。",
@@ -150,7 +147,6 @@ export default {
     "connect.show": "手順を順番に見る",
     "connect.ask": "何をお持ちですか？",
     "connect.providers": "KT が手順を順番に案内し、最後にモデルを試します。",
-    "connect.another": "別のモデルを接続",
     "behaviour.ask": "変更の前に確認する",
     "behaviour.ask.more": "何について、どう尋ねるか",
     "behaviour.ask.hint":
@@ -207,7 +203,6 @@ export default {
     "connect.show": "단계별로 보여 주기",
     "connect.ask": "무엇을 가지고 있나요?",
     "connect.providers": "KT가 단계별로 안내하고 마지막에 모델을 시험합니다.",
-    "connect.another": "다른 모델 연결",
     "behaviour.ask": "변경 전에 묻기",
     "behaviour.ask.more": "무엇을 어떻게 물을지",
     "behaviour.ask.hint": "크리처는 명령을 실행하거나 파일을 바꾸기 전에 허락을 기다립니다.",
@@ -263,7 +258,6 @@ export default {
     "connect.show": "Schritt für Schritt zeigen",
     "connect.ask": "Was hast du?",
     "connect.providers": "KT zeigt dir jeden Schritt und prüft am Ende das Modell.",
-    "connect.another": "Weiteres Modell verbinden",
     "behaviour.ask": "Vor Änderungen fragen",
     "behaviour.ask.more": "Wonach sie fragt und wie",
     "behaviour.ask.hint":
