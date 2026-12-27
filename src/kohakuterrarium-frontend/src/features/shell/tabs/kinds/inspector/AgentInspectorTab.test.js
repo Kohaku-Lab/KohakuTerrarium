@@ -91,6 +91,15 @@ describe("AgentInspectorTab — follows the session", () => {
     expect(detail.behind).toBe(false)
     expect(detail.targets).toEqual(["root", "ben"])
 
+    // It was stopped: what it had stays, and nothing tries to read more.
+    index.mockRejectedValue({ response: { status: 404 } })
+    await says()
+    await vi.advanceTimersByTimeAsync(3000)
+    const before = index.mock.calls.length
+    await vi.advanceTimersByTimeAsync(60000)
+    expect([detail.behind, detail.targets.length]).toEqual([false, 2])
+    expect(index.mock.calls.length).toBe(before)
+
     // Closed while it reads and the team works on.
     let answer
     index.mockImplementation(() => new Promise((resolve) => (answer = resolve)))

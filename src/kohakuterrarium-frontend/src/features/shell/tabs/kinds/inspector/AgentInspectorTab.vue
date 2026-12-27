@@ -55,6 +55,7 @@ const sessionName = computed(() => instance.value?.session_id || target.value)
 // The embedded viewer reads the record of the session, not the live feed, so it
 // is told to read on as the session goes on.
 const detail = useSessionDetailStore(sessionName.value)
+watch(instance, (one) => (detail.runs = Boolean(one)), { immediate: true })
 const status = useStatusStore(target.value)
 const creatureWorks = (name) => Boolean(chat.processingByTab?.[name] || (name === chat._rootSourceName && chat.processingByTab?.root))
 provide(LIVE_WORK, creatureWorks)
@@ -62,7 +63,7 @@ useLivePulse({
   news: () => {
     let count = 0
     for (const rows of Object.values(chat.messagesByTab || {})) count += rows?.length || 0
-    return [count, detail.misses, chat.anyProcessing, chat.wsStatus, status.jobCount, status.recentEvents.at(-1)?.ts].join("|")
+    return [count, detail.runs, detail.misses, chat.anyProcessing, chat.wsStatus, status.jobCount, status.recentEvents.at(-1)?.ts].join("|")
   },
   works: () => chat.anyProcessing || status.hasRunningJobs,
   kinds: () => [sessionKind(sessionName.value)],

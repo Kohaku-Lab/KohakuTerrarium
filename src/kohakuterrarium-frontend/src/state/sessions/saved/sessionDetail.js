@@ -95,6 +95,8 @@ const _sessionDetailOptions = {
     // returns [] under the live writer lock (UXI-01). Saved viewers keep
     // it false and read the persisted sidecar.
     live: false,
+    // Whether a live session still runs, as the list of the running ones has it.
+    runs: true,
     // When a running session was last read whole, see ``refresh``.
     wholeAt: 0,
     /** Whether the last reading failed; what is on the screen is then of an earlier one. */
@@ -141,6 +143,9 @@ const _sessionDetailOptions = {
       for (const run of this.beside) labels.set(run.id, run.label)
       return (agent) => labels.get(agent) || this.names[agent] || agent
     },
+    /** Whether it runs and its record is not there yet. */
+    begins: (state) =>
+      state.live && state.runs && [state.metaStatus, state.summaryStatus].includes("not-found"),
     traceDiscovery(state) {
       if (["idle", "pending"].includes(state.summaryStatus)) return { status: "pending", agent: "" }
       const summaryAgent = state.summaryAgents[0]
@@ -156,9 +161,7 @@ const _sessionDetailOptions = {
       if (agent) return { status: "ready", agent }
       const error = state.summaryError || state.error
       if (error) return { status: "error", agent: "", error }
-      // One that runs is there, also while its record is not.
-      const begins = state.live && [state.metaStatus, state.summaryStatus].includes("not-found")
-      return { status: begins ? "pending" : "empty", agent: "", error }
+      return { status: this.begins ? "pending" : "empty", agent: "", error }
     },
     needsSummary: (state) => state.live || state.activeTab !== "conv",
     primaryAgent() {
@@ -232,10 +235,12 @@ const _sessionDetailOptions = {
       if (this.metaStatus !== "success" || this.summaryStatus !== "success") {
         await this.load(this.name)
         const read = this.metaStatus === "success" && this.summaryStatus === "success"
-        return (await readOn(this)) && read
+        const ended = !this.runs && this.metaStatus === "not-found"
+        return ended || ((await readOn(this)) && read)
       }
       const before = this.targets.join()
       const head = await this._readMeta()
+      if (head === "ended") return true
       const seldom =
         whole || before !== this.targets.join() || Date.now() - this.wholeAt >= SELDOM_MS
       if (seldom) this.wholeAt = Date.now()
@@ -245,11 +250,17 @@ const _sessionDetailOptions = {
       return (await Promise.all(parts)).every(Boolean) && head
     },
 
+    /** Whether the head could be read; "ended" once nothing runs under this name any more. */
     async _readMeta() {
       const { name } = this
       const current = requestIdentity(this, "metaRequest")
       const renames = useSessionRenameStore().generation
-      const data = await sessionAPI.getHistoryIndex(name).catch(() => null)
+      let ended = false
+      const data = await sessionAPI.getHistoryIndex(name).catch((err) => {
+        ended = err?.response?.status === 404
+        return null
+      })
+      if (ended) return "ended"
       if (data && current() && renames === useSessionRenameStore().generation) this._setMeta(data)
       return Boolean(data)
     },

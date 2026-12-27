@@ -1,6 +1,6 @@
 <template>
   <div ref="page" class="h-full min-h-0 overflow-y-auto" @scroll.passive="top = page.scrollTop">
-    <div v-if="!detail.summary && (detail.loadingSummary || (detail.live && detail.summaryStatus !== 'success'))" class="card p-6 text-secondary kt-text-body">{{ t("common.loading") }}</div>
+    <div v-if="!detail.summary && (detail.loadingSummary || detail.begins)" class="card p-6 text-secondary kt-text-body">{{ t("common.loading") }}</div>
     <div v-else-if="!detail.summary && detail.summaryError" class="card p-6 text-coral-shadow dark:text-coral-light kt-text-body" role="alert">
       {{ detail.summaryError }}
       <button class="ml-2 text-iolite hover:underline" @click="detail.requestReload()">{{ t("common.retry") }}</button>
