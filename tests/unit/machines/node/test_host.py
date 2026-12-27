@@ -111,15 +111,20 @@ async def test_every_part_stops_whatever_fails(tmp_path, monkeypatch):
         stopped.append("mirror")
         raise RuntimeError("no")
 
+    async def fail_too():
+        stopped.append("service")
+        raise RuntimeError("no")
+
     async def stop_laboratory():
         stopped.append("laboratory")
 
     monkeypatch.setattr(node.mirror, "close", fail)
+    monkeypatch.setattr(node.service, "shutdown", fail_too)
     monkeypatch.setattr(node.laboratory, "stop", stop_laboratory)
     await node.stop()
     await node.stop()
 
-    assert stopped == ["mirror", "laboratory"]
+    assert stopped == ["mirror", "service", "laboratory"]
     assert node._membership.cancelled() or node._membership.done()
     with pytest.raises(RuntimeError, match="stopped"):
         await node.open()
