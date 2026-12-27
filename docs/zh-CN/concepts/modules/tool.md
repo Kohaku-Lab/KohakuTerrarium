@@ -64,7 +64,7 @@ tags:
 
 ## 我们怎么实现它
 
-工具注册在 `Registry`（`core/registry.py`）里。控制器的流解析器一发现某个工具块闭合，就立刻调用 `Executor.submit_from_event(...)`。执行器建一个 `asyncio.Task`，多个工具并行跑。
+工具注册在 `Registry`（`core/registry.py`）里。控制器把每个调用交给 `Executor.submit_from_event(...)`：native 调用在回答写完时交出，文本格式的调用在块闭合时交出。执行器建一个 `asyncio.Task`，多个工具并行跑。
 
 原生工具调用模式下，供应商还会拿到每个已注册工具的结构化 schema。供应商原生工具不经执行器运行，而是作为原生能力交给供应商。
 
@@ -98,7 +98,7 @@ tags:
 
 ## 延伸阅读
 
-- [流式解析器](../impl-notes/stream-parser.md)：为什么工具在 LLM 说完之前就启动。
+- [流式解析器](../impl-notes/stream-parser.md)：一个回答里的工具什么时候启动。
 - [子代理](sub-agent.md)：它的兄弟概念，“也是一个工具”。
 - [频道](channel.md)：“工具当消息总线”的另一半。
 - [用法模式](../patterns.md)：工具的一些出人意料的用法。
