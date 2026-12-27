@@ -50,11 +50,12 @@ export function useGiveWay(el, parts) {
       sizes.observe(row)
       changes = new MutationObserver(() => settle(true))
       changes.observe(row, { childList: true, characterData: true, subtree: true })
-      settle(true)
+      // The first look comes with its size, once the page is laid out and before it is drawn.
+      wants = []
     },
     { flush: "post", immediate: true },
   )
   // Letters of another font are of another width.
-  document.fonts?.ready.then(() => settle(true))
+  if (document.fonts?.status === "loading") document.fonts.ready.then(() => settle(true))
   onBeforeUnmount(stop)
 }

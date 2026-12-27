@@ -6,6 +6,10 @@ vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
   return {
     ...real,
+    terrariumAPI: {
+      ...real.terrariumAPI,
+      getHistoryPage: async () => ({ events: [], messages: [] }),
+    },
     sessionAPI: {
       ...real.sessionAPI,
       listOpen: async () => answers.rows,

@@ -25,6 +25,8 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const RELOAD_DELAY_MS = 120
+// So long the lists wait at most for the conversation.
+const LONGEST_READ_MS = 2000
 
 /** Provide the canvas of `ctx`; while `phone` is true a new pearl does not open it. */
 export function provideSessionCanvas(ctx, { phone }) {
@@ -215,6 +217,8 @@ function loadPearls(ctx, pearls, tabOf) {
   let timer = null
   const seen = new Map()
   const changed = new Set()
+  // The conversation comes first, and what it shows can change the lists.
+  const reading = () => ctx.chat._historyLoaded === false
   const creatures = computed(() =>
     (ctx.instance.value?.creatures || [])
       .filter((creature) => creature?.name)
@@ -268,11 +272,13 @@ function loadPearls(ctx, pearls, tabOf) {
         changed.add(creature.name)
         if (before?.id !== creature.id) isNew = true
       }
-      if (isNew) load()
+      if (isNew && !reading()) load()
+      else if (isNew) timer ??= setTimeout(load, LONGEST_READ_MS)
       else if (changed.size && !timer) timer = setTimeout(load, RELOAD_DELAY_MS)
     },
     { immediate: true },
   )
+  watch(reading, (still) => still || !changed.size || load())
   onBeforeUnmount(() => clearTimeout(timer))
   return computed(
     () => creatures.value.length > 0 && creatures.value.every(({ name }) => pearls.lists[name]),
