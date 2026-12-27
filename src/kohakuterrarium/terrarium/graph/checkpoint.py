@@ -179,9 +179,18 @@ async def _save(engine: "Terrarium", graph_id: str) -> bool:
         return True
 
 
+def _has_record(engine: "Terrarium", graph_id: str) -> bool:
+    meta = getattr(engine._session_stores.get(graph_id), "meta", None)
+    return meta is not None and meta.get(_manifest.MANIFEST_KEY) is not None
+
+
 async def checkpoint_many(engine: "Terrarium", graph_ids: "Iterable[str]") -> None:
-    """Checkpoint every existing persisted graph in deterministic order."""
-    for graph_id in sorted(set(graph_ids)):
+    """Checkpoint every existing persisted graph, those that have no record yet first.
+
+    So a creature that left a graph has its own session before that graph is without it.
+    """
+    known = {one: _has_record(engine, one) for one in set(graph_ids)}
+    for graph_id in sorted(known, key=lambda one: (known[one], one)):
         await checkpoint(engine, graph_id)
 
 
