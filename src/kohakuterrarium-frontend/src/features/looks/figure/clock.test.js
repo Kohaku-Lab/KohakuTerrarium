@@ -60,3 +60,21 @@ it("forgets a drawing that leaves while it draws", () => {
   vi.advanceTimersByTime(1000)
   expect(calls).toBe(1)
 })
+
+it("stands still while another window is in front, but for what happens", () => {
+  const { at, leave } = drawing(100)
+  vi.advanceTimersByTime(1000)
+  const before = at.length
+  const inFront = vi.spyOn(document, "hasFocus").mockReturnValue(false)
+  window.dispatchEvent(new Event("blur"))
+  vi.advanceTimersByTime(5000)
+  expect(at.length).toBe(before)
+  stir()
+  vi.advanceTimersByTime(5000)
+  expect(at.length).toBe(before + 1)
+  window.dispatchEvent(new Event("focus"))
+  vi.advanceTimersByTime(1000)
+  expect(at.length).toBeGreaterThan(before + 8)
+  inFront.mockRestore()
+  leave()
+})
