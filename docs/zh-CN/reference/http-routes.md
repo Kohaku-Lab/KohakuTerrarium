@@ -99,6 +99,9 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp` | Give this creature servers of its own; the answer lists all it has then. | `{servers*}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp/read` | The servers a pasted text describes, and what it leaves open; nothing is saved. | `{text*}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/mcp/{name}` | Take away a server that was added to this creature alone. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory` | The notes; while its machine is away, those this server has of it. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory` |  | `{name*, text, base, where}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory/earlier` | What a note said before it was changed or deleted, the newest text first. | `?name*, where` |

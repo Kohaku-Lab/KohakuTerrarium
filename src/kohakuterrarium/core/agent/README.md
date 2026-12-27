@@ -30,6 +30,7 @@ agent/
 ├── place.py               AgentPlaceMixin       where its tools work (`hypha/`)
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP connections + prompt wiring
+├── mcp_servers.py         AgentServersMixin     which MCP servers it has: switch, add, remove
 ├── mcp_start.py           McpStart              servers connect beside the start; the first turn waits
 ├── helpers.py             attach_session_helpers
 ├── prompt/                the system prompt and what the model hears of its changes

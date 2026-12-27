@@ -56,6 +56,8 @@ BODY_OF = {
     "POST pearls": {"kind": "doc", "content": "x"},
     "POST pearls/{pearl_id}/versions": {"based_on": "v", "content": "x"},
     "POST shell-lines": {"id": "line-one", "line": "x"},
+    "POST mcp": {"servers": [{"name": "n", "command": "x"}]},
+    "POST mcp/read": {"text": "npx x"},
     "POST memory/take-over": {"folder": "x"},
     "POST active/look": {"look": "coral"},
     "POST input/answers": {"answers": [{"event_id": "e", "action_id": "ok"}]},
@@ -71,6 +73,7 @@ MUTATIONS = {
 # Their own files say what these answer.
 OF_THEIR_OWN = {
     "GET pearls/saved-as",
+    "POST mcp/read",
     "GET memory",
     "PUT memory",
     "GET input",
@@ -171,6 +174,7 @@ async def test_a_creature_that_is_not_there(ask):
         "GET input",
         "DELETE input/{event_id}",
         "DELETE input/answers/{event_id}",
+        "POST mcp/read",
     }
     assert {
         route: status
@@ -205,6 +209,8 @@ async def test_a_value_that_cannot_be_used(ask):
         "PATCH scratchpad",
         "POST active/rename",
         "POST command",
+        "POST mcp",
+        "DELETE mcp/{name}",
         "POST memory/take-over",
         "POST model",
         "POST modules/{module_type}/{name}/toggle",

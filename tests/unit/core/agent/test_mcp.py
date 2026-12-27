@@ -19,6 +19,7 @@ class _FakeManager:
     def __init__(self, *, server_list=None, fail_on=None):
         self._servers = server_list or []
         self.held: list[str] = []
+        self.missing: dict[str, str] = {}
         self._fail_on = fail_on or set()
         self.folder = lambda: None
         self.on_change = lambda: None

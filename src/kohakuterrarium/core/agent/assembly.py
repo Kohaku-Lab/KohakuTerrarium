@@ -18,6 +18,7 @@ from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.config.foreign.left_out import LeftOut
 from kohakuterrarium.core.agent.notes.missing_keys import MissingKeys
+from kohakuterrarium.core.agent.mcp_servers import AgentServersMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import (
     init_branch_state,
@@ -92,6 +93,7 @@ class Agent(
     AgentPluginToolsMixin,
     AgentProjectSubagentsMixin,
     AgentToolEnablementMixin,
+    AgentServersMixin,
 ):
     """Main agent orchestrator. Wires LLM, controller, executor, I/O.
 
@@ -200,6 +202,7 @@ class Agent(
         self._init_interrupt_state()
         self._init_requests_state()
         self._init_call_ends_state()
+        self._init_servers_state()
 
         self.compact_manager: Any = None
         self.idle_compaction = IdleCompaction(self)

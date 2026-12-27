@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.creature_servers import is_switch
 from kohakuterrarium.core.config.secrets.fields import change_secrets
 from kohakuterrarium.core.config.secrets.marks import read_mark
 from kohakuterrarium.utils.file.scope import share_of
@@ -56,7 +57,9 @@ _ADDRESS = re.compile(
     r"(?:\w+_)?(?:url|urls|endpoint|webhook|host|proxy|address|server)"
 )
 # What of an MCP server changes neither what it starts nor where it connects.
-_HARMLESS = re.compile(r"name|enabled|description|transport|\w*timeout\w*")
+_HARMLESS = re.compile(
+    r"name|enabled|disabled|added_here|description|transport|\w*timeout\w*"
+)
 
 
 @dataclass(frozen=True)
@@ -120,7 +123,7 @@ def parts_of(config: Mapping[str, Any]) -> Iterator[Part]:
                 name = str(entry.get("name") or entry.get("type") or kind)
                 yield from _entry(kind, name, entry, folder, (key, number))
     for number, entry in enumerate(config.get("mcp_servers") or ()):
-        if isinstance(entry, Mapping):
+        if isinstance(entry, Mapping) and not is_switch(entry):
             yield server_part(entry, ("mcp_servers", number))
     for key in ("input", "output"):
         entry = config.get(key)

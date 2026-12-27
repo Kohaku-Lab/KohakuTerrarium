@@ -273,6 +273,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("pictures.choose_for_one", "pictures.of_one"),
         (),
     ),
+    "kohakuterrarium.studio.node.creature.servers": (
+        ("creatures.add_mcp_servers", "creatures.remove_mcp_server"),
+        (),
+    ),
     "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.losses": (("node.losses", "node.old_code"), ()),

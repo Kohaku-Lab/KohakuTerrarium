@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Iterator
 from typing import Any
 
+from kohakuterrarium.core.config.creature_servers import is_switch
 from kohakuterrarium.looks import named
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.wording.config_values import is_name
@@ -52,7 +53,7 @@ _LIST_KEYS = {
     "tools": _ENTRY_KEYS | {"doc", "doc_mode"},
     "plugins": _ENTRY_KEYS | {"class_name", "description"},
     "mcp_servers": frozenset(
-        "name transport command args env url headers cwd connect_timeout".split()
+        "name transport command args env url headers cwd connect_timeout enabled".split()
     ),
     "output_wiring": frozenset(
         "to with_content prompt prompt_format allow_self_trigger".split()
@@ -123,7 +124,7 @@ def _sandbox_notes(place: str, entry: Any) -> Iterator[str]:
 def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[str]:
     """One sentence for each part of a config file that has no effect.
 
-    ``servers`` are the MCP servers known without the config.
+    ``servers`` are the names of the MCP servers that something describes.
     """
     notes = list(slips("", data, CREATURE_KEYS))
     for key, known in _BLOCK_KEYS.items():
@@ -163,10 +164,22 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
     listed = data.get("mcp_servers")
     if listed and not isinstance(listed, list):
         notes.append("`mcp_servers` is not a list, so it adds no server")
+    known = list(servers)
     for place, entry in _entries(data, "mcp_servers"):
-        if not isinstance(entry, dict) and entry not in list(servers):
+        if not isinstance(entry, dict) and entry not in known:
             notes.append(
                 f"`{place}` adds no server; write for example "
                 "`- {name: files, command: my-server}`"
+            )
+        elif not isinstance(entry, dict):
+            continue
+        elif not isinstance(entry.get("enabled", True), bool):
+            notes.append(
+                f"`{place}.enabled` is neither true nor false, so the server is on"
+            )
+        elif is_switch(entry) and entry["enabled"] and entry.get("name") not in known:
+            notes.append(
+                f"`{place}` turns on the server '{entry.get('name')}', which neither "
+                "the settings of this computer nor another config describes"
             )
     return notes

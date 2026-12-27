@@ -10,10 +10,12 @@ from kohakuterrarium.core.agent.mcp import (
     inject_mcp_tools_into_prompt,
     register_tools_for_servers,
 )
+from kohakuterrarium.core.config.creature_servers import own_entries
 from kohakuterrarium.core.config.mcp_servers import (
     mcp_registry_stamp,
     read_global_mcp_servers,
 )
+from kohakuterrarium.core.config.merge import with_shared_servers
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -29,7 +31,7 @@ class McpStart:
 
     The first turn waits for them (:meth:`wait`). A server that takes longer is
     named in the prompt as still connecting and is offered when it answers. Each turn
-    begins with the servers for every creature as they are then.
+    begins with the servers that the creature should have then.
     """
 
     def __init__(self, agent: Any) -> None:
@@ -41,13 +43,24 @@ class McpStart:
         self._awaited: set[asyncio.Task[None]] = set()
         self._seen: tuple[Any, Any] | None = None
         self._folder = agent._mcp_manager.folder()
+        self._looking = asyncio.Lock()
+        # What each server was connected with, or tried with.
+        self._has = self._wanted()
         agent._mcp_manager.on_change = self._offer
-        if agent.config.mcp_servers:
-            self._connect(None)
+        self._connect(self._has)
 
-    def _connect(self, entries: list[Any] | None) -> None:
+    def _wanted(self) -> dict[str, dict[str, Any]]:
+        there = self._agent.mcp_servers().values()
+        return {one.name: one.entry for one in there if one.enabled}
+
+    def _connect(self, servers: dict[str, dict[str, Any]]) -> None:
+        if not servers:
+            return
+        entries = list(servers.values())
         task = asyncio.create_task(
-            connect_servers(self._agent, self._offer, entries),
+            connect_servers(
+                self._agent, self._offer, entries, lambda name: name in self._has
+            ),
             name=f"mcp_start_{self._agent.config.name}",
         )
         for where in (self._tasks, self._awaited):
@@ -57,6 +70,7 @@ class McpStart:
     def _offer(self) -> None:
         """Give the agent the meta-tools and the prompt section of its servers."""
         register_tools_for_servers(self._agent)
+        self._agent.drop_unused_mcp_tools()
         if self.lists_servers:
             inject_mcp_tools_into_prompt(self._agent)
 
@@ -79,38 +93,52 @@ class McpStart:
             self._awaited.clear()
             await self._show({**waiting, "sequence": 2, "phase": None})
 
+    async def look(self, again: str = "") -> None:
+        """Have the servers that the creature should have now; during a turn, the next
+        one does it. The server ``again`` is tried once more when it is not there."""
+        if again and again in self._agent._mcp_manager.missing:
+            self._has.pop(again, None)
+        if not self._agent.loop.in_turn:
+            await self._follow()
+
     async def _follow(self) -> None:
-        """Bring the servers in line with the registry and the working folder."""
-        manager, config = self._agent._mcp_manager, self._agent.config
-        if (folder := manager.folder()) != self._folder:
-            self._folder = folder
-            await manager.folder_changed()
+        """Bring the servers in line with the settings and the working folder."""
+        async with self._looking:
+            manager = self._agent._mcp_manager
+            if (folder := manager.folder()) != self._folder:
+                self._folder = folder
+                await manager.folder_changed()
+            await self._follow_registry()
+            before, wanted = self._has, self._wanted()
+            new = {name: one for name, one in wanted.items() if before.get(name) != one}
+            gone = [name for name in before if name not in wanted or name in new]
+            off = [
+                name
+                for name, one in self._agent.mcp_servers().items()
+                if not one.enabled and name in manager.servers
+            ]
+            self._has = wanted
+            for name in dict.fromkeys([*gone, *off]):
+                manager.missing.pop(name, None)
+                await manager.disconnect(name)
+            if gone or off:
+                self._offer()
+            self._connect(new)
+
+    async def _follow_registry(self) -> None:
+        """Take the servers for every creature as their file has them now."""
+        config = self._agent.config
         if config.mcp_registry is None:
             return
         try:
-            now = {one.get("name"): one for one in await self._registry()}
+            now = await self._registry()
         except ConfigError as e:
             logger.warning("MCP registry not read", error=str(e))
             return
-        before = {one.get("name"): one for one in config.mcp_registry}
-        if now == before:
-            return
-        config.mcp_registry = list(now.values())
-        new = []
-        for name in [*before, *(name for name in now if name not in before)]:
-            old, entry = before.get(name), now.get(name)
-            here = [s for s in config.mcp_servers if _named(s) == name]
-            # A server of that name in the creature's own config stays.
-            if entry == old or here not in ([], [old]):
-                continue
-            config.mcp_servers = [s for s in config.mcp_servers if s not in here]
-            await manager.disconnect(name)
-            if entry is not None:
-                config.mcp_servers.append(entry)
-                new.append(entry)
-        self._offer()
-        if new:
-            self._connect(new)
+        if now != config.mcp_registry:
+            own = own_entries(config)
+            config.mcp_registry = now
+            config.mcp_servers = with_shared_servers(now, own)
 
     async def _registry(self) -> list[dict[str, Any]]:
         """The servers for every creature now, read again when their file changed."""
@@ -140,7 +168,8 @@ class McpStart:
         for name in list(manager.servers):
             await manager.disconnect(name)
         self._offer()
-        self._connect(None)
+        self._has = self._wanted()
+        self._connect(self._has)
 
     async def close(self) -> None:
         """End the connections that are still being made."""
@@ -149,7 +178,3 @@ class McpStart:
             task.cancel()
         if tasks:
             await asyncio.wait(tasks)
-
-
-def _named(entry: Any) -> Any:
-    return entry.get("name") if isinstance(entry, dict) else entry

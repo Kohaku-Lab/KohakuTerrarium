@@ -34,6 +34,7 @@ PLUGINS_KNOWN_STATE_KEY = "plugins_known"
 # Those of the enabled ones that nobody chose: they are on by default.
 PLUGINS_BY_DEFAULT_STATE_KEY = "plugins_by_default"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
+MCP_SWITCHES_STATE_KEY = "mcp_switches"
 PROMPT_EDITS_STATE_KEY = "prompt_edits"
 
 
@@ -97,6 +98,37 @@ def persist_tool_selection(agent: Any, disabled_names: list[str]) -> None:
         keep_setting(store, key, json.dumps(sorted(disabled_names)))
     except Exception:  # pragma: no cover - persistence must never break a toggle
         logger.warning("tool selection persist skipped", exc_info=True)
+
+
+def persist_mcp_switches(agent: Any) -> None:
+    """Snapshot which MCP servers the user turned off or on for this creature."""
+    store = _store_of(agent)
+    key = _state_key(agent, MCP_SWITCHES_STATE_KEY)
+    if store is None or key is None:
+        return
+    try:
+        keep_setting(store, key, json.dumps(agent.mcp_switches, sort_keys=True))
+    except Exception:  # pragma: no cover - persistence must never break a toggle
+        logger.warning("switches of MCP servers not saved", exc_info=True)
+
+
+def restore_mcp_switches(agent: Any, store: Any | None = None) -> None:
+    """Give a rebuilt agent the switches of its MCP servers."""
+    store = _store_of(agent, store)
+    key = _state_key(agent, MCP_SWITCHES_STATE_KEY)
+    raw = store.state.get(key) if store is not None and key is not None else None
+    if not raw:
+        return
+    try:
+        saved = json.loads(str(raw))
+    except ValueError:
+        logger.warning("unusable switches of MCP servers ignored", exc_info=True)
+        return
+    if isinstance(saved, dict):
+        agent.mcp_switches = {
+            str(name): on for name, on in saved.items() if isinstance(on, bool)
+        }
+        agent.drop_unused_mcp_tools()
 
 
 def persist_prompt_edits(agent: Any) -> None:
@@ -235,6 +267,7 @@ def restore_selections(
     if tools_ok and callable(restore_tools):
         restore_tools(disabled_tools)
 
+    restore_mcp_switches(agent, store)
     restore_plugin_selection(agent, store)
     check_lost_limits(agent)
 

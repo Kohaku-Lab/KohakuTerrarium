@@ -102,6 +102,8 @@ def _inventory(say: Say, agent: Any) -> list[dict[str, Any]]:
     for tool in out:
         tool["held"] = why_held(tool, out, say.language)
     out.extend(subagent_inventory(agent))
+    if callable(servers := getattr(agent, "mcp_inventory", None)):
+        out += [{**one, "held": one["error"]} for one in servers()]
     return out
 
 
@@ -235,6 +237,12 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
         out.append(say("Sub-agents"))
         out += [_format_row(say, m) for m in sorted(subagents, key=_sort_key)]
 
+    if servers := [m for m in inv if m["type"] == "mcp"]:
+        if plugins or native_tools or tools or subagents:
+            out.append("")
+        out.append(say("MCP servers"))
+        out += [_format_row(say, m) for m in sorted(servers, key=_sort_key)]
+
     out.append("")
     out.append(
         say(
@@ -333,6 +341,15 @@ async def _do_toggle(
     m, err = _resolve_or_error(say, agent, rest[0])
     if err:
         return UserCommandResult(error=err)
+    if m["type"] == "mcp":
+        on = (not m["enabled"]) if want is None else want
+        await agent.set_mcp_server_enabled(m["name"], on)
+        turned = (
+            "MCP server '{name}' turned on for this creature."
+            if on
+            else "MCP server '{name}' turned off for this creature."
+        )
+        return UserCommandResult(output=say(turned, name=m["name"]))
     if m["type"] != "plugin":
         return _toggle_tool(say, agent, m, want)
     mgr = agent.plugins

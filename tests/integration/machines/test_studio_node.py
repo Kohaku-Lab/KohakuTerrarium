@@ -575,7 +575,19 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     graph = engine.get_graph(team["session_id"])
     members = [engine.get_creature(one) for one in graph.creature_ids]
     await wait_until(lambda: not any(is_at_work(one) for one in members))
+    # What was given to a creature in the session stays with it.
+    [first, *_] = members
+    server = {"name": "notes", "command": "no-such-program"}
+    await ask(
+        "creatures.add_mcp_servers",
+        creature_id=first.creature_id,
+        servers=[{**server, "env": {"NOTES": "key"}}],
+    )
     await ask("sessions.reread", session_id=team["session_id"])
+    left = await ask(
+        "creatures.remove_mcp_server", creature_id=first.creature_id, name="notes"
+    )
+    assert left == {"servers": []}
     await _raise_creatures(ask, script, engine, team["session_id"])
     await _become_two(ask, engine, alice)
     await ask("sessions.stop", session_id=team["session_id"])

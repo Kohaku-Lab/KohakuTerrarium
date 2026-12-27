@@ -60,6 +60,8 @@ def known_entry(entry: dict[str, Any]) -> dict[str, Any]:
     _take_headers(found)
     if "startup_timeout_sec" in found:
         found.setdefault("connect_timeout", found.pop("startup_timeout_sec"))
+    if (off := found.pop("disabled", None)) is not None:
+        found.setdefault("enabled", off is not True)
     kind = found.pop("type", None)
     if not found.get("transport"):
         if isinstance(kind, str) and kind:

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.core.config.creature_servers import servers_of
 from kohakuterrarium.core.conversation.file_note import (
     FILE_NOTE,
     MCP_MISSING,
@@ -18,6 +19,7 @@ from kohakuterrarium.mcp.client import (
     ConnectReplaced,
     MCPClientManager,
     MCPServerConfig,
+    no_program_here,
 )
 from kohakuterrarium.mcp.connect.guard import ServerGuard
 from kohakuterrarium.mcp.listing import (
@@ -60,6 +62,8 @@ def register_mcp_tools(agent: Any, names: tuple[str, ...]) -> None:
             continue
         tool = get_builtin_tool(name)
         agent.registry.register_tool(tool)
+        if (added := getattr(agent, "added_mcp_tools", None)) is not None:
+            added.add(name)
         executor = getattr(agent, "executor", None)
         if executor is not None and agent.registry.get_tool(name) is tool:
             executor.register_tool(tool)
@@ -97,20 +101,28 @@ def _working_folder(agent: Any) -> Path | None:
 async def connect_servers(
     agent: Any,
     settled: Callable[[], None] = lambda: None,
-    entries: list[Any] | None = None,
+    entries: list[dict[str, Any]] | None = None,
+    wanted: Callable[[str], bool] = lambda name: True,
 ) -> None:
-    """Connect servers of ``agent``, all at the same time; those of its config by default.
+    """Connect servers of ``agent``, all at the same time; by default all that are on.
 
-    ``settled`` runs after each server that connected or failed.
+    ``settled`` runs after each server that connected or failed. One that is not
+    ``wanted`` any more by then is let go.
     """
-    entries = agent.config.mcp_servers or () if entries is None else entries
-    entries = [one for one in entries if isinstance(one, dict)]
+    if entries is None:
+        there = servers_of(agent.config, getattr(agent, "mcp_switches", None))
+        entries = [one.entry for one in there.values() if one.enabled]
+    manager = agent._mcp_manager
     if (hands := hands_of(agent)) is not None:
         entries = _with_address(agent, entries, hands)
 
     async def connect(entry: dict[str, Any]) -> None:
-        if (error := await _connect_entry(agent._mcp_manager, entry)) is not None:
-            _tell_missing(agent, str(entry.get("name") or ""), error)
+        name = str(entry.get("name") or "")
+        error = await _connect_entry(manager, entry) if wanted(name) else None
+        if not wanted(name):
+            await manager.disconnect(name)
+        elif error is not None:
+            _tell_missing(agent, name, error)
         settled()
 
     await asyncio.gather(*map(connect, entries))
@@ -144,10 +156,12 @@ def _is_program(entry: dict[str, Any]) -> bool:
 
 def _tell_missing(agent: Any, name: str, error: Exception) -> None:
     """Tell the user that the creature works without the server ``name``."""
+    said = said_no(name, error)
+    agent._mcp_manager.missing[name] = said
     router = getattr(agent, "output_router", None)
     if router is None or not name:
         return
-    note = {"kind": MCP_MISSING, "server": name, "error": said_no(name, error)}
+    note = {"kind": MCP_MISSING, "server": name, "error": said}
     router.notify_activity(FILE_NOTE, file_note_text(note), metadata={"note": note})
 
 
@@ -156,9 +170,11 @@ async def _connect_entry(
 ) -> Exception | None:
     """Connect one configured server; a failure leaves it out and is returned."""
     try:
+        manager.missing.pop(str(entry.get("name") or ""), None)
         config = MCPServerConfig.from_entry(entry)
         if not manager.may_connect(config):
             logger.info("MCP server left out: it runs code", server=config.name)
+            manager.missing[config.name] = no_program_here(config.name)
             return None
         if not config.name:
             return None
@@ -199,6 +215,15 @@ def register_tools_for_servers(agent: Any) -> None:
         register_mcp_tools(agent, CALL_TOOLS)
     if any(srv.get("has_resources") for srv in connected):
         register_mcp_tools(agent, RESOURCE_TOOLS)
+
+
+def drop_mcp_tools(agent: Any) -> None:
+    """Take from ``agent`` the meta-tools that KT gave it by itself."""
+    for name in agent.added_mcp_tools:
+        agent.registry.unregister_tool(name)
+        if (executor := getattr(agent, "executor", None)) is not None:
+            executor.unregister_tool(name)
+    agent.added_mcp_tools.clear()
 
 
 def _mcp_prompt_section(agent: Any) -> tuple[str, str, list[dict[str, Any]]]:

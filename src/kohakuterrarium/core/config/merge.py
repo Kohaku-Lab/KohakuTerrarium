@@ -8,7 +8,8 @@ The rules are deliberately small and apply to every field type:
 - **Identity-keyed lists** (see :data:`_LIST_IDENTITY`) — union by the
   identity field (``name``). On identity collision the **child wins**
   and replaces the base entry in place, preserving base order. Items
-  without the identity value concatenate.
+  without the identity value concatenate. Of an MCP server that the child only
+  turns off or on (``enabled``), the rest is that of the base.
 - **Other lists** — child replaces base.
 - ``reasoning_effort`` of the base is left out when the child names a thinking
   level in its model instead (``llm: <model>@reasoning=max``).
@@ -29,6 +30,11 @@ from typing import Any
 from kohakuterrarium.core.config.check.creature import (
     TRIGGERS_WITH_NEEDS,
     check_not_inherited,
+)
+from kohakuterrarium.core.config.creature_servers import (
+    added_here,
+    completed,
+    in_files,
 )
 from kohakuterrarium.core.config.mcp_shapes import server_entries
 from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
@@ -153,6 +159,8 @@ def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict
             and key in result
             and isinstance(result[key], list)
         ):
+            if key == "mcp_servers":
+                value = completed(result[key], value)
             result[key] = _merge_identity_list(result[key], value, identity)
         elif (
             isinstance(value, dict) and key in result and isinstance(result[key], dict)
@@ -163,6 +171,14 @@ def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict
         else:
             result[key] = value
     return result
+
+
+def with_shared_servers(shared: list, own: list) -> list:
+    """The MCP servers of a creature: those for every creature, and its ``own``."""
+    return [
+        *_merge_identity_list(shared, in_files(own), "name"),
+        *added_here(own),
+    ]
 
 
 def _merge_identity_list(base_list: list, child_list: list, identity: str) -> list:

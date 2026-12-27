@@ -15,6 +15,7 @@ SETTINGS = (
     "plugins_known",
     "plugins_by_default",
     "disabled_tools",
+    "mcp_switches",
     "prompt_edits",
     "native_tool_options",
     "tool_options",

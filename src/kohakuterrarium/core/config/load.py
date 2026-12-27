@@ -28,11 +28,12 @@ from kohakuterrarium.utils.wording.config_values import (
     wrong_kind,
     parsed,
 )
+from kohakuterrarium.core.config.creature_servers import is_switch
 from kohakuterrarium.core.config.files import CONFIG_NAMES, with_found_files
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
-    _merge_identity_list as _merge_identity_list,
+    with_shared_servers,
     with_written_names,
 )
 from kohakuterrarium.core.config.types import (
@@ -799,13 +800,20 @@ def _merge_global_mcp_servers(config_data: dict[str, Any]) -> dict[str, Any]:
     config_data["_mcp_registry"] = shared
     if shared:
         own = config_data.get("mcp_servers") or []
-        config_data["mcp_servers"] = _merge_identity_list(shared, own, "name")
+        config_data["mcp_servers"] = with_shared_servers(shared, own)
     return config_data
 
 
-def _notes(layers: list[tuple[str, dict[str, Any]]], servers: Any) -> list[str]:
+def _notes(
+    layers: list[tuple[str, dict[str, Any]]], merged: dict[str, Any]
+) -> list[str]:
     """What the files of a config say without effect, each with its file."""
-    servers = [one.get("name") for one in servers or () if isinstance(one, dict)]
+    described = [*merged["_mcp_registry"], *(merged.get("mcp_servers") or ())]
+    servers = [
+        one.get("name")
+        for one in described
+        if isinstance(one, dict) and not is_switch(one)
+    ]
     return [
         f"{place}: {note}" if place else note
         for place, data in layers
@@ -865,7 +873,7 @@ def _build_agent_config(
         config = _construct_agent_config(config_data, agent_path)
         config.package_config_refs = package_config_refs
         config.config_place = place
-        config.notes = _notes(layers, config_data.get("mcp_servers"))
+        config.notes = _notes(layers, config_data)
         config.notes += _missing_prompt(*own_layer, agent_path, config_data)
         _load_prompt_chain(config, config_data)
         _check_prompt(config.system_prompt)

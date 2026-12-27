@@ -1,4 +1,4 @@
-"""The configurable modules of a creature: its plugins, tools and sub-agents."""
+"""The configurable modules of a creature: plugins, tools, sub-agents, MCP servers."""
 
 from typing import Any
 
@@ -145,7 +145,7 @@ async def agent_toggle_plugin(
 
 
 # ---------------------------------------------------------------------------
-# Module catalog — unified plugin / native_tool / future MCP dispatch.
+# Module catalog — unified plugin / native_tool / tool / sub-agent / MCP dispatch.
 # Pure agent-touch; mirrors ``studio.sessions.creature_modules`` layout
 # so studio shims can re-export from here without re-implementing.
 # ---------------------------------------------------------------------------
@@ -158,6 +158,7 @@ def agent_list_modules(agent: Any) -> list[dict[str, Any]]:
     out.extend(_inventory_native_tools(agent))
     out.extend(_inventory_tools(agent))
     out.extend(subagent_inventory(agent))
+    out.extend(mcp_inventory(agent))
     config = getattr(agent, "config", None)
     plugin_specs = resolve_plugin_specs(getattr(config, "default_plugins", []))
     plugin_specs.extend(getattr(config, "plugins", []))
@@ -176,6 +177,8 @@ def agent_list_modules(agent: Any) -> list[dict[str, Any]]:
                 if key in entry["schema"]
             }
             entry["configured_enabled"] = spec.get("enabled", True) if spec else None
+        elif entry["type"] == "mcp":
+            entry["configured_options"] = {}
         else:
             tool = agent.registry.get_tool(name)
             entry["configured_options"] = dict(
@@ -189,6 +192,12 @@ def agent_list_modules(agent: Any) -> list[dict[str, Any]]:
             if entry["type"] == "native_tool":
                 entry["options"] = {**entry["configured_options"], **entry["options"]}
     return out
+
+
+def mcp_inventory(agent: Any) -> list[dict[str, Any]]:
+    """The MCP servers of a creature, those that are off among them."""
+    look = getattr(agent, "mcp_inventory", None)
+    return look() if callable(look) else []
 
 
 def agent_get_module_options(agent: Any, module_type: str, name: str) -> dict[str, Any]:
@@ -224,6 +233,10 @@ def agent_get_module_options(agent: Any, module_type: str, name: str) -> dict[st
         if agent.registry.get_subagent(name) is None:
             raise KeyError(name)
         return {"type": "subagent", "name": name, "schema": {}, "options": {}}
+    if module_type == "mcp":
+        if name not in agent.mcp_servers():
+            raise KeyError(name)
+        return {"type": "mcp", "name": name, "schema": {}, "options": {}}
     raise ValueError(f"Unknown module type: {module_type!r}")
 
 
@@ -254,7 +267,20 @@ async def agent_toggle_module(
         )
     if module_type == "subagent":
         return switch_subagent(agent, name, enabled)
+    if module_type == "mcp":
+        return await switch_mcp_server(agent, name, enabled)
     raise ValueError(f"Unknown module type: {module_type!r}")
+
+
+async def switch_mcp_server(
+    agent: Any, name: str, enabled: bool | None
+) -> dict[str, Any]:
+    """Turn an MCP server on or off for this creature, or flip it (``enabled=None``)."""
+    if (server := agent.mcp_servers().get(name)) is None:
+        raise KeyError(name)
+    target = (not server.enabled) if enabled is None else bool(enabled)
+    await agent.set_mcp_server_enabled(name, target)
+    return {"name": name, "enabled": target, "warning": ""}
 
 
 def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
@@ -323,4 +349,6 @@ __all__ = [
     "agent_set_plugin_options",
     "agent_toggle_module",
     "agent_toggle_plugin",
+    "mcp_inventory",
+    "switch_mcp_server",
 ]

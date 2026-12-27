@@ -58,7 +58,7 @@ async def model(service: Any, subject: Subject, args: dict[str, Any]) -> str:
 
 
 async def switch(service: Any, subject: Subject, args: dict[str, Any]) -> str:
-    """Turn a tool, plugin or sub-agent of one running creature on or off."""
+    """Turn a tool, plugin, sub-agent or MCP server of one running creature on or off."""
     name, on = args["name"], args["on"]
     there = await service.list_modules(subject.creature_id)
     module = next((one for one in there if one["name"] == name), None)
@@ -66,7 +66,8 @@ async def switch(service: Any, subject: Subject, args: dict[str, Any]) -> str:
         near = get_close_matches(name, [one["name"] for one in there], 4, 0.4)
         hint = f"; near it: {', '.join(near)}" if near else ""
         raise NotFoundError(
-            f"{subject.creature} has no tool, plugin or sub-agent called {name!r}{hint}"
+            f"{subject.creature} has no tool, plugin, sub-agent or MCP server called "
+            f"{name!r}{hint}"
         )
     kind = module["type"]
     asking = kind == "plugin" and name == GATE and on

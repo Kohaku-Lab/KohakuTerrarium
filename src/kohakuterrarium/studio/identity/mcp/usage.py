@@ -59,7 +59,7 @@ def _references_server(config: dict[str, Any], server_name: str) -> bool:
         if isinstance(entry, str) and entry == server_name:
             return True
         if isinstance(entry, dict) and entry.get("name") == server_name:
-            return True
+            return entry.get("enabled") is not False
     return False
 
 

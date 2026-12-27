@@ -62,6 +62,14 @@ def start_seconds(config: MCPServerConfig) -> float:
     return FIRST_START_SECONDS if is_program else DEFAULT_MCP_CONNECT_TIMEOUT
 
 
+def no_program_here(name: str) -> str:
+    """Why a server is not started for an account that may not run programs."""
+    return (
+        f"MCP server {name} starts a program, "
+        "which a limited account cannot do on this server"
+    )
+
+
 def _method_missing(exc: Exception) -> bool:
     """Whether ``exc`` is the server reporting an unsupported method."""
     return getattr(getattr(exc, "error", None), "code", None) == _METHOD_NOT_FOUND
@@ -143,6 +151,8 @@ class MCPClientManager:
         self._connections: dict[str, Connection] = {}  # name -> owner-task wrapper
         self._lock = asyncio.Lock()
         self._ended: set[str] = set()  # servers that ended by themselves
+        # Why a server that the creature should have is not connected, by its name.
+        self.missing: dict[str, str] = {}
         self._listing: set[asyncio.Task[None]] = set()
         self._used: set[str] = set()  # servers that were asked since they connected
         # The working folder of the creature, where programs start.
@@ -185,10 +195,7 @@ class MCPClientManager:
         if timeout is not None and timeout <= 0:
             raise MCPConfigError("connect_timeout must be greater than 0")
         if not self.may_connect(config):
-            raise MCPConfigError(
-                f"MCP server {config.name} starts a program, "
-                "which a limited account cannot do on this server"
-            )
+            raise MCPConfigError(no_program_here(config.name))
         if config.name in self._sessions:
             logger.warning("MCP server already connected", server=config.name)
             return self._servers[config.name]

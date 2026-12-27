@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.creature_servers import added_here
 from kohakuterrarium.core.config.files import CONFIG_NAMES
 from kohakuterrarium.core.config.foreign.parts import parts_of
 from kohakuterrarium.core.config.load import load_agent_config
@@ -190,6 +191,8 @@ def write_into(
             for item in manifest.creatures:
                 if item.config_snapshot != had.get(item.creature_id):
                     vouch(store, parts_of(item.config_snapshot))
+            if choices:
+                manifest = _with_added_servers(manifest, had)
         manifest = replace(manifest, revision=before.revision + 1)
         note_step(
             store, before.graph_id, manifest_to_dict(manifest), manifest_to_dict(before)
@@ -203,6 +206,22 @@ def write_into(
             else:
                 store.meta[key] = value
         return Described(before, said)
+
+
+def _with_added_servers(
+    manifest: GraphManifest, had: Mapping[str, Mapping[str, Any]]
+) -> GraphManifest:
+    """``manifest`` with the MCP servers that its creatures were given in the session."""
+
+    def given(item: ManifestCreature) -> ManifestCreature:
+        config, before = item.config_snapshot, had.get(item.creature_id) or {}
+        added = added_here(before.get("mcp_servers") or ())
+        if not added or added_here(config.get("mcp_servers") or ()):
+            return item
+        servers = [*(config.get("mcp_servers") or ()), *added]
+        return replace(item, config_snapshot={**config, "mcp_servers": servers})
+
+    return replace(manifest, creatures=tuple(map(given, manifest.creatures)))
 
 
 def _unchosen(

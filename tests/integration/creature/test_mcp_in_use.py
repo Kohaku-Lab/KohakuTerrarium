@@ -7,11 +7,15 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity import mcp as routes
+from kohakuterrarium.api.routes.sessions_v2.creatures import modules, servers
 from kohakuterrarium.core.config.load import build_agent_config
+from kohakuterrarium.studio.identity.mcp.servers import save_servers
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 from tests.helpers.network import odd_mcp_server
@@ -34,9 +38,9 @@ def _call(tool: str, **args):
     return ScriptEntry(calls=calls)
 
 
-def _last_results(llm: ScriptedLLM) -> list[dict]:
+def _last_results(llm: ScriptedLLM, request: int = -1) -> list[dict]:
     """What the model was told at the last request after its own last words."""
-    asked = llm.call_log[-1]
+    asked = llm.call_log[request]
     last = max(at for at, one in enumerate(asked) if one["role"] == "assistant")
     return asked[last + 1 :]
 
@@ -107,3 +111,135 @@ async def test_a_pasted_server_with_bad_manners_is_used_by_a_running_creature(tm
     files = [p for p in home.rglob("*") if p.is_file()]
     assert files
     assert not [p.name for p in files if SECRET.encode() in p.read_bytes()]
+
+
+class _Page:
+    """The settings of the creatures of an engine, as the page asks for them."""
+
+    def __init__(self, engine: Terrarium):
+        app = FastAPI()
+        app.include_router(modules.router)
+        app.include_router(servers.router)
+        service = LocalTerrariumService(engine)
+        app.dependency_overrides[get_service] = lambda: service
+        self._engine = engine
+        self._client = AsyncClient(transport=ASGITransport(app), base_url="http://kt")
+
+    def creature(self, name: str):
+        [found] = [c for c in self._engine.list_creatures() if c.name == name]
+        return found
+
+    async def ask(self, method: str, name: str, path: str, **body) -> tuple[int, dict]:
+        creature = self.creature(name)
+        at = f"/{creature.graph_id}/creatures/{creature.creature_id}/{path}"
+        answer = await self._client.request(method, at, json=body or None)
+        return answer.status_code, answer.json()
+
+    async def servers(self, name: str) -> dict[str, tuple]:
+        _, there = await self.ask("GET", name, "modules")
+        return {
+            one["name"]: (one["source"], one["status"], len(one["tools"]))
+            for one in there["modules"]
+            if one["type"] == "mcp"
+        }
+
+    async def switch(self, name: str, server: str, enabled: bool) -> None:
+        path = f"modules/mcp/{server}/toggle"
+        assert (await self.ask("POST", name, path, enabled=enabled))[0] == 200
+
+
+async def test_one_creature_has_other_servers_than_the_rest_of_its_team(tmp_path):
+    """a server for everyone → off for the clerk, whose helper has lost it too, not for
+    the porter → one with a key added to the clerk alone, first with a program that is
+    not there → the session is opened again: the same → on again, the added one removed.
+    """
+    program = {"command": sys.executable, "args": [str(PROGRAM)]}
+    save_servers([{"name": "odd", "transport": "stdio", **program}])
+    home, ALL = tmp_path / "sessions", 84
+    ask_odd = ("mcp_call", {"server": "odd", "tool": "thing_01", "args": {}})
+    helper = {
+        "name": "helper",
+        "type": "custom",
+        "system_prompt": "Help.",
+        "tools": ["mcp_call"],
+    }
+    llm = ScriptedLLM(
+        [
+            ScriptEntry(calls=[ask_odd]),
+            ScriptEntry("done"),
+            ScriptEntry(calls=[ask_odd]),
+            ScriptEntry("gone"),
+            ScriptEntry(calls=[("helper", {"task": "x", "run_in_background": False})]),
+            ScriptEntry(calls=[ask_odd]),
+            ScriptEntry("helped"),
+            ScriptEntry("ok"),
+        ]
+    )
+    clerk = {"name": "clerk", "system_prompt": "Work.", "subagents": [helper]}
+    porter = {"name": "porter", "system_prompt": "Carry."}
+    async with Terrarium(session_dir=home) as engine:
+        page = _Page(engine)
+        one = await engine.add_creature(
+            build_agent_config(clerk, tmp_path), io="headless", llm=llm, pwd=tmp_path
+        )
+        other = await engine.add_creature(
+            build_agent_config(porter, tmp_path),
+            io="headless",
+            llm=ScriptedLLM(["hello"]),
+            pwd=tmp_path,
+            graph=one.graph_id,
+        )
+        await one.agent.run("use the odd one")
+        await other.agent.run("hi")
+        assert "did thing_01" in json.dumps(_last_results(llm))
+        assert await page.servers("clerk") == {"odd": ("everyone", "connected", ALL)}
+
+        await page.switch("clerk", "odd", False)
+        assert await page.servers("clerk") == {"odd": ("everyone", "off", 0)}
+        assert await page.servers("porter") == {"odd": ("everyone", "connected", ALL)}
+        await one.agent.run("use it again")
+        assert "did thing_01" not in json.dumps(_last_results(llm))
+
+        pasted = json.dumps({"mcpServers": {"mine": program | {"command": "no-such"}}})
+        _, read = await page.ask("POST", "clerk", "mcp/read", text=pasted)
+        [server] = read["servers"]
+        status, _ = await page.ask("POST", "clerk", "mcp", servers=[server])
+        assert status == 200
+        await wait_until(
+            lambda: one.agent.mcp_inventory()[1]["status"] == "failed",
+            what="the server that cannot start",
+        )
+        assert "no-such" in one.agent.mcp_inventory()[1]["error"]
+        server |= {"command": sys.executable, "env": {"ODD_KEY": SECRET}}
+        await page.ask("POST", "clerk", "mcp", servers=[server])
+        await one.agent.run("have the helper use it")
+        [said] = _last_results(llm, -2)
+        assert "not connected: odd" in said["content"]
+        mine = ("session", "connected", ALL)
+        assert await page.servers("clerk") == {
+            "odd": ("everyone", "off", 0),
+            "mine": mine,
+        }
+        assert list(await page.servers("porter")) == ["odd"]
+        status, said = await page.ask("DELETE", "clerk", "mcp/odd")
+        assert status == 404, said
+
+    [path] = home.glob("*.kohakutr")
+    assert SECRET.encode() not in path.read_bytes()
+    async with await Terrarium.resume(str(path), io="headless") as engine:
+        page = _Page(engine)
+        one = page.creature("clerk")
+        await one.agent.run("hi")
+        assert await page.servers("clerk") == {
+            "odd": ("everyone", "off", 0),
+            "mine": mine,
+        }
+        assert SECRET in json.dumps(one.agent.config.mcp_servers)
+        await page.switch("clerk", "odd", True)
+        assert (await page.ask("DELETE", "clerk", "mcp/mine"))[0] == 200
+        await one.agent.run("hi")
+        assert await page.servers("clerk") == {"odd": ("everyone", "connected", ALL)}
+        ask, cid = LocalTerrariumService(engine).execute_command, one.creature_id
+        await ask(cid, "module", "disable mcp/odd")
+        assert await page.servers("clerk") == {"odd": ("everyone", "off", 0)}
+        assert "○ odd" in str(await ask(cid, "module", "list mcp"))
