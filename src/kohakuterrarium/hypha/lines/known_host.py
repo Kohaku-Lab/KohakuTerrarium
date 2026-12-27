@@ -37,7 +37,8 @@ async def host_key(place: Place, *, into: Path | None = None) -> str:
     options = {"StrictHostKeyChecking": "yes", "LogLevel": "DEBUG1"}
     if into is not None:
         options["StrictHostKeyChecking"] = "accept-new"
-        options["UserKnownHostsFile"] = f'"{into.as_posix()}"'
+        name = into.as_posix()
+        options["UserKnownHostsFile"] = f'"{name}"' if " " in name else name
     process = await asyncio.create_subprocess_exec(
         *command(place, extra=options),
         "true",
