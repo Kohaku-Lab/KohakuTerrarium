@@ -9,6 +9,7 @@
 import { computed } from "vue"
 
 import { lineOf } from "@/features/chat/room/rows"
+import { splitMentions, useMentions } from "@/features/markdown/mentions"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** The beginning of the message that is answered; with an `id` a click goes there. */
@@ -21,7 +22,15 @@ defineEmits(["jump"])
 
 const t = useV2T()
 const mine = computed(() => props.quote.sender === "human" && !props.quote.sender_id)
-const line = computed(() => lineOf(props.quote.text, t) || "…")
+const mentions = useMentions()
+// The user is called here what the message itself calls them.
+const line = computed(() => {
+  const text = lineOf(props.quote.text, t)
+  const names = mentions?.names() || []
+  if (!names.length) return text || "…"
+  const said = splitMentions(text, names).map((piece) => piece.text ?? `@${piece.me ? mentions.me() : piece.name}`)
+  return said.join("") || "…"
+})
 </script>
 
 <style scoped>

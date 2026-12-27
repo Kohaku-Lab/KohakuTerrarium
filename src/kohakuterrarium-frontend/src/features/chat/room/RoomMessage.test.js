@@ -128,11 +128,12 @@ describe("a message of a channel", () => {
   })
 
   it("leads to the message it quotes, and can be answered", async () => {
-    const quote = { sender: "human", sender_id: "", text: "Who?" }
-    const asked = row("m1", "human", "Who?")
+    const quote = { sender: "bob", sender_id: "bob", text: "Who, @human or @ann?" }
+    const asked = row("m1", "bob", "Who, @human or @ann?")
     const answer = row("m2", "ann", "I", { replyTo: "m1", quote })
     const { wrapper, room, viewport } = show(answer, { rows: [asked, answer] })
-    expect(wrapper.find("[data-test=room-quote]").text()).toContain("Who?")
+    // The user is called there what the message itself calls them.
+    expect(wrapper.find("[data-test=room-quote]").text()).toContain("Who, @You or @ann?")
     await wrapper.find("[data-test=room-quote]").trigger("click")
     await flushPromises()
     expect(viewport.shown).toEqual(["ch_m1"])
