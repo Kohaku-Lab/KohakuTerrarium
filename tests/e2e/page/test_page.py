@@ -293,6 +293,12 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
+    def whole_talk_is(words):
+        """Its end is drawn first, the rows above it a moment later."""
+        with contextlib.suppress(AssertionError):
+            wait_until_sync(lambda: talk() == words, what="the whole conversation")
+        assert talk() == words
+
     def text_stands():
         """Width, height and place of the messages, and where they are scrolled to."""
         return page.locator(".kt-conversation-list").last.evaluate(
@@ -807,8 +813,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # Loading the page again shows the same conversation, nothing asked twice.
         assert talk() == WORDS
         page.reload()
-        shows("That step is over.", times=2)
-        assert talk() == WORDS
+        whole_talk_is(WORDS)
         shows_the_plan()
 
         # The connection ends with a message under way: the page sends it again.
@@ -840,16 +845,12 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         line.opens = True
         unsent = page.locator("[data-test=queue-unsent]")
         unsent.wait_for(timeout=SHOWN)
-        # The end of a conversation is drawn first, the rows above it a moment later.
-        shows(WORDS[0])
-        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]]
+        whole_talk_is([*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]])
         page.locator("[data-test=queue-send-unsent]").click()
         shows(KEPT[1])
         page.reload()
-        shows(KEPT[1])
-        shows(WORDS[0])
+        whole_talk_is([*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT])
         assert not unsent.count()
-        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
         they_change_what_they_sent(server)
         the_service_is_away(server)
