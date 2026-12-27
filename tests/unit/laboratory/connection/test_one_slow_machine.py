@@ -142,7 +142,14 @@ async def test_a_session_is_open_also_when_its_machine_says_so_late(
                 assert seat["name"] == "claude"
 
             other = await start("pier")
-            await service.runtime_graph_snapshot()
+
+            async def is_told() -> bool:
+                told = await service.runtime_graph_snapshot()
+                return other in [graph["graph_id"] for graph in told["graphs"]]
+
+            # A machine that was late rests before it is asked again.
+            while not await is_told():
+                await asyncio.sleep(0.01)
             never = asyncio.Event()
             silent = service.service_for("silent")
             monkeypatch.setattr(silent, "runtime_graph_snapshot", never.wait)

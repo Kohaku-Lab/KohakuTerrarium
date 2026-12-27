@@ -389,7 +389,7 @@ class TestSeveralWriters:
     ):
         path = tmp_path / "held.kohakutr"
         with ExitStack() as stack:
-            store = SessionStore(path, writer_lock=True)
+            store = SessionStore(path, writer_lock=True, flush_every_n_seconds=600.0)
             stack.callback(store.close)
             store.append_event("alice", "user_input", {"content": "needle 0"})
             store.flush()
