@@ -34,7 +34,7 @@ def write_turns(store, turns, rng=None):
 @pytest.mark.parametrize("seed", range(5))
 def test_every_page_and_cursor_equals_the_page_with_full_paths(store, seed):
     write_turns(store, 40, random.Random(seed))
-    args = {"session_id": "g", "limit": 17}
+    args = {"limit": 17}
     pages = 0
     while True:
         full = history_page(store, "ag", **args)
@@ -56,8 +56,8 @@ def test_every_page_and_cursor_equals_the_page_with_full_paths(store, seed):
 def test_long_paths_do_not_fill_a_page_that_shares_them(store, monkeypatch):
     write_turns(store, 200)
     monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 60_000)
-    full = history_page(store, "ag", session_id="g", limit=90)
-    shared = history_page(store, "ag", session_id="g", limit=90, shared_paths=True)
+    full = history_page(store, "ag", limit=90)
+    shared = history_page(store, "ag", limit=90, shared_paths=True)
     assert len(full["events"]) < 50
     assert len(shared["events"]) == 90
     assert len(json.dumps(shared, separators=(",", ":")).encode()) <= 60_000
@@ -75,7 +75,7 @@ def test_a_shortened_record_keeps_its_whole_path(store, monkeypatch):
             parent_branch_path=path,
         )
     monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
-    page = with_paths(history_page(store, "ag", session_id="g", shared_paths=True))
+    page = with_paths(history_page(store, "ag", shared_paths=True))
     assert page["events"][1]["_history_truncated"]
     assert [event["parent_branch_path"] for event in page["events"]] == [
         [list(pair) for pair in path]
@@ -92,11 +92,9 @@ def test_a_path_larger_than_a_page_is_shortened_as_on_a_full_page(store, monkeyp
         parent_branch_path=[(turn, 1) for turn in range(1, 3000)],
     )
     monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
-    full = history_page(store, "ag", session_id="g")
+    full = history_page(store, "ag")
     assert full["events"][0]["content"] == "late"
-    assert with_paths(history_page(store, "ag", session_id="g", shared_paths=True)) == (
-        full
-    )
+    assert with_paths(history_page(store, "ag", shared_paths=True)) == (full)
 
 
 @pytest.mark.parametrize("path", [None, [], [[1, 1, 1]], [["1", 1]], "broken", [[1]]])

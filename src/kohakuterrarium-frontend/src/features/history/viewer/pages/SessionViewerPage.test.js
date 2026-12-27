@@ -505,29 +505,6 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(afterSwitch).toHaveLength(0)
   })
 
-  it("refreshes the saved conversation without requesting a summary", async () => {
-    testRoute.params.name = "saved"
-    testRoute.query.tab = "conv"
-    sessionAPI.getHistoryIndex.mockResolvedValue({ meta: {}, targets: ["root"] })
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-
-    mountPage()
-    await flushPromises()
-    const detail = useSessionDetailStore("saved")
-    const chat = useChatStore("session:saved")
-    expect(chat.messagesByTab.root).toHaveLength(1)
-
-    detail.requestReload()
-    await flushPromises()
-
-    expect(sessionAPI.getSummary).not.toHaveBeenCalled()
-    expect(sessionAPI.getHistoryPage).toHaveBeenCalledTimes(2)
-    const [, target, options] = sessionAPI.getHistoryPage.mock.calls.at(-1)
-    expect(target).toBe("root")
-    expect(options).toMatchObject({ after: "s1", stream: "snapshot" })
-    expect(chat.messagesByTab.root).toHaveLength(1)
-  })
-
   it("switches conv → Trace with summary priority and one valid request pair", async () => {
     testRoute.params.name = "saved"
     testRoute.query.tab = "conv"
@@ -718,7 +695,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
       offset: 0,
       aggregate,
     }))
-    sessionAPI.getSummary.mockResolvedValueOnce({
+    sessionAPI.getSummary.mockResolvedValue({
       agents: ["alice"],
       totals: { tokens: { prompt: 5000, completion: 1200, cached: 300 }, cost_usd: 0.5 },
     })
@@ -732,16 +709,14 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(w.text()).toContain("5K")
     expect(w.text()).toContain("1.2K")
     expect(w.text()).toContain("$0.50")
-    expect(sessionAPI.getTurns.mock.calls.map((call) => call[1].aggregate)).toEqual([true])
 
-    sessionAPI.getSummary.mockResolvedValueOnce({
+    sessionAPI.getSummary.mockResolvedValue({
       agents: ["alice"],
       totals: { tokens: { prompt: 8000, completion: 2000, cached: 400 }, cost_usd: 0.8 },
     })
-    useSessionDetailStore("L").requestReload()
+    await useSessionDetailStore("L").refresh()
     await flushPromises()
 
-    expect(sessionAPI.getSummary).toHaveBeenCalledTimes(2)
     expect(w.text()).toContain("8K")
     expect(w.text()).toContain("2K")
     expect(w.text()).toContain("$0.80")

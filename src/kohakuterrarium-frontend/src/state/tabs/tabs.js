@@ -752,6 +752,19 @@ export const useTabsStore = defineStore("tabs", {
     },
 
     /**
+     * Open the inspector of `target` beside its chat: in the next group, or in one of its own.
+     * One that is open comes to the front where it is.
+     */
+    openInspectorBeside(target, meta = {}) {
+      const id = `inspect:${target}`
+      const spec = { kind: "inspector", id, target, ...meta }
+      const chat = this._groupOf(`attach:${target}`)
+      if (this.byId[id] || !chat) return this.openTab(spec)
+      const next = this.groupOrder().find((group, at, all) => all[at - 1] === chat)
+      this.placeTab(spec, next || this.splitTabGroup(chat, "horizontal", "after"))
+    },
+
+    /**
      * Open the surfaces of a saved session whose machine is not connected;
      * the tab says so and offers the ways on. Resolves to `false`, with
      * nothing opened, when `home` can run the session.

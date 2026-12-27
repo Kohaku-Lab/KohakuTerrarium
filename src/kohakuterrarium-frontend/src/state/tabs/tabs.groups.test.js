@@ -79,6 +79,22 @@ describe("tab groups — split", () => {
     )
   })
 
+  it("opens the inspector beside the chat, which stays in view", () => {
+    const tabs = useTabsStore()
+    seed(tabs)
+    tabs.openTab({ kind: "attach", id: "attach:s1", target: "s1" })
+    const left = tabs.focusedGroupId
+    const inView = () => tabs.groupOrder().map((group) => tabs.tabGroups[group].activeId)
+    tabs.openInspectorBeside("s1")
+    expect(inView()).toEqual(["attach:s1", "inspect:s1"])
+    // Another time it comes to the front where it is, and one more goes into the same group.
+    tabs.activateTab("attach:s1")
+    tabs.openInspectorBeside("s1")
+    tabs.placeTab({ kind: "attach", id: "attach:s2", target: "s2" }, left)
+    tabs.openInspectorBeside("s2")
+    expect(inView()).toEqual(["attach:s2", "inspect:s2"])
+  })
+
   it("refuses a self-split that would empty the only group", () => {
     const tabs = useTabsStore()
     tabs.openTab({ kind: "dashboard", id: "dashboard" })

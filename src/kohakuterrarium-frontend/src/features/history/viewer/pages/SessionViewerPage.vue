@@ -16,6 +16,7 @@
           <template v-else>—</template>
         </p>
         <p v-if="away" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="saved-away"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ awaySentence(away) }}</p>
+        <p v-if="live && detail.behind && detail.metaStatus !== 'not-found'" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="record-behind"><span class="i-carbon-renew shrink-0 mt-0.5 text-warm-500" />{{ t("sessionViewer.behind") }}</p>
         <p v-for="part in missing" :key="part.name" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="missing-part"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ part.text }}</p>
       </div>
     </div>
@@ -82,6 +83,7 @@ import { nameList } from "@/platform/i18n/nameList"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/state/machines/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
+import { driveKind } from "@/platform/ws/serverChanges/poller"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const { t } = useI18n()
@@ -221,9 +223,9 @@ watch(lookFor, (words) => words && detail.setTab("find"))
 // switched tabs (mirrors the chat store's request-generation idiom).
 let probeGeneration = 0
 
-async function probeDrives(name) {
+async function probeDrives(name, again = false) {
   const generation = ++probeGeneration
-  hasDrives.value = false
+  if (!again) hasDrives.value = false
   if (!name) return
   try {
     // A live session (inspector) reads the live route — its saved sidecar
@@ -235,10 +237,15 @@ async function probeDrives(name) {
     hasDrives.value = items.length > 0
   } catch {
     // No persisted Drives (or session file missing) — the tab stays hidden.
-    if (generation !== probeGeneration) return
+    if (generation !== probeGeneration || again) return
     hasDrives.value = false
   }
 }
+// The first one a running session gets brings the tab.
+useServerChanged(
+  () => [props.live && !hasDrives.value ? driveKind(sessionName.value) : ""],
+  () => probeDrives(sessionName.value, true),
+)
 
 function formatDate(iso) {
   if (!iso) return ""

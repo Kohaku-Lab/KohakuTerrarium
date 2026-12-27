@@ -116,18 +116,37 @@ def _pair_durations(paired: list[tuple[dict, dict]]) -> None:
                 span["dur"] = wait_ms
 
 
+def _news_since(paired: list[tuple[dict, dict]], after: int) -> list[dict[str, Any]]:
+    """The spans that events after ``after`` added, or gave a duration."""
+    before = [
+        (evt, _span_from_event(evt))
+        for evt, _span in paired
+        if (evt.get("event_id") or 0) <= after
+    ]
+    _pair_durations(before)
+    known = {span["eid"]: span["dur"] for _evt, span in before}
+    return [
+        span
+        for _evt, span in paired
+        if span["eid"] not in known or known[span["eid"]] != span["dur"]
+    ]
+
+
 def build_timeline_payload(
     store: SessionStore,
     session_name: str,
     *,
     agent: str | None,
     limit: int,
+    after: int | None = None,
 ) -> dict[str, Any]:
     """Return compact timing spans for one agent, most recent first-biased.
 
     When the event count exceeds ``limit`` the *latest* spans are kept and
     ``truncated`` is set — the overview is most useful for recent history,
     and the per-turn event pages remain available for the elided prefix.
+    With ``after``, an event id, only what is new since that event is returned;
+    ``total`` is the number of all spans in either case.
     """
     meta = store.load_meta()
     main_agents = list(meta.get("agents") or [])
@@ -156,15 +175,18 @@ def build_timeline_payload(
     ]
     _pair_durations(paired)
     spans = [span for _evt, span in paired]
-    truncated = len(spans) > limit
-    if truncated:
-        spans = spans[-limit:]
+    total = len(spans)
+    if after is not None:
+        spans = _news_since(paired, after)
+    truncated = total > limit
+    spans = spans[-limit:]
 
     return {
         "session_name": session_name,
         "agent": agent,
         "spans": spans,
         "count": len(spans),
+        "total": total,
         "limit": limit,
         "truncated": truncated,
     }

@@ -42,6 +42,7 @@ vi.mock("@/platform/api/api", () => ({
     getSummary: vi.fn(),
     getTurns: vi.fn(),
     getTimeline: vi.fn(),
+    getEvents: vi.fn(),
   },
 }))
 vi.mock("@/platform/ws/wsUrl", () => ({
@@ -58,6 +59,7 @@ import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversa
 import TraceFilters from "@/features/history/viewer/trace/TraceFilters.vue"
 import TraceTurnGroup from "@/features/history/viewer/trace/TraceTurnGroup.vue"
 import CostTab from "./CostTab.vue"
+import { readOn } from "@/state/sessions/saved/followed"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
 import { useTraceTimelineStore } from "@/features/history/store/traceTimeline"
@@ -568,6 +570,113 @@ describe("TraceTab long-session navigation", () => {
     await flushPromises()
 
     expect(state.rollup.ensureTurn).toHaveBeenCalledWith(5)
-    expect(state.router.replace).toHaveBeenCalledWith({ query: { turn: 5 } })
+    const row = wrapper
+      .findAllComponents(TraceTurnGroup)
+      .find((one) => one.props("turn").turn_index === 5)
+    expect(row.props("expanded")).toBe(true)
+  })
+
+  it("says that there are no turns only when that was read, and keeps those it has", async () => {
+    state.detail.live = true
+    sessionAPI.getTurns.mockRejectedValueOnce(new Error("away"))
+    const wrapper = mountTrace()
+    const empty = () => wrapper.find("[data-test=trace-empty]").exists()
+    const rows = () => wrapper.findAllComponents(TraceTurnGroup).length
+    await flushPromises()
+    expect([empty(), rows(), state.detail.misses]).toEqual([false, 0, 1])
+    expect(await readOn(state.detail)).toBe(true)
+    await flushPromises()
+    expect(rows()).toBe(1)
+    sessionAPI.getTurns.mockRejectedValueOnce(new Error("away"))
+    expect(await readOn(state.detail)).toBe(false)
+    await flushPromises()
+    expect([empty(), rows()]).toEqual([false, 1])
+    sessionAPI.getTurns.mockResolvedValue({ agent: "alice", turns: [], total: 0, offset: 0 })
+    choose(wrapper, { agent: "bob" })
+    await flushPromises()
+    expect(empty()).toBe(true)
+  })
+
+  it("looks for what a filter wants in the whole turn, and reads on after a failure", async () => {
+    const pages = Array.from({ length: 12 }, (_, n) => ({
+      events: [{ event_id: n + 1, turn_index: 1, type: n === 11 ? "compact_start" : "text" }],
+      next_cursor: n === 11 ? null : n + 1,
+    }))
+    let fails = false
+    sessionAPI.getEvents.mockImplementation(async (name, { cursor }) => {
+      if (fails) throw new Error("away")
+      return pages[cursor ?? 0]
+    })
+    state.detail.live = true
+    const turn = mount(TraceTurnGroup, {
+      props: { turn: { turn_index: 1 }, agent: "alice", sessionName: "session-a", expanded: true },
+    })
+    wrappers.push(turn)
+    const has = (what) => turn.find(what).exists()
+    await flushPromises()
+    fails = true
+    await turn.setProps({ filters: { typeChips: ["compact"] } })
+    await flushPromises()
+    expect([has("[data-test=turn-failed]"), has("[data-test=turn-empty]")]).toEqual([true, false])
+    fails = false
+    expect(await readOn(state.detail)).toBe(true)
+    await flushPromises()
+    expect([has("[data-event-id='12']"), has("[data-test=turn-failed]")]).toEqual([true, false])
+    await turn.setProps({ filters: { typeChips: ["reasoning"] } })
+    await flushPromises()
+    expect(has("[data-test=turn-empty]")).toBe(true)
+  })
+
+  it("adds what a running session does and leaves what the reader opened and chose", async () => {
+    let turns = [{ turn_index: 1 }, { turn_index: 2, tool_calls: 1 }]
+    let spans = [
+      { eid: 10, turn: 1, type: "text", ts: 1 },
+      { eid: 20, turn: 2, type: "tool_call", ts: 2 },
+    ]
+    sessionAPI.getTurns.mockImplementation(async (name, { agent }) => {
+      return { agent, turns, total: turns.length, offset: 0 }
+    })
+    sessionAPI.getTimeline.mockImplementation(async (name, { agent }) => {
+      return { agent, spans, total: spans.length, limit: 20000 }
+    })
+    const wrapper = mountTrace()
+    choose(wrapper, { agent: "bob" })
+    await flushPromises()
+    const rows = () => wrapper.findAllComponents(TraceTurnGroup).map((one) => one.props())
+    wrapper.findAllComponents(TraceTurnGroup)[0].vm.$emit("toggle", 1)
+    const lanes = () => wrapper.findComponent(TraceTimeline)
+    const chosen = { start: 0, end: 2 }
+    lanes().vm.$emit("update:range", chosen)
+    await flushPromises()
+    const [first] = rows()
+
+    turns = [...turns.slice(0, 1), { turn_index: 2, tool_calls: 2 }, { turn_index: 3 }]
+    spans = [...spans, { eid: 30, turn: 2, type: "tool_result", ts: 3 }]
+    await readOn(state.detail)
+    await flushPromises()
+    expect(lanes().props("range")).toEqual(chosen)
+    lanes().vm.$emit("update:range", null)
+    await flushPromises()
+    expect(rows().map((row) => [row.turn.turn_index, row.expanded, row.lastEventId])).toEqual([
+      [1, true, 10],
+      [2, false, 30],
+      [3, false, 0],
+    ])
+    // A row that says the same is not drawn again.
+    expect(rows()[0].turn).toBe(first.turn)
+
+    // Another tab was in front meanwhile.
+    wrapper.unmount()
+    mountTrace()
+    await flushPromises()
+    const again = wrappers
+      .at(-1)
+      .findAllComponents(TraceTurnGroup)
+      .map((one) => one.props())
+    expect(again.map((row) => [row.agent, row.expanded])).toEqual([
+      ["bob", true],
+      ["bob", false],
+      ["bob", false],
+    ])
   })
 })

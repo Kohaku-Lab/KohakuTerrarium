@@ -113,7 +113,6 @@ async def session_history_page(
     return await store.run(
         history_page_from_store,
         store,
-        session_id=graph_id,
         session_name=normalize_session_stem(Path(store.path)),
         target=target,
         live_job_ids=live_job_ids,
@@ -127,8 +126,8 @@ async def session_history_detail(
     service: Any, *, name: str, target: str, **record: Any
 ) -> dict[str, Any]:
     """The full value behind a history preview."""
-    graph_id, store = require_open_store(service.engine, name)
-    return await store.run(history_detail, store, target, session_id=graph_id, **record)
+    _, store = require_open_store(service.engine, name)
+    return await store.run(history_detail, store, target, **record)
 
 
 def _members(engine: Any, graph_id: str) -> list[Any]:
