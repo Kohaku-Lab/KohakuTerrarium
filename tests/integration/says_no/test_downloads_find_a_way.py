@@ -12,8 +12,14 @@ import pytest
 import yaml
 
 from kohakuterrarium.cli.doctor.speeds import speed_lines
+from kohakuterrarium.launcher import paths, tree_ops, update_runner
 from kohakuterrarium.launcher.downloader import DownloadError, download_to
-from kohakuterrarium.launcher.feeds import FeedError, fetch_manifest
+from kohakuterrarium.launcher.feeds import (
+    FeedError,
+    current_platform_tag,
+    current_py_abi_tag,
+    fetch_manifest,
+)
 from kohakuterrarium.launcher.outside.ways import elsewhere, watch, ways_to
 from kohakuterrarium.launcher.outside.ways.table import FILES, INDEX, OURS, WAYS
 from kohakuterrarium.launcher.settings import AppSettings
@@ -49,6 +55,14 @@ def _archive(version: str) -> bytes:
         packed.writestr(
             f"plant-shop-{version}/creatures/fern/config.yaml", "name: fern"
         )
+    return held.getvalue()
+
+
+def _zipped(members: dict[str, str]) -> bytes:
+    held = io.BytesIO()
+    with zipfile.ZipFile(held, "w") as packed:
+        for name, text in members.items():
+            packed.writestr(name, text)
     return held.getvalue()
 
 
@@ -196,6 +210,62 @@ def test_releases_and_packages_without_github(network):
     network.closed |= {OUR_HOST}
     with pytest.raises(RuntimeError, match="github.com"):
         install_package_spec("@plant-shop@v1.0.0", deps="never")
+
+
+def test_a_release_without_github_is_made_of_its_wheels(network):
+    """An update that waits for GitHub for ever, or that takes a changed library."""
+    network.closed = GITHUB | {"files.pythonhosted.org"}
+
+    def offer(version: str, *, changed: bool = False, library: str = "lib/a.py"):
+        own = {"kohakuterrarium/__init__.py": f'__version__ = "{version}"\n'}
+        scripts, headers = "lib-1.data/scripts/lib", "lib-1.data/headers/h"
+        found = {
+            f"kohakuterrarium-{version}-py3-none-any.whl": _zipped(own),
+            "lib-1-py3-none-any.whl": _zipped(
+                {library: "a", scripts: "b", headers: "c"}
+            ),
+        }
+        wheels = []
+        for name, body in found.items():
+            digest = hashlib.sha256(body).hexdigest()
+            wheels.append({"url": FILES + name, "sha256": digest, "size": len(body)})
+            sent = b"another file" if changed else body
+            network.sites |= {f"{mirror}{name}": sent for mirror in MIRRORS}
+        artifact = {
+            "platform": current_platform_tag(),
+            "py_abi": current_py_abi_tag(),
+            "url": f"https://github.com/kt/{version}.tar.gz",
+            "sha256": "0" * 64,
+            "wheels": wheels,
+            "about": {"version": version, "build_id": "b", "session_format": 4},
+        }
+        release = {"version": version, "build_id": "b", "artifacts": [artifact]}
+        listed = json.loads(_releases(version, "2026-12-27")) | {"releases": [release]}
+        at = f"{OUR_HOST}/get/releases/stable/stable.json"
+        network.sites[at] = json.dumps(listed).encode()
+
+    offer("3.0.0")
+    assert update_runner.first_install().version == "3.0.0"
+    tree = paths.version_dir("3.0.0")
+    site = paths.site_packages_dir(tree)
+    assert tree_ops.session_format("3.0.0") == 4
+    assert (site / "lib/a.py").read_text() == "a"
+    assert (site / "bin/lib").read_text() == "b"
+    assert not list(tree.rglob("h"))
+    assert not list((paths.runtime_dir() / "downloads").iterdir())
+    offer("3.0.1")
+    assert update_runner.run_update().version == "3.0.1"
+
+    # a mirror that gives other files, and a wheel that writes beside the release
+    for version, bad in (
+        ("3.0.2", {"changed": True}),
+        ("3.0.3", {"library": "../../../outside.py"}),
+    ):
+        offer(version, **bad)
+        assert not update_runner.run_update().ok
+        assert tree_ops.read_active_pointer().version == "3.0.1"
+        assert not paths.version_dir(version).exists()
+    assert not list(paths.config_home().rglob("outside.py"))
 
 
 def test_a_package_goes_from_git_to_a_copy_and_back(network, tmp_path):

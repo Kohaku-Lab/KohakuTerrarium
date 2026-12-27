@@ -568,6 +568,10 @@ CHANGES = {
         {"at_start": "manual", "stay_on": "3.0.1", "source": "https://mirror.example"},
         {"source": "http://mirror.example"},
     ),
+    "downloads": (
+        {"kind": "china", "own": ["https://github.com/=https://mirror.example/"]},
+        {"own": ["http://github.com/"]},
+    ),
     "computer-places": (
         {"browser": "on", "places": ["linux.docker"], "network": "off"},
         {"places": ["the moon"]},

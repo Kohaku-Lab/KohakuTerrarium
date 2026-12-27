@@ -40,7 +40,7 @@ class _Site:
     data: bytes
     asked: list
 
-    def urlopen(self, request, timeout):
+    def urlopen(self, request, **_wait):
         self.asked.append(request.full_url)
         answer = io.BytesIO(self.data)
         answer.headers = {"Content-Length": str(len(self.data))}
@@ -129,7 +129,7 @@ def test_an_archive_without_the_plain_program_is_refused(site, folder, name, kin
 
 
 def test_no_connection_is_told_apart_from_a_wrong_file(site, folder, monkeypatch):
-    def down(request, timeout):
+    def down(request, **_wait):
         raise OSError("no route")
 
     monkeypatch.setattr(downloader, "opened", down)
