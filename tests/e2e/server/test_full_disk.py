@@ -185,6 +185,34 @@ def test_accounts_of_an_older_kt_are_read_on_a_full_disk():
         assert db.execute("SELECT username FROM users").fetchall() == [("mira",)]
 
 
+def _fills_up_meanwhile(disk: Path, kt: Kt, ada: Person, saved: str) -> None:
+    """The lists of a KT that runs show what they had, though they cannot be renewed."""
+    [file] = [path for path in kt.sessions(".kohakutr") if path.stem == saved]
+    for index in _indexes(kt):
+        # Its log has no room of its own left to write into.
+        with closing(sqlite3.connect(index)) as db:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    filled = _fill(disk)
+    try:
+        for asked in (
+            "/api/sessions/open",
+            "/api/pearls?refresh=true",
+            "/api/pearls?refresh=true&search=plan",
+            "/api/usage/report",
+            "/api/sessions?refresh=true&search=water",
+        ):
+            # Every list finds a file that is not as the index knows it.
+            os.utime(file)
+            assert ada.get(asked), asked
+            os.utime(file)
+            assert ada.names() == [saved]
+    finally:
+        for path in filled:
+            path.unlink(missing_ok=True)
+    wait_until_sync(lambda: not ada.disk_is_full(), what="room to be seen")
+    assert ada.names() == [saved]
+
+
 def _lives_through_it(disk: Path, logs: Path, ends: Callable) -> None:
     kt = Kt(disk / "home", [{"response": ANSWER}] * 9, logs=logs)
     kt.env["KT_AUTH_MULTI_USER"] = "required"
@@ -205,6 +233,7 @@ def _lives_through_it(disk: Path, logs: Path, ends: Callable) -> None:
         [of_ada] = ada.names()
         mira.signs_in().talks(fern)
         [of_mira] = mira.names()
+        _fills_up_meanwhile(disk, kt, ada, of_ada)
         ends(kt, server)
 
     filled = _fill(disk)
