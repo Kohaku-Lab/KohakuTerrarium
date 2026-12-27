@@ -255,9 +255,12 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             say(store, "there")
             await wait_until(lambda: copy.exists() and said() == ["there"])
             here = SessionStore(copy, writer_lock=True)
+            say(store, "then")
             if taken_over:
+                # What came before that waits to be written, if the machine still has it.
+                await asyncio.sleep(0.3)
                 take_from_worker(here.meta, here.opened_ends)
-            say(store, "then", "the last there")
+            say(store, "the last there")
             store.state["alice:triggers"] = [{"trigger_id": "t"}]
             talk = [{"role": "assistant", "content": "I looked."}]
             meta = {"status": "done"}
@@ -286,7 +289,8 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                     return alone(path, *known)
 
                 monkeypatch.setattr(files, "alone_in", after_another)
-            here.close(update_status=False)
+            if not taken_over:
+                here.close(update_status=False)
             if taken_over and not host_restarts:
                 wire.cut()
             if taken_over or host_restarts:
@@ -298,6 +302,8 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 attacher.end_graph("s1")
                 await wait_until(lambda: len(part()) >= 2, timeout=20)
                 assert part() == ["then", "the last there"]
+                # It does so while the session goes on here.
+                here.close(update_status=False)
                 assert said() == ["there", "here", "and here again"]
                 return
             await wait_until(lambda: len(said()) >= len(told), timeout=20)
