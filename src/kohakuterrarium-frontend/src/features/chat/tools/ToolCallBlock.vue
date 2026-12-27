@@ -280,7 +280,7 @@ const elapsed = computed(() => {
   return ""
 })
 
-// A press this soon after the row opened by itself was meant to open it.
+// A press this soon after the row was drawn open by itself was meant to open it.
 const MEANT_MS = 1000
 let decided = false
 let openedAt = -Infinity
@@ -298,8 +298,9 @@ watch(
   (len) => {
     if (!len || decided || props.tc.kind !== "subagent" || props.tc.status !== "running" || props.expanded) return
     decided = true
-    openedAt = performance.now()
+    openedAt = Infinity
     emit("toggle")
+    requestAnimationFrame(() => openedAt === Infinity && (openedAt = performance.now()))
   },
 )
 

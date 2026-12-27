@@ -448,6 +448,9 @@ class TestBrowserIntegration:
                 "browser_act",
                 actions=[{"kind": "click", "ref": refs["Download report"]}],
             )
+            # One that takes longer than a step is told with a later one.
+            while "Download in progress: report.csv" in downloaded:
+                downloaded = await creature.call("browser_snapshot")
             saved_report = work / "browser-downloads" / "report.csv"
             assert saved_report.read_bytes() == REPORT
             assert f"Downloaded: report.csv → {saved_report}" in downloaded
