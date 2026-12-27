@@ -29,6 +29,14 @@ const alone = {
   creatures: [{ name: "lead", status: "running", max_context: 1000 }],
   channels: [],
 }
+const crew = (n) => ({
+  ...alone,
+  creatures: Array.from({ length: n }, (_, i) => ({
+    name: `c${i}`,
+    status: "running",
+    max_context: 1000,
+  })),
+})
 const many = {
   ...PHONE_INSTANCE,
   creatures: Array.from({ length: 12 }, (_, i) => ({ name: `c${i}`, status: "running" })),
@@ -60,37 +68,30 @@ function folder({ instance = PHONE_INSTANCE, chat, tabKey = "root" } = {}) {
 describe("the folder of what goes on in a chat", () => {
   it.each([
     [
-      "one that rests",
-      { instance: alone, chat: { unreadCounts: {} } },
-      ["context"],
-      ["idle", "Context 0 of 1,000"],
-    ],
-    [
-      "two jobs",
+      "one alone",
       { instance: alone, chat: { unreadCounts: {}, runningJobs: jobsOf(2) } },
-      ["state", "context", "jobs"],
-      ["Jobs 2"],
+      ["folder-context", "folder-compact", "folder-clear"],
+      ["Context 0 of 1,000", "Jobs 2"],
     ],
-    ["news in a team", {}, ["state", "unread"], ["2 creatures", "3"]],
-    ["a team that rests", { chat: { unreadCounts: {} } }, ["state"], ["2 creatures"]],
     [
-      "one who works while the open one rests",
-      {
-        instance: {
-          ...alone,
-          creatures: [...alone.creatures, { name: "b", status: "running", is_processing: true }],
-        },
-        chat: { unreadCounts: {}, processingByTab: { b: true } },
-      },
-      ["context", "team"],
-      ["2 creatures"],
+      "a team, seen from one of it",
+      { instance: crew(5), tabKey: "c0", chat: { unreadCounts: { c4: 1 } } },
+      ["folder-tab-c4", "folder-tab-c1", "folder-tab-c2", "folder-context"],
+      ["5 creatures"],
     ],
-  ])("says closed, in signs and in words, %s", (_, given, signs, words) => {
-    const { wrapper, button } = folder(given)
-    expect(
-      wrapper.findAll("[data-test^='closed-']").map((one) => one.attributes("data-test")),
-    ).toEqual(signs.map((sign) => `closed-${sign}`))
+    [
+      "a channel with news elsewhere",
+      { tabKey: "ch:tasks" },
+      ["folder-tab-worker", "folder-tab-root"],
+      ["2 creatures", "3"],
+    ],
+  ])("shows closed, small, what is in it: %s", async (_, given, signs, words) => {
+    const { wrapper, button, open, fields } = folder(given)
+    const shown = wrapper.findAll("[data-tiny]").map((one) => one.attributes("data-tiny"))
+    expect(shown).toEqual(signs)
     for (const word of words) expect(button.attributes("aria-label")).toContain(word)
+    await open()
+    expect(fields()).toEqual(expect.arrayContaining(shown))
   })
 
   it("has a field for each conversation, first for who waits for the user", async () => {
@@ -108,6 +109,7 @@ describe("the folder of what goes on in a chat", () => {
     waits.asks.value = [{ who: "c7" }]
     const crowd = folder({ instance: many, tabKey: "c0" })
     expect(crowd.button.classes()).toContain("is-asking")
+    expect(crowd.wrapper.get("[data-tiny]").attributes("data-tiny")).toBe("folder-tab-c7")
     await crowd.open()
     const team = crowd.fields().filter((id) => id.startsWith("folder-tab-"))
     expect(team).toHaveLength(12)
@@ -137,8 +139,6 @@ describe("the folder of what goes on in a chat", () => {
         one.name === "lead" ? { ...one, works_at: at(state) } : one,
       ),
     })
-    const signOf = ({ wrapper }) =>
-      wrapper.findAll("[data-test^='closed-']").map((one) => one.attributes("data-test"))
     const near = folder({ instance: team("open"), chat: { unreadCounts: {} } })
     await near.open()
     expect(near.wrapper.get("[data-test='folder-tab-root']").text()).toContain("Shed")
@@ -148,7 +148,8 @@ describe("the folder of what goes on in a chat", () => {
 
     // Seen from the chat of another one, too.
     const lost = folder({ instance: team("lost"), chat: { unreadCounts: {} }, tabKey: "worker" })
-    expect(signOf(lost)).toContain("closed-team")
+    const face = lost.wrapper.get("[data-tiny='folder-tab-root'] [data-state]")
+    expect(face.attributes("data-state")).toBe("away")
     expect(lost.button.attributes("aria-label")).toContain("away")
     await lost.open()
     expect(lost.wrapper.get("[data-test='folder-tab-root']").text()).toContain("away")

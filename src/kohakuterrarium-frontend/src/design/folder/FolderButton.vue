@@ -1,7 +1,7 @@
 <template>
-  <button v-bind="$attrs" ref="buttonEl" type="button" class="kt-folder-button" :class="{ 'is-asking': asks }" :title="title" :aria-label="[title, ...says].join(', ')" aria-haspopup="dialog" :aria-expanded="open" :disabled="disabled" :data-test="testId" @mousedown="keepsKeyboard" @click="toggle"><slot :open="open" /></button>
+  <button v-bind="$attrs" ref="buttonEl" type="button" class="kt-folder-button" :class="{ 'is-asking': asks }" :title="title" :aria-label="[opens || title, ...says].join(', ')" aria-haspopup="dialog" :aria-expanded="open" :disabled="disabled" :data-test="testId" @mousedown="keepsKeyboard" @click="toggle"><slot :open="open" /></button>
   <Teleport to="body">
-    <Transition name="kt-folder">
+    <Transition :css="false" @enter="onEnter" @leave="onLeave">
       <div v-if="open" ref="folderEl" class="kt-v2 kt-folder fixed inset-0 z-[2000]" role="dialog" aria-modal="true" :aria-label="title" :data-test="`${testId}-open`" @click.capture="onClick">
         <div class="kt-folder__beside absolute inset-0 bg-black/45" data-test="folder-beside" @mousedown="keepsKeyboard" @click="close" />
         <section ref="panelEl" class="kt-folder__panel kt-tap kt-v2-float kt-v2-edge absolute border rounded-2xl shadow-2xl overflow-y-auto overscroll-contain" :style="place">
@@ -24,6 +24,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from "vue"
 
+import { grow, settle } from "@/design/folder/growing"
 import { useLayer } from "@/design/dom/useLayer"
 import { ownRect, ownScreen } from "@/platform/device/pageZoom"
 import { isTextField } from "@/platform/keyboard/focus/stops"
@@ -41,6 +42,8 @@ import { useOpeningTap } from "@/platform/navigation/useOpeningTap"
 defineOptions({ inheritAttrs: false })
 defineProps({
   title: { type: String, required: true },
+  // What a press opens, for those who hear it; the title where that is all.
+  opens: { type: String, default: "" },
   says: { type: Array, default: () => [] },
   groups: { type: Array, required: true },
   asks: { type: Boolean, default: false },
@@ -69,6 +72,17 @@ function toggle() {
   open.value = !open.value
 }
 
+const tileOf = (button) => button?.querySelector("[data-folder-tile]") || button
+function onEnter(el, done) {
+  stand()
+  // Its place is written with the next flush.
+  nextTick(() => grow(el, tileOf(buttonEl.value)).then(done))
+}
+function onLeave(el, done) {
+  settle(el)
+  grow(el, tileOf(buttonEl.value), { back: true }).then(done)
+}
+
 function press(item) {
   close()
   item.run()
@@ -88,7 +102,6 @@ function stand() {
     width: `${width}px`,
     bottom: `${Math.max(MARGIN, bottom - button.top + MARGIN / 2)}px`,
     maxHeight: `${Math.max(120, button.top - 2 * MARGIN)}px`,
-    transformOrigin: `${middle - left}px 100%`,
   }
 }
 
@@ -170,31 +183,5 @@ useLayer(folderEl, { close })
   font-size: var(--kt-fs-micro);
   line-height: 1.3;
   white-space: nowrap;
-}
-.kt-folder-enter-active,
-.kt-folder-leave-active {
-  transition: opacity 0.16s ease;
-}
-.kt-folder-enter-active .kt-folder__panel {
-  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.1);
-}
-.kt-folder-leave-active .kt-folder__panel {
-  transition: transform 0.16s ease-in;
-}
-.kt-folder-enter-from,
-.kt-folder-leave-to {
-  opacity: 0;
-}
-.kt-folder-enter-from .kt-folder__panel,
-.kt-folder-leave-to .kt-folder__panel {
-  transform: scale(0.12);
-}
-@media (prefers-reduced-motion: reduce) {
-  .kt-folder-enter-active,
-  .kt-folder-leave-active,
-  .kt-folder-enter-active .kt-folder__panel,
-  .kt-folder-leave-active .kt-folder__panel {
-    transition: none;
-  }
 }
 </style>
