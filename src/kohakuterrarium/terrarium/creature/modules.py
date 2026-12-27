@@ -4,7 +4,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
-from kohakuterrarium.core.agent.notes.parts import check_lost_limits
+from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,

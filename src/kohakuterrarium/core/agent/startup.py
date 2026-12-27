@@ -216,6 +216,7 @@ class AgentStartupMixin:
                 self._loader,
                 default_plugins=getattr(self.config, "default_plugins", []) or [],
                 strict=self._strict,
+                tells_limits=False,
             )
         if not self.plugins:
             return

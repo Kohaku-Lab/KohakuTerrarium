@@ -41,6 +41,7 @@ def init_plugins(
     strict: bool = False,
     catalog_defaults: bool = True,
     for_subagent: bool = False,
+    tells_limits: bool = True,
 ) -> PluginManager:
     """Load configured plugins and register discovered plugins as disabled.
 
@@ -49,7 +50,8 @@ def init_plugins(
     packages cannot block the agent. ``catalog_defaults=False`` discovers the
     default-on catalog plugins disabled too (a host with no chat client).
     ``for_subagent`` discovers nothing but the default-on ones that a sub-agent
-    has a use for: nobody turns on another one in it.
+    has a use for: nobody turns on another one in it. ``tells_limits=False`` leaves it to
+    the creature to say what became of the limits of a plugin that is gone.
     """
     manager = PluginManager()
     merged_configs = _merge_default_plugin_specs(
@@ -62,7 +64,9 @@ def init_plugins(
 
     # Configured plugins are active unless the entry says ``enabled: false``.
     for cfg in merged_configs:
-        plugin = _load_one(cfg, loader, strict=strict, configured=True)
+        plugin = _load_one(
+            cfg, loader, strict=strict, configured=True, tells_limits=tells_limits
+        )
         if plugin:
             config_names.add(plugin.name)
             manager.register(plugin)
@@ -165,6 +169,7 @@ def _load_one(
     strict: bool = False,
     configured: bool = False,
     package: str = "",
+    tells_limits: bool = True,
 ) -> BasePlugin | None:
     """Load one plugin.
 
@@ -191,9 +196,9 @@ def _load_one(
     if configured and name and lookup_plugin(name) is None:
         if gone := gone_plugin(name, module):
             in_use = cfg.get("enabled") is not False
-            limits = lost_limits(name, options) if in_use else []
-            for note in limits:
-                config_note(note, first=True)
+            limits = lost_limits(name, options, module) if in_use else []
+            for limit in limits if tells_limits else ():
+                config_note(limit.lost, first=True)
             if not limits:
                 config_note(gone)
             return None

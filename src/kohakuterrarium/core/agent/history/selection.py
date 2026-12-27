@@ -13,7 +13,7 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
-from kohakuterrarium.core.agent.notes.parts import check_lost_limits
+from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.config.settings import (
     MODEL_SELECTION_STATE_KEY,
     keep_setting,
@@ -28,6 +28,7 @@ logger = get_logger(__name__)
 _vouch = deferred("kohakuterrarium.session.own.parts:vouch")
 
 PLUGIN_SELECTION_STATE_KEY = "plugin_selection"
+PLUGIN_OPTIONS_STATE_SUFFIX = "plugin_options"
 # Every plugin there was when the selection was saved, on or off.
 PLUGINS_KNOWN_STATE_KEY = "plugins_known"
 # Those of the enabled ones that nobody chose: they are on by default.
@@ -252,8 +253,19 @@ def restore_plugin_selection(agent: Any, store: Any | None = None) -> None:
         guards.stand_as_new(agent, enabled)
     if snapshot_ok:
         _align(agent, store, pm, enabled, guards)
+    if lost := getattr(agent, "lost_limits", None):
+        options = _saved_options(agent, _store_of(agent, store))
+        lost.of_session(options, enabled if snapshot_ok else None)
     if guards is not None:
         guards.restored(agent)
+
+
+def _saved_options(agent: Any, store: Any) -> dict[str, Any]:
+    key = _state_key(agent, PLUGIN_OPTIONS_STATE_SUFFIX)
+    if store is None or key is None or key not in store.state:
+        return {}
+    saved = store.state.get(key)
+    return saved if isinstance(saved, dict) else {}
 
 
 def _align(agent: Any, store: Any, pm: Any, enabled: list[str], guards: Any) -> None:

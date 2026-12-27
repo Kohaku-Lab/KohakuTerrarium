@@ -53,6 +53,7 @@ framework: ">=2.2.0,<4.0.0"
 | `show_card` | 忽略 | 删掉；要让用户做选择，用 `ask` |
 | 子代理 `response` | 忽略 | 删掉；生物自己回答 |
 | 子代理的 `interactive`、`context_mode`、`output_to`、`output_module` | 不起作用 | 删掉；结果交给调用它的生物 |
+| kt-biome 的 `cost_tracker`，设了 `budget_usd: 5` | 上限改由插件 `budget` 继续负责，生物会告诉你 | 在 `budget` 下写 `cost_budget: {soft: 4, hard: 5}`，移除 `cost_tracker` |
 | `memory: {path: X}` | `memory_read` 和 `memory_write` 用的是 `X`；2.2 总是用配置旁边的 `memory` | 把 `memory` 里的文件移到 `X`，或者去掉 `path` |
 
 ```yaml

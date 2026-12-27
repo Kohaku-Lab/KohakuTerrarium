@@ -147,7 +147,9 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
-如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，並寫上現在由哪個 `外掛.選項` 負責，沒有就留空：`limits: {max_flies: feeder.flies}`。選項分幾級時，也寫上真正有作用的那一級：`budget.turn_budget.hard`。在設定檔、存下的對話或「設定」的預設值裡設過它的人，會最先讀到這個上限已經無效，直到在新的地方設好為止。
+如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，並寫上現在由哪個 `外掛.選項` 負責，沒有就留空：`limits: {max_flies: feeder.flies}`。選項分幾級時，也寫上真正有作用的那一級：`budget.turn_budget.hard`。在設定檔、存下的對話或「設定」的預設值裡設過它的人，上限會繼續有效：KohakuTerrarium 替這隻生物在新的地方設好，最先告訴使用者，附上該怎麼寫，檔案則不會動。使用者自己在新的地方設過的優先。沒有新的地方時，使用者會讀到這個上限已經無效。
+
+跟著上限的兩個選項可以寫在 `limit_options` 下：`soft` 是用到幾成時提醒（沒寫就是 0.8），`stops` 是只提醒、不停下時設為 false 的那個選項：`limit_options: {soft: warn_at, stops: stop_at_limit}`。
 
 套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 ktui 顯示使用者的那一種：
 

@@ -51,6 +51,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "한도 `{key}: {value}`은(는) 더 이상 적용되지 않습니다: 패키지 '{package}'에 플러그인 '{name}'이(가) 이제 없습니다. 플러그인 '{other}'에서 설정하세요: `{setting}`",
         "Die Grenze `{key}: {value}` gilt nicht mehr: Das Paket '{package}' hat das Plugin '{name}' jetzt nicht. Setze sie im Plugin '{other}': `{setting}`",
     ),
+    "The limit `{key}: {value}` of the plugin '{name}' is held by the plugin '{other}' now: `{setting}`. Write that in its place, for the package '{package}' has no '{gone}' any more": (
+        "外掛「{name}」的上限 `{key}: {value}` 現在由外掛「{other}」負責：`{setting}`。設定檔請改成這樣寫，因為套件「{package}」已經沒有「{gone}」",
+        "插件“{name}”的上限 `{key}: {value}` 现在由插件“{other}”负责：`{setting}`。配置文件请改成这样写，因为包“{package}”已经没有“{gone}”",
+        "プラグイン「{name}」の上限 `{key}: {value}` は、今はプラグイン「{other}」が受け持ちます：`{setting}`。パッケージ「{package}」に「{gone}」はもうないので、設定ファイルではこう書いてください",
+        "플러그인 '{name}'의 한도 `{key}: {value}`은(는) 이제 플러그인 '{other}'이(가) 맡습니다: `{setting}`. 패키지 '{package}'에 '{gone}'이(가) 더 이상 없으니 설정 파일에는 이렇게 쓰세요",
+        "Die Grenze `{key}: {value}` des Plugins '{name}' hält jetzt das Plugin '{other}' ein: `{setting}`. Schreib das an ihre Stelle, denn das Paket '{package}' hat '{gone}' nicht mehr",
+    ),
     "The limit `{key}: {value}` does not hold any more: the package '{package}' has no plugin '{name}' now. {instead}": (
         "外掛設定的上限 `{key}: {value}` 已經無效：套件「{package}」現在沒有外掛「{name}」。{instead}",
         "插件设置的上限 `{key}: {value}` 已经无效：包“{package}”现在没有插件“{name}”。{instead}",

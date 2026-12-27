@@ -147,7 +147,9 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
-如果这个插件以前限制过生物，把起限制作用的选项列在 `limits` 下，每一项写上现在由哪个 `plugin.option` 负责这个限制，没有就留空：`limits: {max_flies: feeder.flies}`。分级的选项，真正起作用的那一级也要列出来：`budget.turn_budget.hard`。谁在配置里、保存的对话记录里或“设置”的默认值里设过其中一项，最先看到的就是：这个限制已经不起作用了，要到新的地方重新设置。
+如果这个插件以前限制过生物，把起限制作用的选项列在 `limits` 下，每一项写上现在由哪个 `plugin.option` 负责这个限制，没有就留空：`limits: {max_flies: feeder.flies}`。分级的选项，真正起作用的那一级也要列出来：`budget.turn_budget.hard`。谁在配置里、保存的对话记录里或“设置”的默认值里设过其中一项，这个限制会继续有效：KohakuTerrarium 为这只生物在新的地方设好，最先告诉用户，并给出该怎么写，文件不会改动。用户自己在新的地方设过的优先。没有新的地方时，用户会看到这个限制已经不起作用了。
+
+跟着限制的两个选项可以写在 `limit_options` 下：`soft` 是用到几成时提醒（没写就是 0.8），`stops` 是只提醒、不停下时设为 false 的那个选项：`limit_options: {soft: warn_at, stops: stop_at_limit}`。
 
 包或清单条目的 `description` 可以在 `description_i18n` 下写其他语言的版本，网页和 ktui 按用户的语言显示：
 

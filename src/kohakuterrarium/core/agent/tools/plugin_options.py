@@ -5,8 +5,13 @@ Validate, apply, and persist session-scoped plugin option overrides.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.agent.history.selection import (
+    PLUGIN_OPTIONS_STATE_SUFFIX,
+    load_plugin_selection,
+    persist_plugin_selection,
+)
+from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.agent.notes.missing_keys import saved_options
-from kohakuterrarium.core.agent.notes.parts import check_lost_limits, tell_lost_limits
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
 from kohakuterrarium.core.config.foreign.left_out import keep_options
 from kohakuterrarium.utils.logging import get_logger
@@ -15,8 +20,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
 
 logger = get_logger(__name__)
-
-PLUGIN_OPTIONS_STATE_SUFFIX = "plugin_options"
 
 
 class PluginOptions:
@@ -72,6 +75,7 @@ class PluginOptions:
         if manager is None:
             return
         self._absent.clear()
+        saved, data = data, self._with_limits_at_their_place(data)
         for plugin_name, values in data.items():
             if not isinstance(values, dict) or not values:
                 continue
@@ -83,10 +87,7 @@ class PluginOptions:
                     agent=getattr(self._agent.config, "name", ""),
                     plugin_name=str(plugin_name),
                 )
-                if tell_lost_limits(self._agent, str(plugin_name), values):
-                    self._values[str(plugin_name)] = dict(values)
-                else:
-                    self._absent[str(plugin_name)] = dict(values)
+                self._absent[str(plugin_name)] = dict(values)
                 continue
             except ValueError as exc:
                 logger.warning(
@@ -104,8 +105,30 @@ class PluginOptions:
                 prompt_is_stale(self._agent)
         check_lost_limits(self._agent)
         self._persist()
+        if data != saved:
+            # What was on is saved with the plugin that holds the limits now.
+            on = [one["name"] for one in manager.list_plugins() if one.get("enabled")]
+            persist_plugin_selection(self._agent, on)
 
     # ── Internals ───────────────────────────────────────────────
+
+    def _with_limits_at_their_place(self, data: dict[str, Any]) -> dict[str, Any]:
+        """``data``, with the limits of plugins that are gone set where KT has them now."""
+        if not (lost := getattr(self._agent, "lost_limits", None)):
+            return data
+        found, moved = dict(data), {}
+        were_on, _ = load_plugin_selection(self._agent)
+        for name, values in data.items():
+            if self._agent.plugins.get_plugin(str(name)) is not None:
+                continue
+            if name not in were_on and not lost.is_in_config(str(name)):
+                continue
+            if held := lost.carry(str(name), values):
+                del found[name]
+                moved |= held
+        for name, values in moved.items():
+            found[name] = {**values, **(found.get(name) or {})}
+        return found
 
     def _state_key(self) -> str:
         return f"{self._agent.config.name}:{PLUGIN_OPTIONS_STATE_SUFFIX}"

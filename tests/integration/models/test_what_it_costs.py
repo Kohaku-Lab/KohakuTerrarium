@@ -30,6 +30,7 @@ from kohakuterrarium.llm.profiles.resolve import save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
@@ -44,6 +45,7 @@ from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.usage.spent import spent, used_since
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.budding.asked import BudAsked
+from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.drive.delivery import held as held_back
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
@@ -218,6 +220,111 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
     assert re.search(r"^- sub-agent explore: \S+ in", page, re.M)
     assert re.search(r"^- side conversations \(/btw\): \S+ in", page, re.M)
     assert await asked("zebra") == 2
+
+
+PURSE = """
+from kohakuterrarium.modules.plugin.base import BasePlugin
+
+class Purse(BasePlugin):
+    name = "purse"
+
+    @classmethod
+    def option_schema(cls):
+        return {"budget_usd": {"type": "float", "default": 0}}
+
+    def __init__(self, options=None, **more):
+        super().__init__()
+        self.options = {"budget_usd": 0, **(options or {}), **more}
+"""
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "config",
+        "config of KT 2",
+        "session",
+        "session over config",
+        "settings",
+        "own limit",
+    ],
+)
+async def test_a_limit_of_a_plugin_that_is_gone_goes_on_holding(
+    bill, tmp_path, monkeypatch, where
+):
+    """Fault: with the next version of a package a creature spends without an end."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    pack = packages_dir() / "purses"
+    pack.mkdir(parents=True)
+    (pack / "old_purse.py").write_text(PURSE, "utf-8")
+    entry = {"name": "purse", "module": "old_purse", "class": "Purse"}
+
+    def release(**more) -> None:
+        manifest = {"name": "purses", "plugins": [{**entry, **more}]}
+        (pack / "kohaku.yaml").write_text(yaml.safe_dump(manifest), "utf-8")
+
+    release()
+    limit = {"budget_usd": 0.005}
+    plugins = {
+        "config": [{"name": "purse", "options": limit}],
+        "config of KT 2": [{"name": "purse", "options": {"options": limit}}],
+        "session over config": [{"name": "purse", "options": {"budget_usd": 0.001}}],
+        "own limit": [
+            {"name": "purse", "options": {"budget_usd": 0.001}},
+            {"name": "budget", "options": {"cost_budget": {"hard": 0.005}}},
+        ],
+    }
+    config = _creature(tmp_path, "ann", plugins=plugins.get(where, []))
+    written = (Path(config) / "config.yaml").read_text("utf-8")
+    settings = {}
+    if where == "settings":
+        settings["defaults"] = {
+            "plugin": {"purse": {"enabled": True, "options": limit}}
+        }
+
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = await engine.add_creature(config, pwd=str(tmp_path))
+        if where.startswith("session"):
+            ann.agent.plugin_options.set("purse", limit)
+            await agent_toggle_plugin(ann.agent, "purse", True)
+        assert (await ann.agent.run("hello")).ok
+        file = ann.agent.session_store.path
+
+    release(gone=True, limits={"budget_usd": "budget.cost_budget.hard"})
+
+    def notes(agent) -> list[str]:
+        return [note for note in agent.config_notes if "budget_usd" in note]
+
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        if where == "settings":
+            await engine.add_creature(config, pwd=str(tmp_path), settings=settings)
+            [ann] = [one.agent for one in engine.list_creatures()]
+            assert (await ann.run("hello")).ok
+        else:
+            await engine.adopt_session(file)
+            [ann] = [one.agent for one in engine.list_creatures()]
+        told = "`cost_budget: {soft: 0.004, hard: 0.005}`"
+        assert [told in note for note in notes(ann)] == [True] * (where != "own limit")
+        ends = [(await ann.run("and now?")).status for _ in range(3)]
+        assert ends == ["ok", "ok", "stopped"] and len(bill.calls) == 3 + (
+            where == "settings"
+        )
+        file = ann.session_store.path
+        assert (Path(config) / "config.yaml").read_text("utf-8") == written
+
+    # It holds after the next start too, until the user turns it off.
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        [ann] = [one.agent for one in engine.list_creatures()]
+        assert (await ann.run("and now?")).status == "stopped"
+        await agent_toggle_plugin(ann, "budget", False)
+        assert (await ann.run("and now?")).ok
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        [ann] = [one.agent for one in engine.list_creatures()]
+        assert (await ann.run("and now?")).ok
 
 
 async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
