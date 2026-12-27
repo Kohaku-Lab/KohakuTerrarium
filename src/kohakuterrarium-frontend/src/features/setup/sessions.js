@@ -1,29 +1,32 @@
 /** The sessions setup opens: the first one, and the practice session. */
 
+import { markRaw } from "vue"
+
 import { follow, loadSetup } from "@/state/setup/state"
-import { leaveFirstMessage } from "@/state/newSession/firstMessage"
 import { useAuditStore } from "@/state/audit/audit"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { setupAPI } from "@/state/setup/setupApi"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const WaitsFor = markRaw(
+  lazyView(() => import("@/features/setup/installs/WaitsFor.vue"), { prefetch: false }),
+)
 
 /**
  * What the window for a new session is opened with to begin as `choice` says, `ready`, `own` or
  * "": the creature, and in `begin` the practice folder, a first message as a suggestion, and
- * the package that is being fetched for the creature.
+ * the package that is being fetched for the creature, with what shows that (`waiting`).
  */
 export async function beginWith(choice = "") {
   const { creature, folder, message, waits } = await setupAPI.start(choice)
   // What the user takes here is no news to them on the audit page.
   if (choice === "ready" && !waits) void useAuditStore().accept("packages.full_access")
-  return { kind: "creature", configPath: creature, begin: { practice: folder, message, waits } }
-}
-
-/** The first session `id` runs: its first message waits in it unsent, and its answer ends the first run. */
-export async function firstBegun(id, { message }) {
-  leaveFirstMessage(id, { text: message, send: false })
-  follow(id, "first")
-  await loadSetup()
+  return {
+    kind: "creature",
+    configPath: creature,
+    begin: { practice: folder, message, waits, waiting: WaitsFor },
+  }
 }
 
 /** Start the tutorial, with the `demo` when no model is connected. */

@@ -20,7 +20,7 @@
     <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="practising ? '' : t(begin ? 'touch.new.pickFolder' : 'touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
     <div v-if="begin" class="px-4 pt-2 flex flex-col gap-3">
       <BeginFolder :practice="begin.practice" :picked="pwd" :disabled="starting" @pick="setPwd" />
-      <WaitsFor v-if="waits" :name="begin.waits" @here="fetching = false" @gone="$emit('close')" />
+      <component :is="begin.waiting" v-if="waits" :name="begin.waits" @here="fetching = false" @gone="$emit('close')" />
     </div>
     <div class="px-4 pt-3 flex flex-col gap-3">
       <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
@@ -63,7 +63,6 @@ import PackageTools from "@/features/worksAt/PackageTools.vue"
 import WorksAtField from "@/features/worksAt/WorksAtField.vue"
 import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { lazyView } from "@/platform/pageVersion/lazyView"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
@@ -91,8 +90,6 @@ const emit = defineEmits(["close", "started"])
 
 const DRAFT_KEY = "kt.newSession.draft"
 const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-50"
-
-const WaitsFor = lazyView(() => import("@/features/newSession/WaitsFor.vue"), { prefetch: false })
 
 const { t } = useI18n()
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, begin: props.begin })
