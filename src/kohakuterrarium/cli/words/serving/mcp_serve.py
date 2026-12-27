@@ -22,12 +22,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "아직 작업 공간이 없습니다. 프로젝트 폴더에서 kt mcp-serve start를 실행하거나 kt mcp-serve workspace add NAME PATH를 쓰세요.",
         "Es gibt noch keinen Arbeitsbereich: Führe kt mcp-serve start im Ordner deines Projekts aus, oder kt mcp-serve workspace add NAME PATH.",
     ),
-    "It runs on this computer, but the public address does not answer yet. It keeps trying; see how it is with: kt mcp-serve status": (
-        "它已在這台電腦上執行，但公開位址還沒有回應。它會繼續嘗試；查看狀態：kt mcp-serve status",
-        "它已在这台电脑上运行，但公开地址还没有响应。它会继续尝试；查看状态：kt mcp-serve status",
-        "このコンピューターでは動いていますが、公開アドレスがまだ応答しません。試し続けます。状態を見るには：kt mcp-serve status",
-        "이 컴퓨터에서 실행 중이지만 공개 주소가 아직 응답하지 않습니다. 계속 시도합니다. 상태 보기: kt mcp-serve status",
-        "Er läuft auf diesem Computer, aber die öffentliche Adresse antwortet noch nicht. Er versucht es weiter; der Stand: kt mcp-serve status",
+    "Whether your public address leads here cannot be seen from this computer. Try it with your MCP client.": (
+        "從這台電腦看不出你的公開位址有沒有通到這裡。請用你的 MCP client 連連看。",
+        "从这台电脑看不出你的公开地址有没有通到这里。请用你的 MCP 客户端连连看。",
+        "公開アドレスがここにつながっているかは、このコンピューターからはわかりません。MCP クライアントで試してください。",
+        "공개 주소가 여기로 이어지는지는 이 컴퓨터에서 알 수 없습니다. MCP 클라이언트로 연결해 보세요.",
+        "Ob deine öffentliche Adresse hierher führt, ist von diesem Computer aus nicht zu sehen. Probiere es mit deinem MCP-Client.",
     ),
     "It runs on this computer, but the tunnel is not connected yet. It keeps trying; see how it is with: kt mcp-serve status": (
         "它已在這台電腦上執行，但 tunnel 還沒有連上。它會繼續嘗試；查看狀態：kt mcp-serve status",

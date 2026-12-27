@@ -234,6 +234,38 @@ describe("SetupScreen", () => {
     expect(api.code).toHaveBeenCalledWith("a1", "abc")
   })
 
+  it("takes the address of a page that did not open, and goes on with the sign-in it has", async () => {
+    const screen = await open(ownerView({ other: [source("codex")] }))
+    const never = new Promise(() => {})
+    const page = { type: "sign_in", url: "https://x/auth", field: "address", text: said("t") }
+    const back = { paste_text: said("Copy the address") }
+    const wayOut = action("by_browser", { set: { way: "paste" } })
+    const again = action("retry", { set: { signed_in: true } })
+    wire.scripts.push(
+      [{ ...page, ...back, paste: false, returns: true }, never],
+      [problem("sign_in_failed", [wayOut])],
+      [{ ...page, ...back, paste: true, returns: false }, problem("no_answer", [again])],
+      [problem("model_unavailable", [action("choose_model", { models: [] })])],
+    )
+    await screen.find('[data-test="setup-source-codex"] button').trigger("click")
+    await flushPromises()
+    expect(at(screen, "setup-value-returned").exists()).toBe(false)
+    await click(screen, "setup-stuck")
+    api.code.mockRejectedValueOnce(new Error("another page"))
+    await type(screen, "returned", "https://x/auth")
+    expect(at(screen, "setup-error").text()).toBe("another page")
+    await type(screen, "returned", "http://127.0.0.1/?code=1")
+    expect(at(screen, "setup-error").exists()).toBe(false)
+    await click(screen, "setup-by-code")
+    await click(screen, "setup-act-by_browser")
+    expect(wire.requests.at(-1)).toMatchObject({ kind: "codex", way: "paste" })
+    await click(screen, "setup-act-retry")
+    expect(wire.requests.at(-1)).toMatchObject({ way: "paste", signed_in: true })
+    // A list without a model is no way on: the name can be typed.
+    await click(screen, "setup-act-choose_model")
+    expect(at(screen, "setup-value-model").exists()).toBe(true)
+  })
+
   it("keeps the search of the present language when an earlier one ends after it", async () => {
     const answers = []
     const screen = await open()

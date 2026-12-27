@@ -12,9 +12,11 @@ from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE, exchange_code
 from kohakuterrarium.utils.deferred import deferred
 
 Callback = deferred("kohakuterrarium.llm.sign_in.callback:Callback")
+in_time = deferred("kohakuterrarium.llm.sign_in.callback:in_time")
 
 # The two ports that the login server accepts for this client.
 PORTS = (1455, 1457)
+HOST = "127.0.0.1"
 PATH = "/auth/callback"
 SECONDS = 600
 SCOPE = "openid profile email offline_access"
@@ -22,8 +24,16 @@ SCOPE = "openid profile email offline_access"
 ORIGINATOR = "kohakuterrarium"
 
 
-async def browser_login(show: Callable[[str], Awaitable[None]]) -> CodexTokens:
+async def browser_login(
+    show: Callable[[str], Awaitable[None]],
+    pasted: Awaitable[str] | None = None,
+    *,
+    comes_back: bool = True,
+) -> CodexTokens:
     """Sign in on the page that ``show(url)`` presents, and save the login.
+
+    ``pasted`` is the code from the address at which the browser ended, for a browser
+    that does not reach this computer; without ``comes_back`` it is the only way.
 
     Raises ``NoCallbackPort`` when neither port is free, and ``TimeoutError``
     when nobody finished in time.
@@ -37,8 +47,12 @@ async def browser_login(show: Callable[[str], Awaitable[None]]) -> CodexTokens:
     async def exchange(code: str, redirect_uri: str) -> CodexTokens:
         return await exchange_code(code, verifier, redirect_uri)
 
-    callback = Callback(SERVICE, state, path=PATH, ports=PORTS)
-    return await callback.complete(present, exchange, SECONDS)
+    if not comes_back:
+        redirect_uri = f"http://{HOST}:{PORTS[0]}{PATH}"
+        await present(redirect_uri)
+        return await exchange(await in_time(pasted, SECONDS), redirect_uri)
+    callback = Callback(SERVICE, state, path=PATH, host=HOST, ports=PORTS)
+    return await callback.complete(present, exchange, SECONDS, pasted)
 
 
 def pkce() -> tuple[str, str]:

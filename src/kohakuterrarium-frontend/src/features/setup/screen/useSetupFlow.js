@@ -140,12 +140,12 @@ export function useSetupFlow({ again = false } = {}) {
   /** The kinds of API an own address can have. */
   const apis = computed(() => view.value.other.find((way) => way.kind === "address")?.apis)
 
-  function act(action, value) {
+  function act(action, value, given) {
     if (action === "other_way") return attemptOver()
     if (action === "sign_in_here") return attemptOver()
     if (action === "demo") return tutorial({ demo: true })
     if (action === "open_settings_file") return openSettingsSection("storage")
-    return attempt.run(changed(attempt.request.value, action, value))
+    return attempt.run(changed(attempt.request.value, action, value, given))
   }
 
   function attemptOver() {
@@ -156,10 +156,12 @@ export function useSetupFlow({ again = false } = {}) {
     if (kind === "program") return search()
   }
 
-  const byCode = () => attempt.run({ ...attempt.request.value, same_computer: false })
+  const byCode = () => attempt.run({ ...attempt.request.value, same_computer: false, way: "" })
 
-  const sendCode = (code) =>
-    attempt.sendCode(code).catch((err) => (attempt.state.error = errorOf(err)))
+  function sendCode(code) {
+    attempt.state.error = ""
+    return attempt.sendCode(code).catch((err) => (attempt.state.error = errorOf(err)))
+  }
 
   const answer = (choice) =>
     guarded(choice, async () => {

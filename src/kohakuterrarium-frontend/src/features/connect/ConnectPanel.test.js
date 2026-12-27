@@ -169,8 +169,7 @@ it("finishes a signed-in program without its package at the one press that opene
   await flushPromises()
   expect(part("program-connected").text()).toBe("Claude Code is connected.")
   expect(part("program-add").exists()).toBe(true)
-  // What KT begins with stays as it is.
-  const wanted = { kind: "program", provider: "claude-code", beside: true }
+  const wanted = { kind: "program", provider: "claude-code" }
   expect(wire.requests).toMatchObject([wanted, wanted])
 })
 

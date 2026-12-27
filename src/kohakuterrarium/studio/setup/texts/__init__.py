@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.llm.sign_in.words import WORDS
 from kohakuterrarium.studio.setup.texts import de, en, ja, ko, zh_cn, zh_tw
 from kohakuterrarium.utils.wording.language import closest, system_language
 
@@ -13,6 +14,12 @@ LANGUAGES: dict[str, dict[str, str]] = {
     "ko": ko.TEXTS,
     "de": de.TEXTS,
 }
+# Why a sign-in failed is said in the words that its page in the browser has.
+for _lang, _texts in LANGUAGES.items():
+    for _key, _words in WORDS[_lang].items():
+        if _key.startswith("cause."):
+            _name = f"problem.sign_in_failed.{_key.replace('.', '_')}"
+            _texts[_name] = _words.replace("{service}", "{provider}")
 
 
 def language(name: str | None) -> str:

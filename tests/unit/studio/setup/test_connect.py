@@ -14,9 +14,10 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     get_preset,
     save_backend,
+    set_default_model,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.studio.setup import readiness, state
+from kohakuterrarium.studio.setup import problems, readiness, state
 from kohakuterrarium.studio.setup.connect import address
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.look import look
@@ -55,6 +56,8 @@ def openai(server, monkeypatch):
 
 
 def _files() -> dict[str, bytes]:
+    # A running KT has settled which logins it may read before anybody connects.
+    login_consent.ensure_recorded()
     return {
         path.relative_to(config_dir()).as_posix(): path.read_bytes()
         for path in config_dir().rglob("*")
@@ -77,7 +80,7 @@ async def test_a_key_is_checked_in_three_steps_and_then_saved_with_its_model(ope
     assert events[-1]["type"] == "done", events[-1]
     assert [
         e["check"] for e in events if e["type"] == "check" and e["state"] == "ok"
-    ] == ["credentials", "service", "answer"]
+    ] == ["service", "answer"]
     notice = next(i for i, e in enumerate(events) if e["type"] == "notice")
     assert "one short request to OpenAI" in events[notice]["text"]["text"]
     assert events[-1]["model"] == get_default_model() == "openai/gpt-5.6-sol"
@@ -100,6 +103,35 @@ async def test_the_start_is_the_best_model_the_account_really_has(
 ):
     openai.models = listed
     assert (await _run("key", key=KEY))[-1]["model"] == f"openai/{started}"
+
+
+OWN = "deepseek/deepseek-flash"
+
+
+@pytest.mark.parametrize(
+    ("chosen", "login", "worked", "after"),
+    [
+        (True, "stored", False, OWN),
+        (True, "", True, "openai/gpt-5.6-sol"),
+        # Nobody chose it: the only key stands in, and OpenAI would come before it.
+        (False, "stored", True, OWN),
+        (False, "variable", True, OWN),
+        (False, "variable", False, "openai/gpt-5.6-sol"),
+    ],
+)
+async def test_a_default_that_works_stays_when_a_provider_is_connected(
+    openai, monkeypatch, chosen, login, worked, after
+):
+    if chosen:
+        set_default_model(OWN)
+    if login == "stored":
+        save_api_key("deepseek", "sk-0123456789")
+    if login == "variable":
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-0123456789")
+    state.update(first_answer=worked)
+    end = (await _run("key", key=KEY))[-1]
+    assert (end["model"], end["stays"]) == ("openai/gpt-5.6-sol", after == OWN)
+    assert get_default_model() == after
 
 
 async def test_a_wrong_key_changes_nothing_and_never_shows_the_key(openai):
@@ -127,23 +159,31 @@ async def test_a_wrong_key_changes_nothing_and_never_shows_the_key(openai):
         (404, {"message": "x", "code": "model_not_found"}, {}, "model_unavailable"),
         (403, {"message": "x", "code": "unsupported_country"}, {}, "region"),
         (503, {"message": "overloaded"}, {}, "service_down"),
+        (403, {"message": "Not with this key"}, {}, "key_limited"),
+        (401, {"message": "Missing scopes: model.request"}, {}, "key_limited"),
+        (403, "<html><title>Just a moment...</title></html>", {}, "kept_out"),
+        (418, {"message": "I am a teapot"}, {}, "refused"),
     ],
 )
 async def test_a_refused_request_is_named_and_sent_only_once(
     openai, status, body, headers, expected
 ):
     before = _files()
-    openai.chat_error = (status, {"error": body})
+    page = isinstance(body, str)
+    openai.chat_error = (status, body if page else {"error": body})
     openai.headers = headers
     problem = _problem(await _run("key", key=KEY))
     assert problem["id"] == expected
+    # What the service wrote is there to read, in one line and without a web page.
+    own = "Just a moment..." if page else body["message"]
+    assert problem["said"]["text"].endswith(f"HTTP {status} · {own}")
     assert len(openai.chats) == 1
     assert _files() == before
     if expected == "rate_limited":
         assert "42" in problem["cause"]["text"]
     if expected == "model_unavailable":
         choose = next(a for a in problem["actions"] if a["id"] == "choose_model")
-        assert choose["models"] == ["gpt-5.6-sol", "gpt-other"]
+        assert choose["models"] == ["gpt-other"], "the one that failed is offered"
 
 
 async def test_a_used_up_limit_does_not_keep_a_person_from_starting(openai):
@@ -153,11 +193,32 @@ async def test_a_used_up_limit_does_not_keep_a_person_from_starting(openai):
     events = await _run("key", key=KEY)
     assert events[-1]["type"] == "done", events[-1]
     assert stored_key("openai") == KEY
-    notes = " ".join(e["text"]["text"] for e in events if e["type"] == "note")
-    assert "used up" in notes
-    assert f"{datetime.fromtimestamp(until):%H:%M}" in notes
+    told = events[-1]["text"]["text"]
+    assert "used up" in told and f"{datetime.fromtimestamp(until):%H:%M}" in told
     said = [e["text"]["text"] for e in events if e["type"] == "check"]
-    assert not any("answered" in text for text in said)
+    assert not any("answered" in text for text in said) and "Connected" not in told
+
+
+async def test_a_key_that_may_not_list_models_can_still_ask_one(openai):
+    """A restricted key of OpenAI is right, and only its answer tells."""
+    scopes = {"message": "Missing scopes: api.model.read"}
+    openai.list_error = (403, {"error": scopes})
+    assert (await _run("key", key=KEY))[-1]["type"] == "done"
+
+    # Without the list, KT offers the models it knows itself.
+    openai.chat_error = (404, {"error": {"message": "x", "code": "model_not_found"}})
+    choose = _problem(await _run("key", key=KEY))["actions"][0]
+    assert choose["id"] == "choose_model" and "gpt-6.3-astra" in choose["models"]
+
+
+async def test_a_key_at_the_wrong_company_leads_to_the_right_one(openai):
+    problem = _problem(await _run("key", "openai", key="sk-0123456789"))
+    assert problem["id"] == "key_rejected"
+    other = next(a for a in problem["actions"] if a["id"] == "choose_provider")
+    offered = {one["id"] for one in other["providers"]}
+    assert "deepseek" in offered and "openai" not in offered
+    # A key that tells whose it is goes there, whatever was chosen before.
+    assert (await _run("key", "deepseek", key=KEY))[-1]["model"].startswith("openai/")
 
 
 async def test_the_anthropic_client_does_not_repeat_the_request_either(
@@ -231,6 +292,7 @@ async def test_a_server_with_several_models_asks_which(server):
         "type": "models",
         "models": ["a", "b"],
         "title": events[-1]["title"],
+        "set": {},
     }
     assert server.chats == [] and _files() == before
     chosen = await _run("server", base_url=server.base_url, model="b")
@@ -266,6 +328,31 @@ async def test_an_own_address_speaks_the_kind_of_api_it_has(server, api, typed, 
     assert next(p for p, _, body in server.requests if body) == path
     assert stored_key(get_default_model().split("/")[0]) == server.key
     assert "canary" not in json.dumps(events)
+
+
+async def test_an_address_with_the_wrong_one_of_http_and_https_is_corrected(server):
+    typed = server.base_url.replace("http:", "https:")
+    events = await _run("server", base_url=typed)
+    assert events[-1]["type"] == "done", events[-1]
+    provider = get_default_model().partition("/")[0]
+    assert backends.load_backends()[provider].base_url == server.base_url
+
+    # A service that has moved to https is asked there.
+    with fake_model_server() as gone:
+        at = f"127.0.0.1:{gone.port}"
+    server.list_error = server.chat_error = (308, {})
+    server.headers = {"Location": f"https://{at}/v1/chat/completions"}
+    problem = _problem(await _run("server", base_url=server.base_url))
+    assert (problem["id"], problem["title"]["values"]["host"]) == ("server_down", at)
+
+
+async def test_in_a_container_this_computer_is_the_container(server, monkeypatch):
+    monkeypatch.setattr(problems, "in_container", lambda: True)
+    with fake_model_server() as gone:
+        url = gone.base_url
+    problem = _problem(await _run("server", base_url=url))
+    assert "host.docker.internal" in problem["cause"]["text"]
+    assert problem["actions"][0]["id"] == "edit_address"
 
 
 async def test_an_address_without_its_end_is_completed(server):
@@ -391,7 +478,10 @@ async def test_a_borrowed_login_is_remembered_only_when_it_works():
     path = login_consent.login_path("codex-cli")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
-    assert _problem(await _run("codex-cli"))["id"] == "login_missing"
+    problem = _problem(await _run("codex-cli"))
+    assert problem["id"] == "login_missing"
+    # That program is not asked again: KT signs in itself.
+    assert problem["actions"][0]["set"]["kind"] == "codex"
     assert not login_consent.allowed("codex-cli")
 
 

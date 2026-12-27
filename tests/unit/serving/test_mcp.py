@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.hosting.records import write_json
+from kohakuterrarium.hosting.tunnel.openai.client import ClientState
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
 from kohakuterrarium.mcp_server.management import stop_requested
 from kohakuterrarium.mcp_server.service import stop
@@ -51,8 +52,8 @@ async def test_public_probe_does_not_contact_environment_proxy(proxy, monkeypatc
         record = Endpoint(
             home_dir="home", public_origin=f"https://127.0.0.1:{port}", secret="a" * 43
         )
-        ok, _ = await probe_public(record, "expected")
-    assert not ok and reached and proxy.asked == []
+        assert not await probe_public(record, "expected")
+    assert reached and proxy.asked == []
 
 
 async def test_public_probe_explicit_proxy_uses_connect_without_sending_secret(proxy):
@@ -62,8 +63,7 @@ async def test_public_probe_explicit_proxy_uses_connect_without_sending_secret(p
         secret="a" * 43,
         probe_proxy=proxy.url,
     )
-    ok, error = await probe_public(record, "expected")
-    assert not ok and record.secret not in error
+    assert not await probe_public(record, "expected")
     assert proxy.asked == [b"CONNECT example.com:443 HTTP/1.1\r\n"]
 
 
@@ -90,18 +90,14 @@ async def test_public_probe_is_bounded_and_matches_instance(monkeypatch):
             **kwargs | {"transport": httpx.MockTransport(endpoint)}
         ),
     )
-    assert await probe_public(record, "expected") == (True, None)
-    ok, error = await probe_public(record, "different")
-    assert not ok and "this instance" in error
+    assert await probe_public(record, "expected")
+    assert not await probe_public(record, "different")
     assert seen == ["initialize", "initialize"]
 
 
 async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
     record = Endpoint(
-        home_dir="home",
-        public_origin="https://example.com",
-        secret="a" * 43,
-        tunnel="cloudflare",
+        home_dir="home", public_origin=None, secret="a" * 43, tunnel="openai"
     )
 
     class Pipe:
@@ -127,7 +123,7 @@ async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
         event = asyncio.Event()
         probes.append(event)
         await event.wait()
-        return True, None
+        return ClientState(True)
 
     def start(*args):
         child = Child(len(children) + 1)
@@ -144,7 +140,7 @@ async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
                 serving.set_result(None)
 
     monkeypatch.setattr(serving_mcp, "_start_tunnel", start)
-    monkeypatch.setattr(serving_mcp, "probe_public", probe)
+    monkeypatch.setattr(serving_mcp, "probe_client", probe)
     monkeypatch.setattr(serving_mcp, "_publish", publish)
     monkeypatch.setattr(serving_mcp, "stop_requested", lambda *args: False)
     monkeypatch.setattr(
@@ -152,7 +148,7 @@ async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
     )
     await asyncio.wait_for(
         serving_mcp._monitor(
-            SimpleNamespace(home_dir=tmp_path),
+            SimpleNamespace(home_dir=tmp_path, openai_url_path=tmp_path / "url"),
             record,
             SimpleNamespace(started=True),
             serving,

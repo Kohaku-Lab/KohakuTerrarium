@@ -5,6 +5,7 @@ import importlib
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 
 from kohakuterrarium.errors import LibraryVersionError
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -133,9 +134,26 @@ async def check_program(program: Program) -> None:
         raise program_problem(program, error) from error
 
 
-def program_problem(program: Program, error: BaseException) -> SetupProblem:
-    """The problem behind a failed check of ``program``."""
-    found = explain(error, provider=program.provider)
+# Reasons that a program tells of its account; they are no fault of the program.
+_OF_THE_ACCOUNT = (
+    "limit_used",
+    "no_access",
+    "no_credit",
+    "region",
+    "kept_out",
+    "rate_limited",
+)
+
+
+def program_problem(
+    program: Program, error: BaseException, *, asked: bool = False
+) -> SetupProblem:
+    """The problem behind a failed check of ``program``, or behind the question it was
+    ``asked``."""
+    model = program.name if asked else ""
+    found = explain(error, provider=program.provider, model=model)
+    if found.id in _OF_THE_ACCOUNT:
+        return SetupProblem(_without_models(found))
     if found.id in ("signed_out", "program_failed"):
         if found.id == "signed_out":
             signed_out(program)
@@ -150,12 +168,20 @@ def program_problem(program: Program, error: BaseException) -> SetupProblem:
         signed_out(program)
         ways = sign_in_actions(program.provider, program.sign_in)
         return problem("signed_out", *ways, program=program.name)
+    if asked and found.id in ("refused", "no_answer"):
+        return SetupProblem(_without_models(found))
     return problem(
         "program_failed",
         *program_actions(program.provider),
         detail=without_secrets(raw),
         program=program.name,
     )
+
+
+def _without_models(found: Problem) -> Problem:
+    """A creature of its own begins with the model of its package."""
+    ways = tuple(one for one in found.actions if one["id"] != "choose_model")
+    return replace(found, actions=ways)
 
 
 def runs_itself(program: Program) -> bool:

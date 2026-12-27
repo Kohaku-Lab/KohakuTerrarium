@@ -15,6 +15,7 @@ from kohakuterrarium.llm.openai.manners import CALLS_IN_TEXT, manners_of
 from kohakuterrarium.llm.profiles.resolve import (
     find_preset,
     first_model,
+    known_models,
     preset_for_model,
 )
 from kohakuterrarium.llm.profiles.types import LLMPreset
@@ -54,6 +55,10 @@ _LIST_ONLY = (
     "model_unavailable",
     "rate_limited",
     "limit_used",
+    "refused",
+    "no_access",
+    "key_limited",
+    "kept_out",
 )
 
 
@@ -153,6 +158,31 @@ async def answer(target: Target, choice: Choice) -> bool:
         return (tool and CALLS_IN_TEXT not in traits) or target.backend is None
 
 
+def others(
+    target: Target, choice: Choice, models: list[DiscoveredModel] | None
+) -> list[str]:
+    """What to choose from after ``choice`` failed: the models of the account, or those
+    KT knows at the provider when the account does not list them."""
+    tried = choice.preset
+    if models is not None:
+        return [model.id for model in models if model.id != tried.model]
+    if target.backend is not None:
+        return []
+    return [name for name in known_models(target.provider) if name != tried.name]
+
+
+def without_any(
+    target: Target, failed: SetupProblem, models: list[DiscoveredModel] | None
+) -> SetupProblem:
+    """``failed``, told as what it is for an account that has no model at all."""
+    found = failed.problem
+    if models != [] or found.id != "model_unavailable" or not target.fresh:
+        return failed
+    ways = (action("new_code", says="other_account"), "other_way")
+    empty = problem("no_access", *ways, cause="cause_empty", provider=named(target))
+    return SetupProblem(replace(empty.problem, said=found.said))
+
+
 def _explained(
     target: Target, error: BaseException, model: str = "", seconds: int = 20
 ) -> Problem:
@@ -164,15 +194,17 @@ def _explained(
         model=model,
         secrets=(target.key,),
         seconds=seconds,
-        signed_in=target.signed_in,
+        signed_in=target.signed_in or target.fresh,
+        fresh=target.fresh,
     )
     if not target.base_url:
         return found
     if "provider" in found.values:
         found = replace(found, values=found.values | {"provider": named(target)})
-    if found.id == "key_rejected" and target.key == NO_KEY:
+    if found.id in ("key_rejected", "key_limited") and target.key == NO_KEY:
+        rest = (entry for entry in found.actions if entry["id"] != "edit_key")
         enter = action("edit_key", says="add_key")
-        found = replace(found, id="key_needed", actions=(enter, *found.actions[1:]))
+        found = replace(found, id="key_needed", actions=(enter, *rest))
     known = [entry["id"] for entry in found.actions]
     if "edit_address" in known:
         return found
@@ -243,6 +275,8 @@ __all__ = [
     "choose",
     "fitted",
     "named",
+    "others",
     "reach",
     "wait_seconds",
+    "without_any",
 ]

@@ -9,7 +9,7 @@
 <script setup>
 import { endEditor, ownAction } from "@/features/editor/editorLife"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
-import { editorText } from "@/features/editor/editorText"
+import { editorFont, editorText } from "@/features/editor/editorText"
 import { suggestionOptions } from "@/features/editor/suggestions"
 import { useChangeMarks } from "@/features/editor/useChangeMarks"
 import { useLineMark } from "@/features/editor/useLineMark"
@@ -138,6 +138,7 @@ onMounted(async () => {
     automaticLayout: true,
     minimap: { enabled: false },
     ...editorText(props.textSize),
+    ...editorFont(monaco),
     lineNumbers: "on",
     scrollBeyondLastLine: false,
     wordWrap: "on",

@@ -179,6 +179,24 @@ accounts have a switch for it: look at the privacy page of your provider.
 - To keep a file from a creature, start the session in a folder that does not hold it, and
   have it [ask before changes](asking-before-changes.md).
 
+## When connecting does not work
+
+**Connect a model** counts a login or a key as connected once a model has answered. Until then it says
+what is in the way, what the service answered, and has a button that leads on:
+
+- **KT runs on another computer, in a container or over SSH.** ChatGPT shows a code to enter on its
+  page. An account that may not use codes signs in with the browser: it ends on a page that does not
+  open, and you paste the address of that page into KT.
+- **You are signed in, and the account may not use it.** The plan does not include it, or the
+  administrator of the workspace has to allow it. Sign in with another account or workspace.
+- **The country, or a web page in place of an answer.** Your browser goes through a proxy and KT does
+  not. KT uses the proxy of the system settings; on a server set `HTTPS_PROXY`.
+- **The model is not yours.** Choose from the models of your account. You stay signed in.
+- **A right key, and no credit.** What an API key uses is paid by itself; ChatGPT Plus or Claude Pro
+  does not cover it.
+- **An address of your own.** KT adds a missing `/v1` and corrects `http` and `https`. In a container,
+  `127.0.0.1` is the container: write `host.docker.internal` for the computer around it.
+
 ## When the model does not answer
 
 - **No model set.** Choose a default model, or start with `--llm`.

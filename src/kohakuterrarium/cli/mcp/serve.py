@@ -47,9 +47,9 @@ _NO_WORKSPACE = (
     "There is no workspace yet: run kt mcp-serve start in the folder of your project, "
     "or kt mcp-serve workspace add NAME PATH."
 )
-_NOT_REACHED = (
-    "It runs on this computer, but the public address does not answer yet. It keeps "
-    "trying; see how it is with: kt mcp-serve status"
+_NOT_SEEN = (
+    "Whether your public address leads here cannot be seen from this computer. Try it "
+    "with your MCP client."
 )
 _NOT_CONNECTED = (
     "It runs on this computer, but the tunnel is not connected yet. It keeps trying; "
@@ -179,7 +179,7 @@ def _print_state(result: dict) -> None:
     rows = (
         ("MCP server", say(result["state"])),
         ("reachable on this computer", _yes(result.get("local_ready"))),
-        ("reachable from outside", _yes(result.get("public_ready"))),
+        ("reachable from outside", _outside(result)),
         ("workspaces", say(management.get("state") or "")),
         ("runs with", setups[0]),
         ("set up", setups[1]),
@@ -192,6 +192,17 @@ def _print_state(result: dict) -> None:
 
 def _yes(whether: object) -> str:
     return say("yes" if whether else "no")
+
+
+def _is_not_seen(result: dict) -> bool:
+    """Whether it runs behind an address of the user's own that KT cannot reach."""
+    runs = result.get("tunnel") == "external" and result.get("local_ready")
+    return bool(runs) and not result.get("public_ready")
+
+
+def _outside(result: dict) -> str:
+    is_not_seen = _is_not_seen(result)
+    return say("not known") if is_not_seen else _yes(result.get("public_ready"))
 
 
 def _print_hints(command: str, result: dict) -> None:
@@ -209,9 +220,10 @@ def _print_hints(command: str, result: dict) -> None:
     if result.get("address_shared"):
         print(say(_SHARED_NGROK if result["tunnel"] == "ngrok" else _SHARED))
     starts = command in {"start", "restart"}
-    if starts and result.get("local_ready") and not result.get("public_ready"):
-        openai = result["tunnel"] == "openai"
-        print(say(_NOT_CONNECTED if openai else _NOT_REACHED))
+    if starts and _is_not_seen(result):
+        print(say(_NOT_SEEN))
+    elif starts and result.get("local_ready") and not result.get("public_ready"):
+        print(say(_NOT_CONNECTED))
     if result.get("error"):
         print(reason(result["error"]))
 
@@ -275,8 +287,7 @@ def mcp_serve_cli(args) -> int:
             if folder_note:
                 print(folder_note)
             _print_hints(command, result)
-            starts = command in {"start", "restart"}
-            if starts and result.get("public_ready"):
+            if command in {"start", "restart"} and result.get("state") == "ready":
                 _print_connection(
                     store,
                     replaced=command == "restart"
@@ -284,8 +295,7 @@ def mcp_serve_cli(args) -> int:
                 )
         return (
             0
-            if command not in {"start", "restart"}
-            or (result.get("public_ready") and result.get("state") == "ready")
+            if command not in {"start", "restart"} or result.get("state") == "ready"
             else 1
         )
     except (ValueError, OSError, RuntimeError) as exc:

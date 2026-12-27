@@ -20,7 +20,10 @@ def ngrok_command(record) -> list[str]:
         "--url",
         record.public_origin,
         "--inspect=false",
-        "--log=false",
+        # What it says of its connection; no request is in it.
+        "--log=stderr",
+        "--log-format=json",
+        "--log-level=info",
     ]
     if record.ngrok_config:
         command.extend(["--config", record.ngrok_config])
@@ -33,6 +36,10 @@ def cloudflare_environment(env: dict[str, str]) -> dict[str, str]:
         "TUNNEL_TOKEN_FILE",
         "TUNNEL_CRED_CONTENTS",
         "TUNNEL_CRED_FILE",
+        # KT reads in the usual log whether the program is connected.
+        "TUNNEL_LOGLEVEL",
+        "TUNNEL_LOG_OUTPUT",
+        "TUNNEL_MANAGEMENT_OUTPUT",
     }
     return {key: value for key, value in env.items() if key.upper() not in excluded}
 
