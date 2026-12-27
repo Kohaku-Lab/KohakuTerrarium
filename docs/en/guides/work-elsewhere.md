@@ -69,7 +69,9 @@ image can be named. It stays until you delete it, with everything in it.
 The line works once, within five minutes. The machine only
 does the work it is given: it cannot ask KT for conversations, settings or keys. It stays connected
 while that terminal is open, or after it is closed when you choose so; after a restart of the machine
-or of KT, paste a new line. In a home network this connection is not encrypted.
+or of KT, and when a temporary address was closed, paste a new line. **Make a new line** above the
+conversation gives it, and the creature goes on there by itself. In a home network this connection is
+not encrypted.
 
 ## What is there, what is here
 

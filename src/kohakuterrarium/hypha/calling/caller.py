@@ -186,6 +186,7 @@ def main():
         if carried(line, file) == LET_GO:
             print("KT let this computer go.")
             return 0
+        print(f"The connection to {where} broke. Trying again ...", flush=True)
         seen = time.monotonic()
         time.sleep(1)
     print("KT did not come back.")
