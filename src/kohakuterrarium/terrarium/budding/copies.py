@@ -7,10 +7,12 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import lasting_path, newest_sessions
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, has_gone_on
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.session.vault.read import open_read_table
@@ -82,8 +84,12 @@ def worked_in(
     """
     found: dict[str, Path] = {}
     for path in _sessions_in(folders):
-        if lasting_path(path) not in without:
-            found |= dict.fromkeys(_folders_of(str(path), _stamp(path)), path)
+        if lasting_path(path) in without:
+            continue
+        named, successor = _folders_of(str(path), _stamp(path))
+        # A session that was split or merged still names all who were in it.
+        if named and not has_gone_on(successor, path.parent):
+            found |= dict.fromkeys(named, path)
     return found
 
 
@@ -109,19 +115,20 @@ def _stamp(path: Path) -> tuple[int, ...]:
 
 
 @lru_cache(maxsize=4096)
-def _folders_of(path: str, _stamp: tuple[int, ...]) -> tuple[str, ...]:
-    """The folders of buds in which the session at ``path`` goes on when it is resumed."""
+def _folders_of(path: str, _stamp: tuple[int, ...]) -> tuple[tuple[str, ...], Any]:
+    """The folders of buds that the session at ``path`` names, and its successor marker."""
     try:
-        meta = read_session_meta(Path(path), keys=(MANIFEST_KEY, "pwd"))
+        meta = read_session_meta(Path(path), keys=(MANIFEST_KEY, "pwd", SUCCESSOR_KEY))
     except Exception as exc:  # noqa: BLE001 - one session does not hide the others
         logger.info("Folders of a session not read", path=path, error=str(exc))
-        return ()
+        return (), None
     manifest = meta.get(MANIFEST_KEY)
     rows = manifest.get("creatures") if isinstance(manifest, Mapping) else None
     named = [meta.get("pwd"), *(one.get("pwd") for one in rows or ())]
-    return tuple(
+    folders = tuple(
         one for one in named if isinstance(one, str) and PLACE in Path(one).parts
     )
+    return folders, meta.get(SUCCESSOR_KEY)
 
 
 def births_in(session: Path) -> list[OwnFolder]:

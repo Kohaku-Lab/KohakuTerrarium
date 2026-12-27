@@ -26,7 +26,7 @@ logger = get_logger(__name__)
 # Git looks at so many copies at a time.
 _AT_ONCE = 4
 # Who removes a creature waits this long to hear what stays of its copy.
-_WAIT_S = 10.0
+_WAIT_S = 20.0
 _MOST_TOLD = 200
 
 
@@ -148,7 +148,7 @@ def _tidy(
     used = worked_in(folders, without=own_sessions)
     if is_used or any(is_inside(one, root) for one in used):
         return own, True
-    return (None if tidy(own) else own), False
+    return (None if tidy(own, wait=False) else own), False
 
 
 __all__ = ["CopiesOfBuds", "Leaving", "buds_place", "session_folders"]

@@ -193,6 +193,14 @@ async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(tmp_path):
         await engine.remove_creature(helper)
         assert not copies["lead"].exists()
 
+        # A team that goes splits the graph; the session before that still names the buds.
+        other = await engine.add_creature(
+            _config("other"), llm=ScriptedLLM(), io="none", graph=ann.graph_id
+        )
+        below = await bud(engine, ann, BudAsked(name="below"), parent=other)
+        await engine.remove_creature(other, subtree=True)
+        assert not _folder(below).exists()
+
         (copies["work"] / "a.txt").write_text("work\n")
         await ann.agent.run("send them away")
         told = json.dumps(llm.call_log[-1])

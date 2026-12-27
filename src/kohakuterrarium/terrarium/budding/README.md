@@ -44,7 +44,7 @@ Callers use `Terrarium.bud` and `Terrarium.give_back`. A bud that a creature ask
 - It stays with a session that is closed. Making it again would take 3.5 s for a project of 13,000 files for each
   bud, and the files that were not committed are only loose objects, which `git gc` deletes after two weeks.
 - A removal first renames the copy to `buds/.going/`, which fails as a whole while a program on Windows uses it, then
-  has Git forget it, then deletes the files. `clear_going()` finishes one that was cut off.
+  has Git forget it, then deletes the files. `clear_going()` finishes one that was cut off, an hour later.
 - `git worktree prune` is never run: it would drop other worktrees of the user whose disk is not there.
 
 What a user sees of it is in `docs/en/guides/become-two.md`.

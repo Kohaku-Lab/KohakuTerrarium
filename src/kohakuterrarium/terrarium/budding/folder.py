@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,11 @@ _CACHE_TAG = "CACHEDIR.TAG"
 _CACHE_SIGN = b"Signature: 8a477f597d28d172789f06886806bc55"
 _COMPILED = "__pycache__"
 _changing = threading.Lock()
+# A removal younger than this is still under way.
+_UNDER_WAY_S = 3600
+_deleting = ThreadPoolExecutor(1, thread_name_prefix="kt-bud-files")
+# The copies that are looked at now; deleting files beside that would hold it up.
+_looked_at: set[Path] = set()
 
 
 @dataclass(frozen=True)
@@ -173,7 +179,8 @@ def make_own(working_dir: str, place: Path, name: str, session: str = "") -> Own
                 birth = own.record() | {"session": session}
                 write_json(repo_at(root).git_dir / _BIRTH, birth)
             except BaseException:
-                _remove(git, repo.common_dir, root, branch)
+                if away := _remove(git, repo.common_dir, root, branch):
+                    _delete(away)
                 raise
         except (GitViewError, OSError) as exc:
             raise InvalidRequestError(f"Git could not make a copy: {exc}") from exc
@@ -238,26 +245,37 @@ def guessed(root: Path) -> OwnFolder:
     return OwnFolder(str(root), str(root), str(source), branch, "", "")
 
 
-def tidy(own: OwnFolder) -> bool:
+def tidy(own: OwnFolder, *, wait: bool = True) -> bool:
     """Remove the copy when nothing in it would be lost; whether it is gone.
 
     That is when the bud changed nothing, or all it changed is committed and in the
-    branch of the original. A copy that a program uses stays.
+    branch of the original. A copy that a program uses stays. Without ``wait`` its files
+    are deleted afterwards.
     """
     root = Path(own.root)
     if not root.exists():
         return True
+    _looked_at.add(root)
     with _scratch() as scratch:
         git = _Git(Path(scratch))
         try:
             repo = repo_at(root)
             if repo is None or not repo.is_linked or not _is_safe(git, own, repo):
                 return False
-            return _remove(git, repo.common_dir, root, own.branch)
+            away = _remove(git, repo.common_dir, root, own.branch)
         except (GitViewError, OSError) as exc:
             logger.debug("The copy of a bud stays", folder=own.root, reason=str(exc))
             # Somebody else may have removed it meanwhile.
             return not root.exists()
+        finally:
+            _looked_at.discard(root)
+    if away is None:
+        return not root.exists()
+    if wait:
+        _delete(away)
+    else:
+        _deleting.submit(_delete_in_peace, away)
+    return True
 
 
 def _is_safe(git: _Git, own: OwnFolder, repo: Repo) -> bool:
@@ -309,32 +327,31 @@ def _can_be_made_again(root: Path, names: Iterable[str]) -> Iterable[bool]:
     return (is_cache((root / name).parent) for name in names)
 
 
-def _remove(git: _Git, common: Path, root: Path, branch: str) -> bool:
-    """Take the copy away from Git and delete it; False when a program uses it.
+def _remove(git: _Git, common: Path, root: Path, branch: str) -> Path | None:
+    """Take the copy away from Git; where its files are to be deleted, None when it stays.
 
-    It gets another place first, which fails as a whole. One that is cut off after that
+    It gets another place first, which fails as a whole while a program uses it. One that is cut off after that
     is finished by :func:`clear_going`.
     """
-    away = root.parent.parent / GOING / uuid4().hex
+    away = root.parent.parent / GOING / f"{int(time.time())}-{uuid4().hex}"
     away.parent.mkdir(exist_ok=True)
     try:
         _patiently(lambda: root.rename(away))
     except FileNotFoundError:
-        return not root.exists()
+        return None
     except OSError as exc:
         logger.info(
             "A program uses the copy of a bud", folder=str(root), error=str(exc)
         )
-        return False
+        return None
     try:
         _forget(git, common, root, branch)
     except (GitViewError, OSError) as exc:
         logger.warning("Git kept the copy of a bud", folder=str(root), error=str(exc))
-        away.rename(root)
-        return False
-    _delete(away)
+        _patiently(lambda: away.rename(root))
+        return None
     _leave_empty(root.parent)
-    return True
+    return away
 
 
 def _forget(git: _Git, common: Path, root: Path, branch: str) -> None:
@@ -364,6 +381,12 @@ def _patiently(act: Callable[[], Any]) -> None:
             time.sleep(_PAUSE_S)
 
 
+def _delete_in_peace(folder: Path) -> None:
+    while _looked_at:
+        time.sleep(_PAUSE_S)
+    _delete(folder)
+
+
 def _delete(folder: Path) -> None:
     """Delete a folder that nothing needs; what cannot go now goes with the next one."""
 
@@ -389,16 +412,18 @@ def _leave_empty(folder: Path) -> None:
 def clear_going(place: Path) -> None:
     """Finish the removals below ``place`` that were cut off."""
     for away in place.glob(f"{GOING}/*"):
-        born = birth_of(away)
-        if born is not None:
+        since = away.name.partition("-")[0]
+        if since.isdecimal() and time.time() - int(since) < _UNDER_WAY_S:
+            continue
+        repo = repo_at(away)
+        if repo is not None and repo.is_linked:
+            named = os.fsdecode(read_small(repo.git_dir / "gitdir", _BIRTH_MOST))
+            was_at = Path(os.path.normpath(repo.git_dir / named.strip())).parent
+            born = birth_of(away)
+            branch = born[0].branch if born else f"{BRANCHES}{was_at.name}"
             with _scratch() as scratch:
-                repo = repo_at(away)
-                named = os.fsdecode(read_small(repo.git_dir / "gitdir", _BIRTH_MOST))
-                was_at = Path(os.path.normpath(repo.git_dir / named.strip())).parent
                 try:
-                    _forget(
-                        _Git(Path(scratch)), repo.common_dir, was_at, born[0].branch
-                    )
+                    _forget(_Git(Path(scratch)), repo.common_dir, was_at, branch)
                 except (GitViewError, OSError) as exc:
                     logger.debug("Git keeps a copy", folder=str(was_at), error=str(exc))
                     continue

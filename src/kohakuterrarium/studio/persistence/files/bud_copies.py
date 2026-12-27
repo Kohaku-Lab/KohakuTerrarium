@@ -49,7 +49,7 @@ def delete_bud_copies(
     chosen = {id: one for id, one in _found(places).items() if id in ids}
     with ThreadPoolExecutor(_AT_ONCE) as threads:
         gone = threads.map(
-            lambda one: not _is_open(one) and tidy(one.own), chosen.values()
+            lambda one: not _is_open(one) and tidy(one.own, wait=False), chosen.values()
         )
         return [id for id, is_gone in zip(chosen, gone) if not is_gone]
 
