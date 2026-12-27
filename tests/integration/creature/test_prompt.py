@@ -425,11 +425,15 @@ class TestPromptIntegration:
             place: Agent(
                 replace(config, works_at=place), llm=ScriptedLLM([])
             ).get_system_prompt()
-            for place in ("", "container:shed:/work")
+            for place in ("", "container:shed:/work", "Shed <mira@shed.example:/work>")
         }
         line = "Your tools work on a container, shed"
         assert line in told["container:shed:/work"]
         assert "Your tools work on" not in told[""]
+        # How a page served there is seen; of a named place only the name is told.
+        seen = [place for place, prompt in told.items() if "ssh -L" in prompt]
+        assert seen == ["Shed <mira@shed.example:/work>"]
+        assert "mira@" not in told[seen[0]]
 
         # ─── Second agent: NATIVE tool_format + framework_hint_overrides ───
         # The aggregator behaves differently for native mode (no bracket
