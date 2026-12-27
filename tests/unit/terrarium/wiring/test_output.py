@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from types import SimpleNamespace
 
+import pytest
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET, OutputWiringEntry
 from kohakuterrarium.terrarium.wiring.output import (
@@ -39,32 +40,28 @@ class _FakeCreature:
         self.agent = _FakeAgent(name=name, creature_id=self.creature_id)
 
 
+async def _emit(resolver, entry, *, source="alice", content="hi"):
+    await resolver.emit(
+        source=source,
+        content=content,
+        source_event_type="text",
+        turn_index=1,
+        entries=[entry],
+    )
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+
+
 # ── _resolve_target ──────────────────────────────────────────────
 
 
 class TestResolveTarget:
 
-    def test_root_target_picks_privileged_creature(self):
-        priv = _FakeCreature("priv", is_privileged=True, graph_id="g")
-        r = TerrariumOutputWiringResolver({"priv": priv})
-        out = r._resolve_target(ROOT_TARGET)
-        assert out is priv.agent
-
-    def test_root_per_graph(self):
-        # Two privileged roots in different graphs; the source's graph
-        # decides which one wins.
-        ra = _FakeCreature("ra", is_privileged=True, graph_id="g1")
-        rb = _FakeCreature("rb", is_privileged=True, graph_id="g2")
-        source = _FakeCreature("src", graph_id="g2")
-        r = TerrariumOutputWiringResolver({"ra": ra, "rb": rb, "src": source})
-        out = r._resolve_target(ROOT_TARGET, source="src")
-        assert out is rb.agent
-
-    def test_engine_backed_root_uses_topology_not_stale_handle_graph(self):
+    async def test_root_is_the_one_of_the_senders_graph(self):
+        """The topology decides, not the graph that a handle still names."""
         ra = _FakeCreature("ra", is_privileged=True, graph_id="stale")
         rb = _FakeCreature("rb", is_privileged=True, graph_id="g2")
         source = _FakeCreature("src", graph_id="g2")
-        creatures = {"ra": ra, "rb": rb, "src": source}
         topology = TopologyState(
             graphs={
                 "g1": GraphTopology(graph_id="g1", creature_ids={"ra", "src"}),
@@ -72,22 +69,35 @@ class TestResolveTarget:
             },
             creature_to_graph={"ra": "g1", "rb": "g2", "src": "g1"},
         )
-        engine = SimpleNamespace(_topology=topology)
-        r = TerrariumOutputWiringResolver(creatures, engine=engine)
-
-        assert r._resolve_target(ROOT_TARGET, source="src") is ra.agent
-
-    def test_engine_backed_root_rejects_unknown_source(self):
-        root = _FakeCreature("root", is_privileged=True, graph_id="g")
-        topology = TopologyState(
-            graphs={"g": GraphTopology(graph_id="g", creature_ids={"root"})},
-            creature_to_graph={"root": "g"},
-        )
         r = TerrariumOutputWiringResolver(
-            {"root": root}, engine=SimpleNamespace(_topology=topology)
+            {"ra": ra, "rb": rb, "src": source},
+            engine=SimpleNamespace(_topology=topology),
         )
+        for sender in ("src", "forged"):
+            await _emit(r, OutputWiringEntry(to=ROOT_TARGET), source=sender)
+        assert [len(c.agent.events) for c in (ra, rb)] == [1, 0]
 
-        assert r._resolve_target(ROOT_TARGET, source="forged") is None
+    @pytest.mark.parametrize(
+        "called", [{"creature_id": ROOT_TARGET}, {"name": ROOT_TARGET}, {}]
+    )
+    async def test_of_several_that_may_be_root_one_is_meant(self, called):
+        """The one called so, else the first by its id."""
+        ids = ("c1", "a1", "b1")
+        given = [{"name": f"n-{one}", "creature_id": one} for one in ids]
+        given[2] |= called
+        several = [_FakeCreature(**one, is_privileged=True) for one in given]
+        graph = GraphTopology("g1", creature_ids={c.creature_id for c in several})
+        topology = TopologyState(
+            graphs={"g1": graph},
+            creature_to_graph=dict.fromkeys(graph.creature_ids, "g1"),
+        )
+        resolver = TerrariumOutputWiringResolver(
+            {c.creature_id: c for c in several},
+            engine=SimpleNamespace(_topology=topology),
+        )
+        await _emit(resolver, OutputWiringEntry(to=ROOT_TARGET), source="c1")
+        [meant] = [c for c in several if c.agent.events]
+        assert meant is several[2 if called else 1]
 
 
 # ── emit ─────────────────────────────────────────────────────────
@@ -95,59 +105,21 @@ class TestResolveTarget:
 
 class TestEmit:
 
-    async def test_unknown_target_skipped(self):
-        r = TerrariumOutputWiringResolver({})
-        await r.emit(
-            source="alice",
-            content="hi",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="ghost")],
-        )
-        # The unresolved target is recorded so it isn't re-warned every
-        # turn — that's the observable side effect of "skipped".
-        assert "ghost" in r._warned_missing
-
-    async def test_blocks_self_trigger(self):
-        alice = _FakeCreature("alice")
-        r = TerrariumOutputWiringResolver({"alice": alice})
-        await r.emit(
-            source="alice",
-            content="hi",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="alice")],
-        )
-        await asyncio.sleep(0.05)
-        # Self-trigger blocked; agent received no events.
-        assert alice.agent.events == []
-
-    async def test_allow_self_trigger(self):
-        alice = _FakeCreature("alice")
-        r = TerrariumOutputWiringResolver({"alice": alice})
-        await r.emit(
-            source="alice",
-            content="hi",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="alice", allow_self_trigger=True)],
-        )
-        await asyncio.sleep(0.05)
-        assert len(alice.agent.events) == 1
-
-    async def test_skips_stopped_target(self):
-        bob = _FakeCreature("bob")
-        bob.agent._running = False
-        r = TerrariumOutputWiringResolver({"bob": bob})
-        await r.emit(
-            source="alice",
-            content="hi",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="bob")],
-        )
-        await asyncio.sleep(0.05)
-        assert bob.agent.events == []
+    @pytest.mark.parametrize(
+        ("entry", "arrives"),
+        [
+            (OutputWiringEntry(to="bob"), ["bob"]),
+            (OutputWiringEntry(to="stopped"), []),
+            (OutputWiringEntry(to="nobody"), []),
+            (OutputWiringEntry(to="alice"), []),
+            (OutputWiringEntry(to="alice", allow_self_trigger=True), ["alice"]),
+        ],
+    )
+    async def test_who_gets_the_end_of_a_turn(self, entry, arrives):
+        there = {name: _FakeCreature(name) for name in ("alice", "bob", "stopped")}
+        there["stopped"].agent._running = False
+        await _emit(TerrariumOutputWiringResolver(there), entry)
+        assert [name for name, c in there.items() if c.agent.events] == arrives
 
     async def test_a_note_reaches_the_receiver_under_every_template(self):
         forwarded = []
@@ -203,18 +175,14 @@ class TestEmit:
     async def test_the_event_carries_what_the_receiver_shows(self):
         bob = _FakeCreature("bob")
         r = TerrariumOutputWiringResolver({"bob": bob})
-        await r.emit(
-            source="alice",
-            content="hello",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="bob", with_content=True)],
+        await _emit(
+            r, OutputWiringEntry(to="bob", with_content=True), content="x" * 500
         )
         notice = bob.agent.events[0].notice
         assert notice.activity == "wire_inbound"
-        # Sender turn travels as source_turn_index; a plain turn_index
-        # would collide with receiver-timeline frame/row stamps and the
-        # frontend branch gate drops such mixed-coordinate frames.
+        preview = notice.metadata["content_preview"]
+        assert len(preview) <= 240 and preview.endswith("…")
+        # A plain ``turn_index`` would be taken for a turn of the receiver.
         assert notice.metadata["source_turn_index"] == 1
         assert "turn_index" not in notice.metadata
 
@@ -222,40 +190,21 @@ class TestEmit:
 # ── _log_task_error ──────────────────────────────────────────────
 
 
-class TestGraphLocalOutputResolution:
-    def test_same_name_in_other_graph_does_not_win(self):
-        from types import SimpleNamespace
-
-        from kohakuterrarium.terrarium.graph.topology import (
-            GraphTopology,
-            TopologyState,
-        )
-
-        source = _FakeCreature("source", creature_id="source")
-        local = _FakeCreature("worker", creature_id="local")
-        foreign = _FakeCreature("worker", creature_id="foreign")
-        creatures = {
-            source.creature_id: source,
-            local.creature_id: local,
-            foreign.creature_id: foreign,
-        }
-        topology = TopologyState(
-            graphs={
-                "g-local": GraphTopology(
-                    graph_id="g-local", creature_ids={"source", "local"}
-                ),
-                "g-foreign": GraphTopology(
-                    graph_id="g-foreign", creature_ids={"foreign"}
-                ),
-            },
-            creature_to_graph={
-                "source": "g-local",
-                "local": "g-local",
-                "foreign": "g-foreign",
-            },
-        )
-        engine = SimpleNamespace(_creatures=creatures, _topology=topology)
-        resolver = TerrariumOutputWiringResolver(creatures, engine=engine)
-
-        assert resolver._resolve_target("worker", source="source") is local.agent
-        assert resolver._resolve_target("foreign", source="source") is None
+async def test_a_name_and_an_id_mean_only_one_of_the_same_graph():
+    creatures = {
+        cid: _FakeCreature(name, creature_id=cid)
+        for cid, name in (("source", "source"), ("local", "worker"), ("far", "worker"))
+    }
+    topology = TopologyState(
+        graphs={
+            "g": GraphTopology(graph_id="g", creature_ids={"source", "local"}),
+            "g2": GraphTopology(graph_id="g2", creature_ids={"far"}),
+        },
+        creature_to_graph={"source": "g", "local": "g", "far": "g2"},
+    )
+    engine = SimpleNamespace(_creatures=creatures, _topology=topology)
+    r = TerrariumOutputWiringResolver(creatures, engine=engine)
+    for target in ("worker", "far"):
+        await _emit(r, OutputWiringEntry(to=target), source="source")
+    assert len(creatures["local"].agent.events) == 1
+    assert creatures["far"].agent.events == []

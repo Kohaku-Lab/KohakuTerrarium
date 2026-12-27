@@ -32,176 +32,10 @@ class TestEnvHelpers:
         assert "MY_API_KEY" not in out
 
 
-# ── native_tool_options ────────────────────────────────────────
-
-
-class _Tool:
-    is_provider_native = True
-    description = "tool d"
-
-    @staticmethod
-    def provider_native_option_schema():
-        return {"k": {"type": "string"}}
-
-
-class _Registry:
-    def __init__(self, tools):
-        self._tools = tools
-
-    def list_tools(self):
-        return list(self._tools.keys())
-
-    def get_tool(self, name):
-        return self._tools.get(name)
-
-
-class _Helper:
-    def __init__(self, data=None):
-        self.data = data or {}
-
-    def get(self, name):
-        return self.data.get(name, {})
-
-    def list(self):
-        return dict(self.data)
-
-    def set(self, name, values):
-        self.data[name] = values
-        return values
-
-
-class TestNativeToolOptions:
-
-    def test_inventory_lists_provider_native(self):
-        ag = SimpleNamespace(
-            registry=_Registry({"x": _Tool()}),
-            native_tool_options=_Helper({"x": {"k": "v"}}),
-        )
-        out = cm.agent_native_tool_inventory(ag)
-        assert out[0]["name"] == "x"
-        assert out[0]["values"] == {"k": "v"}
-
-    def test_inventory_skips_non_native(self):
-        class _NonNative:
-            is_provider_native = False
-
-        ag = SimpleNamespace(
-            registry=_Registry({"y": _NonNative()}),
-            native_tool_options=_Helper(),
-        )
-        assert cm.agent_native_tool_inventory(ag) == []
-
-
-# ── plugins ────────────────────────────────────────────────────
-
-
-class _Plugin:
-    def __init__(self, name, enabled=True, options=None):
-        self.name = name
-        self.enabled = enabled
-        self._options = options or {}
-
-    def get_options(self):
-        return self._options
-
-    @staticmethod
-    def option_schema():
-        return {"k": {"type": "string"}}
-
-
-class _PMgr:
-    def __init__(self, plugins=None):
-        self._plugins = plugins or {}
-        self.enabled = set(p for p, _ in self._plugins.items())
-
-    def list_plugins(self):
-        # Match the real PluginManager contract: list of dicts.
-        return [
-            {"name": name, "enabled": p.enabled} for name, p in self._plugins.items()
-        ]
-
-    def list_plugins_with_options(self):
-        return [
-            {
-                "name": name,
-                "description": "d",
-                "schema": p.option_schema(),
-                "options": p.get_options(),
-                "enabled": p.enabled,
-                "priority": 0,
-            }
-            for name, p in self._plugins.items()
-        ]
-
-    def get_plugin(self, name):
-        return self._plugins.get(name)
-
-    def is_enabled(self, name):
-        return name in self.enabled
-
-    def enable(self, name, **_said):
-        self.enabled.add(name)
-
-    def disable(self, name, *, by_hand=True):
-        self.enabled.discard(name)
-
-
-class TestPlugins:
-
-    def test_get_plugin_options_filled(self):
-        ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1", options={"k": "v"})}))
-        out = cm.agent_get_plugin_options(ag, "p1")
-        assert out["name"] == "p1"
-        assert out["options"] == {"k": "v"}
-
-    async def test_toggle_plugin_unknown_raises(self):
-        """Regression guard for B-e2e-2: a plugin name the creature does
-        not have must raise ``KeyError`` — not fabricate a success. The
-        old impl called ``pm.enable(name)`` (a no-op for an unknown
-        name) and returned ``{"enabled": True}`` regardless."""
-        ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        with pytest.raises(KeyError):
-            await cm.agent_toggle_plugin(ag, "ghost")
-
-    async def test_toggle_plugin_explicit_target_is_idempotent(self):
-        """Regression guard for B-e2e-2: an explicit ``enabled`` target
-        SETS the state (the HTTP/studio surface posts a desired state),
-        it does not blindly flip. Disabling an already-disabled plugin
-        leaves it disabled — a flip would wrongly re-enable it."""
-        pm = _PMgr({"p1": _Plugin("p1")})
-        pm.disable("p1")
-        ag = SimpleNamespace(plugins=pm)
-        out = await cm.agent_toggle_plugin(ag, "p1", enabled=False)
-        assert out["enabled"] is False
-        assert pm.is_enabled("p1") is False
-        # And an explicit enable target turns it on.
-        out = await cm.agent_toggle_plugin(ag, "p1", enabled=True)
-        assert out["enabled"] is True
-        assert pm.is_enabled("p1") is True
-
-
 # ── module catalog ─────────────────────────────────────────────
 
 
 class TestModuleCatalog:
-
-    def test_get_module_options_plugin(self):
-        ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = cm.agent_get_module_options(ag, "plugin", "p1")
-        assert out["type"] == "plugin"
-
-    def test_get_module_options_native_tool(self):
-        ag = SimpleNamespace(
-            registry=_Registry({"t1": _Tool()}),
-            native_tool_options=_Helper({"t1": {"k": "v"}}),
-        )
-        out = cm.agent_get_module_options(ag, "native_tool", "t1")
-        assert out["options"] == {"k": "v"}
-
-    def test_get_module_options_unknown_tool_raises(self):
-        ag = SimpleNamespace(registry=_Registry({}), native_tool_options=_Helper())
-        with pytest.raises(KeyError):
-            cm.agent_get_module_options(ag, "native_tool", "ghost")
 
     async def test_toggle_module_turns_a_tool_off_and_on(self, tmp_path):
         agent = await _tool_agent(tmp_path)
@@ -221,7 +55,9 @@ class TestModuleCatalog:
         assert out["enabled"] is False
         assert agent.disabled_tools == frozenset({"hosted"})
 
-    async def test_list_modules_carries_tool_origin_and_state(self, tmp_path):
+    async def test_list_modules_carries_tool_origin_and_state(
+        self, tmp_path, monkeypatch
+    ):
         agent = await _tool_agent(tmp_path)
         agent.set_tool_enabled("probe", False)
         rows = {(m["type"], m["name"]): m for m in cm.agent_list_modules(agent)}
@@ -236,6 +72,27 @@ class TestModuleCatalog:
         hosted = rows[("native_tool", "hosted")]
         assert hosted["enabled"] is True
         assert hosted["origin"]["label"] == "runtime"
+        (native,) = cm.agent_native_tool_inventory(agent)
+        assert (native["name"], native["values"]) == ("hosted", {})
+        assert native["option_schema"] == {}, "a schema that fails is an empty one"
+        # One by one the same is told, and only of what there is.
+        for kind, name in (("tool", "probe"), ("native_tool", "hosted")):
+            told = cm.agent_get_module_options(agent, kind, name)
+            assert told == {"type": kind, "name": name, "schema": {}, "options": {}}
+            with pytest.raises(KeyError):
+                cm.agent_get_module_options(agent, kind, "nobody")
+        with pytest.raises(ValueError, match="Unknown module type"):
+            cm.agent_get_module_options(agent, "hat", "probe")
+        # What was set for it is shown with what can be set.
+        size = {"size": {"type": "enum", "values": ["small", "big"]}}
+        monkeypatch.setattr(
+            _Probe, "provider_native_option_schema", staticmethod(lambda: size)
+        )
+        agent.native_tool_options.set("hosted", {"size": "big"})
+        (native,) = cm.agent_native_tool_inventory(agent)
+        assert native["values"] == {"size": "big"} and "size" in native["option_schema"]
+        told = cm.agent_get_module_options(agent, "native_tool", "hosted")
+        assert told["options"] == {"size": "big"}
 
 
 class _Probe(BaseTool):
@@ -255,6 +112,10 @@ class _Probe(BaseTool):
     @property
     def execution_mode(self):
         return ExecutionMode.DIRECT
+
+    @staticmethod
+    def provider_native_option_schema():
+        raise RuntimeError("schema build failed")
 
     async def _execute(self, args, **kwargs):
         return ToolResult(output="ran")
@@ -363,16 +224,6 @@ class TestChatHistoryFor:
         assert [b["branch_id"] for b in from_agent[0]["branches"]] == [1, 2]
         assert from_agent[0]["latest"] == 2
         assert after_close == []
-
-
-# ── attach_policies_for / session_attach_policies_for ────────
-
-
-class TestAttachPolicies:
-    def test_an_unknown_id_has_no_policies(self):
-        for ask in (co.attach_policies_for, co.session_attach_policies_for):
-            with pytest.raises(KeyError):
-                ask(_Engine(), "ghost")
 
 
 # ── build_runtime_graph_snapshot_for ──────────────────────────

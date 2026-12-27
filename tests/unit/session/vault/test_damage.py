@@ -75,3 +75,23 @@ def test_only_what_is_cut_off_is_lost(tmp_path, missing):
     assert found == rows[:count] and count >= (36 if missing else 40)
     assert count < 40 or not missing
     assert {*tmp_path.iterdir()} == {source, target}
+
+
+def test_a_row_that_goes_on_past_the_end_is_not_taken_for_whole(tmp_path):
+    """An older SQLite, as of Ubuntu 22.04, reads zeros for the pages that are gone."""
+    source, target = tmp_path / "s.db", tmp_path / "saved.db"
+    rows = [(b"%d" % n, bytes([n + 1]) * 1500 * (n + 1)) for n in range(4)]
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("PRAGMA page_size = 1024")
+        db.execute("CREATE TABLE t (key BLOB PRIMARY KEY NOT NULL, value BLOB)")
+        db.executemany("INSERT INTO t VALUES (?, ?)", rows)
+        db.commit()
+    counts = []
+    for size in range(source.stat().st_size, 3 * 1024, -1024):
+        os.truncate(source, size)
+        counts.append(program.Work(1.0).salvage(str(source), str(target), ["t"], 1024))
+        with closing(sqlite3.connect(target)) as db:
+            assert set(db.execute("SELECT * FROM t")) <= set(rows), size
+        target.unlink()
+    assert counts[0] == 4 and counts == sorted(counts, reverse=True)
+    assert {2, 1} <= {*counts}

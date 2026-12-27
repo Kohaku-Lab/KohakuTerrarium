@@ -59,7 +59,8 @@ class FakeChatGPT:
         self.headers: dict[str, str] = {}
         self.usage: dict[str, Any] | None = {}
         self.credits: dict[str, Any] | None = {}
-        self.outcome: str | None = "reset"
+        # What a request for a new limit is answered: a code, or an HTTP status.
+        self.outcome: str | int | None = "reset"
         # The account that the last request over HTTP named.
         self.account: str | None = None
         # The account that each kind of picture request named last.
@@ -158,6 +159,8 @@ class FakeChatGPT:
         @app.post("/wham/rate-limit-reset-credits/consume")
         async def consume(request: Request):
             self.requests.append(("consume", await request.json()))
+            if isinstance(self.outcome, int):
+                return JSONResponse({}, self.outcome)
             return {"code": self.outcome}
 
         return app

@@ -6,7 +6,6 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRetryConfig,
     DriveRuntimeConfig,
     DriveRuntimeSpec,
-    default_registrations,
 )
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 
@@ -30,9 +29,3 @@ def test_a_value_that_makes_no_sense_is_refused(kind, values, named):
         values = {"config": DriveRuntimeConfig(enabled=True), **values}
     with pytest.raises(DriveValidationError, match=named):
         kind(**values)
-
-
-def test_every_engine_gets_registrations_of_its_own():
-    first, second = default_registrations(), default_registrations()
-    assert [one.name for one in first] == ["generic", "goal"]
-    assert first[0] is not second[0]

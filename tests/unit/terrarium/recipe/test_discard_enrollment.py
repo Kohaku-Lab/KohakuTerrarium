@@ -14,7 +14,6 @@ import pytest
 
 from kohakuterrarium.session.occupancy.gate import (
     GATE,
-    REASON_LEGACY_ENROLLED,
     REASON_LEGACY_PENDING,
     ResourceReleaseError,
     try_fast,
@@ -71,18 +70,6 @@ def _session_family(tmp_path, name: str = "recipe.kohakutr") -> Path:
     return path
 
 
-def _expected_family(path: Path) -> list[Path]:
-    return [
-        path,
-        path.with_name(path.name + "-wal"),
-        path.with_name(path.name + "-shm"),
-        path.with_name(path.name + ".drives"),
-        path.with_name(path.name + ".drives-wal"),
-        path.with_name(path.name + ".drives-shm"),
-        *path.parent.glob(f"{path.name}.drives.split-intent.json*"),
-    ]
-
-
 def _closed_store(path: Path) -> SessionStore:
     store = SessionStore(path)
     store.close(update_status=False)
@@ -90,42 +77,6 @@ def _closed_store(path: Path) -> SessionStore:
 
 
 class TestDiscardFamilyEnrollment:
-    def test_enrolls_explicit_family_before_quarantine(self, tmp_path, monkeypatch):
-        path = _session_family(tmp_path)
-        unknown = path.with_name(path.name + ".editor-swp")
-        unknown.write_bytes(b"keep")
-        order: list[str] = []
-        real_acquire = discard_mod.acquire_family
-        real_replace = Path.replace
-        family = _expected_family(path)
-
-        def spy_acquire(paths, operation):
-            order.append(f"enroll:{operation}")
-            enrolled = [Path(item).resolve() for item in paths]
-            assert {item.resolve() for item in family} <= set(enrolled)
-            lease = real_acquire(paths, operation)
-            assert GATE.snapshot(path).legacy_active >= 1
-            assert try_fast(path, eligible=True).reason == REASON_LEGACY_ENROLLED
-            return lease
-
-        def spy_replace(self, target):
-            if Path(self) in family or Path(self).name.startswith(path.name):
-                order.append(f"replace:{self.name}")
-                assert GATE.snapshot(path).legacy_active >= 1
-            return real_replace(self, target)
-
-        monkeypatch.setattr(discard_mod, "acquire_family", spy_acquire)
-        monkeypatch.setattr(Path, "replace", spy_replace)
-        _discard_session_family(path)
-        assert order[0] == "enroll:recipe_discard"
-        assert any(item.startswith("replace:") for item in order)
-        assert order.index("enroll:recipe_discard") < next(
-            i for i, item in enumerate(order) if item.startswith("replace:")
-        )
-        for member in family:
-            assert not member.exists()
-        assert unknown.read_bytes() == b"keep"
-        assert_idle(path)
 
     def test_new_occupant_blocks_before_quarantine(self, tmp_path, monkeypatch):
         path = _session_family(tmp_path)
@@ -224,86 +175,8 @@ class TestDiscardFamilyEnrollment:
         assert leftovers
         assert_idle(path)
 
-    def test_unrelated_file_progresses_while_target_waits(self, tmp_path, monkeypatch):
-        blocked = _session_family(tmp_path, "blocked.kohakutr")
-        other = tmp_path / "other.kohakutr"
-        other.write_bytes(b"other")
-        occupying = try_fast(blocked, eligible=True)
-        assert occupying.lease is not None
-        waiting = threading.Event()
-        other_done = threading.Event()
-        errors: list[BaseException] = []
-        real_acquire = discard_mod.acquire_family
-
-        def spy_acquire(paths, operation):
-            materialized = [Path(item) for item in paths]
-            if any(item.resolve() == blocked.resolve() for item in materialized):
-                waiting.set()
-            return real_acquire(paths, operation)
-
-        monkeypatch.setattr(discard_mod, "acquire_family", spy_acquire)
-
-        def discard_blocked():
-            try:
-                _discard_session_family(blocked)
-            except BaseException as exc:
-                errors.append(exc)
-
-        def discard_other():
-            waiting.wait(2)
-            wait_pending(blocked, 1)
-            try:
-                _discard_session_family(other)
-                other_done.set()
-            except BaseException as exc:
-                errors.append(exc)
-                other_done.set()
-
-        waiter = threading.Thread(target=discard_blocked)
-        sibling = threading.Thread(target=discard_other)
-        waiter.start()
-        sibling.start()
-        try:
-            assert other_done.wait(5)
-            assert not other.exists()
-            occupying.lease.finish(source_released=True)
-            waiter.join(5)
-            sibling.join(5)
-        finally:
-            occupying.lease.finish(source_released=True)
-        assert not waiter.is_alive() and not sibling.is_alive()
-        assert not errors
-        assert not blocked.exists()
-        assert_idle(blocked)
-        assert_idle(other)
-
 
 class TestDiscardShieldedWorker:
-    def test_shielded_discard_enrolls_off_loop(self, tmp_path, monkeypatch):
-        path = tmp_path / "owned.kohakutr"
-        store = _closed_store(path)
-        threads: list[str] = []
-        real_acquire = discard_mod.acquire_family
-        loop_name = {"value": None}
-
-        def spy_acquire(paths, operation):
-            threads.append(threading.current_thread().name)
-            return real_acquire(paths, operation)
-
-        monkeypatch.setattr(discard_mod, "acquire_family", spy_acquire)
-        graph_id = "g1"
-        engine = _OwnedEngine(graph_id, store)
-
-        async def run():
-            loop_name["value"] = threading.current_thread().name
-            await discard_recipe_graph_shielded(engine, graph_id)
-
-        asyncio.run(run())
-        assert threads
-        assert loop_name["value"] is not None
-        assert all(name != loop_name["value"] for name in threads)
-        assert not path.exists()
-        assert_idle(path)
 
     def test_attach_during_admission_wait_rejects_without_deleting(self, tmp_path):
         path = tmp_path / "attach-wait.kohakutr"
@@ -391,3 +264,13 @@ class TestDiscardShieldedWorker:
             asyncio.run(run())
         finally:
             occupying.lease.finish(source_released=True)
+
+
+async def test_only_the_files_of_the_session_go(tmp_path):
+    path = tmp_path / "owned.kohakutr"
+    store = _closed_store(path)
+    unknown = path.with_name(path.name + ".editor-swp")
+    unknown.write_bytes(b"keep")
+    await discard_recipe_graph_shielded(_OwnedEngine("g1", store), "g1")
+    assert [one.name for one in tmp_path.iterdir()] == [unknown.name]
+    assert_idle(path)

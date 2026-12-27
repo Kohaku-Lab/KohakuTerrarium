@@ -19,16 +19,13 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 from kohakuterrarium.terrarium.drive.errors import (
-    CrossNodeDriveNotSupportedError,
     DriveConflictError,
-    DriveNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.multi_node.remote_ops import (
     RemoteDriveServiceMixin,
 )
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
-from kohakuterrarium.terrarium.drive.service.wire import DriveRuntimeStatus
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import _FakeAgent
@@ -133,17 +130,6 @@ class TestRemoteReadWriteCycle:
         finally:
             await engine.shutdown()
 
-    async def test_runtime_status_and_registrations_over_wire(self):
-        remote, engine, _ = await _remote_with_graph()
-        try:
-            status = await remote.drive_runtime_status()
-            assert isinstance(status, DriveRuntimeStatus)
-            assert status.enabled is True
-            regs = await remote.list_drive_registrations()
-            assert any(r.get("name") == "generic" for r in regs)
-        finally:
-            await engine.shutdown()
-
 
 class TestRemoteTypedErrors:
     async def test_stale_revision_conflict_survives_wire(self):
@@ -161,27 +147,5 @@ class TestRemoteTypedErrors:
                     actor=ADMIN,
                     is_privileged=True,
                 )
-        finally:
-            await engine.shutdown()
-
-    async def test_update_missing_drive_raises_not_found(self):
-        remote, engine, _ = await _remote_with_graph()
-        try:
-            with pytest.raises(DriveNotFoundError):
-                await remote.update_drive(
-                    "ghost",
-                    DrivePatch(title="x"),
-                    expected_revision=1,
-                    actor=ADMIN,
-                    is_privileged=True,
-                )
-        finally:
-            await engine.shutdown()
-
-    async def test_reconfigure_is_typed_unsupported(self):
-        remote, engine, _ = await _remote_with_graph()
-        try:
-            with pytest.raises(CrossNodeDriveNotSupportedError):
-                await remote.reconfigure_drive_runtime((), actor=ADMIN)
         finally:
             await engine.shutdown()

@@ -95,52 +95,11 @@ class TestErrorMapping:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_unknown_type_silent(self):
-        adapter = await _make_adapter()
-        try:
-            # Unknown types surface as a structured ``unknown_type`` error
-            # rather than crashing or returning a bare success.
-            out = await adapter._dispatch(_msg("not-a-real-type"))
-            assert out["error"]["kind"] == "unknown_type"
-            assert "not-a-real-type" in out["error"]["message"]
-        finally:
-            await adapter._engine.shutdown()
-
 
 # ── lifecycle ───────────────────────────────────────────────────
 
 
 class TestLifecycleOps:
-    async def test_apply_recipe_persistence_is_worker_owned(self):
-        adapter = await _make_adapter()
-        calls = []
-
-        async def apply(recipe, **kwargs):
-            calls.append({"recipe": recipe, **kwargs})
-            return adapter._engine.list_graphs()[0]
-
-        adapter._engine.apply_recipe = apply
-        try:
-            out = await adapter._dispatch(
-                _msg("apply_recipe", {"recipe_path": "recipe.yaml", "persist": True})
-            )
-            assert out["graph"]["graph_id"]
-            assert calls[0]["session"] is True
-            assert calls[0]["io"] != "config"
-
-            rejected = await adapter._dispatch(
-                _msg(
-                    "apply_recipe",
-                    {
-                        "recipe_path": "recipe.yaml",
-                        "session_path": "../../escape.kohakutr",
-                    },
-                )
-            )
-            assert rejected["error"]["kind"] == "invalid"
-            assert len(calls) == 1
-        finally:
-            await adapter._engine.shutdown()
 
     async def test_a_budget_is_set_and_a_line_is_removed(self):
         adapter = await _make_adapter()
@@ -193,6 +152,11 @@ class TestLifecycleOps:
         )
         try:
             body = {"recipe_path": str(recipe), "persist": True}
+            # Where it is saved is for the machine to say.
+            elsewhere = {**body, "session_path": "../../escape.kohakutr"}
+            out = await adapter._dispatch(_msg("apply_recipe", elsewhere))
+            assert out["error"]["kind"] == "invalid"
+            assert not engine.list_creatures()
             out = await adapter._dispatch(
                 _msg("apply_recipe", body | {"session_name": "Later"})
             )
@@ -277,42 +241,6 @@ class TestLifecycleOps:
             assert len(set(graph.member_groups.values())) == 1
         finally:
             await engine.shutdown()
-
-
-# ── channels ────────────────────────────────────────────────────
-
-
-class TestChannelOps:
-    async def test_add_channel(self):
-        adapter = await _make_adapter()
-        try:
-            lg = await adapter._dispatch(_msg("list_graphs"))
-            gid = lg["graphs"][0]["graph_id"]
-            out = await adapter._dispatch(
-                _msg(
-                    "add_channel",
-                    {"graph_id": gid, "name": "extra", "description": "d"},
-                )
-            )
-            assert out["channel"]["name"] == "extra"
-            out = await adapter._dispatch(
-                _msg(
-                    "update_channel",
-                    {"graph_id": gid, "name": "extra", "closed": True},
-                )
-            )
-            assert out["channel"] == {
-                "name": "extra",
-                "description": "d",
-                "direct": False,
-                "creator": None,
-                "closed": True,
-                "attendance": (),
-                "former": [],
-                "attention": None,
-            }
-        finally:
-            await adapter._engine.shutdown()
 
 
 # ── interaction ─────────────────────────────────────────────────

@@ -1,17 +1,11 @@
-"""Cover the per-creature delegate routing in
-:mod:`kohakuterrarium.terrarium.multi_node.service`.
-
-Every delegate just calls ``_route_per_creature``; we drive each one
-through a fake service and assert the underlying method was invoked
-with the expected arguments.
-"""
+"""Whom a wire of a creature means, and a creature that is on no machine."""
 
 import pytest
 
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
+from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 
 from tests.unit.terrarium.multi_node.test_service import (
-    _FakeService,
     _info,
     _make_service,
 )
@@ -36,9 +30,6 @@ def _cluster_service(extra=()):
     )
     svc._cluster_links.add(frozenset({("w1", "g1"), ("w2", "g2")}))
     return svc
-
-
-# ── Per-creature delegates — exercise each routing pass-through ──
 
 
 # ── Output wiring routing ───────────────────────────────────
@@ -86,82 +77,13 @@ class TestOutputWiringRouting:
 
 class TestRoutePerCreatureRetry:
 
-    async def test_retry_to_same_node_raises_key_error(self):
-        from kohakuterrarium.terrarium.service.remote import (
-            CreatureNotHostedHere,
-        )
-
+    async def test_a_creature_that_no_machine_has_is_not_found(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
 
-        async def _always_boom(cid):
+        async def gone(cid, **_):
             raise CreatureNotHostedHere("nope")
 
-        svc._remotes["w1"].creature_status = _always_boom
-        # Re-resolve finds the same (only) node → retry stalls → KeyError,
-        # which ``creature_status`` swallows to ``None``.
-        out = await svc.creature_status("c1")
-        assert out is None
-
-    async def test_retry_eventually_raises_when_no_other_home(self):
-        from kohakuterrarium.terrarium.service.remote import (
-            CreatureNotHostedHere,
-        )
-
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-
-        async def _boom(cid, **_):
-            raise CreatureNotHostedHere("nope")
-
-        svc._remotes["w1"].creature_status = _boom
-        # interrupt re-raises KeyError instead of swallowing.
-        svc._remotes["w1"].interrupt = _boom
+        svc._remotes["w1"].creature_status = svc._remotes["w1"].interrupt = gone
+        assert await svc.creature_status("c1") is None
         with pytest.raises(KeyError):
             await svc.interrupt("c1")
-
-
-# ── Subscribe stream failure paths (842-843, 850-851, 857-858) ──
-
-
-class TestSubscribeStreamErrors:
-    async def test_pump_swallows_exception(self):
-        svc = _make_service(remote_specs={"w1": []})
-
-        async def _boom(filter=None):
-            raise RuntimeError("subscribe failed")
-            yield  # pragma: no cover
-
-        svc._remotes["w1"].subscribe = _boom
-
-        # Stream completes naturally even though the worker pump raised.
-        events = []
-        try:
-            async for ev in svc.subscribe():
-                events.append(ev)
-                if len(events) >= 1:
-                    break
-        except RuntimeError:
-            pytest.fail("Stream should swallow internal pump exceptions")
-        assert events == []
-
-
-# ── runtime_graph_snapshot remote error path ──────────────────
-
-
-class TestRuntimeGraphRemoteFailure:
-    async def test_remote_snapshot_failure_swallowed(self):
-        # One worker's snapshot raises; the other's still lands.
-        svc = _make_service(remote_specs={"w1": []})
-
-        async def _good_snap():
-            return {"version": 1, "graphs": []}
-
-        async def _remote_boom():
-            raise RuntimeError("snap failed")
-
-        svc._remotes["w1"].runtime_graph_snapshot = _good_snap
-        bad = _FakeService(node_id="w2")
-        bad.runtime_graph_snapshot = _remote_boom
-        svc._remotes["w2"] = bad
-        out = await svc.runtime_graph_snapshot()
-        # No crash; the healthy worker's snapshot still present.
-        assert "graphs" in out

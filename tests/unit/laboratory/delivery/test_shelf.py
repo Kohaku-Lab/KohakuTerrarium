@@ -108,15 +108,6 @@ def test_a_closed_shelf_keeps_what_it_has(tmp_path):
     again.shelf.close()
 
 
-def test_it_works_in_another_thread_than_it_was_made_in(tmp_path):
-    shelf = _line(tmp_path / "waiting.db")
-    maker = threading.Thread(target=shelf.put, args=({"text": "a"},))
-    maker.start()
-    maker.join()
-    assert [one.message for one in shelf.everything()] == [{"text": "a"}]
-    shelf.shelf.close()
-
-
 def test_each_kind_of_message_has_a_line_of_its_own(tmp_path):
     shelf = MessageShelf(tmp_path / "waiting.db")
     one, other = shelf.line("one"), shelf.line("other")

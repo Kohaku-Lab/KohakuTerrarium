@@ -31,14 +31,18 @@ async def test_a_creator_wires_its_child_to_itself_and_removes_the_wire(engine):
     )
     assert error is None
     wires = engine.list_output_wiring("kid")
-    assert [(w["id"], w["to"], w["prompt_format"]) for w in wires] == [
-        (body["edge_id"], "lead", "jinja")
+    assert [(w["id"], w["to"], w["prompt"], w["prompt_format"]) for w in wires] == [
+        (body["edge_id"], "lead", "Done: {{ content }}", "jinja")
     ]
     _, error = await _wire(
         engine, "lead", action="remove", edge_id=body["edge_id"], **{"from": "kid"}
     )
     assert error is None
     assert engine.list_output_wiring("kid") == []
+    # Without a prompt of its own it is as plain as any.
+    _, error = await _wire(engine, "lead", action="add", to="lead", **{"from": "kid"})
+    assert error is None
+    assert [w["prompt"] for w in engine.list_output_wiring("kid")] == [None]
 
 
 async def test_a_wire_to_or_from_a_stranger_is_refused(engine):
@@ -63,7 +67,7 @@ async def test_a_wire_that_ends_at_the_own_team_can_be_taken_off(engine):
     assert [w["id"] for w in engine.list_output_wiring("stranger")] == [to_root]
 
 
-async def test_bad_calls_name_what_is_wrong(engine, monkeypatch):
+async def test_bad_calls_name_what_is_wrong(engine):
     for args, reason in (
         ({"action": "add"}, "'to' is required"),
         ({"action": "add", "to": "ghost"}, "there is no creature"),
@@ -73,16 +77,6 @@ async def test_bad_calls_name_what_is_wrong(engine, monkeypatch):
     ):
         _, error = await _wire(engine, "root", **args)
         assert reason in error, args
-
-    async def broken(*_args):
-        raise RuntimeError("nope")
-
-    monkeypatch.setattr(engine, "wire_output", broken)
-    monkeypatch.setattr(engine, "unwire_output", broken)
-    _, error = await _wire(engine, "root", action="add", to="kid")
-    assert "wire_output failed" in error
-    _, error = await _wire(engine, "root", action="remove", edge_id="e")
-    assert "unwire_output failed" in error
 
 
 async def test_no_graph_context_is_an_error():

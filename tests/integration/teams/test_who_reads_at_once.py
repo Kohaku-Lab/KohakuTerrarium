@@ -233,6 +233,12 @@ async def test_a_line_is_as_fast_beside_a_root_that_follows_the_team(tmp_path):
         await engine.update_channel(
             graph.graph_id, "work", attention={"members": {"second": None}}
         )
+        # A new description leaves the rule as it is.
+        rule = engine.get_graph(graph.graph_id).channels["work"].attention
+        described = await engine.update_channel(
+            graph.graph_id, "work", description="Where the work goes on."
+        )
+        assert described.attention == rule and rule
         await _say(engine, graph.graph_id, "work", "M2", first)
         await wait_until(lambda: "M2" in model.read)
         await wait_until(lambda: _waits(root) == ["M1", "M2"])

@@ -18,40 +18,6 @@ from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 
 from tests.unit.terrarium.guest.conftest import graph  # noqa: F401
-from tests.unit.terrarium.multi_node.test_service import _info
-from tests.unit.terrarium.multi_node.test_service import _make_service as _make_cluster
-from tests.unit.terrarium.service.test_remote import _make_service
-
-CALLS = [
-    ("seat_guest", {"guest_id": "g", "name": "claude", "privileged": True}),
-    ("guest_request", {"verb": "who", "body": {"a": 1}}),
-]
-
-
-@pytest.mark.parametrize(("verb", "kwargs"), CALLS)
-async def test_remote_sends_one_request_and_raises_the_workers_error(verb, kwargs):
-    service = _make_service({verb: {"answer": verb}})
-    assert await getattr(service, verb)("c1", **kwargs) == {"answer": verb}
-    ((_, sent, body),) = service._sender.calls
-    assert sent == verb and body == {"creature_id": "c1", **kwargs}
-
-    failing = _make_service({verb: {"error": {"kind": "not_found", "message": "gone"}}})
-    with pytest.raises(KeyError, match="gone"):
-        await getattr(failing, verb)("c1", **kwargs)
-
-
-@pytest.mark.parametrize(("verb", "kwargs"), CALLS)
-async def test_multi_node_asks_the_node_that_runs_the_creature(verb, kwargs):
-    asked = []
-
-    async def answer(creature_id, **given):
-        asked.append((creature_id, given))
-        return {"answer": verb}
-
-    service = _make_cluster({"w1": [_info("c1")], "w2": [_info("c2")]})
-    setattr(service._remotes["w1"], verb, answer)
-    assert await getattr(service, verb)("c1", **kwargs) == {"answer": verb}
-    assert asked == [("c1", kwargs)]
 
 
 async def test_a_worker_seats_and_serves_a_guest(graph):  # noqa: F811

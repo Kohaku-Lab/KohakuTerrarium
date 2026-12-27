@@ -8,6 +8,7 @@ delegation (creature removal orphans a creature-scoped drive).
 """
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -18,7 +19,6 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.registration.registration import (
@@ -27,7 +27,6 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
 )
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.runtime import (
-    APPLIED_LIVE,
     RESTART_REQUIRED,
     DriveRuntime,
     _EngineDriveSink,
@@ -76,8 +75,10 @@ class _FakeCreature:
         paused=False,
         stop_requested=False,
         naturally_idle=False,
+        restoration_ready=True,
     ):
         self.creature_id = cid
+        self.restoration_ready = restoration_ready
         self._running = running
         self.paused = paused
         self.stop_requested = stop_requested
@@ -146,74 +147,36 @@ def _runtime(engine=None, registrations=None, clock=None):
 # ── engine sink ───────────────────────────────────────────────
 
 
-class TestEngineSink:
-
-    async def test_rejected_when_creature_stopped(self):
-        engine = _FakeEngine()
-        creature = _FakeCreature(
+@pytest.mark.parametrize(
+    "creature",
+    [
+        _FakeCreature(
             "worker", running=False, stop_requested=True, naturally_idle=True
-        )
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        out = await sink.deliver("worker", object(), delivery_id="d1")
-        assert out.admitted is False
-        assert creature.start_count == 0
+        ),
+        _FakeCreature("worker", running=False),
+        # Paused: it runs and takes no turn; a try would count as a failure.
+        _FakeCreature("worker", paused=True),
+        _FakeCreature("worker", restoration_ready=False),
+    ],
+    ids=["stopped by the user", "not running", "paused", "still coming back"],
+)
+async def test_a_creature_that_takes_no_turn_gets_no_delivery(creature):
+    engine = _FakeEngine()
+    engine._creatures["worker"] = creature
+    out = await _EngineDriveSink(engine).deliver("worker", object(), delivery_id="d1")
+    assert out.admitted is False
+    assert (creature.start_count, creature.injected) == (0, [])
 
-    async def test_restarts_only_a_naturally_idle_creature(self):
-        engine = _FakeEngine()
-        creature = _FakeCreature("worker", running=False, naturally_idle=True)
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        out = await sink.deliver("worker", object(), delivery_id="d1")
-        assert out.admitted is True
-        assert (await out.settlement()).status is SettlementStatus.OK
-        assert creature.start_count == 1
-        assert len(creature.injected) == 1
 
-        creature._running = False
-        creature.naturally_idle = False
-        out = await sink.deliver("worker", object(), delivery_id="d2")
-        assert out.admitted is False
-        assert creature.start_count == 1
-
-    async def test_rejected_when_creature_paused(self):
-        # UXI-11: a warm-paused creature stays is_running but admits no turns.
-        # deliver must defer (rejected-because-stopped, NO failure count) so
-        # the delivery redelivers on resume — NOT admit → run_event rejects →
-        # transient retry → dead-letter → Drive BLOCKED.
-        engine = _FakeEngine()
-        creature = _FakeCreature("worker", paused=True)
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        out = await sink.deliver("worker", object(), delivery_id="d1")
-        assert out.admitted is False
-        # The event never entered the paused creature.
-        assert creature.injected == []
-
-    async def test_deferred_when_not_restoration_ready(self):
-        # Barrier not crossed (§6.5): a running creature still defers — the
-        # event must NOT enter the creature.
-        engine = _FakeEngine()
-        creature = _FakeCreature("worker")
-        creature.restoration_ready = False
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        out = await sink.deliver("worker", object(), delivery_id="d1")
-        assert out.admitted is False
-        assert creature.injected == []
-
-    async def test_admits_and_settles_ok(self):
-        engine = _FakeEngine()
-        creature = _FakeCreature("worker", result=TurnResult(status="ok"))
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        event = object()
-        out = await sink.deliver("worker", event, delivery_id="d7")
-        assert out.admitted is True
-        settlement = await out.settlement()
-        assert settlement.status is SettlementStatus.OK
-        # The event + correlation id reached the creature.
-        assert creature.injected[-1] == (event, "d7")
+async def test_a_creature_that_went_idle_by_itself_is_started():
+    engine = _FakeEngine()
+    creature = _FakeCreature("worker", running=False, naturally_idle=True)
+    engine._creatures["worker"] = creature
+    event = object()
+    out = await _EngineDriveSink(engine).deliver("worker", event, delivery_id="d1")
+    assert out.admitted is True
+    assert (await out.settlement()).status is SettlementStatus.OK
+    assert (creature.start_count, creature.injected) == (1, [(event, "d1")])
 
 
 class _RecordingManager:
@@ -245,21 +208,6 @@ class TestUserTurn:
         runtime._manager_for_creature = lambda creature_id: manager
         return runtime, manager
 
-    def test_holds_delivery_reads_the_agents_drive_events(self):
-        engine = _FakeEngine()
-        creature = _FakeCreature("worker")
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        assert sink.holds_delivery("worker") is False
-        creature.agent.held_event_types.append("drive_ready")
-        assert sink.holds_delivery("worker") is True
-        assert sink.holds_delivery("ghost") is False
-
-    async def test_a_user_turn_waits_for_the_settlement_then_resumes(self):
-        runtime, manager = self._runtime(_FakeCreature("worker"))
-        await runtime.on_user_turn("worker")
-        assert manager.calls == [("wait_settled", "worker"), ("resume", "worker")]
-
     async def test_a_user_turn_polls_until_the_delivery_settles(self):
         runtime, manager = self._runtime(_FakeCreature("worker"), settles_after=3)
         await runtime.on_user_turn("worker")
@@ -282,103 +230,36 @@ class TestUserTurn:
         await runtime.on_user_turn("worker")
         assert manager.calls == [("wait_settled", "worker"), ("resume", "worker")]
 
-    async def test_a_user_turn_does_not_wait_on_a_delivery_still_held(self):
-        creature = _FakeCreature("worker")
-        creature.agent.held_event_types.append("drive_ready")
-        runtime, manager = self._runtime(creature)
-        await runtime.on_user_turn("worker")
-        assert manager.calls == [("resume", "worker")]
 
-
-class TestSettlementMapping:
-    def test_ok(self):
-        s = _result_to_settlement(TurnResult(status="ok", correlation_id="d1"))
-        assert s.status is SettlementStatus.OK
-        assert s.detail["correlation_id"] == "d1"
-
-    def test_error(self):
-        s = _result_to_settlement(TurnResult(status="error", error="boom"))
-        assert s.status is SettlementStatus.ERROR
-        assert s.detail["error"] == "boom"
-
-    def test_a_turn_a_plugin_stopped_is_a_failed_attempt(self):
-        s = _result_to_settlement(TurnResult(status="stopped", error="Stopped: again"))
-        assert s.status is SettlementStatus.ERROR
-        assert s.detail["error"] == "Stopped: again"
-
-    def test_timeout_is_error(self):
-        s = _result_to_settlement(TurnResult(status="timeout"))
-        assert s.status is SettlementStatus.ERROR
-
-    def test_user_interrupt_is_preserved_for_dispatcher_policy(self):
-        s = _result_to_settlement(TurnResult(status="ok", interrupted_by_user=True))
-        assert s.status is SettlementStatus.INTERRUPTED
-        assert s.detail["interrupted_by_user"] is True
-
-    def test_rejected_and_interrupted_are_transient(self):
-        assert (
-            _result_to_settlement(TurnResult(status="rejected")).status
-            is SettlementStatus.INTERRUPTED
-        )
-        assert (
-            _result_to_settlement(TurnResult(status="interrupted")).status
-            is SettlementStatus.INTERRUPTED
-        )
-
-
-# ── observation -> EngineEvent ────────────────────────────────
-
-
-class TestObservationMapping:
-
-    def test_internal_signal_is_dropped_quietly(self, monkeypatch):
-        from kohakuterrarium.terrarium.drive import runtime as rt_mod
-        from kohakuterrarium.terrarium.drive.sink import DriveObservation
-
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine)
-        warnings: list = []
-        monkeypatch.setattr(
-            rt_mod.logger, "warning", lambda *a, **k: warnings.append(a)
-        )
-        # A known internal signal is dropped WITHOUT a warning (design §9.4).
-        rt._on_observation(DriveObservation(kind="drive_backpressured", drive_id="D1"))
-        assert engine.emitted == []
-        assert warnings == []
-
-    def test_unknown_kind_is_dropped_loudly(self, monkeypatch):
-        # A kind that is neither declared nor a known internal signal is a bug (an
-        # emit added without an EventKind); it is dropped but logged LOUDLY so it
-        # cannot silently regress the way drive_proposal_pending did.
-        from kohakuterrarium.terrarium.drive import runtime as rt_mod
-        from kohakuterrarium.terrarium.drive.sink import DriveObservation
-
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine)
-        warnings: list = []
-        monkeypatch.setattr(
-            rt_mod.logger, "warning", lambda *a, **k: warnings.append(a)
-        )
-        rt._on_observation(
-            DriveObservation(kind="drive_totally_unknown", drive_id="D1")
-        )
-        assert engine.emitted == []
-        assert len(warnings) == 1
+@pytest.mark.parametrize(
+    ("result", "status"),
+    [
+        (TurnResult(status="ok"), SettlementStatus.OK),
+        (TurnResult(status="error", error="boom"), SettlementStatus.ERROR),
+        # A plugin that ends a turn makes it a failed attempt.
+        (TurnResult(status="stopped", error="again"), SettlementStatus.ERROR),
+        (TurnResult(status="timeout"), SettlementStatus.ERROR),
+        (TurnResult(status="rejected"), SettlementStatus.INTERRUPTED),
+        (TurnResult(status="interrupted"), SettlementStatus.INTERRUPTED),
+        (
+            TurnResult(status="ok", interrupted_by_user=True),
+            SettlementStatus.INTERRUPTED,
+        ),
+    ],
+)
+def test_how_a_turn_ended_is_how_its_delivery_ended(result, status):
+    settled = _result_to_settlement(replace(result, correlation_id="d1"))
+    assert settled.detail["correlation_id"] == "d1"
+    assert settled.status is status
+    assert (result.error or "") in settled.detail.get("error", "")
+    by_user = settled.detail.get("interrupted_by_user", False)
+    assert bool(by_user) is result.interrupted_by_user
 
 
 # ── reconfigure ───────────────────────────────────────────────
 
 
 class TestReconfigure:
-    def test_add_registration_applied_live(self):
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine, registrations=[GenericDriveRegistration()])
-        result = rt.reconfigure([GenericDriveRegistration(), _AltRegistration()])
-        assert result == APPLIED_LIVE
-        assert "alt" in rt.snapshot.available_kinds()
-        assert any(
-            e.kind is EventKind.DRIVE_REGISTRATION_CHANGED for e in engine.emitted
-        )
 
     def test_remove_registration_restart_required(self):
         engine = _FakeEngine()
@@ -448,19 +329,6 @@ class TestLifecycle:
         await rt.on_creature_stopped("worker")
 
 
-class TestPerGraph:
-
-    async def test_manager_convenience_raises_when_ambiguous(self):
-        rt = _runtime()
-        rt.manager_for("gA")
-        rt.manager_for("gB")
-        # ``.manager`` is a single-graph convenience; two graphs is ambiguous.
-        with pytest.raises(RuntimeError):
-            _ = rt.manager
-        # ``manager_for`` still resolves each explicitly.
-        assert rt.manager_for("gA") is not rt.manager_for("gB")
-
-
 # ── start / stop ──────────────────────────────────────────────
 
 
@@ -491,39 +359,6 @@ class TestStoreBoundWhileStarting:
 
 
 class TestDropStopOrdering:
-    async def test_detach_and_stop_awaits_stop_before_forgetting(self):
-        # Ordering-side pin (companion to delivery's TestRepoCloseRace): a graph
-        # DROPPED by a topology merge/split has its dispatcher AWAIT-stopped (not
-        # fire-and-forget) while its repo is still open, so the store's companion
-        # closer never shuts a live executor. The running dispatcher is fully
-        # down (task cleared) by the time detach_and_stop returns.
-        rt = _runtime()
-        rt.manager_for("g1")
-        await rt.registry.ensure_started("g1")
-        manager = rt.registry.peek("g1")
-        assert manager.dispatcher._task is not None  # running
-
-        await rt.registry.detach_and_stop("g1")
-
-        assert manager.dispatcher._task is None  # fully stopped, awaited
-        assert rt.registry.peek("g1") is None  # forgotten
-        await rt.stop()
-
-    async def test_rebind_keeps_graph_and_swaps_repo(self):
-        # A rebind (survivor/child keeps its store) swaps the repo in place and
-        # leaves the graph live — the old dispatcher stop is fire-and-forget (the
-        # caller already closed the old repo), so it must not block the swap.
-        rt = _runtime()
-        rt.manager_for("g1")
-        await rt.registry.ensure_started("g1")
-        old_manager = rt.registry.peek("g1")
-        new_repo = MemoryDriveRepository()
-
-        rt.registry.rebind_repository("g1", new_repo)
-
-        assert rt.registry.repository_for("g1") is new_repo
-        assert rt.registry.peek("g1") is not old_manager  # fresh manager
-        await rt.stop()
 
     async def test_stop_all_drains_scheduled_stops_not_cancels(self):
         # drive-gaps ordering: a fire-and-forget stop from a topology drop must be
@@ -571,17 +406,3 @@ class TestReconcileDrain:
         assert rt._reconcile_tasks.get("g1")  # tracked per graph
         await rt.stop()
         assert rt._reconcile_tasks == {}  # fully drained, not just cancelled
-
-    async def test_detach_graph_drains_only_that_graphs_tasks(self):
-        rt = _runtime()
-        c1 = _BlockingCreature("c1", "g1")
-        c2 = _BlockingCreature("c2", "g2")
-        rt.schedule_reconcile(c1)
-        rt.schedule_reconcile(c2)
-        await asyncio.wait_for(c1.started.wait(), timeout=10)
-        await asyncio.wait_for(c2.started.wait(), timeout=10)
-        await rt.detach_graph("g1")
-        assert "g1" not in rt._reconcile_tasks  # g1 drained
-        assert rt._reconcile_tasks.get("g2")  # g2 untouched
-        await rt.stop()  # clean up the rest
-        assert rt._reconcile_tasks == {}

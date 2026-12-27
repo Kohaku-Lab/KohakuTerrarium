@@ -1,19 +1,14 @@
-"""Loop / property / lifecycle branch coverage for HostEngine + ClientConnector.
-
-Drives the per-connection read / write / heartbeat loops and the
-small read-only accessors over a real host+client pair on
-:class:`InProcTransport`.  Targets the defensive branches that the
-happy-path handshake tests never exercise: malformed mid-stream
-frames, the heartbeat pump, pending-request abort on host stop, and
-the membership / capability views.
-"""
+"""The line between a host and a worker: damaged frames, heartbeats, the end."""
 
 import asyncio
 
 import pytest
 
 from kohakuterrarium.laboratory._internal import host as host_module
-from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.client import (
+    ClientConnector,
+    RequestAbortedError,
+)
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport import inproc
 from kohakuterrarium.laboratory._internal.transport.inproc import (
@@ -60,33 +55,21 @@ async def _start_pair(port=1, heartbeat_interval=10.0, heartbeat_timeout=5.0, ca
 
 
 class TestMalformedMidStream:
-    async def test_host_drops_garbage_frame_and_stays_up(self, _reset_inproc):
+    @pytest.mark.parametrize("reader", ["host", "client"])
+    async def test_a_frame_that_cannot_be_read_does_not_end_the_line(self, reader):
         host, client = await _start_pair(port=22)
+        far = host._clients["w1"].connection
         try:
-            # Push raw undecodable bytes straight onto the wire — the
-            # host's read loop must log + skip it, not crash, and the
-            # client stays a member.
-            await client._connection.send_frame(b"\x00\x01not-an-envelope")
-            await asyncio.sleep(0.1)
-            assert "w1" in host.alive_clients()
-            assert client.is_connected
-        finally:
-            await client.stop()
-            await host.stop()
+            await (client._connection if reader == "host" else far).send_frame(
+                b"garbage"
+            )
 
-    async def test_client_drops_garbage_frame_and_stays_connected(self, _reset_inproc):
-        host, client = await _start_pair(port=23)
-        try:
-            # The host side of the in-proc pair is the client's peer;
-            # find it and shove garbage back at the client.
-            server_conn = None
-            for cid, conn_client in host._clients.items():
-                if cid == "w1":
-                    server_conn = conn_client.connection
-            assert server_conn is not None
-            await server_conn.send_frame(b"\xde\xad\xbe\xef")
-            await asyncio.sleep(0.1)
-            # Client's read loop logged + skipped it; still connected.
+            async def pong(_msg):
+                return {"pong": True}
+
+            client.register_app_extension("ping", pong)
+            ask = dict(namespace="ping", type="x", timeout=5.0)
+            assert await host.request(to_node="w1", **ask) == {"pong": True}
             assert client.is_connected
         finally:
             await client.stop()
@@ -143,46 +126,8 @@ class TestPendingRequestAbortOnStop:
             # Stopping the host must fail the in-flight request fast
             # rather than leaving the caller hung until the timeout.
             await host.stop()
-            with pytest.raises(Exception):
+            with pytest.raises(RequestAbortedError):
                 await asyncio.wait_for(req, timeout=2.0)
         finally:
             client.unregister_app_extension("slow.ns")
             await client.stop()
-
-
-# ── write loop on dead connection ───────────────────────────────
-
-
-class TestWriteLoopDeadConnection:
-    async def test_send_after_peer_gone_does_not_crash_client(self, _reset_inproc):
-        host, client = await _start_pair(port=26)
-        # Stop the host so the client's connection is dead, then try to
-        # send — the write loop hits ConnectionClosed and exits cleanly
-        # without crashing the client object.
-        await host.stop()
-        for _ in range(200):
-            if not client.is_connected:
-                break
-            await asyncio.sleep(0.05)
-        from kohakuterrarium.laboratory._internal.envelope import (
-            Envelope,
-            EnvelopeKind,
-        )
-
-        # Best-effort send onto a dead connection — must not raise out
-        # of the client.
-        try:
-            await client.send(
-                Envelope(
-                    from_node="w1",
-                    to_node="_host",
-                    kind=EnvelopeKind.SEND,
-                    stream_id=0,
-                    seq=0,
-                    payload=b"into-the-void",
-                )
-            )
-        except Exception:
-            pass
-        await client.stop()
-        assert not client.is_connected

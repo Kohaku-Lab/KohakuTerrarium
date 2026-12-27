@@ -18,15 +18,17 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
+from kohakuterrarium.machines.answers.terrarium.events import TerrariumEventsAdapter
 from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium import EventKind, LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.multi_node.routing import resolve_graph_home
 from kohakuterrarium.terrarium.multi_node.soon import list_soon
+from tests.helpers.waiting import wait_until
 
 SILENT = "wörker, 2"
 
@@ -45,6 +47,7 @@ async def cluster():
         workers[name] = ClientConnector(config, InProcTransport())
     engine = Terrarium()
     TerrariumRuntimeAdapter(engine, workers["w1"])
+    TerrariumEventsAdapter(engine, workers["w1"])
     try:
         for name, worker in workers.items():
             await worker.start()
@@ -137,6 +140,35 @@ async def test_a_departed_worker_is_not_named(cluster):
     assert set(service.unanswered_nodes()) == {SILENT}
     service.drop_remote(SILENT)
     assert service.unanswered_nodes() == {}
+
+
+async def test_who_listens_hears_every_machine_to_its_end(cluster):
+    """The one that cannot be heard is asked once, and holds up nobody."""
+    service, engine, _silent = cluster
+    asked, heard = [], []
+    for node, remote in service._remotes.items():
+
+        def counted(*args, _name=node, _real=remote.subscribe):
+            asked.append(_name)
+            return _real(*args)
+
+        remote.subscribe = counted
+
+    async def listen():
+        async for event in service.subscribe():
+            heard.append((event.kind, event.creature_id))
+
+    listening = asyncio.create_task(listen())
+    await wait_until(lambda: len(asked) == len(service._remotes))
+    await asyncio.sleep(0.05)
+    alice = await engine.add_creature(AgentConfig(name="alice"))
+    started = (EventKind.CREATURE_STARTED, alice.creature_id)
+    await wait_until(lambda: started in heard, timeout=10)
+    await engine.shutdown()
+    await service.engine.shutdown()
+    await asyncio.wait_for(listening, 10)
+    assert sorted(asked) == sorted(service._remotes)
+    assert service.on_remote == []
 
 
 @pytest.mark.parametrize("hangs", [False, True])

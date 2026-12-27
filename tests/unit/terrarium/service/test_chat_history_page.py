@@ -65,16 +65,11 @@ async def test_a_page_says_which_job_the_waiting_calls_wait_for(store):
     assert page["waits"] == waits
 
 
-async def test_service_unsupported_stream_is_explicit(store):
+@pytest.mark.parametrize("wrong", [{"stream": "bogus"}, {"limit": 0}])
+async def test_what_no_page_can_be_is_refused(store, wrong):
     service = LocalTerrariumService(_fake_engine(store))
     with pytest.raises(HistoryPagingError):
-        await service.chat_history_page("ag", stream="bogus", limit=2)
-
-
-async def test_service_nonpositive_limit_rejected(store):
-    service = LocalTerrariumService(_fake_engine(store))
-    with pytest.raises(HistoryPagingError):
-        await service.chat_history_page("ag", stream="events", limit=0)
+        await service.chat_history_page("ag", **{"stream": "events"} | wrong)
 
 
 async def test_service_unknown_channel_page_is_an_empty_page(store):

@@ -70,17 +70,6 @@ async def _create(tool, engine, caller, **args):
 
 class TestPrivilegeGate:
 
-    async def test_unknown_action_rejected(self):
-        engine = await _engine()
-        try:
-            root = await _add(engine, "root", privileged=True)
-            res = await GroupDriveTool()._execute(
-                {"action": "frobnicate"}, context=_ctx(engine, root)
-            )
-            assert res.error is not None and "unknown action" in res.error
-        finally:
-            await engine.shutdown()
-
     async def test_disabled_runtime_fails_closed(self):
         engine = Terrarium(drive_config=DriveRuntimeConfig(enabled=False))
         await engine.__aenter__()
@@ -242,6 +231,15 @@ class TestGraphAdmin:
             )
             assert ret.error is None, ret.error
             assert _body(ret)["status"] == "retired"
+            # What was not delivered goes out again only when both ids are named.
+            for args, told in (
+                ({"action": "replay", "drive_id": did}, "'delivery_id' are required"),
+                ({"action": "replay", "delivery_id": "d"}, "'delivery_id' are req"),
+                ({"action": "replay", "drive_id": did, "delivery_id": "d"}, "not on"),
+                ({"action": "dance"}, "unknown action 'dance'"),
+            ):
+                refused = await tool._execute(args, context=_ctx(engine, root))
+                assert told in refused.error
         finally:
             await engine.shutdown()
 
@@ -296,49 +294,8 @@ class TestGraphScopeGuard:
         finally:
             await engine.shutdown()
 
-    async def test_replay_requires_drive_and_delivery(self):
-        engine = await _engine()
-        try:
-            root = await _add(engine, "root", privileged=True)
-            created = await _create(GroupDriveTool(), engine, root)
-            # Missing delivery_id.
-            res = await GroupDriveTool()._execute(
-                {"action": "replay", "drive_id": created["drive_id"]},
-                context=_ctx(engine, root),
-            )
-            assert res.error is not None and "delivery_id" in res.error
-        finally:
-            await engine.shutdown()
-
 
 # ── per-record durability in a mixed engine (R1-41) ───────────────────
-
-
-class TestGroupPerRecordDurability:
-    async def test_list_reports_per_graph_durability_not_aggregate(self, tmp_path):
-        # group_drive summaries must carry each record's OWN graph durability,
-        # not the mixed-engine aggregate (R1-41).
-        engine = await _engine()
-        try:
-            root = await _add(engine, "root", privileged=True)  # ephemeral graph
-            keeper = Creature(
-                creature_id="keeper", name="keeper", agent=_FakeAgent(name="keeper")
-            )
-            await engine.add_creature(
-                keeper, session=str(tmp_path / "keeper.kohakutr")
-            )  # a separate, persistent graph
-            assert root.graph_id != keeper.graph_id
-            assert engine.drives.durability == "mixed"  # setup sanity
-            tool = GroupDriveTool()
-            created = await _create(tool, engine, root)
-            assert created["durability"] == "ephemeral"  # root's graph, not "mixed"
-            lst = _body(
-                await tool._execute({"action": "list"}, context=_ctx(engine, root))
-            )
-            assert lst["drives"]
-            assert all(d["durability"] == "ephemeral" for d in lst["drives"])
-        finally:
-            await engine.shutdown()
 
 
 # cross-graph group_wire remains fail-closed

@@ -1,11 +1,4 @@
-"""History-mutation conflict dispatch in the worker-side runtime adapter.
-
-Companion to ``test_runtime_ops.py`` (split to respect the test-file
-size cap); same harness — a real Terrarium engine from
-``TestTerrariumBuilder`` with ``creature.agent`` stubbed per op. Covers:
-``on_busy`` forwarding and the
-coded-conflict error envelope.
-"""
+"""A turn that is run again on another machine: as it was asked, or refused with the reason."""
 
 from types import SimpleNamespace
 
@@ -15,184 +8,74 @@ from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-
 from tests.unit.machines.answers.terrarium.test_runtime_ops import (
     _FakeNode,
     _msg,
 )
-from kohakuterrarium.errors import ConflictError
 
 
-async def _make_adapter():
+class _Client:
+    """Requests of the host that go straight to the machine of ``alice``."""
+
+    def __init__(self, engine):
+        self._adapter = TerrariumRuntimeAdapter(engine, _FakeNode("w1"))
+
+    async def request(self, *, to_node, namespace, type, body, timeout=None):
+        return await self._adapter._dispatch(_msg(type, body))
+
+
+@pytest.fixture
+async def far():
+    """The service of the host, and what the agent of ``alice`` is made of."""
     engine = await (
         TestTerrariumBuilder().with_creature("alice", responses=["hi"]).build()
     )
-    return TerrariumRuntimeAdapter(engine, _FakeNode())
+    agent = SimpleNamespace(is_running=False)
+    engine.get_creature("alice").agent = agent
+    yield RemoteTerrariumService(_Client(engine), "w1", demux=None), agent
+    await engine.shutdown()
 
 
-class TestMutationBusyPolicyForwarding:
-    async def test_regenerate_forwards_on_busy(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen = {}
-
-            async def _regen(**kw):
-                seen.update(kw)
-
-            creature.agent = SimpleNamespace(
-                is_running=False, regenerate_last_response=_regen
-            )
-            out = await adapter._dispatch(
-                _msg(
-                    "regenerate",
-                    {
-                        "creature_id": "alice",
-                        "on_busy": "clear",
-                    },
-                )
-            )
-            assert out["status"] == "completed"
-            assert seen["on_busy"] == "clear"
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_regenerate_defaults_when_fields_absent(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen = {}
-
-            async def _regen(**kw):
-                seen.update(kw)
-
-            creature.agent = SimpleNamespace(
-                is_running=False, regenerate_last_response=_regen
-            )
-            await adapter._dispatch(_msg("regenerate", {"creature_id": "alice"}))
-            assert seen["on_busy"] == "reject"
-            assert "on_jobs" not in seen
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_edit_message_forwards_on_busy(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen = {}
-
-            async def _edit(msg_idx, content, **kw):
-                seen.update(kw)
-                return True
-
-            creature.agent = SimpleNamespace(is_running=False, edit_and_rerun=_edit)
-            out = await adapter._dispatch(
-                _msg(
-                    "edit_message",
-                    {
-                        "creature_id": "alice",
-                        "msg_idx": 2,
-                        "content": "fixed",
-                        "on_busy": "clear",
-                    },
-                )
-            )
-            assert out["status"] == "completed"
-            assert seen["on_busy"] == "clear"
-        finally:
-            await adapter._engine.shutdown()
+ASKED = {
+    "turn_index": 3,
+    "branch_view": {"2": 1},
+    "request_id": "r1",
+    "on_busy": "clear",
+}
 
 
-class TestCodedConflictEnvelope:
-    async def test_history_conflict_includes_code_and_data(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
+@pytest.mark.parametrize("verb", ["regenerate", "edit_message"])
+@pytest.mark.parametrize("asked", [ASKED, {}])
+async def test_it_runs_as_it_was_asked_and_tells_how_it_ended(far, verb, asked):
+    service, agent = far
+    got = {}
 
-            async def _regen(**kw):
-                raise HistoryMutationConflictError(
-                    "jobs running",
-                    code="jobs_running",
-                    data={"jobs": [{"id": "j1"}]},
-                )
+    async def runs(*args, **how):
+        got.update(how, args=args)
+        agent._branch_execution_error = (how["request_id"], "missing media")
+        return True
 
-            creature.agent = SimpleNamespace(
-                is_running=False, regenerate_last_response=_regen
-            )
-            out = await adapter._dispatch(_msg("regenerate", {"creature_id": "alice"}))
-            assert out["error"]["kind"] == "conflict"
-            assert out["error"]["message"] == "jobs running"
-            assert out["error"]["code"] == "jobs_running"
-            assert out["error"]["data"] == {"jobs": [{"id": "j1"}]}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_plain_conflict_omits_code_and_data(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            async def _edit(msg_idx, content, **kw):
-                raise ConflictError("busy")
-
-            creature.agent = SimpleNamespace(is_running=False, edit_and_rerun=_edit)
-            out = await adapter._dispatch(
-                _msg(
-                    "edit_message",
-                    {
-                        "creature_id": "alice",
-                        "msg_idx": 0,
-                        "content": "x",
-                    },
-                )
-            )
-            assert out["error"]["kind"] == "conflict"
-            assert out["error"]["message"] == "busy"
-            assert "code" not in out["error"]
-            assert "data" not in out["error"]
-        finally:
-            await adapter._engine.shutdown()
+    agent.regenerate_last_response = agent.edit_and_rerun = runs
+    args = () if verb == "regenerate" else (2, "fixed")
+    out = await getattr(service, verb)("alice", *args, **asked)
+    assert out["status"] == "completed"
+    assert out["execution_error"] == "missing media"
+    assert got["args"] == args and out["request_id"] == got["request_id"]
+    wanted = asked or {"turn_index": None, "branch_view": None, "on_busy": "reject"}
+    assert {key: got[key] for key in wanted} == wanted
 
 
-class TestRemoteRoundTrip:
-    """Worker envelope -> remote service rebuild round trip."""
+async def test_a_refusal_keeps_its_code_and_data(far):
+    service, agent = far
 
-    async def test_coded_conflict_rebuilds_end_to_end(self):
-        from tests.unit.terrarium.service.test_remote import (
-            _FakeDemux,
-            _FakeSender,
-        )
-        from kohakuterrarium.terrarium.service.remote import (
-            RemoteTerrariumService,
-        )
+    async def refuses(**_how):
+        jobs = {"jobs": [{"id": "j1"}]}
+        raise HistoryMutationConflictError("busy", code="jobs_running", data=jobs)
 
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            async def _regen(**kw):
-                raise HistoryMutationConflictError(
-                    "turn active",
-                    code="turn_active",
-                    data={"turn": 3},
-                )
-
-            creature.agent = SimpleNamespace(
-                is_running=False, regenerate_last_response=_regen
-            )
-            envelope = await adapter._dispatch(
-                _msg("regenerate", {"creature_id": "alice"})
-            )
-            remote = RemoteTerrariumService(
-                sender=_FakeSender({"regenerate": envelope}),
-                target_node="worker-1",
-                demux=_FakeDemux(),
-            )
-            with pytest.raises(HistoryMutationConflictError) as ei:
-                await remote.regenerate("alice")
-            assert ei.value.code == "turn_active"
-            assert ei.value.data == {"turn": 3}
-            assert ei.value.detail()["turn"] == 3
-        finally:
-            await adapter._engine.shutdown()
+    agent.regenerate_last_response = refuses
+    with pytest.raises(HistoryMutationConflictError) as refused:
+        await service.regenerate("alice")
+    assert refused.value.code == "jobs_running"
+    assert refused.value.data == {"jobs": [{"id": "j1"}]}

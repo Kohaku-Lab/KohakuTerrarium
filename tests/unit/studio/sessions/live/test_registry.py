@@ -1,12 +1,14 @@
 """The list of the sessions that KT has to bring back."""
 
 import os
+import time
+from types import SimpleNamespace
 
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.sessions.live import registry as reg
 
 
-def test_rows_are_added_updated_and_removed_by_resolved_path(tmp_path):
+def test_rows_are_added_updated_and_removed_by_resolved_path(tmp_path, monkeypatch):
     live = reg.LiveSessions(tmp_path / "runtime" / "live.kvault")
     target = tmp_path / "s" / "a.kohakutr"
     row = live.add(
@@ -30,9 +32,14 @@ def test_rows_are_added_updated_and_removed_by_resolved_path(tmp_path):
     assert readded["failed"] is None and readded["session_id"] == "g2"
     assert readded["claimed_by"] == "b2"
     assert live.update(tmp_path / "missing", failed="x") is None
+    # Windows tells the same time for up to 15 ms.
+    monkeypatch.setattr(
+        reg, "time", SimpleNamespace(time=lambda: 2e9, monotonic=time.monotonic)
+    )
     for name in ("c", "b"):
         path = tmp_path / f"{name}.kohakutr"
         live.add(path, session_id=name, session_dir="", boot_id="b")
+    monkeypatch.undo()
     live.close()
     live = reg.LiveSessions(tmp_path / "runtime" / "live.kvault")
     assert [one["session_id"] for one in live.rows()] == ["g2", "c", "b"]

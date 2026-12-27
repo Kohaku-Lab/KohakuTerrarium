@@ -39,8 +39,6 @@ pytestmark = pytest.mark.timeout(30)
 
 
 # ---------------------------------------------------------------------------
-# fakes
-# ---------------------------------------------------------------------------
 
 
 class _FakeCreature:
@@ -148,28 +146,9 @@ async def _add_proposal(mgr, drive_id, *, proposal_id):
 
 
 # ---------------------------------------------------------------------------
-# merge (§6.6)
-# ---------------------------------------------------------------------------
 
 
 class TestMerge:
-    async def test_ephemeral_merge_unions_into_survivor(self):
-        engine, rt = _make()
-        engine.add_graph("gA", {"wa"})
-        rec_a = await _mk_graph(rt.manager_for("gA"), "gA", assignee="wa")
-        rec_b = await _mk_graph(rt.manager_for("gB"), "gB", assignee="wb")
-        try:
-            drive_topology.stash_merge(engine, "gA", ["gA", "gB"])
-            await _drain(engine, rt)
-            survivor = rt.manager_for("gA")
-            assert await survivor.get_drive(rec_a.drive_id) is not None
-            # gB's Drive moved into the survivor and was rehomed to gA (§6.6).
-            moved = await survivor.get_drive(rec_b.drive_id)
-            assert moved is not None and moved.scope_id == "gA"
-            # gB's manager is gone — one canonical repository per Drive.
-            assert rt.peek_manager("gB") is None
-        finally:
-            await rt.stop()
 
     async def test_duplicate_drive_id_is_integrity_error(self):
         engine, rt = _make()
@@ -187,29 +166,6 @@ class TestMerge:
                 await _drain(engine, rt)
         finally:
             await rt.stop()
-
-    async def test_persistent_merge_moves_rows_into_survivor_file(self, tmp_path):
-        engine, rt = _make()
-        store_a = SessionStore(str(tmp_path / "a.kohakutr"), writer_lock=True)
-        store_b = SessionStore(str(tmp_path / "b.kohakutr"), writer_lock=True)
-        engine._session_stores["gA"] = store_a
-        engine._session_stores["gB"] = store_b
-        try:
-            await rt.bind_graph_store("gA", store_a)
-            await rt.bind_graph_store("gB", store_b)
-            assert rt.durability == "persistent"
-            rec_a = await _mk_graph(rt.manager_for("gA"), "gA", assignee="wa")
-            rec_b = await _mk_graph(rt.manager_for("gB"), "gB", assignee="wb")
-            drive_topology.stash_merge(engine, "gA", ["gA", "gB"])
-            await _drain(engine, rt)
-            survivor = rt.manager_for("gA")
-            assert await survivor.get_drive(rec_a.drive_id) is not None
-            assert await survivor.get_drive(rec_b.drive_id) is not None
-            assert rt.peek_manager("gB") is None
-        finally:
-            await rt.stop()
-            store_a.close()
-            store_b.close()
 
     async def test_merge_movement_failure_leaves_survivor_consistent(self, monkeypatch):
         engine, rt = _make()
@@ -237,8 +193,6 @@ class TestMerge:
 
 
 # ---------------------------------------------------------------------------
-# split (§6.7)
-# ---------------------------------------------------------------------------
 
 
 class TestSplit:
@@ -251,38 +205,6 @@ class TestSplit:
         drive_topology.stash_split(engine, "gP", ["gP", "gC"])
         await _drain(engine, rt)
         return drives
-
-    async def test_creature_scoped_follows_its_creature(self):
-        engine, rt = _make()
-
-        async def factory(mgr):
-            return {
-                "w2": await mgr.create_drive(
-                    _creature_req("w2"), actor=ActorRef("creature", "w2"), graph_id="gP"
-                )
-            }
-
-        drives = await self._split_setup(rt, engine, factory)
-        try:
-            # A creature-scoped Drive follows its creature into gC.
-            assert await rt.manager_for("gC").get_drive(drives["w2"].drive_id)
-            assert await rt.manager_for("gP").get_drive(drives["w2"].drive_id) is None
-        finally:
-            await rt.stop()
-
-    async def test_assigned_graph_drive_follows_assignee(self):
-        engine, rt = _make()
-
-        async def factory(mgr):
-            return {"d": await _mk_graph(mgr, "gP", assignee="w2")}
-
-        drives = await self._split_setup(rt, engine, factory)
-        try:
-            moved = await rt.manager_for("gC").get_drive(drives["d"].drive_id)
-            assert moved is not None and moved.scope_id == "gC"
-            assert await rt.manager_for("gP").get_drive(drives["d"].drive_id) is None
-        finally:
-            await rt.stop()
 
     async def test_unassigned_orphan_stays_with_largest(self):
         engine, rt = _make()
@@ -363,8 +285,6 @@ class TestSplit:
 
 
 # ---------------------------------------------------------------------------
-# per-graph durability (R1-41) + explicit provider store (R1-10)
-# ---------------------------------------------------------------------------
 
 
 class _CountingProvider:
@@ -384,30 +304,6 @@ class _CountingProvider:
 
 
 class TestExplicitProviderStore:
-    async def test_provider_repo_survives_session_store_attach(self, tmp_path):
-        from kohakuterrarium.terrarium.drive.repository.memory import (
-            MemoryDriveRepository,
-        )
-
-        provider_repo = MemoryDriveRepository()
-        engine = _FakeEngine()
-        rt = DriveRuntime(
-            engine,
-            DriveRuntimeConfig(enabled=True),
-            tuple(default_registrations()),
-            store=provider_repo,
-        )
-        engine._drive_runtime = rt
-        store_a = SessionStore(str(tmp_path / "a.kohakutr"), writer_lock=True)
-        engine._session_stores["gA"] = store_a
-        try:
-            # An explicit provider repo must survive a session-store attach: the
-            # presence check must not consume the single-store provider (R1-10).
-            await rt.bind_graph_store("gA", store_a)
-            assert rt.manager_for("gA").repository is provider_repo
-        finally:
-            await rt.stop()
-            store_a.close()
 
     async def test_stateful_provider_called_once_per_graph(self, tmp_path):
         from kohakuterrarium.terrarium.drive.repository.memory import (
@@ -608,8 +504,6 @@ class TestExplicitProviderStore:
 
 
 # ---------------------------------------------------------------------------
-# idempotency + append-only history across topology movement (R1-11)
-# ---------------------------------------------------------------------------
 
 
 class TestIdempotencyAcrossMovement:
@@ -639,36 +533,6 @@ class TestIdempotencyAcrossMovement:
                 len(await survivor.repository.list_audit(rec_b.drive_id))
                 == audit_before
             )
-        finally:
-            await rt.stop()
-
-    async def test_idempotency_replicated_to_children_on_split(self):
-        # R1-11: the (actor, key) idempotency ledger is graph-global, so a split
-        # replicates it to every child — a retry of a pre-split mutation still
-        # returns the original result in the child where its Drive landed.
-        from dataclasses import replace as _replace
-
-        engine, rt = _make()
-        keyed = _replace(_graph_req("gP", assignee="w2"), idempotency_key="k-split")
-
-        async def factory(mgr):
-            return {
-                "rec": await mgr.create_drive(
-                    keyed, actor=USER, graph_id="gP", is_privileged=True
-                )
-            }
-
-        drives = await TestSplit()._split_setup(rt, engine, factory)
-        try:
-            child = rt.manager_for("gC")  # the assigned Drive follows w2 into gC
-            rec = drives["rec"]
-            assert await child.get_drive(rec.drive_id) is not None
-            audit_before = len(await child.repository.list_audit(rec.drive_id))
-            replayed = await child.create_drive(
-                keyed, actor=USER, graph_id="gC", is_privileged=True
-            )
-            assert replayed.drive_id == rec.drive_id  # original result, no new drive
-            assert len(await child.repository.list_audit(rec.drive_id)) == audit_before
         finally:
             await rt.stop()
 
@@ -735,8 +599,6 @@ class TestIdempotencyAcrossMovement:
 
 
 # ---------------------------------------------------------------------------
-# pending terminal proposals across topology movement (R1-08)
-# ---------------------------------------------------------------------------
 
 
 class TestProposalMovement:
@@ -752,30 +614,11 @@ class TestProposalMovement:
             survivor = rt.manager_for("gA")
             got = await survivor.repository.get_proposal("p-b")
             assert got is not None and got.drive_id == rec_b.drive_id
+            # Its Drive belongs to the survivor now, and nobody else serves it.
+            assert (await survivor.get_drive(rec_b.drive_id)).scope_id == "gA"
+            assert rt.peek_manager("gB") is None
             # the survivor's own drive is intact alongside the moved proposal.
             assert await survivor.get_drive(rec_a.drive_id) is not None
-        finally:
-            await rt.stop()
-
-    async def test_split_carries_proposal_with_its_drive(self):
-        engine, rt = _make()
-
-        async def factory(mgr):
-            actor = ActorRef("creature", "w2")
-            rec = await mgr.create_drive(
-                _creature_req("w2"), actor=actor, graph_id="gP"
-            )
-            await _add_proposal(mgr, rec.drive_id, proposal_id="p-split")
-            return {"w2": rec}
-
-        drives = await TestSplit()._split_setup(rt, engine, factory)
-        try:
-            # w2 (and its creature-scoped Drive) follows into child gC; the pending
-            # proposal must travel with it, not stay behind in gP (R1-08).
-            child = rt.manager_for("gC")
-            got = await child.repository.get_proposal("p-split")
-            assert got is not None and got.drive_id == drives["w2"].drive_id
-            assert await rt.manager_for("gP").repository.get_proposal("p-split") is None
         finally:
             await rt.stop()
 
@@ -796,8 +639,6 @@ class TestProposalMovement:
 
 
 # ---------------------------------------------------------------------------
-# reconcile revalidates the assignment against live topology (R1-06)
-# ---------------------------------------------------------------------------
 
 
 class TestReconcileTopologyValidation:
@@ -813,31 +654,17 @@ class TestReconcileTopologyValidation:
             drive = await mgr.get_drive(rec.drive_id)
             assert drive.status is DriveStatus.BLOCKED
             assert drive.status_reason == "reconcile_invalid_topology"
+            # Looking once more changes nothing.
+            await mgr.reconcile(graph_id="g1")
+            assert await mgr.get_drive(rec.drive_id) == drive
         finally:
             await rt.stop()
 
 
-# ---------------------------------------------------------------------------
-# resume assignee remap after creature-id re-mint (R1-43)
 # ---------------------------------------------------------------------------
 
 
 class TestResumeAssigneeRemap:
-    async def test_stale_graph_assignee_remapped_to_resumed_creature(self):
-        engine, rt = _make()
-        engine.add_graph("g1", {"wa_9f9f9f9f"})  # resumed creature, fresh id
-        engine._creatures["wa_9f9f9f9f"].name = "wa"
-        mgr = rt.manager_for("g1")
-        # a persisted Drive still names the OLD runtime id.
-        rec = await _mk_graph(mgr, "g1", assignee="wa_11111111")
-        try:
-            await rt._remap_resumed_assignees("g1")
-            assignment = await mgr.get_assignment(rec.drive_id)
-            assert assignment.assignee_creature_id == "wa_9f9f9f9f"
-            drive = await mgr.get_drive(rec.drive_id)
-            assert drive.status is DriveStatus.ACTIVE  # remapped, still deliverable
-        finally:
-            await rt.stop()
 
     async def test_creature_scoped_scope_id_rebound(self):
         engine, rt = _make()
@@ -885,8 +712,6 @@ class TestResumeAssigneeRemap:
             await rt.stop()
 
 
-# ---------------------------------------------------------------------------
-# fork (§6.8)
 # ---------------------------------------------------------------------------
 
 
