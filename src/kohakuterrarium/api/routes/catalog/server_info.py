@@ -57,7 +57,7 @@ def _install_kind() -> str:
         return "phone"
     try:
         if package := package_install():
-            return package.manager
+            return package.called or package.manager
         return "launcher" if is_launcher_install() else "user"
     except OSError:
         return "user"

@@ -17,6 +17,7 @@ from kohakuterrarium.hosting.installs.shims import (
     is_ours,
     shim_path,
 )
+from kohakuterrarium.hosting.installs.version import detect_install_source
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.utils.platform.user_path import add_to_user_path
 
@@ -91,7 +92,7 @@ def shims_summary() -> str:
     own = package_install()
     for command in kt_commands() if own else ():
         if command.package == own:
-            return f"{command.path} ({own.manager})"
+            return f"{command.path} ({own.called or detect_install_source()})"
     try:
         plan = build_plan()
     except Exception as exc:  # pragma: no cover - defensive

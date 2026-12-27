@@ -137,7 +137,8 @@ async def machines(here: Here) -> list[str]:
 
 def _version(here: Here) -> str:
     if package := package_install():
-        return f"{__version__}, installed by {package.manager}"
+        by = package.called or "an external package manager"
+        return f"{__version__}, installed by {by}"
     seen = launcher.load().runtime
     if not is_launcher_install():
         return f"{__version__}, installed as a Python package or from source"
@@ -147,7 +148,7 @@ def _version(here: Here) -> str:
 
 def _updates(here: Here) -> str:
     if package := package_install():
-        return f"by {package.manager}, not from the page: {package.update_command()}"
+        return f"not from the page; {package.who_updates()}"
     if not is_launcher_install():
         return "this installation is updated with pip or git, not from the page"
     chosen = launcher.load()

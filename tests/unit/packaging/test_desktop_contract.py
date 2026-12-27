@@ -520,7 +520,7 @@ def test_winget_finds_what_the_setup_programs_put_into_the_list_of_apps(tmp_path
 
 
 def test_every_package_names_a_manager_the_launcher_knows():
-    """A mark the launcher does not read makes it update a package behind its back."""
+    """Of a manager the launcher does not know, its users are told no command."""
     marks = [
         (ROOT / "packaging" / "linux" / "build_packages.py", 2),
         (ROOT / "packaging" / "terminal" / "build_portable.py", 1),

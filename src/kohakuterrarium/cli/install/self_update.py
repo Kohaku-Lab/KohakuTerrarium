@@ -6,8 +6,8 @@ verb is a thin client over :mod:`launcher.update_runner`:
 - **Launcher install** (active pointer + interpreter under
   ``runtime/versions/``) → call :func:`launcher.update_runner.run_update`
   with optional one-shot overrides (`--channel`, `--feed-url`, `--pin`).
-- **System package** (apt, dnf, brew) → name the command of that package
-  manager; the files are left alone.
+- **System package** (apt, dnf, brew, any other) → name the package manager and
+  its command, where KT knows it; the files are left alone.
 - **Anything else** (dev install via ``pip install -e .``, lab worker
   node, pipx) → refuse with a one-line explanation.
   No more "fall back to pip" — the framework process running outside
@@ -39,6 +39,7 @@ from kohakuterrarium.launcher.tree_ops import (
     session_format,
 )
 from kohakuterrarium.launcher.trouble import kinds as trouble
+from kohakuterrarium.launcher.trouble.managed import update_there
 from kohakuterrarium.launcher.update_runner import (
     UpdateResult,
     probe_only,
@@ -115,8 +116,9 @@ def _tell_other_ways(version: str) -> int:
     return 2
 
 
-def _check(current: str) -> int:
-    """Print the newest version; 0 when it is newer, 1 when it runs already, 2 unknown."""
+def _check(current: str, command: str = "kt self-update") -> int:
+    """Print the newest version and the ``command`` that installs it, when there is one to
+    name; 0 when it is newer, 1 when it runs already, 2 unknown."""
     result = probe_only()
     if not result.ok:
         _tell_failed("KT could not ask for the newest version: {reason}", result)
@@ -128,8 +130,10 @@ def _check(current: str) -> int:
         "There is a newer version: {version}. This one is {current}. To update: "
         "{command}"
     )
+    if not command:
+        newer = "There is a newer version: {version}. This one is {current}."
     values = {"version": result.version, "current": current}
-    _print(say(newer, command="kt self-update", **values))
+    _print(say(newer, command=command, **values))
     return 0
 
 
@@ -144,7 +148,7 @@ def _tell_failed(sentence: str, result: UpdateResult) -> None:
 
 def _tell_package(package: PackageInstall, current: str) -> int:
     """Say what is newest and which command of the package manager installs it."""
-    _check(current)
+    _check(current, "")
     for line in (*update_lines(package), *several_lines()):
         _print(line)
     return 2
@@ -158,7 +162,12 @@ def self_update_cli(args: argparse.Namespace) -> int:
     if package is None and not is_launcher_install():
         return _tell_other_ways(cur)
     if args.check_only and package is not None:
-        return _check(cur)
+        if package.update_command():
+            return _check(cur)
+        found = _check(cur, "")
+        if found == 0:
+            _print(update_there(package))
+        return found
     if package is not None:
         return _tell_package(package, cur)
 

@@ -17,6 +17,7 @@ from kohakuterrarium.launcher.outside.told import (
 from kohakuterrarium.launcher.package_install import SITE, PackageInstall
 from kohakuterrarium.launcher.paths import runtime_dir
 from kohakuterrarium.launcher.trouble import words
+from kohakuterrarium.launcher.trouble.managed import repair_there
 
 _FULL = {errno.ENOSPC, errno.EDQUOT}
 _REFUSED = {errno.EACCES, errno.EPERM, errno.EROFS}
@@ -72,7 +73,9 @@ def said(trouble: str, package: PackageInstall | None = None) -> str:
     """``trouble`` in the language of the system, with what the person can do."""
     trouble = trouble or words.NO_RELEASE
     if package is not None and trouble == words.NO_RELEASE:
-        return words.say(words.PACKAGE_BROKEN, command=package.repair_command())
+        if command := package.repair_command():
+            return words.say(words.PACKAGE_BROKEN, command=command)
+        return words.say(words.PACKAGE_BROKEN_THERE, how=repair_there(package))
     return words.say(trouble, site=SITE, folder=str(runtime_dir()))
 
 

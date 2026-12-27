@@ -12,7 +12,8 @@ them is in `docs/en/guides/package-managers.md`; this page is about making and p
 | Homebrew | cask `kohakuterrarium` | the `.dmg` of the release | Tauri |
 
 The package manager alone updates `kt`, and on Linux the desktop app: `installed-by.json` tells the
-launcher (`src/kohakuterrarium/launcher/package_install.py`). The desktop app from winget and from the
+launcher (`src/kohakuterrarium/launcher/package_install.py`). What somebody who packs KT for another
+package manager writes into it is in `docs/en/guides/package-managers.md`. The desktop app from winget and from the
 cask is the file of the release and updates itself: the cask says `auto_updates`, and winget reads the
 version the setup writes. When only the release in the home folder is newer, winget still offers the
 newer app around it. No package touches `~/.kohakuterrarium`, and none has a script of ours that runs at

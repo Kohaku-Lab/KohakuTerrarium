@@ -13,6 +13,7 @@ from kohakuterrarium.launcher.feeds import FeedError, newest_version
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.tree_ops import TreeOpError, read_active_pointer
+from kohakuterrarium.launcher.trouble.managed import update_there
 from kohakuterrarium.launcher.update_runner import newer_than_package
 from kohakuterrarium.launcher.versions import is_newer
 from kohakuterrarium.packages.installed.newer import UPDATE_ALL, keep_looking, to_tell
@@ -51,7 +52,7 @@ def update_command() -> str:
     package = package_install()
     if package is None or not package.has_source:
         return "kt self-update"
-    return package.update_command()
+    return package.update_command() or update_there(package)
 
 
 async def notice(app: Any) -> None:

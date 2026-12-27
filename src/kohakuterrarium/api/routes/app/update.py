@@ -87,11 +87,7 @@ def _launcher_managed_only() -> None:
     """Reject the call when something else than the launcher updates this install."""
     package = package_install()
     if package is not None:
-        raise HTTPException(
-            409,
-            f"installed by {package.manager}, which also updates it: "
-            f"{package.update_command()}",
-        )
+        raise HTTPException(409, package.who_updates())
     if not is_launcher_install():
         raise HTTPException(
             409,

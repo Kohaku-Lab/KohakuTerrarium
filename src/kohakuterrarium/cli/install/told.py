@@ -15,6 +15,7 @@ from kohakuterrarium.hosting.installs.version import (
     get_package_version,
 )
 from kohakuterrarium.launcher.package_install import PackageInstall
+from kohakuterrarium.launcher.trouble.managed import remove_there, update_there
 from kohakuterrarium.utils.install.kind import as_typed, python_install
 
 PACKAGE = Path(kohakuterrarium.__file__).resolve().parent
@@ -26,8 +27,10 @@ def described(one: KtCommand) -> str:
         gone = say("no longer starts: the Python it was made for is gone")
         return f"{one.path}  ({gone}: {one.python})"
     if one.package is not None:
-        how = f"{one.package.manager}; "
+        how = f"{one.package.called}; " if one.package.called else ""
         remove = one.package.remove_command()
+        if not remove:
+            return f"{one.path}: {remove_there(one.package)}"
     elif one.python is None:
         return str(one.path)
     elif one.wrapped:
@@ -52,7 +55,7 @@ def several_lines() -> list[str]:
 
 def update_lines(package: PackageInstall) -> list[str]:
     """How the package manager updates KT, and how it learns of our source."""
-    manager = package.manager
+    manager = package.called
     lines = []
     if add_source := package.add_source_command():
         lines += [
@@ -63,10 +66,13 @@ def update_lines(package: PackageInstall) -> list[str]:
             ),
             f"  {add_source}",
         ]
+    command = package.update_command()
+    if not (command and package.called):
+        return [*lines, update_there(package), *([f"  {command}"] if command else [])]
     return [
         *lines,
         say("KT was installed by {manager}, which also updates it:", manager=manager),
-        f"  {package.update_command()}",
+        f"  {command}",
     ]
 
 

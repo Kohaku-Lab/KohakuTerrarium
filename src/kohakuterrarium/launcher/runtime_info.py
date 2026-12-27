@@ -29,13 +29,15 @@ def _public(pointer: ActivePointer) -> dict[str, str]:
 
 
 def describe_package(package: PackageInstall) -> dict[str, Any]:
-    """Who installed KT and the commands that update or repair it; ``add_source`` is the
-    one that adds our source, when the package manager does not have it."""
+    """Who installed KT and the commands that update or repair it, each empty where KT does
+    not know it; ``repairs_itself``: KT can lay its files again without the package manager;
+    ``add_source`` adds our source, when the package manager does not have it."""
     return {
-        "manager": package.manager,
+        "manager": package.called,
         "package": package.package,
         "update": package.update_command(),
         "repair": package.repair_command() if package.in_place else None,
+        "repairs_itself": not package.in_place,
         "add_source": package.add_source_command(),
     }
 

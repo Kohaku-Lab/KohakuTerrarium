@@ -171,7 +171,8 @@ def _came_from() -> str:
 
 
 def repair_command(damaged: Sequence[str] = (), complete: bool = False) -> str:
-    """The one command that makes this KT whole; "" where only its installer can.
+    """The one command that makes this KT whole; "" where only its installer can, or a
+    package manager whose command KT does not know.
 
     ``damaged`` are the packages whose files are to be laid again, with their versions;
     ``complete``: nothing else is wrong.

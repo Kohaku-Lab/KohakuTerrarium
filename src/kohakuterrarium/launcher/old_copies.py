@@ -4,11 +4,17 @@ and removed for the user.
 """
 
 import os
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from kohakuterrarium.launcher.keeping import remove_folder, spare_releases
-from kohakuterrarium.launcher.package_install import SOURCE_FILES, package_install
+from kohakuterrarium.launcher.package_install import (
+    SOURCE_FILES,
+    UPDATE,
+    PackageInstall,
+    package_install,
+)
 from kohakuterrarium.launcher.paths import (
     package_deps_prefix,
     terminal_dir,
@@ -68,7 +74,7 @@ def _candidates() -> list[tuple[str, str, Path]]:
     if package is None:
         found = [(KEPT, spare.version, spare.path) for spare in spare_releases()]
     # the one-line install uses the releases too; the apps of winget and Homebrew also do
-    elif package.manager in SOURCE_FILES and not terminal_dir().is_dir():
+    elif _uses_them_alone(package) and not terminal_dir().is_dir():
         for release in list_installed_versions():
             path = version_dir(release.version)
             if path.is_dir() and not Path(__file__).resolve().is_relative_to(path):
@@ -78,6 +84,13 @@ def _candidates() -> list[tuple[str, str, Path]]:
         if path != own and path.is_dir():
             found.append((LIBRARIES, f"3.{path.name.removeprefix('cp3')}", path))
     return found
+
+
+def _uses_them_alone(package: PackageInstall) -> bool:
+    """Whether the app of ``package`` is the only one that this system can have."""
+    if package.manager in UPDATE:
+        return package.manager in SOURCE_FILES
+    return sys.platform == "linux"
 
 
 def _size(folder: Path) -> int:

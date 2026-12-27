@@ -120,6 +120,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "새 버전 {version}이(가) 있습니다. 지금은 {current}입니다. 업데이트: {command}",
         "Es gibt eine neuere Version: {version}. Diese ist {current}. Aktualisieren: {command}",
     ),
+    "There is a newer version: {version}. This one is {current}.": (
+        "有新版本：{version}，目前是 {current}。",
+        "有新版本：{version}，目前是 {current}。",
+        "新しいバージョン {version} があります。今は {current} です。",
+        "새 버전 {version}이(가) 있습니다. 지금은 {current}입니다.",
+        "Es gibt eine neuere Version: {version}. Diese ist {current}.",
+    ),
     "{version} is the newest version.": (
         "{version} 已是最新版本。",
         "{version} 已是最新版本。",

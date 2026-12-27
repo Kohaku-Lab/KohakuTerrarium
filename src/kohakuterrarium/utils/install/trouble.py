@@ -3,7 +3,8 @@
 import traceback
 from collections.abc import Iterator, Sequence
 
-from kohakuterrarium.launcher.package_install import SITE
+from kohakuterrarium.launcher.package_install import SITE, package_install
+from kohakuterrarium.launcher.trouble.managed import repair_there
 from kohakuterrarium.utils.install.health import (
     DAMAGED,
     MISSING,
@@ -52,7 +53,7 @@ def newer_lines(found: Sequence[Fault]) -> list[str]:
 
 
 def repair_lines(found: Sequence[Fault]) -> list[str]:
-    """The one command that repairs all of ``found``."""
+    """The one command that repairs all of ``found``, or who does it."""
     damaged = [
         f"{fault.package}=={fault.version}"
         for fault in found
@@ -61,6 +62,8 @@ def repair_lines(found: Sequence[Fault]) -> list[str]:
     only_files = len(damaged) == len(found) <= _NAMED
     if command := repair_command(damaged, only_files):
         return [say("Repair it with:"), f"  {command}"]
+    if package := package_install():
+        return [repair_there(package)]
     return [say(INSTALL_AGAIN, site=SITE)]
 
 
