@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.machines.told import changed_here
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_state import (
     STOP_USER,
@@ -31,6 +32,7 @@ def set_mark(store: SessionStore, mark: Mark) -> None:
     is_open, status = mark
     store.set_conversation_open(is_open)
     store.update_status(status)
+    changed_here(store.meta, "conversation_open", "status")
     store.checkpoint(hold=True)
 
 

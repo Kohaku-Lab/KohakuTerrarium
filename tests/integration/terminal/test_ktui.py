@@ -2084,8 +2084,9 @@ class TestKtuiWorkflow:
             assert "e list calls" in screen and "s stop" in screen
             app.inject({"text": "e"})
             await _until(
-                lambda: "e group calls" in "\n".join(app.screen()), "the calls listed"
+                lambda: "3 matches" in "\n".join(app.screen()), "the calls listed"
             )
+            assert "e group calls" in "\n".join(app.screen())
             (found,) = [line for line in app.screen() if "3 matches" in line]
             assert "in b.py" in found
             out.on_activity_with_metadata(

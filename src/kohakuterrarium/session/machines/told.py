@@ -30,6 +30,15 @@ def note_told(meta: MutableMapping[str, Any], told: Mapping[str, Any]) -> None:
         meta[TOLD_KEY] = marks
 
 
+def changed_here(meta: MutableMapping[str, Any], *keys: str) -> None:
+    """Have ``keys`` of a copy stay as they are here, also where that is what its machine
+    told last: that one may have changed them since and not have said so."""
+    known = meta.get(TOLD_KEY) or {}
+    marks = {key: mark for key, mark in known.items() if key not in keys}
+    if marks != known:
+        meta[TOLD_KEY] = marks
+
+
 def restore_marks(
     meta: MutableMapping[str, Any], before: Mapping[str, str], keys: Collection[str]
 ) -> None:
@@ -105,4 +114,4 @@ def _mark(value: Any) -> str:
     return blake2b(text.encode("utf-8", "surrogatepass"), digest_size=8).hexdigest()
 
 
-__all__ = ["note_choices", "note_told", "restore_marks", "take_news"]
+__all__ = ["changed_here", "note_choices", "note_told", "restore_marks", "take_news"]

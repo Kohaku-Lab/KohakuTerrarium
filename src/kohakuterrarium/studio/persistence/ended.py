@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
+from kohakuterrarium.session.machines.told import changed_here
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.teams.teams import parts_of
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
@@ -42,6 +43,7 @@ def end_saved(path: Path, find: Callable[[str], Path | None]) -> list[str]:
 def _mark(store: SessionStore, is_open: bool, status: str) -> None:
     store.set_conversation_open(is_open)
     store.update_status(status)
+    changed_here(store.meta, "conversation_open", "status")
     store.checkpoint()
 
 

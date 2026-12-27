@@ -28,6 +28,7 @@ from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.machines.host_and_worker import host_and_worker
@@ -235,6 +236,8 @@ async def test_what_a_worker_noted_before_a_crash_reaches_the_copy(
             store.meta.update({"pinned": "no", "note": "old", "color": "red"})
             keep_setting(store, "alice:llm_profile", "small")
             keep_setting(store, "alice:tool_options", {"bash": {"wait": 1}})
+            ended = marks.stopped_mark(end_conversation=True)
+            marks.set_mark(store, ended)
             await worker.engine.checkpoint_graph(sid)
             await wait_until(
                 lambda: mirror.path_of(sid).exists()
@@ -243,6 +246,9 @@ async def test_what_a_worker_noted_before_a_crash_reaches_the_copy(
             )
             worker.sessions.close_all()
             store.meta.update({"name": "Later", "pinned": "yes", "note": "of w1"})
+            # Opened again there, which nobody heard, and ended here once more.
+            marks.set_mark(store, (True, "running"))
+            marks.mark_copies([mirror.path_of(sid)], ended)
             keep_setting(store, "alice:disabled_tools", ["bash"])
             keep_setting(store, "alice:tool_options", {"bash": {"wait": 2}})
             keep_setting(store, "alice:llm_profile", "large")
@@ -270,6 +276,7 @@ async def test_what_a_worker_noted_before_a_crash_reaches_the_copy(
                 }.items()
             )
             assert run_state.read_lifecycle(copy)["stop_reason"] == "crash"
+            assert marks.read_mark(mirror.store_for(sid)) == ended
         finally:
             await worker.node.stop()
             await worker.engine.shutdown()
