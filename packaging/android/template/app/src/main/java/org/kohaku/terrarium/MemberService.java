@@ -104,6 +104,7 @@ public class MemberService extends Service {
         // Switched off since: the marker that was just removed said so.
         if (Member.wish(this) == null) return;
         File phone = new File(getFilesDir(), ".kohakuterrarium");
+        Folders.begin(this);
         String libraries = getApplicationInfo().nativeLibraryDir;
         boolean brings = new File(libraries, "libbusybox.so").isFile();
         String[][] variables = {

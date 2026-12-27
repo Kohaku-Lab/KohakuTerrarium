@@ -421,4 +421,56 @@ describe("FilePage", () => {
     await tap(wrapper, "file-unpick")
     expect(find(wrapper, "file-ask-bar").exists()).toBe(false)
   })
+
+  it("opens a file of this phone in its Files app, or says where that has it", async () => {
+    const lies = (path) =>
+      api.get.mockImplementation((route) =>
+        route === "/files/read"
+          ? Promise.resolve({ data: { path, content: "one" } })
+          : new Promise(() => {}),
+      )
+    lies("/w/src/a.py")
+    const opened = []
+    const phone = { at: window.location.origin, app: true }
+    window.KohakuBridge = {
+      place: () => JSON.stringify({ phone: phone.at }),
+      hand: (what, given) => {
+        const { path } = JSON.parse(given)
+        if (what === "filesHave") return JSON.stringify({ ok: path.startsWith("/w/") })
+        if (what === "filesShow" && phone.app) opened.push(path)
+        return JSON.stringify({ ok: phone.app })
+      },
+    }
+    const page = async (path, at = "_host") => {
+      const creatures = instance.creatures.map((one) => ({ ...one, home_node: at }))
+      const { wrapper } = mountInSession(FilePage, {
+        instance: { ...instance, creatures },
+        chat: chatWith({}),
+        props: { payload: { path, scope: { session: "g1", creature: "worker" } } },
+      })
+      await flushPromises()
+      return wrapper
+    }
+    try {
+      await tap(await page("src/a.py"), "file-phone-files")
+      expect(opened).toEqual(["/w/src/a.py"])
+      expect(document.querySelector(".el-message")).toBe(null)
+      phone.app = false
+      await tap(await page("src/a.py"), "file-phone-files")
+      await flushPromises()
+      expect(document.querySelector(".el-message").textContent).toContain("KohakuTerrarium")
+
+      phone.app = true
+      const has = async (...where) => find(await page(...where), "file-phone-files").exists()
+      // One of KT's own beside the folders, one of another machine, and a computer's page.
+      lies("/kt/keys.yaml")
+      expect(await has("/kt/keys.yaml")).toBe(false)
+      lies("/w/src/a.py")
+      expect(await has("src/a.py", "gpu-box")).toBe(false)
+      phone.at = "http://somewhere.else"
+      expect(await has("src/a.py")).toBe(false)
+    } finally {
+      delete window.KohakuBridge
+    }
+  })
 })
