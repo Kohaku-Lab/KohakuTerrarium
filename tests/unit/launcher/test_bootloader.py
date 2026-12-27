@@ -4,11 +4,13 @@ No window toolkit is there, so the first start shows no splash; the rest is the
 real launcher against a config folder of its own.
 """
 
+import _thread
 import logging
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import types
 from pathlib import Path
 
@@ -154,8 +156,27 @@ def test_the_command_runs_on_the_release_and_what_it_ships(
 def test_only_windows_waits_for_the_command(monkeypatch, windows):
     """``execv`` on Windows returns to the shell before the command ends."""
     ran = []
+    command = [sys.executable, "-c", "raise SystemExit(3)"]
     monkeypatch.setattr(bootloader, "_IS_WINDOWS", windows)
-    monkeypatch.setattr(os, "execv", lambda path, argv: ran.append(("exec", argv)))
-    monkeypatch.setattr(subprocess, "call", lambda argv: ran.append(("wait", argv)))
-    bootloader._hand_off(["python", "--help"])
-    assert ran == [("wait" if windows else "exec", ["python", "--help"])]
+    monkeypatch.setattr(os, "execv", lambda path, argv: ran.append(argv))
+    assert bootloader._hand_off(command) == (3 if windows else 0)
+    assert ran == ([] if windows else [command])
+
+
+def test_ctrl_c_is_for_the_command_alone(monkeypatch):
+    """The launcher ends with the code of the command, not with a traceback."""
+    popen = subprocess.Popen
+
+    def press(child):
+        _thread.interrupt_main()
+        child.stdin.close()
+
+    def started(command):
+        child = popen(command, stdin=subprocess.PIPE)
+        threading.Timer(0.1, press, [child]).start()
+        return child
+
+    monkeypatch.setattr(bootloader, "_IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "Popen", started)
+    code = "import sys; sys.stdin.read(); raise SystemExit(3)"
+    assert bootloader._hand_off([sys.executable, "-c", code]) == 3

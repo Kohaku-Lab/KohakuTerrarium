@@ -484,7 +484,12 @@ def _hand_off(command: list[str]) -> int:
     shell prompt before the command finishes.
     """
     if _IS_WINDOWS:
-        return subprocess.call(command)
+        started = subprocess.Popen(command)
+        while True:
+            try:
+                return started.wait()
+            except KeyboardInterrupt:
+                continue  # Ctrl+C reaches the command too, which says how it ends
     os.execv(command[0], command)
     return 0  # Successful execv replaces the process before this return.
 
