@@ -35,6 +35,7 @@ from kohakuterrarium.studio.setup.detect import logins
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from kohakuterrarium.terrarium.session.own_order import saved_order
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.file.text.change import text_change
 from tests.helpers.computer.fake_computer import FakePlace
@@ -400,6 +401,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.rename_creature", creature_id=bob, name="bobby")
     await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    # The user's order of the creatures stays when that of the channels changes, and is saved.
+    wanted = {"creatures": [bob, alice], "channels": ["plan"]}
+    for kind, names in wanted.items():
+        order = await ask("sessions.set_order", session_id=sid, changes={kind: names})
+    assert order == wanted == saved_order(engine, sid)
     given = await ask("sessions.set_look", creature_id=bob, look="kohaku")
     assert given["look"] == engine.get_creature(bob).look == "kohaku"
     joined = await ask(
