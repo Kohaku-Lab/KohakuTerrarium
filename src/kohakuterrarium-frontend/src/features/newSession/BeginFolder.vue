@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2">
-    <button v-for="row in rows" :key="row.path" type="button" class="kt-v2-edge kt-v2-panel w-full min-h-11 px-3 py-2 rounded-lg border flex items-center gap-2.5 text-left kt-text-body" :class="picked === row.path ? 'border-iolite text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="picked === row.path" :disabled="disabled" :data-test="row.test" @click="$emit('pick', row.path)">
+    <button v-for="row in rows" :key="row.path" type="button" class="kt-v2-edge kt-v2-panel w-full min-h-11 px-3 py-2 rounded-lg border flex items-center gap-2.5 text-left kt-text-body" :class="picked === row.path ? '!border-iolite text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="picked === row.path" :disabled="disabled" :data-test="row.test" @click="$emit('pick', row.path)">
       <span :class="picked === row.path ? 'i-carbon-checkmark' : row.icon" class="shrink-0" aria-hidden="true" />
       <span class="min-w-0"
         ><span class="block font-medium truncate">{{ row.name }}</span

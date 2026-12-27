@@ -872,7 +872,7 @@ class TestSessionIntegration:
         # cursor-driven pages over those exact records (the same backend
         # the live/saved HTTP routes expose).
         sid = session_path.stem
-        page = history_page(store, "scribe", session_id=sid, stream="events", limit=5)
+        page = history_page(store, "scribe", stream="events", limit=5)
         page_hp = page["history_page"]
         assert page_hp["version"] == 1
         assert page_hp["stream"] == "events"
@@ -887,7 +887,6 @@ class TestSessionIntegration:
         older_page = history_page(
             store,
             "scribe",
-            session_id=sid,
             stream="events",
             limit=5,
             before=page_hp["before"],
@@ -900,7 +899,6 @@ class TestSessionIntegration:
         back_page = history_page(
             store,
             "scribe",
-            session_id=sid,
             stream="events",
             limit=5,
             after=older_page["history_page"]["after"],
@@ -912,7 +910,6 @@ class TestSessionIntegration:
         stale_page = history_page(
             store,
             "scribe",
-            session_id=sid,
             stream="events",
             limit=5,
             before=page_hp["before"],
@@ -923,9 +920,7 @@ class TestSessionIntegration:
 
         # Channel records page the ``channel`` stream with their own
         # physical identity (no invented event id) and stable cursors.
-        chan = history_page(
-            store, "ch:broadcast", session_id=sid, stream="channel", limit=1
-        )
+        chan = history_page(store, "ch:broadcast", stream="channel", limit=1)
         chan_hp = chan["history_page"]
         assert chan_hp["stream"] == "channel"
         assert chan_hp["has_older"] is True
@@ -933,7 +928,6 @@ class TestSessionIntegration:
         chan_older = history_page(
             store,
             "ch:broadcast",
-            session_id=sid,
             stream="channel",
             limit=1,
             before=chan_hp["before"],
@@ -947,7 +941,6 @@ class TestSessionIntegration:
         detail = history_detail(
             store,
             "scribe",
-            session_id=sid,
             stream="events",
             ref=page_hp["after"],
             history_id=page_hp["history_id"],
@@ -959,7 +952,6 @@ class TestSessionIntegration:
         chan_detail = history_detail(
             store,
             "ch:broadcast",
-            session_id=sid,
             stream="channel",
             ref=chan_hp["after"],
             history_id=chan_hp["history_id"],
@@ -984,9 +976,7 @@ class TestSessionIntegration:
                 {"role": "assistant", "content": "snapshot answer"},
             ],
         )
-        snap_page = history_page(
-            snap_store, "snapper", session_id=snap_path.stem, stream="events"
-        )
+        snap_page = history_page(snap_store, "snapper", stream="events")
         assert snap_page["history_page"]["stream"] == "snapshot"
         assert snap_page["messages"] and not snap_page["events"]
         snap_store.close()
@@ -2954,7 +2944,6 @@ class TestSessionIntegration:
         fallback = history_page(
             snap_v1,
             "legacy",
-            session_id="snaponly",
             stream="events",
             limit=10,
             envelope={"target": "legacy", "session_name": "snaponly"},
