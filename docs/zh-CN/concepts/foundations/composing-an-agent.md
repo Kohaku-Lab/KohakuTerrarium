@@ -58,9 +58,11 @@ tags:
   |
   |       during stream:
   |         - text chunks -> output
-  |         - tool blocks detected -> asyncio.create_task(run tool)
-  |         - sub-agent blocks detected -> asyncio.create_task(run sub)
+  |         - text formats: tool or sub-agent block closed -> asyncio.create_task
   |         - framework commands (info, jobs, wait) -> inline
+  |
+  |       at its end:
+  |         - native calls (default) -> asyncio.create_task, all together
   |
   |   +- await direct-mode tools + sub-agents
   |
@@ -72,7 +74,7 @@ tags:
 
 几个值得注意的不变条件：
 
-1. **工具立即启动。** 工具块一解析完（这时 LLM 离说完还早），就派发成一个新任务。同一轮里的多个工具并行跑。细节见[流式解析器](../impl-notes/stream-parser.md)。
+1. **读到调用就启动工具。** 默认的 native 调用在回答写完时一起启动。用文本格式时，每个调用的块一闭合就启动，LLM 同时接着写。同一个回答里的工具并行跑。细节见[流式解析器](../impl-notes/stream-parser.md)。
 2. **同一时间只有一个 LLM 轮次。** 每只生物一把锁，保证控制器不会被重入。触发器随时能触发，但只是排队。
 3. **direct、background、stateful** 是派发模式，不是三套系统。见[工具](../modules/tool.md)。
 
@@ -102,5 +104,5 @@ tags:
 ## 延伸阅读
 
 - [Agent 作为 Python 对象](../python-native/agent-as-python-object.md)：嵌进代码里用时，这张图怎么对应到普通的 Python。
-- [流式解析器](../impl-notes/stream-parser.md)：为什么工具在 LLM 说完之前就启动。
+- [流式解析器](../impl-notes/stream-parser.md)：一个回答里的工具什么时候启动。
 - [提示词聚合](../impl-notes/prompt-aggregation.md)：驱动这个循环的系统提示词是怎么拼出来的。

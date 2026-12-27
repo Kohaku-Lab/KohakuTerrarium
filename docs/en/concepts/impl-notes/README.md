@@ -16,8 +16,8 @@ useful mental models in their own right.
 
 - [Non-blocking compaction](non-blocking-compaction.md): how a
   creature summarises its own history without pausing the controller.
-- [Stream parser](stream-parser.md): why tools start before the LLM
-  stops talking.
+- [Stream parser](stream-parser.md): when the tools of an answer start,
+  and how calls written as text are recognised.
 - [Prompt aggregation](prompt-aggregation.md): how the final system
   prompt is assembled (base + tools + hints + topology + named
   outputs + plugins), and why `tool_doc_mode` lets you choose "ship full

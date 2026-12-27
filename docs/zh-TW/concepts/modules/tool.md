@@ -60,7 +60,7 @@ tags:
 
 ## 怎麼實作的
 
-工具會註冊到 `Registry`（`core/registry.py`）。控制器的 stream parser 會在工具區塊結束時偵測到它，並立刻呼叫 `Executor.submit_from_event(...)`。executor 會建立 `asyncio.Task`；多個工具可平行執行。
+工具會註冊到 `Registry`（`core/registry.py`）。控制器把每個呼叫交給 `Executor.submit_from_event(...)`：native 呼叫在回答寫完時交出，文字格式的呼叫在區塊結束時交出。executor 會建立 `asyncio.Task`；多個工具可平行執行。
 
 在原生工具呼叫模式下，供應商還會收到每個已註冊工具的結構化 schema。Provider-native 工具不經 executor 執行，而是作為原生能力交給供應商。
 
@@ -92,7 +92,7 @@ tags:
 
 ## 延伸閱讀
 
-- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止前就開始執行。
+- [串流剖析器](../impl-notes/stream-parser.md)：一次回答裡的工具什麼時候啟動。
 - [sub-agent](sub-agent.md)：那個「它也是一種工具」的兄弟概念。
 - [頻道](channel.md)：把工具當訊息匯流排的另一半。
 - [模式](../patterns.md)：工具的各種非常規用法。

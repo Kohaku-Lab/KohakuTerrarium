@@ -100,6 +100,16 @@ def is_open_elsewhere(path: str | Path) -> bool:
         return False
 
 
+def is_being_written(path: str | Path) -> bool:
+    """Whether any store has the session at ``path`` open to write (requires blocking)."""
+    lock = FileLock(f"{path}.lock")
+    try:
+        return lock.is_kept()
+    except OSError:
+        refused(lock.path)
+        return False
+
+
 def release_writer_lock(lock: "FileLock | None") -> None:
     """Release ``lock`` if present. Tolerates ``None`` (read-only opens).
 
