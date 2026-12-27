@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
 import { watchApp } from "@/platform/desktop/vscode/app"
 import { watchAway } from "@/platform/desktop/vscode/away"
+import { useHostsStore } from "@/platform/hosts/hosts"
 import { watchVersions } from "@/platform/desktop/vscode/versions"
 import { serverSilent } from "@/platform/ws/serverSilent"
 
@@ -124,6 +125,21 @@ it("says that KT is the one of the desktop app, and offers another when that is 
   await bar.get("[data-test=editor-bar-close]").trigger("click")
   expect(line()).toBe("")
   expect(silent.html()).toContain("server-silent")
+  // Who closed KT reads how to start it where this page looks for it.
+  const hosts = useHostsStore()
+  const starts = async (url) => {
+    hosts.$patch({ hosts: [{ id: "kt", name: "kt", url }], activeHostId: "kt" })
+    serverSilent.value = true
+    await nextTick()
+    return silent
+      .get("[data-test=server-silent-start]")
+      .text()
+      .match(/kt serve start( --port \d+)?/)[0]
+  }
+  expect(await starts("http://127.0.0.1:9001")).toBe("kt serve start --port 9001")
+  expect(await starts("http://127.0.0.1:8001")).toBe("kt serve start")
+  expect(await starts("https://kt.example")).toBe("kt serve start")
+  hosts.$patch({ hosts: [], activeHostId: null })
   serverSilent.value = false
   silent.unmount()
   await become("runs")

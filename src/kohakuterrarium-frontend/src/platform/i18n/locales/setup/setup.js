@@ -44,6 +44,8 @@ export default {
     "setup.after.gems.title": "Let Gems look after KT",
     "setup.after.gems.detail":
       "Gems wakes by itself, starts and checks sessions, and tells you what came out.",
+    "setup.programs.about":
+      "Above, creatures of KT think with the model of your subscription. Here Claude Code, Codex, agy or another agent comes in itself: it works in a team, joins a session or manages KT.",
     "setup.after.agents.title": "Connect Claude Code, Codex, agy …",
     "setup.after.agents.detail":
       "KT starts them in a team, or they come from their own window into a session, or manage KT for you.",
@@ -107,6 +109,8 @@ export default {
       "請它做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都在「珍珠」頁。",
     "setup.after.gems.title": "請 Gems 照顧 KT",
     "setup.after.gems.detail": "Gems 會自己醒來，開對話、檢查結果，再告訴你做出了什麼。",
+    "setup.programs.about":
+      "上面是讓 KT 的生物用你訂閱的模型。這裡是讓 Claude Code、Codex、agy 或其他 agent 自己進來：在團隊裡工作、進某段對話，或管理整個 KT。",
     "setup.after.agents.title": "連接 Claude Code、Codex、agy…",
     "setup.after.agents.detail":
       "KT 把它們啟動進團隊，或它們從自己的視窗進某段對話，也能替你管 KT。",
@@ -169,6 +173,8 @@ export default {
       "让它做一个网页或一份文档，就会在画布上打开。生物做出来的东西叫珍珠，全都在“珍珠”页。",
     "setup.after.gems.title": "请 Gems 照顾 KT",
     "setup.after.gems.detail": "Gems 会自己醒来，开对话、检查结果，再告诉你做出了什么。",
+    "setup.programs.about":
+      "上面是让 KT 的生物用你订阅的模型。这里是让 Claude Code、Codex、agy 或其他 Agent 自己进来：在团队里干活、加入对话，或管理 KT。",
     "setup.after.agents.title": "连接 Claude Code、Codex、agy…",
     "setup.after.agents.detail":
       "可以由 KT 在团队里启动，也可以从它们自己的窗口加入对话，还能替你管理 KT。",
@@ -233,6 +239,8 @@ export default {
     "setup.after.gems.title": "Gems に KT の世話を任せる",
     "setup.after.gems.detail":
       "Gems は自分で起き、セッションを始めて結果を確かめ、何ができたかを知らせます。",
+    "setup.programs.about":
+      "上の項目では、KT のクリーチャーがサブスクリプションのモデルを使います。ここでは Claude Code、Codex、agy などのエージェント自身が加わり、チームで働く、セッションに入る、KT を管理する、のどれかをします。",
     "setup.after.agents.title": "Claude Code、Codex、agy などをつなぐ",
     "setup.after.agents.detail":
       "KT がチームで起動するほか、自分のウィンドウからセッションに入ったり、KT を管理したりできます。",
@@ -298,6 +306,8 @@ export default {
     "setup.after.gems.title": "Gems에게 KT 맡기기",
     "setup.after.gems.detail":
       "Gems는 스스로 깨어나 세션을 시작하고 결과를 확인한 뒤, 무엇이 나왔는지 알려 줍니다.",
+    "setup.programs.about":
+      "위 항목은 KT의 크리처가 구독 모델을 쓰는 것입니다. 여기서는 Claude Code, Codex, agy 등의 에이전트가 직접 들어와 팀에서 일하거나, 세션에 참여하거나, KT를 관리합니다.",
     "setup.after.agents.title": "Claude Code, Codex, agy 등 연결",
     "setup.after.agents.detail":
       "KT가 팀에서 시작하거나, 자기 창에서 세션에 들어오거나, KT를 관리할 수 있습니다.",
@@ -364,6 +374,8 @@ export default {
     "setup.after.gems.title": "KT einem Gems anvertrauen",
     "setup.after.gems.detail":
       "Ein Gems wacht von selbst auf, startet und prüft Sitzungen und sagt, was herauskam.",
+    "setup.programs.about":
+      "Oben denken Kreaturen von KT mit dem Modell deines Abos. Hier kommt Claude Code, Codex, agy oder ein anderer Agent selbst herein: Er arbeitet in einem Team, kommt in eine Sitzung oder verwaltet KT.",
     "setup.after.agents.title": "Claude Code, Codex, agy … verbinden",
     "setup.after.agents.detail":
       "KT startet sie in einem Team, oder sie kommen aus ihrem eigenen Fenster in eine Sitzung oder verwalten KT für dich.",
