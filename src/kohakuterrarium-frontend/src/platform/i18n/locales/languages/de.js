@@ -1094,6 +1094,9 @@ export default {
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.package.updates":
     "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
+  "software.package.external":
+    "KT wird von einem externen Paketmanager verwaltet und auch damit aktualisiert.",
+  "software.package.managed": "KT wird von {manager} verwaltet und auch damit aktualisiert.",
   "software.package.noSource":
     "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
   "software.status.unknown": "Noch nicht geprüft",
@@ -1263,6 +1266,8 @@ export default {
   "settings.desktop.backendState.failed": "beendet",
   "settings.desktop.runtimeTitle": "Laufzeit",
   "settings.desktop.runtimePackage": "{version}, installiert mit {manager}",
+  "settings.desktop.runtimeExternal": "{version}, installiert mit einem externen Paketmanager",
+  "settings.desktop.runtimeRepairPackage": "Installiere zum Reparieren das Paket {package} neu",
   "settings.desktop.runtimeSummary": "Aktiv {active}, mit dieser App geliefert {shipped}",
   "settings.desktop.runtimeNewer":
     "Diese App bringt {version} mit; sie ersetzt die aktive Laufzeit beim nächsten Neustart des Backends.",

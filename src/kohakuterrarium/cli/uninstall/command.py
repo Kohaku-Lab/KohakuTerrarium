@@ -41,11 +41,13 @@ from kohakuterrarium.launcher.listing import unlist
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import config_home, runtime_dir, terminal_dir
+from kohakuterrarium.launcher.trouble.managed import remove_there
 from kohakuterrarium.link.client.files import home as link_home
 from kohakuterrarium.utils.install.kind import python_install
 from kohakuterrarium.utils.moved import here
 
 _MB = 1_000_000
+# The package of the app and the folder it lies in, whatever a packager calls the package.
 _DESKTOP_PACKAGE = "kohakuterrarium"
 
 
@@ -85,7 +87,8 @@ async def _find(purge: bool) -> tuple[Plan, list[Fetched]]:
     """What goes, and what KT fetched that stays."""
     own, data = own_folders(), config_home()
     window = is_desktop_app() or (
-        (package := package_install()) and package.package == _DESKTOP_PACKAGE
+        (package := package_install())
+        and _DESKTOP_PACKAGE in (package.package, package.root.name.lower())
     )
     downloads, shared = await fetched(), is_shared()
     keeps = [one for one in downloads if not purge and (one.desks or shared)]
@@ -224,7 +227,7 @@ def _last_steps(purge: bool) -> list[str]:
     """What removes the program itself, which something else than KT put here."""
     if package := package_install():
         source = package.leave_source_commands() if purge else []
-        return [package.remove_command(), *source]
+        return [package.remove_command() or remove_there(package), *source]
     if not is_launcher_install():
         return [python_install().remove_command()]
     if not is_desktop_app():

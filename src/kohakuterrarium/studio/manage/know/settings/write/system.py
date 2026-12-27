@@ -117,10 +117,7 @@ def _save_updates(here: Any, new: dict[str, Any]) -> None:
 
 def _who_updates() -> str:
     if package := package_install():
-        return (
-            f"This KT was installed by {package.manager}, which also updates it: "
-            f"{package.update_command()}. These settings change nothing for it."
-        )
+        return f"This KT was {package.who_updates()}. These settings change nothing for it."
     if is_launcher_install():
         return ""
     return (

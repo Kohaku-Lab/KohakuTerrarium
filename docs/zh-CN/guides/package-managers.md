@@ -113,6 +113,40 @@ sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium-nightly.repo https://terrarium
 
 [一行命令安装](terminal-commands.md)会把它自己的 `kt` 放进你的主目录。如果同时还装了包，终端运行的是 PATH 里排在前面的那个。`kt --version` 和 `kt doctor` 会列出找到的每一个 `kt` 以及各自怎么删。
 
+## 为其他包管理器打包 KT
+
+这一节写给要为 AUR、Nix、Gentoo、Void 等制作 KT 包的人，例如拿我们的 `.deb` 重新打包。KT 靠一个文件知道自己是包管理器装的：`installed-by.json`，和 `python` 文件夹放在一起；`kt` 的在 `/usr/lib/kt`，桌面应用的在 `/usr/lib/KohakuTerrarium`。
+
+```json
+{"manager": "external", "package": "kt-bin"}
+```
+
+有了它，KT 就不会自己更新：它运行你的包带来的版本，并告诉用户，更新、修复和卸载都由外部的包管理器负责。没有这个文件，KT 会绕过你的包，在用户的主目录里自己更新。
+
+| 字段 | 内容 |
+|---|---|
+| `manager` | `external`，或包管理器的名称，例如 `pacman`。只有 `apt`、`dnf`、`zypper`、`brew` 代表我们自己的包，会显示它们的命令，所以不要留着我们 `.deb` 里的 `apt` |
+| `package` | 你的包名 |
+| `name` | 可选：显示给用户看的包管理器名称 |
+| `update`、`repair`、`remove` | 可选：更新、修复、卸载的命令。KT 只会显示，不会执行；`{package}` 会换成包名 |
+
+如果没有一条命令适用于所有人，就不要写。用我们的 `.deb` 做的 `PKGBUILD` 可以这样写：
+
+```sh
+package() {
+  bsdtar -xf data.tar.* -C "$pkgdir"
+  cat > "$pkgdir/usr/lib/kt/installed-by.json" <<'END'
+{"manager": "external", "package": "kt-bin", "name": "pacman (AUR)", "remove": "sudo pacman -R {package}"}
+END
+}
+```
+
+其他部分请保持原样：
+
+- `installed-by.json`、`python`、`bootstrap`、`release` 要放在同一个文件夹里。`/usr/bin` 里的命令写着这个文件夹的路径；桌面应用必须放在 `/usr/lib/KohakuTerrarium`。
+- Python 文件都已经编译好，之后有没有改过，Python 不会检查。如果你修改了某个文件，请重新编译它，并把新的文件大小写进那个库的 `RECORD`，否则 `kt doctor` 会说它损坏了。
+- 我们包里的 `prerm` 会结束后台的 KT 服务器，让它先存好对话记录。请在卸载包之前用参数 `remove` 运行它，更新时不要运行。
+
 ## 延伸阅读
 
 - [快速开始](getting-started.md)：其他安装方式

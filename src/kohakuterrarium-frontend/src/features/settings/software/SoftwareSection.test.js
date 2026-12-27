@@ -41,6 +41,16 @@ it.each([
     { manager: "apt", update, add_source: source },
     { button: false, command: true, source: true },
   ],
+  [
+    "one with a name alone",
+    { manager: "pacman", update: "" },
+    { button: false, command: false, source: false, by: "managed by pacman" },
+  ],
+  [
+    "one nobody named",
+    { manager: "", update: "" },
+    { button: false, command: false, source: false, by: "an external package manager" },
+  ],
 ])("shows how %s gets the newer version", async (_, installed, shown) => {
   server.state = { ...launcher, package: installed }
   server.probe = { latest_version: "3.1.0", update_available: true }
@@ -53,6 +63,7 @@ it.each([
   expect(page.find("[data-place='updates']").exists()).toBe(shown.button)
   const command = page.find("[data-update-command] [data-test='command']")
   expect(command.exists() && command.text()).toBe(shown.command && update)
+  if (shown.by) expect(page.find("[data-updated-by]").text()).toContain(shown.by)
   const adding = page.find("[data-add-source] [data-test='command']")
   expect(adding.exists() && adding.text()).toBe(shown.source && source)
   page.unmount()

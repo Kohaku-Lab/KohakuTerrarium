@@ -249,6 +249,8 @@ export default {
   "software.status.unmanaged":
     "這份 KT 不會自動更新。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
+  "software.package.external": "KT 由外部的套件管理工具管理，請用那個工具更新。",
+  "software.package.managed": "KT 由 {manager} 管理，請用它更新。",
   "software.package.noSource":
     "{manager} 還沒有我們的套件來源。加入一次，之後 KT 就會跟著系統一起更新：",
   "software.status.unknown": "尚未檢查",
@@ -1046,6 +1048,8 @@ export default {
   "settings.desktop.backendState.failed": "已停止",
   "settings.desktop.runtimeTitle": "執行環境",
   "settings.desktop.runtimePackage": "{version}，由 {manager} 安裝",
+  "settings.desktop.runtimeExternal": "{version}，由外部的套件管理工具安裝",
+  "settings.desktop.runtimeRepairPackage": "要修復，請重新安裝套件 {package}",
   "settings.desktop.runtimeSummary": "目前 {active}，應用程式內建 {shipped}",
   "settings.desktop.runtimeNewer":
     "這個應用程式內建 {version}。重新啟動後端時，它會取代目前的執行環境。",

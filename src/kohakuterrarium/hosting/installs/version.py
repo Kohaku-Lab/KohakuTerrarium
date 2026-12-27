@@ -13,8 +13,11 @@ from kohakuterrarium.launcher.package_install import package_install
 def detect_install_source() -> str:
     """Best-effort detection of how KohakuTerrarium is installed."""
     if package := package_install():
+        if not package.called:
+            unnamed = "package {name} of an external package manager"
+            return say(unnamed, name=package.package)
         packaged = "{manager} package {name}"
-        return say(packaged, manager=package.manager, name=package.package)
+        return say(packaged, manager=package.called, name=package.package)
     # a release tree the launcher installed (one-line installer, desktop app): its pip
     # metadata only says how the tree was built
     if is_launcher_install():

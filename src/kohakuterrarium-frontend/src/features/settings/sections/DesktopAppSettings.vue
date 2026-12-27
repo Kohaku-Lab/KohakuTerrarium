@@ -77,6 +77,7 @@
             <div v-if="runtime?.bundled_newer" class="mt-1 kt-text-caption text-amber-shadow dark:text-amber-light" data-runtime-newer>{{ t("settings.desktop.runtimeNewer", { version: runtime.bundled }) }}</div>
           </template>
           <span v-if="runtime?.package?.repair" class="font-mono kt-text-caption text-warm-500 break-all" data-runtime-repair-command>{{ runtime.package.repair }}</span>
+          <span v-else-if="runtime?.package?.repairs_itself === false" class="kt-text-caption text-warm-500" data-runtime-repair-package>{{ t("settings.desktop.runtimeRepairPackage", { package: runtime.package.package }) }}</span>
           <KButton v-else size="sm" :variant="repairArmed ? 'danger' : 'secondary'" data-runtime-repair @click="repair">{{ repairArmed ? t("settings.desktop.runtimeRepairConfirm") : t("settings.desktop.runtimeRepair") }}</KButton>
         </SettingsRow>
         <SettingsRow data-setting="diagnostics" :title="t('settings.desktop.diagnosticsTitle')" :hint="t('settings.desktop.diagnosticsHint')">
@@ -154,7 +155,7 @@ let repairTimer = null
 const runtimeSummary = computed(() => {
   const { active, bundled, package: installed } = runtime.value || {}
   if (!runtime.value) return ""
-  if (installed) return t("settings.desktop.runtimePackage", { version: active?.version || "-", manager: installed.manager })
+  if (installed) return t(installed.manager ? "settings.desktop.runtimePackage" : "settings.desktop.runtimeExternal", { version: active?.version || "-", manager: installed.manager })
   return t("settings.desktop.runtimeSummary", { active: active?.version || "-", shipped: bundled || "-" })
 })
 

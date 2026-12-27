@@ -10,6 +10,13 @@ WORDS: Table = {
         "{manager} 패키지 {name}",
         "Paket {name} von {manager}",
     ),
+    "package {name} of an external package manager": (
+        "外部套件管理工具的套件 {name}",
+        "外部包管理器的包 {name}",
+        "外部のパッケージマネージャーのパッケージ {name}",
+        "외부 패키지 관리자의 패키지 {name}",
+        "Paket {name} von einem externen Paketmanager",
+    ),
     "by its own installer (kt self-update)": (
         "由它自己的安裝程式（kt self-update）",
         "由它自己的安装程序（kt self-update）",

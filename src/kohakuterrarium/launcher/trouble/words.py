@@ -12,6 +12,25 @@ NO_RELEASE = (
 PACKAGE_BROKEN = (
     "KohakuTerrarium cannot start as it is installed. Repair it with: {command}"
 )
+PACKAGE_BROKEN_THERE = "KohakuTerrarium cannot start as it is installed. {how}"
+# Of a package manager whose command KT does not know: with its name, and without.
+UPDATE_THERE = "KT is managed by {manager}, which also updates it."
+UPDATE_ELSEWHERE = (
+    "KT is managed by an external package manager, which also updates it."
+)
+REPAIR_THERE = (
+    "KT is managed by {manager}. To repair it, install the package {package} again "
+    "there."
+)
+REPAIR_ELSEWHERE = (
+    "KT is managed by an external package manager. To repair it, install the package "
+    "{package} again there."
+)
+REMOVE_THERE = "KT is managed by {manager}. Remove the package {package} there."
+REMOVE_ELSEWHERE = (
+    "KT is managed by an external package manager. Remove the package {package} "
+    "there."
+)
 NO_DOWNLOAD = (
     "KohakuTerrarium could not be downloaded. Check the internet connection, then try "
     "again."
@@ -92,6 +111,65 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설치된 KohakuTerrarium을 시작할 수 없습니다. 다음 명령으로 복구하세요: {command}",
         "KohakuTerrarium startet so, wie es installiert ist, nicht. Repariere es mit: "
         "{command}",
+    ),
+    PACKAGE_BROKEN_THERE: (
+        "安裝的 KohakuTerrarium 無法啟動。{how}",
+        "安装的 KohakuTerrarium 无法启动。{how}",
+        "インストールされている KohakuTerrarium を起動できません。{how}",
+        "설치된 KohakuTerrarium을 시작할 수 없습니다. {how}",
+        "KohakuTerrarium startet so, wie es installiert ist, nicht. {how}",
+    ),
+    UPDATE_THERE: (
+        "KT 由 {manager} 管理，請用它更新。",
+        "KT 由 {manager} 管理，请用它更新。",
+        "KT は {manager} で管理されています。更新も {manager} で行ってください。",
+        "KT는 {manager}(으)로 관리됩니다. 업데이트도 {manager}(으)로 하세요.",
+        "KT wird von {manager} verwaltet und auch damit aktualisiert.",
+    ),
+    UPDATE_ELSEWHERE: (
+        "KT 由外部的套件管理工具管理，請用那個工具更新。",
+        "KT 由外部的包管理器管理，请用那个包管理器更新。",
+        "KT は外部のパッケージマネージャーで管理されています。更新もそちらで行ってください。",
+        "KT는 외부 패키지 관리자로 관리됩니다. 업데이트도 그 패키지 관리자로 하세요.",
+        "KT wird von einem externen Paketmanager verwaltet und auch damit aktualisiert.",
+    ),
+    REPAIR_THERE: (
+        "KT 由 {manager} 管理。要修復，請用它重新安裝套件 {package}。",
+        "KT 由 {manager} 管理。要修复，请用它重新安装包 {package}。",
+        "KT は {manager} で管理されています。修復するには、{manager} でパッケージ "
+        "{package} を入れ直してください。",
+        "KT는 {manager}(으)로 관리됩니다. 복구하려면 {manager}(으)로 {package} 패키지를 "
+        "다시 설치하세요.",
+        "KT wird von {manager} verwaltet. Installiere zum Reparieren das Paket "
+        "{package} damit neu.",
+    ),
+    REPAIR_ELSEWHERE: (
+        "KT 由外部的套件管理工具管理。要修復，請用那個工具重新安裝套件 {package}。",
+        "KT 由外部的包管理器管理。要修复，请用那个包管理器重新安装包 {package}。",
+        "KT は外部のパッケージマネージャーで管理されています。修復するには、そちらで"
+        "パッケージ {package} を入れ直してください。",
+        "KT는 외부 패키지 관리자로 관리됩니다. 복구하려면 그 패키지 관리자로 {package} "
+        "패키지를 다시 설치하세요.",
+        "KT wird von einem externen Paketmanager verwaltet. Installiere zum Reparieren "
+        "das Paket {package} damit neu.",
+    ),
+    REMOVE_THERE: (
+        "KT 由 {manager} 管理。請用它移除套件 {package}。",
+        "KT 由 {manager} 管理。请用它卸载包 {package}。",
+        "KT は {manager} で管理されています。{manager} でパッケージ {package} を削除して"
+        "ください。",
+        "KT는 {manager}(으)로 관리됩니다. {manager}(으)로 {package} 패키지를 제거하세요.",
+        "KT wird von {manager} verwaltet. Entferne das Paket {package} damit.",
+    ),
+    REMOVE_ELSEWHERE: (
+        "KT 由外部的套件管理工具管理。請用那個工具移除套件 {package}。",
+        "KT 由外部的包管理器管理。请用那个包管理器卸载包 {package}。",
+        "KT は外部のパッケージマネージャーで管理されています。そちらでパッケージ "
+        "{package} を削除してください。",
+        "KT는 외부 패키지 관리자로 관리됩니다. 그 패키지 관리자로 {package} 패키지를 "
+        "제거하세요.",
+        "KT wird von einem externen Paketmanager verwaltet. Entferne das Paket "
+        "{package} damit.",
     ),
     NO_DOWNLOAD: (
         "無法下載 KohakuTerrarium。請檢查網路連線，然後再試一次。",

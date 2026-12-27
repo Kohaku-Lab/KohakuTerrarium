@@ -22,6 +22,6 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 | `splash/window.py`, `splash/server.py`, `splash/dpi.py` | the window while the app starts |
 | `outside/` | the way to the internet, for all of KT: which proxy (`proxies`, `pac`, `desktop`) and which certificates (`trust`), what stood in the way (`told`, `filters`), what programs that KT starts have to know (`programs`), downloads with the standard library alone (`fetch`, `waiting`), what the user chose as download sources (`chosen`) |
 | `outside/ways/` | the other ways to what KT downloads, for all of KT: where else there is something (`table`), which way was good on this network (`remembered`), how fast one is (`watch`). Without a checksum only KT's own address stands beside the first one |
-| `trouble/` | what a person reads when KT cannot start, and what the one-line installers say (`installer`), in six languages |
+| `trouble/` | what a person reads when KT cannot start, what they do with a package manager KT does not know (`managed`), and what the one-line installers say (`installer`), in six languages |
 
 See `packaging/desktop/README.md` for the app around it.

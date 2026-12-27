@@ -127,6 +127,47 @@ The [one-line install](terminal-commands.md) puts its own `kt` into your home fo
 installed too, your terminal runs whichever comes first on PATH. `kt --version` and `kt doctor` list every
 `kt` they find and how to remove each one.
 
+## Packaging KT for another package manager
+
+This is for people who make a package of KT for the AUR, Nix, Gentoo, Void and so on, for example out of our
+`.deb`. One file tells KT that a package manager installed it: `installed-by.json`, in `/usr/lib/kt` for `kt` and in
+`/usr/lib/KohakuTerrarium` for the desktop app, beside the folder `python`.
+
+```json
+{"manager": "external", "package": "kt-bin"}
+```
+
+With it KT never updates itself: it runs the release of your package, and says that an external package
+manager updates, repairs and removes it. Without the file KT updates itself in the home folder of the user, past
+your package.
+
+| Field | What to write |
+|---|---|
+| `manager` | `external`, or the name of the package manager, such as `pacman`. Only `apt`, `dnf`, `zypper` and `brew` mean ours, with their commands: do not leave the `apt` of our `.deb` |
+| `package` | The name of your package |
+| `name` | Optional: the name of the package manager as people read it |
+| `update`, `repair`, `remove` | Optional: the command for each. KT shows it where it names a command and never runs it; `{package}` becomes the name of the package |
+
+Leave a command out when there is not one that is right for everybody. In a `PKGBUILD` that takes our `.deb`:
+
+```sh
+package() {
+  bsdtar -xf data.tar.* -C "$pkgdir"
+  cat > "$pkgdir/usr/lib/kt/installed-by.json" <<'END'
+{"manager": "external", "package": "kt-bin", "name": "pacman (AUR)", "remove": "sudo pacman -R {package}"}
+END
+}
+```
+
+Leave the rest as it is:
+
+- `installed-by.json`, `python`, `bootstrap` and `release` stay side by side in one folder. The commands in
+  `/usr/bin` hold the path of that folder; the desktop app has to lie in `/usr/lib/KohakuTerrarium`.
+- The Python files are compiled already, and Python does not look whether one changed since. After a patch, compile
+  that file again and write its new size into the `RECORD` of its library, or `kt doctor` calls it damaged.
+- The `prerm` of our packages ends the KT server in the background, which saves its sessions. Run it with the
+  word `remove` before your package is removed, not when it is updated.
+
 ## See also
 
 - [Getting started](getting-started.md): the other ways to install

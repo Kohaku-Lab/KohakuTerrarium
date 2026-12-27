@@ -41,8 +41,8 @@
         <p class="kt-text-caption text-warm-500">{{ t("software.package.noSource", { manager: update.state.package.manager }) }}</p>
         <CommandLine :command="update.state.package.add_source" data-add-source />
       </template>
-      <p class="kt-text-caption text-warm-500">{{ t("software.package.updates", { manager: update.state.package.manager }) }}</p>
-      <CommandLine :command="update.state.package.update" data-update-command />
+      <p class="kt-text-caption text-warm-500" data-updated-by>{{ updatedBy }}</p>
+      <CommandLine v-if="update.state.package.update" :command="update.state.package.update" data-update-command />
     </div>
   </section>
 </template>
@@ -97,6 +97,12 @@ const statusText = computed(() => {
     default:
       return t("software.status.unknown")
   }
+})
+
+const updatedBy = computed(() => {
+  const { manager, update: command } = props.update.state.package
+  if (!manager) return t("software.package.external")
+  return t(command ? "software.package.updates" : "software.package.managed", { manager })
 })
 
 const checkedText = computed(() => {

@@ -4,6 +4,8 @@ Such an install is updated and removed by that package manager alone: the launch
 the release the package brought and never the ones in the home folder. The package says
 who installed it in ``installed-by.json`` beside its ``python/`` folder. The desktop app
 from winget or a Homebrew cask says nothing: it is the app of the download and updates itself.
+A manager that is not in the tables below is as good as those that are; its package may bring
+a name to show and its commands (``docs/en/guides/package-managers.md``).
 
 A package that brings its release packed is only the start of KT: what runs is a copy of
 its Python beside the unpacked release (``runtimes.py``), so that an update takes nothing
@@ -27,6 +29,10 @@ from kohakuterrarium.launcher.versions import version_key
 
 MARK = "installed-by.json"
 HOME = "home"
+# the manager of a package that does not say which one it is
+EXTERNAL = "external"
+# what a package may say beside its manager and its name, each a text that is only shown
+SHOWN = ("name", "update", "repair", "remove")
 SITE = "https://terrarium.kohaku-lab.org"
 
 # where the lists of package sources lie, for the managers that need ours
@@ -72,6 +78,16 @@ class PackageInstall:
     root: Path
     # The folder this KT runs from, when that is a copy and not the package itself.
     copy: Path | None = None
+    # What the package says of its manager: the name to show, and the commands in place of ours.
+    name: str = ""
+    update: str = ""
+    repair: str = ""
+    remove: str = ""
+
+    @property
+    def called(self) -> str:
+        """The name of the package manager for people; empty when nobody told it."""
+        return self.name or ("" if self.manager == EXTERNAL else self.manager)
 
     @property
     def python(self) -> Path:
@@ -96,7 +112,7 @@ class PackageInstall:
     @property
     def has_source(self) -> bool:
         """Whether the package manager knows where newer versions come from."""
-        if self.manager not in SOURCE_FILES:
+        if self.update or self.manager not in SOURCE_FILES:
             return True
         folder, names = SOURCE_FILES[self.manager]
         return any(folder.glob(names))
@@ -123,13 +139,25 @@ class PackageInstall:
         return [f"sudo rm {path}" for path in sorted(folder.glob(names))]
 
     def update_command(self) -> str:
-        return UPDATE[self.manager].format(package=self.package)
+        """The command that updates the package; empty when KT does not know it."""
+        return self._filled(self.update or UPDATE.get(self.manager, ""))
 
     def repair_command(self) -> str:
-        return REPAIR[self.manager].format(package=self.package)
+        """The command that repairs the package; empty when KT does not know it."""
+        return self._filled(self.repair or REPAIR.get(self.manager, ""))
 
     def remove_command(self) -> str:
-        return REMOVE[self.manager].format(package=self.package)
+        """The command that removes the package; empty when KT does not know it."""
+        return self._filled(self.remove or REMOVE.get(self.manager, ""))
+
+    def who_updates(self) -> str:
+        """Who updates this KT and with which command, in English, for a program or a model."""
+        command = self.update_command()
+        by = f"installed by {self.called or 'an external package manager'}"
+        return f"{by}, which also updates it" + (f": {command}" if command else "")
+
+    def _filled(self, command: str) -> str:
+        return command.replace("{package}", self.package)
 
 
 def package_install(python: str | Path | None = None) -> PackageInstall | None:
@@ -150,11 +178,20 @@ def _marked(root: Path) -> PackageInstall | None:
         return None
     if manager == "dnf" and not shutil.which("dnf") and shutil.which("zypper"):
         manager = "zypper"
-    if manager not in UPDATE or not isinstance(package, str):
+    if not (isinstance(manager, str) and manager and isinstance(package, str)):
         return None
+    told = {key: _one_line(said.get(key)) for key in SHOWN}
+    manager, package = _one_line(manager), _one_line(package)
     if isinstance(home := said.get(HOME), str):
-        return PackageInstall(manager, package, Path(home), copy=root)
-    return PackageInstall(manager, package, root)
+        return PackageInstall(manager, package, Path(home), copy=root, **told)
+    return PackageInstall(manager, package, root, **told)
+
+
+def _one_line(text: object) -> str:
+    """``text`` as one line without signs that steer a terminal; empty for anything else."""
+    if not isinstance(text, str):
+        return ""
+    return "".join(filter(str.isprintable, " ".join(text.split())))
 
 
 def mark_copy(package: PackageInstall, copy: Path) -> None:
@@ -163,6 +200,7 @@ def mark_copy(package: PackageInstall, copy: Path) -> None:
     above = Path(sys.executable).parents
     home = next((one for one in above if one.resolve() == package.root), package.root)
     said = {"manager": package.manager, "package": package.package, HOME: str(home)}
+    said |= {key: told for key in SHOWN if (told := getattr(package, key))}
     (copy / MARK).write_text(json.dumps(said) + "\n", encoding="utf-8")
 
 

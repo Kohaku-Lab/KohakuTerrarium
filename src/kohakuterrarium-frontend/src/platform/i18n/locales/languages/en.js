@@ -254,6 +254,9 @@ export default {
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.package.updates": "KT was installed by {manager}, which also updates it:",
+  "software.package.external":
+    "KT is managed by an external package manager, which also updates it.",
+  "software.package.managed": "KT is managed by {manager}, which also updates it.",
   "software.package.noSource":
     "{manager} does not know our source yet. Add it once; from then on KT is updated together with your system:",
   "software.status.unknown": "Not checked yet",
@@ -1126,6 +1129,8 @@ export default {
   "settings.desktop.backendState.failed": "stopped",
   "settings.desktop.runtimeTitle": "Runtime",
   "settings.desktop.runtimePackage": "{version}, installed by {manager}",
+  "settings.desktop.runtimeExternal": "{version}, installed by an external package manager",
+  "settings.desktop.runtimeRepairPackage": "To repair it, install the package {package} again",
   "settings.desktop.runtimeSummary": "Active {active}, shipped with this app {shipped}",
   "settings.desktop.runtimeNewer":
     "This app ships {version}, which replaces the active runtime when the backend restarts.",

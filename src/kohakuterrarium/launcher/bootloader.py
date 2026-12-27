@@ -20,6 +20,7 @@ from kohakuterrarium.launcher.listing import list_version
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
+from kohakuterrarium.launcher.trouble.managed import repair_there, update_there
 from kohakuterrarium.launcher.paths import (
     bundled_release_dir,
     package_deps_prefix,
@@ -329,6 +330,15 @@ def _broken(exit_code: int, error: str) -> PrepareResult:
     return PrepareResult(exit_code=exit_code, error=error, said=said(words.NO_RELEASE))
 
 
+def _by(package: PackageInstall, update: bool) -> str:
+    """How the package manager updates or else repairs ``package``."""
+    command = package.update_command() if update else package.repair_command()
+    if command and package.called:
+        return words.say(words.ONLY_MANAGER, manager=package.called, command=command)
+    there = update_there(package) if update else repair_there(package)
+    return f"{there} {command}".rstrip()
+
+
 def _prepare_package(
     package: PackageInstall,
     args: argparse.Namespace,
@@ -337,11 +347,7 @@ def _prepare_package(
 ) -> PrepareResult:
     """The release a system package brings: no feed, no active pointer, no update."""
     if args.install or (args.reset_runtime and package.in_place):
-        command = package.update_command() if args.install else package.repair_command()
-        sentence = words.say(
-            words.ONLY_MANAGER, manager=package.manager, command=command
-        )
-        return PrepareResult(exit_code=2, said=sentence, done=True)
+        return PrepareResult(exit_code=2, said=_by(package, args.install), done=True)
     if progress is None and in_terminal():
         progress = TerminalProgress()
     try:

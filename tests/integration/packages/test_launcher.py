@@ -539,3 +539,48 @@ class TestLauncherJourney:
         assert _tree.read_active_pointer() is None
         assert (own / "library.py").is_file()
         assert _boot.prepare([]).version == "3.0.0"
+
+        # ── 13. Somebody packs KT for a package manager that KT does not know: it is left
+        # to that one all the same, and no command is made up. The copy it runs from says
+        # the same, with the commands the packager wrote.
+        cfg.update.mode = "auto-on-launch"
+        _settings.save(cfg)
+        monkeypatch.setenv("LC_ALL", "C")
+        leave = argparse.Namespace(purge=False, yes=True)
+        removes = "sudo pacman -R {package}\x1b[2J\n"
+        for manager, more, shown, removed in (
+            ("external", {}, "", "Remove the package kt-bin there."),
+            ("pacman", {}, "pacman", "Remove the package kt-bin there."),
+            (
+                "external",
+                {"name": "pacman (AUR)", "remove": removes, "update": 5},
+                "pacman (AUR)",
+                "sudo pacman -R kt-bin[2J",
+            ),
+        ):
+            root = tmp_path / f"other-{shown}"
+            python = _package(root, manager=manager, package="kt-bin", version=None)
+            mark = root / "installed-by.json"
+            mark.write_text(json.dumps(json.loads(mark.read_text()) | more))
+            (root / "bundled-release").mkdir()
+            name = "kohakuterrarium-3.0.0-linux-x64-py3.13.tar.gz"
+            _build_release_tarball(root / "bundled-release" / name, version="3.0.0")
+            monkeypatch.setattr(sys, "executable", str(python))
+            shutil.rmtree(copies, ignore_errors=True)
+            assert _boot.prepare([]).version == "3.0.0"
+            copy = _paths.python_for(copies / "3.0.0")
+            monkeypatch.setattr(sys, "executable", str(copy))
+            assert _boot.prepare(["--install"]).exit_code == 2
+            with TestClient(app) as client:
+                package = client.get("/api/app/state").json()["package"]
+                assert (package["manager"], package["update"]) == (shown, "")
+                assert client.post("/api/app/update").status_code == 409
+            capsys.readouterr()
+            assert self_update_cli(asked) == 2
+            said = capsys.readouterr().out
+            assert "3.5.0" in said and f"managed by {shown or 'an external'}" in said
+            assert "apt" not in said and "None" not in said
+            assert self_uninstall_cli(leave) == 0
+            assert removed in capsys.readouterr().out
+            assert python.is_file()
+        assert _tree.list_installed_versions() == []
