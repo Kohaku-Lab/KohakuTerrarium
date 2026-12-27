@@ -358,10 +358,7 @@ const held = computed(() => {
 /** The row in words: what was called with what, and how it stands. */
 const heardAs = computed(() => {
   const call = `${t(props.tc.kind === "subagent" ? "chat.call.subagent" : "chat.call.tool")} ${name.value}`
-  const given = argPieces.value
-    .map((piece) => piece.text)
-    .join("")
-    .slice(0, SAID_ARGS)
+  const given = signsShown(argPieces.value.map((piece) => piece.text).join("")).slice(0, SAID_ARGS)
   return [call, stateWords.value, failure.value || decision.value || held.value, given].filter(Boolean).join(", ")
 })
 const stateWords = computed(() => {
