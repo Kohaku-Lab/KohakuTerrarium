@@ -40,7 +40,7 @@ export const setupAPI = {
   async putAway(name) {
     await api.delete(`/setup/offers/${encodeURIComponent(name)}`)
   },
-  /** What KT installs for the user: `{installs}`, as in the view. */
+  /** What KT installs for the user: `{installs, starter}`, as in the view. */
   async installs() {
     return (await api.get("/setup/installs", { params: params() })).data
   },

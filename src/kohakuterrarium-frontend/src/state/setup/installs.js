@@ -31,8 +31,9 @@ watch(rows, (now, before) => {
     void useAuditStore().accept(...came.map((row) => `packages.full_access/${row.package}`))
 })
 
-function take({ installs }) {
-  if (setup.view) setup.view = { ...setup.view, installs }
+/** `starter`, the card of the ready-made creatures, stands where its row is gone. */
+function take({ installs, starter = setup.view?.starter }) {
+  if (setup.view) setup.view = { ...setup.view, installs, starter }
   plan()
 }
 

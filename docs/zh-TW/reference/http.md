@@ -237,7 +237,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼，或它最後停在的網址：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask`、`free`，或 `later`（維持原樣）。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message, waits}`；`waits` 是還在為它安裝的套件，沒有時是空字串。 |
-| `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替使用者安裝、還沒連接好的東西，`GET /api/setup` 裡也有：`{installs}`，每個是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 裡的程式或 `kt-biome`。`POST` 安裝或繼續，`DELETE` 停止。不需要開著頁面，重新啟動後會繼續。 |
+| `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替使用者安裝、還沒連接好的東西，`GET /api/setup` 裡也有：`{installs}`，每個是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 裡的程式或 `kt-biome`。`POST` 安裝或繼續，`DELETE` 停止。不需要開著頁面，重新啟動後會繼續。旁邊的 `starter` 是 `kt-biome` 目前的推薦內容。 |
 | `POST /api/setup/quiet` | 從開始頁拿掉一行：`{about}` 是 `begin`（你想怎麼開始）或某個安裝的 `id`。 |
 | `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 這時是它在 `/api/programs` 的 id；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安裝其中一個：`{offer, problem}`，其中一個是 null。 |

@@ -36,11 +36,13 @@ const ProblemCard = lazyView(() => import("@/features/setup/screen/attempt/Probl
 /**
  * One package KT recommends: what one gets, the press that installs it, and what came of
  * that. That of a program is installed where the program is connected. `mentioned` lets the
- * user put it away, or close it once it is installed.
+ * user put it away, or close it once it is installed. With `begin(package)` the installation is
+ * only begun here and shown elsewhere.
  */
 const props = defineProps({
   offer: { type: Object, required: true },
   mentioned: { type: Boolean, default: false },
+  begin: { type: Function, default: null },
 })
 const emit = defineEmits(["taken", "away"])
 
@@ -60,6 +62,7 @@ async function take() {
   problem.value = null
   error.value = ""
   try {
+    if (props.begin) return void (await props.begin(props.offer.package))
     const answer = await setupAPI.take(props.offer.package)
     // There is no other way to a package.
     problem.value = answer.problem && { ...answer.problem, actions: answer.problem.actions.filter((one) => one.id !== "other_way") }

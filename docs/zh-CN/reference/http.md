@@ -237,7 +237,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 提交登录页上显示的验证码，或它最后停在的网址：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前要不要先问：`{choice}` 是 `ask`、`free`，或 `later`（保持原样）。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 是 `ready` 或 `own`；不带就用设置时连接出来的那只。返回 `{creature, folder, message, waits}`；`waits` 是还在为它安装的包，没有时是空串。 |
-| `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替用户安装、还没连接好的东西，`GET /api/setup` 里也有：`{installs}`，每项是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 里的程序或 `kt-biome`。`POST` 安装或继续，`DELETE` 停止。不需要开着页面，重启后会继续。 |
+| `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替用户安装、还没连接好的东西，`GET /api/setup` 里也有：`{installs}`，每项是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 里的程序或 `kt-biome`。`POST` 安装或继续，`DELETE` 停止。不需要开着页面，重启后会继续。旁边的 `starter` 是 `kt-biome` 目前的推荐内容。 |
 | `POST /api/setup/quiet` | 从开始页拿掉一行：`{about}` 是 `begin`（你想怎么开始）或某个安装的 `id`。 |
 | `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、这台主机用得上、这个用户也没关掉的包，每项是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，后者的 `program` 是它在 `/api/programs` 里的 id；`state` 是 `missing`，KT 自带的包则是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，两者有一个是 null。 |
