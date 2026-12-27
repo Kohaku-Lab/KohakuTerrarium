@@ -7,7 +7,7 @@
         <div class="flex-1 min-w-0">
           <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span class="kt-text-body font-mono [overflow-wrap:anywhere]" :class="server.enabled ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500'">{{ server.name }}</span>
-            <WhoseMenu :name="server.name" :source="server.source" :options="choices.for_whom" :studio="Boolean(choices.studio)" :busy="busy || moving" @move="(to) => move(server, to)" @studio="openCreatureInStudio({ workspace: PROJECT_REF, name: choices.studio })" />
+            <WhoseMenu :name="server.name" :source="server.source" :options="answered ? choices.for_whom : FOR_WHOM" :studio="Boolean(choices.studio)" :busy="busy || moving || !answered" @move="(to) => move(server, to)" @studio="openCreatureInStudio({ workspace: PROJECT_REF, name: choices.studio })" />
           </div>
           <p v-if="!server.enabled" class="m-0 mt-0.5 kt-text-caption text-warm-500">{{ t("settings.modules.off") }}</p>
           <p v-else-if="server.status === 'waiting'" class="m-0 mt-0.5 kt-text-caption text-warm-500">{{ t("settings.mcp.waiting") }}</p>
@@ -75,6 +75,7 @@ const moving = ref(false)
 const whose = ref(FOR_WHOM[0])
 /** What the server lets this user choose; before it answers, what is always there. */
 const choices = ref({ for_whom: FOR_WHOM.slice(0, 2), studio: null })
+const answered = ref(false)
 /** Whether this list is the only one it is in. */
 const isOurs = ({ source }) => source === "creature" || source === "session"
 const names = computed(() => props.servers.map((one) => one.name))
@@ -124,6 +125,7 @@ onMounted(async () => {
   } catch {
     // The two that need nothing from the server stay.
   }
+  answered.value = true
 })
 
 /** One that connects is looked at until it answered. */

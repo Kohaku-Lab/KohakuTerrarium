@@ -72,6 +72,13 @@ BLINK = """() => {
 }"""
 
 
+# Her place is there before her picture, which a slow line brings after the words.
+DRAWN = """() => {
+  const picture = document.querySelector("[data-test=edge-figure] .acting img[src]")
+  return !!picture?.complete && picture.naturalWidth > 0
+}"""
+
+
 @contextmanager
 def long_conversation(home) -> Iterator[str]:
     """The address of a session with a creature that has given a long answer."""
@@ -213,6 +220,7 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
         page.goto(address)
         figure = page.locator("[data-test=edge-figure][data-up=true]")
         figure.wait_for(timeout=SHOWN)
+        page.wait_for_function(DRAWN, timeout=SHOWN)
         page.evaluate(WATCH)
         seat = figure.locator(".edge-figure__seat")
         taken = page.locator("[data-test=edge-figure].is-carried")
@@ -262,6 +270,7 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
 
         page.reload()
         figure.wait_for(timeout=SHOWN)
+        page.wait_for_function(DRAWN, timeout=SHOWN)
         assert abs(place()[0] - aside) < 3
 
         box = seat.bounding_box()

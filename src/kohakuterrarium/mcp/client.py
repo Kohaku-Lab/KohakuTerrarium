@@ -242,6 +242,7 @@ class MCPClientManager:
                 await _cancel_and_wait(connect_task)
         except asyncio.CancelledError:
             await _cancel_and_wait(connect_task)
+            self._broken_off(config)
             raise
         finally:
             failed_task.cancel()
@@ -271,6 +272,13 @@ class MCPClientManager:
         if error is cause:
             raise error
         raise error from cause
+
+    def _broken_off(self, config: MCPServerConfig) -> None:
+        """Note that nobody waits for this attempt any more."""
+        info = self._servers.get(config.name)
+        if info is not None and info.config is config:
+            info.status = "error"
+            info.error = f"MCP server {config.name}: connecting was broken off"
 
     def _record_failure(self, config: MCPServerConfig, error: BaseException) -> None:
         info = self._servers.get(config.name)
@@ -335,7 +343,7 @@ class MCPClientManager:
             )
             return info
         except BaseException:
-            info.status = "error"
+            # The server counts as connecting until the reason is known.
             if self._connections.get(name) is conn:
                 await self._cleanup_connection(name, remove_server=False)
             else:

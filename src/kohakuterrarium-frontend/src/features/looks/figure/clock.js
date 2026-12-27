@@ -40,8 +40,9 @@ function look() {
   mind()
 }
 
-if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", mind)
+// A script without a page has none of these, or not all.
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", mind)
+if (typeof window !== "undefined") {
   window.addEventListener("blur", look)
   window.addEventListener("focus", () => {
     behind = false

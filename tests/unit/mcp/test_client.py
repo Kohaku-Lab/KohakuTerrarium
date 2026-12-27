@@ -256,8 +256,19 @@ class TestConnect:
         config = MCPServerConfig(
             name="slow", command="c", connect_timeout=0.05, **config
         )
+        seen = set()
+
+        async def look():
+            while True:
+                seen.update((s["status"], s["error"]) for s in manager.list_servers())
+                await asyncio.sleep(0)
+
+        looking = asyncio.create_task(look())
         with pytest.raises(MCPTimeoutError) as caught:
             await manager.connect(config)
+        looking.cancel()
+        # Fault: the page says that it failed before it can say why.
+        assert ("error", "") not in seen
         message = f"MCP server slow: timed out after 0.05s{said}"
         assert str(caught.value) == message
         assert [(s["status"], s["error"]) for s in manager.list_servers()] == [
@@ -268,12 +279,16 @@ class TestConnect:
     async def test_a_cancelled_connect_closes_the_transport(self, sdk):
         session = _Session(silent=True)
         transport = sdk(session)
-        task = asyncio.create_task(_connected(connect_timeout=10))
+        manager = MCPClientManager()
+        config = MCPServerConfig(name="srv", command="c", connect_timeout=10)
+        task = asyncio.create_task(manager.connect(config))
         await asyncio.wait_for(session.asked.wait(), 5)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
         assert transport.closed
+        [server] = manager.list_servers()
+        assert server["status"] == "error" and "broken off" in server["error"]
 
     @pytest.mark.parametrize(
         "broken", ["session", "transport"], ids=["session", "transport"]
