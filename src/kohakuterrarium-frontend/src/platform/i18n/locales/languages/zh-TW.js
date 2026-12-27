@@ -1377,7 +1377,7 @@ export default {
   "graph.toast.sampleReadOnly": "範例資料為唯讀。",
   "graph.toast.connectFailed": "無法連接",
   "graph.toast.notHeardYet": "還收不到這個頻道",
-  "graph.toast.triedAgain": "對方暫時收不到 {channel} 的訊息，KT 會自己再試。",
+  "graph.toast.triedAgain": "對方暫時收不到 {channel} 的訊息，KT 會自己繼續重試。",
   "graph.toast.removeFailed": "無法移除",
   "graph.toast.updateFailed": "無法更新 output wiring",
   "graph.toast.actionFailed": "操作失敗",

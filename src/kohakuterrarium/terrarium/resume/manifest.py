@@ -27,6 +27,7 @@ from kohakuterrarium.session.own.resuming import (
     unread_folders,
     unread_sources,
 )
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -153,13 +154,29 @@ async def resume_manifest_into_engine(
 
 def _is_of_another(engine: "Terrarium", graph_id: str, path: Path) -> bool:
     """Whether another session than that at ``path`` is named ``graph_id``: the one that
-    ``path`` is a copy of. By that name the page would find the copy (blocking)."""
-    folder = engine._session_dir or engine._split_dir
-    for base in {Path(path).parent, Path(folder or Path(path).parent)}:
-        named = current_file(base / f"{graph_id}.kohakutr")
-        if named.exists() and not same_session(named, path):
-            return True
-    return False
+    ``path`` is a copy of. By that name the page would find the copy (blocking).
+
+    One session may have a file in two folders, here and as the copy of a machine.
+    """
+    own, folder = Path(path).parent, engine._session_dir or engine._split_dir
+    if _is_file_of_another(own / f"{graph_id}.kohakutr", path):
+        return True
+    named = Path(folder or own) / f"{graph_id}.kohakutr"
+    if named.parent.resolve() == own.resolve() or not _is_file_of_another(named, path):
+        return False
+    try:
+        one, other = (
+            read_session_meta(file, keys=("conversation_id",)).get("conversation_id")
+            for file in (path, current_file(named))
+        )
+    except Exception:  # noqa: BLE001 - a damaged file keeps its name
+        return True
+    return not one or one != other
+
+
+def _is_file_of_another(named: Path, path: Path) -> bool:
+    file = current_file(named)
+    return file.exists() and not same_session(file, path)
 
 
 def _only(item: _manifest.ManifestCreature) -> dict[str, Any]:

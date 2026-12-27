@@ -478,7 +478,7 @@ class DriveRuntime:
             return
 
     async def _remap_resumed_assignees(self, graph_id: str) -> None:
-        """Remap persisted assignees and owners to the ids of resumed creatures."""
+        """Remap persisted Drives to the ids of a resumed graph and its creatures."""
         manager = self._registry.peek(graph_id)
         graph = self._engine._topology.graphs.get(graph_id)
         if manager is None or graph is None:
@@ -498,6 +498,8 @@ class DriveRuntime:
             )
         # Filtering by the current graph ID would omit persisted rows that still
         # carry the pre-resume graph identity.
+        for record in await manager.list_drives(DriveQuery()):
+            await manager.remap_graph(record.drive_id, graph_id)
         for record in await manager.list_drives(
             DriveQuery(statuses=UNFINISHED_STATUSES)
         ):
