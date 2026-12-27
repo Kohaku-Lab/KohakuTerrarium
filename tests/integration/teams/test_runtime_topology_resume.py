@@ -30,7 +30,7 @@ from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.core.agent.history import compact as _agent_compact
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.presets.catalog import get_all_presets
@@ -40,6 +40,7 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.history.paging import page_channel_store
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.drive.config import (
+    DriveRetryConfig,
     DriveRuntimeConfig,
     default_registrations,
 )
@@ -93,9 +94,10 @@ def patched_llm(monkeypatch):
 
 @pytest.fixture
 def patched_llm_drive(monkeypatch):
-    # Drive delivery drives several controller turns; give the fake plenty.
+    # The first turn does not end by itself; the ones after it answer at once.
     def _fake_create(config, llm=None):
-        return ScriptedLLM(["ack"] * 50)
+        held = ScriptEntry("on it", delay_per_chunk=3600, chunk_size=1)
+        return ScriptedLLM([held, *["ack"] * 50])
 
     monkeypatch.setattr(_bootstrap_llm, "create_llm_provider", _fake_create)
     monkeypatch.setattr(_agent_init, "create_llm_provider", _fake_create)
@@ -126,16 +128,9 @@ def patched_llm_resume(monkeypatch):
     )
 
 
-async def _has_reason_delivery(manager, drive_id, reasons):
+async def _delivery_in(manager, drive_id, state):
     for delivery in await manager.list_deliveries(drive_id):
-        if delivery.reason in reasons:
-            return delivery
-    return None
-
-
-async def _has_acked_delivery(manager, drive_id):
-    for delivery in await manager.list_deliveries(drive_id):
-        if delivery.state == "acknowledged":
+        if delivery.state == state:
             return delivery
     return None
 
@@ -659,9 +654,9 @@ class TestRuntimeTopologyResume:
     async def test_live_drive_redelivers_after_creature_restart(
         self, patched_llm_drive, tmp_path
     ):
-        """A live Drive assigned to a real creature redelivers after that
-        creature stops and restarts (§6.1 reconcile), while a runtime-added
-        channel (a topology leftover) keeps working.
+        """A creature stopped in the middle of its Drive's turn gets that turn
+        again when it starts, while a runtime-added channel (a topology leftover)
+        keeps working.
 
         Ephemeral drives keep this fast + deterministic: session-backed drives
         share the ``.kohakutr`` file with KVault, so a live dispatcher serializes
@@ -669,7 +664,12 @@ class TestRuntimeTopologyResume:
         path is pinned by the unit persistent-merge + resume-reconcile tests."""
         recipe_path = _write_recipe(tmp_path)
 
-        engine = Terrarium(pwd=str(tmp_path), **_drive_kwargs())
+        at_once = DriveRuntimeConfig(retry=DriveRetryConfig(initial_backoff_s=0))
+        engine = Terrarium(
+            pwd=str(tmp_path),
+            drive_config=at_once,
+            drive_registrations=default_registrations(),
+        )
         async with engine:
             graph = await engine.apply_recipe(str(recipe_path), pwd=str(tmp_path))
             gid = graph.graph_id
@@ -698,19 +698,20 @@ class TestRuntimeTopologyResume:
                 is_privileged=True,
             )
             did = rec.drive_id
-            # The activated delivery reaches alice and settles (acknowledged).
+            asked = alice.agent.llm
             assert await _wait_for(
-                lambda: _has_acked_delivery(manager, did), timeout=25.0
-            ), "activated Drive delivery never settled"
+                lambda: _delivery_in(manager, did, "admitted"), timeout=25.0
+            ), "the Drive never reached alice"
+            while not asked.call_count:
+                await asyncio.sleep(0.01)
 
-            # Restart alice (stable creature id): reconcile redelivers (§6.1) —
-            # the prior delivery is settled, so it is not counted as still-live.
             await engine.stop(alice)
+            assert await _delivery_in(manager, did, "acknowledged") is None
             await engine.start(alice)
             assert await _wait_for(
-                lambda: _has_reason_delivery(manager, did, {"resume", "recovery"}),
-                timeout=25.0,
-            ), "Drive did not redeliver after creature restart"
+                lambda: _delivery_in(manager, did, "acknowledged"), timeout=25.0
+            ), "the Drive's turn did not come again after the restart"
+            assert asked.call_count == 2
 
             # The Drive record is intact and the runtime channel (a leftover)
             # still routes.
@@ -967,7 +968,7 @@ class TestRuntimeTopologyResume:
                 updated.drive_id, actor=actor, expected_revision=updated.revision
             )
             assert await _wait_for(
-                lambda: _has_acked_delivery(manager, updated.drive_id)
+                lambda: _delivery_in(manager, updated.drive_id, "acknowledged")
             )
             await engine.remove_creature(cid)
             # Explicit deletion still applies permanent-removal policy.
