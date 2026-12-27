@@ -195,16 +195,11 @@ def session_targets(store: SessionStore, meta: dict[str, Any]) -> list[str]:
     """Return ordered history targets: the creatures, then the channels.
 
     The creatures are those of the metadata; a session that lists none has those of
-    its event and conversation keys.
+    its saved conversations.
     """
-    names = list(meta.get("agents") or ()) or _recorded_agents(store)
+    names = list(meta.get("agents") or ()) or saved_agents(store)
     channels = [f"ch:{name}" for name in _channels_of(store, meta)]
     return [name for name in dict.fromkeys([*names, *channels]) if name]
-
-
-def _recorded_agents(store: SessionStore) -> list[str]:
-    events = [key for key, _event in store.get_all_events() if ":e" in key]
-    return [*(key.split(":e", 1)[0] for key in events), *saved_agents(store)]
 
 
 def _channels_of(store: SessionStore, meta: dict[str, Any]) -> list[str]:
