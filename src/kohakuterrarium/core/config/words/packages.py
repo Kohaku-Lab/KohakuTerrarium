@@ -44,8 +44,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Neuere Bibliotheken für {name}: {names}",
     ),
     "No newer libraries for {name} could be fetched; those it has go on working.": (
-        "拿不到 {name} 更新的函式庫；現有的照樣能用。",
-        "拿不到 {name} 更新的库；现有的照样能用。",
+        "抓不到 {name} 較新的函式庫；現有的照樣能用。",
+        "没能下载到 {name} 所用库的新版本；现有的照样能用。",
         "{name} の新しいライブラリは取得できませんでした。今あるものはそのまま使えます。",
         "{name}의 새 라이브러리를 받지 못했습니다. 지금 있는 것은 그대로 쓸 수 있습니다.",
         "Neuere Bibliotheken für {name} ließen sich nicht holen; die vorhandenen funktionieren weiter.",
