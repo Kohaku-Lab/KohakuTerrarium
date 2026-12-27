@@ -56,6 +56,8 @@ def openai(server, monkeypatch):
 
 
 def _files() -> dict[str, bytes]:
+    # A running KT has settled which logins it may read before anybody connects.
+    login_consent.ensure_recorded()
     return {
         path.relative_to(config_dir()).as_posix(): path.read_bytes()
         for path in config_dir().rglob("*")
