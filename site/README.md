@@ -67,7 +67,7 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
 - `/{lang}/download` has every file.
-- `/zh-TW/whats-new/3.0` is the story of 3.0 and, at `#all`, every change since 2.2.7. `NEWS` in `src/menu.mjs`
+- `/{lang}/whats-new/3.0` is the story of 3.0 and, at `#all`, every change since 2.2.7. `NEWS` in `src/menu.mjs`
   names the languages it is written in. The menu of the others leads to the first of these and says so, and
   their own address redirects there.
 - `/{lang}/404` answers a wrong address below a language: Cloudflare Pages takes the nearest
