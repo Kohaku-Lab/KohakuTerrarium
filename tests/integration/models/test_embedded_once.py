@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI, Request
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.search.tables.state import IndexState
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.terrarium import Terrarium
@@ -60,11 +61,29 @@ async def _find(path, engine=None) -> None:
     assert found["results"] and not found.get("warning"), found
 
 
+def _make_index_first(monkeypatch, path) -> None:
+    """Have another one make the index of ``path`` whole, right after the next search has
+    found that there is none."""
+    begin, waiting = IndexState.begin, [path]
+
+    def after_another(state) -> None:
+        while waiting:
+            build_index(waiting.pop(), provider="api")
+        begin(state)
+
+    monkeypatch.setattr(IndexState, "begin", after_another)
+
+
+def _forget_index(folder: Path) -> None:
+    for file in (folder / ".kt-search").iterdir():
+        file.unlink()
+
+
 def _paid_again(asked: Counter) -> dict[str, int]:
     return {text: n for text, n in asked.items() if n > 1 and text != QUESTION}
 
 
-async def test_two_who_search_at_once_pay_once(tmp_path, asked, config):
+async def test_two_who_search_at_once_pay_once(tmp_path, asked, config, monkeypatch):
     folder = tmp_path / "sessions"
     async with Terrarium(session_dir=folder) as engine:
         llm = ScriptedLLM([f"answer {n}" for n in range(6)])
@@ -80,10 +99,17 @@ async def test_two_who_search_at_once_pay_once(tmp_path, asked, config):
     assert not _paid_again(asked)
 
     # The same for a saved session, whose index is made while somebody searches.
-    for file in (folder / ".kt-search").iterdir():
-        file.unlink()
+    _forget_index(folder)
     asked.clear()
     building = asyncio.to_thread(build_index, path, provider="api")
     await asyncio.gather(_find(path), building, _find(path))
+    assert {f"question {n}" for n in range(6)} <= asked.keys()
+    assert not _paid_again(asked)
+
+    # And when the other one has made it between two steps of a search.
+    _forget_index(folder)
+    asked.clear()
+    _make_index_first(monkeypatch, path)
+    await _find(path)
     assert {f"question {n}" for n in range(6)} <= asked.keys()
     assert not _paid_again(asked)
