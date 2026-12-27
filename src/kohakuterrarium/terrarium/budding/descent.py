@@ -1,10 +1,12 @@
 """Which creature a bud comes from, and the folder it was given (requires blocking)."""
 
-from dataclasses import asdict, dataclass
+import os
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.terrarium.budding.folder import OwnFolder
+from kohakuterrarium.terrarium.budding.words import SOURCE, copy_gone
 from kohakuterrarium.terrarium.creature.naming import graph_members, record_key
 
 
@@ -30,6 +32,24 @@ def _key(bud: str) -> str:
 def keep_descent(store: Any, bud: str, descent: Descent) -> None:
     """Write down where the creature recorded as ``bud`` comes from."""
     store.state[_key(bud)] = asdict(descent)
+
+
+async def tell_copy_gone(
+    creature: Any, store: Any, new: OwnFolder | None, folder: str
+) -> None:
+    """Tell a bud that came back and whose copy was deleted where it works now: in the
+    ``new`` copy, or without one in ``folder``."""
+    descent = creature.descent
+    if descent is None or descent.own is None:
+        return
+    if new is None and os.path.isdir(descent.own.root):
+        return
+    text = copy_gone(descent.own, new, folder)
+    creature.agent.add_slip(
+        text, source=SOURCE, key="copy", in_summary=True, any_branch=True
+    )
+    creature.descent = replace(descent, own=new)
+    await store.run(keep_descent, store, record_key(creature), creature.descent)
 
 
 def graph_original(creature: Any) -> Any | None:
@@ -70,4 +90,11 @@ def read_descent(store: Any, bud: str) -> Descent | None:
     )
 
 
-__all__ = ["Descent", "bud_of", "graph_original", "keep_descent", "read_descent"]
+__all__ = [
+    "Descent",
+    "bud_of",
+    "graph_original",
+    "keep_descent",
+    "read_descent",
+    "tell_copy_gone",
+]

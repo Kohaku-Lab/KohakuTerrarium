@@ -24,7 +24,6 @@ from kohakuterrarium.session.own.resuming import (
     folder_here,
     known_of,
     sifted_snapshot,
-    unread_folders,
     unread_sources,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -37,7 +36,8 @@ from kohakuterrarium.session.resume.images import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
-from kohakuterrarium.terrarium.budding.descent import read_descent
+from kohakuterrarium.terrarium.budding.again import GoneCopies
+from kohakuterrarium.terrarium.budding.descent import read_descent, tell_copy_gone
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
@@ -128,7 +128,9 @@ async def resume_manifest_into_engine(
                 replacements,
                 allow_valid_targets=allow_valid_targets,
                 closed_members=closed_members,
-                unread=await asyncio.to_thread(unread_folders, path, meta),
+                unread=await asyncio.to_thread(
+                    _workspace.folders_not_asked, path, meta
+                ),
             )
         except BaseException:
             store.close(update_status=False)
@@ -248,6 +250,7 @@ async def _resume_reserved_manifest(
     engine._create_restore_graph(manifest.graph_id)
     engine._restoring_stores[manifest.graph_id] = store
     generations = _manifest.saved_generations(manifest.creatures)
+    gone, anew, folders = GoneCopies(path, known), {}, {}
     try:
         for item in manifest.creatures:
             config, missing, left = await asyncio.to_thread(
@@ -257,6 +260,11 @@ async def _resume_reserved_manifest(
             folder = await asyncio.to_thread(
                 folder_here, path, item.pwd, known, chosen=is_chosen
             )
+            if not is_chosen:
+                made = await asyncio.to_thread(gone.make_again, item.pwd)
+                if made is not None:
+                    folder, anew[item.creature_id] = made
+            folders[item.creature_id] = folder
             creature = await engine.add_creature(
                 saved_agent_config(config),
                 llm=llm,
@@ -279,7 +287,7 @@ async def _resume_reserved_manifest(
             for source in unread_sources({_manifest.MANIFEST_KEY: _only(item)}):
                 creature.injected_runtime = item.injected_runtime
                 creature.agent.left_out.miss(recipe_part(source))
-            if folder != item.pwd:
+            if folder != item.pwd and item.creature_id not in anew:
                 creature.agent.left_out.stay_out_of(item.pwd, creature.build_pwd)
             creature.agent._llm_spec = None
             creature.config_name = item.config_name
@@ -372,6 +380,8 @@ async def _resume_reserved_manifest(
             await engine.attach_session(manifest.graph_id, store)
             # Their turns are still held.
             for creature in created:
+                cid = creature.creature_id
+                await tell_copy_gone(creature, store, anew.get(cid), folders[cid])
                 await engine.settle(creature)
                 record = run_state.read_run(store, record_key(creature)) or {}
                 creature.recall_first_task(record)
@@ -382,8 +392,18 @@ async def _resume_reserved_manifest(
         for creature in created:
             schedule_drive_reconcile(engine, creature)
         workspace_persisted = True
+        works_in = tuple(
+            (
+                replace(item, pwd=folders[item.creature_id])
+                if item.creature_id in anew
+                else item
+            )
+            for item in manifest.creatures
+        )
         store.meta["pwd"] = _folder_of_session(
-            manifest, created, str(store.meta.get("pwd") or "")
+            replace(manifest, creatures=works_in),
+            created,
+            str(store.meta.get("pwd") or ""),
         )
         await _checkpoint.save_beside(engine, manifest.graph_id)
         if not await _checkpoint.checkpoint(engine, manifest.graph_id):
@@ -459,6 +479,7 @@ async def _resume_reserved_manifest(
             logger.warning(
                 "manifest resume rollback: store close failed", exc_info=True
             )
+        await asyncio.to_thread(gone.undo)
         raise
 
 

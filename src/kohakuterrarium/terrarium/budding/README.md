@@ -8,6 +8,9 @@ a finished step, its settings and its notes, and goes on by itself.
 | `asked.py` | `BudAsked`: how somebody wants a bud |
 | `bud.py` | `bud()`: makes it; why a creature cannot become two, and why both must share a folder |
 | `folder.py` | the bud's own copy of a Git project: made, and removed when nothing in it would be lost |
+| `lost.py` | `is_safe()`: whether anything would be lost with a copy |
+| `git.py` | runs Git in a working tree, and says what is in it (`State`) |
+| `again.py` | a new copy for a bud whose session comes back after its copy was deleted |
 | `leaving.py` | `CopiesOfBuds` of an engine: tidies the copy of a creature that leaves, and knows which stay |
 | `copies.py` | all copies below `buds/`: which saved session works in which, the sweep, and those of a deleted session |
 | `words.py` | what the models of the two are told |
@@ -45,6 +48,12 @@ Callers use `Terrarium.bud` and `Terrarium.give_back`. A bud that a creature ask
   bud, and the files that were not committed are only loose objects, which `git gc` deletes after two weeks.
 - A removal first renames the copy to `buds/.going/`, which fails as a whole while a program on Windows uses it, then
   has Git forget it, then deletes the files. `clear_going()` finishes one that was cut off, an hour later.
+- `State` is taken in a copy of the index without the marks by which Git passes over a file (`assume-unchanged`,
+  `skip-worktree`) and for the whole project, also in a sparse checkout. What Git shows nowhere, `lost.py` looks for
+  itself: another `.git` inside, files in the folder of a submodule, files behind a filter of the user, staged content,
+  commits left by a checkout, an operation half done. Between the look and the removal no file may have changed.
+- What the bud gave up itself (reset, amend, a changed file mode with `core.fileMode=false`) does not count. A stash is
+  in the repository of the project and stays there.
 - `git worktree prune` is never run: it would drop other worktrees of the user whose disk is not there.
 
 What a user sees of it is in `docs/en/guides/become-two.md`.

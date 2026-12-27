@@ -47,7 +47,8 @@ export default {
     "settings.buds.ask":
       "Delete these copies with their branches? One with changes that are not merged stays.",
     "settings.buds.askSaved":
-      "Some belong to saved sessions: when you continue one, KT asks where that creature shall work.",
+      "Some belong to saved sessions: when you continue one, its creature gets a new copy of the project as it is then.",
+    "settings.buds.newOne": "if you delete it, the creature gets a new copy when you continue",
     "settings.buds.of": "Used in the saved session “{title}”",
     "settings.buds.ofSaved": "Used in a saved session",
     "settings.buds.kept": ({ n }) =>
@@ -103,7 +104,9 @@ export default {
       "在 Git 專案裡，分化出來的那隻有自己的一份副本。它離開後，不會丟掉東西的副本會一起刪除。開著的對話正在用的副本只算進總數，不列出來。",
     "settings.buds.copies": ({ n, size }) => `${n} 份，${size}`,
     "settings.buds.ask": "連同分支刪除這些副本嗎？有改動還沒合併的會留著。",
-    "settings.buds.askSaved": "其中有些屬於存著的對話：你接著用時，KT 會問那隻生物要在哪裡工作。",
+    "settings.buds.askSaved":
+      "其中有些屬於存著的對話：你接著用時，那隻生物會拿到一份新的，內容是專案當時的樣子。",
+    "settings.buds.newOne": "刪掉的話，接著用時會拿到一份新的",
     "settings.buds.of": "存著的對話「{title}」在用",
     "settings.buds.ofSaved": "存著的對話在用",
     "settings.buds.kept": ({ n }) => `有 ${n} 份留著：裡面有改動還沒合併，或有程式正在使用。`,
@@ -159,7 +162,9 @@ export default {
       "在 Git 项目里，分化出来的那只有自己的一份副本。它离开后，不会丢掉东西的副本会一起删除。打开着的对话正在用的副本只计入总数，不列出来。",
     "settings.buds.copies": ({ n, size }) => `${n} 份，${size}`,
     "settings.buds.ask": "连同分支删除这些副本吗？有改动还没合并的会留着。",
-    "settings.buds.askSaved": "其中有些属于已保存的对话：你继续时，KT 会问那只生物要在哪里工作。",
+    "settings.buds.askSaved":
+      "其中有些属于已保存的对话：你继续时，那只生物会拿到一份新的，内容是项目当时的样子。",
+    "settings.buds.newOne": "删掉的话，继续时会拿到一份新的",
     "settings.buds.of": "已保存的对话“{title}”在用",
     "settings.buds.ofSaved": "已保存的对话在用",
     "settings.buds.kept": ({ n }) => `有 ${n} 份留着：里面有改动还没合并，或有程序正在使用。`,
@@ -219,7 +224,8 @@ export default {
     "settings.buds.ask":
       "これらのコピーをブランチごと削除しますか？マージされていない変更があるものは残ります。",
     "settings.buds.askSaved":
-      "保存済みのセッションのものも含まれます。続きを始めるとき、そのクリーチャーの作業場所を KT が尋ねます。",
+      "保存済みのセッションのものも含まれます。続きを始めるとき、そのクリーチャーにはその時点のプロジェクトの新しいコピーが用意されます。",
+    "settings.buds.newOne": "削除しても、続きを始めるときに新しいコピーが用意されます",
     "settings.buds.of": "保存済みのセッション「{title}」で使用",
     "settings.buds.ofSaved": "保存済みのセッションで使用",
     "settings.buds.kept": ({ n }) =>
@@ -278,7 +284,8 @@ export default {
     "settings.buds.ask":
       "이 복사본들을 브랜치와 함께 삭제할까요? 병합되지 않은 변경이 있는 것은 남습니다.",
     "settings.buds.askSaved":
-      "일부는 저장된 세션의 것입니다. 그 세션을 이어 가면 KT가 그 크리처가 작업할 위치를 묻습니다.",
+      "일부는 저장된 세션의 것입니다. 그 세션을 이어 가면 그 크리처는 그때의 프로젝트로 만든 새 복사본을 받습니다.",
+    "settings.buds.newOne": "삭제해도 이어 갈 때 새 복사본을 받습니다",
     "settings.buds.of": "저장된 세션 “{title}”에서 사용",
     "settings.buds.ofSaved": "저장된 세션에서 사용",
     "settings.buds.kept": ({ n }) =>
@@ -340,7 +347,8 @@ export default {
     "settings.buds.ask":
       "Diese Kopien samt ihren Branches löschen? Eine mit Änderungen, die nicht gemergt sind, bleibt.",
     "settings.buds.askSaved":
-      "Einige gehören zu gespeicherten Sitzungen: Setzt du eine fort, fragt KT, wo die Kreatur arbeiten soll.",
+      "Einige gehören zu gespeicherten Sitzungen: Setzt du eine fort, bekommt die Kreatur eine neue Kopie des Projekts, wie es dann ist.",
+    "settings.buds.newOne": "wird sie gelöscht, bekommt die Kreatur beim Fortsetzen eine neue",
     "settings.buds.of": "Verwendet in der gespeicherten Sitzung „{title}“",
     "settings.buds.ofSaved": "Verwendet in einer gespeicherten Sitzung",
     "settings.buds.kept": ({ n }) =>

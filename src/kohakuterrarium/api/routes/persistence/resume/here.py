@@ -21,7 +21,7 @@ from kohakuterrarium.api.routes.persistence.resume.preflight_metadata import (
 )
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.session.own.resuming import is_unread, unread_folders
+from kohakuterrarium.session.own.resuming import is_unread
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
@@ -34,6 +34,7 @@ from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifes
 from kohakuterrarium.terrarium.resume.resume import prepare_resume_workspace
 from kohakuterrarium.terrarium.resume.workspace import (
     WorkspaceResumeError,
+    folders_not_asked,
     plan_workspace_resume,
     preflight_session_workspaces,
     preflight_to_dict,
@@ -82,7 +83,7 @@ async def preflight_here(
         replacements = {member.creature_id: chosen.pwd for member in preflight.members}
     if replacements or chosen.closed:
         meta = await read_local_preflight(reader, path)
-        unread = await asyncio.to_thread(unread_folders, path, meta)
+        unread = await asyncio.to_thread(folders_not_asked, path, meta)
         raw_manifest = meta.get(MANIFEST_KEY)
         assert isinstance(raw_manifest, dict)
         manifest = parse_manifest(raw_manifest)

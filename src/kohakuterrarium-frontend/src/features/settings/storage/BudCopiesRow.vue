@@ -29,7 +29,7 @@ const items = computed(() => copies.value.items.map((item) => ({ id: item.id, na
 function linesOf(item) {
   const age = relativeTime((item.made || NaN) * 1000, locale.value)
   const saved = item.session && t(item.title ? "settings.buds.of" : "settings.buds.ofSaved", { title: item.title })
-  return [[formatBytes(item.bytes), item.branch, age].filter(Boolean), saved && [saved]].filter(Boolean)
+  return [[formatBytes(item.bytes), item.branch, age].filter(Boolean), saved && [saved, t("settings.buds.newOne")]].filter(Boolean)
 }
 
 async function remove(chosen) {

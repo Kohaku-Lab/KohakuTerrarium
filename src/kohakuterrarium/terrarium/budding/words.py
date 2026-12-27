@@ -31,6 +31,12 @@ _OWN = """- You work in a copy of your own, `{folder}`, on the branch `{branch}`
 above that begin with `{source}` are `{of}`'s: use the same file below `{root}`. Files that \
 Git ignores, such as installed packages, are not in it.{carried}
 - When your work is done, commit it and {hand_in}."""
+_GONE = "Your copy of the project, `{root}`, was deleted while this session was closed."
+_NEW_COPY = """You have a new one, made of `{source}` as it is now: you work in `{folder}`, \
+on the branch `{branch}`, which begins at `{base}`. What you had changed is in it as far as \
+it had been merged. Read a file again before you rely on what you know of it."""
+_NO_COPY = """You work in `{folder}` now, not in a copy of your own: what you change there is \
+changed for everybody who works there. The branch `{branch}` is no longer yours."""
 _TO_USER = """hand it in with `ask`: show `git diff {base}`, and let `then` be \
 `git -C "{source}" merge {branch}`"""
 _TO_CREATURE = (
@@ -85,6 +91,15 @@ def became_two(name: str, of: str, own: OwnFolder | None, task: str = "") -> str
     return _ORIGINAL.format(name=name, of=of, where=where) + _other_asked(name, task)
 
 
+def copy_gone(old: OwnFolder, new: OwnFolder | None, folder: str) -> str:
+    """The slip that tells a bud what became of its copy while the session was closed."""
+    gone = _GONE.format(root=old.root)
+    if new is None:
+        return f"{gone} {_NO_COPY.format(folder=folder, branch=old.branch)}"
+    facts = {**new.record(), "folder": folder, "base": new.commit[:12]}
+    return f"{gone} {_NEW_COPY.format(**facts)}"
+
+
 def _other_asked(other: str, asked: str) -> str:
     if not (asked := asked.strip()):
         return ""
@@ -117,6 +132,7 @@ def given_back(text: str, own: OwnFolder | None) -> str:
 __all__ = [
     "SOURCE",
     "beginning",
+    "copy_gone",
     "became_two",
     "decided",
     "give_back",

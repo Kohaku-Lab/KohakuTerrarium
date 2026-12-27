@@ -19,6 +19,7 @@ from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.budding.bud import bud
 from kohakuterrarium.terrarium.budding.copies import sweep
+from kohakuterrarium.terrarium.budding.folder import birth_of, tidy
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 from tests.helpers.packages.git_tree import Tree
@@ -29,6 +30,10 @@ pytestmark = pytest.mark.timeout(60)
 
 def _config(name: str) -> AgentConfig:
     return AgentConfig(name=name, system_prompt=f"You are {name}.", tools=[])
+
+
+async def _refuse(*_args, **_kwargs) -> None:
+    raise RuntimeError("no room")
 
 
 def _folder(creature) -> Path:
@@ -223,6 +228,28 @@ async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(tmp_path):
         here = {one.name: one for one in engine.list_creatures()}
         assert set(here) == {"ann", "rest", "late"}
         assert _folder(here["rest"]) == copies["rest"]
+
+    # The user deletes the copies of a closed session: who comes back gets a new one.
+    project.write("since.txt", "later\n")
+    for name in ("rest", "late"):
+        assert tidy(birth_of(copies[name])[0])
+    async with Terrarium(**where) as engine:
+        # A start that fails leaves no copy that nobody was told of.
+        with pytest.MonkeyPatch.context() as broken:
+            broken.setattr(engine, "attach_session", _refuse)
+            with pytest.raises(RuntimeError, match="no room"):
+                await engine.adopt_session(saved, llm=ScriptedLLM(["back"]))
+        assert not copies["rest"].exists()
+    again = ScriptedLLM(["back"] * 3)
+    async with Terrarium(**where) as engine:
+        await engine.adopt_session(saved, llm=again)
+        rest = next(one for one in engine.list_creatures() if one.name == "rest")
+        assert _folder(rest) == copies["rest"]
+        assert (copies["rest"] / "since.txt").read_text() == "later\n"
+        assert Path(rest.agent.session_store.meta["pwd"]) == project.root
+        await rest.agent.run("go on")
+        assert "was deleted while this session was closed" in json.dumps(again.call_log)
+        assert rest.descent.own.branch in branches()
 
     # With the session go the copies of its buds, but not the work of one.
     delete_saved(saved.name.split(".")[0], sessions)

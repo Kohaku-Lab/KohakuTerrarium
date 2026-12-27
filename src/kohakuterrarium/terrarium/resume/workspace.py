@@ -12,6 +12,7 @@ from kohakuterrarium.session.migrations import latest_readable_version
 from kohakuterrarium.session.own.resuming import unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.budding.again import gone_copies
 from kohakuterrarium.terrarium.graph.manifest import (
     MANIFEST_KEY,
     GraphManifest,
@@ -143,8 +144,14 @@ def preflight_session_workspaces(
     if raw_manifest is None:
         return None
     return preflight_workspace_resume(
-        parse_manifest(raw_manifest), unread=unread_folders(path, meta)
+        parse_manifest(raw_manifest), unread=folders_not_asked(path, meta)
     )
+
+
+def folders_not_asked(path: Path, meta: Mapping[str, Any]) -> frozenset[str]:
+    """The creatures for whose folder nobody is asked although it is not there or not
+    looked at: a resume has another one for them (blocking)."""
+    return unread_folders(path, meta) | gone_copies(path, meta)
 
 
 def preflight_workspace_resume(
