@@ -1609,6 +1609,9 @@ export default {
   "lab.new.mode.terrarium.hint": "すでに接続された複数のクリーチャーで始めます",
   "lab.new.name": "名前",
   "lab.new.reroll": "別の名前にする",
+  "lab.new.practice": "まず練習フォルダーで試す",
+  "lab.new.practiceHint":
+    "KT が用意した、ファイルがいくつか入ったフォルダーです。失敗しても大丈夫です。",
   "lab.new.pwd": "作業フォルダー",
   "lab.new.wakes": "次に自分で起きるのは {when} です。そのとき KT を開いておいてください。",
   "lab.new.browse": "参照…",

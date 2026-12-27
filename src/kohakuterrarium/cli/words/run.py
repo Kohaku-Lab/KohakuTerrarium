@@ -268,12 +268,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name} 설치 중…",
         "{name} wird installiert…",
     ),
-    "Connect a model with it: {command}": (
-        "用它連接模型：{command}",
-        "用它连接模型：{command}",
-        "これでモデルを接続: {command}",
-        "이것으로 모델 연결: {command}",
-        "Damit ein Modell verbinden: {command}",
+    "Add it as a provider: {command}": (
+        "把它加入供應商：{command}",
+        "把它添加为供应商：{command}",
+        "プロバイダーとして追加: {command}",
+        "제공업체로 추가: {command}",
+        "Als Anbieter hinzufügen: {command}",
     ),
     "Name a provider: {names}": (
         "請寫出供應商：{names}",

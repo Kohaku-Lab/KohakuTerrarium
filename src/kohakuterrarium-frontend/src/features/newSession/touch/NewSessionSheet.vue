@@ -5,7 +5,7 @@
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
       <VoiceLine class="mb-1.5" :voice="voice" />
-      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
+      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :show-context-actions="false" :disabled="starting" :placeholder="begin?.message || t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><VoiceButton :voice="voice" class="w-11 h-11 flex items-center justify-center rounded-md text-warm-500" :disabled="starting" /><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
         <template #attachments-note><GivenNotes :attachments="attachments" /></template>
@@ -17,7 +17,11 @@
     </div>
 
     <ChipRow :title="t('touch.new.who')" :chips="who" :picked="configPath" :more="t('touch.new.all')" :empty="loading ? t('touch.session.loading') : t('touch.new.pickWho')" :disabled="starting" test-id="new-who" @pick="pickWho" @more="open('who')" />
-    <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="t('touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
+    <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="t(begin ? 'touch.new.pickFolder' : 'touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
+    <div v-if="begin" class="px-4 pt-2 flex flex-col gap-3">
+      <BeginFolder :practice="begin.practice" :picked="pwd === begin.practice" :disabled="starting" @pick="setPwd" />
+      <WaitsFor v-if="waits" :name="begin.waits" @here="waits = false" />
+    </div>
     <div class="px-4 pt-3 flex flex-col gap-3">
       <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
       <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
@@ -32,7 +36,7 @@
         <span class="i-carbon-edit text-[17px] text-warm-500 shrink-0" /><span class="shrink-0">{{ t("lab.new.name") }}</span
         ><span class="flex-1 min-w-0 truncate text-right font-mono text-[13px] text-warm-500">{{ name.trim() || namePlaceholder }}</span>
       </button>
-      <button v-if="!text.trim() && !attachments.length" type="button" class="kt-v2-line border-x-0 border-b-0 border-t" :class="ROW" :disabled="!canSubmit" data-test="new-empty" @click="start"><span class="i-carbon-chat text-[17px] text-warm-500 shrink-0" />{{ t(starting ? "lab.new.starting" : "touch.new.empty") }}</button>
+      <button v-if="!text.trim() && !attachments.length" type="button" class="kt-v2-line border-x-0 border-b-0 border-t" :class="ROW" :disabled="!canSubmit || waits" data-test="new-empty" @click="start"><span class="i-carbon-chat text-[17px] text-warm-500 shrink-0" />{{ t(starting ? "lab.new.starting" : "touch.new.empty") }}</button>
     </div>
   </AppSheet>
 </template>
@@ -49,6 +53,7 @@ import AttachmentMark from "@/features/chat/composer/AttachmentMark.vue"
 import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
 import { lastConfig } from "@/state/newSession/lastConfig"
+import BeginFolder from "@/features/newSession/BeginFolder.vue"
 import ChipRow from "@/features/newSession/touch/ChipRow.vue"
 import FolderSheet from "@/features/files/choosing/FolderSheet.vue"
 import WhoSheet from "@/features/newSession/touch/WhoSheet.vue"
@@ -58,6 +63,7 @@ import PackageTools from "@/features/worksAt/PackageTools.vue"
 import WorksAtField from "@/features/worksAt/WorksAtField.vue"
 import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
@@ -79,17 +85,22 @@ const props = defineProps({
   initialNode: { type: String, default: "_host" },
   /** `{text, attachments}` from another app: they stand before what was typed here earlier. */
   given: { type: Object, default: null },
+  begin: { type: Object, default: null },
 })
 const emit = defineEmits(["close", "started"])
 
 const DRAFT_KEY = "kt.newSession.draft"
 const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-50"
 
+const WaitsFor = lazyView(() => import("@/features/newSession/WaitsFor.vue"), { prefetch: false })
+
 const { t } = useI18n()
-const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode })
+const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, practice: props.begin?.practice })
 const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 
 const page = ref("")
+// The creature comes with a package that KT is still fetching.
+const waits = ref(Boolean(props.begin?.waits))
 const text = ref([props.given?.text, readLocalPref(DRAFT_KEY)].filter(Boolean).join("\n\n"))
 const wasSpoken = ref(false)
 const attachments = ref([...(props.given?.attachments || [])])
@@ -121,7 +132,7 @@ const who = computed(() =>
     catalog: catalog.value,
   }).map((chip) => ({ ...chip, key: chip.configPath, icon: chip.kind === "terrarium" ? "i-carbon-network-4" : "i-carbon-bot" })),
 )
-const folders = computed(() => folderChips({ picked: pwd.value, preset: preset.value, projects: nodeProjects.value }).map((chip) => ({ ...chip, key: chip.path, icon: "i-carbon-folder" })))
+const folders = computed(() => folderChips({ picked: pwd.value === props.begin?.practice ? "" : pwd.value, preset: preset.value, projects: nodeProjects.value }).map((chip) => ({ ...chip, key: chip.path, icon: "i-carbon-folder" })))
 
 watch(text, (value) => writeLocalPref(DRAFT_KEY, value || null))
 // The folder the machine starts with stays on offer after another one is picked.
@@ -172,7 +183,7 @@ async function rename() {
 const forgetDraft = () => writeLocalPref(DRAFT_KEY, null)
 
 async function start() {
-  if (starting.value) return
+  if (starting.value || waits.value) return
   if (!configPath.value) return open("who")
   if (!pwd.value.trim() && !place.value) return open("folder")
   if (!canSubmit.value) error.value = t("touch.new.pickSite")

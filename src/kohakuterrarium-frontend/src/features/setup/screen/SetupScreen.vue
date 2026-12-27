@@ -18,6 +18,7 @@
     <template v-else-if="attempt.request.value">
       <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
       <AttemptCard :state="attempt.state" :request="attempt.request.value" :apis="apis" :closable="!again" @act="act" @code="sendCode" @by-code="byCode" @cancel="attemptOver" />
+      <ProgramSignIn v-if="signing" :program="signing.id" :name="signing.name" @close="endSignIn" @done="signedIn" />
     </template>
 
     <template v-else-if="stage === 'model'">
@@ -28,8 +29,9 @@
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
       <LessonList v-if="showing" @pick="lead" />
+      <InstallRows @connect="connectProgram" />
       <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search">
-        <template #first><StarterCard v-if="view.starter" :offer="view.starter" :again="again" /></template>
+        <template #first><StarterCard v-if="view.starter && !view.installs?.some((row) => row.id === view.starter.package)" :offer="view.starter" :again="again" /></template>
         <template #subscriptions>
           <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
             <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
@@ -55,15 +57,24 @@
 
     <template v-else>
       <p v-if="connected" role="status" class="m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" data-control="setup.done" data-test="setup-connected"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" />{{ connected }}</p>
-      <ChoiceList v-if="stage === 'approvals'" :question="view.approvals" :busy="busy" test-id="setup-approvals" @pick="answer" />
-      <ChoiceList v-else-if="stage === 'start'" :question="beginning" :busy="busy" test-id="setup-start" @pick="start" />
+      <template v-if="stage === 'rest'">
+        <InstallRows @connect="connectProgram" />
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" :class="PRIMARY" data-test="setup-finish" @click="afterRest">{{ t("setup.finish") }}</button>
+          <button type="button" :class="LINK" data-test="setup-more" @click="otherWays">{{ t("setup.more") }}</button>
+          <span v-if="installing" class="kt-text-caption text-warm-500">{{ t("setup.goesOn") }}</span>
+        </div>
+      </template>
+      <template v-else-if="stage === 'approvals'">
+        <ChoiceList :question="view.approvals" :busy="busy" test-id="setup-approvals" @pick="answer" />
+        <button type="button" :class="LINK" class="self-start -ml-1" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
+      </template>
       <div v-else class="flex flex-wrap items-center gap-3" data-test="setup-done">
-        <button type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start('')"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t(ownFolder ? "setup.chooseFolder" : "setup.begin") }}</button>
-        <button v-if="view.fresh" type="button" :class="LINK" :disabled="!!busy" data-test="setup-close" @click="later">{{ t("common.close") }}</button>
+        <button type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start()"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("setup.begin") }}</button>
       </div>
     </template>
 
-    <FolderChoice v-model="choosing" @pick="inFolder" />
+    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" @started="started" />
     <p v-if="error" :class="ERROR" role="alert" data-test="setup-failed">{{ error }}</p>
   </div>
   <p v-else-if="error" :class="ERROR" role="alert">{{ error }}</p>
@@ -87,22 +98,28 @@ import StarterCard from "@/features/setup/screen/StarterCard.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
 import { kept } from "@/features/pointing/lessons/kept"
 import { onThisPhone } from "@/platform/device/phoneApp"
-import { ownFolder, showing } from "@/state/setup/state"
-import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
+import { showing } from "@/state/setup/state"
+import InstallRows from "@/features/setup/installs/InstallRows.vue"
+import NewSession from "@/features/newSession/NewSession.vue"
+import { useInstalls } from "@/state/setup/installs"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Setup in a page, from no model to the first session or the first Gems: in the app of a
+ * Setup in a page, from no model to the lab or the first Gems: in the app of a
  * phone where KT runs, then which of the two, both asked of somebody new, the ways to a model,
- * one attempt, whether creatures ask, and how to begin. `again` starts over
+ * one attempt, what else is not finished, and whether creatures ask. `again` starts over
  * with the model, on a page that has a Back of its own.
  */
 const props = defineProps({ again: { type: Boolean, default: false } })
 
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
+const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
+
 const { t } = useI18n()
-const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
+const { busy: installing } = useInstalls()
+const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, opening, start, started, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
   /** Whether an attempt is shown, which `back` leaves. */
   trying: computed(() => Boolean(attempt.request.value)),

@@ -117,7 +117,19 @@ class Tutorial:
             pwd=str(practice.practice_folder()),
             watched=True,
         )
+        await self._note_session()
         return await self.view(lang)
+
+    async def _note_session(self) -> None:
+        """The session of the lessons is no conversation of the user's own."""
+        guide = self.guide()
+        if guide is None or guide.agent.session_store is None:
+            return
+        name = Path(guide.agent.session_store.path).name
+        await asyncio.to_thread(
+            state.update,
+            lambda old: replace(old, practice_sessions=(*old.practice_sessions, name)),
+        )
 
     async def view(self, lang: str) -> dict[str, Any]:
         """Where the user is, as plain data in ``lang``."""

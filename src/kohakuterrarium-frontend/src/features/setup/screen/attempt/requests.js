@@ -28,7 +28,15 @@ function answered(request, action, value) {
     case "edit_key":
       return { ...request, kind: request.kind === "server" ? "server" : "key", key: value }
     case "edit_address":
-      return { ...request, base_url: value.value, api: value.api, key: value.key, provider: "" }
+      // A key that the host still has belongs to the address before this one.
+      return {
+        ...request,
+        base_url: value.value,
+        api: value.api,
+        key: value.key,
+        provider: "",
+        after: "",
+      }
     case "choose_model":
       return { ...request, model: value }
     case "choose_provider":

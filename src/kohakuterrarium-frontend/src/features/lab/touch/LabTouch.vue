@@ -22,7 +22,7 @@
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain [@media(max-height:400px)]:flex-none [@media(max-height:400px)]:overflow-visible">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
-      <div class="px-4 py-3 empty:hidden"><LabOffers /></div>
+      <div class="px-4 py-3 flex flex-col gap-2 empty:hidden"><InstallsLine /><LabOffers /></div>
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
@@ -106,6 +106,7 @@ import { asksOf } from "@/state/waiting/asks"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
 import { asksPlace, startsWithSetup } from "@/features/setup/way"
+import InstallsLine from "@/features/setup/installs/InstallsLine.vue"
 import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import BrandMark from "@/design/marks/BrandMark.vue"
 import { machineText, whenLabel } from "@/state/sessions/saved/historyRows"

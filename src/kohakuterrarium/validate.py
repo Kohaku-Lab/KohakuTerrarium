@@ -145,7 +145,7 @@ def llm(selector: str | None = None) -> str:
         if named := selector or get_default_model():
             raise unresolved_model(named)
         check_profiles_readable()
-        raise NoModelYetError(f"No model is connected yet — run: {to_run('kt setup')}")
+        raise NoModelYetError(f"KT has no provider yet — run: {to_run('kt setup')}")
     if bound_backend(profile.backend_type) is not None:
         cls = load_creature_class(profile.backend_type)
         if not (isinstance(cls, type) and issubclass(cls, ExternalCreature)):

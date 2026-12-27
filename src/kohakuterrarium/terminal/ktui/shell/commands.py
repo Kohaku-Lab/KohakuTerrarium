@@ -84,7 +84,7 @@ LOCAL_COMMANDS = [
         "args": "[work|graph|palette]",
         "desc": "how the Work page, the Graph page or ctrl+k works, by doing it",
     },
-    {"name": "setup", "desc": "connect a model: what was found, and every other way"},
+    {"name": "setup", "desc": "add a provider: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",

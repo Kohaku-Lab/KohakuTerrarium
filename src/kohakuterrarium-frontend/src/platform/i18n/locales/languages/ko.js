@@ -1581,6 +1581,8 @@ export default {
   "lab.new.mode.terrarium.hint": "이미 연결된 여러 크리처로 시작합니다",
   "lab.new.name": "이름",
   "lab.new.reroll": "다른 이름 뽑기",
+  "lab.new.practice": "연습 폴더에서 한번 해 보기",
+  "lab.new.practiceHint": "KT가 준비한 폴더로, 파일이 몇 개 있습니다. 잘못되어도 괜찮습니다.",
   "lab.new.pwd": "작업 폴더",
   "lab.new.wakes": "다음에 스스로 깨어나는 때: {when}. 그때 KT가 열려 있어야 합니다.",
   "lab.new.browse": "찾아보기…",

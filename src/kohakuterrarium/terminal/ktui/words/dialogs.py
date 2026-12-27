@@ -221,12 +221,12 @@ WORDS = {
         "표시하지 않은 이전 턴 불러오기",
         "die älteren, nicht gezeigten Runden laden",
     ),
-    "connect a model: what was found, and every other way": (
-        "接上模型：找到的那些，或其他方式",
-        "连接模型：找到的，以及其他方式",
-        "モデルを接続：見つかったものと、その他の方法",
-        "모델 연결: 찾은 것과 그 밖의 모든 방법",
-        "ein Modell verbinden: was gefunden wurde und jeder andere Weg",
+    "add a provider: what was found, and every other way": (
+        "加入供應商：找到的那些，或其他方式",
+        "添加供应商：找到的，以及其他方式",
+        "プロバイダーを追加：見つかったものと、その他の方法",
+        "제공업체 추가: 찾은 것과 그 밖의 모든 방법",
+        "einen Anbieter hinzufügen: was gefunden wurde und jeder andere Weg",
     ),
     "sign in to a provider: /login <provider>": (
         "登入供應商：/login <供應商>",

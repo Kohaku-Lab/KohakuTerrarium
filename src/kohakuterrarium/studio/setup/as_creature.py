@@ -13,19 +13,19 @@ from kohakuterrarium.llm.profiles.resolve import (
     provider_available,
     provider_default,
 )
+from kohakuterrarium.studio.setup import installs
 from kohakuterrarium.studio.setup.connect.check import LOADING_SECONDS
 from kohakuterrarium.studio.setup.detect.logins import find_programs
 from kohakuterrarium.studio.setup.programs import (
     PROGRAMS,
     Program,
     check_program,
-    install,
     installed,
     program_problem,
     runs_itself,
 )
 from kohakuterrarium.studio.setup.problems import SetupProblem, problem
-from kohakuterrarium.studio.setup.start import lists_changed, prepare_ordinary
+from kohakuterrarium.studio.setup.start import prepare_ordinary
 from kohakuterrarium.studio.setup.texts import text
 
 CODEX = "codex"
@@ -108,8 +108,9 @@ async def prepare(name: str, *, may_install: bool = True) -> Prepared:
     if not await asyncio.to_thread(installed, program):
         if not may_install:
             raise problem("ask_to_install", package=program.package)
-        await install(program)
-        await asyncio.to_thread(lists_changed)
+        await installs.bring(name)
+        # A creature of a team is all that was wanted of it.
+        await installs.finish(name)
     await check_program(program)
     if runs_itself(program):
         offered = await _offered(program)

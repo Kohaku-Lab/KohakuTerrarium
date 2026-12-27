@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred_module
 
 as_creature = deferred_module("kohakuterrarium.studio.setup.as_creature")
+installs = deferred_module("kohakuterrarium.studio.setup.installs")
 kept = deferred_module("kohakuterrarium.studio.setup.kept")
 
 router = Router()
@@ -80,20 +81,24 @@ async def read_kept(program: str) -> dict[str, Any]:
 @router.post("/{program}/kept", dependencies=_owner)
 async def install_kept(program: str) -> dict[str, Any]:
     """Install the program, or its newest version, or go on with it."""
-    kept.begin(program)
+    if kept.view(program)["kept"]["version"]:
+        kept.begin(program)
+    else:
+        await installs.begin(program)
     return kept.view(program)
 
 
 @router.post("/{program}/kept/stop", dependencies=_owner)
 async def stop_kept(program: str) -> dict[str, Any]:
     """Break off the installation; what has arrived stays."""
-    kept.stop(program)
+    await installs.stop(program)
     return kept.view(program)
 
 
 @router.delete("/{program}/kept", dependencies=_owner)
 async def remove_kept(program: str) -> dict[str, Any]:
     """Delete the program from the phone."""
+    await installs.finish(program)
     await kept.remove(program)
     return kept.view(program)
 

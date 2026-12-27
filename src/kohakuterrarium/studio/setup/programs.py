@@ -27,7 +27,7 @@ from kohakuterrarium.studio.setup.problems import (
     explain,
     problem,
     program_actions,
-    sign_in_actions,
+    signed_out as not_signed_in,
     without_secrets,
 )
 from kohakuterrarium.utils.deferred import deferred
@@ -166,8 +166,9 @@ def program_problem(
     raw = " ".join(texts)
     if "not signed in" in raw.lower():
         signed_out(program)
-        ways = sign_in_actions(program.provider, program.sign_in)
-        return problem("signed_out", *ways, program=program.name)
+        return SetupProblem(
+            not_signed_in(program.provider, program.name, program.sign_in)
+        )
     if asked and found.id in ("refused", "no_answer"):
         return SetupProblem(_without_models(found))
     return problem(

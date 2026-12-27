@@ -75,10 +75,12 @@ const ICONS = {
 }
 
 const open = ref("")
+// Those stand with their state among what is not finished.
+const asked = computed(() => new Set((props.view.installs || []).map((row) => row.id)))
 // A server from before the subscriptions had a heading names no `part`.
 const partOf = (source, list) => (list === "found" ? list : source.part || "other")
 const parts = computed(() => {
-  const all = ["found", "other"].flatMap((list) => props.view[list].map((source) => ({ source, id: partOf(source, list) })))
+  const all = ["found", "other"].flatMap((list) => props.view[list].filter((source) => source.kind !== "program" || !asked.value.has(source.provider)).map((source) => ({ source, id: partOf(source, list) })))
   return ["found", "subscriptions", "other"].map((id) => ({ id, title: props.view.texts[id]?.text, sources: all.filter((one) => one.id === id).map((one) => one.source) })).filter((part) => part.sources.length)
 })
 const afterFound = computed(() => parts.value.find((part) => part.id !== "found"))

@@ -212,7 +212,7 @@ def _say_gem(gem: dict) -> str:
 
 def _without_model(name: str) -> list[str]:
     return [
-        say("It cannot work yet: no model is connected. Connect one, then wake it:"),
+        say("It cannot work yet: KT has no provider. Add one, then wake it:"),
         "  kt setup",
         f"  kt gems wake {typed(name)}",
     ]

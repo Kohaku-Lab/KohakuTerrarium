@@ -57,14 +57,16 @@ def prepare_ready_made() -> str:
     return READY_CREATURE
 
 
-def prepare_own() -> str:
-    """Create a plain creature in the local project, unless it is there."""
+def prepare_own(model: str = "") -> str:
+    """Create a plain creature in the local project, unless it is there; ``model`` is
+    the one it thinks with where KT has no default."""
     folder = project_dir() / "creatures"
     if not (folder / OWN_NAME).exists():
         folder.mkdir(parents=True, exist_ok=True)
         scaffold_creature(folder, OWN_NAME, None)
         tools = [{"name": name} for name in OWN_TOOLS]
-        save_creature(folder, OWN_NAME, {"config": {"tools": tools}})
+        config = {"tools": tools} | ({"controller": {"llm": model}} if model else {})
+        save_creature(folder, OWN_NAME, {"config": config})
         lists_changed()
     return OWN_CREATURE
 

@@ -2,24 +2,22 @@
 
 import { follow, loadSetup } from "@/state/setup/state"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
-import { rememberConfig } from "@/state/newSession/lastConfig"
-import { rememberWorkdir } from "@/state/newSession/lastWorkdir"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { setupAPI } from "@/state/setup/setupApi"
 
-/** Open a session with the creature of `choice` and a first message to send, in the practice folder unless `where` names one. */
-export async function openFirstSession(choice = "", where = "") {
-  const { creature, folder, message } = await setupAPI.start(choice)
-  const pwd = where || folder
-  const id = await useTabsStore().createSession({
-    kind: "creature",
-    configPath: creature,
-    pwd,
-    onNode: "_host",
-  })
-  rememberConfig("_host", { kind: "creature", configPath: creature })
-  rememberWorkdir("_host", pwd)
+/**
+ * What the window for a new session is opened with to begin as `choice` says, `ready`, `own` or
+ * "": the creature, and in `begin` the practice folder, a first message as a suggestion, and
+ * the package that is being fetched for the creature.
+ */
+export async function beginWith(choice = "") {
+  const { creature, folder, message, waits } = await setupAPI.start(choice)
+  return { kind: "creature", configPath: creature, begin: { practice: folder, message, waits } }
+}
+
+/** The first session `id` runs: its first message waits in it unsent, and its answer ends the first run. */
+export async function firstBegun(id, { message }) {
   leaveFirstMessage(id, { text: message, send: false })
   follow(id, "first")
   await loadSetup()

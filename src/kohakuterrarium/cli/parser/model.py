@@ -21,8 +21,8 @@ SOURCES = (
 def add_setup_subparser(subparsers) -> None:
     parser = subparsers.add_parser(
         "setup",
-        help="Connect a model: sign in, use a key or a local server, then start",
-        description="Connect a model. Asks in a terminal; with --source it asks nothing.",
+        help="Add a provider: sign in, use a key or a local server, then start",
+        description="Add a provider. Asks in a terminal; with --source it asks nothing.",
     )
     parser.add_argument(
         "--source", choices=SOURCES, help="what to connect, without questions"
@@ -54,7 +54,7 @@ def add_setup_subparser(subparsers) -> None:
         help="five short lessons in a practice folder; a demo without a model",
     )
     parser.add_argument(
-        "--check", action="store_true", help="only say whether a model is connected"
+        "--check", action="store_true", help="only say whether KT has a model to use"
     )
     parser.add_argument(
         "--if-needed",

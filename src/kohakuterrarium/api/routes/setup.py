@@ -7,7 +7,6 @@ Anybody else is told who has to act, and nothing about the host.
 
 import asyncio
 import json
-import secrets
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -33,10 +32,11 @@ from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
-    from kohakuterrarium.studio.setup.connect.attempt import Attempt
+    from kohakuterrarium.studio.setup.connect.kept import KeptAttempt
     from kohakuterrarium.studio.setup.flow import SetupFlow
 
 setup = deferred_module("kohakuterrarium.studio.setup.flow")
+installs = deferred_module("kohakuterrarium.studio.setup.installs")
 run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
 ConnectRequest = deferred("kohakuterrarium.studio.setup.connect.request:ConnectRequest")
 build_guest = deferred("kohakuterrarium.studio.setup.view:build_guest")
@@ -45,12 +45,6 @@ HEARTBEAT_SECONDS = 10
 
 router = Router()
 _owner = [Depends(verify_admin_token)]
-_running: dict[str, "Attempt"] = {}
-
-
-def is_connecting() -> bool:
-    """Whether a model is being connected now, for which a package may come in."""
-    return bool(_running)
 
 
 class ConnectBody(BaseModel):
@@ -66,6 +60,7 @@ class ConnectBody(BaseModel):
     beside: bool = False
     signed_in: bool = False
     way: str = ""
+    after: str = ""
 
 
 class CodeBody(BaseModel):
@@ -85,8 +80,14 @@ class StartBody(BaseModel):
     choice: str = ""
 
 
+class OfferBody(BaseModel):
+    """``begin``, the question how to begin, or what KT installs, by its id."""
+
+    about: str
+
+
 class ApprovalsBody(BaseModel):
-    """``ask`` before changes, or ``free``: never ask, running creatures too."""
+    """``ask`` before changes, ``free``: never ask, running creatures too, or ``later``."""
 
     choice: str
 
@@ -173,10 +174,34 @@ async def connect(
 ):
     """Check one choice and save it once it answered, as lines of JSON.
 
-    The first line names the attempt, ``ping`` keeps the connection open, and
-    closing it cancels the attempt.
+    The first line names the attempt, and ``ping`` keeps the connection open. The
+    attempt goes on when it is closed; a new one takes its place.
     """
-    attempt = flow.connect(ConnectRequest(**body.model_dump()), lang)
+    request = ConnectRequest(**body.model_dump())
+    return _told(await flow.begin_attempt(request, lang))
+
+
+@router.get("/connect", dependencies=_owner)
+async def follow_attempt(
+    lang: str = Query(default="en"), flow: "SetupFlow" = Depends(get_flow)
+):
+    """The attempt that runs or ended with a question, from its beginning on."""
+    attempt = await flow.attempt(lang)
+    if attempt is None:
+        raise NotFoundError("Nothing is being connected")
+    return _told(attempt)
+
+
+@router.delete("/connect", dependencies=_owner)
+async def end_attempt(attempt: str = "", flow: "SetupFlow" = Depends(get_flow)):
+    """Stop the attempt, or put away how it ended; one named here only if it is that."""
+    there = await flow.attempt()
+    if there is not None and attempt in ("", there.id):
+        await flow.end_attempt()
+    return {"ok": True}
+
+
+def _told(attempt: "KeptAttempt") -> StreamingResponse:
     return StreamingResponse(
         _lines(attempt),
         media_type="application/x-ndjson",
@@ -184,8 +209,7 @@ async def connect(
     )
 
 
-async def _lines(attempt: "Attempt") -> AsyncIterator[str]:
-    name = secrets.token_urlsafe(16)
+async def _lines(attempt: "KeptAttempt") -> AsyncIterator[str]:
     queue: asyncio.Queue[dict | None] = asyncio.Queue()
 
     async def run() -> None:
@@ -195,10 +219,9 @@ async def _lines(attempt: "Attempt") -> AsyncIterator[str]:
         finally:
             queue.put_nowait(None)
 
-    _running[name] = attempt
     task = asyncio.create_task(run())
     try:
-        yield _line({"type": "attempt", "attempt": name})
+        yield _line({"type": "attempt", "attempt": attempt.id})
         while True:
             try:
                 event = await asyncio.wait_for(queue.get(), HEARTBEAT_SECONDS)
@@ -208,7 +231,6 @@ async def _lines(attempt: "Attempt") -> AsyncIterator[str]:
                 return
             yield _line(event)
     finally:
-        _running.pop(name, None)
         await end_tasks(task)
 
 
@@ -217,10 +239,10 @@ def _line(event: dict) -> str:
 
 
 @router.post("/code", dependencies=_owner)
-async def paste_code(body: CodeBody):
+async def paste_code(body: CodeBody, flow: "SetupFlow" = Depends(get_flow)):
     """Hand the pasted code to a waiting sign-in."""
-    attempt = _running.get(body.attempt)
-    if attempt is None:
+    attempt = await flow.attempt()
+    if attempt is None or attempt.id != body.attempt or not attempt.running:
         raise NotFoundError("This sign-in is no longer running")
     attempt.paste_code(body.code)
     return {"ok": True}
@@ -232,16 +254,55 @@ async def start(
     lang: str = Query(default="en"),
     flow: "SetupFlow" = Depends(get_flow),
 ):
-    """Prepare the first creature and its folder; the screen opens the session."""
-    if body.choice:
-        creature = await flow.choose_start(body.choice)
-    else:
-        creature = await flow.first_creature() or await flow.choose_start("ready")
+    """Prepare the first creature and the practice folder; the screen opens the session.
+
+    ``waits`` names the package that is being installed for that creature.
+    """
+    first = "" if body.choice else await flow.first_creature()
+    begins = (
+        {"creature": first, "waits": ""}
+        if first
+        else await flow.begin_with(body.choice or "ready")
+    )
     view = await flow.view(lang)
     folder = Path(view["defaults"]["folder"])
     await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
     message = view["texts"]["first_message"]["text"]
-    return {"creature": creature, "folder": str(folder), "message": message}
+    return {**begins, "folder": str(folder), "message": message}
+
+
+@router.post("/quiet", dependencies=_owner)
+def close_offer(body: OfferBody, flow: "SetupFlow" = Depends(get_flow)):
+    """Take a line off the start page for good; what it is about stays as it is."""
+    if body.about == "begin":
+        flow.close_offer()
+    else:
+        installs.hide(body.about)
+    return {"ok": True}
+
+
+@router.get("/installs", dependencies=_owner)
+async def read_installs(lang: str = Query(default="en")):
+    """What the user asked KT to install and has not connected yet, with its state."""
+    return await _installs(lang)
+
+
+@router.post("/installs/{name}", dependencies=_owner)
+async def begin_install(name: str, lang: str = Query(default="en")):
+    """Install a program or a package, or go on with it; it needs no page to go on."""
+    await installs.begin(name)
+    return await _installs(lang)
+
+
+@router.delete("/installs/{name}", dependencies=_owner)
+async def stop_install(name: str, lang: str = Query(default="en")):
+    """Break off an installation; what has arrived stays for the next time."""
+    await installs.stop(name)
+    return await _installs(lang)
+
+
+async def _installs(lang: str) -> dict:
+    return {"installs": await asyncio.to_thread(installs.rows, lang)}
 
 
 @router.post("/approvals", dependencies=_owner)

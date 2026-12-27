@@ -1,6 +1,5 @@
 """The packages KT recommends: what is offered, installed at one press, and put away."""
 
-import asyncio
 import shutil
 from dataclasses import dataclass
 from typing import Any
@@ -8,10 +7,10 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, save_prefs
-from kohakuterrarium.studio.setup import start
+from kohakuterrarium.studio.setup import installs, start, state
 from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
-from kohakuterrarium.studio.setup.programs import install, installed, not_installed
+from kohakuterrarium.studio.setup.programs import installed
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
@@ -26,6 +25,11 @@ class Offer:
 
     package: str
     program: Program | None = None
+
+    @property
+    def installs_as(self) -> str:
+        """Its id among what KT installs."""
+        return self.program.provider if self.program else self.package
 
     @property
     def state(self) -> str:
@@ -92,12 +96,15 @@ def recommended() -> list[Offer]:
 
 
 def waiting(*, user_id: int | None = None) -> list[Offer]:
-    """What is worth a word to this user: not installed, of use here, not put away."""
+    """What is worth a word to this user: not installed or asked for, of use here, not
+    put away."""
     prefs = load_prefs(user_id)
+    asked = state.load().asked
     return [
         offer
         for offer in recommended()
         if not prefs.get(AWAY + offer.package)
+        and offer.installs_as not in asked
         and (offer.program is None or shutil.which(offer.program.command))
         and offer.state != "installed"
     ]
@@ -115,14 +122,7 @@ async def take(package: str) -> Offer:
         SetupProblem: It could not be fetched, or no version fits this KT.
     """
     offer = _named(package)
-    if offer.program:
-        await install(offer.program)
-        await asyncio.to_thread(start.lists_changed)
-        return offer
-    try:
-        await asyncio.to_thread(start.prepare_ready_made)
-    except Exception as error:
-        raise not_installed(package, error) from error
+    await installs.bring(offer.installs_as)
     return offer
 
 

@@ -21,7 +21,7 @@ from kohakuterrarium.llm.profiles import companies as providers, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
-from kohakuterrarium.studio.setup import approvals, readiness, state
+from kohakuterrarium.studio.setup import approvals, installs, readiness, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.connect.locate import locate
 from kohakuterrarium.studio.setup.connect.ways import (
@@ -35,7 +35,6 @@ from kohakuterrarium.studio.setup.connect.ways import (
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.programs import (
     check_program,
-    install,
     installed,
     program_problem,
     runs_itself,
@@ -167,7 +166,10 @@ class Attempt:
             self._check(
                 "package", "running", package=program.package, repo=program.repo
             )
-            await install(program)
+            await installs.bring(program.provider)
+        else:
+            # Until it answers it stays with what is not finished.
+            await installs.ask_for(program.provider)
         self._check("package", "ok", package=program.package)
         self._check("program", "running", program=program.name)
         await check_program(program)
@@ -202,6 +204,7 @@ class Attempt:
                 state.update, creature=program.creature, unanswered=""
             )
         await asyncio.to_thread(approvals.decide)
+        await installs.finish(program.provider)
         done = message("done.creature", self._lang, creature=program.creature)
         self._emit(
             "done",
@@ -271,6 +274,8 @@ class Attempt:
         await asyncio.to_thread(_save, target, choice, default)
         if self._request.kind == "openrouter":
             openrouter.keep_waiting("")
+        if self._request.kind == "program":
+            await installs.finish(self._request.provider)
         answered = {} if stays else {"creature": ""}
         await asyncio.to_thread(state.update, unanswered="", **answered)
         await asyncio.to_thread(approvals.decide)

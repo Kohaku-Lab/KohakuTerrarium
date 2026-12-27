@@ -306,7 +306,7 @@ kt setup --check [--json]
   folder): a creature, a question before a change, a channel, background work, and a
   session that is closed and resumed. Without a model it is a demo whose answers were
   written beforehand; tools, files and questions are real.
-- `--check`: only say whether a model is connected. Exit code `0` when it is.
+- `--check`: only say whether KT has a model to use. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
 - `--forget NAME`: stop using the login of another program, until you choose it again.

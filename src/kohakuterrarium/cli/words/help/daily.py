@@ -16,12 +16,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Wie viele Tage, heute eingeschlossen (Standard: 7)",
     ),
     # kt setup
-    "Connect a model. Asks in a terminal; with --source it asks nothing.": (
-        "連接模型。在終端機裡會一步步問你；加上 --source 就不問。",
-        "连接模型。在终端里会一步步问你；加上 --source 就不问。",
-        "モデルに接続します。ターミナルでは順に質問します。--source を付けると質問しません。",
-        "모델을 연결합니다. 터미널에서는 차례로 묻고, --source를 붙이면 묻지 않습니다.",
-        "Ein Modell verbinden. Im Terminal mit Fragen, mit --source ohne.",
+    "Add a provider. Asks in a terminal; with --source it asks nothing.": (
+        "加入供應商。在終端機裡會一步步問你；加上 --source 就不問。",
+        "添加供应商。在终端里会一步步问你；加上 --source 就不问。",
+        "プロバイダーを追加します。ターミナルでは順に質問します。--source を付けると質問しません。",
+        "제공업체를 추가합니다. 터미널에서는 차례로 묻고, --source를 붙이면 묻지 않습니다.",
+        "Einen Anbieter hinzufügen. Im Terminal mit Fragen, mit --source ohne.",
     ),
     "what to connect, without questions": (
         "要接上什麼，不再提問",
@@ -93,12 +93,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "연습 폴더에서 하는 짧은 레슨 다섯 개. 모델이 없으면 데모",
         "fünf kurze Lektionen in einem Übungsordner; ohne Modell als Demo",
     ),
-    "only say whether a model is connected": (
-        "只說有沒有連接模型",
-        "只说有没有连接模型",
-        "モデルに接続済みかどうかだけを表示",
-        "모델이 연결되어 있는지만 표시",
-        "nur sagen, ob ein Modell verbunden ist",
+    "only say whether KT has a model to use": (
+        "只說 KT 有沒有模型可用",
+        "只说 KT 有没有模型可用",
+        "KT に使えるモデルがあるかどうかだけを表示",
+        "KT가 쓸 수 있는 모델이 있는지만 표시",
+        "nur sagen, ob KT ein Modell hat",
     ),
     "do nothing when KT was set up or used before": (
         "如果已經設定過或用過 KT，就什麼都不做",

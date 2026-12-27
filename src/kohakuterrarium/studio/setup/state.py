@@ -30,7 +30,10 @@ class SetupState:
     ``started`` that a terminal has shown the first question. ``start`` is how the
     user chose to begin: ``ready``, ``own``, or empty before they were asked.
     ``unanswered`` is a provider that setup signed in to and whose model has not
-    answered yet.
+    answered yet. ``asked`` is what the user wants installed and has not connected,
+    ``quiet`` what of it the start page is silent about; ``trying`` is the attempt that
+    runs. ``offer_closed`` and ``approvals_later`` are questions that were put away,
+    ``practice_sessions`` the files of the lessons.
     """
 
     version: int = _VERSION
@@ -44,6 +47,12 @@ class SetupState:
     lessons_done: tuple[str, ...] = ()
     practice_dir: str = ""
     unanswered: str = ""
+    asked: tuple[str, ...] = ()
+    quiet: tuple[str, ...] = ()
+    trying: str = ""
+    offer_closed: bool = False
+    approvals_later: bool = False
+    practice_sessions: tuple[str, ...] = ()
 
 
 def load() -> SetupState:
@@ -91,7 +100,7 @@ def _from_data(data: Any) -> SetupState:
     known = {}
     for field in fields(SetupState):
         value = data.get(field.name)
-        if field.name == "lessons_done" and isinstance(value, list):
+        if isinstance(getattr(default, field.name), tuple) and isinstance(value, list):
             known[field.name] = tuple(str(item) for item in value)
         elif type(value) is type(getattr(default, field.name)):
             known[field.name] = value

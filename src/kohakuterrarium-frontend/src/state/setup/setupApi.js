@@ -21,7 +21,7 @@ export const setupAPI = {
   async detect() {
     return (await api.post("/setup/detect", null, { params: params() })).data
   },
-  /** Prepare the first session: `{creature, folder, message}`. `choice` is `ready`, `own` or "". */
+  /** Prepare the first session: `{creature, folder, message, waits}`. `choice` is `ready`, `own` or "". */
   async start(choice = "") {
     const opts = { params: params(), timeout: LLM_CALL_TIMEOUT_MS }
     return (await api.post("/setup/start", { choice }, opts)).data
@@ -40,7 +40,28 @@ export const setupAPI = {
   async putAway(name) {
     await api.delete(`/setup/offers/${encodeURIComponent(name)}`)
   },
-  /** `ask` or `free`; returns the question with what holds now. */
+  /** What KT installs for the user: `{installs}`, as in the view. */
+  async installs() {
+    return (await api.get("/setup/installs", { params: params() })).data
+  },
+  /** Install it, or go on with it; the same answer. */
+  async install(id) {
+    const at = `/setup/installs/${encodeURIComponent(id)}`
+    return (await api.post(at, null, { params: params() })).data
+  },
+  async stopInstall(id) {
+    const at = `/setup/installs/${encodeURIComponent(id)}`
+    return (await api.delete(at, { params: params() })).data
+  },
+  /** Take a line off the start page for good: `begin`, or what is being installed. */
+  async quiet(about) {
+    await api.post("/setup/quiet", { about })
+  },
+  /** Stop the attempt `name` to connect, or put away how it ended. */
+  async endAttempt(name) {
+    await api.delete("/setup/connect", { params: { attempt: name } })
+  },
+  /** `ask`, `free` or `later`; returns the question with what holds now. */
   async approvals(choice) {
     return (await api.post("/setup/approvals", { choice }, { params: params() })).data
   },
@@ -70,18 +91,25 @@ export const setupAPI = {
   },
 }
 
-/** Yields the events of one attempt to connect; aborting `signal` cancels it on the host. */
-export async function* connectEvents(request, signal) {
+/** Yields the events of one attempt to connect. It goes on when `signal` ends the reading. */
+export const connectEvents = (request, signal) =>
+  events({ method: "POST", body: JSON.stringify(request) }, signal)
+
+/** Yields the events of the attempt that is there, from its beginning on; an error with `status` 404 when none is. */
+export const followEvents = (signal) => events({ method: "GET" }, signal)
+
+async function* events(what, signal) {
   const hosts = useHostsStore()
   const base = hosts.activeHost ? hosts.activeHost.url : ""
   const lang = encodeURIComponent(params().lang)
   const response = await fetch(`${base}/api/setup/connect?lang=${lang}`, {
-    method: "POST",
+    ...what,
     headers: { "Content-Type": "application/json", ...hostHeaders(hosts.loginHost) },
-    body: JSON.stringify(request),
     signal,
   })
-  if (!response.ok) throw new Error(await errorText(response))
+  if (!response.ok) {
+    throw Object.assign(new Error(await errorText(response)), { status: response.status })
+  }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ""

@@ -1,5 +1,5 @@
 <template>
-  <section class="kt-v2-b rounded-xl border border-coral/40 bg-coral/5 p-4 flex flex-col gap-3" role="alert" data-control="setup.problem" :data-test="`setup-problem-${problem.id}`">
+  <section class="kt-v2-b rounded-xl border p-4 flex flex-col gap-3" :class="problem.step ? 'kt-v2-card' : 'border-coral/40 bg-coral/5'" :role="problem.step ? 'status' : 'alert'" data-control="setup.problem" :data-test="`setup-problem-${problem.id}`">
     <div>
       <h3 class="m-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100 break-words">{{ problem.title.text }}</h3>
       <p class="m-0 mt-1 kt-text-caption leading-5 text-warm-600 dark:text-warm-300 break-words">{{ problem.cause.text }}</p>
@@ -32,7 +32,7 @@ import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * What went wrong, why, and the ways out. A way that needs an answer opens it
+ * What went wrong, why, and the ways out; a `step` only says what comes next. A way that needs an answer opens it
  * here; `act` then carries the action's id, the answer and the fields of the next
  * request that the action sets. `request` is the one that failed, `apis` the kinds of API an address can have.
  */
