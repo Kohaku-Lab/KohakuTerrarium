@@ -122,7 +122,7 @@ QR code 有效 5 分鐘，只能給一台裝置用。輸錯五次就失效。
 **Cloudflare 臨時網址**在哪都能用，不用帳號。終端機裡是 `kt serve tunnel --way cloudflare-quick`。
 
 - 需要 Cloudflare 的程式 `cloudflared`。KT 會從 Cloudflare 在 GitHub 的發行頁下載（20 到 56 MB），指紋和公布的一樣才啟動。你自己裝的 `cloudflared` 會直接用。
-- 每次都是新網址。關掉、KT 重新啟動或 `cloudflared` 結束時網址就失效，裝置要重新配對。沒人用的時候不會自己關。
+- 每次都是新網址，開啟最多要一分鐘。關掉、KT 重新啟動或 `cloudflared` 結束時網址就失效，裝置要重新配對。沒人用的時候不會自己關。
 - 所有內容都經過 Cloudflare，它看得到。
 - Cloudflare 提供這種網址是給測試用的，不保證一直能用，同時最多 200 個請求，並適用[它的條款](https://www.cloudflare.com/website-terms/)。
 

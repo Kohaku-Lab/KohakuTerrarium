@@ -81,13 +81,7 @@ async def test_without_them_the_name_service_is(look_up, servers, authoritative,
     assert found == (["NS", "A", "A"], own)
 
 
-async def test_nobody_waits_for_a_name_that_nobody_can_say_anything_about(look_up):
-    nonsense = ["not what was asked for"] * 2
-    assert await look_up([], nonsense) == (["NS", "A"], 0)
-    assert await look_up("no list", nonsense) == (["NS"], 0)
-
-
-async def test_a_name_that_stays_unknown_is_given_up(look_up, monkeypatch):
+async def test_a_name_nobody_can_say_anything_about_is_given_up(look_up, monkeypatch):
     monkeypatch.setattr(names, "_NAME_SECONDS", 0.05)
-    asked, _ = await look_up([], [{"Status": 3}] * 2)
+    asked, _ = await look_up([], ["not what was asked for"] * 2)
     assert "A" in asked

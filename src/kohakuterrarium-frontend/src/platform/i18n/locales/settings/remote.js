@@ -70,6 +70,7 @@ export default {
     "remote.open": "Open",
     "remote.close": "Close",
     "remote.state.opening": "Opening…",
+    "remote.state.openingNew": "Opening… This takes up to a minute.",
     "remote.state.open": "Open. Only paired devices get in.",
     "remote.reason.entrance_stopped": "Closed: the entrance stopped. Open it again.",
     "remote.reason.network_changed":
@@ -219,6 +220,7 @@ export default {
     "remote.open": "開啟",
     "remote.close": "關閉",
     "remote.state.opening": "正在開啟…",
+    "remote.state.openingNew": "正在開啟…最多要一分鐘。",
     "remote.state.open": "已開啟，只有配對過的裝置能進來。",
     "remote.reason.entrance_stopped": "已關閉：入口停止了，請重新開啟。",
     "remote.reason.network_changed": "已關閉：這台電腦的網路位址變了，請重新開啟。",
@@ -360,6 +362,7 @@ export default {
     "remote.open": "打开",
     "remote.close": "关闭",
     "remote.state.opening": "正在打开…",
+    "remote.state.openingNew": "正在打开…最多要一分钟。",
     "remote.state.open": "已打开，只有配对过的设备能进来。",
     "remote.reason.entrance_stopped": "已关闭：入口停止了，请重新打开。",
     "remote.reason.network_changed": "已关闭：这台电脑的网络地址变了，请重新打开。",
@@ -506,6 +509,7 @@ export default {
     "remote.open": "開く",
     "remote.close": "閉じる",
     "remote.state.opening": "開いています…",
+    "remote.state.openingNew": "開いています…最長 1 分ほどかかります。",
     "remote.state.open": "開いています。ペアリング済みのデバイスだけが入れます。",
     "remote.reason.entrance_stopped": "閉じました：入口が停止しました。もう一度開いてください。",
     "remote.reason.network_changed":
@@ -664,6 +668,7 @@ export default {
     "remote.open": "열기",
     "remote.close": "닫기",
     "remote.state.opening": "여는 중…",
+    "remote.state.openingNew": "여는 중… 최대 1분쯤 걸립니다.",
     "remote.state.open": "열려 있습니다. 페어링한 기기만 들어올 수 있습니다.",
     "remote.reason.entrance_stopped": "닫힘: 입구가 멈췄습니다. 다시 여세요.",
     "remote.reason.network_changed": "닫힘: 이 컴퓨터의 네트워크 주소가 바뀌었습니다. 다시 여세요.",
@@ -818,6 +823,7 @@ export default {
     "remote.open": "Öffnen",
     "remote.close": "Schließen",
     "remote.state.opening": "Wird geöffnet…",
+    "remote.state.openingNew": "Wird geöffnet… Das dauert bis zu einer Minute.",
     "remote.state.open": "Offen. Nur gekoppelte Geräte kommen hinein.",
     "remote.reason.entrance_stopped":
       "Geschlossen: Der Eingang wurde beendet. Öffne ihn noch einmal.",
