@@ -67,6 +67,7 @@ from kohakuterrarium.llm.openai.thinking import (
 )
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
 from kohakuterrarium.llm.served import Served
+from kohakuterrarium.llm.stream.calls import calls_begun
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.signs import (
     Sign,
@@ -542,6 +543,11 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                     model = kwargs.get("model", self.config.model)
                     if declined := declined_by_error(exc, model):
                         raise declined from exc
+                    if calls_begun(
+                        repeats=recovery is None
+                        and self._retry_policy.repeats(exc, attempt)
+                    ):
+                        raise
                     if recovery is not None and recovery.delivered:
                         raise
                     if (

@@ -93,10 +93,12 @@ class Tries:
         self._desk = desk
         self._who = who
         self._made = 0
+        self._asked_at_once = False
         self._wait: _Wait | None = None
 
     def answered(self) -> None:
         self._made = 0
+        self._asked_at_once = False
 
     def returns_at(self, exc: BaseException) -> str | None:
         return self._desk.returns_at(exc)
@@ -107,9 +109,12 @@ class Tries:
         if self._wait is not None:
             self._desk.wake([self._wait], Woken.USER)
 
-    async def again(self, exc: BaseException, llm: Any) -> Woken | None:
+    async def again(
+        self, exc: BaseException, llm: Any, *, at_once: bool = False
+    ) -> Woken | None:
         """Wait until the service may be asked again after ``exc``.
 
+        ``at_once``: the first try follows without a wait, unless the service named a time.
         Returns what ended the wait, or None when the fault stands: it does not
         pass, or only after hours, the setting is off, the tries are used up, or
         the user gave up.
@@ -119,6 +124,9 @@ class Tries:
         fault = passing_fault(exc, now)
         if fault is None or (fault.until or 0.0) - now > LONGEST_WAIT_S:
             return None
+        if at_once and not self._asked_at_once and fault.until is None:
+            self._asked_at_once = True
+            return Woken.TIME
         provider = model_identity_for(llm).provider or ""
         policy = outage_policy(provider, desk.own, unless_set=desk.unless_set)
         attempt = self._made + 1

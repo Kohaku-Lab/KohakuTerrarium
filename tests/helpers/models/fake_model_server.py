@@ -80,7 +80,8 @@ class Answer:
     With ``status`` it is refused with ``error``, or with ``body`` as the whole answer
     (a text is sent as a web page); otherwise it is ``text`` and the ``call`` (name,
     arguments), and with ``cut`` the connection breaks after them. ``raw_calls`` are
-    calls (id, name, arguments) sent just as they are written.
+    calls (id, name, arguments) sent just as they are written. ``ends`` is the reason
+    that the service gives for the end, with ``error``.
     """
 
     text: str = ""
@@ -88,6 +89,7 @@ class Answer:
     call: tuple[str, dict[str, Any]] | None = None
     raw_calls: tuple[tuple[str, str, str], ...] = ()
     cut: bool = False
+    ends: str = ""
     status: int = 0
     error: dict[str, Any] = field(default_factory=dict)
     body: Any = None
@@ -114,6 +116,8 @@ class Answer:
             choice = {"index": 0, "finish_reason": "tool_calls"}
             choice["delta"] = {"tool_calls": deltas}
             rows[-1] = {**rows[-1], "choices": [choice]}
+        if self.ends:
+            rows[-1]["choices"][0] |= {"finish_reason": self.ends, "error": self.error}
         return rows[:1] if self.cut else rows
 
 

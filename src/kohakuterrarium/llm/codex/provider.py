@@ -68,6 +68,7 @@ from kohakuterrarium.llm.recovery.errors import (
 )
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
+from kohakuterrarium.llm.stream.calls import calls_begun
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.signs import sign_hooks, tell_again
 from kohakuterrarium.llm.responses.ws_recovery import (
@@ -397,6 +398,11 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                         raise
                     if declined := declined_by_error(exc, self.model):
                         raise declined from exc
+                    if calls_begun(
+                        repeats=recovery is None
+                        and self._retry_policy.repeats(exc, attempt)
+                    ):
+                        raise
                     if not (emitted or self.sealed_refused) and refuses_sealed(exc):
                         self.sealed_refused = True
                         logger.warning(
