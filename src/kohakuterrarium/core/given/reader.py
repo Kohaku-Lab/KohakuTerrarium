@@ -179,6 +179,9 @@ class GivenFiles:
         shares = self._shares(messages)
         for message, share in zip(reversed(messages), reversed(shares)):
             is_new = is_new and message.role != "assistant"
+            if message.fitted is None and isinstance(message.content, str):
+                if not may_be_long(message, most):
+                    continue
             if files_of(message):
                 content = []
                 for part in message.content:
@@ -257,7 +260,8 @@ class GivenFiles:
         return [
             (
                 {**message, "content": await self._in_place(message["content"])}
-                if _has_given(message.get("content"))
+                if isinstance(message.get("content"), list)
+                and _has_given(message["content"])
                 else message
             )
             for message in messages
@@ -486,10 +490,9 @@ def _is_given_picture(address: str) -> bool:
     return is_kept and f"/artifacts/{PICTURES}/" in address
 
 
-def _has_given(content: Any) -> bool:
+def _has_given(content: list[Any]) -> bool:
     typed = (
-        content_part_from_dict(one) if isinstance(one, dict) else one
-        for one in (content if isinstance(content, list) else ())
+        content_part_from_dict(one) if isinstance(one, dict) else one for one in content
     )
     return any(
         isinstance(one, FilePart)

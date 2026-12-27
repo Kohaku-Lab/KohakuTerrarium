@@ -28,7 +28,9 @@ def without_old_pictures(messages: list[dict[str, Any]]) -> list[dict[str, Any]]
     for at, message in enumerate(messages):
         answers += message.get("role") == "assistant"
         content = message.get("content")
-        for n, part in enumerate(content if isinstance(content, list) else ()):
+        if not isinstance(content, list):
+            continue
+        for n, part in enumerate(content):
             if (name := _screen_name(part)) is None:
                 continue
             if name.startswith(WHOLE_SCREEN):

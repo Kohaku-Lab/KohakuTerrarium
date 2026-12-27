@@ -67,7 +67,8 @@ def played_in(messages: Iterable[Part]) -> list[Part]:
     return [
         part
         for message in messages
-        for part in _content(message)
+        if isinstance(message.get("content"), list)
+        for part in message["content"]
         if kind_of(part) in PLAYED
     ]
 
@@ -173,6 +174,9 @@ def _replaced(messages: list[Part], change: Any) -> list[Part]:
     """``messages`` with ``change`` of each sound and video in its place."""
     out, changed = [], False
     for message in messages:
+        if not isinstance(message.get("content"), list):
+            out.append(message)
+            continue
         parts: list[Any] = []
         for part in _content(message):
             parts += change(part) if kind_of(part) else [part]

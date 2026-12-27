@@ -240,13 +240,17 @@ def _clean_part(part: Any) -> Any:
 
 def says_nothing(message: dict[str, Any]) -> bool:
     """Whether a wire message is an answer without text, calls or provider state."""
-    if message.get("role") != "assistant" or any(
+    content = message.get("content")
+    if message.get("role") != "assistant" or (
+        isinstance(content, str) and content.strip()
+    ):
+        return False
+    if any(
         value
         for key, value in message.items()
         if key not in ("role", "content", "name")
     ):
         return False
-    content = message.get("content")
     if not isinstance(content, list):
         return not (content or "").strip()
     return all(

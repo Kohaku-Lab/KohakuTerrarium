@@ -460,7 +460,11 @@ class Conversation:
         if slips:
             messages = sendable_calls(messages, known_names)
         if slips:
-            messages = [m for m in messages if not says_nothing(m)]
+            messages = [
+                m
+                for m in messages
+                if m.get("role") != "assistant" or not says_nothing(m)
+            ]
             messages = without_old_pictures(messages)
         return messages
 
