@@ -2,20 +2,33 @@
 
 import { nodeAtWork, placeLabel } from "@/platform/api/placeNode"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { inOwnOrder } from "@/state/sessions/members/ownOrder"
 import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 
+/** What the order of a session's creatures names one by. */
+export const orderIdOf = (creature) => creature.creature_id || creature.name
+
+/** The creatures of a session as its lists show them: as the user arranged them, else privileged first. */
+export function listedCreatures(instance) {
+  const rows = [...(instance?.creatures || [])].sort(
+    (a, b) => Number(isPrivileged(b)) - Number(isPrivileged(a)),
+  )
+  return inOwnOrder(instance, "creatures", rows, orderIdOf)
+}
+
+/** Its designed channels, in the same way. */
+export const listedChannels = (instance) =>
+  inOwnOrder(instance, "channels", visibleChannels(instance), (channel) => channel.name)
+
 /**
- * Conversations of a session: privileged nodes first, then the other
- * creatures, then designed channels. Each entry is {key, kind: "creature" |
+ * Conversations of a session: its creatures, then its designed channels, both as
+ * its lists show them. Each entry is {key, kind: "creature" |
  * "channel", name, status, privileged, guest}; `key` is the chat store's tab key
  * (the privileged node under "root" when `rootName` names it), `name` the
  * real name. Each creature appears once.
  */
 export function conversationOptions(instance, rootName = null) {
-  const creatures = [...(instance?.creatures || [])].sort(
-    (a, b) => Number(isPrivileged(b)) - Number(isPrivileged(a)),
-  )
-  const out = creatures.map((c) => ({
+  const out = listedCreatures(instance).map((c) => ({
     key: tabKeyFor(c.name, rootName),
     kind: "creature",
     creature: c,
@@ -24,7 +37,7 @@ export function conversationOptions(instance, rootName = null) {
     privileged: isPrivileged(c),
     guest: !!c.guest,
   }))
-  for (const ch of visibleChannels(instance))
+  for (const ch of listedChannels(instance))
     out.push({
       key: `ch:${ch.name}`,
       kind: "channel",
@@ -66,13 +79,13 @@ export function besideSoleName(instance, name) {
 }
 
 /**
- * Members of a channel: every creature that sends to or listens on it,
- * privileged first then by name — {name, key, status, privileged, sends,
+ * Members of a channel: every creature that sends to or listens on it, as the
+ * user arranged them, else privileged first then by name — {name, key, status, privileged, sends,
  * listens}; `key` is the creature's chat tab key. One whose machine is away
  * has `absence` too.
  */
 export function channelMembers(instance, channel, rootName = null) {
-  return (instance?.creatures || [])
+  const members = (instance?.creatures || [])
     .map((c) => ({
       id: c.creature_id || c.id || c.name,
       name: c.name,
@@ -87,6 +100,7 @@ export function channelMembers(instance, channel, rootName = null) {
     }))
     .filter((m) => m.sends || m.listens)
     .sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.name.localeCompare(b.name))
+  return inOwnOrder(instance, "creatures", members, (member) => member.id)
 }
 
 /** Whether chat tab `key` belongs to a creature that is in the session. */

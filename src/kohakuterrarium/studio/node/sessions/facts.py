@@ -11,6 +11,7 @@ from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.joined_name import NAME_KEYS
+from kohakuterrarium.terrarium.session.own_order import ORDER_KEY
 
 # What the lists show of a session's metadata, and what a host keeps of one.
 _META = (
@@ -26,6 +27,7 @@ _META = (
     "config_path",
     "created_at",
     "started_by",
+    ORDER_KEY,
 )
 
 _keys: WeakKeyDictionary[Any, str] = WeakKeyDictionary()

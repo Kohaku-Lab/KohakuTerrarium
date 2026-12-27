@@ -22,6 +22,8 @@ from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.looks import give_look, wear_look
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.observers import announce_change
+from kohakuterrarium.terrarium.session.own_order import write_order
 from kohakuterrarium.terrarium.session.shown_name import shown_name
 from kohakuterrarium.utils.deferred import deferred
 
@@ -195,6 +197,25 @@ async def rename_session_op(
     service.engine._runtime_prompt.name_changed(session_id)
     await show_in_lists(service.engine, session_id)
     return renamed.to_dict()
+
+
+@node_op("sessions.set_order")
+async def set_order_op(
+    service: Any, *, session_id: str, changes: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    """Keep the order the user gave the creatures or the channels of a session.
+
+    One without a file has it for as long as it runs.
+    """
+    engine = service.engine
+    if not has_session(engine, session_id):
+        raise KeyError(f"session {session_id!r} not found")
+    meta = file_meta(service, session_id)
+    if meta is None:
+        meta = meta_for(engine).setdefault(session_id, {})
+    now = await asyncio.to_thread(write_order, meta, changes)
+    announce_change(engine, session_id)
+    return now
 
 
 @node_op("sessions.rename_creature")

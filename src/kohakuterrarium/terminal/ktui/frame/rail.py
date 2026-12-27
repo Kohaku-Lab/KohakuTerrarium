@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from kohakutui.ui import Node, TabStrip, Tree
 
-from kohakuterrarium.terminal.ktui.channels import ChannelView
+import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.terminal.ktui.frame.areas import RAIL
 from kohakuterrarium.terminal.ktui.frame.look import FRAME, colourless
 from kohakuterrarium.terminal.ktui.pages.graph.picture import state
@@ -58,7 +58,7 @@ class Rail:
     def creatures(self) -> list[Entry]:
         shell = self.shell
         out = []
-        for cid, entry in shell.entries.items():
+        for cid, entry in data.creatures(shell):
             icon, tone, _ = state(shell, entry)
             unread = str(entry.view.unread or "")
             action = f"creature:{cid}"
@@ -68,10 +68,8 @@ class Rail:
 
     def channels(self) -> list[Entry]:
         shell = self.shell
-        entry = shell.entries.get(shell.focus_id)
-        names = ChannelView.names(shell.engine, entry) if entry else []
         out = []
-        for name in names:
+        for name in data.channels(shell):
             unread = shell.chrome.rooms.new_mark(name)
             out.append(Entry(name, "", unread, f"channel:{name}", "#"))
         return out

@@ -65,6 +65,8 @@ tags:
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Add a creature's listen or send edge on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/disconnect` | Disconnect two creatures and remove any cross-node subscription. | `{sender*, receiver*, channel}` |
+| `GET /api/sessions/topology/{session_id}/order` | The order the user gave the lists of a session; who is not named stands behind. |  |
+| `PUT /api/sessions/topology/{session_id}/order` | Arrange the creatures or the channels in the lists of a session, for every window. | `{creatures, channels}` |
 | `GET /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs` | List direct output-wiring edges for a creature. |  |
 | `POST /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs` | Add a direct output-wiring edge for a creature. | `{to*, with_content, prompt, prompt_format, allow_self_trigger}` |
 | `DELETE /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs/{edge_id}` | Detach a direct output-wiring edge. |  |
@@ -208,7 +210,7 @@ tags:
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
-| `GET /api/sessions/rooms` | Per running session and channel: its `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` it has. |  |
+| `GET /api/sessions/rooms` | Per running session and channel: its `last` message, how many are `new` to the user from `first_new` on, how many of those speak `to_you`, and how many `decisions` it has. |  |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages of a channel that settled something, newest first. |  |
 | `DELETE /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Take the mark of a decision from a message. |  |
 | `PUT /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Mark a message as one that settles something. |  |

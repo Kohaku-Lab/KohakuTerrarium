@@ -111,6 +111,8 @@ class RemoteSession(FrameDispatch):
         self.engine = RemoteEngine(self)
         self.creatures: dict[str, RemoteCreature] = {}
         self.channels: list[dict] = []
+        # how the user arranged both in the lists of the session
+        self.order: dict[str, list[str]] = {}
         self.channel_history: dict[str, list[dict]] = {}
         # creatures that were here and go on in another session of the server, by id
         self.moved: dict[str, Moved] = {}
@@ -538,6 +540,8 @@ class RemoteSession(FrameDispatch):
             for former in {*(c.get("former_names") or ())} - there:
                 said[:0] = self.channel_history.pop(former, [])
         moved = moved or names != {c.get("name") for c in self.channels}
+        order = await self._order_now()
+        changed, self.order = changed or order != self.order, order
         if (moved or changed) and announce:
             self._publish(
                 EngineEvent(EventKind.TOPOLOGY_CHANGED, graph_id=self.session_id)
@@ -551,6 +555,14 @@ class RemoteSession(FrameDispatch):
             self._rejoin_wanted = False
             self._rejoining = True
             self.spawn(self.drop())
+
+    async def _order_now(self) -> dict[str, list[str]]:
+        """How the lists of the session are arranged; as before when that is not told."""
+        try:
+            path = f"/api/sessions/topology/{self.session_id}/order"
+            return await self.get(path) or {}
+        except RemoteError:
+            return self.order
 
     def read_again(self) -> None:
         """Draw what the server's history has now, between two turns."""

@@ -16,8 +16,9 @@
           <button type="button" class="w-5 h-5 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" :data-control="group.id === 'agents' ? 'session.add-creature' : 'session.add-channel'" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
         </div>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
-        <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && hasMore(o), 'is-beside': !collapsed && o.key === beside }">
-          <button :data-control="o.kind === 'channel' ? `channel.open:${o.name}` : null" class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800']" :title="titleOf(o)" :aria-label="heardAs(o)" :aria-current="o.key === chat.activeTab || undefined" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+        <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" v-bind="group.order.row(group.idOf(o))" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && hasMore(o), 'is-beside': !collapsed && o.key === beside, 'opacity-50': group.order.dragged.value === group.idOf(o) }">
+          <DropLine :side="group.order.line(group.idOf(o))" />
+          <button aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" :data-control="o.kind === 'channel' ? `channel.open:${o.name}` : null" class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800']" :title="titleOf(o)" :aria-label="heardAs(o)" :aria-current="o.key === chat.activeTab || undefined" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
@@ -47,6 +48,7 @@
         <button v-if="collapsed && group.id === 'agents'" type="button" class="w-full h-9 flex items-center justify-center" :title="t('add.title')" data-test="rail-add-collapsed" @click="ctx.openAdd('creature')">
           <span class="w-7 h-7 rounded-full border border-dashed border-warm-400 flex items-center justify-center text-warm-500 hover:text-iolite hover:border-iolite"><span class="i-carbon-add" /></span>
         </button>
+        <span class="sr-only" role="status">{{ group.order.said.value }}</span>
       </section>
     </div>
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="labelOf(menu.row)" :items="menuItems" @pick="pickMenu" @close="menu = null" />
@@ -65,6 +67,7 @@ import { computed, ref } from "vue"
 
 import { rowWords } from "@/design/stateWords"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
+import DropLine from "@/design/marks/DropLine.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/marks/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
@@ -76,7 +79,8 @@ import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, creatureWork, isSessionBusy, whereabouts } from "@/state/sessions/members/creatures"
+import { configNameOf, conversationOptions, creatureState, creatureWork, isSessionBusy, orderIdOf, whereabouts } from "@/state/sessions/members/creatures"
+import { useOwnOrder } from "@/features/session/model/useOwnOrder"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
@@ -87,8 +91,8 @@ import WaitingLine from "@/features/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The Chat tab's left list of conversations: agents (privileged first)
- * and designed channels, one click each, with busy, status, unread and
+ * The Chat tab's left list of conversations: agents (privileged first, or as the user
+ * dragged them) and designed channels, one click each, with busy, status, unread and
  * waiting marks, and under a waiting agent what it asks; each header's + opens the "Add to session" dialog. A row's button,
  * or Ctrl/Cmd+click, opens it beside the active conversation (`beside` is
  * the one there now). The menu of an agent also gives it another look, lets it become two, takes a bud back, makes a creature of it in Studio and removes it, after the question the graph asks. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
@@ -112,10 +116,15 @@ const panelEl = ref(null)
 const { collapsed, floating, fold, toggle } = useSidePanel({ key: "kt.v2.rail.collapsed", panel: panelEl, room: ROOM })
 const { width, dragging, grip } = useResizableWidth({ key: "kt.v2.rail.width", min: 140, max: 360, initial: 176 })
 const options = computed(() => conversationOptions(ctx.instance.value, chat._rootSourceName))
+const ofKind = (kind) => options.value.filter((o) => o.kind === kind)
+const agentId = (o) => orderIdOf(o.creature)
+const channelId = (o) => o.name
+const agentOrder = useOwnOrder(ctx, "creatures", () => ofKind("creature").map((o) => ({ id: agentId(o), name: o.name })))
+const channelOrder = useOwnOrder(ctx, "channels", () => ofKind("channel").map((o) => ({ id: channelId(o), name: o.name })))
 const groups = computed(() =>
   [
-    { id: "agents", items: options.value.filter((o) => o.kind === "creature") },
-    { id: "channels", items: options.value.filter((o) => o.kind === "channel") },
+    { id: "agents", items: ofKind("creature"), idOf: agentId, order: agentOrder },
+    { id: "channels", items: ofKind("channel"), idOf: channelId, order: channelOrder },
   ].filter((g) => g.items.length || !collapsed.value),
 )
 

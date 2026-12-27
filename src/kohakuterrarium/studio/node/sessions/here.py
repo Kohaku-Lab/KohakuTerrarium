@@ -15,6 +15,7 @@ from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.handles import (
     has_session,
     is_coming,
+    order_kept,
     session_creatures,
     session_handle,
     session_listings,
@@ -27,6 +28,7 @@ from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import operation
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.terrarium.session.own_order import Order, joined_order
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import reporter
@@ -137,6 +139,13 @@ def session_here(service: Any, session_id: str) -> Session:
         for status in session.creatures:
             status |= {"turn": rested(status.get("turn")), "is_processing": False}
     return session
+
+
+def order_here(service: Any, session_id: str) -> Order:
+    """The order the user gave the lists of a session on this computer."""
+    if directory_of(service) is not None:
+        return joined_order([(_facts(service, session_id) or {}).get("order")])
+    return order_kept(local_service(service).engine, session_id)
 
 
 def listings_here(service: Any) -> tuple[list[SessionListing], set[str]]:

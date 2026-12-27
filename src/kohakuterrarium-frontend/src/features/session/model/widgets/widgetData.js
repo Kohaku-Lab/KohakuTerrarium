@@ -5,7 +5,7 @@
  */
 
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
-import { visibleChannels } from "@/state/sessions/members/sessionChannels"
+import { listedChannels } from "@/state/sessions/members/creatures"
 
 /**
  * The creature a per-creature widget acts on, by real name: the open
@@ -24,10 +24,10 @@ export function creatureModel(c) {
   return c?.llm_name || c?.model || ""
 }
 
-/** Designed channels with member and unread counts, in session order. */
+/** Designed channels with member and unread counts, as the user arranged them. */
 export function channelRows(instance, unreadCounts = {}) {
   const creatures = instance?.creatures || []
-  return visibleChannels(instance).map((ch) => {
+  return listedChannels(instance).map((ch) => {
     const listeners = creatures
       .filter((c) => (c.listen_channels || []).includes(ch.name))
       .map((c) => c.name)
