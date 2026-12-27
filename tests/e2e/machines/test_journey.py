@@ -3330,11 +3330,12 @@ async def _drive_journey(
             bool(text) and "ERROR:" not in text,
             f"reply={text!r}",
         )
-        # Other sessions live on the same workers; none of them may answer here.
+        # Other sessions live on the same workers; none of them may answer here. Charlie
+        # is of this team and may still answer the turn before.
         sources = {f.get("source") for f in frames if f.get("type") == "text"}
         bugs.check(
-            "30 only alpha answers alpha's message",
-            sources == {"alpha"},
+            "30 only alpha's team answers alpha's message",
+            {"alpha"} <= sources <= {"alpha", "charlie"},
             f"sources={sources!r}",
         )
 

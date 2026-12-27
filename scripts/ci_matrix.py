@@ -18,7 +18,7 @@ from pathlib import Path
 PYTHONS = {
     "ubuntu-latest": ("3.12", "3.13", "3.14", "3.15"),
     "windows-latest": ("3.12", "3.13", "3.14", "3.15"),
-    "macos-latest": ("3.12", "3.13", "3.14"),
+    "macos-latest": ("3.12", "3.13", "3.14", "3.15"),
     # Where the runtime and the packages for it are built.
     "ubuntu-22.04-arm": ("3.13",),
 }

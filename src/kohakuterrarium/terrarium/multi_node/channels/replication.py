@@ -28,7 +28,6 @@ from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.channels.hearing import (
     forget_hearing,
     hearing,
-    note_hearing,
     stop_hearing,
 )
 from kohakuterrarium.terrarium.multi_node.channels.reading import (
@@ -118,8 +117,9 @@ async def subscribe(
 ) -> str:
     """Let one worker graph hear another's channel; why it failed, or empty.
 
-    ``others`` of its machine begin to hear the same with it. What failed is tried
-    again in the background until it is heard or taken off.
+    ``others`` of its machine begin to hear the same with it. It counts as wanted from
+    the start: who passes the channel on at the same time does not end it. What failed
+    is tried again in the background until it is heard or taken off.
     """
     (my_node, my_graph), (peer_node, peer_graph) = hearer, sender
     key = (my_node, peer_node, peer_graph, channel)
@@ -128,6 +128,8 @@ async def subscribe(
     unheard, bridge = record_of(service).unheard, Bridge(hearer, sender, channel)
     if bcast is None or (my_graph in now and bridge not in unheard):
         return ""
+    waiting = record_of(service).subscriptions
+    waiting[key] = waiting.get(key, frozenset()) | {my_graph}
     try:
         await bcast.proxy_subscribe(
             proxy_node=my_node,
@@ -139,11 +141,11 @@ async def subscribe(
         )
     except Exception as exc:
         logger.exception("cross-node broadcast subscribe failed", channel=channel)
-        note_hearing(service, key, my_graph)
         record_of(service).unheard.add(bridge)
         service.group.kin.look_now()
         return f"{my_node!r} does not hear {channel!r} of {peer_node!r}: {exc}"
-    service._cross_subs[key] = service._cross_subs.get(key, frozenset()) | {my_graph}
+    heard = record_of(service).subscriptions.pop(key, frozenset()) | {my_graph}
+    service._cross_subs[key] = service._cross_subs.get(key, frozenset()) | heard
     record_of(service).unheard.discard(bridge)
     return ""
 

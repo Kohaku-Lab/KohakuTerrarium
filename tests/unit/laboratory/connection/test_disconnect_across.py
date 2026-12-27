@@ -1,11 +1,22 @@
 """A creature is parted from a team: no machine tells the next host of it."""
 
+import asyncio
+
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
 from kohakuterrarium.terrarium.multi_node.bridges import Bridge, hear_again
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.channels.hearing import stop_hearing
+from kohakuterrarium.terrarium.multi_node.channels.replication import (
+    forget_graphs,
+    subscribe,
+)
+from kohakuterrarium.terrarium.multi_node.record import (
+    held_before,
+    put_back,
+    record_of,
+)
 from tests.helpers.machines.two_workers import read_by, two_workers
 from tests.helpers.waiting import wait_until
 from tests.unit.laboratory.connection.group.test_group_changes_across import say
@@ -154,3 +165,39 @@ async def test_a_disconnect_while_channels_are_passed_on_again(while_it, monkeyp
         await hear_again(service)
         assert parted
         assert await _told(service) == {tom.graph_id, out.graph_id}
+
+
+@pytest.mark.parametrize("meanwhile", ["a resume is undone", "it is subscribed to"])
+async def test_a_channel_that_is_passed_on_again_stays_heard(meanwhile, monkeypatch):
+    async with two_workers() as (service, engines, _w1, _w2):
+        service, tom, lea = await _team(service, "lea")
+        bridge = Bridge(("w2", lea.graph_id), ("w1", tom.graph_id), "plan")
+        record_of(service).unheard.add(bridge)
+        if meanwhile == "a resume is undone":
+            before = held_before(service, lea.graph_id)
+            forget_graphs(service, [lea.graph_id])
+            put_back(service, before)
+            await hear_again(service)
+        else:
+            passes_on = TerrariumBroadcastAdapter.proxy_subscribe
+            asked, passed = asyncio.Event(), asyncio.Event()
+
+            async def pass_on(self, **kwargs):
+                is_first = not asked.is_set()
+                await passes_on(self, **kwargs)
+                asked.set()
+                if is_first:
+                    await passed.wait()
+
+            monkeypatch.setattr(TerrariumBroadcastAdapter, "proxy_subscribe", pass_on)
+            stop_hearing(service, bridge.subscription, lea.graph_id)
+            ends = bridge.hearer, bridge.sender
+            other = asyncio.create_task(subscribe(service, *ends, bridge.channel))
+            await asked.wait()
+            await hear_again(service)
+            passed.set()
+            assert await other == ""
+        speaker = engines["w1"].get_creature(tom.creature_id)
+        listener = engines["w2"].get_creature(lea.creature_id)
+        await say(speaker, "plan", "are you there")
+        await wait_until(lambda: "are you there" in read_by(listener), timeout=10)
