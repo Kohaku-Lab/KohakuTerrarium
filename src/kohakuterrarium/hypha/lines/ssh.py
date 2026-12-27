@@ -33,6 +33,7 @@ _KEPT = (
 ).split()
 # How ``ssh`` names the entry of a server whose key is another one than before.
 _CHANGED = re.compile(r"Host key for (\S+) has changed")
+_UNUSED = re.compile(r"^Load key .+$", re.M)
 _REASONS = (
     ("HOST IDENTIFICATION HAS CHANGED", "host_changed"),
     ("Host key verification failed", "host_unknown"),
@@ -106,7 +107,11 @@ def explain(place: Place, said: str) -> LineError:
     elif code == "login" and os.name != "nt":
         typed = typed.replace("ssh ", "ssh-copy-id ", 1)
     do = "" if code in ("no_name", "no_answer") else typed
-    return LineError(_SAID[code].format(host=host), code, do=do, host=host)
+    facts = {"host": host}
+    if code == "login" and (unused := _UNUSED.search(said)):
+        # Why ssh did not even show a key, such as one that others may read.
+        facts["detail"] = unused[0].strip()
+    return LineError(_SAID[code].format(host=host), code, do=do, **facts)
 
 
 def _removal(said: str, target: str, port: str) -> str:

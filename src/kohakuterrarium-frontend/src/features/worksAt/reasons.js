@@ -29,9 +29,9 @@ export function reasonText(reason, t, label = "") {
 
 /** What the program said itself, where the sentence of {@link reasonText} tells less. */
 export function rawReason(reason) {
-  return reason && (reason.code === "closed" || !KNOWN.has(reason.code))
-    ? reason.detail || reason.message || ""
-    : ""
+  if (!reason) return ""
+  const isPlain = KNOWN.has(reason.code) && reason.code !== "closed"
+  return reason.detail || (isPlain ? "" : reason.message || "")
 }
 
 /** The reason in a refused request, or what it says otherwise. */
