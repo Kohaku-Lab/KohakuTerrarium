@@ -48,6 +48,7 @@ def test_a_command_that_lists_or_reads(command):
         'ls "a\\" ; rm a #"',
         "ls 'a",
         "cat //host/share/a",
+        "grep -f//host/share/a b",
         "cat '\\\\host\\share\\a'",
         "sed -i s/a/b/ c",
         "git status",

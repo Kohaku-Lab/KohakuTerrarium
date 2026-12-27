@@ -31,7 +31,7 @@ _WITH = {
 _NO_OUTPUT = re.compile(r"[12]?>\s*/dev/null(?=$|[\s;|&])|2>&1(?=$|[\s;|&])")
 _NEXT = re.compile(r"&&|\|\||[;|\n]")
 # A path that names another computer, which Windows signs in to.
-_ELSEWHERE = re.compile(r"(?:^|=)(?://|\\\\)")
+_ELSEWHERE = re.compile(r"(?:^|=|^-\w)(?://|\\\\)")
 # Unquoted, these start, expand or redirect something, or leave the end of a word open.
 _REFUSED = frozenset("$`<>&(){}!#\\=")
 _GLOBS = frozenset("*?[")
