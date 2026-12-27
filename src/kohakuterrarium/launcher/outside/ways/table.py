@@ -85,6 +85,16 @@ SOURCES = (
 )
 
 
+def others_of(url: str) -> list[str]:
+    """What may stand in place of the start of ``url``.
+
+    KT's own wheel is at KT's address as soon as it is at PyPI; mirrors get it later.
+    """
+    start = start_of(url)
+    is_own = start == FILES and url.rpartition("/")[2].startswith("kohakuterrarium-")
+    return [*WAYS.get(start, ()), *([f"{OURS}wheels/"] if is_own else [])]
+
+
 def files_of(index: str) -> str:
     """Where the files lie that a Python index of :data:`WAYS` names."""
     indexes = (INDEX, *WAYS[INDEX])
@@ -114,5 +124,6 @@ __all__ = [
     "files_of",
     "host_of",
     "is_ours",
+    "others_of",
     "start_of",
 ]

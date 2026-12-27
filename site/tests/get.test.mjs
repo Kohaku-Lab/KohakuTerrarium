@@ -98,7 +98,23 @@ test('a library has the files of a mirror and the checksums of PyPI', async () =
   assert.deepEqual((await said.json()).files, [{ filename: 'thing-1.0.whl', hashes: { sha256: 'h' }, url: 'https://mirrors.aliyun.com/pypi/packages/95/6b/x/thing-1.0.whl' }])
 })
 
+test("KT's own wheel comes from here, also for an old pip, before any mirror has it", async () => {
+  const at = `95/6b/${'c'.repeat(60)}/kohakuterrarium-3.0.0rc1-py3-none-any.whl`
+  const files = 'https://files.pythonhosted.org/packages/'
+  globalThis.fetch = async (url, { headers }) => {
+    if (url === files + at) return new Response('wheel')
+    const type = headers.Accept
+    const link = type === INDEX_TYPE ? JSON.stringify({ files: [{ url: files + at }] }) : `<a href="${files}${at}#sha256=h" data-dist-info-metadata="sha256=m" data-core-metadata="sha256=m">x</a>`
+    return new Response(url.startsWith('https://pypi.org/simple/kohakuterrarium/') ? link : '', { headers: { 'Content-Type': type } })
+  }
+  const get = async (name, Accept) => (await onRequestGet({ request: new Request('https://site.test/', { headers: { Accept } }), env: {}, params: { path: name.split('/') } })).text()
+  const own = `https://terrarium.kohaku-lab.org/get/wheels/${at}`
+  assert.equal(JSON.parse(await get('pypi/aliyun/kohakuterrarium', `${INDEX_TYPE}, text/html; q=0.01`)).files[0].url, own)
+  assert.equal(await get('pypi/aliyun/kohakuterrarium/', 'text/html'), `<a href="${own}#sha256=h">x</a>`)
+  assert.equal(await get(`wheels/${at}`, '*/*'), 'wheel')
+})
+
 test('nothing else of the internet is handed on', async () => {
   const get = site({}, new Proxy({ [MARKET]: REGISTRY }, { has: () => true, get: (files, name) => files[name] ?? 'anything' }))
-  for (const name of ['releases/stable/other.exe', 'releases/../../x', 'packages/plant-shop/' + 'c'.repeat(40) + '.zip', 'https://evil.test/', 'market/x', 'pypi/evil/x', 'pypi/aliyun/../x', 'pypi/constructor/x', '']) assert.equal(await get(name), 404, name)
+  for (const name of ['releases/stable/other.exe', 'releases/../../x', 'packages/plant-shop/' + 'c'.repeat(40) + '.zip', 'https://evil.test/', 'market/x', 'pypi/evil/x', 'pypi/aliyun/../x', 'pypi/constructor/x', `wheels/95/6b/${'c'.repeat(60)}/other-1.0-py3-none-any.whl`, '']) assert.equal(await get(name), 404, name)
 })

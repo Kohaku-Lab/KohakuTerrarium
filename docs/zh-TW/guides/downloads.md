@@ -82,11 +82,13 @@ $env:KT_DOWNLOAD_SOURCES = "china"
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-有 Python 3.10 以上的話，也可以從 PyPI 的鏡像站安裝：
+有 Python 3.10 以上的話，也可以用 `pip` 安裝：
 
 ```sh
-pip install -i https://mirrors.aliyun.com/pypi/simple/ kohakuterrarium
+pip install -i https://terrarium.kohaku-lab.org/get/pypi/aliyun/ kohakuterrarium
 ```
+
+這樣 KT 本身來自它自己的網站，新版本一發布就有；函式庫則來自阿里雲的鏡像站。兩者都會核對 PyPI 的 checksum。想用別的鏡像站，把 `aliyun` 換成 `tencent`、`huawei` 或 `tuna`。
 
 KT 本身就附了幾隻生物，所以裝好之後不必再下載什麼就能啟動 `kt`。
 
