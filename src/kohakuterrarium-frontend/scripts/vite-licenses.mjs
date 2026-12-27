@@ -7,6 +7,7 @@ const { resolve } = createRequire(import.meta.url)
 const LICENSES = {
   "inter.txt": resolve("@fontsource-variable/inter/LICENSE"),
   "jetbrains-mono.txt": resolve("@fontsource-variable/jetbrains-mono/LICENSE"),
+  "noto-sans-tc.txt": resolve("@fontsource-variable/noto-sans-tc/LICENSE"),
   "figures.md": new URL("../../../LICENSE-figures.md", import.meta.url),
 }
 

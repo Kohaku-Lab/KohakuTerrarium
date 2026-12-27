@@ -151,6 +151,22 @@ src/kohakuterrarium-frontend/src/
 
 強制大寫或手寫的大小會讓 `src/style.text-scale.test.js` 失敗；有自己大小的地方也列在那裡。
 
+## 繁體中文的字型
+
+英文和數字用 Inter，程式碼用 JetBrains Mono（`fonts.css`），兩套都隨 KT 附上。中日韓文字用電腦裡的字型，順序寫在 `style.css`，依頁面語言而定。繁體中文例外：Windows 的微軟正黑體 UI 筆畫粗細是 56/1000，旁邊的 Inter 是 88，而且沒有中等粗細。所以 `zh-TW` 的頁面依這個順序選字型（`--kt-font-han`）：
+
+1. 電腦裡有的 PingFang TC（macOS、iOS）、Noto Sans TC 或 Noto Sans CJK TC；
+2. KT 自己的伺服器提供的 Noto Sans TC；
+3. 微軟正黑體 UI：第 2 項還在下載時，以及第 2 項沒有的字。
+
+- KT 附的字型分成 101 個檔案，常一起出現的字放在同一個檔案。第 1 項都找不到時，瀏覽器才會下載畫面上用得到的那幾個。`scripts/vite-chinese-font.mjs` 會去掉 2.5 MB 的罕用字檔案。
+- 列出這些檔案的樣式表由 `platform/i18n/chineseFont.js` 載入：只在 `zh-TW`，只在 Windows 和 Linux。手機、平板和 Mac 不會載入。
+- 自己指定字型的地方（Monaco、終端機、Markdown 編輯器），把 `--kt-font-han` 接在後面。
+- 畫布上的頁面拿得到這份順序，拿不到檔案：它的框架不能從 KT 載入任何東西。
+- ◇、■ 這類符號在這些字型裡和中文字一樣寬。窄的地方要放圖示，別用文字符號。
+
+每套字型的授權條款都在建置結果的 `licenses/`（`scripts/vite-licenses.mjs`）。
+
 ## 頁面的寬度
 
 分頁可能在分割窗格裡，所以頁面問的是自己的寬度，不是視窗的寬度。頁面的根元素帶 `kt-pane` class；在它裡面，窗格窄於 48 rem 時 `narrow:` 生效，窄於 40 rem 時 `tight:` 生效，手機上兩個都生效。程式用 `design/split/` 的 `useNarrow(element, rem)`；會自己收起的側欄用 `useSidePanel`。帶 `kt-pane` 的頁面把對話框和選單放到 `body`：較舊的瀏覽器會把 `position: fixed` 放在窗格裡面。

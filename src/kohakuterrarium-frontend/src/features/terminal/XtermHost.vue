@@ -38,7 +38,7 @@ const props = defineProps({
 })
 const emit = defineEmits(["state", "output", "ended"])
 
-const FONT = "'Consolas NF', 'CaskaydiaCove NF', 'JetBrainsMono NF', 'FiraCode NF', 'JetBrains Mono', 'Fira Code', Consolas, monospace"
+const terminalFont = () => getComputedStyle(document.documentElement).getPropertyValue("--font-terminal") || "monospace"
 
 /** What each key sends; an arrow sends the end of its sequence, whose start the program chooses. */
 const KEYS = [
@@ -130,7 +130,7 @@ function disconnect() {
 }
 
 onMounted(async () => {
-  term = new Terminal({ allowProposedApi: true, linkHandler: { activate: openLink }, cursorBlink: true, fontSize: 13, fontFamily: FONT, theme: terminalTheme(theme.dark) })
+  term = new Terminal({ allowProposedApi: true, linkHandler: { activate: openLink }, cursorBlink: true, fontSize: 13, fontFamily: terminalFont(), theme: terminalTheme(theme.dark) })
   fit = new FitAddon()
   term.loadAddon(fit)
   term.loadAddon(new Unicode11Addon())

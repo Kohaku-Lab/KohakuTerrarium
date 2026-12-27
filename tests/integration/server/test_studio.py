@@ -1958,7 +1958,9 @@ class TestStudioIntegration:
                     request = changed(request, action, value)
                 with real_llm_providers():
                     done = [e async for e in studio.setup.connect(request).events()]
-                assert studio.identity.llm.get_default() == done[-1]["model"]
+                # One that works stays the default when another provider comes in.
+                assert done[-1]["stays"] and done[-1]["model"] != "ollama/test-model"
+                assert studio.identity.llm.get_default() == "ollama/test-model"
                 asked = [path for path, _, body in server.requests if body]
                 assert asked[-1] == "/anthropic/v1/messages"
 

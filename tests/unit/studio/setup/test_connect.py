@@ -14,6 +14,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     get_preset,
     save_backend,
+    set_default_model,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.studio.setup import problems, readiness, state
@@ -55,6 +56,8 @@ def openai(server, monkeypatch):
 
 
 def _files() -> dict[str, bytes]:
+    # A running KT has settled which logins it may read before anybody connects.
+    login_consent.ensure_recorded()
     return {
         path.relative_to(config_dir()).as_posix(): path.read_bytes()
         for path in config_dir().rglob("*")
@@ -100,6 +103,35 @@ async def test_the_start_is_the_best_model_the_account_really_has(
 ):
     openai.models = listed
     assert (await _run("key", key=KEY))[-1]["model"] == f"openai/{started}"
+
+
+OWN = "deepseek/deepseek-flash"
+
+
+@pytest.mark.parametrize(
+    ("chosen", "login", "worked", "after"),
+    [
+        (True, "stored", False, OWN),
+        (True, "", True, "openai/gpt-5.6-sol"),
+        # Nobody chose it: the only key stands in, and OpenAI would come before it.
+        (False, "stored", True, OWN),
+        (False, "variable", True, OWN),
+        (False, "variable", False, "openai/gpt-5.6-sol"),
+    ],
+)
+async def test_a_default_that_works_stays_when_a_provider_is_connected(
+    openai, monkeypatch, chosen, login, worked, after
+):
+    if chosen:
+        set_default_model(OWN)
+    if login == "stored":
+        save_api_key("deepseek", "sk-0123456789")
+    if login == "variable":
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-0123456789")
+    state.update(first_answer=worked)
+    end = (await _run("key", key=KEY))[-1]
+    assert (end["model"], end["stays"]) == ("openai/gpt-5.6-sol", after == OWN)
+    assert get_default_model() == after
 
 
 async def test_a_wrong_key_changes_nothing_and_never_shows_the_key(openai):

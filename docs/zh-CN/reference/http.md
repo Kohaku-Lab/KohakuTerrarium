@@ -232,7 +232,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `GET /api/setup` | 设置界面要显示的内容；第一个对话得到回答之前、且设置没被推迟时 `fresh` 为真，`logins` 列出 KT 在读取的其他应用的登录，`practice` 是练习文件夹，`lessons_over` 表示用户已经上完了课。无权做设置的调用方只拿到 `{audience: "guest", reason, needed, texts}`，`reason` 是 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不包含主机的任何信息。不登录也能访问。 |
 | `POST /api/setup/detect` | 在主机上找登录、密钥和模型服务器，返回同样的内容。 |
-| `POST /api/setup/connect` | 检查一个选项，模型答上来之后才保存。请求体：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指名另一个应用的登录，就等于允许 KT 读它。按行流式返回 JSON：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。`problem` 的每个动作和 `models` 都用 `set` 带着下一次请求的字段：`signed_in` 沿用已有的登录，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服务的回复。关掉连接就是取消。 |
+| `POST /api/setup/connect` | 检查一个选项，模型答上来之后才保存。请求体：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指名另一个应用的登录，就等于允许 KT 读它。按行流式返回 JSON：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。`problem` 的每个动作和 `models` 都用 `set` 带着下一次请求的字段：`signed_in` 沿用已有的登录，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服务的回复。`done` 的 `model` 是答上来的模型；原本就有能用的默认模型或起始生物时，两者都保持原样，`stays` 为 true；`creature` 是新的起始生物。关掉连接就是取消。 |
 | `POST /api/setup/code` | 提交登录页上显示的验证码，或它最后停在的网址：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前要不要先问：`{choice}` 是 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 是 `ready` 或 `own`；不带就用设置时连接出来的那只。返回 `{creature, folder, message}`。 |

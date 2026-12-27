@@ -62,8 +62,8 @@ def world(monkeypatch):
     return world
 
 
-async def _run(**more):
-    request = ConnectRequest("program", "agy", **more)
+async def _run():
+    request = ConnectRequest("program", "agy")
     return [event async for event in Attempt(request).events()]
 
 
@@ -105,10 +105,11 @@ async def test_a_signed_in_program_counts_only_once_its_model_answers(
 
 @pytest.mark.parametrize("before", ["", "my-model"])
 async def test_beside_a_model_the_beginning_stays_as_it_is(world, monkeypatch, before):
-    monkeypatch.setattr(readiness, "connected", lambda _state: bool(before))
-    events = await _run(beside=True)
-    assert events[-1]["creature"] == "@kt-agy/creatures/agy"
-    assert state.load().creature == ("" if before else "@kt-agy/creatures/agy")
+    monkeypatch.setattr(readiness, "begun_model", lambda: before)
+    end = (await _run())[-1]
+    begins = "" if before else "@kt-agy/creatures/agy"
+    assert (end["creature"], end["stays"]) == (begins, bool(before))
+    assert state.load().creature == begins
 
 
 async def test_a_package_outside_the_marketplace_comes_from_its_repository(world):

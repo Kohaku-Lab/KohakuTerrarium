@@ -1,5 +1,6 @@
 import { LANGUAGES } from "@/platform/i18n/languages"
 import { browserLocale } from "@/platform/i18n/browserLocale"
+import { bringFont } from "@/platform/i18n/chineseFont"
 import { CHOSEN } from "@/platform/i18n/spoken"
 import { loadLocale, localeReady } from "@/platform/i18n/locales"
 import { editorLanguage } from "@/platform/desktop/vscode/editor"
@@ -34,9 +35,15 @@ const preferred = () =>
     getHybridPrefSync(LOCALE_PREF_KEY, editorLanguage() || browserLocale() || DEFAULT_LOCALE),
   )
 
+/** Load the texts of `locale`, and its font where the computer has no good one. */
+function load(locale) {
+  bringFont(locale)
+  return loadLocale(locale).catch((err) => console.error("Failed to load the language:", err))
+}
+
 /** Load the language the user chose, so the first screen is drawn in it. */
 export function loadPreferredLocale() {
-  return loadLocale(preferred()).catch((err) => console.error("Failed to load the language:", err))
+  return load(preferred())
 }
 
 let latestSwitch = 0
@@ -82,9 +89,7 @@ export const useLocaleStore = defineStore("locale", {
         this.apply()
       }
       if (localeReady(locale)) return show()
-      return loadLocale(locale)
-        .catch((err) => console.error("Failed to load the language:", err))
-        .then(show)
+      return load(locale).then(show)
     },
 
     apply() {
