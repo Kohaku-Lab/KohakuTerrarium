@@ -20,10 +20,13 @@ class Mirror:
         self._tool, self._context = tool, context
         self._file: Any = None
         self._room = MOST_SHOWN
+        self._over = False
         self.left: Callable[[int, str], None] = lambda *_: None
 
     def hear(self, frame: dict[str, Any], body: bytes) -> None:
         """What the running call tells."""
+        if self._over and "left" not in frame:
+            return
         if "writes_to" in frame:
             self._begin(str(frame["writes_to"]))
         elif "out" in frame and self._file is not None:
@@ -35,7 +38,7 @@ class Mirror:
 
     def _begin(self, there: str) -> None:
         report = getattr(self._context, "report_output_file", None)
-        if report is None:
+        if report is None or self._file is not None:
             return
         try:
             self._file = new_output_file(self._tool)
@@ -56,6 +59,7 @@ class Mirror:
 
     def end(self, *, keep: bool) -> None:
         """The call is over; its result says all unless it was cut or stopped."""
+        self._over = True
         if self._file is None:
             return
         self._file.close()

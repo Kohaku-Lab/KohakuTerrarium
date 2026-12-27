@@ -13,7 +13,7 @@ _LOGIN = re.compile(rf"(?:(?![:-])(?:(?!:){_SIGN})+@)?[A-Za-z0-9_]{_SIGN}*")
 _PORT = re.compile(r"(.+?):(\d{1,5})")
 # The port behind a host, and a folder behind that.
 _PORT_FIRST = re.compile(r"(\d{2,5})(?::?([/~].*))?")
-_NAMED = re.compile(r"([^<>\n]*?)\s*<([^<>\n]+)>")
+_NAMED = re.compile(r"([^<>\n]*?)\s*<([^\n]+)>")
 FORMS = (
     "Write user@host, a name of your SSH config, container:NAME or a place you saved, "
     "each with :/folder behind it if you like"

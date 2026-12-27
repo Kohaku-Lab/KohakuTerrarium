@@ -183,9 +183,13 @@ def config_subdir(*parts: str) -> Path:
 _STAND_INS = ("hypha", "places")
 
 
-def stands_for_place(path: str) -> bool:
-    """Whether ``path`` is a folder of KT's own that stands for one elsewhere."""
-    return Path(path).is_relative_to(config_dir().joinpath(*_STAND_INS))
+def stands_for_place(path: str | Path) -> bool:
+    """Whether ``path`` is a folder of KT's own that stands for one elsewhere.
+
+    What lies above it is KT's and no part of a project: nobody looks for one there.
+    """
+    path, base = Path(path), config_path().joinpath(*_STAND_INS)
+    return path.is_relative_to(base) or path.is_relative_to(os.path.realpath(base))
 
 
 def is_folder(path: str) -> bool:

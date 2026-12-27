@@ -35,4 +35,14 @@ def saved_folder_of(path: Path, creature: str) -> str:
     return str(meta.get("pwd") or "") if creature in (meta.get("agents") or ()) else ""
 
 
-__all__ = ["LEGACY", "saved_folder_of", "saved_folders"]
+def saved_place_of(path: Path, creature: str) -> str:
+    """The text of the other place at which the tools of the saved creature worked; empty
+    for this computer. Without a name the first creature is meant."""
+    raw = read_session_meta(path, keys=(MANIFEST_KEY,)).get(MANIFEST_KEY)
+    for one in parse_manifest(raw).creatures if raw else ():
+        if not creature or creature in (one.name, one.creature_id):
+            return str((one.config_snapshot or {}).get("works_at") or "")
+    return ""
+
+
+__all__ = ["LEGACY", "saved_folder_of", "saved_folders", "saved_place_of"]

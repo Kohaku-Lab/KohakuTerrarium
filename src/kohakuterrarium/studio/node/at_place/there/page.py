@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.hypha.there.calls import folder_here
-from kohakuterrarium.hypha.there.files import take_place
+from kohakuterrarium.hypha.there.files import drop_parts, take_piece, take_place
 from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.utils.file.atomic import open_to_read
@@ -112,27 +112,22 @@ def new_name(folder: str, inside: str, name: str) -> str:
     return str(path)
 
 
-def take(path: str, at: int, last: bool, replace: bool, data: bytes) -> None:
+def take(path: str, at: int, last: bool, replace: bool, data: bytes, mark: str) -> None:
     """Take in a piece of an upload; the file appears once it is whole."""
     target = Path(path)
     if at == 0 and (target.is_dir() or (target.exists() and not replace)):
         raise WorkspaceFileError("exists", f"Already exists: {path}")
-    partial = target.with_name(f".{target.name}.upload")
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with partial.open("r+b" if at else "wb") as file:
-            file.seek(at)
-            file.write(data)
+        part = take_piece(target, mark, at, last, data)
         if last:
-            take_place(partial, target)
+            take_place(part, target)
     except OSError as error:
         raise WorkspaceFileError("denied", f"Upload of {path}: {error}") from None
 
 
-def drop(path: str) -> None:
+def drop(mark: str) -> None:
     """Forget an upload that broke off."""
-    target = Path(path)
-    target.with_name(f".{target.name}.upload").unlink(missing_ok=True)
+    drop_parts(mark)
 
 
 __all__ = [

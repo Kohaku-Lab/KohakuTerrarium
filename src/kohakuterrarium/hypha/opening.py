@@ -36,7 +36,7 @@ def open_hands(agent: Any, text: str) -> Hands:
         place,
         f"{agent.config.name}-{uuid4().hex[:8]}",
         packages_too=agent.config.package_tools_here,
-        account=lambda: whose(engine_of(agent)),
+        account=whose(engine_of(agent), place),
     )
     hands.project.begin()
     return hands

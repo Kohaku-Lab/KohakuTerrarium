@@ -73,6 +73,10 @@ their bytes, a change of a file, facts about a cut. `hands._result` makes a new 
   it was made at (`change["at"]`), and Undo acts on it only while the creature works there.
 - **Of the project only texts come here** that the model reads: the names in `there/project.py`, and `.md` files
   of skills and sub-agents (`project.is_readable`). Nothing that KT imports or runs.
+- **Nobody looks above the folder that stands for a place.** `config_dir.stands_for_place` says which it is; what
+  walks up from a working folder (`project_root`, `project_folders`, the rule files of kt-biome) stops there.
+- **No word of a server gets into a command that a user pastes.** `lines/ssh.py` builds it from the place and what
+  `ssh -G` says here. A key is compared before it is kept (`known_host.py`).
 - **Names and types are given here:** a copy gets a name made by `safe_name` in a folder made of a hash, and the
   type of a file that the page shows comes from its name, not from there.
 

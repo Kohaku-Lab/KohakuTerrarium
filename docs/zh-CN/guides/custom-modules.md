@@ -159,7 +159,7 @@ class CountLinesTool(BaseTool):
 
 没有说明的工具，这种生物不能用，直到用户打开**也使用我的包里的工具**；打开后它在这里运行。继承内置工具的类要自己写出这个词。
 
-`"there"` 适合纯 Python 的类：只导入标准库、内置文件工具用到的 KT 模块，以及自己包里的模块。它拿到的 `ToolContext` 有那台电脑的 `working_dir`、`resolve_path` 和 `path_guard`，没有 agent 也没有 session。它在那边用和这里一样的 `options` 创建。
+`"there"` 适合纯 Python 的类：只导入标准库、内置文件工具用到的 KT 模块，以及自己包里的模块。它拿到的 `ToolContext` 有那台电脑的 `working_dir`、`resolve_path` 和 `path_guard`，没有 agent 也没有 session。它在那边用和这里一样的 `options` 创建，所以**里面的密钥或密码也会发到那台电脑**。需要密钥的工具，写 `"here"` 或 `"here_with_files"` 更好。
 
 在这里运行的工具从 `context.hands` 得知地点；生物在这台电脑上工作时，它是 `None`：
 

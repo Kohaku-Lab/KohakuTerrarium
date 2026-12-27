@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.hypha.place import parse_place
@@ -26,7 +27,8 @@ class AtText:
     """The line to a place that is named by its text, for as long as it is looked at."""
 
     def __init__(self, service: LocalTerrariumService, text: str) -> None:
-        self._lead = lead_to(parse_place(text), whose(service.engine))
+        place = parse_place(text)
+        self._lead = lead_to(place, whose(service.engine, place))
 
     async def ask(self, do: str, **given: Any) -> Any:
         """As :meth:`Hands.ask`; the line stays open a while after the last question."""
@@ -59,7 +61,7 @@ async def save(
     hands: Any, path: str, chunks: AsyncIterator[bytes], *, replace: bool = False
 ) -> dict[str, Any]:
     """Save bytes as they arrive as a file there; it appears once it is whole."""
-    waiting, at, begun = bytearray(), 0, False
+    waiting, at, begun, mark = bytearray(), 0, False, uuid4().hex
 
     async def send(last: bool) -> None:
         nonlocal at, begun
@@ -67,6 +69,7 @@ async def save(
         del waiting[:PIECE]
         begun = True
         given = {"path": path, "at": at, "last": last, "replace": replace}
+        given["mark"] = mark
         await ask_page(hands, "take", data=piece, **given)
         at += len(piece)
 
@@ -80,7 +83,7 @@ async def save(
         whole = True
     finally:
         if begun and not whole:
-            await ask_page(hands, "drop", path=path)
+            await ask_page(hands, "drop", mark=mark)
     return {"success": True, "size": at}
 
 

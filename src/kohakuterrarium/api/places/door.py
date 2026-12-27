@@ -99,6 +99,7 @@ class HandDoor:
                 await self._take(stream, send)
             finally:
                 coming.cancel()
+                self._desk.gone(entry.token)
         logger.info("A machine calls no more", machine=name)
 
     async def _bring(self, receive: Receive, stream: NodeStream) -> None:

@@ -175,6 +175,8 @@ class Hand:
             task.cancel()
         if tasks:
             await asyncio.wait(tasks, timeout=END_S)
+        if (files := sys.modules.get("kohakuterrarium.hypha.there.files")) is not None:
+            files.drop_parts()
         self.out.end()
 
 

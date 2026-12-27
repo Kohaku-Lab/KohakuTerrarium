@@ -46,6 +46,8 @@ executor ── hands.run_of(tool) ──► 这里 │ 这里，带文件过来
 
 - **那边的路径永远只是文字。** 这里不会照着它打开、写入或删除文件。改动带着它发生的地点（`change["at"]`），只有生物还在那里工作时才能撤销。
 - **项目只有给模型读的文字会过来**：`there/project.py` 列出的文件名，以及技能和 sub-agent 的 `.md`（`project.is_readable`）。KT 会导入或运行的文件都不会。
+- **没有人会往代表那个地点的文件夹上面找。** `config_dir.stands_for_place` 判断是不是这种文件夹；从工作文件夹往上走的代码（`project_root`、`project_folders`、kt-biome 的规则文件）到这里就停。
+- **服务器说的话不会进入要用户粘贴的命令。** `lines/ssh.py` 只用地点本身和这里的 `ssh -G` 说的内容组成命令。密钥先比对，才存下来（`known_host.py`）。
 - **文件名和类型由这里决定**：副本的文件名由 `safe_name` 生成，放在以哈希命名的文件夹；网页显示的文件类型看文件名，不听那边说的。
 
 新的问题要在 `ANSWERS`、`FRAMES` 或 `TOLD` 加上形状；忘了的话，第一次使用就会出现 `KeyError`。

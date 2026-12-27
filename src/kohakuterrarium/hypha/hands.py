@@ -92,14 +92,14 @@ class Hands(CarriedFiles):
         who: str,
         *,
         packages_too: bool = False,
-        account: Callable[[], str] = str,
+        account: str = "",
     ) -> None:
         self.place = place
         self.who = who
         self._account = account
         # The one switch of the user for tools that say no word of their own.
         self.packages_too = packages_too
-        self.project = ProjectCopy(folder_for(place))
+        self.project = ProjectCopy(folder_for(place, account))
         self.reads = ReadsThere()
         self.on_change: Callable[[], None] | None = None
         # Hears that the instructions or skills of the project there have changed.
@@ -122,7 +122,7 @@ class Hands(CarriedFiles):
     def lead(self) -> Lead:
         """The line to the place, shared with others who work there."""
         if self._lead is None:
-            self._lead = lead_to(self.place, self._account())
+            self._lead = lead_to(self.place, self._account)
             self._lead.join(self, self._heard)
         return self._lead
 

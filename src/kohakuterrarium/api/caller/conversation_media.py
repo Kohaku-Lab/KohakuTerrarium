@@ -14,6 +14,7 @@ from kohakuterrarium.api.caller.session_folders import (
 )
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.errors import KTError, WorkspaceFileError
+from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.llm.media.reference import artifact_reference
 from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
@@ -21,13 +22,19 @@ from kohakuterrarium.llm.media.stored import (
     resolve_artifact_file,
 )
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.studio.attach.session_creature import find_session_creature
+from kohakuterrarium.studio.attach.session_creature import (
+    find_session_creature,
+    find_spoken_to,
+)
 from kohakuterrarium.studio.attach.workspace.files import find_file
-from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
+from kohakuterrarium.studio.attach.workspace.machine import NodeFiles, PlaceFiles
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.giving.files import path_kind, place_below
-from kohakuterrarium.studio.persistence.resume.folders import saved_folder_of
+from kohakuterrarium.studio.persistence.resume.folders import (
+    saved_folder_of,
+    saved_place_of,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -37,7 +44,8 @@ class ConversationMedia:
     """The files one caller may see in conversations.
 
     A path means the disk of the machine that runs the creature, or ran the session
-    last. The copy that came along when the session moved goes before it.
+    last; that of another computer when its tools work there. The copy that came along
+    when the session moved goes before it.
     """
 
     def __init__(
@@ -57,6 +65,8 @@ class ConversationMedia:
         carried = await asyncio.to_thread(self._carried, graph_id, path)
         if carried is not None:
             return await asyncio.to_thread(file_here, carried)
+        if place := await self._other_place(service, session, creature):
+            return await PlaceFiles(service, node, place).open(path)
         if node == HOST_NODE:
             await asyncio.to_thread(self._paths.check, path, "read")
             return await asyncio.to_thread(file_here, await find_file(path))
@@ -128,6 +138,26 @@ class ConversationMedia:
             owner = await asyncio.to_thread(mirror.owner_of, session)
         meta = lifecycle.meta_for(service).get(session) or {}
         return session, owner or meta.get("on_node") or HOST_NODE
+
+    async def _other_place(self, service: Any, session: str, creature: str) -> str:
+        """The place at which the tools of the creature work; empty for the computer it
+        lives on. Of one that does not run its files are not to be had now."""
+        found = None
+        if creature:
+            found = await find_session_creature(service, session, creature)
+        found = found or await find_spoken_to(service, session)
+        if found is not None:
+            return (found.works_at or {}).get("text", "")
+        if (saved := await asyncio.to_thread(self._file_of, session)) is None:
+            return ""
+        text = await asyncio.to_thread(saved_place_of, saved, creature)
+        if text:
+            raise WorkspaceFileError(
+                "away",
+                f"This file is on {parse_place(text).label}, where the creature works. "
+                "Go on with the conversation to see it",
+            )
+        return ""
 
     def _carried(self, graph_id: str, path: str) -> Path | None:
         saved = self._file_of(graph_id)

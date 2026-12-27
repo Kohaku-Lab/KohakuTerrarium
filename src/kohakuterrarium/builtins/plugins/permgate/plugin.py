@@ -64,6 +64,14 @@ def _explained(tool: Any, args: dict, context: Any) -> dict:
         return args
 
 
+def _place_of_call(ctx: Any, tool: Any) -> str:
+    """The place where a call of ``tool`` runs; empty for this computer."""
+    hands = getattr(getattr(ctx, "host_agent", None), "hands", None)
+    if hands is None or tool is None or hands.runs(tool) != "there":
+        return ""
+    return hands.place.base
+
+
 def _allowed_as(tool: Any, name: str) -> str:
     """What an "Always allow" about ``name`` holds for when ``tool`` asks."""
     pattern = getattr(tool, "allowed_as", "")
@@ -247,13 +255,15 @@ class PermGatePlugin(BasePlugin):
         tool: Any = None,
         args: dict | None = None,
         context: Any = None,
+        base: str = "",
     ) -> bool:
-        """Whether this call needs an answer that nobody has given yet."""
+        """Whether this call, which runs at the place ``base``, needs an answer that
+        nobody has given yet."""
         if not tool_name or not self._gates_tool(tool_name, tool, args, context):
             return False
         ctx = self._context
         saved = remembered.allowed_tools(ctx) if ctx is not None else ()
-        if remembered.covers((*self._session_approvals, *saved), tool_name):
+        if remembered.covers((*self._session_approvals, *saved), tool_name, base):
             return False
         return ctx is None or not asking.never_asks(ctx)
 
@@ -268,10 +278,13 @@ class PermGatePlugin(BasePlugin):
     ) -> str | None:
         """The tool to ask about before this call: its own, or one it stands for."""
         name = current_tool_name(tool_name)
-        if self._asks_about(name, tool, args, context):
+        base = _place_of_call(self._context, tool)
+        if self._asks_about(name, tool, args, context, base):
             return name
         others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
-        return next((other for other in others if self._asks_about(other)), None)
+        return next(
+            (other for other in others if self._asks_about(other, base=base)), None
+        )
 
     def _always_allow(self, allowed: str) -> None:
         """Remember a tool or a pattern for every creature and sub-agent of the session."""
@@ -312,8 +325,7 @@ class PermGatePlugin(BasePlugin):
         shown = shown_args(_explained(tool, args, context))
         always = _allowed_as(tool, tool_name)
         choice_file = asking.file_for(ctx)
-        hands = getattr(ctx.host_agent, "hands", None)
-        place = hands if hands is not None and hands.runs(tool) == "there" else None
+        place = ctx.host_agent.hands if _place_of_call(ctx, tool) else None
         folder = cwd if place is None else place.folder
         event = approval_card(
             tool_name,
@@ -345,7 +357,7 @@ class PermGatePlugin(BasePlugin):
         action = reply.action_id
 
         if action == ALWAYS:
-            self._always_allow(always)
+            self._always_allow(remembered.at_place(always, _place_of_call(ctx, tool)))
             asking.let_through()
             return agreed()
         if action == asking.NEVER_ASK and choice_file is not None:

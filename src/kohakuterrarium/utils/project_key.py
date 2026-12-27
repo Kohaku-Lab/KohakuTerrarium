@@ -5,6 +5,7 @@ import os
 import re
 from pathlib import Path
 
+from kohakuterrarium.utils.config_dir import stands_for_place
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.moved import first_at, spelled
 
@@ -39,6 +40,8 @@ def key_of(root: Path) -> str:
 def project_root(path: str | Path) -> Path:
     """The main checkout around ``path``, a bare repository, or ``path`` (blocking)."""
     folder = Path(os.path.realpath(path))
+    if stands_for_place(folder):
+        return folder
     try:
         repo = find_repo(folder)
     except (git.GitViewError, OSError):

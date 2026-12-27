@@ -36,7 +36,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.core.jobs.job import in_background, running_jobs
-from kohakuterrarium.hypha.errors import LineError
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.attention.hearers import tell_listeners
 from kohakuterrarium.terrarium.creature.status_read import status_read
@@ -1050,7 +1050,9 @@ class LocalTerrariumService(
         agent = self._agent(creature_id)
         found = _agent_env(agent)
         if (hands := getattr(agent, "hands", None)) is not None:
-            with suppress(LineError):
+            # Never that of this computer in its place.
+            found["env"] = {}
+            with suppress(KTError):
                 found["env"] = await hands.environment()
         return found
 

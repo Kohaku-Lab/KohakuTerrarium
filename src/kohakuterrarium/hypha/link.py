@@ -12,7 +12,14 @@ from kohakuterrarium.hypha import code
 from kohakuterrarium.hypha.errors import LineError, LineLostError, ThereError
 from kohakuterrarium.hypha.frames import SIZES, frame, parsed, sizes
 from kohakuterrarium.hypha.lines.line import Line, until_ready
-from kohakuterrarium.hypha.received import ABOUT, ANSWERS, FRAMES, TOLD, taken
+from kohakuterrarium.hypha.received import (
+    ABOUT,
+    ANSWERS,
+    FRAMES,
+    TOLD,
+    taken,
+    taken_frame,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -20,12 +27,14 @@ logger = get_logger(__name__)
 PING_S = 15.0
 # Without a sign from there for so long, the line counts as lost.
 SILENCE_S = 45.0
-# How long a stopped call may take to end its programs.
-STOP_S = 15.0
+# How long a stopped call is waited for; its programs end there also without that.
+STOP_S = 1.5
 READY_S = 40.0
 # So many bytes of one stream may wait to be taken; a frame counts as a few at least.
 MOST_WAITING, _FRAME = 64 * 1024 * 1024, 256
 MOST_REASON = 4000
+# Modules that may be asked for at the same time.
+MOST_WANTED = 1000
 _ERRORS = (
     FileNotFoundError,
     FileExistsError,
@@ -54,7 +63,7 @@ class LinkStream:
         self._size += len(body) + _FRAME
         if self._size > MOST_WAITING:
             raise ValueError("a stream sends more than anybody takes")
-        self._frames.put_nowait((self._shape(head), body))
+        self._frames.put_nowait((taken_frame(self._shape, head), body))
 
     async def receive(self) -> tuple[dict[str, Any], bytes]:
         """The next frame from there; ``EOFError`` after the last, or why it failed."""
@@ -176,12 +185,16 @@ class Link:
             await self.send(head, data or b"")
             return taken(do, await asyncio.shield(answer))
         except asyncio.CancelledError:
+            # What it ran ends there on its own; the user does not wait for a hand that
+            # does not answer.
             self.put({"stop": number})
             await asyncio.wait({answer}, timeout=STOP_S)
             raise
         finally:
-            self._waiting.pop(number, None)
-            self._tells.pop(number, None)
+            if answer.done() or self.lost is not None:
+                self._forget(number)
+            else:
+                answer.add_done_callback(lambda _: self._forget(number))
 
     async def stream(self, do: str, **given: Any) -> LinkStream:
         """Open a stream to ``"module:function"``, which gets a port."""
@@ -191,13 +204,16 @@ class Link:
         self._tells[number], stream.answer = stream._take, answer
 
         def ended(_: asyncio.Future) -> None:
-            self._waiting.pop(number, None)
-            self._tells.pop(number, None)
+            self._forget(number)
             stream._frames.put_nowait(None)
 
         answer.add_done_callback(ended)
         await self.send({"id": number, "do": do, "with": given, "stream": True})
         return stream
+
+    def _forget(self, number: int) -> None:
+        self._waiting.pop(number, None)
+        self._tells.pop(number, None)
 
     def _expect(self, tell: Tell | None) -> tuple[int, asyncio.Future]:
         if self.lost is not None:
@@ -208,7 +224,7 @@ class Link:
         answer.add_done_callback(lambda one: one.cancelled() or one.exception())
         self._waiting[number] = answer
         if tell is not None:
-            self._tells[number] = lambda head, body: tell(TOLD(head), body)
+            self._tells[number] = lambda head, body: tell(taken_frame(TOLD, head), body)
         return number, answer
 
     async def close(self) -> None:
@@ -234,7 +250,13 @@ class Link:
                 self._take(got, await self._line.read(body) if body else b"")
         except EOFError:
             self._fail(await self._line.why())
-        except (ValueError, TypeError, KeyError, AttributeError) as error:
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            RecursionError,
+        ) as error:
             self._fail(LineError(f"The other side does not speak as KT does: {error}"))
         await self._line.close()
 
@@ -243,9 +265,11 @@ class Link:
             if (tell := self._tells.get(head["from"])) is not None:
                 tell(head.get("frame") or {}, body)
         elif "want" in head:
+            if len(self._tasks) > MOST_WANTED:
+                raise ValueError("it asks for modules without end")
             self.start(self._give(str(head["want"])))
         elif "ready" in head:
-            self.about = ABOUT(head["ready"])
+            self.about = taken_frame(ABOUT, head["ready"])
             if not self._ready.done():
                 self._ready.set_result(None)
         elif (answer := self._waiting.get(head.get("id"))) and not answer.done():

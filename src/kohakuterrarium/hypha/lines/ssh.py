@@ -23,6 +23,7 @@ _OPTIONS = {
     "ServerAliveInterval": "15",
     "ServerAliveCountMax": "4",
     "ConnectTimeout": "15",
+    "UpdateHostKeys": "no",
 }
 # What ``ssh`` needs of KT's environment; keys that KT holds are not among it.
 _KEPT = (
@@ -32,7 +33,6 @@ _KEPT = (
 ).split()
 # How ``ssh`` names the entry of a server whose key is another one than before.
 _CHANGED = re.compile(r"Host key for (\S+) has changed")
-_ENTRY_IN = re.compile(r"Offending \S+ key in (.+?):\d+")
 _REASONS = (
     ("HOST IDENTIFICATION HAS CHANGED", "host_changed"),
     ("Host key verification failed", "host_unknown"),
@@ -77,9 +77,7 @@ def program() -> str:
 def command(place: Place, *, extra: dict[str, str] | None = None) -> list[str]:
     """The ``ssh`` that logs in at ``place``, without what it runs there."""
     target, port = place.ssh_target()
-    line = [program(), "-T", "-a", "-x"]
-    if config := os.environ.get(CONFIG_ENV):
-        line += ["-F", config]
+    line = [program(), "-T", "-a", "-x", *_config()]
     for name, value in {**_OPTIONS, **(extra or {})}.items():
         line += ["-o", f"{name}={value}"]
     if port:
@@ -93,7 +91,10 @@ def environment() -> dict[str, str]:
 
 
 def explain(place: Place, said: str) -> LineError:
-    """What ``ssh`` wrote, as a reason with the one command that helps."""
+    """What ``ssh`` wrote, as a reason with the one command that helps (blocking).
+
+    The server writes into ``said`` too, so no word of it gets into the command.
+    """
     code = next((code for sign, code in _REASONS if sign in said), "closed")
     target, port = place.ssh_target()
     host = host_of(place)
@@ -101,20 +102,73 @@ def explain(place: Place, said: str) -> LineError:
     if code == "closed":
         return broke_off(host, said)
     if code == "host_changed":
-        typed = _removal(said, host, port)
+        typed = _removal(said, target, port)
     elif code == "login" and os.name != "nt":
         typed = typed.replace("ssh ", "ssh-copy-id ", 1)
     do = "" if code in ("no_name", "no_answer") else typed
     return LineError(_SAID[code].format(host=host), code, do=do, host=host)
 
 
-def _removal(said: str, host: str, port: str) -> str:
-    """The command that forgets the former key of a server."""
-    named, file = _CHANGED.search(said), _ENTRY_IN.search(said)
-    entry = named[1] if named else f"[{host}]:{port}" if port else host
-    away = file is not None and Path(file[1]) != Path.home() / ".ssh" / "known_hosts"
-    where = f'-f "{file[1]}" ' if away else ""
-    return f'ssh-keygen {where}-R "{entry}"'
+def _removal(said: str, target: str, port: str) -> str:
+    """The command that forgets the former key of a server, or of one on the way to it.
+
+    ``said`` only chooses which of them it is.
+    """
+    known = settings(target, port)
+    on_the_way = [
+        settings(*_hop(one)) for one in known.get("proxyjump", "").split(",") if one
+    ]
+    changed = _CHANGED.search(said)
+    every = [one for one in (known, *on_the_way) if one]
+    chosen = next((one for one in every if changed and entry_of(one) == changed[1]), {})
+    chosen = chosen or known or {"hostname": target.rpartition("@")[2], "port": port}
+    file = known_hosts_of(chosen)
+    away = file != Path.home() / ".ssh" / "known_hosts"
+    where = f'-f "{file.as_posix()}" ' if away else ""
+    return f'ssh-keygen {where}-R "{entry_of(chosen)}"'
+
+
+def _hop(text: str) -> tuple[str, str]:
+    """Login and port of one server on the way."""
+    target, _, port = text.strip().removeprefix("ssh://").rpartition(":")
+    return (target, port) if target and port.isdigit() else (text.strip(), "")
+
+
+def settings(target: str, port: str = "") -> dict[str, str]:
+    """What the user's ``ssh`` makes of a login, without going there (blocking); empty
+    when it does not say."""
+    line = [program(), *_config(), *(["-p", port] if port else []), "-G", "--", target]
+    try:
+        told = subprocess.run(
+            line, capture_output=True, timeout=5, creationflags=no_window()
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    rows = told.stdout.decode("utf-8", "replace").splitlines()
+    return dict(row.strip().split(" ", 1) for row in rows if " " in row.strip())
+
+
+def entry_of(known: dict[str, str]) -> str:
+    """The name under which ``known_hosts`` has the server of these settings."""
+    if alias := known.get("hostkeyalias"):
+        return alias
+    host, port = known.get("hostname", ""), known.get("port", "")
+    return f"[{host}]:{port}" if port not in ("", "22") else host
+
+
+def known_hosts_of(known: dict[str, str]) -> Path:
+    """The file into which the user's ``ssh`` writes the servers it knows."""
+    named = known.get("userknownhostsfile", "").strip()
+    usual = Path.home() / ".ssh" / "known_hosts"
+    if not named:
+        return usual
+    whole, first = Path(named).expanduser(), Path(named.split()[0]).expanduser()
+    return whole if whole.is_file() or whole.parent.is_dir() else first
+
+
+def _config() -> list[str]:
+    config = os.environ.get(CONFIG_ENV)
+    return ["-F", config] if config else []
 
 
 def host_of(place: Place) -> str:
@@ -136,9 +190,12 @@ async def open_ssh(place: Place, run: str = START) -> ProgramLine:
 
 __all__ = [
     "CONFIG_ENV",
+    "entry_of",
     "explain",
     "host_of",
+    "known_hosts_of",
     "no_window",
     "open_ssh",
     "program",
+    "settings",
 ]

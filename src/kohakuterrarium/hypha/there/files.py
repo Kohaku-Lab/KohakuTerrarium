@@ -46,7 +46,35 @@ def mark_read(who: str, path: str) -> list[list[Any]]:
     return state.news()
 
 
-def put_piece(name: str, at: int, last: bool, digest: str, data: bytes) -> str:
+# Files that are on their way; what is not whole goes when KT is gone.
+_PARTS: set[Path] = set()
+
+
+def take_piece(target: Path, mark: str, at: int, last: bool, data: bytes) -> Path:
+    """Write a piece of what will be ``target`` beside it; ``mark`` tells the senders of
+    one file apart."""
+    part = target.with_name(f".{target.name[:80]}.{mark[:32]}.kt-part")
+    if at == 0:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _PARTS.add(part)
+    with part.open("r+b" if at else "wb") as file:
+        file.seek(at)
+        file.write(data)
+    if last:
+        _PARTS.discard(part)
+    return part
+
+
+def drop_parts(mark: str = "") -> None:
+    """Take away what did not arrive whole: of one sender, or of all."""
+    for part in [one for one in _PARTS if not mark or f".{mark[:32]}." in one.name]:
+        _PARTS.discard(part)
+        part.unlink(missing_ok=True)
+
+
+def put_piece(
+    name: str, at: int, last: bool, digest: str, data: bytes, mark: str
+) -> str:
     """Take in a file for KT's own folder here, and give its path once it is whole.
 
     ``name`` is a relative path of KT; a file that is there with it stays.
@@ -58,10 +86,7 @@ def put_piece(name: str, at: int, last: bool, digest: str, data: bytes) -> str:
     if at == 0 and target.is_file() and _digest(target) == digest:
         return str(target)
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    part = target.with_name(f".{target.name}.part")
-    with part.open("r+b" if at else "wb") as file:
-        file.seek(at)
-        file.write(data)
+    part = take_piece(target, mark, at, last, data)
     if not last:
         return ""
     if _digest(part) != digest:
@@ -71,14 +96,12 @@ def put_piece(name: str, at: int, last: bool, digest: str, data: bytes) -> str:
     return str(target)
 
 
-def write_piece(path: str, at: int, last: bool, data: bytes) -> dict[str, Any] | None:
+def write_piece(
+    path: str, at: int, last: bool, data: bytes, mark: str
+) -> dict[str, Any] | None:
     """Write a file of the user in pieces; what it is once it is whole."""
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_name(f".{target.name}.kt-part")
-    with part.open("r+b" if at else "wb") as file:
-        file.seek(at)
-        file.write(data)
+    part = take_piece(target, mark, at, last, data)
     if not last:
         return None
     take_place(part, target)
@@ -112,11 +135,13 @@ def _digest(path: Path) -> str:
 
 __all__ = [
     "allow",
+    "drop_parts",
     "facts",
     "mark_read",
     "piece",
     "put_piece",
     "remove_kept",
+    "take_piece",
     "take_place",
     "write_piece",
 ]
