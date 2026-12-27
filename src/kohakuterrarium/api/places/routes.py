@@ -23,10 +23,11 @@ from kohakuterrarium.api.deps import (
     service_for_account,
 )
 from kohakuterrarium.api.remote_access.pages.link import web_origin
+from kohakuterrarium.api.routes.sessions_v2._helpers import machine_of
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.hypha.calling.desk import CODE_S, CallDesk
 from kohakuterrarium.hypha.errors import PlaceTextError
-from kohakuterrarium.hypha.place import IMAGE, Place
+from kohakuterrarium.hypha.place import CONTAINER, IMAGE, Place
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -117,6 +118,25 @@ async def list_places(
         "may_change": not paths.limited,
         "may_open": operator,
     }
+
+
+@router.get("/at", dependencies=[Depends(_not_limited)])
+async def who_works_at(
+    name: str, service: TerrariumService = Depends(get_service)
+) -> dict[str, Any]:
+    """The names of the creatures that work at the saved place ``name`` now."""
+    place = (await asyncio.to_thread(SavedPlaces().by_name)).get(name)
+    there = []
+    for one in await service.list_creatures():
+        if place is None or not one.works_at or one.works_at["base"] != place.base:
+            continue
+        # A container of the same name on another machine is another one.
+        if (
+            place.kind != CONTAINER
+            or await machine_of(service, one.creature_id) == HOST_NODE
+        ):
+            there.append(one.name)
+    return {"creatures": there}
 
 
 @router.post("", dependencies=[Depends(_not_limited)])

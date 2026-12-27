@@ -22,6 +22,7 @@
         </div>
         <AgentsPart v-if="part === 'agents'" />
         <template v-else>
+          <MachineWaits />
           <PairingCard v-if="remote.status.state === 'open'" ref="pairing" />
           <SettingsGroup data-place="ways" :title="t('remote.ways.title')" :description="t('remote.ways.hint')" data-test="remote-switch">
             <WayRow v-for="way in ways" :key="way.id" :way="way" />
@@ -59,6 +60,7 @@ import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
+import MachineWaits from "@/features/worksAt/MachineWaits.vue"
 import { askedAnchor } from "@/state/settings/settingsNav"
 import { inPhoneApp } from "@/platform/device/phoneApp"
 import { bringsOwnPhone } from "@/state/remote/ownPhone"

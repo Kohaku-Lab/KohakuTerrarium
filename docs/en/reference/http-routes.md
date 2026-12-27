@@ -944,6 +944,7 @@ server shows the types.
 |---|---|---|
 | `GET /api/places` | The saved places, the machines that call, and the image of a new container. |  |
 | `POST /api/places` | Save a place under a name; `was` is the name of the entry to change. | `?was` `{text*, name*, for_accounts, made_here}` |
+| `GET /api/places/at` | The names of the creatures that work at the saved place `name` now. | `?name*` |
 | `DELETE /api/places/callers/{name}` | Let a machine that calls go; it does not come back by itself. |  |
 | `POST /api/places/calls` | The line to paste into a terminal of another computer, for each address; without an address `lines` is empty and the user opens one first. | `{name, address}` |
 | `GET /api/places/calls/{code}` | Whether a machine used the code: `waiting`, `used` with its `name`, `over`. |  |

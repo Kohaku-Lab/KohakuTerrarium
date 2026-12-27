@@ -118,8 +118,8 @@ itself too. Where waiting does not help, as with a key the server does not take,
 what to do; **Connect again** tries it once you have.
 
 What ran in that moment is over: the creature reads that the line broke and that nobody knows how far it
-came, and KT never starts it again by itself. Until the line is back every call fails: **nothing ever runs
-on this computer instead.** A resumed session goes on at the same place.
+came, and KT never starts it again by itself. Until the line is back commands and work on files fail:
+**nothing ever runs on this computer instead.** A resumed session goes on at the same place.
 
 ## A place or a machine
 

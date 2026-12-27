@@ -9,6 +9,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "아직 실행 중인 작업을 끝내는 중…",
         "Was noch läuft, wird beendet…",
     ),
+    "{name} works on {place}": (
+        "{name} 在 {place} 工作",
+        "{name} 在 {place} 工作",
+        "{name} は {place} で作業します",
+        "{name}: {place}에서 일합니다",
+        "{name} arbeitet auf {place}",
+    ),
     "Interrupted": ("已中斷", "已中断", "中断しました", "중단됨", "Unterbrochen"),
     "Warning: {text}": (
         "注意：{text}",

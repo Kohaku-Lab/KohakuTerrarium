@@ -11,6 +11,8 @@ const PATIENT = { timeout: 90_000 }
 
 export const placesAPI = {
   list: () => get("/places"),
+  /** The names of the creatures that work at a saved place now. */
+  whoWorksAt: async (name) => (await get("/places/at", { name })).creatures,
   save: (place, was = "") => post("/places", place, { params: was ? { was } : {} }),
   remove: async (name, { clean = false } = {}) =>
     (await api.delete(`/places/${enc(name)}`, { params: { clean }, ...PATIENT })).data,
