@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="shown" data-test="settings-phone-folders" :title="t('phoneFolders.title')">
+  <SettingsGroup v-if="shown" data-place="phone-folders" data-test="settings-phone-folders" :title="t('phoneFolders.title')">
     <SettingsRow :title="t('phoneFolders.row')" :hint="t('phoneFolders.hint')" :status="t('phoneFolders.uninstall')">
       <KButton size="sm" icon="i-carbon-folder" data-test="phone-folders-open" @click="openPhoneFiles(t)">{{ t("phoneFiles.open") }}</KButton>
     </SettingsRow>

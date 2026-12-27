@@ -415,6 +415,7 @@ ENTRIES = (
         "settings",
         words=("folder", "path", "where are my sessions", "phone", "uninstall"),
         by_user=NOTHING,
+        cards=("phone-folders",),
     ),
     setting(
         "providers",
