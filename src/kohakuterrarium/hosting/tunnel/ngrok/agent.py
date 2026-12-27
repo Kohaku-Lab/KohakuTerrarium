@@ -11,6 +11,11 @@ _ERROR = re.compile(r"ERR_NGROK_\d+")
 # The account refuses the key: not a key, revoked, or none sent.
 _KEY_ERRORS = frozenset({"ERR_NGROK_105", "ERR_NGROK_107", "ERR_NGROK_4018"})
 _SESSION = ("session established", "session started")
+_LOST = (
+    "starting reconnect loop",
+    "failed to reconnect session",
+    "heartbeat timeout, terminating session",
+)
 
 
 def ngrok_config(token: str) -> dict:
@@ -54,20 +59,22 @@ class NgrokReader(Reader):
     def without_secrets(self, line: str) -> str:
         return line.replace(self._key, "...") if self._key else line
 
-    def _connected(self, line: str) -> bool:
+    def _connected(self, line: str) -> bool | None:
         found = _ERROR.search(line)
         self._error = found.group() if found else self._error
         try:
             entry = json.loads(line)
         except ValueError:
-            return False
+            return None
         if not isinstance(entry, dict):
-            return False
+            return None
         message, url = str(entry.get("msg", "")), str(entry.get("url", ""))
         if message.startswith("started") and url.startswith("https://"):
             self.address = url.rstrip("/")
             return True
-        return self.address is not None and message.endswith(_SESSION)
+        if message.endswith(_LOST):
+            return False
+        return True if message.endswith(_SESSION) else None
 
     def problem(self) -> TunnelError:
         if self._error in _KEY_ERRORS:

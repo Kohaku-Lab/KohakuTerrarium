@@ -5,7 +5,7 @@ import asyncio
 import httpx
 import pytest
 
-from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways import tunneled
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
@@ -16,7 +16,6 @@ from tests.helpers.network.fake_internet import FakeInternet
 from tests.helpers.network.fake_tunnel_programs import NAME, about, launcher
 
 ORIGIN = f"https://{NAME}.trycloudflare.com"
-TIMING = Timing(first_answer=2, retry=0.05, longest_retry=0.1)
 
 
 class _Program:
@@ -37,23 +36,15 @@ class _Program:
 async def opened(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     monkeypatch.setattr(tunneled, "_SETTLE_SECONDS", 0.05)
-    names, checks = [], []
-
-    async def name_known(name):
-        names.append(name)
-
-    async def check(origin, proof):
-        checks.append(await FakeInternet(tmp_path).check(origin, proof))
-        return checks[-1]
 
     async def kt(scope, receive, send):
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"kt"})
 
     program = _Program(tmp_path)
-    way = CloudflareQuickWay(tmp_path, ProgramDownload(program), name_known)
-    remote = RemoteAccess(kt, ways=[way], timing=TIMING, check=check)
-    remote.checks, remote.names, remote.way = checks, names, way
+    way = CloudflareQuickWay(tmp_path, ProgramDownload(program))
+    remote = RemoteAccess(kt, ways=[way])
+    remote.way = way
     remote.program = program
     yield remote
     await remote.close()
@@ -66,35 +57,60 @@ async def _until(remote, state):
     return remote.status()
 
 
-async def test_open_pair_lose_the_connection_and_close(opened, tmp_path):
+async def _pairs(opened, folder) -> httpx.AsyncClient:
+    """A phone somewhere else that scans the code and is allowed."""
+    code = opened.status()["code"]["link"].partition("#pair=")[2]
+    phone = httpx.AsyncClient(base_url=ORIGIN, transport=FakeInternet(folder))
+    assert (await phone.get("/")).status_code == 401
+    started = (await phone.post("/pair/start", json={"code": code})).json()
+    opened.desk.answer(opened.desk.request.id, True)
+    ticket = {"ticket": started["ticket"]}
+    paired = await phone.post("/pair/wait", json=ticket)
+    assert paired.headers["set-cookie"].startswith("__Host-kt_device=")
+    return phone
+
+
+async def test_devices_use_an_address_that_this_computer_never_reaches(
+    opened, tmp_path, monkeypatch
+):
+    """No name service and no address answers KT: a phone pairs → minutes pass → it
+    works, and a second one pairs → the program loses its connection and has it again →
+    lost again, but a phone gets through → closed."""
+    loop, late = asyncio.get_running_loop(), 0.0
+    clock = loop.time
+    monkeypatch.setattr(loop, "time", lambda: clock() + late)
     await opened.open("cloudflare_quick")
     status = await _until(opened, "open")
-    assert status["address"] == ORIGIN and opened.checks == ["blocked"]
-    assert opened.names == [ORIGIN.removeprefix("https://")]
-    code = status["code"]["link"].partition("#pair=")[2]
-    async with httpx.AsyncClient(
-        base_url=ORIGIN, transport=FakeInternet(tmp_path)
-    ) as phone:
-        assert (await phone.get("/")).status_code == 401
-        started = (await phone.post("/pair/start", json={"code": code})).json()
-        opened.desk.answer(opened.desk.request.id, True)
-        ticket = {"ticket": started["ticket"]}
-        paired = await phone.post("/pair/wait", json=ticket)
-        assert paired.headers["set-cookie"].startswith("__Host-kt_device=")
-        assert (await phone.get("/")).text == "kt"
+    assert status["address"] == ORIGIN
+    first = await _pairs(opened, tmp_path)
+    for _ in range(10):
+        late += 60
+        await asyncio.sleep(0.01)
+    assert opened.status()["state"] == "open"
+    assert (await first.get("/")).text == "kt"
+    opened.new_code()
+    second = await _pairs(opened, tmp_path)
+    assert (await second.get("/")).text == "kt"
 
-        # Cloudflare lost the program and took it back: KT looks again.
-        (tmp_path / "again").touch()
-        async with asyncio.timeout(20):
-            while len(opened.checks) < 2:
-                await asyncio.sleep(0.02)
-        await _until(opened, "open")
+    opened.new_code()
+    code = opened.status()["code"]["text"]
+    (tmp_path / "lost").touch()
+    status = await _until(opened, "waiting")
+    assert (status["reason"], status["code"]) == ("not_connected", None)
+    (tmp_path / "again").touch()
+    assert (await _until(opened, "open"))["code"]["text"] == code
+    (tmp_path / "lost").touch()
+    await _until(opened, "waiting")
+    assert (await first.get("/")).text == "kt"
+    await _until(opened, "open")
 
     await opened.close()
     assert opened.status()["devices"] == []
     with pytest.raises(OSError):
         port = about(tmp_path)["port"]
         await asyncio.open_connection("127.0.0.1", port)
+    await first.aclose()
+    await second.aclose()
 
 
 async def test_a_program_that_ends_closes_the_entrance(opened, tmp_path):
@@ -102,22 +118,6 @@ async def test_a_program_that_ends_closes_the_entrance(opened, tmp_path):
     await _until(opened, "open")
     (tmp_path / "end").touch()
     assert (await _until(opened, "closed"))["reason"] == "tunnel_ended"
-
-
-async def test_a_tunnel_that_leads_past_the_entrance_is_closed(opened, tmp_path):
-    async def answer(reader, writer):
-        await reader.readuntil(b"\r\n\r\n")
-        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nkt")
-        await writer.drain()
-        writer.close()
-
-    kt = await asyncio.start_server(answer, "127.0.0.1", 0)
-    port = kt.sockets[0].getsockname()[1]
-    (tmp_path / "past_the_entrance").write_text(str(port))
-    await opened.open("cloudflare_quick")
-    status = await _until(opened, "closed")
-    assert status["reason"] == "not_protected" and opened.checks == ["open"]
-    kt.close()
 
 
 async def test_without_the_program_it_offers_a_download_and_does_not_open(opened):

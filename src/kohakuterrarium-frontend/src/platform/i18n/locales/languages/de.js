@@ -149,7 +149,7 @@ export default {
   "settings.sessionSummary.saved": "Gespeichert",
 
   "advanced.description":
-    "Die Einstellungsdateien von KohakuTerrarium. Eine Datei wird vor dem Speichern geprüft und gilt sofort.",
+    "Die Einstellungsdateien von KohakuTerrarium. Eine Änderung gilt, sobald sie gespeichert ist.",
   "advanced.colName": "Name",
   "advanced.colKind": "Typ",
   "advanced.colSize": "Größe",

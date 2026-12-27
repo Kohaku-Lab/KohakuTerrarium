@@ -2,9 +2,9 @@
 
 Whatever address it announces leads to this computer only; nothing leaves it.
 ``launcher(folder, name)`` makes a program that writes to and is steered by files in
-``folder``: ``about.json`` says how it was started, ``again`` makes it connect again,
-``end`` ends it, ``refuse`` makes it fail, ``name`` holds another temporary name, and
-``past_the_entrance`` names another port.
+``folder``: ``about.json`` says how it was started, ``lost`` makes it lose its connection,
+``again`` makes it connect again, ``end`` ends it, ``refuse`` makes it fail, and ``name``
+holds another temporary name.
 """
 
 import json
@@ -79,9 +79,6 @@ def _accept(server: socket.socket, port: int) -> None:
 
 def _forward(folder: Path, args: list[str], target: str) -> None:
     port = int(target.rpartition(":")[2])
-    past = folder / "past_the_entrance"
-    if past.exists():
-        port = int(past.read_text(encoding="utf-8"))
     server = socket.create_server(("127.0.0.1", 0))
     threading.Thread(target=_accept, args=(server, port), daemon=True).start()
     about = {
@@ -95,12 +92,13 @@ def _forward(folder: Path, args: list[str], target: str) -> None:
     (folder / "about.tmp").replace(folder / "about.json")
 
 
-def _stay(folder: Path, again) -> None:
+def _stay(folder: Path, again, lost) -> None:
     while not (folder / "end").exists():
         time.sleep(0.02)
-        if (folder / "again").exists():
-            (folder / "again").unlink()
-            again()
+        for name, happens in (("lost", lost), ("again", again)):
+            if (folder / name).exists():
+                (folder / name).unlink()
+                happens()
 
 
 def _after(args: list[str], option: str) -> str:
@@ -109,7 +107,10 @@ def _after(args: list[str], option: str) -> str:
 
 def cloudflared(folder: Path, args: list[str]) -> None:
     def connected() -> None:
-        _say("INF Registered tunnel connection connIndex=0")
+        _say("INF Registered tunnel connection connIndex=0 event=0 protocol=quic")
+
+    def lost() -> None:
+        _say('ERR Serve tunnel error error="no recent network activity" connIndex=0')
 
     config = json.loads(Path(_after(args, "--config")).read_text(encoding="utf-8"))
     refused = (folder / "refuse").exists()
@@ -164,7 +165,7 @@ def cloudflared(folder: Path, args: list[str]) -> None:
         assert config["ingress"][-1] == {"service": "http_status:404"}
         _forward(folder, args, config["ingress"][0]["service"])
         connected()
-        _stay(folder, connected)
+        _stay(folder, connected, lost)
     else:
         assert config == {}
         _forward(folder, args, _after(args, "--url"))
@@ -173,7 +174,7 @@ def cloudflared(folder: Path, args: list[str]) -> None:
         name = named.read_text(encoding="utf-8") if named.exists() else NAME
         _say(f"INF |  https://{name}.trycloudflare.com  |")
         connected()
-        _stay(folder, connected)
+        _stay(folder, connected, lost)
 
 
 def ngrok(folder: Path, args: list[str]) -> None:
@@ -193,7 +194,12 @@ def ngrok(folder: Path, args: list[str]) -> None:
     url = _after(args, "--url") if "--url" in args else f"https://{NGROK_NAME}"
     _say("tunnel session started", obj="tunnels.session")
     _say("started tunnel", obj="tunnels", url=url)
-    _stay(folder, lambda: _say("client session established", obj="tunnels.session"))
+    session = {"obj": "tunnels.session"}
+    _stay(
+        folder,
+        lambda: _say("client session established", **session),
+        lambda: _say("session closed, starting reconnect loop", **session),
+    )
 
 
 if __name__ == "__main__":

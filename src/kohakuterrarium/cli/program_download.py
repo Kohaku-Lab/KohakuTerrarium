@@ -10,7 +10,7 @@ def tell_download(name: str, source: str, size: int) -> None:
     """Name the program that is fetched now, its source, its size and whose terms apply."""
     needed = say(
         "This way needs {name}, a program by Cloudflare. KT downloads it from "
-        "{source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: "
+        "{source} ({size} MB). Cloudflare's terms apply: "
         "cloudflare.com/website-terms",
         name=name,
         source=source,

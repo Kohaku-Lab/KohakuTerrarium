@@ -196,6 +196,12 @@ it("goes from nothing to an address with a folder, a way and Open", async () => 
   await flushPromises()
   expect(server.asked.at(-1)).toEqual(["addKey", "Cursor"])
   expect(part.get('[data-test="key-address"]').text()).toContain(`${server.url}/secret`)
+
+  // Nobody can use an address, or copy it, before it leads here.
+  now({ state: "opening", way: "cloudflare_quick", address: server.url })
+  await useRemoteAccessStore().refresh()
+  await flushPromises()
+  expect(part.text()).not.toContain(server.url)
 })
 
 it("says which program is missing, fetches it, and opens when it is there", async () => {

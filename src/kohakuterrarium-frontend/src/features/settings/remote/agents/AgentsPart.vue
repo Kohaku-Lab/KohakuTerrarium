@@ -11,9 +11,9 @@
 
     <SettingsGroup v-if="active" data-place="agents-address" :title="t(isTunnel ? 'remote.agents.openai.title' : 'remote.agents.address.title')" data-test="agents-address">
       <div class="px-4 py-3 flex flex-col gap-2">
-        <CommandLine v-if="agents.address" :command="agents.address" />
+        <CommandLine v-if="agents.address && agents.state !== 'opening'" :command="agents.address" />
         <div class="flex items-center gap-4">
-          <p class="flex-1 min-w-0 kt-text-caption" :class="agents.state === 'open' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-500'" data-agents-state>{{ stateText }}</p>
+          <p class="flex-1 min-w-0 kt-text-caption" :class="STATE_TONES[agents.state] || 'text-warm-500'" data-agents-state>{{ stateText }}</p>
           <KButton size="sm" :disabled="remote.busy" data-control="agents.close" data-action="close-agents" @click="remote.closeForAgents()">{{ t("remote.close") }}</KButton>
         </div>
         <p v-if="agents.way === 'cloudflare_quick'" class="kt-text-caption text-warm-500">{{ t("remote.agents.quickEnds") }}</p>
@@ -73,6 +73,11 @@ import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Agents such as ChatGPT that use this computer: folders, a way in, the address, and who was allowed. */
+const STATE_TONES = {
+  open: "text-aquamarine-shadow dark:text-aquamarine-light",
+  waiting: "text-amber-shadow dark:text-amber-light",
+}
+
 const { t } = useI18n()
 const remote = useRemoteAccessStore()
 
@@ -110,7 +115,7 @@ const stateText = computed(() => {
   const { state, reason } = agents.value
   if (state === "waiting" && reason === "open_elsewhere") return t("remote.reason.open_elsewhere")
   if (state === "open" && isTunnel.value) return t("remote.agents.openai.open")
-  return t({ open: "remote.agents.open", checking: "remote.agents.checking" }[state] || `remote.state.${state}`)
+  return t(state === "open" ? "remote.agents.open" : `remote.state.${state}`)
 })
 
 async function open() {

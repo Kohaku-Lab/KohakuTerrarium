@@ -145,8 +145,7 @@ export default {
     "이 서버에서는 KT_SESSION_SUMMARY_SOURCE={value} 값이 우선합니다.",
   "settings.sessionSummary.saved": "저장됨",
 
-  "advanced.description":
-    "KohakuTerrarium의 설정 파일입니다. 저장하기 전에 확인하고, 저장하면 바로 적용됩니다.",
+  "advanced.description": "KohakuTerrarium의 설정 파일입니다. 저장하면 바로 적용됩니다.",
   "advanced.colName": "이름",
   "advanced.colKind": "종류",
   "advanced.colSize": "크기",
