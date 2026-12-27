@@ -11,10 +11,6 @@
       <p v-if="caller" class="m-0 kt-text-body text-aquamarine-shadow dark:text-aquamarine-light" role="status" data-test="place-called">{{ t("worksAt.calls.here", { name: caller }) }}</p>
       <p v-else-if="isOver" class="m-0 kt-text-body text-warm-600 dark:text-warm-300" role="status">{{ t("worksAt.calls.over") }}</p>
       <p v-else class="m-0 kt-text-body text-warm-500" role="status"><span class="i-carbon-circle-dash animate-spin align-[-2px] mr-1.5" />{{ t("worksAt.calls.waiting") }}</p>
-      <div class="flex justify-end gap-2">
-        <button v-if="isOver" type="button" :class="MAIN" data-test="place-call-again" @click="ask">{{ t("worksAt.calls.again") }}</button>
-        <button v-else type="button" :class="MAIN" :disabled="!caller" data-test="place-call-use" @click="$emit('added', { place: CALLED + caller, folder: '' })">{{ t("worksAt.addIt") }}</button>
-      </div>
     </template>
     <template v-else-if="asked">
       <p class="m-0 kt-text-body text-amber-shadow dark:text-amber-light" data-test="place-no-address">{{ t("worksAt.calls.noAddress") }}</p>
@@ -22,14 +18,18 @@
         <button type="button" :class="MAIN" data-test="place-open-address" @click="openAddress">{{ t("worksAt.calls.open") }}</button>
       </div>
     </template>
-    <form v-if="types" class="flex flex-col gap-2" @submit.prevent="ask">
+    <button v-if="asked && !caller" type="button" class="self-start p-0 bg-transparent border-none kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :aria-expanded="types" data-test="place-call-other" @click="types = !types"><span class="i-carbon-chevron-right align-[-2px] mr-1 transition-transform" :class="types && 'rotate-90'" />{{ t("worksAt.calls.otherAddress") }}</button>
+    <form v-if="types && !caller" class="flex flex-col gap-2" @submit.prevent="ask">
       <PlaceField v-model="typed" mono :label="t('worksAt.calls.address')" placeholder="https://kt.example" :hint="t('worksAt.calls.address.hint')" test-id="place-call-address" />
       <div>
         <button type="submit" class="kt-v2-edge kt-v2-panel h-8 [@media(pointer:coarse)]:h-11 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 disabled:opacity-50" :disabled="!typed.trim()" data-test="place-call-address-use">{{ t("worksAt.calls.again") }}</button>
       </div>
     </form>
-    <button v-else-if="asked && !caller" type="button" class="self-start p-0 bg-transparent border-none kt-text-caption text-warm-500 underline underline-offset-2 hover:text-warm-700 dark:hover:text-warm-300" data-test="place-call-other" @click="types = true">{{ t("worksAt.calls.otherAddress") }}</button>
     <p v-if="error" class="m-0 kt-text-caption text-coral" role="alert">{{ error }}</p>
+    <div v-if="line" class="flex justify-end gap-2">
+      <button v-if="isOver" type="button" :class="MAIN" data-test="place-call-again" @click="ask">{{ t("worksAt.calls.again") }}</button>
+      <button v-else type="button" :class="MAIN" :disabled="!caller" data-test="place-call-use" @click="$emit('added', { place: CALLED + caller, folder: '' })">{{ t("worksAt.addIt") }}</button>
+    </div>
   </div>
 </template>
 

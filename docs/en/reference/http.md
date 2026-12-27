@@ -1271,7 +1271,8 @@ first; each may have `only`, the numbers of the places meant (a new file is plac
 
 Response: `{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`.
 `texts` holds the unsaved texts after the undo. A `reason` is `changed` (the lines are different by now),
-`unclear` (they stand there more than once), `unsaved`, `missing`, `exists`, `denied` or `lost` (the change
+`unclear` (they stand there more than once), `unsaved`, `missing`, `exists`, `denied`, `elsewhere` (it was made on another
+computer, named in `at`) or `lost` (the change
 was not kept).
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`

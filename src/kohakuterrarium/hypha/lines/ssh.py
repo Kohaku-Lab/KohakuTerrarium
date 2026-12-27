@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines.line import START, last_words
+from kohakuterrarium.hypha.lines.line import START, broke_off
 from kohakuterrarium.hypha.lines.program import ProgramLine
 from kohakuterrarium.hypha.place import Place
 
@@ -38,6 +38,8 @@ _REASONS = (
     ("Host key verification failed", "host_unknown"),
     ("agent refused operation", "locked"),
     ("incorrect passphrase", "locked"),
+    # A server that has just started and lets nobody in yet.
+    ("pam_nologin", "no_answer"),
     ("Permission denied", "login"),
     ("Too many authentication failures", "login"),
     ("Could not resolve hostname", "no_name"),
@@ -97,7 +99,7 @@ def explain(place: Place, said: str) -> LineError:
     host = host_of(place)
     typed = f"ssh {f'-p {port} ' if port else ''}{target}"
     if code == "closed":
-        return LineError(last_words(said) or f"{host} closed the line", code)
+        return broke_off(host, said)
     if code == "host_changed":
         typed = _removal(said, host, port)
     elif code == "login" and os.name != "nt":

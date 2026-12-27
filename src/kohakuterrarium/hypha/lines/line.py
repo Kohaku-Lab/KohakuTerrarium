@@ -94,6 +94,14 @@ def last_words(text: str) -> str:
     return lines[-1] if lines else ""
 
 
+def broke_off(host: str, said: str) -> LineError:
+    """The reason of a line that ended without words KT knows: ``detail`` has those of
+    the program."""
+    detail = last_words(said)
+    message = f"{host} does not answer" + (f": {detail}" if detail else "")
+    return LineError(message, "closed", host=host, detail=detail)
+
+
 __all__ = [
     "KEPT_PYTHON",
     "START",
@@ -102,6 +110,7 @@ __all__ = [
     "PYTHONS",
     "READY",
     "Opens",
+    "broke_off",
     "last_words",
     "until_ready",
 ]

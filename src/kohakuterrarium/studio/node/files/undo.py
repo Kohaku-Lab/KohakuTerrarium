@@ -12,7 +12,7 @@ from kohakuterrarium.terrarium.creature.undone import (
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.utils.file.text.taking_back import take_all_back
+from kohakuterrarium.utils.file.text.taking_back import places_of, take_all_back
 
 _THERE = "kohakuterrarium.utils.file.text.taking_back:take_all_back"
 
@@ -38,13 +38,26 @@ async def undo(
     """
     creature = service.engine.get_creature(creature_id)
     check = access.checker(private_closed, "write", here)
-    if hands := creature.agent.hands:
-        found = await hands.ask(_THERE, changes=changes, texts=texts, again=again)
+    hands = creature.agent.hands
+    where = hands.place.base if hands else ""
+    # A file of another computer has nothing to do with one of that name here.
+    ours = [one for one in changes if str(one.get("at") or "") == where]
+    if hands:
+        found = await hands.ask(_THERE, changes=ours, texts=texts, again=again)
     else:
-        found = await asyncio.to_thread(take_all_back, changes, texts, again, check)
-    done = [describe(**place, again=again) for place in found["done"]]
-    note_undone(creature, done, again=again)
-    return {**found, "done": [place.key for place in done]}
+        found = await asyncio.to_thread(take_all_back, ours, texts, again, check)
+    known = {key: place for one in ours for key, place in places_of(one).items()}
+    keys = [place["key"] for place in found["done"] if place["key"] in known]
+    note_undone(
+        creature, [describe(**known[key], again=again) for key in keys], again=again
+    )
+    away = [
+        {"key": key, "path": one["path"], "reason": "elsewhere"}
+        for one in changes
+        if one not in ours
+        for key in places_of(one)
+    ]
+    return {**found, "refused": [*found["refused"], *away], "done": keys}
 
 
 @node_op("files.undone")

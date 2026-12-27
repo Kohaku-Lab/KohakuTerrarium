@@ -9,7 +9,10 @@
       </p>
     </template>
     <template v-else>
-      <p class="m-0 flex items-start gap-2 break-words" :class="told.reason.key ? 'text-warm-700 dark:text-warm-200' : 'text-coral-shadow dark:text-coral-light'" data-test="place-why"><span class="mt-0.5 shrink-0" :class="told.reason.key ? 'i-carbon-fingerprint-recognition' : 'i-carbon-warning'" />{{ told.reason.key ? t("worksAt.meets", { host: told.reason.host }) : reasonText(told.reason, t, told.place.label) }}</p>
+      <p class="m-0 flex items-start gap-2 break-words" :class="told.reason.key ? 'text-warm-700 dark:text-warm-200' : 'text-coral-shadow dark:text-coral-light'" data-test="place-why">
+        <span class="mt-0.5 shrink-0" :class="told.reason.key ? 'i-carbon-fingerprint-recognition' : 'i-carbon-warning'" /><template v-if="told.reason.key">{{ t("worksAt.meets", { host: told.reason.host }) }}</template
+        ><WhyNot v-else :reason="told.reason" :label="told.place.label" />
+      </p>
       <template v-if="told.reason.key">
         <code class="font-mono kt-text-code break-all text-warm-700 dark:text-warm-200">{{ told.reason.key }}</code>
         <div>
@@ -23,7 +26,7 @@
 
 <script setup>
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
-import { reasonText } from "@/features/worksAt/reasons"
+import WhyNot from "@/features/worksAt/WhyNot.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What came of trying a place: what it is, or why it does not answer and what helps. */

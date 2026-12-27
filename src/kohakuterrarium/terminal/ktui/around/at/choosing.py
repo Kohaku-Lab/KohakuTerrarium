@@ -82,8 +82,10 @@ async def _list(shell: "KtuiShell", entry: "Entry", ask: AskPlaces) -> str | Non
     if now and at not in {one["base"] for one in places}:
         value = PLACE + now["text"]
         items.append({"label": place_line(now), "value": value, "current": True})
-    if now and now["state"] == "lost":
-        items.append({"label": say("Connect again"), "value": AGAIN})
+    if now and now["state"] in ("lost", "again"):
+        waits = now["state"] == "again"
+        words = say("Try to connect now") if waits else say("Connect again")
+        items.append({"label": words, "value": AGAIN})
     if names := (now or {}).get("undecided"):
         words = say("Tools of my packages: {names}", names=", ".join(names))
         does = "they run on this computer · enter turns them off"
@@ -206,7 +208,7 @@ async def _show(shell: "KtuiShell", reason: dict[str, Any]) -> None:
 
 
 async def _told(shell: "KtuiShell", facts: dict[str, Any]) -> None:
-    if facts["state"] == "lost" and facts["reason"]:
+    if facts["state"] in ("lost", "again") and facts["reason"]:
         await read(shell, say("Where it works"), _reason(facts["reason"]))
 
 

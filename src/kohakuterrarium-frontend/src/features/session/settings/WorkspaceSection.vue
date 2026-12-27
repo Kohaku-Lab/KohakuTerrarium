@@ -7,7 +7,7 @@
         <p v-if="moving" class="m-0 kt-text-caption text-warm-500" role="status">{{ it("worksAt.connecting") }}</p>
         <p v-if="placeError" class="m-0 kt-text-caption text-coral" role="alert" data-test="settings-place-error">{{ placeError }}</p>
         <PackageTools :model-value="!!place?.packages" :tools="place?.undecided || []" :disabled="moving" @update:model-value="letPackages" />
-        <p v-if="off.length" class="m-0 kt-text-caption text-warm-500 break-words">{{ it("worksAt.off", { tools: off.join(", ") }) }}</p>
+        <OffTools :names="off" />
       </div>
       <AddPlace v-if="adding" :node="creature?.home_node" @close="adding = false" @added="workAt" />
     </SettingsGroup>
@@ -57,6 +57,7 @@ import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { terrariumAPI } from "@/platform/api/api"
 import AddPlace from "@/features/worksAt/AddPlace.vue"
+import OffTools from "@/features/worksAt/OffTools.vue"
 import PackageTools from "@/features/worksAt/PackageTools.vue"
 import PlaceList from "@/features/worksAt/PlaceList.vue"
 import { refusalText } from "@/features/worksAt/reasons"

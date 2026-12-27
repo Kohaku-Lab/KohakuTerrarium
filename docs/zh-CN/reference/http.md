@@ -900,7 +900,7 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 请求体：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具结果里的 `change` 字段，旧的在前；每个可以带 `only`，即要处理的位置编号（新文件是位置 `0`；重新做时 `made` 需要它的 `text`）。`texts` 是打开着、还没保存的文件内容，按路径给。
 
-响应：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是撤销之后的未保存内容。`reason` 是 `changed`（那些行现在已经不一样了）、`unclear`（那些行出现了不止一次）、`unsaved`、`missing`、`exists`、`denied` 或 `lost`（这次改动没有保留下来）。
+响应：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是撤销之后的未保存内容。`reason` 是 `changed`（那些行现在已经不一样了）、`unclear`（那些行出现了不止一次）、`unsaved`、`missing`、`exists`、`denied`、`elsewhere`（改动发生在另一台电脑，见 `at`）或 `lost`（这次改动没有保留下来）。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
 

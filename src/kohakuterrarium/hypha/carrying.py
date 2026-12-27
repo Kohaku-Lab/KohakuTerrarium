@@ -21,6 +21,13 @@ PIECE = 256 * 1024
 # Pieces that are on the way together.
 AT_ONCE = 8
 MAX_FETCHED = 512 * 1024 * 1024
+# Where a skill lies there that is a single file of here.
+NO_FOLDER = "none, this skill is only this text"
+# Names that Windows takes for a device, whatever their ending.
+_DEVICES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"{w}{n}" for w in ("COM", "LPT") for n in range(10)}
+)
 
 
 class CarriedFiles:
@@ -61,18 +68,19 @@ class CarriedFiles:
         facts = await self.facts(path)
         if not facts["exists"]:
             raise FileNotFoundError(f"File not found: {path}")
-        if not facts["is_file"]:
+        if not facts.get("is_file"):
             raise IsADirectoryError(f"Not a file: {path}")
-        size = facts["size"]
+        size = facts.get("size", 0)
         if size > most:
             raise ValueError(f"The file is too large to bring here: {size} bytes")
         link, room = await self.link(), asyncio.Semaphore(AT_ONCE)
 
         async def piece(at: int) -> bytes:
             async with room:
-                return await link.ask(
+                data = await link.ask(
                     f"{THERE_FILES}:piece", path=path, at=at, size=PIECE
                 )
+                return data[:PIECE]
 
         return b"".join(await asyncio.gather(*map(piece, range(0, size, PIECE))))
 
@@ -169,6 +177,9 @@ class CarriedFiles:
         """Where a skill of here lies there, brought first when it is not of there."""
         if there := self.project.there(folder, self.folder):
             return there
+        if not await asyncio.to_thread((folder / "SKILL.md").is_file):
+            # One file beside others that are none of its business.
+            return NO_FOLDER
         name = f"skills/{safe_name(str(folder))}"
         mark, files = await asyncio.to_thread(folder_files, folder)
         home = ""
@@ -204,7 +215,10 @@ def safe_name(path: str) -> str:
     """The last part of a path of there, as a name that every system takes."""
     last = path.replace("\\", "/").rstrip("/").rpartition("/")[2]
     kept = "".join(c if c.isalnum() or c in "._- " else "_" for c in last)
-    return kept.strip(" .")[-120:] or "file"
+    kept = kept.strip(" .")[-60:].lstrip(" .")
+    if kept.partition(".")[0].strip().upper() in _DEVICES:
+        kept = f"_{kept}"
+    return kept or "file"
 
 
 __all__ = ["CarriedFiles", "MAX_FETCHED", "PIECE", "THERE_CALLS", "safe_name"]

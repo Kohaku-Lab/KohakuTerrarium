@@ -1,11 +1,12 @@
 """The modules of KT that go to another place, as text."""
 
-import importlib.util
 import json
 import re
+import sys
 import zlib
 from collections import deque
 from functools import lru_cache
+from typing import Any
 
 from kohakuterrarium import __version__
 
@@ -43,6 +44,25 @@ class NoSourceError(LookupError):
     """This KT has the module only as something that cannot be sent."""
 
 
+def _spec(name: str) -> Any:
+    """Where a module is, found without importing its packages: the other side names it."""
+    known, folders, spec = "", None, None
+    for part in name.split("."):
+        known = f"{known}.{part}" if known else part
+        if spec is not None and folders is None:
+            return None
+        finders = (getattr(one, "find_spec", None) for one in list(sys.meta_path))
+        found = (find(known, folders, None) for find in finders if find is not None)
+        try:
+            spec = next((one for one in found if one is not None), None)
+        except (ImportError, ValueError, AttributeError):
+            return None
+        if spec is None:
+            return None
+        folders = spec.submodule_search_locations
+    return spec
+
+
 @lru_cache(maxsize=4096)
 def _module(name: str) -> tuple[bool, str] | None:
     """Whether ``name`` is a package, and its text; None for no such module."""
@@ -51,10 +71,7 @@ def _module(name: str) -> tuple[bool, str] | None:
     if name == __name__.partition(".")[0]:
         # The package itself, without its finder of former names and its exports.
         return True, f"__version__ = {__version__!r}\n"
-    try:
-        spec = importlib.util.find_spec(name)
-    except (ImportError, ValueError, AttributeError):
-        return None
+    spec = _spec(name)
     if spec is None or spec.loader is None:
         # A folder of modules without an ``__init__`` is an empty package there.
         return (True, "") if spec is not None else None

@@ -11,7 +11,7 @@ from kohakuterrarium.computer.linux.docker.command import (
     docker,
 )
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines.line import START, last_words
+from kohakuterrarium.hypha.lines.line import START, broke_off
 from kohakuterrarium.hypha.lines.program import ProgramLine
 from kohakuterrarium.hypha.place import CONTAINER, Place
 
@@ -34,7 +34,7 @@ def _reason(name: str, said: str) -> LineError:
         )
     if "docker daemon" in said or "error during connect" in said:
         return LineError(_DOCKER_OFF, "docker_off")
-    return LineError(last_words(said) or f"{name} closed the line", "closed")
+    return broke_off(name, said)
 
 
 async def open_container(place: Place, run: str = START) -> ProgramLine:

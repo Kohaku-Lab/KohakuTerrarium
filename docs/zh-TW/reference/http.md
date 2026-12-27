@@ -897,7 +897,7 @@ Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "bi
 
 Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具結果的 `change` 欄位，舊的在前；每個可帶 `only`，也就是要處理的位置編號 (新檔案是位置 `0`；要再做一次時，`made` 需要它的 `text`)。`texts` 是開著但未存檔的檔案內容，以路徑為鍵。
 
-Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、`exists`、`denied` 或 `lost` (改動沒有保存)。
+Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、`exists`、`denied`、`elsewhere` (改動發生在另一台電腦，見 `at`) 或 `lost` (改動沒有保存)。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
 

@@ -1514,6 +1514,20 @@ WORDS = {
         "스스로 연결함",
         "verbindet sich selbst",
     ),
+    "connecting again": (
+        "正在重新連線",
+        "正在重新连接",
+        "つなぎ直しています",
+        "다시 연결하는 중",
+        "verbindet sich wieder",
+    ),
+    "Try to connect now": (
+        "現在就連",
+        "现在就连",
+        "今すぐつなぐ",
+        "지금 연결",
+        "Jetzt verbinden",
+    ),
     "Connect again": (
         "再連一次",
         "再连一次",

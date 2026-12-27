@@ -3,13 +3,21 @@
 import asyncio
 import base64
 import contextlib
+import re
 import shutil
 import time
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.hypha.there.project import skill_mark
+from kohakuterrarium.hypha.there.project import (
+    FILES,
+    FOLDERS,
+    MOST_BYTES,
+    MOST_FILES,
+    MOST_TOGETHER,
+    skill_mark,
+)
 from kohakuterrarium.utils.file.atomic import replace_file
 
 # Of a skill that is brought there.
@@ -17,6 +25,10 @@ MOST_SKILL_BYTES = 32 * 1024 * 1024
 # Copies of single files, for tools that run here, and how long an unused one stays.
 BROUGHT = ".brought"
 PART = ".part"
+# A part of a path that every system takes and that leads nowhere else.
+_PLAIN_NAME = re.compile(
+    r"(?!(?i:con|prn|aux|nul|com\d|lpt\d)(?:\.|$))\w[\w .+-]*(?<![ .])"
+)
 OLD_S = 7 * 24 * 3600
 
 
@@ -34,10 +46,12 @@ class ProjectCopy:
 
     async def follow(self, hands: Any) -> bool:
         """Take in what has changed there; whether anything has."""
-        found = await hands.ask(
-            "kohakuterrarium.hypha.there.project:gather",
-            folder=hands.place.folder,
-            known=self._marks,
+        found = _readable(
+            await hands.ask(
+                "kohakuterrarium.hypha.there.project:gather",
+                folder=hands.place.folder,
+                known=self._marks,
+            )
         )
         former = self._marks or await asyncio.to_thread(self._held)
         gone = former.keys() - found["marks"].keys()
@@ -69,16 +83,20 @@ class ProjectCopy:
         for name in gone:
             if (path := self._inside(name)) is not None:
                 path.unlink(missing_ok=True)
+        room = MOST_TOGETHER
         for name, text in changed.items():
+            data = base64.b64decode(text)
+            room -= len(data)
+            if len(data) > MOST_BYTES or room < 0:
+                continue
             if (path := self._inside(name)) is None:
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
-            put_whole(path, base64.b64decode(text))
+            put_whole(path, data)
 
     def _inside(self, name: str) -> Path | None:
         """The place of a file here; None for a name that leads out of the folder."""
-        parts = PurePosixPath(name).parts
-        if not parts or ".." in parts or any(c in name for c in ':\\*?"<>|\0'):
+        if not is_readable(name):
             return None
         path = (self.folder / name).resolve()
         return path if path.is_relative_to(self.folder.resolve()) else None
@@ -90,6 +108,27 @@ class ProjectCopy:
         except ValueError:
             return ""
         return f"{folder.rstrip('/')}/{inside.as_posix()}".rstrip("/.")
+
+
+def _readable(found: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """The texts among what the other computer calls files of the project."""
+    marks = [name for name in found["marks"] if is_readable(name)][:MOST_FILES]
+    return {
+        part: {name: found[part][name] for name in marks if name in found[part]}
+        for part in ("marks", "changed")
+    }
+
+
+def is_readable(name: str) -> bool:
+    """Whether ``name`` is a text of a project that the model reads: its instructions, a
+    skill or a sub-agent. No name of a file that KT would run or import is."""
+    if name in FILES:
+        return True
+    folder = next((one for one in FOLDERS if name.startswith(f"{one}/")), None)
+    if folder is None or not name.endswith(".md") or len(name) > 240:
+        return False
+    parts = name[len(folder) + 1 :].split("/")
+    return len(parts) <= 6 and all(map(_PLAIN_NAME.fullmatch, parts))
 
 
 def _time_of(path: Path) -> float:
@@ -107,7 +146,11 @@ def folder_files(folder: Path) -> tuple[str, dict[str, bytes]]:
     """The files of a skill that lies here, and a name for all of them (blocking)."""
     files, room = {}, MOST_SKILL_BYTES
     for path in sorted(folder.rglob("*")):
-        if not path.is_file() or "__pycache__" in path.parts:
+        inside = path.relative_to(folder)
+        # Hidden files, such as ``.env``, are none of a skill.
+        if any(part.startswith((".", "__pycache__")) for part in inside.parts):
+            continue
+        if not path.is_file():
             continue
         data = path.read_bytes()
         room -= len(data)
@@ -117,4 +160,4 @@ def folder_files(folder: Path) -> tuple[str, dict[str, bytes]]:
     return skill_mark(files), files
 
 
-__all__ = ["BROUGHT", "ProjectCopy", "folder_files", "put_whole"]
+__all__ = ["BROUGHT", "ProjectCopy", "folder_files", "is_readable", "put_whole"]

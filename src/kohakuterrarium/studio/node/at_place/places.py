@@ -12,10 +12,10 @@ from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
 from kohakuterrarium.errors import ConfigError, KTError, NotFoundError
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines import docker
-from kohakuterrarium.hypha.lines.called import CALLERS, CalledLine
+from kohakuterrarium.hypha.lines.called import CalledLine, callers_of, keep_known
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
-from kohakuterrarium.hypha.place import CONTAINER, SSH, parse_place
-from kohakuterrarium.hypha.pool import lead_to
+from kohakuterrarium.hypha.place import CALLED, CONTAINER, SSH, Place, parse_place
+from kohakuterrarium.hypha.pool import lead_to, whose
 from kohakuterrarium.hypha.works import silent
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.node.at_place.files import PAGE
@@ -36,7 +36,8 @@ async def check(service: Any, *, text: str) -> dict[str, Any]:
     The line stays open for a while, so that a creature that starts now finds it.
     """
     place = parse_place(text)
-    lead, user, began = lead_to(place), object(), time.monotonic()
+    lead = lead_to(place, whose(service.engine))
+    user, began = object(), time.monotonic()
     lead.join(user)
     try:
         link = await asyncio.wait_for(lead.again(), ANSWERS_S)
@@ -94,7 +95,7 @@ async def new_container(
 async def clean(service: Any, *, text: str, container: bool = False) -> None:
     """Take away what KT put at a place, or the whole ``container`` that KT made."""
     place = parse_place(text)
-    lead = lead_to(place)
+    lead = lead_to(place, whose(service.engine))
     if place.kind == CONTAINER and container:
         await lead.end()
         await docker.remove_container(place.target)
@@ -188,16 +189,17 @@ async def let_package_tools(
 @node_op("places.callers")
 async def callers(service: Any) -> list[str]:
     """The machines that call this KT now."""
-    return CALLERS.names()
+    return callers_of(whose(service.engine)).names()
 
 
 @node_op("places.let_go")
 async def let_go(service: Any, *, name: str) -> list[str]:
     """End the line of a machine that calls for good; those that still call."""
-    if (line := CALLERS.line_of(name)) is not None:
+    calling = callers_of(whose(service.engine))
+    if (line := calling.line_of(name)) is not None:
         await line.let_go()
-        CALLERS.drop(line)
-    return CALLERS.names()
+        calling.drop(line)
+    return calling.names()
 
 
 class _Pipe:
@@ -214,11 +216,26 @@ class _Pipe:
 
 
 @node_stream("places.lend")
-async def lend(service: Any, port: NodePort, *, name: str, again: bool) -> None:
-    """A machine that called the server lends its hands to the creatures of this node,
-    ``again`` when it comes back."""
-    line = CalledLine(name, _Pipe(port))
-    port.ready({"name": CALLERS.add(line, again=again)})
+async def lend(
+    service: Any,
+    port: NodePort,
+    *,
+    name: str,
+    again: bool,
+    mark: str = "",
+    chosen: bool = False,
+) -> None:
+    """A machine that called the server lends its hands to the creatures of this node;
+    see :meth:`Callers.add`."""
+    line, account = CalledLine(name, _Pipe(port)), whose(service.engine)
+    calling = await asyncio.to_thread(callers_of, account)
+    name, former = calling.add(line, again=again, mark=mark, chosen=chosen)
+    port.ready({"name": name})
+    if former is not None:
+        await former.let_go()
+        former.end()
+    lead_to(Place(CALLED, name), account).try_now()
+    await asyncio.to_thread(keep_known, account, dict(calling.known))
 
     async def bring() -> None:
         while "data" in (frame := await port.receive()):
@@ -231,7 +248,7 @@ async def lend(service: Any, port: NodePort, *, name: str, again: bool) -> None:
         coming.cancel()
         over.cancel()
         line.end()
-        CALLERS.drop(line)
+        calling.drop(line)
 
 
 __all__ = [

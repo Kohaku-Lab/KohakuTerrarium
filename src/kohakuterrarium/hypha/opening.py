@@ -3,9 +3,11 @@
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.hands import Hands
+from kohakuterrarium.hypha.pool import whose
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
 from kohakuterrarium.utils.limits import limits_of
 
@@ -34,6 +36,7 @@ def open_hands(agent: Any, text: str) -> Hands:
         place,
         f"{agent.config.name}-{uuid4().hex[:8]}",
         packages_too=agent.config.package_tools_here,
+        account=lambda: whose(engine_of(agent)),
     )
     hands.project.begin()
     return hands

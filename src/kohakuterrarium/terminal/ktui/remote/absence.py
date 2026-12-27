@@ -143,7 +143,8 @@ def place_line(place: dict[str, Any] | None) -> str:
     if place is None:
         return ""
     at = f"{place['label']}:{place['folder']}"
-    return f"{at} ({say('no connection')})" if place["state"] == "lost" else at
+    said = {"lost": say("no connection"), "again": say("connecting again")}
+    return f"{at} ({said[place['state']]})" if place["state"] in said else at
 
 
 def absence_of(creature: Any) -> Absence | None:

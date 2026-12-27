@@ -13,7 +13,7 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.builtins.tools.media.image_inputs import local_file
-from kohakuterrarium.core.tools.output import most_output
+from kohakuterrarium.core.tools.output import CUT_THERE, cut_error, most_output
 from kohakuterrarium.core.tools.output_size import output_size
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.carrying import (
@@ -59,6 +59,8 @@ _HANDLE = re.compile(r"(?!file:)[a-z][\w+.-]+:", re.IGNORECASE)
 _PICTURES = frozenset({"referenced_image_paths", "image_url", "input_image"})
 # How old the copy of the project's instructions may be before a call looks again.
 FOLLOW_S = 30.0
+# Room for the note that stands in a text which was cut over there.
+_NOTE = 2000
 
 
 class ToolIsOffError(PluginBlockError):
@@ -84,9 +86,17 @@ class Hands(CarriedFiles):
     nothing runs here.
     """
 
-    def __init__(self, place: Place, who: str, *, packages_too: bool = False) -> None:
+    def __init__(
+        self,
+        place: Place,
+        who: str,
+        *,
+        packages_too: bool = False,
+        account: Callable[[], str] = str,
+    ) -> None:
         self.place = place
         self.who = who
+        self._account = account
         # The one switch of the user for tools that say no word of their own.
         self.packages_too = packages_too
         self.project = ProjectCopy(folder_for(place))
@@ -94,6 +104,8 @@ class Hands(CarriedFiles):
         self.on_change: Callable[[], None] | None = None
         # Hears that the instructions or skills of the project there have changed.
         self.on_project: Callable[[], None] | None = None
+        # Hears once what the other computer is, for the prompt.
+        self.on_known: Callable[[], None] | None = None
         self._followed_at = -math.inf
         # The copies of files of there, and what each is a copy of.
         self._init_files()
@@ -110,7 +122,7 @@ class Hands(CarriedFiles):
     def lead(self) -> Lead:
         """The line to the place, shared with others who work there."""
         if self._lead is None:
-            self._lead = lead_to(self.place)
+            self._lead = lead_to(self.place, self._account())
             self._lead.join(self, self._heard)
         return self._lead
 
@@ -129,9 +141,11 @@ class Hands(CarriedFiles):
             ) from None
         if link not in self._met:
             self._met[link] = set()
-            self.about = link.about
+            is_new, self.about = not self.about, link.about
             self._home = str(link.about.get("home") or "")
             await self._follow_project()
+            if is_new and self.on_known is not None:
+                self.on_known()
             if self.on_change is not None:
                 self.on_change()
         return link
@@ -278,9 +292,10 @@ class Hands(CarriedFiles):
         folder = getattr(store, "artifacts_dir", None)
         if folder is None or Path(folder).as_posix() not in text:
             return text
+        kept = Path(folder).resolve()
         for found in re.findall(re.escape(Path(folder).as_posix()) + r"/[^\n]+", text):
-            path = Path(found)
-            if not await asyncio.to_thread(path.is_file):
+            path = await asyncio.to_thread(Path(found).resolve)
+            if not path.is_relative_to(kept) or not path.is_file():
                 continue
             data = await asyncio.to_thread(path.read_bytes)
             mark = hashlib.sha256(data).hexdigest()[:12]
@@ -381,13 +396,13 @@ class Hands(CarriedFiles):
             note_outside(note)
         if "blocked" in answer:
             raise PluginBlockError(answer["blocked"])
-        if "media" in answer:
+        if looks_at and "media" in answer:
             return await look_here(self, tool, args, context, answer["media"])
         self._took(reader, answer.get("reads"))
         if time.monotonic() - self._followed_at > FOLLOW_S:
             self._followed_at = time.monotonic()
             link.start(self._follow_project())
-        return _result(answer)
+        return _result(answer, tool, limit, self.place.base)
 
     async def _line_for(self, tool: Any) -> Link:
         """The line with everything ``tool`` needs there."""
@@ -467,18 +482,26 @@ def _renamed(value: Any, names: dict[str, str]) -> Any:
     return text
 
 
-def _result(answer: dict[str, Any]) -> ToolResult:
-    """What came over the line, as the result of a tool."""
-    output = answer.get("output") or ""
+def _result(answer: dict[str, Any], tool: Any, limit: int, base: str) -> ToolResult:
+    """A new result of KT from the data that ``received.py`` let through."""
+    output, metadata = answer.get("output") or "", {}
     if isinstance(output, list):
         output = [part for one in output if (part := content_part_from_dict(one))]
-    metadata = dict(answer.get("metadata") or {})
-    if isinstance(answer.get("cut"), dict):
-        metadata["cut_there"] = answer["cut"]
+    elif (cut := answer.get("cut")) and cut["truncated"]:
+        # Its own note stands behind what was cut there; anything longer is cut here.
+        if limit <= 0 or output_size(output, limit) <= limit + _NOTE:
+            metadata[CUT_THERE] = cut
+    said = answer.get("metadata") or {}
+    if "change" in said:
+        # Of a file over there, and never to be taken for one of here.
+        metadata["change"] = {**said["change"], "at": base}
+    if said.get("refused"):
+        metadata["refused"] = True
+    error = answer.get("error")
     return ToolResult(
         output=output,
         exit_code=answer.get("exit_code"),
-        error=answer.get("error"),
+        error=None if error is None else cut_error(error, tool),
         metadata=metadata,
     )
 

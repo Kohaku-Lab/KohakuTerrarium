@@ -15,6 +15,7 @@ line starts. Nothing is installed there. How it works as a whole:
 | `works.py` | the word a tool says: `there`, `here`, `here_with_files`, `off` |
 | `pool.py` | one line to each place, shared by all who work there; connecting again |
 | `link.py`, `frames.py` | calls, streams and events on a line |
+| `received.py` | the shape of each answer; what does not fit it falls away |
 | `code.py` | the modules that travel |
 | `reads.py`, `project.py`, `mirror.py`, `media.py`, `web.py` | what the creature has read; its project files for the prompt; output while a command runs; pictures and documents; requests that go out over there |
 | `told.py` | the paragraph in the prompt |

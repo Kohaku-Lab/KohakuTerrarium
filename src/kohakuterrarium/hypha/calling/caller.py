@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import uuid
 
 READY = os.environ.get("KT_READY", "")
 # KT lets this computer go; anything else is a line that broke.
@@ -27,6 +28,19 @@ class Refused(Exception):
     pass
 
 
+def own_mark():
+    """What tells this computer and user from another one with the same name."""
+    told = ""
+    for file in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        try:
+            with open(file, encoding="utf-8") as kept:
+                told = told or kept.read().strip()
+        except OSError:
+            pass
+    told = "kt " + (told or str(uuid.getnode())) + " " + str(os.getuid())
+    return hashlib.sha256(told.encode()).hexdigest()[:16]
+
+
 def opened(url, key, name):
     """A WebSocket to KT, and the key to come back with."""
     parts = urllib.parse.urlsplit(url)
@@ -37,10 +51,11 @@ def opened(url, key, name):
         context = ssl.create_default_context()
         line = context.wrap_socket(line, server_hostname=parts.hostname)
     nonce = base64.b64encode(os.urandom(16)).decode()
-    asked = urllib.parse.urlencode({"name": name})
+    asked = urllib.parse.urlencode({"name": name, "mark": own_mark()})
     line.sendall(
         (
-            f"GET /hand/{key}/line?{asked} HTTP/1.1\r\nHost: {parts.netloc}\r\n"
+            f"GET /hand/line?{asked} HTTP/1.1\r\nHost: {parts.netloc}\r\n"
+            f"X-KT-Hand: {key}\r\n"
             "Upgrade: websocket\r\nConnection: Upgrade\r\n"
             f"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {nonce}\r\n\r\n"
         ).encode()

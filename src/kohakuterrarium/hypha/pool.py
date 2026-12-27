@@ -24,39 +24,58 @@ IDLE_S = 60.0
 # Calls that come right after a failed try get its reason instead of a new try.
 AGAIN_S = 2.0
 
-OFF, CONNECTING, CONNECTED, LOST = "off", "connecting", "connected", "lost"
+# How long KT waits before it tries a lost line again; the last one from then on.
+WAITS_S = (1.0, 2.0, 5.0, 15.0, 60.0)
+# A line that held for so long begins with the first of them.
+HELD_S = 30.0
+# What no waiting changes: the user has to do something first.
+FOR_THE_USER = frozenset(
+    {"login", "locked", "host_unknown", "host_changed", "host_differs", "no_ssh"}
+    | {"no_docker", "no_container", "no_python", "not_linux"}
+)
+
+OFF, CONNECTING, CONNECTED = "off", "connecting", "connected"
+# Lost and tried again by itself, and lost until the user does something.
+AGAIN, LOST = "again", "lost"
 _WAYS = {SSH: open_ssh, CONTAINER: open_container}
 
 Hears = Callable[["Lead"], None]
 
 
-async def open_line(place: Place, run: str = START) -> Line:
-    """A new line to ``place``, whose other end runs ``run``."""
+async def open_line(place: Place, whose: str = "", run: str = START) -> Line:
+    """A new line to ``place``, whose other end runs ``run``. ``whose`` is the folder of
+    the account that a machine must have called."""
     if place.kind == CALLED:
-        return await open_called(place)
+        return await open_called(place, whose)
     return await _WAYS[place.kind](place, run)
 
 
-async def open_link(place: Place) -> Link:
+async def open_link(place: Place, whose: str = "") -> Link:
     """A new hand at ``place``, with a Python brought there when it has none."""
-    line = await open_line(place)
+    line = await open_line(place, whose)
     try:
         return await Link.open(line)
     except NoPythonError as missing:
         logger.info("Bringing a Python", place=place.base, machine=missing.machine)
-        await bring(partial(open_line, place), missing)
-        return await Link.open(await open_line(place))
+        await bring(partial(open_line, place, whose), missing)
+        return await Link.open(await open_line(place, whose))
 
 
 class Lead:
-    """The one line to a place, opened when somebody needs it."""
+    """The one line to a place, opened when somebody needs it.
 
-    def __init__(self, place: Place) -> None:
-        self.place = place.at("")
+    As long as creatures work over it a lost line is tried again by itself. What ran
+    when it was lost is over, and is not begun again.
+    """
+
+    def __init__(self, place: Place, whose: str = "") -> None:
+        self.place, self._whose = place.at(""), whose
         self.link: Link | None = None
         self.state, self.reason = OFF, None
         self._opening: asyncio.Task | None = None
-        self._failed_at = 0.0
+        self._failed_at = self._opened_at = 0.0
+        self._tries = 0
+        self._next: asyncio.TimerHandle | None = None
         self._users: set[Any] = set()
         self._hears: set[Hears] = set()
         self._closing: asyncio.TimerHandle | None = None
@@ -75,6 +94,9 @@ class Lead:
         """``user`` needs it no more; the last one lets it close after a while."""
         self._users.discard(user)
         self._hears.discard(hears)
+        if not self._hears and self._next is not None:
+            self._wait_no_more()
+            self._tell(OFF)
         self._rest()
 
     def _rest(self) -> None:
@@ -101,9 +123,23 @@ class Lead:
         if self._opening is None:
             if self.reason and time.monotonic() - self._failed_at < AGAIN_S:
                 raise self.reason
-            self._opening = asyncio.create_task(self._open())
-            self._opening.add_done_callback(self._opened)
+            self._begin()
         return await asyncio.shield(self._opening)
+
+    def _begin(self) -> None:
+        self._wait_no_more()
+        self._opening = asyncio.create_task(self._open())
+        self._opening.add_done_callback(self._opened)
+
+    def _wait_no_more(self) -> None:
+        if self._next is not None:
+            self._next.cancel()
+            self._next = None
+
+    def try_now(self) -> None:
+        """Do not wait for the next try, when there is one."""
+        if self._next is not None:
+            self._begin()
 
     async def again(self) -> Link:
         """The same, now, whatever failed a moment ago."""
@@ -111,10 +147,12 @@ class Lead:
         return await self.get()
 
     async def _open(self) -> Link:
-        self._tell(CONNECTING)
-        link = await open_link(self.place)
+        self._tell(*((AGAIN, self.reason) if self._tries else (CONNECTING, None)))
+        link = await open_link(self.place, self._whose)
         link.on_lost = self._lost
-        self.link = link
+        if link.lost is not None:
+            raise link.lost
+        self.link, self._opened_at = link, time.monotonic()
         self._tell(CONNECTED)
         return link
 
@@ -130,12 +168,25 @@ class Lead:
             logger.error("No line to a place", place=self.place.base, error=str(error))
             error = LineError(str(error) or type(error).__name__)
         self._failed_at = time.monotonic()
-        self._tell(LOST, error)
+        self._gone(error)
 
     def _lost(self, reason: LineError) -> None:
         logger.info("A line was lost", place=self.place.base, reason=str(reason))
         self.link = None
-        self._tell(LOST, reason)
+        if time.monotonic() - self._opened_at > HELD_S:
+            self._tries = 0
+        self._gone(reason)
+
+    def _gone(self, reason: LineError) -> None:
+        """Try again after a while, where somebody works and trying may help."""
+        if not self._hears or reason.code in FOR_THE_USER:
+            self._tries = 0
+            self._tell(LOST, reason)
+            return
+        wait = WAITS_S[min(self._tries, len(WAITS_S) - 1)]
+        self._tries += 1
+        self._next = asyncio.get_running_loop().call_later(wait, self._begin)
+        self._tell(AGAIN, reason)
 
     def _tell(self, state: str, reason: LineError | None = None) -> None:
         self.state, self.reason = state, reason
@@ -144,6 +195,8 @@ class Lead:
 
     async def end(self) -> None:
         """Close the line and what runs over it."""
+        self._wait_no_more()
+        self._tries = 0
         link, self.link = self.link, None
         if link is not None:
             await link.close()
@@ -157,15 +210,23 @@ class Lead:
         }
 
 
-_leads: WeakKeyDictionary[Any, dict[str, Lead]] = WeakKeyDictionary()
+_leads: WeakKeyDictionary[Any, dict[tuple[str, str], Lead]] = WeakKeyDictionary()
 
 
-def lead_to(place: Place) -> Lead:
-    """The line to ``place`` in this program, open or not."""
+def whose(engine: Any) -> str:
+    """Whose machines may be asked for by creatures of ``engine``: the folder of its
+    account, empty for a KT without accounts."""
+    return str(getattr(engine, "data_dir", None) or "")
+
+
+def lead_to(place: Place, account: str = "") -> Lead:
+    """The line to ``place`` in this program, open or not. A machine that calls has one
+    for the ``account`` it called only."""
     here = _leads.setdefault(asyncio.get_running_loop(), {})
-    if place.base not in here:
-        here[place.base] = Lead(place)
-    return here[place.base]
+    key = (place.base, account if place.kind == CALLED else "")
+    if key not in here:
+        here[key] = Lead(place, key[1])
+    return here[key]
 
 
 async def reach(text: str) -> None:
@@ -193,6 +254,7 @@ async def end_unused() -> None:
 
 
 __all__ = [
+    "AGAIN",
     "CONNECTED",
     "CONNECTING",
     "LOST",
@@ -203,4 +265,5 @@ __all__ = [
     "lead_to",
     "open_link",
     "reach",
+    "whose",
 ]

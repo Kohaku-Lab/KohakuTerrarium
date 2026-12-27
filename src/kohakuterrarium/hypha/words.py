@@ -77,6 +77,13 @@ WORDS = {
         "{host}이(가) 응답하지 않습니다",
         "{host} antwortet nicht",
     ),
+    "{host} does not answer: {why}": (
+        "{host} 沒有回應：{why}",
+        "{host} 没有回应：{why}",
+        "{host} が応答しません：{why}",
+        "{host}이(가) 응답하지 않습니다: {why}",
+        "{host} antwortet nicht: {why}",
+    ),
     "There is no ssh on the computer KT runs on": (
         "KT 所在的電腦沒有 ssh",
         "KT 所在的电脑没有 ssh",

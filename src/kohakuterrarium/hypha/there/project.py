@@ -32,7 +32,7 @@ def _named(base: Path) -> list[Path]:
     found = [path for name in FILES if (path := base / name).is_file()]
     for name in FOLDERS:
         if (base / name).is_dir():
-            found += sorted(one for one in (base / name).rglob("*") if one.is_file())
+            found += sorted(one for one in (base / name).rglob("*.md") if one.is_file())
     return found[:MOST_FILES]
 
 

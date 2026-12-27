@@ -21,7 +21,8 @@ logger = get_logger(__name__)
 
 DOOR = "/hand/"
 _FETCH = re.compile(r"/hand/([\w-]{16,64})")
-_LINE = re.compile(r"/hand/([\w-]{16,64})/line")
+_KEY = re.compile(rb"[\w-]{16,64}")
+_MARK = re.compile(r"[0-9a-f]{16}")
 _PYTHON = re.compile(r"/hand/([\w-]{16,64})/python/(\w{1,20})/(\w{1,20})/(gnu|musl)")
 _OVER = "echo 'This line has run out. Copy a new one from KohakuTerrarium.'; exit 1\n"
 _NOT_IN_A_NAME = re.compile(r"[^A-Za-z0-9_.-]+")
@@ -61,16 +62,24 @@ class HandDoor:
 
     async def _line(self, scope: Scope, receive: Receive, send: Send) -> None:
         await receive()
-        found = _LINE.fullmatch(scope["path"])
-        entry = self._desk.let_in(found[1]) if found else None
+        # In a header, which no proxy writes into its log as it does with addresses.
+        key = dict(scope["headers"]).get(b"x-kt-hand", b"")
+        is_line = scope["path"] == f"{DOOR}line" and _KEY.fullmatch(key)
+        entry = self._desk.let_in(key.decode()) if is_line else None
         if entry is None:
             logger.warning("A machine called with a code that is not valid")
             await send({"type": "websocket.close", "code": 4404})
             return
-        again = found[1] == entry.token
-        asked = QueryParams(scope.get("query_string", b"")).get("name", "")
-        name = entry.name or _NOT_IN_A_NAME.sub("-", asked).strip("-.")[:40]
-        lent = {"name": name or "computer", "again": again}
+        again = key.decode() == entry.token
+        asked = QueryParams(scope.get("query_string", b""))
+        said = _NOT_IN_A_NAME.sub("-", asked.get("name", "")).strip("-.")[:40]
+        mark = asked.get("mark", "")
+        lent = {
+            "name": entry.name or said or "computer",
+            "again": again,
+            "chosen": bool(entry.name),
+            "mark": mark if _MARK.fullmatch(mark) else "",
+        }
         try:
             stream = await entry.service().node_stream(
                 "places.lend", lent, node=HOST_NODE

@@ -6,7 +6,6 @@ import subprocess
 from collections.abc import Callable, Mapping, Sequence
 
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines.line import last_words
 
 CLOSE_S = 3.0
 _SAID = 16 * 1024
@@ -85,9 +84,4 @@ class ProgramLine:
         return self._explain(self._said)
 
 
-def plain_reason(said: str) -> LineError:
-    """The reason of a program whose words KT does not know."""
-    return LineError(last_words(said) or "The line was closed", "closed")
-
-
-__all__ = ["ProgramLine", "plain_reason"]
+__all__ = ["ProgramLine"]

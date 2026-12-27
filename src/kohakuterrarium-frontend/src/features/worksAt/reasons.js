@@ -22,11 +22,16 @@ const KNOWN = new Set([
 /** `label` is what the place is called, for a reason that names nothing itself. */
 export function reasonText(reason, t, label = "") {
   if (!reason) return ""
-  if (!KNOWN.has(reason.code)) return reason.message || ""
-  return t(`worksAt.why.${reason.code}`, {
-    host: reason.host || reason.name || label,
-    detail: reason.message || "",
-  })
+  const host = reason.host || reason.name || label
+  if (KNOWN.has(reason.code)) return t(`worksAt.why.${reason.code}`, { host })
+  return host ? t("worksAt.why.failed", { host }) : reason.message || ""
+}
+
+/** What the program said itself, where the sentence of {@link reasonText} tells less. */
+export function rawReason(reason) {
+  return reason && (reason.code === "closed" || !KNOWN.has(reason.code))
+    ? reason.detail || reason.message || ""
+    : ""
 }
 
 /** The reason in a refused request, or what it says otherwise. */

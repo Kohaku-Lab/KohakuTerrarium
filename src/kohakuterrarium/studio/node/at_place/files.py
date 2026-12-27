@@ -1,14 +1,17 @@
 """``place.*``: the files of a place where creatures work, for the page."""
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.hypha.place import parse_place
-from kohakuterrarium.hypha.pool import lead_to
+from kohakuterrarium.hypha.pool import lead_to, whose
+from kohakuterrarium.studio.attach.workspace.files import detect_language
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.media_types import media_type
 
 PAGE = "kohakuterrarium.studio.node.at_place.there.page"
 # What the page may ask of a place.
@@ -22,8 +25,8 @@ PIECE = 256 * 1024
 class AtText:
     """The line to a place that is named by its text, for as long as it is looked at."""
 
-    def __init__(self, text: str) -> None:
-        self._lead = lead_to(parse_place(text))
+    def __init__(self, service: LocalTerrariumService, text: str) -> None:
+        self._lead = lead_to(parse_place(text), whose(service.engine))
 
     async def ask(self, do: str, **given: Any) -> Any:
         """As :meth:`Hands.ask`; the line stays open a while after the last question."""
@@ -39,7 +42,13 @@ async def ask_page(hands: Any, do: str, **given: Any) -> Any:
     """One of the functions of ``there/page.py``; a line that is not there is told as an
     error of files."""
     try:
-        return await hands.ask(f"{PAGE}:{do}", **given)
+        found = await hands.ask(f"{PAGE}:{do}", **given)
+        # What a file is taken for is decided here, by its name.
+        if do in ("part", "named"):
+            found["type"] = media_type(found.get("path") or str(given["path"]))
+        if do in ("read", "text"):
+            found["language"] = detect_language(Path(found["path"]))
+        return found
     except WorkspaceFileError:
         raise
     except KTError as error:
@@ -89,7 +98,7 @@ async def place_files(
     """List, read or change files of ``place``, as the machine of this node reaches it."""
     if do not in WAYS:
         raise ValueError(f"no such way to ask for files: {do}")
-    return await ask_page(AtText(place), do, **given)
+    return await ask_page(AtText(service, place), do, **given)
 
 
 @node_stream("place.upload")
@@ -102,7 +111,8 @@ async def place_upload(
     replace: bool,
 ) -> None:
     """Save the bytes of the ``data`` frames as ``path`` there once ``end`` arrives."""
-    await port.send(await save(AtText(place), path, _sent(port), replace=replace))
+    hands = AtText(service, place)
+    await port.send(await save(hands, path, _sent(port), replace=replace))
 
 
 __all__ = ["PAGE", "WAYS", "AtText", "ask_page", "place_files", "place_upload", "save"]

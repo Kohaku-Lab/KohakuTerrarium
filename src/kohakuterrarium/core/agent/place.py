@@ -56,6 +56,7 @@ class AgentPlaceMixin:
         if hands is not None:
             hands.on_change = self._tell_place
             hands.on_project = self._follow_project_there
+            hands.on_known = self._know_place
 
     @property
     def told_folder(self) -> str:
@@ -86,6 +87,11 @@ class AgentPlaceMixin:
         if router is not None and self.hands is not None:
             told = {"works_at": self.hands.to_dict()}
             router.notify_activity(PLACE_ACTIVITY, "", told)
+
+    def _know_place(self) -> None:
+        """The place answers for the first time, perhaps long after the start."""
+        if self.has_started:
+            self.refresh_system_prompt()
 
     def _follow_project_there(self) -> None:
         """Take in the skills and sub-agents of the project as they are now."""

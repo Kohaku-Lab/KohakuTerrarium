@@ -65,7 +65,7 @@ connection** and **Use it**. The server is in the list from then on.
 image can be named. It stays until you delete it, with everything in it.
 
 **Let it connect to KT** needs an address of KT that the machine reaches, see
-[Use from outside](use-from-outside.md), or name one of your own with **Use another address of this KT**.
+[Use from outside](use-from-outside.md), or name one of your own under **Another address**.
 The line works once, within five minutes. The machine only
 does the work it is given: it cannot ask KT for conversations, settings or keys. It stays connected
 while that terminal is open, or after it is closed when you choose so; after a restart of the machine
@@ -109,9 +109,15 @@ The other computer runs Linux or macOS. For Windows, start a KT there and
 
 ## When the connection is lost
 
-A running call fails and says that nobody knows how far it came. The next one connects again, or
-fails: **nothing ever runs on this computer instead.** The chat shows it, with **Connect again**.
-A resumed session goes on at the same place.
+KT connects again by itself: after 1, 2, 5 and 15 seconds, then every minute, for as long as a creature
+works there. So a short break of the network, a laptop that slept or a server that restarts need nothing
+from you; **Try now** is there for who does not want to wait. A machine that connects to KT calls again by
+itself too. Where waiting does not help, as with a key the server does not take, KT stops trying and says
+what to do; **Connect again** tries it once you have.
+
+What ran in that moment is over: the creature reads that the line broke and that nobody knows how far it
+came, and KT never starts it again by itself. Until the line is back every call fails: **nothing ever runs
+on this computer instead.** A resumed session goes on at the same place.
 
 ## A place or a machine
 

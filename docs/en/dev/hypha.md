@@ -61,6 +61,23 @@ thought of finds nothing in it, in place of a file of the same name here. The fo
 of the project). All creatures at one place share that folder, so nobody empties it: a visit removes only what is
 gone over there, and copies in `.brought/` that nobody used for a week.
 
+## What comes back
+
+**What comes back is data, not a result of KT.** The other computer may be one that somebody else holds, so
+nothing it sends is used as it came. `received.py` has a shape for each question KT asks; `Link.ask` builds a
+new answer out of the fields it names, up to their limits, and everything else falls away. A question
+without a shape is not asked. Of a tool result that is: text, the exit code, the error, pictures that carry
+their bytes, a change of a file, facts about a cut. `hands._result` makes a new `ToolResult` of it.
+
+- **A path of there stays a word.** No such path is opened, written or deleted here. A change carries the place
+  it was made at (`change["at"]`), and Undo acts on it only while the creature works there.
+- **Of the project only texts come here** that the model reads: the names in `there/project.py`, and `.md` files
+  of skills and sub-agents (`project.is_readable`). Nothing that KT imports or runs.
+- **Names and types are given here:** a copy gets a name made by `safe_name` in a folder made of a hash, and the
+  type of a file that the page shows comes from its name, not from there.
+
+A new question needs its shape in `ANSWERS`, `FRAMES` or `TOLD`; `KeyError` says so at the first try.
+
 ## The line
 
 A `Line` is two streams of bytes. `lines/ssh.py` starts the user's own `ssh`, without questions, agent, port or
@@ -74,13 +91,17 @@ unlimited in size.
 
 All creatures that work at one place share a line. It stays open for a minute after the last of them. Either side
 gives up after the other was silent: KT after 45 seconds, the hand after 60, which ends what still ran for a call.
+`pool.Lead` then opens it again by itself (`WAITS_S`) as long as a creature works there, except for a reason in
+`FOR_THE_USER`, which no waiting changes. Its state is `again` meanwhile, and `lost` when it stopped trying.
 A program that a finished command left behind is not touched.
 
 ## A machine that calls
 
 `/hand/<code>` gives a shell script with `calling/caller.py` in it; the script opens a WebSocket at the same door
 (`api/places/door.py`), which lies before the login. The code works once, within five minutes; a caller that was
-cut off comes back with a token that only the memory of both sides holds. The entrance for use from outside passes
+cut off comes back with a token that only the memory of both sides holds and that travels in a header, not in an
+address. A machine lends itself to the account that made its line and to no other. It tells a hash of its
+machine id, so that a second computer of the same name gets another name (`callers.json`). The entrance for use from outside passes
 these paths and no others of KT to it.
 
 ## What to look at when you change something

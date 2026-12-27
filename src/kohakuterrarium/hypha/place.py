@@ -7,7 +7,9 @@ from kohakuterrarium.hypha.errors import PlaceTextError
 
 SSH, CONTAINER, CALLED = "ssh", "container", "called"
 _CONTAINER_NAME = re.compile(r"[A-Za-z0-9][\w.-]*")
-_LOGIN = re.compile(r"(?:[^\s@:/-][^\s@:/]*@)?[A-Za-z0-9_\[][^\s@/]*")
+# Without the signs of a shell: KT shows commands with it for the user to paste.
+_SIGN = r"[^\s@/'\"`$;&|<>(){}\\*?!#^]"
+_LOGIN = re.compile(rf"(?:(?![:-])(?:(?!:){_SIGN})+@)?[A-Za-z0-9_]{_SIGN}*")
 _PORT = re.compile(r"(.+?):(\d{1,5})")
 # The port behind a host, and a folder behind that.
 _PORT_FIRST = re.compile(r"(\d{2,5})(?::?([/~].*))?")

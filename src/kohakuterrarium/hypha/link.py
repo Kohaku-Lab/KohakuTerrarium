@@ -1,9 +1,7 @@
 """One line to a hand at another place: calls, streams and what the hand asks for."""
 
 import asyncio
-import builtins
 import contextlib
-import json
 import time
 from collections.abc import Callable
 from itertools import count
@@ -14,6 +12,7 @@ from kohakuterrarium.hypha import code
 from kohakuterrarium.hypha.errors import LineError, LineLostError, ThereError
 from kohakuterrarium.hypha.frames import SIZES, frame, parsed, sizes
 from kohakuterrarium.hypha.lines.line import Line, until_ready
+from kohakuterrarium.hypha.received import ABOUT, ANSWERS, FRAMES, TOLD, taken
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,6 +23,18 @@ SILENCE_S = 45.0
 # How long a stopped call may take to end its programs.
 STOP_S = 15.0
 READY_S = 40.0
+# So many bytes of one stream may wait to be taken; a frame counts as a few at least.
+MOST_WAITING, _FRAME = 64 * 1024 * 1024, 256
+MOST_REASON = 4000
+_ERRORS = (
+    FileNotFoundError,
+    FileExistsError,
+    IsADirectoryError,
+    NotADirectoryError,
+    PermissionError,
+    OSError,
+    ValueError,
+)
 
 Tell = Callable[[dict[str, Any], bytes], None]
 
@@ -31,19 +42,24 @@ Tell = Callable[[dict[str, Any], bytes], None]
 class LinkStream:
     """KT's end of a stream."""
 
-    def __init__(self, link: "Link", number: int) -> None:
-        self._link, self._number = link, number
+    def __init__(self, link: "Link", number: int, shape: Callable[[Any], Any]) -> None:
+        self._link, self._number, self._shape = link, number, shape
+        self._size = 0
         self._frames: asyncio.Queue[tuple[dict[str, Any], bytes] | None] = (
             asyncio.Queue()
         )
         self.answer: asyncio.Future | None = None
 
     def _take(self, head: dict[str, Any], body: bytes) -> None:
-        self._frames.put_nowait((head, body))
+        self._size += len(body) + _FRAME
+        if self._size > MOST_WAITING:
+            raise ValueError("a stream sends more than anybody takes")
+        self._frames.put_nowait((self._shape(head), body))
 
     async def receive(self) -> tuple[dict[str, Any], bytes]:
         """The next frame from there; ``EOFError`` after the last, or why it failed."""
         if (got := await self._frames.get()) is not None:
+            self._size -= len(got[1]) + _FRAME
             return got
         self._frames.put_nowait(None)
         if not self.answer.cancelled() and self.answer.exception() is not None:
@@ -142,11 +158,14 @@ class Link:
         tell: Tell | None = None,
         **given: Any,
     ) -> Any:
-        """Run ``"module:function"`` there with ``given`` and return what it returns.
+        """Run ``"module:function"`` there with ``given`` and return what it returns, as
+        far as ``received.py`` knows it.
 
         ``data`` arrives as an argument of that name. ``tell`` hears what the function
         tells while it runs. Cancelled here, it is stopped there first.
         """
+        if do not in ANSWERS:
+            raise KeyError(f"no shape for the answer to {do}")
         number, answer = self._expect(tell)
         head = {"id": number, "do": do, "with": given}
         if data is not None:
@@ -155,7 +174,7 @@ class Link:
             head["events"] = True
         try:
             await self.send(head, data or b"")
-            return await asyncio.shield(answer)
+            return taken(do, await asyncio.shield(answer))
         except asyncio.CancelledError:
             self.put({"stop": number})
             await asyncio.wait({answer}, timeout=STOP_S)
@@ -166,8 +185,9 @@ class Link:
 
     async def stream(self, do: str, **given: Any) -> LinkStream:
         """Open a stream to ``"module:function"``, which gets a port."""
+        shape = FRAMES[do]
         number, answer = self._expect(None)
-        stream = LinkStream(self, number)
+        stream = LinkStream(self, number, shape)
         self._tells[number], stream.answer = stream._take, answer
 
         def ended(_: asyncio.Future) -> None:
@@ -188,7 +208,7 @@ class Link:
         answer.add_done_callback(lambda one: one.cancelled() or one.exception())
         self._waiting[number] = answer
         if tell is not None:
-            self._tells[number] = tell
+            self._tells[number] = lambda head, body: tell(TOLD(head), body)
         return number, answer
 
     async def close(self) -> None:
@@ -214,7 +234,7 @@ class Link:
                 self._take(got, await self._line.read(body) if body else b"")
         except EOFError:
             self._fail(await self._line.why())
-        except ValueError as error:
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
             self._fail(LineError(f"The other side does not speak as KT does: {error}"))
         await self._line.close()
 
@@ -225,7 +245,7 @@ class Link:
         elif "want" in head:
             self.start(self._give(str(head["want"])))
         elif "ready" in head:
-            self.about = dict(head["ready"])
+            self.about = ABOUT(head["ready"])
             if not self._ready.done():
                 self._ready.set_result(None)
         elif (answer := self._waiting.get(head.get("id"))) and not answer.done():
@@ -234,7 +254,7 @@ class Link:
             elif head.get("stopped"):
                 answer.set_exception(ThereError("It was stopped there", "Stopped"))
             elif head.get("data"):
-                answer.set_result({**head["result"], "data": body})
+                answer.set_result({**dict(head["result"]), "data": body})
             else:
                 answer.set_result(body if head.get("bytes") else head.get("result"))
 
@@ -281,15 +301,12 @@ class Link:
 
 def _error(told: Any) -> Exception:
     """What failed there as an exception of here, where that is one people handle."""
-    told = told if isinstance(told, dict) else {"text": json.dumps(told)}
-    text, kind = str(told.get("text") or "It failed"), str(told.get("kind") or "")
+    told = told if isinstance(told, dict) else {}
+    text, kind = str(told.get("text") or "It failed")[:MOST_REASON], told.get("kind")
     if kind == "WorkspaceFileError":
-        return WorkspaceFileError(str(told.get("code") or "missing"), text)
-    known = getattr(builtins, kind, None)
-    if isinstance(known, type) and issubclass(known, (OSError, ValueError, KeyError)):
-        with contextlib.suppress(TypeError):
-            return known(text)
-    return ThereError(text, kind)
+        return WorkspaceFileError(str(told.get("code") or "missing")[:40], text)
+    known = next((one for one in _ERRORS if one.__name__ == kind), None)
+    return known(text) if known else ThereError(text, str(kind or "")[:80])
 
 
 __all__ = ["Link", "LinkStream"]

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.dependencies import is_operator
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.deps import get_service, get_service_factory
 from kohakuterrarium.api.remote_access.pages.link import web_origin
 from kohakuterrarium.api.routing import Router
@@ -199,8 +200,10 @@ async def package_tools(
     config_path: str,
     node: str = HOST_NODE,
     service: TerrariumService = Depends(get_service),
+    work: WorkFolders = Depends(get_work_folders),
 ) -> dict[str, Any]:
     """The tools of a creature that only the switch for packages lets go on."""
+    await work.check_config(config_path, service=service, node=node)
     found = await _ask(service, "package_tools", node, config_path=config_path)
     return {"tools": found}
 

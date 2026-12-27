@@ -32,6 +32,20 @@ def take_all_back(
     return {"done": work.done, "refused": work.refused, "texts": work.shown()}
 
 
+def places_of(change: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The places of ``change`` that are meant, by key, as ``done`` tells them."""
+    path, by = change["path"], str(change.get("by") or "")
+    return {
+        f"{change['id']}:{number}": {
+            "key": f"{change['id']}:{number}",
+            "path": path,
+            "hunk": change["hunks"][number] if "hunks" in change else None,
+            "by": by,
+        }
+        for number in _places(change)
+    }
+
+
 class _File:
     """The text of one file, and the unsaved one of an editor when there is one."""
 
@@ -98,10 +112,7 @@ class _Work:
             except OSError:
                 self._refuse(key, change["path"], "denied")
                 continue
-            hunk = change["hunks"][number] if "hunks" in change else None
-            by = str(change.get("by") or "")
-            place = {"key": key, "path": change["path"], "hunk": hunk, "by": by}
-            waiting.setdefault(file_key(path), []).append(place)
+            waiting.setdefault(file_key(path), []).append(places_of(change)[key])
         for name, places in waiting.items():
             try:
                 self._files[name].write()
@@ -143,4 +154,4 @@ def _places(change: dict[str, Any]) -> list[int]:
     return [n for n in range(count) if only is None or n in only]
 
 
-__all__ = ["take_all_back"]
+__all__ = ["places_of", "take_all_back"]

@@ -17,16 +17,17 @@
     </section>
     <section v-if="found.length" class="flex flex-col gap-1">
       <h4 class="m-0 kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("worksAt.thereAlready") }}</h4>
-      <div class="kt-v2-edge rounded-xl border overflow-hidden max-h-56 overflow-y-auto">
-        <PlaceRow v-for="one in found" :key="one.name" :name="one.name" :detail="[one.image, one.running ? '' : t('worksAt.isOff')].filter(Boolean).join(' · ')" icon="i-carbon-cube" :test-id="`container-${one.name}`" :disabled="making" @pick="use(one)" />
+      <div v-if="shown.length" class="kt-v2-edge rounded-xl border overflow-hidden max-h-56 overflow-y-auto">
+        <PlaceRow v-for="one in shown" :key="one.name" :name="one.name" :detail="[one.image, one.running ? '' : t('worksAt.isOff')].filter(Boolean).join(' · ')" icon="i-carbon-cube" :test-id="`container-${one.name}`" :disabled="making" @pick="use(one)" />
       </div>
+      <button v-if="stopped.length && !unfolded" type="button" class="self-start p-0 bg-transparent border-none kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" data-test="containers-stopped" @click="unfolded = true"><span class="i-carbon-chevron-right align-[-2px] mr-1" />{{ t("worksAt.stopped", { n: stopped.length }) }}</button>
     </section>
     <PlaceCheck :told="told" :error="error || failure" :busy="busy" @make-folder="makeFolder" />
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import PlaceCheck from "@/features/worksAt/PlaceCheck.vue"
 import PlaceField from "@/features/worksAt/PlaceField.vue"
@@ -47,6 +48,10 @@ const { told, error, busy, check, makeFolder } = usePlaceCheck({ node: () => pro
 const image = ref("")
 const choosesImage = ref(false)
 const found = ref([])
+/** Those that KT made come first, then what runs; the others wait behind a press. */
+const stopped = computed(() => found.value.filter((one) => !one.ours && !one.running))
+const unfolded = ref(false)
+const shown = computed(() => [...found.value.filter((one) => one.ours), ...found.value.filter((one) => !one.ours && one.running), ...(unfolded.value ? stopped.value : [])])
 const problem = ref("")
 const failure = ref("")
 const making = ref(false)

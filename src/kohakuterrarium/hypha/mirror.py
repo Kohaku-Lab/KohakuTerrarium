@@ -9,6 +9,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# So much of one output is written here while it runs.
+MOST_SHOWN = 256 * 1024 * 1024
+
 
 class Mirror:
     """Writes what comes over the line to a file that the views of a job read."""
@@ -16,6 +19,7 @@ class Mirror:
     def __init__(self, tool: str, context: Any) -> None:
         self._tool, self._context = tool, context
         self._file: Any = None
+        self._room = MOST_SHOWN
         self.left: Callable[[int, str], None] = lambda *_: None
 
     def hear(self, frame: dict[str, Any], body: bytes) -> None:
@@ -41,6 +45,9 @@ class Mirror:
         report(Path(self._file.name), there)
 
     def _write(self, data: bytes) -> None:
+        self._room -= len(data)
+        if self._room < 0:
+            return
         try:
             self._file.write(data)
             self._file.flush()
