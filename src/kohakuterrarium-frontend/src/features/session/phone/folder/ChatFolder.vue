@@ -1,37 +1,28 @@
 <template>
-  <FolderButton v-model:open="open" class="shrink-0 w-11 h-11 flex items-center justify-center rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('touch.session.actions')" :says="says" :groups="groups" :asks="asks.length > 0" test-id="chat-folder" data-control="session.folder">
-    <span class="kt-closed-folder kt-v2-card kt-v2-edge border" :class="{ 'is-asking': asks.length, 'is-at-rest': atRest }" aria-hidden="true">
-      <span v-if="tells" data-test="closed-state"><CreatureMark :state="asks.length ? 'waiting' : state" /></span>
-      <span v-if="fill?.maxContext" :class="TONE[fill.tone]" data-test="closed-context">
-        <svg viewBox="0 0 16 16" class="kt-closed-folder__ring -rotate-90">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="3" />
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="3" :stroke-dasharray="`${(fill.pct / 100) * CIRC} ${CIRC}`" />
-        </svg>
-      </span>
-      <span v-if="jobs" class="font-mono text-aquamarine-shadow dark:text-aquamarine-light" data-test="closed-jobs">{{ jobs > 9 ? "9+" : jobs }}</span>
-      <span v-if="unread" class="font-mono text-amber-shadow dark:text-amber-light" data-test="closed-unread">{{ unread > 9 ? "9+" : unread }}</span>
-      <span v-else-if="othersTell" data-test="closed-team"><CreatureMark :state="othersState" /></span>
-    </span>
+  <FolderButton v-model:open="open" class="kt-chat-folder shrink-0 w-11 h-11 flex items-center rounded-xl" :title="t('touch.session.actions')" :opens="t(team.length ? 'touch.session.opensTeam' : 'touch.session.opens')" :says="says" :groups="groups" :asks="asks.length > 0" test-id="chat-folder" data-control="session.folder">
+    <ClosedFolder ref="closedEl" data-folder-tile :tinies="tinies" :jobs="jobs" :asks="asks.length > 0" />
   </FolderButton>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import FolderButton from "@/design/folder/FolderButton.vue"
-import CreatureMark from "@/design/marks/CreatureMark.vue"
 import { ASKS_SIGN } from "@/design/signs"
 import { rowWords, stateWords } from "@/design/stateWords"
+import { whenIdle } from "@/features/chat/transcript/idle"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { optionTitle, usualOption } from "@/features/models/named/optionWords"
 import { shortName } from "@/features/models/named/shortName"
 import { findEntry, parseSelector } from "@/features/models/named/selector"
-import { stateLine, sessionState } from "@/features/session/touch/model/inside"
+import { stateLine } from "@/features/session/touch/model/inside"
 import { stripTabs } from "@/features/session/touch/model/strip"
+import ClosedFolder from "@/features/session/phone/folder/ClosedFolder.vue"
+import ContextRing from "@/features/session/phone/folder/ContextRing.vue"
 import CreatureSign from "@/features/session/phone/folder/CreatureSign.vue"
 import { useAsking } from "@/features/session/model/useAsking"
 import { useContextFill } from "@/features/session/model/status/useUsage"
-import { isCutOff, modelOfCreature, variationsShown } from "@/features/session/phone/folder/chatFolder"
+import { closedSigns, isCutOff, modelOfCreature, variationsShown } from "@/features/session/phone/folder/chatFolder"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { bareModelName, formatTokens } from "@/features/session/settings/settingsModel"
@@ -39,13 +30,12 @@ import { useAccessStore } from "@/platform/hosts/access"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
-import { creatureOfTab, screensOf, whereabouts } from "@/state/sessions/members/creatures"
+import { channelMembers, creatureOfTab, screensOf, whereabouts } from "@/state/sessions/members/creatures"
 import { waitersOf } from "@/state/waiting/asks"
 
 /**
- * The folder at the end of a phone's message box: what goes on in the chat `tabKey`. Closed it shows up to four
- * signs: how the creature stands, or that somebody waits for the user, how full its context is, how many jobs run,
- * and of a team what is unread or what the others do; at rest the context alone, larger. Open it has the team to change between, and what the message
+ * The folder at the end of a phone's message box: what goes on in the chat `tabKey`. Closed it shows in small what
+ * is in it. Open it has the team to change between, and what the message
  * box of the desktop has: context, compacting, jobs, the model where `modelOutside()` says that it is not beside the folder, its
  * options, the place it works at when that is another one, and whether the creature asks first. `composer` is that of the chat.
  */
@@ -55,8 +45,6 @@ const props = defineProps({
   modelOutside: { type: Function, default: () => false },
 })
 
-const CIRC = 2 * Math.PI * 6
-const TONE = { ok: "text-warm-500 dark:text-warm-400", warn: "text-amber", bad: "text-coral" }
 /** So many letters of a model's name fit into a field. */
 const MODEL_LETTERS = 10
 
@@ -67,7 +55,19 @@ const vt = useV2T()
 const access = useAccessStore()
 const inventory = useModelInventory()
 const open = ref(false)
-const outside = ref(false)
+const closedEl = ref(null)
+const outside = ref(true)
+let widths = null
+onMounted(() => {
+  whenIdle(() => void inventory.ensureLoaded().catch(() => {}))
+  const lookOutside = () => (outside.value = props.modelOutside())
+  lookOutside()
+  const bar = closedEl.value?.$el.closest(".kt-chat-composer__toolbar")
+  if (!bar || typeof ResizeObserver === "undefined") return
+  widths = new ResizeObserver(lookOutside)
+  widths.observe(bar)
+})
+onBeforeUnmount(() => widths?.disconnect())
 watch(open, (now) => {
   if (!now) return
   outside.value = props.modelOutside()
@@ -79,21 +79,10 @@ const { asks, left } = useSessionWaits(ctx)
 // One that rests while the place it works at does not answer is away.
 const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value), waitersOf(left.value)).map((row) => (row.mark === "idle" && isCutOff(row.creature) ? { ...row, mark: "away", status: "away" } : row)))
 const mine = computed(() => rows.value.find((row) => row.key === props.tabKey))
-const others = computed(() => rows.value.filter((row) => row.kind === "creature" && row !== mine.value))
 const isChannel = computed(() => !!props.tabKey?.startsWith("ch:"))
-const state = computed(() => (isChannel.value ? sessionState(rows.value) : mine.value?.mark || "idle"))
-const tells = computed(() => asks.value.length > 0 || state.value !== "idle" || !fill.value?.maxContext)
-const othersState = computed(() => {
-  const now = sessionState(others.value)
-  return now === "idle" && others.value.some((row) => row.mark === "away") ? "away" : now
-})
-const othersTell = computed(() => othersState.value !== "idle" && others.value.length > 0)
 const unread = computed(() => rows.value.reduce((sum, row) => sum + (row.unread || 0), 0))
 const { activeContext: fill } = useContextFill(ctx, () => props.tabKey)
 const jobs = computed(() => Object.keys(chat.runningJobs || {}).length)
-
-/** Nothing goes on: the ring of the context stands alone. */
-const atRest = computed(() => !tells.value && !jobs.value && !unread.value && !othersTell.value)
 
 const creature = computed(() => (isChannel.value ? null : creatureOfTab(ctx.instance.value, props.tabKey, chat._rootSourceName)))
 const name = computed(() => creature.value?.name || "")
@@ -131,7 +120,7 @@ const going = computed(() => {
   if (asks.value.length) fields.push({ id: "folder-asks", icon: ASKS_SIGN, asks: true, name: t("touch.ask.waits"), value: waitersOf(asks.value).join(", "), run: toAsk })
   if (jobs.value) fields.push({ id: "folder-jobs", icon: "i-carbon-circle-dash animate-spin !text-aquamarine", name: t("touch.session.jobs"), value: String(jobs.value), figures: true, run: () => ctx.openWidget("jobs") })
   if (fill.value?.maxContext) {
-    fields.push({ id: "folder-context", icon: "i-carbon-meter", name: t("touch.session.context"), value: `${formatTokens(fill.value.lastPrompt)}/${formatTokens(fill.value.limit)}`, figures: true, run: () => ctx.openWidget("usage") })
+    fields.push({ id: "folder-context", sign: ContextRing, signProps: { fill: fill.value, size: 22 }, fill: fill.value, name: t("touch.session.context"), value: `${formatTokens(fill.value.lastPrompt)}/${formatTokens(fill.value.limit)}`, figures: true, run: () => ctx.openWidget("usage") })
     fields.push({ id: "folder-compact", icon: "i-carbon-collapse-all", name: t("chat.compactContext"), disabled: away.value, run: () => props.composer.compact() })
   }
   const place = creature.value?.works_at
@@ -154,6 +143,8 @@ const going = computed(() => {
   if (fill.value?.maxContext) fields.push({ id: "folder-clear", icon: "i-carbon-clean", name: t("chat.clearContext"), disabled: away.value, run: () => props.composer.clear() })
   return fields
 })
+const members = computed(() => (isChannel.value ? channelMembers(ctx.instance.value, props.tabKey.slice(3)).map((one) => one.name) : null))
+const tinies = computed(() => closedSigns({ rows: rows.value, mine: mine.value, members: members.value, fields: going.value }))
 const groups = computed(() => [
   { id: "team", title: team.value.length ? t("touch.session.with") : "", items: team.value },
   { id: "going", title: team.value.length ? t("touch.session.actions") : "", items: going.value },
@@ -164,39 +155,3 @@ const says = computed(() => {
   return [asks.value.length && t("touch.ask.waits"), ...states, fill.value?.maxContext && vt("composer.context", { used: fill.value.lastPrompt.toLocaleString(), max: fill.value.limit.toLocaleString(), pct: fill.value.pct }), jobs.value && `${t("touch.session.jobs")} ${jobs.value}`, unread.value && t("said.unread", { n: unread.value })].filter(Boolean)
 })
 </script>
-
-<style scoped>
-.kt-closed-folder {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-}
-.kt-closed-folder.is-asking {
-  border-color: var(--kt-color-amber, #d4920a);
-  background: color-mix(in srgb, var(--kt-color-amber, #d4920a) 18%, var(--v2-card));
-}
-.kt-closed-folder > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-  height: 12px;
-  font-size: 11px;
-  line-height: 1;
-}
-.kt-closed-folder__ring {
-  width: 11px;
-  height: 11px;
-}
-.kt-closed-folder.is-at-rest > span,
-.kt-closed-folder.is-at-rest .kt-closed-folder__ring {
-  width: 19px;
-  height: 19px;
-}
-</style>
