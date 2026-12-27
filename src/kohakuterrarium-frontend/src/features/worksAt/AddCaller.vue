@@ -8,7 +8,7 @@
         <span class="kt-text-caption text-warm-500">{{ t("worksAt.calls.once") }}</span>
       </div>
       <label class="flex items-start gap-2.5 kt-text-body text-warm-700 dark:text-warm-200"><input v-model="stays" type="checkbox" class="mt-1" data-test="place-call-stays" />{{ t("worksAt.calls.stays") }}</label>
-      <p v-if="caller" class="m-0 kt-text-body text-aquamarine-shadow dark:text-aquamarine-light" role="status" data-test="place-called">{{ t("worksAt.calls.here", { name: caller }) }}</p>
+      <p v-if="caller" class="m-0 kt-text-body text-aquamarine-shadow dark:text-aquamarine-light" role="status" data-test="place-called">{{ t("worksAt.calls.here", { name: signsShown(caller) }) }}</p>
       <p v-else-if="isOver" class="m-0 kt-text-body text-warm-600 dark:text-warm-300" role="status">{{ t("worksAt.calls.over") }}</p>
       <p v-else class="m-0 kt-text-body text-warm-500" role="status"><span class="i-carbon-circle-dash animate-spin align-[-2px] mr-1.5" />{{ t("worksAt.calls.waiting") }}</p>
     </template>
@@ -36,6 +36,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import PlaceField from "@/features/worksAt/PlaceField.vue"
 import { refusalText } from "@/features/worksAt/reasons"

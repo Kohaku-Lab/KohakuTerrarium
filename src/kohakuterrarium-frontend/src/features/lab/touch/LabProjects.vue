@@ -6,7 +6,7 @@
         <span class="shrink-0 text-[17px]" :class="p.exists === false ? 'i-carbon-folder-off text-coral' : isRemoteProject(p) ? 'i-carbon-cloud text-warm-500' : 'i-carbon-folder text-warm-500'" />
         <span class="flex-1 min-w-0">
           <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100" data-test="lab-project-name"
-            >{{ p.name }}<span v-if="p.above && !isSaidBeside(p)" class="kt-text-caption text-warm-600 dark:text-warm-400">&nbsp; {{ p.above }}</span></span
+            >{{ signsShown(p.name) }}<span v-if="p.above && !isSaidBeside(p)" class="kt-text-caption text-warm-600 dark:text-warm-400">&nbsp; {{ signsShown(p.above) }}</span></span
           >
           <span class="flex items-center gap-1.5 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
             <span v-if="p.running_count" class="shrink-0 w-1.5 h-1.5 rounded-full bg-aquamarine" />
@@ -31,6 +31,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { whenLabel } from "@/state/sessions/saved/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"

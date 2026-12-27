@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.listed.reach import left_at
 from kohakuterrarium.terminal.ktui.words import said_by_server, say
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 MARK = "–"
 LATER = {
@@ -142,7 +143,7 @@ def place_line(place: dict[str, Any] | None) -> str:
     """``Station:/srv/bot``, and that there is no line to it."""
     if place is None:
         return ""
-    at = f"{place['label']}:{place['folder']}"
+    at = signs_shown(f"{place['label']}:{place['folder']}")
     said = {"lost": say("no connection"), "again": say("connecting again")}
     return f"{at} ({said[place['state']]})" if place["state"] in said else at
 
