@@ -1,4 +1,4 @@
-import { flushPromises, mount, shallowMount } from "@vue/test-utils"
+import { config, flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
@@ -8,12 +8,23 @@ vi.mock("@/platform/device/useDensity", async () => {
   const { ref } = await import("vue")
   return { useDensity: () => ({ isCompact: ref(density.compact), byFinger: ref(density.finger) }) }
 })
+// A tablet, which keeps the row of buttons that a desktop has.
+vi.mock("@/platform/device/useShellKind", async (importOriginal) => {
+  const { ref } = await import("vue")
+  return {
+    ...(await importOriginal()),
+    useShellKind: () => ({ columns: ref(2), byFinger: ref(density.finger) }),
+  }
+})
 vi.mock("@/platform/i18n/locale", async (importOriginal) => ({
   ...(await importOriginal()),
   useLocaleStore: () => ({ locale: "en" }),
 }))
 
 import ChatComposerBar from "./ChatComposerBar.vue"
+
+// What a shallow mount shows stands in a teleport that is off.
+config.global.stubs.teleport = false
 
 function makeComposer() {
   const inputText = ref("")

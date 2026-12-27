@@ -164,7 +164,7 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         page.locator(f"{in_chat} [data-playing=idle]").wait_for()
 
         phone = open_page(server, session, **PHONE, is_mobile=True, locale="en-US")
-        phone.locator("[data-test=strip-jar]").tap()
+        phone.locator("[data-test=touch-session-title]").tap()
         phone.locator("[data-test=inside-sheet]").wait_for()
         about = "[data-test=phone-agent-look]"
         lands(phone, "[data-test=inside-about-critic]", about)

@@ -17,6 +17,7 @@ import re
 import pytest
 
 from tests.e2e._kt import Kt, free_port
+from tests.helpers.browser.message_box import has_two_rows
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -635,7 +636,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             """Whether Ren listens in the channel, and all connections there are."""
             return "plan" in creature("Ren")["listen_channels"], _has(graph())
 
-        for name in ("lab-headline", "strip-jar", "inside-graph", "graph-creature-Ren"):
+        for name in (
+            "lab-headline",
+            "touch-session-title",
+            "inside-graph",
+            "graph-creature-Ren",
+        ):
             tap(name)
         assert phone.locator("[data-test^=graph-creature-]:visible").count() == 3
         assert "Ren" in phone.locator("[data-test=graph-picked]").inner_text()
@@ -658,7 +664,13 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         tap("graph-chat")
         field = phone.locator("[data-test=touch-main] textarea:visible")
         field.wait_for(timeout=SHOWN)
-        assert "Ren" in phone.locator("[data-test=phone-model-chip]").inner_text()
+        opened = phone.locator("[data-test=touch-session-state]")
+        assert "Ren" in opened.inner_text()
+        # The box of a team has two rows too; the others are in its folder.
+        has_two_rows(phone)
+        tap("chat-folder")
+        phone.locator("[data-test^=folder-tab-]", has_text="Mika").tap(timeout=SHOWN)
+        opened.get_by_text("Mika").wait_for(timeout=SHOWN)
         phone.close()
         # A tablet has room for the graph itself: a tap opens a creature's own chat in it,
         # whose model button is about that creature.

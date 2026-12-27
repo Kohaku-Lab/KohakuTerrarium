@@ -1,8 +1,9 @@
 {
   "setting:": {"place": "settings", "done": "next", "what": "The part of the settings page for one setting; NAME is that of kt_look at='settings', such as text-size. For what has no control of its own below"},
   "session.new": {"place": "lab", "done": "click", "what": "Starts a new session"},
-  "session.model": {"place": "session", "done": "click", "what": "The model of the creature in the open session, to choose another"},
-  "session.screen": {"place": "session", "done": "click", "what": "Shows the screen a creature works at; there when a creature of the open session has one"},
+  "session.model": {"place": "session", "done": "click", "what": "The model of the creature in the open session, to choose another", "behind": "session.folder"},
+  "session.screen": {"place": "session", "done": "click", "what": "Shows the screen a creature works at; there when a creature of the open session has one", "behind": "session.folder"},
+  "session.folder": {"place": "session", "done": "click", "what": "On a phone: opens the folder in the message box, with the creatures of the session, its context, its jobs and the model", "opens": true},
   "session.inside": {"place": "session", "done": "click", "what": "On a phone: opens the sheet with all that is inside the session", "opens": true},
   "session.graph": {"place": "session", "done": "click", "what": "On a phone, in that sheet: opens the graph of the session", "opens": true, "behind": "session.inside"},
   "session.canvas": {"place": "session", "done": "click", "what": "On a phone, in that sheet: opens the canvas with what the creatures made", "opens": true, "behind": "session.inside"},
