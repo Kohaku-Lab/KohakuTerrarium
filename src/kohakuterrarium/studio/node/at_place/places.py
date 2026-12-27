@@ -1,6 +1,7 @@
 """``places.*``: whether a place answers, what is there, and creatures that go to one."""
 
 import asyncio
+import contextlib
 import time
 from collections.abc import Callable
 from typing import Any
@@ -103,6 +104,10 @@ async def clean(service: Any, *, text: str, container: bool = False) -> None:
     if place.kind == CONTAINER and container:
         await lead.end()
         await docker.remove_container(place.target)
+        if lead.is_used:
+            # Who works there is told that it is gone.
+            with contextlib.suppress(LineError):
+                await lead.again()
         return
     await (await asyncio.wait_for(lead.again(), ANSWERS_S)).ask(CLEAN)
     await lead.end()

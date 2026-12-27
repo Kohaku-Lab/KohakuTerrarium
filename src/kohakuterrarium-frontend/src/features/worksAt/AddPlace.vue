@@ -24,11 +24,15 @@ import { useI18n } from "@/platform/i18n/i18n"
  * KT. It is tried first; `added` gives `{ place, folder }` to choose at once. `node` is the
  * machine whose KT will reach it, and only the server itself can be called.
  */
-const props = defineProps({ node: { type: String, default: "_host" } })
+const props = defineProps({
+  node: { type: String, default: "_host" },
+  /** The way it opens with: `server`, `container` or `calls`. */
+  first: { type: String, default: "server" },
+})
 const emit = defineEmits(["close", "added", "left"])
 
 const { t } = useI18n()
-const way = ref("server")
+const way = ref(props.first)
 const ways = computed(() => ["server", "container", ...(props.node === "_host" ? ["calls"] : [])].map((id) => ({ id, label: t(`worksAt.way.${id}`) })))
 
 function added(place) {
