@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue"
 
 import { endEditor } from "@/features/editor/editorLife"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
-import { editorText } from "@/features/editor/editorText"
+import { editorFont, editorText } from "@/features/editor/editorText"
 import { useLineMark } from "@/features/editor/useLineMark"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/prefs/theme"
@@ -69,6 +69,7 @@ onMounted(async () => {
     renderOverviewRuler: props.overview,
     hideUnchangedRegions: { enabled: props.fold },
     ...editorText(props.textSize),
+    ...editorFont(monaco),
     scrollBeyondLastLine: false,
     theme: monacoTheme.value,
   })
