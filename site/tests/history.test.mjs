@@ -15,7 +15,7 @@ let folder
 
 const git = (cwd, ...args) => run('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-C', cwd, ...args])
 
-/** A repository with docs from 2020 and a later commit, built by the build command of this site. */
+/** A repository with docs from 2020 and a later commit, built by the build command of this site without its downloads. */
 before(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-history-'))
   const source = path.join(folder, 'source')
@@ -23,7 +23,10 @@ before(async () => {
   for (const name of ['README', 'page']) await fs.writeFile(path.join(source, `docs/en/${name}.md`), `# ${name}\n\nText.\n`)
   await fs.writeFile(path.join(source, 'site/docs.config.js'), CONFIG)
   await fs.writeFile(path.join(source, '.gitignore'), 'node_modules\ndist\n')
-  for (const name of ['package.json', 'tools/history.mjs']) await fs.copyFile(path.join(site, name), path.join(source, 'site', name))
+  await fs.copyFile(path.join(site, 'tools/history.mjs'), path.join(source, 'site/tools/history.mjs'))
+  const own = JSON.parse(await fs.readFile(path.join(site, 'package.json'), 'utf8'))
+  own.scripts.build = own.scripts.build.replace(' && node tools/get.mjs', '')
+  await fs.writeFile(path.join(source, 'site/package.json'), JSON.stringify(own))
   await run('git', ['init', '-q', source])
   await git(source, 'config', 'uploadpack.allowFilter', 'true')
   await git(source, 'add', '.')
