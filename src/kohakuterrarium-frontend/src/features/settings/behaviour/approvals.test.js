@@ -1,4 +1,4 @@
-/** What the first setup asks, on the pages of the settings it belongs to. */
+/** Asking before a change, as one switch in the settings. */
 
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
@@ -16,7 +16,7 @@ vi.mock("@/state/setup/setupApi", () => ({
     },
   },
 }))
-vi.mock("@/features/setup/sessions", () => ({ errorOf: (error) => error.message }))
+vi.mock("@/state/setup/sessions", () => ({ errorOf: (error) => error.message }))
 
 import ApprovalsGroup from "@/features/settings/behaviour/ApprovalsGroup.vue"
 import { setup } from "@/state/setup/state"

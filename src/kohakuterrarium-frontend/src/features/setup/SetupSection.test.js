@@ -12,7 +12,7 @@ const confirm = vi.hoisted(() => vi.fn(async () => {}))
 const lessons = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock("@/state/setup/setupApi", () => ({ setupAPI: api }))
 vi.mock("element-plus", () => ({ ElMessageBox: { confirm } }))
-vi.mock("@/features/setup/sessions", () => ({
+vi.mock("@/state/setup/sessions", () => ({
   openTutorial: lessons,
   errorOf: (error) => error.message,
 }))

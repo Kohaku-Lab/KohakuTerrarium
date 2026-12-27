@@ -49,7 +49,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { ERROR, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import { beginWith, errorOf, showPractice } from "@/features/setup/sessions"
+import { beginWith, errorOf, showPractice } from "@/state/setup/sessions"
 import { connectModel, follow, followedReturns, loadSetup, setup } from "@/state/setup/state"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
 import NewSession from "@/features/newSession/NewSession.vue"

@@ -235,7 +235,7 @@ def test_every_section_and_card_of_the_page_has_an_entry():
     }
     assert sections == {section for section, _ in in_page}
     drawn: dict[str, str] = {}
-    folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    folders = "features/settings", "features/setup", "features/accounts/people"
     folders += ("features/converter",)
     for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):
@@ -264,7 +264,7 @@ def test_every_row_of_the_page_is_changed_or_told_of():
     """A switch added to a card that is there already is not missed."""
     changed = set(re.findall(r'": "([\w.]+)",$', CHANGED.read_text("utf-8"), re.M))
     found = set()
-    folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    folders = "features/settings", "features/setup", "features/accounts/people"
     folders += ("features/converter",)
     for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):

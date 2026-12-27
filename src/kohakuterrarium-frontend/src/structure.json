@@ -31,6 +31,7 @@
     "features/find",
     "features/pointing",
     "features/attention",
+    "features/installs",
     "features/newSession",
     "features/atHand",
     "ext",

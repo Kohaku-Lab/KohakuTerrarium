@@ -23,14 +23,14 @@
 import { computed, ref } from "vue"
 
 import { ERROR, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import { STATE_ICONS } from "@/features/setup/installs/icons"
-import { errorOf } from "@/features/setup/sessions"
+import { STATE_ICONS } from "@/features/installs/icons"
+import { errorOf } from "@/state/setup/sessions"
 import { keptAPI } from "@/state/connect/keptApi"
 import { useInstalls } from "@/state/setup/installs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
+const ProgramSignIn = lazyView(() => import("@/features/installs/ProgramSignIn.vue"), { prefetch: false })
 
 /**
  * One thing that KT installs: how far it is, and the one button that leads on. The login of a

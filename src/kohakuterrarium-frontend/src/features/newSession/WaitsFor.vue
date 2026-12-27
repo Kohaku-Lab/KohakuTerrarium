@@ -8,7 +8,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import InstallRow from "@/features/setup/installs/InstallRow.vue"
+import InstallRow from "@/features/installs/InstallRow.vue"
 import { useInstalls } from "@/state/setup/installs"
 import { useI18n } from "@/platform/i18n/i18n"
 

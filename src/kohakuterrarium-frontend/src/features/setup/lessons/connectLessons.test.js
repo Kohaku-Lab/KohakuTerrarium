@@ -19,7 +19,7 @@ vi.mock("@/state/setup/setupApi", () => ({
 vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept: async () => {} }) }))
 vi.mock("@/platform/links/openLinks", () => ({ openExternal: (url) => opened.push(url) }))
 vi.mock("@/state/connect/keptApi", () => ({ keptAPI: { look: vi.fn() } }))
-vi.mock("@/features/setup/screen/sources/ProgramSignIn.vue", () => ({
+vi.mock("@/features/installs/ProgramSignIn.vue", () => ({
   default: { name: "ProgramSignIn", emits: ["done", "close"], render: () => null },
 }))
 vi.mock("@/platform/clipboard/clipboard", () => ({ copyText: async () => {} }))

@@ -2,7 +2,7 @@ import { registerSettingsSection } from "@/state/settings/settingsSectionRegistr
 import { useAuthStore } from "@/platform/hosts/auth"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const SetupSection = lazyView(() => import("@/features/setup/settings/SetupSection.vue"), {
+const SetupSection = lazyView(() => import("@/features/setup/SetupSection.vue"), {
   prefetch: false,
 })
 
