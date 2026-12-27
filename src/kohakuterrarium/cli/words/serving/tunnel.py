@@ -291,6 +291,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "실험적 기능입니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있습니다. 주소가 계속 작동한다는 보장도 없습니다.",
         "Experimentell. Alles läuft über Cloudflare und ist dort lesbar; Cloudflare verspricht auch nicht, dass die Adresse weiter funktioniert.",
     ),
+    "Opening the address, which takes up to a minute ...": (
+        "正在開啟位址，最多要一分鐘…",
+        "正在开启地址，最多要一分钟…",
+        "アドレスを開いています。最長 1 分ほどかかります…",
+        "주소를 여는 중입니다. 최대 1분쯤 걸립니다...",
+        "Die Adresse wird geöffnet, das dauert bis zu einer Minute ...",
+    ),
     "Opening the address ...": (
         "正在開啟位址…",
         "正在开启地址…",

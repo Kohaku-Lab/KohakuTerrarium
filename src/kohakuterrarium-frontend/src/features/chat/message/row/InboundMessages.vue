@@ -20,7 +20,7 @@
       >
       <span v-if="last.ping" class="opacity-60 shrink-0">{{ t("chat.row.ping") }}</span>
       <span class="flex-1 min-w-0 truncate text-warm-600 dark:text-warm-400" data-testid="inbound-preview">{{ open ? "" : preview }}</span>
-      <span v-if="sent.some((message) => message.crossNode)" class="shrink-0 inline-flex items-center gap-0.5 px-1 py-px rounded kt-text-micro uppercase tracking-wider bg-aquamarine/20 text-aquamarine-shadow dark:text-aquamarine-light" :title="t('cluster.graphEditor.crossSiteEdge')">
+      <span v-if="sent.some((message) => message.crossNode)" class="shrink-0 inline-flex items-center gap-0.5 px-1 py-px rounded kt-text-micro bg-aquamarine/20 text-aquamarine-shadow dark:text-aquamarine-light" :title="t('cluster.graphEditor.crossSiteEdge')">
         <span class="i-carbon-network-3 w-2.5 h-2.5" />
         {{ t("cluster.chat.crossSiteBadge") }}
       </span>

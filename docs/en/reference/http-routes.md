@@ -69,6 +69,8 @@ server shows the types.
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Add a creature's listen or send edge on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/disconnect` | Disconnect two creatures and remove any cross-node subscription. | `{sender*, receiver*, channel}` |
+| `GET /api/sessions/topology/{session_id}/order` | The order the user gave the lists of a session; who is not named stands behind. |  |
+| `PUT /api/sessions/topology/{session_id}/order` | Arrange the creatures or the channels in the lists of a session, for every window. | `{creatures, channels}` |
 | `GET /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs` | List direct output-wiring edges for a creature. |  |
 | `POST /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs` | Add a direct output-wiring edge for a creature. | `{to*, with_content, prompt, prompt_format, allow_self_trigger}` |
 | `DELETE /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs/{edge_id}` | Detach a direct output-wiring edge. |  |

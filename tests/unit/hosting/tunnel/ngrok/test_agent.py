@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from kohakuterrarium.hosting.tunnel.ngrok.agent import (
     NgrokReader,
     ngrok_command,
@@ -35,9 +37,10 @@ def test_the_log_gives_address_connections_and_errors():
     )
 
 
-def test_a_key_in_a_message_is_left_out():
+@pytest.mark.parametrize("is_known", [True, False])
+def test_a_key_in_a_message_is_left_out(is_known):
     key = "2abcDEF" * 6
-    reader = NgrokReader(key)
+    reader = NgrokReader(key if is_known else "")
     reader.read(_line(msg="failed", err=f"Your authtoken: {key}\nERR_NGROK_105"))
     assert reader.problem().reason == "key_refused"
     assert key not in str(reader.problem()) and "Your" in str(reader.problem())

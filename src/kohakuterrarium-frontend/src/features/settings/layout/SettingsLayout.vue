@@ -8,7 +8,7 @@
         </el-input>
       </div>
       <template v-for="group in shown" :key="group.id">
-        <div class="px-4 pt-4 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
+        <div class="px-4 pt-4 pb-1 kt-text-micro text-warm-400">{{ groupLabel(group) }}</div>
         <button v-for="section in group.sections" :key="section.id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-section="section.id" @click="pick(section.id)">
           <span :class="section.icon" class="kt-text-title text-warm-500 shrink-0" />
           <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100">{{ sectionLabel(section) }}</span>
@@ -17,7 +17,7 @@
         </button>
       </template>
       <template v-if="outside.length">
-        <div class="px-4 pt-4 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
+        <div class="px-4 pt-4 pb-1 kt-text-micro text-warm-400">{{ t("find.elsewhere") }}</div>
         <button v-for="entry in outside" :key="entry.id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-elsewhere="entry.id" @click="entry.run()">
           <EntryIcon :entry="entry" class="kt-text-title text-warm-500 w-5"><slot name="face" :entry="entry" /></EntryIcon>
           <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100">{{ entry.label }}</span>
@@ -30,12 +30,12 @@
   </div>
 
   <div v-else ref="rootEl" class="kt-tap kt-v2-canvas kt-pane h-full flex min-h-0" data-settings-layout>
-    <nav v-show="!narrow || showList || !current" class="kt-v2-panel kt-v2-edge flex flex-col gap-0.5 p-3 overflow-y-auto" :class="narrow ? 'flex-1 min-w-0' : 'w-56 shrink-0 border-r'" :aria-label="t('common.settings')" data-region data-settings-nav>
+    <nav v-show="!narrow || showList || !current" class="kt-v2-panel kt-v2-edge flex flex-col gap-0.5 p-3 overflow-y-auto" :class="narrow ? 'flex-1 min-w-0' : 'w-70 shrink-0 border-r'" :aria-label="t('common.settings')" data-region data-settings-nav>
       <el-input v-model="query" size="small" clearable class="mb-1 kt-settings-search" :placeholder="t('settings.nav.search')" :aria-label="t('settings.nav.search')" data-settings-search @keydown.esc="query = ''">
         <template #prefix><span class="i-carbon-search" /></template>
       </el-input>
       <template v-for="group in shown" :key="group.id">
-        <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
+        <div class="px-3 pt-3 pb-1 kt-text-micro text-warm-400">{{ groupLabel(group) }}</div>
         <button v-for="section in group.sections" :key="section.id" type="button" class="shrink-0 min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left transition-colors" :class="section.id === modelValue ? 'bg-iolite/10 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="section.id === modelValue ? 'page' : null" :data-region-start="section.id === modelValue ? '' : null" :data-section="section.id" @click="pick(section.id)">
           <span :class="section.icon" class="shrink-0" />
           <span class="flex-1 min-w-0">{{ sectionLabel(section) }}</span>
@@ -43,7 +43,7 @@
         </button>
       </template>
       <template v-if="outside.length">
-        <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
+        <div class="px-3 pt-3 pb-1 kt-text-micro text-warm-400">{{ t("find.elsewhere") }}</div>
         <button v-for="entry in outside" :key="entry.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 transition-colors" :title="entry.description" :data-elsewhere="entry.id" @click="entry.run()">
           <EntryIcon :entry="entry" class="w-4"><slot name="face" :entry="entry" /></EntryIcon>
           <span class="flex-1 min-w-0">{{ entry.label }}</span>

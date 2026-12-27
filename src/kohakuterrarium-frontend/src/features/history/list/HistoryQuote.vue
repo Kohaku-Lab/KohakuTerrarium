@@ -3,16 +3,13 @@
     <div v-if="loading" class="kt-text-caption text-warm-500">{{ t("sessions.loading") }}</div>
     <div v-else-if="error" class="kt-text-caption text-coral" role="alert">{{ error }}</div>
     <div v-else-if="!exchanges.length" class="kt-text-caption text-warm-500">{{ t("lab.history.noExchanges") }}</div>
-    <div v-for="e in exchanges" :key="e.turn" class="flex flex-col gap-1" :data-test="`history-exchange-${e.turn}`">
-      <div class="flex items-start gap-2">
-        <span class="shrink-0 w-14 pt-0.5 kt-text-micro font-mono text-warm-400">{{ t("lab.history.turnN", { n: e.turn }) }}</span>
-        <blockquote class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-iolite/60 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-wrap break-words line-clamp-3" :class="e.by === undefined ? '' : '!border-warm-300 dark:!border-warm-600'">
+    <div v-else class="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-2 gap-y-1">
+      <div v-for="(e, i) in exchanges" :key="e.turn" class="contents" :data-test="`history-exchange-${e.turn}`">
+        <span class="pt-0.5 whitespace-nowrap kt-text-micro font-mono text-warm-400" :class="i ? 'mt-1' : ''">{{ t("lab.history.turnN", { n: e.turn }) }}</span>
+        <blockquote class="min-w-0 m-0 pl-2 border-0 border-l-2 border-solid border-iolite/60 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-wrap break-words line-clamp-3" :class="[i ? '!mt-1' : '', e.by === undefined ? '' : '!border-warm-300 dark:!border-warm-600']">
           <span v-if="e.by" class="kt-text-caption text-warm-500" data-test="history-said-by">{{ e.by }}: </span>{{ e.user }}
         </blockquote>
-      </div>
-      <div class="flex items-start gap-2">
-        <span class="shrink-0 w-14" />
-        <p class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-warm-300 dark:border-warm-600 kt-text-caption whitespace-pre-wrap break-words line-clamp-4" :class="e.reply ? 'text-warm-600 dark:text-warm-300' : 'italic text-warm-400'">{{ plainText(e.reply) || t("lab.history.noReply") }}</p>
+        <p class="col-start-2 min-w-0 m-0 pl-2 border-0 border-l-2 border-solid border-warm-300 dark:border-warm-600 kt-text-caption whitespace-pre-wrap break-words line-clamp-4" :class="e.reply ? 'text-warm-600 dark:text-warm-300' : 'italic text-warm-400'">{{ plainText(e.reply) || t("lab.history.noReply") }}</p>
       </div>
     </div>
   </div>

@@ -1,6 +1,6 @@
 <template>
   <div class="card h-full min-h-0 overflow-y-auto p-3 flex flex-col gap-2">
-    <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.title") }}</div>
+    <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.title") }}</div>
 
     <div v-if="detail.loadingTree" class="text-secondary kt-text-caption">{{ t("common.loading") }}</div>
 
@@ -11,7 +11,7 @@
     <div v-else class="flex flex-col gap-1.5">
       <!-- Parent stub -->
       <div v-if="hasParent" class="flex flex-col gap-0.5">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.parent") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.parent") }}</div>
         <button class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" :title="titleOf(parent)" data-test="tree-parent" @click="goTo(parent)">
           <div class="i-carbon-arrow-up text-warm-400" />
           <span class="truncate">{{ titleOf(parent) }}</span>
@@ -37,7 +37,7 @@
 
       <!-- Forked children -->
       <div v-if="children.length" class="flex flex-col gap-0.5 ml-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
         <button v-for="c in children" :key="c.id" class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 flex flex-col gap-0.5 text-warm-700 dark:text-warm-300" :title="titleOf(c)" data-test="tree-child" @click="goTo(c)">
           <span class="truncate">{{ titleOf(c) }}</span>
           <span v-if="c.fork_turn != null" class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_turn }) }}</span>
@@ -48,7 +48,7 @@
 
       <!-- Attached agents (recursive — share the same store) -->
       <div v-if="attached.length" class="flex flex-col gap-0.5 ml-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.attached") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.attached") }}</div>
         <div v-for="a in attached" :key="a.id" class="kt-text-caption px-2 py-1 rounded flex items-center gap-1.5 text-warm-600 dark:text-warm-400 border-l border-dotted border-aquamarine/40">
           <div class="i-carbon-link text-aquamarine/70" />
           <span class="font-mono truncate">{{ a.role || a.label }}</span>
@@ -56,7 +56,7 @@
       </div>
 
       <div v-if="detail.beside.length" class="flex flex-col gap-0.5 ml-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.beside") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.beside") }}</div>
         <button v-for="run in detail.beside" :key="run.id" class="text-left kt-text-caption px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" :title="run.label" data-test="tree-beside" @click="detail.showTrace(run.id)">
           <span class="i-carbon-flow-connection shrink-0 text-warm-500" />
           <span class="break-words min-w-0">{{ run.label }}</span>

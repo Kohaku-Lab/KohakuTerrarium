@@ -31,7 +31,7 @@
         <button v-for="m in filtered" :key="selectorOf(m)" :data-test="`creature-model-${selectorOf(m)}`" :class="['text-left px-2.5 py-1.5 rounded border kt-text-body transition-colors', isCurrent(m) ? 'border-iolite bg-iolite/10' : m.available ? 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800' : 'border-transparent text-warm-500 cursor-not-allowed']" :disabled="!m.available" @click="onPick(m)">
           <div class="flex items-center gap-2">
             <span class="font-medium kt-text-body">{{ m.name }}</span>
-            <span v-if="m.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase">
+            <span v-if="m.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite">
               {{ t("studio.model.userDefault") }}
             </span>
             <span v-if="!m.available" class="kt-text-micro text-warm-500">

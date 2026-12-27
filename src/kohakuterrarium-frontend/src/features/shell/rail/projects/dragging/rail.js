@@ -41,7 +41,7 @@ export async function openRail({ sessions, expand = ["source", "target"], mixins
   const block = (id) => wrapper.find(`[data-test="project-${id}"]`).element
   const place = (at) => {
     if (at === "tail") return wrapper.find("[data-test=projects-tail-dropzone]").element
-    if (at === "title") return wrapper.find("span.uppercase").element
+    if (at === "title") return wrapper.find("[data-test=projects-title]").element
     const [id, name] = at.split("/")
     if (name === "none") return block(id).querySelector("[data-test=project-sessions-empty]")
     const row = name ? `[data-test="project-session-${name}"]` : "[data-test=project-row]"

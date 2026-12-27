@@ -54,7 +54,8 @@ A zh-TW word is what a programmer in Taiwan says for the thing; where they say t
 | Pearl | 珍珠 | 珍珠 |
 | Drive | Drive | Drive |
 | Symbiont, outside agent | 共生者、外面的 agent | 共生者、外部 Agent |
-| channel, wire | 頻道、output wiring | 频道、输出转发 |
+| channel | 頻道 | 频道 |
+| output wiring in the interface, what it does | 交接線, 交給 | 交接线, 交给 (in these docs: 输出转发) |
 | graph | 關係圖 | 关系图 |
 | to spawn | 開（幫手） | 创建帮手 |
 | to become two, bud, to give back | 分化、芽體、收回 | 分化、芽体、收回 |
@@ -92,7 +93,7 @@ beside code. Long vowels are written (フォルダー, サーバー, ブラウ�
 | creature, team | クリーチャー、チーム |
 | session, turn | セッション、ターン |
 | Pearl, Drive, Symbiont | パール、ドライブ、共生体 |
-| channel, wire, graph, node | チャンネル、配線、グラフ、ノード |
+| channel, wire, graph, node | チャンネル、回答の引き渡し、グラフ、ノード |
 | to spawn, spawned by | 生成、生成元 |
 | to connect | 接続 |
 | branch, fork | 分岐 (a Git branch: ブランチ) |
@@ -125,7 +126,7 @@ be told apart from a creature. Creatures are counted with 마리. After a placeh
 | creature, team | 크리처, 팀 |
 | session, turn | 세션, 턴 |
 | Pearl, Drive, Symbiont | 진주, 드라이브, 공생체 |
-| channel, wire, graph, node | 채널, 출력 연결, 그래프, 노드 |
+| channel, wire, graph, node | 채널, 답 넘기기, 그래프, 노드 |
 | to spawn | 생성 |
 | branch, fork | 분기 (a Git branch: 브랜치) |
 | provider, key | 제공자, 키 |
@@ -157,7 +158,7 @@ The user is du, in small letters, never Sie. Buttons are infinitives (Speichern)
 | session, turn | die Sitzung, die Runde |
 | Pearl, Drive, Symbiont | die Perle, der Drive (die Drives), der Symbiont |
 | Gems | das Gems, die Gems |
-| channel, wire, graph, node | der Kanal, die Ausgabe an …, der Graph, der Knoten |
+| channel, wire, graph, node | der Kanal, die Übergabe, der Graph, der Knoten |
 | to spawn | erzeugen |
 | branch, fork | der Zweig, die Abzweigung |
 | provider, key | der Anbieter, der Schlüssel |

@@ -12,7 +12,7 @@
     <!-- Parameters -->
     <section class="flex flex-col gap-3">
       <div>
-        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold text-warm-500">
           {{ t("studio.module.form.params") }}
         </h3>
         <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studioApp.params.hint") }}</p>
@@ -24,7 +24,7 @@
     <!-- Execute body -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold text-warm-500">
           {{ t("studio.module.form.executeBody") }}
         </h3>
         <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.executeBodyHint") }}</p>

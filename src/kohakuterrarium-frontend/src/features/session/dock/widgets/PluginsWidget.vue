@@ -13,7 +13,7 @@
       <div class="flex-1 min-h-0 overflow-y-auto pb-2">
         <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.plugins.empty") }}</div>
         <section v-for="g in groups" :key="g.type" class="mt-1">
-          <div class="px-3 py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ moduleEntries(g.items).filter((entry) => !entry.held).length }}</div>
+          <div class="px-3 py-1 kt-text-micro text-warm-400">{{ typeLabel(g.type) }} · {{ moduleEntries(g.items).filter((entry) => !entry.held).length }}</div>
           <div v-for="entry in moduleEntries(g.items)" :key="entry.key">
             <ModuleGroupHead v-if="entry.group" :entry="entry" narrow class="px-3 pt-1.5" />
             <HeldHead v-if="entry.held" v-model:open="unfolded[entry.held]" :entry="entry" :modules="modules" :home="home" narrow />
@@ -29,7 +29,7 @@
           </div>
         </section>
         <section v-if="ready && !away" class="mt-1 px-3">
-          <div class="py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel("mcp") }} · {{ servers.length }}</div>
+          <div class="py-1 kt-text-micro text-warm-400">{{ typeLabel("mcp") }} · {{ servers.length }}</div>
           <CreatureServers :key="`${ctx.sessionId.value}:${target}`" narrow :session-id="ctx.sessionId.value" :creature-id="target" :servers="servers" :busy="Boolean(toggling)" :toggling="toggling" @toggle="toggle" @look="load" />
         </section>
       </div>

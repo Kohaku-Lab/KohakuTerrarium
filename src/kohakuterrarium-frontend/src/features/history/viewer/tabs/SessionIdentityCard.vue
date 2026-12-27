@@ -15,7 +15,7 @@
         <el-button size="small" plain :loading="regenerating" data-test="viewer-regenerate" @click="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-button>
       </div>
     </div>
-    <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.latestExchange") }}</div>
+    <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.overview.latestExchange") }}</div>
     <HistoryQuote :session-key="sessionName" :limit="1" :reload-key="reload" />
   </div>
 </template>

@@ -181,11 +181,14 @@ pub fn set_autostart(app: AppHandle, args: Args) -> bool {
 
 #[tauri::command]
 pub fn set_desktop_theme(window: WebviewWindow, args: Args) -> bool {
-    let Some(dark) = bool_arg(&args, 0) else {
-        return false;
+    let chosen = args.as_ref().and_then(|args| args.first()?.as_str());
+    let theme = match chosen {
+        Some("dark") => Some(Theme::Dark),
+        Some("light") => Some(Theme::Light),
+        Some("system") => None,
+        _ => return false,
     };
-    let theme = if dark { Theme::Dark } else { Theme::Light };
-    window.set_theme(Some(theme)).is_ok()
+    window.set_theme(theme).is_ok()
 }
 
 /// Whether a newer shell build is published for this platform.

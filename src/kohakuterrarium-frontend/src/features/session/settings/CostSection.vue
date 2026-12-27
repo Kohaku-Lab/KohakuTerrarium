@@ -3,11 +3,11 @@
     <div class="flex flex-col gap-6">
       <div class="grid grid-cols-4 narrow:grid-cols-2 gap-3">
         <div v-for="card in cards" :key="card.key" class="kt-v2-card px-4 py-3">
-          <div class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t(card.label) }}</div>
+          <div class="kt-text-micro text-warm-500">{{ t(card.label) }}</div>
           <div class="mt-1 font-mono kt-text-h2" :class="card.cls">{{ formatTokens(card.value) }}</div>
         </div>
         <div class="kt-v2-card px-4 py-3" data-test="cost-total">
-          <div class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("set.cost.estimate") }}</div>
+          <div class="kt-text-micro text-warm-500">{{ t("set.cost.estimate") }}</div>
           <CostAmount v-if="rows.length" class="mt-1 kt-text-h2" :cost="totals.cost" />
           <div v-else class="mt-1 font-mono kt-text-h2 text-warm-400">—</div>
         </div>

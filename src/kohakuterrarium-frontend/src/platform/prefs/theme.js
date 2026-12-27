@@ -14,7 +14,7 @@ export const MAX_UI_ZOOM = 2
 export const DEFAULT_DESKTOP_ZOOM = 1
 export const DEFAULT_MOBILE_ZOOM = 1
 export const DEFAULT_READING_SIZE = "default"
-const THEMES = ["light", "dark"]
+export const THEMES = ["light", "dark", "system"]
 // Inside VS Code the page looks as VS Code does until it is switched there.
 const EDITOR_THEME = "kt.vscode.theme"
 export const READING_SIZES = ["smaller", DEFAULT_READING_SIZE, "larger"]
@@ -27,8 +27,10 @@ function normalizeReadingSize(value) {
 }
 
 /** "light" or "dark" as chosen for this place, or "system". */
-const chosenTheme = () =>
-  (inEditor() ? readLocalPref(EDITOR_THEME) : getHybridPrefSync("theme", "system")) || "system"
+function chosenTheme() {
+  const kept = inEditor() ? readLocalPref(EDITOR_THEME) : getHybridPrefSync("theme", "system")
+  return THEMES.includes(kept) ? kept : "system"
+}
 
 /** The light / dark setting around the page: `{matches, addEventListener}`. */
 const systemTheme = () =>
@@ -42,6 +44,8 @@ function clampZoom(value, fallback) {
 
 export const useThemeStore = defineStore("theme", {
   state: () => ({
+    /** One of THEMES. */
+    choice: chosenTheme(),
     dark: chosenTheme() === "dark",
     desktopZoom: clampZoom(
       getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
@@ -64,10 +68,19 @@ export const useThemeStore = defineStore("theme", {
   actions: {
     /** Switch light / dark; from then on the choice is kept instead of the system's. */
     toggle() {
-      this.dark = !this.dark
-      const theme = this.dark ? "dark" : "light"
+      this.choose(this.dark ? "light" : "dark")
+    },
+
+    /** Keep one of THEMES for this place. */
+    choose(theme) {
       if (inEditor()) writeLocalPref(EDITOR_THEME, theme)
       else setHybridPref("theme", theme)
+      this.applyChoice()
+    },
+
+    applyChoice() {
+      this.choice = chosenTheme()
+      this.dark = this.choice === "system" ? systemTheme().matches : this.choice === "dark"
       this.apply()
     },
 
@@ -117,6 +130,8 @@ export const useThemeStore = defineStore("theme", {
     apply() {
       const root = document.documentElement
       root.classList.toggle("dark", this.dark)
+      // The desktop app gives its window the theme chosen here.
+      root.dataset.chosenTheme = this.choice
       // The browser paints its own bar, and the clock's line of a home-screen page, like the top bar.
       const ground = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
       const bar = document.querySelector('meta[name="theme-color"]')
@@ -124,22 +139,17 @@ export const useThemeStore = defineStore("theme", {
       tellGround(ground)
     },
 
-    /** Take the system's light / dark setting until the user has chosen one. */
-    followSystem() {
-      const system = systemTheme()
-      const follow = () => {
-        if (THEMES.includes(chosenTheme())) return
-        this.dark = system.matches
-        this.apply()
-      }
-      follow()
-      system.addEventListener?.("change", follow)
+    /** Follow the system's setting, and what another window of this browser chooses. */
+    followOthers() {
+      const follow = () => this.applyChoice()
+      systemTheme().addEventListener?.("change", follow)
+      window.addEventListener("storage", (event) => {
+        if (["theme", EDITOR_THEME].includes(event.key)) follow()
+      })
     },
 
     /** Show what this browser keeps now: something else than this page changed it. */
     readAgain() {
-      const chosen = chosenTheme()
-      this.dark = THEMES.includes(chosen) ? chosen === "dark" : systemTheme().matches
       this.desktopZoom = clampZoom(
         getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
         DEFAULT_DESKTOP_ZOOM,
@@ -151,14 +161,14 @@ export const useThemeStore = defineStore("theme", {
       this.readingSize = normalizeReadingSize(
         getHybridPrefSync("kt-reading-size", DEFAULT_READING_SIZE),
       )
-      this.apply()
+      this.applyChoice()
       this.applyZoom()
       this.applyReadingSize()
     },
 
     init() {
       this.readAgain()
-      this.followSystem()
+      this.followOthers()
       // What this device lost comes back with the preferences of the server.
       void ensureUIPrefsLoaded().then(() => this.readAgain())
     },

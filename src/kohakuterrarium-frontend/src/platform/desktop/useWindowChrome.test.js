@@ -22,6 +22,8 @@ describe("parseOpaqueColor", () => {
     expect(parseOpaqueColor("rgba(0, 0, 0, 0)")).toBeNull()
     expect(parseOpaqueColor("rgba(10, 20, 30, 0.2)")).toBeNull()
     expect(parseOpaqueColor("transparent")).toBeNull()
+    expect(parseOpaqueColor("color(srgb 0.909 0.903 0.974)")).toEqual([232, 230, 248])
+    expect(parseOpaqueColor("color(srgb 0.5 0.5 0.5 / 0.2)")).toBeNull()
     expect(parseOpaqueColor("rgb(300, 0, 0)")).toBeNull()
     expect(parseOpaqueColor("")).toBeNull()
   })

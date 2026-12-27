@@ -68,7 +68,7 @@ export default {
     "graph.port.hear": "收听频道",
     "graph.port.say": "在频道发言",
     "graph.port.take": "收到回答",
-    "graph.port.give": "转发回答",
+    "graph.port.give": "交出回答",
     "graph.port.in": "谁在这里发言",
     "graph.port.out": "谁会收到",
     "graph.join.send": "{source} 会在 #{target} 发言",

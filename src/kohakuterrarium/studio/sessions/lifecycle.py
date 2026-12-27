@@ -38,6 +38,7 @@ from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end, one
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.cluster.order import order_of
 from kohakuterrarium.studio.sessions.cluster.statuses import (
     filled,
     statuses_elsewhere,
@@ -100,6 +101,7 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.session.own_order import order_now
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -526,10 +528,13 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     populates the cluster's channels by querying each member graph
     (B10 — cluster-folded sessions reported 0 channels).
 
-    It has the creatures whose machine is away too, see :func:`absent_rows`.
+    It has the creatures whose machine is away too, see :func:`absent_rows`, and the
+    order the user gave its lists.
     """
     session = await _team_session(service, session_id)
     session.creatures = with_root(session.creatures)
+    said = order_of(service, session.session_id)
+    session.order = order_now(said, session.creatures, session.channels)
     return session
 
 
@@ -550,11 +555,13 @@ def away_session(service: "TerrariumService", session_id: str) -> Session:
         for row in rows
         for name in (*row["listen_channels"], *row["send_channels"])
     }
+    channels = [{"name": name, "type": "broadcast"} for name in sorted(names)]
     return Session(
         session_id=session_id,
         name=meta.get("name") or lead["name"],
         creatures=with_root(rows),
-        channels=[{"name": name, "type": "broadcast"} for name in sorted(names)],
+        channels=channels,
+        order=order_now(order_of(service, session_id), rows, channels),
         has_root=bool(meta.get("has_root", False)),
         pwd=meta.get("pwd", ""),
         created_at=meta.get("created_at", ""),

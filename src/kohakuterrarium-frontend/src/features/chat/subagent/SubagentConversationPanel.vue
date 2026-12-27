@@ -36,7 +36,7 @@
           <template v-if="item.kind === 'system'">
             <button class="w-full flex items-center gap-1.5 text-left kt-text-micro text-warm-400 hover:text-warm-500" @click.stop="toggleSystem(i)">
               <span class="i-carbon-chevron-right kt-text-micro transition-transform shrink-0" :class="{ 'rotate-90': expandedSystem.has(i) }" />
-              <span class="font-mono uppercase">{{ t("chat.subagent.system") }}</span>
+              <span class="font-mono">{{ t("chat.subagent.system") }}</span>
               <span class="italic">{{ t("chat.subagent.promptSize", { count: item.text.length }) }}</span>
             </button>
             <pre v-if="expandedSystem.has(i)" class="mt-1 font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto bg-warm-100/70 dark:bg-warm-900/50 rounded px-2 py-1 kt-text-micro text-warm-500">{{ item.text }}</pre>

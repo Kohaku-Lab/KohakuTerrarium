@@ -1,11 +1,11 @@
 """The fixed address of an ngrok account."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.setup.ngrok import NgrokSetup
-from kohakuterrarium.api.remote_access.ways.tunneled import TunneledWay, wait_for_name
+from kohakuterrarium.api.remote_access.ways.tunneled import TunneledWay
 from kohakuterrarium.hosting.tunnel.installed import installed_program
 from kohakuterrarium.hosting.tunnel.ngrok.agent import NgrokReader, ngrok_command
 
@@ -18,10 +18,8 @@ class NgrokWay(TunneledWay):
     def __init__(
         self,
         folder: Path,
-        name_known: Callable[[str], Awaitable[None]] = wait_for_name,
         find: Callable[[str], str | None] = installed_program,
     ) -> None:
-        super().__init__(name_known)
         self.setup = NgrokSetup(folder / "ngrok")
         self._find = find
 

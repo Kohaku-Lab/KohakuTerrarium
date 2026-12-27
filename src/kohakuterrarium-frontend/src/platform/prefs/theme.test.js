@@ -188,12 +188,15 @@ describe("theme and the system setting", () => {
   })
 
   const isDark = () => document.documentElement.classList.contains("dark")
+  // What the desktop app gives its window: a window that is told "light" makes the system light.
+  const forWindow = () => document.documentElement.dataset.chosenTheme
 
   it("follows the system, now and when it changes, and stores no choice", () => {
     const theme = useThemeStore()
     theme.init()
-    expect([theme.dark, isDark()]).toEqual([true, true])
+    expect([theme.dark, isDark(), forWindow()]).toEqual([true, true, "system"])
     system.change(false)
+    expect(forWindow()).toBe("system")
     expect([theme.dark, isDark()]).toEqual([false, false])
     expect(localStorage.getItem("theme")).toBeNull()
     vi.advanceTimersByTime(60000)
@@ -205,7 +208,11 @@ describe("theme and the system setting", () => {
     const theme = useThemeStore()
     theme.init()
     theme.toggle()
-    expect([isDark(), localStorage.getItem("theme")]).toEqual([false, "light"])
+    expect([isDark(), forWindow(), localStorage.getItem("theme")]).toEqual([
+      false,
+      "light",
+      "light",
+    ])
     system.change(false)
     system.change(true)
     expect(isDark()).toBe(false)
@@ -213,6 +220,20 @@ describe("theme and the system setting", () => {
     setActivePinia(createPinia())
     useThemeStore().init()
     expect(isDark()).toBe(false)
+  })
+
+  it("goes back to the system's, and shows what another window has chosen", () => {
+    const theme = useThemeStore()
+    theme.init()
+    theme.choose("light")
+    theme.choose("system")
+    expect([theme.dark, forWindow()]).toEqual([true, "system"])
+    system.change(false)
+    expect(theme.dark).toBe(false)
+
+    localStorage.setItem("theme", "dark")
+    window.dispatchEvent(new StorageEvent("storage", { key: "theme" }))
+    expect([theme.choice, isDark()]).toEqual(["dark", true])
   })
 
   it("starts from a stored choice, not the system", () => {

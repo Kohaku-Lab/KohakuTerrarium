@@ -438,6 +438,12 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Keep how the user arranged the `creatures` (ids) or `channels` (names) of a session. */
+  async arrange(id, order) {
+    const { data } = await api.put(`/sessions/topology/${encodeTarget(id)}/order`, order)
+    return data
+  },
+
   /** Change a channel's `description`, whether it is `closed`, or its `attention`. */
   async updateChannel(id, name, changes) {
     const { data } = await api.patch(

@@ -35,6 +35,11 @@ from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_memb
 from kohakuterrarium.terrarium.graph.copied_team import copied_team
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.session.own_order import (
+    ORDER_KEY,
+    order_in,
+    order_of_copy,
+)
 
 Forked = dict[str, Any]
 
@@ -237,6 +242,7 @@ def _make_team(
     whole = {name: both for name, both in records.items() if all(both)}
     now = [_record(part.path) for part in today]
     graphs = copied_team(whole, left_out=[one for one in now if one])
+    ids = _new_ids({name: whole[name][0] for name in graphs}, graphs)
     for name, file in files.items():
         store = SessionStore(str(file))
         try:
@@ -244,8 +250,20 @@ def _make_team(
                 store.meta[TEAM_KEY] = members
             if name in graphs:
                 store.meta[MANIFEST_KEY] = graphs[name]
+                if any((order := order_in(store.meta)).values()):
+                    store.meta[ORDER_KEY] = order_of_copy(order, ids)
         finally:
             store.close(update_status=False)
+
+
+def _new_ids(copies: Mapping[str, Any], graphs: Mapping[str, Any]) -> dict[str, str]:
+    """By every id that a creature of ``copies`` has or had, the one it has in ``graphs``."""
+    return {
+        one_id: now["creature_id"]
+        for name, copy in copies.items()
+        for before, now in zip(copy["creatures"], graphs[name]["creatures"])
+        for one_id in (*(before.get("former_ids") or ()), before["creature_id"])
+    }
 
 
 def _record(path: Path) -> Any:

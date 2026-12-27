@@ -202,15 +202,6 @@ class ChannelView:
         self._task.cancel()
         self._task = self._follows()
 
-    @staticmethod
-    def names(engine: Any, entry: Any) -> list[str]:
-        """:func:`open_channels` of the graph ``entry``'s creature is in (none when unknown)."""
-        try:
-            graph = engine.get_graph(entry.creature.graph_id)
-        except (KeyError, AttributeError):
-            return []
-        return open_channels(graph)
-
     def _channel(self) -> Any:
         try:
             return self.shell.engine.channel(self.graph_id, self.name)

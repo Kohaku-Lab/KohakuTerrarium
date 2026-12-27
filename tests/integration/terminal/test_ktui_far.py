@@ -149,6 +149,15 @@ class _Terminal:
     async def hides(self, text: str) -> None:
         await self._once(lambda: text not in self.screen, f"no {text}")
 
+    async def lists(self, *rows: str) -> None:
+        """Waits until ``rows`` stand below each other in the column on the left."""
+
+        def left() -> list[str]:
+            column = [line[:20].strip(" ›") for line in self._app.screen()]
+            return [line for line in column if line in rows]
+
+        await self._once(lambda: left() == [*rows], f"{rows} in the list")
+
     async def goes_to(self, name: str) -> None:
         """Opens a creature or a channel by its name."""
         self.keys("ctrl+k")
@@ -707,6 +716,12 @@ async def _together(
     await terminal.shows("say something on #log", "a first note")
     await other.asks("POST", post.format("log"), {"content": "a second note"})
     await terminal.shows("a second note")
+    # and stand where the other one puts them, a new channel behind them
+    for name in ("aside", "zoo"):
+        await other.asks("POST", f"{team}/channels", {"name": name})
+    await terminal.lists("# aside", "# log", "# zoo")
+    await other.asks("PUT", f"{team}/order", {"channels": ["zoo", "log"]})
+    await terminal.lists("# zoo", "# log", "# aside")
     creatures = f"/api/sessions/active/{other.id}/creatures"
     [alice] = await other.asks("GET", creatures)
     await other.asks(

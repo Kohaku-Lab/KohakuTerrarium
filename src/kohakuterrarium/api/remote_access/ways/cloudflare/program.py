@@ -1,11 +1,10 @@
 """The program both Cloudflare ways start."""
 
-from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
-from kohakuterrarium.api.remote_access.ways.tunneled import TunneledWay, wait_for_name
+from kohakuterrarium.api.remote_access.ways.tunneled import TunneledWay
 from kohakuterrarium.hosting.tunnel.cloudflared.program import (
     CloudflaredProgram,
     ProgramError,
@@ -23,13 +22,7 @@ def ready_program(program: CloudflaredProgram) -> Path:
 class CloudflareWay(TunneledWay):
     """A way through cloudflared; ``download`` may be shared with another way."""
 
-    def __init__(
-        self,
-        folder: Path,
-        download: ProgramDownload | None = None,
-        name_known: Callable[[str], Awaitable[None]] = wait_for_name,
-    ) -> None:
-        super().__init__(name_known)
+    def __init__(self, folder: Path, download: ProgramDownload | None = None) -> None:
         self.folder = folder
         self.download = download or ProgramDownload(
             CloudflaredProgram(folder / "programs")
