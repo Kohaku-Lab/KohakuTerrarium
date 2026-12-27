@@ -253,7 +253,11 @@ def test_a_release_without_github_is_made_of_its_wheels(network):
     assert (site / "bin/lib").read_text() == "b"
     assert not list(tree.rglob("h"))
     assert not list((paths.runtime_dir() / "downloads").iterdir())
+    # no mirror has KT's own wheel yet: it was published a minute ago
     offer("3.0.1")
+    own = "kohakuterrarium-3.0.1-py3-none-any.whl"
+    wheel = [network.sites.pop(f"{mirror}{own}") for mirror in MIRRORS][0]
+    network.sites[f"{OUR_HOST}/get/wheels/{own}"] = wheel
     assert update_runner.run_update().version == "3.0.1"
 
     # a mirror that gives other files, and a wheel that writes beside the release

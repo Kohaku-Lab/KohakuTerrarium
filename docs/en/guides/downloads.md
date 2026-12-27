@@ -96,11 +96,14 @@ $env:KT_DOWNLOAD_SOURCES = "china"
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-With Python 3.10 or newer, from a mirror of PyPI:
+With Python 3.10 or newer, `pip` does it too:
 
 ```sh
-pip install -i https://mirrors.aliyun.com/pypi/simple/ kohakuterrarium
+pip install -i https://terrarium.kohaku-lab.org/get/pypi/aliyun/ kohakuterrarium
 ```
+
+KT itself then comes from its own site, as soon as a version is out, and its libraries from the mirror at Aliyun, both
+with the checksums of PyPI. For another mirror write `tencent`, `huawei` or `tuna` in place of `aliyun`.
 
 The first creatures come with KT, so `kt` can start without another download.
 

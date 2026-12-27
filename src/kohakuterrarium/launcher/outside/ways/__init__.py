@@ -12,6 +12,7 @@ from kohakuterrarium.launcher.outside.ways.table import (
     WAYS,
     host_of,
     is_ours,
+    others_of,
     start_of,
 )
 
@@ -34,7 +35,7 @@ def ways_to(url: str, *, checked: bool) -> list[str]:
     if not start or sources.kind == OFFICIAL:
         return list(dict.fromkeys([*own, url]))
     rest = url.removeprefix(start)
-    others = [other + rest for other in WAYS[start] if checked or is_ours(other)]
+    others = [other + rest for other in others_of(url) if checked or is_ours(other)]
     in_turn = [*others, url] if sources.kind == CHINA else [url, *others]
     if (good := good_way(start)) and good + rest in in_turn:
         in_turn.insert(0, good + rest)

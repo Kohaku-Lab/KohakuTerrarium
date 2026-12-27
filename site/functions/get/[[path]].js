@@ -3,7 +3,7 @@
  * So a release and a new package are there without a build, and an outage of GitHub is not seen here.
  */
 import { archiveOf, bytesOf, fileOf, keyOf, sha256, versionsIn } from '../../src/get/copies.mjs'
-import { INDEX_TYPE, MARKET, pageOf, sourceOf, typeOf, withFiles } from '../../src/get/places.mjs'
+import { INDEX_TYPE, MARKET, OLD_INDEX_TYPE, pageOf, sourceOf, typeOf, withFiles } from '../../src/get/places.mjs'
 
 const MINUTES = 60
 const DAY = 24 * 60 * MINUTES
@@ -55,16 +55,18 @@ async function archive(context, name) {
   return version ? (await live(archiveOf(version), DAY))?.body : null
 }
 
-async function library({ page, files }) {
-  const answer = await live(page, 5 * MINUTES, { Accept: INDEX_TYPE })
-  if (!answer?.headers.get('Content-Type')?.startsWith(INDEX_TYPE)) return null
-  return new Response(withFiles(await answer.text(), files), { headers: { 'Content-Type': INDEX_TYPE, 'Cache-Control': `public, max-age=${5 * MINUTES}` } })
+async function library({ page, files }, accepted) {
+  const type = !accepted || /json|\*\/\*/.test(accepted) ? INDEX_TYPE : OLD_INDEX_TYPE
+  // Cloudflare keeps one answer for an address, whatever was accepted.
+  const answer = await live(type === INDEX_TYPE ? page : `${page}?old`, 5 * MINUTES, { Accept: type })
+  if (!answer?.headers.get('Content-Type')?.startsWith(type)) return null
+  return new Response(withFiles(await answer.text(), files), { headers: { 'Content-Type': type, Vary: 'Accept', 'Cache-Control': `public, max-age=${5 * MINUTES}` } })
 }
 
 export async function onRequestGet(context) {
   const name = [context.params.path || []].flat().filter(Boolean).join('/')
   const page = pageOf(name)
-  if (page) return (await library(page)) || new Response('Not found', { status: 404 })
+  if (page) return (await library(page, context.request.headers.get('Accept'))) || new Response('Not found', { status: 404 })
   if (name === 'packages/copies.json') return give(JSON.stringify({ copies: await listed(context) }), name)
   if (name.startsWith('packages/')) {
     const body = await archive(context, name)
@@ -72,5 +74,5 @@ export async function onRequestGet(context) {
   }
   const source = sourceOf(name)
   const answer = source && ((await live(source, 5 * MINUTES)) || (await built(context, name)))
-  return answer ? give(answer.body, name) : new Response('Not found', { status: 404 })
+  return answer ? give(answer.body, name, name.startsWith('wheels/') ? DAY : undefined) : new Response('Not found', { status: 404 })
 }
