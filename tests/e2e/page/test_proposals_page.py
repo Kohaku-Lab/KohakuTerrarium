@@ -121,8 +121,26 @@ def _press(button) -> None:
         button.page.wait_for_timeout(200)
 
 
+# The first time the page takes an entry of the history back, a busy browser is late with it.
+LATE_BACK = """(() => {
+  let late = 0
+  const slowly = (go) => (...args) => {
+    if (late++) return go(...args)
+    let way
+    const done = new Promise((over) => setTimeout(() => {
+      way = go(...args)
+      over(way?.finished)
+    }, 1300))
+    return { committed: done, finished: done }
+  }
+  history.go = slowly(history.go.bind(history))
+  if (window.navigation) navigation.traverseTo = slowly(navigation.traverseTo.bind(navigation))
+})()"""
+
+
 def _answers_on_a_phone(page, url: str) -> None:
     """Answer the question in the list, then one that holds the creature up."""
+    page.add_init_script(LATE_BACK)
     whole = page.locator("[data-test=phone-side]")
     waiting = page.locator("[data-test^=waiting-row]:visible").first
     back = page.locator("[data-test=touch-session-header] [data-test=touch-back]")
