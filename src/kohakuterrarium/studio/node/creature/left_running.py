@@ -1,4 +1,7 @@
-"""What commands of the creatures of a node left running, also of those that are gone."""
+"""What commands of the creatures of a node left running.
+
+Also of those that are gone, and of those of a KT that has ended.
+"""
 
 from typing import Any
 
@@ -12,6 +15,7 @@ async def left_running(service: Any) -> list[dict[str, Any]]:
     ``here`` tells whether its creature is still there, ``open`` whether its graph is.
     """
     engine = service.engine
+    await engine.left_running.look_earlier()
     for creature in engine.list_creatures():
         engine.left_running.moved(creature.creature_id, creature.graph_id)
     graphs = {graph.graph_id for graph in engine.list_graphs()}

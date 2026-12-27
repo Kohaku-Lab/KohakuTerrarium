@@ -19,11 +19,14 @@ from kohakuterrarium.utils.process.job import (
     ProcessJob,
     resume_in_job,
 )
+from kohakuterrarium.utils.process.mark import end_marked, with_mark
 
 logger = get_logger(__name__)
 
 # The job of each command started here (Windows), until the command is forgotten.
 _jobs: WeakKeyDictionary[Any, ProcessJob] = WeakKeyDictionary()
+# Its mark (Linux, macOS), likewise.
+_marks: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
 # Those that wait for the end of a command (Linux, macOS).
 _waiting: set[asyncio.Task[None]] = set()
 
@@ -77,7 +80,7 @@ def windows_process_kwargs() -> dict[str, Any]:
 async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.Process:
     """Start a program whose whole tree ``terminate_process_tree`` can end.
 
-    It gets a job of its own on Windows and a session of its own elsewhere, and
+    It gets a job of its own on Windows, a session and a mark of its own elsewhere, and
     without ``stdin`` an empty input, never the one of KT itself. What it leaves
     running when it ends by itself goes on. Cancelled meanwhile, it ends too, and so it
     does with KT, also when KT is ended by force.
@@ -98,12 +101,14 @@ async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.P
 async def _in_group(
     argv: tuple[str, ...], options: dict[str, Any]
 ) -> asyncio.subprocess.Process:
+    options["env"], mark = with_mark(options.get("env") or os.environ)
     process = await asyncio.create_subprocess_exec(*argv, **options)
-    end_with_us(process.pid)
+    _marks[process] = mark
+    end_with_us(process.pid, mark)
 
     async def until_it_ends() -> None:
         await process.wait()
-        may_go_on(process.pid)
+        may_go_on(process.pid, mark)
 
     task = asyncio.create_task(until_it_ends())
     _waiting.add(task)
@@ -122,6 +127,11 @@ def _never_asking(env: Mapping[str, str]) -> dict[str, str]:
 def job_of(process: asyncio.subprocess.Process) -> ProcessJob | None:
     """Windows: the job of a command started here, until the command has been ended."""
     return _jobs.get(process)
+
+
+def mark_of(process: asyncio.subprocess.Process) -> str | None:
+    """Elsewhere: the mark of a command started here, until the command has been ended."""
+    return _marks.get(process)
 
 
 async def start_shell_in_job(
@@ -230,6 +240,12 @@ async def _wait_for_process_group_exit(pgid: int, deadline: float) -> bool:
 
 async def terminate_process_tree(process: asyncio.subprocess.Process) -> None:
     """Terminate a process tree, escalating after bounded graceful waits."""
+    await _terminate_tree(process)
+    if (mark := _marks.pop(process, None)) is not None:
+        await asyncio.to_thread(end_marked, mark)
+
+
+async def _terminate_tree(process: asyncio.subprocess.Process) -> None:
     try:
         if (job := _jobs.pop(process, None)) is not None:
             await _end_job(process, job)

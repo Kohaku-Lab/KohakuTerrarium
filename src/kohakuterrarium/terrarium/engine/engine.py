@@ -201,7 +201,7 @@ class Terrarium:
         self._restoring_stores = RestoringStores()
         self.arrivals = Arrivals()
         # What commands of its creatures left running, also of those that are gone.
-        self.left_running = LeftRunning()
+        self.left_running = LeftRunning(session_dir)
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.

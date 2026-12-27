@@ -26,8 +26,11 @@ LEAVE_ONE = """
 import subprocess, sys
 quiet = dict.fromkeys(("stdout", "stderr"), subprocess.DEVNULL)
 wait = [sys.executable, "-c", "import time; time.sleep(60)"]
-flags = getattr(subprocess, sys.argv[1], 0)
-left = subprocess.Popen(wait, creationflags=flags, **quiet)
+if sys.argv[1] == "leave" and sys.platform == "win32":
+    quiet["creationflags"] = subprocess.CREATE_BREAKAWAY_FROM_JOB
+elif sys.argv[1] == "leave":
+    quiet["start_new_session"] = True
+left = subprocess.Popen(wait, **quiet)
 open("pid", "w").write(str(left.pid))
 """
 
@@ -35,15 +38,7 @@ open("pid", "w").write(str(left.pid))
 @pytest.mark.parametrize("stopped", [True, False], ids=["stopped", "ends by itself"])
 @pytest.mark.parametrize("name", ["bash", "python"])
 @pytest.mark.parametrize(
-    "asks",
-    [
-        pytest.param("nothing", id="plain"),
-        pytest.param(
-            "CREATE_BREAKAWAY_FROM_JOB",
-            id="asks to leave the job",
-            marks=pytest.mark.skipif(os.name != "nt", reason="Windows has jobs"),
-        ),
-    ],
+    "asks", ["nothing", "leave"], ids=["plain", "asks to leave its job or session"]
 )
 async def test_a_stop_ends_what_the_command_started_and_only_a_stop(
     tmp_path, name, stopped, asks

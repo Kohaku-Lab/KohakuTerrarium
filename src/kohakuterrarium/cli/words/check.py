@@ -15,6 +15,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이전 KT가 설치한 라이브러리 중 이제 필요 없는 것이 남아 있습니다({size} MB): {names}. 그대로 두어도 해는 없습니다. 직접 쓰지 않는다면 다음 명령으로 제거하세요:",
         "Ein früheres KT hat Bibliotheken zurückgelassen, die hier nichts mehr braucht ({size} MB): {names}. Sie schaden nicht. Wenn du sie nicht selbst verwendest, entferne sie mit:",
     ),
+    "Commands of creatures left programs running, and KT has ended since. The next KT lists them under Jobs beside a conversation, where Stop ends one:": (
+        "生物的指令留下了還在執行的程式，而當時的 KT 已經結束。下次啟動的 KT 會把它們列在對話旁的「工作」裡，按「停止」就能停掉：",
+        "生物的命令留下了还在运行的程序，而当时的 KT 已经结束。下次启动的 KT 会把它们列在对话旁的“任务”里，点“停止”就能停掉：",
+        "クリーチャーのコマンドが残したプログラムがまだ動いていますが、そのときの KT は終了しています。次に起動した KT では会話の横の「ジョブ」に表示され、「停止」で終了できます：",
+        "크리처의 명령이 남긴 프로그램이 아직 실행 중이지만 당시의 KT는 종료되었습니다. 다음에 시작한 KT가 대화 옆 '작업'에 보여 주며, '중지'로 끝낼 수 있습니다:",
+        "Befehle von Kreaturen haben Programme laufen lassen, und jenes KT ist beendet. Das nächste KT zeigt sie neben einem Gespräch unter „Aufgaben“, wo „Anhalten“ eines beendet:",
+    ),
     "way to the internet": (
         "連得到網際網路",
         "通往互联网",
