@@ -44,6 +44,23 @@ export const offer = (name, extra = {}) => ({
   ...extra,
 })
 
+/** Something that KT installs for the user. */
+export const install = (id, state, extra = {}) => ({
+  id,
+  name: id,
+  package: `kt-${id}`,
+  state,
+  text: `${id} ${state}`,
+  done: 0,
+  total: 0,
+  hidden: false,
+  signing_in: false,
+  signs_in_here: false,
+  fault: "",
+  problem: null,
+  ...extra,
+})
+
 const option = (id) => ({ id, title: said(`${id} title`), detail: said(`${id} detail`) })
 
 export function ownerView(extra = {}) {
@@ -83,6 +100,9 @@ export function ownerView(extra = {}) {
     logins: [],
     practice: "",
     starter: null,
+    beginning: false,
+    installs: [],
+    attempt: null,
     texts,
     ...extra,
   }

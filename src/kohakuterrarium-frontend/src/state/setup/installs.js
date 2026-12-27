@@ -5,6 +5,7 @@
 
 import { computed, onScopeDispose } from "vue"
 
+import { useAuditStore } from "@/state/audit/audit"
 import { setupAPI } from "@/state/setup/setupApi"
 import { setup } from "@/state/setup/state"
 
@@ -19,6 +20,10 @@ const rows = computed(() => setup.view?.installs || [])
 const busy = computed(() => rows.value.some((row) => row.state === "installing"))
 
 function take({ installs }) {
+  const came = rows.value.filter((row) => row.state === "installing" && !isAtWork(row.id, installs))
+  // The user asked for them, so they are no news on the audit page.
+  if (came.length)
+    void useAuditStore().accept(...came.map((row) => `packages.full_access/${row.package}`))
   if (setup.view) setup.view = { ...setup.view, installs }
   plan()
 }
@@ -27,6 +32,8 @@ function plan() {
   clearTimeout(timer)
   if (watchers && busy.value) timer = setTimeout(look, LOOK_MS)
 }
+
+const isAtWork = (id, list) => list.some((row) => row.id === id && row.state === "installing")
 
 async function look() {
   const before = pressed

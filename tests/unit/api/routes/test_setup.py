@@ -1,6 +1,8 @@
 """Setup over HTTP: who may do it, what others see, and the stream of a check."""
 
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -36,6 +38,8 @@ CHANGES = (
     "dismiss",
     "reopen",
     "tutorial",
+    "quiet",
+    "installs/agy",
 )
 
 
@@ -65,10 +69,13 @@ def _account(name: str, role: str = "user") -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _stream(client, body, **kwargs):
-    answer = client.post("/api/setup/connect", json=body, **kwargs)
+def _told(answer) -> list[dict]:
     assert answer.status_code == 200, answer.text
     return [json.loads(line) for line in answer.text.splitlines()]
+
+
+def _stream(client, body):
+    return _told(client.post("/api/setup/connect", json=body))
 
 
 @pytest.mark.parametrize("mode", ["optional", "required"])
@@ -86,7 +93,7 @@ def test_only_an_administrator_sets_up_a_host_with_accounts(host, monkeypatch):
     assert client.get("/api/setup").json()["reason"] == "sign_in"
     guest = client.get("/api/setup", headers=ann).json()
     assert (guest["reason"], guest["needed"]) == ("not_ready", True)
-    assert "has not connected a model yet" in guest["texts"]["detail"]["text"]
+    assert "has not added a provider yet" in guest["texts"]["detail"]["text"]
     assert not {"found", "other", "host_name", "defaults", "model"} & set(guest)
     assert client.get("/api/setup", headers=admin).json()["audience"] == "owner"
     for name in CHANGES:
@@ -111,58 +118,76 @@ def test_the_admin_token_is_asked_for_when_there_is_one(host):
 
 @pytest.mark.real_llm_provider
 def test_a_server_is_connected_and_the_first_creature_prepared(host):
-    client = host()
-    assert not client.get("/api/setup").json()["fresh"]
-    SetupFlow().begin()
-    with fake_model_server() as server:
-        server.key = KEY
-        body = {"kind": "server", "base_url": server.base_url, "key": "sk-wrong-123456"}
-        events = _stream(client, body)
-        assert events[0]["type"] == "attempt"
-        assert events[-1]["problem"]["id"] == "key_rejected"
-        assert get_default_model() == ""
-        events = _stream(client, {**body, "key": KEY})
-    assert events[-1]["type"] == "done"
-    assert KEY not in json.dumps(events)
-    view = client.get("/api/setup").json()
-    assert (view["needed"], view["step"]) == (False, "ready")
-    started = client.post("/api/setup/start", json={"choice": "own"}).json()
-    assert started["creature"] == "@/creatures/my-creature"
-    assert Path(started["folder"]).is_dir() and started["message"]
-    own = load_agent_config(resolve_package_path(started["creature"]))
-    assert {"read", "grep", "write", "edit", "bash"} <= {t.name for t in own.tools}
-    kept = client.post("/api/setup/start", json={}).json()
-    assert kept["creature"] == started["creature"]
-    assert client.get("/api/setup").json()["fresh"]
-    client.post("/api/setup/answered")
-    view = client.get("/api/setup").json()
-    assert (view["step"], view["fresh"]) == ("done", False)
+    with host() as client:
+        assert not client.get("/api/setup").json()["fresh"]
+        SetupFlow().begin()
+        with fake_model_server() as server:
+            server.key = KEY
+            body = {
+                "kind": "server",
+                "base_url": server.base_url,
+                "key": "sk-wrong-123456",
+            }
+            events = _stream(client, body)
+            assert events[0]["type"] == "attempt"
+            assert events[-1]["problem"]["id"] == "key_rejected"
+            assert get_default_model() == ""
+            events = _stream(client, {**body, "key": KEY})
+        assert events[-1]["type"] == "done"
+        assert KEY not in json.dumps(events)
+        view = client.get("/api/setup").json()
+        assert (view["needed"], view["step"]) == (False, "ready")
+        started = client.post("/api/setup/start", json={"choice": "own"}).json()
+        assert started["creature"] == "@/creatures/my-creature"
+        assert Path(started["folder"]).is_dir() and started["message"]
+        own = load_agent_config(resolve_package_path(started["creature"]))
+        assert {"read", "grep", "write", "edit", "bash"} <= {t.name for t in own.tools}
+        kept = client.post("/api/setup/start", json={}).json()
+        assert kept["creature"] == started["creature"]
+        assert client.get("/api/setup").json()["fresh"]
+        assert client.get("/api/setup").json()["beginning"]
+        client.post("/api/setup/quiet", json={"about": "begin"})
+        assert not client.get("/api/setup").json()["beginning"]
+        client.post("/api/setup/answered")
+        view = client.get("/api/setup").json()
+        assert (view["step"], view["fresh"]) == ("done", False)
 
 
-def test_the_pasted_code_reaches_the_waiting_sign_in(host, monkeypatch):
-    client = host()
-    monkeypatch.setattr(setup_route, "HEARTBEAT_SECONDS", 0.01)
+def test_a_sign_in_is_found_again_by_a_page_that_was_closed(host, monkeypatch):
+    """The page that began it is gone; another one brings the code and hears the end."""
     got = []
 
     async def sign_in(show, pasted, *, same_computer):
         await show("https://openrouter.ai/auth?x", True)
-        name = next(iter(setup_route._running))
-        body = setup_route.CodeBody(attempt=name, code="the-code")
-        await setup_route.paste_code(body)
         got.append((await pasted, same_computer))
         raise openrouter.problem("code_expired", "new_code")
 
     monkeypatch.setattr(attempt.openrouter, "sign_in", sign_in)
-    events = _stream(client, {"kind": "openrouter"})
-    assert [e["type"] for e in events if e["type"] != "ping"] == [
-        "attempt",
-        "check",
-        "sign_in",
-        "problem",
-    ]
-    assert got == [("the-code", False)]
-    late = {"attempt": events[0]["attempt"], "code": "x"}
-    assert client.post("/api/setup/code", json=late).status_code == 404
+    monkeypatch.setattr(setup_route, "HEARTBEAT_SECONDS", 0.01)
+    with host() as client, ThreadPoolExecutor(1) as first_page:
+        assert client.get("/api/setup/connect").status_code == 404
+        begun = first_page.submit(_stream, client, {"kind": "openrouter"})
+        while not (there := client.get("/api/setup").json()["attempt"]):
+            time.sleep(0.01)
+        assert there["request"]["kind"] == "openrouter"
+        code = {"attempt": there["id"], "code": "the-code"}
+        while client.post("/api/setup/code", json=code).status_code != 200:
+            time.sleep(0.01)
+        told = [begun.result(10), _told(client.get("/api/setup/connect"))]
+        for events in told:
+            assert [e["type"] for e in events if e["type"] != "ping"] == [
+                "attempt",
+                "check",
+                "sign_in",
+                "problem",
+            ]
+        assert got == [("the-code", False)]
+        assert client.post("/api/setup/code", json=code).status_code == 404
+        # Another page may have begun a newer one: only the named one is put away.
+        client.delete("/api/setup/connect", params={"attempt": "older"})
+        assert client.get("/api/setup").json()["attempt"]["id"] == there["id"]
+        client.delete("/api/setup/connect", params={"attempt": there["id"]})
+        assert client.get("/api/setup").json()["attempt"] is None
 
 
 @pytest.mark.real_llm_provider
