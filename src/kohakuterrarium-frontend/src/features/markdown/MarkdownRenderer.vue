@@ -598,6 +598,10 @@ html.dark .md-content code {
   color: var(--kg-ink-iolite);
   font-weight: 600;
 }
+/* The user's own name is amber: somebody waits for them. */
+.md-content .kt-mention--me {
+  color: var(--kg-ink-amber);
+}
 .md-content .kt-mention[data-mention] {
   cursor: pointer;
 }

@@ -37,7 +37,7 @@
               <InlineName v-else class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
               <span v-if="o.privileged" class="kt-v2-rail-mark i-carbon-security text-iolite/80 shrink-0" />
               <GuestMark v-if="o.guest" class="kt-v2-rail-mark" />
-              <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
+              <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold shrink-0">{{ newMark(o) }}</span>
             </template>
           </button>
           <WaitingLine v-if="!collapsed" :marked="isAsking(stateOf(o))" :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 kt-text-caption" @pick="chat.openTab(o.key)" />
@@ -81,6 +81,7 @@ import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import { makeCreature } from "@/state/tabs/studioDoor"
+import { useRoomsStore } from "@/state/rooms/rooms"
 import { isAsking } from "@/state/waiting/asks"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -102,6 +103,7 @@ const props = defineProps({
 const emit = defineEmits(["open-beside", "close-beside"])
 const ctx = useSessionV2()
 const chat = ctx.chat
+const rooms = useRoomsStore()
 const t = useV2T()
 const { t: it } = useI18n()
 const giveBack = useGiveBack()
@@ -183,6 +185,7 @@ const { openBy, markBy } = useSessionWaits(ctx)
 const waitsOf = (o) => (o.kind === "creature" ? openBy(o.name) : [])
 const stateOf = (o) => markBy(o.name, creatureState(o.status, creatureWork(chat, o.key)))
 const unread = (o) => !!chat.unreadCounts[o.key] && o.key !== chat.activeTab
+const newMark = (o) => rooms.newMark(ctx.sessionId.value, o.kind === "channel" ? o.name : "", chat.unreadCounts[o.key])
 </script>
 
 <style scoped>

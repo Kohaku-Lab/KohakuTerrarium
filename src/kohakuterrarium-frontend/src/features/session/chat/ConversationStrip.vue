@@ -12,7 +12,7 @@
           <span v-if="whereabouts(o.creature)" class="kt-text-caption font-normal text-warm-500">{{ whereabouts(o.creature) }}</span>
           <span v-if="o.privileged" class="i-carbon-security text-iolite/80" />
           <GuestMark v-if="o.guest" />
-          <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold">{{ chat.unreadCounts[o.key] }}</span>
+          <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold">{{ rooms.newMark(ctx.sessionId.value, o.kind === "channel" ? o.name : "", chat.unreadCounts[o.key]) }}</span>
         </button>
       </template>
     </div>
@@ -33,6 +33,7 @@ import { conversationOptions, creatureState, creatureWork, whereabouts } from "@
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useRoomsStore } from "@/state/rooms/rooms"
 
 /**
  * One-click conversation switching above the transcript: creatures
@@ -43,6 +44,7 @@ defineProps({ narrow: { type: Boolean, default: false } })
 
 const ctx = useSessionV2()
 const chat = ctx.chat
+const rooms = useRoomsStore()
 const t = useV2T()
 const { markBy } = useSessionWaits(ctx)
 const options = computed(() => conversationOptions(ctx.instance.value, chat._rootSourceName))

@@ -30,7 +30,8 @@ async def list_rooms(
     service: TerrariumService = Depends(get_service),
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """Per running session and channel: its ``last`` message, how many are ``new`` to the
-    user from ``first_new`` on, and how many ``decisions`` it has."""
+    user from ``first_new`` on, how many of those speak ``to_you``, and how many
+    ``decisions`` it has."""
     return await rooms.rooms_of(service)
 
 

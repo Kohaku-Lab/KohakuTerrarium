@@ -3531,6 +3531,10 @@ async def test_a_room_followed_for_days(make_service, tmp_path):
         [told] = (await rooms.rooms_of(service))[creature.graph_id].values()
         return told["last"]["text"], told["new"], told["first_new"], told["decisions"]
 
+    async def to_you(service, creature):
+        [told] = (await rooms.rooms_of(service))[creature.graph_id].values()
+        return told["to_you"]
+
     async def write(service, creature, channel, text, **more):
         sent = await SendChannelTool()._execute(
             {"channel": channel, "message": text, **more},
@@ -3560,6 +3564,7 @@ async def test_a_room_followed_for_days(make_service, tmp_path):
     )
     later = await write(service, writer, "shop", "The page has it now.")
     assert await room(service, writer) == ("The page has it now.", 2, answer, 1)
+    assert await to_you(service, writer) == 0
 
     # Read up to a message, then the user marks another one and takes the first mark away.
     assert await rooms.read_up_to(service, graph, "shop", answer)
@@ -3590,6 +3595,20 @@ async def test_a_room_followed_for_days(make_service, tmp_path):
     await engine.rename_channel(graph, "shop", "store")
     news = await write(service, reader, "store", "One more thing.")
     assert await room(service, writer) == ("One more thing.", 1, news, 1)
+
+    # What speaks to the user is counted: by name, also far into a text, or as an answer.
+    assert await to_you(service, writer) == 0
+    named = await write(service, reader, "store", "x " * 400 + "@human, red or blue?")
+    await write(
+        service, reader, "store", "Mail to shop@human.example, @human-2 or @all."
+    )
+    assert await to_you(service, writer) == 1
+    await write(service, reader, "store", "It is.", reply_to=asked.message_id)
+    assert await to_you(service, writer) == 2
+    assert await rooms.read_up_to(service, graph, "store", named)
+    assert await to_you(service, writer) == 1
+    await rooms.read_up_to(service, graph, "store")
+    news = await write(service, reader, "store", "One more thing.")
 
     path = engine._session_stores[graph].path
     await engine.shutdown()

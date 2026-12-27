@@ -14,6 +14,7 @@ import {
   readableOf,
   reaches,
   saidAt,
+  speaksToYou,
   textOf,
 } from "./rows"
 
@@ -23,6 +24,27 @@ const at = (time, extra = {}) => ({
   senderId: "ann_1",
   timestamp: new Date(time).toISOString(),
   ...extra,
+})
+
+describe("what is said to the user", () => {
+  const own = { sender: "human", text: "Ready?" }
+  it.each([
+    ["names them", { content: "@human the draft is ready" }, true],
+    ["answers what they wrote", { content: "Yes.", quote: own }, true],
+    ["answers a creature", { content: "Yes.", quote: { sender: "bo", sender_id: "bo_1" } }, false],
+    [
+      "answers a person who joined",
+      { content: "Yes.", quote: { ...own, sender_id: "p_1" } },
+      false,
+    ],
+    ["names a creature called human-ish", { content: "@human-ish look" }, false],
+    ["names everybody", { content: "@all look" }, false],
+  ])("a row that %s", (_, row, expected) => {
+    expect(speaksToYou(at("2026-12-27T10:00:00Z", row), ["ann", "human-ish"])).toBe(expected)
+  })
+  it("is never what they wrote themselves", () => {
+    expect(speaksToYou({ sender: "human", content: "I am @human" }, [])).toBe(false)
+  })
 })
 
 describe("where a turn said something", () => {

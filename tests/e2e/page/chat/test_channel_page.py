@@ -2,7 +2,7 @@
 
 The dock at the bottom right belongs to the conversation: it stays left of the list
 of members at every width, and is back in its corner when the list is closed. An open
-window still covers the list first.
+window still covers the list first. What a creature says to the person stands out.
 
 Needs what ``test_page.py`` needs.
 """
@@ -24,14 +24,28 @@ TEAM = """terrarium:
 """
 
 
+WRITER = """name: writer
+system_prompt: You write.
+tool_format: bracket
+tools: [{name: send_channel, type: builtin}]
+"""
+
+SAID = "[/send_channel]\n@@channel=plan\n@@message=%s\n[send_channel/]"
+ANSWERS = [
+    SAID % "@Otto I start with the sign.",
+    SAID % "@human the sign is ready. Red or blue?",
+    "Done.",
+]
+
+
 def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
     for name, file, text in (
-        ("creature", "config.yaml", "name: writer\nsystem_prompt: You write.\n"),
+        ("creature", "config.yaml", WRITER),
         ("team", "terrarium.yaml", TEAM),
     ):
         (tmp_path / name).mkdir()
         (tmp_path / name / file).write_text(text, encoding="utf-8")
-    kt = Kt(tmp_path / "home", ["Hello."])
+    kt = Kt(tmp_path / "home", ANSWERS)
     with kt.serve() as server:
         session = server.post(
             "/api/sessions/active/terrarium",
@@ -71,4 +85,12 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
             lambda: 1900 - box("v2-dock-slot")["x"] - box("v2-dock-slot")["width"] < 40,
             what="the dock in the corner",
         )
+
+        page.locator("[data-test=room-composer] textarea, textarea").last.fill(
+            "@Mika we need a sign."
+        )
+        page.keyboard.press("Enter")
+        to_you = page.locator(".room-row", has=page.locator(".kt-mention--me"))
+        to_you.first.wait_for(timeout=30_000)
+        assert all("Red or blue?" in said for said in to_you.all_text_contents())
         page.close()

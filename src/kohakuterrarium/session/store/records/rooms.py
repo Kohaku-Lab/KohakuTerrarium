@@ -1,5 +1,6 @@
 """What a reader asks of a channel: what is new, what was decided, who said something."""
 
+import re
 import threading
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -18,11 +19,23 @@ DECIDED_PREFIX = "room:decided:"
 USER_SENDER = "human"
 TEXT_CHARS = 300
 FOUND_BEFORE = 60
+_CALLS_USER = re.compile(
+    rf"(?<![A-Za-z0-9._@/])@{USER_SENDER}(?![A-Za-z0-9_-])", re.IGNORECASE
+)
 
 
 def by_user(message: dict[str, Any]) -> bool:
     """Whether the user wrote it: only creatures have a sender id."""
     return message.get("sender") == USER_SENDER and not message.get("sender_id")
+
+
+def to_user(message: dict[str, Any]) -> bool:
+    """Whether a creature speaks to the user: by name, or by answering a message of theirs."""
+    if by_user(message):
+        return False
+    quote = message.get("quote")
+    answers = isinstance(quote, dict) and by_user(quote)
+    return answers or bool(_CALLS_USER.search(_text_of(message)))
 
 
 def is_decision(message: dict[str, Any]) -> bool:
@@ -75,6 +88,8 @@ class _Room:
     rows: dict[str, dict[str, Any]] = field(default_factory=dict)
     # The keys of those their writer sent as a decision.
     decided: set[str] = field(default_factory=set)
+    # The keys of those that speak to the user.
+    to_user: set[str] = field(default_factory=set)
 
 
 class RoomRecordsMixin:
@@ -113,13 +128,17 @@ class RoomRecordsMixin:
                 room.rows[key] = _shown(message, _text_of(message)[:TEXT_CHARS])
                 if is_decision(message):
                     room.decided.add(key)
+                if to_user(message):
+                    room.to_user.add(key)
             room.rows = {key: room.rows[key] for key in keys if key in room.rows}
             room.decided &= room.rows.keys()
+            room.to_user &= room.rows.keys()
             room.stamp = stamp
             return room
 
     def room_state(self, channel: str) -> dict[str, Any]:
-        """``last`` message, how many are ``new`` from which on, and what was decided last.
+        """``last`` message, how many are ``new`` from which on, how many of them speak
+        ``to_you``, and what was decided last.
 
         A channel nobody read here yet counts as read up to its last message.
         """
@@ -127,11 +146,13 @@ class RoomRecordsMixin:
         rows = list(room.rows.values())
         unread = self._unread(channel, rows)
         news = [row for row in unread if not by_user(row)]
+        calling = {room.rows[key]["message_id"] for key in room.to_user}
         decided = self._decided(room)
         return {
             "last": rows[-1] if rows else None,
             "new": len(news),
             "first_new": news[0]["message_id"] if news else "",
+            "to_you": sum(row["message_id"] in calling for row in news),
             "decisions": len(decided),
             "decided_last": decided[-1]["message_id"] if decided else "",
         }

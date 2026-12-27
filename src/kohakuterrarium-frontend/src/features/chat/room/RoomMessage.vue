@@ -1,5 +1,5 @@
 <template>
-  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--sticker': mine && isSticker(stickers, message), 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
+  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--sticker': mine && isSticker(stickers, message), 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing, 'room-row--to-you': toYou }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
     <div v-if="time" class="room-time">{{ time }}</div>
     <div v-if="fresh" class="room-fresh" data-test="room-new">{{ t("room.new") }}</div>
     <div class="room-line">
@@ -57,7 +57,8 @@ import RoomQuote from "@/features/chat/room/RoomQuote.vue"
 import { useFold } from "@/features/chat/room/useFold"
 import { useRowTouch } from "@/features/chat/room/useRowTouch"
 import { useRoom } from "@/features/chat/room/room"
-import { clockOf, isMine, messageId, momentOf, opensRun, opensTime, textOf } from "@/features/chat/room/rows"
+import { clockOf, isMine, messageId, momentOf, opensRun, opensTime, speaksToYou, textOf } from "@/features/chat/room/rows"
+import { useMentions } from "@/features/markdown/mentions"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -82,6 +83,8 @@ const room = useRoom()
 const stickers = useStickers()
 const touch = computed(() => !!room?.touch.value)
 const mine = computed(() => isMine(props.message))
+const mentions = useMentions()
+const toYou = computed(() => speaksToYou(props.message, mentions?.names() || []))
 const id = computed(() => messageId(props.message))
 const fresh = computed(() => !!room && room.firstUnread.value === id.value)
 const time = computed(() => (opensTime(props.message, props.prevMessage) ? momentOf(props.message, locale.value) : ""))
@@ -148,6 +151,21 @@ function onContextMenu(event) {
 }
 .room-row--first {
   padding-top: 1.125rem;
+}
+/* Amber, because a creature speaks to the user: a straight line and its ground, square at every corner. */
+.room-row--to-you {
+  padding-bottom: 0.5rem;
+}
+.room-row--to-you:not(.room-row--first) {
+  padding-top: 0.75rem;
+}
+.room-row--to-you .room-line::before {
+  content: "";
+  position: absolute;
+  inset: -0.375rem -0.75rem;
+  border-inline-start: 2px solid var(--kg-mark-amber);
+  background: color-mix(in srgb, var(--kg-mark-amber) 6%, transparent);
+  pointer-events: none;
 }
 .room-row--touch {
   --room-gutter: 0px;

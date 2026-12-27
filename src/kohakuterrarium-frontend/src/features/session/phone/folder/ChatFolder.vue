@@ -32,6 +32,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { channelMembers, creatureOfTab, screensOf, whereabouts } from "@/state/sessions/members/creatures"
 import { waitersOf } from "@/state/waiting/asks"
+import { useRoomsStore } from "@/state/rooms/rooms"
 
 /**
  * The folder at the end of a phone's message box: what goes on in the chat `tabKey`. Closed it shows in small what
@@ -75,6 +76,7 @@ watch(open, (now) => {
   asking.load()
 })
 
+const rooms = useRoomsStore()
 const { asks, left } = useSessionWaits(ctx)
 // One that rests while the place it works at does not answer is away.
 const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value), waitersOf(left.value)).map((row) => (row.mark === "idle" && isCutOff(row.creature) ? { ...row, mark: "away", status: "away" } : row)))
@@ -98,6 +100,10 @@ function toAsk() {
   else if (tabs.length) chat.openTab(tabs[0])
 }
 
+function newMark(row) {
+  const mark = rooms.newMark(ctx.sessionId.value, row.kind === "creature" ? "" : row.name, row.unread)
+  return typeof mark === "number" && mark ? `+${mark}` : mark
+}
 const team = computed(() => {
   if (rows.value.length < 2) return []
   // Who waits for the user comes first.
@@ -105,7 +111,7 @@ const team = computed(() => {
   return shown.map((row) => ({
     id: `folder-tab-${row.key}`,
     name: row.name,
-    value: [row.unread && `+${row.unread}`, row.kind === "creature" && whereabouts(row.creature), row.kind === "creature" && stateWords(row.mark, t)].filter(Boolean).join(" · "),
+    value: [newMark(row), row.kind === "creature" && whereabouts(row.creature), row.kind === "creature" && stateWords(row.mark, t)].filter(Boolean).join(" · "),
     heardAs: rowWords({ ...row, beside: whereabouts(row.creature) }, { state: row.mark, unread: row.unread, t }),
     ...(row.kind === "creature" ? { sign: CreatureSign, signProps: { look: row.creature?.look, state: row.mark } } : { icon: "i-carbon-hashtag" }),
     on: row.active,

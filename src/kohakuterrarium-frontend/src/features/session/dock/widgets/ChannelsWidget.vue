@@ -6,7 +6,7 @@
       <button class="min-w-0 flex-1 text-left" @click="open(r)">
         <div class="flex items-center gap-1.5 kt-text-body text-warm-800 dark:text-warm-100 min-w-0">
           <InlineName class="truncate font-medium" :value="r.name" :disabled="!ctx.canRenameChannel(r)" :rename="(name) => ctx.renameChannel(r, name)" />
-          <span v-if="r.unread" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold shrink-0">{{ r.unread }}</span>
+          <span v-if="r.unread" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold shrink-0">{{ rooms.newMark(ctx.sessionId.value, r.name, r.unread) }}</span>
         </div>
         <div class="kt-text-caption text-warm-400 truncate">{{ preview(r) || t("widget.channels.members", { n: r.members }) }}</div>
         <div v-if="mode === 'side'" class="mt-1 flex flex-wrap gap-1">
@@ -29,11 +29,13 @@ import { rosterPending } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { channelRows } from "@/features/session/model/widgets/widgetData"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useRoomsStore } from "@/state/rooms/rooms"
 
 /** Designed channels of the session: unread, last message, members; open one in chat or peek at it beside chat. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
+const rooms = useRoomsStore()
 const t = useV2T()
 const { t: it } = useI18n()
 

@@ -22,6 +22,12 @@ export const messageId = (row) => row?.message_id || row?.id || ""
 /** Whether the user wrote it: only creatures have a sender id. */
 export const isMine = (row) => row?.sender === "human" && !row.senderId
 
+/** Whether a creature speaks to the user in `row`: with `@human`, or by answering a message of theirs. */
+export const speaksToYou = (row, names = []) =>
+  !isMine(row) &&
+  ((row?.quote?.sender === "human" && !row.quote.sender_id) ||
+    splitMentions(textOf(row), names).some((piece) => piece.me))
+
 /** The machine the creature `name` of `session` is on, "" for one that is not in it now. */
 export function machineOfSender(session, name) {
   const creature = (session?.creatures || []).find((one) => one.name === name)

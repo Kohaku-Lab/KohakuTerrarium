@@ -29,6 +29,12 @@ export const useRoomsStore = defineStore("rooms", {
     /** How many messages in all rooms of a session the user has not seen. */
     newIn: (state) => (session) =>
       Object.values(state.sessions[session] || {}).reduce((sum, room) => sum + room.new, 0),
+    /** The unread mark of a room with `count` new messages: with an `@` before the number
+     * of those that speak to the user, when there are any. */
+    newMark: (state) => (session, room, count) => {
+      const toYou = state.sessions[session]?.[room]?.to_you
+      return count && toYou ? `@${toYou}` : count
+    },
     /** The room of a session where something was said last, one with news before the others, as
      * `{ name, ...state }`, or null. */
     newestOf: (state) => (session) =>
@@ -53,7 +59,7 @@ export const useRoomsStore = defineStore("rooms", {
     /** The user has read a room up to a message. */
     async read(session, room, messageId) {
       const known = this.sessions[session]?.[room]
-      if (known) Object.assign(known, { new: 0, first_new: "" })
+      if (known) Object.assign(known, { new: 0, first_new: "", to_you: 0 })
       try {
         await roomsAPI.read(session, room, messageId)
       } catch {
