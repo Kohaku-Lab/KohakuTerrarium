@@ -26,6 +26,7 @@ KT 在你的设备上长什么样、怎么提醒你、文件放在哪里，以�
 | 发哪些通知、用什么声音 | 设置 → **通知** | `ctrl+k` → **外观** | |
 | Codex 模型能重新看到聊天里的几张图片 | 设置 → **行为** → **高级** → **Codex 模型看得到聊天记录里的几张图片** | `ctrl+k` → **图片** | |
 | 日志文件保留多久 | 设置 → **文件** → **日志文件** | `ctrl+k` → **日志文件** | `kt config logs set keep_days <days>` |
+| KT 从哪里下载文件 | 设置 → **版本与更新** → **下载来源** | `ctrl+k` → **下载来源** | `kt config downloads set kind <automatic\|official\|china>` |
 | 压缩闲置的对话 | 设置 → **模型** → **闲置时压缩** | `ctrl+k` → **闲置时压缩** | `kt config compaction set when_idle <tokens>` |
 | 由哪个模型画图 | 设置 → **模型** → **画图用的模型** | `ctrl+k` → **画图用的默认模型** | `kt config pictures set model <name>` |
 | 语音输入、朗读回答（[语音](voice.md)） | 设置 → **语音** | | `kt config voice` |

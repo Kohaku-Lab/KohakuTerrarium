@@ -7,6 +7,7 @@ leaves this computer and no name is looked up.
 import base64
 import ssl
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -43,7 +44,7 @@ class CompanyNetwork:
     """The proxy at :attr:`address`; ``sites`` maps a host and path to what is there.
 
     ``login`` is ``name:password`` when it wants one, ``closed`` are the hosts it lets
-    nobody to, ``shown`` are the pages that it shows with a 403 in place of a host, and
+    nobody to, ``crawls`` the bytes a second of those that are slow, ``shown`` are the pages that it shows with a 403 in place of a host, and
     ``asked`` lists the hosts that a connection was asked for, and ``broke`` how those
     ended that broke off.
     """
@@ -51,6 +52,7 @@ class CompanyNetwork:
     def __init__(self, folder: Path, sites: dict[str, bytes], login: str = "") -> None:
         self.sites, self.login = sites, login
         self.closed: set[str] = set()
+        self.crawls: dict[str, int] = {}
         self.shown: dict[str, bytes] = {}
         self.asked: list[str] = []
         self.broke: list[str] = []
@@ -130,13 +132,23 @@ class CompanyNetwork:
                 status = 404 if found is None else 200
                 if self.host in network.shown:
                     status, found = 403, network.shown[self.host]
+                begin = (
+                    self.headers.get("Range", "").partition("=")[2].partition("-")[0]
+                )
+                if status == 200 and begin:
+                    status, found = 206, found[int(begin) :]
                 self.send_response(status)
                 if status == 403:
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(found or b"")))
                 self.send_header("Connection", "close")
                 self.end_headers()
-                self.wfile.write(found or b"")
+                crawl = network.crawls.get(self.host)
+                step = crawl // 50 if crawl else len(found or b"") or 1
+                for at in range(0, len(found or b""), step):
+                    self.wfile.write(found[at : at + step])
+                    if crawl:
+                        time.sleep(0.02)
 
             def _no(self, status, *headers):
                 self.send_response(status)

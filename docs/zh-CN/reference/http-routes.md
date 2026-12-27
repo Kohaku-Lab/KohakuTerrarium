@@ -508,6 +508,8 @@ tags:
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
 | `GET /api/settings/default-model` | The default model with its options, and whether it has one that is unknown. |  |
 | `POST /api/settings/default-model` | Persist the default model, resolving the request to `provider/name`. | `{name*}` |
+| `GET /api/settings/downloads` | `kind`, the addresses of one's own, and what comes from elsewhere here now. |  |
+| `PUT /api/settings/downloads` | Store `kind` and `own`; null brings the default back. |  |
 | `GET /api/settings/drives` | Return availability, enablement, and load status for the target node. | `?node` |
 | `PUT /api/settings/drives` | Persist validated settings under an explicit optimistic precondition. | `?node` `{settings*, expected_revision, expected_exists}` |
 | `POST /api/settings/drives/apply` | Apply persisted settings and report their actual live scope. | `?node` |

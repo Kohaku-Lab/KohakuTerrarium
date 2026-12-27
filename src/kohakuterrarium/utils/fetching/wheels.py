@@ -12,11 +12,11 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote
 
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.launcher.outside.told import causes
-from kohakuterrarium.utils.fetching.errors import UnreachableError
+from kohakuterrarium.launcher.outside.ways import elsewhere
 from kohakuterrarium.utils.fetching.files import continue_file, unpack
 from kohakuterrarium.utils.fetching.once import Report
 
+own_index = deferred("kohakuterrarium.utils.outside.index:own_index")
 pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
 run_pip = deferred("kohakuterrarium.utils.outside.running:run_pip")
 
@@ -60,22 +60,18 @@ async def fetched(
     """A new folder inside ``folder`` with what the wheel holds.
 
     ``report`` hears ``said`` with the megabytes; ``before`` of ``whole`` were there.
-    ``get`` fetches one file; without an answer the index of the user is asked.
+    The index of the user is asked first; else ``get`` fetches the file.
     """
     archive, fresh = folder / f"{wheel.sha256}.whl", folder / f"new-{wheel.sha256}"
     megabytes = (whole or wheel.size) // _MB
 
     def progress(done: int) -> None:
-        report(f"{said}, {(before + done) // _MB} of {megabytes} MB")
+        source = f" ({host})" if (host := elsewhere(wheel.url)) else ""
+        report(f"{said}, {(before + done) // _MB} of {megabytes} MB{source}")
 
     try:
-        try:
+        if not await asyncio.to_thread(_from_own_index, wheel, archive):
             await get(wheel.url, archive, wheel.sha256, progress)
-        except Exception as error:
-            if not any(isinstance(one, UnreachableError) for one in causes(error)):
-                raise
-            if not await asyncio.to_thread(_from_own_index, wheel, archive):
-                raise
         await asyncio.to_thread(shutil.rmtree, fresh, True)
         await asyncio.to_thread(unpack, archive, fresh)
     finally:
@@ -84,17 +80,19 @@ async def fetched(
 
 
 def _from_own_index(wheel: Wheel, archive: Path) -> bool:
-    """Put the wheel to ``archive`` from the index that the user set for pip; blocks.
+    """Put the wheel to ``archive`` from the index that the user set; blocks.
 
     False when none is set, or it has no such file.
     """
-    if not pip_is_set("index-url", "find-links"):
+    index = own_index()
+    if not index and not pip_is_set("find-links"):
         return False
     name, version = unquote(wheel.url.rpartition("/")[2]).split("-")[:2]
     with TemporaryDirectory(dir=archive.parent) as folder:
         wanted = Path(folder) / "wanted.txt"
         wanted.write_text(f"{name}=={version} --hash=sha256:{wheel.sha256}\n", "utf-8")
-        run_pip("download", *_ONE_WHEEL, "-r", str(wanted), "-d", folder)
+        named = ("--index-url", index) if index else ()
+        run_pip("download", *named, *_ONE_WHEEL, "-r", str(wanted), "-d", folder)
         found = next(Path(folder).glob("*.whl"), None)
         if found is not None:
             found.replace(archive)

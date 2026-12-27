@@ -253,3 +253,12 @@ GREENLET = {
         311715,
     ),
 }
+# The Chromium of this Playwright: SHA-256 by the end of the address.
+CHROMIUM_OF = "1.66.1"
+CHROMIUM = {
+    "161.0.8219.4/linux-arm64/chrome-linux-arm64.zip": "bf01cb7c4e50570e919d53017cd5f546c65879fe7c68ff84698ef836b2944174",
+    "161.0.8219.4/linux64/chrome-linux64.zip": "bab3d35844e4db61a3393fef2347fb6c8f41d2e8a5eaafb2aa87e4696684d859",
+    "161.0.8219.4/mac-arm64/chrome-mac-arm64.zip": "8a19ebf4f00a0c1a45565d5bdba8d256dcdca26c1abc467515b01e0ad95a85bf",
+    "161.0.8219.4/mac-x64/chrome-mac-x64.zip": "4409170ff479014c6404d35de9bb9cee90406d3b3454dfadb5a367981fc27c5b",
+    "161.0.8219.4/win64/chrome-win64.zip": "9d85b561e6bcf0e5997a7abc86ace7187acfa6aca82f7808e21434bd16044af9",
+}

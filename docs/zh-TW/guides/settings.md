@@ -26,6 +26,7 @@ KT 在你的裝置上長什麼樣子、什麼時候提醒你、檔案放在哪�
 | 收哪些通知、用什麼聲音 | 設定 → **通知** | `ctrl+k` → **外觀** | |
 | Codex 模型看得到對話裡的幾張圖片 | 設定 → **行為** → **進階** → **Codex 模型看得到對話裡的幾張圖片** | `ctrl+k` → **圖片** | |
 | log 保留多久 | 設定 → **檔案** → **log 檔案** | `ctrl+k` → **log 檔案** | `kt config logs set keep_days <天數>` |
+| KT 從哪裡下載檔案 | 設定 → **版本與更新** → **下載來源** | `ctrl+k` → **下載來源** | `kt config downloads set kind <automatic\|official\|china>` |
 | 壓縮閒置的對話 | 設定 → **模型** → **閒置時壓縮** | `ctrl+k` → **閒置時壓縮** | `kt config compaction set when_idle <token 數>` |
 | 由哪個模型畫圖 | 設定 → **模型** → **畫圖用的模型** | `ctrl+k` → **畫圖用的預設模型** | `kt config pictures set model <name>` |
 | 在輸入框用講的、把回答唸出來（[語音](voice.md)） | 設定 → **語音** | | `kt config voice` |

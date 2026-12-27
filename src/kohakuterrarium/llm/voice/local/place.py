@@ -8,7 +8,7 @@ from pathlib import Path
 from kohakuterrarium.llm.voice.local.catalog import BY_ID, LocalModel
 from kohakuterrarium.llm.voice.local.wheels import NATIVE, PYTHON, VERSION
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.fetching.errors import FetchError
+from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
 from kohakuterrarium.utils.fetching.files import continue_file
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.fetching.wheels import fetched, system
@@ -18,6 +18,8 @@ READY, FETCHING, ABSENT = "ready", "fetching", "absent"
 # Left free on the disk, in bytes.
 _SPARE = 500_000_000
 _SAID = "the program that runs it"
+# The one that a mirror has as well.
+_WHISPER = "whisper-large-v3-turbo"
 
 
 @dataclass(frozen=True)
@@ -81,12 +83,21 @@ class VoicePlace:
             if self.file(model).is_file():
                 return
             self.file(model).parent.mkdir(parents=True, exist_ok=True)
-            await continue_file(
-                model.url,
-                self.file(model),
-                model.sha256,
-                lambda done: self._done.__setitem__(model.id, done),
-            )
+            try:
+                await continue_file(
+                    model.url,
+                    self.file(model),
+                    model.sha256,
+                    lambda done: self._done.__setitem__(model.id, done),
+                )
+            except UnreachableError as error:
+                if model.id == _WHISPER:
+                    raise
+                raise UnreachableError(
+                    f"{error}\n{model.name} is only at Hugging Face. Whisper large v3 "
+                    "turbo also comes from another place, and a service hears without a "
+                    "model here: kt config voice"
+                ) from error
 
         self._done.pop(name, None)
         await self._works.setdefault(name, SetUp()).run(work, lambda stage: None)

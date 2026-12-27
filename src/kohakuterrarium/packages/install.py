@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from kohakuterrarium.errors import PackageError, PackageLibrariesError
-from kohakuterrarium.packages import git_backend, sources
+from kohakuterrarium.packages import copies, git_backend, sources
 from kohakuterrarium.packages.installed.changes import ADDED, changed_files
 from kohakuterrarium.packages.installed.needed import Needed, missing, named_in
 from kohakuterrarium.packages.installed.place import put, staging, take_out
@@ -491,7 +491,7 @@ def _clone(
 ) -> None:
     """Clone ``url`` and put it in the place of package ``name`` once it is whole."""
     with staging(name) as new:
-        git_backend.clone_repo(url, new, ref=ref)
+        copies.bring(url, new, ref)
         _check_new(new, name, deps)
         put(new, name, report, source=url, ref=ref, **origin)
 

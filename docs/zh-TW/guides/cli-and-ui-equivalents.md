@@ -36,6 +36,7 @@ KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介�
 | `kt config attention show/set` | 設定 → **行為** → 頻道裡的訊息 | ✅ |
 | `kt config node show/set` | 設定 → **行為** → **進階** → 生物在哪裡執行 | ✅ |
 | `kt config logs show/set` | 設定 → **檔案** → log 檔案 | ✅ |
+| `kt config downloads show/set` | 設定 → **版本與更新** → 下載來源 | ✅ |
 | `kt config compaction show/set` | 設定 → **模型** → 壓縮用的模型、閒置時壓縮 | ✅ |
 | `kt config pictures show/list/set/add/delete` | 設定 → **模型** → 畫圖用的模型 | ✅ |
 | `kt config voice show/list/set/add/words/download/delete` | 設定 → 語音、模型 | 只說在哪裡用 |

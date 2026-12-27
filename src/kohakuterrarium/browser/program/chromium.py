@@ -10,8 +10,9 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.browser.program.playwright import PlaywrightFiles
+from kohakuterrarium.browser.program.wheels import CHROMIUM
 from kohakuterrarium.utils.fetching.errors import FetchError
-from kohakuterrarium.utils.fetching.files import continue_file, unpack
+from kohakuterrarium.utils.fetching.files import continue_file, elsewhere, unpack
 from kohakuterrarium.utils.fetching.once import Report
 from kohakuterrarium.utils.file.atomic import move_to
 
@@ -57,10 +58,7 @@ class ChromiumFiles:
         archive = self._folder / f"{target.name}.zip"
         size = SIZES.get(_kind(), 0)
 
-        def progress(done: int) -> None:
-            report(f"downloading Chromium, {done // _MB} of {size} MB")
-
-        await _from_one_of(addresses, archive, progress)
+        await _from_one_of(addresses, archive, size, report)
         report("unpacking Chromium")
         await asyncio.to_thread(self._put, archive, target)
         await asyncio.to_thread(self._drop_older, target)
@@ -106,10 +104,18 @@ class ChromiumFiles:
             shutil.rmtree(gone, ignore_errors=True)
 
 
-async def _from_one_of(addresses: list[str], archive: Path, progress) -> None:
+async def _from_one_of(
+    addresses: list[str], archive: Path, size: int, report: Report
+) -> None:
     for address in addresses:
+
+        def progress(done: int, address: str = address) -> None:
+            source = f" ({host})" if (host := elsewhere(address)) else ""
+            report(f"downloading Chromium, {done // _MB} of {size} MB{source}")
+
+        checksum = CHROMIUM.get(address.partition("/builds/cft/")[2], "")
         try:
-            return await continue_file(address, archive, progress=progress)
+            return await continue_file(address, archive, checksum, progress)
         except FetchError:
             if address == addresses[-1]:
                 raise

@@ -11,6 +11,7 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.old_copies import find_old_copies
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.identity.downloads import load_downloads
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.lessons.kept import SEEN
 from kohakuterrarium.studio.lessons.lessons import lessons
@@ -157,6 +158,21 @@ def _updates(here: Here) -> str:
         f"at start: {chosen.update.mode}, channel {chosen.channel}, "
         f"from {source}{pinned}, older versions kept: {chosen.update.keep_versions}"
     )
+
+
+def _downloads(here: Here) -> str:
+    told = load_downloads()
+    said = {
+        "automatic": "official places first, faster mirrors when those fail or crawl",
+        "official": "official places only",
+        "china": "mirrors in mainland China first",
+    }[told["kind"]]
+    if told["now"]:
+        found = ", ".join(f"{name} from {host}" for name, host in told["now"].items())
+        said += f"; on this network now {found}"
+    if told["from_environment"]:
+        said += f"; KT_DOWNLOAD_SOURCES={told['from_environment']} stands above it"
+    return said
 
 
 def _logs(here: Here) -> str:
@@ -353,6 +369,16 @@ ENTRIES = (
         words=("automatic", "beta", "mirror"),
         cards=("update-source",),
         write=system.UPDATES,
+    ),
+    setting(
+        "software",
+        "downloads",
+        "Where KT gets releases, packages, libraries and the browser from, for a network "
+        "on which GitHub or PyPI does not answer or is slow. kt doctor measures them.",
+        _downloads,
+        "downloads",
+        words=("mirror", "slow", "China", "GitHub", "PyPI", "proxy"),
+        write=running.DOWNLOADS,
     ),
     setting(
         "software",

@@ -36,6 +36,7 @@ tags:
 | `kt config attention show/set` | 设置 → **行为** → 频道里的消息 | ✅ |
 | `kt config node show/set` | 设置 → **行为** → **高级** → 生物在哪里运行 | ✅ |
 | `kt config logs show/set` | 设置 → **文件** → 日志文件 | ✅ |
+| `kt config downloads show/set` | 设置 → **版本与更新** → 下载来源 | ✅ |
 | `kt config compaction show/set` | 设置 → **模型** → 压缩用的模型、闲置时压缩 | ✅ |
 | `kt config pictures show/list/set/add/delete` | 设置 → **模型** → 画图用的模型 | ✅ |
 | `kt config voice show/list/set/add/words/download/delete` | 设置 → 语音、模型 | 只说在哪里用 |

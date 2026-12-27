@@ -40,6 +40,7 @@ Legend:
 | `kt config attention show/set` | Settings → **Behaviour** → Messages in a channel | ✅ |
 | `kt config node show/set` | Settings → **Behaviour** → **Advanced** → Where creatures run | ✅ |
 | `kt config logs show/set` | Settings → **Files** → Log files | ✅ |
+| `kt config downloads show/set` | Settings → **Version and updates** → Download sources | ✅ |
 | `kt config compaction show/set` | Settings → **Models** → Model for compaction, Compact while idle | ✅ |
 | `kt config pictures show/list/set/add/delete` | Settings → **Models** → Model for pictures | ✅ |
 | `kt config voice show/list/set/add/words/download/delete` | Settings → Voice, and Models | Says where |

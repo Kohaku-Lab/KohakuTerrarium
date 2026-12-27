@@ -28,6 +28,7 @@ a guide of its own, listed at the end.
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
+| Where KT downloads from | Settings → **Version and updates** → **Download sources** | `ctrl+k` → **Download sources** | `kt config downloads set kind <automatic\|official\|china>` |
 | Compact idle conversations | Settings → **Models** → **Compact while idle** | `ctrl+k` → **Compact while idle** | `kt config compaction set when_idle <tokens>` |
 | Which model draws | Settings → **Models** → **Model for pictures** | `ctrl+k` → **Default model for pictures** | `kt config pictures set model <name>` |
 | Speaking into the message box, reading aloud ([Voice](voice.md)) | Settings → **Voice** | | `kt config voice` |

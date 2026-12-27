@@ -1828,6 +1828,15 @@ export const settingsAPI = {
     const { data } = await api.put("/settings/logs", values)
     return data
   },
+  /** Where KT downloads from: `{kind, own, from_environment, now}`. */
+  async getDownloads() {
+    const { data } = await api.get("/settings/downloads")
+    return data
+  },
+  async saveDownloads(values) {
+    const { data } = await api.put("/settings/downloads", values)
+    return data
+  },
   async getKeys(node = "_host") {
     const { data } = await api.get("/settings/keys", _nodeQuery(node))
     return data

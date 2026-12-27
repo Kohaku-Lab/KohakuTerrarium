@@ -6,10 +6,17 @@ obsolete settings fields are ignored and disappear on the next save.
 """
 
 import json
+import os
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.outside.chosen import (
+    DownloadSources,
+    coerce as _coerce_downloads,
+    of_environment,
+)
 from kohakuterrarium.launcher.paths import settings_path
 from kohakuterrarium.launcher.urls import allowed_url
 
@@ -59,6 +66,7 @@ class AppSettings:
     pinned_version: str | None = None
     update: UpdateConfig = field(default_factory=UpdateConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
+    downloads: DownloadSources = field(default_factory=DownloadSources)
 
 
 def _coerce_feed(raw: Any, log) -> FeedConfig:
@@ -184,6 +192,7 @@ def _to_json(s: AppSettings) -> dict[str, Any]:
         "pinned_version": s.pinned_version,
         "update": upd,
         "runtime": rt,
+        "downloads": s.downloads.to_dict(),
     }
 
 
@@ -220,14 +229,26 @@ def load() -> AppSettings:
         pinned_version=_coerce_pinned(raw.get("pinned_version"), log),
         update=_coerce_update(raw.get("update") or {}, log),
         runtime=_coerce_runtime(raw.get("runtime") or {}, log),
+        downloads=_coerce_downloads(raw.get("downloads") or {}, log),
     )
+
+
+def saved_sources() -> DownloadSources:
+    """The download sources of the file; unlike :func:`load` it writes none."""
+    return load().downloads if settings_path().is_file() else DownloadSources()
+
+
+def sources() -> DownloadSources:
+    """The download sources in force: those of the file below those of the environment."""
+    return of_environment(saved_sources(), get_logger())
 
 
 def save(s: AppSettings) -> None:
     """Atomically write settings to disk (write+rename)."""
     path = settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
+    # Two readers of a missing file both write the defaults.
+    tmp = path.with_suffix(f".json.{os.getpid()}-{threading.get_ident()}.tmp")
     tmp.write_text(
         json.dumps(_to_json(s), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -250,7 +271,8 @@ def to_public_dict(s: AppSettings) -> dict[str, Any]:
 def from_public_dict(raw: dict[str, Any]) -> AppSettings:
     """Coerce an API-supplied mapping into validated application settings.
 
-    Invalid fields follow the same warning and fallback behavior as file input.
+    Invalid fields follow the same warning and fallback behavior as file input. A mapping
+    without ``downloads`` comes from a page that does not know them: they stay.
     """
     log = get_logger()
     if not isinstance(raw, dict):
@@ -261,6 +283,11 @@ def from_public_dict(raw: dict[str, Any]) -> AppSettings:
         pinned_version=_coerce_pinned(raw.get("pinned_version"), log),
         update=_coerce_update(raw.get("update") or {}, log),
         runtime=_coerce_runtime(raw.get("runtime") or {}, log),
+        downloads=(
+            _coerce_downloads(raw["downloads"], log)
+            if "downloads" in raw
+            else load().downloads
+        ),
     )
 
 
@@ -273,9 +300,12 @@ __all__ = [
     "UpdateConfig",
     "RuntimeConfig",
     "AppSettings",
+    "DownloadSources",
     "load",
     "save",
+    "saved_sources",
     "reset",
+    "sources",
     "to_public_dict",
     "from_public_dict",
 ]
