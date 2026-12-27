@@ -49,7 +49,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 装好会带你连接模型，再打开第一个对话。不想用终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口。
 
-装进你自己的 Python 环境（3.12 及以上）：
+装进你自己的 Python 环境（3.12 到 3.14）：
 
 ```bash
 pip install "kohakuterrarium[ktui]"

@@ -49,7 +49,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 It helps you connect a model and opens your first session. Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own.
 
-In your own Python environment, 3.12 or newer:
+In your own Python environment, 3.12 to 3.14:
 
 ```bash
 pip install "kohakuterrarium[ktui]"
