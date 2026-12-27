@@ -62,7 +62,7 @@ const SecondColumn = lazyView(() => import("@/features/session/chat/columns/Seco
 /**
  * The Chat tab: the conversation rail (agents and channels) on the left,
  * the chat column, the open channel's member list (shown by default,
- * hideable), the dock at the bottom right with its window, which lies over the
+ * hideable), the dock at the bottom right of the columns with its window, which lies over the
  * list and the column (see `useWindowPlace`), the side view when one is open,
  * and the "Add to session" dialog. A second conversation picked in the rail stands beside the first
  * where both fit (see `useSecondColumn`). Phones get only the chat column,
@@ -149,6 +149,7 @@ watchEffect(() => (dockRight.value = place.dock.value.right))
 }
 .kt-v2-window {
   margin-bottom: calc(0.5rem + var(--kt-v2-window-lift, 0px));
+  margin-right: var(--kt-v2-window-right, 0px);
 }
 .kt-v2-window-enter-active,
 .kt-v2-window-leave-active {

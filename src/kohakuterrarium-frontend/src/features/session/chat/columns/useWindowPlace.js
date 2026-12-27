@@ -1,6 +1,6 @@
 /**
- * Where the dock and its open window lie over the Chat tab. The window covers the
- * list of members first. Where the text can stand clear of it by moving left into its
+ * Where the dock and its open window lie over the Chat tab. The dock stays left of the
+ * list of members; the window covers that list first. Where the text can stand clear of it by moving left into its
  * free margin, text and composer do so with their width unchanged; else they stay, and
  * the transcript gets room under its end, so that the last lines can be scrolled out
  * from under the window. Sizes are layout px of the tab; what the column is told is in its
@@ -95,14 +95,18 @@ export function useWindowPlace(els, { open, second, empty, floor, size }) {
     const free = sizes.value.column + spare.value - textEnd.value - 2 * GAP
     return Math.round(Math.max(NARROW, Math.min(WIDE, free)))
   })
-  /** How far dock and window stand from the edge: with the composer's right end, where that is near. */
-  const edge = computed(() => {
+  /** How far something stands from an edge `beyond` px right of the column: with the composer's right end, where that is near. */
+  function standsOff(beyond) {
     const pad = PAD * size.value
     const room = sizes.value.column - 2 * pad
     const free = pad + (room - Math.min(room, READ * size.value)) / 2
-    const away = Math.round(free + (second.value ? 0 : sizes.value.rest))
+    const away = Math.round(free + beyond)
     return empty.value || !sizes.value.composer || away > NEAR ? GAP : Math.max(GAP, away)
-  })
+  }
+  /** The window's distance from the edge: of the tab, or of the first column beside a second conversation. */
+  const edge = computed(() => standsOff(second.value ? 0 : sizes.value.rest))
+  /** The dock's distance from the right edge of the tab. */
+  const dockEdge = computed(() => standsOff(0) + sizes.value.rest)
   /** How much of the column's right side lies under the window. */
   const over = computed(() =>
     open.value ? Math.max(0, width.value + edge.value - spare.value) : 0,
@@ -153,7 +157,8 @@ export function useWindowPlace(els, { open, second, empty, floor, size }) {
     under,
     dock: computed(() => ({
       "--kt-v2-window": `${width.value}px`,
-      right: `${edge.value + (second.value ? sizes.value.rest : 0)}px`,
+      "--kt-v2-window-right": `${edge.value + (second.value ? sizes.value.rest : 0) - dockEdge.value}px`,
+      right: `${dockEdge.value}px`,
       ...limits.value,
     })),
     column: computed(() =>
