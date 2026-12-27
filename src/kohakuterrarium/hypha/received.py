@@ -353,7 +353,9 @@ ANSWERS: dict[str, Shape] = {
     f"{_PAGE}delete": _DONE,
     f"{_PAGE}mkdir": _DONE,
     f"{_PAGE}space": fields(free=number),
-    f"{_PAGE}part": fields("data", "size", data=octets, size=number, modified=number),
+    f"{_PAGE}part": fields(
+        "data", "size", "modified", data=octets, size=number, modified=number
+    ),
     f"{_PAGE}named": fields("path", "size", path=path, size=number),
     f"{_PAGE}is_folder": fields("path", "exists", path=path, exists=flag),
     f"{_PAGE}new_name": path,

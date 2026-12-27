@@ -8,7 +8,9 @@ that knows nothing of KT, and calls the server at the address the user names. Th
    file, saves it, and the server's own disk has no file of that name.
 3. Two more join: one works where the first does, one stays here, in a folder of here.
 4. The other computer goes. The next command fails and leaves no trace on this one.
-5. The creature is sent back to a folder here and works on, in the same conversation.
+5. The line is pasted there anew: the creature has its computer again without a press, and
+   what failed is not run after all.
+6. The creature is sent back to a folder here and works on, in the same conversation.
 """
 
 import json
@@ -16,6 +18,9 @@ import os
 import signal
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from websockets.sync.client import connect
@@ -69,29 +74,37 @@ def _turn(server, session: str, creature: str, text: str) -> list[dict]:
     return frames
 
 
+@contextmanager
+def _lent(server, there: Path) -> Iterator[None]:
+    """The shed calls ``server`` with a line of its own, until the block is left."""
+    asked = {"name": "shed", "address": server.url}
+    line = server.post("/api/places/calls", asked)["lines"][0]["line"]
+    bare = {"HOME": str(there), "PATH": os.environ["PATH"]}
+    shed = subprocess.Popen(
+        ["sh", "-c", line], env=bare, cwd=there, start_new_session=True
+    )
+    try:
+        _until_calling(server, ["shed"])
+        yield
+    finally:
+        os.killpg(shed.pid, signal.SIGKILL)
+        shed.wait(20)
+
+
+def _until_calling(server, names: list[str]) -> None:
+    wait_until_sync(
+        lambda: server.get("/api/places")["callers"] == names,
+        what=f"the machines that call to be {names}",
+        timeout=90,
+    )
+
+
 def test_a_creature_works_on_a_machine_that_calls(tmp_path):
     kt = Kt(tmp_path / "server", SCRIPT)
     there = tmp_path / "shed"
     (there / "work").mkdir(parents=True)
     with kt.serve() as server:
-        asked = {"name": "shed", "address": server.url}
-        line = server.post("/api/places/calls", asked)["lines"][0]
-        bare = {"HOME": str(there), "PATH": os.environ["PATH"]}
-        with open(tmp_path / "shed.log", "wb") as log:
-            shed = subprocess.Popen(
-                ["sh", "-c", line["line"]],
-                env=bare,
-                cwd=there,
-                stdout=log,
-                stderr=log,
-                start_new_session=True,
-            )
-        try:
-            wait_until_sync(
-                lambda: server.get("/api/places")["callers"] == ["shed"],
-                what="the machine to call",
-                timeout=60,
-            )
+        with _lent(server, there):
             started = server.post(
                 "/api/sessions/active/creature",
                 {
@@ -123,17 +136,18 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
             assert team["mate"]["works_at"]["label"] == "shed"
             assert team["stays"]["works_at"] is None
             assert team["stays"]["pwd"] == str(kt.work)
-        finally:
-            os.killpg(shed.pid, signal.SIGKILL)
-            shed.wait(20)
 
-        wait_until_sync(
-            lambda: server.get("/api/places")["callers"] == [],
-            what="the machine to be gone",
-            timeout=90,
-        )
+        _until_calling(server, [])
         said = json.dumps(_turn(server, session, creature, "again"))
         assert "did not run" in said
+        with _lent(server, there):
+            wait_until_sync(
+                lambda: (
+                    server.get(join)["creatures"][0]["works_at"]["state"] == "connected"
+                ),
+                what="the creature to have its computer again",
+                timeout=60,
+            )
         assert not list(tmp_path.rglob("trace.txt"))
 
         way = f"/api/sessions/{session}/creatures/{creature}/place"
