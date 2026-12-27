@@ -217,6 +217,17 @@ function Update-AppStart {
     Set-ItemProperty -LiteralPath $run -Name KohakuTerrarium "$(Join-Path $app 'kohakuterrarium.exe')$($Matches[2])"
 }
 
+# Has Explorer read the icons again: it keeps that of a path, also for shortcuts, until it is told SHCNE_ASSOCCHANGED
+# by a program of 64 bits. setup.exe and what it runs have 32.
+function Show-NewIcons {
+    if (-not [Environment]::Is64BitProcess) {
+        & "$env:SystemRoot\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command '& ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_INSTALLER))) show-icons'
+        return
+    }
+    $shell = Add-Type -PassThru -Name Shell -Namespace Kt -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int what, uint flags, IntPtr first, IntPtr second);'
+    $shell::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+
 # Removes the app's Python and launcher when the Python to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.
 # The libraries of packages in it are for the old one; KT installs them again.
 function Remove-OtherPython {
@@ -308,13 +319,14 @@ switch ($Action) {
     'save-servers' { Save-Servers }
     'before-install' { Save-Servers; Stop-Workers; Stop-Server; Remove-OtherPython }
     'close-open' { Write-Note (Stop-Open) }
-    'after-install' { Update-AppStart }
+    'after-install' { Update-AppStart; Show-NewIcons }
+    'show-icons' { Show-NewIcons }
     'start-servers' { Write-Note (Start-Servers) }
     'log' { Write-Log }
     'end-server' { Stop-Server }
     # The servers are those of people, whom the system account is not.
     'before-msi' { if (-not (Test-System)) { Save-Servers; Stop-App; Stop-Workers; Stop-Server } }
-    'after-msi' { Start-Workers; Write-Note (Start-Servers); Write-Log }
+    'after-msi' { Show-NewIcons; Start-Workers; Write-Note (Start-Servers); Write-Log }
     'replaced' { Remove-KnownFolder; Remove-FileTypes }
     'removed' {
         Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes

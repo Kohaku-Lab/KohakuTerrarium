@@ -170,6 +170,10 @@ are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `
 `setup.exe` holds (`KT_REPLACING`) from its first window on (`KtGuiInit`). Commands and starts that name the
 folder of the old KT follow the app at its next start (`refresh_installed_shims`, `hosting/at_login/moved.py`).
 
+Explorer keeps the icon of a path, that of the shortcuts on the desktop too, also when another KT is installed
+there. Both tell it `SHCNE_ASSOCCHANGED` once the files are in place (`Show-NewIcons`). It has to come from a
+program of 64 bits, which `setup.exe` is not, and the notice for one file (`SHCNE_UPDATEITEM`) changes nothing.
+
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
 next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
