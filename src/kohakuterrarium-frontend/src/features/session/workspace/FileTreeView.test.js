@@ -19,13 +19,16 @@ import { useEditorStore } from "@/features/editor/editor"
 
 import FileTreeView from "./FileTreeView.vue"
 
+// A program that reads as a picture where the sign in it is not shown.
+const TURNS = "holiday\u202egpj.exe"
+
 const TREE = {
   path: "/w",
   name: "w",
   type: "directory",
   children: [
     { path: "/w/src", name: "src", type: "directory", children: [], has_children: true },
-    { path: "/w/notes.md", name: "notes.md", type: "file" },
+    { path: `/w/${TURNS}`, name: TURNS, type: "file" },
   ],
 }
 
@@ -77,7 +80,8 @@ describe("FileTreeView drag out", () => {
     const event = dragStart(file)
 
     expect(event.defaultPrevented).toBe(true)
-    expect(startFileDrag).toHaveBeenCalledWith(["/w/notes.md"])
+    expect(startFileDrag).toHaveBeenCalledWith([`/w/${TURNS}`])
+    expect(file.text()).toContain("holiday[U+202E]gpj.exe")
     wrapper.unmount()
   })
 

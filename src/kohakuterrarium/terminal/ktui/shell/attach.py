@@ -42,6 +42,7 @@ from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terrarium.attention.named import EVERYBODY
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.answered import part_of_quote
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 try:  # optional: alt+v reads an image from the clipboard
     from PIL import ImageGrab
@@ -123,7 +124,8 @@ def mentioned_files(text: str, root: Path) -> list[Path]:
 def _chip(path: Path) -> str:
     """An attached file as the input box shows it."""
     size = "" if path.is_dir() else _size(path)
-    return f"{path.name} · {size}" if size else path.name
+    name = signs_shown(path.name)
+    return f"{name} · {size}" if size else name
 
 
 class ComposerHelper:

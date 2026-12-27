@@ -21,7 +21,7 @@
       <button type="button" :class="ACTION" :aria-label="t('touch.files.lineDown')" data-test="diff-line-down" @click="step(1)"><span class="i-carbon-chevron-down text-xl" /></button>
       <button type="button" class="flex-1 min-w-0 h-12 px-3 rounded-xl bg-iolite text-white active:bg-iolite-shadow flex flex-col items-center justify-center" data-test="diff-ask" @click="ask">
         <span class="max-w-full truncate text-[15px] leading-[19px] font-medium">{{ t("touch.files.askWho", { name: asked }) }}</span
-        ><span class="max-w-full truncate font-mono text-[12px] leading-[15px] opacity-85" data-test="diff-place">{{ placeName(name, part.lines) }}</span>
+        ><span class="max-w-full truncate font-mono text-[12px] leading-[15px] opacity-85" data-test="diff-place">{{ signsShown(placeName(name, part.lines)) }}</span>
       </button>
       <button type="button" :class="ACTION" :aria-label="t('common.cancel')" data-test="diff-unpick" @click="picked = null"><span class="i-carbon-close text-xl" /></button>
     </footer>
@@ -34,6 +34,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, nextTick, ref, shallowRef, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"

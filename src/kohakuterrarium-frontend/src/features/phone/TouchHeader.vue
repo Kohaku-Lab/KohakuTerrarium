@@ -3,8 +3,8 @@
     <button v-if="!root" type="button" class="-ml-1.5 w-11 h-12 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('common.back')" data-test="touch-back" @click="$emit('back')"><span class="i-carbon-chevron-left text-xl" /></button>
     <slot name="title">
       <div class="flex-1 min-w-0 flex flex-col justify-center px-1.5" :class="root ? 'pl-3' : ''">
-        <h1 class="truncate text-base leading-5 font-semibold text-warm-800 dark:text-warm-100" data-test="touch-title">{{ title }}</h1>
-        <p v-if="sub" class="truncate text-[12.5px] leading-4 text-warm-600 dark:text-warm-400">{{ sub }}</p>
+        <h1 class="truncate text-base leading-5 font-semibold text-warm-800 dark:text-warm-100" data-test="touch-title">{{ signsShown(title) }}</h1>
+        <p v-if="sub" class="truncate text-[12.5px] leading-4 text-warm-600 dark:text-warm-400">{{ signsShown(sub) }}</p>
       </div>
     </slot>
     <slot name="actions" />
@@ -13,6 +13,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, inject } from "vue"
 
 import { HEADER_PILL } from "@/features/phone/headerPill"

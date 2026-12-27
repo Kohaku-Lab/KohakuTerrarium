@@ -8,6 +8,7 @@ from pathlib import PurePath
 from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 MAX_SUGGESTIONS = 40
 
@@ -25,7 +26,7 @@ def completions(entries: Iterable[tuple[str, bool, str]], query: str) -> list[di
         rel = f"{folder}/{name}" if folder else name
         out.append(
             {
-                "label": rel + ("/" if is_dir else ""),
+                "label": signs_shown(rel) + ("/" if is_dir else ""),
                 "value": rel + ("/" if is_dir else ""),
                 "detail": say("folder") if is_dir else size,
             }

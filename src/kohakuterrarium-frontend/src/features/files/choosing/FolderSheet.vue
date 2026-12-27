@@ -10,12 +10,12 @@
         <button v-for="p in offered" :key="p.id" type="button" :class="ROW" :data-test="`new-project-${p.name}`" @click="$emit('pick', p.path)">
           <span class="i-carbon-folder-details text-[17px] text-warm-500 shrink-0" />
           <span class="flex-1 min-w-0"
-            ><span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ p.name }}</span
-            ><span class="block truncate font-mono text-[12.5px] leading-[18px] text-warm-600 dark:text-warm-400">{{ pathEnd(p.path) }}</span></span
+            ><span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ signsShown(p.name) }}</span
+            ><span class="block truncate font-mono text-[12.5px] leading-[18px] text-warm-600 dark:text-warm-400">{{ signsShown(pathEnd(p.path)) }}</span></span
           >
         </button>
       </template>
-      <h3 :class="CAP">{{ here ? t("touch.new.inside", { name: nameOf(here) }) : machineName(node, t) }}</h3>
+      <h3 :class="CAP">{{ here ? t("touch.new.inside", { name: signsShown(nameOf(here)) }) : machineName(node, t) }}</h3>
       <p v-if="error" class="m-0 px-4 py-3 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="new-folder-error">{{ error }}</p>
       <form v-if="naming" class="kt-v2-line px-4 py-2 flex items-center gap-2 border-b" @submit.prevent="makeFolder">
         <input ref="nameEl" v-model="folderName" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('studio.picker.folderName')" :aria-label="t('studio.picker.folderName')" autocomplete="off" enterkeyhint="done" data-test="new-folder-name" />
@@ -27,7 +27,7 @@
       </button>
       <button v-for="d in folders" :key="d.path" type="button" :class="ROW" :data-test="`new-dir-${d.name}`" @click="browse(d.path)">
         <span class="i-carbon-folder text-[17px] text-amber shrink-0" />
-        <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ d.name }}</span>
+        <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ signsShown(d.name) }}</span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
       <p v-if="loading && !folders.length" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t("touch.session.loading") }}</p>
@@ -35,13 +35,14 @@
     </div>
     <template #footer>
       <button type="button" class="w-full min-h-[46px] px-4 rounded-[11px] bg-iolite text-white active:bg-iolite-shadow text-[15.5px] font-medium flex items-center justify-center whitespace-nowrap disabled:opacity-40" :disabled="!target" data-test="new-folder-use" @click="$emit('pick', target)">
-        <span class="truncate">{{ target ? t(title ? "studio.picker.use" : "touch.new.use", { name: nameOf(target) }) : t("touch.new.pickFolder") }}</span>
+        <span class="truncate">{{ target ? t(title ? "studio.picker.use" : "touch.new.use", { name: signsShown(nameOf(target)) }) : t("touch.new.pickFolder") }}</span>
       </button>
     </template>
   </AppSheet>
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { folderIn } from "@/design/format/paths"

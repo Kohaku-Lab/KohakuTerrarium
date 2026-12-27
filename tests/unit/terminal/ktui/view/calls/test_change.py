@@ -35,7 +35,7 @@ LONG = "\n".join("abcdefg")
             "edit",
             {"old": "", "new": "- a\npath: b\n\u202ec"},
             0,
-            ["+ - a", "+ path: b", "+ \\u202ec"],
+            ["+ - a", "+ path: b", "+ [U+202E]c"],
         ),
         (
             "multi_edit",
