@@ -40,11 +40,11 @@ def _secrets(said):
 # Without a label each of these is a machine of GitHub's.
 _WAYS = {
     "${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}",
-    "${{ inputs.dry_run && inputs.mac || matrix.os }}",
+    "${{ inputs.mac || matrix.os }}",
     "${{ inputs.mac || 'macos-15' }}",
 }
 _ARM = "${{ inputs.machine || 'ubuntu-22.04-arm' }}"
-_SIGNS = "${{ inputs.dry_run && inputs.mac_sign || matrix.os }}"
+_SIGNS = "${{ inputs.mac_sign || matrix.os }}"
 
 
 def _check_what_all_of_them_keep(workflow, job):
@@ -88,7 +88,7 @@ def test_what_the_tests_write_there_does_not_name_the_computer(workflow, job):
 
 
 def test_two_jobs_alone_may_sign_there():
-    """The owner allowed these two, by hand and in a dry run, each with nothing beside it."""
+    """The owner allowed these two, by hand, a release too, each with nothing beside it."""
     found = [param.id for param in _macs("mac_sign")]
     assert found == ["release-build-macos-release-tree", "release-build-macos-desktop"]
 
