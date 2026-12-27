@@ -1,8 +1,8 @@
 <template>
   <div v-if="place && (isGone || !onlyLost)" class="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5 kt-text-caption" :class="isGone ? 'bg-coral/10 text-coral-shadow dark:text-coral-light' : 'text-warm-500'" :role="isLost ? 'alert' : isGone ? 'status' : undefined" data-test="place-line">
     <span class="shrink-0" :class="isLost ? 'i-carbon-cloud-offline' : isComing ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-bare-metal-server'" />
-    <span class="min-w-0 break-words" :title="place.text"
-      >{{ t("worksAt.at", { place: place.label }) }}<span class="font-mono"> · {{ place.folder }}</span
+    <span class="min-w-0 break-words" :title="signsShown(place.text)"
+      >{{ t("worksAt.at", { place: signsShown(place.label) }) }}<span class="font-mono"> · {{ signsShown(place.folder) }}</span
       ><template v-if="lives"> · {{ t("worksAt.lives", { machine: lives }) }}</template></span
     >
     <template v-if="isGone">
@@ -20,6 +20,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import HostQuestion from "@/features/worksAt/HostQuestion.vue"
 import WhyNot from "@/features/worksAt/WhyNot.vue"

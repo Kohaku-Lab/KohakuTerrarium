@@ -5,6 +5,7 @@
  */
 
 import { baseName } from "@/design/format/paths"
+import { signsShown } from "@/design/format/signs"
 import { generationText } from "@/state/waiting/generationText"
 import { creaturesOf, cutOffKey, shownWho } from "@/state/waiting/shownWho"
 
@@ -46,7 +47,7 @@ export function approvalOf(message) {
     subagent: payload.subagent || "",
     cwd: payload.cwd || "",
     /** The place it runs at when only the creature's tools are there; `cwd` is a folder of there. */
-    at: payload.at || "",
+    at: signsShown(payload.at),
     truncated: Boolean(payload.truncated),
     text,
     lines,
@@ -114,7 +115,8 @@ const OPTIONS = {
  * `{ prompt, options }`. Of anything but a tool approval they are as they came.
  */
 export function confirmWords(payload, t) {
-  const { tool, always: covers, subagent, at, prompt = "", options = [] } = payload || {}
+  const { tool, always: covers, subagent, prompt = "", options = [] } = payload || {}
+  const at = signsShown(payload?.at)
   if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
   const label = ({ id, label }) => {

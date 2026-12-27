@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-3">
-    <p v-if="problem" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light" data-test="place-no-docker">{{ problem }}</p>
+    <p v-if="problem" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light" data-test="place-no-docker">{{ signsShown(problem) }}</p>
     <section class="kt-v2-edge kt-v2-panel rounded-xl border px-3 py-3 flex flex-col gap-2.5">
       <div>
         <h4 class="m-0 kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("worksAt.newContainer") }}</h4>
@@ -10,7 +10,7 @@
       <button v-else type="button" class="self-start p-0 bg-transparent border-none kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" data-test="place-choose-image" @click="choosesImage = true">
         {{ places.image }} · <span class="underline underline-offset-2">{{ t("worksAt.otherImage") }}</span>
       </button>
-      <p v-if="making" class="m-0 kt-text-caption text-warm-600 dark:text-warm-300" role="status"><span class="i-carbon-circle-dash animate-spin align-[-2px] mr-1.5" />{{ said || t("worksAt.fetching") }}</p>
+      <p v-if="making" class="m-0 kt-text-caption text-warm-600 dark:text-warm-300" role="status"><span class="i-carbon-circle-dash animate-spin align-[-2px] mr-1.5" />{{ signsShown(said) || t("worksAt.fetching") }}</p>
       <div>
         <button type="button" class="h-8 [@media(pointer:coarse)]:h-11 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="making || !!problem" data-test="place-new-container" @click="make">{{ t("worksAt.newContainer") }}</button>
       </div>
@@ -29,6 +29,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import PlaceCheck from "@/features/worksAt/PlaceCheck.vue"
 import PlaceField from "@/features/worksAt/PlaceField.vue"
 import PlaceRow from "@/features/worksAt/PlaceRow.vue"

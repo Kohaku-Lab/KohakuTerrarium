@@ -4,8 +4,8 @@
       <span class="shrink-0 w-3.5 h-3.5 rounded-full border-2 border-solid flex items-center justify-center" :class="chosen ? 'border-iolite' : 'border-warm-400 dark:border-warm-500'"><span v-if="chosen" class="w-1.5 h-1.5 rounded-full bg-iolite-mark" /></span>
       <span class="shrink-0 text-warm-500" :class="icon" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate kt-text-body text-warm-800 dark:text-warm-100" :class="chosen ? 'font-medium' : ''">{{ name }}</span>
-        <span v-if="detail" class="block truncate kt-text-caption text-warm-500" :title="detail">{{ detail }}</span>
+        <span class="block truncate kt-text-body text-warm-800 dark:text-warm-100" :class="chosen ? 'font-medium' : ''">{{ signsShown(name) }}</span>
+        <span v-if="detail" class="block truncate kt-text-caption text-warm-500" :title="signsShown(detail)">{{ signsShown(detail) }}</span>
       </span>
     </button>
     <slot />
@@ -13,6 +13,8 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
+
 /** One place of the list to choose from; the slot holds what can be done with it. */
 defineProps({
   name: { type: String, required: true },

@@ -16,6 +16,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import AddPlace from "@/features/worksAt/AddPlace.vue"
 import PlaceList from "@/features/worksAt/PlaceList.vue"
 import { placeLabel, placeNode } from "@/platform/api/placeNode"
@@ -48,7 +49,7 @@ const isGone = computed(() => cluster.isCluster && !cluster.getSite(props.node))
 watch(isGone, (gone) => gone && props.node && emit("gone"), { immediate: true })
 
 const chosenPlace = computed(() => places.choiceOf(props.place))
-const chosenName = computed(() => (props.place ? chosenPlace.value?.name || placeLabel(placeNode(props.node, props.place)) : isGone.value ? "" : machineName(props.node, t)))
+const chosenName = computed(() => signsShown(props.place ? chosenPlace.value?.name || placeLabel(placeNode(props.node, props.place)) : isGone.value ? "" : machineName(props.node, t)))
 const said = computed(() => (isGone.value ? t("site.select") : props.place ? t("worksAt.toolsOnly") : props.node === "_host" ? "" : t("worksAt.whole")))
 
 function chosen(choice) {

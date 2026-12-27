@@ -6,6 +6,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
 from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.questions.model import as_text
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 # what the answers say, by the id of the option
 _ANSWERS = {
@@ -105,7 +106,7 @@ def _said_option(payload: dict[str, Any], option: dict[str, Any]) -> dict[str, A
         if payload.get("subagent"):
             sentence = "Always allow {tool} in this run"
         if at := payload.get("at"):
-            tool = f"{tool} ({at})"
+            tool = f"{tool} ({signs_shown(at)})"
     return {**option, "label": say(sentence, tool=tool)} if sentence else option
 
 

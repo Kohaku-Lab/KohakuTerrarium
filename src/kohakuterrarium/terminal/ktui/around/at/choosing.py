@@ -14,6 +14,7 @@ from kohakuterrarium.terminal.ktui.format import literal
 from kohakuterrarium.terminal.ktui.remote.absence import place_line, place_of
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import reason_of, said_by_server, say
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
@@ -74,8 +75,8 @@ async def _list(shell: "KtuiShell", entry: "Entry", ask: AskPlaces) -> str | Non
         called = one["name"] if "for_accounts" in one else one["text"]
         items.append(
             {
-                "label": one["name"],
-                "detail": " · ".join(filter(None, (way, one["folder"]))),
+                "label": signs_shown(one["name"]),
+                "detail": signs_shown(" · ".join(filter(None, (way, one["folder"])))),
                 "value": PLACE + called,
                 "current": one["base"] == at,
             }
@@ -121,10 +122,14 @@ async def _add(shell: "KtuiShell", entry: "Entry", ask: AskPlaces) -> None:
                 return {"text": _reason(told["reason"])}
             folder = told["about"].get("folder")
             if folder and not folder["exists"]:
-                return {"text": say("there is no folder {path}", path=folder["path"])}
+                return {
+                    "text": say(
+                        "there is no folder {path}", path=signs_shown(folder["path"])
+                    )
+                }
             await ask.save(text, name or place.target.rpartition("@")[2].split(".")[0])
         except (PlaceTextError, RemoteError, KTError, OSError) as exc:
-            return {"text": reason_of(exc)}
+            return {"text": signs_shown(reason_of(exc))}
         return {}
 
     fields = [
@@ -160,10 +165,10 @@ async def _checked(shell: "KtuiShell", ask: AskPlaces, text: str) -> dict[str, A
     if not (key := reason.get("key")):
         return told
     items = [
-        {"label": say("It is this server"), "detail": key, "value": key},
+        {"label": say("It is this server"), "detail": signs_shown(key), "value": key},
         {"label": say("Not now"), "value": ""},
     ]
-    title = say(MEETS, host=reason["host"])
+    title = say(MEETS, host=signs_shown(reason["host"]))
     if not await shell.panel(Picker(items=items, title=title)):
         return told
     return await ask.know_host(text, key)
@@ -204,7 +209,7 @@ async def _show(shell: "KtuiShell", reason: dict[str, Any]) -> None:
     if reason.get("do"):
         await read(shell, say("Where it works"), _reason(reason))
     else:
-        said = said_by_server(reason["message"])
+        said = signs_shown(said_by_server(reason["message"]))
         shell.app.notify(said, "error", ttl=REASON_S)
 
 
@@ -221,11 +226,11 @@ async def _why(shell: "KtuiShell", error: BaseException) -> None:
     if reason and reason.get("message"):
         await _show(shell, reason)
     else:
-        shell.app.notify(reason_of(error), "error", ttl=REASON_S)
+        shell.app.notify(signs_shown(reason_of(error)), "error", ttl=REASON_S)
 
 
 def _reason(reason: dict[str, Any]) -> str:
-    said = said_by_server(reason["message"])
+    said = signs_shown(said_by_server(reason["message"]))
     return f"{literal(said)}\n\n    {reason['do']}" if reason.get("do") else said
 
 

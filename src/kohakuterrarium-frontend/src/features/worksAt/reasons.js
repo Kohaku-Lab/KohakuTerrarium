@@ -1,5 +1,7 @@
 /** Why a place does not answer, in the words of the page. */
 
+import { signsShown } from "@/design/format/signs"
+
 const KNOWN = new Set([
   "login",
   "locked",
@@ -42,9 +44,9 @@ export function rawReason(reason) {
 /** The reason in a refused request, or what it says otherwise. */
 export function refusalText(error, t) {
   const told = error?.response?.data
-  if (told?.reason?.code) return reasonText(told.reason, t)
+  if (told?.reason?.code) return signsShown(reasonText(told.reason, t))
   const detail = told?.detail
-  return (
-    (typeof detail === "string" && detail) || detail?.message || error?.message || String(error)
+  return signsShown(
+    (typeof detail === "string" && detail) || detail?.message || error?.message || String(error),
   )
 }
