@@ -68,6 +68,7 @@ _Adapter._fields_ = [
     ("speeds", ctypes.c_uint64 * 2),
     ("name_services", ctypes.c_void_p),
     ("gateways", ctypes.POINTER(_Address)),
+    ("metric", ctypes.c_uint32),
 ]
 
 
@@ -123,6 +124,7 @@ def _cards_of(adapter: _Adapter, is_hardware: bool) -> Iterator[Card]:
             # Some virtual networks name a gateway that is not on them.
             has_gateway=any(gateway in network for gateway in gateways),
             is_hardware=is_hardware,
+            metric=adapter.metric,
         )
 
 
@@ -132,10 +134,13 @@ def _is_hardware(library: "ctypes.WinDLL", index: int) -> bool:
 
 
 def _each(entry) -> Iterator[ctypes.Structure]:
-    """The entries of a linked list of Windows."""
+    """The entries of a linked list of Windows, each of which begins with its size."""
     while entry:
-        yield entry.contents
-        entry = entry.contents.next
+        now = entry.contents
+        if now.size < ctypes.sizeof(now):
+            raise OSError("An entry of a network card is shorter than expected")
+        yield now
+        entry = now.next
 
 
 def _ipv4(entry: _Address) -> ipaddress.IPv4Address:
