@@ -331,8 +331,11 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 return
             await wait_until(lambda: len(said()) >= len(told), timeout=20)
             assert said() == told
-            await wait_until(lambda: kept() == kept(store.path), timeout=20)
-            assert all(kept()) and not closes
+            # Each kind is sent again at its own time, one that has nothing new as well.
+            await wait_until(
+                lambda: kept() == kept(store.path) and not closes, timeout=20
+            )
+            assert all(kept())
             for turn in "abc":
                 with closing(SessionStore(copy, writer_lock=True)) as here:
                     say(store, f"there {turn}")
