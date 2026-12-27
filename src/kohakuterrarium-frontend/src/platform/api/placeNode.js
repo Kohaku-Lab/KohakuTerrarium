@@ -30,9 +30,9 @@ const labels = shallowReactive(new Map())
 /** Have `place` shown as `label` wherever only its node is known. */
 export const labelPlace = (place, label) => void labels.set(place, label)
 
-/** The node of the files of a creature that works at a place, as the server tells it; its label is known from then on. */
+/** The node of the files of a creature that works at a place, as the server tells it; its label is shown for a place that has none yet. */
 export function nodeAtWork({ home_node: home, works_at: at }) {
-  labelPlace(at.base, at.label)
+  if (!labels.has(at.base)) labelPlace(at.base, at.label)
   return placeNode(home, at.base)
 }
 

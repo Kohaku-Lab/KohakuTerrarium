@@ -6,6 +6,7 @@ from typing import Any
 
 import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
@@ -166,6 +167,8 @@ async def add_creature_op(
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> str:
     """``config`` is a :class:`CreatureConfig` or holds its fields."""
     if isinstance(config, dict):
@@ -178,6 +181,7 @@ async def add_creature_op(
         is_privileged=is_privileged,
         start=start,
         watched=watched,
+        **await asyncio.to_thread(placed_as, works_at, package_tools_here),
     )
 
 

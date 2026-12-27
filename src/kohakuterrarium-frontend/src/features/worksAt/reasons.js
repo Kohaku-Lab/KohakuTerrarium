@@ -23,7 +23,10 @@ const KNOWN = new Set([
 export function reasonText(reason, t, label = "") {
   if (!reason) return ""
   if (!KNOWN.has(reason.code)) return reason.message || ""
-  return t(`worksAt.why.${reason.code}`, { host: reason.host || reason.name || label, detail: reason.message || "" })
+  return t(`worksAt.why.${reason.code}`, {
+    host: reason.host || reason.name || label,
+    detail: reason.message || "",
+  })
 }
 
 /** The reason in a refused request, or what it says otherwise. */

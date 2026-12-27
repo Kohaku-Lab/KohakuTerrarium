@@ -6,8 +6,9 @@ that knows nothing of KT, and calls the server at the address the user names. Th
 1. The user makes a line, the machine calls, and is in the list of places.
 2. A creature starts there. What it writes and runs is there, not here; the page reads the
    file, saves it, and the server's own disk has no file of that name.
-3. The other computer goes. The next command fails and leaves no trace on this one.
-4. The creature is sent back to a folder here and works on, in the same conversation.
+3. Two more join: one works where the first does, one stays here, in a folder of here.
+4. The other computer goes. The next command fails and leaves no trace on this one.
+5. The creature is sent back to a folder here and works on, in the same conversation.
 """
 
 import json
@@ -108,6 +109,19 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
             page = {"place": "called:shed", "path": str(there / "work" / "note.txt")}
             assert "over there" in server.get("/api/files/read", **page)["content"]
             assert not list(kt.home.rglob("note.txt"))
+
+            join = f"/api/sessions/active/{session}"
+            for name, place in {"mate": "called:shed:~/work", "stays": ""}.items():
+                member = {
+                    "name": name,
+                    "config_path": str(kt.home / "creatures" / "hand"),
+                }
+                said = {"works_at": place, "package_tools_here": False}
+                server.post(f"{join}/creatures", member | said)
+            team = {one["name"]: one for one in server.get(join)["creatures"]}
+            assert team["mate"]["works_at"]["label"] == "shed"
+            assert team["stays"]["works_at"] is None
+            assert team["stays"]["pwd"] == str(kt.work)
         finally:
             os.killpg(shed.pid, signal.SIGKILL)
             shed.wait(20)

@@ -16,7 +16,7 @@
         <GuestMark v-if="c.guest" data-words class="text-xs" />
         <span class="flex-1" />
         <GraphSlots variant="badge" kind="creature" :item="c" />
-        <SiteChip v-if="c.workNode || data.showHost" data-soft :node-id="c.workNode || c.hostId" />
+        <SiteChip v-if="c.workNode || data.showHost" data-soft class="!shrink min-w-0 max-w-[45%]" :node-id="c.workNode || c.hostId" />
         <button class="nodrag kt-tap-around kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 min-w-0 kt-graph-text-line">

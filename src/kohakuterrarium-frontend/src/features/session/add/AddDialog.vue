@@ -172,11 +172,18 @@ const form = reactive({ ...emptyAddForm(props.kind), ...joining(props.kind) })
 const errors = computed(() => validateAddForm(form, { creatures: creatures.value, channels: existingChannels.value }))
 const valid = computed(() => Object.keys(errors.value).length === 0)
 const places = usePlacesStore()
+/** The place where everybody in the session works, whom a new creature joins unless told otherwise. */
+const shared = computed(() => {
+  const [first, ...others] = (ctx.instance.value?.creatures || []).map((c) => c.works_at?.text || "")
+  return first && others.every((text) => text === first) ? ctx.instance.value.creatures[0].works_at : null
+})
+const withOthers = () => (shared.value ? { place: shared.value.base, pwd: shared.value.folder || "" } : {})
+Object.assign(form, withOthers())
 const base = computed(() => places.choiceOf(form.place)?.base || form.place)
 const filesNode = computed(() => (base.value ? placeNode(form.machine || home.value, base.value) : form.machine))
 const { names: packageNames, allowed: packageTools } = usePackageTools({ config: () => form.configPath, place: () => form.place, node: () => form.machine || home.value })
 /** What the start says of another place for the tools. */
-const placed = computed(() => (form.place ? { works_at: placeText(form.place, form.pwd.trim()), package_tools_here: packageTools.value } : {}))
+const placed = computed(() => (form.place ? { works_at: placeText(places.choiceOf(form.place)?.id || form.place, form.pwd.trim()), package_tools_here: packageTools.value } : shared.value ? { works_at: "" } : {}))
 const plan = computed(() => (valid.value ? buildAddPlan(form, creatures.value, placed.value) : []))
 const shown = computed(() => {
   const out = {}
@@ -202,7 +209,7 @@ async function joined({ name }) {
 }
 
 function setKind(kind) {
-  Object.assign(form, emptyAddForm(kind), joining(kind))
+  Object.assign(form, emptyAddForm(kind), joining(kind), withOthers())
   importedFrom.value = ""
   importError.value = ""
   attempted.value = false

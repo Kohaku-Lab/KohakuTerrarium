@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.spawn.budget import (
     privileged_by_default,
     restore,
 )
+from kohakuterrarium.utils.config_dir import stands_for_place
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
@@ -338,10 +339,12 @@ def _prepare_creature(
     else:
         # A builder of a program need not know what it is not asked for.
         placed = {"works_at": works_at, "package_tools_here": package_tools_here}
+        if pwd is None or stands_for_place(pwd):
+            pwd = engine._pwd
         creature = builder(
             config,
             creature_id=creature_id,
-            pwd=pwd if pwd is not None else engine._pwd,
+            pwd=pwd,
             llm=llm,
             io=io,
             strict=strict,
