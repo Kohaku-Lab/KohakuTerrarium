@@ -435,5 +435,7 @@ function _mapSession(data) {
     creatures,
     creature_count: creatureCount,
     channels,
+    // How the user arranged them, `{creatures: ids, channels: names}`; null from an older server.
+    order: data.order || null,
   }
 }

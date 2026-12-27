@@ -23,6 +23,11 @@ from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
 from kohakuterrarium.terrarium.graph.manifest import ELSEWHERE_KEY, LEFT_KEY
 from kohakuterrarium.terrarium.session.facts.renamed_guards import renamed_guards
+from kohakuterrarium.terrarium.session.own_order import (
+    ORDER_KEY,
+    joined_order,
+    order_in,
+)
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,6 +50,7 @@ _SETTINGS = (
     LEFT_KEY,
     ELSEWHERE_KEY,
     TEAM_WAS_KEY,
+    ORDER_KEY,
     OWN_PARTS,
 )
 # The words for a missing fact go by these.
@@ -122,6 +128,7 @@ class Facts:
         self.write(OWNERS, lambda: self._join_owners(sources))
         self.write(TEAM, lambda: self._join_left(sources))
         self.write(TEAM, lambda: self._join_guests(sources))
+        self.write(TEAM, lambda: self._join_orders(sources))
         self.write(STARTER, lambda: self._join_starters(sources))
         self._trust(lambda: self._join_parts(sources, renames))
 
@@ -187,6 +194,12 @@ class Facts:
         """The agents outside KT find it, also those that are away just now."""
         for source in sources:
             self._store.note_guests(source.guests_noted())
+
+    def _join_orders(self, sources: Sequence[Any]) -> None:
+        """The lists of the first stand as the user had them, those of the others behind."""
+        joined = joined_order([order_in(source.meta) for source in sources])
+        if any(joined.values()):
+            self._set(ORDER_KEY, joined)
 
     def _join_starters(self, sources: Sequence[Any]) -> None:
         """A manager started it only if it started every part."""
