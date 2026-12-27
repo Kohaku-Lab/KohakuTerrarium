@@ -35,8 +35,8 @@ DEFAULT_URL = "http://127.0.0.1:8001"
 # The list of open sessions, with what waits for the user in each.
 OPEN = "/api/sessions/open"
 RUNNING = "/api/sessions/active"
-# A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
-_LOOPBACK_CONNECT_S = 0.5
+# Windows tries a closed port of this machine for 2 s; other systems refuse it at once.
+_LOOPBACK_CONNECT_S = 0.5 if os.name == "nt" else 5
 # Before the address of a server: the name its sign-in has among the stored keys.
 _KEPT = "kt-server:"
 # the value of X-Auth-Required on a refusal: what the server wants to know first

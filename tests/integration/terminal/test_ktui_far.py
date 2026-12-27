@@ -299,6 +299,20 @@ def _what_attach_says(*args: str) -> str:
     return (ended.stdout + ended.stderr).decode()
 
 
+def _first_connects_late(patched: pytest.MonkeyPatch, seconds: float) -> None:
+    """The first connection of this process comes about as on a computer that is busy."""
+    waits = [seconds]
+    kinds = ("SelectorEventLoop", "ProactorEventLoop")
+    for loop in filter(None, (getattr(asyncio, kind, None) for kind in kinds)):
+        connect = loop.sock_connect
+
+        async def late(self, sock, address, connect=connect):
+            await asyncio.sleep(waits.pop() if waits else 0)
+            return await connect(self, sock, address)
+
+        patched.setattr(loop, "sock_connect", late)
+
+
 @pytest.mark.timeout(180)
 def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     monkeypatch, tmp_path, capsys
@@ -315,7 +329,9 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
         shown = []
         monkeypatch.setattr(daemon, "attach_cli", lambda *a: shown.append(a) or 0)
         beside = ["--daemon", "--url", road.url, str(folders[1])]
-        assert ui.main(beside) == 1 and not shown
+        with monkeypatch.context() as busy:
+            _first_connects_late(busy, 0.7)
+            assert ui.main(beside) == 1 and not shown
         assert asks in capsys.readouterr().err
         let_in(road.url, token="a token of before")
         assert keep(road.url)

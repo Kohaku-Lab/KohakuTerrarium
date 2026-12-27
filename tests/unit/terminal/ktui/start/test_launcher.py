@@ -41,7 +41,9 @@ def test_only_a_server_on_this_machine_must_take_the_connection_at_once():
         url: servers.client_of(url).timeout.connect
         for url in ("http://127.0.0.1:1", "http://localhost:1", "https://kt.example")
     }
-    assert waits["http://127.0.0.1:1"] == waits["http://localhost:1"] < 1
+    here = waits["http://127.0.0.1:1"]
+    # Only Windows does not refuse a closed port at once.
+    assert here == waits["http://localhost:1"] and (here < 1) == (os.name == "nt")
     assert waits["https://kt.example"] == 5
 
 
