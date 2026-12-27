@@ -164,9 +164,10 @@ its own.
 |---|---|
 | `GET /api/places` | `{places, callers, image}`: the saved places, the machines that are connected by themselves, and the image of a new container. |
 | `POST /api/places`, `DELETE /api/places/{name}` | Save a place: `{name, text, for_accounts?, made_here?}`; the query `was` names the entry to change. Take one off; with `clean=true` what KT left there goes first. |
-| `POST /api/places/check` | Whether a place answers: `{text}` gives `{ok: true, about, ms}`, or `{ok: false, reason}` with `code`. |
+| `POST /api/places/check` | Whether a place answers: `{text}` gives `{ok: true, about, ms}`, or `{ok: false, reason}` with `code`. For a server that is new here `reason.key` is its fingerprint. |
+| `POST /api/places/know-host` | Accept that fingerprint: `{text, key}`; answers like `check`. A server that shows another key by now, or another one than before, is refused. |
 | `GET \| POST /api/places/containers` | The containers of this computer; make one, a [job](#response-conventions) with `{image?}`. |
-| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | The line to paste on a machine that connects by itself; whether it was used; let such a machine go. |
+| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | The line to paste on a machine that connects by itself (`{name?, address?}`, `address` being the one of this KT that the machine reaches); whether it was used; let such a machine go. |
 | `GET /api/places/package-tools` | The tools of a config (`config_path`) that are off elsewhere until `package_tools_here` is on. |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | Send a running creature to a place: `{works_at, folder?, package_tools_here?}`; empty `works_at` brings it back. `POST …/place/again` connects anew. |
 

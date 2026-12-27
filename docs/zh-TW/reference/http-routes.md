@@ -20,14 +20,14 @@ tags:
 |---|---|---|
 | `GET /api/sessions/active` | Return every active session in the unified shape. |  |
 | `GET /api/sessions/active/agents` | Return single-creature sessions in the legacy agent shape. |  |
-| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
+| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, works_at, package_tools_here, watched}` |
 | `DELETE /api/sessions/active/agents/{creature_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/agents/{creature_id}` | Return a graph or creature identifier in the legacy agent shape. |  |
 | `POST /api/sessions/active/agents/{creature_id}/rename` |  | `{name*}` |
-| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
-| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
+| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, works_at, package_tools_here, watched}` |
+| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, works_at, package_tools_here, watched}` |
 | `GET /api/sessions/active/terrariums` | Return multi-creature sessions in the legacy terrarium shape. |  |
-| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
+| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, works_at, package_tools_here, watched}` |
 | `DELETE /api/sessions/active/terrariums/{session_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/terrariums/{session_id}` | Return a graph or creature identifier in the legacy terrarium shape. |  |
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |
@@ -35,7 +35,7 @@ tags:
 | `GET /api/sessions/active/{session_id}` | Return one unified session by graph or creature identifier. |  |
 | `GET /api/sessions/active/{session_id}/away` | A session whose machine is away, as it was known last; `404` for another. |  |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, those of its team on other machines included. |  |
-| `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, llm, listen_channels, send_channels, watched}` |
+| `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, llm, listen_channels, send_channels, works_at, package_tools_here, watched}` |
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature, with `subtree` also everything spawned below it. | `?subtree, wait, operation` |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: the id of a look of KT or of the account. | `{look*}` |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` |  | `{name*}` |
@@ -125,6 +125,8 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pictures` | Whether the creature `has` the picture tool, which `model` draws and `whose` choice that is: made `here`, by the `creature`'s config, in `settings`, or by `nobody`; `last_pictures` go along with a request, -1 when the creature decides. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/pictures` | Set what is given; null for `model` or `last_pictures` follows the settings. | `{model, last_pictures}` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | Let the tools of a creature work at another place; it is reached first, and when that fails nothing changes. | `{works_at, folder, package_tools_here}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/place/again` | Try the line to the place of a creature again now. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/plugins` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/plugins/{plugin_name}/toggle` |  | `{enabled}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/promote/{job_id}` |  |  |
@@ -345,17 +347,17 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/files/browse` | Return browsable directories, on this server with the caller's own folder first. | `?path, node` |
-| `POST /api/files/delete` | Delete a file, or a directory with all it holds. | `?node` `{path*}` |
-| `GET /api/files/find` | Find files below a folder by a part of their name, the best match first. | `?root*, query, node` |
-| `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node` `{path*}` |
-| `GET /api/files/raw` | Serve a file's bytes with its media type; how `file://` media loads. | `?path*, session, creature, download, conversation, speaker, node` |
-| `GET /api/files/read` | Read a file and return its content with metadata. | `?path*, session, creature, node` |
-| `POST /api/files/rename` | Rename or move a file/directory. | `?node` `{old_path*, new_path*}` |
-| `GET /api/files/space` | Return the free bytes of the disk that `path` is on or would be on. | `?path*, node` |
-| `GET /api/files/tree` | Return a bounded file tree for lazy branch expansion. | `?root*, depth, node` |
-| `POST /api/files/upload` | Save the request body, the bytes of one file, as `path`. | `?path*, replace, session, creature, folder, node` |
-| `POST /api/files/write` | Write content to a file, creating parent directories if needed. | `?node` `{path*, content*}` |
+| `GET /api/files/browse` | Return browsable directories, on this server with the caller's own folder first. | `?path, node, place` |
+| `POST /api/files/delete` | Delete a file, or a directory with all it holds. | `?node, place` `{path*}` |
+| `GET /api/files/find` | Find files below a folder by a part of their name, the best match first. | `?root*, query, node, place` |
+| `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node, place` `{path*}` |
+| `GET /api/files/raw` | Serve a file's bytes with its media type; how `file://` media loads. | `?path*, session, creature, download, conversation, speaker, node, place` |
+| `GET /api/files/read` | Read a file and return its content with metadata. | `?path*, session, creature, node, place` |
+| `POST /api/files/rename` | Rename or move a file/directory. | `?node, place` `{old_path*, new_path*}` |
+| `GET /api/files/space` | Return the free bytes of the disk that `path` is on or would be on. | `?path*, node, place` |
+| `GET /api/files/tree` | Return a bounded file tree for lazy branch expansion. | `?root*, depth, node, place` |
+| `POST /api/files/upload` | Save the request body, the bytes of one file, as `path`. | `?path*, replace, session, creature, folder, node, place` |
+| `POST /api/files/write` | Write content to a file, creating parent directories if needed. | `?node, place` `{path*, content*}` |
 
 ## 長時間工作
 
@@ -930,6 +932,22 @@ tags:
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
+
+## `/api/places`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/places` | The saved places, the machines that call, and the image of a new container. |  |
+| `POST /api/places` | Save a place under a name; `was` is the name of the entry to change. | `?was` `{text*, name*, for_accounts, made_here}` |
+| `DELETE /api/places/callers/{name}` | Let a machine that calls go; it does not come back by itself. |  |
+| `POST /api/places/calls` | The line to paste into a terminal of another computer, for each address; without an address `lines` is empty and the user opens one first. | `{name, address}` |
+| `GET /api/places/calls/{code}` | Whether a machine used the code: `waiting`, `used` with its `name`, `over`. |  |
+| `POST /api/places/check` | Whether a place answers: `ok` with `about` and `ms`, or the `reason`. | `{text*, node, key}` |
+| `GET /api/places/containers` | The containers there, or why there are none to show. | `?node` |
+| `POST /api/places/containers` | Make a container to work in; a job whose result has its `text`. | `{image, node}` |
+| `POST /api/places/know-host` | Accept the key of a server, as `check_place` told it. | `{text*, node, key}` |
+| `GET /api/places/package-tools` | The tools of a creature that only the switch for packages lets go on. | `?config_path*, node` |
+| `DELETE /api/places/{name}` | Take a place off the list. | `?clean` |
 
 ## `/api/sidebar`
 

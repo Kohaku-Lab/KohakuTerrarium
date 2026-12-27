@@ -31,8 +31,13 @@ kt run @kt-biome/creatures/general --at dev@vps.example
 
 KT logs in with the `ssh` of this computer, so whatever works in your terminal works here: names from
 `~/.ssh/config`, keys, an agent, a jump host, Tailscale, a VPN. KT asks for no password and does not
-read your private key. If you never logged in from this computer, do it once in a terminal first and
-compare the fingerprint; the key needs to be one that logs in without a question.
+read your private key; it needs to be one that logs in without a question.
+
+**A server that is new to this computer** shows its fingerprint first. Compare it with the one its owner or
+provider gave you and press **It is this server**, once for each server; `kt run` and ktui ask the same. A
+script without a terminal stops there: run the `ssh` command it names once. **A server whose key is another one
+than before** is not a question of one press: it was set up anew, or somebody stands in between and could read
+everything. Ask whoever runs it; KT shows the `ssh-keygen -R` line that forgets the old key.
 
 On the page choose **Add a server or container**, write `dev@vps.example`, press **Test the
 connection** and **Use it**. The server is in the list from then on.
@@ -60,7 +65,8 @@ connection** and **Use it**. The server is in the list from then on.
 image can be named. It stays until you delete it, with everything in it.
 
 **Let it connect to KT** needs an address of KT that the machine reaches, see
-[Use from outside](use-from-outside.md). The line works once, within five minutes. The machine only
+[Use from outside](use-from-outside.md), or name one of your own with **Use another address of this KT**.
+The line works once, within five minutes. The machine only
 does the work it is given: it cannot ask KT for conversations, settings or keys. It stays connected
 while that terminal is open, or after it is closed when you choose so; after a restart of the machine
 or of KT, paste a new line. In a home network this connection is not encrypted.

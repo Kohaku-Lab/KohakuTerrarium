@@ -62,7 +62,7 @@ export default {
     "worksAt.calls.paste": "Paste this line into a terminal there",
     "worksAt.calls.once": "It works once, within 5 minutes.",
     "worksAt.calls.stays":
-      "Keep it connected after the terminal is closed. The machine then keeps a key of its own for KT, until you remove it here.",
+      "Keep it connected after the terminal is closed, until you remove it here or KT or that machine restarts.",
     "worksAt.calls.waiting": "Waiting for it…",
     "worksAt.calls.here": "Connected: {name}",
     "worksAt.calls.over": "The line has run out.",
@@ -166,8 +166,7 @@ export default {
       "給沒有 SSH 或在路由器後面的電腦用。它只執行交給它的工作，看不到 KT 的對話、設定和金鑰。",
     "worksAt.calls.paste": "在那台電腦的終端機貼上這一行",
     "worksAt.calls.once": "只能用一次，5 分鐘內有效。",
-    "worksAt.calls.stays":
-      "關掉終端機後也保持連線。那台電腦會留一把連 KT 的金鑰，在這裡移除就失效。",
+    "worksAt.calls.stays": "關掉終端機後也保持連線，直到你在這裡移除它，或 KT 或那台電腦重新啟動。",
     "worksAt.calls.waiting": "等它連過來…",
     "worksAt.calls.here": "連上了：{name}",
     "worksAt.calls.over": "這一行已經過期了。",
@@ -267,7 +266,7 @@ export default {
       "给没有 SSH 或在路由器后面的机器用。它只执行交给它的工作，看不到 KT 的对话、设置和密钥。",
     "worksAt.calls.paste": "在那台机器的终端粘贴这一行",
     "worksAt.calls.once": "只能用一次，5 分钟内有效。",
-    "worksAt.calls.stays": "关掉终端后也保持连接。那台机器会留一把连 KT 的密钥，在这里移除就失效。",
+    "worksAt.calls.stays": "关掉终端后也保持连接，直到你在这里移除它，或 KT 或那台机器重新启动。",
     "worksAt.calls.waiting": "等它连过来…",
     "worksAt.calls.here": "连上了：{name}",
     "worksAt.calls.over": "这一行已经过期了。",
@@ -370,7 +369,7 @@ export default {
     "worksAt.calls.paste": "そこのターミナルにこの行を貼り付けてください",
     "worksAt.calls.once": "5 分以内に一度だけ使えます。",
     "worksAt.calls.stays":
-      "ターミナルを閉じてもつないでおきます。その機械は KT 用のキーを持ち、ここで切り離すまで有効です。",
+      "ターミナルを閉じても接続を保ちます。ここで外すか、KT またはそのマシンが再起動するまで続きます。",
     "worksAt.calls.waiting": "接続を待っています…",
     "worksAt.calls.here": "つながりました：{name}",
     "worksAt.calls.over": "この行は期限切れです。",
@@ -482,7 +481,7 @@ export default {
     "worksAt.calls.paste": "그곳의 터미널에 이 줄을 붙여 넣으세요",
     "worksAt.calls.once": "5분 안에 한 번만 쓸 수 있습니다.",
     "worksAt.calls.stays":
-      "터미널을 닫아도 연결을 유지합니다. 그 기기는 KT용 키를 가지며, 여기서 연결을 끊을 때까지 유효합니다.",
+      "터미널을 닫아도 연결을 유지합니다. 여기서 제거하거나 KT 또는 그 기기가 다시 시작될 때까지입니다.",
     "worksAt.calls.waiting": "연결을 기다리는 중…",
     "worksAt.calls.here": "연결됨: {name}",
     "worksAt.calls.over": "이 줄은 기한이 지났습니다.",
@@ -593,7 +592,7 @@ export default {
     "worksAt.calls.paste": "Füge diese Zeile dort in ein Terminal ein",
     "worksAt.calls.once": "Sie gilt einmal, 5 Minuten lang.",
     "worksAt.calls.stays":
-      "Auch nach dem Schließen des Terminals verbunden bleiben. Die Maschine behält dann einen eigenen Schlüssel für KT, bis du sie hier trennst.",
+      "Auch nach dem Schließen des Terminals verbunden bleiben, bis du sie hier entfernst oder KT oder die Maschine neu startet.",
     "worksAt.calls.waiting": "Wartet auf sie…",
     "worksAt.calls.here": "Verbunden: {name}",
     "worksAt.calls.over": "Die Zeile ist abgelaufen.",

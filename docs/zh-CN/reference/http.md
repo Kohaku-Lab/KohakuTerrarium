@@ -123,9 +123,10 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `GET /api/places` | `{places, callers, image}`：保存过的地点、自己连过来的机器，以及新容器用的镜像。 |
 | `POST /api/places`, `DELETE /api/places/{name}` | 保存地点：`{name, text, for_accounts?, made_here?}`；查询参数 `was` 是要改的那一条。从列表去掉；加 `clean=true` 会先清掉 KT 在那边留下的东西。 |
-| `POST /api/places/check` | 地点有没有回应：发 `{text}`，得到 `{ok: true, about, ms}`，或带 `code` 的 `{ok: false, reason}`。 |
+| `POST /api/places/check` | 地点有没有回应：发 `{text}`，得到 `{ok: true, about, ms}`，或带 `code` 的 `{ok: false, reason}`。这台电脑第一次连的服务器，`reason.key` 是它的指纹。 |
+| `POST /api/places/know-host` | 接受那个指纹：发 `{text, key}`，回应和 `check` 一样。如果服务器这时显示的密钥不同，或和以前的不同，就会拒绝。 |
 | `GET \| POST /api/places/containers` | 这台电脑的容器；用 `{image?}` 做一个新的，是一件后台工作。 |
-| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | 给要自己连过来的机器粘贴的那一行；它用过了没有；断开这样的机器。 |
+| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | 给要自己连过来的机器粘贴的那一行（`{name?, address?}`，`address` 是那台机器连得到的 KT 网址）；它用过了没有；断开这样的机器。 |
 | `GET /api/places/package-tools` | 某个配置（`config_path`）里，要打开 `package_tools_here` 才能在别处用的工具。 |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | 让运行中的生物去某个地点工作：`{works_at, folder?, package_tools_here?}`；`works_at` 留空就回到这里。`POST …/place/again` 重新连接。 |
 
