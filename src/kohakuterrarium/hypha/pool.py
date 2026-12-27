@@ -60,6 +60,7 @@ class Lead:
         self._users: set[Any] = set()
         self._hears: set[Hears] = set()
         self._closing: asyncio.TimerHandle | None = None
+        self._ending: asyncio.Future | None = None
 
     def join(self, user: Any, hears: Hears | None = None) -> None:
         """``user`` works over this line from now on."""
@@ -74,7 +75,11 @@ class Lead:
         """``user`` needs it no more; the last one lets it close after a while."""
         self._users.discard(user)
         self._hears.discard(hears)
-        if self._users or self.link is None:
+        self._rest()
+
+    def _rest(self) -> None:
+        """Let an open line that nobody uses close after a while."""
+        if self._users or self.link is None or self._closing is not None:
             return
         loop = asyncio.get_running_loop()
         self._closing = loop.call_later(IDLE_S, self._close_soon)
@@ -85,8 +90,9 @@ class Lead:
         return bool(self._users)
 
     def _close_soon(self) -> None:
+        self._closing = None
         if not self._users and self.link is not None:
-            asyncio.ensure_future(self.end())
+            self._ending = asyncio.ensure_future(self.end())
 
     async def get(self) -> Link:
         """The open line; one that is not open is tried once. Raises ``LineError``."""
@@ -114,7 +120,11 @@ class Lead:
 
     def _opened(self, opening: asyncio.Task) -> None:
         self._opening = None
-        if opening.cancelled() or (error := opening.exception()) is None:
+        if opening.cancelled():
+            return
+        if (error := opening.exception()) is None:
+            # Whoever asked for it may be gone by now.
+            self._rest()
             return
         if not isinstance(error, LineError):
             logger.error("No line to a place", place=self.place.base, error=str(error))

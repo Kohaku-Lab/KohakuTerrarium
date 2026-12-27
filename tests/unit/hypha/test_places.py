@@ -1,5 +1,6 @@
 """Where a creature works: what a text names, and what each tool says of itself."""
 
+import base64
 import importlib
 import re
 from pathlib import Path
@@ -7,11 +8,18 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.place import parse_place
+from kohakuterrarium.hypha.project import BROUGHT, ProjectCopy
+from kohakuterrarium.hypha.saved import SavedPlaces
 from kohakuterrarium.hypha.works import WORDS, runs
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.function import FunctionTool
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits, under
 
 ROOT = Path(kohakuterrarium.__file__).parent
 TOOL_CLASS = re.compile(r"^class \w+\([^)]*Tool\b[^)]*\):", re.M)
@@ -96,3 +104,42 @@ def test_a_tool_from_outside_is_off_until_it_or_the_user_says_otherwise():
     assert runs(Theirs(), packages_too=False) == ""
     assert runs(Theirs(), packages_too=True) == "here"
     assert runs(Says(), packages_too=False) == "there"
+
+
+async def test_an_account_without_commands_has_bash_at_an_opened_server_and_never_here(
+    tmp_path,
+):
+    SavedPlaces().save("container:shed", "shed", for_accounts=True)
+    config = AgentConfig(name="g", tools=[ToolConfigItem(name="bash")], works_at="shed")
+    with under(Limits(FolderScope)):
+        agent = Agent(config, llm=ScriptedLLM([]))
+    assert "bash" in agent.executor.list_tools()
+    await agent.work_at("", folder=str(tmp_path))
+    assert "bash" not in agent.executor.list_tools()
+    assert "bash" not in agent.registry.list_tools()
+
+
+async def test_a_second_creature_at_a_place_leaves_the_files_of_the_first(tmp_path):
+    folder, there = tmp_path / "shed", {"AGENTS.md": "be kind", "old.md": "gone soon"}
+
+    class Hands:
+        """The other computer, whose project has the files of ``there``."""
+
+        place = parse_place("container:shed")
+
+        async def ask(self, do, *, folder, known):
+            texts = {n: base64.b64encode(t.encode()).decode() for n, t in there.items()}
+            changed = {n: t for n, t in texts.items() if known.get(n) != t}
+            return {"marks": texts, "changed": changed}
+
+    first, second = ProjectCopy(folder), ProjectCopy(folder)
+    first.begin()
+    await first.follow(Hands())
+    copy = folder / BROUGHT / "a1" / "picture.png"
+    copy.parent.mkdir()
+    copy.write_bytes(b"in use")
+    second.begin()
+    assert (folder / "AGENTS.md").read_text() == "be kind" and copy.exists()
+    del there["old.md"]
+    await second.follow(Hands())
+    assert not (folder / "old.md").exists() and copy.exists()

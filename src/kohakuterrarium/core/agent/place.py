@@ -10,6 +10,8 @@ from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.skills import discover_skills
 from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.guard import FileReadState
+from kohakuterrarium.utils.limits import limits_of, runs_code
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
 
@@ -152,29 +154,48 @@ class AgentPlaceMixin:
             raise PluginLockedError(
                 f"the place is pinned by the locked {pinned!r} plugin"
             )
+        former, hands = self.hands, None
+        packages_before = self.config.package_tools_here
         if packages is not None:
             self.config.package_tools_here = packages
-        former, hands = self.hands, None
         if place:
             hands = open_hands(self, place)
             try:
                 await hands.connect()
             except BaseException:
+                self.config.package_tools_here = packages_before
                 hands.close()
                 raise
             folder = str(hands.project.folder)
         self._use_hands(hands)
+        self._drop_closed_tools()
         self.config.works_at = hands.place.written if hands else ""
         if former is not None:
             former.close()
+        reads = FileReadState() if hands is None else hands.reads
+        reads.on_read = getattr(self._file_read_state, "on_read", None)
         self.workspace.set(folder or default_workdir())
-        if hands is not None:
-            self._file_read_state = self.executor._file_read_state = hands.reads
+        # What was read on the one computer says nothing about files of the other.
+        self._file_read_state = self.executor._file_read_state = reads
+        if reads.on_read is not None:
+            reads.on_read()
         self.refresh_system_prompt()
         if self.config.mcp_servers and (mcp := getattr(self, "_mcp_start", None)):
             await mcp.at_another_place()
         self._tell_place()
         return self.place_facts()
+
+    def _drop_closed_tools(self) -> None:
+        """Take away what an account without commands has at another place only."""
+        if limits_of(self) is None:
+            return
+        for name in self.registry.list_tools():
+            tool = self.registry.get_tool(name)
+            away = self.hands is not None and self.hands.runs(tool) == "there"
+            if runs_code(tool) and not away:
+                self.registry.unregister_tool(name)
+                self.executor.unregister_tool(name)
+                self.registry.left_out.add(name)
 
     def let_package_tools(self, allowed: bool) -> None:
         """Whether tools of packages that say nothing may run on this computer."""

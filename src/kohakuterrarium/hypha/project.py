@@ -2,22 +2,30 @@
 
 import asyncio
 import base64
+import contextlib
 import shutil
+import time
 from pathlib import Path, PurePosixPath
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.hypha.there.project import skill_mark
 from kohakuterrarium.utils.file.atomic import replace_file
 
 # Of a skill that is brought there.
 MOST_SKILL_BYTES = 32 * 1024 * 1024
+# Copies of single files, for tools that run here, and how long an unused one stays.
+BROUGHT = ".brought"
+PART = ".part"
+OLD_S = 7 * 24 * 3600
 
 
 class ProjectCopy:
     """The folder that stands here for the one there.
 
     It holds the instructions, skills and sub-agents of the project and nothing else, so
-    a part of KT that looks for any other file of it finds none.
+    a part of KT that looks for any other file of it finds none. All creatures that work
+    there share it, also those of another KT on this computer.
     """
 
     def __init__(self, folder: Path) -> None:
@@ -31,18 +39,31 @@ class ProjectCopy:
             folder=hands.place.folder,
             known=self._marks,
         )
-        gone = self._marks.keys() - found["marks"].keys()
+        former = self._marks or await asyncio.to_thread(self._held)
+        gone = former.keys() - found["marks"].keys()
         if not gone and not found["changed"]:
             return False
         await asyncio.to_thread(self._take, found["changed"], gone)
         self._marks = found["marks"]
         return True
 
-    def clear(self) -> None:
-        """Begin with an empty folder (blocking)."""
-        self._marks = {}
-        shutil.rmtree(self.folder, ignore_errors=True)
-        self.folder.mkdir(parents=True, exist_ok=True)
+    def begin(self) -> None:
+        """Have the folder, without copies that nobody has used for long (blocking)."""
+        copies = self.folder / BROUGHT
+        copies.mkdir(parents=True, exist_ok=True)
+        oldest = time.time() - OLD_S
+        for one in copies.iterdir():
+            with contextlib.suppress(OSError):
+                newest = max([one.stat().st_mtime, *map(_time_of, one.iterdir())])
+                if newest < oldest:
+                    shutil.rmtree(one, ignore_errors=True)
+
+    def _held(self) -> dict[str, str]:
+        """The files that an earlier visit left here, by name (blocking)."""
+        files = (path for path in self.folder.rglob("*") if path.is_file())
+        whole = (path for path in files if path.suffix != PART)
+        names = (path.relative_to(self.folder).as_posix() for path in whole)
+        return {name: "" for name in names if not name.startswith(f"{BROUGHT}/")}
 
     def _take(self, changed: dict[str, str], gone: set[str]) -> None:
         for name in gone:
@@ -52,9 +73,7 @@ class ProjectCopy:
             if (path := self._inside(name)) is None:
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
-            part = path.with_name(f".{path.name}.part")
-            part.write_bytes(base64.b64decode(text))
-            replace_file(part, path)
+            put_whole(path, base64.b64decode(text))
 
     def _inside(self, name: str) -> Path | None:
         """The place of a file here; None for a name that leads out of the folder."""
@@ -73,6 +92,17 @@ class ProjectCopy:
         return f"{folder.rstrip('/')}/{inside.as_posix()}".rstrip("/.")
 
 
+def _time_of(path: Path) -> float:
+    return path.stat().st_mtime
+
+
+def put_whole(target: Path, data: bytes) -> None:
+    """Write a file that others may read or write at the same time (blocking)."""
+    part = target.with_name(f".{uuid4().hex}{PART}")
+    part.write_bytes(data)
+    replace_file(part, target)
+
+
 def folder_files(folder: Path) -> tuple[str, dict[str, bytes]]:
     """The files of a skill that lies here, and a name for all of them (blocking)."""
     files, room = {}, MOST_SKILL_BYTES
@@ -87,4 +117,4 @@ def folder_files(folder: Path) -> tuple[str, dict[str, bytes]]:
     return skill_mark(files), files
 
 
-__all__ = ["ProjectCopy", "folder_files"]
+__all__ = ["BROUGHT", "ProjectCopy", "folder_files", "put_whole"]

@@ -35,7 +35,7 @@ def open_hands(agent: Any, text: str) -> Hands:
         f"{agent.config.name}-{uuid4().hex[:8]}",
         packages_too=agent.config.package_tools_here,
     )
-    hands.project.clear()
+    hands.project.begin()
     return hands
 
 

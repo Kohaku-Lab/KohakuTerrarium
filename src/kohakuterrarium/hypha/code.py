@@ -65,6 +65,13 @@ def _module(name: str) -> tuple[bool, str] | None:
     return spec.submodule_search_locations is not None, text
 
 
+def _is_package(name: str) -> bool:
+    try:
+        return (_module(name) or (False,))[0]
+    except NoSourceError:
+        return False
+
+
 @lru_cache(maxsize=4096)
 def _needs(name: str) -> tuple[str, ...]:
     """What a module imports at its top, by the text of it."""
@@ -83,7 +90,7 @@ def _needs(name: str) -> tuple[str, ...]:
             base = package.split(".")[: len(package.split(".")) - ups + 1]
             source = ".".join([*base, *filter(None, [source.lstrip(".")])])
         needs.append(source)
-        if source.split(".")[0] in OURS and (_module(source) or (False,))[0]:
+        if source.split(".")[0] in OURS and _is_package(source):
             names = _NAME.findall(line["names"].split("#")[0])
             needs += [f"{source}.{one}" for one in names]
     return tuple(dict.fromkeys(needs))
@@ -102,7 +109,13 @@ def sources(
         name = waiting.popleft()
         if name in found or name in sent or name.split(".")[0] not in OURS | more:
             continue
-        module = _module(name)
+        try:
+            module = _module(name)
+        except NoSourceError:
+            # Compiled; who can do without it asks and hears that it is not there.
+            if name in names:
+                raise
+            continue
         if module is None:
             continue
         found[name] = module

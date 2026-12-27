@@ -7,9 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.hypha.place import Place
-from kohakuterrarium.hypha.project import ProjectCopy, folder_files
+from kohakuterrarium.hypha.project import (
+    BROUGHT,
+    ProjectCopy,
+    folder_files,
+    put_whole,
+)
 from kohakuterrarium.utils.config_dir import config_subdir
-from kohakuterrarium.utils.file.atomic import replace_file
 
 THERE_CALLS = "kohakuterrarium.hypha.there.calls"
 THERE_FILES = "kohakuterrarium.hypha.there.files"
@@ -87,9 +91,7 @@ class CarriedFiles:
         target = self._brought_folder(digest[:16]) / safe_name(there)
         self._copies[str(target)] = there
         if not target.is_file() or target.read_bytes() != data:
-            part = target.with_name(f"{target.name}.part")
-            part.write_bytes(data)
-            replace_file(part, target)
+            put_whole(target, data)
         return target
 
     def brought_now(self, path: str, context: Any = None) -> Path:
@@ -119,7 +121,7 @@ class CarriedFiles:
     def _brought_folder(self, name: str) -> Path:
         """Below the folder that stands for the one there, where a tool of a package may
         look too."""
-        folder = folder_for(self.place) / ".brought" / name
+        folder = folder_for(self.place) / BROUGHT / name
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 

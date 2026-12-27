@@ -60,7 +60,7 @@ def script_for(address: str, code: str) -> str:
 
 def line_for(address: str, code: str, *, stay: bool = False) -> str:
     """The one line to paste into a terminal there."""
-    script = f"{address}/hand/{code}"
+    script = shlex.quote(f"{address}/hand/{code}")
     ends = " -s stay" if stay else ""
     return f"(curl -fsSL {script} || wget -qO- {script}) | sh{ends}"
 

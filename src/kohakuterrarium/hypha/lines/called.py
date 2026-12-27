@@ -30,6 +30,7 @@ class CalledLine:
         self._sending = asyncio.Lock()
         self.over = asyncio.Event()
         self._told = False
+        self._draining: asyncio.Future | None = None
 
     def feed(self, data: bytes) -> None:
         """Bytes of the machine."""
@@ -49,7 +50,7 @@ class CalledLine:
     def write(self, data: bytes) -> None:
         self._out.append(data)
         if len(self._out) == 1:
-            asyncio.ensure_future(self.drain())
+            self._draining = asyncio.ensure_future(self.drain())
 
     async def drain(self) -> None:
         async with self._sending:

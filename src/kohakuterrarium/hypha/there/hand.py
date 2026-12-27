@@ -1,6 +1,7 @@
 """Answers KT at the other place until the line closes."""
 
 import asyncio
+import getpass
 import importlib
 import inspect
 import json
@@ -213,7 +214,7 @@ def about() -> dict[str, Any]:
         "machine": platform.machine(),
         "host": platform.node(),
         "home": str(home),
-        "user": _user(home),
+        "user": _user(),
         "is_root": hasattr(os, "geteuid") and os.geteuid() == 0,
         "shell": next((s for s in ("bash", "zsh", "sh") if shutil.which(s)), ""),
         "python": platform.python_version(),
@@ -223,11 +224,11 @@ def about() -> dict[str, Any]:
     }
 
 
-def _user(home: Path) -> str:
+def _user() -> str:
     try:
-        return home.owner()
-    except (KeyError, OSError, NotImplementedError):
-        return os.environ.get("USER", "")
+        return getpass.getuser()
+    except (ImportError, KeyError, OSError):
+        return ""
 
 
 def _free(folder: Path) -> int:

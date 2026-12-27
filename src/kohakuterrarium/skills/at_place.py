@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from kohakuterrarium.errors import KTError
+
 
 async def skill_at_place(hands: Any, skill: Any, text: str) -> str:
     """``text`` of ``skill`` with the folders of there; the skill is brought there first.
@@ -12,7 +14,10 @@ async def skill_at_place(hands: Any, skill: Any, text: str) -> str:
         return text
     folders = {}
     if skill.base_dir is not None:
-        folders[skill.base_dir] = await hands.folder_there(skill.base_dir)
+        try:
+            folders[skill.base_dir] = await hands.folder_there(skill.base_dir)
+        except (KTError, OSError, ValueError) as error:
+            text += f"\n\n[The files of this skill could not be brought there: {error}]"
     if skill.project_dir is not None:
         folders[skill.project_dir] = hands.folder
     for here, there in folders.items():

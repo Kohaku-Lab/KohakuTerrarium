@@ -81,8 +81,15 @@ def write_piece(path: str, at: int, last: bool, data: bytes) -> dict[str, Any] |
         file.write(data)
     if not last:
         return None
-    replace_file(part, target)
+    take_place(part, target)
     return facts(path)
+
+
+def take_place(part: Path, target: Path) -> None:
+    """Put a whole file in the place of the user's ``target``, with its rights."""
+    if target.is_file():
+        shutil.copymode(target, part)
+    replace_file(part, target)
 
 
 def allow(who: str, path: str) -> None:
@@ -110,5 +117,6 @@ __all__ = [
     "piece",
     "put_piece",
     "remove_kept",
+    "take_place",
     "write_piece",
 ]

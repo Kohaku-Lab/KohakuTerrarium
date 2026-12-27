@@ -53,9 +53,9 @@ logger = get_logger(__name__)
 
 THERE_STATE = "kohakuterrarium.hypha.there.state"
 CONNECT_S = 20.0
-# Arguments that name a picture by its path or by something else.
 # What is no path although it stands where one may: an address, or a name such as ``img:3``.
 _HANDLE = re.compile(r"(?!file:)[a-z][\w+.-]+:", re.IGNORECASE)
+# Arguments that name a picture by its path or by something else.
 _PICTURES = frozenset({"referenced_image_paths", "image_url", "input_image"})
 # How old the copy of the project's instructions may be before a call looks again.
 FOLLOW_S = 30.0
@@ -156,7 +156,7 @@ class Hands(CarriedFiles):
             link, lead = self._lead.link, self._lead
             if link is not None and link.alive:
                 for who in self._met.get(link, ()):
-                    asyncio.ensure_future(_quietly(link, f"{THERE_STATE}:forget", who))
+                    link.start(_quietly(link, f"{THERE_STATE}:forget", who))
             self._lead = None
             lead.leave(self, self._heard)
 

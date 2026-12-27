@@ -7,9 +7,10 @@ from typing import Any
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.hypha.there.calls import folder_here
+from kohakuterrarium.hypha.there.files import take_place
 from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.names import find_files
-from kohakuterrarium.utils.file.atomic import open_to_read, replace_file
+from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.media_types import media_type
 
@@ -123,7 +124,7 @@ def take(path: str, at: int, last: bool, replace: bool, data: bytes) -> None:
             file.seek(at)
             file.write(data)
         if last:
-            replace_file(partial, target)
+            take_place(partial, target)
     except OSError as error:
         raise WorkspaceFileError("denied", f"Upload of {path}: {error}") from None
 

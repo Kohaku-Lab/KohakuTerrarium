@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.bootstrap.tools import create_tool
 from kohakuterrarium.core.config.load import build_agent_config, load_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
 from kohakuterrarium.errors import ConfigError, KTError, NotFoundError
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines import docker
@@ -123,8 +123,13 @@ def _package_tools(config_path: str) -> list[str]:
 
 
 def _silent_of(config: AgentConfig) -> list[str]:
-    loader = ModuleLoader(agent_path=config.agent_path)
-    tools = (create_tool(item, loader) for item in config.tools)
+    loader, tools = ModuleLoader(agent_path=config.agent_path), []
+    for item in config.tools:
+        try:
+            tools.append(create_tool(item, loader))
+        except CodeLeftOutError:
+            # An account without commands does not get it anywhere.
+            continue
     return silent([tool for tool in tools if tool is not None])
 
 
