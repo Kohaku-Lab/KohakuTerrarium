@@ -250,7 +250,7 @@ class Link:
                 )
             except LookupError as error:
                 said = str(error)
-                logger.warning("A module was not sent", module_name=name, error=said)
+                logger.debug("A module was not sent", module_name=name, error=said)
                 found = {}
             logger.debug("Modules asked for", module_name=name, count=len(found))
             self.put({"module": name}, await asyncio.to_thread(code.packed, found))

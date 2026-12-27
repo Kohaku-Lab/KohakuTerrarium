@@ -107,7 +107,8 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
             assert (there / "work" / "note.txt").read_text() == "written over there"
             assert (there / "work" / "home.txt").read_text().strip() == str(there)
             page = {"place": "called:shed", "path": str(there / "work" / "note.txt")}
-            assert "over there" in server.get("/api/files/read", **page)["content"]
+            shown = server.http.get("/api/files/read", params=page)
+            assert "over there" in shown.json()["content"]
             assert not list(kt.home.rglob("note.txt"))
 
             join = f"/api/sessions/active/{session}"
