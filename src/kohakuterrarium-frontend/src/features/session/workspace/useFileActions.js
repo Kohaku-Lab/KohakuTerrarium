@@ -1,3 +1,4 @@
+import { signsShown } from "@/design/format/signs"
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, ref } from "vue"
 
@@ -26,7 +27,7 @@ export function useFileActions({ changed, pickFiles, node: machine, opens = true
   // `{ key, name }` of the transfer that runs.
   const transfer = ref(null)
   const progress = computed(() =>
-    transfer.value ? t(transfer.value.key, { name: transfer.value.name }) : "",
+    transfer.value ? t(transfer.value.key, { name: signsShown(transfer.value.name) }) : "",
   )
 
   /** Menu rows for a tree node; `top` is the folder the tree starts at. */
@@ -133,7 +134,11 @@ export function useFileActions({ changed, pickFiles, node: machine, opens = true
     async delete(node, place) {
       const text = node.type === "directory" ? "ws.file.deleteFolder" : "ws.file.deleteFile"
       if (
-        !(await confirmed(t(text, { name: node.name }), t("ws.file.delete"), t("ws.file.delete")))
+        !(await confirmed(
+          t(text, { name: signsShown(node.name) }),
+          t("ws.file.delete"),
+          t("ws.file.delete"),
+        ))
       )
         return
       await filesAt(place).remove(node.path)

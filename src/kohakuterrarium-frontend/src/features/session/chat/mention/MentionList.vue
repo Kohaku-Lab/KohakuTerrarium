@@ -7,12 +7,12 @@
       </template>
       <template v-else>
         <span class="i-carbon-document shrink-0 w-6 text-warm-500" /><span class="min-w-0 truncate" :class="option.file.folder ? 'max-w-[70%] shrink-0' : 'flex-1'"
-          ><template v-for="(part, n) in parts(option.file.name)" :key="n"
+          ><template v-for="(part, n) in parts(signsShown(option.file.name))" :key="n"
             ><mark v-if="part.hit" class="kt-mentions__hit">{{ part.text }}</mark
             ><template v-else>{{ part.text }}</template></template
           ></span
         ><span v-if="option.file.folder" class="flex-1 min-w-0 truncate text-left kt-text-caption text-warm-500" dir="rtl"
-          ><bdi>{{ option.file.folder }}</bdi></span
+          ><bdi>{{ signsShown(option.file.folder) }}</bdi></span
         ><span v-if="option.file.changed" class="shrink-0 rounded-full px-2 py-0.5 kt-text-caption kt-mentions__changed">{{ t("reference.justChanged") }}</span>
       </template>
     </button>
@@ -21,6 +21,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { nextTick, watch } from "vue"
 
 import RoomFace from "@/features/chat/room/RoomFace.vue"

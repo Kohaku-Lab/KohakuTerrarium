@@ -26,9 +26,13 @@ STEPS = [
             {"actions": [{"kind": "press", "key": "Enter"}]},
             "press Enter",
         ),
+        ("write", {"path": "a\u202egpj.exe"}, "a[U+202E]gpj.exe"),
+        ("bash", {"command": "rm b\u202egpj.exe"}, "rm b[U+202E]gpj.exe"),
     ],
 )
-def test_steps_are_told_in_words_and_never_what_is_typed(tool, args, line):
+def test_a_call_is_told_in_words_without_what_is_typed_and_with_hidden_signs(
+    tool, args, line
+):
     assert args_preview(tool, args) == line
 
 

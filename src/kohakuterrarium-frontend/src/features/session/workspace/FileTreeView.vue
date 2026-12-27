@@ -6,15 +6,15 @@
     </div>
     <div v-else-if="!tree" class="px-3 py-4 text-warm-500 text-center">{{ root ? t("loading") : t("ws.noRoot") }}</div>
     <div v-else-if="!rows.length" class="px-3 py-4 text-warm-400 text-center">{{ t("ws.empty") }}</div>
-    <div v-else role="tree" :aria-label="top.name" :style="{ height: `${rows.length * ROW}px`, position: 'relative' }">
+    <div v-else role="tree" :aria-label="signsShown(top.name)" :style="{ height: `${rows.length * ROW}px`, position: 'relative' }">
       <div role="presentation" :style="{ transform: `translateY(${range[0] * ROW}px)` }">
-        <button v-for="row in slice" :key="row.node.path" role="treeitem" :aria-level="row.depth + 1" :aria-posinset="row.at" :aria-setsize="row.of" :aria-expanded="canExpand(row.node) ? expanded.has(row.node.path) : null" :aria-selected="row.node.path === editor.activeFilePath" :tabindex="row.node.path === stop ? 0 : -1" :data-path="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="row.node.type !== 'directory'" @focus="focused = row.node.path" @keydown="onRowKey($event, row)" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
+        <button v-for="row in slice" :key="row.node.path" role="treeitem" :aria-level="row.depth + 1" :aria-posinset="row.at" :aria-setsize="row.of" :aria-expanded="canExpand(row.node) ? expanded.has(row.node.path) : null" :aria-selected="row.node.path === editor.activeFilePath" :tabindex="row.node.path === stop ? 0 : -1" :data-path="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="signsShown(row.node.path)" :draggable="row.node.type !== 'directory'" @focus="focused = row.node.path" @keydown="onRowKey($event, row)" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
           <template v-if="row.node.type === 'directory'">
             <span class="w-3 shrink-0 kt-text-micro text-warm-400" :class="loading.has(row.node.path) ? 'i-carbon-circle-dash animate-spin' : canExpand(row.node) ? (expanded.has(row.node.path) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right') : ''" />
             <span class="shrink-0" :class="expanded.has(row.node.path) ? 'i-carbon-folder-open text-amber' : 'i-carbon-folder text-amber/70'" />
           </template>
           <span v-else class="i-carbon-document shrink-0 ml-4 text-warm-400" />
-          <span class="truncate">{{ row.node.name }}</span>
+          <span class="truncate">{{ signsShown(row.node.name) }}</span>
           <span v-if="row.node.type !== 'directory' && changed(row.node.path)" class="shrink-0 ml-auto px-1 rounded kt-text-micro bg-sage/12 text-sage-ink" :title="t('ws.changedHint')" data-test="tree-changed">{{ t("ws.changed") }}</span>
         </button>
       </div>
@@ -31,6 +31,7 @@ const EXPANDED_BY_ROOT = new Map()
 </script>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"

@@ -2,8 +2,8 @@
   <div class="min-w-0" data-test="change-body">
     <div class="flex items-center gap-2 pl-3 pr-1.5 min-h-8 kt-text-caption text-warm-500">
       <span class="i-carbon-document shrink-0" aria-hidden="true" />
-      <button v-if="openFile" type="button" class="min-w-0 truncate [@media(pointer:coarse)]:py-3 font-mono hover:text-iolite dark:hover:text-iolite-light hover:underline" :title="change.path" data-test="change-open" @click.stop="openFile({ path: change.path, line: firstLine, endLine: null })">{{ shownPath }}</button>
-      <span v-else class="min-w-0 truncate font-mono" :title="change.path">{{ shownPath }}</span>
+      <button v-if="openFile" type="button" class="min-w-0 truncate [@media(pointer:coarse)]:py-3 font-mono hover:text-iolite dark:hover:text-iolite-light hover:underline" :title="signsShown(change.path)" data-test="change-open" @click.stop="openFile({ path: change.path, line: firstLine, endLine: null })">{{ signsShown(shownPath) }}</button>
+      <span v-else class="min-w-0 truncate font-mono" :title="signsShown(change.path)">{{ signsShown(shownPath) }}</span>
       <ChangeCounts :counts="changeCounts(change, host?.isUndone)" />
       <span class="flex-1" />
       <UndoButton :host="host" :items="[item]" :label="hunks.length > 1 ? t('change.undoAll') : ''" @problem="problem = $event" />
@@ -21,6 +21,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, ref } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"

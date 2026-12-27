@@ -6,10 +6,10 @@
           ><span aria-hidden="true">{{ attachment.kind === "image" ? "▧" : "▤" }}</span></slot
         >
         <slot name="attachment-name" :attachment="attachment"
-          ><span class="kt-chat-composer__name">{{ attachment.name }}</span></slot
+          ><span class="kt-chat-composer__name">{{ signsShown(attachment.name) }}</span></slot
         >
         <span v-if="attachment.file" class="kt-chat-composer__size">{{ formatBytes(attachment.file.size) }}</span>
-        <button type="button" :aria-label="label('removeAttachment', { name: attachment.name })" :disabled="disabled" @click="removeAttachment(index)"><slot name="remove-icon">×</slot></button>
+        <button type="button" :aria-label="label('removeAttachment', { name: signsShown(attachment.name) })" :disabled="disabled" @click="removeAttachment(index)"><slot name="remove-icon">×</slot></button>
       </span>
     </div>
     <slot v-if="showAttachmentActions && attachments.length" name="attachments-note" />
@@ -58,6 +58,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, nextTick, ref, watch } from "vue"
 
 import { buildMessageParts, formatBytes } from "./chatAttachments.js"

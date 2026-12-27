@@ -3,7 +3,7 @@
     <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3.5 py-2 border-b">
       <button type="button" :class="ACTION" class="!h-11 disabled:opacity-40" :disabled="!canGoUp" :aria-label="t('touch.new.up')" data-test="folder-up" @click="up"><span class="i-carbon-arrow-up text-lg" /></button>
       <span class="flex-1 min-w-0 truncate text-left font-mono text-[13.5px] text-warm-700 dark:text-warm-300" dir="rtl" data-test="folder-here"
-        ><bdi>{{ hereName }}</bdi></span
+        ><bdi>{{ signsShown(hereName) }}</bdi></span
       >
       <button v-if="editable && folder && here" type="button" :class="ACTION" class="!h-11" :aria-label="v2t('ws.file.add')" aria-haspopup="menu" data-test="folder-add" @click="acting = top"><span class="i-carbon-add text-xl" /></button>
     </div>
@@ -15,10 +15,10 @@
       <div v-for="entry in found.slice(0, MAX)" :key="entry.key || entry.path" class="kt-row kt-v2-line flex items-center border-b">
         <button type="button" :class="ROW" class="!w-auto flex-1 min-w-0 !border-b-0" :data-test="`entry-${entry.name}`" @click="open(entry)">
           <span class="text-[17px] shrink-0" :class="entry.type === 'directory' ? 'i-carbon-folder text-amber' : 'i-carbon-document text-warm-500'" />
-          <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ entry.name }}</span>
+          <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ signsShown(entry.name) }}</span>
           <span v-if="entry.type === 'directory'" class="i-carbon-chevron-right text-warm-400 shrink-0" />
         </button>
-        <button v-if="editable && !entry.folder" type="button" :class="ACTION" class="mr-1" :aria-label="t('touch.files.actionsFor', { name: entry.name })" aria-haspopup="menu" :data-test="`more-${entry.name}`" @click="acting = entry"><span class="i-carbon-overflow-menu-vertical text-lg" /></button>
+        <button v-if="editable && !entry.folder" type="button" :class="ACTION" class="mr-1" :aria-label="t('touch.files.actionsFor', { name: signsShown(entry.name) })" aria-haspopup="menu" :data-test="`more-${entry.name}`" @click="acting = entry"><span class="i-carbon-overflow-menu-vertical text-lg" /></button>
       </div>
       <p v-if="found.length > MAX" :class="NOTE">{{ t("touch.files.more", { n: MAX }) }}</p>
     </div>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, nextTick, ref, watch } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"

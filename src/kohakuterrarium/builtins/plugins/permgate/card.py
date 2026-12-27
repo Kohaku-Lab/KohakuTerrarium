@@ -7,6 +7,7 @@ import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.deeds import approval_question
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 ALLOW, ALWAYS, DENY = "allow_once", "allow_session", "deny"
 
@@ -53,7 +54,7 @@ def approval_card(
             "subagent": subagent,
             "job_id": job_id,
             "args": shown,
-            "cwd": cwd,
+            "cwd": signs_shown(cwd),
             **({"at": at} if at else {}),
             "truncated": any("size" in arg for arg in shown),
             "options": [

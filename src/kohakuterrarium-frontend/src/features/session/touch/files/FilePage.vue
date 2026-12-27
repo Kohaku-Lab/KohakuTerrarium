@@ -10,7 +10,7 @@
     <SayAbout v-if="chosen" class="kt-v2-chrome kt-v2-line shrink-0 border-t !px-3 pt-2" @say="say" />
     <footer v-if="chosen" :class="FOOT" class="gap-1 !border-t-0" data-test="file-ask-bar">
       <button type="button" class="flex-1 min-w-0 h-12 px-3 rounded-xl bg-iolite text-white active:bg-iolite-shadow flex flex-col items-center justify-center" data-test="file-ask-lines" @click="ask">
-        <span class="max-w-full truncate text-[15px] leading-[19px] font-medium">{{ t("reference.askThis") }} · {{ placeName(baseName(shown), [chosen.from, chosen.to]) }}</span
+        <span class="max-w-full truncate text-[15px] leading-[19px] font-medium">{{ t("reference.askThis") }} · {{ signsShown(placeName(baseName(shown), [chosen.from, chosen.to])) }}</span
         ><span v-if="chosen.from === chosen.to" class="max-w-full truncate text-[12px] leading-[15px] opacity-85">{{ t("reference.tapMore") }}</span>
       </button>
       <button type="button" :class="ACTION" :aria-label="t('common.cancel')" data-test="file-unpick" @click="chosen = null"><span class="i-carbon-close text-xl" /></button>
@@ -24,6 +24,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, ref, watch } from "vue"
 
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
