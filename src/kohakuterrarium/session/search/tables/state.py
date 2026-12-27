@@ -117,6 +117,8 @@ class IndexState:
     def invalidate(self) -> None:
         """Forget everything not committed."""
         self.head: dict[str, Any] = {}
+        # The revision of the committed record that ``head`` is, None for one begun here.
+        self._committed: int | None = None
         # [agent number, turn, branch, node] per group.
         self.groups: list[list[Any]] = []
         self._lineages: dict[int, AgentLineage] = {}
@@ -130,15 +132,19 @@ class IndexState:
         if not isinstance(stored, dict) or stored.get("version") != INDEX_VERSION:
             self.invalidate()
             return False
-        if self.head.get("revision") == stored["revision"]:
+        if self._committed == stored["revision"]:
             return True
         self.invalidate()
         self.head = stored
         self.groups = list(self._read_chunks("index:groups", stored["groups"]))
+        self._committed = stored["revision"]
         return True
 
     def begin(self) -> None:
-        """Start an empty record; it is stored by the first commit."""
+        """Start an empty record; it is stored by the first commit.
+
+        Until then a record that another handle committed meanwhile goes before it.
+        """
         self.invalidate()
         former = self._table.get(HEAD_KEY)
         self.head = {
@@ -265,6 +271,7 @@ class IndexState:
             rows.append((f"index:agent:{agent}", dict(cursor)))
         rows.append((HEAD_KEY, dict(self.head)))
         self._table.put_many(rows)
+        self._committed = self.head["revision"]
         self._dirty_groups.clear()
         self._dirty_agents.clear()
 
