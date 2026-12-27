@@ -19,7 +19,7 @@
     <ChipRow :title="t('touch.new.who')" :chips="who" :picked="configPath" :more="t('touch.new.all')" :empty="loading ? t('touch.session.loading') : t('touch.new.pickWho')" :disabled="starting" test-id="new-who" @pick="pickWho" @more="open('who')" />
     <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="t('touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
     <div class="px-4 pt-3 flex flex-col gap-3">
-      <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @left="$emit('close')" />
+      <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
       <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
     </div>
 
