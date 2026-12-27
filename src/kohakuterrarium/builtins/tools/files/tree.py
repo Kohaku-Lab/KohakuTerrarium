@@ -1,9 +1,10 @@
 """Directory tree listings with optional Markdown frontmatter summaries."""
 
 import asyncio
+import os
 import re
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -134,25 +135,30 @@ class _TreeBuilder:
 
     def _entries(self, folder: _Node) -> list[_Node]:
         try:
-            paths = list(folder.path.iterdir())
+            with os.scandir(folder.path) as listing:
+                found = {folder.path / entry.name: entry for entry in listing}
         except OSError as error:
             denied = isinstance(error, PermissionError)
             folder.problem = "permission denied" if denied else str(error.strerror)
             return []
+        paths = list(found)
         if not self._show_hidden:
             paths = [path for path in paths if not path.name.startswith(".")]
         if self._guard is not None:
             paths = list(self._guard.finds(paths))
-        nodes = [_Node(path, path.is_dir()) for path in paths]
+        nodes = [_Node(path, _is_folder(path, found[path])) for path in paths]
         nodes.sort(key=lambda node: (not node.is_dir, node.path.name.lower()))
-        return [node for node in nodes if self._is_shown(node)]
+        ignores = self._ignore.prepare_dir(folder.path) if self._ignore else None
+        return [node for node in nodes if self._is_shown(node, ignores)]
 
-    def _is_shown(self, node: _Node) -> bool:
+    def _is_shown(
+        self, node: _Node, ignores: Callable[[str, bool], bool] | None
+    ) -> bool:
         name = node.path.name
         if should_skip_dir(name):
             self.skipped.add(name)
             return False
-        if self._ignore and self._ignore.is_ignored(node.path, node.is_dir):
+        if ignores is not None and ignores(name, node.is_dir):
             self.ignored.append(name)
             return False
         return True
@@ -167,6 +173,17 @@ class _TreeBuilder:
             yield from self._lines(node, prefix + ("    " if last else "│   "))
         if rest:
             yield f"{prefix}└── {rest}"
+
+
+def _is_folder(path: Path, entry: os.DirEntry) -> bool:
+    """Whether ``path`` is a folder or leads to one; its ``entry`` knows it but for links."""
+    try:
+        is_folder = entry.is_dir()
+    except OSError:
+        return False
+    # The entry of a Windows junction says so also when its target is gone.
+    is_junction = getattr(entry, "is_junction", None)
+    return path.is_dir() if is_junction is not None and is_junction() else is_folder
 
 
 def _described(path: Path) -> str:

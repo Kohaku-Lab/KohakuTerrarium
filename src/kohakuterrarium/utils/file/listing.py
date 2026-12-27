@@ -18,12 +18,16 @@ def shown_path(path: str | Path, folder: str | Path | None) -> str:
     """
     path = Path(path)
     if folder is not None:
-        for base in dict.fromkeys((Path(folder), Path(folder).resolve())):
+        for base in (Path, _resolved):
             try:
-                return path.relative_to(base).as_posix()
+                return path.relative_to(base(folder)).as_posix()
             except ValueError:
                 continue
     return path.as_posix()
+
+
+def _resolved(folder: str | Path) -> Path:
+    return Path(folder).resolve()
 
 
 def shown_folder(path: str | Path, folder: str | Path | None) -> str:

@@ -1,14 +1,13 @@
 """``glob``, ``grep`` and ``tree``: what is found, how much of it, and in what order."""
 
 import asyncio
+import itertools
 import os
-import re
 
 import pytest
-from aiofiles.threadpool.text import AsyncTextIOWrapper
 
 from kohakuterrarium.builtins.tools.files.glob import GlobTool
-from kohakuterrarium.builtins.tools.files.grep import GrepTool, _search_single_file
+from kohakuterrarium.builtins.tools.files.grep import GrepTool
 from kohakuterrarium.builtins.tools.files.tree import TreeTool
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
@@ -51,17 +50,24 @@ async def test_grep_stops_at_the_limit_and_skips_what_is_no_text(run, tmp_path):
     assert "MATCH" in named.output
 
 
-async def test_grep_counts_lines_over_a_long_file(run, tmp_path, monkeypatch):
-    text = "skip\r\n" * 20000 + "你好 needle\r\n" + "x" * 150000 + "NEEDLE\r\nneedle"
+# A file of more than 4 MB is read in another way, in batches of lines.
+@pytest.mark.parametrize("before", [20_000, 800_000])
+async def test_grep_counts_lines_over_a_long_file(run, tmp_path, monkeypatch, before):
+    text = (
+        "skip\r\n\r" * (before // 2)
+        + "你好 needle\r\n"
+        + "x" * 150000
+        + "NEEDLE\r\nneedle"
+    )
     (tmp_path / "text.txt").write_bytes(text.encode())
     result = await run(
         GrepTool(), pattern="needle", path="text.txt", ignore_case=True, limit=10
     )
-    assert result.output.startswith("20001: 你好 needle\n")
+    assert result.output.startswith(f"{before + 1}: 你好 needle\n")
     shown = result.output.splitlines()[1]
-    assert shown.startswith("20002: ... x") and "xNEEDLE ... " in shown
+    assert shown.startswith(f"{before + 2}: ... x") and "xNEEDLE ... " in shown
     assert len(shown) < 600
-    assert "\n20003: needle" in result.output
+    assert f"\n{before + 3}: needle" in result.output
     (tmp_path / "text.txt").write_bytes(b"first\n\xffMATCH")
     # the second as over ssh, with the language of a computer that is not there
     for system in ("utf-8", "ANSI_X3.4-1968"):
@@ -70,49 +76,30 @@ async def test_grep_counts_lines_over_a_long_file(run, tmp_path, monkeypatch):
         assert "2: \u00ffMATCH" in result.output
 
 
-@pytest.fixture
-def batches(monkeypatch):
-    """How many lines each reading of a file brought, and the files read."""
-    read, original = [], AsyncTextIOWrapper.readlines
+async def test_a_stopped_grep_ends_its_search(run, context, tmp_path):
+    """The search runs in a thread, which nobody ends by cancelling what waits for it."""
+    (tmp_path / "a.txt").write_text("nothing\n", encoding="utf-8")
+    seen, many = [], 60_000
 
-    async def observe(stream, hint=-1):
-        lines = await original(stream, hint)
-        read.append((stream, len(lines)))
-        return lines
+    class Long(PathBoundaryGuard):
+        def finds(self, paths):
+            for path in itertools.islice(itertools.cycle([*paths]), many):
+                seen.append(path)
+                yield path
 
-    monkeypatch.setattr(AsyncTextIOWrapper, "readlines", observe)
-    return read
-
-
-async def test_grep_reads_no_more_than_it_needs(tmp_path, batches):
-    path = tmp_path / "many.txt"
-    path.write_text("MATCH\n" * 20000, encoding="utf-8")
-    assert await _search_single_file(path, re.compile("MATCH"), tmp_path, 0) == []
-    assert batches == []
-    assert len(await _search_single_file(path, re.compile("MATCH"), tmp_path, 5)) == 5
-    assert len(batches) == 1 and batches[0][1] < 20000
-    batches.clear()
-    assert await _search_single_file(path, re.compile("absent"), tmp_path, 5) == []
-    assert 1 < len(batches) < 100
-
-
-async def test_a_cancelled_grep_closes_its_file(tmp_path, batches, monkeypatch):
-    path = tmp_path / "many.txt"
-    path.write_text("ordinary\n" * 20000, encoding="utf-8")
-    entered, observed = asyncio.Event(), AsyncTextIOWrapper.readlines
-
-    async def pause(stream, hint=-1):
-        await observed(stream, hint)
-        entered.set()
-        await asyncio.Event().wait()
-
-    monkeypatch.setattr(AsyncTextIOWrapper, "readlines", pause)
-    task = asyncio.create_task(_search_single_file(path, re.compile("x"), tmp_path, 5))
-    await asyncio.wait_for(entered.wait(), timeout=5)
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-    assert [stream.closed for stream, _ in batches] == [True]
+    context.path_guard = Long(cwd=tmp_path, mode="off")
+    task = asyncio.create_task(run(GrepTool(), pattern="needle"))
+    async with asyncio.timeout(20):
+        while not seen:
+            await asyncio.sleep(0.001)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        before = -1
+        while before != len(seen):
+            before = len(seen)
+            await asyncio.sleep(0.02)
+    assert len(seen) < many
 
 
 @pytest.mark.parametrize(
