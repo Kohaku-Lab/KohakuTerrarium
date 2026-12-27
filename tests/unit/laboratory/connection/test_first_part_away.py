@@ -138,8 +138,8 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
         )
 
 
-async def _called(one):
-    """What each list calls the only session: its title, what it is about, what was said
+async def _in_each_list(one):
+    """What each of the two lists calls the only session: its title, what it is about, what was said
     first in it, and the name it has without any of these."""
     [row] = (await one.http.get("/sessions/open")).json()
     asked = {"refresh": "true"}
@@ -149,7 +149,12 @@ async def _called(one):
         for each, name in ((row, row["config_name"]), (saved, saved["kt_name"]))
     ]
     # With a title or words the last one is not shown.
-    said = [one[:2] if any(one[:2]) else one for one in said]
+    return [one[:2] if any(one[:2]) else one for one in said]
+
+
+async def _called(one):
+    """What both lists call it."""
+    said = await _in_each_list(one)
     assert said[0] == said[1], said
     return said[0]
 
@@ -177,9 +182,14 @@ async def test_a_team_nobody_named_is_called_by_what_was_said(
         await one.service.saved_teams.settled()
 
         async def called_so(expected):
-            async with asyncio.timeout(10):
-                while await _called(one) != expected:
-                    await asyncio.sleep(0.05)
+            """Each list hears of new words by itself, one a moment before the other."""
+            said = []
+            try:
+                async with asyncio.timeout(10):
+                    while (said := await _in_each_list(one)) != [expected, expected]:
+                        await asyncio.sleep(0.05)
+            except TimeoutError:
+                pytest.fail(f"{said} instead of {expected}")
 
         # Nobody has spoken to it: only then it has the name of a creature.
         await called_so(("", "", "far"))

@@ -1,6 +1,7 @@
 """An input that was typed is kept until a turn has it, and runs once."""
 
 import asyncio
+import time
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.types import AgentConfig
@@ -90,8 +91,13 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
             sent = {"content": "typed", "event_id": f"p{number}", "by": "page"}
             connection.handle({"type": "input", **sent})
             connection.handle({**sent, "content": "changed at once", **change})
-        await asyncio.sleep(0.2)
-        assert await store.run(waiting) == ["first", "changed", "changed at once"]
+        # Each change is written after the message itself.
+        kept, left = ["first", "changed", "changed at once"], []
+        end = time.monotonic() + 10
+        while left != kept and time.monotonic() < end:
+            left = await store.run(waiting)
+            await asyncio.sleep(0.02)
+        assert left == kept
         left = await store.run(left_waiting, store, "a")
 
         # That is what the next process gives to the creature, in its order.
