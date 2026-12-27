@@ -1,5 +1,6 @@
 """Recovery checkpoints stay bounded without crossing durability barriers."""
 
+import itertools
 import threading
 from concurrent.futures import Future
 
@@ -7,6 +8,8 @@ import pytest
 
 from kohakuterrarium.session.output.text_buffer import OpenTextSegment
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.sessions.live_copy import copy_of_live
+from tests.helpers.waiting import wait_until_sync
 
 
 def _saved(store):
@@ -186,3 +189,27 @@ def test_an_empty_slot_is_not_cleared_again():
     written, flushes = len(store.state.written), store.flushes
     segment.retire(after=done)
     assert (len(store.state.written), store.flushes) == (written, flushes)
+
+
+def test_the_texts_of_many_are_in_the_file_without_another_write(tmp_path):
+    """A commit that waits to be shared comes by itself."""
+    names, copies = [f"creature-{n}" for n in range(8)], itertools.count()
+    (tmp_path / "live").mkdir()
+    store = SessionStore(tmp_path / "live" / "s.kohakutr")
+
+    def left_by_a_kill() -> list[str]:
+        killed = tmp_path / f"killed-{next(copies)}"
+        copy_of_live(tmp_path / "live", killed)
+        copied = SessionStore(killed / "s.kohakutr")
+        try:
+            return [OpenTextSegment(copied, name).recover() for name in names]
+        finally:
+            copied.close()
+
+    try:
+        for name in names:
+            OpenTextSegment(store, name, submit=store.submit).append(name * 80)
+        whole = [name * 80 for name in names]
+        wait_until_sync(lambda: left_by_a_kill() == whole, what="the texts in the file")
+    finally:
+        store.close()
