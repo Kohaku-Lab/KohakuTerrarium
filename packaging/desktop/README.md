@@ -155,6 +155,10 @@ the first and last page (`side.bmp`), the one in the head of the others (`head.b
 They are made for a screen at 250 %, and `KT_FIT` draws them in the size a window has; NSIS alone would leave out
 lines of them.
 
+At the end the uninstaller says above its bar where the sessions and settings still are (`KtDone`); the `.msi` says it
+while it removes (`ProgressText`). What the browser in the window has cached goes with the app, what a person typed and
+did not send stays (`cli/uninstall/desktop.py`); the box on the first page of the uninstaller deletes that too.
+
 The size on the page for the folder and in the list of apps is what is installed and what the first start unpacks into
 `.kohakuterrarium` together. `build_release_tree.py` writes the second into the manifest of the release
 (`unpacked_bytes`), and `stage_runtime.py` hands it on as `stage/unpacked-size.nsh`. While setup unpacks the
@@ -197,7 +201,8 @@ program of 64 bits, which `setup.exe` is not, and the notice for one file (`SHCN
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
 next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
-before that sign-in is not touched. The uninstaller of `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. Where setup
+before that sign-in is not touched. The uninstaller of `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`, and ends an
+open KT when the person goes on; with `/S` and `/P` it ends it at once. Where setup
 replaces files without it, the message of NSIS about a file in use names the KT that is open (`KtOpen`). With `/S`
 setup closes that KT, as Windows does for a silent `.msi`. What `/S` and `/P` have to say is in the Application log of
 Windows, under the source `Application`, for they have no last window. The `.msi` leaves

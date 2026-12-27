@@ -280,13 +280,14 @@ Linux, run [`kt self-uninstall`](terminal-commands.md#remove-kt-and-come-back) f
 does the same.
 
 Close KT in your terminals before that. When one is still open, the Windows uninstaller names
-it and waits. You can also go on without closing it: KT is removed, what is open can stop
-working, and Windows deletes the files it uses later, at a sign-in or restart. An uninstall of
-the `.msi` without windows, such as one by a script, closes what is open.
+it and waits. If you go on without closing it, the uninstaller of `setup.exe` ends it. With the
+`.msi` Windows asks whether to close it; if you leave it open, Windows deletes the files it uses
+later, at a sign-in or restart. An uninstall without windows, such as one by a script, closes
+what is open.
 
-Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, also when the
-Windows uninstaller deletes "the application data": that is only what the window itself
-remembers. Installed again, the app finds them. To remove them too, run
+Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, and on Windows also
+what the window itself remembers, such as text you have not sent. The uninstaller of `setup.exe`
+offers to delete the latter. Installed again, the app finds them. To remove them too, run
 `kt self-uninstall --purge` before you remove the app, or delete that folder.
 
 ## `kt app` on Linux

@@ -16,6 +16,9 @@ Var KtOpen
 ; What the last window of setup says.
 Var KtFinish
 !define MUI_FINISHPAGE_TEXT "$KtFinish"
+; What stands above the full bar at the end.
+Var KtDone
+CompletedText "$KtDone"
 ; KT_UNPACKED_KB, what the first start unpacks into the folder of the settings; stage_runtime.py writes it.
 !include "${KT_HOOKS}\..\stage\unpacked-size.nsh"
 ; The words, $(kt...), are in setup/words, one file for each language, the pictures in setup/pictures.
@@ -254,6 +257,7 @@ Var KtFinish
 ; were replaced. bundle.publisher would also name the registry key that remembers the folder.
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro KT_BAR 0
+  StrCpy $KtDone "$(MUI_TEXT_FINISH_SUBTITLE)"
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "Kohaku-Lab"
   ReadRegDWORD $R8 SHCTX "${UNINSTKEY}" "EstimatedSize"
   IntOp $R8 $R8 + ${KT_UNPACKED_KB}
@@ -278,7 +282,8 @@ Var KtFinish
   ${EndIf}
 !macroend
 
-; Asks before anything is removed while a person still has KT open in a terminal.
+; Asks before anything is removed while a person still has KT open in a terminal, and ends that KT when they go on.
+; Without windows it is ended at once, unless another KT takes the place of this one.
 !macro NSIS_HOOK_PREUNINSTALL
   StrCpy $KtReplaced 0
   ${GetParameters} $R8
@@ -292,6 +297,7 @@ Var KtFinish
     StrCpy $KtReplaced 1
     System::Call 'kernel32::CloseHandle(p R8)'
   ${EndIf}
+  StrCpy $KtDone "$(MUI_UNTEXT_FINISH_SUBTITLE)"
   ReadRegStr $KtAppStart HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${If} $UpdateMode <> 1
   ${AndIf} $PassiveMode <> 1
@@ -305,11 +311,15 @@ Var KtFinish
       StrCpy $R7 "$(ktOpenAtRemoval)"
       System::Call 'user32::MessageBoxW(p $HWNDPARENT, w R7, w "${PRODUCTNAME}", i 0x36) i .R8'
       ${If} $R8 = 11 ; Continue
+        !insertmacro KT_RUN "close-open"
         ${ExitDo}
       ${ElseIf} $R8 <> 10 ; Try Again
         Abort "$(ktNothingRemoved)"
       ${EndIf}
     ${Loop}
+  ${ElseIf} $UpdateMode <> 1
+  ${AndIf} $KtReplaced <> 1
+    !insertmacro KT_RUN "close-open"
   ${EndIf}
   !insertmacro KT_SAY_WAIT
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
@@ -334,6 +344,14 @@ Var KtFinish
     !insertmacro KT_ASK "removed"
     ${If} $R7 != ""
       DetailPrint "$(ktDeletedLater)"
+    ${EndIf}
+    ReadEnvStr $R7 KT_CONFIG_DIR
+    ${If} $R7 == ""
+      StrCpy $R7 "$PROFILE\.kohakuterrarium"
+    ${EndIf}
+    ${If} ${FileExists} "$R7\*.*"
+      StrCpy $KtDone "$(ktStays)"
+      DetailPrint "$KtDone"
     ${EndIf}
     SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=1000
     SetOutPath "$TEMP"

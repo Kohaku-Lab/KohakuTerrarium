@@ -511,7 +511,15 @@ def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
     assert set(re.findall(r"^ *Call (\w+)", ours, re.M)) <= functions
 
     declared = set(re.findall(r"^Var (\w+)", ours + template, re.M))
-    built_in = {"INSTDIR", "PLUGINSDIR", "SYSDIR", "TEMP", "HWNDPARENT", "LANGUAGE"}
+    built_in = {
+        "INSTDIR",
+        "PLUGINSDIR",
+        "SYSDIR",
+        "TEMP",
+        "PROFILE",
+        "HWNDPARENT",
+        "LANGUAGE",
+    }
     registers = {f"{kind}{number}" for kind in ("", "R") for number in range(10)}
     plain = re.sub(r"\$\\[rnt]", " ", ours)
     used = set(re.findall(r"(?<!\$)\$(\w+)", plain, re.ASCII))

@@ -57,6 +57,8 @@
     <UIRef Id="WixUI_ErrorProgressText" />
     <UI>
       <ProgressText Action="KtPause">KohakuTerrarium saves its sessions and closes. This can take half a minute.</ProgressText>
+      <ProgressText Action="KtLeave">Removing what KohakuTerrarium added to this computer. Your sessions and settings stay in the folder .kohakuterrarium of your user folder.</ProgressText>
+      <ProgressText Action="KtRemovePrograms">Removing KohakuTerrarium. Your sessions and settings stay in the folder .kohakuterrarium of your user folder.</ProgressText>
       <ProgressText Action="KtGoOn">Starting the KT server again</ProgressText>
     </UI>
     <CustomAction Id="KtRemoveSetup" Property="KTSETUPREMOVE" Execute="immediate" Return="ignore" ExeCommand="/S /KTREPLACED _?=[KTSETUPDIR]" />
