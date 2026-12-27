@@ -1,12 +1,14 @@
 """Resuming a session whose creature or graph ids a live one has."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.modules.trigger.timer import TimerTrigger
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.node.find import find_addressed, find_creature
@@ -344,6 +346,8 @@ async def test_wiring_by_id_and_parents_follow_and_a_renamed_creature_is_found(
 
 async def test_drives_stay_with_their_owner_and_assignee(engine, recipe):
     first = await _start(engine, recipe)
+    timer = TimerTrigger(interval=5000, prompt="look")
+    await _members(engine, first)["coder"].agent.add_trigger(timer, "later")
     own = await _drive(engine, first, "coder", "coder", "creature")
     given = await _drive(engine, first, "root", "tester", "graph")
     path = await _close(engine, first)
@@ -366,6 +370,30 @@ async def test_drives_stay_with_their_owner_and_assignee(engine, recipe):
             assert record.status.value == "active"
         assert (await manager.get_drive(own.drive_id)).scope_id == f"coder_{number}"
         await _close(engine, first)
+
+    # The graph alone gets another id when another session has its name; once.
+    copy = Path(path).with_name("copy.kohakutr")
+    for ending in ("", ".drives"):
+        Path(f"{path}{ending}").rename(f"{copy}{ending}")
+    store = SessionStore(path)
+    store.init_meta(first, "agent", "x", ".", ["somebody"])
+    store.close(update_status=False)
+    second = await engine.adopt_session(copy)
+    assert second != first
+    for _ in range(2):
+        assert _ids(engine, second) == {k: f"{k}_3" for k in ids}
+        await _settle_drives(engine, second)
+        manager = engine._drive_runtime.manager_for(second)
+        here = await manager.list_drives(DriveQuery(graph_id=second))
+        assert {one.drive_id for one in here} == {own.drive_id, given.drive_id}
+        assert (await manager.get_drive(given.drive_id)).scope_id == second
+        for one in here:
+            assignment = await manager.get_assignment(one.drive_id)
+            assert assignment.assignee_graph_id == second
+        triggers = _members(engine, second)["coder"].agent.trigger_manager.list()
+        assert "later" in [one.trigger_id for one in triggers]
+        await _close(engine, second)
+        assert await engine.adopt_session(copy) == second
 
 
 async def test_a_resume_that_fails_leaves_the_saved_ids(engine, recipe, monkeypatch):

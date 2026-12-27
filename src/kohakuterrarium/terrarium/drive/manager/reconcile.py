@@ -492,6 +492,63 @@ class DriveManagerReconcileMixin:
         )
         return result
 
+    async def remap_graph(self, drive_id: str, graph_id: str) -> DriveRecord:
+        """Give a drive to the graph its session runs as now.
+
+        One that names this graph already stays as it is, so repeating this is safe.
+        """
+
+        async def build(txn, now):
+            current = await txn.get_drive(drive_id)
+            if current is None:
+                raise DriveNotFoundError(f"no Drive {drive_id!r}")
+            assignment = await txn.get_assignment(drive_id)
+            of_graph = current.scope_type == "graph" and current.scope_id != graph_id
+            if not of_graph and (
+                assignment is None or assignment.assignee_graph_id == graph_id
+            ):
+                return Mutation(), current
+            updated = replace(
+                current,
+                scope_id=graph_id if of_graph else current.scope_id,
+                revision=current.revision + 1,
+                updated_by=SYSTEM_ACTOR,
+                updated_at=now,
+            )
+            moved = [] if assignment is None else [assignment]
+            moved = [
+                replace(
+                    one,
+                    assignee_graph_id=graph_id,
+                    revision=updated.revision,
+                    lease_owner=None,
+                    lease_expires_at=None,
+                    updated_at=now,
+                )
+                for one in moved
+            ]
+            audit = new_audit(
+                updated,
+                SYSTEM_ACTOR,
+                "resume_remap_graph",
+                now,
+                self._mint(),
+                details={"graph_id": graph_id},
+            )
+            outbox = new_outbox(drive_id, "drive_updated", now, self._mint())
+            return (
+                Mutation(
+                    drives=[updated], assignments=moved, audit=[audit], outbox=[outbox]
+                ),
+                updated,
+            )
+
+        result = await self._run_mutation(
+            "resume_remap_graph", SYSTEM_ACTOR, None, {"drive_id": drive_id}, build
+        )
+        self._emit("drive_updated", drive_id, {"revision": result.revision})
+        return result
+
     async def remap_assignee(
         self, drive_id: str, new_creature_id: str, *, graph_id: str | None = None
     ) -> DriveRecord:
