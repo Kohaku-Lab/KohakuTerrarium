@@ -84,12 +84,12 @@ if "accept-new" in line:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the ssh of Windows is a fixed one")
-@pytest.mark.parametrize(("honest", "is_known"), [(9, True), (2, False), (1, False)])
+@pytest.mark.parametrize(("honest", "is_known"), [(9, True), (2, True), (1, False)])
 async def test_only_the_key_that_the_user_saw_is_ever_known(
     tmp_path, monkeypatch, honest, is_known
 ):
     # Whoever stands between can show the true key first, for it is told before its proof:
-    # so many connections see it, the others see theirs.
+    # so many connections see it, the others see theirs. What is kept is what was compared.
     ssh = tmp_path / "ssh"
     ssh.write_text(SSH.format(python=sys.executable, honest=honest))
     ssh.chmod(0o700)
