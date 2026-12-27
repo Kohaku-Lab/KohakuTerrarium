@@ -1,16 +1,18 @@
 """Write ``browser/program/wheels.py``: the files of Playwright that KT fetches itself,
 and the checksums of the Chromium it is made for, which are 1.2 GB to read.
 
-    python scripts/browser_wheels.py PLAYWRIGHT_VERSION GREENLET_VERSION CHROMIUM_VERSION
+    python scripts/browser_wheels.py PLAYWRIGHT_VERSION GREENLET_VERSION
 
 Run it when the ``browser-use`` extra moves to another version.
 """
 
 import hashlib
+import io
 import json
 import re
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 
 OUT = Path(__file__).parents[1] / "src/kohakuterrarium/browser/program/wheels.py"
@@ -47,6 +49,16 @@ def checksum_of(url: str) -> str:
     return seen.hexdigest()
 
 
+def chromium_of(wheel: str) -> str:
+    """The version of Chromium that the Playwright in the file at ``wheel`` is made for."""
+    with urllib.request.urlopen(wheel) as answer:
+        held = zipfile.ZipFile(io.BytesIO(answer.read()))
+    listed = json.loads(held.read("playwright/driver/package/browsers.json"))
+    return next(
+        one["browserVersion"] for one in listed["browsers"] if one["name"] == "chromium"
+    )
+
+
 def files_of(name: str, version: str) -> list[dict]:
     url = f"https://pypi.org/pypi/{name}/{version}/json"
     with urllib.request.urlopen(url) as answer:
@@ -69,9 +81,12 @@ def entry(file: dict) -> str:
 
 
 def main() -> None:
-    playwright, greenlet, chromium = sys.argv[1:]
+    playwright, greenlet = sys.argv[1:]
     drivers, binders = {}, {}
+    chromium = ""
     for file in files_of("playwright", playwright):
+        if "manylinux" in file["filename"] and "x86_64" in file["filename"]:
+            chromium = chromium_of(file["url"])
         if file["filename"].endswith(".whl") and "universal2" not in file["filename"]:
             for system in systems_of(file["filename"]):
                 drivers[system] = entry(file)
@@ -85,7 +100,8 @@ def main() -> None:
         text += f"{name} = {{\n{rows}}}\n"
     paths = [f"{chromium}/{path}" for path in CHROMIUMS]
     rows = "".join(f'"{path}": "{checksum_of(CHROMIUM + path)}",\n' for path in paths)
-    text += f"# SHA-256 by the end of the address.\nCHROMIUM = {{\n{rows}}}\n"
+    text += "# The Chromium of this Playwright: SHA-256 by the end of the address.\n"
+    text += f'CHROMIUM_OF = "{playwright}"\nCHROMIUM = {{\n{rows}}}\n'
     OUT.write_text(text, encoding="utf-8", newline="\n")
 
 
