@@ -16,3 +16,9 @@ it("names the port of the KT that alone brings a session back", () => {
     }
   }
 })
+
+it("says that a session still waits for the KT before this one", () => {
+  const row = (former_ends) => historyRow({ name: "tides", stop_reason: "coming", former_ends })
+  expect(statusHint(row(true), t)).toBe("lab.history.status.formerEndsHint")
+  expect(statusHint(row(false), t)).toBe("lab.history.status.comingHint")
+})

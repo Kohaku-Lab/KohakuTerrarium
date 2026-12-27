@@ -149,7 +149,8 @@ export const useClusterStore = defineStore("cluster", () => {
    * there or its team goes on without it. `home` is the machine the session is
    * known to live on; it counts as away when it is not connected, `since` null
    * when the lab has no record.
-   * `returning` is true when it is there and starts the session again.
+   * `returning` is true when it is there and starts the session again, `formerEnds` while the
+   * KT before this one has not closed it yet.
    */
   function awayOf(sessionId, home = "") {
     if (!isCluster.value || goingOn.value.includes(sessionId)) return null
@@ -175,7 +176,8 @@ export const useClusterStore = defineStore("cluster", () => {
     const machine = awayOf(row.saved_name)
     if (machine || isRemoved(row.saved_name)) return machine
     const waiting = { nodeId: row.node_id || HOST_SITE_ID, since: null }
-    if (row.stop_reason === "coming") return { ...waiting, returning: true }
+    if (row.stop_reason === "coming")
+      return { ...waiting, returning: true, formerEnds: Boolean(row.former_ends) }
     return row.stop_reason === "away" ? awayOf(row.saved_name, row.node_id) || waiting : null
   }
 

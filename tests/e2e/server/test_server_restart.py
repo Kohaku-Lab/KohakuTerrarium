@@ -20,6 +20,10 @@ A second journey ends ``kt serve`` alone, once by its process id and once with
 ``kt serve stop``: the process of the creatures closes its sessions both times, and only
 after the stop does a turn go on by itself. The session of the first time comes back as one
 from elsewhere; loaded again, it still waits for the user in every list.
+
+A third ends the server alone while a goal is at work, and starts it again before the process
+of the creatures has ended: the session is said to wait for that one, which does not go on
+with its turn, and then comes back with its goal.
 """
 
 import json
@@ -570,3 +574,56 @@ def test_only_an_end_that_was_asked_for_lets_a_turn_go_on_by_itself(tmp_path):
     finally:
         client.close()
         kt.run("serve", "stop")
+
+
+def test_a_session_waits_for_the_process_that_a_killed_server_left(tmp_path):
+    long = {"response": LONG_REPLY, "delay_per_chunk": 0.2}
+    kt = Kt(tmp_path / "home", [long] * 4)
+    creature, *_ = _write_fixtures(tmp_path)
+    port = free_port()
+
+    def is_node(process: psutil.Process) -> bool:
+        return "kohakuterrarium.serving.node" in process.cmdline()
+
+    with kt.serve(port=port) as server:
+        body = {"config_path": str(creature), "pwd": str(kt.work), "name": "beta"}
+        made = server.post("/api/sessions/active/creature", body)
+        sid, cid = made["session_id"], made["creatures"][0]["creature_id"]
+        path = f"/api/sessions/{sid}/creatures/{cid}"
+
+        def works() -> bool:
+            page = client.get(f"{path}/history", params={"stream": "events"}).json()
+            return page.get("is_processing") and bool(page["live"]["text"])
+
+        client = server.http
+        server.post(f"{path}/command", {"command": "goal", "args": "Do it."})
+        wait_until_sync(works, what="the goal to be at work", timeout=60)
+        children = psutil.Process(server.process.pid).children(recursive=True)
+        nodes = list(filter(is_node, children))
+        # So slow to end that the next server is there before.
+        for node in nodes:
+            node.suspend()
+        server.kill()
+    try:
+        with kt.serve(port=port) as server:
+            client = server.http
+
+            def row() -> dict:
+                [found] = server.get("/api/sessions/open")
+                return found
+
+            wait_until_sync(
+                lambda: row().get("former_ends"), what="the wait to be told"
+            )
+            assert (row()["stop_reason"], row()["is_live"]) == ("coming", False)
+            for node in nodes:
+                node.resume()
+            # Its turn would take a minute.
+            assert not psutil.wait_procs(nodes, 15)[1]
+            wait_until_sync(lambda: row()["is_live"], what="the session to be back")
+            assert not row().get("former_ends")
+            wait_until_sync(works, what="the goal to go on", timeout=60)
+    finally:
+        for node in nodes:
+            with suppress(psutil.NoSuchProcess):
+                node.kill()

@@ -1631,6 +1631,8 @@ export default {
   "lab.history.status.elsewhereHint":
     "別の KT（ターミナルなど）がこのセッションを開いています。そちらで続けるか、先に閉じてください。",
   "lab.history.status.coming": "復元中",
+  "lab.history.status.formerEndsHint":
+    "前の KT がまだこのセッションを閉じているところです。終わるとひとりでに戻ります",
   "lab.history.status.comingHint": "サーバーが再起動し、このセッションを復元しています",
   "lab.history.turns": "{n} ターン",
   "lab.history.showQuote": "最近のやり取りを表示",

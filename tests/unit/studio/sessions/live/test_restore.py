@@ -1,6 +1,7 @@
 """What a server that starts brings back, once, and what it leaves to others."""
 
 import os
+from contextlib import closing
 
 import pytest
 
@@ -8,7 +9,7 @@ import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
-from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.sessions.live import live_sessions, restore
 from kohakuterrarium.studio.sessions.live.restore import (
     _held_elsewhere,
     restore_live_sessions,
@@ -158,6 +159,8 @@ async def test_what_others_run_is_left_to_them(
     monkeypatch.setattr(rs, "SERVER_KEY", "port:8848")
     holder = FileLock(f"{path}.lock")
     if not other:
+        with closing(SessionStore(path)) as store:
+            store.meta["lifecycle"] = {"live": True, "boot_id": "another"}
         holder.acquire()
         # The lock is taken in this process; its holder is told to be another one.
         monkeypatch.setattr(FileLock, "read_holder_pid", lambda _lock: os.getpid() + 1)
@@ -169,6 +172,24 @@ async def test_what_others_run_is_left_to_them(
         assert (row["claimed_by"], row["failed"]) == (None, None)
     if not other:
         holder.release()
+
+
+async def test_one_that_is_never_let_go_is_told_and_not_opened(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    path = await _saved_creature_session(tmp_path, creature_dir)
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    monkeypatch.setattr(restore, "FORMER_ENDS_SECONDS", 0)
+    monkeypatch.setattr(FileLock, "read_holder_pid", lambda _lock: os.getpid() + 1)
+    holder = FileLock(f"{path}.lock")
+    holder.acquire()
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        (told,) = await restore_live_sessions(lambda _dir: service)
+        assert engine.list_graphs() == []
+    holder.release()
+    assert told["status"] == "failed" and str(os.getpid() + 1) in told["error"]
+    assert live_sessions().get(path)["failed"] == told["error"]
 
 
 async def test_lock_held_by_this_process_does_not_count_as_elsewhere(tmp_path):
