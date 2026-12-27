@@ -98,8 +98,11 @@ class BaseDriveRepository(DeliveryOpsMixin):
 
     @property
     def has_none(self) -> bool:
-        """Whether there is known to be no Drive, and so nothing that belongs to one."""
-        return self._none_at == changes.count()
+        """Whether there is known to be no Drive, and so nothing that belongs to one.
+
+        Never known of a storage that does not tell of its writes.
+        """
+        return self.watch_changes is not None and self._none_at == changes.count()
 
     def watch_changes(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Call ``listener`` after each write to these rows by anybody in the process.
