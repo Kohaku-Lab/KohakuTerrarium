@@ -17,6 +17,7 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
+    "copyright": "© Kohaku-Lab",
     "shortDescription": "Universal agent framework desktop app",
     "targets": ["msi", "nsis", "dmg", "app", "deb", "rpm", "appimage"],
     "icon": [
