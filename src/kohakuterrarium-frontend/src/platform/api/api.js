@@ -2405,7 +2405,7 @@ export const projectsAPI = {
     return data
   },
 
-  /** GET /api/projects/{id}/mcp: its MCP servers, without their keys. */
+  /** GET /api/projects/{id}/mcp: its MCP servers and those for every creature, as `{name, about, source, enabled}`. */
   async servers(id) {
     const { data } = await api.get(`/projects/${encodeURIComponent(id)}/mcp`)
     return data.servers
@@ -2419,6 +2419,12 @@ export const projectsAPI = {
 
   async addServers(id, servers) {
     const { data } = await api.post(`/projects/${encodeURIComponent(id)}/mcp`, { servers })
+    return data
+  },
+
+  async switchServer(id, name, enabled) {
+    const at = `/projects/${encodeURIComponent(id)}/mcp/${encodeURIComponent(name)}`
+    const { data } = await api.put(at, { enabled })
     return data
   },
 

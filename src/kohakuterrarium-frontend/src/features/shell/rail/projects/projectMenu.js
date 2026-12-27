@@ -19,7 +19,7 @@ export function projectMenuItems(project, t) {
       ? { id: "unhide", label: t("lab.rail.projects.unhide") }
       : { id: "hide", label: t("lab.rail.projects.hide") },
   ]
-  const forget = project.mcp_servers ? "forgetWithServers" : "forget"
+  const forget = "mcp_servers" in project ? "forgetWithServers" : "forget"
   if (project.saved) items.push({ id: "forget", label: t(`lab.rail.projects.${forget}`) })
   return items
 }

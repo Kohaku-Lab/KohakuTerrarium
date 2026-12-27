@@ -132,13 +132,16 @@ def test_a_creature_has_a_server_of_its_own_and_leaves_one_out(tmp_path, browser
         project.locator("[data-test=project-more]").click()
         page.locator("[data-test=project-action-servers]").click()
         window = page.locator("[data-test=project-servers]")
-        expect(window).to_contain_text("no MCP server yet", timeout=SHOWN)
+        calendar = window.locator("[data-server=calendar]")
+        expect(calendar).to_contain_text("for every creature", timeout=SHOWN)
+        calendar.locator(".el-switch").click()
+        expect(calendar.get_by_role("switch")).not_to_be_checked(timeout=SHOWN)
         window.locator("[data-test=project-server-add]").click()
         window.locator("textarea").fill(json.dumps(plans))
         window.get_by_role("button", name="Add", exact=True).click()
         window.locator("[data-server=plans]").wait_for(timeout=SHOWN)
         window.locator("[data-test=project-server-remove]").click()
-        expect(window).to_contain_text("no MCP server yet", timeout=SHOWN)
+        expect(window.locator("[data-server=plans]")).to_have_count(0, timeout=SHOWN)
         page.close()
     assert errors == []
     saved = [*kt.home.rglob("*.kohakutr")]

@@ -16,7 +16,7 @@ export default {
     "settings.mcp.ofOneNone": "It has no MCP server yet.",
     "settings.mcp.ofProject": "MCP servers of {name}",
     "settings.mcp.ofProjectHint":
-      "Every conversation in this project has these servers, those you start later too.",
+      "For every conversation in this project, those you start later too. A switch here is for the whole project.",
     "settings.mcp.ofProjectNone": "This project has no MCP server yet.",
     "settings.mcp.waiting": "Connects with the next message",
     "settings.mcp.again": "Try again",
@@ -54,7 +54,8 @@ export default {
       "提供工具給這隻生物的伺服器。這裡的開關只管這一隻，會跟著對話一起存。",
     "settings.mcp.ofOneNone": "它還沒有 MCP 伺服器。",
     "settings.mcp.ofProject": "{name} 的 MCP 伺服器",
-    "settings.mcp.ofProjectHint": "這個專案的每段對話都有這些伺服器，之後新開的也有。",
+    "settings.mcp.ofProjectHint":
+      "這個專案的每段對話都用這份清單，之後新開的也是。這裡的開關管整個專案。",
     "settings.mcp.ofProjectNone": "這個專案還沒有 MCP 伺服器。",
     "settings.mcp.waiting": "下一則訊息時連線",
     "settings.mcp.again": "再試一次",
@@ -76,7 +77,7 @@ export default {
       "最多等它回應幾秒。空著：一輪先等 20 秒就繼續，等它回應後工具才會出現。",
   },
   "zh-CN": {
-    "settings.mcp.addOne": "加一个 MCP 服务器",
+    "settings.mcp.addOne": "添加 MCP 服务器",
     "settings.mcp.forWhom": "给谁用？",
     "settings.mcp.forWhomOf": "{name} 给谁用？",
     "settings.mcp.for.creature": "只给它，在这个对话里",
@@ -90,7 +91,8 @@ export default {
       "给这只生物提供工具的服务器。这里的开关只管这一只，会随对话一起保存。",
     "settings.mcp.ofOneNone": "它还没有 MCP 服务器。",
     "settings.mcp.ofProject": "{name} 的 MCP 服务器",
-    "settings.mcp.ofProjectHint": "这个项目的每个对话都有这些服务器，之后新开的也有。",
+    "settings.mcp.ofProjectHint":
+      "这个项目的每个对话都用这份列表，之后新开的也是。这里的开关管整个项目。",
     "settings.mcp.ofProjectNone": "这个项目还没有 MCP 服务器。",
     "settings.mcp.waiting": "下一条消息时连接",
     "settings.mcp.again": "再试一次",
@@ -127,7 +129,7 @@ export default {
     "settings.mcp.ofOneNone": "MCP サーバーはまだありません。",
     "settings.mcp.ofProject": "{name} の MCP サーバー",
     "settings.mcp.ofProjectHint":
-      "このプロジェクトのすべての会話がこれらのサーバーを使えます。これから始める会話も同じです。",
+      "このプロジェクトのすべての会話で使われます。これから始める会話も同じです。ここのスイッチはプロジェクト全体に効きます。",
     "settings.mcp.ofProjectNone": "このプロジェクトには MCP サーバーがまだありません。",
     "settings.mcp.waiting": "次のメッセージで接続します",
     "settings.mcp.again": "もう一度試す",
@@ -166,7 +168,7 @@ export default {
     "settings.mcp.ofOneNone": "아직 MCP 서버가 없습니다.",
     "settings.mcp.ofProject": "{name}의 MCP 서버",
     "settings.mcp.ofProjectHint":
-      "이 프로젝트의 모든 대화가 이 서버들을 씁니다. 나중에 시작하는 대화도 같습니다.",
+      "이 프로젝트의 모든 대화에 적용됩니다. 나중에 시작하는 대화도 같습니다. 여기의 스위치는 프로젝트 전체에 적용됩니다.",
     "settings.mcp.ofProjectNone": "이 프로젝트에는 아직 MCP 서버가 없습니다.",
     "settings.mcp.waiting": "다음 메시지 때 연결합니다",
     "settings.mcp.again": "다시 시도",
@@ -204,7 +206,7 @@ export default {
     "settings.mcp.ofOneNone": "Sie hat noch keinen MCP-Server.",
     "settings.mcp.ofProject": "MCP-Server von {name}",
     "settings.mcp.ofProjectHint":
-      "Alle Unterhaltungen dieses Projekts haben diese Server, auch die, die du später beginnst.",
+      "Für alle Unterhaltungen dieses Projekts, auch die, die du später beginnst. Ein Schalter hier gilt für das ganze Projekt.",
     "settings.mcp.ofProjectNone": "Dieses Projekt hat noch keinen MCP-Server.",
     "settings.mcp.waiting": "Verbindet sich mit der nächsten Nachricht",
     "settings.mcp.again": "Noch einmal",
