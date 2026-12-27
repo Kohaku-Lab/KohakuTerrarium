@@ -1,4 +1,4 @@
-/** Under which licence KT's own pictures are; `pictures/LICENSE.md` says it in full. */
+/** Under which licence KT's own pictures are; the repository's `LICENSE-figures.md` says it in full. */
 
 export const BY = "© Kohaku-Lab"
 

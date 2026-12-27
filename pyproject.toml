@@ -13,7 +13,7 @@ authors = [
 license = "LicenseRef-KohakuTerrarium-1.0"
 license-files = [
     "LICENSE",
-    "src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md",
+    "LICENSE-figures.md",
 ]
 readme = "README.md"
 requires-python = ">=3.10"
