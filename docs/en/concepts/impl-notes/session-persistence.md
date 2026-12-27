@@ -314,7 +314,7 @@ disk; none of them is load-bearing on its own:
    conversation, so what was said last in it is worked out from its whole
    record. A list does not wait for that: its row has the new title and state
    at once and keeps the last words it knew. One thread
-   (`session_index/late_talk.py`) reads the copies one after the other, and
+   (`studio/persistence/session_index/late_talk.py`) reads the copies one after the other, and
    each again only after 20 times as long as its last reading took, or when a
    turn has ended or somebody opens the session.
 
