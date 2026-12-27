@@ -13,8 +13,6 @@ const LOOK_MS = 1000
 
 let watchers = 0
 let timer = 0
-// Counts what was pressed: an answer asked for before that is out of date.
-let pressed = 0
 
 const rows = computed(() => setup.view?.installs || [])
 const busy = computed(() => rows.value.some((row) => row.state === "installing"))
@@ -32,8 +30,8 @@ watch(rows, (now, before) => {
 })
 
 /** `starter`, the card of the ready-made creatures, stands where its row is gone. */
-function take({ installs, starter = setup.view?.starter }) {
-  if (setup.view) setup.view = { ...setup.view, installs, starter }
+function take(now) {
+  if (setup.view) setup.view = { ...setup.view, ...now }
   plan()
 }
 
@@ -43,10 +41,8 @@ function plan() {
 }
 
 async function look() {
-  const before = pressed
   try {
-    const found = await setupAPI.installs()
-    if (before === pressed) take(found)
+    take(await setupAPI.installs())
   } catch {
     // The phone may have put the page to sleep, or KT starts again.
     if (watchers) timer = setTimeout(look, 3 * LOOK_MS)
@@ -54,7 +50,6 @@ async function look() {
 }
 
 async function press(work) {
-  pressed++
   clearTimeout(timer)
   try {
     take(await work())
