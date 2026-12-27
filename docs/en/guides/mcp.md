@@ -24,12 +24,42 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Add a server for every creature | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
 | See whether it works | Settings → **MCP Servers** → **Test** | `ctrl+k` → **MCP servers** → the server → **test it** | `kt config mcp test <name>` |
 | Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
-| Give a server to one creature | **Studio** → the creature → **What it is made of** → **+** at **Tools** → **Connect MCP** | | `mcp_servers:` in its config |
-| See which servers a creature has | | | `kt mcp list --agent <path>` |
+| See which servers a creature has, and how they stand | The session's **Settings** → **Tools & Plugins** → **MCP servers** | **Settings** → **Its MCP servers** | `kt mcp list --agent <path>` |
+| Leave one out for one running creature | The same list: its switch | The same list: space | `/module disable mcp/<name>` in the chat |
+| Give a server to one running creature | The same list → **Add for this creature only** | The same list → **+ add one for this creature only** | |
+| Give a server to a creature for good, or leave one out | **Studio** → the creature → **What it is made of** → **+** at **Tools** → **Connect MCP**, or the server → **Use it** | | `mcp_servers:` in its config |
 
 A running creature follows the servers of your settings: from its next message on it has
 what you added and changed, and no longer what you removed. Those in its own config are
 read when its session is opened.
+
+## Other servers for one creature
+
+The servers of your settings are for every creature. In the settings of a session each
+creature has a list of its own: the servers for every creature, those of its config, and
+those that were added there for it alone, each with a switch. On a phone the list is
+under **Plugins** of the session.
+
+- **A switch** is for this creature only. Off, KT ends its connection and it can no
+  longer call the tools of the server; its sub-agents cannot either. While the creature
+  works, that happens with the next message.
+- **Add for this creature only** takes what you would paste in Settings. A server of the
+  same name takes the place of the other for this creature, until you remove it.
+
+Both are kept with the session: after a restart, in a fork and when the creature is
+started anew. A key in such a server is kept beside your other keys and not in the
+session file, so whoever gets the file does not get the key.
+
+In a config, `enabled: false` says the same. An entry with only the name and `enabled`
+is about the server of that name in your settings or in the config it builds on:
+
+```yaml
+mcp_servers:
+  - {name: filesystem, enabled: false}   # this creature leaves it out
+```
+
+In `mcp_servers.yaml`, `enabled: false` turns a server off for every creature, and
+`enabled: true` in the config of one turns it on there.
 
 ## Paste what the README gives
 
@@ -83,7 +113,8 @@ mcp_servers:
   playwright: {command: npx, args: ["@playwright/mcp@latest"]}
 ```
 
-Only this creature connects to these servers.
+Only this creature connects to these servers. `enabled: false` leaves one
+out, also [one of your settings](#other-servers-for-one-creature).
 
 ### Global
 

@@ -1076,13 +1076,13 @@ kt extension new <name> [--ui] [--dir .]
 
 ### `kt mcp list`
 
-列某隻 agent `config.yaml` 的 `mcp_servers:` 區段裡宣告的 MCP server。每個都列出 transport、command、URL、args，以及環境變數與 header 的名稱。
+列出一隻生物啟動時有哪些 MCP server。每個都列出 transport、command、URL、args，以及環境變數與 header 的名稱。
 
 ```
 kt mcp list --agent <path>
 ```
 
-MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄裡，由 [`kt config mcp`](#kt-config-mcp) 管理。每隻生物也都會得到那些 server；自己的條目同名時以自己的為準。`kt mcp list` 只顯示它自己的。
+MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄裡，由 [`kt config mcp`](#kt-config-mcp) 管理。每隻生物也都會得到那些 server；自己的條目同名時以自己的為準。`kt mcp list` 兩種都列出來，寫明是所有生物都有的還是它自己的，也寫明哪些在這隻生物關掉了。
 
 ### `kt mcp logout`
 

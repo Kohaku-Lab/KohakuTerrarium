@@ -1327,8 +1327,7 @@ kt extension new <name> [--ui] [--dir .]
 
 ### `kt mcp list`
 
-List MCP servers declared in an agent's `config.yaml` `mcp_servers:`
-section, each with its transport, command, URL, args, and the names of its env variables
+List the MCP servers a creature has when it starts, each with its transport, command, URL, args, and the names of its env variables
 and headers.
 
 ```
@@ -1338,7 +1337,8 @@ kt mcp list --agent <path>
 MCP servers can also live in the global catalog at
 `~/.kohakuterrarium/mcp_servers.yaml`, managed by
 [`kt config mcp`](#kt-config-mcp). Every creature gets those servers too; an entry of
-its own with the same name goes before. `kt mcp list` shows only its own.
+its own with the same name goes before. `kt mcp list` shows both,
+which is which, and which are off for this creature.
 
 ### `kt mcp logout`
 
