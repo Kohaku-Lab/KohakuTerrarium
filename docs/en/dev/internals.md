@@ -539,7 +539,8 @@ something.
 
 - **One turn per agent.** Only one LLM turn runs at a time. Enforced by the loop (`core/loop/host.py`).
 - **Parallel tool dispatch.** The tools of one answer run beside each
-  other. Sequential dispatch is a bug.
+  other, except the unsafe ones of the next point. Starting them one after
+  another is a bug.
 - **Order of unsafe tools.** Direct calls of tools marked not concurrency-safe
   keep the order of their answer; otherwise an edit races the test run after it.
 - **Provider-native tool bypass.** Provider-native tools must never reach

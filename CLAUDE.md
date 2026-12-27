@@ -167,7 +167,7 @@ The controller orchestrates: its outputs are short, long work goes to sub-agents
 
 ### Tool execution (MUST FOLLOW)
 
-1. Native calls (the default) start together, each as an `asyncio` task, the moment the answer is complete. With a text format (bracket, XML) each call starts the moment its block is complete, while the model goes on writing: there NEVER queue tools until the model finishes, NEVER block the stream for one.
+1. Every call runs as an `asyncio` task of its own and never waits for the user's next step. Native calls (the default) start together the moment the answer is complete; with a text format (bracket, XML) each starts the moment its block is complete, while the model goes on writing. NEVER start them one after another, NEVER block the stream for one.
 2. Calls of one answer run in parallel. Only direct calls of tools with `is_concurrency_safe = False` (`bash`, `edit`, `write`, ...) keep the order they have in the answer (`core/jobs/call_order.py`); safe ones do not wait for them.
 3. The turn waits for direct calls and gives all results back as one event. A tool that names no `execution_mode` is direct. One with `supports_background` goes to the background when the model asks for it (`run_in_background`) and tells its result later; `moves_to_background` first shows how it started.
 

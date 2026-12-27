@@ -22,8 +22,9 @@ That depends on the `tool_format`:
   its block closes and runs beside the rest of the answer; when the LLM
   stops, some tools are already done.
 
-In every format the tools of one answer run in parallel, and nothing
-starts on partial input.
+In every format the tools of one answer run in parallel, except those
+that are not concurrency-safe (`bash`, `edit`, `write`): they keep their
+order. Nothing starts on partial input.
 
 ## Options considered
 
