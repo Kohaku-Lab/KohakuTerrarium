@@ -281,6 +281,8 @@ export default {
   "software.channel.stable.desc": "Tested releases. Recommended.",
   "software.channel.beta.desc": "Pre-release candidates.",
   "software.channel.nightly.desc": "Daily builds. Cutting edge.",
+  "software.channel.candidate":
+    "You run the beta {version}: until the next stable version is out, KT offers you newer betas too.",
   "software.latest": "Latest {version}",
   "software.advanced.title": "Advanced",
   "software.source.title": "Release source",
@@ -297,7 +299,7 @@ export default {
   "settings.providers.packageTitle": "Package providers",
   "settings.providers.packageHint":
     "Provided by installed packages. Remove them by uninstalling the package.",
-  "settings.providers.packageManaged": "Own login",
+  "settings.providers.packageManaged": "Uses its own login",
   "settings.providers.packageKey": "API key",
   "settings.providers.fromPackage": "From package {name}",
   "settings.providers.targetNode": "Manage on:",

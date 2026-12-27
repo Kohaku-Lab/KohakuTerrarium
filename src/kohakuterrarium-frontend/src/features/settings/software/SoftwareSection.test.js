@@ -69,6 +69,29 @@ it.each([
   const page = mount(SoftwareSection, { global: { stubs } })
   await flushPromises()
   expect(page.find("[data-channel]").text()).toBe(name)
+  // The newest of the candidates is none of the stable ones.
+  const chosen = page.find("[data-place='updates']").text()
+  expect(chosen.includes(`Latest ${version}`)).toBe(followed === "stable")
+  expect(chosen.includes(`You run the beta ${version}`)).toBe(followed === "beta")
+  page.unmount()
+})
+
+it("follows the stable versions as soon as they are chosen again", async () => {
+  server.state = {
+    ...launcher,
+    followed_channel: "beta",
+    package: null,
+    settings: { channel: "beta" },
+  }
+  server.probe = { channel: "stable", latest_version: "3.0.0", update_available: false }
+  setActivePinia(createPinia())
+  const page = mount(SoftwareSection, { global: { stubs: ["ElInputNumber", "ElSelect"] } })
+  await flushPromises()
+  expect(page.find("[data-channel]").text()).toBe("Beta")
+  const stable = page.findAll("[data-test='update-channel'] button")[0]
+  await stable.trigger("click")
+  await flushPromises()
+  expect(page.find("[data-channel]").text()).toBe("Stable")
   page.unmount()
 })
 

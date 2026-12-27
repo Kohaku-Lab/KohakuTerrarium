@@ -33,9 +33,12 @@ const channelOptions = computed(() => UPDATE_CHANNELS.map((value) => ({ id: valu
 // A number written into the settings file is offered too.
 const keepOptions = computed(() => [...new Set([1, 2, 3, 5, props.update.form.keepVersions])].sort((a, b) => a - b))
 
-// The probe reports only the selected channel's latest release.
+// The probe reports the latest release of the channel that is followed: under "stable" a
+// candidate follows another one.
 const channelHint = computed(() => {
-  const description = t(`software.channel.${props.update.form.channel}.desc`)
+  const chosen = props.update.form.channel
+  const description = t(`software.channel.${chosen}.desc`)
+  if (props.update.channel.value !== chosen) return `${description} ${t("software.channel.candidate", { version: props.update.state.active?.version })}`
   const latest = props.update.probe.latest
   return latest ? `${description} · ${t("software.latest", { version: latest })}` : description
 })

@@ -275,6 +275,8 @@ export default {
   "software.channel.stable.desc": "經過測試的發佈版，建議使用。",
   "software.channel.beta.desc": "預發佈候選版。",
   "software.channel.nightly.desc": "每日建置，最新但可能不穩定。",
+  "software.channel.candidate":
+    "你現在用的是測試版 {version}：下一個穩定版推出之前，KT 也會提供更新的測試版。",
   "software.latest": "最新 {version}",
   "software.advanced.title": "進階",
   "software.source.title": "發佈來源",
@@ -290,7 +292,7 @@ export default {
   "settings.providers.noCustom": "還沒有自訂供應商。",
   "settings.providers.packageTitle": "套件提供的供應商",
   "settings.providers.packageHint": "由已安裝的套件提供。解除安裝套件即可移除。",
-  "settings.providers.packageManaged": "自行登入",
+  "settings.providers.packageManaged": "用它自己的登入",
   "settings.providers.packageKey": "API 金鑰",
   "settings.providers.fromPackage": "來自套件 {name}",
   "settings.providers.targetNode": "管哪台電腦：",
