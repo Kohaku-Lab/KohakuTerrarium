@@ -61,6 +61,8 @@ class MirrorFilesMixin:
         )
         # What came for mirrors that cannot be written, each with its machine.
         self._late = LateMessages(self._bring_late)
+        # Whether messages that are still being answered may not write any more.
+        self._is_closed = False
 
     @property
     def folder(self) -> Path:
@@ -118,6 +120,16 @@ class MirrorFilesMixin:
         self._write_late(session_id, store)
         return store
 
+    def _store_for_message(self, session_id: str) -> SessionStore:
+        """:meth:`store_for` while the mirrors are not closed.
+
+        Raises :class:`SessionLockedError` afterwards: the machine sends it again to
+        whoever keeps the mirrors then.
+        """
+        if self._is_closed:
+            raise SessionLockedError(f"No longer mirrored here: {session_id}")
+        return self.store_for(session_id)
+
     def _open(self, path: Path) -> SessionStore:
         """Open a mirror; one that could not be created leaves no file behind."""
         begins = path.is_relative_to(self._mirror_dir) and _holds_nothing(path)
@@ -133,7 +145,7 @@ class MirrorFilesMixin:
 
     def _opens(self, session_id: str) -> bool:
         """Whether the mirror can be written now; else what comes for it has to wait."""
-        if session_id in self._late:
+        if session_id in self._late or self._is_closed:
             return False
         try:
             self.store_for(session_id)
@@ -152,7 +164,7 @@ class MirrorFilesMixin:
 
     async def _write_event(self, session_id: str, event: Any, sender: str) -> None:
         """Write an event of ``sender`` with what waits before it, or have it wait."""
-        store = self.store_for(session_id)
+        store = self._store_for_message(session_id)
         waiting = self._waiting.setdefault(store, WaitingEvents(store))
         waiting.add(event)
         try:
@@ -180,7 +192,8 @@ class MirrorFilesMixin:
             raise SessionLockedError(f"Session is open: {self.path_of(session_id)}")
 
     async def _until_brought(self, session_id: str) -> None:
-        """Wait until nothing is late for a session; raises when that lasts too long."""
+        """Wait until nothing is late for a session; raises when that lasts too long, or
+        the mirrors were closed meanwhile."""
         end = time.monotonic() + _PATIENCE_SECONDS
         while session_id in self._late:
             try:
@@ -189,6 +202,8 @@ class MirrorFilesMixin:
                 if time.monotonic() > end:
                     raise
                 await asyncio.sleep(_LOOK_SECONDS)
+        if self._is_closed:
+            raise SessionLockedError(f"No longer mirrored here: {session_id}")
 
     def _write_late(self, session_id: str, store: SessionStore) -> None:
         """Write what is late from the machine that has the session.
@@ -228,6 +243,7 @@ class MirrorFilesMixin:
 
     def _close_files(self) -> None:
         self._late.stop()
+        self._is_closed = True
         for store in self._stores.values():
             try:
                 self._close_store(store)

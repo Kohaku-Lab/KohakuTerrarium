@@ -25,6 +25,7 @@ from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.mirror import files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.sync.ask import mirror_ends
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium import Terrarium
@@ -272,6 +273,9 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 # Both were turned away, the run as often as it is tried in a row.
                 await wait_until(lambda: asked["state"] and asked["run_piece"] >= 3)
             if host_restarts:
+                # The host is still answering this one when it stops.
+                asking = asyncio.create_task(mirror_ends(worker, "s1"))
+                await asyncio.sleep(0.2)
                 wire.cut()
                 mirror.close()
                 mirror = SessionMirrorWriter(host, tmp_path / "mirror")
@@ -289,7 +293,7 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                     return alone(path, *known)
 
                 monkeypatch.setattr(files, "alone_in", after_another)
-            if not taken_over:
+            if not taken_over and not host_restarts:
                 here.close(update_status=False)
             if taken_over and not host_restarts:
                 wire.cut()
@@ -297,6 +301,12 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 await wait_until(lambda: "w1" not in host.alive_clients(), timeout=20)
                 wire.repair()
                 await wait_until(lambda: "w1" in host.alive_clients(), timeout=20)
+            if host_restarts:
+                await asyncio.gather(asking, return_exceptions=True)
+            if host_restarts and not taken_over:
+                # Somebody still has the copy when the machine sends all of it again.
+                await asyncio.sleep(0.5)
+                here.close(update_status=False)
             if taken_over:
                 # The machine sends what it has besides as a part of its own.
                 attacher.end_graph("s1")
