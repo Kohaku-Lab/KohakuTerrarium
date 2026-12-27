@@ -171,10 +171,13 @@ def test_an_update_goes_backwards_only_to_a_pinned_version(
     settings.save(settings.AppSettings(pinned_version=pinned))
     feed(offered)
 
+    asked = update_runner.probe_only()
     result = update_runner.run_update()
 
-    assert result.ok and result.version == offered
-    assert result.skipped_reason == (None if after != active else "up-to-date")
+    # an older one of a list that lags is not told as newer, nor as the newest
+    for told in (asked, result):
+        assert told.ok and told.version == after
+        assert told.skipped_reason == (None if after != active else "up-to-date")
     assert result.restart_required is (after != active)
     assert _active() == after
     assert _on_disk() == {active, after}
