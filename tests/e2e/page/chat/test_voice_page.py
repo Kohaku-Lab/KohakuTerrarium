@@ -144,7 +144,7 @@ def test_a_user_speaks_and_is_read_the_answer(tmp_path, browser):
         box.press("Enter")
 
         # What stands on the screen is named, the sentences are read.
-        page.locator("[data-test=reading-line]").wait_for(timeout=SHOWN)
+        page.wait_for_function("() => window.read.length > 2", timeout=SHOWN)
         page.locator("[data-test=reading-line]").wait_for(state="detached")
         assert page.evaluate("window.read") == [
             "It is till.py line 12.",

@@ -20,10 +20,14 @@ from kohakuterrarium.machines.answers.terrarium.broadcast import (
 from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.session import following
+from kohakuterrarium.session.drives.changes import tell
+from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
+from kohakuterrarium.session.drives.rows import read_drive_rows, row_key
 from kohakuterrarium.session.machines.holder import take_from_worker
 from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.mirror import files
-from kohakuterrarium.session.state_sync.shelves import SHELVES
+from kohakuterrarium.session.state_sync.shelves import DRIVES, SHELVES
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.session.sync.ask import mirror_ends
@@ -31,6 +35,7 @@ from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 
@@ -205,6 +210,8 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
 ):
     """Fault: ``kt resume --here`` goes on with a session whose machine still sends its
     last records, and one takes the place of the other in the file, or comes twice."""
+    monkeypatch.setattr(following, "_LAST_RETRY_SECONDS", 0.5)
+    drive = row_key("drives", "d")
     async with laboratory() as (host,), Wire(host) as wire:
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
         engine = Terrarium()
@@ -227,10 +234,14 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 return [event["content"] for event in saved.get_events("alice")]
 
         def kept(path=copy):
-            """What is no event: a row of the state, and what a sub-agent said."""
+            """What is no event: a row of each kind, and what a sub-agent said."""
             with closing(SessionStore.open_readonly(path)) as saved:
-                talk = saved.load_subagent_conversation("alice", "explore", 0)
-                return saved.state.get("alice:triggers"), talk
+                return (
+                    saved.state.get("alice:triggers"),
+                    read_drive_rows(saved, [drive])[1],
+                    saved.load_conversation("alice"),
+                    saved.load_subagent_conversation("alice", "explore", 0),
+                )
 
         ask, asked = worker.request, Counter()
 
@@ -273,16 +284,22 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 await asyncio.sleep(0.3)
                 take_from_worker(here.meta, here.opened_ends)
             say(store, "the last there")
-            store.state["alice:triggers"] = [{"trigger_id": "t"}]
             talk = [{"role": "assistant", "content": "I looked."}]
+            store.state["alice:triggers"] = [{"trigger_id": "t"}]
+            store.save_conversation("alice", talk)
+            DRIVES.write(store, drive, {"blob": "{}"})
+            tell(file_key(drive_sidecar_path(store.path)), [drive])
             meta = {"status": "done"}
             monkeypatch.setattr(worker, "request", request)
             store.save_subagent("alice", "explore", 0, meta, messages=talk)
             if taken_over or host_restarts:
                 await asyncio.sleep(0.5)
             else:
-                # Both were turned away, the run as often as it is tried in a row.
-                await wait_until(lambda: asked["state"] and asked["run_piece"] >= 3)
+                # All were turned away, the run as often as it is tried in a row.
+                await wait_until(
+                    lambda: all(asked[shelf.type] for shelf in SHELVES)
+                    and asked["run_piece"] >= 3
+                )
                 closes += [shelf.takes for shelf in SHELVES]
                 monkeypatch.setattr(SessionStore, "run", run_until_closed)
             if host_restarts:
@@ -331,7 +348,7 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 return
             await wait_until(lambda: len(said()) >= len(told), timeout=20)
             assert said() == told
-            # Each kind is sent again at its own time, one that has nothing new as well.
+            # Each kind is sent again at its own time.
             await wait_until(
                 lambda: kept() == kept(store.path) and not closes, timeout=20
             )
