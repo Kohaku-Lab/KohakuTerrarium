@@ -58,9 +58,11 @@ tags:
   |
   |       during stream:
   |         - text chunks -> output
-  |         - tool blocks detected -> asyncio.create_task(run tool)
-  |         - sub-agent blocks detected -> asyncio.create_task(run sub)
+  |         - text formats: tool or sub-agent block closed -> asyncio.create_task
   |         - framework commands (info, jobs, wait) -> inline
+  |
+  |       at its end:
+  |         - native calls (default) -> asyncio.create_task, all together
   |
   |   +- await direct-mode tools + sub-agents
   |
@@ -72,7 +74,7 @@ tags:
 
 有幾件事永遠成立，值得記住：
 
-1. **工具馬上開始。** 一個工具區塊一解析完（這時 LLM 往往還遠遠沒說完），就開一個新的 task 去跑。同一輪裡的好幾個工具會同時跑。見[串流剖析器](../impl-notes/stream-parser.md)。
+1. **呼叫一讀得到，工具就開始。** 預設的 native 呼叫在回答寫完時一起啟動。用文字格式時，每個呼叫的區塊一結束就啟動，LLM 同時繼續寫。同一次回答裡的工具會同時跑。見[串流剖析器](../impl-notes/stream-parser.md)。
 2. **同一時間只有一輪 LLM。** 每隻生物有自己的一把 lock，保證控制器不會被重複進入。觸發器隨時可以觸發，但只是把事件放進佇列。
 3. **direct、background、stateful** 是三種派發方式，不是三套分開的系統。見[工具](../modules/tool.md)。
 
@@ -102,5 +104,5 @@ tags:
 ## 延伸閱讀
 
 - [agent 作為 Python 物件](../python-native/agent-as-python-object.md)：把生物嵌進程式時，這張圖怎麼對應到一般的 Python。
-- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具在 LLM 停下來之前就開始跑。
+- [串流剖析器](../impl-notes/stream-parser.md)：一次回答裡的工具什麼時候啟動。
 - [提示詞聚合](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼組出來的。

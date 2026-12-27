@@ -48,7 +48,7 @@ Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前�
 
 1. 選出事件、記錄並顯示，寫成訊息 (`core/agent/turn/steps/opening.py`)。
 2. 問模型 (`core/agent/turn/steps/rounds.py`)，串流進來時就邊剖析工具 / sub-agent / command 區塊。
-3. 每個呼叫立刻以 `asyncio` task 啟動：工具是**在串流過程中**啟動的，不是等 LLM 講完才跑。
+3. 每個呼叫各開一個 `asyncio` task：native 呼叫等回答寫完後一起啟動，文字格式的呼叫在自己的區塊結束時就啟動。
 4. 回答完整、direct 呼叫都結束後，按呼叫的順序寫下結果，以及佇列裡等待的事件。
 5. 還有東西要讀就再問一次，否則結束這一輪 (`core/agent/turn/steps/closing.py`)。
 
@@ -68,8 +68,8 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 不變條件 (在 `core/agent/tools/dispatch.py` 與 `core/jobs/executor.py` 裡強制)：
 
-- 工具在它的區塊被 parse 出來的那一刻就啟動，不是排隊等 LLM 講完。
-- 同一輪的多個工具會平行跑。
+- native 呼叫在回答寫完時啟動。用文字格式時，工具的區塊一解析完就啟動，LLM 同時繼續寫。
+- 同一次回答裡的工具會平行跑。
 - 標記 `is_concurrency_safe = False` 的工具，其直接呼叫按同一次回答裡的順序執行（`core/jobs/call_order.py`），安全的工具仍然平行。背景的呼叫會等寫在它前面的，但不會擋住任何呼叫。
 - Provider-native 工具會告知供應商，但絕不經由工具執行器執行。
 - LLM 串流從不會因為工具執行而被卡住。
@@ -272,7 +272,7 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 下面這些規則跨越上面的流程都適用。違反任何一條都會弄壞某個東西。
 
 - **一隻 agent 一次一個輪次。** 同時只會跑一個 LLM 輪次。由迴圈 (`core/loop/host.py`) 強制。
-- **工具平行派發。** 同一輪偵測到的所有工具會一起開始跑。一個一個派發是 bug。
+- **工具平行派發。** 同一次回答裡的工具會同時跑。一個一個派發是 bug。
 - **不安全工具的順序。** 標記為不可並行的工具，其直接呼叫必須保持同一次回答裡的順序，否則編輯會與寫在它後面的測試互相競爭。
 - **略過 provider-native 工具。** Provider-native 工具絕不能進入 executor 執行。
 - **非阻塞壓縮。** 對話的替換是原子的，而且只發生在輪次之間。控制器絕對不會在 LLM 呼叫中間看到訊息消失。

@@ -116,9 +116,10 @@ crash-safe execution or exactly-once external side effects.
 ## How we implement it
 
 Tools are registered in the `Registry` (`core/registry.py`). The
-controller's stream parser detects tool blocks as they close and calls
-`Executor.submit_from_event(...)` immediately. The executor creates an
-`asyncio.Task`; multiple tools run in parallel.
+controller hands each call to `Executor.submit_from_event(...)`: native
+calls when the answer is complete, calls of a text format as their block
+closes. The executor creates an `asyncio.Task`; multiple tools run in
+parallel.
 
 In native tool-calling mode the provider also receives a structured schema
 for each registered tool. Provider-native tools are filtered out of executor
@@ -184,7 +185,7 @@ framework does not police what happens behind the call.
 
 ## See also
 
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md): why tools start before the LLM stops.
+- [impl-notes/stream-parser](../impl-notes/stream-parser.md): when the tools of an answer start.
 - [Sub-agent](sub-agent.md): the "also a tool" sibling.
 - [Channel](channel.md): the other half of tool-as-message-bus.
 - [Patterns](../patterns.md): surprising uses of tools.

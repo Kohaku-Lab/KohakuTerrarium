@@ -109,8 +109,8 @@ turn:
    (`core/agent/turn/steps/opening.py`).
 2. Ask the model (`core/agent/turn/steps/rounds.py`) and parse tool, sub-agent and
    command events as they arrive in the stream.
-3. Start each call as an `asyncio` task at once (tools start *during*
-   streaming, not after).
+3. Start each call as an `asyncio` task: native calls together when the
+   answer is complete, calls of a text format each when its block closes.
 4. When the answer is whole and its direct calls have ended, write their
    results, in the order of the calls, and what waits in the queue.
 5. Ask again while there is something to read; otherwise end the turn
@@ -147,9 +147,9 @@ Three modes:
 Invariants (enforced in `core/agent/tools/dispatch.py` and
 `core/jobs/executor.py`):
 
-- Tools start the moment their block parses, not queued until the LLM
-  stops talking.
-- Multiple tools in one turn run in parallel.
+- Native calls start when the answer is complete. With a text format a tool
+  starts the moment its block parses, while the LLM goes on writing.
+- The tools of one answer run in parallel.
 - Direct calls of tools marked `is_concurrency_safe = False` run in the order of
   the answer they are in (`core/jobs/call_order.py`) while safe tools remain
   parallel. A call in the background waits for those before it and holds back none.
@@ -538,8 +538,8 @@ These apply across the flows above. Violating any of them breaks
 something.
 
 - **One turn per agent.** Only one LLM turn runs at a time. Enforced by the loop (`core/loop/host.py`).
-- **Parallel tool dispatch.** All tools detected in one turn start
-  together. Sequential dispatch is a bug.
+- **Parallel tool dispatch.** The tools of one answer run beside each
+  other. Sequential dispatch is a bug.
 - **Order of unsafe tools.** Direct calls of tools marked not concurrency-safe
   keep the order of their answer; otherwise an edit races the test run after it.
 - **Provider-native tool bypass.** Provider-native tools must never reach

@@ -70,8 +70,9 @@ Some design choices worth naming:
   running without them. An empty answer is not sent back. What an answer had said
   before a stop stays in the conversation. What is sent of a session that an older
   version saved with such calls is made valid the same way; the file stays as it is.
-- **Tools dispatched mid-stream.** The controller does not wait for the
-  LLM to finish speaking before firing a tool. See
+- **Tools beside each other.** Native calls, the default, start together
+  when the answer is complete. With a text format each starts as soon as its
+  block closes, while the LLM goes on writing. See
   [impl-notes/stream-parser](../impl-notes/stream-parser.md).
 - **Pluggable seams.** Tool calls can be rewritten before the executor
   sees them, assistant text can be rewritten after the LLM finishes, and
@@ -135,6 +136,6 @@ class. See [plugin](plugin.md).
 ## See also
 
 - [Composing an agent](../foundations/composing-an-agent.md): where the controller sits.
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md): why tools start before the LLM stops.
+- [impl-notes/stream-parser](../impl-notes/stream-parser.md): when the tools of an answer start.
 - [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md): what prompt the controller is driving.
 - [Agent and Controller in reference/python.md](../../reference/python.md): signatures.

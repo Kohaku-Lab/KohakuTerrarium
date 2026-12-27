@@ -69,9 +69,11 @@ it, never inside a reply that is still being written.
   |
   |       during stream:
   |         - text chunks -> output
-  |         - tool blocks detected -> asyncio.create_task(run tool)
-  |         - sub-agent blocks detected -> asyncio.create_task(run sub)
+  |         - text formats: tool or sub-agent block closed -> asyncio.create_task
   |         - framework commands (info, jobs, wait) -> inline
+  |
+  |       at its end:
+  |         - native calls (default) -> asyncio.create_task, all together
   |
   |   +- await direct-mode tools + sub-agents
   |
@@ -83,9 +85,10 @@ it, never inside a reply that is still being written.
 
 A few invariants worth noticing:
 
-1. **Tools start immediately.** The moment a tool block finishes
-   parsing, long before the LLM stops speaking, we dispatch it as a
-   new task. Multiple tools in the same turn run in parallel. This is
+1. **Tools start as soon as their calls can be read.** Native calls,
+   the default, start together when the answer is complete. With a text
+   format each starts the moment its block closes, while the LLM goes on
+   writing. The tools of one answer run in parallel. This is
    covered in [impl-notes/stream-parser](../impl-notes/stream-parser.md).
 2. **Only one LLM turn at a time.** A per-creature lock guarantees the
    controller is never re-entered. Triggers fire freely, but they
@@ -128,7 +131,7 @@ top of a single module:
 
 - [Agent as a Python object](../python-native/agent-as-python-object.md):
   how this same picture maps onto plain Python when you embed it.
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md): why
-  tools start before the LLM stops.
+- [impl-notes/stream-parser](../impl-notes/stream-parser.md): when
+  the tools of an answer start.
 - [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md):
   how the system prompt that drives this loop is built.
