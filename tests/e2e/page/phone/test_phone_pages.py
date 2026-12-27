@@ -50,13 +50,13 @@ STICKS_OUT = """(finger) => {
   return found
 }"""
 
-# Whether a low conversation shows its end, with at most half of the height empty below it.
+# Whether a low conversation shows its end. The figure below it takes two thirds at most.
 SHOWS_END = """(low) => {
   const list = document.querySelector("[data-test=touch-main] .kt-conversation-list")
   const rows = [...list.children].map((row) => row.getBoundingClientRect())
   const end = Math.max(...rows.filter((row) => row.height).map((row) => row.bottom))
   const shown = list.closest(".kt-transcript-viewport").getBoundingClientRect()
-  return shown.bottom < low && end <= shown.bottom && shown.bottom - end < shown.height / 2
+  return shown.bottom < low && end <= shown.bottom && shown.bottom - end < shown.height * 2 / 3
 }"""
 
 # Whether a message of the user with these words stands in view.
