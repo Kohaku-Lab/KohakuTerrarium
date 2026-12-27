@@ -26,7 +26,6 @@ from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.hosting.tunnel.cloudflared.program import ProgramError
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 
-from tests.helpers.network.fake_internet import name_known
 from tests.helpers.network.fake_tunnel_programs import about, launcher
 from tests.helpers.waiting import wait_until_sync
 
@@ -143,6 +142,7 @@ def test_the_program_of_a_way_is_named_and_downloaded(
     assert _run(url, "--way", "cloudflare-quick") == 1
     shown = capsys.readouterr().out
     assert "56 MB" in shown and "cloudflare.com/website-terms" in shown
+    assert ("takes up to a minute" in shown) == (fails is None)
     assert said in shown and program.asked and program.present == (fails is None)
 
 
@@ -151,9 +151,7 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     folder = remote.folder / "fake"
     program = _Program(None)
     program.present, program.place = True, launcher(folder, "cloudflared")
-    way = CloudflareFixedWay(
-        remote.folder, ProgramDownload(program), name_known, folder / "home"
-    )
+    way = CloudflareFixedWay(remote.folder, ProgramDownload(program), folder / "home")
     way.setup.on_change = remote._note_change
     remote._ways[way.id] = way
     answers = ["", "taken.example.com", "kt.example.com"]
@@ -188,7 +186,7 @@ def test_an_ngrok_key_is_asked_for_without_showing_it(served, monkeypatch, capsy
     url, remote = served
     folder = remote.folder / "fake"
     found = {}
-    way = NgrokWay(remote.folder, name_known, found.get)
+    way = NgrokWay(remote.folder, found.get)
     remote._ways[way.id] = way
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
     assert _run(url, "--way", "ngrok") == 1

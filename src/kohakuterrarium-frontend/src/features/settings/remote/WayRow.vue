@@ -22,6 +22,7 @@ import { computed, ref } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import { aboutDownload, megabytes } from "@/features/settings/remote/program"
 import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
+import { stateKey } from "@/features/settings/remote/stateKey"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
@@ -51,7 +52,7 @@ const settingUp = ref(false)
 const reason = computed(() => props.way.download?.reason || (mine.value && remote.status.reason) || props.way.missing)
 const note = computed(() => {
   if (waiting.value && reason.value === "open_elsewhere") return t("remote.reason.open_elsewhere")
-  if (active.value) return t(`remote.state.${cutsOff.value ? "openHere" : remote.status.state}`)
+  if (active.value) return t(cutsOff.value ? "remote.state.openHere" : stateKey(remote.status.state, props.way.id))
   if (downloading.value) return t("remote.download.progress", { done: megabytes(props.way.download.done), size: megabytes(props.way.download.size) })
   if (reason.value === "program_missing" && props.way.download) return aboutDownload(props.way.download, t)
   return reason.value ? t(`remote.reason.${reason.value}`, { detail: remote.status.reason_detail }) : ""

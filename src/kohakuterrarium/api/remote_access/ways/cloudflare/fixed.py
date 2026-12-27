@@ -1,12 +1,10 @@
 """A name of the user's own domain at Cloudflare, the same every time."""
 
-from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from kohakuterrarium.api.remote_access.ways.cloudflare.program import CloudflareWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.setup.cloudflare import CloudflareSetup
-from kohakuterrarium.api.remote_access.ways.tunneled import wait_for_name
 from kohakuterrarium.hosting.tunnel.cloudflared.named import NamedReader, run_command
 
 
@@ -19,10 +17,9 @@ class CloudflareFixedWay(CloudflareWay):
         self,
         folder: Path,
         download: ProgramDownload | None = None,
-        name_known: Callable[[str], Awaitable[None]] = wait_for_name,
         home: Path | None = None,
     ) -> None:
-        super().__init__(folder, download, name_known)
+        super().__init__(folder, download)
         self.setup = CloudflareSetup(folder / "cloudflare", self.download.program, home)
 
     def missing(self) -> str | None:

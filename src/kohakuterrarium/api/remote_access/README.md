@@ -50,9 +50,9 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
   that it is connected, and a request that comes in through the address proves it. Without a
   connection the state is "waiting", with no code, until it is back; paired devices and the
   pairing of a new one are never held up by it.
-- A tunnel's first QR code waits until the servers of the name know it (`hosting/tunnel/names.py`),
-  because whoever asks too early is told "no such name" for a minute. It comes after a few seconds
-  when nobody can say, and after 30 seconds in any case.
+- The first QR code of a temporary address waits until the servers of its new name know it
+  (`hosting/tunnel/names.py`), because whoever asks too early is told "no such name" for a minute.
+  After 40 seconds it comes in any case. The names of the other ways exist already.
 - That a stranger gets nowhere is proven by the tests (`test_every_route.py`,
   `tests/helpers/network/stranger.py`), never tried at the user.
 - A tunnel program ends when KT does, also when KT crashes: `hosting/tunnel/owner.py` holds
