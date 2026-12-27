@@ -114,27 +114,27 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     PACKAGE_BROKEN_THERE: (
         "安裝的 KohakuTerrarium 無法啟動。{how}",
-        "安装的 KohakuTerrarium 无法启动。{how}",
+        "这里安装的 KohakuTerrarium 无法启动。{how}",
         "インストールされている KohakuTerrarium を起動できません。{how}",
         "설치된 KohakuTerrarium을 시작할 수 없습니다. {how}",
         "KohakuTerrarium startet so, wie es installiert ist, nicht. {how}",
     ),
     UPDATE_THERE: (
-        "KT 由 {manager} 管理，請用它更新。",
+        "KT 是用 {manager} 安裝的，請用它更新。",
         "KT 由 {manager} 管理，请用它更新。",
         "KT は {manager} で管理されています。更新も {manager} で行ってください。",
         "KT는 {manager}(으)로 관리됩니다. 업데이트도 {manager}(으)로 하세요.",
         "KT wird von {manager} verwaltet und auch damit aktualisiert.",
     ),
     UPDATE_ELSEWHERE: (
-        "KT 由外部的套件管理工具管理，請用那個工具更新。",
+        "KT 是用外部的套件管理工具安裝的，請用那個工具更新。",
         "KT 由外部的包管理器管理，请用那个包管理器更新。",
         "KT は外部のパッケージマネージャーで管理されています。更新もそちらで行ってください。",
         "KT는 외부 패키지 관리자로 관리됩니다. 업데이트도 그 패키지 관리자로 하세요.",
         "KT wird von einem externen Paketmanager verwaltet und auch damit aktualisiert.",
     ),
     REPAIR_THERE: (
-        "KT 由 {manager} 管理。要修復，請用它重新安裝套件 {package}。",
+        "KT 是用 {manager} 安裝的。要修復，請用它重新安裝套件 {package}。",
         "KT 由 {manager} 管理。要修复，请用它重新安装包 {package}。",
         "KT は {manager} で管理されています。修復するには、{manager} でパッケージ "
         "{package} を入れ直してください。",
@@ -144,7 +144,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{package} damit neu.",
     ),
     REPAIR_ELSEWHERE: (
-        "KT 由外部的套件管理工具管理。要修復，請用那個工具重新安裝套件 {package}。",
+        "KT 是用外部的套件管理工具安裝的。要修復，請用那個工具重新安裝套件 {package}。",
         "KT 由外部的包管理器管理。要修复，请用那个包管理器重新安装包 {package}。",
         "KT は外部のパッケージマネージャーで管理されています。修復するには、そちらで"
         "パッケージ {package} を入れ直してください。",
@@ -154,7 +154,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "das Paket {package} damit neu.",
     ),
     REMOVE_THERE: (
-        "KT 由 {manager} 管理。請用它移除套件 {package}。",
+        "KT 是用 {manager} 安裝的。請用它移除套件 {package}。",
         "KT 由 {manager} 管理。请用它卸载包 {package}。",
         "KT は {manager} で管理されています。{manager} でパッケージ {package} を削除して"
         "ください。",
@@ -162,7 +162,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT wird von {manager} verwaltet. Entferne das Paket {package} damit.",
     ),
     REMOVE_ELSEWHERE: (
-        "KT 由外部的套件管理工具管理。請用那個工具移除套件 {package}。",
+        "KT 是用外部的套件管理工具安裝的。請用那個工具移除套件 {package}。",
         "KT 由外部的包管理器管理。请用那个包管理器卸载包 {package}。",
         "KT は外部のパッケージマネージャーで管理されています。そちらでパッケージ "
         "{package} を削除してください。",

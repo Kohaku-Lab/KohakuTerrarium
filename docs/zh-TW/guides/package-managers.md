@@ -117,7 +117,7 @@ sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium-nightly.repo https://terrarium
 {"manager": "external", "package": "kt-bin"}
 ```
 
-有了它，KT 就不會自己更新：它執行你的套件帶來的版本，並告訴使用者，更新、修復和移除都由外部的套件管理工具負責。少了這個檔案，KT 會繞過你的套件，在使用者的家目錄裡自己更新。
+有了這個檔案，KT 就不會自己更新：KT 執行你套件帶來的版本，並告訴使用者，更新、修復和移除都由外部的套件管理工具負責。少了這個檔案，KT 會繞過你的套件，在使用者的家目錄裡自己更新。
 
 | 欄位 | 內容 |
 |---|---|
@@ -126,7 +126,7 @@ sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium-nightly.repo https://terrarium
 | `name` | 選填：顯示給使用者看的套件管理工具名稱 |
 | `update`、`repair`、`remove` | 選填：更新、修復、移除的指令。KT 只會顯示，不會執行；`{package}` 會換成套件名稱 |
 
-如果沒有一行指令適用所有人，就不要寫。用我們的 `.deb` 做的 `PKGBUILD` 可以這樣寫：
+某項指令如果沒有人人都適用的寫法，那一欄就不要填。用我們的 `.deb` 做的 `PKGBUILD` 可以這樣寫：
 
 ```sh
 package() {

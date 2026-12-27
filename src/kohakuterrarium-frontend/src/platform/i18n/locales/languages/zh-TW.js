@@ -249,8 +249,8 @@ export default {
   "software.status.unmanaged":
     "這份 KT 不會自動更新。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
-  "software.package.external": "KT 由外部的套件管理工具管理，請用那個工具更新。",
-  "software.package.managed": "KT 由 {manager} 管理，請用它更新。",
+  "software.package.external": "KT 是用外部的套件管理工具安裝的，請用那個工具更新。",
+  "software.package.managed": "KT 是用 {manager} 安裝的，請用它更新。",
   "software.package.noSource":
     "{manager} 還沒有我們的套件來源。加入一次，之後 KT 就會跟著系統一起更新：",
   "software.status.unknown": "尚未檢查",
