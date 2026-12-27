@@ -22,7 +22,7 @@
       <StoppedDrive v-if="stop" class="shrink-0" :session-id="sessionId" :drive="stop" :readonly="!decides" @decided="$emit('decided')" />
 
       <!-- Attention banner — blocked / failed / orphaned / dead-letter / unavailable -->
-      <div v-if="attention" class="rounded border-l-3 border-l-coral bg-coral/10 px-2 py-1.5 flex items-start gap-1.5">
+      <div v-if="attention" class="border-l-2 border-l-coral bg-coral/6 px-2 py-1.5 flex items-start gap-1.5">
         <span class="i-carbon-warning-alt text-coral mt-0.5 shrink-0" />
         <div class="kt-text-caption text-warm-700 dark:text-warm-300">
           <div v-if="record.status === 'blocked' && !stop">{{ record.status_reason ? t("why.blockedBy", { reason: words.cause(record.status_reason) }) : t("why.blocked") }}</div>
@@ -34,7 +34,7 @@
       </div>
 
       <!-- Pending terminal proposal awaiting verification (off-record state) -->
-      <div v-if="pendingProposal" class="rounded border-l-3 border-l-sapphire bg-sapphire/10 px-2 py-1.5 flex items-start gap-1.5">
+      <div v-if="pendingProposal" class="border-l-2 border-l-sapphire bg-sapphire/6 px-2 py-1.5 flex items-start gap-1.5">
         <span class="i-carbon-task-view text-sapphire dark:text-sapphire-light mt-0.5 shrink-0" />
         <div class="kt-text-caption text-warm-700 dark:text-warm-300">
           {{ t("proposed") }}<span v-if="has('verify_terminal')"> {{ t("proposedAct") }}</span>

@@ -72,7 +72,7 @@ class Rail:
         names = ChannelView.names(shell.engine, entry) if entry else []
         out = []
         for name in names:
-            unread = str(shell.chrome.rooms.unread(name) or "")
+            unread = shell.chrome.rooms.new_mark(name)
             out.append(Entry(name, "", unread, f"channel:{name}", "#"))
         return out
 

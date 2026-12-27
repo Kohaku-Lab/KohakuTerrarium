@@ -3637,6 +3637,35 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     await _until(lambda: "Now I know." in screen(), "the end once more")
 
 
+async def _hear_a_word_for_the_user(app: App, shell: KtuiShell) -> None:
+    """While another chat is read, what speaks to the user is counted apart, and stands out
+    in its channel."""
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    graph = shell.focused.creature.graph_id
+    channel = shell.engine.channel(graph, "news")
+    shell.focus(shell.focus_id)
+    await channel.send(ChannelMessage("kimi", "On my way.", sender_id="kimi_1"))
+    await _until(lambda: re.search(r"# news +1\b", screen()), "a new message")
+    await channel.send(ChannelMessage("kimi", "@human red or blue?", sender_id="k_1"))
+    await _until(lambda: re.search(r"# news +@1\b", screen()), "one for the user")
+    shell.chrome.show_channel("news")
+    await _until(lambda: "red or blue?" in screen(), "it in its channel")
+
+    def marks(text: str) -> set[str]:
+        """The colours of the bullet of the message with ``text``, and of its head."""
+        rows = app.screen_cells()
+        at = next(i for i, row in enumerate(rows) if text in "".join(r[0] for r in row))
+        head = next(
+            row for row in rows[at::-1] if "kimi ·" in "".join(r[0] for r in row)
+        )
+        return {fg for _text, fg, *_ in head if fg}
+
+    assert marks("red or blue?") != marks("On my way.")
+
+
 async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
     monkeypatch, tmp_path
 ):
@@ -3754,6 +3783,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         await _until(lambda: "Back at the end." in screen(), "the end after sending")
         await _answer_the_last(app, shell)
         await _read_channel_back(app, shell)
+        await _hear_a_word_for_the_user(app, shell)
 
         # Inline the scrollback gets the last messages, and on /older all of them.
         def written() -> list[int]:

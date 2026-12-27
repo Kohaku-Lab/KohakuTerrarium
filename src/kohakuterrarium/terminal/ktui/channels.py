@@ -37,7 +37,7 @@ from kohakuterrarium.terminal.ktui.view.inbound import answered_line
 from kohakuterrarium.terminal.ktui.view.state import named
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.channel import ChannelMessage
-from kohakuterrarium.session.store.records.rooms import is_decision
+from kohakuterrarium.session.store.records.rooms import is_decision, to_user
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.graph.topology import Attendance
 from kohakuterrarium.terrarium.service.dto import SentToChannel
@@ -532,11 +532,12 @@ class ChannelView:
             said.append(Text(later_line(later), tone="faint"))
         if held := self._held.get(str(row.get("message_id") or "")):
             said.append(Text(_waits_for(held), tone="faint"))
+        tone = "warning" if to_user(row) else None
         return Cell(
             role="user" if mine else "assistant",
             title=(None if mine else " · ".join(filter(None, (called(row), when)))),
             children=said,
-            tone="accent" if row.get("message_id") == self._found else None,
+            tone="accent" if row.get("message_id") == self._found else tone,
             actions=named([READ_NOW, *ACTIONS] if later else ACTIONS),
         )
 

@@ -112,11 +112,11 @@
   flex-direction: column;
   gap: 0.375rem;
 }
-/* A tone marks the edge and the icon; the words keep their colour. */
+/* A tone marks the frame and the icon; the words keep their colour. */
 .ktui-card-toned {
   --ktui-callout: var(--kg-mark-sapphire);
   --ktui-callout-ink: var(--kg-ink-sapphire);
-  border-left: 3px solid var(--ktui-callout);
+  border-color: color-mix(in srgb, var(--ktui-callout) 45%, transparent);
 }
 .ktui-card-icon {
   flex: none;
@@ -329,9 +329,8 @@
 .ktui-callout {
   --ktui-callout: var(--kg-mark-sapphire);
   --ktui-callout-ink: var(--kg-ink-sapphire);
-  border-left: 3px solid var(--ktui-callout);
-  background: color-mix(in srgb, var(--ktui-callout) 9%, transparent);
-  border-radius: 0.375rem;
+  border-left: 2px solid var(--ktui-callout);
+  background: color-mix(in srgb, var(--ktui-callout) 6%, transparent);
   padding: 0.5rem 0.75rem;
 }
 .ktui-callout-neutral {

@@ -58,6 +58,12 @@ class Rooms:
         state = self.states.get(name)
         return self._heard[name] if state is None else int(state["new"])
 
+    def new_mark(self, name: str) -> str:
+        """The number of new messages; with an ``@``, of those that speak to the user."""
+        new = self.unread(name)
+        to_you = new and int((self.states.get(name) or {}).get("to_you") or 0)
+        return f"@{to_you}" if to_you else str(new or "")
+
     def all_unread(self) -> int:
         return sum(map(self.unread, {*self.states, *self._heard}))
 

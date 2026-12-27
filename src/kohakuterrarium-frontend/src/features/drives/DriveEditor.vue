@@ -1,7 +1,7 @@
 <template>
   <el-dialog :model-value="modelValue" :title="dialogTitle" width="min(560px, 92%)" @update:model-value="$emit('update:modelValue', $event)" @closed="onClosed">
     <!-- Stale-edit conflict banner (revision-aware compare) -->
-    <div v-if="conflict" class="mb-3 rounded border-l-3 border-l-amber bg-amber/10 px-3 py-2 kt-text-caption">
+    <div v-if="conflict" class="mb-3 border-l-2 border-l-amber bg-amber/6 px-3 py-2 kt-text-caption">
       <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light font-medium"><span class="i-carbon-warning" /> {{ t("edit.changed") }}</div>
       <p class="text-warm-500 mt-1">{{ t("edit.changedHint", { server: conflict.server?.revision ?? "?", base: baseRevision ?? "?" }) }}</p>
       <el-button size="small" class="mt-1" @click="loadServer">{{ t("edit.loadServer") }}</el-button>
