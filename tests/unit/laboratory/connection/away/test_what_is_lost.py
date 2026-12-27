@@ -23,6 +23,7 @@ from kohakuterrarium.machines.answers.terrarium.runtime import (
 from kohakuterrarium.session.machines.holder import take_from_worker
 from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.mirror import files
+from kohakuterrarium.session.state_sync.shelves import SHELVES
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.session.sync.ask import mirror_ends
@@ -239,6 +240,16 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             finally:
                 asked[what["type"]] += 1
 
+        run, closes = SessionStore.run, []
+
+        async def run_until_closed(self, work, *args, **given):
+            """Each kind of state is asked for in two steps: the copy closes between them."""
+            found = await run(self, work, *args, **given)
+            if work in closes:
+                closes.remove(work)
+                mirror.release("s1")
+            return found
+
         def heard():
             with closing(SessionStore.open_readonly(copy)) as saved:
                 return [one["content"] for one in saved.get_channel_messages("team")]
@@ -272,6 +283,8 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             else:
                 # Both were turned away, the run as often as it is tried in a row.
                 await wait_until(lambda: asked["state"] and asked["run_piece"] >= 3)
+                closes += [shelf.takes for shelf in SHELVES]
+                monkeypatch.setattr(SessionStore, "run", run_until_closed)
             if host_restarts:
                 # The host is still answering this one when it stops.
                 asking = asyncio.create_task(mirror_ends(worker, "s1"))
@@ -287,7 +300,7 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 alone, told[1:1] = files.alone_in, ["in between"]
 
                 def after_another(path, *known):
-                    monkeypatch.undo()
+                    monkeypatch.setattr(files, "alone_in", alone)
                     with closing(SessionStore(path, writer_lock=True)) as other:
                         say(other, "in between")
                     return alone(path, *known)
@@ -319,7 +332,7 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             await wait_until(lambda: len(said()) >= len(told), timeout=20)
             assert said() == told
             await wait_until(lambda: kept() == kept(store.path), timeout=20)
-            assert all(kept())
+            assert all(kept()) and not closes
             for turn in "abc":
                 with closing(SessionStore(copy, writer_lock=True)) as here:
                     say(store, f"there {turn}")
