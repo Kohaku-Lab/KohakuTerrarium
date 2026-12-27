@@ -1,26 +1,24 @@
 """A tool call's arguments as the person who approves it reads them."""
 
 import json
-import unicodedata
 from collections.abc import Callable
 from textwrap import indent
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import SUBJECT_ARGS
 from kohakuterrarium.utils.wording.language import english
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 # The most of one value that a question carries, in UTF-8 bytes.
 MAX_VALUE_BYTES = 64 * 1024
 # Call bookkeeping the framework adds beside the tool's own arguments.
 _FRAMEWORK_KEYS = frozenset({"_tool_call_id"})
-# Control, format, surrogate, line- and paragraph-separator characters.
-_HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
 def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any]]:
     """The call's arguments, each as ``{"name", "value"}`` text: its command or file, then the rest in order.
 
-    Characters that a display would hide or act on are written as escapes. A
+    Characters that a display would hide or act on are written as ``[U+202E]``. A
     value over ``MAX_VALUE_BYTES`` holds its start only and has ``truncated``
     set and ``size``, the bytes of the whole value. A list of objects shown
     whole has ``items`` too: the arguments of each of them (``within``: not so).
@@ -30,7 +28,10 @@ def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any
         if key in _FRAMEWORK_KEYS:
             continue
         text, size = _cut(_as_text(value))
-        entry = {"name": _visible(str(key)), "value": _visible(text)}
+        entry = {
+            "name": signs_shown(str(key), joiners=True),
+            "value": signs_shown(text, joiners=True),
+        }
         if size is not None:
             entry |= {"truncated": True, "size": size}
         elif not within and _is_list_of_objects(value):
@@ -103,15 +104,3 @@ def _as_text(value: Any) -> str:
     if isinstance(value, (dict, list)):
         return _laid_out(value)
     return str(value)
-
-
-def _visible(text: str) -> str:
-    """``text`` with control and invisible format characters escaped."""
-    return "".join(
-        (
-            char
-            if char in "\n\t" or unicodedata.category(char) not in _HIDDEN_CATEGORIES
-            else char.encode("unicode_escape").decode("ascii")
-        )
-        for char in text.replace("\r\n", "\n")
-    )

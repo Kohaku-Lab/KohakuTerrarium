@@ -13,7 +13,7 @@
     <div v-else v-text-place="'files'" :style="textZoom('files')" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6" data-test="files-changes">
       <ChoiceRow v-if="names.length > 1" v-model="who" :options="['', ...names].map((name) => ({ id: name, label: name || t('touch.files.everyone') }))" class="px-3.5 mt-1.5" test-id="files-who" />
       <section v-for="part in parts" :key="part.key">
-        <h2 v-if="parts.length > 1" class="m-0 px-4 pt-4 font-mono text-[13px] font-semibold text-warm-800 dark:text-warm-100 break-words">{{ part.node === THIS_SERVER ? "" : `${part.node}: ` }}{{ pathEnd(part.pwd) }}</h2>
+        <h2 v-if="parts.length > 1" class="m-0 px-4 pt-4 font-mono text-[13px] font-semibold text-warm-800 dark:text-warm-100 break-words">{{ part.node === THIS_SERVER ? "" : `${part.node}: ` }}{{ signsShown(pathEnd(part.pwd)) }}</h2>
         <p v-if="part.error" :class="NOTE" class="!text-coral-shadow dark:!text-coral-light" role="alert">{{ part.error }}</p>
         <p v-if="part.reason" :class="NOTE" data-test="files-reason">{{ t(part.reason) }}</p>
         <template v-for="group in part.groups" :key="group.id">
@@ -29,7 +29,7 @@
             <span class="i-carbon-branch text-lg text-warm-500 shrink-0" />
             <span class="flex-1 min-w-0"
               ><span class="block truncate text-[15px] leading-[21px] text-warm-800 dark:text-warm-100" dir="rtl"
-                ><bdi>{{ other.name }}</bdi></span
+                ><bdi>{{ signsShown(other.name) }}</bdi></span
               ><span v-if="other.branch" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ other.branch }}</span></span
             >
             <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
@@ -43,6 +43,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, onMounted, ref, watch } from "vue"
 
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"

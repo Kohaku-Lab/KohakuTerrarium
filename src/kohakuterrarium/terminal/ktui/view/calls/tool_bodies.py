@@ -27,6 +27,7 @@ from kohakuterrarium.llm.media.reference import (
     session_media_path,
     written_path,
 )
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 DIFF_LINES = 80
 # tools whose result is the message they sent
@@ -133,7 +134,7 @@ def _title(path: str, comes: int, goes: int) -> Text:
     """The line a ``Diff`` with a path begins with."""
     return Text(
         spans=[
-            {"text": _name(path) or path, "bold": True},
+            {"text": _name(path) or signs_shown(path), "bold": True},
             {"text": f"  +{comes}", "tone": "ok"},
             {"text": f" -{goes}", "tone": "danger"},
         ]
@@ -142,7 +143,7 @@ def _title(path: str, comes: int, goes: int) -> Text:
 
 def _name(path: str) -> str | None:
     """The file name: the call's header already shows the whole path."""
-    return Path(path).name or None if path else None
+    return signs_shown(Path(path).name) or None if path else None
 
 
 def _line_of(path: str, text: str) -> int:
@@ -242,6 +243,7 @@ def image_cell(
         path = media_path(url, place)
         if path is not None:
             source, label = path, name or path.name
+    label = signs_shown(label)
     children: list[Component] = []
     if source is not None:
         children.append(Image.from_file(source, width=width, alt=label))
@@ -259,11 +261,14 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     path = media_path(url, place)
     target = _target(url, path, place)
     label = name or (path.name if path else url.rsplit("/", 1)[-1]) or kind
+    label = signs_shown(label)
     # a file of a session has an address of the server, which tells nobody anything
-    shown = str(path) if path is not None else label if url.startswith("/") else url
+    shown = label if path is None and url.startswith("/") else str(path or url)
     children: list[Component] = [
         Text(
-            say("{shown} · open it in a player", shown=shown), link=target, tone="muted"
+            say("{shown} · open it in a player", shown=signs_shown(shown)),
+            link=target,
+            tone="muted",
         )
     ]
     return Cell(
@@ -281,8 +286,9 @@ def given_cell(
     path = media_path(url, place)
     if path is None and not _in_a_session(url):
         return None
-    label = name or url.rsplit("/", 1)[-1]
-    shown = str(path) if path is not None else say("{label} · open", label=label)
+    label = signs_shown(name or url.rsplit("/", 1)[-1])
+    opens = say("{label} · open", label=label)
+    shown = opens if path is None else signs_shown(str(path))
     link = Text(shown, link=_target(url, path, place), tone="muted")
     return Cell(role="system", icon="⎘", title=label, children=[link])
 

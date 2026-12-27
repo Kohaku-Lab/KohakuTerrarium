@@ -26,6 +26,7 @@ from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.work_clock import counting
 from kohakuterrarium.utils.tool_names import current_tool_name
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 logger = get_logger(__name__)
 
@@ -158,8 +159,8 @@ class HostPolicyMixin:
             id=f"external_{uuid.uuid4().hex[:12]}",
             timeout_s=timeout_s,
             payload={
-                "prompt": title,
-                "detail": details,
+                "prompt": signs_shown(title),
+                "detail": signs_shown(details),
                 "options": [
                     {"id": c.id, "label": c.label or c.id, "style": c.style}
                     for c in choices

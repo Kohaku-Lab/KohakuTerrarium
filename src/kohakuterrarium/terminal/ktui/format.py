@@ -26,6 +26,7 @@ from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
 from kohakuterrarium.utils.wording.answered import answered_line
 from kohakuterrarium.utils.wording.plain import plain_text
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 _HEADING = re.compile(r"#{1,6}\s")
 # The argument that best identifies a call, per tool; other tools show their first string.
@@ -106,23 +107,28 @@ def said_line(text: Any, limit: int = 80) -> str:
 def args_preview(tool: str, args: Any, limit: int = 72) -> str:
     """The identifying argument of a tool call, or a compact ``k=v`` list."""
     if not isinstance(args, dict) or not args:
-        return one_line(args, limit) if isinstance(args, str) else ""
+        return _arg_line(args, limit) if isinstance(args, str) else ""
     if tool in _STEPS:
         listed, does = _STEPS[tool]
         if text := _steps_text(args.get(listed), does):
-            return one_line(text, limit)
+            return _arg_line(text, limit)
     for key in _KEY_ARGS.get(tool, ()):
         if args.get(key):
-            return one_line(args[key], limit)
+            return _arg_line(args[key], limit)
     for key, value in args.items():
         if isinstance(value, str) and value and not key.startswith("_"):
-            return one_line(value, limit)
+            return _arg_line(value, limit)
     shown = [
         f"{key}={json.dumps(value, ensure_ascii=False, default=str)}"
         for key, value in args.items()
         if not key.startswith("_")
     ]
-    return one_line(" ".join(shown), limit)
+    return _arg_line(" ".join(shown), limit)
+
+
+def _arg_line(text: Any, limit: int) -> str:
+    """What a call gets in one line, with the signs in it that nobody sees."""
+    return one_line(signs_shown(one_line(text, limit)), limit)
 
 
 def _steps_text(steps: Any, does: str) -> str:

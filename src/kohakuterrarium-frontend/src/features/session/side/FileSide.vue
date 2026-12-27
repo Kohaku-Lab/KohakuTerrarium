@@ -2,8 +2,8 @@
   <div v-text-place="isText && 'fileText'" class="h-full flex flex-col min-h-0" data-test="v2-side-file">
     <div v-if="!bare" class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line kt-text-caption text-warm-500">
       <button v-if="payload.back" class="kt-file-btn" :title="t('side.file.back')" data-test="file-back" @click="ctx.openSide(payload.back.kind, payload.back.payload)"><span class="i-carbon-chevron-left" /></button>
-      <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
-        ><bdi>{{ label }}</bdi></span
+      <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="signsShown(isArtifact ? label : fullPath)"
+        ><bdi>{{ signsShown(label) }}</bdi></span
       >
       <span v-if="lineLabel" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono kt-text-micro" data-test="file-line">{{ lineLabel }}</span>
       <span class="flex-1" />
@@ -19,7 +19,7 @@
       <div v-if="error" class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert" data-test="file-error">
         <span class="i-carbon-document-unknown text-2xl text-warm-400" />
         <span class="kt-text-caption text-warm-600 dark:text-warm-300">{{ fileErrorText(error, tGlobal) }}</span>
-        <span class="kt-text-caption text-warm-400 font-mono break-all">{{ readablePath(payload.path) }}</span>
+        <span class="kt-text-caption text-warm-400 font-mono break-all">{{ signsShown(readablePath(payload.path)) }}</span>
       </div>
       <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center kt-text-caption text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
       <div v-else-if="view === 'code' && text" class="h-full flex flex-col">
@@ -45,6 +45,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"

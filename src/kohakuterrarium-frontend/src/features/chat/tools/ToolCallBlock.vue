@@ -9,8 +9,8 @@
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3">
         <template v-for="(piece, i) in argPieces" :key="i"
-          ><span v-if="piece.file && openFile" role="link" tabindex="0" class="[@media(pointer:coarse)]:py-3 hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
-          ><template v-else>{{ piece.text }}</template></template
+          ><span v-if="piece.file && openFile" role="link" tabindex="0" class="[@media(pointer:coarse)]:py-3 hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="signsShown(piece.file.path)" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ signsShown(piece.text) }}</span
+          ><template v-else>{{ signsShown(piece.text) }}</template></template
         >
         <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: nameOfModel(tc.llm_name || tc.model) }) }}</span>
       </span>
@@ -114,8 +114,8 @@
         </div>
         <div v-if="artifactLinks.length" class="px-3 py-1.5 kt-text-micro border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 font-mono">
           <div class="text-warm-400 mb-0.5">{{ t("chat.tool.savedArtifacts") }}</div>
-          <a v-for="artifact in artifactLinks" :key="artifact.relative_path" :href="artifact.url" target="_blank" rel="noopener noreferrer" class="block text-iolite hover:underline truncate" :title="artifact.relative_path">
-            {{ artifact.relative_path }}
+          <a v-for="artifact in artifactLinks" :key="artifact.relative_path" :href="artifact.url" target="_blank" rel="noopener noreferrer" class="block text-iolite hover:underline truncate" :title="signsShown(artifact.relative_path)">
+            {{ signsShown(artifact.relative_path) }}
           </a>
         </div>
       </template>
@@ -124,6 +124,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, inject, unref } from "vue"
 
 import RowButton from "@/design/RowButton.vue"

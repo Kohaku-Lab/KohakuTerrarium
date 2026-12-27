@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-show="!covered" ref="sheetEl" class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="title" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
+    <div v-show="!covered" ref="sheetEl" class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="signsShown(title)" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
       <div class="absolute inset-0 bg-black/45" data-test="sheet-backdrop" @click="$emit('close')" />
       <section class="kt-tap kt-v2-float kt-sheet-card relative w-full rounded-t-2xl shadow-2xl flex flex-col min-h-0" :class="{ 'kt-sheet-card--full': full, 'kt-sheet-card--held': drag.dragging.value }" :style="drag.offset.value ? { transform: `translateY(${drag.offset.value}px)` } : null" data-test="sheet-card">
         <div class="shrink-0 touch-none" data-test="sheet-handle" @pointerdown="drag.start">
@@ -8,7 +8,7 @@
           <header class="kt-v2-line min-h-12 flex items-center gap-2 pr-1 border-b" :class="nested ? 'pl-1' : 'pl-4'">
             <button v-if="nested" type="button" :class="BUTTON" :aria-label="t('common.back')" data-test="sheet-back" @click="$emit('back')"><span class="i-carbon-chevron-left kt-text-h2" /></button>
             <slot name="title">
-              <h2 class="flex-1 min-w-0 truncate kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
+              <h2 class="flex-1 min-w-0 truncate kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ signsShown(title) }}</h2>
             </slot>
             <slot name="actions" />
             <button type="button" :class="BUTTON" :aria-label="closeLabel || t('common.close')" data-test="sheet-close" @click="$emit('close')"><span class="i-carbon-close kt-text-title" /></button>
@@ -23,6 +23,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, inject, ref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"

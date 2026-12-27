@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col min-h-0" :data-test="`shown-file-${kind}`">
     <div class="shrink-0 min-h-9 flex items-center gap-2 px-3 border-b kt-v2-line kt-text-caption text-warm-500">
-      <span class="min-w-0 truncate font-mono" :title="item.path || item.name">{{ item.name }}</span>
+      <span class="min-w-0 truncate font-mono" :title="signsShown(item.path || item.name)">{{ signsShown(item.name) }}</span>
       <span v-if="number > 1" class="shrink-0" data-test="shown-number">{{ t("pearl.version", { n: number }) }}</span>
       <span class="flex-1" />
       <LeaveOut v-if="version && !item.option && !(files?.length > 1)" :version="version" :place="item.name" />
@@ -20,7 +20,7 @@
         <p v-if="!files.length" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.nothingNew") }}</p>
         <section v-for="(file, f) in files" :key="file.path">
           <h5 v-if="files.length > 1 || file.path" class="m-0 pl-3 pr-1.5 py-1 min-h-9 flex items-center gap-2 kt-text-caption font-medium text-warm-700 dark:text-warm-200">
-            <span class="min-w-0 break-all font-mono">{{ file.path }}</span>
+            <span class="min-w-0 break-all font-mono">{{ signsShown(file.path) }}</span>
             <span v-if="file.notes?.length" class="shrink-0 font-normal text-warm-500" data-test="shown-notes">{{ file.notes.map((note) => t(`question.file.${note}`)).join(" · ") }}</span>
             <span class="flex-1" />
             <LeaveOut v-if="version && files.length > 1" :version="version" :place="nameOf(file)" />
@@ -36,6 +36,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, ref, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"

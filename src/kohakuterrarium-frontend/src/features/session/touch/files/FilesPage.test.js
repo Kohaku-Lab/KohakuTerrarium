@@ -22,6 +22,9 @@ import { pointedFile } from "@/features/files/reference/fileReference"
 import { ElMessageBox } from "element-plus"
 import api, { filesAPI, terrariumAPI } from "@/platform/api/api"
 
+// A program that reads as a picture where the sign in it is not shown.
+const TURNS = "holiday\u202egpj.exe"
+
 const instance = {
   ...PHONE_INSTANCE,
   pwd: "/w",
@@ -146,7 +149,7 @@ describe("FilesPage", () => {
               { name: "b.txt", path: "/w/b.txt", type: "file" },
               { name: "src", path: "/w/src", type: "directory" },
             ]
-          : [{ name: "my file.py", path: "/w/src/my file.py", type: "file" }],
+          : [{ name: TURNS, path: `/w/src/${TURNS}`, type: "file" }],
     }))
     const { wrapper, ctx } = mountInSession(FilesPage, {
       instance,
@@ -159,10 +162,12 @@ describe("FilesPage", () => {
     await tap(wrapper, "entry-src")
     await flushPromises()
     expect(find(wrapper, "folder-here").text()).toBe("w/src")
-    await tap(wrapper, "entry-my file.py")
+    const row = find(wrapper, `entry-${TURNS}`)
+    expect(row.text()).toContain("holiday[U+202E]gpj.exe")
+    await row.trigger("click")
     await flushPromises()
     const [label] = ctx.column.attachments.value
-    expect(pointedFile(label.existingPart).path).toBe("src/my file.py")
+    expect(pointedFile(label.existingPart).path).toBe(`src/${TURNS}`)
     expect(ctx.tab.value).toBe("chat")
     expect(wrapper.findAll("[data-test^='more-'], [data-test='folder-add']")).toEqual([])
   })
@@ -360,7 +365,9 @@ describe("DiffPage", () => {
 describe("the changes of a turn", () => {
   it("lists its files, few at first, and opens one with the others beside it", async () => {
     const show = vi.fn()
-    const messages = [answer(...["a", "b", "c", "d", "e"].map((n) => write(`src/${n}.py`)))]
+    const messages = [
+      answer(...["a.py", "b.py", "c.py", TURNS, "e.py"].map((n) => write(`src/${n}`))),
+    ]
     const { wrapper } = mountInSession(InTheChat, {
       instance,
       chat: chatWith({ root: messages }),
@@ -370,9 +377,11 @@ describe("the changes of a turn", () => {
     expect(files()).toBe(3)
     await tap(wrapper, "turn-changes-all")
     expect(files()).toBe(5)
-    await tap(wrapper, "turn-file-1")
+    const row = find(wrapper, "turn-file-1")
+    expect(row.text()).toContain("holiday[U+202E]gpj.exe")
+    await row.trigger("click")
     const [list, at] = show.mock.lastCall
-    expect(list[at]).toEqual({ path: "/w/src/d.py", creature: "lead" })
+    expect(list[at]).toEqual({ path: `/w/src/${TURNS}`, creature: "lead" })
     expect(list).toHaveLength(5)
   })
 

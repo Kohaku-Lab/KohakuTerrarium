@@ -13,9 +13,9 @@
     <p v-if="problem" class="kt-turn-changes__note text-[color:var(--kg-ink-amber)]" role="status" data-test="turn-changes-problem">{{ problem }}</p>
     <div v-if="open || !folded" data-test="turn-changes-list">
       <div v-for="(file, at) in shown" :key="file.path" class="kt-v2-line kt-turn-changes__row border-t">
-        <component :is="press ? 'button' : 'div'" :type="press ? 'button' : undefined" class="kt-turn-changes__file" :title="file.path" :data-test="`turn-file-${at}`" @click="press?.(at)">
+        <component :is="press ? 'button' : 'div'" :type="press ? 'button' : undefined" class="kt-turn-changes__file" :title="signsShown(file.path)" :data-test="`turn-file-${at}`" @click="press?.(at)">
           <span class="flex-1 min-w-0">
-            <span class="block truncate kt-text-body">{{ baseName(file.path) }}</span>
+            <span class="block truncate kt-text-body">{{ signsShown(baseName(file.path)) }}</span>
             <PathText v-if="folderOf(file.path)" class="font-mono kt-text-caption text-warm-600 dark:text-warm-400" :path="folderOf(file.path)" :title="file.path" />
           </span>
           <ChangeCounts :counts="file.counts" />
@@ -30,6 +30,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, ref } from "vue"
 
 import PathText from "@/design/PathText.vue"
