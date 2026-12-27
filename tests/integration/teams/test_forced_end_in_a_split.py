@@ -54,6 +54,8 @@ async def test_no_creature_is_without_a_session(tmp_path, monkeypatch, how, was_
 
     async def saved(engine, graph_id):
         done = await save(engine, graph_id)
+        # The log of the file is not moved during the copy.
+        await engine._session_stores[graph_id].run(lambda: None)
         cuts.append(tmp_path / f"cut-{len(cuts)}")
         shutil.copytree(folder, cuts[-1], ignore=NOT_LEFT)
         return done
