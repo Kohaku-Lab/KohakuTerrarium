@@ -535,7 +535,8 @@ The engine bus carries **structure** events only; per-creature content
 - `EventKind` (`str` enum): `CHANNEL_MESSAGE`, `TOPOLOGY_CHANGED`,
   `SESSION_KIND_CHANGED`, `CREATURE_ADDED`, `CREATURE_STARTED`,
   `CREATURE_STOPPED`, `CREATURE_TURN` (a turn began or ended; `payload` has
-  `is_processing` and `turn`), `OUTPUT_WIRE_ADDED`, `OUTPUT_WIRE_REMOVED`,
+  `is_processing` and `turn`), `CREATURE_LOOK`, `CREATURE_PLACE` (another place to work at, or
+  the line there was lost or found), `OUTPUT_WIRE_ADDED`, `OUTPUT_WIRE_REMOVED`,
   `PARENT_LINK_CHANGED`; for Drives `DRIVE_CREATED`, `DRIVE_UPDATED`, `DRIVE_ASSIGNED`, `DRIVE_UNASSIGNED`,
   `DRIVE_STATUS_CHANGED`, `DRIVE_PROPOSAL_PENDING`, `DRIVE_PROGRESS`, `DRIVE_READY`,
   `DRIVE_DELIVERY_ADMITTED`, `DRIVE_DELIVERY_ACKNOWLEDGED`, `DRIVE_DELIVERY_RETRYING`,

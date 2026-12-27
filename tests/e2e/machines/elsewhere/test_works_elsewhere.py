@@ -9,8 +9,8 @@ that knows nothing of KT, and calls the server at the address the user names. Th
 3. Two more join: one works where the first does, one stays here, in a folder of here.
 4. The other computer goes. The next command fails and leaves no trace on this one, and
    the conversation shows no file of there from this disk.
-5. The line is pasted there anew: the creature has its computer again without a press, and
-   what failed is not run after all.
+5. The line is pasted there anew: the creature has its computer again without a press, an
+   open page is told so, and what failed is not run after all.
 6. The creature is sent back to a folder here and works on, in the same conversation.
 """
 
@@ -64,11 +64,16 @@ def _creature(kt: Kt) -> str:
     return str(folder)
 
 
+def _page(server, session: str, creature: str):
+    """The line of an open page to the creature."""
+    address = f"ws://127.0.0.1:{server.port}/ws/sessions/{session}/creatures"
+    return connect(f"{address}/{creature}/chat", proxy=None)
+
+
 def _turn(server, session: str, creature: str, text: str) -> list[dict]:
     """Say something and give all that was shown until the creature was done."""
-    address = f"ws://127.0.0.1:{server.port}/ws/sessions/{session}/creatures"
     frames = []
-    with connect(f"{address}/{creature}/chat", proxy=None) as chat:
+    with _page(server, session, creature) as chat:
         chat.send(json.dumps({"type": "input", "content": text}))
         while not frames or frames[-1].get("type") != "idle":
             frames.append(json.loads(chat.recv(timeout=60)))
@@ -151,13 +156,20 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
         # The other home is on this disk, and a path of there is none of here all the same.
         answer = server.http.get("/api/files/raw", params=named)
         assert answer.status_code >= 400 and "over there" not in answer.text
-        with _lent(server, there):
+        with _page(server, session, creature) as chat, _lent(server, there):
+            told = {}
+            while told.get("state") != "connected":
+                frame = json.loads(chat.recv(timeout=60))
+                if frame.get("activity_type") == "works_at":
+                    told = frame["works_at"]
             wait_until_sync(
-                lambda: (
-                    server.get(join)["creatures"][0]["works_at"]["state"] == "connected"
-                ),
-                what="the creature to have its computer again",
-                timeout=60,
+                lambda: {
+                    one["works_at"]["state"]
+                    for one in server.get(join)["creatures"]
+                    if one["works_at"]
+                }
+                == {"connected"},
+                what="who opens the session to read the same",
             )
         assert not list(tmp_path.rglob("trace.txt"))
 

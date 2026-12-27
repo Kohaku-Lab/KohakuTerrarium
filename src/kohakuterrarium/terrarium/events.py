@@ -35,6 +35,8 @@ class EventKind(str, Enum):
     CREATURE_TURN = "creature_turn"
     # It is shown with another picture. Payload: ``look``, the id of that.
     CREATURE_LOOK = "creature_look"
+    # It works at another place, or the line there is lost, sought or found.
+    CREATURE_PLACE = "creature_place"
     OUTPUT_WIRE_ADDED = "output_wire_added"
     OUTPUT_WIRE_REMOVED = "output_wire_removed"
     PARENT_LINK_CHANGED = "parent_link_changed"

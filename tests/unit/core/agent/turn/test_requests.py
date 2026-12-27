@@ -37,6 +37,7 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptEntry
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from tests.helpers.creatures.queued_turns import (
     CALL_GATE,
     queued_turns,
@@ -340,8 +341,12 @@ class TestSendNow:
             for name in "BCD":
                 turns.background(agent.inject_input(f"TASK {name}", pending_id=name))
             await wait_until(lambda: len(agent._event_inbox) == 3)
+            page = asyncio.Queue()
+            agent.output_router.add_secondary(StreamOutput("queued", page))
             agent.interrupt(send_now="C")
             await turns.settle()
+            told = [page.get_nowait() for _ in range(page.qsize())]
+            assert [f["goes_alone"] for f in told if "goes_alone" in f] == ["C"]
             assert [seen[-1] for seen in map(user_contents, turns.llm.call_log)] == [
                 "TASK A",
                 f'{cut_off_slip(["TASK A"])}\n\nTASK C',
