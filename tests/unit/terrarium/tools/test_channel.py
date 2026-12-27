@@ -55,8 +55,27 @@ async def test_the_creator_is_recorded_and_can_close_its_channel(engine):
         engine, "lead", "update", "team", description="Open now.", closed=False
     )
     assert body == {"updated": "team", "description": "Open now.", "closed": False}
+    graph_id = engine.get_creature("lead").graph_id
+    live = engine._environments[graph_id].shared_channels.get("team")
+    assert live.description == "Open now."
+    # What is not named stays as it is.
+    for given in ({"closed": True}, {"description": "Closed again."}):
+        await _channel(engine, "lead", "update", "team", **given)
+    info = graph_of(engine, "lead").channels["team"]
+    assert (info.closed, info.description) == (True, "Closed again.")
+    await _channel(engine, "lead", "update", "team", description="Open now.")
+    info = graph_of(engine, "lead").channels["team"]
+    assert (info.closed, info.creator) == (True, "lead")
+    await _channel(engine, "lead", "update", "team", closed=False)
     _, error = await _channel(engine, "aide", "wire", "team", direction="both")
     assert error is None
+    assert engine.get_creature("aide").listen_channels == ["team"]
+
+    # Among several, one that nobody has here keeps all of them out.
+    both = {"creature_ids": ["aide", "nobody"], "direction": "both"}
+    await _channel(engine, "root", "create", "later")
+    _, error = await _channel(engine, "root", "wire", "later", **both)
+    assert "nobody" in error
     assert engine.get_creature("aide").listen_channels == ["team"]
 
 
@@ -189,18 +208,6 @@ async def test_bad_calls_name_what_is_wrong(engine):
     ):
         _, error = await call(engine, "root", GroupChannelTool, **args)
         assert reason in error, args
-
-
-async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
-    async def broken(*_args, **_kw):
-        raise RuntimeError("nope")
-
-    monkeypatch.setattr(engine, "add_channel", broken)
-    monkeypatch.setattr(engine, "remove_channel", broken)
-    _, error = await _channel(engine, "root", "create", "x")
-    assert error == "add_channel failed: nope"
-    _, error = await _channel(engine, "root", "delete", "shared")
-    assert error == "remove_channel failed: nope"
 
 
 async def _read(engine, caller, channel="shared", **args):

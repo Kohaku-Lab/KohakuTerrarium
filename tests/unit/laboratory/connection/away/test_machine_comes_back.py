@@ -216,14 +216,6 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
         goes_on = await it.say(here, "here 1")
         store = goes_on.session_store
         # The model reads the same beginning, which its service has in the cache.
-        import difflib
-
-        a, b = it.sent[0]["content"], goes_on.llm.call_log[-1][0]["content"]
-        assert not list(
-            difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=0)
-        ), chr(10).join(
-            difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=0)
-        )
         assert goes_on.llm.call_log[-1][: len(it.sent)] == it.sent
         _work(store, "here a")
         # A page asks before the machine is back, and is answered after its records.

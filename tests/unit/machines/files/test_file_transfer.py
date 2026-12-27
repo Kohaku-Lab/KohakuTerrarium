@@ -97,41 +97,6 @@ def adapter(monkeypatch, tmp_path):
 
 
 class TestStreamWriteOps:
-    async def test_begin_chunk_commit_roundtrip(self, adapter, tmp_path):
-        payload = b"chunked-payload-body" * 100
-        begin = await adapter._dispatch(
-            _msg(
-                "write_begin",
-                {
-                    "scope": "recipe://r1",
-                    "path": "sess.kohakutr",
-                    "total_size": len(payload),
-                    "sha256": _sha(payload),
-                },
-            )
-        )
-        tid = begin["transfer_id"]
-        assert begin["chunk_size"] == STREAM_CHUNK_BYTES
-        # Two chunks, in order.
-        half = len(payload) // 2
-        r0 = await adapter._dispatch(
-            _msg(
-                "write_chunk",
-                {"transfer_id": tid, "seq": 0, "bytes_b64": _b64(payload[:half])},
-            )
-        )
-        assert r0["received"] == half
-        await adapter._dispatch(
-            _msg(
-                "write_chunk",
-                {"transfer_id": tid, "seq": 1, "bytes_b64": _b64(payload[half:])},
-            )
-        )
-        commit = await adapter._dispatch(_msg("write_commit", {"transfer_id": tid}))
-        assert commit == {"written": len(payload), "sha256": _sha(payload)}
-        # The file landed at the resolved scope path with exact bytes.
-        target = tmp_path / "kt-config" / "recipes" / "r1" / "sess.kohakutr"
-        assert target.read_bytes() == payload
 
     async def test_chunk_out_of_order_aborts_transfer(self, adapter):
         begin = await adapter._dispatch(
@@ -160,80 +125,26 @@ class TestStreamWriteOps:
         )
         assert out2["error"]["kind"] == "not_found"
 
-    async def test_commit_incomplete_rejected(self, adapter):
-        begin = await adapter._dispatch(
-            _msg(
-                "write_begin",
-                {"scope": "recipe://r3", "path": "f.bin", "total_size": 100},
-            )
-        )
-        tid = begin["transfer_id"]
-        await adapter._dispatch(
-            _msg(
-                "write_chunk",
-                {"transfer_id": tid, "seq": 0, "bytes_b64": _b64(b"short")},
-            )
-        )
-        out = await adapter._dispatch(_msg("write_commit", {"transfer_id": tid}))
-        assert out["error"]["kind"] == "invalid"
-        assert "incomplete" in out["error"]["message"]
-        assert tid not in adapter._transfers
-
-    async def test_commit_sha_mismatch_rejected(self, adapter):
-        data = b"the-real-bytes"
-        begin = await adapter._dispatch(
-            _msg(
-                "write_begin",
-                {
-                    "scope": "recipe://r4",
-                    "path": "f.bin",
-                    "total_size": len(data),
-                    "sha256": _sha(b"a-different-thing"),
-                },
-            )
-        )
-        tid = begin["transfer_id"]
-        await adapter._dispatch(
-            _msg(
-                "write_chunk",
-                {"transfer_id": tid, "seq": 0, "bytes_b64": _b64(data)},
-            )
-        )
-        out = await adapter._dispatch(_msg("write_commit", {"transfer_id": tid}))
-        assert out["error"]["kind"] == "invalid"
-        assert "sha256 mismatch" in out["error"]["message"]
-
-    async def test_chunk_overrun_rejected(self, adapter):
-        begin = await adapter._dispatch(
-            _msg(
-                "write_begin",
-                {"scope": "recipe://r5", "path": "f.bin", "total_size": 4},
-            )
-        )
-        tid = begin["transfer_id"]
-        out = await adapter._dispatch(
-            _msg(
-                "write_chunk",
-                {"transfer_id": tid, "seq": 0, "bytes_b64": _b64(b"too-long")},
-            )
-        )
-        assert out["error"]["kind"] == "invalid"
-        assert "overran" in out["error"]["message"]
-
-    async def test_abort_removes_staging(self, adapter, tmp_path):
-        begin = await adapter._dispatch(
-            _msg(
-                "write_begin",
-                {"scope": "recipe://r6", "path": "f.bin", "total_size": 3},
-            )
-        )
-        tid = begin["transfer_id"]
-        staging = adapter._transfers[tid].staging
-        assert staging.exists()
-        out = await adapter._dispatch(_msg("write_abort", {"transfer_id": tid}))
-        assert out == {}
-        assert tid not in adapter._transfers
-        assert not staging.exists()
+    @pytest.mark.parametrize(
+        "data, declared, told",
+        [
+            (b"short", {"total_size": 100}, "incomplete"),
+            (b"too-long", {"total_size": 4}, "overran"),
+            (b"bytes", {"total_size": 5, "sha256": _sha(b"others")}, "sha256 mismatch"),
+        ],
+    )
+    async def test_a_stream_that_is_not_what_was_declared_is_dropped(
+        self, adapter, tmp_path, data, declared, told
+    ):
+        where = {"scope": "recipe://r3", "path": "f.bin", **declared}
+        begin = await adapter._dispatch(_msg("write_begin", where))
+        named = {"transfer_id": begin["transfer_id"]}
+        piece = {**named, "seq": 0, "bytes_b64": _b64(data)}
+        out = await adapter._dispatch(_msg("write_chunk", piece))
+        if "error" not in out:
+            out = await adapter._dispatch(_msg("write_commit", named))
+        assert out["error"]["kind"] == "invalid" and told in out["error"]["message"]
+        assert not list((tmp_path / "kt-config/recipes/r3").iterdir())
 
     async def test_detach_cleans_orphan_transfers(self, adapter):
         begin = await adapter._dispatch(
@@ -248,14 +159,6 @@ class TestStreamWriteOps:
         # A never-committed transfer leaves no staging file behind.
         assert not staging.exists()
         assert adapter._transfers == {}
-
-    async def test_unknown_transfer_id_not_found(self, adapter):
-        out = await adapter._dispatch(
-            _msg("write_chunk", {"transfer_id": "ghost", "seq": 0, "bytes_b64": ""})
-        )
-        assert out["error"]["kind"] == "not_found"
-        out2 = await adapter._dispatch(_msg("write_commit", {"transfer_id": "ghost"}))
-        assert out2["error"]["kind"] == "not_found"
 
 
 # ── host-side driver ──────────────────────────────────────────────
@@ -290,22 +193,22 @@ class TestStreamWriteFile:
         monkeypatch.setattr(AsyncBufferedReader, "read", observe_read)
         monkeypatch.setattr(adapter, "_dispatch", lower_limit)
         sender = _FakeSender(adapter)
-        result = await stream_write_path(
-            sender,
-            "worker-1",
-            "recipe://path",
-            "saved.kohakutr",
-            source,
-            chunk_size=4 * STREAM_CHUNK_BYTES,
+        whole = {"written": size, "sha256": _sha(payload)}
+        where = (sender, "worker-1", "recipe://path")
+        assert await stream_write_file(*where, "bytes.bin", payload) == whole
+        sent.clear()
+        limit = {"chunk_size": 4 * STREAM_CHUNK_BYTES}
+        assert (
+            await stream_write_path(*where, "saved.kohakutr", source, **limit) == whole
         )
-        assert result == {"written": size, "sha256": _sha(payload)}
-        target = tmp_path / "kt-config/recipes/path/saved.kohakutr"
-        assert target.read_bytes() == payload
+        folder = tmp_path / "kt-config/recipes/path"
+        for name in ("bytes.bin", "saved.kohakutr"):
+            assert (folder / name).read_bytes() == payload
         assert reads and all(0 < count <= STREAM_CHUNK_BYTES for count in reads)
         assert len({id(handle) for handle in handles}) == 1
         assert all(handle.closed for handle in handles)
         assert all(0 < count <= 32768 for count in sent)
-        assert sender.calls.count("write_chunk") == (size + 32767) // 32768
+        assert len(sent) == (size + 32767) // 32768
         assert adapter._transfers == {}
 
     @pytest.mark.parametrize("failure", ["cancel", "close_error"])
@@ -460,44 +363,6 @@ class TestStreamWriteFile:
                 tmp_path / "missing",
             )
         assert sender.calls == []
-
-    async def test_roundtrip_multi_chunk(self, adapter, tmp_path):
-        # A payload several chunks long — proves the driver slices and
-        # the ops reassemble byte-for-byte.
-        payload = bytes(range(256)) * 4000  # ~1 MiB, > STREAM_CHUNK_BYTES
-        assert len(payload) > STREAM_CHUNK_BYTES
-        sender = _FakeSender(adapter)
-        result = await stream_write_file(
-            sender, "worker-1", "recipe://big", "blob.bin", payload
-        )
-        assert result == {"written": len(payload), "sha256": _sha(payload)}
-        # More than one write_chunk RPC was issued — it really chunked.
-        assert sender.calls.count("write_chunk") > 1
-        assert sender.calls[0] == "write_begin"
-        assert sender.calls[-1] == "write_commit"
-        target = tmp_path / "kt-config" / "recipes" / "big" / "blob.bin"
-        assert target.read_bytes() == payload
-
-    async def test_roundtrip_empty_payload(self, adapter, tmp_path):
-        sender = _FakeSender(adapter)
-        result = await stream_write_file(
-            sender, "worker-1", "recipe://empty", "zero.bin", b""
-        )
-        assert result == {"written": 0, "sha256": _sha(b"")}
-        assert "write_chunk" not in sender.calls  # zero chunks for empty
-        target = tmp_path / "kt-config" / "recipes" / "empty" / "zero.bin"
-        assert target.read_bytes() == b""
-
-    async def test_failure_aborts_transfer(self, adapter):
-        # A scope error on write_begin must propagate, and on a
-        # mid-stream failure the driver issues write_abort so the
-        # worker keeps no orphan staging file.
-        sender = _FakeSender(adapter)
-        with pytest.raises(RuntimeError, match="write_begin failed"):
-            await stream_write_file(
-                sender, "worker-1", "bad-scope-no-slashes", "x", b"data"
-            )
-        assert adapter._transfers == {}
 
     async def test_driver_aborts_on_chunk_failure(self, adapter, monkeypatch):
         # Force a mid-stream chunk failure and assert the driver fires

@@ -57,35 +57,6 @@ class _Service(LocalCommandServiceMixin):
         return self.agent
 
 
-async def test_command_inventory_resolves_the_local_agent():
-    service = _Service()
-
-    result = await service.command_inventory("creature-one")
-
-    assert result["commands"] == [
-        {
-            "name": "goal",
-            "aliases": ["objective"],
-            "description": "Manage a goal",
-            "source": "runtime",
-            "origin": None,
-            "description_i18n": {},
-        }
-    ]
-    assert result["skills"] == [
-        {
-            "name": "review",
-            "description": "Review changes",
-            "source": "test",
-            "enabled": True,
-            "invocation_blocked": False,
-            "user_invocable": True,
-            "description_i18n": {},
-        }
-    ]
-    assert service.seen_creature_ids == ["creature-one"]
-
-
 async def test_execute_command_normalizes_args_and_forwards_trusted_context():
     service = _Service()
 

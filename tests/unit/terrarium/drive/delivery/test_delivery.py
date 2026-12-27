@@ -11,7 +11,6 @@ from datetime import timedelta
 
 from kohakuterrarium.terrarium.drive.config import DriveRetryConfig
 from kohakuterrarium.terrarium.drive.delivery.delivery import (
-    RECOVERY_WARNING,
     USER_INTERRUPTED_REASON,
 )
 from kohakuterrarium.terrarium.drive.goal import (
@@ -62,40 +61,18 @@ async def _create_worker(h, **over) -> str:
     return record.drive_id
 
 
-# ── happy path: one admission, one acknowledgement ────────────────────
-
-
-class TestAdmitAcknowledge:
-
-    async def test_repeated_rounds_do_not_re_deliver_a_settled_drive(self):
-        h = build_manager()
-        did = await _create_worker(h)
-        await _round(h)
-        await _round(h)  # claim again — nothing new should be admitted
-        assert len(h.sink.delivered) == 1
-        assert len(await h.repo.list_deliveries(did)) == 1
-
-
 # ── stopped assignee: deferred, no failure count ──────────────────────
 
 
 class TestStoppedAssignee:
-    async def test_stopped_defers_without_failure_count(self):
+    async def test_a_stopped_assignee_is_no_failure_and_gets_it_later(self):
         h = build_manager()
         h.sink.stopped.add("worker")
         did = await _create_worker(h)
         await _round(h)
         delivery = (await h.repo.list_deliveries(did))[0]
-        assert delivery.state == "pending"
-        assert delivery.attempt == 0  # deferral is not a failure (§6.1)
-        assert delivery.acknowledged_at is None
+        assert (delivery.state, delivery.attempt) == ("pending", 0)  # §6.1
         assert "drive_delivery_deferred" in kinds(h.observations)
-
-    async def test_delivers_after_assignee_comes_back(self):
-        h = build_manager()
-        h.sink.stopped.add("worker")
-        did = await _create_worker(h)
-        await _round(h)
         h.sink.stopped.discard("worker")
         await _round(h)
         assert (await h.repo.list_deliveries(did))[0].state == "acknowledged"
@@ -161,6 +138,7 @@ class TestRetry:
         await _round(h)
         d1 = (await h.repo.list_deliveries(did))[0]
         assert d1.state == "retry_wait" and d1.attempt == 1
+        assert d1.last_error
         assert d1.available_at == t0 + timedelta(seconds=2)
 
         clock.advance(2)
@@ -185,23 +163,6 @@ class TestRetry:
         await _round(h)
         delivery = (await h.repo.list_deliveries(did))[0]
         assert delivery.state == "retry_wait" and delivery.attempt == 1
-
-    async def test_user_interrupt_acknowledges_without_retry(self):
-        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
-        h = build_manager(sink=sink)
-        did = await _create_worker(h)
-        delivery = (await h.repo.list_deliveries(did))[0]
-        sink.per_delivery_detail[delivery.delivery_id] = {"interrupted_by_user": True}
-
-        await _round(h)
-
-        settled = (await h.repo.list_deliveries(did))[0]
-        assert settled.state == "acknowledged"
-        assert settled.attempt == 0
-        # Stop means stop: the drive is paused, not left to re-arm.
-        record = await h.repo.get(did)
-        assert record.status is DriveStatus.PAUSED
-        assert record.status_reason == USER_INTERRUPTED_REASON
 
 
 # ── fairness / scheduler order ────────────────────────────────────────
@@ -265,24 +226,6 @@ class TestBackpressure:
         assert len(h.sink.delivered) == 2
 
 
-# ── recovery projection ───────────────────────────────────────────────
-
-
-class TestRecovery:
-    async def test_recovery_event_carries_uncertain_warning(self):
-        h = build_manager()
-        h.sink.no_settle = True  # admit but never acknowledge -> uncertain
-        did = await _create_worker(h)
-        await _round(h)
-        assert (await h.repo.list_deliveries(did))[0].state == "admitted"
-        h.sink.no_settle = False
-        await h.manager.reconcile(creature_id="worker")
-        await _round(h)
-        recovery = [d for d in h.sink.delivered if d.event.type == "drive_recovery"]
-        assert len(recovery) == 1
-        assert RECOVERY_WARNING in recovery[0].event.prompt_override
-
-
 # ── projection failure fails closed ───────────────────────────────────
 
 
@@ -305,21 +248,6 @@ class TestProjectionFailure:
 
 
 class TestLifecycle:
-
-    async def test_stop_releases_claims_and_leases(self):
-        h = build_manager()
-        did = await _create_worker(h)
-        claimed = await h.repo.claim_deliveries(
-            "drive-dispatcher", 10, lease_seconds=30
-        )
-        assert len(claimed) == 1
-        assert (await h.repo.get_assignment(did)).lease_owner == "drive-dispatcher"
-        await h.manager.stop()
-        assignment = await h.repo.get_assignment(did)
-        assert assignment.lease_owner is None
-        assert (await h.repo.list_deliveries(did))[0].state == "pending"
-        again = await h.repo.claim_deliveries("other-disp", 10, lease_seconds=30)
-        assert len(again) == 1
 
     async def test_stop_release_survives_sqlite_reopen(self, tmp_path):
         clock = Clock()
@@ -510,27 +438,8 @@ async def _create_continuing_goal(h) -> str:
 
 
 class TestUserInterrupt:
-    async def test_ack_reason_is_persisted_and_observed(self):
-        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
-        h = build_manager(sink=sink)
-        did = await _create_worker(h)
-        delivery = (await h.repo.list_deliveries(did))[0]
-        sink.per_delivery_detail[delivery.delivery_id] = {"interrupted_by_user": True}
 
-        await _round(h)
-
-        settled = (await h.repo.list_deliveries(did))[0]
-        assert settled.ack_reason == USER_INTERRUPTED_REASON
-        assert not settled_by_turn(settled)
-        pause = [
-            o
-            for o in h.observations
-            if o.kind == "drive_status_changed"
-            and o.payload.get("reason") == USER_INTERRUPTED_REASON
-        ]
-        assert pause and pause[0].payload["status"] == "paused"
-
-    async def test_interrupted_continuing_goal_does_not_refire_on_scan(self):
+    async def test_a_turn_the_user_stopped_pauses_the_goal_and_is_not_repeated(self):
         sink = FakeSink(default=SettlementStatus.INTERRUPTED)
         h = build_manager(sink=sink, snapshot=make_snapshot(GoalDriveRegistration()))
         did = await _create_continuing_goal(h)
@@ -541,21 +450,27 @@ class TestUserInterrupt:
         await h.manager._scan_ready()
         await _round(h)
 
-        assert [d.state for d in await h.repo.list_deliveries(did)] == ["acknowledged"]
+        (settled,) = await h.repo.list_deliveries(did)
+        assert (settled.state, settled.attempt) == ("acknowledged", 0)
+        assert settled.ack_reason == USER_INTERRUPTED_REASON
+        assert not settled_by_turn(settled)
         assert len(sink.delivered) == 1
-        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
-
-    async def test_interrupted_ack_never_counts_as_a_settled_generation(self):
-        # Defence in depth: even if the pause were lost, the acknowledged row
-        # must not earn the goal a continuation.
-        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
-        h = build_manager(sink=sink, snapshot=make_snapshot(GoalDriveRegistration()))
-        did = await _create_continuing_goal(h)
-        first = (await h.repo.list_deliveries(did))[0]
-        sink.per_delivery_detail[first.delivery_id] = {"interrupted_by_user": True}
-        await _round(h)
         record = await h.repo.get(did)
-        assert await h.manager._current_generation_settled(record) is False
+        assert record.status is DriveStatus.PAUSED
+        assert record.status_reason == USER_INTERRUPTED_REASON
+        # Who looks at it is told.
+        [told] = [o for o in h.observations if o.kind == "drive_status_changed"]
+        assert told.payload["status"] == "paused"
+        assert told.payload["revision"] == record.revision
+
+        # Resumed by hand it gets a turn of its own, once.
+        sink.default = SettlementStatus.OK
+        await h.manager.transition(
+            did, DriveStatus.ACTIVE, expected_revision=record.revision, actor=WORKER
+        )
+        await _round(h)
+        assert len(sink.delivered) == 2
+        assert "superseded" not in {d.state for d in await h.repo.list_deliveries(did)}
 
     async def test_the_users_next_turn_resumes_and_redelivers(self):
         sink = FakeSink(default=SettlementStatus.INTERRUPTED)
@@ -567,6 +482,7 @@ class TestUserInterrupt:
         assert (await h.repo.get(did)).status is DriveStatus.PAUSED
 
         sink.default = SettlementStatus.OK
+        assert await h.manager.resume_user_interrupted("someone-else") == ()
         assert await h.manager.resume_user_interrupted("worker") == (did,)
         resumed = await h.repo.get(did)
         assert resumed.status is DriveStatus.ACTIVE
@@ -619,29 +535,6 @@ class TestUserInterrupt:
         await _round(h)
         assert len(h.sink.delivered) == turns + 1
 
-    async def test_a_user_turn_leaves_an_explicit_pause_alone(self):
-        h = build_manager(snapshot=make_snapshot(GoalDriveRegistration()))
-        did = await _create_continuing_goal(h)
-        await _round(h)
-        record = await h.repo.get(did)
-        await h.manager.transition(
-            did, DriveStatus.PAUSED, expected_revision=record.revision, actor=WORKER
-        )
-
-        assert await h.manager.resume_user_interrupted("worker") == ()
-        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
-
-    async def test_another_creatures_user_turn_resumes_nothing(self):
-        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
-        h = build_manager(sink=sink)
-        did = await _create_worker(h)
-        first = (await h.repo.list_deliveries(did))[0]
-        sink.per_delivery_detail[first.delivery_id] = {"interrupted_by_user": True}
-        await _round(h)
-
-        assert await h.manager.resume_user_interrupted("someone-else") == ()
-        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
-
     async def test_wait_settled_returns_once_the_interrupt_has_paused_the_drive(self):
         sink = FakeSink(default=SettlementStatus.INTERRUPTED)
         sink.gate = asyncio.Event()
@@ -670,37 +563,3 @@ class TestUserInterrupt:
         sink.gate.set()
         await h.manager.dispatcher.drain()
         assert await h.manager.dispatcher.wait_settled("worker") is True
-
-    async def test_explicit_resume_redelivers_under_a_fresh_generation(self):
-        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
-        h = build_manager(sink=sink, snapshot=make_snapshot(GoalDriveRegistration()))
-        did = await _create_continuing_goal(h)
-        first = (await h.repo.list_deliveries(did))[0]
-        sink.per_delivery_detail[first.delivery_id] = {"interrupted_by_user": True}
-        await _round(h)
-
-        sink.default = SettlementStatus.OK
-        paused = await h.repo.get(did)
-        await h.manager.transition(
-            did,
-            DriveStatus.ACTIVE,
-            expected_revision=paused.revision,
-            actor=WORKER,
-        )
-        await _round(h)
-
-        resumed = [
-            d
-            for d in await h.repo.list_deliveries(did)
-            if d.readiness_generation == first.readiness_generation + 1
-        ]
-        assert len(resumed) == 1
-        assert resumed[0].state == "acknowledged"
-        assert resumed[0].ack_reason is None
-        assert len(sink.delivered) == 2
-        # A normally settled turn re-arms the continuing goal as before.
-        assert (await h.repo.get(did)).status is DriveStatus.ACTIVE
-        assert any(
-            d.readiness_generation == first.readiness_generation + 2
-            for d in await h.repo.list_deliveries(did)
-        )

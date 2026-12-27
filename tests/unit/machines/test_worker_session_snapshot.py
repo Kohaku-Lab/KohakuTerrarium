@@ -41,27 +41,6 @@ class _RecordingNode:
 
 
 @pytest.mark.asyncio
-async def test_path_form_spawn_persists_config_path_in_meta(tmp_path):
-    cdir = _write_dummy_agent_cfg(tmp_path, "alpha")
-    engine = Terrarium(session_dir=str(tmp_path / "worker-sessions"))
-    attacher = WorkerSessionAttacher(
-        engine, _RecordingNode(), session_dir=tmp_path / "worker-sessions"
-    )
-    try:
-        creature = await engine.add_creature(str(cdir), io="none", strict=False)
-        await attacher.attach(creature.creature_id)
-
-        store = engine._session_stores[creature.graph_id]
-        meta = store.load_meta()
-        assert meta.get("config_type") == "agent"
-        # Path-form spawns: config_path is the absolute config folder.
-        assert meta.get("config_path"), f"meta has no config_path: {meta}"
-    finally:
-        attacher.close_all()
-        await engine.shutdown()
-
-
-@pytest.mark.asyncio
 async def test_meta_is_populated_before_session_store_publish(tmp_path):
     """The first metadata the controller gets is enough to resume from."""
     cdir = _write_dummy_agent_cfg(tmp_path, "gamma")

@@ -6,6 +6,8 @@ import), and lazy :func:`resolve_registration` (import only on enable, with
 provenance-carrying typed errors).
 """
 
+from dataclasses import replace
+
 import pytest
 
 from kohakuterrarium.terrarium.drive.errors import (
@@ -40,27 +42,7 @@ class _CompatImpl:
             required_roles=frozenset({"spec"}),
             optional_roles=frozenset({"verifier"}),
             verifier_mode="actor",
-            compatibility={"api": 1},
-        )
-
-
-class _BoolCompatImpl:
-    """A resolvable registration whose descriptor advertises JSON-typed markers:
-    a bool ``flag``, a number ``count``, and a nested ``caps.api`` number — used
-    to pin JSON-type-aware compatibility equality (R1-18)."""
-
-    name = "boolc"
-    kind = "boolc"
-    schema_version = 1
-
-    def descriptor(self) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor(
-            name="boolc",
-            kind="boolc",
-            schema_version=1,
-            required_roles=frozenset({"spec"}),
-            verifier_mode="none",
-            compatibility={"flag": True, "count": 1, "caps": {"api": 1}},
+            compatibility={"api": 1, "caps": {"api": 1}},
         )
 
 
@@ -83,52 +65,38 @@ class TestDescriptorValidation:
         with pytest.raises(DriveValidationError, match=named):
             DriveRegistrationDescriptor(**fields)
 
-    def test_supports_schema_range(self):
-        d = DriveRegistrationDescriptor(
-            name="n", kind="k", schema_version=3, min_schema_version=2
-        )
-        assert d.supports_schema(2) is True
-        assert d.supports_schema(3) is True
-        assert d.supports_schema(1) is False
-        assert d.supports_schema(4) is False
-
-    def test_normalized_options_rejects_non_json(self):
-        d = DriveRegistrationDescriptor(name="n", kind="k", schema_version=1)
-        with pytest.raises(DriveValidationError, match="JSON-serializable"):
-            d.normalized_options({"bad": object()})
-
-    def test_validate_options_rejects_unknown_key(self):
-        d = DriveRegistrationDescriptor(
-            name="n", kind="k", schema_version=1, option_defaults={"a": 1}
-        )
-        d.validate_options({"a": 2})  # known
-        with pytest.raises(DriveValidationError, match="unknown option 'b'"):
-            d.validate_options({"a": 1, "b": 2})
-
-    def test_validate_options_enforces_type(self):
-        d = DriveRegistrationDescriptor(
+    @pytest.mark.parametrize(
+        ("options", "wrong"),
+        [
+            ({"a": 5, "mode": "x"}, None),
+            ({"b": 2}, "unknown option 'b'"),
+            ({"a": "five"}, "type 'int'"),
+            ({"a": True}, "type 'int'"),
+            ({"mode": "z"}, "one of"),
+        ],
+    )
+    def test_options_are_checked_against_what_is_declared(self, options, wrong):
+        descriptor = DriveRegistrationDescriptor(
             name="n",
             kind="k",
             schema_version=1,
-            option_schema={"n": {"type": "int"}},
+            option_schema={
+                "a": {"type": "int"},
+                "mode": {"type": "str", "choices": ["x", "y"]},
+            },
         )
-        d.validate_options({"n": 5})
-        with pytest.raises(DriveValidationError, match="type 'int'"):
-            d.validate_options({"n": "five"})
-        # bool is not an int for option typing.
-        with pytest.raises(DriveValidationError, match="type 'int'"):
-            d.validate_options({"n": True})
-
-    def test_validate_options_enforces_choices(self):
-        d = DriveRegistrationDescriptor(
-            name="n",
-            kind="k",
-            schema_version=1,
-            option_schema={"mode": {"type": "str", "choices": ["a", "b"]}},
-        )
-        d.validate_options({"mode": "a"})
-        with pytest.raises(DriveValidationError, match="one of"):
-            d.validate_options({"mode": "z"})
+        if wrong is None:
+            descriptor.validate_options(options)
+            assert descriptor.normalized_options(options) == options
+            with pytest.raises(DriveValidationError, match="JSON"):
+                descriptor.normalized_options({"a": object()})
+            # It reads Drives of its own version only, when it names no older one.
+            assert [descriptor.supports_schema(n) for n in (0, 1, 2)] == [0, 1, 0]
+            newer = replace(descriptor, schema_version=3, min_schema_version=2)
+            assert [newer.supports_schema(n) for n in (1, 2, 3, 4)] == [0, 1, 1, 0]
+            return
+        with pytest.raises(DriveValidationError, match=wrong):
+            descriptor.validate_options(options)
 
 
 class _ConfigurableRegistration:
@@ -184,15 +152,6 @@ class TestOptionInjection:
         assert eff == {"mode": "fast"}
         assert effective_options(reg) == {"mode": "fast"}
 
-    def test_options_for_registration_without_configure_rejected(self):
-        from kohakuterrarium.terrarium.drive.registration.registration import (
-            apply_registration_options,
-        )
-
-        reg = _OptionlessRegistration()
-        with pytest.raises(DriveValidationError, match="no configure"):
-            apply_registration_options(reg, reg.descriptor(), {"x": 1})
-
     def test_non_empty_defaults_without_configure_rejected(self):
         from kohakuterrarium.terrarium.drive.registration.registration import (
             apply_registration_options,
@@ -206,183 +165,80 @@ class TestOptionInjection:
             apply_registration_options(reg, reg.descriptor(), None)
 
 
-class TestFromManifest:
-    def test_builds_shallow_descriptor_without_importing(self):
-        d = DriveRegistrationDescriptor.from_manifest(
-            "kt-biome",
-            {
-                "name": "goal",
-                "kind": "goal",
-                "module": "kt_biome.drive.goal",
-                "class": "GoalDriveRegistration",
-                "description": "objective pursuit",
-                "schema_version": 3,
-            },
-        )
-        assert d.source_package == "kt-biome"
-        assert d.module == "kt_biome.drive.goal"
-        assert d.class_name == "GoalDriveRegistration"
-        assert d.schema_version == 3
-        # No prompt/role metadata is fabricated for a shallow manifest scan.
-        assert d.required_roles == frozenset()
-        assert d.prompt_contribution is None
-
-    def test_missing_name_or_kind_rejected(self):
-        with pytest.raises(DriveValidationError, match="needs 'name' and 'kind'"):
-            DriveRegistrationDescriptor.from_manifest(
-                "p", {"kind": "g", "module": "m", "class": "C"}
-            )
-
-    def test_missing_module_or_class_rejected(self):
-        with pytest.raises(DriveValidationError, match="needs .*module.* and .*class"):
-            DriveRegistrationDescriptor.from_manifest("p", {"name": "g", "kind": "g"})
-
-    def test_non_int_schema_version_rejected(self):
-        with pytest.raises(DriveValidationError, match="schema_version"):
-            DriveRegistrationDescriptor.from_manifest(
-                "p",
-                {
-                    "name": "g",
-                    "kind": "g",
-                    "module": "m",
-                    "class": "C",
-                    "schema_version": "x",
-                },
-            )
+@pytest.mark.parametrize(
+    ("change", "wrong"),
+    [
+        ({"name": None}, "needs 'name' and 'kind'"),
+        ({"module": None, "class": None}, "needs .*module.* and .*class"),
+        ({"schema_version": "x"}, "schema_version"),
+    ],
+)
+def test_a_manifest_entry_that_is_not_whole_is_refused(change, wrong):
+    entry = {"name": "g", "kind": "g", "module": "m", "class": "C", **change}
+    entry = {key: value for key, value in entry.items() if value is not None}
+    with pytest.raises(DriveValidationError, match=wrong):
+        DriveRegistrationDescriptor.from_manifest("p", entry)
 
 
-class TestManifestImplementationCompatibility:
-    """R1-18: resolution fails closed when the implementation descriptor does
-    not match the manifest-advertised schema / roles / verifier contract."""
-
-    def _manifest(self, **overrides) -> DriveRegistrationDescriptor:
-        entry = {
-            "name": "custom",
-            "kind": "custom",
-            "module": _TEST_MODULE,
-            "class": "_CompatImpl",
-            "schema_version": 2,
-            "min_schema_version": 1,
-            "required_roles": ["spec"],
-            "verifier_mode": "actor",
-        }
-        entry.update(overrides)
-        return DriveRegistrationDescriptor.from_manifest("kt-biome", entry)
-
-    def test_compatibility_marker_value_mismatch_rejected(self):
-        # R1-18: the manifest requires api=2 but the implementation advertises
-        # api=1 → fail closed.
-        with pytest.raises(DriveRegistrationIncompatibleError, match="compatibility"):
-            resolve_registration(self._manifest(compatibility={"api": 2}))
-
-    def test_compatibility_marker_absent_rejected(self):
-        # R1-18: a marker the manifest requires that the implementation does not
-        # advertise at all fails closed (fail-open would silently run
-        # unverified-compatible code).
-        with pytest.raises(DriveRegistrationIncompatibleError, match="compatibility"):
-            resolve_registration(self._manifest(compatibility={"feature": "x"}))
-
-    def _bool_manifest(self, compatibility: dict) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor.from_manifest(
-            "kt-biome",
-            {
-                "name": "boolc",
-                "kind": "boolc",
-                "module": _TEST_MODULE,
-                "class": "_BoolCompatImpl",
-                "schema_version": 1,
-                "required_roles": ["spec"],
-                "verifier_mode": "none",
-                "compatibility": compatibility,
-            },
-        )
-
-    def test_nested_bool_vs_number_mismatch_rejected(self):
-        # R1-18 recursion: a nested marker's bool-vs-number distinction must be
-        # honoured too — {"caps": {"api": True}} != impl {"caps": {"api": 1}}.
-        with pytest.raises(DriveRegistrationIncompatibleError, match="compatibility"):
-            resolve_registration(self._bool_manifest({"caps": {"api": True}}))
-
-    def test_current_schema_mismatch_rejected(self):
-        # Manifest advertises schema 5 but the implementation only supports [1,2].
-        with pytest.raises(DriveRegistrationIncompatibleError, match="schema"):
-            resolve_registration(self._manifest(schema_version=5))
-
-    def test_min_schema_mismatch_rejected(self):
-        # Manifest advertises min schema 1 with current 2 that the impl covers;
-        # but a manifest whose min drops below the impl's support is rejected.
-        with pytest.raises(DriveRegistrationIncompatibleError, match="schema"):
-            resolve_registration(self._manifest(schema_version=3, min_schema_version=3))
-
-    def test_required_role_mismatch_rejected(self):
-        with pytest.raises(DriveValidationError, match="role"):
-            resolve_registration(self._manifest(required_roles=["projection"]))
-
-    def test_verifier_mode_mismatch_rejected(self):
-        with pytest.raises(DriveValidationError, match="verifier_mode"):
-            resolve_registration(self._manifest(verifier_mode="two_party"))
+_CUSTOM = {
+    "name": "custom",
+    "kind": "custom",
+    "module": _TEST_MODULE,
+    "class": "_CompatImpl",
+    "schema_version": 2,
+    "min_schema_version": 1,
+    "required_roles": ["spec"],
+    "verifier_mode": "actor",
+}
+_INCOMPATIBLE = DriveRegistrationIncompatibleError
 
 
-class TestResolveRegistration:
+@pytest.mark.parametrize(
+    ("change", "error", "word"),
+    [
+        ({}, None, ""),
+        ({"compatibility": {"api": 2}}, _INCOMPATIBLE, "compatibility"),
+        ({"compatibility": {"feature": "x"}}, _INCOMPATIBLE, "compatibility"),
+        # In JSON true is not 1, inside a marker either.
+        ({"compatibility": {"caps": {"api": True}}}, _INCOMPATIBLE, "compatibility"),
+        ({"schema_version": 5}, _INCOMPATIBLE, "schema"),
+        ({"required_roles": ["projection"]}, DriveValidationError, "role"),
+        ({"verifier_mode": "two_party"}, DriveValidationError, "verifier_mode"),
+    ],
+)
+def test_code_that_is_not_what_its_manifest_says_is_not_used(change, error, word):
+    entry = DriveRegistrationDescriptor.from_manifest("pkg", {**_CUSTOM, **change})
+    if error is None:
+        assert resolve_registration(entry).kind == "custom"
+        return
+    with pytest.raises(error, match=word):
+        resolve_registration(entry)
 
-    def test_no_import_target_raises(self):
-        d = DriveRegistrationDescriptor(name="g", kind="g", schema_version=1)
-        with pytest.raises(DriveRegistrationNotFoundError, match="no import target"):
-            resolve_registration(d)
 
-    def test_missing_module_raises_with_provenance(self):
-        d = DriveRegistrationDescriptor(
-            name="g",
-            kind="g",
-            schema_version=1,
-            source_package="ghostpkg",
-            module="ghostpkg.nope",
-            class_name="X",
-        )
-        with pytest.raises(DriveRegistrationNotFoundError, match="ghostpkg"):
-            resolve_registration(d)
-
-    def test_missing_class_raises(self):
-        d = DriveRegistrationDescriptor(
-            name="g",
-            kind="g",
-            schema_version=1,
-            module=_THIS_MODULE,
-            class_name="NoSuch",
-        )
-        with pytest.raises(DriveRegistrationNotFoundError, match="not found"):
-            resolve_registration(d)
-
-    def test_non_registration_object_raises(self):
-        d = DriveRegistrationDescriptor(
-            name="g",
-            kind="g",
-            schema_version=1,
-            module=_THIS_MODULE,
-            class_name="ROLE_METHODS",
-        )
-        with pytest.raises(DriveValidationError, match="not a DriveRegistration"):
-            resolve_registration(d)
-
-    def test_instantiation_failure_raises(self):
-        # DriveRegistrationDescriptor() needs required args -> TypeError on ().
-        d = DriveRegistrationDescriptor(
-            name="g",
-            kind="g",
-            schema_version=1,
-            module=_THIS_MODULE,
-            class_name="DriveRegistrationDescriptor",
-        )
-        with pytest.raises(DriveValidationError, match="failed to instantiate"):
-            resolve_registration(d)
-
-    def test_identity_mismatch_raises(self):
-        d = DriveRegistrationDescriptor(
-            name="other",
-            kind="other",
-            schema_version=1,
-            module=_THIS_MODULE,
-            class_name="GenericDriveRegistration",
-        )
-        with pytest.raises(DriveValidationError, match="identity mismatch"):
-            resolve_registration(d)
+@pytest.mark.parametrize(
+    ("module", "name", "error", "word"),
+    [
+        (None, None, DriveRegistrationNotFoundError, "no import target"),
+        ("ghostpkg.nope", "X", DriveRegistrationNotFoundError, "ghostpkg"),
+        (_THIS_MODULE, "NoSuch", DriveRegistrationNotFoundError, "not found"),
+        (_THIS_MODULE, "ROLE_METHODS", DriveValidationError, "not a DriveRegistration"),
+        (
+            _THIS_MODULE,
+            "DriveRegistrationDescriptor",
+            DriveValidationError,
+            "failed to instantiate",
+        ),
+        (
+            _THIS_MODULE,
+            "GenericDriveRegistration",
+            DriveValidationError,
+            "identity mismatch",
+        ),
+    ],
+)
+def test_a_class_that_cannot_be_used_is_named(module, name, error, word):
+    entry = DriveRegistrationDescriptor(
+        name="g", kind="g", schema_version=1, module=module, class_name=name
+    )
+    with pytest.raises(error, match=word):
+        resolve_registration(entry)

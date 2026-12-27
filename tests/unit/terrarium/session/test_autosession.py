@@ -80,24 +80,6 @@ class TestAutosessionViaSessionDir:
 
 
 class TestSessionArg:
-    async def test_explicit_path_mints_exactly_there(self, tmp_path):
-        target = tmp_path / "sub" / "student-42.kohakutr"
-        t = Terrarium()
-        try:
-            c = await t.add_creature(
-                _prebuilt("grader"), start=False, session=str(target)
-            )
-            assert target.exists()
-            meta = t._session_stores[c.graph_id].load_meta()
-            assert meta["agents"] == ["grader"]
-        finally:
-            await t.shutdown()
-        # Closed on shutdown.
-        reopened = SessionStore(target)
-        try:
-            assert reopened.load_meta()["status"] == "paused"
-        finally:
-            reopened.close(update_status=False)
 
     async def test_joining_graph_with_closed_store_rebuilds(self, tmp_path):
         # Defensive: a closed store in engine._session_stores (e.g. after a

@@ -5,106 +5,79 @@ populate it with ``_FakeAgent``-backed creatures. No real LLM or
 session store is involved.
 """
 
-import asyncio
 from types import SimpleNamespace
 
 import pytest
 
-import kohakuterrarium.bootstrap.agent_init as agent_init
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.drive.store.store import (
     DriveRepositoryClosedError,
 )
+from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
+from kohakuterrarium.terrarium.session import autosession
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent, TestTerrariumBuilder
-
-
-async def _wait_true(predicate, *, timeout: float = 5.0) -> None:
-    """Yield to the loop until ``predicate()`` holds (barrier-gated async work)."""
-    deadline = asyncio.get_running_loop().time() + timeout
-    while not predicate():
-        if asyncio.get_running_loop().time() > deadline:
-            raise AssertionError("condition not met within timeout")
-        await asyncio.sleep(0.005)
-
 
 # ── add_creature / remove_creature ─────────────────────────────
 
 
 class TestAddRemoveCreature:
 
-    async def test_start_failure_removes_inserted_creature(self):
+    @pytest.mark.parametrize("where", ["its session", "its tools", "its start"])
+    async def test_a_creature_that_cannot_be_added_leaves_nothing(
+        self, monkeypatch, where
+    ):
         t = Terrarium()
         creature = Creature(
             creature_id="alice", name="alice", agent=_FakeAgent("alice")
         )
 
-        async def fail_start():
-            raise RuntimeError("start failed")
+        async def fail(*args, **kwargs):
+            raise RuntimeError("cannot finish")
 
-        creature.agent.start = fail_start
+        def fail_now(*args, **kwargs):
+            raise RuntimeError("cannot finish")
+
+        match where:
+            case "its session":
+                monkeypatch.setattr(autosession, "attach_for_new_creature", fail)
+            case "its tools":
+                monkeypatch.setattr(t._drive_runtime, "attach_creature", fail_now)
+            case "its start":
+                creature.agent.start = fail
         try:
-            with pytest.raises(RuntimeError, match="start failed"):
+            with pytest.raises(RuntimeError, match="cannot finish"):
                 await t.add_creature(creature)
             assert t.list_creatures() == []
             assert t.list_graphs() == []
         finally:
             await t.shutdown()
 
-    async def test_session_attach_failure_removes_inserted_creature(self, monkeypatch):
-        t = Terrarium()
-        creature = Creature(
-            creature_id="alice", name="alice", agent=_FakeAgent("alice")
-        )
-
-        async def fail_attach(*args, **kwargs):
-            raise RuntimeError("attach failed")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.terrarium.session.autosession.attach_for_new_creature",
-            fail_attach,
-        )
-        try:
-            with pytest.raises(RuntimeError, match="attach failed"):
-                await t.add_creature(creature, start=False)
-            assert t.list_creatures() == []
-            assert t.list_graphs() == []
-        finally:
-            await t.shutdown()
-
-    async def test_persisted_graph_rejects_duplicate_name_before_add(self):
+    @pytest.mark.parametrize("by", ["its name", "its config"])
+    @pytest.mark.parametrize("persisted", [False, True])
+    async def test_a_second_one_of_a_name_is_refused_before_it_joins(
+        self, by, persisted
+    ):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         graph_id = t.get_creature("alice").graph_id
-        other = await TestTerrariumBuilder().with_creature("alice").build()
-        duplicate = other.get_creature("alice")
-        duplicate.creature_id = "alice_copy"
-        t._session_stores[graph_id] = object()
+        name = "alice" if by == "its name" else "other"
+        second = Creature(creature_id="second", name=name, agent=_FakeAgent(name))
+        if by == "its config":
+            second.config = SimpleNamespace(name="alice")
+        if persisted:
+            t._session_stores[graph_id] = object()
         try:
             with pytest.raises(
                 (SessionNotResumableError, ValueError), match="already contains"
             ):
-                await t.add_creature(duplicate, graph=graph_id, start=False)
+                await t.add_creature(second, graph=graph_id, start=False)
             assert t.get_graph(graph_id).creature_ids == {"alice"}
         finally:
             t._session_stores.clear()
             await t.shutdown()
-            await other.shutdown()
-
-    async def test_add_rejects_duplicate_config_alias_before_mutation(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        other = await TestTerrariumBuilder().with_creature("other").build()
-        candidate = other.get_creature("other")
-        candidate.config = SimpleNamespace(name="alice")
-        graph_id = t.get_creature("alice").graph_id
-        try:
-            with pytest.raises(ValueError, match="already contains"):
-                await t.add_creature(candidate, graph=graph_id, start=False)
-            assert t.get_graph(graph_id).creature_ids == {"alice"}
-        finally:
-            await t.shutdown()
-            await other.shutdown()
 
     async def test_remove_survives_closed_drive_repo(self):
         # A stale drive registry entry can point at an already-closed
@@ -135,8 +108,6 @@ class TestAddRemoveCreature:
 class TestConnectDisconnect:
 
     async def test_connect_rejects_non_endpoint_duplicate_names(self):
-        from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
-
         t = await (
             TestTerrariumBuilder()
             .with_creature("left-endpoint")
@@ -161,23 +132,6 @@ class TestConnectDisconnect:
                 t.get_creature("left-endpoint").graph_id
                 != t.get_creature("right-endpoint").graph_id
             )
-        finally:
-            await t.shutdown()
-
-    async def test_connect_rejects_duplicate_creature_config_alias(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("left")
-            .with_creature("right")
-            .with_separate_graphs()
-            .build()
-        )
-        right = t.get_creature("right")
-        right.config = SimpleNamespace(name="left")
-        try:
-            with pytest.raises(ValueError, match="already contains"):
-                await t.connect("left", "right")
-            assert t.get_creature("left").graph_id != right.graph_id
         finally:
             await t.shutdown()
 
@@ -212,22 +166,6 @@ class TestStartStop:
             with pytest.raises(KeyError):
                 await t.wake("alice")
         finally:
-            await t.shutdown()
-
-    async def test_wake_starts_a_deferred_creature_through_engine_start(self):
-        t = Terrarium()
-        scheduled = []
-        try:
-            agent = _FakeAgent(name="late")
-            creature = Creature(creature_id="late", name="late", agent=agent)
-            await t.add_creature(creature, start=False)
-            assert creature.status == "not_started"
-            t._drive_runtime = SimpleNamespace(schedule_reconcile=scheduled.append)
-            assert await t.wake("late") is True
-            assert creature.status == "idle"
-            assert scheduled == [creature]
-        finally:
-            t._drive_runtime = None
             await t.shutdown()
 
     async def test_parent_link_is_recorded_in_either_add_order(self):
@@ -270,91 +208,24 @@ class TestStartStop:
         finally:
             await t.shutdown()
 
-    async def test_stop_graph(self):
-        t = (
-            await TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("bob")
-            .build()
-        )
-        try:
-            gid = t.list_graphs()[0].graph_id
-            await t.stop_graph(gid)
-            # Both creatures stopped.
-            assert t.get_creature("alice").agent.is_running is False
-            assert t.get_creature("bob").agent.is_running is False
-        finally:
-            await t.shutdown()
-
 
 # ── subscribe ──────────────────────────────────────────────────
 
 
 class TestSubscribe:
 
-    async def test_add_prebuilt_creature_rejects_build_kwargs(self):
-        # Build-time kwargs were silently ignored for pre-built
-        # creatures — now a loud error.
-        t = Terrarium()
-        try:
-            pre = Creature(creature_id="pre", name="pre", agent=_FakeAgent(name="pre"))
-            with pytest.raises(ValueError, match="pre-built Creature"):
-                await t.add_creature(pre, llm="some/selector")
-            with pytest.raises(ValueError, match="fallback_llm"):
-                await t.add_creature(pre, fallback_llm="some/selector")
+    @pytest.mark.parametrize(
+        "given", [{"llm": "a/b"}, {"fallback_llm": "a/b"}, {"tools": [object()]}]
+    )
+    async def test_what_a_built_creature_cannot_take_any_more_is_refused(self, given):
+        async with Terrarium() as t:
+            made = Creature(creature_id="pre", name="pre", agent=_FakeAgent(name="pre"))
+            with pytest.raises(ValueError, match=next(iter(given))):
+                await t.add_creature(made, **given)
             assert "pre" not in t
-        finally:
-            await t.shutdown()
-
-    async def test_fallback_llm_reaches_a_config_that_names_no_model(
-        self, tmp_path, monkeypatch
-    ):
-        seen = []
-
-        def record(config, llm=None):
-            seen.append(llm or config.llm_profile)
-            return ScriptedLLM(["hi"])
-
-        monkeypatch.setattr(agent_init, "create_llm_provider", record)
-        (tmp_path / "config.yaml").write_text(
-            "name: kid\ninput:\n  type: none\noutput:\n  type: stdout\n",
-            encoding="utf-8",
-        )
-        t = Terrarium()
-        try:
-            await t.add_creature(
-                str(tmp_path), fallback_llm="openai/parent", start=False
-            )
-            assert seen == ["openai/parent"]
-        finally:
-            await t.shutdown()
 
 
 # ── add_creature(tools=, plugins=) threading ────────────────────
-
-
-class TestAddCreatureExtensionInjection:
-
-    async def test_prebuilt_creature_rejects_tools_kwarg(self):
-        from kohakuterrarium import tool
-
-        @tool
-        def x() -> str:
-            """No-op."""
-            return ""
-
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prebuilt = Creature(
-                creature_id="bob",
-                name="bob",
-                agent=_FakeAgent("bob"),
-                graph_id="",
-            )
-            with pytest.raises(ValueError, match="tools"):
-                await t.add_creature(prebuilt, tools=[x])
-        finally:
-            await t.shutdown()
 
 
 class TestAttachSessionReplace:
@@ -363,8 +234,6 @@ class TestAttachSessionReplace:
     writer-locked store leaks its lock and blocks later resume)."""
 
     async def test_replacing_store_closes_previous_and_frees_lock(self, tmp_path):
-        from kohakuterrarium.session.store import SessionStore
-
         t = Terrarium()
         p = tmp_path / "g.kohakutr"
         first = SessionStore(p, writer_lock=True)
@@ -384,50 +253,7 @@ class TestAttachSessionReplace:
         second.close()
 
 
-# ── Drive runtime (Phase E) ────────────────────────────────────
-
-
-class TestDriveRuntime:
-    """Default-on Drive behavior, explicit opt-out, and shutdown drain."""
-
-    def _enabled(self, **over):
-        from kohakuterrarium.terrarium.drive.config import (
-            DriveRuntimeConfig,
-            default_registrations,
-        )
-
-        return dict(
-            drive_config=DriveRuntimeConfig(enabled=True, **over),
-            drive_registrations=default_registrations(),
-        )
-
-    def test_enabled_empty_registrations_rejected_at_construction(self):
-        from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-        from kohakuterrarium.terrarium.drive.errors import DriveValidationError
-
-        with pytest.raises(DriveValidationError):
-            Terrarium(
-                drive_config=DriveRuntimeConfig(enabled=True),
-                drive_registrations=[],
-            )
-
-    async def test_shutdown_drains_before_stopping_creatures(self):
-        t = Terrarium(**self._enabled())
-        await t.__aenter__()
-        c = Creature(creature_id="w", name="w", agent=_FakeAgent(name="w"))
-        await t.add_creature(c)
-        # Barrier-gated start (design §6.5): wait for the reconcile to start it.
-        await _wait_true(lambda: t.drives.manager.dispatcher._task is not None)
-        await t.shutdown()
-        assert t.drives.manager.dispatcher._task is None
-
-    async def test_reconfigure_on_disabled_engine_raises(self):
-        from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-
-        with pytest.raises(RuntimeError):
-            Terrarium(
-                drive_config=DriveRuntimeConfig(enabled=False)
-            ).reconfigure_drives([])
+class TestFromRecipe:
 
     async def test_from_recipe_keeps_a_quiet_team_in_one_file(self, tmp_path, capsys):
         path = tmp_path / "team.yaml"

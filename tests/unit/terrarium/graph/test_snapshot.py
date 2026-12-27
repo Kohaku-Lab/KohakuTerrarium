@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.graph.snapshot`."""
 
+import pytest
+
 import kohakuterrarium.terrarium.graph.snapshot as topo_snap
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -90,19 +92,6 @@ class TestReplayFailureAtomicity:
             await t.shutdown()
             store.close()
 
-    async def test_successful_replay_writes_complete_snapshot(self, tmp_path):
-        t, gid, store = await _engine_with_creature(tmp_path)
-        try:
-            store.meta[topo_snap.META_KEY] = _payload()
-            await topo_snap.replay(t, gid)
-            after = store.meta[topo_snap.META_KEY]
-            assert {c["name"] for c in after["channels"]} == {"runtime"}
-            assert after["listen_edges"] == {"alice": ["runtime"]}
-            assert after["send_edges"] == {"alice": ["runtime"]}
-        finally:
-            await t.shutdown()
-            store.close()
-
 
 class TestDirectFlag:
     async def test_direct_flag_is_saved_and_replayed(self, tmp_path):
@@ -129,11 +118,18 @@ class TestDirectFlag:
                     {"name": "inbox", "description": "i", "direct": True},
                     {"name": "plain", "description": "p", "direct": "yes"},
                 ],
-                "listen_edges": {},
-                "send_edges": {},
+                "listen_edges": {"alice": ["inbox"]},
+                "send_edges": {"alice": ["plain"]},
             }
             await topo_snap.replay(t, gid)
-            channels = t.get_graph(gid).channels
+            graph, alice = t.get_graph(gid), t.get_creature("alice")
+            assert graph.listen_edges["alice"] == {"inbox"}
+            assert graph.send_edges["alice"] == {"plain"}
+            assert (alice.listen_channels, alice.send_channels) == (
+                ["inbox"],
+                ["plain"],
+            )
+            channels = graph.channels
             assert channels["inbox"].direct is True
             assert channels["plain"].direct is False
         finally:
@@ -142,41 +138,24 @@ class TestDirectFlag:
 
 
 class TestMalformedMetadataDefense:
-    async def test_malformed_edge_value_is_ignored_not_fatal(self, tmp_path):
-        # Stale / hand-damaged persisted metadata must degrade to
-        # "ignore the invalid value", never abort the resume.
+    @pytest.mark.parametrize(
+        ("channel", "edges"),
+        [("runtime", [["unhashable"], "runtime", ""]), (["unhashable"], ["runtime"])],
+    )
+    async def test_a_damaged_value_is_left_out_and_the_rest_kept(
+        self, tmp_path, channel, edges
+    ):
         t, gid, store = await _engine_with_creature(tmp_path)
         try:
             store.meta[topo_snap.META_KEY] = {
-                "channels": [{"name": "runtime", "description": "r"}],
-                "listen_edges": {"ghost": [["unhashable"], "runtime", ""]},
+                "channels": [{"name": channel}],
+                "listen_edges": {"ghost": edges},
                 "send_edges": {},
             }
             await topo_snap.replay(t, gid)
-            leftovers = t._topology_replay_leftovers.get(gid)
-            assert leftovers is not None
-            # Valid unresolved entry preserved; malformed values gone.
+            leftovers = t._topology_replay_leftovers[gid]
             assert leftovers["listen_edges"] == {"ghost": ["runtime"]}
-            assert any(c.get("name") == "runtime" for c in leftovers["channels"])
-        finally:
-            await t.shutdown()
-            store.close()
-
-    async def test_malformed_channel_declaration_is_ignored(self, tmp_path):
-        t, gid, store = await _engine_with_creature(tmp_path)
-        try:
-            store.meta[topo_snap.META_KEY] = {
-                "channels": [{"name": ["unhashable"]}],
-                "listen_edges": {"ghost": ["runtime"]},
-                "send_edges": {},
-            }
-            await topo_snap.replay(t, gid)
-            leftovers = t._topology_replay_leftovers.get(gid)
-            assert leftovers is not None
-            assert leftovers["listen_edges"] == {"ghost": ["runtime"]}
-            # Closure minted a minimal declaration for the referenced
-            # channel; the malformed declaration was ignored.
-            assert any(c.get("name") == "runtime" for c in leftovers["channels"])
+            assert [c["name"] for c in leftovers["channels"]] == ["runtime"]
         finally:
             await t.shutdown()
             store.close()

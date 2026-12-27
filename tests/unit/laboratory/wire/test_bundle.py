@@ -15,19 +15,19 @@ from kohakuterrarium.laboratory.bundle import (
 
 
 class TestReadFolder:
-    def test_missing_path(self, tmp_path):
-        with pytest.raises(DeployError, match="does not exist"):
-            read_folder(tmp_path / "ghost")
-
-    def test_not_a_directory(self, tmp_path):
-        f = tmp_path / "file.txt"
-        f.write_text("x")
-        with pytest.raises(DeployError, match="not a directory"):
-            read_folder(f)
-
-    def test_empty_directory(self, tmp_path):
-        with pytest.raises(DeployError, match="no files found"):
-            read_folder(tmp_path)
+    @pytest.mark.parametrize(
+        ("name", "reason"),
+        [
+            ("ghost", "does not exist"),
+            ("file.txt", "not a directory"),
+            ("empty", "no files found"),
+        ],
+    )
+    def test_what_is_no_folder_with_files(self, tmp_path, name, reason):
+        (tmp_path / "file.txt").write_text("x")
+        (tmp_path / "empty").mkdir()
+        with pytest.raises(DeployError, match=reason):
+            read_folder(tmp_path / name)
 
     def test_files_by_portable_path_without_repository_data(self, tmp_path):
         for rel, text in (

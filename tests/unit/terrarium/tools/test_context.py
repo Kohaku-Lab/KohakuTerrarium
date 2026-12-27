@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.tools.context`."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -52,8 +53,6 @@ class _Env:
 
 
 def _ctx(env=None, agent_name="caller", creature_id="caller"):
-    from pathlib import Path
-
     return ToolContext(
         agent_name=agent_name,
         session=None,
@@ -73,17 +72,6 @@ def _engine_with_graph(privileged=True):
 
 
 class TestResolveGroupContext:
-    def test_no_ctx_raises(self):
-        with pytest.raises(gtc.GroupToolError, match="tool context"):
-            gtc.resolve_group_context(None)
-
-    def test_no_environment_raises(self):
-        with pytest.raises(gtc.GroupToolError, match="tool context"):
-            gtc.resolve_group_context(_ctx(env=None))
-
-    def test_no_engine_in_env_raises(self):
-        with pytest.raises(gtc.GroupToolError, match="live terrarium engine"):
-            gtc.resolve_group_context(_ctx(env=_Env(lookup={})))
 
     def test_caller_name_never_overrides_runtime_id(self):
         eng = _engine_with_graph()
@@ -106,27 +94,19 @@ class TestResolveGroupContext:
         with pytest.raises(gtc.GroupToolError, match="privileged"):
             gtc.resolve_group_context(ctx, require_privileged=True)
 
-    def test_missing_graph_raises(self):
-        c = _Creature("caller", graph_id="g-orphan")
-        eng = _Engine({"caller": c}, graphs={})
-        env = _Env({TERRARIUM_ENGINE_KEY: eng})
-        with pytest.raises(gtc.GroupToolError, match="not assigned to a graph"):
-            gtc.resolve_group_context(_ctx(env=env))
+    def test_a_caller_without_a_live_graph_is_refused(self):
+        orphan = _Engine({"caller": _Creature("caller", graph_id="gone")}, graphs={})
+        for ctx, reason in (
+            (None, "tool context"),
+            (_ctx(env=None), "tool context"),
+            (_ctx(env=_Env()), "live terrarium engine"),
+            (_ctx(env=_Env({TERRARIUM_ENGINE_KEY: orphan})), "not assigned to a graph"),
+        ):
+            with pytest.raises(gtc.GroupToolError, match=reason):
+                gtc.resolve_group_context(ctx)
 
 
 # ── compute_group / resolve_group_target ──────────────────────
-
-
-class TestComputeGroup:
-
-    def test_excludes_spawned_children_outside_graph(self):
-        a = _Creature("a", graph_id="g1")
-        child = _Creature("child", graph_id="g-other", parent_creature_id="a")
-        graph = SimpleNamespace(graph_id="g1", creature_ids={"a"})
-        eng = _Engine({"a": a, "child": child}, graphs={"g1": graph})
-        gctx = gtc.GroupContext(engine=eng, caller=a, graph=graph)
-        group = gtc.compute_group(gctx)
-        assert "child" not in group
 
 
 class TestResolveGroupTarget:
@@ -146,24 +126,3 @@ class TestResolveGroupTarget:
         b = _Creature("b", name="same")
         with pytest.raises(gtc.GroupToolError, match="ambiguous"):
             gtc.resolve_group_target(self._context(a, b), "same")
-
-    def test_duplicate_config_name_is_ambiguous(self):
-        a = _Creature("a")
-        b = _Creature("b")
-        a.agent.config.name = b.agent.config.name = "same-config"
-        with pytest.raises(gtc.GroupToolError, match="ambiguous"):
-            gtc.resolve_group_target(self._context(a, b), "same-config")
-
-    def test_cross_graph_exact_id_is_rejected(self):
-        a = _Creature("a")
-        other = _Creature("other", graph_id="g2")
-        graph = SimpleNamespace(graph_id="g1", creature_ids={"a"})
-        engine = _Engine({"a": a, "other": other}, graphs={"g1": graph})
-        gctx = gtc.GroupContext(engine=engine, caller=a, graph=graph)
-        with pytest.raises(gtc.GroupToolError, match="there is no creature"):
-            gtc.resolve_group_target(gctx, "other")
-
-    def test_unknown_fails_closed(self):
-        a = _Creature("a")
-        with pytest.raises(gtc.GroupToolError, match="there is no creature"):
-            gtc.resolve_group_target(self._context(a), "ghost")

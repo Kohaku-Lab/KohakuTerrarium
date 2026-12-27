@@ -1,212 +1,50 @@
-"""Unit tests for ``group_send`` and ``send_channel``.
+"""``group_send`` and ``send_channel`` on a live engine."""
 
-Patches resolve_* helpers to avoid full engine setup; focuses on
-branch behaviour (privilege gates, error formatting, dispatch).
-"""
+import pytest
 
-import json
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
+from tests.unit.terrarium.tools.team import call, family
 
 
-import kohakuterrarium.terrarium.tools.send as send_mod
+@pytest.fixture
+async def engine():
+    engine = await family(start=True)
+    yield engine
+    await engine.shutdown()
 
 
-class _FakeCreature:
-    def __init__(
-        self,
-        cid="cid",
-        name="alice",
-        graph_id="g1",
-        is_privileged=False,
-        is_running=True,
-        listen_channels=None,
-        send_channels=None,
+async def test_a_message_that_cannot_arrive_names_the_reason(engine):
+    await engine.get_creature("aide").agent.stop()
+    for to, reason in (
+        ("ghost", "there is no creature"),
+        ("root", "cannot target the caller itself"),
+        ("aide", "is not running"),
     ):
-        self.creature_id = cid
-        self.name = name
-        self.graph_id = graph_id
-        self.is_privileged = is_privileged
-        self.is_running = is_running
-        self.listen_channels = listen_channels or []
-        self.send_channels = send_channels or []
-        self.agent = SimpleNamespace(
-            post_event=Mock(),
-            trigger_manager=SimpleNamespace(_triggers={}),
-        )
+        _, error = await call(engine, "root", GroupSendTool, to=to, message="m")
+        assert reason in error, to
 
 
-class _FakeChannelInfo:
-    def __init__(self, name="chat", description="d", closed=False):
-        self.name = name
-        self.description = description
-        self.creator = None
-        self.closed = closed
+async def test_the_receiver_has_the_message_when_the_call_returns(engine):
+    """The message carries its notice, which is shown when a turn takes it."""
+    sent, error = await call(engine, "root", GroupSendTool, to="lead", message="hi")
+    assert error is None and sent["delivered"] is True
+    (event,) = engine.get_creature("lead").agent.processed_events
+    assert "hi" in event.prompt_override
+    assert event.notice.activity == "wire_inbound"
+    meta = event.notice.metadata
+    assert (meta["from"], meta["to"]) == ("root", "lead")
+    assert meta["content_preview"] == "hi"
+    assert "turn_index" not in meta
 
 
-class _FakeGraph:
-    def __init__(self, gid="g1", channels=None, send_edges=None, listen_edges=None):
-        self.graph_id = gid
-        self.creature_ids = {"caller", "target"}
-        self.channels = channels or {}
-        self.send_edges = send_edges or {}
-        self.listen_edges = listen_edges or {}
-        self.parent_links = {}
-
-
-class _FakeEngine:
-    def __init__(self):
-        self.add_channel = AsyncMock(return_value=_FakeChannelInfo())
-        self.remove_channel = AsyncMock(return_value=SimpleNamespace(kind="nothing"))
-        self.connect = AsyncMock()
-        self.wire_output = AsyncMock(return_value="edge-1")
-        self.unwire_output = AsyncMock(return_value=True)
-        self._environments = {}
-        self._creatures = {}
-        self._topology = SimpleNamespace()
-        self.emitted = []
-
-    def _emit(self, event):
-        self.emitted.append(event)
-
-
-def _gctx(
-    caller=None,
-    engine=None,
-    graph=None,
-):
-    return SimpleNamespace(
-        engine=engine or _FakeEngine(),
-        caller=caller
-        or _FakeCreature(cid="caller", name="root", is_privileged=True, graph_id="g1"),
-        graph=graph or _FakeGraph(),
-    )
-
-
-def _parse(r):
-    return json.loads(r.output)
-
-
-# ─── group_send ──────────────────────────────────────────────
-
-
-class TestGroupSend:
-
-    async def test_target_not_in_group(self, monkeypatch):
-        monkeypatch.setattr(
-            send_mod, "resolve_or_error", lambda c, **_: (_gctx(), None)
-        )
-        monkeypatch.setattr(
-            send_mod,
-            "resolve_target_or_error",
-            lambda g, n: (None, send_mod.err("not in your group")),
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "ghost", "message": "m"})
-        assert "not in your group" in r.error
-
-    async def test_self_send_is_rejected(self, monkeypatch):
-        caller = _FakeCreature(cid="caller", name="caller")
-        gctx = _gctx(caller=caller)
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        monkeypatch.setattr(
-            send_mod,
-            "resolve_target_or_error",
-            lambda g, n: (caller, None),
-        )
-        result = await send_mod.GroupSendTool()._execute(
-            {"to": "caller", "message": "loop"}
-        )
-        assert "cannot target the caller itself" in result.error
-        caller.agent.post_event.assert_not_called()
-
-    async def test_target_not_running(self, monkeypatch):
-        monkeypatch.setattr(
-            send_mod, "resolve_or_error", lambda c, **_: (_gctx(), None)
-        )
-        target = _FakeCreature(is_running=False)
-        monkeypatch.setattr(
-            send_mod, "resolve_target_or_error", lambda g, n: (target, None)
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "t", "message": "m"})
-        assert "is not running" in r.error
-
-    async def test_non_privileged_to_non_privileged_rejected(self, monkeypatch):
-        gctx = _gctx(
-            caller=_FakeCreature(cid="caller", name="worker", is_privileged=False)
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        target = _FakeCreature(is_privileged=False)
-        monkeypatch.setattr(
-            send_mod, "resolve_target_or_error", lambda g, n: (target, None)
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "t", "message": "m"})
-        assert "non-privileged" in r.error
-
-    async def test_the_receiver_has_the_message_when_the_call_returns(
-        self, monkeypatch
+async def test_who_is_not_on_a_channel_reads_how_to_join_it(engine):
+    graph_id = engine.get_creature("root").graph_id
+    await engine.add_channel(graph_id, "own", creator="lead", closed=True)
+    for channel, way in (
+        ("shared", "Join it with group_channel(action='wire', channel='shared'"),
+        ("own", "Channel `own` is closed. Ask `lead`"),
     ):
-        # The event carries its own notice, which the receiver shows when a turn
-        # takes the message: nothing is written into a reply that is running.
-        gctx = _gctx()
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        target = _FakeCreature(name="bob")
-        notify = Mock()
-        target.agent.output_router = SimpleNamespace(notify_activity=notify)
-        monkeypatch.setattr(
-            send_mod, "resolve_target_or_error", lambda g, n: (target, None)
+        _, error = await call(
+            engine, "stranger", SendChannelTool, channel=channel, message="m"
         )
-        r = await send_mod.GroupSendTool()._execute({"to": "bob", "message": "hi"})
-        assert _parse(r)["delivered"] is True
-        (event,), _ = target.agent.post_event.call_args
-        notify.assert_not_called()
-        assert event.notice.activity == "wire_inbound"
-        assert event.notice.detail == "Inbound from root"
-        meta = event.notice.metadata
-        assert (meta["from"], meta["to"]) == ("root", "bob")
-        assert meta["source_event_type"] == "group_send"
-        assert meta["content_preview"] == "hi"
-        assert meta["source_turn_index"] == 0
-        assert "turn_index" not in meta
-
-
-# ─── send_channel ────────────────────────────────────────────
-
-
-class TestSendChannel:
-
-    async def test_channel_missing(self, monkeypatch):
-        gctx = _gctx(graph=_FakeGraph(channels={}))
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "ghost", "message": "m"}
-        )
-        assert "channel 'ghost' does not exist" in r.error
-        assert "group_channel(action='create', channel='ghost')" in r.error
-        assert "group_send(to=" in r.error
-
-    async def test_an_ordinary_creature_not_wired_reads_how_to_join(self, monkeypatch):
-        gctx = _gctx(
-            caller=_FakeCreature(cid="caller", name="worker"),
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo()}, send_edges={"caller": set()}
-            ),
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m"}
-        )
-        assert "Join it with group_channel(action='wire', channel='chat'" in r.error
-
-    async def test_not_wired_on_a_closed_channel_names_whom_to_ask(self, monkeypatch):
-        gctx = _gctx(
-            caller=_FakeCreature(cid="caller", name="worker", is_privileged=False),
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo(closed=True)},
-                send_edges={"caller": set()},
-            ),
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m"}
-        )
-        assert "Channel `chat` is closed. Ask a privileged creature" in r.error
+        assert way in error

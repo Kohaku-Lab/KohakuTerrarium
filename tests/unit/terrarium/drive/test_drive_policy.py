@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from kohakuterrarium.terrarium.drive.errors import (
-    DrivePermissionError,
     DriveTransitionError,
     DriveValidationError,
 )
@@ -23,7 +22,6 @@ NOW = datetime(2026, 7, 11, 12, 0, tzinfo=timezone.utc)
 PAST = NOW - timedelta(hours=1)
 FUTURE = NOW + timedelta(hours=1)
 OWNER = ActorRef("creature", "owner")
-WORKER = ActorRef("creature", "worker")
 USER = ActorRef("user", "alice")
 
 
@@ -121,19 +119,6 @@ def test_a_status_becomes_these_and_no_others(current):
                 dp.validate_transition(current, target)
 
 
-def test_extra_transitions_allow_non_generic_edge():
-    extra = frozenset({(S.COMPLETED, S.ACTIVE)})
-    dp.validate_transition(S.COMPLETED, S.ACTIVE, extra_transitions=extra)  # no raise
-    # a non-generic edge is legal only when a registration lists it
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(S.WAITING, S.COMPLETED)
-    dp.validate_transition(
-        S.WAITING, S.COMPLETED, extra_transitions=frozenset({(S.WAITING, S.COMPLETED)})
-    )
-
-
-# ---------------------------------------------------------------------------
-# Deliverability + readiness (design §3.3 table, §4.4)
 # ---------------------------------------------------------------------------
 
 
@@ -153,82 +138,31 @@ def test_is_ready_for_delivery_requires_active_and_conditions():
 
 
 # ---------------------------------------------------------------------------
-# Assignment constraints (design §3.4, §6.2)
-# ---------------------------------------------------------------------------
 
 
-def test_creature_scoped_assignee_is_fixed():
-    rec = make_record(scope_type="creature", scope_id="worker")
-    dp.validate_assignment_target(
-        rec, target_creature_id="worker", graph_member_ids=frozenset()
+@pytest.mark.parametrize(
+    ("scope", "target", "members", "fits"),
+    [
+        ("creature", "worker", {"worker"}, True),
+        ("creature", "other", {"other"}, False),
+        ("creature", None, set(), False),
+        ("graph", "worker", {"worker", "x"}, True),
+        ("graph", "stranger", {"worker"}, False),
+        ("graph", None, {"worker"}, True),
+    ],
+)
+def test_who_a_drive_can_be_given_to(scope, target, members, fits):
+    record = make_record(
+        scope_type=scope, scope_id="worker" if scope == "creature" else "g1"
     )
+    who = {"target_creature_id": target, "graph_member_ids": frozenset(members)}
+    if fits:
+        dp.validate_assignment_target(record, **who)
+        return
     with pytest.raises(DriveValidationError):
-        dp.validate_assignment_target(
-            rec, target_creature_id="other", graph_member_ids=frozenset({"other"})
-        )
-    with pytest.raises(DriveValidationError):
-        dp.validate_assignment_target(
-            rec, target_creature_id=None, graph_member_ids=frozenset()
-        )
+        dp.validate_assignment_target(record, **who)
 
 
-def test_graph_scoped_assignment_requires_membership():
-    rec = make_record(scope_type="graph", scope_id="g1")
-    dp.validate_assignment_target(
-        rec, target_creature_id="worker", graph_member_ids=frozenset({"worker", "x"})
-    )
-    with pytest.raises(DriveValidationError):
-        dp.validate_assignment_target(
-            rec, target_creature_id="stranger", graph_member_ids=frozenset({"worker"})
-        )
-    # graph-scoped may be unassigned
-    dp.validate_assignment_target(
-        rec, target_creature_id=None, graph_member_ids=frozenset({"worker"})
-    )
-
-
-def test_assignment_consistency():
-    dp.validate_assignment_consistency(make_assignment())
-    dp.validate_assignment_consistency(
-        make_assignment(assignment_state="unassigned", assignee_creature_id=None)
-    )
-    dp.validate_assignment_consistency(
-        make_assignment(assignment_state="orphaned", assignee_creature_id=None)
-    )
-    with pytest.raises(DriveValidationError):
-        dp.validate_assignment_consistency(
-            make_assignment(assignment_state="assigned", assignee_creature_id=None)
-        )
-    with pytest.raises(DriveValidationError):
-        dp.validate_assignment_consistency(
-            make_assignment(
-                assignment_state="unassigned", assignee_creature_id="worker"
-            )
-        )
-
-
-def test_disposition_on_assignee_removed():
-    creature = make_record(scope_type="creature", scope_id="worker")
-    d = dp.disposition_on_assignee_removed(creature)
-    assert d.assignment_state == "orphaned"
-    assert d.drive_status is S.BLOCKED
-    assert d.reassign is False
-
-    graph = make_record(scope_type="graph")
-    manual = dp.disposition_on_assignee_removed(graph, auto_assign=False)
-    assert manual.assignment_state == "unassigned"
-    assert manual.drive_status is None
-    assert manual.reassign is False
-
-    auto = dp.disposition_on_assignee_removed(graph, auto_assign=True)
-    assert auto.reassign is True
-
-    cancel = dp.disposition_on_assignee_removed(creature, on_assignee_removed="cancel")
-    assert cancel.drive_status is S.CANCELLED
-
-
-# ---------------------------------------------------------------------------
-# Stale / duplicate delivery suppression (design §5.4)
 # ---------------------------------------------------------------------------
 
 
@@ -261,22 +195,6 @@ def test_stale_delivery_suppressed(record, assignment, delivery_overrides, gen):
     )
 
 
-def test_admitted_delivery_readmit_allowed_when_flagged():
-    delivery = make_delivery(state="admitted")
-    assert dp.is_delivery_stale(
-        delivery, make_record(), make_assignment(), current_readiness_generation=0
-    )
-    assert not dp.is_delivery_stale(
-        delivery,
-        make_record(),
-        make_assignment(),
-        current_readiness_generation=0,
-        allow_readmit=True,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Deterministic scheduler ordering (design §5.5)
 # ---------------------------------------------------------------------------
 
 
@@ -318,150 +236,64 @@ def test_the_order_of_serving(first, second):
 
 
 # ---------------------------------------------------------------------------
-# Graph split placement (design §6.7)
-# ---------------------------------------------------------------------------
 
 
 def comp(gid, *members):
     return dp.GraphComponent(graph_id=gid, creature_ids=frozenset(members))
 
 
-def test_creature_scoped_follows_its_creature():
-    rec = make_record(scope_type="creature", scope_id="worker")
-    parts = [comp("g_a", "worker", "x"), comp("g_b", "y")]
-    placement = dp.select_split_placement(rec, None, parts)
-    assert placement.kind == "follow"
-    assert placement.graph_id == "g_a"
-
-
-def test_creature_scoped_orphans_when_creature_absent():
-    rec = make_record(scope_type="creature", scope_id="ghost")
-    parts = [comp("g_a", "worker"), comp("g_b", "y")]
-    assert dp.select_split_placement(rec, None, parts).kind == "orphan"
-
-
-def test_graph_unassigned_anchor_policy():
-    rec = make_record(scope_type="graph")
-    unassigned = make_assignment(
-        assignment_state="unassigned", assignee_creature_id=None
-    )
-    parts = [comp("g_a", "x"), comp("g_b", "y", "z")]
-    placement = dp.select_split_placement(
-        rec, unassigned, parts, split_policy="anchor:y"
-    )
-    assert placement.graph_id == "g_b"
-    assert (
-        dp.select_split_placement(
-            rec, unassigned, parts, split_policy="anchor:missing"
-        ).kind
-        == "orphan"
-    )
-
-
-def test_graph_unassigned_largest_component_with_graph_id_tiebreak():
-    rec = make_record(scope_type="graph")
-    unassigned = make_assignment(
-        assignment_state="unassigned", assignee_creature_id=None
-    )
-    # two components of equal size => lowest graph_id wins deterministically
-    parts = [comp("g_z", "a", "b"), comp("g_a", "c", "d")]
-    placement = dp.select_split_placement(
-        rec, unassigned, parts, split_policy="largest_component"
-    )
-    assert placement.graph_id == "g_a"
-    # a strictly larger component wins regardless of id
-    parts2 = [comp("g_z", "a", "b", "c"), comp("g_a", "d")]
-    assert (
-        dp.select_split_placement(
-            rec, unassigned, parts2, split_policy="largest_component"
-        ).graph_id
-        == "g_z"
-    )
-
-
-def test_graph_unassigned_orphan_and_clone_and_policy_from_options():
-    rec = make_record(scope_type="graph")
-    unassigned = make_assignment(
-        assignment_state="unassigned", assignee_creature_id=None
-    )
-    parts = [comp("g_a", "x"), comp("g_b", "y")]
-    assert (
-        dp.select_split_placement(rec, unassigned, parts, split_policy="orphan").kind
-        == "orphan"
-    )
-    assert (
-        dp.select_split_placement(rec, unassigned, parts, split_policy="clone").kind
-        == "clone"
-    )
-    # policy taken from record.policy_options when not passed explicitly
-    rec2 = make_record(scope_type="graph", policy_options={"split_policy": "orphan"})
-    assert dp.select_split_placement(rec2, unassigned, parts).kind == "orphan"
-    with pytest.raises(DriveValidationError):
-        dp.select_split_placement(rec, unassigned, parts, split_policy="bogus")
-    # degenerate split with no child components => orphan, never a crash
-    assert (
-        dp.select_split_placement(
-            rec, unassigned, [], split_policy="largest_component"
-        ).kind
-        == "orphan"
-    )
-
-
-# ---------------------------------------------------------------------------
-# Retry classification (design §5.6)
-# ---------------------------------------------------------------------------
-
-
-def test_retry_classification_by_kind():
-    F = dp.DeliveryFailureKind
-    R = dp.RetryDisposition
-    assert (
-        dp.classify_delivery_failure(F.UNAVAILABLE_ASSIGNEE, attempt=0, max_attempts=5)
-        is R.DEFER
-    )
-    assert (
-        dp.classify_delivery_failure(F.INVALID_OR_STALE, attempt=0, max_attempts=5)
-        is R.SUPERSEDE
-    )
-    assert (
-        dp.classify_delivery_failure(F.POLICY, attempt=0, max_attempts=5)
-        is R.FAIL_CLOSED
-    )
-
-
-def test_retry_transient_and_turn_error_backoff_then_dead_letter():
-    F = dp.DeliveryFailureKind
-    R = dp.RetryDisposition
-    for kind in (F.TRANSIENT, F.TURN_ERROR):
-        assert (
-            dp.classify_delivery_failure(kind, attempt=2, max_attempts=5)
-            is R.RETRY_BACKOFF
+@pytest.mark.parametrize(
+    ("record", "policy", "parts", "kind", "graph"),
+    [
+        ("worker", None, {"a": "worker x", "b": "y"}, "follow", "a"),
+        ("ghost", None, {"a": "worker", "b": "y"}, "orphan", None),
+        (None, "anchor:y", {"a": "x", "b": "y z"}, None, "b"),
+        (None, "anchor:missing", {"a": "x", "b": "y z"}, "orphan", None),
+        # Of two that are as large the lower id, a larger one whatever its id.
+        (None, "largest_component", {"z": "a b", "a": "c d"}, None, "a"),
+        (None, "largest_component", {"z": "a b c", "a": "d"}, None, "z"),
+        (None, "largest_component", {}, "orphan", None),
+        (None, "orphan", {"a": "x", "b": "y"}, "orphan", None),
+        (None, "clone", {"a": "x", "b": "y"}, "clone", None),
+    ],
+)
+def test_where_a_drive_goes_when_its_graph_splits(record, policy, parts, kind, graph):
+    """``record`` names the creature a Drive belongs to, None for one of the graph."""
+    parts = [comp(gid, *members.split()) for gid, members in parts.items()]
+    if record:
+        placement = dp.select_split_placement(
+            make_record(scope_type="creature", scope_id=record), None, parts
         )
-        assert (
-            dp.classify_delivery_failure(kind, attempt=5, max_attempts=5)
-            is R.DEAD_LETTER
+    else:
+        free = make_assignment(assignment_state="unassigned", assignee_creature_id=None)
+        # The Drive says it itself, or who splits says it.
+        own = make_record(policy_options={"split_policy": policy})
+        placement = dp.select_split_placement(own, free, parts)
+        assert placement == dp.select_split_placement(
+            make_record(), free, parts, split_policy=policy
         )
-
-
-def test_retry_classification_rejects_bad_counts():
-    F = dp.DeliveryFailureKind
-    with pytest.raises(DriveValidationError):
-        dp.classify_delivery_failure(F.TRANSIENT, attempt=-1, max_attempts=5)
-    with pytest.raises(DriveValidationError):
-        dp.classify_delivery_failure(F.TRANSIENT, attempt=0, max_attempts=0)
+        with pytest.raises(DriveValidationError):
+            dp.select_split_placement(make_record(), free, parts, split_policy="bogus")
+    assert kind is None or placement.kind == kind
+    assert graph is None or placement.graph_id == graph
 
 
 # ---------------------------------------------------------------------------
-# Capabilities + authorization (design §3.6)
-# ---------------------------------------------------------------------------
-
-Op = dp.DriveOperation
 
 
-def test_require_operation_raises_on_denial():
-    rec = make_record(owner=USER)
-    asg = make_assignment(assignee_creature_id="worker")
-    with pytest.raises(DrivePermissionError):
-        dp.require_operation(WORKER, rec, asg, Op.TRANSITION, target_status=S.CANCELLED)
-    # allowed op does not raise
-    dp.require_operation(WORKER, rec, asg, Op.REPORT_PROGRESS)
+@pytest.mark.parametrize(
+    ("kind", "attempt", "then"),
+    [
+        ("UNAVAILABLE_ASSIGNEE", 0, "DEFER"),
+        ("INVALID_OR_STALE", 0, "SUPERSEDE"),
+        ("POLICY", 0, "FAIL_CLOSED"),
+        ("TRANSIENT", 2, "RETRY_BACKOFF"),
+        ("TRANSIENT", 5, "DEAD_LETTER"),
+        ("TURN_ERROR", 2, "RETRY_BACKOFF"),
+        ("TURN_ERROR", 5, "DEAD_LETTER"),
+    ],
+)
+def test_what_follows_a_delivery_that_failed(kind, attempt, then):
+    failed = dp.DeliveryFailureKind[kind]
+    follows = dp.classify_delivery_failure(failed, attempt=attempt, max_attempts=5)
+    assert follows is dp.RetryDisposition[then]

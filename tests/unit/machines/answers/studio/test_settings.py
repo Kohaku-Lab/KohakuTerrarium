@@ -80,8 +80,8 @@ def _enabled_settings() -> dict:
 
 class TestNodeSettingsFlow:
 
-    async def test_save_then_get_round_trip(self):
-        engine, node, client = await _wired()
+    async def test_the_drive_settings_of_a_worker_are_changed_from_the_host(self):
+        engine, _node, client = await _wired()
         try:
             saved = await client.save(_enabled_settings())
             assert saved["ok"] is True and saved["revision"]
@@ -91,31 +91,10 @@ class TestNodeSettingsFlow:
             status = await client.status()
             names = {r["name"] for r in status["registrations"] if r.get("enabled")}
             assert "generic" in names
-        finally:
-            await engine.shutdown()
-
-    async def test_stale_save_raises_conflict_over_wire(self):
-        engine, node, client = await _wired()
-        try:
-            await client.save(_enabled_settings())
             with pytest.raises(DriveSettingsConflictError):
                 await client.save(_enabled_settings(), expected_revision="deadbeef")
-        finally:
-            await engine.shutdown()
-
-    async def test_validate_bad_settings_raises(self):
-        engine, node, client = await _wired()
-        try:
             with pytest.raises(DriveValidationError):
                 await client.validate({"runtime": {"enabled": "yes-please"}})
-        finally:
-            await engine.shutdown()
-
-    async def test_apply_returns_typed_result(self):
-        engine, node, client = await _wired()
-        try:
-            await client.save(_enabled_settings())
-            result = await client.apply()
-            assert result["result"] == "restart_required"
+            assert (await client.apply())["result"] == "restart_required"
         finally:
             await engine.shutdown()

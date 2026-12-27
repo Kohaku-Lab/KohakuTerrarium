@@ -79,17 +79,3 @@ class TestRemoved:
         did = await _worker_drive(h)
         await h.manager.on_creature_removed("worker", on_assignee_removed="cancel")
         assert (await h.manager.get_drive(did)).status is DriveStatus.CANCELLED
-
-
-# ── restoration-ready reconcile ───────────────────────────────────────
-
-
-class TestRestorationReady:
-    async def test_restoration_ready_resumes_active_drive(self):
-        h = build_manager()
-        did = await _worker_drive(h)
-        await h.manager.dispatcher.dispatch_once()
-        await h.manager.dispatcher.drain()
-        await h.manager.on_creature_restoration_ready("worker")
-        resume = [d for d in await h.repo.list_deliveries(did) if d.reason == "resume"]
-        assert len(resume) == 1

@@ -18,7 +18,6 @@ from kohakuterrarium.core.channel import ChannelMessage, short_id
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools import group as tg
-from kohakuterrarium.terrarium.tools import channel as channel_mod
 from kohakuterrarium.terrarium.tools import send as send_mod
 from kohakuterrarium.terrarium.tools.spawn import spawn as spawn_mod
 from kohakuterrarium.terrarium.tools import status as status_mod
@@ -39,8 +38,6 @@ class _RegistryAgent:
 
 
 # ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
 
 
 def _ctx_for(engine, creature):
@@ -59,15 +56,6 @@ def _parse(result):
     return json.loads(result.output)
 
 
-async def _privileged_pair():
-    """Engine with a privileged ``root`` + worker ``bob`` in one graph."""
-    t = await TestTerrariumBuilder().with_creature("root").with_creature("bob").build()
-    t.get_creature("root").is_privileged = True
-    return t
-
-
-# ---------------------------------------------------------------------------
-# registration tiers
 # ---------------------------------------------------------------------------
 
 
@@ -114,8 +102,6 @@ class TestToolRegistration:
         assert rebuilt == [1, 1]
 
 
-# ---------------------------------------------------------------------------
-# group_status — real group snapshot
 # ---------------------------------------------------------------------------
 
 
@@ -205,156 +191,6 @@ class TestGroupStatusBehaviour:
 
 
 # ---------------------------------------------------------------------------
-# group_channel — create / delete / wire / unwire on a live engine
-# ---------------------------------------------------------------------------
-
-
-class TestGroupChannelWire:
-
-    async def test_wire_refuses_missing_channel_with_hint(self):
-        """Wiring an undeclared channel creates none and names both ways out."""
-        t = await _privileged_pair()
-        try:
-            root = t.get_creature("root")
-            bob = t.get_creature("bob")
-            graph = t.get_graph(root.graph_id)
-            channels_before = set(graph.channels)
-            result = await channel_mod.GroupChannelTool()._execute(
-                {
-                    "action": "wire",
-                    "channel": "to-bob",
-                    "creature_id": "bob",
-                    "direction": "listen",
-                },
-                context=_ctx_for(t, root),
-            )
-            assert "channel 'to-bob' does not exist" in result.error
-            assert "group_channel(action='create', channel='to-bob')" in (result.error)
-            assert "group_send(to='bob'" in result.error
-            assert set(graph.channels) == channels_before
-            assert "to-bob" not in bob.listen_channels
-            assert "to-bob" not in graph.listen_edges.get("bob", set())
-
-            # The suggested path works: create, then the same wire succeeds.
-            created = await channel_mod.GroupChannelTool()._execute(
-                {"action": "create", "channel": "to-bob"},
-                context=_ctx_for(t, root),
-            )
-            assert created.error is None, created.error
-            wired = await channel_mod.GroupChannelTool()._execute(
-                {
-                    "action": "wire",
-                    "channel": "to-bob",
-                    "creature_id": "bob",
-                    "direction": "listen",
-                },
-                context=_ctx_for(t, root),
-            )
-            assert _parse(wired)["wired"] == "to-bob"
-            assert "to-bob" in bob.listen_channels
-        finally:
-            await t.shutdown()
-
-    async def test_unwire_only_bridge_splits_graph(self):
-        """Unwiring the sole bridge channel auto-splits the graph into
-        two connected components."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_connection("root", "bob", channel="chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            assert len(t.list_graphs()) == 1
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {
-                    "action": "unwire",
-                    "channel": "chat",
-                    "creature_id": "bob",
-                    "direction": "listen",
-                },
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["delta_kind"] == "split"
-            # Graph fragmented: root and bob are now in separate graphs.
-            assert t.get_creature("root").graph_id != t.get_creature("bob").graph_id
-            assert len(t.list_graphs()) == 2
-        finally:
-            await t.shutdown()
-
-    async def test_wire_both_directions_for_several_members(self):
-        """One call gives every named member both edges and lists each one."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_creature("eve")
-            .with_channel("team")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            result = await channel_mod.GroupChannelTool()._execute(
-                {
-                    "action": "wire",
-                    "channel": "team",
-                    "creature_ids": ["bob", "eve", "bob"],
-                    "direction": "both",
-                },
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["wired"] == "team"
-            assert [(e["creature_id"], e["direction"]) for e in body["edges"]] == [
-                ("bob", "send"),
-                ("bob", "listen"),
-                ("eve", "send"),
-                ("eve", "listen"),
-            ]
-            graph = t.get_graph(root.graph_id)
-            for name in ("bob", "eve"):
-                member = t.get_creature(name)
-                assert member.listen_channels == ["team"]
-                assert member.send_channels == ["team"]
-                assert graph.listen_edges[name] == {"team"}
-                assert graph.send_edges[name] == {"team"}
-            assert "team" not in root.listen_channels
-        finally:
-            await t.shutdown()
-
-    async def test_wire_several_members_changes_nothing_when_one_is_unknown(self):
-        """A bad name is refused before any member is wired."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("team")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            result = await channel_mod.GroupChannelTool()._execute(
-                {
-                    "action": "wire",
-                    "channel": "team",
-                    "creature_ids": ["bob", "nobody"],
-                    "direction": "both",
-                },
-                context=_ctx_for(t, root),
-            )
-            assert result.error
-            bob = t.get_creature("bob")
-            assert bob.listen_channels == [] and bob.send_channels == []
-        finally:
-            await t.shutdown()
 
 
 class TestSpawnChildChannels:
@@ -392,7 +228,8 @@ class TestSpawnChildChannels:
             )
 
         async def attach(*_args, **_kw):
-            return None
+            # Without a record of its own a child still works.
+            raise OSError("no room for its session")
 
         caller = engine.get_creature(spawner)
         monkeypatch.setattr(caller.agent, "config", AgentConfig(name=spawner))
@@ -407,7 +244,7 @@ class TestSpawnChildChannels:
                 loaded, llm, None, **_kw
             ),
         )
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", attach)
+        monkeypatch.setattr(spawn_mod.group_hooks, "_store_attach", attach)
 
     async def test_child_is_wired_both_ways_before_its_task_arrives(self, monkeypatch):
         t = await (

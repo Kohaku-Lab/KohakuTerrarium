@@ -1,9 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory._internal.transport.ws`.
-
-Most paths exercise real ``websockets`` round-trips on loopback to an
-ephemeral port; the pure parsing branch tests the bind-addr helper
-without any I/O.
-"""
+"""Unit tests for :mod:`kohakuterrarium.laboratory._internal.transport.ws`."""
 
 import asyncio
 
@@ -13,126 +8,44 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionClosed,
     ConnectionRefused,
 )
-from kohakuterrarium.laboratory._internal.transport.ws import (
-    WebSocketTransport,
-    _parse_bind_addr,
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+
+
+@pytest.mark.parametrize(
+    ("address", "reason"),
+    [("nohostport", "invalid bind addr"), ("127.0.0.1:x", "invalid port")],
 )
-
-# ── _parse_bind_addr ──────────────────────────────────────────
-
-
-class TestParseBindAddr:
-    def test_basic(self):
-        host, port = _parse_bind_addr("127.0.0.1:8100")
-        assert host == "127.0.0.1"
-        assert port == 8100
-
-    def test_with_path_suffix_stripped(self):
-        host, port = _parse_bind_addr("127.0.0.1:8100/_lab")
-        assert host == "127.0.0.1"
-        assert port == 8100
-
-    def test_missing_colon_raises(self):
-        with pytest.raises(ValueError, match="invalid bind addr"):
-            _parse_bind_addr("nohostport")
-
-    def test_invalid_port_raises(self):
-        with pytest.raises(ValueError, match="invalid port"):
-            _parse_bind_addr("127.0.0.1:not-a-number")
+async def test_an_address_without_a_port_is_refused_by_name(address, reason):
+    with pytest.raises(ValueError, match=reason):
+        await WebSocketTransport().serve(address)
 
 
-# ── client connect failure ────────────────────────────────────
+@pytest.mark.parametrize("url", ["ws://127.0.0.1:1", "not-a-url://garbage"])
+async def test_where_nobody_listens_the_connection_is_refused(url):
+    with pytest.raises(ConnectionRefused):
+        await WebSocketTransport().connect(url)
 
 
-class TestConnectFailure:
-    async def test_refused_when_no_server(self):
-        transport = WebSocketTransport()
-        with pytest.raises(ConnectionRefused):
-            # Loopback port 1 is reserved/unbound on most systems.
-            await transport.connect("ws://127.0.0.1:1")
+async def test_frames_go_both_ways_until_one_end_closes():
+    transport = WebSocketTransport()
+    server = await transport.serve("127.0.0.1:0/_lab")
 
-    async def test_invalid_uri_refused(self):
-        transport = WebSocketTransport()
-        with pytest.raises(ConnectionRefused):
-            await transport.connect("not-a-url://garbage")
+    async def answer():
+        connection = await anext(aiter(server.connections()))
+        await connection.send_frame(b"server:" + await connection.recv_frame())
 
-
-# ── round-trip server <-> client ─────────────────────────────
-
-
-class TestRoundTrip:
-    async def test_serve_and_connect_send_recv(self):
-        transport = WebSocketTransport()
-        server = await transport.serve("127.0.0.1:0")
-        try:
-            host, port = server.local_addr
-            url = f"ws://{host}:{port}"
-
-            received_frames = []
-            client_conn_holder = {}
-
-            async def server_pump():
-                async for conn in server.connections():
-                    # Echo back any frame we receive.
-                    client_conn_holder["server"] = conn
-                    try:
-                        frame = await conn.recv_frame()
-                        received_frames.append(frame)
-                        await conn.send_frame(b"server:" + frame)
-                    except ConnectionClosed:
-                        return
-                    return
-
-            pump_task = asyncio.create_task(server_pump())
-            client = await transport.connect(url)
-            try:
-                await client.send_frame(b"hi")
-                # Server's echo back.
-                response = await asyncio.wait_for(client.recv_frame(), timeout=10)
-                assert response == b"server:hi"
-                assert received_frames == [b"hi"]
-                assert client.is_alive
-            finally:
-                await client.close()
-                pump_task.cancel()
-                try:
-                    await pump_task
-                except (asyncio.CancelledError, Exception):
-                    pass
-        finally:
-            await server.close()
-
-
-# ── WebSocketConnection close idempotency ───────────────────
-
-
-class TestConnectionClose:
-
-    async def test_send_after_close_raises(self):
-        transport = WebSocketTransport()
-        server = await transport.serve("127.0.0.1:0")
-        try:
-            host, port = server.local_addr
-            url = f"ws://{host}:{port}"
-
-            async def accept():
-                async for _ in server.connections():
-                    return
-                return
-
-            accept_task = asyncio.create_task(accept())
-            client = await transport.connect(url)
-            try:
-                await client.close()
-                with pytest.raises(ConnectionClosed):
-                    await client.send_frame(b"x")
-                with pytest.raises(ConnectionClosed):
-                    await client.recv_frame()
-            finally:
-                accept_task.cancel()
-                try:
-                    await accept_task
-                except (asyncio.CancelledError, Exception):
-                    pass
-        finally:
-            await server.close()
+    answering = asyncio.create_task(answer())
+    try:
+        host, port = server.local_addr
+        client = await transport.connect(f"ws://{host}:{port}")
+        await client.send_frame(b"hi")
+        assert await asyncio.wait_for(client.recv_frame(), 10) == b"server:hi"
+        assert client.is_alive
+        await client.close()
+        for use in (client.recv_frame, lambda: client.send_frame(b"x")):
+            with pytest.raises(ConnectionClosed):
+                await use()
+    finally:
+        answering.cancel()
+        await asyncio.gather(answering, return_exceptions=True)
+        await server.close()

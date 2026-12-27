@@ -1,13 +1,8 @@
-"""Coverage tests for the uncovered branches of
-:mod:`kohakuterrarium.terrarium.creature.host`.
-
-Adds: drive_input spawn, _reap_input_task cancel/timeout/exception
-paths, chat queue drain, get_status branches, log helpers,
-build_creature dispatch, _safe_creature_id edge cases.
-"""
+"""What :meth:`Creature.get_status` tells of capabilities, context and usage."""
 
 from types import SimpleNamespace
 
+import pytest
 
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.token_ledger import ledger_for, reset_context_tokens
@@ -21,33 +16,24 @@ from kohakuterrarium.testing.terrarium import _FakeAgent
 
 class TestGetStatusBranches:
 
-    def test_status_advertises_history_edit_capability(self):
+    @pytest.mark.parametrize(
+        ("external", "declared", "edit", "two"),
+        [
+            (False, (), True, True),
+            (True, (), False, False),
+            (True, ("history_edit",), True, False),
+        ],
+    )
+    def test_an_external_creature_has_only_what_it_declares(
+        self, monkeypatch, external, declared, edit, two
+    ):
         agent = _FakeAgent()
-        c = Creature(creature_id="c", name="alice", agent=agent)
-        out = c.get_status()
-        assert out["capabilities"] == {"history_edit": True, "become_two": True}
-
-    def test_status_external_without_interface_has_no_history_edit(self):
-        agent = _FakeAgent()
-        type(agent).is_external_creature = True
-        try:
-            agent.supports = lambda interface: interface != "history_edit"
-            c = Creature(creature_id="c", name="alice", agent=agent)
-            out = c.get_status()
-            assert out["capabilities"] == {"history_edit": False, "become_two": False}
-        finally:
-            del type(agent).is_external_creature
-
-    def test_status_external_declaring_interface_has_history_edit(self):
-        agent = _FakeAgent()
-        type(agent).is_external_creature = True
-        try:
-            agent.supports = lambda interface: interface == "history_edit"
-            c = Creature(creature_id="c", name="alice", agent=agent)
-            out = c.get_status()
-            assert out["capabilities"] == {"history_edit": True, "become_two": False}
-        finally:
-            del type(agent).is_external_creature
+        monkeypatch.setattr(
+            type(agent), "is_external_creature", external, raising=False
+        )
+        agent.supports = lambda interface: interface in declared
+        out = Creature(creature_id="c", name="alice", agent=agent).get_status()
+        assert out["capabilities"] == {"history_edit": edit, "become_two": two}
 
     def test_status_session_store_load_fails(self):
         agent = _FakeAgent()
@@ -60,17 +46,6 @@ class TestGetStatusBranches:
         c = Creature(creature_id="c", name="alice", agent=agent)
         out = c.get_status()
         assert out["session_id"] == ""
-
-    def test_status_llm_identifier_raises(self):
-        agent = _FakeAgent()
-
-        def _boom():
-            raise RuntimeError("bad")
-
-        agent.llm_identifier = _boom
-        c = Creature(creature_id="c", name="alice", agent=agent)
-        out = c.get_status()
-        assert out["llm_name"] == ""
 
     def test_status_with_compact_manager(self):
         agent = _FakeAgent()

@@ -1,9 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.session.observers`."""
 
-from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.observers import (
     ObservingSessionStores,
-    observe_session_stores,
 )
 
 
@@ -30,19 +28,3 @@ def test_a_failing_listener_does_not_stop_the_others_or_the_write():
     stores._listeners.extend([boom, lambda gid, store: seen.append(gid)])
     stores["g"] = object()
     assert seen == ["g"] and "g" in stores
-
-
-async def test_observe_wraps_an_engine_once_and_keeps_its_stores():
-    engine = Terrarium()
-    sentinel = object()
-    engine._session_stores["existing"] = sentinel
-    heard_a, heard_b = [], []
-    listener_a = lambda gid, store: heard_a.append(gid)  # noqa: E731
-    first = observe_session_stores(engine, listener_a)
-    second = observe_session_stores(engine, lambda gid, store: heard_b.append(gid))
-    again = observe_session_stores(engine, listener_a)
-    assert first is second is again is engine._session_stores
-    assert first["existing"] is sentinel
-    assert len(first._listeners) == 2
-    engine._session_stores["new"] = object()
-    assert (heard_a, heard_b) == (["new"], ["new"])

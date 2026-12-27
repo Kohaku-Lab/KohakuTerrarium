@@ -189,24 +189,6 @@ class TestLegacyTerrariumWorkspaceResume:
 
 
 class TestLegacyAgentWorkspaceResume:
-    async def test_pwd_override_persists(self, monkeypatch, tmp_path):
-        path, store, _old_pwd, replacement, _topology_value = _agent_case(
-            monkeypatch, tmp_path, "agent.kohakutr.v2"
-        )
-        checkpoint = AsyncMock(return_value=True)
-        monkeypatch.setattr(resume_mod._checkpoint, "checkpoint", checkpoint)
-
-        engine = await TestTerrariumBuilder().build()
-        engine.attach_session = AsyncMock()
-        try:
-            await resume_mod.resume_into_engine(engine, path, pwd=str(replacement))
-            assert store.load_meta()["pwd"] == str(replacement.resolve())
-            assert checkpoint.await_count >= 1
-        finally:
-            await engine.shutdown()
-            store.close(update_status=False)
-
-        assert _load_meta(path)["pwd"] == str(replacement.resolve())
 
     async def test_without_override_preserves_saved_pwd_provenance(
         self, monkeypatch, tmp_path

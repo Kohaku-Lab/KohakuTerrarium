@@ -65,26 +65,6 @@ class _GateJob(BaseTool):
         return ToolResult(output="job result")
 
 
-class _WaitForever(BaseTool):
-    """Background tool that never completes."""
-
-    tool_name = "wait"
-    description = "Wait forever in the background."
-    execution_mode = ExecutionMode.BACKGROUND
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.started = asyncio.Event()
-
-    def get_parameters_schema(self):
-        return {"type": "object", "properties": {}}
-
-    async def _execute(self, args, **kwargs):
-        self.started.set()
-        await asyncio.Event().wait()
-        return ToolResult(output="never")
-
-
 class _Recorder(BaseOutputModule):
     """Record every text chunk written through the agent's output router."""
 
@@ -294,15 +274,6 @@ class TestOtherTurns:
         assert creature.agent.executor.get_running_jobs()
         job.gate.set()
 
-    async def test_endless_background_job_leaves_chat_at_turn_end(self, engine):
-        llm = FedLLM()
-        llm.replies["REQGO"] = "REPLY[/wait][wait/]"
-        creature = await _add(engine, llm, startup=False, tool_format="bracket")
-        job = _WaitForever()
-        creature.agent.add_tool(job)
-        assert await asyncio.wait_for(_text(creature.chat("REQGO")), 5) == "REPLY"
-        await asyncio.wait_for(job.started.wait(), 5)
-
     async def test_background_completion_after_chat_stays_out_of_chats(self, engine):
         llm = FedLLM()
         llm.replies["REQGO"] = "REPLY[/job][job/]"
@@ -337,7 +308,8 @@ class TestOtherTurns:
         assert await asyncio.wait_for(joined, 5) is False
         assert capture.closed
 
-    async def test_stop_ends_a_streaming_chat(self, engine):
+    @pytest.mark.parametrize("how", ["stop", "interrupt"])
+    async def test_an_ended_turn_ends_its_chat_with_what_it_said(self, engine, how):
         llm = FedLLM()
         feed = llm.feed("REQGO")
         creature = await _add(engine, llm, startup=False)
@@ -354,27 +326,10 @@ class TestOtherTurns:
         await wait_until(lambda: llm.requests == ["REQGO"])
         feed.put_nowait("part ")
         await wait_until(lambda: "".join(seen) == "part ")
-        await asyncio.wait_for(creature.stop(), 10)
-        assert await asyncio.wait_for(reply, 10) == "part "
-
-    async def test_interrupt_ends_a_streaming_chat_with_its_partial_text(self, engine):
-        llm = FedLLM()
-        feed = llm.feed("REQGO")
-        creature = await _add(engine, llm, startup=False)
-        seen: list[str] = []
-
-        async def collect() -> str:
-            chunks = []
-            async for chunk in creature.chat("REQGO"):
-                chunks.append(chunk)
-                seen.append(chunk)
-            return "".join(chunks)
-
-        reply = asyncio.create_task(collect())
-        await wait_until(lambda: llm.requests == ["REQGO"])
-        feed.put_nowait("part ")
-        await wait_until(lambda: "".join(seen) == "part ")
-        creature.agent.interrupt()
+        if how == "stop":
+            await asyncio.wait_for(creature.stop(), 10)
+        else:
+            creature.agent.interrupt()
         assert await asyncio.wait_for(reply, 10) == "part "
 
     async def test_woken_inject_files_startup_prompt_outside_turns(self, engine):

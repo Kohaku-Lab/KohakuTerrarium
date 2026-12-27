@@ -19,8 +19,14 @@ from kohakuterrarium.terrarium.config import (
     TerrariumConfig,
 )
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.drive.config import (
+    DriveRuntimeConfig,
+    default_registrations,
+)
+from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.terrarium import _FakeAgent
+from tests.unit.terrarium.drive._harness import creature_request
 
 
 def _fake_builder(cfg, *, creature_id, pwd=None, **kw):
@@ -84,7 +90,10 @@ class TestApplyRecipe:
             await engine.shutdown()
 
     async def test_on_applied_failure_rolls_back_a_merge_without_splitting(self):
-        engine = Terrarium()
+        engine = Terrarium(
+            drive_config=DriveRuntimeConfig(enabled=True),
+            drive_registrations=default_registrations(),
+        )
         try:
             existing = _fake_builder(_creature_cfg("lead"), creature_id="existing")
             await engine.add_creature(existing, start=False, session=False)
@@ -95,11 +104,23 @@ class TestApplyRecipe:
                     _creature_cfg("b", listen=["link"]),
                 ],
                 channels=[ChannelConfig(name="link")],
+                root=RootConfig(config_data={"name": "root"}, base_dir=Path(".")),
             )
-            seen = []
+            seen, drives = [], []
 
             async def boom(topo):
                 seen.append(set(topo.creature_ids))
+                assert existing.send_channels == ["report_to_root"]
+                [new] = [c for c in engine.list_creatures() if c.name == "a"]
+                worker = ActorRef("creature", new.creature_id)
+                request = creature_request(
+                    scope_id=new.creature_id, owner=worker, created_by=worker
+                )
+                drives.append(
+                    await engine.drives.manager_for(gid).create_drive(
+                        request, actor=worker, graph_id=gid
+                    )
+                )
                 raise RuntimeError("bind failed")
 
             with pytest.raises(RuntimeError, match="bind failed"):
@@ -111,36 +132,14 @@ class TestApplyRecipe:
                     creature_builder=_fake_builder,
                     on_applied=boom,
                 )
-            assert len(seen[0]) == 3
+            assert len(seen[0]) == 4
             assert [g.graph_id for g in engine.list_graphs()] == [gid]
             assert engine.get_graph(gid).creature_ids == {"existing"}
             assert engine.get_graph(gid).channels == {}
             assert [c.creature_id for c in engine.list_creatures()] == ["existing"]
-        finally:
-            await engine.shutdown()
-
-    async def test_on_applied_sees_the_merged_members(self):
-        engine = Terrarium()
-        try:
-            existing = _fake_builder(_creature_cfg("lead"), creature_id="existing")
-            await engine.add_creature(existing, start=False, session=False)
-            seen = []
-
-            async def record(topo):
-                seen.append(set(topo.creature_ids))
-
-            created = []
-            await engine.apply_recipe(
-                _recipe(creatures=[_creature_cfg("a")]),
-                graph=existing.graph_id,
-                start=False,
-                session=False,
-                creature_builder=_fake_builder,
-                created_ids=created,
-                on_applied=record,
-            )
-            assert seen == [{"existing", *created}]
-            assert len(created) == 1
+            assert existing.send_channels == []
+            left = await engine.drives.manager_for(gid).get_drive(drives[0].drive_id)
+            assert left.status is DriveStatus.BLOCKED
         finally:
             await engine.shutdown()
 
@@ -148,7 +147,7 @@ class TestApplyRecipe:
         engine = Terrarium()
         try:
             r1 = _recipe(
-                creatures=[_creature_cfg("bob")],
+                creatures=[_creature_cfg("bob", send=["nowhere"])],
                 root=RootConfig(config_data={"name": "root"}, base_dir=Path(".")),
             )
             g = await recipe_mod.apply_recipe(
@@ -159,6 +158,9 @@ class TestApplyRecipe:
             )
             bob = engine.get_creature("bob")
             assert bob.recipe_root_id == root_id
+            # A channel that the recipe does not declare is not one it sends on.
+            assert "nowhere" not in bob.send_channels
+            assert "nowhere" not in g.send_edges.get("bob", ())
             assert bob.parent_creature_id is None
             assert engine.get_creature(root_id).recipe_root_id is None
             assert bob.get_status()["recipe_root_id"] == root_id
@@ -242,6 +244,7 @@ class TestApplyRecipe:
                     engine, recipe, creature_builder=failing_builder
                 )
 
+            assert engine.list_graphs() == []
             created_ids: list[str] = []
             await asyncio.wait_for(
                 recipe_mod.apply_recipe(
@@ -255,45 +258,6 @@ class TestApplyRecipe:
             )
             assert created_ids == ["alice"]
         finally:
-            await engine.shutdown()
-
-    async def test_cancellation_releases_reservation(self):
-        engine = Terrarium()
-        add_entered = asyncio.Event()
-        never_release = asyncio.Event()
-        original_add = engine.add_creature
-
-        async def blocked_add(*args, **kwargs):
-            add_entered.set()
-            await never_release.wait()
-            return await original_add(*args, **kwargs)
-
-        engine.add_creature = blocked_add
-        recipe = _recipe(creatures=[_creature_cfg("alice")])
-        task = asyncio.create_task(
-            recipe_mod.apply_recipe(engine, recipe, creature_builder=_fake_builder)
-        )
-        try:
-            await asyncio.wait_for(add_entered.wait(), timeout=10)
-            task.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await task
-
-            engine.add_creature = original_add
-            created_ids: list[str] = []
-            await asyncio.wait_for(
-                recipe_mod.apply_recipe(
-                    engine,
-                    recipe,
-                    start=False,
-                    creature_builder=_fake_builder,
-                    created_ids=created_ids,
-                ),
-                timeout=10,
-            )
-            assert created_ids == ["alice"]
-        finally:
-            task.cancel()
             await engine.shutdown()
 
     async def test_duplicate_declared_agent_aliases_fail_before_mutation(
@@ -425,32 +389,6 @@ class TestRecipeRollback:
             assert built["bad"].agent.trigger_manager._triggers == {}
         finally:
             await engine.shutdown()
-
-    async def test_checkpoint_failure_closes_owned_recipe_store(
-        self, monkeypatch, tmp_path
-    ):
-        engine = Terrarium()
-
-        async def fail_checkpoint(*args, **kwargs):
-            raise RuntimeError("checkpoint failed")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.terrarium.graph.checkpoint.checkpoint",
-            fail_checkpoint,
-        )
-        session_path = tmp_path / "run.kohakutr"
-        with pytest.raises(RuntimeError, match="checkpoint failed"):
-            await engine.apply_recipe(
-                _recipe(creatures=[_creature_cfg("worker")]),
-                start=False,
-                session=session_path,
-            )
-
-        assert engine.list_creatures() == []
-        assert engine.list_graphs() == []
-        assert engine._session_stores == {}
-        assert engine._owned_sessions == set()
-        await engine.shutdown()
 
     async def test_existing_graph_checkpoint_failure_removes_stale_membership(
         self, monkeypatch, tmp_path

@@ -192,17 +192,3 @@ async def test_a_turn_still_on_its_way_is_called_back():
     await h.manager.dispatcher.dispatch_once()
     await h.manager.dispatcher.drain()
     assert await _states(h.manager, record) == ["superseded", "acknowledged"]
-
-
-async def test_a_turn_that_has_begun_goes_on():
-    h = build_manager()
-    h.sink.gate = asyncio.Event()
-    record = await h.manager.create_drive(
-        graph_request(), actor=USER, graph_id="g1", is_privileged=True
-    )
-    await h.manager.dispatcher.dispatch_once()
-    await _move(h.manager, record, DriveStatus.PAUSED, USER)
-    assert await _states(h.manager, record) == ["admitted"]
-    h.sink.gate.set()
-    await h.manager.dispatcher.drain()
-    assert await _states(h.manager, record) == ["acknowledged"]

@@ -6,9 +6,7 @@ import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import build_app_envelope
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
     RequestRefusedError,
-    RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.control import (
     build_register_creature,
@@ -274,17 +272,20 @@ async def test_an_application_opens_its_own_namespace():
         assert (len(there.messages), len(here.messages)) == (1, 1)
 
 
-async def test_a_refusal_does_not_tell_which_nodes_exist():
-    async with laboratory("asker") as (_host, asker):
-        with pytest.raises(RequestRefusedError):
-            await asker.request(
-                to_node="nobody", namespace="terrarium.files", type="read", timeout=5
+@pytest.mark.parametrize("claimed", [HOST_NODE_ID, "target", "nobody"])
+async def test_a_worker_cannot_speak_as_somebody_else(claimed):
+    async with laboratory("asker", "target") as (host, asker, target):
+        heard = {node: Heard(node, "any") for node in (host, target)}
+        host.rights.allow("host", "any")
+        for to_node in (HOST_NODE_ID, "target"):
+            words = {"namespace": "any", "type": "ask", "body": {}}
+            await asker.send(
+                build_app_envelope(from_node=claimed, to_node=to_node, **words)
             )
-        with pytest.raises(RequestAbortedError):
-            await asker.request(
-                to_node="nobody",
-                namespace="terrarium.broadcast",
-                type="inject",
-                timeout=5,
-            )
-    assert issubclass(RequestRefusedError, RequestTimeoutError)
+        # What follows on the same line arrives, and has the right name.
+        await asker.request(to_node=HOST_NODE_ID, namespace="any", type="own")
+        await host.request(to_node="target", namespace="any", type="own")
+        assert [said.type for one in heard.values() for said in one.messages] == [
+            "own",
+            "own",
+        ]

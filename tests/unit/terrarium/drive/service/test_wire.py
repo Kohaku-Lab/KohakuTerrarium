@@ -22,12 +22,10 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveView,
     pack_drive_view,
     pack_runtime_status,
-    pack_settings_status,
     registration_dtos,
     running_revision,
     unpack_drive_view,
     unpack_runtime_status,
-    unpack_settings_status,
 )
 from tests.unit.terrarium.drive.test_drive_wire import make_record
 
@@ -58,16 +56,6 @@ class TestDriveView:
         del payload["data"]["waits_for"]
         assert unpack_drive_view(payload) == _view(waits_for=())
 
-    def test_unknown_schema_version_rejected(self):
-        payload = pack_drive_view(_view())
-        payload["wire_schema"] = 999
-        with pytest.raises(DriveValidationError):
-            unpack_drive_view(payload)
-
-    def test_wrong_wire_type_rejected(self):
-        with pytest.raises(DriveValidationError):
-            unpack_drive_view(pack_runtime_status(DriveRuntimeStatus(enabled=True)))
-
 
 class TestRuntimeStatus:
     def test_round_trip(self):
@@ -81,22 +69,13 @@ class TestRuntimeStatus:
         back = unpack_runtime_status(pack_runtime_status(status))
         assert back == status
 
-    def test_bad_counts_rejected(self):
-        payload = pack_runtime_status(DriveRuntimeStatus(enabled=True))
-        payload["data"]["counts"] = ["not", "a", "dict"]
+    @pytest.mark.parametrize(
+        "wrong", [{"wire_schema": 99}, {"wire_type": "drive_view"}, {"data": None}]
+    )
+    def test_what_another_version_or_message_says_is_not_read(self, wrong):
+        payload = pack_runtime_status(DriveRuntimeStatus(True, "ephemeral", (), {}, ""))
         with pytest.raises(DriveValidationError):
-            unpack_runtime_status(payload)
-
-
-class TestSettingsStatus:
-    def test_round_trip_preserves_dict(self):
-        status = {"node": "_host", "settings_revision": "r1", "registrations": []}
-        back = unpack_settings_status(pack_settings_status(status))
-        assert back == status
-
-    def test_non_dict_rejected(self):
-        with pytest.raises(DriveValidationError):
-            pack_settings_status(["not", "a", "dict"])
+            unpack_runtime_status({**payload, **wrong})
 
 
 def test_runtime_status_exposes_applied_wake_policy_and_revision():

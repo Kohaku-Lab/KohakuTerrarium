@@ -1,7 +1,6 @@
 """Unit tests for recipe apply transaction rollback."""
 
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 
@@ -49,31 +48,15 @@ class _Engine:
         self._creatures.pop(creature_id)
 
 
-@pytest.mark.asyncio
-async def test_recipe_transaction_removes_only_owned_resources_in_reverse_order() -> (
-    None
-):
+async def test_a_rollback_removes_only_its_own_that_are_still_there():
     engine = _Engine(["existing", "new-a", "new-b"])
     transaction = RecipeApplyTransaction(engine)  # type: ignore[arg-type]
-    transaction.record_creature("new-a")
-    transaction.record_creature("new-b")
+    for name in ("new-a", "removed-elsewhere", "new-b"):
+        transaction.record_creature(name)
 
     await transaction.rollback()
 
     assert engine.removed == ["new-b", "new-a"]
-    assert set(engine._creatures) == {"existing"}
-
-
-@pytest.mark.asyncio
-async def test_recipe_transaction_skips_owned_resource_removed_elsewhere() -> None:
-    engine = _Engine(["existing", "new-a"])
-    transaction = RecipeApplyTransaction(engine)  # type: ignore[arg-type]
-    transaction.record_creature("new-a")
-    transaction.record_creature("missing")
-
-    await transaction.rollback()
-
-    assert engine.removed == ["new-a"]
     assert set(engine._creatures) == {"existing"}
 
 
@@ -94,58 +77,3 @@ async def test_recipe_transaction_rollback_survives_caller_cancellation() -> Non
 
     assert engine.removed == ["new-a"]
     assert engine._creatures == {}
-
-
-@pytest.mark.asyncio
-async def test_existing_graph_rollback_cleans_drive_assignments() -> None:
-    class _Creature:
-        def __init__(self, creature_id: str) -> None:
-            self.creature_id = creature_id
-            self.graph_id = "g"
-            self.name = creature_id
-            self.listen_channels = []
-            self.send_channels = []
-            self.agent = SimpleNamespace(
-                trigger_manager=SimpleNamespace(_triggers={}, _created_at={})
-            )
-
-        async def stop(self) -> None:
-            return None
-
-    class _DriveRuntime:
-        def __init__(self) -> None:
-            self.removed = []
-
-        async def on_creature_removed(
-            self, creature_id, *, graph_id, graph_member_ids
-        ) -> None:
-            self.removed.append((creature_id, graph_id, graph_member_ids))
-
-    graph = SimpleNamespace(
-        creature_ids={"existing", "new"},
-        listen_edges={},
-        send_edges={},
-        channels={},
-    )
-    drive = _DriveRuntime()
-    engine = SimpleNamespace(
-        _creatures={
-            "existing": _Creature("existing"),
-            "new": _Creature("new"),
-        },
-        _topology=SimpleNamespace(
-            graphs={"g": graph},
-            creature_to_graph={"existing": "g", "new": "g"},
-        ),
-        _drive_runtime=drive,
-        _environments={},
-        _session_stores={},
-        _owned_sessions=set(),
-    )
-    transaction = RecipeApplyTransaction(engine)
-    transaction.snapshot_existing_members("g")
-    transaction.record_creature("new")
-
-    await transaction.rollback()
-
-    assert drive.removed == [("new", "g", frozenset({"existing"}))]

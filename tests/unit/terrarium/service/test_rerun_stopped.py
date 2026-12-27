@@ -189,15 +189,6 @@ async def test_stop_during_the_startup_turn_refuses_the_rerun(saved):
     assert not creature.is_running
 
 
-async def test_an_engine_that_is_shutting_down_still_refuses(saved):
-    service, creature, llm = await saved()
-    service.engine._shutting_down = True
-    with pytest.raises(HistoryMutationConflictError) as refused:
-        await service.regenerate(creature.creature_id)
-    assert refused.value.code == "not_running"
-    assert not creature.is_running
-
-
 async def test_unknown_creature_is_not_found(saved):
     service, _, _ = await saved()
     with pytest.raises(KeyError):

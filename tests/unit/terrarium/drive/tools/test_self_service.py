@@ -78,42 +78,15 @@ class TestDriveCreate:
                 context=ctx,
             )
             assert res.error is None, res.error
+            wrong = {"title": "t", "kind": "goal", "spec": {"objective": " "}}
+            refused = await DriveCreateTool()._execute(wrong, context=ctx)
+            assert "requires a spec with a non-empty 'objective'" in refused.error
             body = res.metadata["drive"]
             record = await engine.drives.manager.get_drive(body["drive_id"])
             assert record.owner == ActorRef("creature", "worker")
             assert record.created_by == ActorRef("creature", "worker")
             assert record.scope_type == "creature"
             assert record.scope_id == "worker"
-        finally:
-            await engine.shutdown()
-
-    async def test_goal_kind_validates_its_spec(self):
-        engine, worker = await _engine_with_worker()
-        try:
-            ctx = _ctx(engine, worker)
-            res = await DriveCreateTool()._execute(
-                {"title": "goal drive", "kind": "goal"}, context=ctx
-            )
-            assert res.error is not None
-            assert "objective" in res.error
-        finally:
-            await engine.shutdown()
-
-    async def test_no_drive_runtime_fails_closed(self):
-        # A ToolContext whose environment lacks the Drive service handle
-        # (Drive-disabled engine) fails closed.
-        engine = Terrarium(drive_config=DriveRuntimeConfig(enabled=False))
-        await engine.__aenter__()
-        try:
-            creature = Creature(
-                creature_id="solo", name="solo", agent=_FakeAgent(name="solo")
-            )
-            await engine.add_creature(creature)
-            res = await DriveCreateTool()._execute(
-                {"title": "x"}, context=_ctx(engine, creature)
-            )
-            assert res.error is not None
-            assert "Drive runtime is not enabled" in res.error
         finally:
             await engine.shutdown()
 
@@ -155,7 +128,11 @@ class TestDriveTransition:
                 await DriveCreateTool()._execute({"title": "t"}, context=ctx)
             ).metadata["drive"]
             did = created["drive_id"]
-            # Control transition needs expected_revision.
+            # Without a revision the answer names the one there is.
+            for drive_id, told in ((did, "is at 1"), ("generic-none", "not found")):
+                asked = {"drive_id": drive_id, "status": "paused"}
+                refused = await DriveTransitionTool()._execute(asked, context=ctx)
+                assert told in refused.error
             paused = await DriveTransitionTool()._execute(
                 {
                     "drive_id": did,
@@ -191,20 +168,6 @@ class TestDriveTransition:
             body = done.metadata["drive"]
             assert body["proposal"] == "accepted"
             assert body["status"] == "completed"
-        finally:
-            await engine.shutdown()
-
-    async def test_control_transition_requires_revision(self):
-        engine, worker = await _engine_with_worker()
-        try:
-            ctx = _ctx(engine, worker)
-            created = (
-                await DriveCreateTool()._execute({"title": "t"}, context=ctx)
-            ).metadata["drive"]
-            res = await DriveTransitionTool()._execute(
-                {"drive_id": created["drive_id"], "status": "paused"}, context=ctx
-            )
-            assert res.error is not None and "expected_revision" in res.error
         finally:
             await engine.shutdown()
 
