@@ -154,7 +154,7 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     assert would_go_without(file) == []
     left, llm = await _went_on(file)
     assert left == set() and ran["tool"].exists()
-    assert "ledger" not in json.dumps(llm.call_log[0][0])
+    assert "measure" not in json.dumps(llm.call_log[0][0])
     # What new creatures start with changes nothing in it.
     asking = {"permgate": {"enabled": True}}
     assert (await _went_on(file, guard_defaults=asking))[0] == set()
@@ -206,7 +206,7 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     assert would_go_without(came, asking) == []
     left, llm = await _went_on(came, guard_defaults=asking)
     assert left == set() and ran["tool"].exists()
-    assert "ledger" not in json.dumps(llm.call_log[0][0])
+    assert "measure" not in json.dumps(llm.call_log[0][0])
     # It is for that session only.
     assert foreign <= {(part.kind, part.name) for part in would_go_without(forged)}
 
