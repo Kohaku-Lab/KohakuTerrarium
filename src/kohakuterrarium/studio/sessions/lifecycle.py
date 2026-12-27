@@ -13,6 +13,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
@@ -35,7 +36,6 @@ from kohakuterrarium.studio.node.sessions.stopping import leave_closed
 from kohakuterrarium.studio.persistence.given_names import give_name
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end, one_resume
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.cluster.statuses import (

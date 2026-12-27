@@ -38,6 +38,10 @@ KT's own does not get the word by that.
 which is the whole cost for every other creature. It is a field and no plugin because a hook that fails is
 passed over, and the command would then run on this computer.
 
+**An account without commands** gets the tools that run code only where they run there, at a place the
+administrator opened. When such a creature comes back, `Agent.work_at` takes them away again, and the executor
+refuses whoever still holds one.
+
 **No line, no run.** A call connects once, for up to 20 seconds, or fails. A call that was under way when the
 line went fails with "how far it came is not known". Nothing falls back to this computer.
 
@@ -54,7 +58,8 @@ thought of finds nothing in it, in place of a file of the same name here. The fo
   creature lives.
 
 `hands.project` holds copies of what KT reads of the project for the prompt (context files, skills, sub-agents
-of the project).
+of the project). All creatures at one place share that folder, so nobody empties it: a visit removes only what is
+gone over there, and copies in `.brought/` that nobody used for a week.
 
 ## The line
 
