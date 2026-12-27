@@ -5,7 +5,9 @@ an import cycle between session resume and the terrarium engine. The wire
 module re-exports them for compatibility with its existing DTO surface.
 """
 
-from dataclasses import asdict, fields
+from copy import deepcopy
+from dataclasses import fields, is_dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +48,28 @@ def stringify_paths(value: Any) -> Any:
     return value
 
 
+_PLAIN = frozenset({str, int, float, bool, type(None)})
+
+
+@lru_cache(maxsize=None)
+def _field_names(kind: type) -> tuple[str, ...]:
+    return tuple(one.name for one in fields(kind))
+
+
+def _packed(value: Any) -> Any:
+    """:func:`stringify_paths` of what ``asdict`` gives for ``value``, in one pass."""
+    kind = type(value)
+    if kind in _PLAIN:
+        return value
+    if isinstance(value, dict):
+        return {_packed(key): _packed(one) for key, one in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_packed(one) for one in value]
+    if is_dataclass(value) and kind is not type:
+        return {name: _packed(getattr(value, name)) for name in _field_names(kind)}
+    return str(value) if isinstance(value, Path) else stringify_paths(deepcopy(value))
+
+
 # In a packed config: its sub-agent entries hold only what the creature's config
 # states. Without it, an entry's empty ``tools`` and false ``can_modify`` say nothing.
 _STATED_ONLY = "subagents_stated_only"
@@ -62,7 +86,7 @@ def pack_agent_config(c: AgentConfig) -> dict[str, Any]:
     The MCP servers for every creature are left out: they may hold keys, and wherever
     the config is unpacked, those of that machine are taken as they are then.
     """
-    packed = stringify_paths(asdict(c))
+    packed = _packed(c)
     packed["subagents"] = [
         {k: v for k, v in item.items() if v is not None} for item in packed["subagents"]
     ]

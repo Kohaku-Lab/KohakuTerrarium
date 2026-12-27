@@ -101,6 +101,15 @@ class StreamParser:
 
     def feed(self, chunk: str) -> list[ParseEvent]:
         """Consume one stream chunk and return its events and its plain text."""
+        if self.state is ParserState.NORMAL and self._fmt.start_char not in chunk:
+            self.text_buffer += chunk
+            _, line, rest = chunk.rpartition("\n")
+            if rest.strip():
+                self._line_begins = False
+            elif line:
+                self._line_begins = True
+            return self._take_text()
+
         events: list[ParseEvent] = []
 
         for char in chunk:

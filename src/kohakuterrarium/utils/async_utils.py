@@ -1,8 +1,9 @@
-"""Small helpers for tasks, and for blocking calls that may never return."""
+"""Small helpers for tasks, their context variables, and blocking calls that may never return."""
 
 import asyncio
 import threading
 from concurrent.futures import Future
+from contextvars import ContextVar, Token
 from typing import Any, Callable, TypeVar
 
 T = TypeVar("T")
@@ -68,3 +69,28 @@ def start_in_daemon_thread(func: Callable[..., T], *args: Any) -> Future[T]:
 
     threading.Thread(target=run, name="kt-blocking-call", daemon=True).start()
     return future
+
+
+# A context variable, and what it is set to.
+Setting = tuple[ContextVar[Any], Any]
+
+
+class Bound:
+    """``with bound:`` sets all ``settings`` and takes them back at its end.
+
+    It may be entered again, and not inside itself; the steps of a stream enter it for
+    each piece.
+    """
+
+    __slots__ = ("_settings", "_tokens")
+
+    def __init__(self, *settings: Setting) -> None:
+        self._settings = settings
+        self._tokens: list[Token[Any]] = []
+
+    def __enter__(self) -> None:
+        self._tokens = [variable.set(value) for variable, value in self._settings]
+
+    def __exit__(self, *_fault: object) -> None:
+        for (variable, _), token in zip(reversed(self._settings), self._tokens[::-1]):
+            variable.reset(token)

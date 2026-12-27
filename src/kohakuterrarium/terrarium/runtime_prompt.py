@@ -192,8 +192,9 @@ class RuntimeGraphPrompt:
         if creature is None:
             return
         try:
-            section = build_runtime_graph_section(self._engine, creature)
-            apply_managed_section(creature.agent, section)
+            section = _marked(build_runtime_graph_section(self._engine, creature))
+            if not creature.agent.has_system_prompt_section(_OWNER, section):
+                creature.agent.set_system_prompt_section(_OWNER, section)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning(
                 "runtime-graph refresh failed",

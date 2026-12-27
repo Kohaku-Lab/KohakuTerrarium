@@ -16,6 +16,7 @@ from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.graph.checkpoint import dirty_graphs
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,6 +51,9 @@ async def attach_session_store_for_creature(
         if minted is not None and engine._creatures.get(creature.creature_id) is None:
             raise KeyError(f"creature {creature.creature_id!r} was removed")
         if existing is not None:
+            # The engine has saved a creature that it added to a graph with a store.
+            has_store = engine._session_stores.get(sid) is existing
+            is_saved = has_store and sid not in dirty_graphs(engine)
             creature.agent.attach_session_store(existing)
             session_stores[sid] = existing
             engine._session_stores[sid] = existing
@@ -63,7 +67,8 @@ async def attach_session_store_for_creature(
             # listings update without an explicit reconciliation.
             _index_hooks.attach(sid, existing)
             _retro_install_channel_persistence(engine, sid)
-            if sid in getattr(engine, "_topology", SimpleNamespace(graphs={})).graphs:
+            graphs = getattr(engine, "_topology", SimpleNamespace(graphs={})).graphs
+            if sid in graphs and not is_saved:
                 _manifest.checkpoint_graph(engine, sid)
             if getattr(engine, "_drive_runtime", None) is not None:
                 await engine._drive_runtime.bind_graph_store(sid, existing)

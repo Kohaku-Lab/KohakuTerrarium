@@ -68,11 +68,11 @@ def _idle_view(engine, creature_id: str) -> tuple[str, dict[int, int]] | None:
     agent = engine._creatures[creature_id].agent
     if getattr(agent, "is_processing", False):
         return None
-    if (output := getattr(agent, "_session_output", None)) is not None:
-        output.flush_sync()
     view = live_branch_path(agent)
     if not view and not getattr(agent, "_context_cutoff_event_id", 0):
         return None
+    if (output := getattr(agent, "_session_output", None)) is not None:
+        output.flush_sync()
     return agent.config.name, view
 
 
@@ -81,15 +81,16 @@ def publish_successors(engine, graph_id: str) -> None:
     pending = getattr(engine, "_pending_session_successors", [])
     destination = engine._session_stores[graph_id]
     graph = engine._topology.graphs[graph_id]
-    for creature_id in graph.creature_ids:
-        if (idle := _idle_view(engine, creature_id)) is not None:
-            persist_branch_view(destination, *idle)
-    if pending:
-        # A source is not given up for rows that are only in memory.
-        destination.flush()
-    destination.checkpoint(hold=True)
+    with destination.soon():
+        for creature_id in graph.creature_ids:
+            if (idle := _idle_view(engine, creature_id)) is not None:
+                persist_branch_view(destination, *idle)
     if not pending:
+        destination.checkpoint_soon()
         return
+    # A source is not given up for rows that are only in memory.
+    destination.flush()
+    destination.checkpoint(hold=True)
     completed = getattr(engine, "_successor_checkpoint_paths", None)
     if completed is None:
         completed = engine._successor_checkpoint_paths = set()

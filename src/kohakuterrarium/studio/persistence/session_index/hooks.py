@@ -210,9 +210,10 @@ class SessionIndexHook:
             else:
                 self._start_timer_locked()
 
-    def follows(self, store: SessionStore) -> bool:
-        """Whether it keeps the row of ``store`` now."""
-        return self._attached and self._store is store
+    def follows(self, store: SessionStore, index: SessionIndex | None = None) -> bool:
+        """Whether it keeps the row of ``store`` now, in ``index`` if one is named."""
+        is_there = index is None or self._index is index
+        return self._attached and self._store is store and is_there
 
     def changed(self) -> None:
         """Something the row shows changed without an event, as who is in the session."""

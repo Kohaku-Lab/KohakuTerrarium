@@ -44,6 +44,7 @@ async def test_a_failed_early_save_is_reported_by_the_checkpoint(tmp_path, monke
 
         with monkeypatch.context() as patch:
             patch.setattr(store, "checkpoint", refuse)
+            patch.setattr(store, "checkpoint_soon", refuse)
             await checkpoint.save_beside(engine, alice.graph_id)
             with pytest.raises(manifest.GraphManifestPersistenceError, match="full"):
                 await checkpoint.checkpoint(engine, alice.graph_id)
