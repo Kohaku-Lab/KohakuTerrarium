@@ -57,7 +57,7 @@ import { LINK } from "@/features/accounts/hosts/fields/styles"
 import { useDensity } from "@/platform/device/useDensity"
 import { useInnerPage } from "@/state/settings/innerPage"
 import { askedAnchor, revealAnchor } from "@/state/settings/settingsNav"
-import { backToBefore, connecting, leaveConnecting, loadSetup } from "@/state/setup/state"
+import { backToAsker, backToBefore, connecting, leaveConnecting, loadSetup } from "@/state/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -74,7 +74,7 @@ const props = defineProps({
 const FEW = 2
 const { t } = useI18n()
 const { isCompact } = useDensity()
-const form = useOwnProvider(props.providers)
+const form = useOwnProvider(props.providers, (name) => backToAsker() || added({ text: t("providers.added", { name }), name }))
 loadSetup()
 
 const ways = ref(null)

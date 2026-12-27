@@ -1,6 +1,6 @@
 <template>
   <ProviderEntry :id="backend.name" :name="nameOf(backend, t)" :state="state" :note="note" :items="[...items, ...extra]">
-    <template v-if="!editing && (!ready || asked)" #action>
+    <template v-if="!editing && (!ready || shown)" #action>
       <KButton size="sm" :data-control="`key.edit:${backend.name}`" :data-control-as="isNew ? 'provider.key' : null" @click="providers.editKey(backend.name)">{{ t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey") }}</KButton>
     </template>
     <p v-if="(own || (ready && backend.site)) && backend.base_url" class="m-0 -mt-2 kt-text-caption text-warm-500 [overflow-wrap:anywhere]">{{ [backend.site && t(`providers.site.${backend.site}`), backend.base_url].filter(Boolean).join(" · ") }}</p>
@@ -39,6 +39,8 @@ const props = defineProps({
 const { t } = useI18n()
 const own = computed(() => isOwn(props.backend))
 const ready = computed(() => Boolean(props.backend.has_key || props.backend.available))
+// Its key is one press away while somebody looks for it, also where the server needs none.
+const shown = computed(() => props.asked || props.isNew)
 const editing = computed(() => props.providers.editing === props.backend.name)
 const state = computed(() => (ready.value ? { kind: "ready", text: t("providers.state.ready") } : { kind: "waits", text: t("providers.state.key") }))
 const note = computed(() => {
@@ -50,7 +52,7 @@ const note = computed(() => {
 const items = computed(() => {
   const { backend, providers } = props
   const { name } = backend
-  return [ready.value && !props.asked && { id: "key", label: t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey"), run: () => providers.editKey(name) }, ready.value && providers.onHost && (backend.base_url || backend.built_in) && { id: "look", label: t("settings.providers.look"), run: () => providers.test(name) }, backend.has_key && { id: "delete-key", label: t("settings.keys.delete"), run: deleteKey }]
+  return [ready.value && !shown.value && { id: "key", label: t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey"), run: () => providers.editKey(name) }, ready.value && providers.onHost && (backend.base_url || backend.built_in) && { id: "look", label: t("settings.providers.look"), run: () => providers.test(name) }, backend.has_key && { id: "delete-key", label: t("settings.keys.delete"), run: deleteKey }]
 })
 
 async function deleteKey() {

@@ -14,8 +14,8 @@ const EMPTY = {
   effective_api_dialect: null,
 }
 
-/** The form of a provider of one's own: `open()` for a new one, or for `backend`. */
-export function useOwnProvider(providers) {
+/** The form of a provider of one's own: `open()` for a new one, or for `backend`. `added(name)` follows a new one. */
+export function useOwnProvider(providers, added) {
   const { t } = useI18n()
   const form = reactive({ ...EMPTY })
   // Whether the form is there; `editing` names the provider it changes, empty for a new one.
@@ -48,10 +48,10 @@ export function useOwnProvider(providers) {
     form[key] = key === "provider_native_tools" ? [...(value || [])] : value
   }
 
-  /** Save the form; the name of the provider, or an empty string. */
+  /** Save the form, which closes when that went well. */
   async function save() {
     const name = form.name.trim()
-    if (!name || !form.backend_type) return ""
+    if (!name || !form.backend_type) return
     const native = new Set(form.provider_native_tools)
     if (form.backend_type === "codex" && (form.provider_name || name) === "codex")
       native.add("image_gen")
@@ -72,12 +72,12 @@ export function useOwnProvider(providers) {
       })
     } catch (err) {
       ElMessage.error(err.response?.data?.detail || t("settings.provider.saveFailed"))
-      return ""
+      return
     }
     close()
     await providers.load()
     providers.test(name)
-    return name
+    if (!editing.value) await added(name)
   }
 
   return reactive({ form, shown, editing, tools, open, close, change, save })

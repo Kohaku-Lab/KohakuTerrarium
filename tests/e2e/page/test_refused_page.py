@@ -98,8 +98,8 @@ def test_a_person_goes_on_after_their_provider_said_no(tmp_path, browser):
         page.get_by_text("No search today.").first.wait_for(timeout=SHOWN)
         page.get_by_text("No key for DeepSeek is saved").first.click()
         refused.locator("[data-action=refused-open]").last.click()
-        deepseek = page.locator("[data-place='provider:deepseek']")
-        deepseek.locator("[data-control^='key.edit']").wait_for(timeout=SHOWN)
+        # It is not there yet, so the place for its key stands open among what can be added.
+        page.locator("[data-test=company-key-deepseek] input").wait_for(timeout=SHOWN)
         page.go_back()
 
         provider.script.append(

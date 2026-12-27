@@ -435,6 +435,22 @@ describe("what can be added", () => {
     expect(test("company-gemini").exists()).toBe(false)
   })
 
+  it("leaves the key of an own one at hand once it was added, also of one that needs none", async () => {
+    await open()
+    await press(shown.get('[data-control="setup.way:address"]'))
+    await press(test("provider-own"))
+    const form = shown.getComponent({ name: "BackendForm" })
+    form.vm.$emit("update-field", { key: "name", value: "home" })
+    server.backends.push(own("home", { available: true }))
+    form.vm.$emit("save")
+    await flushPromises()
+    await flushPromises()
+    expect(stateOf("home")).toBe("ready")
+    expect(test("provider-added").exists()).toBe(true)
+    // A guide finds it without its name.
+    expect(row("home").find('[data-control-as="provider.key"]').exists()).toBe(true)
+  })
+
   it.each([
     ["a company without a key", "provider:openai", () => test("company-key-openai").exists()],
     [

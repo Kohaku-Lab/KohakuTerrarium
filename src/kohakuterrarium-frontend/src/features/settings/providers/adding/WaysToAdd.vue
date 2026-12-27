@@ -5,7 +5,7 @@
       <p v-if="!setup.view" class="m-0 kt-text-body" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
       <SetupScreen v-else ref="screen" again class="!mx-0 !max-w-none" :hides="hides" :wanted="wanted" :covered="form.shown && !form.editing" @added="connected">
         <template #key><KeyPlace :place="providers.keysPlace" /></template>
-        <template #address><OwnWay :form="form" @saved="ownSaved" /></template>
+        <template #address><OwnWay :form="form" /></template>
       </SetupScreen>
     </template>
     <template v-else>
@@ -30,7 +30,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * What can be connected and is not yet, always open: what KT finds on its computer, the
  * subscriptions, every company by its name, an own address. While one is tried only that is shown.
- * Emits `added` with `{text, name}`: what to say of it, and the name of one's own.
+ * Emits `added` with `{text}`: what to say of it.
  */
 const props = defineProps({
   providers: { type: Object, required: true }, // of `useProviders`
@@ -90,5 +90,4 @@ function finish(done) {
 }
 /** What an attempt of setup ended with; one of an older server names no provider. */
 const connected = ({ name, limit, text, connected: said }) => finish({ text: limit || !name ? text.text : said?.text || t("providers.connected", { name }) })
-const ownSaved = (name) => finish({ text: t("providers.added", { name }), name })
 </script>
