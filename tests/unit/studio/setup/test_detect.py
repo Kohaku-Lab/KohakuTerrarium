@@ -241,7 +241,10 @@ async def test_the_subscriptions_stand_together_and_a_phone_leads_to_a_computer(
     }
     monkeypatch.setenv("KT_PROFILE", "mobile")
     there = [source.view("en") for source in (await detect.find_sources()).other]
-    assert [way["id"] for way in there] == [way["id"] for way in ways]
+    # Grok has no way of its own there: neither its CLI nor a KT that could have it.
+    assert [way["id"] for way in there] == [
+        way["id"] for way in ways if way["kind"] != "grok"
+    ]
     for way in there:
-        assert way["elsewhere"] == (way["kind"] in ("program", "grok")), way["id"]
+        assert way["elsewhere"] == (way["kind"] == "program"), way["id"]
         assert not way["elsewhere"] or (way["how"] and way["button"])

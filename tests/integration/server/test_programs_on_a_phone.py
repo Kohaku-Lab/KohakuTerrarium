@@ -211,9 +211,12 @@ def _signed_in(phone, code: str) -> tuple[int, str]:
     return frame["code"], text
 
 
-def _offered(phone) -> list[str]:
+def _left(phone) -> list[tuple[str, str]]:
+    """What the start page still says of programs, each in one place only."""
     offers = phone.get("/api/setup/offers").json()["offers"]
-    return [one["package"] for one in offers if one["program"]]
+    assert not [one for one in offers if one["program"]]
+    rows = phone.get("/api/setup/installs").json()["installs"]
+    return [(one["package"], one["state"]) for one in rows]
 
 
 def _finish(phone) -> dict:
@@ -256,14 +259,14 @@ def test_a_program_from_its_download_to_its_removal(
     assert failed["id"] == "package_install" and failed["actions"][0]["id"] == "retry"
     row = _row(phone)
     assert row["usable"] and row["installs"] and "kt-claude-code" in row["detail"]
-    assert _offered(phone) == ["kt-claude-code"]
+    assert _left(phone) == [("kt-claude-code", "failed")]
 
     # Nor is it whole without a library, which only the app itself can bring.
     _publish(maker, tmp_path)
     failed = _finish(phone)["problem"]
     assert failed["id"] == "package_version"
     assert "kt-library-of-the-app" in failed["detail"]
-    assert _row(phone)["installs"] and _offered(phone) == ["kt-claude-code"]
+    assert _row(phone)["installs"] and _left(phone) == [("kt-claude-code", "failed")]
     brought = tmp_path / "newer app" / "kt_library_of_the_app-1.0.dist-info"
     brought.mkdir(parents=True)
     library = "Metadata-Version: 2.1\nName: kt-library-of-the-app\nVersion: "
@@ -277,7 +280,7 @@ def test_a_program_from_its_download_to_its_removal(
         "claude-code/claude-code-sonnet",
     ), done
     row = _row(phone)
-    assert row["usable"] and not row["installs"] and _offered(phone) == []
+    assert row["usable"] and not row["installs"] and _left(phone) == []
     assert phone.get("/api/setup").json()["connected"]
 
     # A version that does not start here leaves the one that does.

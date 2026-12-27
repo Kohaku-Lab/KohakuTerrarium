@@ -136,6 +136,8 @@ export function useSetupFlow({ again = false } = {}) {
 
   async function onConnected(event) {
     connected.value = event.text.text
+    if (attempt.request.value?.kind === "program")
+      void useAuditStore().accept("packages.full_access")
     // What comes next is asked here, whatever the lab would show by now.
     if (!again) stepsOpen.value = true
     // A search from before this knows nothing of it.

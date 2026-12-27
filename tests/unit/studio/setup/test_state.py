@@ -47,6 +47,31 @@ def test_a_saved_session_means_setup_never_opens(sessions):
     assert not SetupFlow().needed()
 
 
+@pytest.mark.parametrize(
+    ("after", "offered"),
+    [
+        ({}, True),
+        ({"practice_sessions": ("a.kohakutr",)}, True),
+        ({"offer_closed": True}, False),
+        ({"first_answer": True}, False),
+        ({"dismissed": True}, False),
+    ],
+)
+async def test_how_to_begin_is_offered_until_closed_or_begun(sessions, after, offered):
+    """Whoever begins in any way, from the box or a terminal, is a beginner no more."""
+    flow = SetupFlow()
+    flow.begin()
+    save_api_key("openai", "sk-x")
+    assert (await flow.view())["beginning"]
+    state.update(**after)
+    sessions.mkdir()
+    if "practice_sessions" in after:
+        (sessions / "a.kohakutr").write_bytes(b"")
+    assert (await flow.view())["beginning"] == offered
+    (sessions / "b.kohakutr").write_bytes(b"")
+    assert not (await flow.view())["beginning"]
+
+
 def test_leaving_is_remembered_until_setup_is_opened_again():
     flow = SetupFlow()
     flow.dismiss()

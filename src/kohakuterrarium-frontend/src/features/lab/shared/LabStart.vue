@@ -2,7 +2,7 @@
   <SetupScreen v-if="showsSetup(setup.view)" class="m-auto px-4 py-6" />
   <div v-else-if="ready" class="m-auto w-full px-4 flex flex-col items-center gap-6">
     <div v-if="setup.view?.beginning || justConnected" class="w-full max-w-[36rem] flex flex-col gap-4">
-      <p v-if="justConnected" role="status" class="m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" data-test="lab-connected"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" />{{ justConnected }}</p>
+      <p v-if="justConnected" role="status" class="m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" data-control="setup.done" data-test="lab-connected"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" />{{ justConnected }}</p>
       <BeginOffer v-if="setup.view?.beginning" @new="$emit('new', $event)" />
     </div>
     <LabEmptyHero v-if="!setup.view?.beginning" :starts="starts" @new="$emit('new', $event)">

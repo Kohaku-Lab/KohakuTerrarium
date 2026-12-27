@@ -140,5 +140,6 @@ async def test_a_signed_out_program_shows_its_sign_in_command(world, stage):
     setattr(world, stage, ModelDiscoveryError("agy: Not signed in"))
     problem = (await _run())[-1]["problem"]
     assert problem["id"] == "signed_out"
+    assert problem["step"] and not problem["detail"], "it is the next step"
     assert problem["actions"][0]["command"] == "agy acp --login"
     assert state.load().creature == ""

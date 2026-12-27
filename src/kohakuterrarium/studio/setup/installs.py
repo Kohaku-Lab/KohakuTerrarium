@@ -85,10 +85,13 @@ class _Work:
         return (there is None or bool(there.version)) and installed(self.program)
 
     def begin(self) -> None:
+        there = kept_program(self.program) if self.program else None
         if self.running:
+            if self.step == PROGRAM:
+                # It may have failed a moment ago, which this work has not seen yet.
+                there.begin()
             return
         self.problem = None
-        there = kept_program(self.program) if self.program else None
         self.step = PROGRAM if there and not there.version else PACKAGE
         if self.step == PROGRAM:
             # Begun here, so that whoever looks next sees it at work.
@@ -242,6 +245,8 @@ async def go_on() -> None:
             continue
         if not await asyncio.to_thread(_work(name).complete):
             _work(name).begin()
+        elif name == STARTER:
+            await finish(name)
 
 
 async def close() -> None:
@@ -251,6 +256,7 @@ async def close() -> None:
         if work.running:
             work.stop()
     await asyncio.gather(*running, return_exceptions=True)
+    _works.clear()
 
 
 def running() -> list[Running]:

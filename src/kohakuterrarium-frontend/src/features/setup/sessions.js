@@ -2,6 +2,7 @@
 
 import { follow, loadSetup } from "@/state/setup/state"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
+import { useAuditStore } from "@/state/audit/audit"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { setupAPI } from "@/state/setup/setupApi"
@@ -13,6 +14,8 @@ import { setupAPI } from "@/state/setup/setupApi"
  */
 export async function beginWith(choice = "") {
   const { creature, folder, message, waits } = await setupAPI.start(choice)
+  // What the user takes here is no news to them on the audit page.
+  if (choice === "ready" && !waits) void useAuditStore().accept("packages.full_access")
   return { kind: "creature", configPath: creature, begin: { practice: folder, message, waits } }
 }
 

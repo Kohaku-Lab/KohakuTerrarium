@@ -154,7 +154,7 @@ async def test_held_messages_go_out_once_the_offer_ends(
     shell = _Shell()
     shell.agent.session_store = store
     setup, task = await _offered(shell)
-    assert shell.notices == ["Connect a model · no key"]
+    assert shell.notices == ["Add a provider · no key"]
     assert setup.hold(shell, "one") and setup.hold(shell, "two")
     assert setup.hold(shell, "three") and setup.forget(shell.view.unqueue_last())
     assert not setup.forget("a queued one of the creature")
@@ -188,7 +188,7 @@ async def test_the_offer_names_a_reason_only_when_a_model_was_chosen(view):
     shell = _Shell()
     shell.agent.llm = DeferredLLMProvider(f"{NO_MODEL_CHOSEN}. Use 'kt login'.")
     _, task = await _offered(shell)
-    assert shell.notices == ["Connect a model"]
+    assert shell.notices == ["Add a provider"]
     task.cancel()
 
 
@@ -384,7 +384,7 @@ async def test_nothing_is_offered_with_a_model_or_for_a_servers_creature(view):
     shell.engine.keeps_running = True
     await mod.Setup(shell).first_run()
     await mod.Setup(shell).open()
-    assert shell.notices == ["This session runs in a server. Connect a model there."]
+    assert shell.notices == ["This session runs in a server. Add a provider there."]
     shell = _Shell()
     shell.agent.llm = object()
     await mod.Setup(shell).first_run()
@@ -395,6 +395,38 @@ async def test_nothing_is_offered_with_a_model_or_for_a_servers_creature(view):
     shell.lines.clear()
     await mod.Setup(shell).first_run()
     assert shell.lines == [], "what was put away is not told at the next start"
+
+
+async def test_what_else_was_asked_for_is_finished_or_left_before_the_beginning(
+    begin, view, monkeypatch
+):
+    """agy is connected while two others are open: one is finished, one is left; then
+    agy is asked how to begin as everybody else is."""
+    rows = [
+        {"id": name, "text": f"{name} is ready", "package": name, "problem": None}
+        for name in ("claude-code", "kt-biome")
+    ]
+    view["installs"] = rows
+    done = {"creature": "@kt-agy/creatures/agy", "model": "", "stays": False}
+    finished = []
+
+    async def connect(self, source):
+        return {**done, "text": {"text": "Connected"}}
+
+    async def finish(self, row):
+        finished.append(row["id"])
+        view["installs"] = [one for one in rows if one is not row]
+
+    monkeypatch.setattr(Steps, "connect", connect)
+    monkeypatch.setattr(Steps, "finish", finish)
+    monkeypatch.setattr(mod.Setup, "missing", lambda self: "no key")
+    state.update(begun=True)
+    shell = begin.here("other", "claude-code", "", "ready", "start")
+    task = asyncio.create_task(mod.Setup(shell).first_run())
+    shell.asked.put_nowait(CODEX.id)
+    await asyncio.wait_for(task, 5)
+    assert finished == ["claude-code"] and begin.prepared == ["ready"]
+    assert shell.left and shell.next_creature == "@kt-biome/creatures/ready"
 
 
 async def test_a_picked_login_is_connected_without_another_question(view, monkeypatch):

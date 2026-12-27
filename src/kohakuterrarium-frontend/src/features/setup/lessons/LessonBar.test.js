@@ -13,7 +13,10 @@ const api = vi.hoisted(() => ({
 }))
 const poll = vi.hoisted(() => ({ tick: null }))
 const left = vi.hoisted(() => vi.fn())
-const sessions = vi.hoisted(() => ({ first: vi.fn(async () => {}), show: vi.fn(async () => {}) }))
+const sessions = vi.hoisted(() => ({
+  begin: vi.fn(async () => ({ configPath: "@/creatures/x", begin: { practice: "/p" } })),
+  show: vi.fn(async () => {}),
+}))
 const held = vi.hoisted(() => ({ chat: null }))
 vi.mock("@/state/setup/setupApi", () => ({ setupAPI: api }))
 vi.mock("@/platform/time/useVisibilityInterval", () => ({
@@ -24,15 +27,21 @@ vi.mock("@/features/chat/store/chat", () => ({ useChatStore: () => held.chat }))
 const remote = vi.hoisted(() => ({ relevant: false }))
 vi.mock("@/state/remote/remoteAccess", () => ({ useRemoteAccessStore: () => remote }))
 vi.mock("@/features/setup/sessions", () => ({
-  openFirstSession: sessions.first,
+  beginWith: sessions.begin,
   showPractice: sessions.show,
   errorOf: (error) => error.message,
 }))
 
+vi.mock("@/features/newSession/NewSession.vue", () => ({
+  default: {
+    props: ["initialConfig"],
+    template: "<div data-test='window'>{{ initialConfig }}</div>",
+  },
+}))
+
 import FirstAnswer from "./FirstAnswer.vue"
 import LessonBar from "./LessonBar.vue"
-import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
-import { connecting, follow, followed, ownFolder, setup } from "@/state/setup/state"
+import { connecting, follow, followed, setup } from "@/state/setup/state"
 import { useGemsStore } from "@/state/gems/gems"
 import { activeSection } from "@/state/settings/settingsNav"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -188,9 +197,8 @@ describe("LessonBar", () => {
   it("says after the last lesson where to go, depending on whether a model is there", async () => {
     const bar = await open(lessonView({ lesson: null }))
     await click(bar, "lesson-after-own_folder")
-    expect(sessions.first).not.toHaveBeenCalled()
+    expect(sessions.begin).not.toHaveBeenCalled()
     expect([connecting.value, activeSection.value]).toEqual([true, "providers"])
-    expect(ownFolder.value).toBe(true)
     expect(at(bar, "lesson-after-phone").exists()).toBe(false)
     remote.relevant = true
     const atComputer = await open(lessonView({ lesson: null }))
@@ -199,10 +207,7 @@ describe("LessonBar", () => {
     setup.view = ownerView({ connected: true })
     const real = await open(lessonView({ lesson: null, demo: false }))
     await click(real, "lesson-after-own_folder")
-    expect(sessions.first).not.toHaveBeenCalled()
-    real.findComponent(FolderChoice).vm.$emit("pick", "/home/me/shop")
-    await flushPromises()
-    expect(sessions.first).toHaveBeenCalledWith("", "/home/me/shop")
+    expect(at(real, "window").text()).toBe("@/creatures/x")
     await click(real, "lesson-close")
     expect(followed.value).toBe(null)
   })

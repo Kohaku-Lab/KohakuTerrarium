@@ -16,7 +16,7 @@ vi.mock("@/state/setup/setupApi", () => ({
     for (const event of wire.scripts.shift() || []) yield await event
   },
 }))
-vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({}) }))
+vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept: async () => {} }) }))
 vi.mock("@/platform/links/openLinks", () => ({ openExternal: (url) => opened.push(url) }))
 vi.mock("@/state/connect/keptApi", () => ({ keptAPI: { look: vi.fn() } }))
 vi.mock("@/features/setup/screen/sources/ProgramSignIn.vue", () => ({
