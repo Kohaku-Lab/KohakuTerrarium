@@ -171,9 +171,11 @@ class AgentRoundsMixin:
 
     async def wait_for_service(self) -> str:
         """Wait after a request that failed, until its service may be asked again."""
-        turn = self.running_turn
+        turn, controller = self.running_turn, self.controller
         with turn.waits.inside():
-            woken = await turn.tries.again(turn.fault, self.controller.llm)
+            woken = await turn.tries.again(
+                turn.fault, controller.llm, at_once=controller.repeat_is_due
+            )
         if woken is None:
             self._note_failure(turn, turn.fault)
             return "gave_up"

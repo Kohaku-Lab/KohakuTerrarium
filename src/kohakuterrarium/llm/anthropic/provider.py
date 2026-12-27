@@ -68,6 +68,7 @@ from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.foreign import FirstWords
+from kohakuterrarium.llm.stream.calls import calls_begun
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.signs import (
     Sign,
@@ -339,6 +340,8 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                             yield text
                 return
             except Exception as exc:
+                if calls_begun(repeats=self._retry_policy.repeats(exc, attempt)):
+                    raise
                 if not binding_retried and is_binding_refusal(exc):
                     binding_retried = True
                     self._remember_stale_thinking(kwargs)
