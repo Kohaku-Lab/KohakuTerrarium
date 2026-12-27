@@ -64,6 +64,9 @@ DEFAULT_WORKER_SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
 
 # How long a worker that shuts down waits for its last events to be sent.
 _LAST_EVENTS_SECONDS = 3.0
+# The first pause and the longest before an end that the controller did not take is sent
+# once more.
+_AGAIN_SECONDS = (1.0, 60.0)
 
 
 @dataclass
@@ -102,6 +105,9 @@ class WorkerSessionAttacher:
         self._session_dir.mkdir(parents=True, exist_ok=True)
         self._graph_tees: dict[str, SessionEventTee] = {}
         self._ending: dict[str, _Ending] = {}
+        # Per session whose end was not taken, the next pause, and what waits for it.
+        self._pauses: dict[str, float] = {}
+        self._again: dict[str, asyncio.TimerHandle] = {}
         self._deleting: set[str] = set()
         # The session whose older runs are being sent, with the work.
         self._filling: tuple[str, asyncio.Task] | None = None
@@ -249,18 +255,21 @@ class WorkerSessionAttacher:
         work: Callable[[], Awaitable[None]],
         records: asyncio.Event,
     ) -> _Ending:
-        """Run ``work`` as the end of ``graph_id``; one that fails stays listed."""
+        """Run ``work`` as the end of ``graph_id``; one that fails is done again later."""
         ending = _Ending(records)
 
         async def run() -> None:
             try:
                 await work()
+                self._pauses.pop(graph_id, None)
             except Exception:
-                logger.warning(
-                    "auto-session-attach: the end of %r is sent at the next start",
-                    graph_id,
-                    exc_info=True,
-                )
+                if graph_id not in self._pauses:
+                    logger.warning(
+                        "auto-session-attach: the end of %r is sent later",
+                        graph_id,
+                        exc_info=True,
+                    )
+                self._plan_again(graph_id)
             finally:
                 records.set()
                 if self._ending.get(graph_id) is ending:
@@ -269,6 +278,25 @@ class WorkerSessionAttacher:
         self._ending[graph_id] = ending
         ending.task = asyncio.get_running_loop().create_task(run())
         return ending
+
+    def _plan_again(self, session_id: str) -> None:
+        """Send the end of a session once more, each time after a longer pause."""
+        soon, longest = _AGAIN_SECONDS
+        pause = self._pauses.get(session_id, soon)
+        self._pauses[session_id] = min(2 * pause, longest)
+        if (waiting := self._again.pop(session_id, None)) is not None:
+            waiting.cancel()
+        loop = asyncio.get_running_loop()
+        self._again[session_id] = loop.call_later(pause, self._end_again, session_id)
+
+    def _end_again(self, session_id: str) -> None:
+        self._again.pop(session_id, None)
+        path = self._listed.get(session_id)
+        runs = session_id in self._graph_tees or session_id in self._ending
+        if path is None or not Path(path).exists():
+            self._pauses.pop(session_id, None)
+        elif not runs and session_id not in self._deleting:
+            self._complete(session_id, Path(path))
 
     async def records_sent(self, session_id: str) -> None:
         """Return once the controller has every record of a session that ended here.
@@ -698,6 +726,9 @@ class WorkerSessionAttacher:
             self._catching_up.cancel()
         for ending in list(self._ending.values()):
             ending.task.cancel()
+        for waiting in self._again.values():
+            waiting.cancel()
+        self._again.clear()
         for tee in self._graph_tees.values():
             tee.detach()
         self._ending.clear()

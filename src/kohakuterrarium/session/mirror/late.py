@@ -9,6 +9,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# The first pause and the longest: most files are free again within a moment, and until
+# then the messages are in memory alone.
+_SOON_SECONDS = 0.05
 AGAIN_SECONDS = 1.0
 # How many messages wait at most, those of all sessions together.
 _MOST = 100_000
@@ -17,13 +20,15 @@ _MOST = 100_000
 class LateMessages:
     """Keeps them in their order until ``write`` writes those of a session.
 
-    It is tried every ``AGAIN_SECONDS``, raises while that fails, and calls ``take``.
+    It is tried after a moment and then up to ``AGAIN_SECONDS`` apart, raises while that
+    fails, and calls ``take``.
     """
 
     def __init__(self, write: Callable[[str], Any]) -> None:
         self._write = write
         self._of: dict[str, list[tuple[str, Any]]] = {}
         self._timer: asyncio.TimerHandle | None = None
+        self._pause = _SOON_SECONDS
 
     def __contains__(self, session_id: str) -> bool:
         return session_id in self._of
@@ -55,9 +60,13 @@ class LateMessages:
             self._try()
 
     def _plan(self) -> None:
-        if self._of and self._timer is None:
-            loop = asyncio.get_running_loop()
-            self._timer = loop.call_later(AGAIN_SECONDS, self._look)
+        if self._timer is not None:
+            return
+        if not self._of:
+            self._pause = _SOON_SECONDS
+            return
+        self._timer = asyncio.get_running_loop().call_later(self._pause, self._look)
+        self._pause = min(2 * self._pause, AGAIN_SECONDS)
 
     def _look(self) -> None:
         self._timer = None
