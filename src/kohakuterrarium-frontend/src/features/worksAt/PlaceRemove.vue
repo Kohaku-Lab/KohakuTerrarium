@@ -1,5 +1,5 @@
 <template>
-  <ModalShell :title="t('worksAt.remove.title', { name: place.name })" @close="$emit('close')">
+  <ModalShell :title="t('worksAt.remove.title', { name: signsShown(place.name) })" @close="$emit('close')">
     <div class="flex flex-col gap-2" data-test="place-remove">
       <button type="button" :class="ROW" :disabled="!!busy" data-test="place-remove-clean" @click="remove(true)">
         <span :class="busy === 'clean' ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-clean'" class="mt-0.5 shrink-0" />
@@ -23,6 +23,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import ModalShell from "@/design/ModalShell.vue"
 import { refusalText } from "@/features/worksAt/reasons"
 import { useI18n } from "@/platform/i18n/i18n"

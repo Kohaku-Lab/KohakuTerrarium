@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from kohakuterrarium.hypha.errors import ThereError
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 # Of one text, and of the entries of one list.
 MOST_TEXT = 4 * 1024 * 1024
@@ -176,9 +177,8 @@ def plain_path(value: Any) -> str:
 
 
 def word(value: Any) -> str:
-    """A few words in one line, without signs that steer a terminal."""
-    said = " ".join(text(2000)(value).split())[:200]
-    return "".join(sign for sign in said if sign.isprintable())
+    """A few words in one line, each hidden sign as a mark such as ``[U+202E]``."""
+    return signs_shown(" ".join(text(2000)(value).split()), joiners=True)[:200]
 
 
 HUNK = fields(

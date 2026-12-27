@@ -6,7 +6,7 @@
       <template v-if="places.choices.length || places.mayChange">
         <p class="m-0 px-3 pt-2 pb-1 kt-text-caption text-warm-500">{{ t("worksAt.toolsThere") }}</p>
         <PlaceRow v-for="one in places.choices" :key="one.id" :name="one.name" :detail="detailOf(one)" :chosen="places.choiceOf(place) === one" :icon="ICONS[one.kind]" :test-id="one.name" :disabled="disabled" @pick="choose(node, one.id)">
-          <button v-if="places.mayChange" type="button" class="kt-tap-around shrink-0 w-7 h-7 flex items-center justify-center rounded text-warm-500 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('worksAt.more', { name: one.name })" :aria-label="t('worksAt.more', { name: one.name })" :data-test="`place-more-${one.name}`" @click.stop="openMenu($event, one)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+          <button v-if="places.mayChange" type="button" class="kt-tap-around shrink-0 w-7 h-7 flex items-center justify-center rounded text-warm-500 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('worksAt.more', { name: signsShown(one.name) })" :aria-label="t('worksAt.more', { name: signsShown(one.name) })" :data-test="`place-more-${one.name}`" @click.stop="openMenu($event, one)"><span class="i-carbon-overflow-menu-horizontal" /></button>
         </PlaceRow>
         <button v-if="places.mayChange" type="button" class="w-full min-h-9 [@media(pointer:coarse)]:min-h-11 px-3 py-1.5 flex items-center gap-2.5 text-left bg-transparent border-none kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" :disabled="disabled" data-test="place-add" @click="$emit('add')"><span class="i-carbon-add shrink-0" />{{ t("worksAt.add") }}</button>
       </template>
@@ -25,6 +25,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import PlaceChange from "@/features/worksAt/PlaceChange.vue"

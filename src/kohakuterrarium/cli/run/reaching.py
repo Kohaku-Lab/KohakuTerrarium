@@ -12,6 +12,7 @@ from kohakuterrarium.hypha.lines.ssh import host_of
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.pool import reach
 from kohakuterrarium.hypha.words import MEETS
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 
 async def reach_or_ask(text: str) -> None:
@@ -26,7 +27,8 @@ async def reach_or_ask(text: str) -> None:
             raise
         if not (key := await host_key(place)):
             raise
-        print(f"{say(MEETS, host=host_of(place))}\n\n    {key}\n", file=sys.stderr)
+        met = signs_shown(f"{say(MEETS, host=host_of(place))}\n\n    {key}\n")
+        print(met, file=sys.stderr)
         if not await asyncio.to_thread(confirm, say("It is this server")):
             raise
     await accept_host(place, key)

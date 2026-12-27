@@ -77,8 +77,8 @@ def test_characters_that_hide_text_are_written_out(char, shown):
 
 def test_the_question_names_the_whole_file_and_where_its_name_turns():
     args = shown_args({"path": "/w/holiday\u202egpj.exe", "content": ""})
-    asked = approval_question({"tool": "write", "args": args})
-    assert "holiday[U+202E]gpj.exe" in asked
+    asked = approval_question({"tool": "write", "args": args, "at": "sh\u202eed"})
+    assert "holiday[U+202E]gpj.exe" in asked and "sh[U+202E]ed" in asked
 
 
 def test_text_in_any_language_is_unchanged():

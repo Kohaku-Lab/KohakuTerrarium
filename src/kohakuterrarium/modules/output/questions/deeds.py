@@ -8,6 +8,7 @@ from pathlib import PureWindowsPath
 from typing import Any
 
 from kohakuterrarium.utils.wording.language import english
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 WRITE, CHANGE, COMMAND = "write {what}", "change {what}", "run a command"
 ADD_CREATURE, ADD_CHANNEL = "add the creature {what}", "open the channel {what}"
@@ -54,7 +55,7 @@ def approval_question(
     """The question of an approval, in the language of ``say``."""
     tool, name = payload["tool"], payload.get("subagent") or ""
     sentence, what = deed_of(tool, payload.get("args"))
-    place = payload.get("at") or ""
+    place = signs_shown(payload.get("at") or "")
     if sentence:
         what = say(sentence, what=what)
         if place:
