@@ -56,16 +56,22 @@ const displayName = inject(SAVED_SESSION_TITLE, localTitle)
 const exchanges = ref(null)
 const regenerating = ref(false)
 
+async function read() {
+  info.value = await sessionAPI.getExchanges(props.sessionName, 1)
+  exchanges.value = info.value.exchanges || []
+}
+
 async function load() {
   try {
-    info.value = await sessionAPI.getExchanges(props.sessionName, 1)
-    exchanges.value = info.value.exchanges || []
+    await read()
   } catch {
-    exchanges.value ??= []
+    // In a running session it is read again, and until then nothing is said of it.
+    if (detail.live) detail.missed()
+    else exchanges.value ??= []
   }
 }
 
-useFollowed(detail, load)
+useFollowed(detail, read)
 
 async function act(action) {
   if (await action) {

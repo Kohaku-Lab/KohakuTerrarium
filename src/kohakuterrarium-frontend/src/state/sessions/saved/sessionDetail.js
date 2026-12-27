@@ -97,6 +97,10 @@ const _sessionDetailOptions = {
     live: false,
     // When a running session was last read whole, see ``refresh``.
     wholeAt: 0,
+    /** Whether the last reading failed; what is on the screen is then of an earlier one. */
+    behind: false,
+    /** How often a part of the page could not be read, see ``missed``. */
+    misses: 0,
   }),
 
   getters: {
@@ -151,7 +155,10 @@ const _sessionDetailOptions = {
       const agent = candidates.includes(preferred) ? preferred : candidates[0]
       if (agent) return { status: "ready", agent }
       const error = state.summaryError || state.error
-      return { status: error ? "error" : "empty", agent: "", error }
+      if (error) return { status: "error", agent: "", error }
+      // One that runs is there, also while its record is not.
+      const begins = state.live && [state.metaStatus, state.summaryStatus].includes("not-found")
+      return { status: begins ? "pending" : "empty", agent: "", error }
     },
     needsSummary: (state) => state.live || state.activeTab !== "conv",
     primaryAgent() {
@@ -200,25 +207,42 @@ const _sessionDetailOptions = {
       if (this.name) this.load(this.name)
     },
 
+    /** A part of the page could not be read; a running session is read again. */
+    missed() {
+      this.misses += 1
+      this.behind = true
+    },
+
     /**
      * Read on in a running session: the head of the page and what the open tab shows, in
      * place. ``whole`` reads the numbers and the tree too, which else wait their turn when no
-     * open tab shows them. What could not be loaded before is loaded.
+     * open tab shows them. What could not be loaded before is loaded. False when something
+     * could not be read; all that is shown stays.
      */
-    async refresh({ whole = false } = {}) {
-      if (!this.name) return
-      if ([this.metaStatus, this.summaryStatus].includes("pending")) return
-      if (this.metaStatus !== "success" || this.summaryStatus !== "success")
-        return this.load(this.name)
+    async refresh(options) {
+      if (!this.name) return true
+      if ([this.metaStatus, this.summaryStatus].includes("pending")) return true
+      const { misses } = this
+      const all = await this._readAll(options)
+      this.behind = !all || misses !== this.misses
+      return !this.behind
+    },
+
+    async _readAll({ whole = false } = {}) {
+      if (this.metaStatus !== "success" || this.summaryStatus !== "success") {
+        await this.load(this.name)
+        const read = this.metaStatus === "success" && this.summaryStatus === "success"
+        return (await readOn(this)) && read
+      }
       const before = this.targets.join()
-      await this._readMeta()
+      const head = await this._readMeta()
       const seldom =
         whole || before !== this.targets.join() || Date.now() - this.wholeAt >= SELDOM_MS
       if (seldom) this.wholeAt = Date.now()
       const parts = [readOn(this)]
       if (seldom || ["overview", "cost"].includes(this.activeTab)) parts.push(this._readSummary())
       if (seldom) parts.push(this._readTree())
-      await Promise.all(parts)
+      return (await Promise.all(parts)).every(Boolean) && head
     },
 
     async _readMeta() {
@@ -227,20 +251,23 @@ const _sessionDetailOptions = {
       const renames = useSessionRenameStore().generation
       const data = await sessionAPI.getHistoryIndex(name).catch(() => null)
       if (data && current() && renames === useSessionRenameStore().generation) this._setMeta(data)
+      return Boolean(data)
     },
 
     async _readSummary() {
       const current = requestIdentity(this, "summaryRequest")
       const data = await sessionAPI.getSummary(this.name).catch(() => null)
-      if (!data || !current()) return
+      if (!data || !current()) return Boolean(data)
       this.summary = this.unfilteredSummary = data
       this.summaryAgents = agentNames(data.agents || [])
+      return true
     },
 
     async _readTree() {
       const current = requestIdentity(this, "treeRequest")
       const data = await sessionAPI.getTree(this.name).catch(() => null)
       if (data && current()) this.tree = data
+      return Boolean(data)
     },
 
     async load(name, { tab = this.activeTab } = {}) {
@@ -295,8 +322,10 @@ const _sessionDetailOptions = {
         if (!current()) return
         if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
         this.metaStatus = err?.response?.status === 404 ? "not-found" : "error"
+        if (this.live) this.missed()
         // A just-started / unpersisted live session has no saved index
         // yet — a 404 is a benign empty state, not a load failure.
+        if (err?.response?.status === 404 && this.live) return
         if (err?.response?.status === 404) {
           this.meta = null
           this.standing = ""
@@ -376,9 +405,10 @@ const _sessionDetailOptions = {
       } catch (err) {
         if (current()) {
           console.warn("Failed to load session summary:", err)
-          this.summary = null
+          if (!this.live) this.summary = null
         }
         if (discoveryCurrent()) {
+          if (this.live) this.missed()
           this.summaryStatus = err?.response?.status === 404 ? "not-found" : "error"
           this.summaryError =
             this.summaryStatus === "error"

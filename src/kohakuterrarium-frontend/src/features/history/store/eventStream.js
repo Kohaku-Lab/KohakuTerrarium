@@ -73,6 +73,7 @@ const _eventStreamOptions = {
           this.events.push(...incoming)
         }
         this.nextCursor = data.next_cursor ?? null
+        this.error = ""
       } catch (err) {
         if (generation !== this.loadGeneration) return
         this.error = `Failed to load events: ${err.message || err}`

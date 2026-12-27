@@ -153,9 +153,6 @@ const _turnRollupOptions = {
       } catch (err) {
         if (generation !== this.loadGeneration) return
         this.error = `Failed to load turns: ${err.message || err}`
-        this.turns = []
-        this.total = 0
-        this.windowOffset = 0
       } finally {
         if (this.loadingGeneration === generation) {
           this.loading = false
@@ -164,11 +161,16 @@ const _turnRollupOptions = {
       }
     },
 
-    /** Read the newest turns again in place; older ones that were loaded stay. */
+    async _loadAgain() {
+      await this.load(this.sessionName, this.agent || null, { aggregate: this.aggregate })
+      if (this.error) throw new Error(this.error)
+    },
+
+    /** Read the newest turns again in place; older ones that were loaded stay. Throws when it fails. */
     async refresh() {
       if (!this.sessionName || this.loading || this.loadingOlder) return
       const scope = _scopeOf(this)
-      if (this.error) return this.load(scope.sessionName, scope.agent || null, scope)
+      if (this.error) return this._loadAgain()
       const generation = this.loadGeneration
       const rows = []
       let offset = Math.max(this.windowOffset, this.total - TURN_PAGE_SIZE)
@@ -186,7 +188,7 @@ const _turnRollupOptions = {
         offset += TURN_PAGE_SIZE
       } while (offset < total)
       // A history that was cut back has no turns there any more.
-      if (!rows.length && total) return this.load(scope.sessionName, scope.agent || null, scope)
+      if (!rows.length && total) return this._loadAgain()
       const first = Number(rows[0]?.turn_index ?? 0)
       const older = this.turns.filter((turn) => Number(turn.turn_index) < first)
       const turns = [...older, ..._keepSame(this.turns, rows)]

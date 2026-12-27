@@ -787,7 +787,23 @@ class TestNodeProcessIntegration:
             assert made.status_code == 200, made.text
             # What only the process knows is what it said last.
             assert "settings" in get(f"{creature}/asking") and get("/api/gems")
+            readings = [
+                f"{creature}/history",
+                f"/api/sessions/{sid}/history/{one['name']}",
+            ]
+            older = [get(f"{url}?limit=2")["history_page"] for url in readings]
             with _held_up(keeper):
+                # Who reads the conversation goes on in it, and need not begin anew.
+                for url, page in zip(readings, older, strict=True):
+                    whose = {"history_id": page["history_id"], "stream": "events"}
+                    asked = {**whose, "before": page["before"], "limit": 2}
+                    more = client.get(url, params=asked).json()
+                    assert more["events"], more["history_page"]
+                    assert not more["history_page"]["reset_required"]
+                    record = client.get(
+                        f"{url}/detail", params={**whose, "ref": page["before"]}
+                    )
+                    assert record.status_code == 200, record.text
                 saved_words = {
                     f"{creature}/history": "back again",
                     f"/api/sessions/{sid}/history/{one['name']}": "back again",

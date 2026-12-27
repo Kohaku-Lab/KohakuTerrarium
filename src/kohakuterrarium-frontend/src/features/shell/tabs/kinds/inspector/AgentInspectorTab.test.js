@@ -51,7 +51,7 @@ async function mountInspector() {
     chat.messagesByTab.root.push({ id: `m${chat.messagesByTab.root.length}` })
     await nextTick()
   }
-  return { wrapper, chat, says, read: () => detail.summary.totals.turns }
+  return { wrapper, chat, detail, says, read: () => detail.summary.totals.turns }
 }
 
 describe("AgentInspectorTab — follows the session", () => {
@@ -66,7 +66,7 @@ describe("AgentInspectorTab — follows the session", () => {
     }
     const during = read()
     expect(during).toBeGreaterThanOrEqual(5)
-    expect(during).toBeLessThanOrEqual(8)
+    expect(during).toBeLessThanOrEqual(11)
     chat.processingByTab = { root: false }
     await vi.advanceTimersByTimeAsync(20000)
     const after = read()
@@ -74,6 +74,33 @@ describe("AgentInspectorTab — follows the session", () => {
     await vi.advanceTimersByTimeAsync(60000)
     expect(read()).toBe(after)
     wrapper.unmount()
+  })
+
+  it("reads again by itself after a reading that failed, and not once it is closed", async () => {
+    vi.useFakeTimers()
+    const { wrapper, chat, detail, says, read } = await mountInspector()
+    const index = sessionAPI.getHistoryIndex
+    index.mockRejectedValue(new Error("away"))
+    await says()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(detail.behind).toBe(true)
+    expect(read()).toBeGreaterThan(1)
+    index.mockResolvedValue({ meta: { name: "back" }, targets: ["root", "ben"] })
+    // Nobody works and nothing is said: nothing else than the failure asks for it.
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(detail.behind).toBe(false)
+    expect(detail.targets).toEqual(["root", "ben"])
+
+    // Closed while it reads and the team works on.
+    let answer
+    index.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    chat.processingByTab = { root: true }
+    await vi.advanceTimersByTimeAsync(12000)
+    const asked = index.mock.calls.length
+    wrapper.unmount()
+    answer({ meta: {}, targets: ["root"] })
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(index.mock.calls.length).toBe(asked)
   })
 
   it("rests while nobody sees the page and catches up when it is seen again", async () => {

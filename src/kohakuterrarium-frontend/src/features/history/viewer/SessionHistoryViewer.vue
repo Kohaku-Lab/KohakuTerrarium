@@ -1,7 +1,7 @@
 <template>
   <div v-if="isCompact" class="kt-v2 kt-v2-canvas h-full min-h-0 flex flex-col overflow-hidden">
-    <p v-if="loading" class="flex-1 m-0 flex items-center justify-center kt-text-body text-warm-600 dark:text-warm-400">{{ t("sessionViewer.conv.loading") }}</p>
-    <div v-else-if="error" class="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert">
+    <p v-if="loading && !shown" class="flex-1 m-0 flex items-center justify-center kt-text-body text-warm-600 dark:text-warm-400">{{ t("sessionViewer.conv.loading") }}</p>
+    <div v-else-if="error && !shown" class="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert">
       <span class="kt-text-emphasis text-warm-800 dark:text-warm-100">{{ t("sessionViewer.conv.failed") }}</span>
       <span class="kt-text-body text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ error }}</span>
       <button type="button" class="min-h-11 px-4 border-0 bg-transparent kt-text-emphasis font-medium text-iolite dark:text-iolite-light" @click="loadSession">{{ t("common.retry") }}</button>
@@ -14,7 +14,7 @@
           <pre class="m-0 pb-3 kt-text-code whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
         </details>
       </div>
-      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :works="works" class="flex-1" />
+      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :works="works" :reads="reads" class="flex-1" />
     </template>
   </div>
   <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
@@ -34,15 +34,15 @@
         </div>
 
         <div class="flex-1 min-h-0 overflow-hidden">
-          <div v-if="loading" class="card h-full flex items-center justify-center text-secondary">{{ t("sessionViewer.conv.loading") }}</div>
-          <div v-else-if="error" class="card h-full flex flex-col items-center justify-center text-center p-6">
+          <div v-if="loading && !shown" class="card h-full flex items-center justify-center text-secondary">{{ t("sessionViewer.conv.loading") }}</div>
+          <div v-else-if="error && !shown" class="card h-full flex flex-col items-center justify-center text-center p-6">
             <div class="i-carbon-warning-alt text-2xl text-coral mb-3" />
             <div class="text-warm-700 dark:text-warm-300 mb-2">{{ t("sessionViewer.conv.failed") }}</div>
             <div class="text-secondary kt-text-caption mb-4">{{ error }}</div>
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :home-of="homeOf" :works="works" />
+            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :home-of="homeOf" :works="works" :reads="reads" />
           </div>
         </div>
       </div>
@@ -135,6 +135,11 @@ const readLast = ref("")
 useKept(detail, "conv", { readLast })
 const loading = ref(false)
 const error = ref("")
+/** Whether the conversation that is open has something on the screen, which stays whatever is read. */
+const shown = computed(() => Boolean(chat.messagesByTab?.[chat.activeTab]?.length))
+/** Whose conversation is read while nothing of it is shown. */
+const readsTab = ref("")
+const reads = computed(() => !shown.value && readsTab.value === chat.activeTab)
 const viewerMeta = ref(null)
 const historyTargets = ref([])
 const showReasoning = ref(false)
@@ -180,13 +185,41 @@ function ensureTabs(tabs) {
   chat.activeTab = wanted.find((tab) => tabs.includes(tab)) || null
 }
 
-async function loadTarget(tab) {
-  if (!tab) return
+/** Read the conversation of `tab`, or on in it. One that was changed, by a compaction or an edit, begins anew. */
+function readConversation(tab) {
+  const whose = `${scope.value}\n${tab}`
+  if (!underWay.has(whose))
+    underWay.set(
+      whose,
+      readNow(tab).finally(() => underWay.delete(whose)),
+    )
+  return underWay.get(whose)
+}
+const underWay = new Map()
+
+async function readNow(tab) {
   const store = _chatStoreRef.value
   const name = sessionName.value
-  const result = store.historyPageByTab[tab]?.historyId ? await store.refreshHistoryHead(tab) : await store.initHistoryPage(tab, { kind: "saved", sessionName: name })
-  if (store !== _chatStoreRef.value || name !== sessionName.value) return
-  if (!result.applied) error.value = t("sessionViewer.conv.changed")
+  const here = () => store === _chatStoreRef.value && name === sessionName.value
+  const anew = () => store.initHistoryPage(tab, { kind: "saved", sessionName: name })
+  readsTab.value = tab
+  try {
+    let result = store.historyPageByTab[tab]?.historyId ? await store.refreshHistoryHead(tab) : await anew()
+    if (result.resetRequired && here()) result = await anew()
+    return !here() || result.applied || (!result.resetRequired && Boolean(store.messagesByTab[tab]?.length))
+  } finally {
+    if (readsTab.value === tab) readsTab.value = ""
+  }
+}
+
+async function loadTarget(tab) {
+  if (tab && !(await readConversation(tab))) throw new Error(t(detail.live ? "sessionViewer.behind" : "sessionViewer.conv.changed"))
+}
+
+/** Say that it could not be read; a running session is read again by itself. */
+function failed(err) {
+  error.value = apiErrorDetail(err)
+  if (detail.live) detail.missed()
 }
 
 let loadSequence = 0
@@ -206,7 +239,7 @@ async function loadSession() {
       await loadTarget(chat.activeTab)
     }
   } catch (err) {
-    if (sequence === loadSequence && name === sessionName.value) error.value = err?.response?.data?.detail || err?.message || String(err)
+    if (sequence === loadSequence && name === sessionName.value) failed(err)
   } finally {
     if (sequence === loadSequence) loading.value = false
   }
@@ -218,11 +251,12 @@ watch(
   async (tab) => {
     if (tab) readLast.value = tab
     if (loading.value || !tab) return
-    if (chat.messagesByTab[tab]?.length) return void (detail.live && follow().catch(() => {}))
+    error.value = ""
+    if (chat.messagesByTab[tab]?.length) return void (detail.live && follow().catch(() => detail.missed()))
     try {
       await loadTarget(tab)
     } catch (err) {
-      error.value = apiErrorDetail(err)
+      if (chat.activeTab === tab) failed(err)
     }
   },
 )
@@ -251,7 +285,7 @@ onDeactivated(() => {
 onActivated(() => {
   if (!left) return
   left = false
-  if (loading.value || error.value) return void loadSession()
+  if (loading.value || (error.value && !shown.value)) return void loadSession()
   // What was said since is added at the end.
   if (chat.historyPageByTab?.[chat.activeTab]?.historyId) chat.refreshHistoryHead(chat.activeTab).catch(() => {})
 })
@@ -259,19 +293,20 @@ onActivated(() => {
 /** Read on in the conversation of a running session: who joined, and what was said since. */
 async function follow() {
   if (loading.value) return
-  if (error.value) return loadSession()
+  if (error.value && !chat.tabs?.length) {
+    await loadSession()
+    if (error.value) throw new Error(error.value)
+    return
+  }
   viewerMeta.value = detail.meta || viewerMeta.value
   const come = detail.targets.filter((tab) => !chat.tabs.includes(tab))
+  const before = chat.activeTab
   if (come.length) ensureTabs([...detail.targets, ...chat.tabs.filter((tab) => !detail.targets.includes(tab))])
   const tab = chat.activeTab
-  if (!tab) return
-  const store = _chatStoreRef.value
-  const name = sessionName.value
-  const asked = { kind: "saved", sessionName: name }
-  const known = store.historyPageByTab[tab]?.historyId
-  const result = known ? await store.refreshHistoryHead(tab) : await store.initHistoryPage(tab, asked)
-  // A history that was changed, by a compaction or an edit, begins anew.
-  if (result.resetRequired && store === _chatStoreRef.value && name === sessionName.value) await store.initHistoryPage(tab, asked)
+  // Another one is read because it is open now.
+  if (!tab || tab !== before) return
+  await loadTarget(tab)
+  if (chat.activeTab === tab) error.value = ""
 }
 useFollowed(detail, follow)
 

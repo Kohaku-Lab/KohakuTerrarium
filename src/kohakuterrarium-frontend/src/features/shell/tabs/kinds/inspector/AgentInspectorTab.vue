@@ -62,7 +62,7 @@ useLivePulse({
   news: () => {
     let count = 0
     for (const rows of Object.values(chat.messagesByTab || {})) count += rows?.length || 0
-    return [count, chat.anyProcessing, chat.wsStatus, status.jobCount, status.recentEvents.at(-1)?.ts].join("|")
+    return [count, detail.misses, chat.anyProcessing, chat.wsStatus, status.jobCount, status.recentEvents.at(-1)?.ts].join("|")
   },
   works: () => chat.anyProcessing || status.hasRunningJobs,
   kinds: () => [sessionKind(sessionName.value)],

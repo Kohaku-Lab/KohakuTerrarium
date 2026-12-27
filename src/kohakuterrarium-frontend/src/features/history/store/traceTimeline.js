@@ -70,8 +70,6 @@ const _traceTimelineOptions = {
       } catch (err) {
         if (generation !== this.loadGeneration) return
         this.error = `Failed to load timeline: ${err.message || err}`
-        this.records = []
-        this.truncated = false
       } finally {
         if (this.loadingGeneration === generation) {
           this.loading = false
@@ -80,10 +78,14 @@ const _traceTimelineOptions = {
       }
     },
 
-    /** Read on in place: what is new since the last span, and spans that ended meanwhile. */
+    /** Read on in place: what is new since the last span, and spans that ended meanwhile. Throws when it fails. */
     async refresh() {
       if (!this.sessionName || this.loading) return
-      if (this.error) return this.load(this.sessionName, this.agent || null)
+      if (this.error) {
+        await this.load(this.sessionName, this.agent || null)
+        if (this.error) throw new Error(this.error)
+        return
+      }
       const { sessionName, agent, loadGeneration: generation } = this
       const current = () => generation === this.loadGeneration
       const ask = (after) => sessionAPI.getTimeline(sessionName, { agent: agent || null, after })

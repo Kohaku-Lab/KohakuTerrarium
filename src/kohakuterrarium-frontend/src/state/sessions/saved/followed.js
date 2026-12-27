@@ -18,7 +18,9 @@ export function useFollowed(detail, read) {
   onUnmounted(end)
 }
 
-/** Have every part of `detail` that is on the screen read on; one that fails is read the next time. */
-export function readOn(detail) {
-  return Promise.allSettled([...(readers.get(detail) || [])].map((read) => read()))
+/** Have every part of `detail` that is on the screen read on; false when one could not be read. */
+export async function readOn(detail) {
+  // A reader that fails before it waits counts as well.
+  const reads = [...(readers.get(detail) || [])].map(async (read) => read())
+  return (await Promise.allSettled(reads)).every((one) => one.status === "fulfilled")
 }

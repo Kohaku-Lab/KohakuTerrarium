@@ -113,6 +113,54 @@ it("loads saved history through its scoped bounded source and refreshes without 
   expect(wrapper.get('[data-test="transcript"]').text()).toBe("bounded saved")
 })
 
+it("keeps the conversation of a running session while it cannot be read, and says so only without one", async () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const detail = useSessionDetailStore()
+  detail.name = "runs"
+  detail.live = true
+  const page = (key, more = {}) => ({
+    messages: [{ role: "user", content: `said ${key}`, _history_key: key }],
+    events: [],
+    history_page: { stream: "snapshot", history_id: "h1", before: key, after: key, ...more },
+  })
+  const index = { meta: {}, targets: ["ann", "ben"] }
+  vi.spyOn(sessionAPI, "getHistoryIndex")
+    .mockRejectedValueOnce(new Error("away"))
+    .mockResolvedValue(index)
+  const pages = vi.spyOn(sessionAPI, "getHistoryPage").mockResolvedValue(page("s1"))
+  wrapper = mount(SessionHistoryViewer, { global: { plugins: [pinia] } })
+  await flushPromises()
+  expect(wrapper.text()).toContain("away")
+  expect(detail.misses).toBe(1)
+  // The next reading of the running session finds it.
+  expect(await readOn(detail)).toBe(true)
+  await flushPromises()
+  expect(wrapper.text()).toContain("said s1")
+
+  // Its history begins anew, and the reading of that fails.
+  pages.mockResolvedValueOnce(page("s1", { reset_required: true }))
+  pages.mockRejectedValueOnce(new Error("away"))
+  expect(await readOn(detail)).toBe(false)
+  await flushPromises()
+  expect(wrapper.text()).toContain("said s1")
+  pages.mockResolvedValue(page("s2", { history_id: "h2" }))
+  expect(await readOn(detail)).toBe(true)
+  await flushPromises()
+  expect(wrapper.text()).toContain("said s2")
+
+  // A conversation that is on its way is not one without messages.
+  let answer
+  pages.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+  await wrapper.findAll("[role='tab']")[1].trigger("click")
+  await flushPromises()
+  expect(wrapper.find("[data-test=chat-seeking]").exists()).toBe(true)
+  answer(page("s3"))
+  await flushPromises()
+  expect(wrapper.find("[data-test=chat-seeking]").exists()).toBe(false)
+  expect(wrapper.text()).toContain("said s3")
+})
+
 it("re-derives the fallback reasoning panel across a materialized older page", async () => {
   const pinia = createPinia()
   setActivePinia(pinia)

@@ -14,6 +14,10 @@
 
     <!-- Loading / empty -->
     <div v-if="rollup.loading && !turns.length" class="card p-4 text-secondary kt-text-body">{{ t("common.loading") }}</div>
+    <div v-else-if="!turns.length && rollup.error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body" role="alert">
+      {{ rollup.error }}
+      <button class="ml-2 text-iolite hover:underline" @click="rollup.refresh().catch(() => {})">{{ t("common.retry") }}</button>
+    </div>
     <div v-else-if="!turns.length" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.empty") }}</div>
 
     <template v-else>
@@ -126,6 +130,10 @@ const agent = ref("")
 const expandedTurns = ref(new Set())
 useKept(detail, "cost", { aggregateMode, agent, expandedTurns })
 useFollowed(detail, () => rollup.refresh())
+watch(
+  () => rollup.error,
+  (error) => error && detail.live && detail.missed(),
+)
 
 const agents = computed(() => detail.agents || [])
 const turns = computed(() => rollup.turns)

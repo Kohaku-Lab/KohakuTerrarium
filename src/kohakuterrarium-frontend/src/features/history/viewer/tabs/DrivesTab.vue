@@ -8,7 +8,7 @@
     </div>
     <div class="flex-1 min-h-0 flex">
       <div v-show="!(isCompact && store.selected)" class="saved-list-pane" :class="{ '!w-full': isCompact || !store.selected }">
-        <div v-if="store.loading" class="text-warm-400 kt-text-caption py-6 text-center">{{ t("list.loading") }}</div>
+        <div v-if="store.loading || (detail.live && !store.loaded)" class="text-warm-400 kt-text-caption py-6 text-center">{{ t("list.loading") }}</div>
         <div v-else-if="store.list.length === 0" class="text-warm-400 kt-text-caption py-8 text-center px-3">{{ t("saved.none") }}</div>
         <div v-else class="flex flex-col">
           <DriveSummaryRow v-for="r in store.list" :key="r.drive_id" :record="r" :names="names" :selected="store.selectedId === r.drive_id" :flags="store.deliveryFlags[r.drive_id]" @select="store.select" />
@@ -45,7 +45,11 @@ const { isCompact } = useDensity()
 const names = computed(() => new Map(Object.entries(detail.names)))
 const store = useDrivesStore(`${detail.live ? "live" : "saved"}:${detail.name || "session"}`)
 
-useFollowed(detail, () => store.reconcile())
+useFollowed(detail, async () => {
+  store.error = ""
+  await store.reconcile()
+  if (store.error) throw new Error(store.error)
+})
 
 watch(
   () => detail.name,

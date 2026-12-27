@@ -381,7 +381,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 存下對話的 metadata 和目標清單由 `GET /api/sessions/{session_name}/history` 提供；目標分頁不包含舊的 `meta` 欄位。
 
-第一次請求不帶游標。要讀更舊的紀錄，把最舊那一頁的 `before` 送回來；要追更新的紀錄，把最新那一頁的 `after` 送回來。接續請求要附上回傳的 `history_id` 和 `stream`。游標是不透明的字串，需要做 URL 編碼，不要解析它，也不要換成數字的事件 ID。不要同時送 `before` 和 `after`。`has_older`、`has_newer` 是 true 就代表還有資料可以繼續讀。`reset_required` 是 true 時，丟掉那個 stream 的快取，不帶游標和 history ID 重新開始。
+第一次請求不帶游標。要讀更舊的紀錄，把最舊那一頁的 `before` 送回來；要追更新的紀錄，把最新那一頁的 `after` 送回來。接續請求要附上回傳的 `history_id` 和 `stream`。游標是不透明的字串，需要做 URL 編碼，不要解析它，也不要換成數字的事件 ID。不要同時送 `before` 和 `after`。`has_older`、`has_newer` 是 true 就代表還有資料可以繼續讀。`reset_required` 是 true 時，丟掉那個 stream 的快取，不帶游標和 history ID 重新開始。history ID 屬於這段對話：正在跑的時候、從檔案讀的時候、重新打開之後，都是同一個。
 
 `paged=false` 和非正數的 limit（包括 `limit=0`）會回傳 400。正在執行中的 endpoint 也不接受 `since_event_id`，請用不透明的 `after`。只有快照的對話，第一頁即使要求事件，也可能回傳 `stream=snapshot`，所以一律以回應裡的 stream 為準。
 

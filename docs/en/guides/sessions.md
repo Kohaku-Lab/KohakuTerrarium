@@ -611,7 +611,9 @@ returned `history_id` and `stream` on continuations. Cursors are opaque and must
 be URL-encoded, not parsed or replaced with numeric event IDs. Never send both
 `before` and `after`. Continue in each direction while `has_older` or
 `has_newer` is true. If `reset_required` is true, discard that stream's cached
-range and restart without a cursor or history ID.
+range and restart without a cursor or history ID. The history ID belongs to the
+session: it is the same while the session runs, when it is read from its file, and
+after it was opened again.
 
 `paged=false` and non-positive limits, including `limit=0`, return HTTP 400.
 The live endpoint also rejects `since_event_id`; send the opaque `after` cursor. A snapshot-only session may return `stream=snapshot` even when

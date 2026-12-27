@@ -33,10 +33,9 @@ def test_a_whole_record_is_the_one_that_was_shown_or_none(
         store.save_channel_message("old-room", {"content": "later lifetime"})
     else:
         store.save_conversation(target, [{"role": "user", "content": content}])
-    page = history_page(store, target, session_id="s", stream=stream)
+    page = history_page(store, target, stream=stream)
     (item,) = page["events"] or page["messages"]
     asked = dict(
-        session_id="s",
         stream=stream,
         ref=item["_history_detail"],
         history_id=page["history_page"]["history_id"],

@@ -34,8 +34,8 @@
 
     <!-- Turn list (virtualized) -->
     <div ref="scrollEl" class="flex-1 min-h-0 overflow-y-auto" @scroll="onScroll">
-      <div v-if="(!effectiveAgent && detail.traceDiscovery.status === 'pending') || (rollup.loading && !rollup.turns.length)" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.loading") }}</div>
-      <div v-else-if="!rollup.turns.length && !attemptError" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.empty") }}</div>
+      <div v-if="(!effectiveAgent && detail.traceDiscovery.status === 'pending') || (rollup.loading && !rollup.turns.length)" class="card p-4 text-secondary kt-text-body" data-test="trace-waits">{{ t("sessionViewer.trace.loading") }}</div>
+      <div v-else-if="!rollup.turns.length && !attemptError" class="card p-4 text-secondary kt-text-body" data-test="trace-empty">{{ t("sessionViewer.trace.empty") }}</div>
 
       <div v-else-if="rollup.turns.length" class="relative" :style="{ height: `${totalSize}px` }">
         <div v-for="vRow in virtualRows" :key="vRow.key" :data-index="vRow.index" :ref="measureRow" class="absolute top-0 left-0 w-full pb-1.5" :style="{ transform: `translateY(${vRow.start}px)` }">
@@ -461,7 +461,19 @@ watch(
   { flush: "post" },
 )
 
-useFollowed(detail, () => currentTurns() && Promise.all([rollup.refresh(), timeline.refresh()]))
+/** Read on; what could not be loaded, or was changed, is loaded anew and stays this tab's. */
+async function readOn() {
+  if (!effectiveAgent.value || rollup.sessionName !== detail.name || rollup.agent !== effectiveAgent.value) return
+  const own = [rollup.loadGeneration === rollupGeneration, timeline.loadGeneration === timelineGeneration]
+  try {
+    await Promise.all([rollup.refresh(), timeline.refresh()])
+  } finally {
+    if (own[0]) rollupGeneration = rollup.loadGeneration
+    if (own[1]) timelineGeneration = timeline.loadGeneration
+  }
+}
+useFollowed(detail, readOn)
+watch(attemptError, (error) => error && detail.live && detail.missed(), { immediate: true })
 
 onUnmounted(() => {
   if (rollup.loadGeneration === rollupGeneration) rollup.clear()

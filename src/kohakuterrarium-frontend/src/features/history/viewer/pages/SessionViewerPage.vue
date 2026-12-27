@@ -16,6 +16,7 @@
           <template v-else>—</template>
         </p>
         <p v-if="away" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="saved-away"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ awaySentence(away) }}</p>
+        <p v-if="live && detail.behind && detail.metaStatus !== 'not-found'" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="record-behind"><span class="i-carbon-renew shrink-0 mt-0.5 text-warm-500" />{{ t("sessionViewer.behind") }}</p>
         <p v-for="part in missing" :key="part.name" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="missing-part"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ part.text }}</p>
       </div>
     </div>

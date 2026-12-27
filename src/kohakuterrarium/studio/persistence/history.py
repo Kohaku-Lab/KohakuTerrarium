@@ -125,7 +125,6 @@ def history_payload(
 
 def history_page_from_store(
     store: SessionStore,
-    session_id: str,
     session_name: str,
     target: str,
     *,
@@ -157,7 +156,6 @@ def history_page_from_store(
     return history_page(
         store,
         target,
-        session_id=session_id,
         stream=stream,
         limit=limit,
         before=before,
