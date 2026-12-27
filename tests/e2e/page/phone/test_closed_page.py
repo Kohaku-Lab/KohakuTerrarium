@@ -528,6 +528,8 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
     kt = Kt(tmp_path / "home", [asks, asks, {"response": "Hello."}])
     kt.command = "tests.helpers.network.kt_push_service"
     kt.env["KT_AUTH_MULTI_USER"] = "required"
+    # The server is killed when a message is here, not when KT has noted that it told it.
+    kt.env["KT_TEST_SLOW_DISK"] = "0.5"
     creature, port = _painter(tmp_path), free_port()
     service, phones = PushService(), {
         name: Subscription(name) for name in ("ann", "bob")

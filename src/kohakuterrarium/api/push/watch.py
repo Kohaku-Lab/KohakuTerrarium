@@ -72,6 +72,8 @@ AGAIN_SECONDS = (5, 30, 120, 600)
 
 # What other servers look after: by item the id of the server and what it knows.
 _Others = dict[str, tuple[str, Known]]
+# About which item, to whom, the text and whether it is urgent.
+_Message = tuple[str, PushDevice, bytes, bool]
 
 
 def _by_item(running: list[Kept]) -> _Others:
@@ -196,10 +198,19 @@ class AccountWatch:
             await self._push.pages.meet(self.user)
         self._note_seen(others)
         waits = [BEAT_SECONDS, *self._drop_missing(read, now, devices)]
-        waits.append(await self._tell(service, read, devices, now))
-        await run_in_io_executor(self._told.save, self._known, self._asked)
+        wait, messages = await self._tell(service, read, devices, now)
+        await self._write_down()
+        for message in messages:
+            self._send(*message)
         self._is_new = False
-        return max(0.0, min(waits))
+        return max(0.0, min(*waits, wait))
+
+    async def _write_down(self) -> None:
+        """Keep what is told before it goes out, so that no server after this one tells it again."""
+        try:
+            await run_in_io_executor(self._told.save, self._known, self._asked)
+        except Exception as exc:  # noqa: BLE001 - the devices hear of it all the same
+            logger.warning("What devices are told was not written", error=str(exc))
 
     async def _note_old(self) -> None:
         """Take the first look in the files, while the node is not up."""
@@ -358,14 +369,15 @@ class AccountWatch:
                 continue
             # A page takes its own notifications away.
             if not any(here.front and here.device == device.id for here in pages):
-                self._send(id, device, closing(id, device), urgent=False)
+                self._send(id, device, closing(id, device), False)
             elif (task := self._sending.get((id, device.id))) is not None:
                 task.cancel()
 
     async def _tell(
         self, service: Any, read: Read, devices: list[PushDevice], now: float
-    ) -> float:
-        """Tell those devices that do not know yet; in how many seconds to look again."""
+    ) -> tuple[float, list[_Message]]:
+        """What those devices are to be told that do not know yet, and in how many seconds to look again."""
+        messages: list[_Message] = []
         due: list[tuple[Known, list[PushDevice]]] = []
         wait, front = BEAT_SECONDS, self._in_front()
         for known in self._known.values():
@@ -384,7 +396,7 @@ class AccountWatch:
             else:
                 due.append((known, who))
         if not due:
-            return wait
+            return wait, messages
         pages = await self._push.pages.look(self.user)
         for known, who in due:
             item = known.item
@@ -403,8 +415,8 @@ class AccountWatch:
                 known.told.append(device.id)
                 away = self._push.is_of_another(device)
                 text = opening(item, device, said, away=away)
-                self._send(item.id, device, text, urgent=item.kind != WORKS)
-        return wait
+                messages.append((item.id, device, text, item.kind != WORKS))
+        return wait, messages
 
     @staticmethod
     def _is_news(known: Known, device: PushDevice) -> bool:
@@ -427,7 +439,7 @@ class AccountWatch:
             logger.debug("An answer could not be read", error=str(exc))
             return ""
 
-    def _send(self, id: str, device: PushDevice, text: bytes, *, urgent: bool) -> None:
+    def _send(self, id: str, device: PushDevice, text: bytes, urgent: bool) -> None:
         """Send ``text`` in the background instead of what was on its way about the same."""
         key = id, device.id
         if (before := self._sending.get(key)) is not None:

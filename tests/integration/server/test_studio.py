@@ -1924,6 +1924,8 @@ class TestStudioIntegration:
             with monkeypatch.context() as fresh, fake_model_server() as server:
                 fresh.setenv("KT_CONFIG_DIR", str(isolated_paths["tmp_path"] / "new"))
                 fresh.setattr(local_servers, "_ADDRESSES", {server.base_url: "ollama"})
+                fresh.setattr(local_servers, "_CONNECT_SECONDS", 30)
+                fresh.setattr(local_servers, "_ANSWER_SECONDS", 30)
                 view = await studio.setup.view("en", search=True)
                 assert (view["needed"], view["step"]) == (True, "model")
                 offer = next(s for s in view["found"] if s["kind"] == "server")

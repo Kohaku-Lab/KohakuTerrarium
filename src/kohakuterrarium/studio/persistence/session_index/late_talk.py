@@ -88,7 +88,10 @@ class LateTalk:
             ended = time.monotonic()
             with self._news:
                 rests = 0.0 if self._again else REST * (ended - began)
-                self._rests_until[self._now] = ended + rests
+                self._rests_until[self._now] = until = ended + rests
+                if (asked := self._due.get(self._now)) is not None:
+                    # A list asked for it again while it was read.
+                    asked.at = until
                 self._now, self._again = "", False
             if goes_on:
                 self.want(due.index, due.path)

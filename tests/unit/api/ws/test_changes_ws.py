@@ -3,6 +3,7 @@
 import asyncio
 import time
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -273,10 +274,15 @@ class TestAtRest:
         lists.values = {"fast": 0, "runs": 0, "saved": 0, "prefs": 0, "timed": []}
         return _Node()
 
-    def _beats(self, lists, count=4, awaited=None):
+    def _beats(self, lists, count=4, write=None, awaited=None):
         """The kinds that ``count`` more beats have read, and more of them until the
-        ``awaited`` one is: a look at the files may take several beats."""
+        ``awaited`` one is: a look at the files may take several beats.
+
+        ``write`` changes a file once the reads are counted: the next one may come before
+        it returns."""
         lists.reads.clear()
+        if write is not None:
+            write()
         deadline = time.monotonic() + 20
         while lists.reads.count("fast") < count or (
             awaited and awaited not in lists.reads
@@ -303,11 +309,13 @@ class TestAtRest:
             assert "saved" not in lists.reads and "prefs" not in lists.reads
 
             self._beats(lists)
-            for name in ("one.kohakutr", "mirror/two.kohakutr"):
-                (tmp_path / "sessions" / name).write_bytes(b"")
-                assert self._beats(lists, awaited="saved") == {"saved"}
-            (tmp_path / "config" / "ui_prefs.json").write_text("{}")
-            assert self._beats(lists, awaited="prefs") == {"prefs"}
+            for name, awaited in (
+                ("sessions/one.kohakutr", "saved"),
+                ("sessions/mirror/two.kohakutr", "saved"),
+                ("config/ui_prefs.json", "prefs"),
+            ):
+                write = partial((tmp_path / name).write_text, "{}")
+                assert self._beats(lists, write=write, awaited=awaited) == {awaited}
 
             # What it tells changes with the time, once there is something to tell.
             lists.values["timed"] = [{"until": "noon"}]

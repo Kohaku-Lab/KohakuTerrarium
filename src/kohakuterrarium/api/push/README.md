@@ -32,6 +32,8 @@ everywhere. It is read at news of a session and every 30 seconds, and with it th
   stopped Drive have none: they are decided in KT.
 - A device whose page is in front is told nothing: the page does that. While somebody has the session before them on
   another device, a question is held back and an ended turn is no news.
+- That a device is told something is written down before the message goes out, so a KT that starts after a kill does
+  not tell it again. When it cannot be written down, the message goes out all the same.
 - When it is over, each device that was told gets a message that takes the notification away. Safari ends a
   subscription after messages that show nothing, so there a quiet "Already done" takes its place until KT is opened.
 - Before each message the proof of the device is asked again: a login that ended, a removed pairing or another host
