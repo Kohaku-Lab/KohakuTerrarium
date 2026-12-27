@@ -146,7 +146,8 @@ def test_other_apps_reach_what_creatures_write_and_nothing_else(built, phone):
         "work:../api_keys.yaml",
         "work:tea-shop/../../api_keys.yaml",
         "work:/../codex-auth.json",
-        f"work:{phone.as_posix()}/kt/api_keys.yaml",
+        # A letter of a drive is no name on Windows, and there is none on a phone.
+        f"work:{phone.as_posix().rpartition(':')[2]}/kt/api_keys.yaml",
         "work:./notes.md",
         "work:tea-shop//menu.md",
         "sessions:a.kohakutr",
