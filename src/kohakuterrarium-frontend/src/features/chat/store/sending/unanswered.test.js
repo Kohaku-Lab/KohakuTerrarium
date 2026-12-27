@@ -70,6 +70,7 @@ beforeEach(() => {
       }
     },
   )
+  vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValue({ events: [], messages: [] })
   chat = useChatStore()
   chat._instanceId = chat._instanceGraphId = "graph_1"
   chat.tabs = ["alice"]
@@ -105,6 +106,17 @@ it("holds what is said before the first connection and sends it once, in order",
   expect(await chat.cancelQueuedMessage("alice", waiting[1].eventId)).toBe(true)
   open()
   await vi.waitFor(() => expect(carried(last()).at(-1)).toBe("four"))
+})
+
+it("sends what waits although the history asked for before the connection never comes", async () => {
+  const read = terrariumAPI.getHistoryPage
+  read.mockReset().mockImplementationOnce(() => new Promise(() => {}))
+  read.mockResolvedValue({ events: [], messages: [] })
+  chat.initForInstance(ALICE)
+  await chat.send("one", { tab: "alice" })
+  open()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(carried(last())).toEqual(["one"])
 })
 
 describe("a message whose connection ends before the server answers it", () => {
