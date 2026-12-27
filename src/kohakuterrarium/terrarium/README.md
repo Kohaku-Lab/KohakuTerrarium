@@ -63,6 +63,7 @@ terrarium/
 │   ├── topology.py        pure-data graph / channel model, merge and split deltas
 │   ├── snapshot.py        runtime snapshot and replay (+ leftovers.py)
 │   ├── manifest.py        versioned reconstruction manifests (+ checkpoint.py)
+│   ├── team.py            what a graph shares (notes, MCP servers), tied to its creatures
 │   └── identity.py        graph-local creature identity (+ identity_engine.py guards)
 ├── attention/             who reads a channel message at once, and who later
 ├── channels/              channel layer (channels.py) and disconnect / split lifecycle

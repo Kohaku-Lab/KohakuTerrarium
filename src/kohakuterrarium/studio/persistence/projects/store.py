@@ -2,7 +2,7 @@
 
 Shape: ``{"version": 1, "projects": [{"id", "path", "node", "name", "pinned",
 "hidden", "added_at"}, ...]}``, and ``"sessions"`` with the marks of sessions (see
-``marks``). Fields this module does not know are kept on every write. A file that is not
+``marks``). A record may have ``"mcp_servers"`` (see ``servers``). Fields this module does not know are kept on every write. A file that is not
 this shape raises :class:`ProjectsFileError` and is never overwritten. Writes are locked (thread + file lock) and atomic.
 """
 
@@ -23,8 +23,11 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
+from kohakuterrarium.utils.file.private import restrict_to_owner
 
 FILE_VERSION = 1
+# The MCP servers that every session of a project has, in its record.
+SERVERS = "mcp_servers"
 
 _T = TypeVar("_T")
 _THREAD_LOCK = threading.Lock()
@@ -36,8 +39,13 @@ _LOCK_POLL_S = 0.02
 def projects_path(user_id: int | None = None) -> Path:
     """Return the shared file, or ``users/<id>/projects.json`` for an L4 user."""
     if user_id is None:
-        return config_dir() / "projects.json"
-    return config_dir() / "users" / str(int(user_id)) / "projects.json"
+        return projects_in(None)
+    return projects_in(config_dir() / "users" / str(int(user_id)))
+
+
+def projects_in(data_dir: str | Path | None) -> Path:
+    """The projects file of the account with the folder ``data_dir``; of KT without one."""
+    return Path(data_dir or config_dir()) / "projects.json"
 
 
 def _empty_document() -> dict[str, Any]:
@@ -85,7 +93,10 @@ def read_document(
     A missing file is an empty document. ``to_show``: while another program holds the
     file it is what was read last.
     """
-    path = projects_path(user_id)
+    return _read(projects_path(user_id), to_show)
+
+
+def _read(path: Path, to_show: bool) -> dict[str, Any]:
     try:
         document = _file.read_to_show(path) if to_show else _file.read(path)
     except FileNotFoundError:
@@ -107,6 +118,11 @@ def load_document(
     """:func:`read_document`, each of its records with an ``id``."""
     document = read_document(user_id, to_show=to_show)
     return _validate(document, projects_path(user_id))
+
+
+def records_in(path: Path) -> list[dict[str, Any]]:
+    """The records of the projects file ``path``, for who only looks at them."""
+    return _validate(_read(path, True), path)["projects"]
 
 
 def _acquire(lock: FileLock) -> None:
@@ -145,6 +161,8 @@ def update_document(
             document["version"] = document.get("version") or FILE_VERSION
             payload = json.dumps(document, ensure_ascii=False, indent=2)
             write_atomic(path, payload.encode("utf-8"))
+            if any(one.get(SERVERS) for one in document["projects"]):
+                restrict_to_owner(path)
             _file.wrote(path, payload)
             return result
         finally:
@@ -153,8 +171,11 @@ def update_document(
 
 __all__ = [
     "FILE_VERSION",
+    "SERVERS",
     "load_document",
+    "projects_in",
     "projects_path",
     "read_document",
+    "records_in",
     "update_document",
 ]

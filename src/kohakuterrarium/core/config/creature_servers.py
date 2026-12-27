@@ -1,24 +1,30 @@
-"""Which MCP servers one creature has: those for every creature, its own, its switches.
+"""Which MCP servers one creature has: :func:`servers_of` joins the places they are in.
 
-``enabled: false`` in an entry of ``mcp_servers`` turns a server off. An entry that
-names only the server and that switch is about the one of this name below it: in the
-config it builds on, or among the servers for every creature.
+From the widest to the narrowest: the servers for every creature, those of the project,
+of the config of the creature, of the session, and of this creature in it. The narrower
+one goes before for a name. ``enabled: false`` turns a server off; an entry that names
+only the server and that switch is about the one of this name below it.
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from kohakuterrarium.core.config.mcp_shapes import is_entry, known_entry
 
-# Where a server of a creature is from.
+# Where a server of a creature is from, which is also for whom it is.
 EVERYONE = "everyone"
+PROJECT = "project"
 CONFIG = "config"
 SESSION = "session"
+CREATURE = "creature"
 
-# In the config of a running creature: the entry was added there, not in its files.
+# In the config of a running creature: the entry is not from its files, but from the
+# session it is in (``SESSION``) or given to it alone (``CREATURE``).
 ADDED = "added_here"
-_NO_FIELDS = ("enabled", ADDED)
+# Of an entry of the session: which one it is, when it was changed, and that it is gone.
+SHARED_ID, SHARED_AT, GONE = "shared_id", "shared_at", "gone"
+_NO_FIELDS = ("enabled", ADDED, SHARED_ID, SHARED_AT, GONE)
 
 
 @dataclass(frozen=True)
@@ -46,45 +52,42 @@ def completed(below: Iterable[Any], entries: list[Any]) -> list[Any]:
 
 
 def servers_of(
-    config: Any, switches: Mapping[str, bool] | None = None
+    config: Any,
+    switches: Mapping[str, bool] | None = None,
+    project: Iterable[Any] = (),
 ) -> dict[str, CreatureServer]:
     """The servers of a creature by name, those that are off among them.
 
-    ``switches`` are what the user chose for this creature; they go before its config.
-    A switch of a server that nobody describes counts for nothing.
+    ``project`` are the entries of the project it works in; ``switches`` are what the
+    user chose for this creature. A switch of a server that nobody describes counts
+    for nothing.
     """
-    shared = {
-        one.get("name"): one for one in getattr(config, "mcp_registry", None) or ()
-    }
+    own = own_entries(config)
+    layers = (
+        (EVERYONE, getattr(config, "mcp_registry", None) or ()),
+        (PROJECT, project),
+        (CONFIG, in_files(own)),
+        (SESSION, _added(own, SESSION)),
+        (CREATURE, _added(own, CREATURE)),
+    )
     found: dict[str, CreatureServer] = {}
-    for entry in getattr(config, "mcp_servers", None) or ():
-        if not isinstance(entry, Mapping):
-            continue
-        name = entry.get("name")
-        source = _source(entry, shared.get(name))
-        if is_switch(entry):
-            if name not in shared:
+    for source, entries in layers:
+        for entry in entries:
+            if not isinstance(entry, Mapping) or entry.get(GONE):
                 continue
-            entry = {**shared[name], "enabled": entry["enabled"]}
-            source = EVERYONE
-        name = str(name or "")
-        found[name] = CreatureServer(
-            name=name,
-            entry={k: v for k, v in entry.items() if k not in _NO_FIELDS},
-            source=source,
-            enabled=_is_on(entry),
-        )
-    chosen = switches or {}
-    return {
-        name: CreatureServer(name, one.entry, one.source, chosen.get(name, one.enabled))
-        for name, one in found.items()
-    }
+            name = str(entry.get("name") or "")
+            if not is_switch(entry):
+                found[name] = CreatureServer(name, plain(entry), source, _is_on(entry))
+            elif name in found:
+                found[name] = replace(found[name], enabled=_is_on(entry))
+    for name in found.keys() & (switches or {}).keys():
+        found[name] = replace(found[name], enabled=switches[name])
+    return found
 
 
-def _source(entry: Mapping[str, Any], shared: Any) -> str:
-    if entry.get(ADDED):
-        return SESSION
-    return EVERYONE if entry == shared else CONFIG
+def plain(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """How the server of an entry is reached, without what KT notes in it."""
+    return {key: value for key, value in entry.items() if key not in _NO_FIELDS}
 
 
 def _is_on(entry: Mapping[str, Any]) -> bool:
@@ -93,8 +96,9 @@ def _is_on(entry: Mapping[str, Any]) -> bool:
 
 def own_entries(config: Any) -> list[Any]:
     """The entries of ``mcp_servers`` that are not simply a server for every creature."""
-    shared = config.mcp_registry or ()
-    return [one for one in config.mcp_servers or () if one not in shared]
+    shared = getattr(config, "mcp_registry", None) or ()
+    listed = getattr(config, "mcp_servers", None) or ()
+    return [one for one in listed if one not in shared]
 
 
 def in_files(entries: Iterable[Any]) -> list[Any]:
@@ -107,6 +111,15 @@ def added_here(entries: Iterable[Any]) -> list[Any]:
     return [one for one in entries if _was_added(one)]
 
 
+def of_session(entries: Iterable[Any]) -> list[Any]:
+    """The entries that everybody in the session has, those that are gone included."""
+    return _added(entries, SESSION)
+
+
+def _added(entries: Iterable[Any], where: str) -> list[Any]:
+    return [one for one in added_here(entries) if one[ADDED] == where]
+
+
 def _was_added(entry: Any) -> bool:
     return isinstance(entry, Mapping) and bool(entry.get(ADDED))
 
@@ -114,13 +127,20 @@ def _was_added(entry: Any) -> bool:
 __all__ = [
     "ADDED",
     "CONFIG",
+    "CREATURE",
     "EVERYONE",
+    "GONE",
+    "PROJECT",
     "SESSION",
+    "SHARED_AT",
+    "SHARED_ID",
     "CreatureServer",
     "added_here",
     "completed",
     "in_files",
     "is_switch",
+    "of_session",
     "own_entries",
+    "plain",
     "servers_of",
 ]

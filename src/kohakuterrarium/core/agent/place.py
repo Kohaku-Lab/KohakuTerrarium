@@ -198,7 +198,7 @@ class AgentPlaceMixin:
         if reads.on_read is not None:
             reads.on_read()
         self.refresh_system_prompt()
-        if self.config.mcp_servers and (mcp := getattr(self, "_mcp_start", None)):
+        if (mcp := getattr(self, "_mcp_start", None)) is not None:
             await mcp.at_another_place()
         self._tell_place()
         return self.place_facts()

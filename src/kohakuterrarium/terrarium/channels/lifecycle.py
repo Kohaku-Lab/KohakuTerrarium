@@ -221,6 +221,7 @@ def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> 
             register_engine_handle(new_env, engine)
             if parent_env is not None:
                 new_env.team_notes.join(parent_env.team_notes.rows())
+                new_env.mcp_servers.join(parent_env.mcp_servers.rows())
 
     # 2. Sync each new graph's live registry to its topology channels.
     # The surviving graph keeps its old Environment, so it can still

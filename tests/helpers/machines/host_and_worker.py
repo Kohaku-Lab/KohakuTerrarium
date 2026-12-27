@@ -23,6 +23,7 @@ from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.machines.answers import (
+    TeamNotesLink,
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumGroupAdapter,
@@ -32,6 +33,7 @@ from kohakuterrarium.machines.answers import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.terrarium import Terrarium
 from tests.helpers.machines.lab_sockets import Wire, join
 from tests.helpers.waiting import wait_until
@@ -48,6 +50,7 @@ def _serve_as_worker(engine, client, name, folder, *, older=False):
         TerrariumNodeAdapter(engine, client)
         TerrariumOutputWireAdapter(engine, client)
         TerrariumGroupAdapter(engine, client)
+        TeamNotesLink(engine, client)
     TerrariumBroadcastAdapter(engine, client)
     StudioDeployAdapter(engine, client)
     return attacher
@@ -120,7 +123,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
 
         async def start_worker():
             client = one.client = await join(one.door, "w1", over=wire)
-            engine = one.engine = Terrarium()
+            engine = one.engine = follow_projects(Terrarium())
             attacher = _serve_as_worker(engine, client, "w1", there, older=older)
             attacher.catch_up()
             worker[:] = engine, client, attacher

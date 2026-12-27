@@ -65,6 +65,7 @@ from kohakuterrarium.studio.nodes import NodeMap, build_node_map_if_multi_node
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
+from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.terrarium.resume.resume import prepare_resume_workspace
 
 
@@ -113,7 +114,7 @@ class Studio:
             # construction time. Missing or disabled settings produce the same
             # Drive-disabled runtime as a bare Terrarium.
             self._service = LocalTerrariumService(
-                Terrarium(**_identity_drives.resolve_drive_kwargs())
+                follow_projects(Terrarium(**_identity_drives.resolve_drive_kwargs()))
             )
             # The service is known to be local, so multi-node detection would
             # only add an unnecessary laboratory-layer import.

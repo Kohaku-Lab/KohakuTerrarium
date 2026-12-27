@@ -1,8 +1,9 @@
-"""Connect the team notes of a graph to the engine that runs its creatures."""
+"""Connect what a graph shares, its notes and MCP servers, to the engine of its creatures."""
 
 import weakref
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.config.session_servers import ServersHost, SessionServers
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.memory.team.board import TeamHost, team_of
 
@@ -10,8 +11,22 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
+def share_servers(engine: "Terrarium", creature: Any) -> None:
+    """Have a creature that joins its graph and those that are there share their servers."""
+    agent, find = creature.agent, engine.project_servers
+    if not hasattr(agent, "take_session_servers"):
+        return
+    if find is not None:
+        agent.read_project_servers = lambda: find(agent)
+    ours, brought = agent.environment.mcp_servers, SessionServers()
+    brought.join(agent.config.mcp_servers or ())
+    brought.host = ServersHost(agents=lambda: [agent], changed=lambda: None)
+    brought.join(ours.rows())
+    ours.join(brought.rows())
+
+
 def connect_team(env: Environment, engine: "Terrarium") -> None:
-    """Tell the team notes of ``env`` who is in the graph, here and elsewhere.
+    """Tell what ``env`` holds for the team who is in the graph, here and elsewhere.
 
     ``engine._team_link`` leads to the parts of the graph on other machines; the
     Laboratory sets it.
@@ -47,5 +62,11 @@ def connect_team(env: Environment, engine: "Terrarium") -> None:
     env.team_notes.host = TeamHost(
         agents=lambda: [c.agent for c in members() if team_of(c.agent) is not None],
         linked=linked,
+        changed=changed,
+    )
+    env.mcp_servers.host = ServersHost(
+        agents=lambda: [
+            c.agent for c in members() if hasattr(c.agent, "take_session_servers")
+        ],
         changed=changed,
     )

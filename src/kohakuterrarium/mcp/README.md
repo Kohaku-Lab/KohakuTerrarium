@@ -61,8 +61,8 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 
 ## Dependency direction
 
-Imported by: `core/agent/mcp.py` and `core/agent/mcp_start.py` (which follows the servers of the
-settings from turn to turn), `studio/identity/mcp/`, `builtins/tool_catalog`
+Imported by: `core/agent/mcp.py` and `core/agent/mcp_start.py` (which follows, from turn
+to turn, the servers that `core/config/creature_servers.py` finds for the creature), `studio/identity/mcp/`, `builtins/tool_catalog`
 (via `tools.py` at import time).
 
 Imports: `mcp` SDK (optional runtime dep), `builtins.tool_catalog`

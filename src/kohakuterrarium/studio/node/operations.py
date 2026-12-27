@@ -274,7 +274,15 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.node.creature.servers": (
-        ("creatures.add_mcp_servers", "creatures.remove_mcp_server"),
+        (
+            "creatures.look_for_mcp",
+            "creatures.mcp_entry",
+            "creatures.mcp_place",
+            "creatures.put_mcp_servers",
+            "creatures.take_mcp_server",
+            "team.mcp_join",
+            "team.mcp_read",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),

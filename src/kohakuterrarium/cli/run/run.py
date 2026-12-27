@@ -54,6 +54,7 @@ from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.console import is_terminal
@@ -318,7 +319,7 @@ async def _run(
         RunEnd(notes) as run_end,
         Leaving() as leaving,
         packages_watched(task is None and io_mode != "ktui"),
-        Terrarium(pwd=pwd, **drive_kwargs) as engine,
+        follow_projects(Terrarium(pwd=pwd, **drive_kwargs)) as engine,
     ):
         mark_startup("engine_entered", surface=surface)
         store: SessionStore | None = None

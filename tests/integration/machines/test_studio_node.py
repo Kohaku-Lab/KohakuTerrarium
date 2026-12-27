@@ -579,15 +579,28 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     [first, *_] = members
     server = {"name": "notes", "command": "no-such-program"}
     await ask(
-        "creatures.add_mcp_servers",
+        "creatures.put_mcp_servers",
         creature_id=first.creature_id,
         servers=[{**server, "env": {"NOTES": "key"}}],
     )
     await ask("sessions.reread", session_id=team["session_id"])
-    left = await ask(
-        "creatures.remove_mcp_server", creature_id=first.creature_id, name="notes"
-    )
+    of = {"creature_id": first.creature_id, "name": "notes"}
+    entry = await ask("creatures.mcp_entry", **of, whose="creature")
+    assert entry["env"] == {"NOTES": "key"}
+    left = await ask("creatures.take_mcp_server", **of)
     assert left == {"servers": []}
+    # The part of the team on another machine has one for the session, and gives it up.
+    here = {"graph_id": first.graph_id}
+    row = {**server, "added_here": "session", "shared_id": "s1", "enabled": False}
+    for now, whence in (({"shared_at": 1.0}, "session"), ({"gone": True}, None)):
+        rows = [{**row, "shared_at": 2.0, **now}]
+        assert await ask("team.mcp_join", **here, rows=rows) is True
+        assert await ask("team.mcp_read", **here) == rows
+        assert await ask("team.mcp_join", **here, rows=rows) is False
+        found = (await ask("creatures.look_for_mcp", **of))["servers"]
+        assert [one["source"] for one in found] == ([whence] if whence else [])
+    place = await ask("creatures.mcp_place", creature_id=first.creature_id)
+    assert (place["place"], Path(place["folder"]).is_dir()) == ("", True)
     await _raise_creatures(ask, script, engine, team["session_id"])
     await _become_two(ask, engine, alice)
     await ask("sessions.stop", session_id=team["session_id"])

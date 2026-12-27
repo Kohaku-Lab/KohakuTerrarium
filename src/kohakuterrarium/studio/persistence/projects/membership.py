@@ -24,6 +24,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     project_id,
     public_node,
 )
+from kohakuterrarium.studio.persistence.projects.store import SERVERS
 
 UNASSIGNED = "none"
 
@@ -75,6 +76,7 @@ class ProjectRoot(_Counts):
     def to_public(self) -> dict[str, Any]:
         """The API project object."""
         record = self.record or {}
+        servers = len(record.get(SERVERS) or ())
         return {
             "id": self.id,
             "path": self.path,
@@ -85,6 +87,7 @@ class ProjectRoot(_Counts):
             "hidden": bool(record.get("hidden")),
             "saved": self.saved,
             "exists": os.path.isdir(self.path) if self.node == LOCAL_NODE else None,
+            **({"mcp_servers": servers} if servers else {}),
             **self.public_counts(),
         }
 

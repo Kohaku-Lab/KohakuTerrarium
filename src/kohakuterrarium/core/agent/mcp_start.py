@@ -16,7 +16,7 @@ from kohakuterrarium.core.config.mcp_servers import (
     read_global_mcp_servers,
 )
 from kohakuterrarium.core.config.merge import with_shared_servers
-from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.errors import ConfigError, KTError
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,9 +45,9 @@ class McpStart:
         self._folder = agent._mcp_manager.folder()
         self._looking = asyncio.Lock()
         # What each server was connected with, or tried with.
-        self._has = self._wanted()
+        self._has: dict[str, dict[str, Any]] = {}
         agent._mcp_manager.on_change = self._offer
-        self._connect(self._has)
+        self._track(asyncio.create_task(self._follow(), name="mcp_first_look"))
 
     def _wanted(self) -> dict[str, dict[str, Any]]:
         there = self._agent.mcp_servers().values()
@@ -63,6 +63,9 @@ class McpStart:
             ),
             name=f"mcp_start_{self._agent.config.name}",
         )
+        self._track(task)
+
+    def _track(self, task: asyncio.Task[None]) -> None:
         for where in (self._tasks, self._awaited):
             where.add(task)
             task.add_done_callback(where.discard)
@@ -101,6 +104,12 @@ class McpStart:
         if not self._agent.loop.in_turn:
             await self._follow()
 
+    async def learn(self) -> None:
+        """Know the servers that others share as they are now; the next turn connects them."""
+        async with self._looking:
+            await self._follow_registry()
+            await self._follow_project()
+
     async def _follow(self) -> None:
         """Bring the servers in line with the settings and the working folder."""
         async with self._looking:
@@ -109,6 +118,7 @@ class McpStart:
                 self._folder = folder
                 await manager.folder_changed()
             await self._follow_registry()
+            await self._follow_project()
             before, wanted = self._has, self._wanted()
             new = {name: one for name, one in wanted.items() if before.get(name) != one}
             gone = [name for name in before if name not in wanted or name in new]
@@ -140,6 +150,16 @@ class McpStart:
             config.mcp_registry = now
             config.mcp_servers = with_shared_servers(now, own)
 
+    async def _follow_project(self) -> None:
+        """Take the servers of the project that the creature works in now."""
+        agent = self._agent
+        if agent.read_project_servers is None:
+            return
+        try:
+            agent.project_servers = await asyncio.to_thread(agent.read_project_servers)
+        except (KTError, OSError) as e:
+            logger.warning("MCP servers of the project not read", error=str(e))
+
     async def _registry(self) -> list[dict[str, Any]]:
         """The servers for every creature now, read again when their file changed."""
         stamp = mcp_registry_stamp()
@@ -167,9 +187,9 @@ class McpStart:
         manager = self._agent._mcp_manager
         for name in list(manager.servers):
             await manager.disconnect(name)
+        self._has = {}
         self._offer()
-        self._has = self._wanted()
-        self._connect(self._has)
+        await self._follow()
 
     async def close(self) -> None:
         """End the connections that are still being made."""
