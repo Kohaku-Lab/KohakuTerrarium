@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import kohakuterrarium.terrarium.drive.wire as drive_wire
+from kohakuterrarium.session.drives import changes
 from kohakuterrarium.terrarium.drive.errors import (
     DriveDeliveryError,
     DriveIdempotencyConflictError,
@@ -100,6 +101,8 @@ class DeliveryOpsMixin:
         reclaimable. Claiming does not change the assignment revision because the
         lease is a runtime writer token rather than a canonical mutation.
         """
+        if self.has_none:
+            return ()
         async with self._txn() as txn:
             moment = now or self._clock()
             candidates = [
@@ -254,9 +257,15 @@ class DeliveryOpsMixin:
             return tuple(await txn.all_proposals())
 
     async def list_drives(self, query: DriveQuery) -> tuple[DriveRecord, ...]:
+        if self.has_none:
+            return ()
+        # Counted before the rows are read: a write that comes meanwhile counts as later.
+        count = changes.count()
         async with self._txn() as txn:
             out: list[DriveRecord] = []
-            for record in await txn.all_drives():
+            records = await txn.all_drives()
+            self._none_at = None if records else count
+            for record in records:
                 assignment = await txn.get_assignment(record.drive_id)
                 if matches_query(query, record, assignment):
                     out.append(record)

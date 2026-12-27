@@ -12,6 +12,12 @@ Written = Collection[str] | None
 
 _lock = threading.Lock()
 _listeners: dict[Hashable, list[Callable[[Written], None]]] = {}
+_told = 0
+
+
+def count() -> int:
+    """Another number after each write to any storage of this process."""
+    return _told
 
 
 def watch(storage: Hashable, listener: Callable[[], None]) -> Callable[[], None]:
@@ -42,10 +48,12 @@ def watch_rows(
 
 def tell(storage: Hashable, written: Written = None) -> None:
     """Call every listener of ``storage``."""
+    global _told
     with _lock:
+        _told += 1
         listeners = list(_listeners.get(storage, ()))
     for listener in listeners:
         listener(written)
 
 
-__all__ = ["Written", "tell", "watch", "watch_rows"]
+__all__ = ["Written", "count", "tell", "watch", "watch_rows"]
