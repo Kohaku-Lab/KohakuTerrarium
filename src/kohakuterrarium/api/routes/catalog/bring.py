@@ -26,7 +26,6 @@ from kohakuterrarium.laboratory.bundle import (
     read_folder,
     wire_files,
 )
-from kohakuterrarium.packages.installed.record import comes_from
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.catalog.packages.packages import installs_again
 from kohakuterrarium.studio.manage.afar.brought import Brought, brought_to
@@ -35,6 +34,9 @@ from kohakuterrarium.terrarium.recipe.carried import (
     carried_creature,
     carried_recipe,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+comes_from = deferred("kohakuterrarium.packages.installed.record:comes_from")
 
 
 def package_of(ref: str) -> str:
