@@ -2,7 +2,7 @@
 export const FRAMEWORK = 'https://karyo.kohaku-lab.org/{locale}/terrarium'
 export const SOURCE = 'https://github.com/Kohaku-Lab/KohakuTerrarium'
 /** The page about what is new, and the languages it is written in. */
-export const NEWS = { page: '/whats-new/3.0', codes: ['en', 'zh-TW'] }
+export const NEWS = { page: '/whats-new/3.0', codes: ['en', 'zh-TW', 'zh-CN'] }
 /** The menu, in order: the key of the name, and the address, for a page of this site after the language. */
 const MENU = [
   ['menu.new', NEWS.page],
