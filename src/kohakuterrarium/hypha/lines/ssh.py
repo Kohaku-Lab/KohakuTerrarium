@@ -185,7 +185,9 @@ def known_hosts_of(known: dict[str, str]) -> Path | None:
     keeps no list, or when its settings do not tell which of several files it is."""
     named = known.get("userknownhostsfile", "").strip()
     usual = Path.home() / ".ssh" / "known_hosts"
-    if not named or f"{named} ".startswith((f"{usual} ", f"{usual.as_posix()} ")):
+    # ``ssh`` of Windows writes both kinds of slash into one path.
+    said, own = os.path.normcase(f"{named} "), os.path.normcase(f"{usual} ")
+    if not named or said.startswith(own):
         return usual
     if named == "none":
         return None

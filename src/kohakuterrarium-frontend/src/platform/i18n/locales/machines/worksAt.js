@@ -220,7 +220,7 @@ export default {
       "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再從你的 known_hosts 檔案刪掉它那一行，然後重試。",
     "worksAt.why.host_differs": "{host} 現在的金鑰和你剛才看到的不一樣。請先查清楚再繼續。",
     "worksAt.why.no_list":
-      "你的 SSH 設定沒有指定記錄已知伺服器的檔案，KT 沒辦法記住 {host}。請把 UserKnownHostsFile 設成一個檔案，再試。",
+      "你的 SSH 設定沒有指定記錄已知伺服器的檔案，KT 沒辦法記住 {host}。請把 UserKnownHostsFile 指向一個檔案，再試一次。",
     "worksAt.why.closed": "{host} 沒有回應。",
     "worksAt.why.no_name": "找不到叫 {host} 的電腦。請檢查有沒有打錯。",
     "worksAt.why.no_answer": "{host} 沒有回應。可能沒開機，或中間的網路不通。",

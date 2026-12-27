@@ -58,7 +58,7 @@ WORDS = {
     ),
     "Your SSH settings name no file in which {host} could be kept as known. Set "
     "UserKnownHostsFile for it to one file": (
-        "你的 SSH 設定沒有指定能記住 {host} 的檔案。請把它的 UserKnownHostsFile 設成一個檔案",
+        "你的 SSH 設定沒有指定能記住 {host} 的檔案。請把它的 UserKnownHostsFile 指向一個檔案",
         "你的 SSH 设置没有指定能记住 {host} 的文件。请把它的 UserKnownHostsFile 设成一个文件",
         "SSH の設定に {host} を記録できるファイルがありません。UserKnownHostsFile にファイルを一つ指定してください",
         "SSH 설정에 {host}을(를) 기록할 파일이 없습니다. UserKnownHostsFile에 파일 하나를 지정하세요",

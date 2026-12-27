@@ -4,6 +4,7 @@ import asyncio
 import base64
 import importlib
 import json
+import os
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -18,7 +19,7 @@ from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.hypha.carrying import folder_for
 from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.lines.called import CalledLine, Callers, callers_of
-from kohakuterrarium.hypha.lines.ssh import explain
+from kohakuterrarium.hypha.lines.ssh import explain, known_hosts_of
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.pool import AGAIN, CONNECTED, whose
 from kohakuterrarium.hypha.project import BROUGHT, ProjectCopy
@@ -118,6 +119,24 @@ def test_the_command_for_a_changed_key_has_no_word_of_the_server(tmp_path, monke
     )
     do = explain(parse_place("dev@garden.example:2222"), said).do
     assert "calc" not in do and do.endswith('-R "[garden.example]:2222"')
+
+
+@pytest.mark.parametrize(
+    ("said", "file"),
+    [
+        # As `ssh -G` says it of somebody who never used ssh, on Windows with both slashes.
+        ("{home}/.ssh/known_hosts {home}/.ssh/known_hosts2", "{home}/.ssh/known_hosts"),
+        ("{home}/.ssh/known_hosts_work", "{home}/.ssh/known_hosts_work"),
+        # Nothing tells where the first of two names ends, and no list is no file.
+        ("{home}/a b {home}/c", None),
+        ("none", None),
+        (os.devnull, None),
+    ],
+)
+def test_a_new_server_is_kept_in_the_list_that_ssh_reads_or_nowhere(said, file):
+    home = Path.home()
+    found = known_hosts_of({"userknownhostsfile": said.format(home=home)})
+    assert found == (Path(file.format(home=home)) if file else None)
 
 
 def test_what_stands_for_a_place_belongs_to_no_project_and_no_other_account(tmp_path):
