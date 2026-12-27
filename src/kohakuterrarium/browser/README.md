@@ -226,7 +226,8 @@ the thread ends: that object belongs to the loop and its child watcher.
 
 - What drives a browser is Playwright's wheel and greenlet's, about 40 MB (Windows)
   to 55 MB. Their addresses and SHA-256 are in `program/wheels.py`, written by
-  `scripts/browser_wheels.py <playwright> <greenlet>`. An installed Playwright is
+  `scripts/browser_wheels.py <playwright> <greenlet>`, with the SHA-256 of the
+  Chromium it is made for, which Playwright does not publish and a mirror is checked by. An installed Playwright is
   used before the fetched one, so an environment with the `browser-use` extra
   fetches nothing.
 - Chromium is the build that this Playwright names (`install --dry-run`), fetched by

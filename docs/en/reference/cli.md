@@ -758,6 +758,15 @@ kt config voice words [--remove] [<word> …]
 kt config voice {download | delete} <name>
 ```
 
+### `kt config downloads`
+
+Where KT gets files from ([Downloads that do not arrive](../guides/downloads.md)). `show` also names what comes from
+another place on this network now.
+
+```
+kt config downloads {show | set kind <automatic|official|china|default> | set own <https://START/=https://MIRROR/ ...|default>}
+```
+
 ### `kt config logs`
 
 Show or set after how many days KT deletes its own log files
@@ -1428,6 +1437,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` lets a [sandbox](builtin-plugins.md) that is locked be loosened. |
 | `KT_CREATURES_DIRS`, `KT_TERRARIUMS_DIRS` | Server processes: more folders to look for creatures and recipes in, separated by commas. |
 | `KT_MARKETPLACE_SOURCES`, `KT_MARKETPLACE_CACHE_TTL` | Sources of the marketplace, separated by commas, and how many seconds their lists are kept (default `3600`). See [Packages](../guides/packages.md). |
+| `KT_DOWNLOAD_SOURCES` | `automatic`, `official` or `china`, and `https://START/=https://MIRROR/` pairs, separated by spaces. Stands above the setting. See [Downloads that do not arrive](../guides/downloads.md). |
 | `KT_AUTH_*` | Tokens and accounts: see [Authentication](../guides/authentication.md). |
 | `KT_UI_DEV` | Development of [UI extensions](../guides/ui-extensions.md). |
 | `KT_SWITCH_INTERVAL_MS` | Server processes (`kt web`, `kt serve`, `kt app`, lab workers): how long a busy Python thread keeps the interpreter before others get a turn. Default `0.1`; `python` keeps Python's own 5 ms. A higher value makes requests slower while a long session is being read. |

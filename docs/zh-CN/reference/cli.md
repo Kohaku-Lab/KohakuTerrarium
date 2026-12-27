@@ -604,6 +604,14 @@ kt config voice words [--remove] [<word> …]
 kt config voice {download | delete} <name>
 ```
 
+### `kt config downloads`
+
+KT 从哪里下载文件（[下载不动时](../guides/downloads.md)）。`show` 也会列出当前网络从别处下载的东西。
+
+```
+kt config downloads {show | set kind <automatic|official|china|default> | set own <https://START/=https://MIRROR/ ...|default>}
+```
+
 ### `kt config logs`
 
 查看或设置 KT 几天后删除自己的日志文件（[日志文件](configuration.md#日志文件-logsjson)）；`0` 表示全部保留。
@@ -1174,6 +1182,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允许放宽已锁定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 服务器进程：另外到哪些文件夹里找生物和配方，用逗号分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | 市场的来源（逗号分隔），以及来源的列表缓存多少秒（默认 `3600`）。见[包](../guides/packages.md)。 |
+| `KT_DOWNLOAD_SOURCES` | `automatic`、`official` 或 `china`，以及 `https://START/=https://MIRROR/`，用空格隔开。设置后以它为准。见[下载不动时](../guides/downloads.md)。 |
 | `KT_AUTH_*` | Token 和账号：见[登录与 Token](../guides/authentication.md)。 |
 | `KT_UI_DEV` | 开发 [UI 扩展](../guides/ui-extensions.md)。 |
 | `KT_SWITCH_INTERVAL_MS` | 服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）：一个忙碌的 Python 线程占着解释器多久后让给别人。默认 `0.1`；`python` 表示沿用 Python 自己的 5 ms。值越大，读取长对话期间其他请求越慢。 |

@@ -36,6 +36,8 @@ the same pages without their dates and says so.
 | `tools/snippets/` | runs that code |
 | `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them; a page without one of its own shows `home-*.png`, and `whats-new-*.png` comes with the story |
 | `tools/history.mjs` | first step of `npm run build`: completes the history of a shallow clone, for the dates of the pages |
+| `functions/get/`, `src/get/` | `/get/`: the release lists, installers, marketplace and packages as they are at GitHub now, for KT on a computer that does not reach GitHub |
+| `tools/get.mjs` | last step of `npm run build`: a copy of the same files, for when GitHub does not answer the function |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
 
 ```sh
@@ -54,9 +56,10 @@ npm run test:snippets  # only the code
 Terminal and desktop app are two products: the one-line install is for `kt` and
 `kt serve`, the installers are the desktop app. No page mixes them.
 
-`/install.sh` and `/install.ps1` redirect to the installers on the `manifests-stable`
-release, so they never need a deploy; while `release.json` holds a candidate, to those on
-`manifests-beta`. `/apt/` and `/rpm/` follow
+`/install.sh` and `/install.ps1` redirect to `/get/releases/stable/`; while `release.json`
+holds a candidate, to `/get/releases/beta/`. `/get/` is a Pages Function, which Cloudflare puts
+online with the site: it asks GitHub at most every five minutes, so neither a release nor a new
+package needs a deploy. It hands on only what `src/get/places.mjs` and the marketplace name. `/apt/` and `/rpm/` follow
 `packaging/linux/repository/redirects.txt`: the packages of a release, and the index on the
 `package-index` branch.
 
@@ -69,7 +72,7 @@ release, so they never need a deploy; while `release.json` holds a candidate, to
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
 - `/{lang}/download` has every file.
-- `/zh-TW/whats-new/3.0` is the story of 3.0 and, at `#all`, every change since 2.2.7. `NEWS` in `src/menu.mjs`
+- `/{lang}/whats-new/3.0` is the story of 3.0 and, at `#all`, every change since 2.2.7. `NEWS` in `src/menu.mjs`
   names the languages it is written in. The menu of the others leads to the first of these and says so, and
   their own address redirects there.
 - `/{lang}/404` answers a wrong address below a language: Cloudflare Pages takes the nearest

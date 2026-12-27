@@ -34,6 +34,13 @@ esac
 """
 
 
+def write_member(archive: Path, name: str) -> None:
+    with tarfile.open(archive, "w:gz") as tar:
+        info = tarfile.TarInfo(name)
+        info.size = 1
+        tar.addfile(info, io.BytesIO(b"x"))
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="the installer of Linux and macOS")
 class TestInstallSh:
     @pytest.fixture
@@ -100,7 +107,7 @@ class TestInstallSh:
         command("getconf", 'echo "glibc 2.39"')
         publish("one")
         run.home, run.command, run.publish = home, command, publish
-        run.in_terminal = in_terminal
+        run.in_terminal, run.environment = in_terminal, environment
         return run
 
     def test_a_second_run_downloads_only_a_new_runtime(self, machine):
@@ -285,6 +292,57 @@ class TestInstallSh:
         result = machine(BASE="https://releases.example", **env)
         assert result.returncode == 1 and helps in result.stderr
 
+    @pytest.mark.parametrize("sources", ["", "china"])
+    def test_without_github_the_runtime_comes_in_two_parts(self, machine, sources):
+        """Someone in mainland China waits for GitHub, and gets no KT at all."""
+        folder = machine.home.parent / "release"
+        whole = folder / "kt-runtime-linux-x64.tar.gz"
+        parts = []
+        for part, name, inside in (
+            ("python", "2026/cpython%2B1.tar.gz", "python/bin/python3"),
+            ("bootstrap", "kt-bootstrap-linux-x64.tar.gz", "kt-runtime/bootstrap/m"),
+        ):
+            archive = folder / name.rpartition("/")[2]
+            with tarfile.open(archive, "w:gz") as tar:
+                info = tarfile.TarInfo(inside)
+                info.mode, info.size = 0o755, len(FAKE_PYTHON.encode())
+                tar.addfile(info, io.BytesIO(FAKE_PYTHON.encode()))
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            parts.append(f"{digest}  {part}  {name}\n")
+        (folder / "kt-parts-linux-x64.txt").write_text("".join(parts))
+        whole.unlink()
+        # The last word before -o is the address: GitHub is silent, the others answer.
+        machine.command(
+            "curl",
+            f"""while [ $# -gt 1 ]; do [ "$2" = -o ] && url="$1" out="$3"; shift; done
+echo "$url" >> "$HOME/asked"
+case "$url" in *github*) echo "timed out"; echo "000 000"; exit 28 ;; esac
+cp "{folder}/${{url##*/}}" "$out" """,
+        )
+        script = ["sh", str(INSTALL_SH)]
+        result = subprocess.run(
+            script,
+            env=machine.environment({"KT_DOWNLOAD_SOURCES": sources}),
+            capture_output=True,
+            text=True,
+            start_new_session=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "python from registry.npmmirror.com" in result.stdout
+        asked = (machine.home / "asked").read_text()
+        assert ("github" in asked) is (sources == "")
+        terminal = machine.home / ".kohakuterrarium/runtime/terminal"
+        assert len(list(terminal.glob("*/bootstrap/m"))) == 1
+
+        # a part that is another file is not taken
+        (folder / "cpython%2B1.tar.gz").write_bytes(b"other")
+        shutil.rmtree(terminal)
+        again = subprocess.run(
+            script, env=machine.environment({}), start_new_session=True
+        )
+        assert again.returncode == 1
+        assert not terminal.exists()
+
     def test_settings_of_this_terminal_only_are_named(self, machine):
         way = {"HTTPS_PROXY": "http://ann:secret@proxy:1", "SSL_CERT_FILE": "/x.pem"}
         (machine.home / ".profile").write_text("export SSL_CERT_FILE=/x.pem\n")
@@ -344,6 +402,38 @@ class TestInstallPs1:
         assert result.returncode == 0, result.stderr
         assert (out / "kt-runtime/python/python.exe").read_text() == "x"
         assert (out / "kt-runtime/bootstrap/a b/c.py").read_text() == "y"
+
+    def test_the_runtime_in_two_parts_takes_no_changed_file(self, tmp_path):
+        served, out = tmp_path / "served", tmp_path / "out"
+        served.mkdir()
+        out.mkdir()
+        lines = []
+        for part, name, inside in (
+            ("python", "2026/cpython%2B1.tar.gz", "python/python.exe"),
+            ("bootstrap", "kt-bootstrap-win-x64.zip", "kt-runtime/bootstrap/m"),
+        ):
+            archive = served / name.rpartition("/")[2]
+            if name.endswith("zip"):
+                with zipfile.ZipFile(archive, "w") as made:
+                    made.writestr(inside, "x")
+            else:
+                write_member(archive, inside)
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            lines.append(f"{digest}  {part}  {name}")
+        listed = "`n".join(lines)
+        body = f"""function Get-KtFile([string] $uri, [string] $file) {{
+    if ($uri -like "*/kt-parts-win-x64.txt") {{ return @{{ Content = "{listed}" }} }}
+    if ($uri -like "*npmmirror*" -and $env:KT_TEST_MIRROR) {{ Set-Content $file other; return }}
+    Copy-Item -LiteralPath (Join-Path "{served}" ($uri -split "/")[-1]) $file
+}}
+Get-KtParts "https://site.example" "win-x64" "{out}" """
+        first = self._run(tmp_path, body)
+        assert first.returncode == 0, first.stderr
+        assert "python from registry.npmmirror.com" in first.stdout
+        assert (out / "kt-runtime/python/python.exe").read_text() == "x"
+        assert (out / "kt-runtime/bootstrap/m").read_text() == "x"
+        again = self._run(tmp_path, body, KT_TEST_MIRROR="1")
+        assert "python from github.com" in again.stdout
 
     def test_only_the_wanted_runtime_that_starts_is_kept(self, tmp_path):
         (tmp_path / "python").mkdir()

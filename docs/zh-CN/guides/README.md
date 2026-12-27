@@ -85,6 +85,7 @@ tags:
 - [VS Code](vscode.md)：生物就在代码旁边，在编辑器里安装和启动。
 - [包管理器](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安装和更新。
 - [公司与学校网络](company-networks.md)：网络代理、内网证书、镜像源、主目录放在网络共享上。
+- [下载不动时](downloads.md)：GitHub 或 PyPI 连不上或很慢时怎么办，以及怎么选下载来源。
 - [应用更新](app-update.md)：桌面应用和一行命令装的版本怎么自己更新。
 - [前端布局](frontend-layout.md)：网页仪表盘里一个对话有哪些页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边再开一个。

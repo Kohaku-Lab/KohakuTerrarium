@@ -89,6 +89,7 @@ tags:
 - [VS Code](vscode.md)：在程式碼旁邊跟生物一起工作，從編輯器安裝和啟動。
 - [套件管理工具](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安裝和更新。
 - [公司與學校網路](company-networks.md)：proxy、網路自己的憑證、mirror、家目錄在網路共用資料夾上。
+- [下載不動時](downloads.md)：GitHub 或 PyPI 連不上或很慢時怎麼辦，以及怎麼選下載來源。
 - [應用程式更新](app-update.md)：桌面應用程式和一行指令安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁上一段對話有哪些頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。

@@ -8,6 +8,7 @@ gives what user code needs; `packages.ensure()` installs a package if it is not 
 |--------|---------------|
 | `install.py`, `sources.py` | install, update and uninstall, from the marketplace, git, a folder or a zip file |
 | `git_backend.py` | git, or dulwich where there is no git (Android) |
+| `copies.py` | a version of the marketplace by git, or KT's own copy where GitHub is not reached or crawls |
 | `manifest.py`, `slots/` | reading `kohaku.yaml` and what each of its lists names |
 | `resolve.py`, `walk.py`, `locations.py` | `@<package>/<path>` to a folder, the list of what is installed, where packages lie |
 | `words.py` | what a package calls its plugins, tools and sub-agents and their options in other languages (`module_words/`) |

@@ -26,6 +26,7 @@ from kohakuterrarium.llm.profiles.compaction.idle import (
 )
 from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.downloads import load_downloads, save_downloads
 from kohakuterrarium.studio.identity.llm.pictures import (
     change_settings as change_pictures,
 )
@@ -52,6 +53,7 @@ SUMMARIES = "summaries"
 PICTURES = "pictures"
 PROCESS = "process"
 LOGS = "logs"
+DOWNLOADS = "downloads"
 IDLE = "idle"
 DRAWING = "drawing"
 MEDIA = "media"
@@ -142,6 +144,7 @@ _GROUPS = {
         log_files.save_settings,
         **_route("logs"),
     ),
+    DOWNLOADS: _Group(load_downloads, save_downloads, **_route("downloads")),
     IDLE: _Group(
         lambda: {"tokens": get_compact_when_idle(), "default": DEFAULT_TOKENS},
         lambda values: set_compact_when_idle(values["tokens"]),

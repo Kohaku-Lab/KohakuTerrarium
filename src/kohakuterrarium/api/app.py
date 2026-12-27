@@ -136,6 +136,7 @@ from kohakuterrarium.api.routes.identity import (
 )
 from kohakuterrarium.api.routes.identity import pictures as identity_pictures
 from kohakuterrarium.api.routes.identity import settings as identity_settings
+from kohakuterrarium.api.routes.identity import downloads as identity_downloads
 from kohakuterrarium.api.routes.identity import logs as identity_logs
 from kohakuterrarium.api.routes.identity import node as identity_node
 from kohakuterrarium.api.routes.identity.teams import attention as identity_attention
@@ -731,6 +732,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
     app.include_router(identity_node.router, prefix="/api/settings", tags=["identity"])
     app.include_router(identity_logs.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(
+        identity_downloads.router, prefix="/api/settings", tags=["identity"]
+    )
     app.include_router(
         identity_compact_idle.router, prefix="/api/settings", tags=["identity"]
     )

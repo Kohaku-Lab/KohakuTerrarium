@@ -29,14 +29,15 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.launcher import settings
 from kohakuterrarium.launcher.outside.told import PROXY, UNREACHED, UNTRUSTED, why
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.refused import refusal_by
 from kohakuterrarium.utils.refusal import Refusal
@@ -75,7 +76,12 @@ def _has_native_git() -> bool:
 _NATIVE_GIT_CACHE: bool | None = None
 
 
-def clone_repo(url: str, target: Path, ref: str | None = None) -> None:
+def clone_repo(
+    url: str,
+    target: Path,
+    ref: str | None = None,
+    slow: Callable[[], bool] | None = None,
+) -> None:
     """Clone ``url`` into ``target`` directory, optionally at ``ref``.
 
     ``ref`` may be a branch name, tag name, or commit SHA.  When
@@ -83,10 +89,11 @@ def clone_repo(url: str, target: Path, ref: str | None = None) -> None:
 
     Selects the native git binary when available, otherwise falls
     back to dulwich.  Both code paths raise :class:`RuntimeError` on
-    failure with a one-line diagnostic message.
+    failure with a one-line diagnostic message.  ``slow`` is asked
+    beside a git that takes long; when true, git is ended.
     """
     if _has_native_git():
-        _clone_native(url, target, ref)
+        _clone_native(url, target, ref, slow)
     else:
         _clone_dulwich(url, target, ref)
 
@@ -241,7 +248,12 @@ def _why(error: Exception) -> str:
 # ─── native git binary ────────────────────────────────────────────
 
 
-def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
+def _clone_native(
+    url: str,
+    target: Path,
+    ref: str | None = None,
+    slow: Callable[[], bool] | None = None,
+) -> None:
     if ref:
         # ``git clone -b <ref>`` accepts branches AND tags directly —
         # the common path for marketplace-pinned installs.  SHAs are
@@ -249,7 +261,8 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
         # second-attempt plain clone + ``git checkout <ref>`` for
         # those.
         try:
-            _git("clone", "--depth", "1", "-b", ref, url, str(target), url=url)
+            shallow = ("clone", "--depth", "1", "-b", ref)
+            _git(*shallow, url, str(target), url=url, slow=slow)
             return
         except subprocess.CalledProcessError as exc:
             # Clean up the partial dir before falling back.
@@ -259,7 +272,7 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
                 raise _failed("Git clone failed", exc, url) from exc
     # Plain clone (no ref pin, or ref was rejected by ``-b``).
     try:
-        _git("clone", url, str(target), url=url)
+        _git("clone", url, str(target), url=url, slow=slow)
     except subprocess.CalledProcessError as exc:
         raise _failed("Git clone failed", exc, url) from exc
     if ref:
@@ -328,7 +341,8 @@ def _upstream_native(target: Path) -> str:
         *here, "config", "--get", "core.sshCommand"
     ):
         env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
-    asked = (*here, "ls-remote", remote, ref)
+    own = next((by for _, by in _own_ways(_origin(target))), ())
+    asked = (*own, *here, "ls-remote", remote, ref)
     answer = _said(*_named_certificates(), *asked, env=env)
     if answer is None and os.name == "nt" and not named_file():
         answer = _said(*_BY_WINDOWS, *asked, env=env)
@@ -342,11 +356,32 @@ def _environment(url: str) -> dict[str, str]:
     return program_environment(url, hurried=True)
 
 
-def _git(*args: str, url: str = "") -> None:
+def _git(*args: str, url: str = "", slow: Callable[[], bool] | None = None) -> None:
     """Run git with English messages; it asks for a login only under :func:`asking`.
 
-    ``url`` is the address it goes to, if any.
+    ``url`` is the address it goes to, if any. One that the user gave in its place is
+    tried first; the repository keeps the first one.
     """
+    for way, by in _own_ways(url):
+        try:
+            return _git_to(way, slow, *by, *args)
+        except subprocess.CalledProcessError as exc:
+            if not _names_no_way(exc):
+                raise
+    _git_to(url, slow, *args)
+
+
+def _own_ways(url: str) -> list[tuple[str, tuple[str, str]]]:
+    """The addresses that the user gave in place of ``url``, and what tells git so."""
+    pairs = settings.sources().own.items() if url else ()
+    return [
+        (instead + url.removeprefix(start), ("-c", f"url.{instead}.insteadOf={start}"))
+        for start, instead in pairs
+        if url.startswith(start)
+    ]
+
+
+def _git_to(url: str, slow: Callable[[], bool] | None, *args: str) -> None:
     env = {**_environment(url), "LANGUAGE": "en"}
     quiet: dict[str, Any] = {}
     if not _MAY_ASK.get():
@@ -355,12 +390,12 @@ def _git(*args: str, url: str = "") -> None:
         quiet = {"stdin": subprocess.DEVNULL, "start_new_session": os.name != "nt"}
     given = {"env": env, **quiet}
     try:
-        _run(["git", *_named_certificates(), *args], url, given)
+        _run(["git", *_named_certificates(), *args], url, given, slow)
     except subprocess.CalledProcessError as exc:
         said = (exc.stderr or b"").decode(errors="replace")
         if os.name != "nt" or named_file() or why(said, url).kind != UNTRUSTED:
             raise
-        _run(["git", *_BY_WINDOWS, *args], url, given)
+        _run(["git", *_BY_WINDOWS, *args], url, given, slow)
 
 
 # The certificates that came with git may lack what those of Windows know. Like the
@@ -377,9 +412,14 @@ def _named_certificates() -> tuple[str, ...]:
     return ("-c", "http.sslBackend=openssl") if use else ()
 
 
-def _run(command: list[str], url: str, given: dict[str, Any]) -> None:
+def _run(
+    command: list[str],
+    url: str,
+    given: dict[str, Any],
+    slow: Callable[[], bool] | None,
+) -> None:
     if url.startswith(("https://", "http://")):
-        run_outside(command, url, _goes_elsewhere, **given)
+        run_outside(command, url, _goes_elsewhere, slow=slow, **given)
     else:
         subprocess.run(command, check=True, capture_output=True, **given)
 

@@ -11,6 +11,7 @@ from kohakuterrarium.core.config.attention import (
 )
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.launcher.outside.chosen import KINDS, pairs_of
 from kohakuterrarium.llm.codex.image.budget import (
     global_image_count,
     save_image_count,
@@ -28,6 +29,7 @@ from kohakuterrarium.llm.profiles.compaction.idle import (
 )
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.downloads import load_downloads, save_downloads
 from kohakuterrarium.studio.identity.llm import pictures
 from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,
@@ -309,6 +311,35 @@ ATTENTION = group(
     "It holds at once. A channel or a creature may say otherwise for itself.",
 )
 
+
+def _own(given: Any) -> list[str]:
+    lines = given.split() if isinstance(given, str) else given
+    if not isinstance(lines, list):
+        raise ValueError(given)
+    pairs_of(lines)
+    return lines
+
+
+DOWNLOADS = group(
+    [
+        Value(
+            "kind",
+            "automatic, official (nothing else), or china (mirrors there first)",
+            lambda here: load_downloads()["kind"],
+            one_of(*KINDS),
+        ),
+        Value(
+            "own",
+            "addresses of the user, a list of https://START/=https://MIRROR/ lines; "
+            "default for none",
+            lambda here: [f"{a}={b}" for a, b in load_downloads()["own"].items()],
+            _own,
+        ),
+    ],
+    lambda here, new: save_downloads(new),
+    "It holds from the next download on.",
+)
+
 LOGS = group(
     [
         Value(
@@ -362,6 +393,7 @@ __all__ = [
     "APPROVALS",
     "COMPACTIONS",
     "IMAGES",
+    "DOWNLOADS",
     "LOGS",
     "MODELS",
     "PICTURES",

@@ -31,10 +31,14 @@ class NotReachedError(urllib.error.URLError):
 class _Connection(http.client.HTTPSConnection):
     """One that waits shorter for the connection than for an answer."""
 
+    def __init__(self, *args: Any, within: float = CONNECT_S, **given: Any) -> None:
+        super().__init__(*args, **given)
+        self._within = within
+
     def connect(self) -> None:
         silence = self.timeout
         self.timeout = for_each_address(
-            self.host, self.port, min(silence or CONNECT_S, CONNECT_S)
+            self.host, self.port, min(silence or self._within, self._within)
         )
         try:
             super().connect()
@@ -46,13 +50,20 @@ class _Connection(http.client.HTTPSConnection):
 class _SocksConnection(http.client.HTTPSConnection):
     """One through the SOCKS proxy at ``proxy``, which looks up the name."""
 
-    def __init__(self, *args: Any, proxy: str, context: ssl.SSLContext, **given: Any):
+    def __init__(
+        self,
+        *args: Any,
+        proxy: str,
+        context: ssl.SSLContext,
+        within: float = CONNECT_S,
+        **given: Any,
+    ) -> None:
         super().__init__(*args, context=context, **given)
-        self._proxy, self._trusted = proxy, context
+        self._proxy, self._trusted, self._within = proxy, context, within
 
     def connect(self) -> None:
         way = _socks_socket(self._proxy)
-        way.settimeout(min(self.timeout or CONNECT_S, CONNECT_S))
+        way.settimeout(min(self.timeout or self._within, self._within))
         try:
             way.connect((self.host, self.port))
             self.sock = self._trusted.wrap_socket(way, server_hostname=self.host)
@@ -76,18 +87,21 @@ def _socks_socket(proxy: str) -> socket.socket:
 
 
 class _Https(urllib.request.HTTPSHandler):
-    def __init__(self, context: ssl.SSLContext, proxy: str) -> None:
+    def __init__(self, context: ssl.SSLContext, proxy: str, within: float) -> None:
         super().__init__(context=context)
-        self._trusted, self._kind = context, _Connection
+        self._trusted, self._kind = context, partial(_Connection, within=within)
         if proxy.startswith("socks"):
-            self._kind = partial(_SocksConnection, proxy=proxy)
+            self._kind = partial(_SocksConnection, proxy=proxy, within=within)
 
     def https_open(self, request: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(self._kind, request, context=self._trusted)
 
 
-def opened(request: urllib.request.Request, *, timeout: float) -> Any:
-    """The answer to ``request``; ``timeout`` is the longest silence in seconds.
+def opened(
+    request: urllib.request.Request, *, timeout: float, connect: float = CONNECT_S
+) -> Any:
+    """The answer to ``request``; ``timeout`` is the longest silence in seconds, and
+    ``connect`` the longest wait for the connection.
 
     Raises:
         NotReachedError: nobody answered, or a filter in place of the address.
@@ -97,7 +111,7 @@ def opened(request: urllib.request.Request, *, timeout: float) -> Any:
     tunnel = {} if not proxy or proxy.startswith("socks") else {"https": proxy}
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler(tunnel),
-        _Https(trusted(), proxy),
+        _Https(trusted(), proxy, connect),
     )
     try:
         return opener.open(request, timeout=timeout)

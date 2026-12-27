@@ -35,12 +35,12 @@ from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.wording.config_values import A_MAPPING, parsed, wrong_kind
 from kohakuterrarium.utils.wording.near_words import close_to
 
-program_environment = deferred(
-    "kohakuterrarium.launcher.outside.programs:program_environment"
-)
 pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
-pip_setting = deferred("kohakuterrarium.utils.outside.running:pip_setting")
-run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
+run_installer = deferred("kohakuterrarium.utils.outside.index:run_installer")
+own_index = deferred("kohakuterrarium.utils.outside.index:own_index")
+asks_no_index = deferred("kohakuterrarium.utils.outside.index:asks_no_index")
+names_no_answer = deferred("kohakuterrarium.utils.outside.index:names_no_answer")
+found_none = deferred("kohakuterrarium.utils.outside.index:found_none")
 way_to = deferred("kohakuterrarium.utils.outside.running:way_to")
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
@@ -170,39 +170,8 @@ NO_PIP = "No module named pip"
 
 # Where pip gets libraries, unless its own settings name a mirror.
 INDEX = "https://pypi.org/simple/pip/"
-_NOT_REACHED = (
-    *("proxyerror", "newconnectionerror", "connecttimeouterror", "sslerror"),
-    *("nameresolutionerror", "failed to resolve", "error sending request"),
-    *("connection to", "client error (connect)", "connection broken by"),
-    *("tunnel connection failed", "certificate verify failed"),
-)
-# What pip says as well when an index does not have the library, or refuses the page.
-_FOUND_NONE = "(from versions: none)"
 
 DEPS_MISSING = "The package files are installed but its Python dependencies are not."
-
-
-def _run(cmd: list[str]) -> None:
-    env = program_environment(INDEX, hurried=True)
-    run_outside(cmd, INDEX, _has_own_index, env=env)
-
-
-def own_index() -> str:
-    """The setting of pip or uv that names an index, or ``""``; blocks."""
-    given = (os.environ.get(name) for name in ("UV_DEFAULT_INDEX", "UV_INDEX_URL"))
-    return next(filter(None, given), "") or pip_setting("index-url")
-
-
-def _asks_no_index() -> bool:
-    """Whether pip or uv is told to ask no index at all; blocks."""
-    told = os.environ.get("UV_NO_INDEX") or pip_setting("no-index")
-    return told.lower() in ("1", "true", "yes", "on")
-
-
-def _has_own_index() -> bool:
-    if any(name.startswith("UV_") and "INDEX" in name for name in os.environ):
-        return True
-    return pip_is_set("index-url", "find-links", "proxy")
 
 
 def _stderr_of(error: subprocess.CalledProcessError) -> str:
@@ -217,17 +186,17 @@ def _install_without_pip(python: list[str], args: list[str]) -> None:
     """
     uv = shutil.which("uv")
     if uv and len(python) == 1:
-        _run([uv, "pip", "install", "--python", python[0], *args])
+        run_installer([uv, "pip", "install", "--python", python[0], *args], uv=True)
         return
     try:
-        _run([*python, "-m", "ensurepip", "--default-pip"])
+        run_installer([*python, "-m", "ensurepip", "--default-pip"])
     except subprocess.CalledProcessError as e:
         raise PackageError(
             "This Python has no pip and could not bootstrap one "
             f"({_stderr_of(e)[-200:].strip()}). Install uv or use an "
             "environment that includes pip."
         ) from e
-    _run([*python, "-m", "pip", "install", *args])
+    run_installer([*python, "-m", "pip", "install", *args])
 
 
 _ENV_PROBE = """
@@ -400,12 +369,12 @@ def _short(stderr: str) -> str:
 
 def _not_reached(stderr: str) -> str:
     """The refusal in what pip or uv wrote when it did not get to an index."""
-    lines = [one for one in stderr.splitlines() if _names_no_answer(one)]
+    lines = [one for one in stderr.splitlines() if names_no_answer(one)]
     refused = [one for one in stderr.splitlines() if "403" in one]
-    if not lines and not refused and _FOUND_NONE not in stderr:
+    if not lines and not refused and not found_none(stderr):
         return ""
     named = _ADDRESS.search("\n".join([*lines, *refused]))
-    if not named and _asks_no_index():
+    if not named and asks_no_index():
         return ""
     address = named[0] if named else own_index() or INDEX
     if not pip_is_set("proxy") and (way := way_to(address)):
@@ -414,10 +383,6 @@ def _not_reached(stderr: str) -> str:
         return ""
     said = _BROKEN_BY.search(lines[-1])
     return unreached(said[1] if said else lines[-1].strip(), address).plain()
-
-
-def _names_no_answer(line: str) -> bool:
-    return any(mark in line.lower() for mark in _NOT_REACHED)
 
 
 def _conflict_detail(stderr: str) -> str:
@@ -440,7 +405,7 @@ def _dependency_conflict_error(what: str, stderr: str) -> PackageError:
 def _run_pip(python: list[str], args: list[str]) -> None:
     """Run pip for ``args``, falling back to uv or a bootstrapped pip without pip."""
     try:
-        _run([*python, "-m", "pip", "install", *args])
+        run_installer([*python, "-m", "pip", "install", *args])
     except subprocess.CalledProcessError as e:
         if NO_PIP not in _stderr_of(e):
             raise

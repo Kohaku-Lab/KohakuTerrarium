@@ -37,7 +37,7 @@ irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 
 ### 用包管理器安装
 
-从 KT 3.0 起，也可以用 apt、dnf、Homebrew 或 winget 安装（winget 要等微软审核通过）：见[包管理器](package-managers.md)。要走网络代理，或在公司内网：见[公司与学校网络](company-networks.md)。
+从 KT 3.0 起，也可以用 apt、dnf、Homebrew 或 winget 安装（winget 要等微软审核通过）：见[包管理器](package-managers.md)。要走网络代理，或在公司内网：见[公司与学校网络](company-networks.md)。下载很慢或连不上（例如在中国大陆）时，见[下载不动时](downloads.md)。
 
 ### 用 pip 安装（在自己的 Python 代码里用 KT）
 

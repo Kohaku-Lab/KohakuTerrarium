@@ -15,6 +15,8 @@
 #   KT_CONFIG_DIR     another home than %USERPROFILE%\.kohakuterrarium
 #   KT_NO_MODIFY_PATH set to leave the user PATH alone
 #   KT_NO_SETUP       set to not open `kt setup` at the end, which connects a model
+#   KT_DOWNLOAD_SOURCES  china: mirrors in mainland China first; without it they are taken
+#                     when GitHub does not answer or crawls
 #   HTTPS_PROXY       a proxy, where Windows has none set or it wants a name and a password
 # Update later with `kt self-update`; remove with `kt self-uninstall`.
 
@@ -28,6 +30,9 @@ function Install-KohakuTerrarium {
     if ($channel -notin @("stable", "beta", "nightly")) {
         throw "KT_CHANNEL must be stable, beta or nightly (got '$channel')"
     }
+    # where else to look: nowhere beside a base of the user's own
+    $mirrors = if ($env:KT_INSTALL_BASE -or "$env:KT_DOWNLOAD_SOURCES" -match "\bofficial\b") { "" }
+        elseif ("$env:KT_DOWNLOAD_SOURCES" -match "\bchina\b") { "first" } else { "later" }
     $base = if ($env:KT_INSTALL_BASE) { $env:KT_INSTALL_BASE.TrimEnd("/") } else {
         "https://github.com/$repo/releases/download/manifests-$channel"
     }
@@ -38,6 +43,8 @@ function Install-KohakuTerrarium {
         throw "KohakuTerrarium ships for 64-bit x86 Windows only (this is $arch)."
     }
     $platform = "win-x64"
+    # KT's own site hands on what is small, and the Python is at a mirror as well.
+    $KtSite = "https://terrarium.kohaku-lab.org/get/releases"
     $KtRecord = "archive.sha256"  # in the runtime: the checksum of the archive it came from
 
     $home_dir = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else {
@@ -53,7 +60,9 @@ function Install-KohakuTerrarium {
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
     New-Item -ItemType Directory -Path $staging | Out-Null
     try {
-        $sums = (Get-KtFile "$base/$name.sha256").Content
+        $places = @("$base/$name.sha256", "$KtSite/$channel/$name.sha256")
+        if (-not $mirrors) { $places = @($places[0]) } elseif ($mirrors -eq "first") { $places = @($places[1], $places[0]) }
+        $sums = (Get-KtFirst $places).Content
         if ($sums -is [byte[]]) { $sums = [System.Text.Encoding]::UTF8.GetString($sums) }
         $wanted = ($sums.Trim() -split "\s+")[0].ToLower()
         New-Item -ItemType Directory -Force -Path $terminal | Out-Null
@@ -63,20 +72,24 @@ function Install-KohakuTerrarium {
             Write-Host "The KohakuTerrarium runtime is already in place."
         } else {
             Write-Host "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
-            $archive = Join-Path $staging $name
-            Get-KtFile "$base/$name" $archive
-            # .NET directly: Get-FileHash is missing where PSModulePath points elsewhere
-            $stream = [System.IO.File]::OpenRead($archive)
-            try {
-                $bytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)
-            } finally { $stream.Dispose() }
-            $actual = -join ($bytes | ForEach-Object { $_.ToString("x2") })
-            if ($actual -ne $wanted) {
-                throw "checksum mismatch for $name (expected $wanted, got $actual)"
-            }
-            Write-Host "Unpacking..."
             $fresh = Join-Path $staging "kt-runtime"
-            Expand-KtArchive $archive $staging
+            $whole = {
+                param([bool] $hurried)
+                $archive = Join-Path $staging $name
+                Get-KtChecked "$base/$name" $archive $wanted $hurried
+                Write-Host "Unpacking..."
+                Expand-KtArchive $archive $staging
+            }
+            $parts = { Get-KtParts "$KtSite/$channel" $platform $staging }
+            if (-not $mirrors) { & $whole $false }
+            elseif ($mirrors -eq "first") { try { & $parts } catch { & $whole $false } }
+            else {
+                try { & $whole $true } catch {
+                    $first = $_
+                    Write-Host "It does not come from GitHub. Trying mirrors..."
+                    try { & $parts } catch { throw $first }
+                }
+            }
             [System.IO.File]::WriteAllText((Join-Path $fresh $KtRecord), $wanted)
 
             # earlier ones stay: KT deletes them once nothing runs from them
@@ -131,7 +144,7 @@ function Install-KohakuTerrarium {
 
 # The settings of this window that KT needs in every one, and how to keep them.
 function Show-KtLostSettings {
-    $lost = "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "PIP_INDEX_URL", "KT_MARKETPLACE_SOURCES" | Where-Object {
+    $lost = "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "PIP_INDEX_URL", "KT_MARKETPLACE_SOURCES", "KT_DOWNLOAD_SOURCES" | Where-Object {
         [Environment]::GetEnvironmentVariable($_) -and
         -not [Environment]::GetEnvironmentVariable($_, "User") -and
         -not [Environment]::GetEnvironmentVariable($_, "Machine")
@@ -140,6 +153,62 @@ function Show-KtLostSettings {
     Write-Host "KT needs these settings of this window in new ones too: $($lost -join ', '). To keep them:"
     foreach ($name in $lost) {
         Write-Host "    [Environment]::SetEnvironmentVariable('$name', `$env:$name, 'User')"
+    }
+}
+
+# The answer of the first of $uris that has one.
+function Get-KtFirst([string[]] $uris) {
+    $first = $null
+    foreach ($uri in $uris) {
+        try { return Get-KtFile $uri } catch { if (-not $first) { $first = $_ } }
+    }
+    throw $first
+}
+
+# Download $uri to $file and compare it with the checksum $wanted.
+function Get-KtChecked([string] $uri, [string] $file, [string] $wanted, [bool] $hurried = $false) {
+    if ($hurried) { Get-KtHurried $uri $file } else { Get-KtFile $uri $file }
+    # .NET directly: Get-FileHash is missing where PSModulePath points elsewhere
+    $stream = [System.IO.File]::OpenRead($file)
+    try {
+        $bytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)
+    } finally { $stream.Dispose() }
+    $actual = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+    if ($actual -ne $wanted) { throw "checksum mismatch for $uri (expected $wanted, got $actual)" }
+}
+
+# As Get-KtFile, but it gives up on a place that crawls. curl.exe is part of Windows since 2018.
+function Get-KtHurried([string] $uri, [string] $file) {
+    $curl = Join-Path $env:SystemRoot "System32\curl.exe"
+    if (-not (Test-Path $curl) -or $env:HTTPS_PROXY) { return Get-KtFile $uri $file }
+    $way = Get-KtProxy $uri
+    $given = @("-fsSL", "--connect-timeout", "6", "--speed-limit", "50000", "--speed-time", "10", "-o", $file)
+    if ($way.Proxy) { $given += @("--proxy", $way.Proxy, "--proxy-anyauth", "--proxy-user", ":") }
+    & $curl @given $uri
+    if ($LASTEXITCODE -ne 0) { throw "could not download $uri (curl $LASTEXITCODE)" }
+}
+
+# The runtime in two parts: the Python from a mirror, the rest from KT's site at $site.
+function Get-KtParts([string] $site, [string] $platform, [string] $dir) {
+    $fresh = Join-Path $dir "kt-runtime"
+    if (Test-Path $fresh) { Remove-Item -Recurse -Force $fresh }
+    New-Item -ItemType Directory -Path $fresh | Out-Null
+    $pythons = "https://registry.npmmirror.com/-/binary/python-build-standalone", "https://github.com/astral-sh/python-build-standalone/releases/download"
+    $list = (Get-KtFile "$site/kt-parts-$platform.txt").Content
+    if ($list -is [byte[]]) { $list = [System.Text.Encoding]::UTF8.GetString($list) }
+    foreach ($line in $list.Trim() -split "\r?\n") {
+        $sum, $part, $path = $line -split "\s+"
+        $places = if ($part -eq "python") { $pythons } elseif ($part -eq "bootstrap") { @($site) } else { continue }
+        $into = if ($part -eq "python") { $fresh } else { $dir }
+        $file = Join-Path $dir ($path -split "/")[-1]
+        $first = $null
+        $found = $null
+        foreach ($place in $places) {
+            try { Get-KtChecked "$place/$path" $file $sum; $found = $place; break } catch { if (-not $first) { $first = $_ } }
+        }
+        if (-not $found) { throw $first }
+        Expand-KtArchive $file $into
+        Write-Host "  $part from $(([uri] $found).Host)"
     }
 }
 

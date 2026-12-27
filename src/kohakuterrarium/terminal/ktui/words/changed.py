@@ -142,6 +142,20 @@ WORDS = {
         "다음 세대마다의 비율",
         "Jede weitere Generation bekommt",
     ),
+    "Where files come from": (
+        "檔案從哪裡下載",
+        "文件从哪里下载",
+        "ファイルの取得先",
+        "파일을 받는 곳",
+        "Woher Dateien kommen",
+    ),
+    "Addresses of your own": (
+        "自己指定的網址",
+        "自己指定的网址",
+        "自分で指定するアドレス",
+        "직접 지정한 주소",
+        "Eigene Adressen",
+    ),
     "Delete after days": (
         "幾天後刪除",
         "几天后删除",

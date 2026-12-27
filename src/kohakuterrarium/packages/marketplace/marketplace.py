@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from kohakuterrarium.launcher.outside.ways import came_from, elsewhere, ways_to
+from kohakuterrarium.launcher.outside.ways.watch import ANSWER_S
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
     InvalidSpecError,
@@ -314,28 +316,55 @@ def invalidate_cache() -> None:
 
 
 async def _fetch_one(
-    client: "httpx.AsyncClient", source: MarketplaceSource, etag: str
+    client: "httpx.AsyncClient",
+    source: MarketplaceSource,
+    etag: str,
+    known: str = "",
 ) -> tuple[str, dict[str, Any] | None]:
     """Fetch one source.  Returns ``(new_etag, parsed_or_None)``.
 
     Conditional GET via ``If-None-Match`` — on 304 we return the
     unchanged-marker (``None``) so the caller keeps the cached data.
     Network failures raise; the caller decides whether to fall back
-    to cache.
+    to cache.  A list of another address that was made before the
+    ``known`` one changes nothing either.
     """
     headers: dict[str, str] = {"Accept": "text/yaml, text/plain, */*"}
     if etag:
         headers["If-None-Match"] = etag
-    resp = await client.get(source.url, headers=headers, timeout=20)
+    resp = await _by_some_way(client, source.url, headers)
     if resp.status_code == 304:
         return etag, None
-    resp.raise_for_status()
     text = resp.text
     parsed = yaml.safe_load(text)
     if not isinstance(parsed, dict):
         raise MarketplaceError(f"{source.url}: registry.yaml must be a YAML mapping")
+    if elsewhere(source.url) and str(parsed.get("generated") or "") < known:
+        return etag, None
     new_etag = resp.headers.get("ETag", "")
     return new_etag, parsed
+
+
+async def _by_some_way(
+    client: "httpx.AsyncClient", url: str, headers: dict[str, str]
+) -> "httpx.Response":
+    """The answer of ``url``, or of KT's own address for the list when that is no good."""
+    ways, first = await asyncio.to_thread(ways_to, url, checked=False), None
+    for at, way in enumerate(ways):
+        hurried = at + 1 < len(ways)
+        timeout = httpx.Timeout(20, connect=ANSWER_S) if hurried else 20
+        try:
+            resp = await client.get(way, headers=headers, timeout=timeout)
+            if resp.status_code != 304:
+                resp.raise_for_status()
+        except httpx.HTTPError as exc:
+            first = first or exc
+            continue
+        await asyncio.to_thread(came_from, url, way)
+        if host := elsewhere(url):
+            logger.info("Marketplace list from another address", source=host)
+        return resp
+    raise first
 
 
 def _parse_entries(
@@ -446,8 +475,9 @@ async def fetch_marketplace(
         for source in sources:
             existing = cache.get(source.url)
             etag = existing.etag if existing else ""
+            made = str(existing.data.get("generated") or "") if existing else ""
             try:
-                new_etag, parsed = await _fetch_one(client, source, etag)
+                new_etag, parsed = await _fetch_one(client, source, etag, made)
             except (httpx.HTTPError, MarketplaceError) as exc:
                 silent[source.url] = hide_logins(str(exc)) or type(exc).__name__
                 first = first or exc

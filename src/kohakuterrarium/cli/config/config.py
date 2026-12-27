@@ -11,6 +11,8 @@ _outage_cli = deferred("kohakuterrarium.cli.identity.outage:outage_cli")
 models_cli = deferred("kohakuterrarium.cli.identity.discovery:models_cli")
 _keys_delete_cli = deferred("kohakuterrarium.cli.identity.keys:delete_cli")
 _keys_list_cli = deferred("kohakuterrarium.cli.identity.keys:list_cli")
+_downloads_set_cli = deferred("kohakuterrarium.cli.identity.downloads:set_cli")
+_downloads_show_cli = deferred("kohakuterrarium.cli.identity.downloads:show_cli")
 _keys_set_cli = deferred("kohakuterrarium.cli.identity.keys:set_cli")
 _llm_add_cli = deferred("kohakuterrarium.cli.identity.llm:add_or_update_cli")
 _llm_default_cli = deferred("kohakuterrarium.cli.identity.llm:default_cli")
@@ -213,6 +215,10 @@ def config_cli(args):
             return _logs_set_cli(args.field, args.value)
         case "logs":
             return _logs_show_cli()
+        case "downloads" if getattr(args, "config_downloads_command", None) == "set":
+            return _downloads_set_cli(args.field, args.values)
+        case "downloads":
+            return _downloads_show_cli()
         case "moved":
             return _moved_cli(args.old, args.new)
     return _usage("kt config")

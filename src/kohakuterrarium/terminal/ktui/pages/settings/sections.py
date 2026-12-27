@@ -41,6 +41,7 @@ from kohakuterrarium.terminal.ktui.remote.absence import MARK, absence_of
 from kohakuterrarium.terminal.ktui.settings.edit import ADD_PROVIDER
 from kohakuterrarium.terminal.ktui.settings.kept import (
     ASKING,
+    DOWNLOADS,
     LOGS,
     PICTURES,
     PROCESS,
@@ -562,7 +563,7 @@ SECTIONS = (
         YOUR_KT,
         _kt_itself,
         listed=KT_ITSELF,
-        seen=_kept(PROCESS, LOGS),
+        seen=_kept(PROCESS, LOGS, DOWNLOADS),
     ),
     Section(
         "environment",

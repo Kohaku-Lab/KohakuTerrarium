@@ -46,10 +46,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+FILES = "https://files.pythonhosted.org/packages/"
 
 # The oldest glibc a Linux tree runs on (MIN_GLIBC in packaging/terminal/install.sh).
 GLIBC_FLOOR = (2, 28)
@@ -223,8 +226,9 @@ def check_tree(site: Path) -> None:
     )
 
 
-def _pip_install_to(target: Path, source: str, extras: str) -> None:
-    """Install the release source and selected extras into a target tree."""
+def _pip_install_to(target: Path, source: str, extras: str, report: Path) -> None:
+    """Install the release source and selected extras into a target tree; ``report`` gets
+    pip's account of it."""
     spec = source
     if extras:
         spec = f"{source}[{extras}]"
@@ -237,12 +241,41 @@ def _pip_install_to(target: Path, source: str, extras: str) -> None:
         "--no-warn-script-location",
         "--target",
         str(target),
+        "--report",
+        str(report),
         spec,
     ]
     print(f"[release-tree] $ {' '.join(cmd)}", flush=True)
     with tempfile.TemporaryDirectory() as scratch:
         env = glibc_pip_env(Path(scratch)) if sys.platform.startswith("linux") else None
         subprocess.run(cmd, check=True, env=env)
+
+
+def library_wheels(report: Path) -> list[dict]:
+    """The wheels of the libraries in the tree, as the Python index names them.
+
+    The launcher puts the release together from them where its archive does not come
+    (``launcher/wheels.py``). Empty when one is no wheel of the index.
+    """
+    if not report.is_file():
+        return []
+    wheels = []
+    for one in json.loads(report.read_text(encoding="utf-8"))["install"]:
+        if one["metadata"]["name"].lower() == "kohakuterrarium":
+            continue
+        found = one["download_info"]
+        url = found["url"]
+        digest = found.get("archive_info", {}).get("hashes", {}).get("sha256")
+        if not (url.startswith(FILES) and url.endswith(".whl") and digest):
+            print(f"[release-tree] no list of wheels: {url} is not one of the index")
+            return []
+        wheels.append({"url": url, "sha256": digest, "size": size_of(url)})
+    return sorted(wheels, key=lambda wheel: wheel["url"].rpartition("/")[2])
+
+
+def size_of(url: str) -> int:
+    with urllib.request.urlopen(urllib.request.Request(url, method="HEAD")) as answer:
+        return int(answer.headers["Content-Length"])
 
 
 def session_format(site: Path) -> int:
@@ -332,7 +365,7 @@ def main() -> int:
         if work.exists():
             shutil.rmtree(work)
         site.mkdir(parents=True)
-        _pip_install_to(site, args.source, args.extras)
+        _pip_install_to(site, args.source, args.extras, work / "pip-report.json")
         print(f"[release-tree] installed {site}")
     if args.only == "install":
         return 0
@@ -360,6 +393,7 @@ def main() -> int:
     _pack_tarball(root, tarball, use_zstd=not args.no_zstd)
     info["sha256"] = _sha256(tarball)
     info["size_bytes"] = tarball.stat().st_size
+    info["wheels"] = library_wheels(work / "pip-report.json")
     # The publish step consumes artifact metadata from an adjacent sidecar.
     sidecar = tarball.with_suffix(tarball.suffix + ".manifest.json")
     sidecar.write_text(

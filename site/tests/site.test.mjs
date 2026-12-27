@@ -391,10 +391,10 @@ test('the site and the docs have one header', async () => {
   }
 })
 
-test('the short addresses of the installers lead to the release that holds them', async () => {
+test('the short addresses of the installers lead to the copy on this site, for who does not reach GitHub', async () => {
   const rules = await read('_redirects')
   for (const name of ['install.sh', 'install.ps1']) {
-    assert.match(rules, new RegExp(`^/${name.replace('.', '\\.')} https://github\\.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-${candidate ? 'beta' : 'stable'}/${name.replace('.', '\\.')} 302$`, 'm'))
+    assert.match(rules, new RegExp(`^/${name.replace('.', '\\.')} /get/releases/${candidate ? 'beta' : 'stable'}/${name.replace('.', '\\.')} 302$`, 'm'))
   }
 })
 

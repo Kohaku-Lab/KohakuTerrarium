@@ -9,3 +9,7 @@ class FetchError(KTError, RuntimeError):
 
 class UnreachableError(FetchError):
     """Nobody answers at the address, or there is no such file."""
+
+
+class DamagedError(FetchError):
+    """What came is not the file: its checksum is another one."""
