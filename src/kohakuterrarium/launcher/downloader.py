@@ -149,15 +149,18 @@ def _receive(
         except ValueError:
             total = 0
         with tmp.open("ab" if goes_on else "wb") as out:
+            watch.waits()
             while chunk := resp.read(chunk_size):
+                better = watch.arrived(len(chunk))
                 out.write(chunk)
                 done += len(chunk)
                 try:
                     progress(done, total)
                 except Exception as e:  # pragma: no cover - callback isolation
                     log.debug("progress callback raised: %s", e)
-                if better := watch.arrived(len(chunk)):
+                if better:
                     return better
+                watch.waits()
     if total and done < total:
         raise OSError(f"{url} broke off after {done} of {total} bytes")
     return ""

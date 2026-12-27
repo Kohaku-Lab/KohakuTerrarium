@@ -5,8 +5,10 @@ import io
 import json
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -114,14 +116,15 @@ def network(tmp_path, monkeypatch):
         monkeypatch.delenv(name.lower(), raising=False)
     monkeypatch.setenv("HTTPS_PROXY", f"http://{made.address}")
     monkeypatch.setenv("SSL_CERT_FILE", str(made.authority))
-    monkeypatch.setattr(watch, "LOOK_AFTER_S", 0.05)
     marketplace.invalidate_cache()
     yield made
     marketplace.invalidate_cache()
     made.end()
 
 
-async def test_a_file_comes_by_another_way_and_never_a_changed_one(network, tmp_path):
+async def test_a_file_comes_by_another_way_and_never_a_changed_one(
+    network, tmp_path, monkeypatch
+):
     """Someone behind the wall waits hours for a wheel, or gets one that was tampered
     with."""
     url, target = FILES + WHEEL_AT, tmp_path / "thing.whl"
@@ -139,7 +142,9 @@ async def test_a_file_comes_by_another_way_and_never_a_changed_one(network, tmp_
 
     # it crawls: a faster way brings the rest, and is the first one from then on
     network.crawls = {"files.pythonhosted.org": 40_000}
-    assert (await fetched())[0] == "files.pythonhosted.org"
+    with monkeypatch.context() as sooner:
+        sooner.setattr(watch, "LOOK_AFTER_S", 0.05)
+        assert (await fetched())[0] == "files.pythonhosted.org"
     good = elsewhere(url)
     assert good in MIRROR_HOSTS and load_downloads()["now"] == {"libraries": good}
     assert await fetched() == [good]
@@ -170,6 +175,25 @@ async def test_a_file_comes_by_another_way_and_never_a_changed_one(network, tmp_
     assert await fetched() == ["files.pythonhosted.org"]
     save_downloads({"kind": "china", "own": [f"{FILES}=https://mirror.example/files/"]})
     assert await fetched() == ["mirror.example"]
+
+
+async def test_a_busy_computer_is_not_taken_for_a_slow_network(
+    network, tmp_path, monkeypatch
+):
+    """Each piece takes the computer a minute, and KT leaves the official address."""
+    spent = 0.0
+
+    def works(*_progress) -> None:
+        nonlocal spent
+        spent += 60.0
+
+    clock = SimpleNamespace(monotonic=lambda: time.monotonic() + spent)
+    monkeypatch.setattr(watch, "time", clock)
+    url, target = FILES + WHEEL_AT, tmp_path / "thing.whl"
+    await continue_file(url, target, WHEEL_SUM, works)
+    download_to(url, target, WHEEL_SUM, progress=works, chunk_size=4096)
+    assert spent > 600
+    assert set(network.asked) == {"files.pythonhosted.org"}
 
 
 def test_releases_and_packages_without_github(network):
