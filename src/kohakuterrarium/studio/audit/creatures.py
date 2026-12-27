@@ -51,12 +51,14 @@ def _item(creature: Creature, label: str, **more: str) -> dict[str, str]:
 
 
 def _always_allowed(creatures: list[Creature]) -> tuple[dict[str, str], ...]:
-    """One item per session and tool; the list belongs to the session."""
-    sessions = {creature.graph_id: creature for creature in reversed(creatures)}
+    """One item per session and tool, with all creatures of the session: the list is theirs."""
+    sessions: dict[str, list[Creature]] = {}
+    for creature in creatures:
+        sessions.setdefault(creature.graph_id, []).append(creature)
     return tuple(
-        _item(creature, tool, tool=tool, detail=creature.name)
-        for creature in sessions.values()
-        for tool in remembered.allowed_tools(remembered.context_of(creature.agent))
+        _item(team[0], tool, tool=tool, detail=", ".join(one.name for one in team))
+        for team in sessions.values()
+        for tool in remembered.allowed_tools(remembered.context_of(team[0].agent))
     )
 
 
