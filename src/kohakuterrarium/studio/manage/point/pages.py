@@ -4,6 +4,9 @@ A page is a stream ``manage.page``. Frames of the page: ``here`` (``place``, ``l
 ``language``, ``visible``) whenever one of them changes, ``answer`` to an ``ask``,
 ``guide`` (``guide``, ``at``, ``of``, ``ended``) as the user goes on, and ``take`` for the
 guide of a link. Frames to the page: ``look`` and ``point``, both with an ``ask``.
+
+A page that loads or connects again is not there for a moment. A guide that no page took is
+shown in the first one that the user looks at within ``COMES_S``.
 """
 
 import asyncio
@@ -19,6 +22,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 
 ANSWER_S = 3.0
+COMES_S = 30.0
 KEPT = 20
 SESSION = "session/"
 SESSIONS_KEPT = 5
@@ -74,6 +78,34 @@ class Page:
             self.asked.pop(number, None)
 
 
+@dataclass
+class _Offer:
+    """A guide that waits for a page that shows it."""
+
+    guide: Guide
+    until: float = field(default_factory=lambda: time.monotonic() + COMES_S)
+    pages: list[Page] = field(default_factory=list)
+    taken: asyncio.Event = field(default_factory=asyncio.Event)
+
+    def is_for(self, page: Page) -> bool:
+        return (
+            page.visible
+            and not self.taken.is_set()
+            and page not in self.pages
+            and time.monotonic() < self.until
+        )
+
+    async def give(self, page: Page) -> None:
+        """Have ``page`` show the guide; one that does not answer is as good as gone."""
+        self.pages.append(page)
+        answer = await page.ask({"type": "point", **_told(self.guide)})
+        if answer is None:
+            return
+        self.guide.shown = bool(answer.get("shown"))
+        self.guide.missing = str(answer.get("missing") or "")
+        self.taken.set()
+
+
 def _told(guide: Guide) -> dict[str, Any]:
     return {"guide": guide.id, "steps": guide.steps, "lesson": guide.lesson}
 
@@ -84,6 +116,10 @@ class Pages:
     def __init__(self) -> None:
         self._open: list[Page] = []
         self._guides: OrderedDict[str, Guide] = OrderedDict()
+        self._offer: _Offer | None = None
+        self._giving: set[asyncio.Task] = set()
+        # When the last page that left did so.
+        self._left = -COMES_S
         # The sessions that were in front of the user, the last one last.
         self.sessions: list[str] = []
 
@@ -95,7 +131,7 @@ class Pages:
         return next(reversed(self._guides.values()), None)
 
     async def show(self, steps: list[dict[str, Any]], lesson: str = "") -> Guide:
-        """Keep a guide and show it in the front page, if one is open.
+        """Keep a guide and show it in the front page, if one is open or just loads again.
 
         The page has the words of a ``lesson`` itself, in its language.
         """
@@ -103,10 +139,15 @@ class Pages:
         self._guides[guide.id] = guide
         while len(self._guides) > KEPT:
             self._guides.popitem(last=False)
-        if (page := self.front()) is not None:
-            answer = await page.ask({"type": "point", **_told(guide)})
-            guide.shown = bool(answer and answer.get("shown"))
-            guide.missing = str((answer or {}).get("missing") or "")
+        self._offer = offer = _Offer(guide)
+        page = self.front()
+        if page is not None:
+            await offer.give(page)
+        if page is not None or time.monotonic() - self._left < COMES_S:
+            try:
+                await asyncio.wait_for(offer.taken.wait(), ANSWER_S)
+            except asyncio.TimeoutError:
+                pass
         return guide
 
     async def follow(self, port: NodePort) -> None:
@@ -118,6 +159,22 @@ class Pages:
                 self._take(page, await port.receive())
         finally:
             self._open.remove(page)
+            self._left = time.monotonic()
+
+    def _offer_to(self, page: Page) -> None:
+        """Give ``page`` the guide that no page has taken yet."""
+        offer = self._offer
+        if offer is None or not offer.is_for(page):
+            return
+        task = asyncio.create_task(offer.give(page))
+        self._giving.add(task)
+        task.add_done_callback(self._giving.discard)
+
+    def _shows(self, guide: Guide) -> None:
+        """A page has ``guide`` in front of the user."""
+        guide.shown = True
+        if self._offer is not None and self._offer.guide is guide:
+            self._offer.taken.set()
 
     def _saw(self, session: str) -> None:
         others = [one for one in self.sessions if one != session]
@@ -132,6 +189,7 @@ class Pages:
                     setattr(page, name, str(frame.get(name) or "")[:200])
                 if page.place.startswith(SESSION):
                     self._saw(page.place.removeprefix(SESSION))
+                self._offer_to(page)
             case "answer":
                 answer = page.asked.get(frame.get("ask"))
                 if answer is not None and not answer.done():
@@ -139,6 +197,7 @@ class Pages:
             case "guide":
                 guide = self._guides.get(frame.get("guide"))
                 if guide is not None and isinstance(frame.get("at"), int):
+                    self._shows(guide)
                     guide.at = max(0, min(frame["at"], len(guide.steps) - 1))
                     ended = frame.get("ended")
                     guide.ended = ended if ended in ("done", "closed") else ""
@@ -147,7 +206,8 @@ class Pages:
                 told = _told(guide or Guide(str(frame.get("guide")), []))
                 page.port.put_nowait({"type": "point", **told})
                 if guide is not None:
-                    guide.shown = True
+                    self._shows(guide)
+                    self._offer = None
 
 
 _pages: "WeakKeyDictionary[Any, Pages]" = WeakKeyDictionary()

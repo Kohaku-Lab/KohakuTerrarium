@@ -57,9 +57,10 @@ export function useOpenPage() {
 
   const line = lastingSocket(() => openSocket(PATH), {
     opened() {
-      send(here.value)
+      // A page that says where it is gets the guide that no page has: what this one shows goes first.
       if (guide.id) send(told.value)
       if (wanted.value) send({ type: "take", guide: wanted.value })
+      send(here.value)
     },
     message({ data }) {
       const frame = JSON.parse(data)
