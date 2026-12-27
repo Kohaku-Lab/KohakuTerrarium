@@ -681,17 +681,20 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
         for link, refs in record.links.items()
         if any(graph == graph_id for _node, graph in link)
     }
+    # What it hears of a graph that runs counts as heard before it runs itself.
+    subscriptions: dict[Subscription, frozenset[str]] = {}
+    for held in (record.subscriptions, getattr(service, "_cross_subs", None) or {}):
+        for key, graphs in held.items():
+            if graph_id in (key[2], *graphs):
+                its = graphs if key[2] == graph_id else frozenset({graph_id})
+                subscriptions[key] = subscriptions.get(key, its) | its
     return GraphHeld(
         graph_id,
         away,
         record.resumed.get(graph_id),
         noted,
         links,
-        {
-            key: graphs if key[2] == graph_id else frozenset({graph_id})
-            for key, graphs in record.subscriptions.items()
-            if graph_id in (key[2], *graphs)
-        },
+        subscriptions,
         frozenset(
             one
             for one in record.unheard
