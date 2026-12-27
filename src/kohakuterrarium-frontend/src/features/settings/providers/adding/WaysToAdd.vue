@@ -89,6 +89,6 @@ function finish(done) {
   if (!backToAsker()) emit("added", done)
 }
 /** What an attempt of setup ended with; one of an older server names no provider. */
-const connected = ({ name, limit, text }) => finish({ text: limit || !name ? text.text : t("providers.connected", { name }) })
+const connected = ({ name, limit, text, connected: said }) => finish({ text: limit || !name ? text.text : said?.text || t("providers.connected", { name }) })
 const ownSaved = (name) => finish({ text: t("providers.added", { name }), name })
 </script>

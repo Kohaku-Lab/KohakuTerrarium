@@ -1270,7 +1270,7 @@ export default {
     "Token „{name}“ widerrufen? Clients, die es nutzen, funktionieren dann nicht mehr.",
   "auth.account.revoked": "Token widerrufen.",
   "admin.portal.title": "Verwaltung",
-  "codexLogin.title": "Bei Codex anmelden",
+  "codexLogin.title": "Bei ChatGPT anmelden",
   "codexLogin.starting": "Anmeldung wird gestartet…",
   "codexLogin.cancel": "Abbrechen",
   "codexLogin.close": "Schließen",

@@ -11,6 +11,15 @@ CATALOG_ENDPOINTS = {
     "minimax": "https://api.minimax.io/v1",
 }
 
+# Further sites of these companies, each with keys of its own and the same models.
+OTHER_SITES = {
+    "qwen": (
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    ),
+    "minimax": ("https://api.minimaxi.com/v1",),
+}
+
 # These providers resolve environment keys through the configured backend record.
 CATALOG_KEY_ENVS = {
     "deepseek": "DEEPSEEK_API_KEY",
@@ -46,6 +55,13 @@ def catalog_kind(base_url: str) -> str:
     return next(
         (name for name, endpoint in CATALOG_ENDPOINTS.items() if endpoint == url), ""
     )
+
+
+def is_site_of(name: str, base_url: str) -> bool:
+    """Whether the provider ``name`` that KT brings lives at ``base_url``."""
+    if catalog_kind(base_url) == name:
+        return True
+    return (base_url or "").rstrip("/") in OTHER_SITES.get(name, ())
 
 
 def looks_like_bearer_endpoint(base_url: str) -> bool:

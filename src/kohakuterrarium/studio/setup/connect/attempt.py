@@ -19,6 +19,7 @@ from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.profiles import companies as providers, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
+from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup import approvals, installs, readiness, state
@@ -208,7 +209,9 @@ class Attempt:
             )
         await asyncio.to_thread(approvals.decide)
         await installs.finish(program.provider)
-        done = message("done.creature", self._lang, creature=program.creature)
+        named = {"name": program.name, "creature": program.creature}
+        done = message("done.creature", self._lang, **named)
+        beside = self._beside(program.name)
         self._emit(
             "done",
             model="",
@@ -216,7 +219,8 @@ class Attempt:
             name=program.name,
             stays=stays,
             limit=bool(limit),
-            text=limit or (self._beside(program.name) if stays else done),
+            connected=beside,
+            text=limit or (beside if stays else done),
         )
 
     def _left(self) -> tuple[str, bool]:
@@ -227,6 +231,15 @@ class Attempt:
 
     def _beside(self, name: str) -> dict[str, Any]:
         return message("done.beside", self._lang, name=name)
+
+    def _with_site(self, said: dict[str, Any], target: Target) -> dict[str, Any]:
+        """``said`` and from which site of its company the key is."""
+        site = providers.site_at(target.provider, target.base_url)
+        if not site or not target.key:
+            return said
+        was = text(f"site.was_{site}", self._lang)
+        between = "" if said["text"].endswith("。") else " "
+        return {**said, "text": f"{said['text']}{between}{was}"}
 
     async def _connect_model(self, target: Target, wanted: str = "") -> None:
         wanted = self._request.model or wanted
@@ -251,10 +264,12 @@ class Attempt:
             with model_trial("", target.backend):
                 choice = check.choose(target, wanted, models)
             self._check("service", "ok", provider=name)
-            if target is not typed:
+            if target is not typed and self._request.kind == "server":
                 self._say("note", "note.address", address=target.base_url)
             if isinstance(choice, list):
-                title = message("models.choose", self._lang)
+                _, stays = await asyncio.to_thread(self._left)
+                asks = "models.first" if stays else "models.choose"
+                title = message(asks, self._lang, provider=name)
                 keeps = kept({})["set"] if self._signed_in else {}
                 self._emit("models", models=choice, title=title, set=keeps)
                 return
@@ -290,6 +305,9 @@ class Attempt:
             self._say("note", "note.no_tools", model=model)
         if 0 < room < check.SMALL_CONTEXT:
             self._say("note", "note.small_context", model=model, tokens=f"{room:,}")
+        beside = self._with_site(self._beside(name), target)
+        named = {"name": name, "model": model}
+        uses = message("done.connected", self._lang, **named)
         self._emit(
             "done",
             model=choice.identifier,
@@ -297,12 +315,8 @@ class Attempt:
             name=name,
             stays=stays,
             limit=bool(limit),
-            text=limit
-            or (
-                self._beside(name)
-                if stays
-                else message("done.connected", self._lang, model=model)
-            ),
+            connected=beside,
+            text=limit or (beside if stays else self._with_site(uses, target)),
         )
 
     async def _target(self) -> Target:
@@ -428,6 +442,8 @@ def _from_environment(provider: str) -> Target:
         raise InvalidRequestError(f"No key variable is known for {provider!r}")
     if not os.environ.get(variable, "").strip():
         raise problem("key_empty", "retry", "other_way", variable=variable)
+    if providers.info(provider).sites and provider in load_backends():
+        return _at_sites(provider)
     return Target(provider)
 
 
@@ -442,15 +458,32 @@ def _from_key(request: ConnectRequest) -> Target:
             for name in providers.KEY_PROVIDERS
         ]
         raise problem("key_ambiguous", action("choose_provider", providers=names))
-    if places := providers.info(provider).addresses:
+    built_in = provider in key_variables()
+    if sites := providers.info(provider).sites:
+        if built_in:
+            return _at_sites(provider, key)
         found = [
-            _from_address(replace(request, provider=provider, base_url=place, api=""))
-            for place in places
+            _from_address(
+                replace(request, provider=provider, base_url=site.base_url, api="")
+            )
+            for site in sites
         ]
         return replace(found[0], elsewhere=tuple(found[1:]))
-    if provider not in key_variables():
+    if not built_in:
         raise InvalidRequestError(f"{provider!r} takes no key")
     return Target(provider, key=key)
+
+
+def _at_sites(provider: str, key: str = "") -> Target:
+    """A provider KT brings, where it is now and at the other sites of its company."""
+    backend = load_backends()[provider]
+    sites = [site.base_url for site in providers.info(provider).sites]
+    places = dict.fromkeys([backend.base_url.rstrip("/"), *sites])
+    first, *others = [
+        Target(provider, place, replace(backend, base_url=place), key)
+        for place in places
+    ]
+    return replace(first, elsewhere=tuple(others))
 
 
 def _from_address(request: ConnectRequest) -> Target:

@@ -1,26 +1,32 @@
+import { nameIn } from "@/features/models/inventory/companies"
+import { useLocaleStore } from "@/platform/i18n/locale"
+
 const KNOWN = {
-  codex: "Codex",
+  codex: "ChatGPT",
   "grok-subscription": "Grok",
   deepseek: "DeepSeek",
-  qwen: "Qwen · DashScope",
+  qwen: "Qwen",
   "opencode-go": "OpenCode Go",
   minimax: "MiniMax",
   groq: "Groq",
   openai: "OpenAI",
   openrouter: "OpenRouter",
   anthropic: "Anthropic",
-  gemini: "Gemini",
-  mimo: "MiMo",
+  gemini: "Google Gemini",
+  mimo: "Xiaomi MiMo",
   "kimi-code": "Kimi Code",
-  "glm-coding": "GLM Coding",
+  "glm-coding": "GLM Coding Plan",
 }
 
 /**
  * What a provider is called on the screen: one of a package by the `title` the package gives it,
- * a built-in one by its brand, any other by its own name.
+ * a built-in one by its brand, both as they are called in the language of the page; any other by
+ * its own name.
  */
-export const providerName = (name, builtIn = true, title = "") =>
-  title || (builtIn && KNOWN[name]) || name
+export function providerName(name, builtIn = true, title = "") {
+  const brand = title || (builtIn && KNOWN[name])
+  return brand ? nameIn(useLocaleStore().locale, name, brand) : name
+}
 
 const SIGN_IN = new Set(["codex", "grok-subscription"])
 

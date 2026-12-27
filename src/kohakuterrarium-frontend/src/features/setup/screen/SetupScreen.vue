@@ -26,31 +26,27 @@
         <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
         <p class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
         <p v-if="remote" class="m-0 mt-1 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
+        <button v-if="offersDemo" type="button" :class="LINK" class="-ml-1 text-left" :disabled="!!busy" data-test="setup-no-account" @click="tutorial({ demo: true })">{{ t("setup.noAccount") }}</button>
         <ShowMe />
       </header>
       <p v-else-if="remote" class="m-0 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
       <LessonList v-if="showing && !again" :sources="[...ways.found, ...ways.other]" @pick="lead" />
       <InstallRows v-if="!again" @connect="connectProgram" />
       <SourceList v-if="ways.other.length" :view="ways" :searching="searching" :wanted="wanted" :covered="covered" :places="again" @pick="pick" @search="search">
-        <template #first><StarterCard v-if="offersStarter" :offer="view.starter" /></template>
         <template #key><slot name="key" /></template>
         <template #address><slot name="address" /></template>
-        <template v-if="!again" #subscriptions>
-          <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
-            <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
-            <span class="flex-1 min-w-0">
-              <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("programs.title") }}</span>
-              <span class="block kt-text-caption leading-5 text-warm-500">{{ t("setup.programs.about") }}</span>
-            </span>
-            <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
-          </button>
-        </template>
-        <LessonsCard v-if="offersLessons" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </SourceList>
-      <template v-else>
-        <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-        <LessonsCard v-if="offersLessons" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
-      </template>
+      <p v-else-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
+      <StarterCard v-if="offersStarter" :offer="view.starter" />
+      <button v-if="!again && ways.other.length" type="button" class="kt-v2-card w-full min-h-14 px-4 py-3 flex items-start gap-3 text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
+        <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
+        <span class="flex-1 min-w-0">
+          <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("programs.title") }}</span>
+          <span class="block kt-text-caption leading-5 text-warm-500">{{ t("setup.programs.about") }}</span>
+        </span>
+        <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
+      </button>
+      <LessonsCard v-if="offersLessons" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       <div class="flex flex-wrap items-center gap-x-4">
         <button v-if="kept.way && kept.isNew && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-back" @click="choose('')">{{ t("common.back") }}</button>
         <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search"><span v-if="searching" class="i-carbon-circle-dash animate-spin mr-1 inline-block align-[-0.125em]" aria-hidden="true" />{{ t(searching ? "setup.searching" : "setup.search") }}</button>
@@ -155,6 +151,7 @@ const offersStarter = computed(() => {
   const { starter, installs } = view.value
   return starter && !props.again && !installs?.some((row) => row.id === starter.package)
 })
+const offersDemo = computed(() => offersLessons.value && !view.value.connected)
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 
 /** A link meant for a page of its own goes the way of the list of servers, which takes it from the address. */

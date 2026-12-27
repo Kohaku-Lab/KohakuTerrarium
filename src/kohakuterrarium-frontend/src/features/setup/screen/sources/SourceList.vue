@@ -17,7 +17,6 @@
         </div>
       </div>
     </section>
-    <slot name="first" />
 
     <section v-if="accounts.length || plans.length" class="flex flex-col gap-2" :data-place="places ? 'subscriptions' : null">
       <h3 class="kt-text-micro m-0 text-warm-500">{{ view.texts.subscriptions?.text }}</h3>
@@ -45,10 +44,8 @@
           </button>
           <CompanyKey v-if="open === keyOf(plan.id)" class="px-4 pt-1 pb-4" :company="plan" @send="(key) => sendKey(plan, key)"><slot name="key" /></CompanyKey>
         </div>
-        <slot name="subscriptions" />
       </div>
     </section>
-    <slot />
 
     <section v-if="keys" class="flex flex-col gap-2" :data-place="places ? 'keys' : null" data-test="setup-source-key">
       <h3 class="kt-text-micro m-0 text-warm-500">{{ t("companies.title") }}</h3>
@@ -93,8 +90,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  *
  * `wanted` names a way that stands open: the id of a source, or `key:ID` of a company. `covered`
  * leaves the form of an address out for what stands in the slot `address`; the slot `key` stands
- * under the field for a key, `subscriptions` is the last row of these, `first` follows what was
- * found, and the default one stands before the companies. With `places` a link finds the parts.
+ * under the field for a key. With `places` a link finds the parts.
  */
 const props = defineProps({
   view: { type: Object, required: true },

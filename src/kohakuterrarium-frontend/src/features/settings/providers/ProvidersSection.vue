@@ -3,7 +3,7 @@
     <template #aside><NodeScope v-if="!trying" :model-value="providers.node" :hint="t('settings.providers.targetNodeHint')" @update:model-value="providers.lookAt" /></template>
     <KButton v-if="trying && !isCompact" variant="ghost" class="self-start -ml-3" data-test="setup-section-back" @click="leave"><span class="i-carbon-arrow-left" aria-hidden="true" />{{ title }}</KButton>
     <template v-if="!trying">
-      <p v-if="told" class="m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" role="status" data-control="setup.done" data-test="provider-added"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" aria-hidden="true" />{{ told }}</p>
+      <p v-if="told" ref="toldLine" class="scroll-mt-4 m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" role="status" data-control="setup.done" data-test="provider-added"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" aria-hidden="true" />{{ told }}</p>
       <LoadingLine v-if="!providers.loaded" />
       <template v-else-if="providers.have.length">
         <button v-if="providers.have.length > FEW" type="button" :class="LINK" class="self-start -ml-1 -my-2 flex items-center gap-1.5" data-test="to-ways" @click="revealAnchor('add-provider')">{{ t("providers.toMore") }}<span class="i-carbon-arrow-down" aria-hidden="true" /></button>
@@ -30,7 +30,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect } from "vue"
 import { ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
@@ -48,6 +48,7 @@ import GrokEntry from "@/features/settings/providers/entries/GrokEntry.vue"
 import KeyEntry from "@/features/settings/providers/entries/KeyEntry.vue"
 import PackageEntry from "@/features/settings/providers/entries/PackageEntry.vue"
 import ProgramEntry from "@/features/settings/providers/entries/ProgramEntry.vue"
+import { nameOf } from "@/features/settings/providers/entries/names"
 import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
 import { hasOutage } from "@/features/settings/providers/outage"
 import { useOwnProvider } from "@/features/settings/providers/useOwnProvider"
@@ -90,6 +91,7 @@ onBeforeUnmount(leaveConnecting)
 
 // What was added last: a line that says so, and the name of one's own that is new.
 const told = ref("")
+const toldLine = ref(null)
 const made = ref("")
 async function added({ text, name = "" }) {
   leaveConnecting()
@@ -98,7 +100,8 @@ async function added({ text, name = "" }) {
   wanted.value = ""
   await props.providers.load()
   props.providers.loadPrograms()
-  revealAnchor("providers")
+  await nextTick()
+  toldLine.value?.scrollIntoView({ block: "start" })
 }
 watch(trying, (now) => now && (told.value = ""))
 
@@ -151,7 +154,7 @@ function ownItems(backend) {
   if (!isOwn(backend) || !props.providers.onHost) return []
   return [
     { id: "edit", label: t("common.edit"), run: () => form.open(backend) },
-    { id: "remove", label: t("settings.providers.removeProvider"), run: () => remove(backend.name) },
+    { id: "remove", label: t("settings.providers.removeProvider"), run: () => remove(backend) },
   ]
 }
 
@@ -162,9 +165,10 @@ onBeforeUnmount(() => {
   closed = true
   if (asking) ElMessageBox.close()
 })
-async function remove(name) {
+async function remove(backend) {
+  const { name } = backend
   asking = true
-  const deleted = await deleteProvider(t, name, () => !closed)
+  const deleted = await deleteProvider(t, name, () => !closed, nameOf(backend, t))
   asking = false
   if (!deleted) return
   if (form.editing === name) form.close()

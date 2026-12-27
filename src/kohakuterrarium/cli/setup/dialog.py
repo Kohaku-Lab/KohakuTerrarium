@@ -217,7 +217,8 @@ class Dialog:
             case "key":
                 width = max(len(page["name"]) for page in source["pages"])
                 for page in source["pages"]:
-                    prompts.say(f"  {page['name']:<{width}}  {page['url']}")
+                    urls = "  ".join(one["url"] for one in page["pages"])
+                    prompts.say(f"  {page['name']:<{width}}  {urls}")
                 key = prompts.secret(prompts.text("cli.key"))
                 return request_for(source, value=key) if key else None
             case "address":

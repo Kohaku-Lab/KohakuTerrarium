@@ -1113,7 +1113,7 @@ export default {
   "cluster.wizard.copyFailed": "剪貼簿無法使用 — 請手動複製指令。",
   "cluster.wizard.runHint": "在那台電腦上執行。它會保留自己的 ~/.kohakuterrarium，準備好就會連線。",
   // ── Codex 登入模態 ───────────────────────────────────────────────
-  "codexLogin.title": "登入 Codex",
+  "codexLogin.title": "登入 ChatGPT",
   "codexLogin.starting": "正在準備登入…",
   "codexLogin.cancel": "取消",
   "codexLogin.close": "關閉",

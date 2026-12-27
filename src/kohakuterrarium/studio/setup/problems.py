@@ -48,7 +48,7 @@ from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.known_servers import PORTS, START
-from kohakuterrarium.studio.setup.texts import message, text
+from kohakuterrarium.studio.setup.texts import language, message, text
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.platform.container import in_container
 
@@ -495,6 +495,11 @@ def _action_view(entry: dict[str, Any], lang: str) -> dict[str, Any]:
     values = entry.get("values", {})
     shown = {k: v for k, v in entry.items() if k not in ("explain", "says")}
     shown["label"] = text(f"action.{entry.get('says', entry['id'])}", lang, **values)
+    if companies := entry.get("providers"):
+        shown["providers"] = [
+            {**one, "name": providers.name_in(one["name"], language(lang))}
+            for one in companies
+        ]
     if key := entry.get("explain"):
         shown["text"] = text(key, lang)
     return shown

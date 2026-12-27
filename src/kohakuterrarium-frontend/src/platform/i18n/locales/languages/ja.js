@@ -1487,7 +1487,7 @@ export default {
     "トークン「{name}」を無効にしますか？これを使っているクライアントは動かなくなります。",
   "auth.account.revoked": "トークンを無効にしました。",
   "admin.portal.title": "管理",
-  "codexLogin.title": "Codex にログイン",
+  "codexLogin.title": "ChatGPT にログイン",
   "codexLogin.starting": "認証を開始しています…",
   "codexLogin.cancel": "キャンセル",
   "codexLogin.close": "閉じる",

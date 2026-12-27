@@ -9,7 +9,7 @@ export default {
     "settings.words.remote":
       "phone mobile tablet qr tunnel device pair outside network chatgpt away",
     "settings.words.providers":
-      "api key token oauth login backend subscription model usage quota cost money expensive",
+      "api key token oauth login backend subscription model usage quota cost money expensive openai chatgpt anthropic gemini deepseek openrouter minimax grok xai mistral groq together fireworks cerebras deepinfra hugging face opencode ollama",
     "settings.words.models":
       "preset profile default model another switch cheaper cost expensive effort",
     "settings.words.mcp": "server tools",

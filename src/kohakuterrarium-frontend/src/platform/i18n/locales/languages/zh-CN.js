@@ -1113,7 +1113,7 @@ export default {
   "cluster.wizard.runHint": "在那台机器上运行。它会保留自己的 ~/.kohakuterrarium，准备好就会连接。",
 
   // ── Codex 登录模态 ───────────────────────────────────────────────
-  "codexLogin.title": "登录 Codex",
+  "codexLogin.title": "登录 ChatGPT",
   "codexLogin.starting": "正在准备登录…",
   "codexLogin.cancel": "取消",
   "codexLogin.close": "关闭",

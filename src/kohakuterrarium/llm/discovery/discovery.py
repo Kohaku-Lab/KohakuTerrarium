@@ -11,6 +11,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.llm.discovery import words as words
 from kohakuterrarium.llm.discovery.endpoints import (
     catalog_kind,
+    is_site_of,
     looks_like_bearer_endpoint,
 )
 from kohakuterrarium.errors import LLMNotConfiguredError
@@ -123,6 +124,8 @@ def _catalog_kind(backend: LLMBackend, base_url: str) -> str:
             return "gemini"
         if endpoint == "https://openrouter.ai/api/v1":
             return "openrouter"
+        if is_site_of(backend.name, endpoint):
+            return backend.name
         return catalog_kind(endpoint) or "openai-compatible"
     descriptor = package_backend(backend.backend_type)
     return "package" if descriptor and descriptor.model_discovery else ""

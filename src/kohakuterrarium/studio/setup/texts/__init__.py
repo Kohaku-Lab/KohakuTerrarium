@@ -2,9 +2,13 @@
 
 from typing import Any
 
+from kohakuterrarium.llm.profiles import companies
 from kohakuterrarium.llm.sign_in.words import WORDS
 from kohakuterrarium.studio.setup.texts import de, en, ja, ko, zh_cn, zh_tw
 from kohakuterrarium.utils.wording.language import closest, system_language
+
+# The values of a sentence that may be the name of a company.
+_NAMED = ("name", "provider")
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": en.TEXTS,
@@ -28,8 +32,14 @@ def language(name: str | None) -> str:
 
 
 def text(key: str, lang: str = "en", **values: Any) -> str:
-    """The text of ``key``, filled in."""
-    return LANGUAGES[language(lang)][key].format(**values)
+    """The text of ``key``, filled in; a company has the name people know in ``lang``."""
+    lang = language(lang)
+    names = {
+        key: companies.name_in(value, lang)
+        for key, value in values.items()
+        if key in _NAMED and isinstance(value, str)
+    }
+    return LANGUAGES[lang][key].format(**{**values, **names})
 
 
 def message(key: str, lang: str = "en", **values: Any) -> dict[str, Any]:

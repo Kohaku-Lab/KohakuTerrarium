@@ -1461,7 +1461,7 @@ export default {
     '"{name}" 토큰을 무효화할까요? 이 토큰을 쓰는 클라이언트가 작동하지 않게 됩니다.',
   "auth.account.revoked": "토큰을 무효화했습니다.",
   "admin.portal.title": "관리",
-  "codexLogin.title": "Codex에 로그인",
+  "codexLogin.title": "ChatGPT에 로그인",
   "codexLogin.starting": "인증을 시작하는 중…",
   "codexLogin.cancel": "취소",
   "codexLogin.close": "닫기",

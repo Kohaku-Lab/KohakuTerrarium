@@ -2,7 +2,7 @@
 export default {
   en: {
     "companies.title": "With an API key",
-    "companies.paste": "Paste the key of any company",
+    "companies.paste": "Paste any key",
     "companies.key": "Key of {name}",
     "companies.state.signedIn": "signed in",
     "companies.state.signedOut": "not signed in yet",
@@ -62,7 +62,7 @@ export default {
   },
   de: {
     "companies.title": "Mit API-Schlüssel",
-    "companies.paste": "Schlüssel eines beliebigen Anbieters",
+    "companies.paste": "Schlüssel einfügen",
     "companies.key": "Schlüssel von {name}",
     "companies.state.signedIn": "angemeldet",
     "companies.state.signedOut": "noch nicht angemeldet",

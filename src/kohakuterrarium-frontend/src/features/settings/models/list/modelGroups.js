@@ -1,5 +1,6 @@
 import { presetKey, providerOf } from "@/features/settings/models/presetModel"
 import { byFamily } from "@/features/models/inventory/modelOrder"
+import { alsoOf } from "@/features/models/inventory/companies"
 import { providerName, signsIn } from "@/features/models/inventory/providerName"
 
 const bare = (text) =>
@@ -33,6 +34,7 @@ export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
   const needle = query.trim().toLowerCase()
   const used = new Set(inUse)
   const has = (...texts) => texts.join(" ").toLowerCase().includes(needle)
+  const isNamed = ({ name, label }) => has(name, label, alsoOf(name))
   const groups = new Map(
     backends.map((backend) => [
       backend.name,
@@ -58,7 +60,7 @@ export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
     if (!groups.has(name))
       groups.set(name, {
         name,
-        label: model.provider_title || name,
+        label: providerName(name, false, model.provider_title),
         ready: false,
         listed: false,
         models: [],
@@ -71,13 +73,11 @@ export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
     .map((group) => ({
       ...group,
       models: ordered(
-        group.models.filter(
-          (model) => has(group.name, group.label) || has(model.name, model.model || ""),
-        ),
+        group.models.filter((model) => isNamed(group) || has(model.name, model.model || "")),
         used,
       ),
     }))
-    .filter((group) => !needle || group.models.length || has(group.name, group.label))
+    .filter((group) => !needle || group.models.length || isNamed(group))
     .sort((a, b) => a.label.localeCompare(b.label))
   return {
     ready: found.filter((group) => group.ready),

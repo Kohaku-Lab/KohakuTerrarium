@@ -1,6 +1,8 @@
 /** Settings → Providers: the state of each provider, its next step, and what stands behind its menu. */
 export default {
   en: {
+    "providers.site.international": "International site",
+    "providers.site.china": "China site",
     "providers.name.codex": "ChatGPT subscription",
     "providers.name.grok": "Grok subscription",
     "providers.can": "Providers you can connect",
@@ -33,6 +35,8 @@ export default {
     "providers.resets": "Resets of the limit you can use: {count}",
   },
   "zh-TW": {
+    "providers.site.international": "國際站",
+    "providers.site.china": "中國站",
     "providers.name.codex": "ChatGPT 訂閱",
     "providers.name.grok": "Grok 訂閱",
     "providers.can": "可以接的供應商",
@@ -65,6 +69,8 @@ export default {
     "providers.resets": "可以用的額度重設券：{count} 張",
   },
   "zh-CN": {
+    "providers.site.international": "国际站",
+    "providers.site.china": "中国站",
     "providers.name.codex": "ChatGPT 订阅",
     "providers.name.grok": "Grok 订阅",
     "providers.can": "可以接入的供应商",
@@ -97,6 +103,8 @@ export default {
     "providers.resets": "可用的额度重置券：{count} 张",
   },
   ja: {
+    "providers.site.international": "国際サイト",
+    "providers.site.china": "中国サイト",
     "providers.name.codex": "ChatGPT サブスクリプション",
     "providers.name.grok": "Grok サブスクリプション",
     "providers.can": "接続できるプロバイダー",
@@ -129,6 +137,8 @@ export default {
     "providers.resets": "使える上限リセット：{count} 回",
   },
   ko: {
+    "providers.site.international": "국제 사이트",
+    "providers.site.china": "중국 사이트",
     "providers.name.codex": "ChatGPT 구독",
     "providers.name.grok": "Grok 구독",
     "providers.can": "연결할 수 있는 제공자",
@@ -161,6 +171,8 @@ export default {
     "providers.resets": "사용할 수 있는 한도 초기화: {count}회",
   },
   de: {
+    "providers.site.international": "Internationale Seite",
+    "providers.site.china": "Chinesische Seite",
     "providers.name.codex": "ChatGPT-Abo",
     "providers.name.grok": "Grok-Abo",
     "providers.can": "Anbieter, die du verbinden kannst",

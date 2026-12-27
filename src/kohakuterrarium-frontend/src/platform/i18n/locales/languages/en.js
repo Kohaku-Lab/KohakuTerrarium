@@ -1236,7 +1236,7 @@ export default {
   "admin.portal.title": "Admin",
 
   // ── Codex login modal (URL + device-code path, Android-friendly) ─
-  "codexLogin.title": "Sign in to Codex",
+  "codexLogin.title": "Sign in to ChatGPT",
   "codexLogin.starting": "Starting authentication…",
   "codexLogin.cancel": "Cancel",
   "codexLogin.close": "Close",

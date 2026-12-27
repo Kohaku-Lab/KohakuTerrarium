@@ -1,5 +1,6 @@
 import { useAuditStore } from "@/state/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { companyWords } from "@/features/models/inventory/companies"
 import { setup } from "@/state/setup/state"
 import { useClusterStore } from "@/state/machines/cluster"
 import { inPhoneApp } from "@/platform/device/phoneApp"
@@ -72,6 +73,7 @@ const BUILTIN_SECTIONS = [
     id: "providers",
     labelKey: "settings.tabs.providers",
     descriptionKey: "settings.desc.providers",
+    keywords: companyWords(),
     icon: "i-carbon-cloud-service-management",
     group: "ai",
     order: 10,
