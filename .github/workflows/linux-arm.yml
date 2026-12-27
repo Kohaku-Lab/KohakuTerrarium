@@ -1,0 +1,55 @@
+name: Linux on ARM
+run-name: ${{ inputs.machine && 'On a machine of our own' || '' }}
+
+# The nights of ci.yml test the same on GitHub's machine. No pull_request and no push
+# here, ever: with ``machine`` a job runs on a computer of a person. README.md beside
+# this file says what keeps strangers out.
+on:
+  workflow_dispatch:
+    inputs:
+      machine:
+        description: "Label of an ARM machine of our own. Empty: GitHub's"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # A machine of our own takes main and the tags of releases alone.
+    if: >-
+      ${{ !inputs.machine || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ${{ inputs.machine || 'ubuntu-22.04-arm' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1-of-2, 2-of-2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: ./.github/actions/install-kt
+        with:
+          extras: dev,ktui
+      - name: Install kt-biome (the catalog tests list it)
+        run: |
+          git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
+          kt install "$RUNNER_TEMP/kt-biome" -e
+      - name: Choose the test files of this part
+        run: >-
+          python scripts/ci_parts.py ${{ matrix.part }} tests/unit tests/integration
+          --without tests/unit/test_file_sizes.py tests/unit/test_dep_graph_lint.py
+          --to "${{ runner.temp }}/part.txt"
+      - name: Run unit and integration tests
+        run: pytest "@${{ runner.temp }}/part.txt" --tb=short --durations=30 --junitxml=test-times/tests.xml
+      - name: Keep the seconds of every test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-times-linux-arm-${{ matrix.part }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30

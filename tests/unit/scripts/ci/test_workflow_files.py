@@ -1,4 +1,4 @@
-"""The workflows on GitHub: the files they name, and what may run on a Mac of our own."""
+"""The workflows on GitHub: the files they name, and what may run on a machine of our own."""
 
 import re
 from pathlib import Path
@@ -43,6 +43,7 @@ _WAYS = {
     "${{ inputs.dry_run && inputs.mac || matrix.os }}",
     "${{ inputs.mac || 'macos-15' }}",
 }
+_ARM = "${{ inputs.machine || 'ubuntu-22.04-arm' }}"
 _SIGNS = "${{ inputs.dry_run && inputs.mac_sign || matrix.os }}"
 
 
@@ -114,11 +115,38 @@ def test_a_job_that_signs_there_takes_its_keys_away_again(workflow, job):
     assert all(cache.get("save-if") == "${{ !inputs.mac_sign }}" for cache in caches)
 
 
-@pytest.mark.parametrize("label", ["mac", "mac_sign"])
+def test_no_other_words_choose_a_machine():
+    """Fault: a label came from what a pull request, a branch or a setting says."""
+    ours = _WAYS | {_SIGNS, _ARM}
+    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        for name, job in yaml.safe_load(path.read_text("utf-8"))["jobs"].items():
+            on = str(job.get("runs-on", ""))
+            github = re.fullmatch(r"(ubuntu|windows|macos)-[\w.-]+", on)
+            cell = re.fullmatch(r"\$\{\{ matrix\.\w+ \}\}", on)
+            assert github or cell or on in ours or "uses" in job, f"{path.stem} {name}"
+
+
+def test_our_own_arm_machine_gets_main_and_releases_by_hand_alone():
+    """docs: .github/workflows/README.md. The nights take GitHub's, so they never wait for ours."""
+    path = ROOT / ".github/workflows/linux-arm.yml"
+    told = yaml.safe_load(path.read_text("utf-8"))
+    assert told[True].keys() == {"workflow_dispatch"}
+    found = list(_macs("machine"))
+    assert [param.id for param in found] == ["linux-arm-test"]
+    workflow, job = found[0].values
+    assert job["runs-on"] == _ARM and not _secrets(told)
+    _check_what_all_of_them_keep(workflow, job)
+    assert "".join(job["if"].split()) == "".join(
+        """${{ !inputs.machine || github.ref == 'refs/heads/main'
+        || startsWith(github.ref, 'refs/tags/v') }}""".split()
+    )
+
+
+@pytest.mark.parametrize("label", ["mac", "mac_sign", "machine"])
 @pytest.mark.parametrize(
     "path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.stem
 )
-def test_only_a_start_by_hand_names_a_mac(path, label):
+def test_only_a_start_by_hand_names_a_machine_of_ours(path, label):
     """A pull request of anybody runs the workflows too, and must find no label there."""
     text = path.read_text(encoding="utf-8")
     # YAML reads the word ``on`` as true.
