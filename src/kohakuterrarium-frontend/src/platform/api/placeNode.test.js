@@ -1,7 +1,8 @@
 import { expect, it } from "vitest"
 import { computed, nextTick, watchEffect } from "vue"
 
-import { labelPlace, nodeAtWork, placeLabel } from "./placeNode"
+import { siteColorFor } from "@/state/machines/cluster"
+import { labelPlace, nodeAtWork, placeLabel, placeNode } from "./placeNode"
 
 it("comes to rest when two creatures call one place differently, and shows the name of the list", async () => {
   const at = (label) => ({ home_node: "_host", works_at: { base: "station", label } })
@@ -17,5 +18,7 @@ it("comes to rest when two creatures call one place differently, and shows the n
   labelPlace("station", "My shed")
   await nextTick()
   expect(rows.map((one) => one.value)).toEqual(["My shed", "My shed"])
+  // One place, though a creature on another machine works there too.
+  expect(siteColorFor(placeNode("attic", "station"))).toBe(siteColorFor(placeNode("", "station")))
   stop()
 })
