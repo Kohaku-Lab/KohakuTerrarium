@@ -5,6 +5,7 @@ import os
 from collections.abc import Collection
 from copy import deepcopy
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.session.run_state as run_state
@@ -16,6 +17,7 @@ import kohakuterrarium.terrarium.resume.workspace as _workspace
 from kohakuterrarium.core.config.foreign.parts import recipe_part
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.own.parts import EVERYTHING, OWN_PARTS, Known
 from kohakuterrarium.session.own.resuming import (
     Asked,
@@ -25,6 +27,7 @@ from kohakuterrarium.session.own.resuming import (
     unread_folders,
     unread_sources,
 )
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.resume.images import (
@@ -49,8 +52,6 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import reporter
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 logger = get_logger(__name__)
@@ -134,6 +135,8 @@ async def resume_manifest_into_engine(
         manifest = _manifest.with_creature_ids(locked_plan.manifest, ids)
         if graph_id and graph_id not in engine._topology.graphs:
             manifest = replace(manifest, graph_id=graph_id)
+        elif await asyncio.to_thread(_is_of_another, engine, manifest.graph_id, path):
+            manifest = replace(manifest, graph_id=_topology.new_graph_id())
         return await _resume_reserved_manifest(
             engine,
             path,
@@ -146,6 +149,17 @@ async def resume_manifest_into_engine(
             known=known,
             chosen=_with_chosen_folder(locked_manifest, locked_plan, replacements, ids),
         )
+
+
+def _is_of_another(engine: "Terrarium", graph_id: str, path: Path) -> bool:
+    """Whether another session than that at ``path`` is named ``graph_id``: the one that
+    ``path`` is a copy of. By that name the page would find the copy (blocking)."""
+    folder = engine._session_dir or engine._split_dir
+    for base in {Path(path).parent, Path(folder or Path(path).parent)}:
+        named = current_file(base / f"{graph_id}.kohakutr")
+        if named.exists() and not same_session(named, path):
+            return True
+    return False
 
 
 def _only(item: _manifest.ManifestCreature) -> dict[str, Any]:
