@@ -62,7 +62,8 @@ class LeftOnDisk:
         for path in sorted(self._folder.glob("*.json")):
             record = read_json(path)
             try:
-                if not match(*record["kt"], None).ended:
+                pid, who = record["kt"]
+                if not match(pid, who, None).ended:
                     continue
                 about = dict(record["about"])
                 traces = Traces(dict(record["processes"]), str(record["mark"]))
