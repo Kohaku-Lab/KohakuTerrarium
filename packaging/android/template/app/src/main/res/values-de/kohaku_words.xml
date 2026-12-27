@@ -47,4 +47,10 @@
     <string name="member_of">Dieses Handy arbeitet für %1$s</string>
     <string name="member_off">Ausschalten</string>
     <string name="tag_told">Tag gelesen: %1$s</string>
+    <string name="folders_about">Was Kreaturen auf diesem Telefon schreiben</string>
+    <string name="folders_own">Selbst gemachte Kreaturen</string>
+    <string name="folders_buds">Projektkopien geteilter Kreaturen</string>
+    <string name="folders_member">Projektkopien geteilter Kreaturen, für einen Computer</string>
+    <string name="folders_gems">Gems</string>
+    <string name="folders_ideas">%1$s: eigene Ideen</string>
 </resources>

@@ -68,6 +68,7 @@ TOLD_ROWS = {
     "density.room": "display",
     "enter.title": "display",
     "files.where.": "folders",
+    "phoneFolders.row": "folders",
     "joining.": "machines-join",
     "lesson.": "lessons",
     "looks.shown": "pictures",

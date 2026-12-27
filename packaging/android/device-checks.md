@@ -203,6 +203,20 @@ Give a creature of a running session a time "When your phone touches an NFC tag"
 | Open a session, a file in it, and go Back three times | Each step goes back one page; only the first page leaves KT |
 | Settings, **Version and updates**, "Programs in this app", **Licences** | Each program with the text of its licence |
 
+### What creatures write, in the Files app
+
+With **Run on this phone**, and a creature that wrote a few files into a folder.
+
+| Do | You must see |
+|---|---|
+| Settings, **Files**, **Open in Files** | The Files app of Android, or the file manager of the maker, with the folders of the creatures.  Write down which app opened |
+| Without KT: open every file app of the phone (on ASUS "File Manager" too) and look at its menu | In Android's own "Files" stands KohakuTerrarium; write down which of the others have it |
+| Change a text file there, make a folder, rename and delete one, then ask the creature for its files | It names what is there now, and reads the new text |
+| Leave the Files app open and have the creature write a file | It appears by itself |
+| Press the folder of a project long, menu, **Copy to…**, Downloads | The whole folder is in Downloads, every file under its own name |
+| In another app, such as a mail, attach a file and choose KohakuTerrarium in the menu | The file is attached |
+| In KT, the menu of a project, and a file of a session: **Open in Files** | The folder of it |
+
 ### A place
 
 Give a creature of a running session a time "When your phone leaves a place" and one "When your phone arrives at a place".

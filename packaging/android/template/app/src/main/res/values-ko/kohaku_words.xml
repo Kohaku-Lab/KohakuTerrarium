@@ -47,4 +47,10 @@
     <string name="member_of">이 휴대폰이 %1$s의 컴퓨터로 일하고 있습니다</string>
     <string name="member_off">끄기</string>
     <string name="tag_told">태그를 읽었습니다: %1$s</string>
+    <string name="folders_about">생물이 이 휴대전화에 쓴 파일</string>
+    <string name="folders_own">직접 만든 생물</string>
+    <string name="folders_buds">나뉜 생물이 쓰는 프로젝트 사본</string>
+    <string name="folders_member">나뉜 생물이 쓰는 프로젝트 사본(컴퓨터용)</string>
+    <string name="folders_gems">Gems</string>
+    <string name="folders_ideas">%1$s의 자체 아이디어</string>
 </resources>
