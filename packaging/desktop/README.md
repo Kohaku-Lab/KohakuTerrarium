@@ -156,7 +156,7 @@ They are made for a screen at 250 %, and `KT_FIT` draws them in the size a windo
 lines of them.
 
 At the end the uninstaller says above its bar where the sessions and settings still are (`KtDone`); the `.msi` says it
-while it removes (`ProgressText`). What the browser in the window has cached goes with the app, what a person typed and
+in a message after the removal, which closes itself after a minute (`KtSayStays`). What the browser in the window has cached goes with the app, what a person typed and
 did not send stays (`cli/uninstall/desktop.py`); the box on the first page of the uninstaller deletes that too.
 
 The size on the page for the folder and in the list of apps is what is installed and what the first start unpacks into

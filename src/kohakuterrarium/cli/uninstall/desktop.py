@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 IDENTIFIER = "com.kohaku.terrarium"
@@ -37,18 +38,32 @@ def window_files(purge: bool = False) -> list[Path]:
     return [path for path in found if path.exists()]
 
 
-def window_cache() -> list[Path]:
-    """On Windows, what the browser in the window has written for itself."""
+def _profile() -> Path:
+    return _of_windows("LOCALAPPDATA") / "EBWebView" / "Default"
+
+
+def window_remembers() -> bool:
+    """Whether the window on Windows keeps something a person typed or said there."""
+    kept = [_profile() / name for name in _OF_A_PERSON]
+    return sys.platform == "win32" and any(path.exists() for path in kept)
+
+
+def window_cache(purge: bool = False) -> list[Path]:
+    """On Windows, what the app and the browser in its window have written for themselves.
+
+    With ``purge`` without what ``window_files`` names already.
+    """
     if sys.platform != "win32":
         return []
-    browser = _of_windows("LOCALAPPDATA") / "EBWebView"
-    profile = browser / "Default"
-    if not browser.is_dir():
-        return []
-    found = [path for path in browser.iterdir() if path != profile]
+    found = list(Path(tempfile.gettempdir()).glob("kt-desktop-*.json"))
+    if purge:
+        return sorted(found)
+    profile = _profile()
+    if profile.parent.is_dir():
+        found += [path for path in profile.parent.iterdir() if path != profile]
     if profile.is_dir():
         found += [path for path in profile.iterdir() if path.name not in _OF_A_PERSON]
     return sorted(found)
 
 
-__all__ = ["window_cache", "window_files"]
+__all__ = ["window_cache", "window_files", "window_remembers"]

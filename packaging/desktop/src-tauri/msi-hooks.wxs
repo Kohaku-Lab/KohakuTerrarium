@@ -57,8 +57,6 @@
     <UIRef Id="WixUI_ErrorProgressText" />
     <UI>
       <ProgressText Action="KtPause">KohakuTerrarium saves its sessions and closes. This can take half a minute.</ProgressText>
-      <ProgressText Action="KtLeave">Removing what KohakuTerrarium added to this computer. Your sessions and settings stay in the folder .kohakuterrarium of your user folder.</ProgressText>
-      <ProgressText Action="KtRemovePrograms">Removing KohakuTerrarium. Your sessions and settings stay in the folder .kohakuterrarium of your user folder.</ProgressText>
       <ProgressText Action="KtGoOn">Starting the KT server again</ProgressText>
     </UI>
     <CustomAction Id="KtRemoveSetup" Property="KTSETUPREMOVE" Execute="immediate" Return="ignore" ExeCommand="/S /KTREPLACED _?=[KTSETUPDIR]" />
@@ -74,6 +72,9 @@
                   ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot; serve stop" />
     <CustomAction Id="KtRemovePrograms" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
                   ExeCommand="&quot;[System64Folder]cmd.exe&quot; /d /c rd /s /q python bootstrap &amp; for %d in (.) do if exist python (md removed &amp; (for /r python %f in (*) do move /y &quot;%f&quot; removed) &amp; rd /s /q python &amp; reg add HKLM\Software\Microsoft\Windows\CurrentVersion\RunOnce /f /v KohakuTerrarium /d &quot;cmd /d /c rd /s /q \&quot;%~fd\removed\&quot; &amp; rd \&quot;%~fd\&quot;&quot;)" />
+    <!-- The window of Windows for a removal has no last page. Nothing waits for this message, which closes itself. -->
+    <CustomAction Id="KtSayStays" Property="KTSHELL" Execute="immediate" Return="asyncNoWait"
+                  ExeCommand="-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$h = $env:KT_CONFIG_DIR; if (-not $h) [\{] $h = Join-Path $env:USERPROFILE '.kohakuterrarium' [\}]; if (Test-Path -LiteralPath $h) [\{] $null = (New-Object -ComObject WScript.Shell).Popup('KohakuTerrarium is removed. Your sessions and settings stay in ' + $h, 60, 'KohakuTerrarium', 4160) [\}]&quot;" />
     <InstallUISequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
     </InstallUISequence>
@@ -86,6 +87,7 @@
       <Custom Action="KtEndServer" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtLeave" After="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtSayStays" After="InstallFinalize"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND UILevel > 2]]></Custom>
       <Custom Action="KtGoOnLine" Before="KtGoOn"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
       <Custom Action="KtGoOn" After="InstallFinalize"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
       <Custom Action="KtGoOnCancelled" OnExit="cancel"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>

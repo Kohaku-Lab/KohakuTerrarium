@@ -19,7 +19,11 @@ from pathlib import Path
 from kohakuterrarium.cli.install.told import described
 from kohakuterrarium.cli.serve.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.uninstall.commands import leave_path, own_commands
-from kohakuterrarium.cli.uninstall.desktop import window_cache, window_files
+from kohakuterrarium.cli.uninstall.desktop import (
+    window_cache,
+    window_files,
+    window_remembers,
+)
 from kohakuterrarium.cli.uninstall.fetched import Fetched, fetched, size_of
 from kohakuterrarium.cli.uninstall.later import remove_later
 from kohakuterrarium.cli.uninstall.logins import forget_logins
@@ -61,6 +65,7 @@ class Plan:
     runtime: list[Path]
     window: list[Path]
     cache: list[Path]
+    remembers: bool
     downloads: list[Fetched]
     # the config folder with everything in it
     data: Path | None
@@ -102,7 +107,8 @@ async def _find(purge: bool) -> tuple[Plan, list[Fetched]]:
             *(window_files(purge) if window else []),
             *([link_home()] if purge and link_home().exists() else []),
         ],
-        cache=window_cache() if window and not purge else [],
+        cache=window_cache(purge) if window else [],
+        remembers=window and not purge and window_remembers(),
         downloads=[one for one in downloads if one not in keeps],
         data=data if purge and data.exists() else None,
     )
@@ -149,7 +155,7 @@ def _staying(plan: Plan, keeps: list[Fetched]) -> list[str]:
     if plan.data is None and config_home().exists():
         text = "sessions, settings, keys and packages: {folder}"
         lines.append(say(text, folder=config_home()))
-    if plan.cache:
+    if plan.remembers:
         lines.append(say("what the window of the app remembers, such as unsent text"))
     sessions = Path(here().sessions)
     if not sessions.is_relative_to(config_home()) and sessions.exists():

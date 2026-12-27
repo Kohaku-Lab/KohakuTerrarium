@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -273,8 +274,11 @@ def test_the_app_takes_its_cache_and_leaves_what_was_not_sent(
     _lay(home, MINE)
     _lay(window, unsent | cached)
     _lay(tmp_path / "roaming", places)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))
+    _lay(tmp_path / "temp", {"kt-desktop-1-a-2.json": "{}", "of-others.json": "{}"})
     assert _kt("self-uninstall", "--yes") == 0
     assert _there(window, unsent | cached) == set(unsent)
+    assert [path.name for path in (tmp_path / "temp").iterdir()] == ["of-others.json"]
     assert _there(tmp_path / "roaming", places) == set(places)
     assert _kt("self-uninstall", "--purge", "--yes") == 0
     assert not window.parent.exists() and _there(tmp_path / "roaming", places) == set()
