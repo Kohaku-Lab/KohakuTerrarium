@@ -218,7 +218,9 @@ def _own_encoding() -> str:
         name = codecs.lookup(system_encoding()).name
     except LookupError:
         return "utf-8"
-    return {"gbk": "gb18030", "big5": "cp950", "shift_jis": "cp932"}.get(name, name)
+    # ASCII is what a system without a language has: it says nothing of other bytes.
+    same = {"gbk": "gb18030", "big5": "cp950", "shift_jis": "cp932", "ascii": "utf-8"}
+    return same.get(name, name)
 
 
 __all__ = [
