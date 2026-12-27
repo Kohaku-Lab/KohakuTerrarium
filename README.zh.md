@@ -39,12 +39,12 @@ KT 的底層是 [Karyo](https://github.com/Kohaku-Lab/Karyo) 這個核心。想�
 
 ```bash
 # macOS 與 Linux
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 ```powershell
 # Windows，在 PowerShell 裡
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 裝好會帶你接上模型，開始第一段對話。不想用終端機？[桌面程式](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的視窗。

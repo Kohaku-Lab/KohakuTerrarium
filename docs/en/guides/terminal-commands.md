@@ -21,13 +21,13 @@ In a terminal there is one command, `kt`:
 Linux and macOS:
 
 ```sh
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 It installs for your user only, without administrator rights, and needs no Python of your

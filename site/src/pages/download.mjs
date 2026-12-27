@@ -1,5 +1,5 @@
 import release from '../data/release.json' with { type: 'json' }
-import { mark } from '../coming.mjs'
+import { candidate, mark, trial } from '../coming.mjs'
 import { plain, wordsFor } from '../words/index.mjs'
 import { INSTALL, ORDER, command, foot } from './bits.mjs'
 import { extension, megabytes } from './install.mjs'
@@ -23,7 +23,7 @@ export function download({ code }) {
   const files = [...release.files, release.android]
 
   const html = `<div class="download">
-<header class="lead"><h1>${t('dl.title')}</h1><p>${t('dl.lead')}</p><p class="small">${t('dl.version', { version: release.version, date, notes: release.notes })}</p></header>
+<header class="lead"><h1>${t('dl.title')}</h1><p>${t('dl.lead')}</p><p class="small">${t('dl.version', { version: release.version, date, notes: release.notes })}</p>${trial(t)}</header>
 <div class="order">
 <div class="ways">
 <section class="way" id="terminal" aria-labelledby="terminal-h"><h2 id="terminal-h">${t('term.h')}</h2><p class="what">${t('term.p', { soon: mark(t) })}</p>
@@ -32,7 +32,7 @@ export function download({ code }) {
 <p class="small">${t('term.scope', { unix: '/install.sh', windows: '/install.ps1' })}</p>
 <h3>${t('term.after')}</h3><dl class="uses">${uses.map(([line, key, more = '']) => `<div><dt><code>${line}</code>${more}</dt><dd>${t(key)}</dd></div>`).join('')}</dl>
 <p class="small">${t('term.needs')}</p>
-<details><summary>${t('term.pip')}</summary>${command('pip install "kohakuterrarium[ktui]"', t)}<p class="small">${t('term.pip.p')}</p></details>
+<details><summary>${t('term.pip')}</summary>${command(`pip install "kohakuterrarium[ktui]${candidate ? `==${release.version}` : ''}"`, t)}<p class="small">${t('term.pip.p')}</p></details>
 <details><summary>${t('term.docker')}</summary>${command(docker, t)}<p class="small">${t('term.docker.p')}</p></details>
 </section>
 <section class="way" id="app" aria-labelledby="app-h"><h2 id="app-h">${t('app.h')}</h2><p class="what">${t('app.p')}</p>

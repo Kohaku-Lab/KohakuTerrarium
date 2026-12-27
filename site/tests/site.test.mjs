@@ -14,7 +14,7 @@ import recordings from '../src/data/recordings.json' with { type: 'json' }
 import { replayOf } from '../src/data/replays.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
-import { soon } from '../src/coming.mjs'
+import { candidate, soon } from '../src/coming.mjs'
 import { NEWS } from '../src/menu.mjs'
 import { install } from '../src/pages/install.mjs'
 import { systemOf } from '../src/system.mjs'
@@ -326,7 +326,10 @@ test('until 3.0 is released every page says so and leads to the docs of the rele
   for (const code of LANGUAGES) {
     for (const name of [`${code}.html`, `${code}/download.html`]) {
       const folded = [...(await read(name)).matchAll(/<details class="managers"><summary>(.*?)<\/summary>/g)].map((match) => match[1])
-      assert.ok(folded.length >= 4 && folded.every((summary) => summary.includes('class="soon"') === soon), name)
+      assert.ok(folded.length >= 4 && folded.every((summary) => summary.includes('class="soon"') === (soon || candidate)), name)
+      const trials = [...(await read(name)).matchAll(/<p class="small trial">(.*?)<\/p>/g)].map((match) => match[1])
+      assert.equal(trials.length, candidate ? 1 : 0, name)
+      if (candidate) assert.ok(trials[0].includes(release.version) && trials[0].includes(`href="${release.stable.notes}"`), name)
     }
   }
 })
@@ -391,7 +394,7 @@ test('the site and the docs have one header', async () => {
 test('the short addresses of the installers lead to the release that holds them', async () => {
   const rules = await read('_redirects')
   for (const name of ['install.sh', 'install.ps1']) {
-    assert.match(rules, new RegExp(`^/${name.replace('.', '\\.')} https://github\\.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/${name.replace('.', '\\.')} 302$`, 'm'))
+    assert.match(rules, new RegExp(`^/${name.replace('.', '\\.')} https://github\\.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-${candidate ? 'beta' : 'stable'}/${name.replace('.', '\\.')} 302$`, 'm'))
   }
 })
 

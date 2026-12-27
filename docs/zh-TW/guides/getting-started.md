@@ -23,12 +23,12 @@ tags:
 
 ```bash
 # Linux / macOS
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 ```powershell
 # Windows PowerShell
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 裝完會直接打開 `kt setup`，帶你接上模型、開始第一段對話。之後打 `kt` 在終端機用 KT，打 `kt web` 在瀏覽器用。如果找不到 `kt` 指令，開一個新的終端機就好。更新用 `kt self-update`，移除用 `kt self-uninstall`，細節見[終端機指令](terminal-commands.md)。
