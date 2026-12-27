@@ -210,10 +210,9 @@ class TestTheCommand:
         assert code == 1 and "Invalid workspace registry" in malformed["error"]
         store.registry.path.unlink()
 
-        (code, first_start), (_, racing) = await asyncio.gather(
+        (_, first_start), (_, racing) = await asyncio.gather(
             asyncio.to_thread(cli, "start"), asyncio.to_thread(cli, "start")
         )
-        assert code == 1
         started = endpoint.settled(
             lambda s: s["local_ready"] and s["management"]["state"] == "ready"
         )

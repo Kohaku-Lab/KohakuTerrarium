@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-它会在 Cloudflare 上开一个临时网址，把这个目录注册为工作区，等网址真的能响应了，再打印出完整 URL 供你粘贴。第一次运行时，KT 会从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并校验它的指纹。电脑上已经装了 `cloudflared` 的话，就直接用现成的。
+它会在 Cloudflare 上开一个临时网址，把这个目录注册为工作区，等网址连上了，再打印出完整 URL 供你粘贴。第一次运行时，KT 会从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并校验它的指纹。电脑上已经装了 `cloudflared` 的话，就直接用现成的。
 
 URL 长这样：`https://four-random-words-here.trycloudflare.com/mcp/<secret>`。**每次启动，网址和密钥都会换新的**；执行 `kt mcp-serve restart` 之后、`cloudflared` 不得不自己重启时也一样。换了之后要到 ChatGPT 里把 URL 换掉，当前的 URL 用 `kt mcp-serve url` 查看。Cloudflare 不保证这种网址一直可用。
 
@@ -146,14 +146,14 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
 
 ### 通过本机网络代理检查公网就绪
 
-公网就绪检查默认直连，忽略网络代理的环境变量。如果主机直连公网 origin 不稳定，可以指定一个信得过的本机 HTTP 网络代理来做检查：
+`external` 模式下没有隧道程序可问，所以 KT 会自己打开一次你的公开网址。它默认直连，忽略网络代理的环境变量。如果这台电脑要经过网络代理才连得到公网 origin，可以指定一个信得过的本机 HTTP 网络代理来做检查：
 
 ```powershell
 kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
 kt mcp-serve restart
 ```
 
-只接受回环 IP `127.0.0.1` 或 `[::1]` 上的 `http` 网络代理，端口不能是零，也不能带凭据。网络代理会收到针对公开主机名的 CONNECT 请求，TLS 照常启用；MCP 路径里带着密钥，所以只用信得过的网络代理和 TLS 根证书。这个设置只影响就绪检查，不影响客户端流量和隧道连接。`--clear-probe-proxy` 改回直连检查。改完要重启才生效。检查通过只说明从这条检查路径能连上，不代表所有客户端网络都能连上。旧版 KT 读不了保存下来的网络代理设置：要降级，先清掉它，并用当前版本重启一次。
+只接受回环 IP `127.0.0.1` 或 `[::1]` 上的 `http` 网络代理，端口不能是零，也不能带凭据。网络代理会收到针对公开主机名的 CONNECT 请求，TLS 照常启用；MCP 路径里带着密钥，所以只用信得过的网络代理和 TLS 根证书。这个设置只影响这项检查，不影响客户端流量和隧道连接；其他模式用不到它。`--clear-probe-proxy` 改回直连检查。改完要重启才生效。检查通过只说明从这条检查路径能连上，不代表所有客户端网络都能连上。旧版 KT 读不了保存下来的网络代理设置：要降级，先清掉它，并用当前版本重启一次。
 
 ### Cloudflare 本地管理隧道
 
@@ -164,7 +164,7 @@ kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mc
 kt mcp-serve start
 ```
 
-可执行文件不在 PATH 里时，用 `--cloudflared-bin` 指定。KT 会针对你配置的主机名和 `http://127.0.0.1:<port>` 写一份自己的 ingress 配置，不会改你现有的 cloudflared YAML。改了 KT 端口之后，执行 `kt mcp-serve restart`，为新实例重新生成路由。隧道凭据文件和 MCP URL 都要当密钥保护。访问策略或防火墙要同时放行 MCP 客户端和 KT 的公网就绪检查。给这个端点单独用一条隧道：KT 的连接器对其他主机名返回 404，跟别的服务或配置不同的连接器共用隧道，会打乱发给它们的流量。一条隧道挂多个连接器时，它们到这个端点的路由要一致。旧版 KT 读不了保存下来的 Cloudflare 模式端点；降级之前先切回它支持的模式。
+可执行文件不在 PATH 里时，用 `--cloudflared-bin` 指定。KT 会针对你配置的主机名和 `http://127.0.0.1:<port>` 写一份自己的 ingress 配置，不会改你现有的 cloudflared YAML。改了 KT 端口之后，执行 `kt mcp-serve restart`，为新实例重新生成路由。隧道凭据文件和 MCP URL 都要当密钥保护。访问策略或防火墙要放行 MCP 客户端。给这个端点单独用一条隧道：KT 的连接器对其他主机名返回 404，跟别的服务或配置不同的连接器共用隧道，会打乱发给它们的流量。一条隧道挂多个连接器时，它们到这个端点的路由要一致。旧版 KT 读不了保存下来的 Cloudflare 模式端点；降级之前先切回它支持的模式。
 
 ### 设置、注册工作区、启动
 
@@ -183,7 +183,7 @@ kt mcp-serve url
 
 `workspace add` 把一个已有目录注册为 `myproject`，之后客户端就用这个名字当 `workspace_id`。可以注册多个工作区，规则见[注册与管理工作区](#注册与管理工作区)。`start` 会自动注册它所在的目录，所以在项目目录里可以省掉这一步。一个工作区都没注册，端点也能启动，只是客户端除了 `workspaces` 之外没有可操作的东西。
 
-`start` 按保存的配置启动服务，什么都没保存就用临时网址，然后等公网就绪检查通过。退出码 0 表示：经公网入口做的带认证初始化成功了，连到的正是当前这个实例。退出码非零不一定说明本地进程没起来，见[本地就绪与公网就绪](#本地就绪与公网就绪)。
+`start` 按保存的配置启动服务，什么都没保存就用临时网址，然后等隧道连上。退出码 0 表示：服务器在运行，而且隧道程序说它连上了；`external` 模式下表示服务器在运行。退出码非零不一定说明本地进程没起来，见[本地就绪与公网就绪](#本地就绪与公网就绪)。
 
 ### 添加到客户端
 
@@ -233,23 +233,25 @@ kt mcp-serve status --home-dir ./another-kt-home
 
 ### 本地就绪与公网就绪
 
-公开网址一有响应，`start` 就返回。固定网址没响应时，它在几次检查失败后返回：`external` 模式下几秒钟；KT 启动隧道程序的模式下大约 15 秒，因为程序得先连上；如果那个程序连续几次退出，还会更早返回。这时它会告诉你：服务已经在本机运行，但网址还没响应；服务会继续跑，继续检查。不带 `--wait` 时，最多等 30 秒；临时网址最多等 120 秒，因为新域名要过几秒才解析得到。带 `--wait`（1–120 秒）时，它会等满这段时间看网址有没有响应，从服务器起来时开始算。例如：
+隧道程序一说连上了，`start` 就返回。KT 不自己去连那个网址，因为有些网络会让这台电脑连不到，客户端却连得到。程序没连上时，大约 15 秒后返回；如果那个程序连续几次退出，还会更早返回。这时它会告诉你：服务已经在本机运行，但隧道还没连上；服务会继续跑，继续尝试。不带 `--wait` 时，最多等 30 秒；临时网址最多等 120 秒，因为新域名要过几秒才解析得到。带 `--wait`（1–120 秒）时，它会等满这段时间看有没有连上，从服务器起来时开始算。
+
+`external` 模式的入口是你自己的，KT 看不到它的情况。`start` 会打开一次公开网址：这个服务器有响应时，`从外面能连到` 是 `是`，否则是 `未知`。两种都算启动成功；请用你的 MCP 客户端连连看。例如：
 
 ```powershell
 kt mcp-serve start --wait 60
 kt mcp-serve status --json
 ```
 
-只有状态是 `ready` 且公网检查通过，`start` 才返回 0。退出码 1 可能是本地服务已经在跑、只是公网还没通，也可能是管理通道不正常。这时看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公网检查时间，不要只凭启动命令的退出码判断进程在不在。公网就绪指的永远是正在运行的实例，不是还没生效的配置。
+只有状态是 `ready`，`start` 才返回 0。退出码 1 可能是本地服务已经在跑、只是隧道还没连上，也可能是管理通道不正常。这时看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和 `error`，不要只凭启动命令的退出码判断进程在不在。公网就绪指的永远是正在运行的实例，不是还没生效的配置。
 
 `status --json` 里跟就绪有关的字段：
 
 | 字段 | 取值与含义 |
 | --- | --- |
-| `state` | `starting`：正在启动；`ready`：本地在监听，最近一次公网检查通过；`offline`：本地在运行，但公网检查没通过，或隧道没在运行；`degraded`：在运行，但本地管理通道不正常，看 `management`；`failed`：启动或运行出错，看 `error`；`stopped`：没在运行；`unresponsive`：进程还占着实例锁，但运行状态超过 30 秒没更新，或读不出来 |
-| `local_ready` / `public_ready` | 本地监听是否就绪 / 最近一次公网检查是否通过。`openai` 模式下，后者表示 `tunnel-client` 是否连上了这个服务器、OpenAI 是否回应它 |
+| `state` | `starting`：正在启动；`ready`：本地在监听，隧道也连上了（`external` 模式只看本地）；`offline`：本地在运行，但隧道没连上；`degraded`：在运行，但本地管理通道不正常，看 `management`；`failed`：启动或运行出错，看 `error`；`stopped`：没在运行；`unresponsive`：进程还占着实例锁，但运行状态超过 30 秒没更新，或读不出来 |
+| `local_ready` / `public_ready` | 本地监听是否就绪 / 隧道程序是否连上。`openai` 模式下，后者表示 `tunnel-client` 是否连上了这个服务器、OpenAI 是否回应它。`external` 模式下，这个服务器在公开网址有响应时是 `true`，否则是 `null`：未知 |
 | `tunnel_state` | 托管模式（`external` 以外的所有模式）下是 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定是 `external` |
-| `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。通过后大约每 10 秒复查一次；没通过大约每 2 秒一次，隧道程序启动后的头 15 秒每半秒一次 |
+| `public_checked_at` | 最近一次看 `public_ready` 的 Unix 时间戳（秒）。`cloudflared` 和 `ngrok` 说的话随时都在读；`tunnel-client` 的状态在连上时大约每 10 秒看一次，没连上时每 2 秒或更短；`external` 模式的网址每 10 秒看一次 |
 | `public_origin` | 当前的公开网址；临时网址还没拿到时，以及 `openai` 模式下，是 `null` |
 | `address_changed` | 只有临时网址才有：启动之后网址换过没有 |
 | `address_shared` | 同一个 KT 文件夹的网页是否也开着这个网址，见[两个程序用同一个网址](#两个程序用同一个网址) |
@@ -578,8 +580,8 @@ kt mcp-serve url
 
 | 现象 | 怎么查、怎么办 |
 | --- | --- |
-| `start` 返回非零，但本地服务好像在运行 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公网检查时间；分清是“公网还没通”“管理通道不正常”还是“本地启动失败”。如果监督进程还没接管就超时了，加大 `--wait` 重试 |
-| `setup` 成功了，客户端却连不上 | `setup` 不验证公网连通性。确认入口转发到了所选的回环端口、服务公网就绪、客户端用的是完整连接 URL 而不是 origin |
+| `start` 返回非零，但本地服务好像在运行 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和 `error`；分清是“隧道还没连上”“管理通道不正常”还是“本地启动失败”。如果监督进程还没接管就超时了，加大 `--wait` 重试 |
+| `start` 成功了，客户端却连不上 | 隧道已经连上，问题在它前面。确认客户端用的是完整连接 URL 而不是 origin。`cloudflare` 模式下，确认主机名的 DNS 记录指向这条隧道，而且没有访问策略挡住客户端；`external` 模式下，确认入口转发到了所选的回环端口 |
 | 本地端口被占用 | 查是谁占着，或用 `setup --port` 换一个；`external` 入口的转发目标跟着改，再启动服务。多个配置环境要用不同端口 |
 | 报错 `工具配置文件对所有工作区都有效，里面不能有 workspace。把它删掉，再用 kt mcp-serve workspace add 添加文件夹。` | 工具配置文件现在是全局的；删掉它的 `workspace` 字段，目录用 `workspace add` 注册 |
 | 工具调用报 `Unknown workspace` | 名字拼错了或没注册；调用 `workspaces` 看注册了哪些 |
@@ -664,7 +666,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 | 退出码 | 什么时候 |
 | --- | --- |
-| 0 | 命令成功；`start` 和 `restart` 是状态为 `ready` 且公网就绪检查通过。交互式 `setup` 在确认时回答“no”也返回 0 |
+| 0 | 命令成功；`start` 和 `restart` 是状态为 `ready`：服务器在运行，隧道也连上了（`external` 模式只看服务器）。交互式 `setup` 在确认时回答“no”也返回 0 |
 | 1 | `start` 或 `restart` 到结束还没 `ready`（本地服务可能已经在跑）；配置、依赖、锁或进程出错，比如没有保存过配置、另一条生命周期命令还在跑、`stop` 在 20 秒内没能停掉实例、对运行中的端点执行 `rotate`、`workspace` 命令被拒绝或结果未确认；交互式 `setup` 被 Ctrl+C 或 EOF 打断 |
 | 2 | 命令行参数无效 |
 

@@ -157,10 +157,9 @@ def test_one_command_opens_a_temporary_address(endpoint):
     secret = url.rpartition("/")[2]
     assert url == f"https://{NAME}.trycloudflare.com/mcp/{secret}"
     assert "my-project" in said
-    # Nobody looked the address up before its name was known.
+    # The word of cloudflared was enough: nobody asked the address itself.
     events = (outside / "internet.log").read_text().splitlines()
-    host = f"{NAME}.trycloudflare.com"
-    assert events[:2] == [f"known {host}", f"visited {host}"]
+    assert set(events) == {f"known {NAME}.trycloudflare.com"}
     assert secret not in json.dumps(about(outside))
 
     tree = ask(url, "tree", workspace_id="my-project").json()["result"]
