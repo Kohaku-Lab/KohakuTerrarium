@@ -1214,6 +1214,20 @@ WORDS = {
         "{tool} 도구를 허용할까요? (하위 에이전트 {name})",
         "Werkzeug {tool} erlauben? (Sub-Agent {name})",
     ),
+    "{what} on {place}": (
+        "在 {place} {what}",
+        "在 {place} {what}",
+        "{place} での{what}",
+        "{place}에서 {what}",
+        "auf {place} {what}",
+    ),
+    "It runs on {place}": (
+        "在 {place} 執行",
+        "在 {place} 执行",
+        "{place} で実行",
+        "{place}에서 실행",
+        "Läuft auf {place}",
+    ),
     "Allow it to {what}?": (
         "允許它{what}？",
         "允许它{what}？",

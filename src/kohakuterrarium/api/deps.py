@@ -127,6 +127,14 @@ def service_of(state: Any, user: User | None) -> TerrariumService:
     return node_of(state, user).service
 
 
+def service_for_account(state: Any, user_id: int | None) -> TerrariumService:
+    """The service of an account by its id, with the rights it has now, for work without a
+    request. Raises :class:`AccountShutError` for one that is gone."""
+    if not has_accounts(state):
+        return get_service_legacy()
+    return state.scopes.get_or_create(user_id).service
+
+
 def live_services(state: Any) -> list[TerrariumService]:
     """The services that run now, without making one."""
     if has_accounts(state):

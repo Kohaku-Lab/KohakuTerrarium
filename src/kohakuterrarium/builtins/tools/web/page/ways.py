@@ -62,15 +62,20 @@ class Answer:
         )
 
 
-async def ask(url: str) -> Answer:
-    """The answer of the server itself, without a browser."""
-    response = await _get(url)
+async def ask(url: str, context: Any = None) -> Answer:
+    """The answer of the server itself, without a browser.
+
+    For a creature that works on another computer that one asks.
+    """
+    response = await _get(url, hands=getattr(context, "hands", None))
     kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
     return Answer(response.text, kind)
 
 
 async def by_browser(url: str, context: Any) -> PageText:
     """The page as a browser shows it that is opened for this and has no logins."""
+    if getattr(context, "hands", None) is not None and is_private(url):
+        raise NotReadError("the browser here does not reach the other computer")
     if not await asyncio.to_thread(browser_program.PROGRAM.uses):
         raise NotReadError("there is no browser here")
     try:
@@ -108,8 +113,12 @@ async def by_reader(url: str) -> str:
     return response.text
 
 
-async def _get(url: str, headers: dict[str, str] | None = None) -> Any:
+async def _get(
+    url: str, headers: dict[str, str] | None = None, hands: Any = None
+) -> Any:
+    goes_out = {} if hands is None else {"transport": hands.transport()}
     async with async_client(
+        **goes_out,
         timeout=TIMEOUT_S,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT, **(headers or {})},

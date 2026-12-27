@@ -165,6 +165,8 @@ class CreatureInfo:
     bud_of: dict[str, str] | None = field(default=None, compare=False)
     # The folder it works in, on its own machine.
     pwd: str = field(default="", compare=False)
+    # Another place its tools work at, and how the line there is.
+    works_at: dict[str, Any] | None = field(default=None, compare=False)
     # Its place in the line of creators; see ``spawn.budget.Place``.
     place: dict[str, Any] | None = field(default=None, compare=False)
     # The places it works at with mouse and keyboard, and its browser.
@@ -208,6 +210,10 @@ def _channel_message_to_dict(m: Any) -> dict[str, Any]:
 def _folder(agent: Any) -> str:
     executor = getattr(agent, "executor", None)
     return str(getattr(executor, "_working_dir", None) or "")
+
+
+def _place_of(agent: Any) -> Any:
+    return getattr(agent, "place_facts", None)
 
 
 def creature_to_info(creature: CreatureLike) -> CreatureInfo:
@@ -255,6 +261,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         guest=agent.presence() if is_guest(agent) else None,
         bud_of=bud_of(creature),
         pwd=_folder(agent),
+        works_at=place_facts() if (place_facts := _place_of(agent)) else None,
         place=Place.of(creature).to_dict() if hasattr(creature, "spawn") else None,
         screens=tuple(screens_of(agent)),
         stopped_drives=tuple(getattr(creature, "stopped_drives", None) or ()),

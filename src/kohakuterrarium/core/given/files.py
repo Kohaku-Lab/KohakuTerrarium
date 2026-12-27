@@ -5,11 +5,10 @@ import re
 from collections.abc import Iterable
 from itertools import count
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.given.shelf import FILES, keep_file, numbered
-from kohakuterrarium.core.incoming.inbox import EventInbox
 from kohakuterrarium.core.incoming.pointing import is_pointing
 from kohakuterrarium.core.tools.output import (
     artifact_served_url,
@@ -28,6 +27,9 @@ from kohakuterrarium.llm.media.stored import (
 from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.core.incoming.inbox import EventInbox
 
 logger = get_logger(__name__)
 
@@ -174,7 +176,7 @@ def drop_unused(content: Any, store: Any, waiting: Iterable[Any]) -> None:
                 store.delete_artifact(f"{folder}/{digest}/{path.name}")
 
 
-async def keep_waiting_given(inbox: EventInbox, store: Any) -> None:
+async def keep_waiting_given(inbox: "EventInbox", store: Any) -> None:
     """Make files of what is given in ``inbox`` before a turn takes its events.
 
     What is stopped meanwhile stays in the inbox, and an edit made meanwhile wins.

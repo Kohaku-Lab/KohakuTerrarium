@@ -166,6 +166,17 @@ def message_note(
     return f"[Files in the folder of {source.name}: {files}]"
 
 
+def place_note(name: str, message: Any, place: str) -> str:
+    """The line for a creature that works elsewhere than the writer ``name``, whose files
+    are at ``place``; empty when ``message`` names none."""
+    if not isinstance(message, str):
+        return ""
+    words = (form for word in words_of(message) for form in spellings(word))
+    if not any(paths_in(message)) and not any(map(looks_like_file, words)):
+        return ""
+    return f"[{name} works on another computer, {place}: files it names are there.]"
+
+
 def _same(one: Path, other: Path) -> bool:
     return os.path.normcase(one.resolve()) == os.path.normcase(other.resolve())
 
@@ -186,4 +197,4 @@ def with_note(text: Any, note: str) -> Any:
     return f"{text.rstrip()}\n\n{note}" if note else text
 
 
-__all__ = ["message_note", "task_note", "unclear_names", "with_note"]
+__all__ = ["message_note", "place_note", "task_note", "unclear_names", "with_note"]

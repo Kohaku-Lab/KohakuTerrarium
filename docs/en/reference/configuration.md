@@ -97,6 +97,8 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `subagent_models`, `child_models` | dict[str,str] | `{}` | no | Models for sub-agents and for creatures it spawns. See [Per-creature model overrides](#per-creature-model-overrides). |
 | `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
+| `works_at` | str | `""` | no | Another place its tools [work at](../guides/work-elsewhere.md): `user@host:/folder`, a name of your SSH config, `container:NAME:/folder`, or a saved place. The creature itself stays here. In a recipe each member has its own. |
+| `package_tools_here` | bool | `false` | no | With `works_at`: also use the tools of packages that do not say where they work; they run on the computer KT runs on. |
 
 ### Controller block
 

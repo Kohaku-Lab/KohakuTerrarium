@@ -48,7 +48,7 @@ const path = computed(() => {
 })
 const homeNode = computed(() => {
   const c = creatures.value.find((x) => x.name === target.value)
-  return c?.home_node || ctx.instance.value?.home_node || "_host"
+  return c?.files_node || c?.home_node || ctx.instance.value?.home_node || "_host"
 })
 const dotClass = computed(() => ({ open: "bg-aquamarine", connecting: "bg-amber animate-pulse", closed: "bg-warm-500" })[state.value])
 

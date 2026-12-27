@@ -46,6 +46,18 @@ def resolve_mcp_tool_listing(
     return value
 
 
+def resolve_works_at(config_data: dict[str, Any]) -> str:
+    """The other place a creature works at; empty for the computer it lives on."""
+    raw = config_data.get("works_at")
+    if raw is None or raw is False:
+        return ""
+    if not isinstance(raw, str):
+        raise ConfigError(
+            f"works_at must be text such as user@host:/folder; got {raw!r}"
+        )
+    return raw.strip()
+
+
 def resolve_pwd_guard(
     controller_data: dict[str, Any], config_data: dict[str, Any]
 ) -> str:

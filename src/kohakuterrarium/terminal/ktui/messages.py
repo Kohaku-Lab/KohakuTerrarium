@@ -11,9 +11,10 @@ the message says which version it is.
 Switching versions redraws the whole transcript on the chosen branch.
 """
 
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of, place_of
 from kohakuterrarium.terminal.ktui.view.drawn import Recorded
 from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
@@ -156,7 +157,8 @@ class MessageActions:
         if view.saved or store is None or not bud_of(entry.creature):
             return
         view.saved = True
-        view.media = MediaPlace(session_path=store.path)
+        at = partial(place_of, entry.agent)
+        view.media = MediaPlace(session_path=store.path, works_at=at)
         self._redraw(entry, running=is_open(entry.agent))
 
     def _there(self, entry: "Entry") -> bool:

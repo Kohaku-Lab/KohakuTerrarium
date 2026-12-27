@@ -14,7 +14,7 @@
         <li v-for="(line, i) in approval.lines" :key="i" :style="{ '--hang': `${hangOf(line)}ch` }"><WholeWords :text="line || ' '" /></li>
       </ol>
       <p class="m-0 px-4 pb-3 text-center kt-text-caption text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
-      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: allowedName(approval.covers, t) }) }}</button>
+      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: allowedName(approval.covers, t, approval.at) }) }}</button>
       <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
     </template>
     <template v-if="approval" #footer>

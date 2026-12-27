@@ -18,6 +18,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     LOCAL_NODE,
     ancestors,
     default_name,
+    name_of_node,
     normalize_node,
     normalize_path,
     project_id,
@@ -115,7 +116,7 @@ def tell_apart(roots: Iterable[ProjectRoot]) -> None:
             while count < most and _shared(folders, above, count):
                 count += 1
             if _shared(folders, above, count) and root.node != LOCAL_NODE:
-                root.above = root.node
+                root.above = name_of_node(root.node)
             else:
                 root.above = "/".join(folders[-count:])
 

@@ -103,7 +103,9 @@ async def open_file(
         named = await service.node_call(
             "files.creature_find", {**args, "here": here}, creature=found
         )
-        return await asyncio.to_thread(file_here, Path(named["path"]), named["type"])
+        if not named.get("elsewhere"):
+            found_here = Path(named["path"]), named["type"]
+            return await asyncio.to_thread(file_here, *found_here)
 
     async def ask(offset: int, size: int) -> dict[str, Any]:
         with readable_refusals("that machine"):

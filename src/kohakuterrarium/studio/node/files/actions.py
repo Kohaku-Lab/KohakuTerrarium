@@ -18,6 +18,7 @@ from kohakuterrarium.llm.media.stored import (
 from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.studio.attach.workspace.source import read_part
+from kohakuterrarium.studio.node.at_place.files import ask_page, save
 from kohakuterrarium.studio.node.files import access, conversation
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
@@ -151,6 +152,8 @@ async def creature_text(
 ) -> dict[str, Any]:
     """Read a text named in the conversation of ``creature_id``."""
     creature = service.engine.get_creature(creature_id)
+    if hands := _elsewhere(creature, path):
+        return await ask_page(hands, "text", folder=hands.place.folder, path=path)
     check = access.checker(private_closed, here=here)
     return await asyncio.to_thread(conversation.read_text, creature, path, check)
 
@@ -165,8 +168,12 @@ async def creature_find(
     private_closed: bool,
     here: CallerPlaces | None = None,
 ) -> dict[str, Any]:
-    """The full path and type of a file named in the conversation of ``creature_id``."""
+    """The full path and type of a file named in the conversation of ``creature_id``;
+    ``elsewhere`` when it is not on this computer, but where the creature works."""
     creature = service.engine.get_creature(creature_id)
+    if hands := _elsewhere(creature, path):
+        asked = {"folder": hands.place.folder, "path": path, "limit": limit}
+        return {**await ask_page(hands, "named", **asked), "elsewhere": True}
     check = access.checker(private_closed, here=here)
     found = await asyncio.to_thread(conversation.find, creature, path, limit, check)
     return {"path": str(found[0]), "type": found[1]}
@@ -185,6 +192,11 @@ async def creature_part(
 ) -> dict[str, Any]:
     """:func:`part` of a file named in the conversation of ``creature_id``."""
     creature = service.engine.get_creature(creature_id)
+    if hands := _elsewhere(creature, path):
+        asked = {"folder": hands.place.folder, "path": path}
+        if not offset and limit is not None:
+            await ask_page(hands, "named", limit=limit, **asked)
+        return await ask_page(hands, "part", offset=offset, size=size, **asked)
     check = access.checker(private_closed)
 
     def read_it() -> dict[str, Any]:
@@ -217,6 +229,13 @@ async def session_part(
         return read_part(resolve_artifact_file(folder, name), offset, size)
 
     return await asyncio.to_thread(read_it)
+
+
+def _elsewhere(creature: Any, path: str) -> Any:
+    """What works at another place for ``creature``, when ``path`` is one of there: what
+    its session keeps is here."""
+    hands = getattr(creature.agent, "hands", None)
+    return None if conversation.is_artifact(path) else hands
 
 
 async def _sent(port: NodePort) -> AsyncIterator[bytes]:
@@ -264,6 +283,11 @@ async def creature_save(
     It gets a name not taken yet; the last answer also carries its ``path``.
     """
     creature = service.engine.get_creature(creature_id)
+    if hands := creature.agent.hands:
+        asked = {"folder": hands.place.folder, "inside": folder, "name": name}
+        path = await ask_page(hands, "new_name", **asked)
+        await port.send({**await save(hands, path, _sent(port)), "path": path})
+        return
     check = access.checker(private_closed, "write", here)
     await port.send(
         await conversation.save_new(creature, name, _sent(port), check, folder)

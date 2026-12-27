@@ -116,7 +116,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       id: p.id,
       name: projectLabel(p) || p.path,
       count: p.session_count,
-      node: (p.above !== p.node && projectNode(p)) || "",
+      node: (!isSaidBeside(p) && projectNode(p)) || "",
     }))
     const current = project.value
     if (current && current !== NO_PROJECT && !list.some((p) => p.id === current)) {

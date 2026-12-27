@@ -38,12 +38,16 @@ class Registry:
         self._subagent_origins: dict[str, ToolOrigin] = {}
         # Tools and sub-agents that a small context has no room to describe.
         self.tools_aside: frozenset[str] = frozenset()
+        # Of a creature that works at another place: which tools it has there.
+        self.hands: Any = None
         self._asked_for: set[str] = set()
 
     def register_tool(self, tool: Tool, origin: ToolOrigin | None = None) -> None:
         """Register a tool instance; ``origin`` defaults to ``builtin``."""
         tool_name = tool.tool_name
-        if self._limited and runs_code(tool):
+        # At another place a tool runs nothing here.
+        away = self.hands is not None and self.hands.runs(tool) == "there"
+        if self._limited and runs_code(tool) and not away:
             self.left_out.add(tool_name)
             logger.info("Tool left out: it runs code", tool_name=tool_name)
             return

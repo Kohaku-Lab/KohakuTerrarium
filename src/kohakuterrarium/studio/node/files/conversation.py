@@ -60,6 +60,11 @@ def resolve_in_root(root: Path, raw: str) -> Path:
     return path
 
 
+def is_artifact(raw: str) -> bool:
+    """Whether ``raw`` names something that a session keeps."""
+    return _ARTIFACT_URL_RE.fullmatch(raw.strip()) is not None
+
+
 def _outside(text: str) -> WorkspaceFileError:
     return WorkspaceFileError(
         "outside", f"{text} is outside this creature's working directory."

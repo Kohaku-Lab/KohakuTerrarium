@@ -20,6 +20,7 @@ logger = get_logger(__name__)
 class CallableTriggerTool(BaseTool):
     """Adapter exposing a setup-able trigger class as a callable tool."""
 
+    works = "here"
     needs_context = True
 
     def __init__(self, trigger_cls: type[BaseTrigger]):

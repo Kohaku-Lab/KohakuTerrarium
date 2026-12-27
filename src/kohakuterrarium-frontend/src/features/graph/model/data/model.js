@@ -23,6 +23,7 @@
  * predicting splits. See `isDirectChannel` for how one is recognised.
  */
 
+import { nodeAtWork } from "@/platform/api/placeNode"
 import { absenceOf } from "@/state/machines/absent"
 import { countTeams } from "@/features/graph/model/data/spawn"
 import { isDirectChannel } from "@/state/sessions/members/sessionChannels"
@@ -62,6 +63,8 @@ function normalizeCreature(raw, { sessionId, sessionHost, hasRoot, asks }) {
     name: raw.name || raw.creature_id || raw.agent_id,
     sessionId,
     hostId: raw.home_node || sessionHost,
+    // Where its tools work, when that is another place.
+    workNode: raw.works_at ? nodeAtWork({ ...raw, home_node: raw.home_node || sessionHost }) : "",
     status: creatureStatus(raw),
     // It waits for an answer of the user.
     asks,

@@ -6,6 +6,7 @@ The constructors return ``cls(...)`` so subclasses retain their concrete type.
 """
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -57,6 +58,8 @@ class AgentConstructMixin:
         output_module: OutputModule | None = None,
         session: Session | None = None,
         environment: "Environment | None" = None,
+        works_at: str | None = None,
+        package_tools_here: bool | None = None,
     ) -> "Agent":
         """Build an agent — the canonical programmatic constructor.
 
@@ -88,6 +91,11 @@ class AgentConstructMixin:
             output_module: Custom output module (overrides config).
             session: Explicit session (creature-private state).
             environment: Shared environment (inter-creature state).
+            works_at: Another place its tools work at, such as
+                ``user@host:/folder``; empty for this computer whatever
+                the config says.
+            package_tools_here: With ``works_at``, whether tools of packages that do
+                not say where they work go on, on this computer.
 
         Returns:
             Configured Agent instance (not started — use
@@ -106,6 +114,10 @@ class AgentConstructMixin:
         with package_snapshot():
             if not isinstance(config, AgentConfig):
                 config = load_agent_config(config)
+            if works_at is not None:
+                config = replace(config, works_at=works_at)
+            if package_tools_here is not None:
+                config = replace(config, package_tools_here=package_tools_here)
             return cls(
                 config,
                 llm=llm,

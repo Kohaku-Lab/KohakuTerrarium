@@ -94,6 +94,7 @@ class BrowserTool(BaseTool):
     an ``is_error`` result.
     """
 
+    works = "off"
     needs_context = True
     is_concurrency_safe = False
     network_access = True

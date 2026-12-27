@@ -10,6 +10,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
+from kohakuterrarium.skills.at_place import skill_at_place
 from kohakuterrarium.skills.user_slash import build_user_skill_turn
 
 _deferred_command = ContextVar("deferred_input_command", default=False)
@@ -125,9 +126,11 @@ class BaseInputModule(ABC):
                 return result
 
         # Unknown slash names remain available to legacy caller handling.
-        return self._dispatch_skill_slash(name, args)
+        return await self._dispatch_skill_slash(name, args)
 
-    def _dispatch_skill_slash(self, name: str, args: str) -> UserCommandResult | None:
+    async def _dispatch_skill_slash(
+        self, name: str, args: str
+    ) -> UserCommandResult | None:
         """Convert an enabled skill slash into a non-consuming injected user turn."""
         ctx = self._user_command_context
         if ctx is None or getattr(ctx, "agent", None) is None:
@@ -146,7 +149,9 @@ class BaseInputModule(ABC):
             )
 
         # Replace slash syntax with the skill's explicit user-turn preamble.
-        injected = build_user_skill_turn(skill, args)
+        injected = await skill_at_place(
+            getattr(ctx.agent, "hands", None), skill, build_user_skill_turn(skill, args)
+        )
         return UserCommandResult(
             output=injected,
             consumed=False,

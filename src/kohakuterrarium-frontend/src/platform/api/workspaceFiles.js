@@ -7,6 +7,7 @@
  */
 
 import api from "@/platform/api/api"
+import { nodeParams } from "@/platform/api/placeNode"
 
 const IMAGE_TYPES = /^image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon|svg\+xml)$/
 
@@ -33,7 +34,7 @@ async function toFileError(error) {
 }
 
 function query(scope, path) {
-  if (scope?.machine) return scope.machine === "_host" ? { path } : { path, node: scope.machine }
+  if (scope?.machine) return { path, ...nodeParams(scope.machine) }
   if (!scope?.session || !scope?.creature) throw new WorkspaceFileError("not_running")
   return { path, session: scope.session, creature: scope.creature }
 }

@@ -119,7 +119,8 @@ async def move_session(
     source_node = normalize_node((row or indexed or {}).get("node_id"))
     if runtime_id and len(cluster_groups(service).get(runtime_id, ())) > 1:
         move.require_movable("mixed_node_unsupported")
-    if root.node != source_node:
+    # What works at another place changes its folder in the settings of the creature.
+    if root.node != source_node or (row or indexed or {}).get("place"):
         raise WorkspaceMoveError(
             "cross_node_move", "The target project is on a different node"
         )

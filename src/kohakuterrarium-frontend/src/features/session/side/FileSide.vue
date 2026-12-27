@@ -139,7 +139,8 @@ const machine = computed(() => {
   const instance = ctx.instance.value
   const home = instance?.home_node || THIS_SERVER
   if (props.payload.machine) return props.payload.machine
-  const own = instance?.creatures?.find((c) => c.name === props.payload.scope?.creature)?.home_node || home
+  const creature = instance?.creatures?.find((c) => c.name === props.payload.scope?.creature)
+  const own = creature?.files_node || creature?.home_node || home
   return own === home ? home : ""
 })
 

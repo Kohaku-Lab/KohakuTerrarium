@@ -54,11 +54,16 @@ def approval_question(
     """The question of an approval, in the language of ``say``."""
     tool, name = payload["tool"], payload.get("subagent") or ""
     sentence, what = deed_of(tool, payload.get("args"))
+    place = payload.get("at") or ""
     if sentence:
         what = say(sentence, what=what)
+        if place:
+            what = say("{what} on {place}", what=what, place=place)
         if name:
             return say("Allow it to {what}? (sub-agent {name})", what=what, name=name)
         return say("Allow it to {what}?", what=what)
+    if place:
+        tool = f"{tool} ({place})"
     if name:
         return say("Allow tool: {tool}? (sub-agent {name})", tool=tool, name=name)
     return say("Allow tool: {tool}?", tool=tool)

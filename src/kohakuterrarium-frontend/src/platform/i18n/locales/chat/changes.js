@@ -53,6 +53,10 @@ export default {
       "One place cannot be changed: the file is not writable.",
       "{n} places cannot be changed: the files are not writable.",
     ),
+    "change.why.elsewhere": many(
+      "One place cannot be undone here: the creature changed it on another computer.",
+      "{n} places cannot be undone here: the creature changed them on another computer.",
+    ),
     "change.why.lost": many(
       "One change was too large to be kept and cannot be undone.",
       "{n} changes were too large to be kept and cannot be undone.",
@@ -84,6 +88,7 @@ export default {
     "change.why.missing": "有 {n} 處不能復原：檔案已經不在了。",
     "change.why.exists": "有 {n} 個檔案沒有重新建立：已經有同名的檔案。",
     "change.why.denied": "有 {n} 處不能改：檔案無法寫入。",
+    "change.why.elsewhere": "有 {n} 處不能在這裡復原：那是生物在另一台電腦上改的。",
     "change.why.lost": "有 {n} 個改動太大，沒有保存，不能復原。",
   },
   "zh-CN": {
@@ -112,6 +117,7 @@ export default {
     "change.why.missing": "有 {n} 处不能撤销：文件已经不在了。",
     "change.why.exists": "有 {n} 个文件没有重新创建：已经有同名的文件。",
     "change.why.denied": "有 {n} 处不能改：文件无法写入。",
+    "change.why.elsewhere": "有 {n} 处不能在这里撤销：那是生物在另一台电脑上改的。",
     "change.why.lost": "有 {n} 个改动太大，没有保存，不能撤销。",
   },
   ja: {
@@ -142,6 +148,7 @@ export default {
     "change.why.missing": "{n} か所は元に戻せません。ファイルがもうありません。",
     "change.why.exists": "{n} 個のファイルは作り直していません。同じ名前のファイルがあります。",
     "change.why.denied": "{n} か所は変更できません。ファイルに書き込めません。",
+    "change.why.elsewhere": "{n} か所はここでは元に戻せません。別のコンピューターでの変更です。",
     "change.why.lost": "{n} 件の変更は大きすぎて保存されておらず、元に戻せません。",
   },
   ko: {
@@ -172,6 +179,7 @@ export default {
     "change.why.missing": "{n}곳은 되돌릴 수 없습니다. 파일이 없습니다.",
     "change.why.exists": "파일 {n}개는 다시 만들지 않았습니다. 같은 이름의 파일이 있습니다.",
     "change.why.denied": "{n}곳은 바꿀 수 없습니다. 파일에 쓸 수 없습니다.",
+    "change.why.elsewhere": "{n}곳은 여기서 되돌릴 수 없습니다. 다른 컴퓨터에서 바꾼 것입니다.",
     "change.why.lost": "변경 {n}개는 너무 커서 보관되지 않아 되돌릴 수 없습니다.",
   },
   de: {
@@ -222,6 +230,10 @@ export default {
     "change.why.denied": many(
       "Eine Stelle lässt sich nicht ändern: Die Datei ist nicht beschreibbar.",
       "{n} Stellen lassen sich nicht ändern: Die Dateien sind nicht beschreibbar.",
+    ),
+    "change.why.elsewhere": many(
+      "Eine Stelle lässt sich hier nicht rückgängig machen: Sie wurde auf einem anderen Computer geändert.",
+      "{n} Stellen lassen sich hier nicht rückgängig machen: Sie wurden auf einem anderen Computer geändert.",
     ),
     "change.why.lost": many(
       "Eine Änderung war zu groß zum Behalten und lässt sich nicht rückgängig machen.",

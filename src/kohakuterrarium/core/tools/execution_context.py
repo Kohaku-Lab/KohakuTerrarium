@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext
+from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext, ToolResult
 from kohakuterrarium.modules.tool.doc_mode import (
     DEFAULT_DOC_MODE,
     DOC_MODE_BRIEF,
@@ -14,6 +14,7 @@ from kohakuterrarium.modules.tool.doc_mode import (
     resolve_doc_mode,
 )
 from kohakuterrarium.utils.file.guard import FileReadState
+from kohakuterrarium.utils.limits import runs_code
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part
 
@@ -33,12 +34,20 @@ class ExecutionBinding:
     read_states: dict[str, FileReadState] = field(default_factory=dict)
 
 
+async def _closed_here(args: dict[str, Any], context: Any = None) -> ToolResult:
+    """In place of a tool that this account may not run on this computer."""
+    return ToolResult(error="Your account may not run commands on this computer.")
+
+
 class ExecutorContextMixin:
     """Resolve explicit bindings or the existing live Agent binding."""
 
     def _init_parts_state(self) -> None:
         # Hears what the user has to know of a tool from outside KT.
         self.tell_note: Tell | None = None
+        # Of a creature that works on another computer (``hypha/hands.py``): what runs its
+        # tools there; None for one that works here.
+        self.hands: Any = None
         self._parts: dict[str, Part] = {}
 
     @property
@@ -93,6 +102,14 @@ class ExecutorContextMixin:
 
     def _run_of(self, tool: Tool) -> Callable[..., Any]:
         """What runs ``tool`` once every plugin hook has seen the arguments."""
+        run = self._run_here(tool)
+        if self.hands is not None:
+            return self.hands.run_of(tool, run)
+        # One that a limited creature had at another place only.
+        return _closed_here if self.limits is not None and runs_code(tool) else run
+
+    def _run_here(self, tool: Tool) -> Callable[..., Any]:
+        """What runs ``tool`` on this computer."""
         known = self._parts.get(tool.tool_name)
         if known is None or known.about is not tool:
             known = part(tool.tool_name, tool, tell=self.tell_note)
@@ -211,6 +228,8 @@ class ExecutorContextMixin:
             file_read_state=self._file_read_state,
             path_guard=self._path_guard,
             known_files=getattr(self._agent, "known_files", None),
+            hands=self.hands,
+            plugins=self._execution_plugins,
         )
         plugins = self._execution_plugins
         if plugins is not None and hasattr(plugins, "collect_runtime_services"):

@@ -213,6 +213,10 @@ def _undo_story(user: _User, llm: ScriptedLLM, cart: Path) -> None:
     text = text.replace("LINE 3", "line 3")
     assert cart.read_bytes().decode() == text
 
+    # A file of that name on another computer is not this one.
+    answer = user.undo({**made, "at": "dev@garden"})
+    assert [r["reason"] for r in answer["refused"]] == ["elsewhere"] and new.exists()
+
     # The helper's lines were changed by the user since: refused, all else goes back.
     cart.write_bytes(text.replace("LINE 9b", "LINE 9 of mine").encode())
     answer = user.undo({**edited, "only": [1]}, made, helped)

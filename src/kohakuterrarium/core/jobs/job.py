@@ -74,6 +74,8 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
+    # What its creature calls that file, when the command runs on another computer.
+    output_place: str = ""
     # the job before this one that has to be done first, or ``WAITS_FOR_USER``
     waiting_for: str = ""
     # its call was answered without it: nobody gets its result any more

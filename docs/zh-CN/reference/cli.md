@@ -62,6 +62,8 @@ kt run <agent_path> [flags]
 | `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#变体选择器)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置里的 I/O | `cli`：直接在终端滚动区里的 rich CLI。`tui`：全屏 TUI，配方里的每只生物、每个频道各占一个标签页。`ktui`：`kt ui` 用的前端。`plain`：一行行输入文字，输出纯文本，不管配置里写的是什么输入输出；工具调用前的询问，或队友提出的问题，用你输入的下一行回答；运行配方时，由 root（或第一只生物）和你对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入和输出驱动，机器人和监听程序需要这样。配方里的生物同样用各自配置的输入，读终端的那种除外。不给这个选项、又是在终端里运行，而且没有哪个成员带触发器、启动提示词或这类输入时，你输入的文字交给 root（或第一只生物），除非它自己的 `input` 不是终端类的；想看到整个团队就指定一种模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | path or package ref | （无） | 往同一个团队里再加一只生物；和你自己添加的生物一样，它是特权生物。可重复使用。 |
+| `--at` | 地点 | （无） | 让生物[在服务器或容器里工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或你保存过的地点。用在团队时，没有自己指定地点的成员都按这个来。 |
+| `--package-tools` | flag | （无） | 搭配 `--at`：也使用包里没有说明在哪里工作的工具。它们在这台电脑上运行。 |
 | `--channel` | str | （无） | 创建一个公共频道，团队里的每只生物都收听它，也都能往里发言。可重复使用。 |
 | `--task` | str | （无） | 把这段输入交给生物（配方则交给 root），做完就退出。见下文和[在脚本里使用 KT](../guides/scripts.md)。 |
 | `--task-file` | path | （无） | 和 `--task` 一样，只是从文件读输入（`-` = stdin）。按 UTF-8 读，读不了就按系统编码。同时给了 `--task` 时，文件内容接在它的文字后面。 |
@@ -179,7 +181,7 @@ kt ui attach [session] [flags]
 | 选项 | 适用于 | 说明 |
 |---|---|---|
 | `--llm`、`--log-level`、`--log-stderr` | 启动、`resume` | 同 `kt run`。 |
-| `--session`、`--no-session`、`--add`、`--channel` | 启动 | 同 `kt run`。 |
+| `--session`、`--no-session`、`--add`、`--channel`、`--at`、`--package-tools` | 启动 | 同 `kt run`。 |
 | `--daemon` | 启动 | 让对话在这台电脑的后台 KT 服务器里运行。`/exit` 只是离开，对话继续；用 `kt ui attach` 回来。必须给出生物或配方，不接受 `--add` 和 `--channel`，并忽略 `--session` 和 `--no-session`。加 `--url` 时对话在那个服务器里运行；如果服务器要求认证身份，会先让你登录。为此启动的服务器，两分钟没人用就自己停掉。 |
 | `--url` | 启动、`attach` | 启动器里一并列出这个 KT 服务器上的对话；`attach` 时则连接它。默认取 `KT_SERVER_URL`，否则用这台电脑上的服务器。 |
 | `--pwd`、`--last`、`--here`、`--missing-images`、`--all-parts` | `resume` | 同 `kt resume`。 |

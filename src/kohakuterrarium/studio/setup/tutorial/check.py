@@ -16,6 +16,7 @@ from kohakuterrarium.modules.tool.base import (
 class PracticeCheck(BaseTool):
     """Reads the practice files again and again for a minute."""
 
+    works = "off"
     needs_context = True
     changes_nothing = True
     supports_background = True

@@ -151,6 +151,8 @@ class AgentConfigIn(_ConfigIn):
     mcp_tool_listing: Literal["compact", "full"] = "compact"
     # An unquoted ``off`` in YAML is the boolean False.
     pwd_guard: Literal["warn", "block", "off", False] = "warn"
+    works_at: str = ""
+    package_tools_here: bool = False
     include_tools_in_prompt: bool = True
     include_hints_in_prompt: bool = True
 

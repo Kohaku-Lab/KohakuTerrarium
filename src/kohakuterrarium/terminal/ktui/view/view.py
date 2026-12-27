@@ -873,7 +873,7 @@ class CreatureView(
             summary = one_line(error, room)
         else:
             summary = tool_summary(name, args, output, self.media, room)
-        body = None if error else tool_body(name, args, output)
+        body = None if error else tool_body(name, args, output, self.media)
         inside: list[Component] = []
         if error:
             tone = "muted" if plain or ended == "not_started" else "danger"

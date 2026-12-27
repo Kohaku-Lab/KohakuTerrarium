@@ -234,6 +234,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
 | `/look` | Another picture for this creature. The Graph page shows it; `p` there changes that of the selected creature. |
+| `/at [place]` | Let this creature [work on a server or in a container](work-elsewhere.md), add a place, connect again, or come back. |
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/parts` | In [a session from elsewhere](sessions.md#a-session-from-elsewhere): what was left out of it, and use it. |

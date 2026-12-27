@@ -4,7 +4,7 @@
     <CreatureMark v-else-if="option" :state="creatureState(option.status, creatureWork(ctx.chat, tabKey))" />
     <LookButton v-if="option?.creature" :look="option.creature.look" :size="22" :changes="ctx.canChangeLook(option.creature)" @change="ctx.changeLook(option.creature)" />
     <span class="truncate">{{ option?.name || "" }}</span>
-    <SiteChip v-if="otherMachine(option?.creature)" :node-id="otherMachine(option.creature)" always-show data-test="v2-column-machine" />
+    <SiteChip v-if="elsewhere(option?.creature)" :node-id="elsewhere(option.creature)" always-show data-test="v2-column-machine" />
     <span class="flex-1" />
     <button v-if="option?.kind === 'channel' && membersShown !== null" type="button" class="h-7 px-2 rounded-md flex items-center gap-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="membersShown ? 'text-iolite dark:text-iolite-light' : 'text-warm-500'" :aria-pressed="membersShown" :title="t('members.show')" data-test="v2-column-members" @click="$emit('members')"><span class="i-carbon-user-multiple" />{{ memberCount }}</button>
     <button v-if="closable" type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('rail.closeBeside')" :aria-label="t('rail.closeBeside')" data-test="v2-second-close" @click="$emit('close')"><span class="i-carbon-close" /></button>
@@ -18,7 +18,7 @@ import CreatureMark from "@/design/marks/CreatureMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import LookButton from "@/features/looks/choose/LookButton.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { channelMembers, conversationOptions, creatureState, creatureWork, otherMachine } from "@/state/sessions/members/creatures"
+import { channelMembers, conversationOptions, creatureState, creatureWork, elsewhere } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** Names the conversation of one column while two are shown. */

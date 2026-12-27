@@ -1,7 +1,8 @@
 """The tools a user always allows in one session, for the gate and for an audit page.
 
 The list belongs to the session, so it counts for each of its creatures and
-their sub-agents, and is saved with it. An entry may be a pattern, as ``browser_*``.
+their sub-agents, and is saved with it. An entry may be a pattern, as ``browser_*``. A yes
+to a tool that runs on another computer holds there only: ``bash@dev@garden``.
 
 Beside it stands every decision the user made, so that the parts of a team on several
 machines agree: ``{tool: [number, allowed]}``, where the higher number is the newer one.
@@ -63,12 +64,20 @@ def join(
     return True
 
 
-def covers(allowed: Iterable[str], tool: str) -> bool:
-    """Whether one of the ``allowed`` names, or ``family_*``, is about ``tool``."""
-    return any(
-        tool == one or (one.endswith("_*") and tool.startswith(one[:-1]))
-        for one in allowed
-    )
+def at_place(tool: str, base: str) -> str:
+    """The entry for ``tool`` where it runs: at the place ``base``, or here without one."""
+    return f"{tool}@{base}" if base else tool
+
+
+def covers(allowed: Iterable[str], tool: str, base: str = "") -> bool:
+    """Whether one of the ``allowed`` names, or ``family_*``, is about ``tool`` where it
+    runs, as in :func:`at_place`."""
+    for one in allowed:
+        name, _, where = one.partition("@")
+        family = name.endswith("_*") and tool.startswith(name[:-1])
+        if where == base and (tool == name or family):
+            return True
+    return False
 
 
 def allow(source: PluginContext | MutableMapping[str, Any], tool: str) -> bool:
@@ -114,6 +123,7 @@ def _save(source: PluginContext | MutableMapping[str, Any], decided: Decisions) 
 __all__ = [
     "allow",
     "allowed_tools",
+    "at_place",
     "context_of",
     "covers",
     "decisions",

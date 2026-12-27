@@ -5,11 +5,13 @@ external editor)."""
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.remote.files import files_of
 from kohakuterrarium.terminal.ktui.shell.user_command import UserCommand
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import of_this_computer
 from kohakuterrarium.terminal.ktui.words import say
@@ -158,6 +160,20 @@ class ShellInput:
             self.back_to_input(text, quote)
         self.refresh()
 
+    async def _inject(
+        self,
+        target: "Entry",
+        content: Any,
+        pending_id: str,
+        answered: Callable[[], None],
+    ) -> None:
+        """Hand it to a creature of this program; what is attached goes along to the place
+        its tools work at."""
+        files = files_of(target.agent)
+        if files is not None and files.needed(content):
+            content = await files.brought(content)
+        await inject_typed(target.creature, content, "cli", pending_id, answered)
+
     def deliver(
         self,
         target: "Entry",
@@ -202,7 +218,7 @@ class ShellInput:
         turn = self.spawn(
             target.agent.inject_input(content, source="cli", pending_id=pending_id)
             if remote
-            else inject_typed(target.creature, content, "cli", pending_id, answered)
+            else self._inject(target, content, pending_id, answered)
         )
         self._turns.add(turn)
         # a session file that is locked holds the turn up for some seconds

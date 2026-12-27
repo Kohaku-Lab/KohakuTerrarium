@@ -27,6 +27,9 @@ def since_asked(
     changes = [one for one in shown if one.get("git")]
     for item in changes:
         git = item["git"]
+        if git.get("works_at"):
+            # It lies on another computer, and looking there takes a line to it.
+            continue
         if not Path(git["folder"]).is_dir():
             gone = gone or git["folder"]
             continue
@@ -40,7 +43,13 @@ def since_asked(
     for item in shown:
         # The path of a file that was sent to KT is one of another place.
         path = Path(str(item.get("path") or ""))
-        if not item.get("git") and path.is_absolute() and not path.exists():
+        away = item.get("works_at")
+        if (
+            not item.get("git")
+            and not away
+            and path.is_absolute()
+            and not path.exists()
+        ):
             gone = gone or str(item["name"])
     return {"gone": gone} if gone else {}
 

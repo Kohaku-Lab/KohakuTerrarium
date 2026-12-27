@@ -9,8 +9,6 @@ import inspect
 from collections.abc import Iterable
 from typing import Any, Callable, Mapping, get_type_hints
 
-from pydantic import PydanticSchemaGenerationError, PydanticUserError, TypeAdapter
-
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -18,7 +16,10 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     as_output,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+pydantic = deferred_module("pydantic")
 
 logger = get_logger(__name__)
 
@@ -42,8 +43,12 @@ def _schema_of(annotation: Any) -> dict[str, Any]:
     if annotation is None:
         return {"type": "string"}
     try:
-        schema = TypeAdapter(annotation).json_schema()
-    except (PydanticUserError, PydanticSchemaGenerationError, TypeError):
+        schema = pydantic.TypeAdapter(annotation).json_schema()
+    except (
+        pydantic.PydanticUserError,
+        pydantic.PydanticSchemaGenerationError,
+        TypeError,
+    ):
         return {"type": "string"}
     if "$defs" in schema or "$ref" in schema:
         return {"type": "object"}
@@ -78,8 +83,10 @@ class FunctionTool(BaseTool):
         path_arguments: Mapping[str, str] | None = None,
         touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
         changes_nothing: bool | Callable[[dict[str, Any]], bool] = False,
+        works: str = "",
     ) -> None:
         super().__init__()
+        self.works = works
         self._reads = changes_nothing if callable(changes_nothing) else None
         self.changes_nothing = changes_nothing is True
         self.path_arguments = dict(path_arguments or {})
@@ -183,6 +190,7 @@ def tool(
     path_arguments: Mapping[str, str] | None = None,
     touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
     changes_nothing: bool | Callable[[dict[str, Any]], bool] = False,
+    works: str = "",
 ) -> "FunctionTool | Callable[[Callable[..., Any]], FunctionTool]":
     """Return a function-backed tool through decorator or direct-call syntax.
 
@@ -190,7 +198,8 @@ def tool(
     declare what the tool reaches, as the same-named :class:`BaseTool` attributes do;
     ``touches`` is given the arguments and answers as :meth:`BaseTool.touches`.
     ``changes_nothing`` lets the tool run without asking where creatures ask before
-    changes; a function of the arguments says it of each call.
+    changes; a function of the arguments says it of each call. ``works`` says where it
+    runs for a creature that works on another computer, see :attr:`BaseTool.works`.
     """
 
     def _wrap(f: Callable[..., Any]) -> FunctionTool:
@@ -205,6 +214,7 @@ def tool(
             path_arguments=path_arguments,
             touches=touches,
             changes_nothing=changes_nothing,
+            works=works,
         )
 
     if fn is not None:

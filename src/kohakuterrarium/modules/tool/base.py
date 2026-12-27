@@ -110,6 +110,11 @@ class ToolContext:
     report_process: Callable[[Any], None] | None = None
     # and, once its command has ended, what that left running
     report_left: Callable[[str, Any], None] | None = None
+    # Of a creature that works on another computer: brings files from there and puts them
+    # there (``hypha/hands.py``); None where ``working_dir`` is a folder of this one.
+    hands: Any = None
+    # The plugins of who makes the call.
+    plugins: Any = None
 
     @property
     def channels(self) -> Any:
@@ -117,7 +122,13 @@ class ToolContext:
         return self.session.channels if self.session else None
 
     def resolve_path(self, path_str: str) -> Path:
-        """Resolve relative paths against the agent directory, not process cwd."""
+        """Resolve relative paths against the agent directory, not process cwd.
+
+        For a creature that works elsewhere only a copy that lies here is a path of
+        this computer; any other one is refused, for it is a path of there.
+        """
+        if self.hands is not None:
+            return self.hands.path_here(path_str, self.working_dir)
         p = coerce_fs_path(path_str)
         if not p.is_absolute():
             return (self.working_dir / p).resolve()
@@ -312,6 +323,12 @@ class BaseTool(UIOwnerMixin):
 
     needs_context: bool = False
     require_manual_read: bool = False
+
+    # Where it runs for a creature that works on another computer: ``there``, ``here`` when
+    # it needs no computer, ``here_with_files`` on copies of the files in
+    # ``path_arguments``, ``off`` when it is about this computer. A tool from outside that
+    # says nothing is off until the user lets the tools of packages run here.
+    works: ClassVar[str] = ""
 
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None

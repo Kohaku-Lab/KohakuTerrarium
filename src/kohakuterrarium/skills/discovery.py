@@ -19,6 +19,7 @@ from kohakuterrarium.skills.settings import (
     app_skill_root,
     resolve_skill_roots,
 )
+from kohakuterrarium.utils.config_dir import stands_for_place
 from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
@@ -207,6 +208,8 @@ def _scan_root(root: Path, *, origin: str) -> list[Skill]:
 
 def project_folders(cwd: Path, home: Path) -> list[Path]:
     """The folders of the repository around ``cwd``, its root first and ``cwd`` last."""
+    if stands_for_place(cwd):
+        return [cwd]
     above = [cwd]
     for folder in (cwd, *cwd.parents):
         if folder != cwd:

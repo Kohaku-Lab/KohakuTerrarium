@@ -16,6 +16,8 @@ TOOL_NAME = "wake_later"
 class WakeLaterTool(BaseTool):
     """Schedule one wake for the calling agent through its persistent plugin."""
 
+    works = "here"
+
     def __init__(self, scheduler: Any) -> None:
         super().__init__()
         self._scheduler = scheduler

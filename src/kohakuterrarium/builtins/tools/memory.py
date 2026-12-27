@@ -86,6 +86,7 @@ _DOUBTED_LINES = 10
 class MemoryTool(BaseTool):
     """Write, edit, read and delete notes that outlive a context summary."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
     # Whether there is a team to share a note with; the agent sets it.

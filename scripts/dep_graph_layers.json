@@ -71,6 +71,7 @@
       "packages": [
         "bootstrap",
         "external",
+        "hypha",
         "core.agent",
         "session.resume",
         "plugins_context"

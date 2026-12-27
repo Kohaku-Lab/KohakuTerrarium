@@ -182,6 +182,8 @@ async def _spec(
         spec["options"] = options
     if then:
         spec["then"] = then
+        if (hands := getattr(shelf.agent, "hands", None)) is not None:
+            spec |= {"at": hands.place.label, "at_folder": hands.folder}
     if ran := [str(one) for one in _entries(args.get("ran"))]:
         spec["ran"] = ran
         spec["ran_worked"] = await _which_worked(ran, shelf.agent)

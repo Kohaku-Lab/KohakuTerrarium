@@ -57,6 +57,7 @@ from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.wording.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.shown_env import shown_env
 
 command_words = deferred_module("kohakuterrarium.builtins.command_words")
 get_builtin_user_command = deferred(
@@ -70,27 +71,13 @@ logger = get_logger(__name__)
 # Env / system prompt / working dir
 # ---------------------------------------------------------------------------
 
-_REDACTED_KEYS = ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "AUTH")
-
-
-def _redact_env() -> dict[str, str]:
-    """Subset of os.environ safe to surface to the UI."""
-    out: dict[str, str] = {}
-    for k, v in os.environ.items():
-        upper = k.upper()
-        if any(s in upper for s in _REDACTED_KEYS):
-            continue
-        out[k] = v
-    return out
-
 
 def agent_env(agent: Any) -> dict[str, Any]:
-    # The working directory lives on ``agent.executor._working_dir`` (or
-    # the workspace helper) — never on a bare ``agent._working_dir``.
-    # Resolve it the same way ``agent_working_dir`` does so the ``/env``
-    # and ``/working-dir`` accessors can never disagree.
-    pwd = agent_working_dir(agent) or os.getcwd()
-    return {"pwd": str(pwd), "env": _redact_env()}
+    """The working folder and the environment of a creature that works here; of one that
+    works elsewhere only the folder, for its environment has to be asked for there."""
+    if getattr(agent, "hands", None) is not None:
+        return {"pwd": agent.told_folder, "env": {}}
+    return {"pwd": agent_working_dir(agent) or os.getcwd(), "env": shown_env()}
 
 
 def agent_system_prompt(agent: Any) -> dict[str, str]:

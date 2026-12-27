@@ -14,6 +14,7 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.builtins.tools.subprocess.user_line import UserLine
+from kohakuterrarium.studio.node.at_place.streams import user_line
 from kohakuterrarium.studio.node.attach.pty.router import session_cwd
 from kohakuterrarium.studio.node.attach.running import lines
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -74,14 +75,17 @@ async def run_line(
     """
     if current_limits() is not None:
         raise PermissionError("Your account is limited and has no terminal.")
-    folder = session_cwd(service.engine.get_creature(creature_id))
+    creature = service.engine.get_creature(creature_id)
+    hands = creature.agent.hands
+    folder = session_cwd(creature) if hands is None else hands.folder
     if _held(service, creature_id, line_id) is None:
-        held = _Held(creature_id, UserLine(line, folder, apart=True))
+        held = _Held(creature_id, user_line(creature.agent, line, folder, apart=True))
         lines.setdefault(service.engine, {})[line_id] = held
         if _stopped.get(service.engine, {}).pop(line_id, None) is not None:
             held.line.stop()
         held.keeping = asyncio.create_task(_keep(service.engine, line_id, held))
-    return {"machine": platform.node(), "folder": folder}
+    machine = platform.node() if hands is None else hands.place.label
+    return {"machine": machine, "folder": folder}
 
 
 @node_op("attach.read_line")

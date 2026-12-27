@@ -38,6 +38,7 @@ logger = get_logger(__name__)
 class AskTool(BaseTool):
     """Ask the user, and either wait for the answer or go on until it comes."""
 
+    works = "here_with_files"
     changes_nothing = True
     asks_the_user = True
     needs_context: bool = True

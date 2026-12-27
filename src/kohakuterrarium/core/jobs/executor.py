@@ -111,7 +111,8 @@ class Executor(ExecutorContextMixin):
 
     def register_tool(self, tool: Tool) -> None:
         """Register a tool for execution; under limits, not one that runs code."""
-        if self.limits is not None and runs_code(tool):
+        away = self.hands is not None and self.hands.runs(tool) == "there"
+        if self.limits is not None and runs_code(tool) and not away:
             return
         self._tools[tool.tool_name] = tool
         logger.debug("Registered tool", tool_name=tool.tool_name)
@@ -208,13 +209,19 @@ class Executor(ExecutorContextMixin):
         """Let the calls behind this one start in ``seconds``, also if it never ends."""
         asyncio.get_running_loop().call_later(seconds, self.let_go, job_id)
 
-    def _set_output_file(self, job_id: str, path: Path, guard: Any = None) -> None:
-        """Note the file a job writes to, which its creature may read."""
+    def _set_output_file(
+        self, job_id: str, path: Path, place: str = "", guard: Any = None
+    ) -> None:
+        """Note the file a job writes to, which its creature may read.
+
+        ``place`` is its path on the computer the command runs on, if that is another.
+        """
         if guard is not None:
             guard.allow_session_path(str(path))
         status = self.job_store.get_status(job_id)
         if status is not None:
             status.output_file = path
+            status.output_place = place
 
     def _note_left(self, tool: str, command: str, programs: Any) -> None:
         name = self._agent_name
@@ -247,7 +254,8 @@ class Executor(ExecutorContextMixin):
             return ""
         so_far = output_so_far(status)
         printed = f":\n{so_far}\n" if so_far else " is empty."
-        return f" Its output so far ({shown_file(str(status.output_file))}){printed}"
+        file = status.output_place or shown_file(str(status.output_file))
+        return f" Its output so far ({file}){printed}"
 
     def waits_for_user(self, job_id: str) -> bool:
         """Whether this job has asked the user something and has no answer yet."""
@@ -388,7 +396,7 @@ class Executor(ExecutorContextMixin):
             context.report_left = partial(self._note_left, tool.tool_name)
 
             store = getattr(context.agent, "session_store", None)
-            if store is not None and names_a_copy(args):
+            if store is not None and self.hands is None and names_a_copy(args):
                 args = await store.run(
                     on_own_copies, args, tool, store, context.path_guard
                 )
@@ -452,7 +460,7 @@ class Executor(ExecutorContextMixin):
             )
             whole = metadata.get("raw_output_path")
             guard = getattr(context, "path_guard", None)
-            if whole and guard:
+            if whole and guard and self.hands is None:
                 guard.allow_session_path(whole)
             if place is not None:
                 stored = [
@@ -462,6 +470,8 @@ class Executor(ExecutorContextMixin):
                 note = await keep_generated(
                     self._agent, files, place, made.kind, job_id=job_id
                 )
+                if note and self.hands is not None:
+                    note = await self.hands.made_there(note, self._artifact_store)
                 if note:
                     normalized = noted(normalized, note)
                     for name in files if guard else ():
@@ -514,7 +524,7 @@ class Executor(ExecutorContextMixin):
         # A call that failed in part has changed its file as well.
         change, notes = result.metadata.get("change"), notes_of(self._agent)
         path = change.get("path") if isinstance(change, dict) else None
-        if isinstance(path, str) and notes is not None:
+        if isinstance(path, str) and notes is not None and self.hands is None:
             notes.file_changed(path)
         return result
 

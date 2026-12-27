@@ -282,6 +282,7 @@ def prompt_sections(
     renderers: Container[str] | None = None,
     background_jobs: bool = True,
     working_folder: str = "",
+    place: str = "",
     presentation: bool = True,
 ) -> list[Section]:
     """The parts of a complete system prompt in stable component order.
@@ -294,7 +295,8 @@ def prompt_sections(
     only while a small context has no room for all of them, and the
     execution model keeps only the parts about visible sub-agents and
     background-capable tools, and the ``working_folder`` is told while a visible
-    tool works in it and the base prompt does not name it. Graph sections are owned
+    tool works in it and the base prompt does not name it, and ``place`` only for a
+    creature whose tools work on another computer. Graph sections are owned
     by the terrarium layer and are not emitted here.
     ``visibility`` is the model-visible catalog; every section naming tools
     or sub-agents honours it.
@@ -404,6 +406,9 @@ def prompt_sections(
         ):
             line = working_folder_line(working_folder)
             parts.append(Section("folder", line, same_as=""))
+
+    if place:
+        parts.append(Section("place", place))
 
     return parts
 

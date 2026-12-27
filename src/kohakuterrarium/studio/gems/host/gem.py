@@ -511,8 +511,11 @@ class LivingGem:
                 )
                 if report.commands and not (report.changed or self.desk.did):
                     places = self.gem.looks_after
-                    report.changed = await asyncio.to_thread(
-                        left_behind, report.commands, places, began
+                    # What ran on another computer left nothing to look at here.
+                    report.changed = creature.agent.hands is not None or (
+                        await asyncio.to_thread(
+                            left_behind, report.commands, places, began
+                        )
                     )
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gems failed", gem=self.name, error=str(exc))

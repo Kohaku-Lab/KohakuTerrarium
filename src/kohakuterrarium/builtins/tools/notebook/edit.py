@@ -250,6 +250,7 @@ def _build_output(
 class NotebookEditTool(BaseTool):
     """Apply one or more ordered cell edits to a Jupyter notebook."""
 
+    works = "there"
     needs_context = True
     path_arguments = {"path": "write"}
     # Ordered cell references depend on a stable notebook snapshot.

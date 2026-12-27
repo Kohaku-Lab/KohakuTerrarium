@@ -117,6 +117,11 @@ class SandboxPlugin(BasePlugin):
         """Whether a call is refused that this sandbox failed to check."""
         return self._enabled and not self._audit
 
+    @property
+    def holds(self) -> bool:
+        """Whether it is switched on."""
+        return self._enabled
+
     # The rules of the creature hold for its sub-agents as they are at each call.
     copied_to_subagents = False
     joins_services = True
@@ -348,10 +353,16 @@ class SandboxPlugin(BasePlugin):
         context = kwargs.get("context")
         if current_tool_name(tool_name) in self._blocked_tools:
             self._violate("tool", tool_name, f"tool '{tool_name}' is blocked")
+        tool = kwargs.get("tool") or self._lookup_tool(tool_name)
+        hands = getattr(context, "hands", None)
+        if hands is not None:
+            # Files and commands of another computer are checked there.
+            if hands.runs(tool) != "there":
+                self._check_network_tool(tool_name, tool, args)
+            return None
         cwd = _context_cwd(context, self._context)
         if tool_name == "glob":
             self._check_glob(args, context, cwd)
-        tool = kwargs.get("tool") or self._lookup_tool(tool_name)
         declared = _declared_path_arguments(tool)
         for path in _iter_tool_paths(tool_name, args, cwd, declared):
             self._check_path(tool_name, path.path, path.operation, cwd)

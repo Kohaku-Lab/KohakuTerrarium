@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 MANIFEST_KEY = "live_graph_manifest"
 # The names of creatures that left the graph, by id.
 LEFT_KEY = "left_creatures"
+# The creatures whose tools ever worked at another computer: id -> what they are called.
+ELSEWHERE_KEY = "worked_elsewhere"
 MANIFEST_KIND = "kohakuterrarium.live_graph"
 MANIFEST_VERSION = 1
 
@@ -845,6 +847,7 @@ def checkpoint_graph(engine: "Terrarium", graph_id: str) -> GraphManifest | None
     manifest = capture_manifest(engine, graph_id, revision=revision)
     if previous is not None:
         remember_left(store, previous, manifest)
+    remember_elsewhere(store, manifest)
     before = None if previous is None else _as_dict(previous)
     payload = _as_dict(manifest)
     note_step(store, graph_id, payload, before)
@@ -892,9 +895,30 @@ def remember_left(
         store.meta[LEFT_KEY] = {**(store.meta.get(LEFT_KEY) or {}), **left}
 
 
+def names_of(creature: ManifestCreature) -> set[str]:
+    """Everything a client may call a saved creature by."""
+    own = (creature.creature_id, creature.name)
+    also = (creature.display_name, creature.created_name, *creature.former_ids)
+    return {name for name in (*own, *also) if name}
+
+
+def remember_elsewhere(store: "SessionStore", now: GraphManifest) -> None:
+    """Keep who worked at another computer: a path they named may be one of there."""
+    known = store.meta.get(ELSEWHERE_KEY) or {}
+    ids = {*known, *(name for names in known.values() for name in names)}
+    found = {}
+    for one in now.creatures:
+        called = names_of(one)
+        if (one.config_snapshot or {}).get("works_at") or called & ids:
+            found[one.creature_id] = sorted({*known.get(one.creature_id, ()), *called})
+    if found and {**known, **found} != known:
+        store.meta[ELSEWHERE_KEY] = {**known, **found}
+
+
 __all__ = [
     "ChannelManifest",
     "CreatureManifest",
+    "ELSEWHERE_KEY",
     "GraphManifest",
     "LEFT_KEY",
     "MANIFEST_KEY",

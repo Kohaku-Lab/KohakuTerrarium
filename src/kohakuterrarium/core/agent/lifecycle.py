@@ -352,6 +352,7 @@ class AgentLifecycleMixin:
 
         await self._cancel_executor_tasks(state)
         await self._cancel_subagents(state)
+        self.leave_place()
         await self._hear_ends(state)
         if had_calls and not state.abandoned:
             session_output = getattr(self, "_session_output", None)

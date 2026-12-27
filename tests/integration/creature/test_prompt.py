@@ -26,6 +26,7 @@ runs a *real* turn through a ``ScriptedLLM``. The LLM is the only seam.
 
 import asyncio
 import textwrap
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,7 @@ from kohakuterrarium.builtins.plugins.ui_declarative import UiDeclarativePlugin
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -416,6 +418,18 @@ class TestPromptIntegration:
             agent.output_router.remove_secondary(web)
         finally:
             await agent.stop()
+
+        # 7. Where the tools work is told only when that is another computer.
+        config = load_agent_config(str(agent_dir))
+        told = {
+            place: Agent(
+                replace(config, works_at=place), llm=ScriptedLLM([])
+            ).get_system_prompt()
+            for place in ("", "container:shed:/work")
+        }
+        line = "Your tools work on a container, shed"
+        assert line in told["container:shed:/work"]
+        assert "Your tools work on" not in told[""]
 
         # ─── Second agent: NATIVE tool_format + framework_hint_overrides ───
         # The aggregator behaves differently for native mode (no bracket

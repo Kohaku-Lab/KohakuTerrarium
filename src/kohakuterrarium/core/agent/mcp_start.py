@@ -134,6 +134,14 @@ class McpStart:
             OutputEvent(type="model_recovery", surface="status", payload=payload)
         )
 
+    async def at_another_place(self) -> None:
+        """Have the servers that a creature may use where it works now."""
+        manager = self._agent._mcp_manager
+        for name in list(manager.servers):
+            await manager.disconnect(name)
+        self._offer()
+        self._connect(None)
+
     async def close(self) -> None:
         """End the connections that are still being made."""
         tasks = set(self._tasks)

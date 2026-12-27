@@ -184,9 +184,11 @@ class Kt:
 
 
 def problem_of(response: "httpx.Response") -> dict[str, Any] | None:
-    """What a chat app refused, as the server tells it apart: ``key``, ``text``, ``values``."""
+    """What a chat app refused, as the server tells it apart: ``key``, ``text``, ``values``;
+    or why a place is not reached: ``code``, ``message``, ``do``."""
     try:
-        return response.json().get("problem")
+        said = response.json()
+        return said.get("problem") or said.get("reason")
     except (AttributeError, ValueError):
         return None
 
