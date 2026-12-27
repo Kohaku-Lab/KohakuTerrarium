@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等到網址真的有回應，再顯示要貼上的完整 URL。第一次執行時，KT 會從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋。已經安裝的 `cloudflared` 會直接使用。
+它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等網址連上了，再顯示要貼上的完整 URL。第一次執行時，KT 會從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋。已經安裝的 `cloudflared` 會直接使用。
 
 URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<金鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
 
@@ -146,14 +146,14 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
 
 ### 透過本機 proxy 檢查公開就緒
 
-公開就緒檢查預設直接連線，並忽略 proxy 環境變數。主機無法可靠地直接連到公開 origin 時，可以指定一個受信任的本機 HTTP proxy 來做檢查：
+`external` 模式沒有通道程式可以問，所以 KT 會自己開一次你的公開網址。它直接連線，並忽略 proxy 環境變數。這台電腦要經過 proxy 才連得到公開 origin 時，可以指定一個受信任的本機 HTTP proxy 來做檢查：
 
 ```powershell
 kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
 kt mcp-serve restart
 ```
 
-只接受回送位址 `127.0.0.1` 或 `[::1]` 上的 `http` proxy，連接埠不能為零，也不能帶憑證。proxy 會收到對公開主機名稱的 CONNECT 請求，TLS 仍然啟用；MCP 路徑含有密鑰，所以只使用受信任的 proxy 與受信任的 TLS 根憑證。這只影響就緒檢查，不影響 client 流量或通道連線。`--clear-probe-proxy` 恢復直接檢查。重新啟動後變更才生效。檢查通過只證明從所設定的檢查路徑可以連到，不代表每個 client 網路都可以。較舊的 KT 版本讀不了已儲存的 proxy 設定：降版之前先清除它，並用這個版本重新啟動。
+只接受回送位址 `127.0.0.1` 或 `[::1]` 上的 `http` proxy，連接埠不能為零，也不能帶憑證。proxy 會收到對公開主機名稱的 CONNECT 請求，TLS 仍然啟用；MCP 路徑含有密鑰，所以只使用受信任的 proxy 與受信任的 TLS 根憑證。這只影響這項檢查，不影響 client 流量或通道連線；其他模式用不到它。`--clear-probe-proxy` 恢復直接檢查。重新啟動後變更才生效。檢查通過只證明從所設定的檢查路徑可以連到，不代表每個 client 網路都可以。較舊的 KT 版本讀不了已儲存的 proxy 設定：降版之前先清除它，並用這個版本重新啟動。
 
 ### Cloudflare 本機管理的通道
 
@@ -164,7 +164,7 @@ kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mc
 kt mcp-serve start
 ```
 
-執行檔不在 PATH 上時使用 `--cloudflared-bin`。KT 為所設定的主機名稱與 `http://127.0.0.1:<port>` 寫入自己的 ingress 設定，不會修改你既有的 cloudflared YAML。更改 KT 的連接埠後，執行 `kt mcp-serve restart` 為新實例重新產生 route。通道憑證檔與 MCP URL 都要當作密鑰保護。存取策略或防火牆必須同時允許 MCP client 與 KT 的公開就緒檢查。請為這個 endpoint 使用專用的通道：KT 的連接器對其他主機名稱回傳 404，與其他服務或設定不同的連接器共用通道，會干擾送往它們的流量。同一通道有多個連接器時，它們通往這個 endpoint 的 route 必須一致。較舊的 KT 版本讀不了已儲存的 Cloudflare 模式 endpoint；降版之前先切換回它支援的模式。
+執行檔不在 PATH 上時使用 `--cloudflared-bin`。KT 為所設定的主機名稱與 `http://127.0.0.1:<port>` 寫入自己的 ingress 設定，不會修改你既有的 cloudflared YAML。更改 KT 的連接埠後，執行 `kt mcp-serve restart` 為新實例重新產生 route。通道憑證檔與 MCP URL 都要當作密鑰保護。存取策略或防火牆必須允許 MCP client。請為這個 endpoint 使用專用的通道：KT 的連接器對其他主機名稱回傳 404，與其他服務或設定不同的連接器共用通道，會干擾送往它們的流量。同一通道有多個連接器時，它們通往這個 endpoint 的 route 必須一致。較舊的 KT 版本讀不了已儲存的 Cloudflare 模式 endpoint；降版之前先切換回它支援的模式。
 
 ### 設定、註冊工作區並啟動
 
@@ -183,7 +183,7 @@ kt mcp-serve url
 
 `workspace add` 以 `myproject` 為名稱註冊一個已存在的目錄，client 之後用這個名稱作為 `workspace_id`。可以註冊多個工作區；詳細規則見 [註冊與管理工作區](#註冊與管理工作區)。`start` 會自動註冊執行時所在的目錄，所以在專案目錄裡可以省略這條指令。沒有註冊任何工作區時，endpoint 也能啟動，但 client 除了 `workspaces` 以外沒有可操作的目錄。
 
-`start` 使用已儲存的設定啟動服務，沒有儲存設定時則使用臨時網址，並等待公開就緒檢查。exit code 0 表示已透過公開 endpoint 完成具驗證的初始化，並確認連到目前實例；非零 exit code 不一定表示本機 process 未啟動，見 [區分本機就緒與公開就緒](#區分本機就緒與公開就緒)。
+`start` 使用已儲存的設定啟動服務，沒有儲存設定時則使用臨時網址，並等到通道連上。exit code 0 表示伺服器在跑，而且通道程式說它連上了；`external` 模式則表示伺服器在跑。非零 exit code 不一定表示本機 process 未啟動，見 [區分本機就緒與公開就緒](#區分本機就緒與公開就緒)。
 
 ### 新增至 client
 
@@ -233,23 +233,25 @@ endpoint 設定壞掉時，`setup`、`start`、`status`、`url`、`rotate` 都�
 
 ### 區分本機就緒與公開就緒
 
-公開位址一有回應 `start` 就回來。固定位址沒回應時，檢查失敗幾次後回來：`external` 模式只要幾秒；KT 自己啟動 tunnel 程式時約 15 秒（程式要先連上）；那程式結束好幾次的話更早回來。這時它會說服務在本機跑了、但位址還沒回應；服務繼續跑、繼續檢查。不加 `--wait` 時最多等 30 秒；臨時網址最多 120 秒，因為新名稱要幾秒才查得到。加 `--wait`（1–120 秒）會用完這段時間等位址回應，從服務就緒起算。例如：
+通道程式一說連上了，`start` 就回來。KT 不自己去連那個網址，因為有些網路會讓這台電腦連不到，client 卻連得到。程式沒連上時，大約 15 秒後回來；那程式結束好幾次的話更早回來。這時它會說服務在本機跑了、但 tunnel 還沒連上；服務繼續跑、繼續嘗試。不加 `--wait` 時最多等 30 秒；臨時網址最多 120 秒，因為新名稱要幾秒才查得到。加 `--wait`（1–120 秒）會用完這段時間等它連上，從服務就緒起算。
+
+`external` 模式的入口是你自己的，KT 看不到它的狀況。`start` 會開一次公開網址：這個伺服器有回應時，`從外面連得到` 是 `是`，否則是 `不明`。兩種都算啟動成功；請用你的 MCP client 連連看。例如：
 
 ```powershell
 kt mcp-serve start --wait 60
 kt mcp-serve status --json
 ```
 
-狀態是 `ready` 而且公開檢查通過時 `start` 才回 0。exit code 1 可能是本機服務已經跑了，但公開 endpoint 還沒通或管理通道有問題。這時看狀態裡的 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公開檢查時間，不要只看啟動指令的 exit code 判斷 process 在不在。公開就緒永遠是指正在跑的實例，不是還沒生效的設定。
+狀態是 `ready` 時 `start` 才回 0。exit code 1 可能是本機服務已經跑了，但通道還沒連上，或管理通道有問題。這時看狀態裡的 `state`、`local_ready`、`public_ready`、`tunnel_state` 和 `error`，不要只看啟動指令的 exit code 判斷 process 在不在。公開就緒永遠是指正在跑的實例，不是還沒生效的設定。
 
 `status --json` 中與就緒相關的欄位：
 
 | 欄位 | 取值與含義 |
 | --- | --- |
-| `state` | `starting` 啟動中；`ready` 本機已監聽，且最近一次公開檢查通過；`offline` 本機已執行，但公開檢查未通過或通道未執行；`degraded` 服務在執行，但本機管理通道異常，見 `management`；`failed` 啟動或執行出錯，原因見 `error`；`stopped` 未執行；`unresponsive` process 仍持有實例鎖，但執行狀態超過 30 秒未更新或無法讀取 |
-| `local_ready` / `public_ready` | 本機監聽是否就緒 / 最近一次公開檢查是否通過。在 `openai` 模式下，後者表示 `tunnel-client` 是否連到這個伺服器並得到 OpenAI 的回應 |
+| `state` | `starting` 啟動中；`ready` 本機已監聽，且通道已連上（`external` 模式只看本機）；`offline` 本機已執行，但通道沒連上；`degraded` 服務在執行，但本機管理通道異常，見 `management`；`failed` 啟動或執行出錯，原因見 `error`；`stopped` 未執行；`unresponsive` process 仍持有實例鎖，但執行狀態超過 30 秒未更新或無法讀取 |
+| `local_ready` / `public_ready` | 本機監聽是否就緒 / 通道程式是否連上。在 `openai` 模式下，後者表示 `tunnel-client` 是否連到這個伺服器並得到 OpenAI 的回應。在 `external` 模式下，這個伺服器在公開網址有回應時是 `true`，否則是 `null`：不明 |
 | `tunnel_state` | 在 `external` 以外的託管模式下為 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定為 `external` |
-| `public_checked_at` | 最近一次公開檢查的 Unix 時間戳記（秒）。檢查通過後約每 10 秒複查一次，未通過時約每 2 秒重試，通道程式啟動後的前 15 秒內則每半秒一次 |
+| `public_checked_at` | 最近一次看 `public_ready` 的 Unix 時間戳記（秒）。`cloudflared` 與 `ngrok` 說的話隨時都在讀；`tunnel-client` 的狀態在連上時約每 10 秒看一次，沒連上時每 2 秒或更短；`external` 模式的網址每 10 秒看一次 |
 | `public_origin` | 目前的公開網址；臨時網址尚未取得時，以及在 `openai` 模式下，為 `null` |
 | `address_changed` | 只在使用臨時網址時出現：啟動之後網址是否換過 |
 | `address_shared` | 同一個 KT 資料夾的網頁是否也開著這個網址，見[兩個程式用同一個網址](#兩個程式用同一個網址) |
@@ -578,8 +580,8 @@ kt mcp-serve url
 
 | 現象 | 檢查與處理 |
 | --- | --- |
-| `start` 回非零，但本機服務看起來跑了 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公開檢查時間；分清楚是公開 endpoint 還沒通、管理通道有問題，還是本機啟動失敗。監督 process 還沒接手就逾時的話，加大 `--wait` 再試 |
-| `setup` 成功但 client 連不上 | `setup` 不驗證公開連通。確認入口轉到選的回送連接埠、服務公開就緒，而且 client 填的是完整連線 URL，不是 origin |
+| `start` 回非零，但本機服務看起來跑了 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和 `error`；分清楚是通道還沒連上、管理通道有問題，還是本機啟動失敗。監督 process 還沒接手就逾時的話，加大 `--wait` 再試 |
+| `start` 成功但 client 連不上 | 通道已經連上，問題在它前面。確認 client 填的是完整連線 URL，不是 origin。`cloudflare` 模式要確認主機名稱的 DNS 紀錄指到這條通道，而且沒有存取策略擋住 client；`external` 模式要確認入口轉到選的回送連接埠 |
 | 本機連接埠被占用 | 查誰占的，或用 `setup --port` 換一個；`external` 入口的轉送目標也要跟著改，再啟動。多個設定環境要用不同連接埠 |
 | 錯誤 `工具設定檔對所有工作區都有效，裡面不能有 workspace。把它刪掉，再用 kt mcp-serve workspace add 加入資料夾。` | 工具設定檔現在是全域的，刪掉裡面的 `workspace` 欄位，改用 `workspace add` 註冊資料夾 |
 | 工具呼叫回 `Unknown workspace` | 名稱打錯或還沒註冊；呼叫 `workspaces` 看已註冊的名稱 |
@@ -664,7 +666,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 | exit code | 情況 |
 | --- | --- |
-| 0 | 指令成功；對 `start`、`restart` 代表狀態是 `ready` 而且通過公開就緒檢查。互動式 `setup` 在確認時選不儲存也回 0 |
+| 0 | 指令成功；對 `start`、`restart` 代表狀態是 `ready`：伺服器在跑，而且通道連上了（`external` 模式只看伺服器）。互動式 `setup` 在確認時選不儲存也回 0 |
 | 1 | `start` 或 `restart` 結束時還沒 `ready`（本機服務可能已經在跑）；設定、相依項目、鎖或 process 出錯，例如沒有已存設定、另一條生命週期指令還在跑、`stop` 20 秒內停不掉實例、對跑著的 endpoint 做 `rotate`、`workspace` 指令被拒或結果未確認；互動式 `setup` 被 Ctrl+C 或 EOF 中斷 |
 | 2 | 命令列參數不合法 |
 

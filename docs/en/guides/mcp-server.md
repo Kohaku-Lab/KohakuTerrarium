@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address answers, and prints the full URL to paste. The first time, KT downloads `cloudflared`, Cloudflare's program, from GitHub and checks its fingerprint. A `cloudflared` that is installed already is used as it is.
+This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address is connected, and prints the full URL to paste. The first time, KT downloads `cloudflared`, Cloudflare's program, from GitHub and checks its fingerprint. A `cloudflared` that is installed already is used as it is.
 
 The URL looks like `https://four-random-words-here.trycloudflare.com/mcp/<secret>`. **Address and secret are new at every start**, also after `kt mcp-serve restart`, and when `cloudflared` has to start again by itself. Then replace the URL in ChatGPT; `kt mcp-serve url` shows the present one. Cloudflare does not promise that such an address keeps working.
 
@@ -146,14 +146,14 @@ The **public HTTPS origin** asked for by the wizard is the scheme, domain and op
 
 ### Public readiness through a local proxy
 
-Public readiness checks connect directly by default and ignore proxy environment variables. If the host cannot reliably reach the public origin directly, opt in to a trusted local HTTP proxy for the check:
+In `external` mode KT has no tunnel program to ask, so it opens your public address itself. It does so directly and ignores proxy environment variables. If this computer reaches the public origin only through a proxy, name a trusted local HTTP proxy for the check:
 
 ```powershell
 kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
 kt mcp-serve restart
 ```
 
-Only `http` proxies on the literal loopback IPs `127.0.0.1` or `[::1]`, with a nonzero port and no credentials, are accepted. The proxy receives a CONNECT request for the public hostname, and TLS remains enabled; the MCP path contains a secret, so use only a trusted proxy and trusted TLS roots. This affects readiness checks only, not client traffic or tunnel connections. `--clear-probe-proxy` restores direct checks. Restart to apply a change. A passing check proves reachability from the configured probe path, not from every client network. Older KT versions cannot read a saved proxy setting: clear it and restart with this version before downgrading.
+Only `http` proxies on the literal loopback IPs `127.0.0.1` or `[::1]`, with a nonzero port and no credentials, are accepted. The proxy receives a CONNECT request for the public hostname, and TLS remains enabled; the MCP path contains a secret, so use only a trusted proxy and trusted TLS roots. This affects this check alone, not client traffic or tunnel connections, and the other modes do not use it. `--clear-probe-proxy` restores direct checks. Restart to apply a change. A passing check proves reachability from the configured probe path, not from every client network. Older KT versions cannot read a saved proxy setting: clear it and restart with this version before downgrading.
 
 ### Cloudflare locally managed tunnel
 
@@ -164,7 +164,7 @@ kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mc
 kt mcp-serve start
 ```
 
-Use `--cloudflared-bin` if the executable is not on PATH. KT writes its own ingress configuration for the configured hostname and `http://127.0.0.1:<port>`; it never edits your existing cloudflared YAML. After changing the KT port, run `kt mcp-serve restart` to regenerate the route for the new instance. Protect the tunnel credentials file and MCP URL as secrets. Access policies or firewalls must allow both the MCP client and KT's public readiness probe. Use a dedicated tunnel for this endpoint: KT's connector returns 404 for other hostnames, so sharing the tunnel with other services or differently configured connectors can disrupt traffic routed to them. Multiple connectors for this tunnel must have consistent routing to the intended endpoint. Older KT versions cannot read a saved Cloudflare-mode endpoint; switch back to a supported mode before downgrading.
+Use `--cloudflared-bin` if the executable is not on PATH. KT writes its own ingress configuration for the configured hostname and `http://127.0.0.1:<port>`; it never edits your existing cloudflared YAML. After changing the KT port, run `kt mcp-serve restart` to regenerate the route for the new instance. Protect the tunnel credentials file and MCP URL as secrets. Access policies or firewalls must allow the MCP client. Use a dedicated tunnel for this endpoint: KT's connector returns 404 for other hostnames, so sharing the tunnel with other services or differently configured connectors can disrupt traffic routed to them. Multiple connectors for this tunnel must have consistent routing to the intended endpoint. Older KT versions cannot read a saved Cloudflare-mode endpoint; switch back to a supported mode before downgrading.
 
 ### Configure, register a workspace and start
 
@@ -183,7 +183,7 @@ kt mcp-serve url
 
 `workspace add` registers an existing directory under the name `myproject`; clients then use that name as `workspace_id`. You can register several workspaces; see [Registering and managing workspaces](#registering-and-managing-workspaces) for the rules. `start` registers the folder it runs in by itself, so inside a project you can leave this command out. The endpoint also starts with no registered workspaces, but clients then have nothing to operate on besides `workspaces`.
 
-`start` launches the service from the saved configuration, or with a temporary address when nothing is saved, and waits for the public readiness check. Exit code 0 means an authenticated initialization succeeded through the public entry point and reached this exact instance. A nonzero exit code does not necessarily mean the local process failed to start; see [Local readiness and public readiness](#local-readiness-and-public-readiness).
+`start` launches the service from the saved configuration, or with a temporary address when nothing is saved, and waits until the tunnel is connected. Exit code 0 means that the server runs and that the tunnel program says it is connected; in `external` mode, that the server runs. A nonzero exit code does not necessarily mean the local process failed to start; see [Local readiness and public readiness](#local-readiness-and-public-readiness).
 
 ### Add to your client
 
@@ -233,23 +233,25 @@ When the endpoint configuration is corrupt, `setup`, `start`, `status`, `url` an
 
 ### Local readiness and public readiness
 
-`start` returns as soon as the public address answers. If a fixed address does not answer, it returns after a few failed checks: after some seconds in `external` mode, after about 15 seconds with a tunnel program that KT starts, because the program has to connect first, and earlier if that program ends several times. It then says that the service runs on this computer but the address does not answer yet; the service keeps running and keeps checking. Without `--wait` it never waits longer than 30 seconds, or 120 with a temporary address, whose name takes some seconds to become known. With `--wait`, 1–120 seconds, it waits that whole time for the address, counted from when the server is up. For example:
+`start` returns as soon as the program of the tunnel says that it is connected; KT does not ask the address itself, because a network can keep this computer from an address that clients reach. If the program does not connect, `start` returns after about 15 seconds, and earlier if the program ends several times. It then says that the service runs on this computer but the tunnel is not connected yet; the service keeps running and keeps trying. Without `--wait` it never waits longer than 30 seconds, or 120 with a temporary address, whose name takes some seconds to become known. With `--wait`, 1–120 seconds, it waits that whole time for the connection, counted from when the server is up.
+
+In `external` mode the way in is yours, and KT cannot see how it is. `start` opens the public address once: when this server answers there, `reachable from outside` is `yes`, otherwise `not known`. Both count as started; try the address with your MCP client. For example:
 
 ```powershell
 kt mcp-serve start --wait 60
 kt mcp-serve status --json
 ```
 
-`start` returns 0 only when the state is `ready` and the public check has passed. Exit code 1 can mean the local service is already running but public connectivity is not ready yet, or the management channel is unhealthy. In that case, inspect `state`, `local_ready`, `public_ready`, `tunnel_state` and the last public check time, rather than judging from the start command's exit code whether the process exists. Public readiness always describes the running instance, not configuration that has not taken effect yet.
+`start` returns 0 only when the state is `ready`. Exit code 1 can mean the local service is already running but the tunnel is not connected yet, or the management channel is unhealthy. In that case, inspect `state`, `local_ready`, `public_ready`, `tunnel_state` and `error`, rather than judging from the start command's exit code whether the process exists. Public readiness always describes the running instance, not configuration that has not taken effect yet.
 
 Readiness-related fields in `status --json`:
 
 | Field | Values and meaning |
 | --- | --- |
-| `state` | `starting`: starting up; `ready`: listening locally and the latest public check passed; `offline`: running locally, but the public check failed or the tunnel is not running; `degraded`: running, but the local management channel is unhealthy, see `management`; `failed`: startup or runtime error, see `error`; `stopped`: not running; `unresponsive`: the process still holds the instance lock, but its runtime status has not been updated for more than 30 seconds or cannot be read |
-| `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed. In `openai` mode the second one says whether `tunnel-client` reaches this server and OpenAI answers it |
+| `state` | `starting`: starting up; `ready`: listening locally and the tunnel is connected, or in `external` mode listening locally; `offline`: running locally, but the tunnel is not connected; `degraded`: running, but the local management channel is unhealthy, see `management`; `failed`: startup or runtime error, see `error`; `stopped`: not running; `unresponsive`: the process still holds the instance lock, but its runtime status has not been updated for more than 30 seconds or cannot be read |
+| `local_ready` / `public_ready` | Whether the local listener is ready / whether the program of the tunnel is connected. In `openai` mode the second one says whether `tunnel-client` reaches this server and OpenAI answers it. In `external` mode it is `true` when this server answers at the public address, otherwise `null`: not known |
 | `tunnel_state` | In the managed modes, all but `external`: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
-| `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds, and every half second in the first 15 seconds of a tunnel program |
+| `public_checked_at` | Unix timestamp (seconds) of the latest look at `public_ready`. The words of `cloudflared` and `ngrok` are read all the time; the state of `tunnel-client` about every 10 seconds while it is connected, otherwise every 2 seconds or less; the address in `external` mode every 10 seconds |
 | `public_origin` | The public address at present; `null` while a temporary one is not known yet, and in `openai` mode |
 | `address_changed` | Only with a temporary address: whether it was replaced since the start |
 | `address_shared` | Whether the page of the same KT folder has this address open too, see [One address, two programs](#one-address-two-programs) |
@@ -578,8 +580,8 @@ Supervisor and tunnel diagnostics are stored as `server.log` and `tunnel.log` un
 
 | Symptom | Checks and fixes |
 | --- | --- |
-| `start` returns nonzero, but the local service seems to be running | Inspect `state`, `local_ready`, `public_ready`, `tunnel_state` and the last public check time; distinguish "public connectivity not ready yet", "management channel unhealthy" and "local startup failed". If the supervisor timed out before taking over, retry with a longer `--wait` |
-| `setup` succeeded, but the client cannot connect | `setup` does not verify public connectivity. Confirm the entry point forwards to the selected loopback port, the service is publicly ready, and the client uses the full connection URL rather than the origin |
+| `start` returns nonzero, but the local service seems to be running | Inspect `state`, `local_ready`, `public_ready`, `tunnel_state` and `error`; distinguish "tunnel not connected yet", "management channel unhealthy" and "local startup failed". If the supervisor timed out before taking over, retry with a longer `--wait` |
+| `start` succeeded, but the client cannot connect | The tunnel is connected, and the fault lies before it. Check that the client uses the full connection URL rather than the origin. In `cloudflare` mode, check that the DNS record of the hostname leads to this tunnel and that no access policy stops the client; in `external` mode, that the entry point forwards to the selected loopback port |
 | Local port already in use | Find what holds it, or save another port with `setup --port`; adjust the forwarding target of an `external` entry point accordingly, then start the service. Multiple configuration environments need different ports |
 | Error `Global MCP configuration must be an object without workspace` | The tool configuration file is now global; remove its `workspace` field and register the directory with `workspace add` |
 | A tool call fails with `Unknown workspace` | The name is misspelled or not registered; call `workspaces` to see the registered names |
@@ -664,7 +666,7 @@ Exit codes:
 
 | Exit code | When |
 | --- | --- |
-| 0 | The command succeeded; for `start` and `restart`, the state is `ready` and the public readiness check passed. An interactive `setup` answered "no" at the confirmation prompt also returns 0 |
+| 0 | The command succeeded; for `start` and `restart`, the state is `ready`: the server runs and the tunnel is connected, or in `external` mode the server runs. An interactive `setup` answered "no" at the confirmation prompt also returns 0 |
 | 1 | `start` or `restart` ended before reaching `ready` (the local service may already be running); a configuration, dependency, lock or process error, such as no saved configuration, another lifecycle command still running, `stop` failing to stop the instance within 20 seconds, `rotate` run on a running endpoint, or a `workspace` command refused or left unconfirmed; an interactive `setup` interrupted by Ctrl+C or EOF |
 | 2 | Invalid command-line arguments |
 

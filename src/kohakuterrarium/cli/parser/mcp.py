@@ -141,7 +141,8 @@ def add_setup_arguments(parser):
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
-        "--probe-proxy", help="Local HTTP proxy for public readiness checks"
+        "--probe-proxy",
+        help="Local HTTP proxy to look at your own address with (external)",
     )
     group.add_argument("--clear-probe-proxy", action="store_true")
     group = parser.add_mutually_exclusive_group()
