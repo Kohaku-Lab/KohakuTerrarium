@@ -186,6 +186,8 @@ export function historyRow(session, t = null) {
     status: sessionStatus(session),
     // What else has it open, in every language.
     openIn: session?.open_in || null,
+    // It comes back once the KT before this one has closed it.
+    formerEnds: Boolean(session?.former_ends),
     // the port of the KT it ran in, which alone brings it back
     ofPort: session?.of_port || null,
     notBack: notBackIn(session),

@@ -248,7 +248,7 @@ class GraphDriveRegistry:
 
         Pending starts are cancelled, while already scheduled stops are drained
         before active managers stop. This prevents dispatch from racing repository
-        closure as the event loop shuts down.
+        closure as the event loop shuts down. A turn that runs is left as it is.
         """
         for task in list(self._start_tasks):
             if not task.done():
@@ -259,7 +259,7 @@ class GraphDriveRegistry:
         if stop_tasks:
             await asyncio.gather(*stop_tasks, return_exceptions=True)
         for manager in list(self._managers.values()):
-            await manager.stop()
+            await manager.stop(leave_turns=True)
         self._active = False
 
     def set_snapshot(self, snapshot: EnabledRegistrySnapshot | None) -> None:

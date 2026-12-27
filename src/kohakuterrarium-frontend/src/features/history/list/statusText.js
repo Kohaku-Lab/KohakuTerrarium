@@ -15,5 +15,6 @@ export function statusText(row, t) {
 export function statusHint(row, t) {
   if (row.status === "running") return ""
   if (row.ofPort) return t("lab.history.status.ofPortHint", { port: row.ofPort })
+  if (row.formerEnds) return t("lab.history.status.formerEndsHint")
   return t(`lab.history.status.${row.status}Hint`)
 }

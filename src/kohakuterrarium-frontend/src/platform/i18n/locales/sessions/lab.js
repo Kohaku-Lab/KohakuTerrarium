@@ -92,6 +92,8 @@ export default {
     "lab.history.status.elsewhereHint":
       "Another KT, such as a terminal, has this session open. Go on with it there, or close it there first.",
     "lab.history.status.coming": "coming back",
+    "lab.history.status.formerEndsHint":
+      "The KT before this one is still closing this session. It comes back by itself as soon as that is done",
     "lab.history.status.comingHint":
       "The server has started again and is bringing this session back",
     "lab.history.turns": ({ n }) => (n === 1 ? "1 turn" : `${n} turns`),
@@ -251,6 +253,7 @@ export default {
     "lab.history.status.elsewhereHint":
       "另一個 KT（例如終端機）正開著這段對話。請在那邊接著做，或先在那邊關掉。",
     "lab.history.status.coming": "正在恢復",
+    "lab.history.status.formerEndsHint": "上一個 KT 還在關閉這段對話，關好了就會自己回來",
     "lab.history.status.comingHint": "伺服器已經重新啟動，正在把這段對話帶回來",
     "lab.history.turns": "{n} 輪",
     "lab.history.showQuote": "顯示最近的對話",
@@ -402,6 +405,7 @@ export default {
     "lab.history.status.elsewhereHint":
       "另一个 KT（例如终端里的）正开着这个对话。请在那里接着做，或先在那里关掉它。",
     "lab.history.status.coming": "正在恢复",
+    "lab.history.status.formerEndsHint": "上一个 KT 还在关闭这个对话，关好后它会自己恢复",
     "lab.history.status.comingHint": "服务器已重新启动，正在恢复这个对话",
     "lab.history.turns": "{n} 轮",
     "lab.history.showQuote": "显示最近几轮问答",

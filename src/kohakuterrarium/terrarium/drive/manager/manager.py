@@ -154,8 +154,8 @@ class DriveManager(
         if record is not None:
             await self._reevaluate_readiness(record)
 
-    async def stop(self) -> None:
-        await self._dispatcher.stop()
+    async def stop(self, *, leave_turns: bool = False) -> None:
+        await self._dispatcher.stop(leave_turns=leave_turns)
 
     @property
     def repository(self) -> Any:

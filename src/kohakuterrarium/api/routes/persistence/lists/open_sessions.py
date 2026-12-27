@@ -752,6 +752,7 @@ async def _say_what_waits(
         row["stop_reason"] = found["stop_reason"]
         row["return_failed"] = found.get("return_failed")
         row["of_port"] = found.get("of_port")
+        row["former_ends"] = found.get("former_ends", False)
         node = normalize_node(row["node_id"])
         row["is_away"] = bool(node) and node not in listed
         if row["is_away"]:
