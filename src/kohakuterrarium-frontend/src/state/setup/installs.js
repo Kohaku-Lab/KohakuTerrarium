@@ -3,7 +3,7 @@
  * page is open; here it is only shown, and asked for again while something is being done.
  */
 
-import { computed, onScopeDispose } from "vue"
+import { computed, onScopeDispose, watch } from "vue"
 
 import { useAuditStore } from "@/state/audit/audit"
 import { setupAPI } from "@/state/setup/setupApi"
@@ -19,11 +19,19 @@ let pressed = 0
 const rows = computed(() => setup.view?.installs || [])
 const busy = computed(() => rows.value.some((row) => row.state === "installing"))
 
-function take({ installs }) {
-  const came = rows.value.filter((row) => row.state === "installing" && !isAtWork(row.id, installs))
-  // The user asked for them, so they are no news on the audit page.
+// What the user asked for is no news on the audit page once it is there.
+const isThere = (row) => row && row.state !== "installing"
+watch(rows, (now, before) => {
+  // Another host is being asked.
+  if (!setup.view) return
+  const find = (list, row) => list.find((one) => one.id === row.id)
+  const ended = before.filter((row) => !isThere(row) && !find(now, row))
+  const came = [...ended, ...now.filter((row) => isThere(row) && !isThere(find(before, row)))]
   if (came.length)
     void useAuditStore().accept(...came.map((row) => `packages.full_access/${row.package}`))
+})
+
+function take({ installs }) {
   if (setup.view) setup.view = { ...setup.view, installs }
   plan()
 }
@@ -32,8 +40,6 @@ function plan() {
   clearTimeout(timer)
   if (watchers && busy.value) timer = setTimeout(look, LOOK_MS)
 }
-
-const isAtWork = (id, list) => list.some((row) => row.id === id && row.state === "installing")
 
 async function look() {
   const before = pressed

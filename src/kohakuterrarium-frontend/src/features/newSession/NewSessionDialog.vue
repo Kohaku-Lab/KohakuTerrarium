@@ -28,7 +28,7 @@
 
           <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : /^win/i.test(system) ? 'C:\\Users\\me\\my-project' : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
           <BeginFolder v-if="begin" :practice="begin.practice" :projects="nodeProjects" :picked="pwd" :disabled="starting" @pick="setPwd" />
-          <WaitsFor v-if="waits" :name="begin.waits" @here="waits = false" />
+          <WaitsFor v-if="waits" :name="begin.waits" @here="waits = false" @gone="$emit('close')" />
           <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
 
           <WakesNext v-if="told.wakes_at" :at="told.wakes_at" />

@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <span :class="STATE_ICONS[row.state]" class="shrink-0 kt-text-title" aria-hidden="true" />
       <span class="flex-1 min-w-[10rem] kt-text-body leading-5 text-warm-800 dark:text-warm-100" role="status">{{ row.text }}</span>
-      <button v-if="row.state === 'installing'" type="button" :class="SECONDARY" :data-test="`install-stop-${row.id}`" @click="run(() => stop(row.id))">{{ t("kept.stop") }}</button>
+      <button v-if="row.state === 'installing'" type="button" :class="SECONDARY" :data-test="`install-stop-${row.id}`" @click="end">{{ t("kept.stop") }}</button>
       <button v-else-if="AGAIN.includes(row.state)" type="button" :class="PRIMARY" :data-test="`install-again-${row.id}`" @click="run(() => begin(row.id))">{{ t(row.state === "failed" ? "setup.tryAgain" : "kept.goOn") }}</button>
       <button v-else-if="goesOn" type="button" :class="PRIMARY" :data-control="row.state === 'sign_in' ? 'setup.keep.sign-in' : 'setup.installed'" :data-test="`install-next-${row.id}`" @click="goOn">{{ t(row.state === "sign_in" ? "kept.signIn" : "setup.goOn") }}</button>
     </div>
@@ -41,7 +41,8 @@ const props = defineProps({
   // Whether the page around it can carry out `connect`.
   goesOn: { type: Boolean, default: true },
 })
-const emit = defineEmits(["connect"])
+/** `stopping` says true when the user stops it, and false when that did not work. */
+const emit = defineEmits(["connect", "stopping"])
 
 const AGAIN = ["waiting", "failed"]
 
@@ -66,6 +67,13 @@ async function run(work) {
   } catch (err) {
     error.value = errorOf(err)
   }
+}
+
+// Said beforehand: a stopped row is gone at once.
+async function end() {
+  emit("stopping", true)
+  await run(() => stop(props.row.id))
+  if (error.value) emit("stopping", false)
 }
 
 function goOn() {
