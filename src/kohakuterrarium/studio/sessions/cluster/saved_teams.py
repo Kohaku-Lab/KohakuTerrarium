@@ -37,6 +37,8 @@ logger = get_logger(__name__)
 
 # The machine and the graph of a member.
 Place = tuple[str, str]
+# A place with the file, which gives the member its name and is another after a join.
+Member = tuple[str, str, Path]
 
 
 def _show_in_lists(copy: Path) -> None:
@@ -60,7 +62,7 @@ class SavedTeams:
         self._service = service
         self._machines = machines
         # File -> its graph, and the team it names; without those not known yet.
-        self._filed: dict[Path, tuple[str, frozenset[Place]]] = {}
+        self._filed: dict[Path, tuple[str, frozenset[Member]]] = {}
         # Graphs whose files may name another team.
         self._unsure: set[str] = set()
         self._task: asyncio.Task[None] | None = None
@@ -159,12 +161,13 @@ class SavedTeams:
         entries: dict[str, dict[str, str]] = {}
         for graph_id, path in files.items():
             team = teams.get(graph_id, frozenset())
-            filed = self._filed.get(path, ("", frozenset()))[1]
-            same = filed == team and graph_id not in self._unsure
-            if same or is_being_resumed(self._service, graph_id):
-                continue
             if not all(one in files for _node, one in team):
                 # A session of this computer is not back yet; it is known by its file.
+                continue
+            named = frozenset((node, one, files[one]) for node, one in team)
+            filed = self._filed.get(path, ("", frozenset()))[1]
+            same = filed == named and graph_id not in self._unsure
+            if same or is_being_resumed(self._service, graph_id):
                 continue
             members = []
             for node, one in sorted(team, key=lambda place: place[1]):
@@ -174,7 +177,7 @@ class SavedTeams:
                     entries[one] = saved_member(name, node, own)
                 members.append(entries[one])
             if await self._write(graph_id, path, members, at):
-                self._filed[path] = (graph_id, team)
+                self._filed[path] = (graph_id, named)
                 self._unsure.discard(graph_id)
 
     def _files(self, places: dict[str, Place]) -> dict[str, Path]:

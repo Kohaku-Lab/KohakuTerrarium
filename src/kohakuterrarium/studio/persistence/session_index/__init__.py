@@ -226,12 +226,3 @@ def close_session_index() -> None:
                     error=str(exc),
                     exc_info=True,
                 )
-
-
-def _reset_singleton_for_tests() -> None:
-    """Drop cached indexes without closing files that tests may have removed.
-
-    This intentionally may leak handles and is restricted to isolated tests.
-    """
-    with _singleton_lock:
-        _singletons.clear()

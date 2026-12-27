@@ -3,6 +3,7 @@
 import threading
 from collections.abc import Collection
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.session.repair.older import keep_older_writes
 from kohakuterrarium.studio.persistence.session_index import (
@@ -10,11 +11,14 @@ from kohakuterrarium.studio.persistence.session_index import (
     sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    ReconcileReport,
     Scan,
     read_entry_from_disk,
     reconcile,
 )
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
+from kohakuterrarium.utils.file.computer import unreadable_for_room
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.found_at import found_at, refused
@@ -70,6 +74,22 @@ def list_again(path: Path) -> None:
         logger.warning("session not listed again", path=str(path), error=str(exc))
 
 
+def _look(index: SessionIndex, session_dir: Path, **how: Any) -> ReconcileReport:
+    """One pass; on a full disk an aborted one, and the index stays as it was."""
+    try:
+        return reconcile(index, session_dir, **how)
+    except Exception as exc:
+        if not unreadable_for_room(exc, session_dir):
+            raise
+        logger.warning(
+            "The disk is full: the session list is not brought up to date",
+            path=str(session_dir),
+        )
+        return ReconcileReport(
+            read=0, deleted=0, total=index.count(), elapsed_ms=0.0, aborted=True
+        )
+
+
 def reconcile_guarded(
     session_dir, index, *, full_rescan: bool, running: Collection[str] = ()
 ) -> None:
@@ -83,7 +103,8 @@ def reconcile_guarded(
     While the files are read behind the lists that are shown nobody waits for it. That
     is told with ``found_at``, and what cannot be read now with ``refused``.
 
-    A pass that failed leaves no scan to go by. One that left out the files of
+    A pass that failed leaves no scan to go by; when the disk is full the lists show what
+    the index has. One that left out the files of
     ``running`` sessions (see ``reconcile``) did not bring up the whole index.
     """
     if index.reads_behind and not full_rescan:
@@ -104,13 +125,11 @@ def reconcile_guarded(
         folder.scan = None
         if seen is None:
             folder.scans += 1
-        report = reconcile(
-            index, session_dir, full=full_rescan, running=running, scan=seen
-        )
+        report = _look(index, session_dir, full=full_rescan, running=running, scan=seen)
         if any([_keep(path) for path in report.went_on]):
             # The new sessions are in the list this request gives.
             folder.scans += 1
-            report = reconcile(index, session_dir, running=running)
+            report = _look(index, session_dir, running=running)
         folder.unread = [session_dir] if report.aborted else report.unread
         folder.tell()
         if report.aborted:

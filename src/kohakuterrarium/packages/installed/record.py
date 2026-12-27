@@ -126,7 +126,9 @@ def comes_from(name: str) -> str:
         if alias in (None, marketplace.DEFAULT_SOURCE_ALIAS):
             return f"@{entry}"
     source = str(record.get("source") or "")
-    return "" if Path(source).exists() else source
+    if source.startswith("file:") or Path(source).exists():
+        return ""
+    return source
 
 
 def untried_note(name: str) -> str:

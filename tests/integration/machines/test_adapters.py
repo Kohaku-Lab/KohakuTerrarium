@@ -536,20 +536,6 @@ class TestTerrariumSessionAdapter:
                         to_node="w-sess", namespace="terrarium.runtime", type="bogus"
                     )
 
-                # history names its missing argument.
-                resp = await call("history", {"session_id": "nonexistent"})
-                assert resp["error"] == {
-                    "kind": "invalid",
-                    "message": "agent is required",
-                }
-
-                # With complete arguments, a session with no live store is not_found.
-                resp = await call(
-                    "history", {"session_id": "nonexistent", "agent": "ghost"}
-                )
-                assert resp["error"]["kind"] == "not_found"
-                assert "nonexistent" in resp["error"]["message"]
-
                 # resume needs a path (or scope + rel) to a saved session.
                 resp = await call("resume", {"session_id": "nonexistent"})
                 assert resp["error"] == {

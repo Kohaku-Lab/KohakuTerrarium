@@ -1,6 +1,7 @@
 """What belongs to a device comes back to that one only; what goes with the user, to all."""
 
 import json
+import time
 
 import pytest
 
@@ -22,6 +23,12 @@ APP = ("browser:app", THIS_COMPUTER)
 CHROME = ("browser:chrome", THIS_COMPUTER)
 PHONE = ("paired:phone",)
 SIZE = "kt-reading-size"
+
+
+@pytest.fixture(autouse=True)
+def _nobody_chooses_twice_in_a_millisecond(monkeypatch):
+    began, looks = time.time_ns(), iter(range(10**6))
+    monkeypatch.setattr(time, "time_ns", lambda: began + next(looks) * 1_000_000)
 
 
 def seen(names, *keys, **more):
