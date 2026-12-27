@@ -92,7 +92,14 @@ mod tests {
 
     #[test]
     fn a_candidate_is_followed_by_the_nightlies_after_it_the_next_one_and_the_release() {
-        let order = ["2.2.8-dev.9", "3.0.0-rc.1", "3.0.0-rc.1.dev.8", "3.0.0-rc.1.dev.9", "3.0.0-rc.2", "3.0.0"];
+        let order = [
+            "2.2.8-dev.9",
+            "3.0.0-rc.1",
+            "3.0.0-rc.1.dev.8",
+            "3.0.0-rc.1.dev.9",
+            "3.0.0-rc.2",
+            "3.0.0",
+        ];
         for pair in order.windows(2) {
             assert!(is_newer_build(&v(pair[0]), &v(pair[1])), "{pair:?}");
         }
@@ -101,10 +108,22 @@ mod tests {
     #[test]
     fn a_known_build_reads_the_manifest_of_its_channel_and_a_candidate_that_of_the_candidates() {
         let (nightly, candidate, release) = (v("2.2.1-dev.5"), v("3.0.0-rc.1"), v("3.0.0"));
-        assert_eq!(followed_endpoint(Some("nightly"), Some(&nightly)), Some(NIGHTLY_ENDPOINT));
-        assert_eq!(followed_endpoint(Some("nightly"), Some(&candidate)), Some(NIGHTLY_ENDPOINT));
-        assert_eq!(followed_endpoint(Some("stable"), Some(&candidate)), Some(CANDIDATE_ENDPOINT));
-        assert_eq!(followed_endpoint(None, Some(&candidate)), Some(CANDIDATE_ENDPOINT));
+        assert_eq!(
+            followed_endpoint(Some("nightly"), Some(&nightly)),
+            Some(NIGHTLY_ENDPOINT)
+        );
+        assert_eq!(
+            followed_endpoint(Some("nightly"), Some(&candidate)),
+            Some(NIGHTLY_ENDPOINT)
+        );
+        assert_eq!(
+            followed_endpoint(Some("stable"), Some(&candidate)),
+            Some(CANDIDATE_ENDPOINT)
+        );
+        assert_eq!(
+            followed_endpoint(None, Some(&candidate)),
+            Some(CANDIDATE_ENDPOINT)
+        );
         for own in [Some(&nightly), Some(&release), None] {
             assert_eq!(followed_endpoint(Some("stable"), own), None);
         }
