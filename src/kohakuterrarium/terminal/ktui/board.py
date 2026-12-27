@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Node, Picker
 
+import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.terminal.ktui.format import duration, one_line
 from kohakuterrarium.terminal.ktui.frame.left import title_of, whose
 from kohakuterrarium.terminal.ktui.guests import guest_of
@@ -87,7 +88,7 @@ class Board:
         shell = self.shell
         items: list[dict] = []
         if shell.multi:
-            for cid, entry in shell.entries.items():
+            for cid, entry in data.creatures(shell):
                 view = entry.view
                 running = shell.is_busy(entry)
                 extra = say("{n} new", n=view.unread) if view.unread else ""

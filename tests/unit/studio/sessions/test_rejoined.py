@@ -148,8 +148,10 @@ async def test_a_session_follows_the_creatures_that_stay_in_it(monkeypatch):
     known["g1"] = {"on_node": "desk", "creature_id": "lead_1", "name": "crew"}
     known["g1"] |= {"creature_ids": ["lead_1", "scout_2"], "model": "of the lead"}
     known["old"] = {"on_node": "desk", "creature_id": "gone_0"}
-    await rejoined.follow_sessions(host)
-    assert set(known) == {"g1"} and asked == []
+    for _ in range(2):
+        await rejoined.follow_sessions(host)
+    # How the user arranged its lists is asked once.
+    assert set(known) == {"g1"} and asked == ["sessions.live_facts"]
     assert known["g1"]["model"] == "of the lead", "its worker did not say one"
 
     # The leader goes on elsewhere: a machine that does not answer, is late or still

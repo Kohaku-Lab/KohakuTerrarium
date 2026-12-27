@@ -2,7 +2,7 @@
 
 Whatever one window does, the other shows without a reload: a new session on the other
 machine, new names of a session and of a creature whose chat is open on the phone, a
-project a saved session is dragged into, a pearl that is made, changed and deleted, a session
+project a saved session is dragged into, the order of a team, a pearl that is made, changed and deleted, a session
 that is deleted while the other window has it open, and a new name of a channel that both
 machines share. What is said in that channel while a window still reads it is not lost.
 
@@ -37,6 +37,22 @@ def _rename(place, old: str, new: str) -> None:
     field = place.locator("input:visible").first
     field.fill(new)
     field.press("Enter")
+
+
+def _listed(place) -> list[str]:
+    """The names in a list of creatures or channels that can be arranged."""
+    rows = place.locator("[data-order-row]").all()
+    return [row.locator(".truncate").first.inner_text() for row in rows]
+
+
+def _drag(page, row, onto, *, below: bool = False) -> None:
+    """Take ``row`` over the upper or lower part of ``onto``, and hold it there."""
+    start, end = row.bounding_box(), onto.bounding_box()
+    page.mouse.move(start["x"] + 60, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    y = end["y"] + (end["height"] - 3 if below else 3)
+    page.mouse.move(end["x"] + 70, y, steps=6)
+    page.locator("[data-test=drop-line]").wait_for()
 
 
 class _LateHistories:
@@ -144,6 +160,53 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         phone.get_by_role("button", name="Send message", exact=True).tap()
         shows(wide, "Are you still there?")
 
+        # The desk arranges the team; a drag opens no chat, and Escape takes one back.
+        server.post(
+            mates := f"/api/sessions/active/{alpha['session_id']}/creatures",
+            {**mate, "name": "finch"},
+        )
+        rail.get_by_text("finch").wait_for(timeout=SHOWN)
+        here = rail.locator("[data-order-row]")
+        opened = rail.locator("[aria-current=true]")
+        before, chat = _listed(rail), opened.inner_text()
+        assert sorted(before) == ["finch", "opal", "robin"]
+        _drag(wide, here.nth(2), here.nth(0))
+        wide.keyboard.press("Escape")
+        assert wide.locator("[data-test=drop-line]").count() == 0
+        wide.mouse.up()
+        assert (_listed(rail), opened.inner_text()) == (before, chat)
+        _drag(wide, here.nth(2), here.nth(0))
+        wide.mouse.up()
+        moved = [before[2], *before[:2]]
+        assert (_listed(rail), opened.inner_text()) == (moved, chat)
+        phone.locator("[data-test=chat-folder]:visible").tap()
+
+        def stands_so(place, names: list[str]) -> None:
+            """Wait until ``place`` has ``names`` in this order."""
+            wait = "([names, el]) => names.map((n) => el.innerText.indexOf(n)).every((at, i, all) => at > (i ? all[i - 1] : -1))"
+            place.page.wait_for_function(
+                wait, arg=[names, place.element_handle()], timeout=SHOWN
+            )
+
+        stands_so(team, moved)
+        # Without a mouse; the row keeps the focus.
+        here.nth(0).locator("button").first.focus()
+        wide.keyboard.press("Alt+ArrowDown")
+        moved = [moved[1], moved[0], moved[2]]
+        assert _listed(rail) == moved
+        wide.wait_for_function(
+            "(name) => document.activeElement.innerText.startsWith(name)", arg=moved[1]
+        )
+        stands_so(team, moved)
+        server.post(mates, {**mate, "name": "wren"})
+        moved.append("wren")
+        stands_so(team, moved)
+        wide.reload()
+        rail.get_by_text("wren").wait_for(timeout=SHOWN)
+        assert _listed(rail) == moved
+        phone.go_back()
+        team.wait_for(state="detached", timeout=SHOWN)
+
         # The lists of the phone: a session of the other machine, a new title, a project.
         at(phone, "history")
         shows(phone, "I am with alpha")
@@ -232,6 +295,14 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         there = [one["name"] for one in server.get(topology)]
         assert "pier-news" in there and "harbour-news" not in there
 
+        # The team stands the same way in both, whichever machine each one is on.
+        turned = _listed(rail.locator("section").first)[::-1]
+        here = rail.locator("section").first.locator("[data-order-row]")
+        _drag(wide, here.nth(0), here.nth(1), below=True)
+        wide.mouse.up()
+        assert _listed(rail.locator("section").first) == turned
+        stands_so(team, turned)
+
         # Each window opens the channel and gets what was said there late; meanwhile more
         # is said.
         def says(words: str) -> None:
@@ -252,4 +323,19 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
             shows(page, f"{words} at noon")
             page.wait_for_timeout(500)
             shows(page, f"{words} no more")
+
+        # The order goes along when the session is resumed, and into a copy of it.
+        def arranged(session_id: str) -> list[str]:
+            session = server.get(f"/api/sessions/active/{session_id}")
+            names = {c["creature_id"]: c["name"] for c in session["creatures"]}
+            return [names[one] for one in session["order"]["creatures"]]
+
+        kept = saved("I am with alpha")
+        server.http.delete(f"/api/sessions/active/{alpha['session_id']}")
+        # Nobody gave wren a place, and in the second turn only one of the mates was there.
+        copy = server.post(f"/api/sessions/{kept}/fork", {"at_turn": 2})
+        then = [name for name in moved if name in ("opal", "robin")]
+        for one, team_there in ((kept, moved[:3]), (copy["name"], then)):
+            again = server.post(f"/api/sessions/{one}/resume", {})
+            assert arranged(again["instance_id"]) == team_there
     assert errors == []

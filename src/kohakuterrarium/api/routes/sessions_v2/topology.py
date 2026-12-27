@@ -19,7 +19,9 @@ from kohakuterrarium.api.schemas import (
     ChannelUpdate,
     WireChannel,
 )
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions import topology as topology_lib
+from kohakuterrarium.studio.sessions.cluster import order as order_lib
 from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.routing import graph_there
@@ -41,6 +43,13 @@ class RenameChannelPayload(BaseModel):
     """The new name of a live shared channel."""
 
     name: str
+
+
+class OrderPayload(BaseModel):
+    """The ids of creatures and the names of channels as they are to stand in the lists."""
+
+    creatures: list[str] | None = None
+    channels: list[str] | None = None
 
 
 class DisconnectPayload(BaseModel):
@@ -172,6 +181,33 @@ async def get_session_channel(
     if info is None:
         raise HTTPException(404, f"Channel not found: {channel}")
     return info
+
+
+@router.get("/{session_id}/order")
+async def get_session_order(
+    session_id: str, service: TerrariumService = Depends(get_service)
+):
+    """The order the user gave the lists of a session; who is not named stands behind."""
+    try:
+        return (await lifecycle.get_session_async(service, session_id)).order
+    except KeyError as e:
+        raise HTTPException(404, error_text(e))
+
+
+@router.put("/{session_id}/order")
+async def set_session_order(
+    session_id: str,
+    req: OrderPayload,
+    service: TerrariumService = Depends(get_service),
+):
+    """Arrange the creatures or the channels in the lists of a session, for every window."""
+    try:
+        await order_lib.set_order(
+            service, session_id, req.model_dump(exclude_none=True)
+        )
+        return (await lifecycle.get_session_async(service, session_id)).order
+    except KeyError as e:
+        raise HTTPException(404, error_text(e))
 
 
 @router.post("/{session_id}/channels/{channel}/rename")

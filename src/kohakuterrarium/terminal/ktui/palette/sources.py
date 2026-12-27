@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.builtins.module_words import ModuleWords, together
-from kohakuterrarium.terminal.ktui.channels import ChannelView
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.models.items import model_id, model_items
@@ -101,7 +100,7 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
 def creatures(shell: "KtuiShell") -> list[Entry]:
     """The other conversations (the one on screen is where the user already is)."""
     out = []
-    for cid, entry in shell.entries.items():
+    for cid, entry in data.creatures(shell):
         if cid == shell.focus_id and shell.chrome.channel is None:
             continue
         busy = shell.is_busy(entry)
@@ -198,7 +197,7 @@ def channels(shell: "KtuiShell") -> list[Entry]:
             kind=say("channel"),
             action=f"channel:{name}",
         )
-        for name in ChannelView.names(shell.engine, shell.focused)
+        for name in data.channels(shell)
         if shown is None or shown.name != name
     ]
 

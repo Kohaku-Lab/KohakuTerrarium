@@ -5,6 +5,7 @@ import asyncio
 import time
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terminal.ktui.channels import open_channels
 from kohakuterrarium.terminal.ktui.format import duration, one_line
 from kohakuterrarium.terminal.ktui.remote.drives import drive_service
 from kohakuterrarium.terminal.ktui.words import say
@@ -12,10 +13,11 @@ from kohakuterrarium.terminal.rich.dialogs.drive.format import (
     project_view,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.session.own_order import in_order, saved_order
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
-    from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
+    from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
 
 logger = get_logger(__name__)
 
@@ -29,6 +31,37 @@ def graph_of(shell: "KtuiShell") -> Any:
         return shell.engine.get_graph(entry.creature.graph_id) if entry else None
     except (KeyError, AttributeError):
         return None
+
+
+def _order(shell: "KtuiShell", kind: str) -> list[str]:
+    """How the user arranged the "creatures" or the "channels" of the session on screen."""
+    entry, engine = shell.entries.get(shell.focus_id), shell.engine
+    if entry is None:
+        return []
+    if getattr(engine, "keeps_running", False):
+        return engine.session.order.get(kind) or []
+    return saved_order(engine, entry.creature.graph_id)[kind]
+
+
+def creatures(shell: "KtuiShell") -> "list[tuple[str, Entry]]":
+    """The creatures by id, as they stand in the lists of the session."""
+
+    def called(row: "tuple[str, Entry]") -> list[str]:
+        return [row[0], *getattr(row[1].creature, "former_ids", ())]
+
+    return in_order(shell.entries.items(), _order(shell, "creatures"), called)
+
+
+def channels(shell: "KtuiShell") -> list[str]:
+    """The names of the channels, as they stand in the lists of the session."""
+    graph = graph_of(shell)
+    if graph is None:
+        return []
+
+    def called(name: str) -> list[str]:
+        return [name, *graph.channels[name].former]
+
+    return in_order(open_channels(graph), _order(shell, "channels"), called)
 
 
 def jobs(shell: "KtuiShell") -> list[dict]:
