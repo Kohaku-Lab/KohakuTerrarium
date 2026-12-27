@@ -28,7 +28,7 @@
         <FullBadge :creature="c" data-words class="ml-auto" />
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 kt-graph-text-line font-mono">
-        <span v-if="c.subagents.length" data-soft class="min-w-0 truncate px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
+        <span v-if="c.subagents.length" data-soft class="min-w-0 truncate px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')"><span class="kt-node-sign">◇</span> {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
         <span v-if="c.status !== 'away'" data-soft class="shrink-0 whitespace-nowrap px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>
     </div>
@@ -79,3 +79,11 @@ const frameClass = computed(() => {
   return "border-warm-200 dark:border-warm-700 shadow-sm"
 })
 </script>
+
+<style>
+/* A font for Chinese draws the sign as wide as one of its letters. */
+:root:lang(zh-TW) .kt-node-sign {
+  font-size: 0.6em;
+  vertical-align: 0.15em;
+}
+</style>

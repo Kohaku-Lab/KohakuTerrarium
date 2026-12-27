@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
 import { pageScreen } from "./scripts/postcss-page-screen.mjs"
+import { chineseFont } from "./scripts/vite-chinese-font.mjs"
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
 import { elementSelectors } from "./scripts/vite-element-selectors.mjs"
@@ -82,6 +83,7 @@ export default defineConfig({
       dirs: [],
       resolvers: [ElementPlusResolver()],
     }),
+    chineseFont(),
     controlsOfPage(),
     elementSelectors(),
     elementParts(),
