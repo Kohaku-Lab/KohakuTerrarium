@@ -48,6 +48,8 @@ PICK = "pick"
 LESSONS = "lessons"
 AGENTS = "agents"
 AWAY = "away"
+# before the id of what is being installed or not connected yet
+OPEN = "open:"
 # a row under it stands apart from the group above
 NO_HEADING = " "
 _, GEM = WAYS
@@ -230,6 +232,7 @@ class Setup:
 
     async def _items(self) -> list[dict[str, Any]]:
         view = await self._flow.view(self._lang, here=Path.cwd(), search=True)
+        asked = {row["id"] for row in view["installs"]}
         items = [
             {
                 "id": source["id"],
@@ -239,7 +242,10 @@ class Setup:
                 "source": source,
             }
             for source in (*view["found"], *view["other"])
+            if source["kind"] != "program" or source["provider"] not in asked
         ]
+        open_ = [self._open_item(row) for row in view["installs"]]
+        items = [*open_, *items]
         if view["connected"]:
             group = view["texts"]["subscriptions"]["text"]
             last = max(n for n, item in enumerate(items) if item["group"] == group)
@@ -252,7 +258,7 @@ class Setup:
         self._starter_here = ""
         if starter["state"] == "installed":
             self._starter_here = f"{STARTER} · {starter['state_text']}"
-        else:
+        elif STARTER not in asked:
             items.append(
                 {
                     "id": STARTER,
@@ -271,6 +277,17 @@ class Setup:
                 }
             )
         return [*items, self._item(LATER) | {"group": NO_HEADING}]
+
+    def _open_item(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Something that was asked for and is not connected yet."""
+        problem = row["problem"]
+        return {
+            "id": f"{OPEN}{row['id']}",
+            "label": row["text"],
+            "description": problem["cause"]["text"] if problem else row["package"],
+            "group": self._text("installs.title"),
+            "row": row,
+        }
 
     def _lessons_item(self, view: dict[str, Any]) -> dict[str, Any]:
         """The five lessons, as a demo while no model is connected."""
@@ -309,8 +326,15 @@ class Setup:
             for offer in await self._flow.offers(self._lang):
                 await asyncio.to_thread(self._flow.put_away, offer["package"])
             return True
-        source = next(item["source"] for item in items if item["id"] == choice)
-        event = await Steps(shell, self._flow, self._lang).connect(source)
+        picked = next(item for item in items if item["id"] == choice)
+        steps = Steps(shell, self._flow, self._lang)
+        if row := picked.get("row"):
+            if row["id"] == STARTER:
+                await self._take(STARTER)
+                return False
+            event = await steps.finish(row)
+        else:
+            event = await steps.connect(picked["source"])
         if event is None:
             return False
         if event is DEMO:
@@ -319,11 +343,15 @@ class Setup:
         if self._to_gem:
             await self._use(event["model"])
             return not self.missing()
+        await self._finish_others()
         if event["stays"] and not self.missing():
             return True
         await self._choose_approvals()
         if event["creature"]:
-            return await self._start(event["creature"])
+            if self._held or not self._flow.fresh():
+                return await self._start(event["creature"])
+            await self._choose_start()
+            return bool(shell.next_creature)
         if event["model"]:
             await self._use(event["model"])
         if self.missing():
@@ -331,6 +359,21 @@ class Setup:
         if self._flow.fresh() and not self._held:
             await self._choose_start()
         return True
+
+    async def _finish_others(self) -> None:
+        """Go on with what else was asked for and is not connected; esc leaves it."""
+        while rows := (await self._flow.view(self._lang))["installs"]:
+            items = [{"label": row["text"], "value": row["id"]} for row in rows]
+            items.append({"label": self._text("installs.enough"), "value": ""})
+            title = self._text("installs.title")
+            picked = await self._shell.panel(Picker(items=items, title=title))
+            row = next((row for row in rows if row["id"] == picked), None)
+            if row is None:
+                return
+            if row["id"] == STARTER:
+                await self._take(STARTER)
+            else:
+                await Steps(self._shell, self._flow, self._lang).finish(row)
 
     async def _take(self, package: str) -> None:
         """Install a recommended package and say what came of it."""
@@ -369,12 +412,11 @@ class Setup:
         return str(await self._shell.panel(picker) or "")
 
     async def _choose_approvals(self) -> None:
-        """Ask once whether creatures ask before changes; esc keeps that they do."""
+        """Ask once whether creatures ask before changes; esc leaves what holds."""
         question = (await self._flow.view(self._lang))["approvals"]
         if question["answered"]:
             return
-        if picked := await self._pick(question):
-            self._flow.choose_approvals(picked)
+        self._flow.choose_approvals(await self._pick(question) or "later")
 
     async def _choose_start(self) -> None:
         """The first run asks how to begin, unless that was said when KT started.

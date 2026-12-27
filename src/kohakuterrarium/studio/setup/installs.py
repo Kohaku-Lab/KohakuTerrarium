@@ -287,9 +287,8 @@ def rows(lang: str) -> list[dict[str, Any]]:
 def _row(work: _Work, lang: str, hidden: bool) -> dict[str, Any]:
     now = _state(work)
     done, total = work.arrived if now == "installing" else (0, 0)
-    said = f"installs.{now}"
-    if now == "installing":
-        said = f"installs.{work.step or WAITING}"
+    # The sentence of ``waiting`` belongs to the queue; what nobody goes on with is open.
+    said = {"installing": work.step or WAITING, "waiting": "open"}.get(now, now)
     window = work.program and kept_program(work.program)
     return {
         "id": work.name,
@@ -303,7 +302,9 @@ def _row(work: _Work, lang: str, hidden: bool) -> dict[str, Any]:
         "signing_in": bool(window and kept.view(work.name)["signing_in"]),
         "signs_in_here": bool(window),
         "command": "" if window or not work.program else work.program.sign_in,
-        "text": text(said, lang, program=work.shown_name, package=work.package),
+        "text": text(
+            f"installs.{said}", lang, program=work.shown_name, package=work.package
+        ),
         "problem": work.problem.view(lang) if work.problem else None,
     }
 

@@ -32,7 +32,7 @@
       <InstallRows @connect="connectProgram" />
       <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search">
         <template #first><StarterCard v-if="view.starter && !view.installs?.some((row) => row.id === view.starter.package)" :offer="view.starter" :again="again" /></template>
-        <template #subscriptions>
+        <template v-if="!again" #subscriptions>
           <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
             <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
             <span class="flex-1 min-w-0">
@@ -42,11 +42,11 @@
             <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
           </button>
         </template>
-        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="offersLessons" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </SourceList>
       <template v-else>
         <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="offersLessons" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <button v-if="kept.way && kept.isNew && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-back" @click="choose('')">{{ t("common.back") }}</button>
@@ -81,7 +81,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount } from "vue"
+import { computed, nextTick, onBeforeUnmount, watch } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import { openConnect } from "@/state/connect/openConnect"
@@ -98,7 +98,7 @@ import StarterCard from "@/features/setup/screen/StarterCard.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
 import { kept } from "@/features/pointing/lessons/kept"
 import { onThisPhone } from "@/platform/device/phoneApp"
-import { showing } from "@/state/setup/state"
+import { showing, wantedRow } from "@/state/setup/state"
 import InstallRows from "@/features/setup/installs/InstallRows.vue"
 import NewSession from "@/features/newSession/NewSession.vue"
 import { useInstalls } from "@/state/setup/installs"
@@ -125,12 +125,27 @@ defineExpose({
   trying: computed(() => Boolean(attempt.request.value)),
   back: attemptOver,
 })
+// Settings has the lessons on a page of their own.
+const offersLessons = computed(() => !view.value.lessons_over && !toGem.value && !props.again)
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 
 /** A link meant for a page of its own goes the way of the list of servers, which takes it from the address. */
 function openLink(link) {
   window.location.hash = `connect=${encodeURIComponent(link)}`
 }
+
+/** Bring the row that was asked for into sight, once the ways are there. */
+watch(
+  () => wantedRow.value && stage.value === "model" && view.value?.searched && !attempt.request.value,
+  async (there) => {
+    if (!there) return
+    const id = wantedRow.value
+    wantedRow.value = ""
+    await nextTick()
+    document.querySelector(`[data-control="setup.way:program:${id}"]`)?.scrollIntoView({ block: "center" })
+  },
+  { immediate: true },
+)
 
 async function lead(id) {
   showing.value = false

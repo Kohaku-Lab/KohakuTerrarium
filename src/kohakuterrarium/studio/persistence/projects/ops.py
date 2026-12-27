@@ -39,6 +39,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import place_of_ro
 from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.raising.record import studio_folder
+from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -141,11 +142,14 @@ def list_projects(
 def last_folder(index: SessionIndex, node: str | None = None) -> str:
     """The folder on ``node`` that a session worked in last, "" when there is none.
 
-    One on this host that is gone, or is no project, does not count.
+    One on this host that is gone, or is no project, does not count, nor does the
+    practice folder.
     """
     node_id = normalize_node(node)
+    practice = normalize_path(str(practice_folder()), LOCAL_NODE)[0]
     for folder in _viewer(index, ())({"projects": []}).latest_folders(node_id):
-        if node_id != LOCAL_NODE or os.path.isdir(folder):
+        here = node_id == LOCAL_NODE
+        if not here or (folder != practice and os.path.isdir(folder)):
             return folder
     return ""
 

@@ -18,6 +18,7 @@ import {
   backToAsker,
   backToBefore,
   justConnected,
+  loadSetup,
   keepView,
   onwards,
   setup,
@@ -137,6 +138,9 @@ export function useSetupFlow({ again = false } = {}) {
     connected.value = event.text.text
     // What comes next is asked here, whatever the lab would show by now.
     if (!again) stepsOpen.value = true
+    // A search from before this knows nothing of it.
+    searches++
+    searching.value = false
     const next = await setupAPI.view()
     // The sources stay as they were found; the attempt keeps the page until here.
     keepView({ ...next, found: view.value.found, other: view.value.other })
@@ -161,6 +165,7 @@ export function useSetupFlow({ again = false } = {}) {
   function leaveSteps() {
     justConnected.value = connected.value
     stepsOpen.value = false
+    void loadSetup()
   }
 
   /** Back to every way, from what is left. */

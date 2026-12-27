@@ -164,7 +164,7 @@ def _start(lang: str, state: SetupState) -> dict[str, Any]:
         "title": message("start.title", lang),
         "options": options,
         "package": start.STARTER_PACKAGE,
-        "available": start.ready_made_available(),
+        "available": bool(own) or start.ready_made_available(),
     }
 
 

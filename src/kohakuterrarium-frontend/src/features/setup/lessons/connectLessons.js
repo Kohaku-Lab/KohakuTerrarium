@@ -50,8 +50,20 @@ const kept = (id, name) => {
   const values = { program: name }
   return [
     step(`setup.way:program:${id}`, "program.way", "click", [], values),
-    step("setup.keep", "program.keep", "click", ["setup.keep.sign-in", ...STARTED], values),
-    step("setup.keep.sign-in", "program.keepSignIn", "click", STARTED, values),
+    step(
+      "setup.keep",
+      "program.keep",
+      "click",
+      ["setup.keep.sign-in", "setup.installed", ...STARTED],
+      values,
+    ),
+    step(
+      "setup.keep.sign-in",
+      "program.keepSignIn",
+      "click",
+      ["setup.installed", ...STARTED],
+      values,
+    ),
     ...result("done.program", values),
   ]
 }

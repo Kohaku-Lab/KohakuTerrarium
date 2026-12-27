@@ -93,6 +93,7 @@ export const WORDS = {
   "setup.elsewhere": [],
   "setup.keep": ["kept.install", "kept.goOn"],
   "setup.keep.sign-in": "kept.signIn",
+  "setup.installed": "setup.goOn",
   "setup.sign-in": "setup.signIn.open",
   "setup.models": [],
   "setup.problem": [],

@@ -1,11 +1,11 @@
 <template>
-  <div class="px-4 py-3 flex flex-col gap-2" :data-test="`install-${row.id}`" :data-state="row.state">
+  <div class="px-4 py-3 flex flex-col gap-2" :data-control="`setup.way:program:${row.id}`" :data-test="`install-${row.id}`" :data-state="row.state">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span :class="ICONS[row.state]" class="shrink-0 kt-text-title" aria-hidden="true" />
+      <span :class="STATE_ICONS[row.state]" class="shrink-0 kt-text-title" aria-hidden="true" />
       <span class="flex-1 min-w-[10rem] kt-text-body leading-5 text-warm-800 dark:text-warm-100" role="status">{{ row.text }}</span>
       <button v-if="row.state === 'installing'" type="button" :class="SECONDARY" :data-test="`install-stop-${row.id}`" @click="run(() => stop(row.id))">{{ t("kept.stop") }}</button>
       <button v-else-if="AGAIN.includes(row.state)" type="button" :class="PRIMARY" :data-test="`install-again-${row.id}`" @click="run(() => begin(row.id))">{{ t(row.state === "failed" ? "setup.tryAgain" : "kept.goOn") }}</button>
-      <button v-else-if="goesOn" type="button" :class="PRIMARY" :data-test="`install-next-${row.id}`" @click="goOn">{{ t(row.state === "sign_in" ? "kept.signIn" : "setup.goOn") }}</button>
+      <button v-else-if="goesOn" type="button" :class="PRIMARY" :data-control="row.state === 'sign_in' ? 'setup.keep.sign-in' : 'setup.installed'" :data-test="`install-next-${row.id}`" @click="goOn">{{ t(row.state === "sign_in" ? "kept.signIn" : "setup.goOn") }}</button>
     </div>
     <div v-if="part" class="h-1.5 rounded-full overflow-hidden bg-warm-200 dark:bg-warm-800" role="progressbar" :aria-label="row.name" :aria-valuenow="part" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-iolite" :style="{ width: `${part}%` }" /></div>
     <p v-if="arrived" class="m-0 kt-text-caption text-warm-500">{{ arrived }}</p>
@@ -22,6 +22,7 @@
 import { computed, ref } from "vue"
 
 import { ERROR, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import { STATE_ICONS } from "@/features/setup/installs/icons"
 import { errorOf } from "@/features/setup/sessions"
 import { keptAPI } from "@/state/connect/keptApi"
 import { useInstalls } from "@/state/setup/installs"
@@ -41,13 +42,6 @@ const props = defineProps({
 })
 const emit = defineEmits(["connect"])
 
-const ICONS = {
-  installing: "i-carbon-circle-dash animate-spin text-iolite",
-  waiting: "i-carbon-pause-outline text-warm-500",
-  failed: "i-carbon-warning-alt text-coral",
-  sign_in: "i-carbon-user-avatar text-iolite",
-  ready: "i-carbon-checkmark-outline text-sage",
-}
 const AGAIN = ["waiting", "failed"]
 
 const { t } = useI18n()

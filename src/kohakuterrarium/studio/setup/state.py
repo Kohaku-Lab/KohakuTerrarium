@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir, config_path
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import (
+    read_all,
+    read_json_to_change,
+    write_json,
+)
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,7 +62,7 @@ class SetupState:
 def load() -> SetupState:
     """The stored state, or a fresh one when there is none."""
     try:
-        data = json.loads(_file().read_text(encoding="utf-8"))
+        data = json.loads(read_all(_file(), encoding="utf-8"))
     except FileNotFoundError:
         return SetupState()
     except (OSError, ValueError) as e:
@@ -68,7 +72,10 @@ def load() -> SetupState:
 
 
 def update(change: Callable[[SetupState], SetupState] | None = None, **values: Any):
-    """Change the stored state under its lock and return the new one."""
+    """Change the stored state under its lock and return the new one.
+
+    Raises ``OSError`` when the stored one cannot be read, and leaves it.
+    """
     folder = config_dir()
     lock = FileLock(folder / "setup.json.lock")
     deadline = time.monotonic() + _WAIT_SECONDS
@@ -81,7 +88,7 @@ def update(change: Callable[[SetupState], SetupState] | None = None, **values: A
                 raise
             time.sleep(0.02)
     try:
-        state = load()
+        state = _from_data(read_json_to_change(_file()))
         state = change(state) if change else replace(state, **values)
         _write(state)
         return state
