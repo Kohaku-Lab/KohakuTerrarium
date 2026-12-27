@@ -20,6 +20,7 @@ def _versions(event: str, others: bool) -> dict[str, list[str]]:
 
 
 EVERY = ["3.12", "3.13", "3.14"]
+AND_THE_NEWEST = [*EVERY, "3.15"]
 
 
 @pytest.mark.parametrize(
@@ -28,8 +29,8 @@ EVERY = ["3.12", "3.13", "3.14"]
         ("push", False, ["3.13"], ["3.13"], ["3.13"], None),
         ("pull_request", False, ["3.13"], ["3.13"], ["3.13"], None),
         ("push", True, EVERY, EVERY, ["3.13"], None),
-        ("schedule", False, EVERY, EVERY, EVERY, ["3.13"]),
-        ("workflow_dispatch", False, EVERY, EVERY, EVERY, ["3.13"]),
+        ("schedule", False, AND_THE_NEWEST, AND_THE_NEWEST, EVERY, ["3.13"]),
+        ("workflow_dispatch", False, AND_THE_NEWEST, AND_THE_NEWEST, EVERY, ["3.13"]),
     ],
 )
 def test_every_system_is_there_and_every_python_in_a_full_run(
