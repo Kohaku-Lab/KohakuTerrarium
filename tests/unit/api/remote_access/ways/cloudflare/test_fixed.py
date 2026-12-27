@@ -10,7 +10,7 @@ from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.fixed import CloudflareFixedWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
-from tests.helpers.network.fake_internet import FakeInternet, name_known
+from tests.helpers.network.fake_internet import FakeInternet
 from tests.helpers.network.fake_tunnel_programs import (
     LOGIN_PAGE,
     TUNNEL_ID,
@@ -40,7 +40,7 @@ async def make(tmp_path, monkeypatch):
 
     def make():
         way = CloudflareFixedWay(
-            tmp_path, ProgramDownload(Program()), name_known, tmp_path / "home"
+            tmp_path, ProgramDownload(Program()), tmp_path / "home"
         )
         made.append(RemoteAccess(_kt, ways=[way]))
         return made[-1]

@@ -181,7 +181,9 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
                 "Experimental. Everything passes through Cloudflare, which can read "
                 "it, and Cloudflare does not promise that the address keeps working."
             )
-        print(say("Opening the address ..."))
+        temporary = "Opening the address, which takes up to a minute ..."
+        is_new = way == "cloudflare_quick"
+        print(say(temporary if is_new else "Opening the address ..."))
         status = server.ask("POST", "/open", {"way": way})
     elif status["state"] == "waiting":
         _print_reason(status)

@@ -1516,7 +1516,7 @@ def _a_fixed_address_comes_back(app, folder):
     base, fake = "/api/remote-access", folder / "fake-ngrok"
     program = str(launcher(fake, "ngrok"))
     remote = app.state.remote_access
-    remote._ways["ngrok"] = NgrokWay(folder, name_known, lambda _: program)
+    remote._ways["ngrok"] = NgrokWay(folder, lambda _: program)
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
     with TestClient(app, **here) as computer:
         key = {"key": "2abcDEF_" * 5}

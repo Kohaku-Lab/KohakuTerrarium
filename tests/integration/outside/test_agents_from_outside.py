@@ -76,7 +76,7 @@ class _Computer:
         cloudflared = SimpleNamespace(present=True, available=True)
         cloudflared.path = lambda: launcher(self.fake, "cloudflared")
         for way in (
-            NgrokWay(folder, name_known, self.installed.get),
+            NgrokWay(folder, self.installed.get),
             CloudflareQuickWay(folder, ProgramDownload(cloudflared), name_known),
         ):
             self.remote._ways[way.id] = way

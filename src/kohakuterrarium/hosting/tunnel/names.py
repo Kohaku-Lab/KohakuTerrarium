@@ -19,17 +19,15 @@ httpx = deferred_module("httpx")
 
 DNS_PORT = 53
 _NAME_SERVICE = "https://1.1.1.1/dns-query"
-# Of ten new temporary names, Cloudflare's servers knew six within 6 seconds and nine within
-# 36; whoever asks before that is told "no such name" for a minute.
-_NAME_SECONDS = 30
+# Of ten new temporary names, Cloudflare's servers knew nine within 36 seconds.
+_NAME_SECONDS = 40
 _OWN_PAUSE, _SERVICE_PAUSE = 1, 5
 _ANSWER_SECONDS = 3
 _AUTHORITATIVE, _ADDRESS, _INTERNET = 0x04, 1, 1
 
 
 async def wait_for_name(name: str) -> None:
-    """Return once ``name`` can be looked up; soon when nobody here can say whether it can,
-    and after a while in any case."""
+    """Return once ``name`` can be looked up, or after a while in any case."""
     with suppress(asyncio.TimeoutError):
         await asyncio.wait_for(_until_known(name), _NAME_SECONDS)
 
@@ -37,37 +35,26 @@ async def wait_for_name(name: str) -> None:
 async def _until_known(name: str) -> None:
     async with async_client(timeout=5) as client:
         servers = await _own_servers(client, name)
-        if servers is None:
-            return
         while (
             known := await asyncio.to_thread(_own_servers_know, servers, name)
-        ) is not None:
-            if known:
-                return
+        ) is False:
             await asyncio.sleep(_OWN_PAUSE)
-        while (found := await _answers(client, name, "A")) is not None:
-            if found:
-                return
+        while not known and not await _answers(client, name, "A"):
             await asyncio.sleep(_SERVICE_PAUSE)
 
 
-async def _own_servers(client: "httpx.AsyncClient", name: str) -> list[str] | None:
-    """The name servers of the domain ``name`` lies in; None when nobody says."""
+async def _own_servers(client: "httpx.AsyncClient", name: str) -> list[str]:
+    """The name servers of the domain ``name`` lies in."""
     _, _, domain = name.partition(".")
     while "." in domain:
-        servers = await _answers(client, domain, "NS")
-        if servers is None:
-            return None
-        if servers:
+        if servers := await _answers(client, domain, "NS"):
             return [server.rstrip(".") for server in servers]
         _, _, domain = domain.partition(".")
     return []
 
 
-async def _answers(
-    client: "httpx.AsyncClient", name: str, kind: str
-) -> list[str] | None:
-    """What the public name service says; None when it does not answer."""
+async def _answers(client: "httpx.AsyncClient", name: str, kind: str) -> list[str]:
+    """What the public name service says; nothing when it cannot be reached."""
     query = {"name": name, "type": kind}
     accept = {"Accept": "application/dns-json"}
     with suppress(httpx.HTTPError, ValueError, AttributeError, KeyError, TypeError):
@@ -75,7 +62,7 @@ async def _answers(
             await client.get(_NAME_SERVICE, params=query, headers=accept)
         ).json()
         return [entry["data"] for entry in said.get("Answer") or []]
-    return None
+    return []
 
 
 def _own_servers_know(servers: list[str], name: str) -> bool | None:
