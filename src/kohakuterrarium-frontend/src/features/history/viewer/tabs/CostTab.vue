@@ -24,7 +24,7 @@
         <Stat :label="t('common.completion')" :value="formatTokens(totalOut)" />
         <Stat :label="t('common.cached')" :value="formatTokens(totalCached)" />
         <div class="flex flex-col gap-0.5" data-test="cost-total">
-          <span class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.total") }}</span>
+          <span class="kt-text-micro text-warm-400">{{ t("sessionViewer.cost.total") }}</span>
           <CostAmount class="font-medium" :cost="totalCost" :digits="2" />
         </div>
       </div>
@@ -42,20 +42,20 @@
 
       <!-- All-turns list with expandable per-agent breakdown -->
       <div class="card p-3 flex flex-col gap-1">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400 mb-1">{{ t("sessionViewer.cost.perTurn") }}</div>
+        <div class="kt-text-micro text-warm-400 mb-1">{{ t("sessionViewer.cost.perTurn") }}</div>
         <div class="cost-row grid items-center gap-2 kt-text-micro text-warm-400 px-1 pb-1 border-b border-warm-200 dark:border-warm-700">
           <span>#</span>
-          <span></span>
+          <span class="cost-marks"></span>
           <span class="text-right">{{ t("common.in") }}</span>
           <span class="text-right">{{ t("common.completion") }}</span>
           <span class="text-right">{{ t("common.cached") }}</span>
-          <span class="text-right">{{ t("sessionViewer.cost.unit.cost") }}</span>
+          <span class="text-right">{{ t("sessionViewer.overview.cost") }}</span>
           <span></span>
         </div>
         <template v-for="t2 in turns" :key="t2.turn_index">
           <button class="cost-row grid items-center gap-2 kt-text-body text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" :aria-expanded="expandedTurns.has(t2.turn_index)" data-test="cost-turn" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
-            <span class="flex tight:flex-wrap items-center gap-2 tight:gap-0.5 min-w-0">
+            <span class="cost-marks flex flex-wrap items-center gap-x-2 min-w-0">
               <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-micro font-mono">{{ t("sessionViewer.mark.error") }}</span>
               <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light kt-text-micro font-mono">{{ t("sessionViewer.mark.compact") }}</span>
               <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 kt-text-micro">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>
@@ -67,10 +67,12 @@
             <span class="i-carbon-chevron-right transition-transform shrink-0 justify-self-end" :class="expandedTurns.has(t2.turn_index) ? 'rotate-90 text-iolite' : 'text-warm-400'" />
           </button>
           <!-- Per-agent breakdown when expanded -->
-          <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
+          <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 max-sm:ml-0 mb-2 pl-3 max-sm:px-1 border-l max-sm:border-l-0 border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
             <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="cost-row grid items-center gap-2 kt-text-caption py-0.5">
-              <span class="font-mono kt-text-micro" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
-              <span class="cost-agent font-mono text-warm-500 truncate">{{ detail.labelOf(b.agent) }}</span>
+              <span class="cost-who flex items-baseline gap-2 min-w-0">
+                <span class="shrink-0 font-mono kt-text-micro" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
+                <span class="font-mono text-warm-500 truncate">{{ detail.labelOf(b.agent) }}</span>
+              </span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
               <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>
@@ -83,7 +85,7 @@
 
       <!-- Top spenders for quick navigation -->
       <div v-if="topSpenders.length" class="card p-3 flex flex-col gap-2">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.topSpenders") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.cost.topSpenders") }}</div>
         <div class="flex flex-col gap-1">
           <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
@@ -205,7 +207,7 @@ watch(
 )
 
 const Stat = (props) => {
-  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300" }, String(props.value ?? "—"))])
+  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro text-warm-400" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300" }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value"]
 </script>
@@ -214,17 +216,23 @@ Stat.props = ["label", "value"]
 .cost-row {
   grid-template-columns: 3rem 1fr repeat(4, 5rem) 2rem;
 }
+.cost-who {
+  grid-column: 1 / 3;
+}
 @media (max-width: 639px) {
   .cost-row {
-    grid-template-columns: 2rem minmax(0, 1fr) repeat(3, 3rem) 3.5rem 1rem;
-    column-gap: 0.25rem;
+    grid-template-columns: 2rem repeat(4, minmax(0, 1fr)) 1rem;
+    gap: 0 0.25rem;
+  }
+  .cost-marks {
+    grid-area: 2 / 2 / auto / -1;
   }
   /* The name has the first line, the numbers stay under their headings. */
-  .cost-agent {
-    grid-column: 2 / -1;
+  .cost-who {
+    grid-column: 1 / -1;
   }
-  .cost-agent + span {
-    grid-column: 3;
+  .cost-who + span {
+    grid-column: 2;
   }
 }
 </style>

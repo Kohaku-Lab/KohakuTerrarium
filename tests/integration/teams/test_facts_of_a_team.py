@@ -1,7 +1,7 @@
 """Journey: two sessions are connected and parted again, on the host and on a worker.
 
 What a session says of itself goes along: whose it is, which sessions it came from, who
-left it, and that one of them is from elsewhere. What cannot be written is told in it.
+left it, how the user arranged it, and that one of them is from elsewhere. What cannot be written is told in it.
 """
 
 import json
@@ -12,6 +12,7 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputCo
 from kohakuterrarium.session.own.parts import comes_from_elsewhere, is_from_here
 from kohakuterrarium.session.store.owners import add_owners, owners_of
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.cluster import order
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.machines.host_and_worker import host_and_worker
 
@@ -28,6 +29,11 @@ def _missing(creature) -> list[str]:
     events = creature.agent.session_store.get_events(creature.name)
     lost = [event for event in events if event.get("kind") == "facts_missing"]
     return [one for note in lost for one in note["missing"]]
+
+
+async def _arranged(service, creature) -> dict:
+    """How the lists of the session of ``creature`` stand, as the host tells it."""
+    return (await lifecycle.get_session_async(service, creature.graph_id)).order
 
 
 @pytest.fixture(params=["_host", "w1"], ids=["on the host", "on a worker"])
@@ -52,6 +58,9 @@ async def test_what_a_session_says_of_itself_goes_along(two):
     helper = await engine.add_creature(_config("cleo"), graph=ann.graph_id)
     await engine.remove_creature(helper)
     comes_from_elsewhere(bo.agent.session_store)
+    ids = [bo.creature_id, ann.creature_id]
+    for one in (ann, bo):
+        await order.set_order(service, one.graph_id, {"creatures": [one.creature_id]})
     before = {one.agent.session_store.meta["session_id"] for one in (ann, bo)}
 
     await service.connect(ann.creature_id, bo.creature_id, channel="talk")
@@ -64,6 +73,12 @@ async def test_what_a_session_says_of_itself_goes_along(two):
     assert "cleo" in json.dumps(said["left_creatures"])
     assert not is_from_here(joined)
     assert _missing(ann) == [] and _missing(bo) == []
+    assert sorted((await _arranged(service, ann))["creatures"]) == sorted(ids)
+    await service.add_channel(ann.graph_id, "aside")
+    await order.set_order(service, ann.graph_id, {"creatures": ids})
+    await order.set_order(service, ann.graph_id, {"channels": ["talk", "gone"]})
+    now = {"creatures": ids, "channels": ["talk"]}
+    assert await _arranged(service, ann) == now
 
     await service.disconnect(ann.creature_id, bo.creature_id, channel="talk")
     parted = [one.agent.session_store for one in (ann, bo)]
@@ -74,6 +89,10 @@ async def test_what_a_session_says_of_itself_goes_along(two):
         assert said["parent_session_ids"] == [own[1]] and said["split_at"], own
         assert not is_from_here(store)
     assert _missing(ann) == [] and _missing(bo) == []
+    for one in (ann, bo):
+        assert (await _arranged(service, one))["creatures"] == [one.creature_id]
+    await service.connect(bo.creature_id, ann.creature_id, channel="talk")
+    assert (await _arranged(service, ann))["creatures"] == ids
 
 
 async def test_what_cannot_be_written_is_told_and_keeps_nothing_else_back(two):

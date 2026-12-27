@@ -60,9 +60,24 @@
     -apple-system, sans-serif;
 }
 :root:lang(zh-TW) {
-  --font-sans:
-    "Inter", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui,
-    -apple-system, sans-serif;
+  /* "Noto Sans TC Variable" is the one that comes with KT (platform/i18n/chineseFont.js). */
+  --kt-font-han:
+    "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Noto Sans TC Variable",
+    "Microsoft JhengHei UI";
+  --font-sans: "Inter", var(--kt-font-han), system-ui, -apple-system, sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Fira Code", ui-monospace, Consolas, "DejaVu Sans Mono", var(--kt-font-han),
+    sans-serif;
+  --font-terminal:
+    "Consolas NF", "CaskaydiaCove NF", "JetBrainsMono NF", "FiraCode NF", "Hack NF",
+    "JetBrains Mono", "Fira Code", "Consolas", var(--kt-font-han), monospace;
+}
+/* The Markdown editor names fonts of its own, for Simplified Chinese. */
+:root:lang(zh-TW) .vditor-reset {
+  font-family: var(--font-sans);
+}
+:root:lang(zh-TW) .vditor .vditor-reset :is(code, pre) {
+  font-family: mononoki, Consolas, "Liberation Mono", Menlo, Courier, var(--kt-font-han), monospace;
 }
 
 /* These letters have no slanted form; a browser only bends them. */

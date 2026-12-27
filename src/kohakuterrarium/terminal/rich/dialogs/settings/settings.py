@@ -39,6 +39,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
 from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.resolve import (
+    default_stays,
     delete_profile,
     get_default_model,
 )
@@ -684,7 +685,8 @@ class SettingsOverlay:
                 if not values.get("key"):
                     self._form.message = say("The key is missing.")
                     return
-                save_api_key(provider, values["key"])
+                with default_stays():
+                    save_api_key(provider, values["key"])
                 self._flash = say("{provider}: key saved", provider=provider)
                 self._refresh_tab("API keys")
             elif action in ("add_provider", "edit_provider"):

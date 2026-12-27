@@ -94,7 +94,7 @@
       <section>
         <div class="drive-section-title">
           {{ t("section.spec") }}
-          <button type="button" class="ml-2 kt-text-micro text-warm-500 hover:text-iolite normal-case" @click="showSpec = !showSpec">
+          <button type="button" class="ml-2 kt-text-micro text-warm-500 hover:text-iolite" @click="showSpec = !showSpec">
             {{ showSpec ? t("spec.hide") : t("spec.reveal") }}
           </button>
         </div>
@@ -262,8 +262,6 @@ function submitProgress() {
 <style scoped>
 .drive-section-title {
   font-size: var(--kt-fs-micro);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--kg-faint);
   margin-bottom: 0.25rem;
 }

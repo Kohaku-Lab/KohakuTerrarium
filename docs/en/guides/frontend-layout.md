@@ -30,6 +30,9 @@ See also: [Serving](serving.md) for how to open the dashboard.
 When tabs are split into groups and no session has the focus, a digit that matches a group focuses that
 group instead. See [Splitting tabs](split-tabs.md).
 
+Drag a creature or a channel in the list of the chat to where you want it, or press Alt+Up or Alt+Down on it;
+the order stays with the session, on every device. A phone and a tablet show it, but nothing is dragged there.
+
 ### The dock
 
 The dock in the chat opens a small window: drives, jobs, canvas, usage, creatures, channels,

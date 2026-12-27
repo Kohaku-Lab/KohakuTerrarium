@@ -8,7 +8,7 @@ export default {
     "settings.logs.all": "All log files are kept",
   },
   "zh-TW": {
-    "settings.logs.title": "log 檔案",
+    "settings.logs.title": "Log 檔案",
     "settings.logs.keep": "幾天後刪除",
     "settings.logs.hint":
       "KohakuTerrarium 自己的舊 log 檔，在最後一行寫入後過了這麼久就刪掉。不會動到對話紀錄。0 表示全部保留。",

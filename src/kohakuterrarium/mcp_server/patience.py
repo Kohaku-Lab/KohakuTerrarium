@@ -1,4 +1,4 @@
-"""How long ``start`` waits for a public address that does not answer."""
+"""How long ``start`` waits for a tunnel that does not connect."""
 
 FAILED_LOOKS = 3
 BROKEN_PROGRAMS = 3
@@ -9,12 +9,11 @@ CONNECTING_SECONDS = 15
 class Patience:
     """Tells from the runtime records of a start when waiting on is of no use.
 
-    That is after a few failed looks at the address. A tunnel program that KT
-    started also gets time to connect, unless it has ended a few times.
+    That is when the program had time to connect and says a few times that it is not,
+    or when it has ended a few times.
     """
 
-    def __init__(self, tunnel: str) -> None:
-        self._connecting = 0 if tunnel == "external" else CONNECTING_SECONDS
+    def __init__(self) -> None:
         self._failed: set[float] = set()
         self._trouble_since: float | None = None
         self._broken = 0
@@ -34,5 +33,5 @@ class Patience:
             self._trouble_since = now
         if self._broken >= BROKEN_PROGRAMS:
             return True
-        had_time = now - self._trouble_since >= self._connecting
+        had_time = now - self._trouble_since >= CONNECTING_SECONDS
         return had_time and (self._broken > 0 or len(self._failed) >= FAILED_LOOKS)

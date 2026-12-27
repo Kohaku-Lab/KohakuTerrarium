@@ -77,6 +77,8 @@ class Session:
     home_node: str = "_host"
     # Resume UIs use this to request a replacement for a missing saved directory.
     pwd_exists: bool = True
+    # How the user arranged them: ids of ``creatures``, names of ``channels``.
+    order: dict[str, list[str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.pwd_exists = (not self.pwd) or is_dir(self.pwd)
@@ -93,6 +95,7 @@ class Session:
             "pwd_exists": self.pwd_exists,
             "has_root": self.has_root,
             "home_node": self.home_node,
+            "order": self.order,
         }
 
 

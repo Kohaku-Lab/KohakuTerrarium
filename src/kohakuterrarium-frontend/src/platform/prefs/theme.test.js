@@ -222,6 +222,20 @@ describe("theme and the system setting", () => {
     expect(isDark()).toBe(false)
   })
 
+  it("goes back to the system's, and shows what another window has chosen", () => {
+    const theme = useThemeStore()
+    theme.init()
+    theme.choose("light")
+    theme.choose("system")
+    expect([theme.dark, forWindow()]).toEqual([true, "system"])
+    system.change(false)
+    expect(theme.dark).toBe(false)
+
+    localStorage.setItem("theme", "dark")
+    window.dispatchEvent(new StorageEvent("storage", { key: "theme" }))
+    expect([theme.choice, isDark()]).toEqual(["dark", true])
+  })
+
   it("starts from a stored choice, not the system", () => {
     localStorage.setItem("theme", "dark")
     system.matches = false

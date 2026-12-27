@@ -174,7 +174,7 @@ const mayFinish = (row) => Boolean(row.package) && node.value === HOST && auth.m
 
 function finish(row) {
   forget()
-  if (mayFinish(row)) attempt.run({ ...requestFor({ kind: "program", provider: row.id }), beside: true })
+  if (mayFinish(row)) attempt.run(requestFor({ kind: "program", provider: row.id }))
   else prepare()
 }
 
@@ -225,9 +225,9 @@ async function prepare() {
   if (row.installs) load()
 }
 
-function act(action, value) {
+function act(action, value, given) {
   const { request } = attempt
-  if (request.value && ["retry", "choose_model"].includes(action)) attempt.run(changed(request.value, action, value))
+  if (request.value && ["retry", "choose_model"].includes(action)) attempt.run(changed(request.value, action, value, given))
   else if (action === "retry") prepare()
   else if (action === "sign_in") signing.value = true
   else if (action === "sign_in_here") {

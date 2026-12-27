@@ -150,12 +150,31 @@ src/kohakuterrarium-frontend/src/
 | `kt-text-body` | 14 px | 拿来点选和操作的东西：名字、行、标签页、按钮、输入框、菜单 |
 | `kt-text-code` | 13.5 px | 代码，以及本身就是代码的名字 |
 | `kt-text-caption` | 13 px | 名字下面那行、数值、提示 |
-| `kt-text-micro` | 12 px | 计数、全大写的小标题 |
+| `kt-text-micro` | 12 px | 计数、小标题 |
 | `kt-text-title`、`-h2`、`-h1` | 18、20、24 px | 标题 |
 
-手写字号会让 `src/style.text-scale.test.js` 失败；有自己一套字号的地方也列在这个测试里。
+标签怎么写就怎么显示，不强制全大写；它的层级由字号和灰色表示。只有用户要输入的代码和头像里的首字母用大写。标签那一栏
+和最长的标签一样宽（`grid-cols-[max-content_minmax(0,1fr)]`），因为同一个词换一种语言可能更长；让出宽度的是值。
+
+强制大写或手写字号会让 `src/style.text-scale.test.js` 失败；有自己一套字号的地方也列在这个测试里。
 
 <a id="页面的宽度"></a>
+
+## 繁体中文的字体
+
+英文和数字用 Inter，代码用 JetBrains Mono（`fonts.css`），两套都随 KT 附带。中日韩文字用电脑里的字体，顺序写在 `style.css`，按页面语言而定。繁体中文例外：Windows 的微软正黑体 UI 笔画粗细是 56/1000，旁边的 Inter 是 88，而且没有中等字重。所以 `zh-TW` 的页面按这个顺序选字体（`--kt-font-han`）：
+
+1. 电脑里已有的 PingFang TC（macOS、iOS）、Noto Sans TC 或 Noto Sans CJK TC；
+2. KT 自己的服务器提供的 Noto Sans TC；
+3. 微软正黑体 UI：第 2 项还在下载时，以及第 2 项没有的字。
+
+- KT 附带的字体分成 101 个文件，常一起出现的字放在同一个文件。第 1 项都找不到时，浏览器才会下载画面上用得到的那几个。`scripts/vite-chinese-font.mjs` 会去掉 2.5 MB 的罕用字文件。
+- 列出这些文件的样式表由 `platform/i18n/chineseFont.js` 加载：只在 `zh-TW`，只在 Windows 和 Linux。手机、平板和 Mac 不会加载。
+- 自己指定字体的地方（Monaco、终端、Markdown 编辑器），把 `--kt-font-han` 接在后面。
+- 画布上的页面拿得到这份顺序，拿不到文件：它的框架不能从 KT 加载任何东西。
+- ◇、■ 这类符号在这些字体里和中文字一样宽。窄的地方要放图标，别用文字符号。
+
+每套字体的许可条款都在构建结果的 `licenses/`（`scripts/vite-licenses.mjs`）。
 
 ## 页面宽度
 

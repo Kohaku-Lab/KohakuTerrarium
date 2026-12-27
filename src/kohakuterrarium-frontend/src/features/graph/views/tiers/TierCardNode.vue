@@ -19,11 +19,15 @@
         >
         <FullBadge :creature="c" data-words class="ml-auto" />
       </div>
-      <div v-for="row in rows" :key="row.key" class="flex items-center gap-1 min-w-0 kt-graph-text-line">
-        <span data-soft class="w-14 shrink-0 text-warm-400 uppercase tracking-wide">{{ row.label }}</span>
-        <button v-for="chip in row.chips.slice(0, 3)" :key="chip.key" data-soft class="nodrag kt-graph-chiplet" :class="chip.cls" :title="chip.title" @click.stop="select(chip, $event)">{{ chip.text }}</button>
-        <span v-if="row.chips.length > 3" data-soft class="text-warm-400 shrink-0">+{{ row.chips.length - 3 }}</span>
-        <span v-if="!row.chips.length" data-soft class="text-warm-300 dark:text-warm-600">—</span>
+      <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 kt-graph-text-line">
+        <template v-for="row in rows" :key="row.key">
+          <span data-soft class="whitespace-nowrap text-warm-400" :title="row.hint">{{ row.label }}</span>
+          <div class="flex items-center gap-1 min-w-0">
+            <button v-for="chip in row.chips.slice(0, 3)" :key="chip.key" data-soft class="nodrag kt-graph-chiplet" :class="chip.cls" :title="chip.title" @click.stop="select(chip, $event)">{{ chip.text }}</button>
+            <span v-if="row.chips.length > 3" data-soft class="text-warm-400 shrink-0">+{{ row.chips.length - 3 }}</span>
+            <span v-if="!row.chips.length" data-soft class="text-warm-300 dark:text-warm-600">—</span>
+          </div>
+        </template>
       </div>
     </div>
     <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />
@@ -82,6 +86,7 @@ const rows = computed(() => {
     {
       key: "wire",
       label: t("graph.tiers.wires"),
+      hint: t("graph.legend.wire"),
       chips: props.data.wiresOut.map((w) => ({ key: w.id, text: `→ ${props.data.nameOf(w.target)}`, cls: "kt-graph-chiplet--wire", title: w.prompt || "", kind: "edge", id: w.id })),
     },
   ]

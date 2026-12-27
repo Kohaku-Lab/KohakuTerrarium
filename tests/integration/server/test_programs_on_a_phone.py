@@ -207,7 +207,7 @@ def _offered(phone) -> list[str]:
 
 def _finish(phone) -> dict:
     """What the page does by itself after the sign-in; the last word of KT."""
-    wanted = {"kind": "program", "provider": "claude-code", "beside": True}
+    wanted = {"kind": "program", "provider": "claude-code"}
     answer = phone.post("/api/setup/connect", json=wanted)
     return json.loads(answer.text.splitlines()[-1])
 

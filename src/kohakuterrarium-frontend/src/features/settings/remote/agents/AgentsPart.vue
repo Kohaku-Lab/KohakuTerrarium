@@ -66,6 +66,7 @@ import AgentRow from "@/features/settings/remote/agents/AgentRow.vue"
 import FolderChoice from "@/features/settings/remote/agents/FolderChoice.vue"
 import { aboutDownload, megabytes } from "@/features/settings/remote/program"
 import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
+import { stateKey } from "@/features/settings/remote/stateKey"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
@@ -115,7 +116,7 @@ const stateText = computed(() => {
   const { state, reason } = agents.value
   if (state === "waiting" && reason === "open_elsewhere") return t("remote.reason.open_elsewhere")
   if (state === "open" && isTunnel.value) return t("remote.agents.openai.open")
-  return t(state === "open" ? "remote.agents.open" : `remote.state.${state}`)
+  return t(state === "open" ? "remote.agents.open" : stateKey(state, agents.value.way))
 })
 
 async function open() {

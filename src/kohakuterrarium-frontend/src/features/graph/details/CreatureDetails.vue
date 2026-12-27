@@ -58,7 +58,7 @@
     </section>
 
     <section v-if="!isAway || wiresIn.length" class="flex flex-col gap-1.5">
-      <h4 class="kt-graph-section">{{ t("graph.section.wires") }}</h4>
+      <h4 class="kt-graph-section" :title="t('graph.legend.wire')">{{ t("graph.section.wires") }}</h4>
       <div v-for="w in wiresOut" :key="w.id" class="flex items-center gap-2 kt-text-caption">
         <span class="text-sapphire dark:text-sapphire-light">◆→</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('edge', w.id)">

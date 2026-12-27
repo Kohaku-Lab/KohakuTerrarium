@@ -6,7 +6,7 @@
       <span class="flex-1" />
       <span class="kt-text-caption px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status ? statusLabel(instance.status) : "—" }}</span>
     </div>
-    <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 kt-text-caption">
+    <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1.5 kt-text-caption">
       <dt class="text-warm-400">{{ t("status.uptime") }}</dt>
       <dd class="font-mono text-warm-700 dark:text-warm-300">{{ uptime }}</dd>
       <dt class="text-warm-400">{{ t("status.site") }}</dt>

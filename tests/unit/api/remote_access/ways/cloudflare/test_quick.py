@@ -11,8 +11,9 @@ from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.hosting.tunnel.cloudflared.program import ProgramError
+from kohakuterrarium.hosting.tunnel.names import wait_for_name
 
-from tests.helpers.network.fake_internet import FakeInternet
+from tests.helpers.network.fake_internet import FakeInternet, name_known
 from tests.helpers.network.fake_tunnel_programs import NAME, about, launcher
 
 ORIGIN = f"https://{NAME}.trycloudflare.com"
@@ -42,7 +43,7 @@ async def opened(tmp_path, monkeypatch):
         await send({"type": "http.response.body", "body": b"kt"})
 
     program = _Program(tmp_path)
-    way = CloudflareQuickWay(tmp_path, ProgramDownload(program))
+    way = CloudflareQuickWay(tmp_path, ProgramDownload(program), name_known)
     remote = RemoteAccess(kt, ways=[way])
     remote.way = way
     remote.program = program
@@ -73,13 +74,26 @@ async def _pairs(opened, folder) -> httpx.AsyncClient:
 async def test_devices_use_an_address_that_this_computer_never_reaches(
     opened, tmp_path, monkeypatch
 ):
-    """No name service and no address answers KT: a phone pairs → minutes pass → it
-    works, and a second one pairs → the program loses its connection and has it again →
+    """No name service and no address answers KT: the code comes all the same, but not
+    before a phone can use it → a phone pairs → minutes pass → it works, and a second one pairs → the program loses its connection and has it again →
     lost again, but a phone gets through → closed."""
     loop, late = asyncio.get_running_loop(), 0.0
     clock = loop.time
     monkeypatch.setattr(loop, "time", lambda: clock() + late)
+    waits = asyncio.Event()
+
+    async def name_known(name):
+        waits.set()
+        await wait_for_name(name)
+
+    opened.way._name_known = name_known
     await opened.open("cloudflare_quick")
+    await asyncio.wait_for(waits.wait(), 20)
+    late += 30
+    await asyncio.sleep(0.05)
+    status = opened.status()
+    assert (status["state"], status["code"]) == ("opening", None)
+    late += 20
     status = await _until(opened, "open")
     assert status["address"] == ORIGIN
     first = await _pairs(opened, tmp_path)

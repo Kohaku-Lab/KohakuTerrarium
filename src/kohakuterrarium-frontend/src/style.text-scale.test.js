@@ -24,6 +24,15 @@ const OWN_SIZES = [
   "platform/clipboard/clipboard.js",
 ]
 
+/** Capitals that are no style of a label: a code somebody types, initials in a face, the style sheet of pages. */
+const OWN_CAPITALS = [
+  "features/accounts/hosts/fields/PageCode.vue",
+  "features/chat/room/RoomFace.vue",
+  "features/session/chat/columns/ConversationRail.vue",
+  "features/pageFrame/page/gems/kohaku-gems.css",
+]
+
+const CAPITALS = /(?<!first-letter:)(?<![\w-])uppercase(?![\w-])/
 const UTILITY = /(?<![\w-])text-(?:xs|sm|base|lg|xl|\[[\d.]+(?:px|rem|em)\])(?![\w-])/g
 const LITERAL = /font-size: *([\d.]+)(px|rem)/g
 // From here on it is a sign, not a text.
@@ -53,6 +62,13 @@ describe("the scale of text sizes", () => {
         ownSizes(readFileSync(path, "utf8")).map((size) => `${name}: ${size}`),
       )
     expect(found).toEqual([])
+  })
+
+  it("comes without forced capitals: a label is shown as it is written", () => {
+    const found = AREAS.flatMap((area) => files(join("src", area)))
+      .filter((path) => CAPITALS.test(readFileSync(path, "utf8")))
+      .map((path) => relative("src", path).replaceAll("\\", "/"))
+    expect(found.sort()).toEqual([...OWN_CAPITALS].sort())
   })
 
   it.each([

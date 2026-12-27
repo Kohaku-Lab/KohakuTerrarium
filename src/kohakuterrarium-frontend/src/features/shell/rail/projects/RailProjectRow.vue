@@ -34,7 +34,7 @@
     <Teleport to="body">
       <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" :style="above" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
         <div ref="menuEl" role="menu" :aria-label="projectLabel(project)" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
-          <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ signsShown(projectLabel(project)) }}</div>
+          <div class="px-3 py-1 text-warm-400 truncate kt-text-micro border-b border-warm-200 dark:border-warm-700 mb-1">{{ signsShown(projectLabel(project)) }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
             <div v-if="item.separator" class="border-t border-warm-200 dark:border-warm-700 my-1" />
             <button v-else type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50 disabled:cursor-not-allowed" :class="item.id === 'forget' ? 'text-coral' : ''" :disabled="item.enabled === false" :title="item.hint || ''" :data-test="`project-action-${item.id}`" @click="choose(item.id)"><span :class="MENU_ICONS[item.id]" />{{ item.label }}</button>

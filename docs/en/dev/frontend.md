@@ -196,10 +196,35 @@ A text takes its size from what it is, with a class of the scale (`uno.config.js
 | `kt-text-body` | 14 px | what one picks or works with: names, rows, tabs, buttons, fields, menus |
 | `kt-text-code` | 13.5 px | code, and names that are code |
 | `kt-text-caption` | 13 px | the line under a name, values, hints |
-| `kt-text-micro` | 12 px | counts, headings in capitals |
+| `kt-text-micro` | 12 px | counts, small headings |
 | `kt-text-title`, `-h2`, `-h1` | 18, 20, 24 px | titles |
 
-`src/style.text-scale.test.js` fails for a size written by hand and lists the places that have sizes of their own.
+A label is shown as it is written, never in forced capitals: its place comes from its size and its grey. Capitals stay for
+codes a user types and for initials in a face. The column of the labels is as wide as the longest of them
+(`grid-cols-[max-content_minmax(0,1fr)]`), since a word is longer in another language; the values give way.
+
+`src/style.text-scale.test.js` fails for forced capitals, and for a size written by hand and lists the places that have sizes of their own.
+
+## The font for Traditional Chinese
+
+Latin text is Inter, code JetBrains Mono (`fonts.css`); both come with KT. The signs of Chinese, Japanese and Korean come
+from the computer, by the list of the page's language in `style.css`. Traditional Chinese is the exception: Microsoft
+JhengHei UI, the font of Windows, has strokes of 56/1000 beside 88 of Inter and no medium weight. So a `zh-TW` page takes,
+in this order (`--kt-font-han`):
+
+1. PingFang TC (macOS, iOS), Noto Sans TC or Noto Sans CJK TC, where the computer has one of them;
+2. Noto Sans TC from KT's own server;
+3. Microsoft JhengHei UI, also while the parts of 2 are on their way and for signs they lack.
+
+- The font of KT is 101 files, each with the signs that often stand together. A browser asks for those it draws and only if
+  1 finds nothing. `scripts/vite-chinese-font.mjs` leaves out the part of 2.5 MB with rare signs.
+- `platform/i18n/chineseFont.js` brings the style sheet that names the files: for `zh-TW` alone, on Windows and Linux.
+  Phones, tablets and Macs never get it.
+- A place that names its own font (Monaco, the terminal, the Markdown editor) puts `--kt-font-han` behind it.
+- A page on the canvas gets the list, but not the files: its frame may load nothing from KT.
+- Signs such as ◇ and ■ are as wide as a Chinese sign in these fonts. An icon in a narrow place is no letter.
+
+The license of every font is in `licenses/` of the build (`scripts/vite-licenses.mjs`).
 
 ## Width of a page
 

@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.soon import list_soon
+from kohakuterrarium.terrarium.session.own_order import ORDER_KEY, order_in
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -115,6 +116,7 @@ async def follow_sessions(
     for creature in creatures:
         sessions.setdefault(creature.graph_id, {})[creature.creature_id] = creature
     changed: dict[str, list[str]] = {}
+    unknown: dict[str, list[str]] = {}
     for session_id, meta in list(meta_for(service).items()):
         node = meta.get("on_node")
         if node not in answered or is_being_resumed(service, session_id):
@@ -124,10 +126,14 @@ async def follow_sessions(
             # One that its worker is about to bring back stays known.
             if not record_of(service).is_expected((node, session_id)):
                 await _drop_ended(service, session_id, meta)
-        elif _take_members(meta, members):
+            continue
+        if _take_members(meta, members):
             changed.setdefault(node, []).append(session_id)
-    for node, session_ids in changed.items():
-        await _read_names(service, node, session_ids)
+        if ORDER_KEY not in meta:
+            unknown.setdefault(node, []).append(session_id)
+    for node in changed.keys() | unknown.keys():
+        others = changed.get(node, [])
+        await _read_changed(service, node, others, unknown.get(node, []))
     for node in answered - record_of(service).joining:
         await _enter(service, node, creatures)
 
@@ -160,15 +166,28 @@ def _take_members(meta: dict[str, Any], members: Mapping[str, "CreatureInfo"]) -
     return before != set(members)
 
 
-async def _read_names(
-    service: "MultiNodeTerrariumService", node_id: str, session_ids: Sequence[str]
+async def _read_changed(
+    service: "MultiNodeTerrariumService",
+    node_id: str,
+    changed: Sequence[str],
+    unknown: Sequence[str],
 ) -> None:
-    """Call sessions that a merge or a split changed as their worker does."""
-    facts = await _facts_of(service, node_id, session_ids)
-    for session_id in session_ids:
-        name = ((facts.get(session_id) or {}).get("meta") or {}).get("name")
-        if name and (meta := meta_for(service).get(session_id)) is not None:
-            meta["name"] = name
+    """Call sessions that a merge or a split ``changed`` as their worker does, and take
+    the order of their lists from it, and that of ``unknown`` ones."""
+    known = meta_for(service)
+    ids = {*changed, *unknown}
+    before = {one: (known.get(one) or {}).get(ORDER_KEY) for one in ids}
+    facts = await _facts_of(service, node_id, ids)
+    for session_id in ids & facts.keys():
+        fact = facts[session_id]
+        if (meta := known.get(session_id)) is None or fact.get("comes_back"):
+            continue
+        said = fact.get("meta") or {}
+        if session_id in changed and said.get("name"):
+            meta["name"] = said["name"]
+        # What the user arranged meanwhile is newer.
+        if not fact.get("unread") and meta.get(ORDER_KEY) is before[session_id]:
+            meta[ORDER_KEY] = order_in(said)
 
 
 async def _facts_of(
@@ -269,6 +288,7 @@ def _entry(
         "is_privileged": lead.is_privileged,
         "running": lead.is_running,
         "capabilities": normalize_capabilities(getattr(lead, "capabilities", None)),
+        ORDER_KEY: order_in(meta),
     }
     if meta.get("created_at"):
         entry["created_at"] = meta["created_at"]

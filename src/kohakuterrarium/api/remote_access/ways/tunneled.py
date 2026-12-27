@@ -1,14 +1,11 @@
 """What all ways through a tunnel program share."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.hosting.tunnel.names import wait_for_name
 from kohakuterrarium.hosting.tunnel.running import Reader, Tunnel, TunnelError
 
 # A connection that is back sooner was not lost.
@@ -69,11 +66,6 @@ class TunneledWay:
     download = None
     setup = None
 
-    def __init__(
-        self, name_known: Callable[[str], Awaitable[None]] = wait_for_name
-    ) -> None:
-        self._name_known = name_known
-
     def missing(self) -> str | None:
         raise NotImplementedError
 
@@ -90,6 +82,9 @@ class TunneledWay:
 
     def opened(self, origin: str) -> None:
         """Note the address the program gave."""
+
+    async def settle(self, origin: str) -> None:
+        """Wait until others can use the address, when it is a new one."""
 
     def guest(self) -> None:
         return None
@@ -112,7 +107,7 @@ class TunneledWay:
         tunnel = Tunnel(command, self.reader(), tell)
         try:
             origin = await tunnel.address()
-            await self._name_known(urlsplit(origin).hostname or "")
+            await self.settle(origin)
             await asyncio.to_thread(self.opened, origin)
         except BaseException as exc:
             await tunnel.stop()
@@ -124,4 +119,4 @@ class TunneledWay:
         return line
 
 
-__all__ = ["TunneledWay", "wait_for_name"]
+__all__ = ["TunneledWay"]

@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.identity.codex import oauth
-from tests.helpers.logins.fake_codex_issuer import fake_codex_issuer
+from tests.helpers.logins.fake_codex_issuer import fake_codex_issuer, query_of
 
 # The original: every test gets one that refuses in its place.
 oauth_login = oauth.oauth_login
@@ -34,3 +34,27 @@ def test_the_page_can_be_copied_and_a_refusal_is_no_success(
     lines = capsys.readouterr().out.splitlines()
     assert "https://auth.example/authorize?x=1" in lines
     assert ("Not signed in: ChatGPT did not allow it." in lines) is not allowed
+
+
+def test_an_account_without_codes_signs_in_with_a_browser_elsewhere(
+    monkeypatch, capsys
+):
+    """Over SSH the browser cannot come back, so its last address is pasted."""
+    monkeypatch.setattr(oauth, "oauth_login", oauth_login)
+    shown = []
+
+    def typed(_question):
+        """The page itself by mistake, then the address at which it ended."""
+        shown.append(capsys.readouterr().out)
+        [url] = [line for line in shown[0].splitlines() if "/authorize?" in line]
+        if len(shown) == 1:
+            return url.partition("?")[0]
+        query = query_of(url)
+        return f"{query['redirect_uri']}?code=the-code&state={query['state']}"
+
+    monkeypatch.setattr("builtins.input", typed)
+    with fake_codex_issuer(monkeypatch) as issuer:
+        issuer.user_code = (404, {})
+        assert oauth.run_login_blocking("code") == 0
+    assert "This is another page" in shown[1]
+    assert oauth.get_status() == {"authenticated": True, "expired": False}

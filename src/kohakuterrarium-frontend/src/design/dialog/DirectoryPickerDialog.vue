@@ -34,7 +34,7 @@
     <div v-if="!unlisted" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
       <div v-if="!current" :class="['flex flex-col gap-2 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
-        <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
+        <div class="kt-text-micro text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
         <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-transparent' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">

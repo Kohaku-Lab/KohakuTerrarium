@@ -308,6 +308,21 @@ def _preferred_provider(live: set[str], gone: set[str]) -> str:
     return min(live | gone, key=rank, default="")
 
 
+@contextmanager
+def default_stays() -> Iterator[None]:
+    """Let a key or a login come in without changing the default model.
+
+    Until one is chosen, the first provider that can be used stands in for it, and that may
+    be the new one: what stood in before the block is the chosen one after it.
+    """
+    before = "" if _load_yaml().get("default_model") else get_default_model()
+    yield
+    if not before or _load_yaml().get("default_model"):
+        return
+    if get_default_model() != before and _is_available(before.partition("/")[0]):
+        set_default_model(before)
+
+
 @profile_update()
 def set_default_model(model_name: str) -> None:
     presets = load_presets(include_remote=False)
@@ -364,6 +379,17 @@ def find_preset(name: str, provider: str) -> LLMPreset | None:
 def provider_default(provider: str) -> str:
     """The preset name ``provider`` starts with, or an empty string."""
     return next(iter(recommended(provider)), "")
+
+
+def known_models(provider: str) -> list[str]:
+    """The names of the presets of ``provider`` that one would choose today."""
+    return [
+        row["name"]
+        for row in list_all()
+        if row["provider"] == provider
+        and not row["successor"]
+        and not row["background"]
+    ]
 
 
 def first_model(provider: str, listed: Iterable[str]) -> str:

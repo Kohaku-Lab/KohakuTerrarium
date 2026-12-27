@@ -5,7 +5,7 @@
       <section class="flex flex-col gap-2">
         <p class="text-warm-700 dark:text-warm-300">{{ t("library.confirm.risk") }}</p>
 
-        <dl class="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1 kt-text-caption">
+        <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 kt-text-caption">
           <template v-if="remote">
             <dt class="text-warm-500">{{ t("library.machine") }}</dt>
             <dd class="font-medium text-warm-700 dark:text-warm-300 break-all" data-test="install-machine">{{ onNode }}</dd>
@@ -39,7 +39,7 @@
 
       <!-- Version selector (when multiple non-yanked versions exist) -->
       <section v-if="selectableVersions.length > 1">
-        <label class="kt-text-micro uppercase tracking-wider text-warm-500 block mb-1">{{ t("library.confirm.version") }}</label>
+        <label class="kt-text-micro text-warm-500 block mb-1">{{ t("library.confirm.version") }}</label>
         <select :aria-label="t('library.confirm.version')" v-model="selectedTag" class="input-field !kt-text-body cursor-pointer">
           <option v-for="v in selectableVersions" :key="v.tag" :value="v.tag">
             {{ v.tag }}<template v-if="v.released"> — {{ v.released }}</template>

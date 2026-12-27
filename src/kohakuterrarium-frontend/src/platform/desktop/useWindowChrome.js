@@ -6,7 +6,10 @@ import { hostKind, hostSupports, setWindowChrome } from "@/platform/desktop/host
 export function parseOpaqueColor(text) {
   const numbers = String(text).match(/\d*\.?\d+/g)
   if (!numbers || numbers.length < 3) return null
-  const [r, g, b, alpha = "1"] = numbers.map(Number)
+  // color-mix() is computed to "color(srgb r g b)", with parts from 0 to 1.
+  const scale = String(text).startsWith("color(srgb ") ? 255 : 1
+  const [red, green, blue, alpha = 1] = numbers.map(Number)
+  const [r, g, b] = [red, green, blue].map((part) => part * scale)
   if (alpha < 0.5 || [r, g, b].some((part) => part > 255)) return null
   return [r, g, b].map(Math.round)
 }

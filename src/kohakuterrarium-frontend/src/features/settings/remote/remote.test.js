@@ -250,11 +250,15 @@ describe("at the computer", () => {
     await poller.callback()
     await flushPromises()
     expect(section.get("[data-row-status]").classes()).toContain("text-coral-shadow")
-    server.status = { ...CLOSED, ways: [{ ...way, missing: null, download: null }] }
+    const ready = { ...CLOSED, ways: [{ ...way, missing: null, download: null }] }
+    server.status = ready
     await poller.callback()
     await flushPromises()
+    server.status = { ...ready, state: "opening", way: way.id }
     await button(section, "open").trigger("click")
+    await flushPromises()
     expect(server.asked.at(-1)).toEqual(["open", "cloudflare_quick"])
+    expect(section.get("[data-row-status]").text()).toContain("up to a minute")
   })
 
   it("sets a fixed address up step by step, and starts over after asking", async () => {

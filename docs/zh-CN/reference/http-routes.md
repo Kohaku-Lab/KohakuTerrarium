@@ -65,6 +65,8 @@ tags:
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Add a creature's listen or send edge on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/disconnect` | Disconnect two creatures and remove any cross-node subscription. | `{sender*, receiver*, channel}` |
+| `GET /api/sessions/topology/{session_id}/order` | The order the user gave the lists of a session; who is not named stands behind. |  |
+| `PUT /api/sessions/topology/{session_id}/order` | Arrange the creatures or the channels in the lists of a session, for every window. | `{creatures, channels}` |
 | `GET /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs` | List direct output-wiring edges for a creature. |  |
 | `POST /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs` | Add a direct output-wiring edge for a creature. | `{to*, with_content, prompt, prompt_format, allow_self_trigger}` |
 | `DELETE /api/sessions/wiring/{session_id}/creatures/{creature_id}/outputs/{edge_id}` | Detach a direct output-wiring edge. |  |
@@ -588,7 +590,7 @@ tags:
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
 | `POST /api/setup/code` | Hand the pasted code to a waiting sign-in. | `{attempt*, code*}` |
-| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, beside}` |
+| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, signed_in, way}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
 | `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |

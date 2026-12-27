@@ -39,7 +39,7 @@
 
         <!-- A only -->
         <div v-if="result.a_only.length" class="card p-3 flex flex-col gap-2">
-          <div class="kt-text-micro uppercase tracking-wider text-aquamarine">
+          <div class="kt-text-micro text-aquamarine">
             {{ t("sessionViewer.diff.added") }} <span class="text-warm-400">({{ shownName }})</span>
           </div>
           <DiffList :rows="result.a_only" tone="add" />
@@ -47,7 +47,7 @@
 
         <!-- B only -->
         <div v-if="result.b_only.length" class="card p-3 flex flex-col gap-2">
-          <div class="kt-text-micro uppercase tracking-wider text-coral-shadow dark:text-coral-light">
+          <div class="kt-text-micro text-coral-shadow dark:text-coral-light">
             {{ t("sessionViewer.diff.removed") }} <span class="text-warm-400">({{ otherLabel }})</span>
           </div>
           <DiffList :rows="result.b_only" tone="remove" />
@@ -165,7 +165,7 @@ watch(
 )
 
 const Stat = (props) => {
-  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-400 truncate" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300 truncate" }, String(props.value ?? "—"))])
+  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro text-warm-400 truncate" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300 truncate" }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value"]
 
@@ -182,7 +182,7 @@ const DiffList = (props) => {
           class: `kt-text-caption px-2 py-1.5 border-l-2 ${tone} flex items-start gap-2`,
         },
         [
-          h("span", { class: "font-mono text-warm-500 w-16 shrink-0" }, r.role || "-"),
+          h("span", { class: "font-mono text-warm-500 w-[9ch] shrink-0" }, r.role || "-"),
           h(
             "span",
             {

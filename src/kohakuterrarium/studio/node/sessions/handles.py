@@ -10,6 +10,7 @@ from kohakuterrarium.studio.sessions.handles import (
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.own_order import Order, order_in, saved_order
 from kohakuterrarium.terrarium.session.shown_name import shown_name
 
 
@@ -80,6 +81,13 @@ def session_handle(engine: Terrarium, session_id: str) -> Session:
         has_root=meta.get("has_root", False),
         home_node=home_node,
     )
+
+
+def order_kept(engine: Terrarium, session_id: str) -> Order:
+    """The order the user gave the lists of a session, as it was written."""
+    if session_id in engine._session_stores:
+        return saved_order(engine, session_id)
+    return order_in(meta_for(engine).get(session_id) or {})
 
 
 def session_creatures(

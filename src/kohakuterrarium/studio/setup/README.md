@@ -19,7 +19,7 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `offers.py` | the packages KT recommends: which are missing here, installing one, putting it away for an account |
 | `state.py` | `setup.json`: what setup remembers |
 | `detect/` | what is on this computer |
-| `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `look` checks a saved provider without asking a model |
+| `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `ways` says what leads on from a failure for the way the user came; `look` checks a saved provider without asking a model |
 | `programs.py` | programs with their own login, through a package |
 | `kept.py` | the same programs where KT installs them itself, in its app on a phone |
 | `sign_in_window.py` | the terminal in which such a program itself asks for its login; what is typed there is neither read nor kept |
@@ -37,12 +37,17 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
   program with a status command whether it is signed in.
 - The login of another application is read when the user chooses it
   (`llm/profiles/login_consent.py`).
-- A model counts as connected after it has answered one short request. The
-  request is announced before it is sent and is not repeated.
+- A model counts as connected after it has answered one short request, a creature of its own
+  (`agy`) after it has answered one question. The request is announced before it is sent and is
+  not repeated. An allowance that is used up for now is saved and told as such.
 - The check runs with the configuration that would be saved, held only in
   memory. Key, provider, preset and default are stored together after the
   answer; a failed or cancelled attempt leaves every file as it was. A sign-in
-  the user completed is kept.
+  the user completed is kept: the next request goes on with it (`signed_in`), and
+  `setup.json` remembers in `unanswered` that no model has answered with it yet. The key of
+  an OpenRouter sign-in waits in memory only.
+- A problem says what happened in one sentence, `said` is what the service wrote, and each
+  action carries in `set` the fields of the request that comes next.
 - No key or token is in an event, a problem, a log line or `setup.json`.
 - A key in the environment works without setup, but setup still offers itself
   until something was chosen. A saved session means setup never opens by itself.
