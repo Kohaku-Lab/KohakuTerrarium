@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 
 import pytest
 
@@ -47,6 +48,19 @@ def test_promoting_replaces_an_earlier_tree_of_the_same_version():
     with pytest.raises(TreeOpError):
         tree_ops.promote_partial("1.5.1")
     assert final.is_dir()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows keeps what is in use")
+def test_a_release_in_use_is_not_taken_apart_for_its_successor():
+    _install("1.5.1")
+    final = paths.version_dir("1.5.1")
+    for name in ("a", "used", "z"):
+        (final / name).touch()
+    tree_ops.partial_dir_for("1.5.1").mkdir()
+    before = sorted(entry.name for entry in final.iterdir())
+    with open(final / "used", encoding="utf-8"), pytest.raises(TreeOpError):
+        tree_ops.promote_partial("1.5.1")
+    assert sorted(entry.name for entry in final.iterdir()) == before
 
 
 def test_a_sweep_removes_only_half_unpacked_trees():

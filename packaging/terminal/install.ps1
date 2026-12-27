@@ -45,6 +45,7 @@ function Install-KohakuTerrarium {
     $platform = "win-x64"
     # KT's own site hands on what is small, and the Python is at a mirror as well.
     $KtSite = "https://terrarium.kohaku-lab.org/get/releases"
+    $KtWait = 10  # seconds for an answer where another place can be asked; the last one gets more
     $KtRecord = "archive.sha256"  # in the runtime: the checksum of the archive it came from
 
     $home_dir = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else {
@@ -175,7 +176,7 @@ function Show-KtLostSettings([string] $python, [string] $bootstrap) {
 function Get-KtFirst([string[]] $uris) {
     $first = $null
     foreach ($uri in $uris) {
-        try { return Get-KtFile $uri } catch { if (-not $first) { $first = $_ } }
+        try { return Get-KtFile $uri "" ($uri -ne $uris[-1]) } catch { if (-not $first) { $first = $_ } }
     }
     throw $first
 }
@@ -195,7 +196,7 @@ function Get-KtChecked([string] $uri, [string] $file, [string] $wanted, [bool] $
 # As Get-KtFile, but it gives up on a place that crawls. curl.exe is part of Windows since 2018.
 function Get-KtHurried([string] $uri, [string] $file) {
     $curl = Join-Path $env:SystemRoot "System32\curl.exe"
-    if (-not (Test-Path $curl) -or $env:HTTPS_PROXY) { return Get-KtFile $uri $file }
+    if (-not (Test-Path $curl) -or $env:HTTPS_PROXY) { return Get-KtFile $uri $file $true }
     $way = Get-KtProxy $uri
     $given = @("-fsSL", "--connect-timeout", "6", "--speed-limit", "50000", "--speed-time", "10", "-o", $file)
     if ($way.Proxy) { $given += @("--proxy", $way.Proxy, "--proxy-anyauth", "--proxy-user", ":") }
@@ -227,10 +228,15 @@ function Get-KtParts([string] $site, [string] $platform, [string] $dir) {
     }
 }
 
-# Download $uri, to $file when one is given, or say what stands in the way.
-function Get-KtFile([string] $uri, [string] $file) {
+# Download $uri, to $file when one is given, or say what stands in the way. A place that
+# stays silent is given up, sooner when $hurried.
+function Get-KtFile([string] $uri, [string] $file, [bool] $hurried = $false) {
     $way = Get-KtProxy $uri
     if ($file) { $way.OutFile = $file }
+    $way.TimeoutSec = if ($hurried) { $KtWait } else { 6 * $KtWait }  # until the answer begins
+    # between two pieces of it; Windows PowerShell has a limit of its own there
+    $between = "OperationTimeoutSeconds"
+    if ((Get-Command Invoke-WebRequest).Parameters.ContainsKey($between)) { $way[$between] = 6 * $KtWait }
     try {
         Invoke-WebRequest -UseBasicParsing -Uri $uri @way
     } catch {

@@ -6,9 +6,11 @@ import io
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
+import threading
 import zipfile
 from pathlib import Path
 
@@ -395,7 +397,7 @@ cp "{folder}/${{url##*/}}" "$out" """,
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
 class TestInstallPs1:
-    def _run(self, tmp_path, body, **env):
+    def _run(self, tmp_path, body, shell=None, **env):
         source = INSTALL_PS1.read_text(encoding="utf-8")
         functions, call = source.rstrip().rsplit("\n", 1)
         assert call == "Install-KohakuTerrarium"
@@ -404,14 +406,44 @@ class TestInstallPs1:
             f'$ErrorActionPreference = "Stop"\n{functions}\n$KtRecord = "archive.sha256"\n{body}\n',
             encoding="utf-8",
         )
-        shell = shutil.which("powershell") or shutil.which("pwsh")
+        shell = shell or shutil.which("powershell") or shutil.which("pwsh")
         return subprocess.run(
             [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
             env={**os.environ, **env},
             capture_output=True,
             text=True,
             errors="replace",
+            cwd=tmp_path,
+            timeout=60,
         )
+
+    @pytest.mark.parametrize("name", ["powershell", "pwsh"])
+    def test_a_silent_place_does_not_hold_up_the_next_one(self, tmp_path, name):
+        """A wall that takes the connection and never answers looks like this."""
+        shell = shutil.which(name)
+        if not shell:
+            pytest.skip(f"no {name} here")
+        with (
+            socket.create_server(("127.0.0.1", 0)) as silent,
+            socket.create_server(("127.0.0.1", 0)) as answering,
+        ):
+
+            def answer():
+                there, _ = answering.accept()
+                with there:
+                    there.recv(4096)
+                    there.sendall(
+                        b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 4\r\n\r\nhere"
+                    )
+
+            threading.Thread(target=answer, daemon=True).start()
+            places = ", ".join(
+                f'"http://127.0.0.1:{s.getsockname()[1]}/a.txt"'
+                for s in (silent, answering)
+            )
+            body = f"$KtWait = 1\n(Get-KtFirst @({places})).Content"
+            result = self._run(tmp_path, body, shell, NO_PROXY="127.0.0.1")
+        assert result.stdout.strip() == "here", result.stderr
 
     @pytest.mark.parametrize("with_tar", [True, False], ids=["tar", "zipfile"])
     def test_the_archive_is_unpacked_with_and_without_tar(self, tmp_path, with_tar):

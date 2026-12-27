@@ -13,7 +13,7 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 | `terminal.py`, `interpreter_mode.py` | the entry of the one-line install; the app behaving as `python` |
 | `feeds.py`, `tags.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
 | `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |
-| `wheels.py` | a release from the wheels it is made of, where its archive at GitHub does not come |
+| `wheels.py`, `whole.py` | a release from the wheels it is made of, where its archive at GitHub does not come; whether all its files are there |
 | `keeping.py`, `old_copies.py` | which releases stay to go back to, and the removal of the others by KT or by the user |
 | `runtimes.py`, `listing.py` | the terminal install: its Python and launcher, a folder for each version, and its entry in the list of apps of Windows; the copy, also one for each version, that a package with a packed release runs from |
 | `repair.py`, `migration.py` | the release that came with the app put back; what older apps left behind |

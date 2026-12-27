@@ -213,6 +213,36 @@ def test_the_release_one_left_comes_from_the_feed_only_when_asked_for(feed):
     assert _active() == "2.1.0"
 
 
+@pytest.mark.parametrize("damaged", [False, True])
+def test_a_release_that_is_still_here_is_fetched_again_only_when_damaged(
+    feed, web, damaged
+):
+    """A server may run from it, and on Windows nothing can take its place then."""
+    _activate("1.0.0")
+    record = "kohakuterrarium/__init__.py,,\nlib.py,,4\n"
+    feed(
+        "2.0.0",
+        members=release_members("2.0.0")
+        | {
+            "manifest.json": '{"version": "2.0.0", "build_id": "feed"}',
+            "site-packages/lib.py": "here",
+            "site-packages/lib-1.dist-info/RECORD": record,
+        },
+    )
+    assert update_runner.run_update().ok
+    assert update_runner.rollback().version == "1.0.0"
+    library = paths.site_packages_dir(paths.version_dir("2.0.0")) / "lib.py"
+    if damaged:
+        library.unlink()
+    else:
+        web.fail("https://example.test/2.0.0.tar.gz", OSError("not asked for"))
+
+    result = update_runner.run_update()
+
+    assert result.ok and result.restart_required, result.error
+    assert _active() == "2.0.0" and library.read_text() == "here"
+
+
 def test_nothing_is_adopted_without_a_shipped_or_an_active_release(cfg_home, ship):
     assert update_runner.adopt_newer_bundle().skipped_reason == "nothing-to-adopt"
     ship("2.2.1")

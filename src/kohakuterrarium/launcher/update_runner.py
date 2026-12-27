@@ -69,6 +69,7 @@ from kohakuterrarium.launcher.trouble.kinds import (
 )
 from kohakuterrarium.launcher.versions import is_newer
 from kohakuterrarium.launcher.wheels import fetch_wheels, put_together
+from kohakuterrarium.launcher.whole import is_whole
 
 
 @dataclass
@@ -257,7 +258,29 @@ def _install_from_feed(
                 skipped_reason="up-to-date",
             )
 
+    if _is_kept(target):
+        return _start_with(target, progress)
     return _download_smoke_swap(target, progress, ahead=ahead)
+
+
+def _is_kept(target: ReleaseTarget) -> bool:
+    """Whether ``target`` is here from before, with all that belongs to it."""
+    root = version_dir(target.version)
+    same = read_manifest(root).get("build_id") == target.build_id
+    return same and runs_here(root) and is_whole(root)
+
+
+def _start_with(target: ReleaseTarget, progress: ProgressCallback) -> UpdateResult:
+    """Make ``target``, which is in its place, the release that starts."""
+    write_active_pointer(target.version, target.build_id)
+    message = words.say(words.INSTALLED, version=target.version)
+    _safe_progress(progress, "done", 100.0, message)
+    return UpdateResult(
+        ok=True,
+        version=target.version,
+        build_id=target.build_id,
+        restart_required=True,
+    )
 
 
 def _has_it(
@@ -356,21 +379,12 @@ def _download_smoke_swap(
 
     if ahead or of_wheels:
         compile_release(final)
-    write_active_pointer(target.version, target.build_id)
     log.info("runner: promoted %s (build %s)", final, target.build_id)
     try:
         tarball.unlink()
     except OSError:
         pass
-    _safe_progress(
-        progress, "done", 100.0, words.say(words.INSTALLED, version=target.version)
-    )
-    return UpdateResult(
-        ok=True,
-        version=target.version,
-        build_id=target.build_id,
-        restart_required=True,
-    )
+    return _start_with(target, progress)
 
 
 def _first_install_locked(progress: ProgressCallback) -> UpdateResult:

@@ -1,14 +1,14 @@
 """What is missing, does not fit or was damaged among the libraries of this KT."""
 
-import csv
 import importlib
 import importlib.metadata as metadata
 import re
 import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
+from kohakuterrarium.launcher.whole import has_all
 from kohakuterrarium.utils.install.kind import NAME, checkout_folder, started_by
 
 try:
@@ -27,7 +27,6 @@ DAMAGED = "damaged"
 MOVED = "moved"
 NEWER = "newer"
 
-_LIBRARY = re.compile(r"\.(py|pyd|so|dll|dylib)$")
 _MODULE = re.compile(r"\.(py|pyd|so)$")
 _TESTS = {"test", "tests"}
 
@@ -53,19 +52,7 @@ def _installed(package: str) -> metadata.Distribution | None:
 def _is_whole(package: metadata.Distribution) -> bool:
     """Whether the code that the package wrote down as its own is all there."""
     # ``Distribution.files`` leaves out the files that are gone.
-    for name, _, size in csv.reader((package.read_text("RECORD") or "").splitlines()):
-        parts = PurePosixPath(name).parts
-        # A script beside the libraries is no code of theirs, and KT's own tree has none.
-        if not _LIBRARY.search(name) or ".." in parts or _TESTS.intersection(parts):
-            continue
-        try:
-            found = Path(package.locate_file(name)).stat().st_size
-        except OSError:
-            return False
-        # Signing or stripping a compiled library changes its size.
-        if name.endswith(".py") and size and found != int(size):
-            return False
-    return True
+    return has_all(package.read_text("RECORD") or "", Path(package.locate_file("")))
 
 
 def _asked_by_kt(own: metadata.Distribution) -> list[str]:
