@@ -13,7 +13,7 @@
     <button type="button" class="hidden [@media(pointer:coarse)]:flex shrink-0 -ml-3 items-center justify-center rounded text-warm-500" :title="t('lab.rail.turn.actions')" data-test="rested-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
+      <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" :style="above" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
         <div ref="menuEl" role="menu" :aria-label="row.label" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="session-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ row.label }}</div>
           <button v-for="item in menuItems" :key="item.id" type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="item.red ? 'text-coral' : ''" :data-test="`session-action-${item.id}`" @click="choose(item.id)"><span :class="item.icon" />{{ item.label }}</button>
@@ -33,6 +33,7 @@ import { MARKS } from "@/features/history/list/markEntries"
 import { openSaved } from "@/state/sessions/saved/openSaved"
 import { recentUnder } from "@/features/history/list/touch/recentRow"
 import { sessionMenuItems } from "@/features/shell/rail/projects/sessionMenu"
+import { useAboveSheet } from "@/design/sheet/layerZ"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { namesOf, useSessionMarksStore } from "@/state/sessions/saved/sessionMarks"
 import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
@@ -57,6 +58,7 @@ const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const busy = ref(false)
 const editingName = ref(false)
+const above = useAboveSheet()
 const sessionTitle = useSessionTitle({ savedName: () => props.session.name })
 const menuAt = ref(null)
 const backdropEl = ref(null)

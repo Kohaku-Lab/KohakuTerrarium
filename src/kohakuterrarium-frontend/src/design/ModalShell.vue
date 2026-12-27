@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 kt-safe [--kt-safe-pad:1rem]" @click.self="$emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 kt-safe [--kt-safe-pad:1rem]" :style="above" @click.self="$emit('close')">
     <div ref="panelEl" role="dialog" aria-modal="true" :aria-label="title || null" :aria-labelledby="title ? null : titleId" class="bg-warm-50 dark:bg-warm-900 rounded-lg shadow-xl border border-solid border-warm-200 dark:border-warm-700 w-full max-w-2xl max-h-[min(90vh,100%)] flex flex-col overflow-hidden">
       <header class="flex items-center justify-between px-4 py-3 border-b border-warm-200 dark:border-warm-700">
         <h3 :id="titleId" class="kt-text-body font-medium text-warm-800 dark:text-warm-200">
@@ -21,6 +21,7 @@
 import { ref, useId } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
+import { useAboveSheet } from "@/design/sheet/layerZ"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 
@@ -30,6 +31,7 @@ const emit = defineEmits(["close"])
 const { t } = useI18n()
 const titleId = useId()
 const panelEl = ref(null)
+const above = useAboveSheet()
 useLayer(panelEl, { close: () => emit("close") })
 useWindowBack(() => emit("close"))
 </script>

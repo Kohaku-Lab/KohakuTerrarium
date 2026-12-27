@@ -1,5 +1,5 @@
 <template>
-  <div ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
+  <div ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" :style="above" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
     <div ref="menuEl" role="menu" :aria-label="name" class="rail-menu absolute w-48 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" @click.stop @contextmenu.prevent.stop>
       <div class="px-3 py-1 text-warm-400 truncate kt-text-micro border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ name }}
@@ -47,6 +47,7 @@ import { computed, ref } from "vue"
 
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
 import { leavingItem } from "@/features/shell/rail/running/railMenu"
+import { useAboveSheet } from "@/design/sheet/layerZ"
 import { useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { markEntries } from "@/features/history/list/markEntries"
 import ActionButtons from "@/ext/kinds/actions/ActionButtons.vue"
@@ -71,6 +72,7 @@ const actionContext = () => ({ id: props.instance.id ?? "", name: props.instance
 const leaving = computed(() => leavingItem(props.instance, t))
 const canPopOut = computed(() => popoutWindowsSupported())
 
+const above = useAboveSheet()
 const backdropEl = ref(null)
 const menuEl = ref(null)
 useFloatingMenu({ backdropEl, menuEl, anchor: () => props.position, onClose: () => emit("close") })
