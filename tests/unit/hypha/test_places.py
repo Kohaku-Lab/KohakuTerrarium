@@ -316,5 +316,7 @@ async def test_nothing_that_comes_back_names_reads_deletes_or_runs_a_file_of_her
         lead.try_now()
         await _until(lambda: lead.state == CONNECTED)
         assert "run_tool" not in second.asked
+        callers_of("").drop(second.line)
     finally:
+        callers_of("").drop(liar.line)
         await agent.stop()

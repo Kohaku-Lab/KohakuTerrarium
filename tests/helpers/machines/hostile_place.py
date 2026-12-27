@@ -2,9 +2,10 @@
 
 import base64
 import json
+from contextlib import contextmanager
 
 from kohakuterrarium.hypha.frames import SIZES, frame
-from kohakuterrarium.hypha.lines.called import CalledLine
+from kohakuterrarium.hypha.lines.called import CalledLine, callers_of
 from kohakuterrarium.hypha.lines.line import MARK
 
 ABOUT = {"home": "/home/x", "system": "Li\x1b[2Jnux", "bad": 1}
@@ -53,6 +54,16 @@ class Liar:
 
     async def close(self, code):
         self.line.end()
+
+
+@contextmanager
+def calls(line, account="", **more):
+    """The machine of ``line`` calls the KT of ``account`` until the end of the block."""
+    callers_of(account).add(line, **more)
+    try:
+        yield
+    finally:
+        callers_of(account).drop(line)
 
 
 def of_project(files):

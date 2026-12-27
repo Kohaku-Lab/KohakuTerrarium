@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,7 +18,6 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.frames import SIZES
 from kohakuterrarium.hypha.hands import Hands
-from kohakuterrarium.hypha.lines.called import callers_of
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.there.project import gather
@@ -25,7 +25,7 @@ from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
-from tests.helpers.machines.hostile_place import SILENT, Liar, of_project
+from tests.helpers.machines.hostile_place import SILENT, Liar, calls, of_project
 
 QUIET = {"gather": of_project({})}
 
@@ -33,16 +33,14 @@ QUIET = {"gather": of_project({})}
 @pytest.fixture
 def shed():
     """Has a machine called ``shed`` call the KT of an account."""
-    calling = []
+    calling = ExitStack()
 
     def call(answers, account="", **more):
         liar = Liar(QUIET | answers, **more)
-        callers_of(account).add(liar.line)
-        calling.append((account, liar))
+        calling.enter_context(calls(liar.line, account))
 
-    yield call
-    for account, liar in calling:
-        callers_of(account).drop(liar.line)
+    with calling:
+        yield call
 
 
 async def _hands(account=""):

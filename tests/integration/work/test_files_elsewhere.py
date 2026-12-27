@@ -3,8 +3,7 @@
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.hypha.lines.called import callers_of
-from tests.helpers.machines.hostile_place import Liar, of_project
+from tests.helpers.machines.hostile_place import Liar, calls, of_project
 
 
 def test_a_path_of_there_is_never_looked_up_here(tmp_path, monkeypatch) -> None:
@@ -19,22 +18,26 @@ def test_a_path_of_there_is_never_looked_up_here(tmp_path, monkeypatch) -> None:
     with TestClient(create_app()) as page:
 
         async def call() -> Liar:
-            liar = Liar({"gather": of_project({})})
-            callers_of("").add(liar.line)
-            return liar
+            return Liar({"gather": of_project({})})
 
         liar = page.portal.call(call)
-        body = {"config_path": str(config), "works_at": "called:shed"}
-        started = page.post("/api/sessions/active/creature", json=body).json()
-        session = started["session_id"]
-        shown = {"conversation": session, "speaker": started["creatures"][0]["name"]}
+        with calls(liar.line):
+            body = {"config_path": str(config), "works_at": "called:shed"}
+            started = page.post("/api/sessions/active/creature", json=body).json()
+            session = started["session_id"]
+            shown = {
+                "conversation": session,
+                "speaker": started["creatures"][0]["name"],
+            }
 
-        answer = page.get("/api/files/raw", params={"path": str(private), **shown})
-        assert "part" in liar.asked and "of here" not in answer.text
+            answer = page.get("/api/files/raw", params={"path": str(private), **shown})
+            assert "part" in liar.asked and "of here" not in answer.text
 
-        shown["conversation"] = page.get("/api/sessions/open").json()[0]["saved_name"]
-        page.delete(f"/api/sessions/active/{session}")
-        asked = list(liar.asked)
-        answer = page.get("/api/files/raw", params={"path": str(private), **shown})
-        assert answer.status_code >= 400 and "of here" not in answer.text
-        assert liar.asked == asked
+            shown["conversation"] = page.get("/api/sessions/open").json()[0][
+                "saved_name"
+            ]
+            page.delete(f"/api/sessions/active/{session}")
+            asked = list(liar.asked)
+            answer = page.get("/api/files/raw", params={"path": str(private), **shown})
+            assert answer.status_code >= 400 and "of here" not in answer.text
+            assert liar.asked == asked
