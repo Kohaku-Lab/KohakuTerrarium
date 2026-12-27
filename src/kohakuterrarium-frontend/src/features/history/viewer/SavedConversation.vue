@@ -38,7 +38,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  * and a question nobody answered says so. It opens at the place Find names. `scope`
  * names the chat store the messages were loaded into, `labelOf(tab)` a creature,
  * `homeOf(tab)` the machine it ran on, `folderOf(creature)` the folder it worked in,
- * `lookOf(creature)` the picture it had.
+ * `lookOf(creature)` the picture it had. In a running session `works(creature)` tells who
+ * is at work, and its open questions wait for their answer in the chat.
  */
 const props = defineProps({
   scope: { type: String, required: true },
@@ -46,6 +47,7 @@ const props = defineProps({
   homeOf: { type: Function, default: () => "" },
   folderOf: { type: Function, default: () => "" },
   lookOf: { type: Function, default: () => "" },
+  works: { type: Function, default: null },
 })
 
 const { t } = useI18n()
@@ -76,7 +78,7 @@ const rows = computed(() =>
       name: channel ? key.slice(3) : key === "root" ? t("common.rootAgent") : props.labelOf(key),
       creature: channel ? null : { look: props.lookOf(creatureNameFor(key, chat._rootSourceName)) },
       home: channel || key === "root" ? "" : props.homeOf(key),
-      status: "stopped",
+      status: !props.works ? "stopped" : !channel && props.works(creatureNameFor(key, chat._rootSourceName)) ? "running" : "idle",
       active: key === tabKey.value,
     }
   }),
@@ -85,14 +87,17 @@ const pick = (row) => (chat.activeTab = row.key)
 
 const turnEndedBy = endedTurns(conversation.viewport.messages)
 function draw(row, message) {
-  const shown = isOpenPrompt(message) ? unanswered(row) : row
+  const shown = isOpenPrompt(message) ? unanswered(row, message) : row
   const turn = turnEndedBy(message)
   if (!turn) return shown
   return [shown, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: creature() })]
 }
 
-function unanswered(row) {
-  return h("div", { "data-test": "saved-unanswered" }, [h("div", { inert: true, class: "saved-unanswered" }, [row]), h("p", { class: "m-0 mt-1.5 kt-text-caption text-warm-600 dark:text-warm-400" }, t("history.unanswered"))])
+function unanswered(row, message) {
+  // A card says by itself that it waits.
+  const waits = message.uiEventType === "card" ? "" : t("question.reading")
+  const said = props.works ? waits : t("history.unanswered")
+  return h("div", { "data-test": "saved-unanswered" }, [h("div", { inert: true, class: "saved-unanswered" }, [row]), said && h("p", { class: "m-0 mt-1.5 kt-text-caption text-warm-600 dark:text-warm-400" }, said)])
 }
 </script>
 

@@ -3,7 +3,7 @@
     <ViewProposalBar v-if="traceView" :view="traceView" />
 
     <!-- Filters (V3) + Live attach toggle (V4) -->
-    <TraceFilters v-model="filterModel" :agents="agents" :label-of="detail.labelOf" :live-status="liveStatus" />
+    <TraceFilters v-model="filterModel" :agents="agents" :label-of="detail.labelOf" :live-status="liveStatus" :follows="detail.live" />
 
     <!-- Timeline (V3): lane overview with drag-to-focus interval -->
     <TraceTimeline v-if="timelineModel" :model="timelineModel" v-model:mode="timelineMode" v-model:range="timelineRange" :truncated="timeline.truncated" @select-span="onSelectSpan" />
@@ -39,7 +39,7 @@
 
       <div v-else-if="rollup.turns.length" class="relative" :style="{ height: `${totalSize}px` }">
         <div v-for="vRow in virtualRows" :key="vRow.key" :data-index="vRow.index" :ref="measureRow" class="absolute top-0 left-0 w-full pb-1.5" :style="{ transform: `translateY(${vRow.start}px)` }">
-          <TraceTurnGroup :turn="displayedTurns[vRow.index]" :agent="rollup.agent" :agent-label="detail.labelOf(rollup.agent)" :session-name="detail.name" :expanded="expandedTurns.has(displayedTurns[vRow.index].turn_index)" :filters="filters" :live-events="liveEventsObjects" :selected-event-id="selectedEventId" :focus-event-ids="focusEventIds" :jump-event-id="jumpIdFor(displayedTurns[vRow.index].turn_index)" :jump-member="jumpMemberFor(displayedTurns[vRow.index].turn_index)" @toggle="onToggle" @select-event="onSelectEvent" @matches="onTurnMatches" @jumped="onJumped" />
+          <TraceTurnGroup :turn="displayedTurns[vRow.index]" :agent="rollup.agent" :agent-label="detail.labelOf(rollup.agent)" :session-name="detail.name" :expanded="expandedTurns.has(displayedTurns[vRow.index].turn_index)" :filters="filters" :live-events="liveEventsObjects" :last-event-id="lastEvents.get(displayedTurns[vRow.index].turn_index)" :selected-event-id="selectedEventId" :focus-event-ids="focusEventIds" :jump-event-id="jumpIdFor(displayedTurns[vRow.index].turn_index)" :jump-member="jumpMemberFor(displayedTurns[vRow.index].turn_index)" @toggle="onToggle" @select-event="onSelectEvent" @matches="onTurnMatches" @jumped="onJumped" />
         </div>
       </div>
     </div>
@@ -72,6 +72,8 @@ import { useTraceView } from "@/features/history/viewer/trace/traceView"
 import { deriveTraceTimeline, traceTimelineFocus } from "@/features/history/viewer/trace/traceTimeline"
 import { useSessionEventStream } from "@/platform/ws/useSessionEventStream"
 import { useEventStreamStore } from "@/features/history/store/eventStream"
+import { useFollowed } from "@/state/sessions/saved/followed"
+import { useKept } from "@/state/sessions/saved/kept"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useTraceTimelineStore } from "@/features/history/store/traceTimeline"
 import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
@@ -139,6 +141,13 @@ const timelineModel = computed(() => deriveTraceTimeline(timeline.records, timel
 const timelineFocus = computed(() => {
   if (!timelineRange.value || !timelineModel.value) return null
   return traceTimelineFocus(timelineModel.value, timelineRange.value)
+})
+
+/** The newest event of each turn. */
+const lastEvents = computed(() => {
+  const last = new Map()
+  for (const { turn, eid } of timeline.records) if (eid > (last.get(turn) || 0)) last.set(turn, eid)
+  return last
 })
 
 const focusEventIds = computed(() => timelineFocus.value?.eventIds ?? null)
@@ -241,7 +250,9 @@ const rowVirtualizer = useVirtualizer(
 )
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
-const measureRow = (el) => rowVirtualizer.value.measureElement(el)
+// Vue gives a new row before its list stands in the page, where it has no height yet;
+// the list would take one that grows from 0 for a row above the reader and scroll on.
+const measureRow = (el) => (el ? nextTick(() => el.isConnected && rowVirtualizer.value.measureElement(el)) : rowVirtualizer.value.measureElement(null))
 
 function onTurnMatches(turnIndex, count) {
   const next = new Set(zeroMatchTurns.value)
@@ -277,7 +288,7 @@ function onToggle(turnIndex) {
   expandedTurns.value = new Set(expandedTurns.value)
 }
 
-async function onSelectTurn(turnIndex, { updateRoute = true } = {}) {
+async function onSelectTurn(turnIndex) {
   if (!currentTurns()) return false
   const generation = rollup.loadGeneration
   if (!(await rollup.ensureTurn(turnIndex)) || !currentTurns() || generation !== rollup.loadGeneration) return false
@@ -287,7 +298,6 @@ async function onSelectTurn(turnIndex, { updateRoute = true } = {}) {
     timelineRange.value = null
   }
   expandedTurns.value = new Set([...expandedTurns.value, turnIndex])
-  if (updateRoute) router.replace({ query: { ...route.query, turn: turnIndex } })
   await nextTick()
   if (!currentTurns() || generation !== rollup.loadGeneration) return false
   const index = displayedTurns.value.findIndex((t2) => t2.turn_index === turnIndex)
@@ -326,6 +336,8 @@ function onJumped({ event }) {
 function onScroll() {
   const el = scrollEl.value
   if (!el) return
+  const first = virtualRows.value.find((row) => row.end > el.scrollTop)
+  topTurn.value = el.scrollTop > 0 ? (displayedTurns.value[first?.index]?.turn_index ?? null) : null
   atBottom.value = el.scrollTop + el.clientHeight >= el.scrollHeight - 16
   if (atBottom.value && newSinceLastClear.value > 0) {
     liveStream.clearNewCounter()
@@ -369,11 +381,19 @@ function resetSelection() {
   jumpTarget.value = null
 }
 
+// Who comes back finds the tab as they left it, at the turn that was on top.
+const topTurn = ref(null)
+const isBack = useKept(detail, "trace", { filters, explicitAgent, defaultAgent, expandedTurns, timelineMode, timelineRange, topTurn })
+let returnsTo = isBack ? topTurn.value : null
+
 watch(
   () => [detail.name, detail.bindingGeneration, detail.loadEpoch, detail.traceDiscovery.status, detail.traceDiscovery.agent, explicitAgent.value, retryGeneration.value],
   () => {
     const binding = JSON.stringify([detail.name, detail.bindingGeneration])
-    if (binding !== bindingKey) {
+    if (isBack && !bindingKey) {
+      bindingKey = binding
+      activeAgent = effectiveAgent.value
+    } else if (binding !== bindingKey) {
       bindingKey = binding
       explicitAgent.value = ""
       defaultAgent.value = ""
@@ -400,7 +420,6 @@ watch(
     const key = JSON.stringify([binding, agent, detail.loadEpoch, retryGeneration.value])
     if (dispatchedKey.value === key) return
     dispatchedKey.value = key
-    timelineRange.value = null
     zeroMatchTurns.value = new Set()
     rollup.load(detail.name, agent)
     rollupGeneration = rollup.loadGeneration
@@ -420,12 +439,29 @@ watch(
   { immediate: true },
 )
 
+// Turns that come while something is searched are opened, so that they are searched too.
 watch(
   () => rollup.turns,
-  () => {
-    if (currentTurns() && searchActive.value) expandAll()
+  (turns, before) => {
+    if (!currentTurns()) return
+    if (returnsTo !== null) {
+      const at = displayedTurns.value.findIndex((one) => one.turn_index === returnsTo)
+      returnsTo = null
+      if (at > 0) nextTick(() => rowVirtualizer.value.scrollToIndex(at, { align: "start" }))
+    }
+    if (!searchActive.value) return
+    // One that goes on may have by now what is searched.
+    const same = new Set(before || [])
+    const quiet = turns.filter((one) => same.has(one)).map((one) => one.turn_index)
+    zeroMatchTurns.value = new Set(quiet.filter((turn) => zeroMatchTurns.value.has(turn)))
+    const known = new Set((before || []).map((one) => one.turn_index))
+    const come = turns.map((one) => one.turn_index).filter((turn) => !known.has(turn))
+    if (come.length) expandedTurns.value = new Set([...expandedTurns.value, ...come])
   },
+  { flush: "post" },
 )
+
+useFollowed(detail, () => currentTurns() && Promise.all([rollup.refresh(), timeline.refresh()]))
 
 onUnmounted(() => {
   if (rollup.loadGeneration === rollupGeneration) rollup.clear()
@@ -442,16 +478,17 @@ watch(
       liveStream.attach(detail.name, effectiveAgent.value)
     }
   },
+  { immediate: true },
 )
 
-// Deep-link: ``?turn=N`` opens that turn group.
+// ``?turn=N`` opens that turn once; later the reader goes where they like.
 watch(
   () => [route.query.turn, rollup.loading, dispatchedKey.value],
   async ([q]) => {
     if (q == null || !currentTurns()) return
     const ti = Number(q)
     if (!Number.isFinite(ti)) return
-    await onSelectTurn(ti, { updateRoute: false })
+    if (await onSelectTurn(ti)) router.replace({ query: { ...route.query, turn: undefined } })
   },
   { immediate: true },
 )

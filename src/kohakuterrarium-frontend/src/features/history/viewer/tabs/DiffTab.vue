@@ -62,6 +62,7 @@ import { computed, h, inject, ref, unref, watch } from "vue"
 
 import { plainLine } from "@/state/message/plainText"
 import { historyRow, whenLabel } from "@/state/sessions/saved/historyRows"
+import { useKept } from "@/state/sessions/saved/kept"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { SAVED_SESSION_TITLE } from "@/state/sessions/names/useSavedSessionTitle"
 import { sessionAPI } from "@/platform/api/api"
@@ -77,6 +78,9 @@ const listLoading = ref(false)
 const loading = ref(false)
 const error = ref("")
 const result = ref(null)
+// The name of the compared one stays when the list no longer has it.
+const otherLabel = ref("")
+useKept(detail, "diff", { otherName, otherLabel, agent, sessionsList, result })
 
 const agents = computed(() => detail.agents || [])
 const title = inject(SAVED_SESSION_TITLE, "")
@@ -103,8 +107,6 @@ const choices = computed(() => {
     { title: t("sessionViewer.diff.others"), sessions: sessionsList.value.filter((one) => !shown.has(one.name)) },
   ].filter((group) => group.sessions.length)
 })
-// The name of the compared one stays when the list no longer has it.
-const otherLabel = ref("")
 watch(otherName, (name) => {
   const all = choices.value.flatMap((group) => group.sessions)
   const one = all.find((one) => one.name === name)
@@ -149,7 +151,6 @@ watch(
     error.value = ""
     otherName.value = ""
   },
-  { immediate: true },
 )
 // A fork is compared with what it was forked from, and a session with its only fork.
 watch(

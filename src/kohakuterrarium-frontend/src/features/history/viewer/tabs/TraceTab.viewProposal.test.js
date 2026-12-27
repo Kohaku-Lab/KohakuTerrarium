@@ -161,6 +161,7 @@ describe("TraceTab as an adjustable view", () => {
     await flushPromises()
     expect(filters(plain).errorsOnly).toBe(true)
     expect(plain.findAll("[data-index]")).toHaveLength(1)
+    await userSets(plain, { errorsOnly: false })
     plain.unmount()
 
     const owned = mountTrace()

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import AgentInspectorTab from "./AgentInspectorTab.vue"
 import { injectViewOwner } from "@/features/chat/widgets/view/views"
 import { useChatStore } from "@/features/chat/store/chat"
+import { sessionAPI } from "@/platform/api/api"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 
@@ -21,55 +22,74 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
+/** An inspector of a session whose record has one turn more each time it is read. */
 async function mountInspector() {
   const instances = useInstancesStore()
   instances.list = [{ id: "g1", session_id: "g1", creatures: [] }]
+  let turns = 0
+  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({ meta: {}, targets: ["root"] })
+  vi.spyOn(sessionAPI, "getTree").mockResolvedValue({ nodes: [] })
+  vi.spyOn(sessionAPI, "getSummary").mockImplementation(async () => {
+    return { agents: ["root"], totals: { turns: ++turns } }
+  })
   const chat = useChatStore("g1")
   chat.initForInstance = vi.fn() // don't open a real WS in the test
   chat.messagesByTab = { root: [] }
   const detail = useSessionDetailStore("g1")
-  detail.load = vi.fn().mockResolvedValue() // requestReload calls this
-  const reloadSpy = vi.spyOn(detail, "requestReload")
+  detail.live = true
+  await detail.load("g1")
 
   const wrapper = mount(AgentInspectorTab, {
     props: { tab: { target: "g1" } },
     global: { stubs: { SessionViewerPage: true, InspectorHeader: true } },
   })
   await flushPromises()
-  return { wrapper, chat, reloadSpy }
+  const says = async () => {
+    chat.messagesByTab.root.push({ id: `m${chat.messagesByTab.root.length}` })
+    await nextTick()
+  }
+  return { wrapper, chat, says, read: () => detail.summary.totals.turns }
 }
 
-describe("AgentInspectorTab — live viewer auto-refresh (UXI-01)", () => {
-  it("debounces a burst of round activity into one viewer reload", async () => {
+describe("AgentInspectorTab — follows the session", () => {
+  it("reads on while a team works without a pause, seldom enough, and once at the end", async () => {
     vi.useFakeTimers()
-    const { wrapper, chat, reloadSpy } = await mountInspector()
-
-    // Two rapid round signals (new top-level messages) within the window.
-    chat.messagesByTab.root.push({ id: "m1" })
-    await nextTick()
-    chat.messagesByTab.root.push({ id: "m2" })
-    await nextTick()
-    expect(reloadSpy).not.toHaveBeenCalled() // still debouncing
-
-    vi.advanceTimersByTime(1200)
-    expect(reloadSpy).toHaveBeenCalledTimes(1)
-
+    const { wrapper, chat, says, read } = await mountInspector()
+    chat.processingByTab = { root: true }
+    // A message every half second leaves no quiet moment to wait for.
+    for (let i = 0; i < 40; i++) {
+      await says()
+      await vi.advanceTimersByTimeAsync(500)
+    }
+    const during = read()
+    expect(during).toBeGreaterThanOrEqual(5)
+    expect(during).toBeLessThanOrEqual(8)
+    chat.processingByTab = { root: false }
+    await vi.advanceTimersByTimeAsync(20000)
+    const after = read()
+    expect(after).toBeGreaterThan(during)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(read()).toBe(after)
     wrapper.unmount()
   })
 
-  it("skips the reload while the browser tab is hidden", async () => {
+  it("rests while nobody sees the page and catches up when it is seen again", async () => {
     vi.useFakeTimers()
-    const { wrapper, chat, reloadSpy } = await mountInspector()
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" })
-
-    chat.messagesByTab.root.push({ id: "m1" })
-    await nextTick()
-    vi.advanceTimersByTime(1200)
-    expect(reloadSpy).not.toHaveBeenCalled()
-
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" })
+    const { wrapper, says, read } = await mountInspector()
+    const turn = (state) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    turn("hidden")
+    await says()
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(read()).toBe(1)
+    turn("visible")
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(read()).toBe(2)
     wrapper.unmount()
   })
 })

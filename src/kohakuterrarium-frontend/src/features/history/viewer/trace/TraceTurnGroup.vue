@@ -1,7 +1,7 @@
 <template>
   <div ref="rootEl" class="card p-2 flex flex-col gap-1">
     <!-- Header row -->
-    <button class="w-full flex tight:flex-wrap items-center gap-2 tight:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
+    <button class="w-full flex tight:flex-wrap items-center gap-2 tight:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" :aria-expanded="expanded" data-test="trace-turn" @click="onToggle">
       <span class="i-carbon-chevron-right transition-transform shrink-0" :class="expanded ? 'rotate-90 text-iolite' : 'text-warm-400'" />
       <span class="font-mono w-16 shrink-0 text-warm-700 dark:text-warm-300">#{{ turn.turn_index }}</span>
       <span v-if="agent" class="font-mono text-warm-400 min-w-20 max-w-48 truncate">{{ agentLabel || agent }}</span>
@@ -50,6 +50,8 @@ const props = defineProps({
   expanded: { type: Boolean, default: false },
   filters: { type: Object, default: () => ({}) },
   liveEvents: { type: Array, default: () => [] },
+  // The newest event of the turn, as far as it is known.
+  lastEventId: { type: Number, default: 0 },
   selectedEventId: { type: Number, default: null },
   focusEventIds: { type: Set, default: null },
   jumpEventId: { type: Number, default: null },
@@ -211,6 +213,15 @@ watch(
 function loadMore() {
   stream.loadMore()
 }
+
+// A turn that goes on is read on while it is open.
+watch(
+  () => props.lastEventId,
+  (last) => {
+    if (!props.expanded || stream.turnIndex !== props.turn.turn_index) return
+    if (last > (stream.events.at(-1)?.event_id ?? 0)) stream.loadNewer().catch(() => {})
+  },
+)
 
 watch(
   () => [props.expanded, props.turn.turn_index, props.agent],

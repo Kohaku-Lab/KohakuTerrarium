@@ -1116,6 +1116,23 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         team = page.locator("[draggable]", has_text="Front desk")
         team.get_by_role("button", name="Open inspector").click(timeout=SHOWN)
         page.get_by_text("Overview", exact=True).first.wait_for(timeout=SHOWN)
+
+        # Its record follows what they do. What the person opened there stays open.
+        for name in ("Trace", "Cost"):
+            page.get_by_role("button", name=name, exact=True).click()
+            rows = page.locator(f"[data-test={name.lower()}-turn]")
+            opened = rows.filter(has_text=re.compile(r"^\s*#1\D")).first
+            opened.click(timeout=SHOWN)
+            before = rows.count()
+            for cid in ids.values():
+                chat = f"/api/sessions/{sid}/creatures/{cid}/chat"
+                server.post(chat, {"message": f"Look at the {name.lower()}"})
+            page.wait_for_function(
+                "([rows, before]) => document.querySelectorAll(rows).length > before",
+                arg=[f"[data-test={name.lower()}-turn]", before],
+                timeout=SHOWN,
+            )
+            assert opened.get_attribute("aria-expanded") == "true"
         team.get_by_role("button", name="Open chat").click()
         said = page.get_by_text(re.compile("^(Is this one lost|Take your time)"))
         said.locator("visible=true").first.wait_for(timeout=SHOWN)

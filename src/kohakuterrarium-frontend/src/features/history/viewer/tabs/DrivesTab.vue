@@ -30,6 +30,7 @@ import DriveSummaryRow from "@/features/drives/DriveSummaryRow.vue"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useDrivesStore } from "@/features/drives/store/drives"
+import { useFollowed } from "@/state/sessions/saved/followed"
 import { useDensity } from "@/platform/device/useDensity"
 
 // Read-only viewer: no polling/WS, selection stays read-only. A live
@@ -43,6 +44,8 @@ const { t } = useDriveText()
 const { isCompact } = useDensity()
 const names = computed(() => new Map(Object.entries(detail.names)))
 const store = useDrivesStore(`${detail.live ? "live" : "saved"}:${detail.name || "session"}`)
+
+useFollowed(detail, () => store.reconcile())
 
 watch(
   () => detail.name,

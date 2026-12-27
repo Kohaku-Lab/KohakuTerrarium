@@ -18,6 +18,7 @@ import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/platform/scope/useScope"
 import { sessionAPI } from "@/platform/api/api"
+import { readOn } from "@/state/sessions/saved/followed"
 import { besideRuns } from "@/state/sessions/saved/besideRuns"
 import { originNode, sessionStatus } from "@/state/sessions/saved/historyRows"
 import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
@@ -25,6 +26,8 @@ import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
 const VALID_TABS = new Set(["overview", "trace", "conv", "cost", "find", "diff", "drives"])
 const summaryRequests = new WeakMap()
 let nextRequestId = 0
+// So long the parts that change seldom, or that no open tab shows, are left as they are.
+const SELDOM_MS = 10000
 const validTab = (tab) => (VALID_TABS.has(tab) ? tab : "overview")
 
 function agentNames(names) {
@@ -92,10 +95,8 @@ const _sessionDetailOptions = {
     // returns [] under the live writer lock (UXI-01). Saved viewers keep
     // it false and read the persisted sidecar.
     live: false,
-    // Bumped by ``requestReload`` to tell the per-tab loaders (Cost /
-    // Trace / Conversation) to refetch their data as a LIVE session
-    // progresses. Never bumped for a saved session (UXI-01 live viewer).
-    reloadKey: 0,
+    // When a running session was last read whole, see ``refresh``.
+    wholeAt: 0,
   }),
 
   getters: {
@@ -163,7 +164,9 @@ const _sessionDetailOptions = {
   actions: {
     setTab(tab) {
       this.activeTab = validTab(tab)
-      if (this.name && this.needsSummary) return this.ensureSummary()
+      if (!this.name) return
+      if (this.live && this.summaryStatus === "success") return this.refresh()
+      if (this.needsSummary) return this.ensureSummary()
     },
 
     /** Open the Trace tab on `agent`, a creature or an agent beside one. */
@@ -192,16 +195,52 @@ const _sessionDetailOptions = {
       return this.loadSummary()
     },
 
-    /**
-     * Refresh the viewer's data in place as a live session advances:
-     * refetch meta / tree / summary (Overview) and bump ``reloadKey`` so
-     * the per-tab loaders (Cost / Trace / Conversation) refetch too.
-     * ``load`` keeps the existing meta/summary while refetching (no
-     * ``isSwitch``), so there is no spinner flash / scroll reset.
-     */
+    /** Load everything anew, for who tries again after a failure. */
     requestReload() {
-      this.reloadKey++
       if (this.name) this.load(this.name)
+    },
+
+    /**
+     * Read on in a running session: the head of the page and what the open tab shows, in
+     * place. ``whole`` reads the numbers and the tree too, which else wait their turn when no
+     * open tab shows them. What could not be loaded before is loaded.
+     */
+    async refresh({ whole = false } = {}) {
+      if (!this.name) return
+      if ([this.metaStatus, this.summaryStatus].includes("pending")) return
+      if (this.metaStatus !== "success" || this.summaryStatus !== "success")
+        return this.load(this.name)
+      const before = this.targets.join()
+      await this._readMeta()
+      const seldom =
+        whole || before !== this.targets.join() || Date.now() - this.wholeAt >= SELDOM_MS
+      if (seldom) this.wholeAt = Date.now()
+      const parts = [readOn(this)]
+      if (seldom || ["overview", "cost"].includes(this.activeTab)) parts.push(this._readSummary())
+      if (seldom) parts.push(this._readTree())
+      await Promise.all(parts)
+    },
+
+    async _readMeta() {
+      const { name } = this
+      const current = requestIdentity(this, "metaRequest")
+      const renames = useSessionRenameStore().generation
+      const data = await sessionAPI.getHistoryIndex(name).catch(() => null)
+      if (data && current() && renames === useSessionRenameStore().generation) this._setMeta(data)
+    },
+
+    async _readSummary() {
+      const current = requestIdentity(this, "summaryRequest")
+      const data = await sessionAPI.getSummary(this.name).catch(() => null)
+      if (!data || !current()) return
+      this.summary = this.unfilteredSummary = data
+      this.summaryAgents = agentNames(data.agents || [])
+    },
+
+    async _readTree() {
+      const current = requestIdentity(this, "treeRequest")
+      const data = await sessionAPI.getTree(this.name).catch(() => null)
+      if (data && current()) this.tree = data
     },
 
     async load(name, { tab = this.activeTab } = {}) {
@@ -211,6 +250,7 @@ const _sessionDetailOptions = {
       const isSwitch = name !== this.name
       this.name = name
       this.loadEpoch++
+      this.wholeAt = Date.now()
       this.metaStatus = "idle"
       this.summaryStatus = "idle"
       this.unfilteredSummary = null
@@ -249,16 +289,7 @@ const _sessionDetailOptions = {
         const data = await sessionAPI.getHistoryIndex(name)
         if (!current()) return
         if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
-        this.meta = data.meta || null
-        this.title = data.title || ""
-        this.summaryLine = data.summary || ""
-        this.firstSaid = data.preview || ""
-        this.targets = data.targets || []
-        this.parts = data.parts || []
-        this.names = data.names || {}
-        this.standing = sessionStatus(data)
-        this.origin = originNode(data.meta)
-        this.viewerAgents = agentNames(data.viewer_agents || [])
+        this._setMeta(data)
         this.metaStatus = "success"
       } catch (err) {
         if (!current()) return
@@ -277,6 +308,19 @@ const _sessionDetailOptions = {
       } finally {
         if (current()) this.loadingMeta = false
       }
+    },
+
+    _setMeta(data) {
+      this.meta = data.meta || null
+      this.title = data.title || ""
+      this.summaryLine = data.summary || ""
+      this.firstSaid = data.preview || ""
+      this.targets = data.targets || []
+      this.parts = data.parts || []
+      this.names = data.names || {}
+      this.standing = sessionStatus(data)
+      this.origin = originNode(data.meta)
+      this.viewerAgents = agentNames(data.viewer_agents || [])
     },
 
     async loadTree() {

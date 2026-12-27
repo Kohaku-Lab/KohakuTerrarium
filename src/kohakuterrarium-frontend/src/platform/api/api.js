@@ -1743,9 +1743,10 @@ export const sessionAPI = {
    * @param {string} sessionName
    * @param {{agent?: string, limit?: number}} opts
    */
-  async getTimeline(sessionName, { agent = null, limit = 20000 } = {}) {
+  async getTimeline(sessionName, { agent = null, limit = 20000, after = null } = {}) {
     const params = { limit }
     if (agent) params.agent = agent
+    if (after !== null) params.after = after
     const { data } = await api.get(`/sessions/${sessionName}/timeline`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,

@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-y-auto">
+  <div ref="page" class="h-full min-h-0 overflow-y-auto" @scroll.passive="top = page.scrollTop">
     <div v-if="detail.loadingSummary && !detail.summary" class="card p-6 text-secondary kt-text-body">{{ t("common.loading") }}</div>
     <div v-else-if="!detail.summary" class="card p-6 text-secondary kt-text-body">{{ t("sessionViewer.overview.empty") }}</div>
 
@@ -97,7 +97,7 @@
 </template>
 
 <script setup>
-import { computed, h, inject } from "vue"
+import { computed, h, inject, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import { formatTokens } from "@/platform/cost/usage"
@@ -106,6 +106,7 @@ import { canGive, giveSession } from "@/features/canvas/giving/giveCopy"
 import { exportSession } from "@/features/history/list/exports"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
+import { useKept } from "@/state/sessions/saved/kept"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { SAVED_SESSION_TITLE } from "@/state/sessions/names/useSavedSessionTitle"
 import { costIn, hasCost } from "@/platform/cost/cost"
@@ -118,6 +119,10 @@ const detail = useSessionDetailStore()
 const title = inject(SAVED_SESSION_TITLE, null)
 const router = useRouter()
 const route = useRoute()
+
+const page = ref(null)
+const top = ref(0)
+if (useKept(detail, "overview", { top })) onMounted(() => (page.value.scrollTop = top.value))
 
 const summary = computed(() => detail.summary || {})
 const totals = computed(() => summary.value.totals || {})

@@ -84,6 +84,26 @@ const _eventStreamOptions = {
       }
     },
 
+    /** Add what the turn did since its last event here; the rest of a turn not read to its end stays unread. */
+    async loadNewer() {
+      if (!this.sessionName || this.loading || this.hasMore) return
+      const { sessionName, agent, turnIndex, loadGeneration: generation } = this
+      let cursor = this.events.at(-1)?.event_id ?? null
+      do {
+        const data = await sessionAPI.getEvents(sessionName, {
+          agent: agent || null,
+          turnIndex,
+          limit: 200,
+          cursor,
+        })
+        if (generation !== this.loadGeneration) return
+        const known = new Set(this.events.map((event) => event.event_id))
+        const news = (data.events || []).filter((event) => !known.has(event.event_id))
+        if (news.length) this.events.push(...news)
+        cursor = data.next_cursor ?? null
+      } while (cursor !== null)
+    },
+
     appendLive(eventObj) {
       if (!eventObj) return
       if (

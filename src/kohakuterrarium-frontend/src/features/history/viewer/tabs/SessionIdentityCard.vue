@@ -16,7 +16,7 @@
       </div>
     </div>
     <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.latestExchange") }}</div>
-    <HistoryQuote :session-key="sessionName" :limit="1" :reload-key="reload" />
+    <HistoryQuote :session-key="sessionName" :given="exchanges" />
   </div>
 </template>
 
@@ -25,6 +25,7 @@ import { computed, inject, onMounted, ref, watch } from "vue"
 
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import { editSummary, regenerateSummary, renameSession } from "@/features/history/list/sessionLabelActions"
+import { useFollowed } from "@/state/sessions/saved/followed"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/state/sessions/names/useSavedSessionTitle"
@@ -51,20 +52,23 @@ const localTitle = useSavedSessionTitle(
   },
 )
 const displayName = inject(SAVED_SESSION_TITLE, localTitle)
-const reload = ref(0)
+/** The latest exchange; null until it was read. */
+const exchanges = ref(null)
 const regenerating = ref(false)
 
 async function load() {
   try {
     info.value = await sessionAPI.getExchanges(props.sessionName, 1)
+    exchanges.value = info.value.exchanges || []
   } catch {
-    info.value = {}
+    exchanges.value ??= []
   }
 }
 
+useFollowed(detail, load)
+
 async function act(action) {
   if (await action) {
-    reload.value++
     await Promise.all([load(), detail.loadMeta()])
   }
 }

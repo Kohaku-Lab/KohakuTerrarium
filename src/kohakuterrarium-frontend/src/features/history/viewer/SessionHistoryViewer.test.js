@@ -7,6 +7,7 @@ import { useChatStore } from "@/features/chat/store/chat"
 import { sessionAPI } from "@/platform/api/api"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useClusterStore } from "@/state/machines/cluster"
+import { readOn } from "@/state/sessions/saved/followed"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 
 let wrapper
@@ -81,7 +82,7 @@ it("loads saved history through its scoped bounded source and refreshes without 
     messages: [{ role: "user", content: "newer", _history_key: "s30" }],
     history_page: { ...metadata, after: "s30" },
   })
-  useSessionDetailStore().reloadKey += 1
+  await readOn(detail)
   await flushPromises()
   expect(api.mock.calls.at(-1)[2]).toMatchObject({ after: "s20", stream: "snapshot" })
   expect(wrapper.get('[data-test="transcript"]').text()).toBe("older|bounded saved|newer")
@@ -102,14 +103,14 @@ it("loads saved history through its scoped bounded source and refreshes without 
   await flushPromises()
   expect(current.tabs).toEqual(["root"])
   expect(current.messagesByTab.root[0].content).toBe("keep current")
-  // A refresh that cannot apply (history changed on disk) must surface.
+  // A history that was cut anew, by a compaction, is read from its new beginning.
   api.mockResolvedValueOnce({
     messages: [],
     history_page: { ...metadata, reset_required: true },
   })
-  useSessionDetailStore().reloadKey += 1
+  await readOn(detail)
   await flushPromises()
-  expect(wrapper.text()).toContain("History changed on disk")
+  expect(wrapper.get('[data-test="transcript"]').text()).toBe("bounded saved")
 })
 
 it("re-derives the fallback reasoning panel across a materialized older page", async () => {

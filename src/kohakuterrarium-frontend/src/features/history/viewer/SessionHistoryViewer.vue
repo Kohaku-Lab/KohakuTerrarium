@@ -14,7 +14,7 @@
           <pre class="m-0 pb-3 kt-text-code whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
         </details>
       </div>
-      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" class="flex-1" />
+      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :works="works" class="flex-1" />
     </template>
   </div>
   <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
@@ -42,7 +42,7 @@
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :home-of="homeOf" />
+            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :look-of="lookOf" :home-of="homeOf" :works="works" />
           </div>
         </div>
       </div>
@@ -57,6 +57,9 @@ import { useChatStore } from "@/features/chat/store/chat"
 import { provideQuestionHost } from "@/state/waiting/questionHost"
 import { useClusterStore } from "@/state/machines/cluster"
 import { provideContinueApart } from "@/features/history/viewer/useContinueApart"
+import { LIVE_WORK } from "@/features/history/viewer/liveWork"
+import { useFollowed } from "@/state/sessions/saved/followed"
+import { useKept } from "@/state/sessions/saved/kept"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useGemsStore } from "@/state/gems/gems"
@@ -125,6 +128,11 @@ watch(
 )
 // Nothing runs here: a card shows what was kept of the screen, large.
 provideScreenLink({ open: (_, kept) => kept && openImageLightbox(kept), pathOf: () => "", named: (place) => place })
+/** Tells who works in a running session; null for a saved one, where nobody does. */
+const works = inject(LIVE_WORK, null)
+/** Whose conversation was read when the page was left. */
+const readLast = ref("")
+useKept(detail, "conv", { readLast })
 const loading = ref(false)
 const error = ref("")
 const viewerMeta = ref(null)
@@ -168,7 +176,7 @@ function ensureTabs(tabs) {
   // Nothing runs here that could answer again.
   chat.capabilitiesByTab = Object.fromEntries(tabs.map((tab) => [tab, { history_edit: false }]))
   chat.messagesByTab = Object.fromEntries(tabs.map((tab) => [tab, chat.messagesByTab[tab] || []]))
-  const wanted = [chat.landing?.tab, chat.activeTab, tabs[0]]
+  const wanted = [chat.landing?.tab, chat.activeTab, readLast.value, tabs[0]]
   chat.activeTab = wanted.find((tab) => tabs.includes(tab)) || null
 }
 
@@ -208,7 +216,9 @@ async function loadSession() {
 watch(
   () => chat.activeTab,
   async (tab) => {
-    if (loading.value || !tab || chat.messagesByTab[tab]?.length) return
+    if (tab) readLast.value = tab
+    if (loading.value || !tab) return
+    if (chat.messagesByTab[tab]?.length) return void (detail.live && follow().catch(() => {}))
     try {
       await loadTarget(tab)
     } catch (err) {
@@ -246,15 +256,24 @@ onActivated(() => {
   if (chat.historyPageByTab?.[chat.activeTab]?.historyId) chat.refreshHistoryHead(chat.activeTab).catch(() => {})
 })
 
-// Live-session refresh signal (UXI-01): repull the active target's
-// history so new conversation appears without a full reset. Only bumps
-// for a live inspector; a saved session never fires this.
-watch(
-  () => detail.reloadKey,
-  () => {
-    if (chat.activeTab && !left) loadTarget(chat.activeTab).catch(() => {})
-  },
-)
+/** Read on in the conversation of a running session: who joined, and what was said since. */
+async function follow() {
+  if (loading.value) return
+  if (error.value) return loadSession()
+  viewerMeta.value = detail.meta || viewerMeta.value
+  const come = detail.targets.filter((tab) => !chat.tabs.includes(tab))
+  if (come.length) ensureTabs([...detail.targets, ...chat.tabs.filter((tab) => !detail.targets.includes(tab))])
+  const tab = chat.activeTab
+  if (!tab) return
+  const store = _chatStoreRef.value
+  const name = sessionName.value
+  const asked = { kind: "saved", sessionName: name }
+  const known = store.historyPageByTab[tab]?.historyId
+  const result = known ? await store.refreshHistoryHead(tab) : await store.initHistoryPage(tab, asked)
+  // A history that was changed, by a compaction or an edit, begins anew.
+  if (result.resetRequired && store === _chatStoreRef.value && name === sessionName.value) await store.initHistoryPage(tab, asked)
+}
+useFollowed(detail, follow)
 
 // The viewer borrows the live chat store as its render surface (it
 // writes saved-session events into ``messagesByTab`` / ``tabs`` and

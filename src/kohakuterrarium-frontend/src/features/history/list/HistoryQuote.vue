@@ -3,7 +3,7 @@
     <div v-if="loading" class="kt-text-caption text-warm-500">{{ t("sessions.loading") }}</div>
     <div v-else-if="error" class="kt-text-caption text-coral" role="alert">{{ error }}</div>
     <div v-else-if="!exchanges.length" class="kt-text-caption text-warm-500">{{ t("lab.history.noExchanges") }}</div>
-    <div v-for="e in exchanges" :key="e.turn" class="flex flex-col gap-1" :data-test="`history-exchange-${e.turn}`">
+    <div v-for="e in error ? [] : exchanges" :key="e.turn" class="flex flex-col gap-1" :data-test="`history-exchange-${e.turn}`">
       <div class="flex items-start gap-2">
         <span class="shrink-0 w-14 pt-0.5 kt-text-micro font-mono text-warm-400">{{ t("lab.history.turnN", { n: e.turn }) }}</span>
         <blockquote class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-iolite/60 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-wrap break-words line-clamp-3" :class="e.by === undefined ? '' : '!border-warm-300 dark:!border-warm-600'">
@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -27,31 +27,36 @@ import { plainText } from "@/state/message/plainText"
 
 /**
  * The last few prompts and replies of a saved session, quoted — what the
- * session was doing when it was last used. Loads when shown.
+ * session was doing when it was last used. Loads when shown, unless they are
+ * `given`, as null until they are there.
  */
 const props = defineProps({
   sessionKey: { type: String, required: true },
   limit: { type: Number, default: 3 },
   reloadKey: { type: [String, Number], default: "" },
+  given: { type: [Array, null], default: undefined },
 })
 
 const { t } = useI18n()
-const exchanges = ref([])
-const loading = ref(false)
+const read = ref([])
+const exchanges = computed(() => props.given ?? read.value)
+const reads = ref(false)
+const loading = computed(() => reads.value || props.given === null)
 const error = ref("")
 let request = 0
 
 async function load() {
+  if (props.given !== undefined) return
   const mine = ++request
-  loading.value = true
+  reads.value = true
   error.value = ""
   try {
     const data = await sessionAPI.getExchanges(props.sessionKey, props.limit)
-    if (mine === request) exchanges.value = data?.exchanges || []
+    if (mine === request) read.value = data?.exchanges || []
   } catch (err) {
     if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
-    if (mine === request) loading.value = false
+    if (mine === request) reads.value = false
   }
 }
 

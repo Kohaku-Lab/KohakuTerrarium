@@ -15,16 +15,20 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, watch } from "vue"
+import { computed, onMounted, onUnmounted, provide, watch } from "vue"
 
 import { provideViewOwner } from "@/features/chat/widgets/view/views"
 import InspectorHeader from "@/features/shell/tabs/kinds/inspector/InspectorHeader.vue"
+import { useLivePulse } from "@/features/shell/tabs/kinds/inspector/useLivePulse"
+import { LIVE_WORK } from "@/features/history/viewer/liveWork"
 import SessionViewerPage from "@/features/history/viewer/pages/SessionViewerPage.vue"
 import { provideScope } from "@/platform/scope/useScope"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useStatusStore } from "@/state/sessions/status"
+import { sessionKind } from "@/platform/ws/serverChanges/poller"
 
 const props = defineProps({ tab: { type: Object, required: true } })
 
@@ -48,35 +52,21 @@ const chat = useChatStore(target.value)
 // name; ``instance.id`` (= session_id) IS that name.
 const sessionName = computed(() => instance.value?.session_id || target.value)
 
-// Same scoped session-detail store the embedded SessionViewerPage uses —
-// bumping ``requestReload`` on it drives every viewer tab to refetch.
+// The embedded viewer reads the record of the session, not the live feed, so it
+// is told to read on as the session goes on.
 const detail = useSessionDetailStore(sessionName.value)
-
-// The embedded viewer fetches once; drive it to refetch as the LIVE
-// session advances. ``SessionViewerPage`` is display-only history — the
-// WS feed lands in the chat store, so watch a coarse "a round changed"
-// signal (top-level message count + processing edge; text chunks don't
-// bump the count), debounce a burst into one refetch, and skip while the
-// browser tab is hidden. This inspector is mounted only while its macro
-// tab is the visible one (TabContent uses v-if), so no extra tab gating.
-const roundSignal = computed(() => {
-  let count = 0
-  for (const arr of Object.values(chat.messagesByTab || {})) count += arr?.length || 0
-  return `${count}|${chat.anyProcessing}`
-})
-
-let _reloadTimer = null
-function scheduleReload() {
-  if (_reloadTimer) clearTimeout(_reloadTimer)
-  _reloadTimer = setTimeout(() => {
-    _reloadTimer = null
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return
-    detail.requestReload()
-  }, 1200)
-}
-watch(roundSignal, scheduleReload)
-onUnmounted(() => {
-  if (_reloadTimer) clearTimeout(_reloadTimer)
+const status = useStatusStore(target.value)
+const creatureWorks = (name) => Boolean(chat.processingByTab?.[name] || (name === chat._rootSourceName && chat.processingByTab?.root))
+provide(LIVE_WORK, creatureWorks)
+useLivePulse({
+  news: () => {
+    let count = 0
+    for (const rows of Object.values(chat.messagesByTab || {})) count += rows?.length || 0
+    return [count, chat.anyProcessing, chat.wsStatus, status.jobCount, status.recentEvents.at(-1)?.ts].join("|")
+  },
+  works: () => chat.anyProcessing || status.hasRunningJobs,
+  kinds: () => [sessionKind(sessionName.value)],
+  read: (settled) => detail.refresh({ whole: settled }),
 })
 
 // The list names no creatures, and the chat of this scope needs them.

@@ -33,6 +33,9 @@ export default {
     "debug.connected": "connected",
     "debug.connecting": "connecting…",
     "debug.traceScope": "Tool and sub-agent calls of {name}",
+    "debug.record": "Whole record",
+    "debug.recordAbout":
+      "The whole record of this session beside it: what was said, what it cost, what each turn did, and how it differs from another session",
   },
   "zh-TW": {
     "debug.events": "事件",
@@ -65,6 +68,9 @@ export default {
     "debug.connected": "已連線",
     "debug.connecting": "連線中…",
     "debug.traceScope": "{name} 的工具和 sub-agent 呼叫",
+    "debug.record": "完整紀錄",
+    "debug.recordAbout":
+      "在旁邊打開這段對話的完整紀錄：說過的話、費用、每一輪做了什麼，也能和另一段對話比較",
   },
   "zh-CN": {
     "debug.events": "事件",
@@ -97,6 +103,9 @@ export default {
     "debug.connected": "已连接",
     "debug.connecting": "连接中…",
     "debug.traceScope": "{name} 的工具与子代理调用",
+    "debug.record": "完整记录",
+    "debug.recordAbout":
+      "在旁边打开这个对话的完整记录：说过的话、费用、每一轮做了什么，也能和另一个对话比较",
   },
   ja: {
     "debug.events": "イベント",
@@ -131,6 +140,9 @@ export default {
     "debug.connected": "接続済み",
     "debug.connecting": "接続中…",
     "debug.traceScope": "{name} のツールとサブエージェントの呼び出し",
+    "debug.record": "全記録",
+    "debug.recordAbout":
+      "このセッションの全記録を横に開きます：会話、コスト、各ターンの動き、ほかのセッションとの比較",
   },
   ko: {
     "debug.events": "이벤트",
@@ -164,6 +176,9 @@ export default {
     "debug.connected": "연결됨",
     "debug.connecting": "연결하는 중…",
     "debug.traceScope": "{name}의 도구 및 하위 에이전트 호출",
+    "debug.record": "전체 기록",
+    "debug.recordAbout":
+      "이 세션의 전체 기록을 옆에 엽니다: 대화, 비용, 턴마다 한 일, 다른 세션과의 비교",
   },
   de: {
     "debug.events": "Ereignisse",
@@ -199,5 +214,8 @@ export default {
     "debug.connected": "verbunden",
     "debug.connecting": "verbindet…",
     "debug.traceScope": "Werkzeug- und Sub-Agent-Aufrufe von {name}",
+    "debug.record": "Alles Aufgezeichnete",
+    "debug.recordAbout":
+      "Alles, was von dieser Sitzung aufgezeichnet ist, daneben: Gespräch, Kosten, jede Runde und der Vergleich mit einer anderen Sitzung",
   },
 }
