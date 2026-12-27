@@ -112,7 +112,7 @@ function Install-KohakuTerrarium {
 
         $bin = Join-Path $env:LOCALAPPDATA "KohakuTerrarium\bin"
         if ($env:KT_NO_MODIFY_PATH) {
-            Write-KtWords $python $bootstrap path-folder "folder=$bin"
+            Write-KtWords $python $bootstrap "To type just kt, add $bin to your PATH." path-folder "folder=$bin"
         }
         if (($env:Path -split ";") -notcontains $bin) { $env:Path = "$env:Path;$bin" }
 
@@ -128,20 +128,31 @@ function Install-KohakuTerrarium {
 
     Write-Host ""
     if (-not $env:KT_NO_SETUP -and (Test-KtTerminal)) {
-        Write-KtWords $python $bootstrap setup
+        Write-KtWords $python $bootstrap "Starting. The first time takes a little longer." setup
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }
     Show-KtLostSettings $python $bootstrap
-    Write-KtWords $python $bootstrap start "kt=kt" "serve=kt serve start"
-    Write-KtWords $python $bootstrap not-found
+    $plain = "Start KT with kt in the terminal, or with kt serve start for the browser."
+    Write-KtWords $python $bootstrap $plain start "kt=kt" "serve=kt serve start"
+    Write-KtWords $python $bootstrap "If kt is not found, open a new terminal." not-found
 }
 
-# A sentence of launcher/trouble/installer.py, filled in with the name=value after it.
-function Write-KtWords([string] $python, [string] $bootstrap) {
-    $code = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); " +
-        "runpy.run_module('kohakuterrarium.launcher.trouble.installer', run_name='__main__')"
+# A sentence of launcher/trouble/installer.py, filled in with the name=value after it;
+# $plain where the runtime does not have it.
+function Write-KtWords([string] $python, [string] $bootstrap, [string] $plain) {
+    $code = @'
+import sys
+sys.path.insert(0, sys.argv.pop(1))
+try:
+    from kohakuterrarium.launcher.trouble.installer import main
+    main(sys.argv[1:])
+except Exception:
+    sys.exit(1)
+'@
     & $python -s -c $code $bootstrap @args
+    if ($LASTEXITCODE -ne 0) { Write-Host $plain }
+    $global:LASTEXITCODE = 0
 }
 
 # The settings of this window that KT needs in every one, and how to keep them.
@@ -152,7 +163,9 @@ function Show-KtLostSettings([string] $python, [string] $bootstrap) {
         -not [Environment]::GetEnvironmentVariable($_, "Machine")
     }
     if (-not $lost) { return }
-    Write-KtWords $python $bootstrap settings "names=$($lost -join ', ')"
+    $names = $lost -join ", "
+    $plain = "KT needs these settings of this terminal in new ones too: $names"
+    Write-KtWords $python $bootstrap $plain settings "names=$names"
     foreach ($name in $lost) {
         Write-Host "    [Environment]::SetEnvironmentVariable('$name', `$env:$name, 'User')"
     }

@@ -37,10 +37,14 @@ MIN_GLIBC=2.28  # GLIBC_FLOOR in scripts/build_release_tree.py
 USE_PIP="With Python 3.10 or newer, use instead:  python3 -m venv ~/kt-venv && ~/kt-venv/bin/pip install kohakuterrarium"
 
 say() { printf '%s\n' "$*"; }
-# The sentence $1 of launcher/trouble/installer.py, filled in with the name=value after it.
+# The sentence $2 of launcher/trouble/installer.py, filled in with the name=value after it;
+# $1 where the runtime does not have it.
 tell() {
-    PYTHONPATH="$bootstrap" PYTHONNOUSERSITE=1 "$python" \
-        -m kohakuterrarium.launcher.trouble.installer "$@" </dev/null 2>&1 || true
+    plain="$1"
+    shift
+    sentence="$(PYTHONPATH="$bootstrap" PYTHONNOUSERSITE=1 "$python" \
+        -m kohakuterrarium.launcher.trouble.installer "$@" </dev/null 2>&1)" || sentence="$plain"
+    say "$sentence"
 }
 fail() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
@@ -166,8 +170,10 @@ keep_the_way() {
             lost="$lost $name"
     done
     [ -n "$lost" ] || return 0
-    tell settings "names=${lost# }"
-    tell settings-file "file=$(shell_start_file)"
+    tell "KT needs these settings of this terminal in new ones too:$lost" \
+        settings "names=${lost# }"
+    tell "Put their export lines into $(shell_start_file)." \
+        settings-file "file=$(shell_start_file)"
 }
 
 sha256() {
@@ -211,7 +217,8 @@ add_to_path() {
     grep -qF "$MARK" "$file" 2>/dev/null && return 0
     mkdir -p "$(dirname "$file")" 2>/dev/null || return 1
     (printf '\n%s\n' "$(path_line)" >> "$file") 2>/dev/null || return 1
-    tell path-added "folder=~/.local/bin" "file=$file"
+    tell "$file now puts ~/.local/bin on your PATH (KT_NO_MODIFY_PATH=1 leaves it alone)." \
+        path-added "folder=~/.local/bin" "file=$file"
 }
 
 # Whether somebody is at this terminal: under `curl | sh` only stdin is taken.
@@ -372,20 +379,22 @@ main() {
         *)
             start="$bin/kt"
             if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
-                tell path-line "file=$(shell_start_file)"
+                tell "To type just kt, add this line to $(shell_start_file):" \
+                    path-line "file=$(shell_start_file)"
                 say "    $(path_line)"
             else
-                tell path-here
+                tell "New terminals find the command kt. For this one, type:" path-here
                 say "    $(path_line | sed 's/ *#.*//')"
             fi ;;
     esac
     unset PYTHONPATH PYTHONNOUSERSITE KT_PYTHON KT_BOOTSTRAP_DIR KT_LAUNCHER_TERMINAL
     if [ -z "${KT_NO_SETUP:-}" ] && at_terminal; then
-        tell setup
+        tell "Starting. The first time takes a little longer." setup
         "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
     fi
     keep_the_way
-    tell start "kt=$start" "serve=$start serve start"
+    tell "Start KT with $start in the terminal, or with $start serve start for the browser." \
+        start "kt=$start" "serve=$start serve start"
 }
 
 main "$@"

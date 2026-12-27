@@ -26,7 +26,7 @@ INSTALL_PS1 = ROOT / "packaging" / "terminal" / "install.ps1"
 # Only what the installer says comes from the launcher itself.
 FAKE_PYTHON = f"""#!/bin/sh
 case "$*" in
-    *launcher.trouble.installer*) PYTHONPATH="{ROOT / "src"}" exec "{sys.executable}" "$@" ;;
+    *launcher.trouble.installer*) PYTHONPATH="{ROOT / "src"}" exec "${{KT_TEST_OLD:-{sys.executable}}}" "$@" ;;
     *"import kohakuterrarium.launcher"*) exit ${{KT_TEST_BROKEN:-0}} ;;
 esac
 echo "$*" >> "$HOME/launcher.log"
@@ -81,7 +81,7 @@ class TestInstallSh:
 
         def environment(env):
             return {
-                "PATH": f"{commands}:{os.environ['PATH']}",
+                "PATH": f"{commands}:{env.pop('ON_PATH', commands)}:{os.environ['PATH']}",
                 "HOME": str(home),
                 "SHELL": "/bin/bash",
                 "LC_ALL": "C",
@@ -217,10 +217,10 @@ class TestInstallSh:
         assert remove_from_path(machine.home) == [machine.home / chosen]
 
     def test_the_start_file_is_left_alone_on_request(self, machine):
-        out = machine(KT_NO_MODIFY_PATH="1").stdout
+        out = machine(KT_NO_MODIFY_PATH="1", KT_TEST_OLD="/missing").stdout
         assert not (machine.home / ".bashrc").exists()
         assert f"add this line to {machine.home}/.bashrc:" in out
-        assert PATH_MARK in out
+        assert PATH_MARK in out and "/missing" not in out
 
     @pytest.mark.parametrize("answer", ["0", "1"])
     def test_in_a_terminal_the_setup_opens_and_its_end_is_no_failure(
@@ -242,9 +242,8 @@ class TestInstallSh:
         assert ran.read_text() == "setup --if-needed hello []\n"
 
     def test_the_last_line_is_short_and_in_the_language_of_the_system(self, machine):
-        path = f"{machine.home}/../commands:{os.environ['PATH']}"
-        path = f"{path}:{machine.home}/.local/bin"
-        out = machine(PATH=path, LC_ALL="zh_TW.UTF-8").stdout
+        bin = f"{machine.home}/.local/bin"
+        out = machine(ON_PATH=bin, LC_ALL="zh_TW.UTF-8").stdout
         assert out.endswith("\n在終端機使用 KT：kt。在瀏覽器使用：kt serve start。\n")
 
     @pytest.mark.parametrize(
@@ -463,10 +462,11 @@ Get-KtParts "https://site.example" "win-x64" "{out}" """
 
     def test_the_last_line_is_in_the_language_of_the_system(self, tmp_path):
         """PowerShell would lose quotes and spaces on the way to a program."""
-        said = f'Write-KtWords "{sys.executable}" "{ROOT / "src"}" start'
-        body = f'{said} "kt=kt" "serve=kt serve start"'
-        said = self._run(tmp_path, body, LC_ALL="de_DE.UTF-8").stderr.strip()
-        assert said == "KT im Terminal: kt. Im Browser: kt serve start."
+        say = f'Write-KtWords "{sys.executable}" "{ROOT / "src"}" "Plain: kt."'
+        body = f'{say} start "kt=kt" "serve=kt serve start"\n{say} unknown'
+        said = self._run(tmp_path, body, LC_ALL="de_DE.UTF-8")
+        assert said.stderr.strip() == "KT im Terminal: kt. Im Browser: kt serve start."
+        assert said.stdout.strip() == "Plain: kt."
 
     def test_only_the_wanted_runtime_that_starts_is_kept(self, tmp_path):
         (tmp_path / "python").mkdir()
