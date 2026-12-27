@@ -387,7 +387,16 @@ _BINARY_EXTENSIONS: set[str] = {
 _SAMPLING_ALLOWED_BYTES = bytes(range(0x08, 0x0E)) + b"\x1b" + bytes(range(0x20, 0x100))
 
 
-def is_binary_file(path: str | Path, sample_size: int = 8192) -> bool:
+# How much of the start of a file says whether it is text.
+SAMPLE_BYTES = 8192
+
+
+def has_binary_name(path: Path) -> bool:
+    """Whether the extension of ``path`` is one of a format that is no text."""
+    return path.suffix.lower() in _BINARY_EXTENSIONS
+
+
+def is_binary_file(path: str | Path, sample_size: int = SAMPLE_BYTES) -> bool:
     """Detect if a file is binary.
 
     Uses two checks:
@@ -399,8 +408,7 @@ def is_binary_file(path: str | Path, sample_size: int = 8192) -> bool:
     """
     p = Path(path)
 
-    # Extension check
-    if p.suffix.lower() in _BINARY_EXTENSIONS:
+    if has_binary_name(p):
         return True
 
     # Content sampling
@@ -409,7 +417,11 @@ def is_binary_file(path: str | Path, sample_size: int = 8192) -> bool:
             chunk = f.read(sample_size)
     except OSError:
         return False  # can't read, let the caller handle it
+    return looks_binary(chunk)
 
+
+def looks_binary(chunk: bytes) -> bool:
+    """Whether the first bytes of a file say that it is no text."""
     if not chunk:
         return False  # empty file is not binary
 

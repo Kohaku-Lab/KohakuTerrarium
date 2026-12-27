@@ -131,9 +131,14 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         server.post(f"/api/sessions/active/{alpha['session_id']}/creatures", mate)
         rail = wide.locator("[data-test=conversation-rail]")
         rail.get_by_text("robin").wait_for(timeout=SHOWN)
-        shows(phone, "robin")
+        # The folder of the chat, which is open, follows both.
+        phone.locator("[data-test=chat-folder]:visible").tap()
+        team = phone.locator("[data-test=folder-team]")
+        team.get_by_text("robin").wait_for(timeout=SHOWN)
         _rename(rail, "alpha", "opal")
-        shows(phone, "opal")
+        team.get_by_text("opal").wait_for(timeout=SHOWN)
+        phone.go_back()
+        team.wait_for(state="detached", timeout=SHOWN)
         field = phone.locator("textarea:visible").last
         field.fill("Are you still there?")
         phone.get_by_role("button", name="Send message", exact=True).tap()
@@ -218,9 +223,10 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
             at(page, f"session/{delta['session_id']}")
         rail = wide.locator("[data-test=conversation-rail]")
         rail.get_by_text("harbour-news").wait_for(timeout=SHOWN)
-        shows(phone, "harbour-news")
+        phone.locator("[data-test=chat-folder]:visible").tap()
+        team.get_by_text("harbour-news").wait_for(timeout=SHOWN)
         _rename(rail, "harbour-news", "pier-news")
-        shows(phone, "pier-news")
+        team.get_by_text("pier-news").wait_for(timeout=SHOWN)
         lacks(phone, "harbour-news")
         topology = f"/api/sessions/topology/{moss['session_id']}/channels"
         there = [one["name"] for one in server.get(topology)]
@@ -235,7 +241,7 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         for page, words in ((wide, "The boat is in"), (phone, "The net is torn")):
             late = _LateHistories(page)
             says(f"{words} at noon")
-            place = rail if page is wide else page
+            place = rail if page is wide else team
             place.get_by_text("pier-news").locator("visible=true").first.click()
             wait_until_sync(
                 lambda: page.wait_for_timeout(50) or late.kept, what="the first read"

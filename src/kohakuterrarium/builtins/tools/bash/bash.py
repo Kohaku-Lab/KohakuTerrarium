@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     command_env,
     job_of,
+    mark_of,
     start_process_tree,
     terminate_process_tree,
     with_note_on_failure,
@@ -39,7 +40,7 @@ from kohakuterrarium.utils.platform.mobile_sandbox import (
     sandbox_binary,
 )
 from kohakuterrarium.utils.process.command_output import output_text
-from kohakuterrarium.utils.process.left import left_in
+from kohakuterrarium.utils.process.left import LeftBehind, left_in
 from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
@@ -239,6 +240,12 @@ class Ran:
     note: str = ""
 
 
+async def _left_by(process: asyncio.subprocess.Process) -> LeftBehind | None:
+    return await asyncio.to_thread(
+        left_in, job_of(process), process.pid, mark_of(process)
+    )
+
+
 async def run_recorded(
     argv: list[str],
     *,
@@ -277,7 +284,7 @@ async def run_recorded(
             may_leave
             and not late
             and (tell_left := getattr(context, "report_left", None)) is not None
-            and (left := left_in(job_of(process), process.pid)) is not None
+            and (left := await _left_by(process)) is not None
         ):
             tell_left(argv[-1], left)
         text = await asyncio.to_thread(lambda: output_text(path.read_bytes()))

@@ -104,7 +104,7 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
 
         # The phone is in the pocket when the creature asks.
         page.goto(f"{lift.url}/?open=session/{session}")
-        part("strip").wait_for(timeout=SHOWN)
+        part("chat-folder").wait_for(timeout=SHOWN)
         write("Hi")
         text("Hello.").wait_for(timeout=SHOWN)
         page.evaluate(POCKET, True)

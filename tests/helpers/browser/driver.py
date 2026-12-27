@@ -436,7 +436,8 @@ class ScriptedBrowser:
         self.site: dict[str, dict[str, Any]] = {}
         self.page_setup = None
         self._hung: list[asyncio.Future] = []
-        first = 4000 + 10 * len(driver.browsers)
+        # No system gives a process so high a number.
+        first = 2**30 + 10 * len(driver.browsers)
         self.pids = [first, first + 1, first + 2]
 
     def start(self) -> None:

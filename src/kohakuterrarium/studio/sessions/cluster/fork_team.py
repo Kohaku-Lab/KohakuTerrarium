@@ -38,7 +38,8 @@ from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 
 Forked = dict[str, Any]
 
-_NOW = float("inf")
+# Later than every clock; infinity does not cross to another process.
+_NOW = 1e12
 
 
 async def fork_session(

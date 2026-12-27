@@ -27,11 +27,73 @@ class _Rule(NamedTuple):
     dir_only: bool  # pattern ends with "/" (directory-only rule)
 
 
-def _compile_rules(lines: list[str]) -> tuple[_Rule, ...]:
+class _Rules(NamedTuple):
+    """The rules of one file in reverse line order. ``maybe`` matches at least what any
+    of them does; None when nothing says so in one go."""
+
+    each: tuple[_Rule, ...]
+    maybe: re.Pattern[str] | None
+
+    def verdict(self, relative: str, is_dir: bool) -> bool | None:
+        """Whether they ignore the path ``relative`` to them; None when none is of it."""
+        if (
+            self.maybe is not None
+            and self.maybe.match(relative) is None
+            and not (is_dir and self.maybe.match(relative + "/"))
+        ):
+            return None
+        for rule in self.each:
+            regex = rule.regex
+            if regex is None:
+                continue
+            # Parent matches are evaluated separately by _directory_ignored.
+            candidate = relative + "/" if is_dir and rule.dir_only else relative
+            if rule.anchored:
+                # ^-anchored: a scan could only ever yield the position-0 match, so
+                # match() is equivalent and rejects most on their first char.
+                match = regex.match(candidate)
+                if match is None or (
+                    match.lastgroup is not None and match.end() != len(candidate)
+                ):
+                    continue
+            elif not any(  # unanchored: keep the original full scan
+                match.lastgroup is None or match.end() == len(candidate)
+                for match in regex.finditer(candidate)
+            ):
+                continue
+            return rule.include
+        return None
+
+
+# How a pattern begins that names no folder.
+_ANYWHERE = "^(?:.+/)?"
+_GROUP_NAME = re.compile(r"\(\?P<\w+>")
+
+
+def _any_of(rules: list[_Rule]) -> re.Pattern[str] | None:
+    """One pattern for all ``rules`` that begin at the start of a path."""
+    used = [rule for rule in rules if rule.regex is not None]
+    if not used or not all(rule.anchored for rule in used):
+        return None
+    if len({rule.regex.flags for rule in used}) > 1:
+        return None
+    # A name of a group may stand in one pattern only once.
+    parts = [_GROUP_NAME.sub("(?:", rule.regex.pattern) for rule in used]
+    # Most rules hold at any depth: the folders before are looked for once for all.
+    deep = [
+        part.removeprefix(_ANYWHERE) for part in parts if part.startswith(_ANYWHERE)
+    ]
+    rest = [f"(?:{part})" for part in parts if not part.startswith(_ANYWHERE)]
+    if deep:
+        rest.append(_ANYWHERE + "(?:" + "|".join(f"(?:{part})" for part in deep) + ")")
+    return re.compile("|".join(rest), used[0].regex.flags)
+
+
+def _compile_rules(lines: list[str]) -> _Rules:
     """Compile ignore *lines* into rules, in reverse line order.
 
-    ``_matches`` scans last-line-first (the last matching gitignore
-    rule wins); reversing here keeps the hot loop allocation-free.
+    They are asked last-line-first (the last matching gitignore rule wins);
+    reversing here keeps the hot loop allocation-free.
     """
     rules: list[_Rule] = []
     for line in lines:
@@ -52,7 +114,7 @@ def _compile_rules(lines: list[str]) -> tuple[_Rule, ...]:
                 dir_only=pattern.pattern.rstrip().endswith("/"),
             )
         )
-    return tuple(reversed(rules))
+    return _Rules(tuple(reversed(rules)), _any_of(rules))
 
 
 def _entry_prefix(full: str, base: str) -> str | None:
@@ -84,10 +146,10 @@ class GitIgnoreFilter:
             if (directory / ".git").exists():
                 self.boundary = directory
                 break
-        self._contexts: dict[Path, tuple[tuple[Path, tuple[_Rule, ...]], ...]] = {}
+        self._contexts: dict[Path, tuple[tuple[Path, _Rules], ...]] = {}
         self._excluded: dict[Path, bool] = {self.boundary: False}
 
-    def _context(self, directory: Path) -> tuple[tuple[Path, tuple[_Rule, ...]], ...]:
+    def _context(self, directory: Path) -> tuple[tuple[Path, _Rules], ...]:
         pending = []
         current = directory
         while current not in self._contexts:
@@ -118,30 +180,8 @@ class GitIgnoreFilter:
             relative = path.relative_to(directory).as_posix()
             if os.name == "nt":
                 relative = relative.lower()
-            for rule in rules:
-                # Parent matches are evaluated separately by _directory_ignored.
-                candidate = relative
-                if is_dir and rule.dir_only:
-                    candidate += "/"
-                regex = rule.regex
-                if regex is None:
-                    continue
-                if rule.anchored:
-                    # ^-anchored: the scan below could only ever yield
-                    # the position-0 match, so match() is equivalent
-                    # and rejects most candidates on their first char.
-                    match = regex.match(candidate)
-                    if match is None or (
-                        match.lastgroup is not None and match.end() != len(candidate)
-                    ):
-                        continue
-                elif not any(  # unanchored: keep the original full scan
-                    match.lastgroup is None or match.end() == len(candidate)
-                    for match in regex.finditer(candidate)
-                ):
-                    continue
-                ignored = rule.include
-                break
+            verdict = rules.verdict(relative, is_dir)
+            ignored = ignored if verdict is None else verdict
         return ignored
 
     def _directory_ignored(self, directory: Path) -> bool:
@@ -195,7 +235,7 @@ class GitIgnoreFilter:
         # Per rules-directory relative prefixes for entries of
         # *directory*: "" for the directory's own rules, its path under
         # each ancestor otherwise.  Computed once per directory.
-        prefixes: list[tuple[tuple[_Rule, ...], str | None, Path]] = []
+        prefixes: list[tuple[_Rules, str | None, Path]] = []
         for rules_dir, rules in context:
             prefixes.append(
                 (rules, _entry_prefix(str(directory), str(rules_dir)), rules_dir)
@@ -212,27 +252,8 @@ class GitIgnoreFilter:
                     relative = prefix + name
                 if os.name == "nt":
                     relative = relative.lower()
-                for rule in rules:
-                    candidate = relative
-                    if is_dir and rule.dir_only:
-                        candidate += "/"
-                    regex = rule.regex
-                    if regex is None:
-                        continue
-                    if rule.anchored:
-                        match = regex.match(candidate)
-                        if match is None or (
-                            match.lastgroup is not None
-                            and match.end() != len(candidate)
-                        ):
-                            continue
-                    elif not any(
-                        match.lastgroup is None or match.end() == len(candidate)
-                        for match in regex.finditer(candidate)
-                    ):
-                        continue
-                    ignored = rule.include
-                    break
+                verdict = rules.verdict(relative, is_dir)
+                ignored = ignored if verdict is None else verdict
             return ignored
 
         return check

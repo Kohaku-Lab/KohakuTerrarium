@@ -143,7 +143,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的電腦，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把它留在對話裡的生物，會在自己的對話裡繼續。 |
-| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個對話的生物會讓它們合成一個，名稱沿用接收方的對話；使用者取的名稱優先於 KT 自動取的。如果團隊裡有機器暫時還收不到某個頻道，這裡以及接上頻道、合併對話的回應都會用 `not_heard_yet` 寫出它的名稱；KT 會自己再試。 |
+| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個對話的生物會讓它們合成一個，名稱沿用接收方的對話；使用者取的名稱優先於 KT 自動取的。如果團隊裡有電腦暫時還收不到某個頻道，這裡的回應，以及接上頻道、合併對話的回應，都會在 `not_heard_yet` 列出那個頻道的名稱；KT 會自己繼續重試。 |
 | `POST {topology}/disconnect` | 接收的一方不再聽到傳送的一方，內容相同。還有其他生物在收聽的頻道，傳送的一方會留著。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個對話合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（對話 b 的一隻生物）和 `direction`（`send` 或 `listen`），就只把這隻生物接到對話 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個對話各取一隻生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
@@ -199,7 +199,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/subagents/{name}/send` | 寫訊息給執行中的 sub-agent：`{content, job_id?}`。 |
 | `GET {creature}/jobs` | 執行中的作業。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停止一個作業。 |
-| `GET /api/sessions/{id}/left-running` | 指令結束後還在執行的程式，例如測試用的伺服器：`id`、`node`、`command`、`creature`、`since`，生物是否還在（`here`）、對話是否開著（`open`）。對話已關閉的會出現在每一份清單。 |
+| `GET /api/sessions/{id}/left-running` | 指令結束後還在執行的程式，例如測試用的伺服器：`id`、`node`、`command`、`creature`、`since`，生物是否還在（`here`）、對話是否開著（`open`）。對話已關閉的會出現在每一份清單，先前的 KT 留下的也一樣。 |
 | `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | 停掉其中一個。 |
 | `POST {creature}/promote/{job_id}` | 讓執行中的呼叫改到背景繼續。 |
 | `POST {creature}/shell-lines` | 在生物的資料夾、它所在的電腦上執行使用者的一行 shell 指令：`{id, line}`，`id` 由你自己取，同一個 `id` 再來一次不會重跑。傳回 `machine` 與 `folder`。受限的帳號不能用，下面兩個也是。 |

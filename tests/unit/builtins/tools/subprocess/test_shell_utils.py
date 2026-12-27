@@ -17,9 +17,10 @@ from tests.helpers.waiting import wait_until_sync
 
 SLEEP = "import time; time.sleep(60)"
 # Starts a program and says its id; with "leave" it ends then, else it goes on too.
+# The program has a session of its own where there are such.
 COMMAND = f"""
 import subprocess, sys, time
-child = subprocess.Popen([sys.executable, "-c", {SLEEP!r}])
+child = subprocess.Popen([sys.executable, "-c", {SLEEP!r}], start_new_session=True)
 print(child.pid, flush=True)
 time.sleep(0 if sys.argv[1] == "leave" else 60)
 """

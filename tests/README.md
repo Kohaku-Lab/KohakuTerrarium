@@ -143,7 +143,7 @@ and integration tiers on Linux, Windows and macOS, each with Python 3.13. The tw
 runs and a run by hand add the other versions (`PYTHONS` in `scripts/ci_matrix.py`) and
 Linux on ARM, with the browser and page tests, where they also build the package `kt`, install
 it there and on Debian and go through `tests/e2e/command/test_built_kt.py` with it. A change of the packages in `pyproject.toml` or
-of how CI works brings the other versions on Linux and Windows at once. What one version
+of how CI works brings 3.12 and 3.14 on Linux and Windows at once. What one version
 alone fails at night stands on the page of that run and in its artifact `one-python`.
 Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)`);
 `scripts/ci_parts.py` puts every test file into one part by its size, and

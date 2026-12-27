@@ -78,6 +78,7 @@ from kohakuterrarium.mcp.client import (
     normalize_mcp_transport,
 )
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.utils.process.identity import is_running
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.runtime_prompt import apply_managed_section
@@ -160,9 +161,20 @@ if __name__ == "__main__":
 '''
 
 _MATH_SERVER = '''\
+import subprocess
+import sys
+
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("kt-math")
+
+
+@mcp.tool()
+def open_window() -> int:
+    """Start a program apart, as a server does with its browser."""
+    quiet = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)
+    wait = [sys.executable, "-c", "import time; time.sleep(60)"]
+    return subprocess.Popen(wait, start_new_session=True, **quiet).pid
 
 
 @mcp.tool()
@@ -661,7 +673,10 @@ class TestMcpIntegration:
             await manager.call_tool("greeter", "greet", {"name": "x"})
 
         # --- shutdown tears down everything that's left -----------------
+        window = int(await manager.call_tool("math", "open_window", {}))
+        assert is_running(window)
         await manager.shutdown()
+        await wait_until(lambda: not is_running(window), what="its program to end")
         assert manager.servers == {}
         assert manager._sessions == {}
         assert manager._connections == {}
@@ -959,7 +974,7 @@ class TestMcpIntegration:
         assert ov_lines[0] == "Connected MCP servers:"
         # Both servers appear; their tools stay out of the bounded overview.
         assert any("greeter (stdio, connected, 3 tools)" in ln for ln in ov_lines)
-        assert any("math (stdio, connected, 1 tools)" in ln for ln in ov_lines)
+        assert any("math (stdio, connected, 2 tools)" in ln for ln in ov_lines)
         assert not any("  - greet" in ln for ln in ov_lines)
         assert not any("  - add" in ln for ln in ov_lines)
         assert "Total: 2 servers, showing 1-2." in overview.output

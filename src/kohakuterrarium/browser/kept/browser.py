@@ -543,7 +543,9 @@ async def _free(profile: Path, holder: Holder | None) -> bool:
     """Whether nothing has ``profile`` open any more; ends ``holder`` when it lingers."""
     for ends_it in (False, True):
         if ends_it and holder is not None:
-            await asyncio.to_thread(kill_tree, holder.pid)
+            # Its id may be the one of another program by now.
+            if await asyncio.to_thread(holder.running):
+                await asyncio.to_thread(kill_tree, holder.pid)
         until = time.monotonic() + LINGER_S
         while await asyncio.to_thread(is_open, profile):
             if time.monotonic() >= until:
