@@ -1015,6 +1015,27 @@ export const moduleAPI = {
   },
 }
 
+const creatureServers = (sessionId, creatureId) =>
+  `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/mcp`
+
+/** MCP servers of one creature alone; which it has is among its modules (`mcp`). */
+export const creatureServersAPI = {
+  /** The servers a pasted text describes, and the places it leaves open; saves nothing. */
+  async read(sessionId, creatureId, text) {
+    const { data } = await api.post(`${creatureServers(sessionId, creatureId)}/read`, { text })
+    return data
+  },
+  async add(sessionId, creatureId, servers) {
+    const { data } = await api.post(creatureServers(sessionId, creatureId), { servers })
+    return data
+  },
+  async remove(sessionId, creatureId, name) {
+    const at = `${creatureServers(sessionId, creatureId)}/${encodeURIComponent(name)}`
+    const { data } = await api.delete(at)
+    return data
+  },
+}
+
 /** Direct runtime output wiring between creatures. */
 export const wiringAPI = {
   async listOutputs(sessionId, creatureId) {

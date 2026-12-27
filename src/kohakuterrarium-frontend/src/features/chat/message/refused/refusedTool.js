@@ -70,14 +70,14 @@ export function saidOfUpdate(t, message) {
   return said ? `${name}: ${said}` : message
 }
 
-/** The whole error of a service in the language of `t`, a line each; "" when it is no refusal. */
+/** The whole error of a service in the language of `t`, a line each; "" when it is no refusal. With `help: false` in `options` it does not say what to do. */
 export function saidOfService(t, error, options) {
   const found = refusalInResult(error)
   if (!found) return ""
   const { refusal } = found
   return [
     refusalTitle(t, refusal),
-    toolHelp(t, refusal, options),
+    options?.help === false ? "" : toolHelp(t, refusal, options),
     refusalReason(t, refusal),
     linesBehind(found),
   ]

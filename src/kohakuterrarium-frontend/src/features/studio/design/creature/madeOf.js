@@ -2,7 +2,7 @@
 
 import { firstSaid } from "@/features/studio/common/firstSaid"
 import { habitText } from "@/features/studio/common/habits"
-import { KINDS, isPart, isWaker } from "@/features/studio/design/kinds"
+import { KINDS, isPart, isServerOn, isSwitch, isWaker } from "@/features/studio/design/kinds"
 
 /** Whether an entry names code that was written here, for this creature or beside it. */
 export const isOwnCode = (entry) =>
@@ -25,13 +25,12 @@ export function madeOf({ effective, config, skills, find, t }) {
     const entry = entryIn(list, name)
     return { kind, name, about, entry, own: isOwnCode(entry) }
   }
-  const servers = (known.mcp_servers || []).map((name) => ({
-    kind: "servers",
-    name,
-    about: t("design.server.about"),
-    entry: entryIn(config.mcp_servers, name),
-    own: false,
-  }))
+  const servers = (known.mcp_servers || []).map((name) => {
+    const entry = entryIn(config.mcp_servers, name)
+    const off = entry ? !isServerOn(entry) : (known.mcp_off || []).includes(name)
+    const about = t(off ? "design.server.off" : "design.server.about")
+    return { kind: "servers", name, about, entry: isSwitch(entry) ? null : entry, own: false, off }
+  })
   const plugins = (known.plugins || [])
     .filter(Boolean)
     .filter((name) => isPart({ name, ...find("plugins", name) }))

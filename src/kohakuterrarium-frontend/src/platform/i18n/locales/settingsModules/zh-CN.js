@@ -4,6 +4,7 @@ export default {
   "settings.modules.sessionHint": "编辑所选生物在这个对话里的配置，修改随对话一起保存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "插件",
+  "settings.modules.servers": "MCP 服务器",
   "settings.modules.filter": "筛选工具与插件…",
   "settings.modules.refresh": "刷新",
   "settings.modules.loading": "加载中…",

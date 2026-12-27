@@ -32,6 +32,8 @@ const props = defineProps({
   /** The servers there are; one of the same name is replaced. */
   names: { type: Array, default: () => [] },
   save: { type: Function, required: true },
+  /** Says what servers a text describes, and what it leaves open. */
+  read: { type: Function, default: (text) => settingsAPI.readMCP(text) },
 })
 const { t } = useI18n()
 
@@ -59,7 +61,7 @@ async function go() {
   wrong.value = ""
   try {
     if (!found.value) {
-      found.value = await settingsAPI.readMCP(text.value)
+      found.value = await props.read(text.value)
       values.value = blanks.value.map(() => "")
       if (blanks.value.length || replaced.value.length) return
     }

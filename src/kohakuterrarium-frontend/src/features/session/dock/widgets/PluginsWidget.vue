@@ -28,6 +28,10 @@
             </div>
           </div>
         </section>
+        <section v-if="ready && !away" class="mt-1 px-3">
+          <div class="py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel("mcp") }} · {{ servers.length }}</div>
+          <CreatureServers :key="`${ctx.sessionId.value}:${target}`" narrow :session-id="ctx.sessionId.value" :creature-id="target" :servers="servers" :busy="Boolean(toggling)" :toggling="toggling" @toggle="toggle" @look="load" />
+        </section>
       </div>
     </template>
   </div>
@@ -45,12 +49,13 @@ import ModuleGroupHead from "@/features/settings/modules/ModuleGroupHead.vue"
 import HeldHead from "@/features/settings/modules/HeldHead.vue"
 import { isListed, moduleEntries, partName, standingText } from "@/features/settings/modules/moduleEntries"
 import { moduleDescription } from "@/features/settings/modules/modulePresentation"
+import CreatureServers from "@/features/settings/mcp/CreatureServers.vue"
 import { moduleAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { modulesKind } from "@/platform/ws/serverChanges/poller"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
-/** The focused creature's plugins, tools and triggers, with enable toggles where the module has one. */
+/** The focused creature's plugins, tools, triggers and MCP servers, with enable toggles where the module has one. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
@@ -69,7 +74,10 @@ let loadGen = 0
 const away = computed(() => ctx.chat.machineAwayAt?.(tabKeyFor(target.value, ctx.chat._rootSourceName)) || "")
 const target = computed(() => focusedCreature(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName))
 const home = computed(() => homeOf(ctx.instance.value, target.value))
-const groups = computed(() => moduleGroups(modules.value.filter((module) => isListed(module, modules.value))))
+const groups = computed(() => moduleGroups(modules.value.filter((module) => module.type !== "mcp" && isListed(module, modules.value))))
+const servers = computed(() => modules.value.filter((module) => module.type === "mcp"))
+/** Whether the modules of this creature were read. */
+const ready = ref(false)
 
 function typeLabel(type) {
   const key = `widget.plugins.type.${type}`
@@ -89,7 +97,9 @@ async function load() {
   error.value = ""
   try {
     const fresh = await moduleAPI.list(sid, creature)
-    if (gen === loadGen) modules.value = Array.isArray(fresh) ? fresh : []
+    if (gen !== loadGen) return
+    modules.value = Array.isArray(fresh) ? fresh : []
+    ready.value = true
   } catch (err) {
     if (gen === loadGen) error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
@@ -97,24 +107,31 @@ async function load() {
   }
 }
 
-async function toggle(m) {
+async function toggle(m, wanted = !m.enabled) {
   const key = `${m.type}:${m.name}`
   toggling.value = key
   error.value = ""
-  const wanted = !m.enabled
+  const before = m.enabled
   m.enabled = wanted
   try {
     await moduleAPI.toggle(ctx.sessionId.value, target.value, m.type, m.name, wanted)
     await load()
   } catch (err) {
-    m.enabled = !wanted
+    m.enabled = before
     error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
     toggling.value = ""
   }
 }
 
-watch(() => `${ctx.sessionId.value}::${target.value}::${away.value}`, load, { immediate: true })
+watch(
+  () => `${ctx.sessionId.value}::${target.value}::${away.value}`,
+  () => {
+    ready.value = false
+    load()
+  },
+  { immediate: true },
+)
 useServerChanged(
   () => [modulesKind(ctx.sessionId.value, target.value)],
   () => toggling.value || load(),

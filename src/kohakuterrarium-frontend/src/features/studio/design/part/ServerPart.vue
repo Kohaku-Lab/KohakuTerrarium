@@ -2,12 +2,16 @@
   <div>
     <section class="st-stage" :aria-label="row.name">
       <div class="st-course st-in">
-        <div class="st-it"><PartTile icon="i-carbon-network-4" :name="row.name" :about="t('design.server.about')" /></div>
+        <div class="st-it"><PartTile icon="i-carbon-network-4" :name="row.name" :about="row.about" /></div>
       </div>
     </section>
     <div class="st-body">
       <section class="st-part" data-test="design-server">
         <PartHead icon="i-carbon-settings" :title="t('design.server.title')"><slot name="changed" /></PartHead>
+        <label class="flex items-center gap-3 mb-3 kt-text-body">
+          <el-switch :model-value="!row.off" :aria-label="t('design.server.on')" data-test="design-server-on" @change="setOn" />
+          <span>{{ t("design.server.on") }}</span>
+        </label>
         <div v-if="row.entry" class="grid grid-cols-2 tight:grid-cols-1 gap-3">
           <KField :label="t('studio.mcp.name')"><KInput :model-value="row.name" @change="rename($event.target.value)" /></KField>
           <KField :label="t('studio.mcp.transport')"><KSelect :model-value="transport" :options="transports" @update:model-value="patch('transport', $event)" /></KField>
@@ -17,7 +21,7 @@
           </template>
           <KField v-else :label="t('studio.mcp.url')"><KInput :model-value="row.entry.url || ''" :placeholder="t('studio.mcp.urlPlaceholder')" @update:model-value="patch('url', $event)" /></KField>
         </div>
-        <p v-else class="st-mute kt-text-body">{{ t("design.server.shared") }}</p>
+        <p v-else class="st-mute kt-text-body">{{ t(row.off ? "design.server.sharedOff" : "design.server.shared") }}</p>
       </section>
       <slot name="users" />
     </div>
@@ -38,7 +42,7 @@ import { useDesign } from "@/features/studio/design/useDesign"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
 
-/** An MCP server of the creature: how KT reaches it. */
+/** An MCP server of the creature: whether it uses it, and how KT reaches it. */
 const props = defineProps({ row: { type: Object, required: true } })
 
 const { t } = useI18n()
@@ -52,6 +56,15 @@ const change = (next) =>
     "mcp_servers",
     creature.mcpServers.map((one) => (one.name === props.row.name ? next(one) : one)),
   )
+
+/** One that another place describes gets an entry with the switch alone, or loses it. */
+function setOn(on) {
+  if (props.row.entry) return change(({ enabled: _enabled, disabled: _disabled, ...one }) => (on ? one : { ...one, enabled: false }))
+  const { name } = props.row
+  const left = creature.mcpServers.filter((one) => one.name !== name)
+  const next = left.length < creature.mcpServers.length ? left : [...left, { name, enabled: on }]
+  creature.patch("mcp_servers", next.length ? next : undefined)
+}
 
 function patch(key, value) {
   const empty = value === "" || (Array.isArray(value) && !value.length)

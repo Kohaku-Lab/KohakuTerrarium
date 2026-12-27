@@ -6,6 +6,7 @@ export default {
     "선택한 크리처의 현재 설정을 편집합니다. 변경 사항은 이 세션에 저장됩니다.",
   "settings.modules.tools": "도구",
   "settings.modules.plugins": "플러그인",
+  "settings.modules.servers": "MCP 서버",
   "settings.modules.filter": "도구 및 플러그인 필터…",
   "settings.modules.refresh": "새로고침",
   "settings.modules.loading": "불러오는 중…",

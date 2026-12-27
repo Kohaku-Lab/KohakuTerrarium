@@ -6,6 +6,7 @@ export default {
     "Bearbeite die aktuelle Konfiguration der gewählten Kreatur. Änderungen werden mit dieser Sitzung gespeichert.",
   "settings.modules.tools": "Werkzeuge",
   "settings.modules.plugins": "Plugins",
+  "settings.modules.servers": "MCP-Server",
   "settings.modules.filter": "Werkzeuge und Plugins filtern…",
   "settings.modules.refresh": "Neu laden",
   "settings.modules.loading": "Wird geladen…",

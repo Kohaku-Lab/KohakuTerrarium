@@ -21,4 +21,10 @@ export const skillFile = (name) => `${SKILLS}/${name}/SKILL.md`
 /** The skill a file of the creature belongs to, or "". */
 export const skillOf = (file) => new RegExp(`^${SKILLS}/([^/]+)/`).exec(file)?.[1] || ""
 
+/** Whether an MCP entry has its server on, also as other programs write it. */
+export const isServerOn = ({ enabled, disabled }) => enabled ?? !disabled
+/** Whether an MCP entry only turns on or off a server that another place describes. */
+export const isSwitch = (entry) =>
+  "enabled" in (entry || {}) && !["command", "url", "transport", "type"].some((key) => entry[key])
+
 export const isWaker = (tool) => tool?.type === "trigger"
