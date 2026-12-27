@@ -564,18 +564,25 @@ describe("useTranscriptViewport with the render window full", () => {
     s.wrapper.unmount()
   })
 
-  it("reaches the end from above when that drops the extra rows", async () => {
-    const { s, el, layout, fromEnd } = await open(300)
-    el.scrollTop = 5000
-    s.viewport.handlers.onScroll()
-    s.viewport.enterHistoryAt(40)
-    await layout()
-    s.viewport.followAfterSend()
-    await layout()
-    expect(s.viewport.windowStart.value).toBe(100)
-    expect(fromEnd()).toBe(0)
-    s.wrapper.unmount()
-  })
+  it.each([
+    ["that rests", false],
+    ["that was just scrolled up", true],
+  ])(
+    "reaches the end from a view above it %s, when that drops the extra rows",
+    async (_, turns) => {
+      const { s, el, layout, fromEnd } = await open(300)
+      el.scrollTop = 5000
+      s.viewport.handlers.onScroll()
+      s.viewport.enterHistoryAt(40)
+      await layout()
+      if (turns) s.viewport.handlers.onWheel({ deltaY: -1 })
+      s.viewport.followAfterSend()
+      await layout()
+      expect(s.viewport.windowStart.value).toBe(100)
+      expect(fromEnd()).toBe(0)
+      s.wrapper.unmount()
+    },
+  )
 
   it("lets a gesture win over a row that leaves at the same moment", async () => {
     const { s, el } = await open()

@@ -991,6 +991,8 @@ export function useTranscriptViewport({
 
   // After the user sends or asks for the latest: return to the tail and follow the reply.
   function followAfterSend() {
+    // A gesture upwards that is just over ends here: the rows that leave now are not moved by it.
+    gesture.turnDown()
     sent += 1
     isNearBottom.value = true
     leaveHistory()

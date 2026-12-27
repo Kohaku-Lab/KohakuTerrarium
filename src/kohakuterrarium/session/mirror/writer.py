@@ -11,6 +11,7 @@ from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
+from kohakuterrarium.session.errors import SessionStoreClosedError
 from kohakuterrarium.session.machines.parts import is_part
 from kohakuterrarium.session.mirror.channel_sync import (
     ASK_KEY,
@@ -89,7 +90,8 @@ class SessionMirrorWriter(
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
         try:
             return await self._answer(msg)
-        except SessionLockedError as exc:
+        except (SessionLockedError, SessionStoreClosedError) as exc:
+            # The mirror may be closed between two steps of an answer.
             if msg.type not in (*RunReceiver.TYPES, *StateReceiver.TYPES):
                 raise
             # The worker asks again.

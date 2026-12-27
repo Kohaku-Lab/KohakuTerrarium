@@ -5,6 +5,8 @@ import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Callable, TypeVar
 
+from kohakuterrarium.session.errors import SessionStoreClosedError
+
 _T = TypeVar("_T")
 
 
@@ -28,7 +30,7 @@ class StoreAffinityMixin:
     def _ensure_affinity(self) -> ThreadPoolExecutor:
         with self._affinity_lock:
             if self._closed:
-                raise RuntimeError("SessionStore is closed")
+                raise SessionStoreClosedError("SessionStore is closed")
             if self._affinity is None:
                 self._affinity = ThreadPoolExecutor(
                     max_workers=1,

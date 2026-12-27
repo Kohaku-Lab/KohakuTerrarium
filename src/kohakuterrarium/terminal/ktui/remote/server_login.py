@@ -6,6 +6,7 @@ server does not take it any more.
 
 import asyncio
 import sys
+from urllib.parse import urlsplit
 
 import httpx
 from kohakutui import App
@@ -22,6 +23,7 @@ from kohakuterrarium.terminal.ktui.remote.servers import (
 )
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.ktui.words_of_the_engine import tell
+from kohakuterrarium.utils.network.host_api import is_loopback
 
 # how long it is shown why the last answer was not right
 WHY_SECONDS = 15.0
@@ -35,7 +37,13 @@ _new: dict[str, bool] = {}
 async def _asks_for(url: str) -> str:
     """What the server at ``url`` wants to know first; "" when it lets this terminal in."""
     async with client_of(url) as http:
-        response = await http.get("/api/sessions/active")
+        try:
+            response = await http.get("/api/sessions/active")
+        except httpx.ConnectTimeout:
+            if not is_loopback(urlsplit(url).hostname or ""):
+                raise
+            # On a busy computer the first connection may come too late.
+            response = await http.get("/api/sessions/active")
     if response.status_code != 401:
         return ""
     return response.headers.get("x-auth-required", "")

@@ -88,8 +88,8 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
     async def models():
         return [one.id for one in await discover_models("openrouter")]
 
-    async def git():
-        clone_repo("https://git.example/tools", tmp_path / "tools")
+    async def git(into="tools"):
+        clone_repo("https://git.example/tools", tmp_path / into)
 
     async def chat():
         provider = OpenAIProvider(
@@ -137,17 +137,34 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
             await git()
         return told_apart(str(error.value))[0].kind
 
+    async def told_when_it_takes_long() -> str:
+        """The same of a git that says nothing for longer than KT waits."""
+        wait, waited = subprocess.Popen.wait, set()
+
+        def not_yet(process, timeout=None):
+            if timeout and process.pid not in waited:
+                waited.add(process.pid)
+                raise subprocess.TimeoutExpired(process.args, timeout)
+            return wait(process, timeout)
+
+        with monkeypatch.context() as patched, pytest.raises(RuntimeError) as error:
+            patched.setattr(subprocess.Popen, "wait", not_yet)
+            await git(into=f"tools-{len(network.asked)}")
+        return told_apart(str(error.value))[0].kind
+
     every = ("market", "file", "feed", "models", "git", "chat")
 
     # no name and password: each asks once and says what the proxy wants
     monkeypatch.setenv("HTTPS_PROXY", network.address)
     assert await told_by_each() == dict.fromkeys(every, "proxy_sign_in")
     assert network.asked.count("files.example") == 1
+    assert await told_when_it_takes_long() == "proxy_sign_in"
 
     # signed in, but the certificates of the company are not known here
     monkeypatch.setenv("HTTPS_PROXY", f"http://ann:p%40ss@{network.address}")
     assert await told_by_each() == dict.fromkeys(every, "untrusted")
     assert await told_after_silence() == "untrusted"
+    assert await told_when_it_takes_long() == "untrusted"
 
     # the company lets nobody to these sites
     monkeypatch.setenv("SSL_CERT_FILE", str(network.authority))
