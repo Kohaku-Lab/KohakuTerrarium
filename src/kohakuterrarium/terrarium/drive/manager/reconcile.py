@@ -195,7 +195,6 @@ class DriveManagerReconcileMixin:
             if assignment.assignment_state != "orphaned":
                 await self.orphan_and_block(record, reason="reconcile_invalid_topology")
             return
-        now = self._clock()
         deliveries = await self._repo.list_deliveries(record.drive_id)
         uncertain = [
             d
@@ -210,9 +209,11 @@ class DriveManagerReconcileMixin:
             claimed = [d for d in deliveries if d.state == "claimed"]
             await self._recover_uncertain(record, assignment, uncertain, claimed)
             return
-        for delivery in deliveries:
-            if delivery.state == "claimed":
-                await self._repo.mark_delivery(delivery.delivery_id, "pending", now=now)
+        await self._repo.release_claims(
+            each.delivery_id
+            for each in deliveries
+            if each.state == "claimed" and not self._dispatcher.is_in_flight(each)
+        )
         # Resume uses normal readiness admission and fails closed on readiness
         # errors. Reconciliation never applies the manual-wake override.
         reason = "resume"
@@ -223,7 +224,7 @@ class DriveManagerReconcileMixin:
             outcome = await self._reevaluate_readiness(record, reason=reason)
             if outcome is ReadinessOutcome.NOT_APPLICABLE:
                 await self._maybe_enqueue(record, reason)
-        elif await self._maybe_enqueue(record, reason) is None:
+        elif await self._maybe_enqueue(record, reason, unsettled=True) is None:
             await self._reevaluate_readiness(record, reason=reason)
 
     async def _recover_uncertain(
@@ -492,7 +493,7 @@ class DriveManagerReconcileMixin:
         )
         return result
 
-    async def remap_graph(self, drive_id: str, graph_id: str) -> DriveRecord:
+    async def remap_graph(self, drive_id: str, graph_id: str) -> None:
         """Give a drive to the graph its session runs as now.
 
         One that names this graph already stays as it is, so repeating this is safe.
@@ -507,7 +508,7 @@ class DriveManagerReconcileMixin:
             if not of_graph and (
                 assignment is None or assignment.assignee_graph_id == graph_id
             ):
-                return Mutation(), current
+                return Mutation(), None
             updated = replace(
                 current,
                 scope_id=graph_id if of_graph else current.scope_id,
@@ -546,8 +547,8 @@ class DriveManagerReconcileMixin:
         result = await self._run_mutation(
             "resume_remap_graph", SYSTEM_ACTOR, None, {"drive_id": drive_id}, build
         )
-        self._emit("drive_updated", drive_id, {"revision": result.revision})
-        return result
+        if result is not None:
+            self._emit("drive_updated", drive_id, {"revision": result.revision})
 
     async def remap_assignee(
         self, drive_id: str, new_creature_id: str, *, graph_id: str | None = None

@@ -8,6 +8,7 @@ clock, event emission, dispatch, and readiness-generation state.
 """
 
 import json
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
@@ -74,6 +75,23 @@ def settled_by_turn(delivery: DriveDelivery) -> bool:
     return (
         delivery.state == "acknowledged"
         and delivery.ack_reason != USER_INTERRUPTED_REASON
+    )
+
+
+def has_live(deliveries: Sequence[DriveDelivery], revision: int | None = None) -> bool:
+    """Whether one of ``deliveries`` is queued or under way.
+
+    With ``revision``, one still queued for another revision does not count:
+    dispatch drops it.
+    """
+    return any(
+        each.state in LIVE_DELIVERY_STATES
+        and (
+            revision is None
+            or each.state not in ("pending", "retry_wait")
+            or each.drive_revision == revision
+        )
+        for each in deliveries
     )
 
 
@@ -214,21 +232,8 @@ class ManagerReadinessMixin:
     async def _has_live_delivery(
         self, drive_id: str, revision: int | None = None
     ) -> bool:
-        """Whether a delivery is queued or under way.
-
-        With ``revision``, one still queued for another revision does not count:
-        dispatch drops it.
-        """
-        for delivery in await self._repo.list_deliveries(drive_id):
-            if delivery.state not in LIVE_DELIVERY_STATES:
-                continue
-            if (
-                revision is None
-                or delivery.state not in ("pending", "retry_wait")
-                or delivery.drive_revision == revision
-            ):
-                return True
-        return False
+        """``has_live`` for the deliveries of a drive."""
+        return has_live(await self._repo.list_deliveries(drive_id), revision)
 
     async def _has_epoch_delivery(self, drive_id: str, epoch: int) -> bool:
         for delivery in await self._repo.list_deliveries(drive_id):
@@ -269,8 +274,17 @@ class ManagerReadinessMixin:
             )
 
     async def _maybe_enqueue(
-        self, record: DriveRecord, reason: str, *, manual: bool = False
+        self,
+        record: DriveRecord,
+        reason: str,
+        *,
+        manual: bool = False,
+        unsettled: bool = False,
     ) -> DriveDelivery | None:
+        """Queue a turn when every gate allows it.
+
+        With ``unsettled`` a generation that a turn has settled gets none.
+        """
         if not is_deliverable_status(record.status):
             return None
         assignment = await self._repo.get_assignment(record.drive_id)
@@ -296,7 +310,7 @@ class ManagerReadinessMixin:
                 {"reason": "max_pending_per_graph"},
             )
             return None
-        return await self._enqueue_reason(record, assignment, reason)
+        return await self._enqueue_reason(record, reason, unsettled=unsettled)
 
     async def _readiness_admits(
         self,
@@ -441,13 +455,32 @@ class ManagerReadinessMixin:
         return True
 
     async def _enqueue_reason(
-        self, record: DriveRecord, assignment: DriveAssignment | None, reason: str
-    ) -> DriveDelivery:
+        self, record: DriveRecord, reason: str, *, unsettled: bool = False
+    ) -> DriveDelivery | None:
+        """Queue a turn unless the drive got one since the gates were asked."""
+        generation = self._current_readiness_generation(record.drive_id)
+
+        def admits(now: DriveRecord, deliveries: Sequence[DriveDelivery]) -> bool:
+            return not has_live(deliveries, now.revision) and not any(
+                each.state == "acknowledged"
+                and each.lifecycle_epoch == now.lifecycle_epoch
+                and each.readiness_generation == generation
+                and (
+                    each.drive_revision == now.revision
+                    or (unsettled and settled_by_turn(each))
+                )
+                for each in deliveries
+            )
+
         delivery = await self._repo.enqueue_delivery(
             record.drive_id,
             reason=reason,
-            readiness_generation=self._current_readiness_generation(record.drive_id),
+            readiness_generation=generation,
+            admits=admits,
         )
+        if delivery is None:
+            self._dispatcher.notify()
+            return None
         self._emit(
             "drive_ready",
             record.drive_id,
@@ -595,7 +628,8 @@ class ManagerReadinessMixin:
             )
             return ReadinessOutcome.DEFERRED
         self._readiness_gen[record.drive_id] = gen + 1
-        await self._enqueue_reason(record, assignment, reason)
+        if await self._enqueue_reason(record, reason, unsettled=True) is None:
+            return ReadinessOutcome.DEFERRED
         return ReadinessOutcome.REARMED
 
     async def _waits_for_others(
