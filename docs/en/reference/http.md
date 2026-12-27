@@ -1335,14 +1335,14 @@ Return `{"authenticated", "expired"?}`.
 
 #### `GET /api/settings/codex-usage`
 
-Fetch Codex usage for the past 14 days. Status: `200`, `401` (token
-refresh failed), `404` (no login).
+Codex usage and what is left of its limits. Without a login `status` is `not_logged_in`, and
+`auth_expired` when only a new sign-in helps.
 
 ### Backends
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries.
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`. `site` is `international` or `china` for a company with a site for each, and empty for any other. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries.
 
 #### `GET /api/settings/native-tools`
 

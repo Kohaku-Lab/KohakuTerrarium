@@ -26,7 +26,7 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `sign_in_window.py` | the terminal in which such a program itself asks for its login; what is typed there is neither read nor kept |
 | `as_creature.py` | Claude Code, Codex and Antigravity as creatures of a team: their state, and what a creature of one is started with |
 | `problems.py` | a failure as title, cause and actions |
-| `llm/profiles/companies.py` | names, key pages, known key shapes |
+| `llm/profiles/companies.py` | the companies by name, their sites and key pages, known key shapes; `company_names.json` has what they are called in Chinese |
 | `memory.py` | a local model that fits this computer |
 | `texts/` | every sentence in English, Traditional and Simplified Chinese, Japanese, Korean and German |
 | `tutorial/` | the practice folder, its two creatures and the five lessons |
@@ -41,6 +41,9 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 - A model counts as connected after it has answered one short request, a creature of its own
   (`agy`) after it has answered one question. The request is announced before it is sent and is
   not repeated. An allowance that is used up for now is saved and told as such.
+- A key goes to the company it is for and to no other address. A company with a site for each
+  region is asked at each of them until one takes the key, and that one is saved.
+- The model of new sessions is set with the first provider; later ones leave it (`stays`).
 - The check runs with the configuration that would be saved, held only in
   memory. Key, provider, preset and default are stored together after the
   answer; a failed or cancelled attempt leaves every file as it was. A sign-in

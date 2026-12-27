@@ -951,13 +951,13 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 #### `GET /api/settings/codex-usage`
 
-拉取 Codex 最近 14 天的用量。状态码：`200`、`401`（Token 刷新失败）、`404`（没登录）。
+Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logged_in`；要重新登录才能用时是 `auth_expired`。
 
 ### 后端
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`。`model_fields` 列出发给它的请求会带上 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 中的哪几个。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`。公司分国际站和中国站时，`site` 是 `international` 或 `china`，其他是空字符串。`model_fields` 列出发给它的请求会带上 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 中的哪几个。
 
 #### `GET /api/settings/native-tools`
 

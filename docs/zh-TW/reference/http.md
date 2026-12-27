@@ -948,13 +948,13 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/codex-usage`
 
-抓 Codex 過去 14 天的用量。狀態：`200`、`401` (token refresh 失敗)、`404` (沒登入)。
+Codex 的用量和各項上限還剩多少。沒登入時 `status` 是 `not_logged_in`；要重新登入才能用時是 `auth_expired`。
 
 ### Backend
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`。`model_fields` 列出送往它的請求會帶 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 之中的哪些。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`。公司分國際站和中國站時，`site` 是 `international` 或 `china`，其他是空字串。`model_fields` 列出送往它的請求會帶 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 之中的哪些。
 
 #### `GET /api/settings/native-tools`
 

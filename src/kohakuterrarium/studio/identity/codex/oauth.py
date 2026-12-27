@@ -12,6 +12,8 @@ import uuid
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
+
 from kohakuterrarium.llm.codex.auth import (
     BorrowedLoginError,
     CodexTokens,
@@ -182,6 +184,25 @@ def _no_usage(status: str) -> dict[str, Any]:
     }
 
 
+async def _renewed(tokens: CodexTokens) -> CodexTokens:
+    """The login renewed; a failure says whether a new sign-in is the only way on."""
+    try:
+        return await refresh_tokens(tokens)
+    except Exception as error:
+        raise renewal_fault(error) from error
+
+
+async def _fetch_renewed(tokens: CodexTokens) -> tuple[CodexTokens, dict[str, Any]]:
+    """The usage, with a login that is renewed once when the service refuses its token."""
+    try:
+        return tokens, await fetch_usage(tokens)
+    except httpx.HTTPStatusError as refused:
+        if refused.response.status_code != 401:
+            raise
+    tokens = await _renewed(tokens)
+    return tokens, await fetch_usage(tokens)
+
+
 async def get_usage_async() -> dict[str, Any]:
     """Return the host account's Codex rate-limit and credit snapshot.
 
@@ -195,18 +216,15 @@ async def get_usage_async() -> dict[str, Any]:
         return _no_usage("not_logged_in")
     if tokens.is_expired():
         try:
-            tokens = await refresh_tokens(tokens)
-        except Exception as error:
-            if isinstance(renewal_fault(error), _ENDED):
-                return _no_usage("auth_expired")
-            # The route layer tells every other failure as 401.
-            raise
+            tokens = await _renewed(tokens)
+        except _ENDED:
+            return _no_usage("auth_expired")
 
     try:
-        usage = await fetch_usage(tokens)
+        tokens, usage = await _fetch_renewed(tokens)
+    except _ENDED:
+        return _no_usage("auth_expired")
     except Exception as exc:
-        if getattr(getattr(exc, "response", None), "status_code", 0) == 401:
-            return _no_usage("auth_expired")
         logger.warning(
             "Codex live usage fetch failed; using passive cache", error=str(exc)
         )
