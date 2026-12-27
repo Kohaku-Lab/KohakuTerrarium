@@ -4,27 +4,29 @@
     <h2 class="m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100 tight:hidden">{{ t("setup.connect") }}</h2>
     <template v-if="providers.onHost">
       <p v-if="!setup.view" class="m-0 kt-text-body" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
-      <SetupScreen v-else ref="screen" again class="!mx-0 !max-w-none" :hides="hides" @added="connected">
-        <template #others>
-          <NamedKeys v-if="providers.lacking.length" :providers="providers" @saved="keySaved" />
-          <OwnWay :form="form" @saved="ownSaved" />
+      <SetupScreen v-else ref="screen" again class="!mx-0 !max-w-none" :hides="hides" :wanted="wanted" :covered="form.shown" @added="connected">
+        <template #key>
+          <KeyPlace :place="providers.keysPlace" />
+          <NamedKeys :providers="providers" @saved="keySaved" />
         </template>
+        <template #address><OwnWay :form="form" @saved="ownSaved" /></template>
       </SetupScreen>
     </template>
     <template v-else>
       <MachineWays :providers="providers" @added="connected({ name: t('providers.name.codex') })" />
-      <div v-if="providers.lacking.length" class="kt-v2-card overflow-hidden"><NamedKeys :providers="providers" @saved="keySaved" /></div>
+      <div v-if="providers.lacking.length" class="kt-v2-card px-4 py-1.5"><NamedKeys :providers="providers" always @saved="keySaved" /></div>
     </template>
   </section>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import MachineWays from "@/features/settings/providers/adding/MachineWays.vue"
 import NamedKeys from "@/features/settings/providers/adding/NamedKeys.vue"
 import OwnWay from "@/features/settings/providers/adding/OwnWay.vue"
+import KeyPlace from "@/features/settings/providers/KeyPlace.vue"
 import { nameOf } from "@/features/settings/providers/entries/names"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
 import { useInnerPage } from "@/state/settings/innerPage"
@@ -35,12 +37,14 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Every way to a provider one does not have yet: what KT finds on its computer, the subscriptions,
  * a key, an address. Emits `added` with `{text, name}`: what to say of it, and the name of one's
- * own. `title` is that of the page it leads back to.
+ * own. `title` is that of the page it leads back to, `wanted` the way that stands open, `start` a program to connect at once.
  */
 const props = defineProps({
   providers: { type: Object, required: true }, // of `useProviders`
   form: { type: Object, required: true }, // of `useOwnProvider`
   title: { type: String, required: true },
+  wanted: { type: String, default: "" },
+  start: { type: String, default: "" },
 })
 const emit = defineEmits(["added"])
 
@@ -48,6 +52,7 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const screen = ref(null)
 const trying = computed(() => Boolean(screen.value?.trying))
+watch(screen, (there) => there && props.start && there.connect(props.start))
 const leave = () => (trying.value ? screen.value.back() : backToBefore() || leaveConnecting())
 
 useInnerPage({ title: () => t("setup.connect"), back: leave, isOpen: isCompact, levels: () => (trying.value ? 2 : 1) })

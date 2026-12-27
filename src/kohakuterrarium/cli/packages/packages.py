@@ -180,7 +180,7 @@ def install_cli(
     if commands := _ways_to_start(done.name):
         print("\n".join([say("Start with:"), *(f"  {one}" for one in commands)]))
     elif _connects_models(done.name):
-        print(say("Connect a model with it: {command}", command="kt setup"))
+        print(say("Add it as a provider: {command}", command="kt setup"))
         return 0
     print(say("See what there is: {command}", command="kt list"))
     return 0

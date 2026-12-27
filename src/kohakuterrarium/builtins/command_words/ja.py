@@ -620,7 +620,7 @@ WORDS = {
     "{name} is deleted.": "{name} を削除しました。",
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
-    "No model is connected": "モデルが接続されていません",
+    "There is no model yet": "使えるモデルがありません",
     "Model profile not found: {name}. Did you mean {names}?": (
         "「{name}」というモデルはありません。{names} のことですか？"
     ),

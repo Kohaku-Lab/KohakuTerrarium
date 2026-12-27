@@ -8,7 +8,7 @@
 
     <template v-else-if="!kept.version">
       <p :class="HINT">{{ t("kept.about", { program: source.provider_name, download: size(kept.expects.download), size: size(kept.expects.size) }) }}</p>
-      <button type="button" :class="PRIMARY" class="self-start" data-control="setup.keep" data-test="kept-install" @click="run(keptAPI.install)">{{ t(kept.begun ? "kept.goOn" : "kept.install") }}</button>
+      <button type="button" :class="PRIMARY" class="self-start" data-control="setup.keep" data-test="kept-install" @click="install">{{ t(kept.begun ? "kept.goOn" : "kept.install") }}</button>
     </template>
 
     <template v-else>
@@ -19,7 +19,7 @@
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <p :class="HINT" data-test="kept-version">{{ t("kept.version", { version: kept.version, size: size(kept.size) }) }}</p>
-        <button v-if="kept.newer" type="button" :class="LINK" data-test="kept-update" @click="run(keptAPI.install)">{{ t("kept.update", { version: kept.newer }) }}</button>
+        <button v-if="kept.newer" type="button" :class="LINK" data-test="kept-update" @click="install">{{ t("kept.update", { version: kept.newer }) }}</button>
         <button type="button" :class="LINK" data-test="kept-remove" @click="run(keptAPI.remove)">{{ t("kept.remove") }}</button>
       </div>
     </template>
@@ -33,6 +33,7 @@ import { computed, onBeforeUnmount, ref } from "vue"
 import { ERROR, HINT, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
 import { errorOf } from "@/features/setup/sessions"
 import { keptAPI } from "@/state/connect/keptApi"
+import { useInstalls } from "@/state/setup/installs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
@@ -48,6 +49,7 @@ const emit = defineEmits(["search"])
 
 const LOOK_MS = 700
 const { t } = useI18n()
+const installs = useInstalls()
 const kept = ref(props.source.kept)
 const signing = ref(false)
 const failed = ref("")
@@ -99,6 +101,12 @@ async function run(what, ...given) {
     failed.value = errorOf(error)
     if (mine === pressed) look()
   }
+}
+
+/** From now on it stands among what KT installs. */
+async function install() {
+  await run(keptAPI.install)
+  await installs.look()
 }
 
 function leave() {

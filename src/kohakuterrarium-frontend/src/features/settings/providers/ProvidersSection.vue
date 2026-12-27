@@ -1,5 +1,5 @@
 <template>
-  <AddProvider v-if="connecting" :providers="providers" :form="form" :title="title" @added="added" />
+  <AddProvider v-if="connecting" :providers="providers" :form="form" :title="title" :wanted="wanted" :start="starting" @added="added" />
   <SectionShell v-else :title="title" :hint="hint" bare>
     <template #aside><NodeScope :model-value="providers.node" :hint="t('settings.providers.targetNodeHint')" @update:model-value="providers.lookAt" /></template>
     <div class="flex flex-col items-start gap-3" data-place="first-model">
@@ -13,7 +13,7 @@
       <div v-for="{ kind, backend, program } in providers.have" :key="backend.name" :data-place="places[backend.name]">
         <CodexEntry v-if="kind === 'codex'" :backend="backend" :node="providers.node" :again="providers.logins" :extra="ownItems(backend)" @login="signIn" @changed="providers.load" />
         <GrokEntry v-else-if="kind === 'grok'" :backend="backend" :node="providers.node" :extra="ownItems(backend)" @changed="providers.load" />
-        <ProgramEntry v-else-if="kind === 'program'" :backend="backend" :program="program" :load="providers.loadPrograms" @search="providers.loadPrograms" @go-on="connectModel()" />
+        <ProgramEntry v-else-if="kind === 'program'" :backend="backend" :program="program" :install="providers.installOf(backend.name)" :load="providers.loadPrograms" @search="providers.loadPrograms" @go-on="goOn(backend.name)" />
         <PackageEntry v-else-if="kind === 'package'" :backend="backend" />
         <KeyEntry v-else :backend="backend" :providers="providers" :asked="isAsked(backend.name)" :is-new="backend.name === made" :extra="ownItems(backend)" />
         <OwnForm v-if="form.shown && form.editing === backend.name" :form="form" class="px-4 pb-4" />
@@ -78,7 +78,10 @@ function added({ text, name = "" }) {
   props.providers.loadPrograms()
 }
 
-watch(connecting, (adding) => adding && (told.value = ""))
+watch(connecting, (adding) => {
+  if (adding) told.value = ""
+  else wanted.value = starting.value = ""
+})
 
 const signing = ref(false)
 const signIn = () => (signing.value = true)
@@ -101,7 +104,19 @@ const places = computed(() => {
 const isHere = (name) => props.providers.have.some((one) => one.backend.name === name)
 const [KEY, SETUP] = ["key.edit:", "setup."]
 const WAYS = ["setup.way:", "setup.use:"]
-const ADDING = ["keys.unfold", "provider.add", "provider.name", "provider.kind", "provider.address", "provider.save"]
+const FORM = ["provider.add", "provider.name", "provider.kind", "provider.address", "provider.save"]
+// The way of adding that stands open: `key`, `address`, or none.
+const wanted = ref("")
+// The program whose last step, an answer of a model, begins at once.
+const starting = ref("")
+function goOn(name) {
+  starting.value = name
+  connectModel()
+}
+function add(way = "") {
+  wanted.value = way
+  connecting.value = true
+}
 
 const led = ref("")
 const isAsked = (name) => led.value === name || step.value?.control === KEY + name
@@ -110,7 +125,10 @@ watchEffect(() => {
   const lacks = control.startsWith(KEY) && !isHere(control.slice(KEY.length))
   // The steps after a way may end here, at the line that says what was added.
   const guided = WAYS.some((way) => control.startsWith(way)) || (control.startsWith(SETUP) && !told.value)
-  if (props.providers.loaded && (guided || ADDING.includes(control) || lacks)) connecting.value = true
+  if (!props.providers.loaded) return
+  if (lacks || control === "keys.unfold") add("key")
+  else if (FORM.includes(control)) add("address")
+  else if (guided) connecting.value = true
 })
 watch(
   [askedAnchor, () => props.providers.loaded],
@@ -119,9 +137,11 @@ watch(
     const [kind, name] = anchor.split(":")
     if (kind === "provider" && isHere(name)) led.value = name
     else if (kind === "provider") {
-      connecting.value = true
+      add("key")
       if (props.providers.lacking.some((one) => one.name === name)) props.providers.editKey(name)
-    } else if (["keys", "own-providers"].includes(kind) || (kind === "subscriptions" && !Object.values(places.value).includes(kind))) connecting.value = true
+    } else if (kind === "keys") add("key")
+    else if (kind === "own-providers") add("address")
+    else if (kind === "subscriptions" && !Object.values(places.value).includes(kind)) add()
     else return
     askedAnchor.value = ""
   },

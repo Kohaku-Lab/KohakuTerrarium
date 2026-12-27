@@ -550,7 +550,7 @@ export default {
     "worksAt.noFolder": "그곳에 {path} 폴더가 없습니다.",
     "worksAt.makeFolder": "만들기",
     "worksAt.meets":
-      "이 컴퓨터는 {host}에 처음 연결합니다. 이것이 그 서버의 지문입니다. 제공업체나 관리자가 알려 준 것과 비교하세요.",
+      "이 컴퓨터는 {host}에 처음 연결합니다. 이것이 그 서버의 지문입니다. 제공자나 관리자가 알려 준 것과 비교하세요.",
     "worksAt.knowHost": "이 서버가 맞음",
     "worksAt.newContainer": "새 컨테이너",
     "worksAt.newContainer.hint":

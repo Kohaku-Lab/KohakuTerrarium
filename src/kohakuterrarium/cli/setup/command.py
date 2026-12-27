@@ -79,21 +79,20 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
         return _lessons(prompts, lang, demo=True)
     if to_gem:
         return _start_gem(prompts)
+    dialog.finish_others()
     if event["stays"] and not flow.fresh():
         return 0
-    creature = event["creature"]
     dialog.choose_approvals()
+    try:
+        if begins := flow.chosen_start():
+            creature = asyncio.run(flow.choose_start(begins))
+        else:
+            creature = dialog.choose_creature()
+    except (KTError, OSError) as error:
+        prompts.say(prompts.text("cli.details", text=str(error)))
+        return 1
     if not creature:
-        try:
-            if begins := flow.chosen_start():
-                creature = asyncio.run(flow.choose_start(begins))
-            else:
-                creature = dialog.choose_creature()
-        except (KTError, OSError) as error:
-            prompts.say(prompts.text("cli.details", text=str(error)))
-            return 1
-        if not creature:
-            return _lessons(prompts, lang)
+        return _lessons(prompts, lang)
     return _start(flow, prompts, lang, creature)
 
 

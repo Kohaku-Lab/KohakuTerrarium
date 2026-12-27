@@ -4,7 +4,7 @@
       <KButton size="sm" :data-control="`key.edit:${backend.name}`" :data-control-as="isNew ? 'provider.key' : null" @click="providers.editKey(backend.name)">{{ t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey") }}</KButton>
     </template>
     <p v-if="own && backend.base_url" class="m-0 -mt-2 kt-text-caption text-warm-500 [overflow-wrap:anywhere]">{{ backend.base_url }}</p>
-    <KeyEditor v-if="editing" :model-value="providers.typed" :name="backend.name" :is-new="isNew" :may-lack="own && !ready" @update:model-value="providers.type" @save="providers.saveKey(backend.name)" @no-key="providers.saveKey(backend.name, NO_KEY)" @cancel="providers.editKey('')" />
+    <KeyEditor v-if="editing" :model-value="providers.typed" :name="backend.name" :place="providers.keysPlace" :is-new="isNew" :may-lack="own && !ready" @update:model-value="providers.type" @save="providers.saveKey(backend.name)" @no-key="providers.saveKey(backend.name, NO_KEY)" @cancel="providers.editKey('')" />
     <ProviderLook :look="providers.looks[backend.name]" />
     <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providers.onHost" :backend="backend" @saved="providers.load" />
   </ProviderEntry>

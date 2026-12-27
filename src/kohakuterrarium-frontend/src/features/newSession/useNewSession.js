@@ -4,7 +4,8 @@
  * machine and the working directory, which starts as the one last worked in on that
  * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
  * `{ mode, config, pwd, node, name, fixed }`; with `fixed` its config stays the one given, and
- * the session is called after it.
+ * the session is called after it. With `practice`, the folder for who only wants to try, none is
+ * chosen beforehand, and that one is not the last worked in.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -45,7 +46,7 @@ export function useNewSession(initial = {}) {
     base.value ? placeNode(onNode.value, base.value) : onNode.value,
   )
   const pwd = ref(initial.pwd || "")
-  const pwdTouched = ref(Boolean(initial.pwd))
+  const pwdTouched = ref(Boolean(initial.pwd || initial.practice))
   const projects = ref([])
   const nodeProjects = computed(() => {
     return projects.value.filter((p) => !p.hidden && (p.node || "_host") === filesNode.value)
@@ -173,7 +174,7 @@ export function useNewSession(initial = {}) {
             }
           : {}),
       })
-      rememberWorkdir(filesNode.value, workdir)
+      if (workdir !== initial.practice) rememberWorkdir(filesNode.value, workdir)
       rememberConfig(onNode.value, { kind: mode.value, configPath: config })
       return id
     } catch (err) {

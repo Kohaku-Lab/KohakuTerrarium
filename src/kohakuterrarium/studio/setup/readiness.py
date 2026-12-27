@@ -2,8 +2,13 @@
 
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.backends import load_yaml_store
-from kohakuterrarium.llm.profiles.resolve import get_default_model, provider_available
+from kohakuterrarium.llm.profiles.resolve import (
+    get_default_model,
+    provider_available,
+    provider_default,
+)
 from kohakuterrarium.packages.locations import get_package_root
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.state import SetupState, load, update
 from kohakuterrarium.utils.config_dir import config_path
@@ -24,6 +29,14 @@ def own_creature(state: SetupState) -> str:
             installed = get_package_root(program.package) is not None
             return program.creature if installed else ""
     return ""
+
+
+def own_model(state: SetupState) -> str:
+    """The model that the creature of a program thinks with, where KT has no other."""
+    if usable_model() or not (creature := own_creature(state)):
+        return ""
+    [provider] = [p.provider for p in PROGRAMS.values() if p.creature == creature]
+    return f"{provider}/{provider_default(provider)}"
 
 
 def connected(state: SetupState) -> bool:
@@ -85,12 +98,30 @@ def stay_open() -> None:
         update(begun=True)
 
 
+def unfinished(state: SetupState) -> bool:
+    """Whether a question of the first steps is open although something answers."""
+    over = state.first_answer or state.dismissed or state.approvals_later
+    return state.begun and connected(state) and not (over or approvals.answered())
+
+
+def may_begin(state: SetupState) -> bool:
+    """Whether the start page offers the ways to begin: until that was closed, or there
+    was a conversation of any kind besides the lessons."""
+    over = state.first_answer or state.dismissed or state.offer_closed
+    if over or not state.begun or not connected(state):
+        return False
+    return not any_saved_session(state.practice_sessions)
+
+
 __all__ = [
     "begun_model",
     "connected",
     "kept_model",
+    "may_begin",
     "needed",
     "own_creature",
+    "own_model",
     "stay_open",
+    "unfinished",
     "usable_model",
 ]

@@ -684,7 +684,7 @@ WORDS = {
     "{name} is deleted.": "{name} ist gelöscht.",
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
-    "No model is connected": "Kein Modell ist verbunden",
+    "There is no model yet": "Noch gibt es kein Modell",
     "Model profile not found: {name}. Did you mean {names}?": (
         "Kein Modell heißt „{name}“. Ist {names} gemeint?"
     ),

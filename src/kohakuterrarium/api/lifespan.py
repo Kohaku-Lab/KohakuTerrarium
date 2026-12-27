@@ -28,6 +28,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.said.reader import SaidReader
 from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
+from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
@@ -35,6 +36,9 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
+go_on_with_installs = deferred("kohakuterrarium.studio.setup.installs:go_on")
+close_installs = deferred("kohakuterrarium.studio.setup.installs:close")
+end_attempts = deferred("kohakuterrarium.studio.setup.connect.kept:close")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
@@ -55,6 +59,15 @@ async def lifespan(app: FastAPI):
     async with AsyncExitStack() as stack:
         await _start(app, _Parts(stack))
         yield
+
+
+async def _end_setup() -> None:
+    """Break off what setup does; the next start goes on with it or says so."""
+    known = setup_state.load()
+    if known.trying:
+        await end_attempts()
+    if known.asked:
+        await close_installs()
 
 
 class _Parts:
@@ -109,6 +122,10 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         # creatures that start meanwhile wait for it
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))
         parts.ends("libraries of packages", libraries)
+    parts.stops_with("installations", _end_setup)
+    if setup_state.load().asked:
+        going_on = asyncio.create_task(go_on_with_installs())
+        parts.ends("installations that go on", going_on)
     parts.ends("newer packages", asyncio.create_task(keep_looking()))
     watchdog = LoopWatchdog()
     watchdog.start()

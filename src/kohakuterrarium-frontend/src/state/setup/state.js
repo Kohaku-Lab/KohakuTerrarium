@@ -26,8 +26,14 @@ export const followed = ref(readFollowed())
 /** Whether Settings shows the ways to connect a model in place of its providers. */
 export const connecting = ref(false)
 
-/** Whether the first session begins with choosing its folder. */
-export const ownFolder = ref(false)
+/** Whether the first steps stand in place of the lab although a model answers already. */
+export const stepsOpen = ref(false)
+
+/** What the start page says of a provider that was connected a moment ago. */
+export const justConnected = ref("")
+
+/** The provider whose row the ways are opened at, or "". */
+export const wantedRow = ref("")
 
 /** Whether the ways to connect a model offer to lead through one. */
 export const showing = ref(false)
@@ -42,21 +48,21 @@ function whereNow() {
 }
 
 /**
- * Open Settings on the ways to connect a model; `own` lets the user choose the folder after
- * it, `show` offers to lead through a way. Leaving them goes back to where the user was; the
+ * Open Settings on the ways to add a provider; `show` offers to lead through a way, and `row` names the program
+ * they are opened at. Leaving them goes back to where the user was; the
  * tab `from` waits for the model and is shown again as soon as there is one, which calls `then`.
  */
-export function connectModel({ own = false, show = false, from = null, then = null } = {}) {
+export function connectModel({ show = false, row = "", from = null, then = null } = {}) {
   before = { tab: from || whereNow(), pages: currentPages(), returns: Boolean(from), then }
   showing.value = show
+  wantedRow.value = row
   connecting.value = true
-  ownFolder.value = own
   openSettingsSection("providers")
 }
 
 /** Settings shows its providers again. */
 export function leaveConnecting() {
-  connecting.value = ownFolder.value = false
+  connecting.value = false
   before = null
 }
 

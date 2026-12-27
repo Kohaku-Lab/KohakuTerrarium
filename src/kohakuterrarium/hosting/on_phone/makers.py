@@ -40,10 +40,11 @@ class Release:
 
 @dataclass(frozen=True)
 class Maker:
-    """A program by its command: its newest release, for which processors there is one,
-    and what its environment says in the app."""
+    """A program by its command and its name: its newest release, for which processors
+    there is one, and what its environment says in the app."""
 
     command: str
+    name: str
     newest: Callable[[str], Awaitable[Release]]
     machines: frozenset[str]
     # Roughly: megabytes to download, and on the disk.
@@ -126,6 +127,7 @@ def _text(table: dict[str, Any], name: str) -> str:
 MAKERS: dict[str, Maker] = {
     "claude": Maker(
         "claude",
+        "Claude Code",
         _newest_claude,
         frozenset({"aarch64", "x86_64"}),
         126,
@@ -135,6 +137,7 @@ MAKERS: dict[str, Maker] = {
     ),
     "agy": Maker(
         "agy",
+        "Antigravity",
         _newest_agy,
         frozenset({"aarch64"}),
         89,

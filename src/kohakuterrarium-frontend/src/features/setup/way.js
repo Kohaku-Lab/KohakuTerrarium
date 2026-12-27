@@ -1,7 +1,7 @@
 import { phoneChosen } from "@/features/accounts/hosts/places/useAppPlace"
 import { kept } from "@/features/pointing/lessons/kept"
 import { onThisPhone } from "@/platform/device/phoneApp"
-import { setup, unfinished, wasFine } from "@/state/setup/state"
+import { setup, stepsOpen, unfinished, wasFine } from "@/state/setup/state"
 
 /** Whether somebody new in the app of a phone is asked before all else where KT runs. */
 export const asksPlace = () =>
@@ -15,7 +15,7 @@ export function asksWay(view) {
 
 /** Whether the empty lab shows setup, or a question of it, in place of its start button. */
 export const showsSetup = (view) =>
-  Boolean(view && (unfinished(view) || asksWay(view) || asksPlace()))
+  Boolean(view && (unfinished(view) || stepsOpen.value || asksWay(view) || asksPlace()))
 
 /** Whether the owner of this KT has no model yet. */
 export const lacksModel = (view) => view?.audience === "owner" && !view.connected

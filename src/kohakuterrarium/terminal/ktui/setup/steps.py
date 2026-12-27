@@ -11,6 +11,7 @@ from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
     PAGES,
     changed,
+    finishing,
     request_for,
 )
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -40,7 +41,13 @@ class Steps:
 
     async def connect(self, source: dict[str, Any]) -> dict[str, Any] | None:
         """The ``done`` event or ``DEMO``; None goes back to the list."""
-        request = await self._request(source)
+        return await self._carry_out(await self._request(source))
+
+    async def finish(self, row: dict[str, Any]) -> dict[str, Any] | None:
+        """:meth:`connect` for a program that is being installed or not connected yet."""
+        return await self._carry_out(finishing(row, same_computer=has_browser()))
+
+    async def _carry_out(self, request: ConnectRequest | None) -> dict[str, Any] | None:
         while request is not None:
             attempt = self._flow.connect(request, self._lang)
             event = await AttemptCard(self._shell, attempt, self._lang).run()

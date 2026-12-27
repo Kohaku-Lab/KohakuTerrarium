@@ -4,11 +4,13 @@
     <KButton size="sm" variant="primary" :data-control="`key.save:${name}`" :data-control-as="isNew ? 'provider.key-save' : null" :disabled="!modelValue" @click="$emit('save')">{{ t("common.save") }}</KButton>
     <KButton v-if="mayLack" size="sm" data-testid="no-key" @click="$emit('no-key')">{{ t("settings.providers.noKeyNeeded") }}</KButton>
     <KButton size="sm" variant="ghost" @click="$emit('cancel')">{{ t("common.cancel") }}</KButton>
+    <KeyPlace :place="place" class="basis-full" />
   </form>
 </template>
 
 <script setup>
 import KButton from "@/design/ActionButton.vue"
+import KeyPlace from "@/features/settings/providers/KeyPlace.vue"
 import SecretInput from "@/design/settings/SecretInput.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -16,6 +18,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 defineProps({
   name: { type: String, required: true },
   modelValue: { type: String, default: "" },
+  place: { type: String, default: "" }, // where the server keeps it, as in `KeyPlace`
   isNew: Boolean,
   mayLack: Boolean,
 })

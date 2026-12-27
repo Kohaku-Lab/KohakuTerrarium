@@ -1,6 +1,6 @@
 <template>
-  <div v-if="settled && shown.length" class="kt-v2-card !rounded-lg shrink-0 w-full divide-y divide-[var(--v2-line)]" data-test="lab-offers">
-    <OfferRow v-for="offer in shown" :key="offer.package" :offer="offer" mentioned @taken="taken.add(offer.package)" @away="away(offer)" />
+  <div v-if="settled && told.length" class="kt-v2-card !rounded-lg shrink-0 w-full divide-y divide-[var(--v2-line)]" data-test="lab-offers">
+    <OfferRow v-for="offer in told" :key="offer.package" :offer="offer" mentioned @taken="taken.add(offer.package)" @away="away(offer)" />
   </div>
 </template>
 
@@ -19,13 +19,16 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * The packages KT recommends and this host lacks, for whoever may install them, each until
- * it is taken or put away. The first run has them in its own screen.
+ * it is taken or put away. The first run has them in its own screen, and the question how to begin goes before them.
  */
 const shown = ref([])
 // Those installed here a moment ago stay to say so.
 const taken = reactive(new Set())
 const fine = wasFine()
-const settled = computed(() => Boolean(setup.view || fine) && !unfinished(setup.view) && !asksWay(setup.view))
+const settled = computed(() => Boolean(setup.view || fine) && !unfinished(setup.view) && !setup.view?.beginning && !asksWay(setup.view))
+
+// What is being installed has a line of its own.
+const told = computed(() => shown.value.filter((one) => taken.has(one.package) || !setup.view?.installs?.some((row) => row.package === one.package)))
 
 let asked = 0
 async function load() {

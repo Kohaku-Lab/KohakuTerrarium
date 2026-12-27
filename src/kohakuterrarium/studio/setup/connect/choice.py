@@ -36,6 +36,13 @@ def request_for(
     )
 
 
+def finishing(row: dict[str, Any], *, same_computer: bool = False) -> ConnectRequest:
+    """What goes on with ``row``, a program among what KT installs, until a model answers."""
+    return ConnectRequest(
+        kind="program", provider=row["id"], same_computer=same_computer
+    )
+
+
 def described(source: dict[str, Any]) -> str:
     """What picking ``source`` does, in one text for a list."""
     detail = source["detail"]["text"]
@@ -73,4 +80,4 @@ def _answered(request: ConnectRequest, action: str, value: str) -> ConnectReques
     return request
 
 
-__all__ = ["INFORM", "PAGES", "changed", "described", "request_for"]
+__all__ = ["INFORM", "PAGES", "changed", "described", "finishing", "request_for"]

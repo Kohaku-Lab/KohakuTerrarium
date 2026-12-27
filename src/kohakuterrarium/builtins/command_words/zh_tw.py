@@ -600,7 +600,7 @@ WORDS = {
     "{name} is deleted.": "已刪除 {name}。",
     "size unknown": "大小不明",
     "session {id}": "對話 {id}",
-    "No model is connected": "還沒有連接模型",
+    "There is no model yet": "還沒有模型可用",
     "Model profile not found: {name}. Did you mean {names}?": (
         "沒有叫「{name}」的模型。是不是 {names}？"
     ),

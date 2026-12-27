@@ -5,10 +5,10 @@ export default {
     "chat.row.folderThere":
       "The messages above were made on {machine}, in {from}. The files changed there are not in {to}.",
     "chat.row.folderNow": "The working folder is now {to}",
-    "chat.noModel.title": "No model can be used yet",
+    "chat.noModel.title": "There is no model yet",
     "chat.noModel.text": "Add a provider, then send the message again. The conversation is kept.",
     "chat.noModel.ask":
-      "Ask whoever runs this KT to connect one, then send the message again. The conversation is kept.",
+      "Ask whoever runs this KT to add a provider, then send the message again. The conversation is kept.",
     "chat.noModel.open": "Add a provider",
     "chat.noModel.package.title": "{machine} lacks {package}",
     "chat.noModel.package.text":
@@ -214,8 +214,8 @@ export default {
     "chat.row.folderThere":
       "上面的訊息是在 {machine} 的 {from} 裡產生的。在那裡改的檔案不在 {to} 裡。",
     "chat.row.folderNow": "工作資料夾現在是 {to}",
-    "chat.noModel.title": "還沒有可以用的模型",
-    "chat.noModel.text": "先加入一個供應商，再把訊息送一次。對話都還在。",
+    "chat.noModel.title": "還沒有模型可用",
+    "chat.noModel.text": "加入供應商後，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人加入供應商，再把訊息送一次。對話都還在。",
     "chat.noModel.open": "加入供應商",
     "chat.noModel.package.title": "{machine} 還沒有 {package}",
@@ -407,8 +407,8 @@ export default {
     "chat.row.folderThere":
       "上面的消息是在 {machine} 的 {from} 里做的，那边改过的文件不在 {to} 里。",
     "chat.row.folderNow": "工作目录现在是 {to}",
-    "chat.noModel.title": "还没有可以用的模型",
-    "chat.noModel.text": "先添加一个供应商，再把消息发一次。聊天记录还在。",
+    "chat.noModel.title": "还没有模型可用",
+    "chat.noModel.text": "添加供应商后，再把消息发一次。聊天记录还在。",
     "chat.noModel.ask": "请让管理这个 KT 的人添加供应商，再把消息发一次。聊天记录还在。",
     "chat.noModel.open": "添加供应商",
     "chat.noModel.package.title": "{machine} 还没有 {package}",
@@ -600,11 +600,11 @@ export default {
     "chat.row.folderThere":
       "上のメッセージは {machine} の {from} で作られました。そこで変更したファイルは {to} にはありません。",
     "chat.row.folderNow": "作業フォルダーは {to} になりました",
-    "chat.noModel.title": "使えるモデルがまだありません",
+    "chat.noModel.title": "使えるモデルがありません",
     "chat.noModel.text":
-      "モデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。",
+      "プロバイダーを追加してから、メッセージをもう一度送ってください。会話はそのまま残っています。",
     "chat.noModel.ask":
-      "この KT の管理者にモデルの接続を頼み、メッセージをもう一度送ってください。会話はそのまま残っています。",
+      "この KT の管理者にプロバイダーの追加を頼み、メッセージをもう一度送ってください。会話はそのまま残っています。",
     "chat.noModel.open": "プロバイダーを追加",
     "chat.noModel.package.title": "{machine} に {package} がありません",
     "chat.noModel.package.text":
@@ -806,10 +806,10 @@ export default {
     "chat.row.folderThere":
       "위의 메시지는 {machine}의 {from}에서 만들어졌습니다. 거기서 바꾼 파일은 {to}에 없습니다.",
     "chat.row.folderNow": "이제 작업 폴더는 {to}입니다",
-    "chat.noModel.title": "아직 사용할 수 있는 모델이 없습니다",
-    "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+    "chat.noModel.title": "쓸 수 있는 모델이 없습니다",
+    "chat.noModel.text": "제공자를 추가한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.ask":
-      "이 KT를 관리하는 사람에게 모델 연결을 부탁한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+      "이 KT를 관리하는 사람에게 제공자 추가를 부탁한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.open": "제공자 추가",
     "chat.noModel.package.title": "{machine}에 {package}이(가) 없습니다",
     "chat.noModel.package.text":
@@ -1010,11 +1010,11 @@ export default {
     "chat.row.folderThere":
       "Die Nachrichten darüber entstanden auf {machine}, in {from}. Die dort geänderten Dateien liegen nicht in {to}.",
     "chat.row.folderNow": "Der Arbeitsordner ist jetzt {to}",
-    "chat.noModel.title": "Noch kein Modell nutzbar",
+    "chat.noModel.title": "Noch gibt es kein Modell",
     "chat.noModel.text":
-      "Verbinde eins und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+      "Füge einen Anbieter hinzu und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.ask":
-      "Bitte die Person, die dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+      "Bitte die Person, die dieses KT betreibt, einen Anbieter hinzuzufügen, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.open": "Anbieter hinzufügen",
     "chat.noModel.package.title": "{machine} fehlt {package}",
     "chat.noModel.package.text":

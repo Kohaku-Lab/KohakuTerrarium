@@ -25,16 +25,19 @@
                 <p :class="HINT" class="whitespace-pre-line">{{ source.how }}</p>
                 <button type="button" :class="PRIMARY" class="self-start" data-control="setup.elsewhere" data-test="setup-elsewhere" @click="addServer">{{ source.button }}</button>
               </template>
-              <AddressForm v-else-if="source.kind === 'address'" :apis="source.apis" @send="$emit('pick', source, $event)" />
+              <template v-else-if="source.kind === 'address'">
+                <AddressForm v-if="!covered" :apis="source.apis" @send="$emit('pick', source, $event)" />
+                <slot name="address" />
+              </template>
               <ProgramSteps v-else-if="outside(source)" :source="source" :searching="searching" @search="$emit('search')" />
               <template v-else>
                 <ValueForm kind="key" @send="(value) => $emit('pick', source, { value })" />
                 <KeyPages v-if="source.pages" :pages="source.pages" />
+                <slot name="key" />
               </template>
             </div>
           </div>
           <slot v-if="part.id === 'subscriptions'" name="subscriptions" />
-          <slot v-if="part.id === 'other'" name="others" />
         </div>
       </section>
     </template>
@@ -55,11 +58,15 @@ import ValueForm from "@/features/setup/screen/ValueForm.vue"
  * typed, or done outside KT first, opens under its row. `pick` carries the source
  * and what was typed, `{value, api, key}`; `search` looks at the host again. A program whose
  * steps are done by then is picked by itself.
- * The slots `subscriptions` and `others` are the last rows under these. The slot `first` stands under what was found, the default one before the other ways.
+ * The slot `subscriptions` is the last row under these; `key` and `address` are the last lines
+ * of these two ways, and `covered` leaves the form of an address out for what stands in its slot.
+ * `wanted` names a way that stands open. The slot `first` stands under what was found, the default one before the other ways.
  */
 const props = defineProps({
   view: { type: Object, required: true },
   searching: { type: Boolean, default: false },
+  wanted: { type: String, default: "" },
+  covered: { type: Boolean, default: false },
 })
 const emit = defineEmits(["pick", "search"])
 
@@ -76,10 +83,17 @@ const ICONS = {
 }
 
 const open = ref("")
+watch(
+  () => props.wanted,
+  (wanted) => wanted && (open.value = wanted),
+  { immediate: true },
+)
+// Those stand with their state among what is not finished.
+const asked = computed(() => new Set((props.view.installs || []).map((row) => row.id)))
 // A server from before the subscriptions had a heading names no `part`.
 const partOf = (source, list) => (list === "found" ? list : source.part || "other")
 const parts = computed(() => {
-  const all = ["found", "other"].flatMap((list) => props.view[list].map((source) => ({ source, id: partOf(source, list) })))
+  const all = ["found", "other"].flatMap((list) => props.view[list].filter((source) => source.kind !== "program" || !asked.value.has(source.provider)).map((source) => ({ source, id: partOf(source, list) })))
   return ["found", "subscriptions", "other"].map((id) => ({ id, title: props.view.texts[id]?.text, sources: all.filter((one) => one.id === id).map((one) => one.source) })).filter((part) => part.sources.length)
 })
 const afterFound = computed(() => parts.value.find((part) => part.id !== "found"))

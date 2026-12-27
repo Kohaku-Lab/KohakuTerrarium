@@ -6,7 +6,7 @@ export default {
   "settings.oauth.relogin": "重新登入",
   "settings.oauth.borrowed": "沿用 {source} 的登入",
   "settings.providers.oauthTitle": "訂閱",
-  "settings.providers.showUnconfigured": "依名稱選供應商（{n} 家）",
+  "settings.providers.showUnconfigured": "找不到？依名稱選供應商（{n} 家）",
   "settings.providers.noKeyNeeded": "不需要金鑰",
   "settings.providers.changeKey": "更換金鑰",
   "settings.providers.more": "更多操作",

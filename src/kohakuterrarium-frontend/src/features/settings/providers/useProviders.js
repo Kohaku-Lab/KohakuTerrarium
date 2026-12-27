@@ -3,7 +3,8 @@
 import { ElMessage } from "element-plus"
 import { computed, reactive, ref, watch } from "vue"
 
-import { usePrograms } from "@/features/settings/providers/usePrograms"
+import { useInstalls } from "@/state/setup/installs"
+import { isProgramName, usePrograms } from "@/features/settings/providers/usePrograms"
 import { useProviderLooks } from "@/features/settings/providers/useProviderLooks"
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -72,12 +73,15 @@ export function useProviders() {
 
   const programs = usePrograms(node, all)
 
+  const installs = useInstalls()
+  const programOf = (name) => programs.rows.value.find((one) => one.id === name)
+
   const usable = (name) =>
     all.value.some((one) => one.name === name && (one.has_key || one.available))
 
   const rows = computed(() =>
     all.value.map((backend) => {
-      const program = programs.rows.value.find((one) => one.id === backend.name)
+      const program = programOf(backend.name)
       if (signsInToChatGPT(backend)) return { kind: "codex", backend }
       if (signsInToGrok(backend)) return { kind: "grok", backend }
       if (programs.isProgram(backend)) return { kind: "program", backend, program }
@@ -86,12 +90,16 @@ export function useProviders() {
     }),
   )
   const named = (name) => all.value.some((one) => one.name === name)
-  /** The programs KT is installing on this phone, or whose package it has yet to fetch. */
-  const begun = computed(() =>
-    programs.rows.value
-      .filter((one) => (one.kept?.stage || one.kept?.version) && !named(one.id))
-      .map((program) => ({ kind: "program", backend: { name: program.id }, program })),
-  )
+  const installOf = (name) =>
+    (onHost.value && installs.rows.value.find((one) => one.id === name)) || null
+  /** The programs KT is installing, or has on this phone, whose package is not here yet. */
+  const begun = computed(() => {
+    const kept = programs.rows.value.filter((one) => one.kept?.version).map((one) => one.id)
+    const asked = onHost.value ? installs.rows.value.map((one) => one.id).filter(isProgramName) : []
+    return [...new Set([...asked, ...kept])]
+      .filter((name) => !named(name))
+      .map((name) => ({ kind: "program", backend: { name }, program: programOf(name) }))
+  })
   function isThere({ kind, backend, program }) {
     const there = Boolean(backend.has_key || backend.available)
     if (kind === "program") return onHost.value || Boolean(program && !program.installs)
@@ -141,6 +149,11 @@ export function useProviders() {
     loaded.value = true
   }
   watch(node, loadKeys)
+  // What KT installed is a provider now, or its program waits for its login.
+  watch(
+    () => installs.rows.value.map((one) => `${one.id} ${one.state}`).join(),
+    () => load().then(programs.load),
+  )
 
   // ───────── The keys ─────────
 
@@ -211,6 +224,7 @@ export function useProviders() {
     typed,
     looks,
     programs: programs.rows,
+    installOf,
     loadPrograms: programs.load,
     usable,
     hasAddress,
