@@ -19,7 +19,7 @@ also the shared ones, and a user of a lab host those shared ones they started.
 fingerprint changed. ``full_rescan=true`` rereads every file and is intended
 for changes made outside the application. Concurrent refreshes are
 single-flighted: bursts queue behind the running scan and at most one
-trailing scan runs for the whole burst (see ``_reconcile_guarded``), while
+trailing scan runs for the whole burst (see ``reconcile_guarded``), while
 every refresh still reflects the changes that made the client ask.
 
 The router mounts under both ``/api/persistence/saved`` and ``/api/sessions``
@@ -102,9 +102,7 @@ from kohakuterrarium.studio.persistence.session_index.only import (
     Only,
     choices,
 )
-from kohakuterrarium.studio.persistence.session_index.refresh import (
-    reconcile_guarded as _reconcile_guarded,
-)
+from kohakuterrarium.studio.persistence.session_index.late_talk import look
 from kohakuterrarium.studio.persistence.session_index.said.collect import (
     collect_said,
 )
@@ -291,7 +289,7 @@ def _list_via_index(
     for session_dir, owner in reversed(listed):
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
-            _reconcile_guarded(session_dir, index, full_rescan=full_rescan)
+            look(session_dir, index, full_rescan=full_rescan)
         parts.insert(0, (index, owner))
         # A name means the first folder that has it.
         taken = index.names() if kept else set()

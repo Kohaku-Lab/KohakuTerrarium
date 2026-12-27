@@ -16,6 +16,10 @@ class SessionNotReadyError(RuntimeError):
     """
 
 
+class SessionStoreClosedError(RuntimeError):
+    """Raised when a session store that is closed is given work."""
+
+
 class SessionViewClosedError(RuntimeError):
     """Raised when a closed read-only session view is queried."""
 

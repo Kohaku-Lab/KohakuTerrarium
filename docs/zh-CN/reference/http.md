@@ -1266,7 +1266,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 打开着的页面告诉账号的管理者（Gems、外部 Agent）用户在哪里，并显示它们用 `kt_point` 指的东西。用户输入的内容不会传过去。
 
 - 发给服务器：这几项任一变化时发 `{type: "here", place, layout, language, visible}`；`{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户走到下一步时发 `{type: "guide", guide, at, ended}`（`ended` 为空、`done` 或 `closed`）；`{type: "take", guide}` 取链接 `/?open=PLACE&point=ID` 指向的引导。
-- 服务器发：`{type: "look", ask}` 询问当前可见的有名字的控件；`{type: "point", ask?, guide, steps, lesson}`，步骤是 `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；引导已经不存在时没有步骤。`lesson` 是 KT 自带小课程的名字，它的文案页面自己有；否则为空。
+- 服务器发：`{type: "look", ask}` 询问当前可见的有名字的控件；`{type: "point", ask?, guide, steps, lesson}`，步骤是 `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；引导已经不存在时没有步骤。没有页面接下的引导，会发给 30 秒内第一个报 `here` 且 `visible` 为真的页面。`lesson` 是 KT 自带小课程的名字，它的文案页面自己有；否则为空。
 
 ### `WS /ws/logs`
 

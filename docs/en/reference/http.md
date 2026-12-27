@@ -1820,8 +1820,9 @@ and shows what they point at with `kt_point`. What the user types is not in it.
   `closed`); `{type: "take", guide}` for the guide of a link `/?open=PLACE&point=ID`.
 - Outbound: `{type: "look", ask}` asks for the named controls in view;
   `{type: "point", ask?, guide, steps, lesson}` with steps `{control, text, done, unless?}`. After
-  `take` it has no `ask`, and no steps when the guide is gone. `lesson` names a lesson of KT, whose
-  words the page has itself; otherwise it is empty.
+  `take` it has no `ask`, and no steps when the guide is gone. A guide made while no page
+  took it is sent to the first one that says `here` with `visible` within 30 seconds. `lesson`
+  names a lesson of KT, whose words the page has itself; otherwise it is empty.
 
 ### `WS /ws/logs`
 

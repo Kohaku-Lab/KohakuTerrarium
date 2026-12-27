@@ -2,7 +2,7 @@
 
 <p align="center"><b>A team of creatures, in one terrarium</b></p>
 
-<p align="center">3.0 is on its way, and this page describes it. What you install today is 2.2.7: <a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/v2.2.7/README.md">its README</a>.</p>
+<p align="center">The one line and the downloads give you 3.0.0rc1, a candidate to try before the release. pip gives you 2.2.7: <a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/v2.2.7/README.md">its README</a>.</p>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-en.webp">

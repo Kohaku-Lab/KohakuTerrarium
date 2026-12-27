@@ -18,8 +18,10 @@ const PAGES = "ktPages"
 const DROPPED = "ktDropped"
 // Browsers keep 50 entries; more pages than those cannot be taken back at once.
 const KEPT_PAGES = 30
-// A traversal normally answers within a frame; past this the count is taken as it stands.
-const TRAVERSAL_MS = 1000
+// How long a traversal may take in a browser that does not tell when it ended.
+const TRAVERSAL_MS = 3000
+// The popstate of a traversal stands beside its end; one that was refused has none.
+const AGAIN_MS = 1000
 // A page that is still there this long after it began to load again stays.
 const LEAVING_MS = 30_000
 const GESTURES = ["click", "touchend", "keydown"]
@@ -32,9 +34,8 @@ let pages = null
 let nav = null
 // How many entries stand below the one of the first of `pages`.
 let dropped = 0
+// The traversal under way, as `{timer}`.
 let traversing = null
-// Whether the last traversal led nowhere.
-let stuck = false
 // Set while the page loads again, and what loads it once the traversal has answered.
 let leaving = null
 let load = null
@@ -79,8 +80,7 @@ function sync() {
   spare = mayDrop() && leaving === null ? 0 : Math.max(0, extra)
   if (spare) return
   if (extra > 0) {
-    traversing = setTimeout(giveUp, TRAVERSAL_MS)
-    window.history.go(-extra)
+    takeBack(extra)
     return
   }
   if (extra < 0 && !mayAdd()) return
@@ -99,8 +99,39 @@ function sync() {
   }
 }
 
+/**
+ * Go back `n` entries. Its answer may be long in coming on a busy computer and is still ours
+ * then, not a Back of the user; the browser says when it is over, and beforehand whether the
+ * entry is there.
+ */
+function takeBack(n) {
+  const mine = (traversing = { timer: null })
+  const ended = () => (mine.timer = setTimeout(() => traversing === mine && settle(), AGAIN_MS))
+  const giveUp = () => {
+    forget(n)
+    settle()
+  }
+  const at = window.navigation?.currentEntry
+  if (!at) {
+    mine.timer = setTimeout(giveUp, TRAVERSAL_MS)
+    window.history.go(-n)
+    return
+  }
+  const entry = window.navigation.entries()[at.index - n]
+  if (!entry) return giveUp()
+  const { committed, finished } = window.navigation.traverseTo(entry.key)
+  committed.catch(() => {})
+  finished.then(ended, ended)
+}
+
+/** The `n` entries to take back are not there: count on without them. */
+function forget(n) {
+  if (pages) dropped += n
+  else window.history.replaceState(stateAt(levels()), "")
+}
+
 function settle() {
-  clearTimeout(traversing)
+  clearTimeout(traversing?.timer)
   traversing = null
   const waiting = load
   load = null
@@ -124,13 +155,6 @@ export function leavePage(reload) {
   else load = reload
 }
 
-/** No answer came. When the entries to take back are no longer there, the count goes on without them. */
-function giveUp() {
-  if (stuck && pages) dropped += Math.max(0, depth() - levels())
-  stuck = !stuck
-  settle()
-}
-
 // Later than the current update, so a sheet opened from another counts as its replacement.
 function scheduleSync() {
   if (syncTimer === null) syncTimer = setTimeout(sync, 0)
@@ -138,7 +162,6 @@ function scheduleSync() {
 
 function onPopState() {
   if (traversing !== null) {
-    stuck = false
     settle()
     return
   }
@@ -247,8 +270,7 @@ export function _resetTouchHistoryForTests() {
   overlays.length = 0
   pages = nav = null
   dropped = 0
-  stuck = false
-  for (const timer of [traversing, syncTimer, leaving]) clearTimeout(timer)
+  for (const timer of [traversing?.timer, syncTimer, leaving]) clearTimeout(timer)
   traversing = syncTimer = leaving = load = null
   listening = used = isLeaving.value = false
   spare = 0

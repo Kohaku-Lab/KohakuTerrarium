@@ -6,7 +6,7 @@ KohakuTerrarium itself (`LICENSE` at the top of the repository). They have their
 | Pictures | Licence |
 | --- | --- |
 | All figures but Kohaku: the gem girls, KT, the axolotl and the fish | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Kohaku (琥珀): `girls/kohaku/` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| Kohaku (琥珀): `src/kohakuterrarium-frontend/src/features/looks/pictures/girls/kohaku/` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) |
 
 Attribution: © Kohaku-Lab, <https://github.com/Kohaku-Lab/KohakuTerrarium>
 

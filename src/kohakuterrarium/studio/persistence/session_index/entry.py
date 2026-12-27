@@ -196,6 +196,9 @@ SHOWN_FIELDS = (
     "damage",
 )
 
+# What a row takes from the conversation and not from the metadata.
+TALK_FIELDS = ("preview", "last_user", "last_reply", "turn_count", "given", "heard")
+
 
 @dataclass
 class SessionIndexEntry:
@@ -275,6 +278,8 @@ class SessionIndexEntry:
     kin: dict[str, list[str]] = field(default_factory=dict)
     # How far its log was looked through for what was said first (``first_said``).
     heard: dict[str, list] = field(default_factory=dict)
+    # Whether ``TALK_FIELDS`` are those of an earlier row, until ``late_talk`` has them.
+    talk_due: bool = False
 
     _search_rowid: int = 0
 
@@ -409,7 +414,13 @@ class SessionIndexEntry:
             file_mtime=self.file_mtime,
             file_size=self.file_size,
             damage=self.damage,
+            talk_due=False,
         )
+
+    def with_talk_of(self, known: dict[str, Any]) -> "SessionIndexEntry":
+        """This entry with the conversation as the row ``known`` has it, to be read later."""
+        talk = {name: known[name] for name in TALK_FIELDS if name in known}
+        return replace(self, **talk, talk_due=True)
 
     @property
     def shown(self) -> str:
@@ -487,6 +498,7 @@ class SessionIndexEntry:
             "damage",
             "kin",
             "heard",
+            "talk_due",
             "_search_rowid",
         ):
             if f in d:
@@ -528,6 +540,7 @@ class SessionIndexEntry:
         d.pop("workers", None)
         d.pop("kin", None)
         d.pop("heard", None)
+        d.pop("talk_due", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

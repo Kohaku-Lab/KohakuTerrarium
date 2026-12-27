@@ -14,6 +14,18 @@ export const ANIMALS = {
   fish: { ...described.fish, still: stillOf("fish"), url: fish },
 }
 
+/**
+ * Which picture of a loop of `ms` an animal shows at `now`, and how long still. It is `part` (0 to 1)
+ * of the loop ahead, by whole pictures: two of a kind do not beat in step, but change at the same
+ * moments, so that the window is drawn once for all of them.
+ */
+export function swims(ms, now, part) {
+  let left = now % ms.reduce((sum, each) => sum + each, 0)
+  let at = 0
+  while (left >= ms[at]) left -= ms[at++]
+  return { cell: (at + Math.floor(part * ms.length)) % ms.length, lasts: ms[at] - left }
+}
+
 /** How many of each kind are drawn; the rest is a number. */
 export const DRAWN = 3
 

@@ -1,11 +1,12 @@
 """E2E journey: a Gems shows a person in the page where to begin and how to add a provider.
 
-The person asks in the chat of the Gems where to begin, which frames the lessons, how to
-make the text larger, which frames that part of the settings, how Studio works, which begins its
-lesson, and "how do I add my own provider?". The Gems, a real one with a scripted model, looks at
-what the page has and points at one control after the other. The person does what the
-frame is around, against a model server of the test. In the end KT, in a process of its
-own and without a script, gets an answer from that model.
+The person asks where to begin while no page is open, which frames the lessons in the page
+they open then. In the chat of the Gems they ask how to make the text larger, which frames
+that part of the settings, how Studio works, which begins its lesson, and "how do I add my
+own provider?". The Gems, a real one with a scripted model, looks at what the page has and
+points at one control after the other. The person does what the frame is around, against a
+model server of the test. In the end KT, in a process of its own and without a script, gets
+an answer from that model.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -85,6 +86,12 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
             timeout=60,
         )
 
+        talk = server.post(f"{ruby}/open", {})
+        chat = (
+            f"/api/sessions/{talk['session_id']}/creatures/{talk['creature_id']}/chat"
+        )
+        server.post(chat, {"message": "I am new here, where do I begin?"})
+
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
         reports = []
@@ -93,15 +100,8 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
             lambda socket: "/ws/page" in socket.url
             and socket.on("framesent", reports.append),
         )
-        page.goto(f"{server.url}/?open=gems")
-        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
-        # A Gem can only point in a page that has said where the user is.
-        wait_until_sync(
-            lambda: page.title() and reports,
-            what="the page to say where the user is",
-        )
         note = page.locator("[data-test=point-note]")
-        _ask(page, "I am new here, where do I begin?")
+        page.goto(server.url)
         note.get_by_text(BEGIN[0][1], exact=True).wait_for(timeout=SHOWN)
         _is_framed(page, page.locator("[data-control='lessons.begin']:visible"))
         page.locator("[data-test=point-end]").or_(

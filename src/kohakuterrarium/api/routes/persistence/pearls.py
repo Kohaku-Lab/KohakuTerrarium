@@ -46,7 +46,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.session_index.late_talk import look
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -105,7 +105,7 @@ def _list_pearls(
     for session_dir, owner in listed:
         index = get_session_index_default(session_dir)
         if refresh:
-            reconcile_guarded(session_dir, index, full_rescan=False)
+            look(session_dir, index)
         parts.append((index, owner))
     return search_pearls(JoinedIndex(*parts), seconds=READ_SECONDS, **asked)
 

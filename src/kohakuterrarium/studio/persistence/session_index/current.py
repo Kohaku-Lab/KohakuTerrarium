@@ -31,12 +31,13 @@ _WITH_OTHERS = ("merged_into", "team", "workers", "damage", "given")
 def current_index(folder: Path) -> SessionIndex:
     """The index of ``folder`` after a look at what changed (blocking).
 
+    A row of a session on another machine may lack what was said last.
     The first look of a process is the one that opening it takes.
     """
     looked = open_session_index(folder)._startup_reconciled
     index = get_session_index_default(folder)
     if looked:
-        reconcile_guarded(folder, index, full_rescan=False)
+        reconcile_guarded(folder, index, full_rescan=False, leave_talk=True)
     return index
 
 

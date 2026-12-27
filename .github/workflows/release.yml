@@ -25,12 +25,12 @@ on:
         default: true
         type: boolean
       mac:
-        description: "Dry run only: label of a Mac of our own for the macOS jobs without a secret"
+        description: "Label of a Mac of our own for the macOS jobs without a secret"
         required: false
         default: ""
         type: string
       mac_sign:
-        description: "Dry run only: label of a Mac of our own for the two jobs that sign, from main"
+        description: "Label of a Mac of our own for the two jobs that sign, from main"
         required: false
         default: ""
         type: string
@@ -1280,16 +1280,16 @@ jobs:
   # that got no Mac is started again by rerun-lost-jobs.yml. A macOS build that fails
   # adds nothing to the release.
   #
-  # A dry run can take a Mac of our own: with the input ``mac`` for the jobs that hold no
-  # secret, with ``mac_sign`` for the two that sign. That one runs a single job at a time,
-  # with nothing else beside it. Nothing that is published comes from ours.
+  # A run started by hand can take a Mac of our own, a release too: with the input ``mac``
+  # for the jobs that hold no secret, with ``mac_sign`` for the two that sign. That one runs
+  # a single job at a time, with nothing else beside it. A pushed tag takes GitHub's.
   build-macos-release-tree:
     needs: [meta, build-wheel]
     strategy:
       matrix:
         include:
           - { os: macos-latest, py: "3.13", abi: cp313, plat: macos-arm64 }
-    runs-on: ${{ inputs.dry_run && inputs.mac_sign || matrix.os }}
+    runs-on: ${{ inputs.mac_sign || matrix.os }}
     # On a Mac of our own a job that hangs must not keep the keys there.
     timeout-minutes: ${{ inputs.mac_sign && 150 || 360 }}
     permissions:
@@ -1302,7 +1302,7 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, plat: macos-arm64 }
-    runs-on: ${{ inputs.dry_run && inputs.mac || matrix.os }}
+    runs-on: ${{ inputs.mac || matrix.os }}
     permissions:
       contents: read
     steps: *terminal-runtime-steps
@@ -1313,7 +1313,7 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, platform: macos, plat_tag: macos-arm64, abi: cp313 }
-    runs-on: ${{ inputs.dry_run && inputs.mac_sign || matrix.os }}
+    runs-on: ${{ inputs.mac_sign || matrix.os }}
     # On a Mac of our own a job that hangs must not keep the keys there.
     timeout-minutes: ${{ inputs.mac_sign && 150 || 360 }}
     permissions:
@@ -1495,7 +1495,7 @@ jobs:
       matrix:
         include:
           - { os: macos-latest }
-    runs-on: ${{ inputs.dry_run && inputs.mac || matrix.os }}
+    runs-on: ${{ inputs.mac || matrix.os }}
     permissions:
       contents: read
     steps:

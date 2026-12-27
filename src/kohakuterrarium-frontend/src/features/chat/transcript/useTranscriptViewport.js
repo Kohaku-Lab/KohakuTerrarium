@@ -24,10 +24,12 @@ import {
   onDeactivated,
   onMounted,
   onUnmounted,
+  provide,
   ref,
   watch,
 } from "vue"
 
+import { BEHIND_TAB } from "@/features/chat/message/row/pacedContent"
 import {
   createChatHistoryExpander,
   EMPTY_BATCH,
@@ -989,6 +991,8 @@ export function useTranscriptViewport({
 
   // After the user sends or asks for the latest: return to the tail and follow the reply.
   function followAfterSend() {
+    // A gesture upwards that is just over ends here: the rows that leave now are not moved by it.
+    gesture.turnDown()
     sent += 1
     isNearBottom.value = true
     leaveHistory()
@@ -1068,13 +1072,17 @@ export function useTranscriptViewport({
   // A cached column's element is re-inserted on activation, which resets its scroll offset:
   // a reader who was following the tail returns to it, anyone else to their saved offset.
   let followingWhenHidden = true
+  const behindTab = ref(false)
+  provide(BEHIND_TAB, behindTab)
   onDeactivated(() => {
+    behindTab.value = true
     followingWhenHidden = isNearBottom.value && !isHistoryMode.value
     shown = false
   })
   onActivated(() => {
     if (shown) return
     shown = true
+    behindTab.value = false
     nextTick(() => {
       if (!viewportEl.value) return
       if (followingWhenHidden) scrollToBottom()

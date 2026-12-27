@@ -2588,11 +2588,14 @@ class TestWorkerSessionResume:
 
         async def in_history(session_id):
             """How the list and the overview tell of a session that does not run."""
-            rows = (await http.get("/sessions?refresh=true")).json()["sessions"]
-            [row] = [one for one in rows if one["name"] == session_id]
             answer = (await http.get(f"/sessions/{session_id}/exchanges")).json()
             whole = (await http.get(f"/sessions/{session_id}/summary")).json()
-            assert answer["turn_count"] == row["turn_count"], (answer, row)
+            row = {}
+            # The list has what was said last a moment after the rest.
+            async with asyncio.timeout(10):
+                while row.get("turn_count") != answer["turn_count"]:
+                    rows = (await http.get("/sessions?refresh=true")).json()
+                    [row] = [r for r in rows["sessions"] if r["name"] == session_id]
             assert whole["totals"]["turns"] >= row["turn_count"]
             last = answer["exchanges"][-1]
             assert (last["user"], last["reply"]) == (

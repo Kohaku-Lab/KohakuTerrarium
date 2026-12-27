@@ -82,6 +82,15 @@ it("breathes while it does nothing else, also without a place, and asks for its 
   expect(poses.length).toBeLessThan(90)
 })
 
+it("changes the pose of all who breathe at the same moments, each in a breath of her own", () => {
+  const crowd = [0.1, 0.37, 0.52, 0.88].map((part) =>
+    createTempo({}, { breath: 3100, random: () => part }),
+  )
+  const poses = crowd.map((tempo) => tempo.at(1000).pose)
+  expect(new Set(poses).size).toBe(crowd.length)
+  expect(new Set(crowd.map((tempo) => tempo.next(1000))).size).toBe(1)
+})
+
 const ACTS = { tea: { mood: "glad" }, cry: { mood: "sorry" }, read: { mood: "idle" } }
 const picture = { ms: [1000] }
 const HERS = { work: loop, sleep: picture, tea: picture, cry: picture, read: picture }

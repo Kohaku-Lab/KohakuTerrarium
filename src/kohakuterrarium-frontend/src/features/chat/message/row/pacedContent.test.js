@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { effectScope, ref } from "vue"
+import { createApp, effectScope, ref } from "vue"
 
-import { STREAM_PACE_MS, usePacedContent } from "./pacedContent.js"
+import { BEHIND_TAB, STREAM_PACE_MS, usePacedContent } from "./pacedContent.js"
 
 function setHidden(value) {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => value })
@@ -81,4 +81,32 @@ describe("usePacedContent", () => {
     streaming.value = false
     expect(shown.value).toBe("a12")
   })
+})
+
+it("draws nothing of a conversation behind another tab, and all of it once it stands in front", () => {
+  vi.useFakeTimers()
+  const behind = ref(false)
+  const answers = [ref("a"), ref("")]
+  const shown = []
+  const row = (content) =>
+    shown.push(
+      usePacedContent(
+        () => content.value,
+        () => true,
+      ),
+    )
+  const app = createApp({ render: () => null })
+  app.provide(BEHIND_TAB, behind)
+  app.runWithContext(() => {
+    row(answers[0])
+    behind.value = true
+    // An answer that begins there.
+    row(answers[1])
+  })
+  for (const answer of answers) answer.value += "bc"
+  vi.advanceTimersByTime(5000)
+  expect(shown.map((one) => one.value)).toEqual(["a", ""])
+  behind.value = false
+  expect(shown.map((one) => one.value)).toEqual(["abc", "bc"])
+  vi.useRealTimers()
 })

@@ -80,7 +80,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     called,
     place_of_row,
 )
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.session_index.late_talk import look
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -534,7 +534,7 @@ async def end_open_conversation(
 def _look_again(session_dir: Path, running: Collection[str] = ()) -> SessionIndex:
     """The index, brought up to what the files say now but those of ``running``."""
     index = get_session_index_default(session_dir)
-    reconcile_guarded(session_dir, index, full_rescan=False, running=running)
+    look(session_dir, index, running=running)
     return index
 
 

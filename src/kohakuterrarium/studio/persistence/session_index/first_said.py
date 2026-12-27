@@ -28,9 +28,14 @@ EventsFrom = Callable[[str, int], Iterable[tuple[int, Any]]]
 _heard_of: WeakKeyDictionary[SessionStore, dict[str, list]] = WeakKeyDictionary()
 
 
+def is_same_session(row: Mapping[str, Any], meta: Mapping[str, Any]) -> bool:
+    """Whether the index row ``row`` is of the session of ``meta``."""
+    return row.get("conversation_id") == (meta.get("conversation_id") or None)
+
+
 def heard_before(row: Mapping[str, Any] | None, meta: Mapping[str, Any]) -> dict:
     """``heard`` of the index row of the session of ``meta``; empty for another session."""
-    if not row or row.get("conversation_id") != (meta.get("conversation_id") or None):
+    if not row or not is_same_session(row, meta):
         return {}
     return dict(row.get("heard") or {})
 
@@ -134,4 +139,4 @@ def _is_compacted(messages: list) -> bool:
     return any(isinstance(one, dict) and is_summary(one) for one in messages)
 
 
-__all__ = ["first_said", "first_said_in", "heard_before"]
+__all__ = ["first_said", "first_said_in", "heard_before", "is_same_session"]

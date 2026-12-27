@@ -247,11 +247,11 @@ warn during the last 30 days. Apps signed before the end stay valid.
 
 ### On a Mac of our own
 
-A dry run started by hand from `main` can sign on a Mac of our own instead of GitHub's: the
-input `mac_sign` is the label of its runner. It has the two jobs with the Apple secrets,
-`build-macos-release-tree` and `build-macos-desktop`, and no other. The key of the updater
-does not go there: `sign-macos-updater` signs the archive on a machine of GitHub's. What a
-release publishes is always signed on GitHub's.
+A run started by hand from `main`, a release too, can sign on a Mac of our own instead of
+GitHub's: the input `mac_sign` is the label of its runner. It has the two jobs with the Apple
+secrets, `build-macos-release-tree` and `build-macos-desktop`, and no other. The key of the updater
+does not go there: `sign-macos-updater` signs the archive on a machine of GitHub's. A release
+of a pushed tag takes GitHub's Macs, for a tag names no label.
 
 Certificate, keychain and key are temporary files. `signing.py` removes them when it ends, and
 `signing.py clean`, a step that also runs after a cancel, what a build that was cut off left.

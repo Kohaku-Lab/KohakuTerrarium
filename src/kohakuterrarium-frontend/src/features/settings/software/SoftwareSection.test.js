@@ -5,12 +5,14 @@ import { ElOption, ElSelect } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null, kind: "" }))
+const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null, kind: "", version: "3.0.0" }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   settingsAPI: { getLogs: async () => ({ keep_days: 9 }) },
-  configAPI: { getDiagnostics: async () => ({ install_kind: server.kind }) },
+  configAPI: {
+    getDiagnostics: async () => ({ install_kind: server.kind, version: server.version }),
+  },
 }))
 vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
@@ -68,6 +70,23 @@ it.each([
   await flushPromises()
   expect(page.find("[data-channel]").text()).toBe(name)
   page.unmount()
+})
+
+it.each([
+  ["a checkout beside an installed app", { launcher_install: false }, "3.1.0.dev0"],
+  ["the installed app", {}, "3.0.0"],
+])("names the version that runs: %s", async (_, place, shown) => {
+  server.state = { ...launcher, active: { version: "3.0.0", build_id: "b7" }, ...place }
+  server.version = "3.1.0.dev0"
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  const page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  const card = page.find("[data-place='version']").text()
+  expect(card).toContain(shown)
+  expect(card.includes("b7")).toBe(shown === "3.0.0")
+  page.unmount()
+  server.version = "3.0.0"
 })
 
 it("sends to the website when only a new installation brings the newest version", async () => {

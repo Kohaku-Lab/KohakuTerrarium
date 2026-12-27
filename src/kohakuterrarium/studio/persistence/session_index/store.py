@@ -48,6 +48,7 @@ from kohakuterrarium.session.search.query import (
 )
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
+    TALK_FIELDS,
     SHOWN_FIELDS,
     SessionIndexEntry,
 )
@@ -179,6 +180,8 @@ class SessionIndex:
         self._writer_lock = RLock()
         self._close_lock = RLock()
         self._reconcile_lock = RLock()
+        # Held while a file is read behind the lists, see ``late_talk``.
+        self._late_lock = RLock()
         self._startup_reconciled = False
         # Set while that first look reads files.
         self.reading: IndexReading | None = None
@@ -679,6 +682,35 @@ class SessionIndex:
         """The row as it is stored, internal fields included; not to be changed."""
         return self._kept().get(filename)
 
+    def lacking_talk(self) -> list[Path]:
+        """The files whose rows still lack what was said last."""
+        with self._write_lock:
+            rows = list(self._kept().values())
+        return [self.path_of(row["filename"]) for row in rows if row.get("talk_due")]
+
+    @contextmanager
+    def reading_late(self) -> Iterator[bool]:
+        """A file is read behind the lists in the block; whether the index is open for it."""
+        with self._late_lock:
+            yield not (self._closed or self._ending.is_set())
+
+    def keep_talk(self, entry: SessionIndexEntry) -> bool:
+        """Put what ``entry`` knows of the conversation into its row, which lacks that.
+
+        The rest of the row may be newer. True when the session went on since the file
+        was read, and the row still lacks something.
+        """
+        with self._write_lock:
+            row = self.stored_row(entry.filename)
+            if row is None or not row.get("talk_due") or entry.damage:
+                return False
+            goes_on = row["file_mtime"] > entry.file_mtime + 0.001
+            talk = {name: getattr(entry, name) for name in TALK_FIELDS}
+            talk["agents"] = list(dict.fromkeys([*row["agents"], *entry.agents]))
+            known = SessionIndexEntry.from_dict(row)
+            self.upsert(replace(known, **talk, talk_due=goes_on))
+            return goes_on
+
     def fingerprint(self, filename: str) -> tuple[float, int] | None:
         d = self._kept().get(filename)
         if d is None:
@@ -1024,7 +1056,7 @@ class SessionIndex:
         A look at the session files that still runs ends early.
         """
         self._ending.set()
-        with self._close_lock, self._reconcile_lock:
+        with self._close_lock, self._reconcile_lock, self._late_lock:
             with self._writer_lock:
                 if self._closed:
                     return
@@ -1115,4 +1147,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop("team", None)
     e.pop("kin", None)
     e.pop("heard", None)
+    e.pop("talk_due", None)
     return with_stop_reasons(e)

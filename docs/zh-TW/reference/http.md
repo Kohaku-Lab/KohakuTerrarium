@@ -1263,7 +1263,7 @@ client 離開後，這一輪會繼續。
 打開著的頁面告訴該帳號的管理者（Gems、外面的 agent）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
 
 - 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；`{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步 `{type: "guide", guide, at, ended}`（`ended` 為空、`done` 或 `closed`）；連結 `/?open=PLACE&point=ID` 的指引用 `{type: "take", guide}` 取得。
-- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps, lesson}`，步驟為 `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。`lesson` 是 KT 自己的示範的 id，文字由頁面自己提供；不是示範時為空字串。
+- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps, lesson}`，步驟為 `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。沒有頁面接到的指引，會送給 30 秒內第一個回報 `here` 且 `visible` 為真的頁面。`lesson` 是 KT 自己的示範的 id，文字由頁面自己提供；不是示範時為空字串。
 
 ### `WS /ws/logs`
 

@@ -1,6 +1,7 @@
 """A team keeps its id and name while the machine of the part it is called after is away."""
 
 import asyncio
+import threading
 from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,8 +12,10 @@ from kohakuterrarium.api.node import take_in
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
+from kohakuterrarium.studio.persistence.session_index import late_talk, reconcile
 from kohakuterrarium.studio.sessions import lifecycle, rooms
 from kohakuterrarium.terrarium.graph import topology
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -248,3 +251,60 @@ async def test_a_team_that_grew_here_is_one_after_a_restart_without_its_machine(
         [row] = (await one.http.get("/sessions/open")).json()
         assert {each["name"] for each in row["creatures"]} == {"lead", "near"}
         assert row["parts_away"] == ["w1"]
+
+
+async def test_a_list_does_not_wait_for_the_record_of_another_machine(
+    tmp_path, monkeypatch
+):
+    """Fault: each look at a list read all that a session over there had recorded, and a
+    long one held the list up. The words come later, the last ones of a turn at once.
+    """
+    reads, go_on = [], threading.Event()
+    go_on.set()
+
+    def read(store, agent):
+        reads.append(agent)
+        assert go_on.wait(30)
+        return said_with(store, agent)
+
+    monkeypatch.setattr(reconcile, "said_with", read)
+    # Whoever may rest does so for the whole test.
+    monkeypatch.setattr(late_talk, "REST", 1_000_000)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        session, _ = await _creature(one, "far", "w1")
+
+        async def shown(**expected):
+            """The row, once it has what is ``expected``."""
+            async with asyncio.timeout(15):
+                while True:
+                    asked = {"refresh": "true"}
+                    answer = await one.http.get("/sessions", params=asked)
+                    [row] = answer.json()["sessions"] or [{}]
+                    if expected.items() <= row.items():
+                        return row
+                    await asyncio.sleep(0.05)
+
+        async def hears(words):
+            [creature] = one.engine.list_creatures()
+            assert (await creature.run(words, timeout=10)).ok
+
+        await hears("Red sails")
+        await shown(last_user="Red sails")
+
+        go_on.clear()
+        before = len(reads)
+        await hears("Blue")
+        await lifecycle.rename_session(one.service, session, "Pier")
+        assert (await shown(title="Pier"))["last_user"] == "Red sails"
+        await wait_until(lambda: len(reads) > before, timeout=10, what="the reading")
+        assert (await shown(title="Pier"))["last_user"] == "Red sails"
+        go_on.set()
+        await shown(last_user="Blue")
+
+        before = len(reads)
+        for title in ("Quay", "Shed"):
+            await lifecycle.rename_session(one.service, session, title)
+            await shown(title=title, last_user="Blue")
+        assert len(reads) == before
+        await hears("White")
+        await shown(last_user="White")
