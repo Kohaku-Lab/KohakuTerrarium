@@ -1,5 +1,7 @@
 <template>
-  <component :is="id ? 'button' : 'div'" :type="id ? 'button' : undefined" class="room-quote kt-tap-around" :class="{ 'room-quote--line': oneLine }" :title="id ? t('room.jump') : undefined" data-test="room-quote" @click="id && $emit('jump', id)">
+  <component :is="id ? 'button' : 'div'" :type="id ? 'button' : undefined" class="room-quote kt-tap-around" :class="{ 'room-quote--line': oneLine || brief, 'room-quote--brief': brief }" :title="id ? t('room.jump') : undefined" data-test="room-quote" @click="id && $emit('jump', id)">
+    <span v-if="brief" class="room-quote__sign i-carbon-reply" />
+    <RoomFace v-if="brief && !mine" class="room-quote__face" :name="quote.sender" />
     <b class="truncate">{{ mine ? t("room.you") : quote.sender }}</b>
     <span class="truncate">{{ line }}</span>
   </component>
@@ -8,6 +10,7 @@
 <script setup>
 import { computed } from "vue"
 
+import RoomFace from "@/features/chat/room/RoomFace.vue"
 import { lineOf } from "@/features/chat/room/rows"
 import { splitMentions, useMentions } from "@/features/markdown/mentions"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -16,6 +19,8 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 const props = defineProps({
   quote: { type: Object, required: true },
   id: { type: String, default: "" },
+  // One small line with the face of who wrote it, above the message that answers.
+  brief: { type: Boolean, default: false },
   oneLine: { type: Boolean, default: false },
 })
 defineEmits(["jump"])
@@ -51,6 +56,27 @@ const line = computed(() => {
 .room-quote--line {
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 0.5em;
+}
+.room-quote.room-quote--brief {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0;
+  border: 0;
+  line-height: 1.5;
+}
+.room-quote--brief b {
+  flex: none;
+  max-width: 45%;
+}
+.room-quote__face {
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.625rem;
+}
+.room-quote__sign {
+  flex: none;
+  color: var(--kg-mark-taaffeite);
 }
 .room-quote b {
   color: var(--kg-text-2);

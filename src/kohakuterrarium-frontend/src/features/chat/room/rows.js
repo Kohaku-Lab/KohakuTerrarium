@@ -129,6 +129,20 @@ export function momentOf(row, locale, now = new Date()) {
   return dateText(new Date(ms), { ...day, ...TIME }, locale)
 }
 
+/** The day of a row that is the first of its day after `before`, else "": "Today", "Yesterday", "Sat, Dec 26". */
+export function dayWords(row, before, locale, now = new Date()) {
+  const ms = timeOf(row)
+  if (!ms || (before?.role === "channel" && dayOf(timeOf(before)) === dayOf(ms))) return ""
+  const midnight = (at) => new Date(at).setHours(0, 0, 0, 0)
+  const days = Math.round((midnight(ms) - midnight(now)) / 86400000)
+  if (days === 0 || days === -1) {
+    const word = new Intl.RelativeTimeFormat(dateLanguage(locale), { numeric: "auto" })
+    const said = word.format(days, "day")
+    return `${said[0].toLocaleUpperCase(dateLanguage(locale))}${said.slice(1)}`
+  }
+  return dateText(new Date(ms), { weekday: "short", month: "short", day: "numeric" }, locale)
+}
+
 /** The text of a message as it was written; pictures and files as short words. */
 export function textOf(row) {
   const parts = row?.contentParts?.length ? row.contentParts : row?.content
