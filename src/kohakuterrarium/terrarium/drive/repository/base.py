@@ -58,6 +58,8 @@ class BaseDriveRepository(DeliveryOpsMixin):
         self._lock = asyncio.Lock()
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._mint = id_factory or (lambda: uuid.uuid4().hex)
+        # The ``changes.count()`` at which there was no Drive.
+        self._none_at: int | None = None
 
     def _new_transaction(self) -> DriveTransaction:
         raise NotImplementedError
@@ -83,6 +85,9 @@ class BaseDriveRepository(DeliveryOpsMixin):
                 committed = True
             finally:
                 if not committed:
+                    if txn.changed:
+                        # A commit that was cut off may have gone through.
+                        changes.tell(self._storage())
                     await txn.rollback()
         if txn.changed:
             changes.tell(self._storage(), txn.written)
@@ -90,6 +95,11 @@ class BaseDriveRepository(DeliveryOpsMixin):
     def _storage(self) -> Hashable:
         """What repositories over the same rows have in common."""
         return id(self)
+
+    @property
+    def has_none(self) -> bool:
+        """Whether there is known to be no Drive, and so nothing that belongs to one."""
+        return self._none_at == changes.count()
 
     def watch_changes(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Call ``listener`` after each write to these rows by anybody in the process.

@@ -82,9 +82,10 @@ def _turn_branch(
 
 
 # Gate durable writes by size and time to limit streaming-path overhead. A
-# hard crash can lose only the text accumulated since the most recent gate.
+# hard crash can lose only the text accumulated since the most recent gate, and what
+# the store holds back for its next commit (0.1 seconds).
 _FLUSH_CHARS = 512
-_FLUSH_SECONDS = 0.8
+_FLUSH_SECONDS = 0.7
 # Characters after which a long text goes on in another row. Only the last row is
 # written again as the text grows.
 _ROW_CHARS = 800
@@ -205,10 +206,9 @@ class OpenTextSegment:
         last = len(self._starts) - 1
         rows = [(self._row(last), text[self._starts[-1] :])]
         rows += [(self._row(i), "") for i in range(last + 1, self._used)]
-        # Nothing follows a piece of running text that could share its commit. An emptied
-        # copy waits with the event it was made into, which is written before it.
-        how = getattr(self._store, "at_once" if text else "soon", nullcontext)
-        with how():
+        # Creatures that write at the same time share a commit. An emptied copy waits
+        # with the event it was made into, which is written before it.
+        with getattr(self._store, "soon", nullcontext)():
             self._store.state.put_many(rows)
         self._used = last + 1
         self._held = text

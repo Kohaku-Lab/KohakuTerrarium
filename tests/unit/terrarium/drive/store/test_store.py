@@ -589,6 +589,59 @@ class TestCancellationSafety:
         await repo.close()
 
 
+class TestNoDriveYet:
+    """A file without Drives is not read again before something is written to it."""
+
+    async def test_the_first_drive_of_another_opener_is_seen(self, tmp_path):
+        path = tmp_path / "s.kohakutr.drives"
+        waits, other = _open(path), _open(path, 100)
+        assert await waits.list_drives(DriveQuery()) == ()
+        made = await other.create_drive(_req(), actor=WORKER, graph_id="g1")
+        found = await waits.list_drives(DriveQuery())
+        assert [one.drive_id for one in found] == [made.drive_id]
+        await waits.close()
+        await other.close()
+
+    async def test_a_drive_whose_maker_was_cancelled_while_it_was_saved_is_seen(
+        self, tmp_path
+    ):
+        path = tmp_path / "s.kohakutr.drives"
+        waits, other = _open(path), _open(path, 100)
+        assert await waits.list_drives(DriveQuery()) == ()
+        run, loop = other._run, asyncio.get_running_loop()
+        saved = asyncio.Event()
+
+        async def held(fn):
+            def then_wait(conn):
+                before = conn is not None and conn.in_transaction
+                result = fn(conn)
+                if before and not conn.in_transaction:
+                    loop.call_soon_threadsafe(saved.set)
+                    time.sleep(0.1)
+                return result
+
+            return await run(then_wait)
+
+        other._run = held
+        maker = asyncio.ensure_future(
+            other.create_drive(_req(), actor=WORKER, graph_id="g1")
+        )
+        await saved.wait()
+        maker.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await maker
+        assert len(await waits.list_drives(DriveQuery())) == 1
+        await waits.close()
+        await other.close()
+
+    async def test_a_closed_file_is_no_empty_one(self, tmp_path):
+        repo = _open(tmp_path / "s.kohakutr.drives")
+        assert await repo.list_drives(DriveQuery()) == ()
+        await repo.close()
+        with pytest.raises(DriveError):
+            await repo.list_drives(DriveQuery())
+
+
 class TestClosedRepositoryFailsTyped:
     async def test_op_after_close_raises_typed_drive_error(self, tmp_path):
         # A late dispatcher/reconcile call after close_blocking() must surface a

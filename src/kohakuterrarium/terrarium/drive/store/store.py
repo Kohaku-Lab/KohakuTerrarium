@@ -489,6 +489,7 @@ class SqliteDriveRepository(BaseDriveRepository):
     async def _ensure_open(self) -> None:
         if self._opened:
             return
+        self._none_at = None
         await self._run(lambda _c: self._open_conn())
         self._opened = self._conn is not None
 
@@ -583,6 +584,7 @@ class SqliteDriveRepository(BaseDriveRepository):
         if self._closed:
             return
         self._closed = True
+        self._none_at = None
         try:
             self._executor.submit(self._close_conn).result()
         except Exception as exc:  # pragma: no cover

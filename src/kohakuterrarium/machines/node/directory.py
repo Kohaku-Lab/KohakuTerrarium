@@ -1,6 +1,7 @@
 """Tell the host which graphs its node process runs, as soon as that changes."""
 
 import asyncio
+import time
 from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from typing import Any
@@ -28,6 +29,9 @@ NAMESPACE = "terrarium.directory"
 # How soon after a change nobody asked for the host hears of it, and how often a node
 # at work reads the numbers that change by themselves.
 SETTLE_SECONDS = 0.05
+# Reading takes at most one part in this many of the time, up to the longest such pause.
+_READING_SHARE = 5
+_LONGEST_SETTLE = 0.25
 LOOK_SECONDS = 1.0
 
 # From an engine and a graph id, what Studio shows of the session: plain data.
@@ -68,6 +72,8 @@ class DirectoryReporter:
         self._asked = 0
         self._covered = 0
         self._following: asyncio.Task | None = None
+        # How long the last reading took, in seconds.
+        self._took = 0.0
 
     def start(self) -> None:
         self._following = asyncio.create_task(self._follow())
@@ -84,7 +90,8 @@ class DirectoryReporter:
             try:
                 await asyncio.wait_for(news.wait(), until_next(LOOK_SECONDS))
                 # One report covers every change up to its beginning.
-                await asyncio.sleep(SETTLE_SECONDS)
+                pause = min(self._took * _READING_SHARE, _LONGEST_SETTLE)
+                await asyncio.sleep(max(SETTLE_SECONDS, pause))
             except asyncio.TimeoutError:
                 pass
             try:
@@ -128,8 +135,10 @@ class DirectoryReporter:
             full = link != self._link
             self.stirring.reads()
             stirs = self.stirring.count
+            began = time.perf_counter()
             with one_look():
                 now = await self._read({} if full else self._told)
+            self._took = time.perf_counter() - began
             about = self._about()
             changed: dict[str, Any] = {
                 graph_id: one

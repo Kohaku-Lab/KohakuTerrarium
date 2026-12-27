@@ -266,6 +266,8 @@ class DriveDispatcher(DeliveryFailureMixin):
         One whose creature is at another delivery, or that finds all places
         taken, waits for a settlement, which calls by itself.
         """
+        if self._repo.has_none:
+            return
         now = self._clock()
         async with self._repo.transaction() as txn:
             for delivery in await txn.all_deliveries():
