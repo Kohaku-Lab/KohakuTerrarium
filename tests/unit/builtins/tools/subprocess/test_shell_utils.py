@@ -24,16 +24,18 @@ child = subprocess.Popen([sys.executable, "-c", {SLEEP!r}], start_new_session=Tr
 print(child.pid, flush=True)
 time.sleep(0 if sys.argv[1] == "leave" else 60)
 """
-# As KT does: one command has ended and left a program, one runs. Then it hangs.
+# As KT does: one command has ended and left a program, a program that is to leave
+# nothing has ended and left one, and one command runs. Then it hangs.
 STARTER = f"""
 import asyncio, subprocess, sys, time
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import start_process_tree
 
 async def main():
-    options = {{"stdout": subprocess.PIPE}}
-    for what in ("leave", "stay"):
-        process = await start_process_tree(sys.executable, "-c", {COMMAND!r}, what, **options)
+    kept, options = [], {{"stdout": subprocess.PIPE}}
+    for what, whole in (("leave", False), ("leave", True), ("stay", False)):
+        process = await start_process_tree(sys.executable, "-c", {COMMAND!r}, what, leaves_nothing=whole, **options)
         print(int(await process.stdout.readline()), flush=True)
+        kept.append(process)
         if what == "leave":
             while process.returncode is None:
                 await asyncio.sleep(0.05)
@@ -63,14 +65,14 @@ def test_what_runs_when_kt_is_ended_by_force_ends_too_but_not_what_was_left():
     kt = subprocess.Popen(
         [sys.executable, "-c", STARTER], stdout=subprocess.PIPE, text=True
     )
-    pids = [int(kt.stdout.readline()) for _ in range(3)]
-    left, child, command = every = [psutil.Process(pid) for pid in pids]
+    pids = [int(kt.stdout.readline()) for _ in range(4)]
+    left, unwanted, child, command = every = [psutil.Process(pid) for pid in pids]
     try:
         assert kt.stdout.readline() == "ready\n"
         psutil.Process(kt.pid).kill()
         kt.wait(10)
         wait_until_sync(
-            lambda: not (_runs(child) or _runs(command)),
+            lambda: not any(map(_runs, (unwanted, child, command))),
             what="the command and what it started to end",
             timeout=15,
         )

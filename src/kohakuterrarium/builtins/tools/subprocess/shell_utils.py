@@ -77,13 +77,16 @@ def windows_process_kwargs() -> dict[str, Any]:
     }
 
 
-async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.Process:
+async def start_process_tree(
+    *argv: str, leaves_nothing: bool = False, **options: Any
+) -> asyncio.subprocess.Process:
     """Start a program whose whole tree ``terminate_process_tree`` can end.
 
     It gets a job of its own on Windows, a session and a mark of its own elsewhere, and
     without ``stdin`` an empty input, never the one of KT itself. What it leaves
     running when it ends by itself goes on. Cancelled meanwhile, it ends too, and so it
-    does with KT, also when KT is ended by force.
+    does with KT, also when KT is ended by force. With ``leaves_nothing`` all it started
+    ends with KT also after the program itself, unless ``terminate_process_tree`` was first.
     """
     if options.get("stdin") is None:
         options["stdin"] = subprocess.DEVNULL
@@ -91,20 +94,24 @@ async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.P
         options |= windows_process_kwargs()
         options["env"] = _never_asking(options.get("env") or os.environ)
         create = asyncio.create_subprocess_exec
-        starting = _in_job(create, argv, options, ends_with_us=True)
+        starting = _in_job(
+            *(create, argv, options), ends_with_us=True, leaves_nothing=leaves_nothing
+        )
     else:
         options["start_new_session"] = True
-        starting = _in_group(argv, options)
+        starting = _in_group(argv, options, leaves_nothing)
     return await finish_start(starting, terminate_process_tree)
 
 
 async def _in_group(
-    argv: tuple[str, ...], options: dict[str, Any]
+    argv: tuple[str, ...], options: dict[str, Any], leaves_nothing: bool
 ) -> asyncio.subprocess.Process:
     options["env"], mark = with_mark(options.get("env") or os.environ)
     process = await asyncio.create_subprocess_exec(*argv, **options)
     _marks[process] = mark
     end_with_us(process.pid, mark)
+    if leaves_nothing:
+        end_with_us(0, mark)
 
     async def until_it_ends() -> None:
         await process.wait()
@@ -193,6 +200,7 @@ async def _in_job(
     argv: tuple[str, ...],
     options: dict[str, Any],
     ends_with_us: bool = False,
+    leaves_nothing: bool = False,
 ) -> asyncio.subprocess.Process:
     options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
     # Python takes NUL for a terminal, and its newer prompt never sees the end.
@@ -201,7 +209,9 @@ async def _in_job(
         options["cwd"] = await asyncio.to_thread(program_folder, options["cwd"])
     process = await create(*argv, **options)
     try:
-        job = resume_in_job(process.pid, ends_with_us=ends_with_us)
+        job = resume_in_job(
+            process.pid, ends_with_us=ends_with_us, leaves_nothing=leaves_nothing
+        )
     except OSError:
         process.kill()
         await process.wait()
@@ -242,7 +252,8 @@ async def terminate_process_tree(process: asyncio.subprocess.Process) -> None:
     """Terminate a process tree, escalating after bounded graceful waits."""
     await _terminate_tree(process)
     if (mark := _marks.pop(process, None)) is not None:
-        await asyncio.to_thread(end_marked, mark)
+        if await asyncio.to_thread(end_marked, mark):
+            may_go_on(0, mark)
 
 
 async def _terminate_tree(process: asyncio.subprocess.Process) -> None:
