@@ -48,7 +48,7 @@
       </SettingsGroup>
 
       <section v-if="overlays.size" class="flex flex-col gap-0.5" data-place="overlays">
-        <h3 class="m-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ t("overlays.section.title") }}</h3>
+        <h3 class="m-0 kt-text-micro text-warm-500">{{ t("overlays.section.title") }}</h3>
         <OverlaysSettings />
       </section>
 

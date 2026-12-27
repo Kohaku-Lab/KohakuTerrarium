@@ -142,7 +142,7 @@
   "settings.moduleInfo.tool.group_remove_node": "把工作结束的生物移出团队。",
   "settings.moduleInfo.tool.group_send": "直接发消息给团队里的一只生物。",
   "settings.moduleInfo.tool.group_status": "查看团队：成员、频道、连线，以及还能添加多少生物。",
-  "settings.moduleInfo.tool.group_wire": "把一只生物每轮结束时的文字接给另一只生物，或取消。",
+  "settings.moduleInfo.tool.group_wire": "把一只生物每轮最后的回答交给另一只，或取消。",
   "settings.moduleInfo.tool.image_gen": "用你选的模型生成或编辑图片。",
   "settings.moduleInfo.tool.info": "查看工具、子代理和技能的说明。",
   "settings.moduleInfo.tool.mcp_call": "调用已连接的 MCP 服务器的工具。",

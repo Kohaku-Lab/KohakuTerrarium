@@ -4,7 +4,7 @@
       <slot v-if="part === afterFound" name="first" />
       <slot v-if="part.id === 'other'" />
       <section class="flex flex-col gap-2">
-        <h3 class="kt-text-micro m-0 uppercase tracking-wider text-warm-500">{{ part.title }}</h3>
+        <h3 class="kt-text-micro m-0 text-warm-500">{{ part.title }}</h3>
         <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
           <div v-for="source in part.sources" :key="source.id" :data-control="source.usable ? `setup.use:${source.id}` : undefined" :data-test="`setup-source-${source.id}`">
             <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="opens(source) ? open === source.id : undefined" :data-control="`setup.way:${source.id}`" @click="pick(source)">

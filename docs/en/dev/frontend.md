@@ -196,10 +196,14 @@ A text takes its size from what it is, with a class of the scale (`uno.config.js
 | `kt-text-body` | 14 px | what one picks or works with: names, rows, tabs, buttons, fields, menus |
 | `kt-text-code` | 13.5 px | code, and names that are code |
 | `kt-text-caption` | 13 px | the line under a name, values, hints |
-| `kt-text-micro` | 12 px | counts, headings in capitals |
+| `kt-text-micro` | 12 px | counts, small headings |
 | `kt-text-title`, `-h2`, `-h1` | 18, 20, 24 px | titles |
 
-`src/style.text-scale.test.js` fails for a size written by hand and lists the places that have sizes of their own.
+A label is shown as it is written, never in forced capitals: its place comes from its size and its grey. Capitals stay for
+codes a user types and for initials in a face. The column of the labels is as wide as the longest of them
+(`grid-cols-[max-content_minmax(0,1fr)]`), since a word is longer in another language; the values give way.
+
+`src/style.text-scale.test.js` fails for forced capitals, and for a size written by hand and lists the places that have sizes of their own.
 
 ## Width of a page
 

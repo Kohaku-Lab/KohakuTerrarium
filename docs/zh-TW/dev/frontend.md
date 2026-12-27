@@ -143,10 +143,13 @@ src/kohakuterrarium-frontend/src/
 | `kt-text-body` | 14 px | 點選或操作的東西：名稱、列、分頁、按鈕、欄位、選單 |
 | `kt-text-code` | 13.5 px | 程式碼，以及本身是程式碼的名稱 |
 | `kt-text-caption` | 13 px | 名稱下面那行、數值、提示 |
-| `kt-text-micro` | 12 px | 數量、全大寫的小標題 |
+| `kt-text-micro` | 12 px | 數量、小標題 |
 | `kt-text-title`、`-h2`、`-h1` | 18、20、24 px | 標題 |
 
-手寫的大小會讓 `src/style.text-scale.test.js` 失敗；有自己大小的地方也列在那裡。
+標籤怎麼寫就怎麼顯示，不強制全大寫；它的層級由字的大小和灰色表示。只有使用者要輸入的代碼和頭像裡的首字母用大寫。
+標籤那一欄和最長的標籤一樣寬（`grid-cols-[max-content_minmax(0,1fr)]`），因為同一個詞換一種語言可能更長；讓出寬度的是值。
+
+強制大寫或手寫的大小會讓 `src/style.text-scale.test.js` 失敗；有自己大小的地方也列在那裡。
 
 ## 頁面的寬度
 

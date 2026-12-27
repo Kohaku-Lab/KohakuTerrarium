@@ -251,8 +251,6 @@ html.dark .kt-graph-chip {
 }
 .kt-graph-section {
   font-size: var(--kt-fs-caption);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--kt-color-warm-500);
   font-weight: 500;
 }
@@ -929,8 +927,6 @@ html.dark .kt-bus-col:not(.is-open) .kt-graph-more {
   left: 0;
   padding: 0.9rem 0.75rem 0.3rem;
   font-size: var(--kt-fs-micro);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--kt-color-aquamarine-shadow);
 }
 html.dark .kt-bus-section {

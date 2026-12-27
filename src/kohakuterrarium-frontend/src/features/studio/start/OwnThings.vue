@@ -71,7 +71,7 @@ defineProps({
 })
 defineEmits(["creature", "team", "part"])
 
-const HEAD = "kt-text-micro uppercase tracking-wider text-warm-500 mb-2"
+const HEAD = "kt-text-micro text-warm-500 mb-2"
 const { t, describe } = useI18n()
 const marks = useMarks()
 const faces = useFaces()
