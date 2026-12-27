@@ -14,6 +14,7 @@ from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.private_fields import without_private
 from kohakuterrarium.studio.persistence.files.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export_pictures import (
     files_of,
@@ -259,7 +260,7 @@ def _render_jsonl(store: SessionStore, session_name: str, agent: str | None) -> 
     encoder = RecordEncoder(ensure_ascii=False)
     for ag in agents:
         for evt in store.get_events(ag):
-            payload = dict(evt)
+            payload = dict(without_private(evt))
             payload.setdefault("agent", ag)
             if "content" in payload:
                 payload["content"] = with_picture_bytes(payload["content"], store)

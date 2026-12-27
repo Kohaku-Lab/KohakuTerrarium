@@ -99,7 +99,11 @@ messages, questions, the calls that a yes still lets run once, and team. `<name>
 says what each creature had used at the fork: the tokens of the session go on from there, and
 a money limit counts from zero. What the user
 allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
-imported session.
+imported session. Such a copy, and an export as JSONL, also has none of the fields that the
+provider of a package keeps on a message for itself: every `_kt_...` that is none of KT's own
+(`store/records/private_fields.py`). KT's own copies of a session, and those on machines of the
+same user, keep them: with them the provider sends the same request again, which the prompt
+cache needs.
 
 A bud (`terrarium/budding/`) has a history that begins with rows of its original. They are
 stored once, under the original's name; the first event of the bud, `budded`, says below which
