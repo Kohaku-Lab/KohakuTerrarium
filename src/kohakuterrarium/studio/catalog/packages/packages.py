@@ -244,7 +244,7 @@ def update_and_tell(name: str) -> tuple[int, str, Installed]:
         kind = "editable" if pkg["editable"] else "non-git"
         return 0, f"{SKIPPED}{kind} package: {name}", Installed(name)
 
-    was, missing = head_commit(root), []
+    was, missing = _taken_at(root), []
     try:
         if follows:
             update_package(name, report=report)
@@ -259,13 +259,20 @@ def update_and_tell(name: str) -> tuple[int, str, Installed]:
     finally:
         # A new revision may change what the manifest offers.
         invalidate_scan_caches()
-    if follows and not lacked and was and was == head_commit(root):
+    if follows and not lacked and was == _taken_at(root):
         return 0, f"{NEWEST}{name}", Installed(name)
     notes = [*missing, *report.notes, *package_notes(name)]
     done = Installed(
         name, [hide_logins(note) for note in notes], not missing, bool(report.new_code)
     )
     return int(bool(missing)), f"Updated: {name}", done
+
+
+def _taken_at(root: Path) -> tuple:
+    """The version and the commit of an installed package; a copy has no repository."""
+    record = read_record(root) or {}
+    commit = head_commit(root) if (root / ".git").exists() else ""
+    return record.get("version"), record.get("ref"), commit
 
 
 def _pinned_to(name: str) -> str:

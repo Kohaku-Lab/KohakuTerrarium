@@ -43,7 +43,7 @@ from kohakuterrarium.launcher.paths import (
     version_dir,
     versions_dir,
 )
-from kohakuterrarium.launcher.pointer import left_version
+from kohakuterrarium.launcher.pointer import ActivePointer, left_version
 from kohakuterrarium.launcher.runtimes import bring_python, is_whole_copy
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
@@ -243,14 +243,8 @@ def _install_from_feed(
         return _failed(e, f"feed resolution failed: {e}")
 
     if is_update and usable:
-        stale = current.version == target.version or (
-            not cfg.pinned_version
-            and (
-                not is_newer(target.version, current.version)
-                or (unasked and target.version == left_version())
-            )
-        )
-        if stale:
+        gone_back = unasked and target.version == left_version()
+        if _has_it(cfg, target, current) or (gone_back and not cfg.pinned_version):
             _safe_progress(
                 progress,
                 "done",
@@ -259,11 +253,20 @@ def _install_from_feed(
             )
             return UpdateResult(
                 ok=True,
-                version=target.version,
+                version=current.version,
                 skipped_reason="up-to-date",
             )
 
     return _download_smoke_swap(target, progress, ahead=ahead)
+
+
+def _has_it(
+    cfg: _settings.AppSettings, target: ReleaseTarget, current: ActivePointer
+) -> bool:
+    """Whether ``current`` is what the settings ask for, or newer: a list may lag."""
+    return current.version == target.version or not (
+        cfg.pinned_version or is_newer(target.version, current.version)
+    )
 
 
 def _fetch_release(
@@ -644,12 +647,12 @@ def probe_only() -> UpdateResult:
     except FeedError as e:
         return _failed(e)
     current = read_active_pointer()
-    skipped = "up-to-date" if current and current.version == target.version else None
+    has_it = current is not None and _has_it(cfg, target, current)
     return UpdateResult(
         ok=True,
-        version=target.version,
+        version=current.version if has_it else target.version,
         build_id=target.build_id,
-        skipped_reason=skipped,
+        skipped_reason="up-to-date" if has_it else None,
     )
 
 

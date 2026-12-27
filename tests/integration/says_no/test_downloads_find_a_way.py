@@ -6,25 +6,36 @@ import json
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 import pytest
 import yaml
 
 from kohakuterrarium.cli.doctor.speeds import speed_lines
+from kohakuterrarium.launcher import paths, tree_ops, update_runner
 from kohakuterrarium.launcher.downloader import DownloadError, download_to
-from kohakuterrarium.launcher.feeds import FeedError, fetch_manifest
+from kohakuterrarium.launcher.feeds import (
+    FeedError,
+    current_platform_tag,
+    current_py_abi_tag,
+    fetch_manifest,
+)
 from kohakuterrarium.launcher.outside.ways import elsewhere, watch, ways_to
 from kohakuterrarium.launcher.outside.ways.table import FILES, INDEX, OURS, WAYS
 from kohakuterrarium.launcher.settings import AppSettings
 from kohakuterrarium.packages.install import install_package_spec, update_package
+from kohakuterrarium.packages.installed.changes import changed_files
 from kohakuterrarium.packages.installed.record import read_record
+from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.studio.catalog.packages.packages import update_and_tell
 from kohakuterrarium.studio.identity.downloads import load_downloads, save_downloads
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.files import continue_file
 from kohakuterrarium.utils.outside import index
 from tests.helpers.network.company_network import CompanyNetwork
+from tests.helpers.packages.git_tree import Tree
 
 GITHUB = {"github.com", "raw.githubusercontent.com"}
 OUR_HOST = "terrarium.kohaku-lab.org"
@@ -44,6 +55,14 @@ def _archive(version: str) -> bytes:
         packed.writestr(
             f"plant-shop-{version}/creatures/fern/config.yaml", "name: fern"
         )
+    return held.getvalue()
+
+
+def _zipped(members: dict[str, str]) -> bytes:
+    held = io.BytesIO()
+    with zipfile.ZipFile(held, "w") as packed:
+        for name, text in members.items():
+            packed.writestr(name, text)
     return held.getvalue()
 
 
@@ -191,6 +210,130 @@ def test_releases_and_packages_without_github(network):
     network.closed |= {OUR_HOST}
     with pytest.raises(RuntimeError, match="github.com"):
         install_package_spec("@plant-shop@v1.0.0", deps="never")
+
+
+def test_a_release_without_github_is_made_of_its_wheels(network):
+    """An update that waits for GitHub for ever, or that takes a changed library."""
+    network.closed = GITHUB | {"files.pythonhosted.org"}
+
+    def offer(version: str, *, changed: bool = False, library: str = "lib/a.py"):
+        own = {"kohakuterrarium/__init__.py": f'__version__ = "{version}"\n'}
+        scripts, headers = "lib-1.data/scripts/lib", "lib-1.data/headers/h"
+        found = {
+            f"kohakuterrarium-{version}-py3-none-any.whl": _zipped(own),
+            "lib-1-py3-none-any.whl": _zipped(
+                {library: "a", scripts: "b", headers: "c"}
+            ),
+        }
+        wheels = []
+        for name, body in found.items():
+            digest = hashlib.sha256(body).hexdigest()
+            wheels.append({"url": FILES + name, "sha256": digest, "size": len(body)})
+            sent = b"another file" if changed else body
+            network.sites |= {f"{mirror}{name}": sent for mirror in MIRRORS}
+        artifact = {
+            "platform": current_platform_tag(),
+            "py_abi": current_py_abi_tag(),
+            "url": f"https://github.com/kt/{version}.tar.gz",
+            "sha256": "0" * 64,
+            "wheels": wheels,
+            "about": {"version": version, "build_id": "b", "session_format": 4},
+        }
+        release = {"version": version, "build_id": "b", "artifacts": [artifact]}
+        listed = json.loads(_releases(version, "2026-12-27")) | {"releases": [release]}
+        at = f"{OUR_HOST}/get/releases/stable/stable.json"
+        network.sites[at] = json.dumps(listed).encode()
+
+    offer("3.0.0")
+    assert update_runner.first_install().version == "3.0.0"
+    tree = paths.version_dir("3.0.0")
+    site = paths.site_packages_dir(tree)
+    assert tree_ops.session_format("3.0.0") == 4
+    assert (site / "lib/a.py").read_text() == "a"
+    assert (site / "bin/lib").read_text() == "b"
+    assert not list(tree.rglob("h"))
+    assert not list((paths.runtime_dir() / "downloads").iterdir())
+    offer("3.0.1")
+    assert update_runner.run_update().version == "3.0.1"
+
+    # a mirror that gives other files, and a wheel that writes beside the release
+    for version, bad in (
+        ("3.0.2", {"changed": True}),
+        ("3.0.3", {"library": "../../../outside.py"}),
+    ):
+        offer(version, **bad)
+        assert not update_runner.run_update().ok
+        assert tree_ops.read_active_pointer().version == "3.0.1"
+        assert not paths.version_dir(version).exists()
+    assert not list(paths.config_home().rglob("outside.py"))
+
+
+def test_a_package_goes_from_git_to_a_copy_and_back(network, tmp_path):
+    """What the user changed is put aside at the first update from a copy, because git
+    on Windows ends lines in another way; or a copy is never the newest."""
+    shop, config = Tree(tmp_path / "plant-shop"), "creatures/fern/config.yaml"
+    commits, copies = [], {}
+    for number in "123":
+        shop.write("kohaku.yaml", f"name: plant-shop\nversion: {number}.0.0\n")
+        shop.write("guide.md", f"guide {number}\n")
+        shop.commit(**{config: "name: fern\nmodel: small\n"})
+        commits.insert(0, shop.git("rev-parse", "HEAD"))
+        packed = tmp_path / f"{number}.zip"
+        shop.git("archive", "--prefix=plant-shop/", "-o", str(packed), "HEAD")
+        file, data = f"plant-shop/{commits[0]}.zip", packed.read_bytes()
+        network.sites[f"{OUR_HOST}/get/packages/{file}"] = data
+        copies[f"https://github.com/someone/plant-shop@{commits[0]}"] = {
+            "file": file,
+            "sha256": hashlib.sha256(data).hexdigest(),
+        }
+    listed = f"{OUR_HOST}/get/packages/copies.json"
+    network.sites[listed] = json.dumps({"copies": copies}).encode()
+    network.closed = set(GITHUB)
+    git_config = Path.home() / ".gitconfig"
+
+    def offered(newest: int, by_git: bool) -> None:
+        there = f'[url "{shop.root.as_uri()}"]\n\tinsteadOf = {repo}\n'
+        git_config.write_text(
+            "[core]\n\tautocrlf = true\n" + (there if by_git else ""), "utf-8"
+        )
+        network.sites[f"{OUR_HOST}/get/market/registry.yaml"] = _market(
+            *commits[3 - newest :], made=f"2026-12-2{newest}"
+        )
+        save_downloads({"kind": "automatic"})
+        marketplace.fetch_marketplace_sync(force=True)
+        save_downloads({"kind": "official" if by_git else "automatic"})
+
+    def stands(guide: int, by_git: bool) -> None:
+        assert (root / "guide.md").read_text("utf-8") == f"guide {guide}\n"
+        assert (root / ".git").exists() is by_git
+        assert (root / config).read_text("utf-8") == "name: fern\nmodel: large\n"
+        assert set(changed_files(root)) == {config, "notes.md"}
+        assert not (root.parent.parent / "package-changes").exists()
+
+    repo = "https://github.com/someone/plant-shop"
+    offered(1, by_git=True)
+    install_package_spec("@plant-shop", deps="never")
+    root = get_package_root("plant-shop")
+    assert b"\r\n" in (root / config).read_bytes()
+    (root / config).write_bytes(b"name: fern\r\nmodel: large\r\n")
+    (root / "notes.md").write_text("mine\n", "utf-8")
+    stands(1, by_git=True)
+
+    offered(2, by_git=False)
+    assert update_and_tell("plant-shop")[1] == "Updated: plant-shop"
+    stands(2, by_git=False)
+    assert update_and_tell("plant-shop")[1].startswith("Already the newest")
+
+    offered(3, by_git=True)
+    assert update_and_tell("plant-shop")[1] == "Updated: plant-shop"
+    stands(3, by_git=True)
+
+    offered(3, by_git=False)
+    for older in ("@plant-shop@v1.0.0", f"{repo}@{commits[2]}"):
+        install_package_spec(older, deps="never", report=(report := Report()))
+        stands(1, by_git=False)
+        assert len(report.notes) == 1
+        assert "pinned version" in update_and_tell("plant-shop")[1]
 
 
 def test_our_domain_gone_harms_nobody_who_reaches_github(network):
