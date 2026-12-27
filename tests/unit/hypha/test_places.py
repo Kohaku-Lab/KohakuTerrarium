@@ -5,7 +5,9 @@ import base64
 import importlib
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,9 +20,9 @@ from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.lines.called import CalledLine, Callers, callers_of
 from kohakuterrarium.hypha.lines.ssh import explain
 from kohakuterrarium.hypha.place import parse_place
-from kohakuterrarium.hypha.pool import AGAIN, CONNECTED
+from kohakuterrarium.hypha.pool import AGAIN, CONNECTED, whose
 from kohakuterrarium.hypha.project import BROUGHT, ProjectCopy
-from kohakuterrarium.hypha.saved import SavedPlaces
+from kohakuterrarium.hypha.saved import SavedPlaces, opened_by_others
 from kohakuterrarium.hypha.works import WORDS, runs
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.function import FunctionTool
@@ -88,6 +90,22 @@ async def test_a_creature_never_wakes_up_on_another_machine_of_the_same_name():
     assert calling.add(back, mark="a", again=True)[0] == "ubuntu"
     # The line is pasted a second time on the first machine.
     assert calling.add(CalledLine("ubuntu", None), mark="a") == ("ubuntu", back)
+
+
+async def test_a_machine_that_another_account_opened_is_not_mistaken_for_an_own_one(
+    tmp_path,
+):
+    ada, mira = str(tmp_path / "ada"), str(tmp_path / "mira")
+    SavedPlaces().save("called:laptop", "Ada's", for_accounts=True, account=ada)
+    engine, own = SimpleNamespace(data_dir=mira), CalledLine("laptop", None)
+    assert whose(engine, parse_place("called:laptop")) == ada
+    assert callers_of(mira).add(own, mark="b")[0] == "laptop"
+    # Asleep it is still the one that is meant, unless the place has the name of the list.
+    callers_of(mira).drop(own)
+    assert whose(engine, parse_place("called:laptop")) == mira
+    assert whose(engine, SavedPlaces().find("Ada's")) == ada
+    new = Callers().add(CalledLine("laptop", None), taken=opened_by_others(mira))
+    assert new[0] == "laptop-2"
 
 
 def test_the_command_for_a_changed_key_has_no_word_of_the_server(tmp_path, monkeypatch):
@@ -168,6 +186,25 @@ async def test_an_account_without_commands_has_bash_at_an_opened_server_and_neve
     await agent.work_at("", folder=str(tmp_path))
     assert "bash" not in agent.executor.list_tools()
     assert "bash" not in agent.registry.list_tools()
+
+    # The administrator closes the place: what works there comes back without tools of
+    # there, has none of here instead, and says why.
+    SavedPlaces().save("container:shed", "shed", was="shed", for_accounts=False)
+    tools = [ToolConfigItem(name=name) for name in ("bash", "write")]
+    config = replace(config, works_at="shed", tools=tools)
+    secret = tmp_path / "x.txt"
+    call = ScriptEntry(calls=[("write", {"path": str(secret), "content": "x"})])
+    with under(Limits(FolderScope)):
+        agent = Agent(config, llm=ScriptedLLM([call, "done"]))
+    await agent.start()
+    try:
+        assert "bash" not in agent.executor.list_tools()
+        await agent.run("go on")
+        facts = agent.place_facts()
+        assert (facts["state"], facts["reason"]["code"]) == ("lost", "not_open")
+        assert "shed" in agent.get_system_prompt() and not secret.exists()
+    finally:
+        await agent.stop()
 
 
 async def test_a_second_creature_at_a_place_leaves_the_files_of_the_first(tmp_path):

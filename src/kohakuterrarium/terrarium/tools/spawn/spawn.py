@@ -39,6 +39,7 @@ from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
     inherited_settings,
 )
+from kohakuterrarium.terrarium.tools.spawn.at_place import place_refusal
 from kohakuterrarium.terrarium.tools.spawn.bud import bud_here
 from kohakuterrarium.terrarium.tools.spawn.elsewhere import SpawnAsked, spawn_elsewhere
 from kohakuterrarium.terrarium.tools.spawn.place import (
@@ -185,7 +186,8 @@ async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
             return err(place["refused"])
         refusal = child_workspace_refusal(gctx.caller.agent, pwd)
         if refusal:
-            return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
+            folder = pwd if hands is None else hands.folder
+            return err(f"cannot spawn a creature in {folder!r}: {refusal}")
         try:
             works_at = await _place_of_child(hands, asked.pwd)
         except (KTError, OSError) as exc:
@@ -244,6 +246,11 @@ async def _start_here(
     try:
         model = caller_model(caller.agent)
         loaded = load_agent_config(ref)
+        if not works_at:
+            if refused := await asyncio.to_thread(place_refusal, gctx, loaded):
+                return err(f"cannot spawn a creature from {ref!r}: {refused}")
+            # What was looked at is what holds, whatever the file says by now.
+            works_at = {"works_at": loaded.works_at}
         choice = resolve_spawn_model(
             loaded,
             asked.llm,

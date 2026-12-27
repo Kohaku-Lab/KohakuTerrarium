@@ -99,6 +99,10 @@ export default {
       "This computer has not met {host} yet. Connect once in a terminal and compare its fingerprint, then try again.",
     "worksAt.why.host_changed":
       "{host} shows another key than before. Either it was set up anew, or somebody stands in between and could read everything. Ask whoever runs it. Only if the new key is right, remove the old one with this line in a terminal, then try again.",
+    "worksAt.why.not_open":
+      "{host} is not open to your account. The administrator can open it in the list of places.",
+    "worksAt.why.host_changed_file":
+      "{host} shows another key than before. Either it was set up anew, or somebody stands in between and could read everything. Ask whoever runs it. Only if the new key is right, delete its line from your known_hosts file, then try again.",
     "worksAt.why.host_differs":
       "{host} shows another key now than the one you just saw. Find out why before you go on.",
     "worksAt.why.closed": "{host} does not answer.",
@@ -197,7 +201,8 @@ export default {
     "worksAt.off.browser": "瀏覽器",
     "worksAt.off.screen": "操作電腦",
     "worksAt.off.both": "瀏覽器和操作電腦",
-    "worksAt.comesBack": "KT 會一直自己嘗試重新連線。連上之前指令都會失敗，不會改在這台電腦上執行。",
+    "worksAt.comesBack":
+      "KT 會一直自己嘗試重新連線。連上之前指令都會失敗，不會改在這台電腦上執行。",
     "worksAt.now": "現在就連",
     "worksAt.details": "詳細資訊",
     "worksAt.stopped": "{n} 個沒有在執行的",
@@ -208,6 +213,9 @@ export default {
     "worksAt.why.host_unknown": "這台電腦第一次連到 {host}。請先在終端機連一次、核對指紋，再試。",
     "worksAt.why.host_changed":
       "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再到終端機用這一行刪掉舊的，然後重試。",
+    "worksAt.why.not_open": "{host} 沒有開放給你的帳號。管理員可以在地點清單裡開放。",
+    "worksAt.why.host_changed_file":
+      "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再從你的 known_hosts 檔案刪掉它那一行，然後重試。",
     "worksAt.why.host_differs": "{host} 現在的金鑰和你剛才看到的不一樣。請先查清楚再繼續。",
     "worksAt.why.closed": "{host} 沒有回應。",
     "worksAt.why.no_name": "找不到叫 {host} 的電腦。請檢查有沒有打錯。",
@@ -317,6 +325,9 @@ export default {
     "worksAt.why.host_unknown": "这台电脑第一次连到 {host}。请先在终端连一次、核对指纹，再试。",
     "worksAt.why.host_changed":
       "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，能看到所有内容。请先问管理它的人。确定新密钥没问题，再到终端用这一行删掉旧的，然后重试。",
+    "worksAt.why.not_open": "{host} 没有开放给你的账号。管理员可以在地点列表里开放。",
+    "worksAt.why.host_changed_file":
+      "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，能看到所有内容。请先问管理它的人。确定新密钥没问题，再从你的 known_hosts 文件里删掉它那一行，然后重试。",
     "worksAt.why.host_differs": "{host} 现在的密钥和你刚才看到的不一样。请先查清楚再继续。",
     "worksAt.why.closed": "{host} 没有回应。",
     "worksAt.why.no_name": "找不到叫 {host} 的电脑。请检查有没有打错。",
@@ -433,6 +444,10 @@ export default {
       "このコンピューターは {host} に初めてつながります。ターミナルで一度つなぎ、指紋を確かめてから試してください。",
     "worksAt.why.host_changed":
       "{host} のキーが以前と違います。入れ直されたか、誰かが間にいてすべてを読めるかのどちらかです。管理している人に確かめてください。新しいキーが正しいときだけ、ターミナルでこの行を使って古いキーを消し、もう一度試してください。",
+    "worksAt.why.not_open":
+      "{host} はあなたのアカウントに開かれていません。管理者が場所の一覧で開けます。",
+    "worksAt.why.host_changed_file":
+      "{host} のキーが以前と違います。入れ直されたか、誰かが間にいてすべてを読めるかのどちらかです。管理している人に確かめてください。新しいキーが正しいときだけ、known_hosts ファイルからその行を消し、もう一度試してください。",
     "worksAt.why.host_differs":
       "{host} は今、さきほどと違うキーを示しています。理由が分かるまで続けないでください。",
     "worksAt.why.closed": "{host} が応答しません。",
@@ -553,6 +568,10 @@ export default {
       "이 컴퓨터는 {host}에 처음 연결합니다. 터미널에서 한 번 연결해 지문을 확인한 뒤 다시 해 보세요.",
     "worksAt.why.host_changed":
       "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 터미널에서 이 줄로 옛 키를 지우고 다시 시도하세요.",
+    "worksAt.why.not_open":
+      "{host}은(는) 이 계정에 열려 있지 않습니다. 관리자가 장소 목록에서 열 수 있습니다.",
+    "worksAt.why.host_changed_file":
+      "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 known_hosts 파일에서 그 줄을 지우고 다시 시도하세요.",
     "worksAt.why.host_differs":
       "{host}이(가) 지금 방금 본 것과 다른 키를 보여 줍니다. 이유를 알아본 뒤 계속하세요.",
     "worksAt.why.closed": "{host}이(가) 응답하지 않습니다.",
@@ -674,6 +693,10 @@ export default {
       "Dieser Computer kennt {host} noch nicht. Verbinde dich einmal im Terminal, vergleiche den Fingerabdruck und versuche es dann erneut.",
     "worksAt.why.host_changed":
       "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, entferne den alten mit dieser Zeile in einem Terminal und versuche es dann erneut.",
+    "worksAt.why.not_open":
+      "{host} ist für dein Konto nicht freigegeben. Der Administrator kann es in der Liste der Orte freigeben.",
+    "worksAt.why.host_changed_file":
+      "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, lösche seine Zeile aus deiner Datei known_hosts und versuche es dann erneut.",
     "worksAt.why.host_differs":
       "{host} zeigt jetzt einen anderen Schlüssel als den, den du gerade gesehen hast. Finde heraus, warum, bevor du weitermachst.",
     "worksAt.why.closed": "{host} antwortet nicht.",

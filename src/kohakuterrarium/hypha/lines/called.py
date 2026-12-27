@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import deque
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -113,19 +114,23 @@ class Callers:
         again: bool = False,
         mark: str = "",
         chosen: bool = False,
+        taken: Collection[str] = (),
     ) -> tuple[str, CalledLine | None]:
         """Take in a caller; its name, and a line of the same machine that it replaces.
 
         ``again``: it comes back under the name it had. ``chosen``: the user gave it
-        this name, also when another machine had it before.
+        this name, also when another machine had it before. ``taken`` are names of
+        machines that others opened to this account; only one that has the name keeps it.
         """
         name, number, former = line.name, 1, self.line_of(line.name)
         if former is not None and (again or mark) and self.known.get(name) == mark:
             self.drop(former)
         else:
             former = None
-        while self.line_of(name) is not None or not (
-            chosen or self.known.get(name, mark) == mark
+        while (
+            self.line_of(name) is not None
+            or (name in taken and name not in self.known)
+            or not (chosen or self.known.get(name, mark) == mark)
         ):
             number += 1
             name = f"{line.name}-{number}"

@@ -29,7 +29,6 @@ from kohakuterrarium.hypha.calling.script import line_for
 from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.lines.docker import IMAGE
 from kohakuterrarium.hypha.place import Place
-from kohakuterrarium.hypha.pool import whose
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -128,12 +127,14 @@ async def save_place(
 ) -> dict[str, Any]:
     """Save a place under a name; ``was`` is the name of the entry to change."""
     facts = {"made_here": body.made_here, "for_accounts": body.for_accounts}
-    facts["account"] = whose(getattr(service, "engine", None))
+    account = await _ask(service, "account", HOST_NODE)
     if body.for_accounts and not operator:
         raise HTTPException(403, "Only an administrator opens a place to accounts")
     try:
         saved = await asyncio.to_thread(
-            lambda: SavedPlaces().save(body.text, body.name, was=was, **facts)
+            lambda: SavedPlaces().save(
+                body.text, body.name, was=was, account=account, **facts
+            )
         )
     except PlaceTextError as error:
         raise HTTPException(400, str(error)) from error

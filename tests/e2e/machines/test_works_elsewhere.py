@@ -3,11 +3,12 @@
 The other computer is a second home on this one: the pasted line runs there, in a shell
 that knows nothing of KT, and calls the server at the address the user names. The model is scripted.
 
-1. The user makes a line, the machine calls, and is in the list of places.
+1. The user makes a line, the machine calls, and gets a name in the list of places.
 2. A creature starts there. What it writes and runs is there, not here; the page reads the
    file, saves it, and the server's own disk has no file of that name.
 3. Two more join: one works where the first does, one stays here, in a folder of here.
-4. The other computer goes. The next command fails and leaves no trace on this one.
+4. The other computer goes. The next command fails and leaves no trace on this one, and
+   the conversation shows no file of there from this disk.
 5. The line is pasted there anew: the creature has its computer again without a press, and
    what failed is not run after all.
 6. The creature is sent back to a folder here and works on, in the same conversation.
@@ -105,12 +106,13 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
     (there / "work").mkdir(parents=True)
     with kt.serve() as server:
         with _lent(server, there):
+            server.post("/api/places", {"text": "called:shed", "name": "Shed"})
             started = server.post(
                 "/api/sessions/active/creature",
                 {
                     "config_path": _creature(kt),
                     "pwd": str(kt.work),
-                    "works_at": "called:shed:~/work",
+                    "works_at": "Shed:~/work",
                 },
             )
             session = started["session_id"]
@@ -123,6 +125,12 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
             shown = server.http.get("/api/files/read", params=page)
             assert "over there" in shown.json()["content"]
             assert not list(kt.home.rglob("note.txt"))
+            named = {
+                "conversation": session,
+                "speaker": started["creatures"][0]["name"],
+                "path": page["path"],
+            }
+            assert "over there" in server.http.get("/api/files/raw", params=named).text
 
             join = f"/api/sessions/active/{session}"
             for name, place in {"mate": "called:shed:~/work", "stays": ""}.items():
@@ -140,6 +148,9 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
         _until_calling(server, [])
         said = json.dumps(_turn(server, session, creature, "again"))
         assert "did not run" in said
+        # The other home is on this disk, and a path of there is none of here all the same.
+        answer = server.http.get("/api/files/raw", params=named)
+        assert answer.status_code >= 400 and "over there" not in answer.text
         with _lent(server, there):
             wait_until_sync(
                 lambda: (

@@ -142,10 +142,36 @@ def open_to_accounts(place: Place) -> bool:
     )
 
 
-def opened_by(place: Place) -> str | None:
-    """The account whose calling machine ``place`` is, when it gave it to all; else None."""
+def not_open(place: Place) -> str:
+    """What an account hears whose place is closed to it."""
+    return (
+        f"Your account may not work at {place.label}. The administrator can give it to "
+        "accounts in the list of places"
+    )
+
+
+def opened_by(place: Place) -> SavedPlace | None:
+    """The entry that gives the calling machine ``place`` to all accounts, if any."""
     entries = (one for one in SavedPlaces().all() if one.place.base == place.base)
-    return next((one.account for one in entries if one.for_accounts), None)
+    return next((one for one in entries if one.for_accounts), None)
 
 
-__all__ = ["SavedPlace", "SavedPlaces", "open_to_accounts", "opened_by", "placed_as"]
+def opened_by_others(account: str) -> frozenset[str]:
+    """The names of calling machines that other accounts gave to all, which ``account``
+    sees beside its own."""
+    return frozenset(
+        one.place.target
+        for one in SavedPlaces().all()
+        if one.for_accounts and one.place.kind == CALLED and one.account != account
+    )
+
+
+__all__ = [
+    "SavedPlace",
+    "SavedPlaces",
+    "not_open",
+    "open_to_accounts",
+    "opened_by",
+    "opened_by_others",
+    "placed_as",
+]

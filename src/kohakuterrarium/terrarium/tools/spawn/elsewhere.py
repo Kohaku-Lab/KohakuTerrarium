@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.tools.inherit import (
     passed_on,
     runs_plugin,
 )
+from kohakuterrarium.terrarium.tools.spawn.at_place import place_refusal
 
 MODEL_STAYS = (
     "Your model has no name in the settings, so it cannot be used on another machine. "
@@ -59,6 +60,8 @@ async def spawn_elsewhere(
         return err(refusal)
     try:
         loaded = await asyncio.to_thread(load_agent_config, asked.config_path)
+        if refused := await asyncio.to_thread(place_refusal, gctx, loaded):
+            return err(f"cannot spawn {asked.config_path!r}: {refused}")
         config = await asyncio.to_thread(packed_config, asked.config_path)
     except Exception as exc:
         return err(f"failed to spawn creature from {asked.config_path!r}: {exc}")

@@ -71,6 +71,9 @@ their bytes, a change of a file, facts about a cut. `hands._result` makes a new 
 
 - **A path of there stays a word.** No such path is opened, written or deleted here. A change carries the place
   it was made at (`change["at"]`), and Undo acts on it only while the creature works there.
+- **Whoever opens a path asks where it lives.** `agent.hands` says it of a running creature, `context.resolve_path`
+  refuses a path of there in a tool that runs here, and `studio/persistence/resume/folders.require_here` raises for
+  a saved session. Without an answer the path is refused, never tried here.
 - **Of the project only texts come here** that the model reads: the names in `there/project.py`, and `.md` files
   of skills and sub-agents (`project.is_readable`). Nothing that KT imports or runs.
 - **Nobody looks above the folder that stands for a place.** `config_dir.stands_for_place` says which it is; what
@@ -98,6 +101,17 @@ gives up after the other was silent: KT after 45 seconds, the hand after 60, whi
 `pool.Lead` then opens it again by itself (`WAITS_S`) as long as a creature works there, except for a reason in
 `FOR_THE_USER`, which no waiting changes. Its state is `again` meanwhile, and `lost` when it stopped trying.
 A program that a finished command left behind is not touched.
+
+Stop returns at once here; the other side is told behind it and ends the programs. What writes to files over there
+goes through `there/state.alone`, one at a time for each file: tools, what was sent, the page and Undo.
+
+## What a creature may not get this way
+
+- **A sandbox without network** keeps a creature from starting a child that works at a place it does not work at
+  itself (`terrarium/tools/spawn/at_place.py`); the sandbox's list of hosts counts too.
+- **A place that is closed to an account**: a creature that worked there comes back without tools of there, has none
+  of here instead, and says why (`Hands.closed`, reason `not_open`). Choosing that place is refused.
+- **An MCP server that is a program** is left out, however its entry is written.
 
 ## A machine that calls
 

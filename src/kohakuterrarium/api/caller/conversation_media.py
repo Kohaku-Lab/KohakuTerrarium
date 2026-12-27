@@ -14,7 +14,6 @@ from kohakuterrarium.api.caller.session_folders import (
 )
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.errors import KTError, WorkspaceFileError
-from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.llm.media.reference import artifact_reference
 from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
@@ -32,8 +31,8 @@ from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.giving.files import path_kind, place_below
 from kohakuterrarium.studio.persistence.resume.folders import (
+    require_here,
     saved_folder_of,
-    saved_place_of,
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
@@ -148,15 +147,8 @@ class ConversationMedia:
         found = found or await find_spoken_to(service, session)
         if found is not None:
             return (found.works_at or {}).get("text", "")
-        if (saved := await asyncio.to_thread(self._file_of, session)) is None:
-            return ""
-        text = await asyncio.to_thread(saved_place_of, saved, creature)
-        if text:
-            raise WorkspaceFileError(
-                "away",
-                f"This file is on {parse_place(text).label}, where the creature works. "
-                "Go on with the conversation to see it",
-            )
+        if (saved := await asyncio.to_thread(self._file_of, session)) is not None:
+            await asyncio.to_thread(require_here, saved, creature)
         return ""
 
     def _carried(self, graph_id: str, path: str) -> Path | None:

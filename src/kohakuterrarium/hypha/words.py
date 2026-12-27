@@ -32,6 +32,23 @@ WORDS = {
         "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 아래 명령으로 옛 키를 지우고 다시 시도하세요",
         "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, entferne den alten mit dem Befehl unten und versuche es erneut",
     ),
+    "{host} shows another key than before. Either it was set up anew, or somebody stands "
+    "between and could read everything. Ask whoever runs it. Only if the new key is right, "
+    "take the line of this server out of your known_hosts file and try again": (
+        "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再從你的 known_hosts 檔案刪掉它那一行，然後重試",
+        "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，能看到所有内容。请先问管理它的人。确定新密钥没问题，再从你的 known_hosts 文件里删掉它那一行，然后重试",
+        "{host} のキーが以前と違います。入れ直されたか、誰かが間にいてすべてを読めるかのどちらかです。管理している人に確かめてください。新しいキーが正しいときだけ、known_hosts ファイルからその行を消し、もう一度試してください",
+        "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 known_hosts 파일에서 그 줄을 지우고 다시 시도하세요",
+        "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, lösche seine Zeile aus deiner Datei known_hosts und versuche es dann erneut",
+    ),
+    "Your account may not work at {name}. The administrator can give it to accounts in the "
+    "list of places": (
+        "你的帳號不能在 {name} 工作。管理員可以在地點清單裡開放",
+        "你的账号不能在 {name} 工作。管理员可以在地点列表里开放",
+        "あなたのアカウントは {name} で作業できません。管理者が場所の一覧で開けます",
+        "이 계정은 {name}에서 작업할 수 없습니다. 관리자가 장소 목록에서 열 수 있습니다",
+        "Dein Konto darf nicht auf {name} arbeiten. Der Administrator kann es in der Liste der Orte freigeben",
+    ),
     "{host} shows another key now than the one you saw. Do not go on before you know why": (
         "{host} 現在的金鑰和你剛才看到的不一樣。查清楚原因之前請不要繼續",
         "{host} 现在的密钥和你刚才看到的不一样。查清楚原因之前请不要继续",

@@ -161,6 +161,8 @@ class CountLinesTool(BaseTool):
 
 `"there"` 適合純 Python 的類別：只 import 標準函式庫、內建檔案工具用到的 KT 模組，以及自己套件裡的模組。它拿到的 `ToolContext` 有那台電腦的 `working_dir`、`resolve_path` 和 `path_guard`，沒有 agent 也沒有 session。它在那邊用和這裡一樣的 `options` 建立，所以**裡面的金鑰或密碼也會送到那台電腦**。需要金鑰的工具，寫 `"here"` 或 `"here_with_files"` 比較好。
 
+在這裡執行的工具只拿得到這裡的檔案：給 `context.resolve_path` 那台電腦的路徑，它會丟出 `ValueError`。改寫成 `"here_with_files"` 並宣告參數，工具就會拿到副本。
+
 在這裡執行的工具從 `context.hands` 得知地點；生物在這台電腦上工作時，它是 `None`：
 
 | | |

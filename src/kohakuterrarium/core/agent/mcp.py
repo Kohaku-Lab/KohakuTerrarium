@@ -30,6 +30,7 @@ from kohakuterrarium.mcp.listing import (
     tool_names,
 )
 from kohakuterrarium.mcp.parameters import parameter_lines
+from kohakuterrarium.mcp.transports import normalize_mcp_transport
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
@@ -120,7 +121,7 @@ def _with_address(
     """The servers that need no program here, for a creature that works elsewhere."""
     kept = []
     for entry in entries:
-        if entry.get("url"):
+        if not _is_program(entry):
             kept.append(entry)
             continue
         why = (
@@ -128,6 +129,16 @@ def _with_address(
         )
         _tell_missing(agent, str(entry.get("name") or ""), KTError(why))
     return kept
+
+
+def _is_program(entry: dict[str, Any]) -> bool:
+    """Whether connecting this server starts a program here; one with a fault in its
+    entry starts none, and connecting it tells the fault."""
+    try:
+        config = MCPServerConfig.from_entry(entry, expand_env=False)
+        return normalize_mcp_transport(config.transport) == "stdio"
+    except KTError:
+        return False
 
 
 def _tell_missing(agent: Any, name: str, error: Exception) -> None:

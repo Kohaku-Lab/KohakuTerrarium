@@ -16,6 +16,7 @@ from kohakuterrarium.hypha.lines.called import CalledLine, callers_of, keep_know
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
 from kohakuterrarium.hypha.place import CALLED, CONTAINER, SSH, Place, parse_place
 from kohakuterrarium.hypha.pool import lead_to, whose
+from kohakuterrarium.hypha.saved import opened_by_others
 from kohakuterrarium.hypha.works import silent
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.node.at_place.files import PAGE
@@ -186,6 +187,12 @@ async def let_package_tools(
     return {"works_at": creature.agent.place_facts()}
 
 
+@node_op("places.account")
+async def account_of(service: Any) -> str:
+    """The account whose machines call this node, as :func:`whose` tells it."""
+    return whose(service.engine)
+
+
 @node_op("places.callers")
 async def callers(service: Any) -> list[str]:
     """The machines that call this KT now."""
@@ -229,7 +236,8 @@ async def lend(
     see :meth:`Callers.add`."""
     line, account = CalledLine(name, _Pipe(port)), whose(service.engine)
     calling = await asyncio.to_thread(callers_of, account)
-    name, former = calling.add(line, again=again, mark=mark, chosen=chosen)
+    taken = await asyncio.to_thread(opened_by_others, account)
+    name, former = calling.add(line, again=again, mark=mark, chosen=chosen, taken=taken)
     port.ready({"name": name})
     if former is not None:
         await former.let_go()
@@ -252,6 +260,7 @@ async def lend(
 
 
 __all__ = [
+    "account_of",
     "again",
     "callers",
     "check",

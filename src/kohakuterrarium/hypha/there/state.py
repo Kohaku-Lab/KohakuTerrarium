@@ -1,7 +1,12 @@
 """What each creature did here: the files it read and the paths it was told about."""
 
+import asyncio
+import os
+from collections.abc import AsyncIterator, Iterable
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 
@@ -59,4 +64,21 @@ def forget(who: str) -> None:
     CREATURES.pop(who, None)
 
 
-__all__ = ["CREATURES", "CreatureState", "creature", "forget", "remember"]
+_WRITING: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+
+@asynccontextmanager
+async def alone(paths: Iterable[str | Path]) -> AsyncIterator[None]:
+    """Be the only one of this KT here that writes to the files ``paths``: tools of
+    creatures, what they have sent, the page and what is taken back wait for each other.
+    """
+    async with AsyncExitStack() as held:
+        for name in sorted({os.path.realpath(one) for one in paths}):
+            lock = _WRITING.get(name)
+            if lock is None:
+                lock = _WRITING[name] = asyncio.Lock()
+            await held.enter_async_context(lock)
+        yield
+
+
+__all__ = ["CREATURES", "CreatureState", "alone", "creature", "forget", "remember"]

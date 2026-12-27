@@ -14,7 +14,7 @@ from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.text.taking_back import places_of, take_all_back
 
-_THERE = "kohakuterrarium.utils.file.text.taking_back:take_all_back"
+_THERE = "kohakuterrarium.hypha.there.files:take_back"
 
 
 @node_op("files.undo")

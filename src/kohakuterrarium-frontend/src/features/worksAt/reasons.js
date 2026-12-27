@@ -17,12 +17,16 @@ const KNOWN = new Set([
   "no_python",
   "not_linux",
   "not_calling",
+  "not_open",
 ])
 
 /** `label` is what the place is called, for a reason that names nothing itself. */
 export function reasonText(reason, t, label = "") {
   if (!reason) return ""
   const host = reason.host || reason.name || label
+  // Without a line to paste the sentence says what to do by hand.
+  if (reason.code === "host_changed" && !reason.do)
+    return t("worksAt.why.host_changed_file", { host })
   if (KNOWN.has(reason.code)) return t(`worksAt.why.${reason.code}`, { host })
   return host ? t("worksAt.why.failed", { host }) : reason.message || ""
 }

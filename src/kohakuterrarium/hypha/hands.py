@@ -27,9 +27,10 @@ from kohakuterrarium.hypha.link import Link, LinkStream
 from kohakuterrarium.hypha.media import look_here
 from kohakuterrarium.hypha.mirror import LeftThere, Mirror
 from kohakuterrarium.hypha.place import Place
-from kohakuterrarium.hypha.pool import CONNECTED, Lead, lead_to
+from kohakuterrarium.hypha.pool import CONNECTED, LOST, OFF, Lead, lead_to
 from kohakuterrarium.hypha.project import ProjectCopy
 from kohakuterrarium.hypha.reads import ReadsThere
+from kohakuterrarium.hypha.saved import not_open, open_to_accounts
 from kohakuterrarium.hypha.web import transport_of
 from kohakuterrarium.hypha.works import (
     HERE,
@@ -93,10 +94,15 @@ class Hands(CarriedFiles):
         *,
         packages_too: bool = False,
         account: str = "",
+        limited: bool = False,
+        closed: bool = False,
     ) -> None:
         self.place = place
         self.who = who
         self._account = account
+        # Of an account that works only where the administrator lets it, and whether this
+        # place was closed to it when it was last asked for.
+        self._limited, self.closed = limited, closed
         # The one switch of the user for tools that say no word of their own.
         self.packages_too = packages_too
         self.project = ProjectCopy(folder_for(place, account))
@@ -133,6 +139,7 @@ class Hands(CarriedFiles):
     async def link(self) -> Link:
         """The open line, tried once when it is not; raises ``LineError``."""
         self._loop = asyncio.get_running_loop()
+        await self._ask_whether_open()
         try:
             link = await asyncio.wait_for(self.lead.get(), CONNECT_S)
         except asyncio.TimeoutError:
@@ -150,6 +157,20 @@ class Hands(CarriedFiles):
                 self.on_change()
         return link
 
+    async def _ask_whether_open(self) -> None:
+        """Raise when the place is closed to the account by now."""
+        if not self._limited:
+            return
+        closed = not await asyncio.to_thread(open_to_accounts, self.place)
+        is_new, self.closed = closed != self.closed, closed
+        if is_new and self.on_change is not None:
+            self.on_change()
+        if closed:
+            raise self._not_open()
+
+    def _not_open(self) -> LineError:
+        return LineError(not_open(self.place), "not_open", host=self.place.label)
+
     async def _follow_project(self) -> None:
         """Have here what KT reads of the project there; without it the work goes on."""
         self._followed_at = time.monotonic()
@@ -161,6 +182,7 @@ class Hands(CarriedFiles):
 
     async def connect(self) -> None:
         """Open the line now, whatever failed a moment ago."""
+        await self._ask_whether_open()
         await asyncio.wait_for(self.lead.again(), CONNECT_S * 3)
         await self.link()
 
@@ -189,6 +211,9 @@ class Hands(CarriedFiles):
     def to_dict(self) -> dict[str, Any]:
         """Where the creature works and how the line is, for clients."""
         lead = self._lead
+        line = lead.to_dict() if lead else {"state": OFF, "reason": None}
+        if self.closed:
+            line = {"state": LOST, "reason": self._not_open().payload()}
         return {
             "text": self.place.text,
             "base": self.place.base,
@@ -198,7 +223,7 @@ class Hands(CarriedFiles):
             "packages": self.packages_too,
             "system": self.about.get("system", ""),
             "host": self.about.get("host", ""),
-            **(lead.to_dict() if lead else {"state": "off", "reason": None}),
+            **line,
         }
 
     # -- asking -----------------------------------------------------------
@@ -252,7 +277,8 @@ class Hands(CarriedFiles):
 
     def runs(self, tool: Tool) -> str:
         """Where ``tool`` runs; empty when it is off."""
-        return runs(tool, self.packages_too)
+        where = runs(tool, self.packages_too)
+        return "" if self.closed and where == THERE else where
 
     def off(self, tools: list[Any]) -> list[str]:
         """The names of the ``tools`` that are off at this place."""
@@ -274,6 +300,8 @@ class Hands(CarriedFiles):
         return partial(self._refuse, tool)
 
     async def _refuse(self, tool: Tool, args: dict, context: Any = None) -> ToolResult:
+        if self.closed:
+            raise ToolIsOffError(not_open(self.place))
         raise ToolIsOffError(
             f"'{tool.tool_name}' is about the computer KT runs on, and this creature "
             f"works on {self.place.label}. Use another way."

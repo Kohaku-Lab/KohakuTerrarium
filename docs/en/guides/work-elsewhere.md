@@ -134,7 +134,8 @@ from that machine, with its SSH login.
 
 The list is one for this KT: every account that may run commands sees it, and works with the SSH login of
 whoever runs KT. A machine that connects to KT belongs to the account that made its line. An account that may
-not run commands gets only the places that an administrator opened with **Every account may work here**.
+not run commands gets only the places that an administrator opened with **Every account may work here**. When the
+administrator closes a place again, conversations that worked there stay, without the tools of that place.
 
 ## See also
 

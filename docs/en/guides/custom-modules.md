@@ -208,6 +208,9 @@ built-in file tools use, and modules of its own package. It gets a `ToolContext`
 made there with the same `options` as here: **a key or password in them goes to that computer.** A tool that
 needs one is better `"here"` or `"here_with_files"`.
 
+A tool that runs here gets only files of here: `context.resolve_path` raises `ValueError` for a path of the other
+computer. Say `"here_with_files"` and declare the argument, and it gets a copy.
+
 A tool that runs here finds the place in `context.hands`, which is `None` for a creature that works
 on this computer:
 

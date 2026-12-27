@@ -27,8 +27,6 @@ logger = get_logger(__name__)
 PING_S = 15.0
 # Without a sign from there for so long, the line counts as lost.
 SILENCE_S = 45.0
-# How long a stopped call is waited for; its programs end there also without that.
-STOP_S = 1.5
 READY_S = 40.0
 # So many bytes of one stream may wait to be taken; a frame counts as a few at least.
 MOST_WAITING, _FRAME = 64 * 1024 * 1024, 256
@@ -83,7 +81,6 @@ class LinkStream:
         """End the work there."""
         if not self.answer.done():
             self._link.put({"stop": self._number})
-            await asyncio.wait({self.answer}, timeout=STOP_S)
 
 
 class Link:
@@ -171,7 +168,7 @@ class Link:
         far as ``received.py`` knows it.
 
         ``data`` arrives as an argument of that name. ``tell`` hears what the function
-        tells while it runs. Cancelled here, it is stopped there first.
+        tells while it runs. Cancelled here, it ends here at once and there behind it.
         """
         if do not in ANSWERS:
             raise KeyError(f"no shape for the answer to {do}")
@@ -185,10 +182,7 @@ class Link:
             await self.send(head, data or b"")
             return taken(do, await asyncio.shield(answer))
         except asyncio.CancelledError:
-            # What it ran ends there on its own; the user does not wait for a hand that
-            # does not answer.
             self.put({"stop": number})
-            await asyncio.wait({answer}, timeout=STOP_S)
             raise
         finally:
             if answer.done() or self.lost is not None:

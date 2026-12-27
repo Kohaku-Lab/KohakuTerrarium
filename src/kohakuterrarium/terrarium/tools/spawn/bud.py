@@ -1,6 +1,7 @@
 """``group_add_node`` with ``bud_of``: a child that begins as a copy of a creature."""
 
 import asyncio
+from pathlib import PurePosixPath
 from typing import Any
 
 from kohakuterrarium.errors import EndedMeanwhileError, KTError
@@ -60,6 +61,13 @@ def _contradicts(gctx: GroupContext, original: Any, asked: SpawnAsked) -> str:
     link = host_link(gctx)
     if asked.machine and (link is None or asked.machine != link.machine):
         return "A bud starts on the machine of the creature it comes from."
+    if asked.pwd and (hands := original.agent.hands) is not None:
+        at = PurePosixPath(hands.folder)
+        if at / asked.pwd != at:
+            return (
+                f"A bud works in the same folder of {hands.place.label}; leave out pwd."
+            )
+        return ""
     folder = folder_of(original)
     if asked.pwd and child_working_dir(folder, asked.pwd) != child_working_dir(
         "", folder

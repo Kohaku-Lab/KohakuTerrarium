@@ -70,7 +70,8 @@ async def _list(shell: "KtuiShell", entry: "Entry", ask: AskPlaces) -> str | Non
     for one in places:
         kind = {CONTAINER: say("container"), CALLED: say("connects by itself")}
         way = kind.get(one["kind"]) or one["base"].removeprefix("ssh://")
-        called = one["text"] if one["kind"] == CALLED else one["name"]
+        # A machine that calls and is not in the list has no name but its text.
+        called = one["name"] if "for_accounts" in one else one["text"]
         items.append(
             {
                 "label": one["name"],

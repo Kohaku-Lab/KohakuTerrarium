@@ -25,6 +25,8 @@ class Entry:
     owner: int | None = None
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     used: bool = False
+    # Those it holds now: a new one may be here before the dead one is noticed.
+    lines: int = 0
 
 
 class CallDesk:
@@ -72,13 +74,23 @@ class CallDesk:
         return entry if entry is not None and entry.ends > self._clock() else None
 
     def called(self, token: str, name: str) -> None:
-        """The machine with ``token`` is called ``name`` and is here now."""
-        if (entry := self._tokens.get(token)) is not None:
-            entry.name, entry.ends = name, math.inf
+        """The machine with ``token`` is called ``name`` and is here now; another one of
+        its account that had this name has none any more."""
+        if (entry := self._tokens.get(token)) is None:
+            return
+        for other in self._tokens.values():
+            if (other.name, other.owner) == (name, entry.owner):
+                other.name = ""
+        entry.name, entry.ends = name, math.inf
+        entry.lines += 1
 
     def gone(self, token: str) -> None:
-        """The machine with ``token`` was cut off; from now on it may come back for a day."""
-        if (entry := self._tokens.get(token)) is not None:
+        """A line of the machine with ``token`` broke; after the last one it may come back
+        for a day."""
+        if (entry := self._tokens.get(token)) is None:
+            return
+        entry.lines -= 1
+        if entry.lines <= 0:
             entry.ends = self._clock() + AGAIN_S
 
     def forget(self, name: str, owner: int | None = None) -> None:

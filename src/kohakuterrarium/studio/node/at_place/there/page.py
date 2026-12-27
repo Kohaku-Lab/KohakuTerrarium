@@ -1,5 +1,6 @@
 """The files of this place as the page asks for them."""
 
+import asyncio
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Any
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.hypha.there.calls import folder_here
 from kohakuterrarium.hypha.there.files import drop_parts, take_piece, take_place
+from kohakuterrarium.hypha.there.state import alone
 from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.utils.file.atomic import open_to_read
@@ -22,11 +24,23 @@ tree = files.get_file_tree
 browse = files.browse_directories
 find = find_files
 read = files.read_file
-write = files.write_file
-rename = files.rename_file
-delete = files.delete_file
 mkdir = files.make_directory
 space = files.free_space
+
+
+async def write(path: str, content: str) -> dict[str, Any]:
+    async with alone([path]):
+        return await files.write_file(path, content)
+
+
+async def rename(old_path: str, new_path: str) -> dict[str, Any]:
+    async with alone([old_path, new_path]):
+        return await files.rename_file(old_path, new_path)
+
+
+async def delete(path: str) -> dict[str, Any]:
+    async with alone([path]):
+        return await files.delete_file(path)
 
 
 def _named(folder: str, path: str) -> Path:
@@ -112,15 +126,18 @@ def new_name(folder: str, inside: str, name: str) -> str:
     return str(path)
 
 
-def take(path: str, at: int, last: bool, replace: bool, data: bytes, mark: str) -> None:
+async def take(
+    path: str, at: int, last: bool, replace: bool, data: bytes, mark: str
+) -> None:
     """Take in a piece of an upload; the file appears once it is whole."""
     target = Path(path)
     if at == 0 and (target.is_dir() or (target.exists() and not replace)):
         raise WorkspaceFileError("exists", f"Already exists: {path}")
     try:
-        part = take_piece(target, mark, at, last, data)
+        part = await asyncio.to_thread(take_piece, target, mark, at, last, data)
         if last:
-            take_place(part, target)
+            async with alone([path]):
+                await asyncio.to_thread(take_place, part, target)
     except OSError as error:
         raise WorkspaceFileError("denied", f"Upload of {path}: {error}") from None
 

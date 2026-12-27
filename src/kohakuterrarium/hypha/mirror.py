@@ -11,6 +11,8 @@ logger = get_logger(__name__)
 
 # So much of one output is written here while it runs.
 MOST_SHOWN = 256 * 1024 * 1024
+# So many ended commands of one call may have left something.
+MOST_LEFT = 100
 
 
 class Mirror:
@@ -20,7 +22,7 @@ class Mirror:
         self._tool, self._context = tool, context
         self._file: Any = None
         self._room = MOST_SHOWN
-        self._over = False
+        self._over, self._left = False, 0
         self.left: Callable[[int, str], None] = lambda *_: None
 
     def hear(self, frame: dict[str, Any], body: bytes) -> None:
@@ -33,7 +35,8 @@ class Mirror:
             if frame["out"]:
                 self._write(f"\n... [{frame['out']} bytes not shown here]\n".encode())
             self._write(body)
-        elif "left" in frame:
+        elif "left" in frame and self._left < MOST_LEFT:
+            self._left += 1
             self.left(int(frame["left"]), str(frame.get("command") or ""))
 
     def _begin(self, there: str) -> None:

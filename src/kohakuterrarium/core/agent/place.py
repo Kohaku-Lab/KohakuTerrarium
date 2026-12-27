@@ -39,9 +39,15 @@ class AgentPlaceMixin:
 
     def _open_place(self) -> Any:
         """The hands of a config that names a place, for the registry, which takes other
-        tools with them; None for a creature that works here."""
+        tools with them; None for a creature that works here.
+
+        At a place that is closed to its account a creature has no tools of there, and
+        none of here instead.
+        """
         self._reaching: asyncio.Task | None = None
-        return open_hands(self, self.config.works_at) if self.config.works_at else None
+        if not self.config.works_at:
+            return None
+        return open_hands(self, self.config.works_at, closed_too=True)
 
     def _init_place(self) -> Path | None:
         """Give the executor the hands of the registry; the folder that stands here for
@@ -78,7 +84,8 @@ class AgentPlaceMixin:
         tools = [self.registry.get_tool(name) for name in self.registry.list_tools()]
         return {
             **self.hands.to_dict(),
-            "off": self.hands.off(tools),
+            # At a closed place the reason tells of the others too.
+            "off": [] if self.hands.closed else self.hands.off(tools),
             "undecided": self.hands.undecided(tools),
         }
 

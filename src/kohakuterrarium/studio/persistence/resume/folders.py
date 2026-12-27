@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from kohakuterrarium.errors import WorkspaceFileError
+from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
@@ -45,4 +47,21 @@ def saved_place_of(path: Path, creature: str) -> str:
     return ""
 
 
-__all__ = ["LEGACY", "saved_folder_of", "saved_folders", "saved_place_of"]
+def require_here(path: Path, creature: str = "") -> None:
+    """Raise when the files that a creature of the saved session names lie at another
+    place: they are read over its line while it runs, and never here."""
+    if text := saved_place_of(path, creature):
+        raise WorkspaceFileError(
+            "away",
+            f"This file is on {parse_place(text).label}, where the creature works. "
+            "Go on with the conversation to see it",
+        )
+
+
+__all__ = [
+    "LEGACY",
+    "require_here",
+    "saved_folder_of",
+    "saved_folders",
+    "saved_place_of",
+]

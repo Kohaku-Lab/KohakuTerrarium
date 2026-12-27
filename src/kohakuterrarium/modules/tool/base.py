@@ -122,7 +122,13 @@ class ToolContext:
         return self.session.channels if self.session else None
 
     def resolve_path(self, path_str: str) -> Path:
-        """Resolve relative paths against the agent directory, not process cwd."""
+        """Resolve relative paths against the agent directory, not process cwd.
+
+        For a creature that works elsewhere only a copy that lies here is a path of
+        this computer; any other one is refused, for it is a path of there.
+        """
+        if self.hands is not None:
+            return self.hands.path_here(path_str, self.working_dir)
         p = coerce_fs_path(path_str)
         if not p.is_absolute():
             return (self.working_dir / p).resolve()

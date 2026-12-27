@@ -216,14 +216,19 @@ _leads: WeakKeyDictionary[Any, dict[tuple[str, str], Lead]] = WeakKeyDictionary(
 
 def whose(engine: Any, place: Place | None = None) -> str:
     """The account of ``engine`` by its folder, empty for a KT without accounts. With a
-    ``place`` the account it called: of a machine opened to all that is another one."""
+    ``place`` the account it called: of a machine opened to all that is another one.
+
+    Where both have a machine of that name, the name that the list gives to the opened
+    one tells which is meant; without it that is the own one, asleep or not.
+    """
     account = str(getattr(engine, "data_dir", None) or "")
     if place is None or place.kind != CALLED:
         return account
-    if callers_of(account).line_of(place.target) is not None:
+    opened = opened_by(place)
+    if opened is None or opened.account == account:
         return account
-    owner = opened_by(place)
-    return account if owner is None else owner
+    is_own = place.target in callers_of(account).known
+    return account if is_own and place.name != opened.place.name else opened.account
 
 
 def lead_to(place: Place, account: str = "") -> Lead:

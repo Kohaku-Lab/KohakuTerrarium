@@ -2,10 +2,13 @@
 
 import asyncio
 import hashlib
+import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.hypha.errors import OfThereError
+from kohakuterrarium.hypha.lines.called import callers_of
 from kohakuterrarium.hypha.place import CALLED, Place
 from kohakuterrarium.hypha.project import (
     BROUGHT,
@@ -47,6 +50,20 @@ class CarriedFiles:
     def _init_files(self) -> None:
         # The full path there of each copy here.
         self._copies: dict[str, str] = {}
+
+    def path_here(self, path: str, working_dir: Path) -> Path:
+        """``path`` as one of this computer: a copy, or a file that a tool of here keeps
+        in the ``working_dir`` it works in. Raises for a path of there (blocking)."""
+        named = Path(os.path.normpath(working_dir / path))
+        for own in (working_dir, self.project.folder):
+            if named.is_relative_to(os.path.normpath(own)):
+                found = named.resolve()
+                if found.is_relative_to(own.resolve()):
+                    return found
+        raise OfThereError(
+            f"{path} is a path of {self.place.label}, and this tool looks for files on "
+            "the computer KT runs on"
+        )
 
     async def resolved(self, path: str, context: Any = None) -> str:
         """What ``path`` of the creature is there; raises where it may not go."""
@@ -206,9 +223,15 @@ class CarriedFiles:
 
 
 def folder_for(place: Place, account: str = "") -> Path:
-    """The folder of KT's own that stands here for ``place``, named as people call it;
-    that of a machine that calls is of the ``account`` it called."""
-    whose = f"{account}\0" if account and place.kind == CALLED else ""
+    """The folder of KT's own that stands here for ``place``, named as people call it.
+
+    That of a machine that calls is of this machine, known by its mark, and of the
+    ``account`` it called (blocking).
+    """
+    whose = ""
+    if place.kind == CALLED:
+        mark = callers_of(account).known.get(place.target, "")
+        whose = f"{account}\0{mark}\0"
     digest = hashlib.sha256((whose + place.text).encode()).hexdigest()[:8]
     return config_subdir("hypha", "places", digest, safe_name(place.label))
 

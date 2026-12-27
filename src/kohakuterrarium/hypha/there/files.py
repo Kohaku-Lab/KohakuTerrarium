@@ -1,13 +1,17 @@
 """Files of this place for KT, in pieces."""
 
+import asyncio
 import hashlib
 import os
 import shutil
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.hypha.there.state import creature
+from kohakuterrarium.hypha.there.state import alone, creature
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import replace_file
+
+take_all_back = deferred("kohakuterrarium.utils.file.text.taking_back:take_all_back")
 
 CACHE = Path("~/.cache/kohakuterrarium")
 # Of a file that KT fetches whole.
@@ -96,15 +100,16 @@ def put_piece(
     return str(target)
 
 
-def write_piece(
+async def write_piece(
     path: str, at: int, last: bool, data: bytes, mark: str
 ) -> dict[str, Any] | None:
     """Write a file of the user in pieces; what it is once it is whole."""
     target = Path(path)
-    part = take_piece(target, mark, at, last, data)
+    part = await asyncio.to_thread(take_piece, target, mark, at, last, data)
     if not last:
         return None
-    take_place(part, target)
+    async with alone([path]):
+        await asyncio.to_thread(take_place, part, target)
     return facts(path)
 
 
@@ -113,6 +118,14 @@ def take_place(part: Path, target: Path) -> None:
     if target.is_file():
         shutil.copymode(target, part)
     replace_file(part, target)
+
+
+async def take_back(
+    changes: list[dict[str, Any]], texts: dict[str, str], again: bool
+) -> dict[str, Any]:
+    """:func:`take_all_back` of files here."""
+    async with alone(change["path"] for change in changes):
+        return await asyncio.to_thread(take_all_back, changes, texts, again)
 
 
 def allow(who: str, path: str) -> None:
@@ -141,6 +154,7 @@ __all__ = [
     "piece",
     "put_piece",
     "remove_kept",
+    "take_back",
     "take_piece",
     "take_place",
     "write_piece",

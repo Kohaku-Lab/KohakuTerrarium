@@ -25,6 +25,7 @@ from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.ways import way_name, way_of, ways_page
 from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
+from kohakuterrarium.studio.persistence.resume.folders import require_here
 from kohakuterrarium.studio.voice.files import words_of_file
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 from kohakuterrarium.utils.logging import get_logger
@@ -274,8 +275,10 @@ class GemPlaces:
                 path = session_media_path(address, session_path=session)
                 named = path is None or address.startswith("file:")
                 path = path or Path(address)
-                if named and self._reach.refuses(str(path)):
-                    continue
+                if named:
+                    require_here(session)
+                    if self._reach.refuses(str(path)):
+                        continue
                 if path.is_absolute() and path.is_file():
                     files.append(str(path))
             except (KTError, OSError, ValueError) as exc:

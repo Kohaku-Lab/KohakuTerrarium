@@ -11,7 +11,7 @@ from kohakuterrarium.core.tools.output import cut_error, truncate_text_utf8
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.hypha.there.media import is_media
 from kohakuterrarium.hypha.there.output import Followed
-from kohakuterrarium.hypha.there.state import CreatureState, creature
+from kohakuterrarium.hypha.there.state import CreatureState, alone, creature
 from kohakuterrarium.llm.room import Room, enter_room
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -123,7 +123,12 @@ async def run_tool(tell: Tell, **call: Any) -> dict[str, Any]:
                         "size": path.stat().st_size,
                         "notes": notes,
                     }
-            async with Followed(state, tell) as followed:
+            writes = [
+                context.resolve_path(args[name])
+                for name, how in (tool.path_arguments or {}).items()
+                if how == "write" and isinstance(args.get(name), str)
+            ]
+            async with alone(writes), Followed(state, tell) as followed:
                 context.report_output_file = followed.follow
                 result = await tool.execute(args, context=context)
         except Exception as error:

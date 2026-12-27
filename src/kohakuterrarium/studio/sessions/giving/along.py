@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
+from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     carried_file,
@@ -29,7 +30,11 @@ from kohakuterrarium.studio.persistence.giving.files import (
     place_below,
     with_place,
 )
-from kohakuterrarium.studio.persistence.resume.folders import saved_folder_of
+from kohakuterrarium.studio.persistence.resume.folders import (
+    require_here,
+    saved_folder_of,
+    saved_place_of,
+)
 from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.studio.sessions.giving.reach import Reach
 from kohakuterrarium.studio.sessions.giving.shown import (
@@ -161,7 +166,7 @@ class Taken:
             )
         except WorkspaceFileError as exc:
             if exc.code == "away":
-                self.along.away = place.machine
+                self.along.away = place.at or place.machine
                 self._away.add(name)
         except (KTError, OSError, ValueError, KeyError) as exc:
             logger.info("a shown file was not read", file=name, error=str(exc))
@@ -186,10 +191,13 @@ class _Place:
 
     service: Any
     reach: Reach
+    path: Path
     creature: str
     running: dict[str, str] | None
     folder: str
     machine: str
+    # What the other computer is called at which only its tools work.
+    at: str = ""
 
     async def open(self, name: str) -> FileSource | None:
         closed = self.reach.private_closed
@@ -203,6 +211,7 @@ class _Place:
                 private_closed=closed,
                 here=self.reach.here,
             )
+        await asyncio.to_thread(require_here, self.path, self.creature)
         if not _WHOLE.match(name):
             if not self.folder:
                 return None
@@ -235,7 +244,9 @@ async def _place(service: Any, path: Path, creature: str, reach: Reach) -> _Plac
         meta = await asyncio.to_thread(read_session_meta, path, keys=("pwd",))
         folder = str(meta.get("pwd") or "")
     machine = await asyncio.to_thread(owner_of, path)
-    return _Place(service, reach, creature, running, folder, machine)
+    text = await asyncio.to_thread(saved_place_of, path, creature)
+    at = parse_place(text).label if text else ""
+    return _Place(service, reach, path, creature, running, folder, machine, at)
 
 
 def _came_along(path: Path, name: str, creature: str) -> FileSource | None:

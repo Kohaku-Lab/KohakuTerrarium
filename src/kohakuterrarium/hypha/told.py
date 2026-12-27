@@ -2,9 +2,16 @@
 
 from typing import Any
 
+from kohakuterrarium.hypha.saved import not_open
+
 
 def place_section(hands: Any) -> str:
     """One paragraph: on which computer the tools work, and what follows from that."""
+    if hands.closed:
+        return (
+            f"Your files are on another computer, {hands.place.label}, and you have no "
+            f"tools that work there now. {not_open(hands.place)}. Say so when it matters."
+        )
     about = hands.about
     who = f", as the user `{about['user']}`" if about.get("user") else ""
     system = ""

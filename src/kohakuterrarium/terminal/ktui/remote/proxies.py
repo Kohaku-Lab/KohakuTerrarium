@@ -11,12 +11,18 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
-from kohakuterrarium.terminal.ktui.remote.absence import Absence, absence_in, absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import (
+    Absence,
+    absence_in,
+    absence_of,
+    place_of,
+)
 from kohakuterrarium.terminal.ktui.remote.adding import RemoteAdding
 from kohakuterrarium.terminal.ktui.remote.drives import RemoteDrives
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
@@ -661,6 +667,7 @@ class RemoteCreature:
             conversation=self.home_graph,
             speaker=self.creature_id,
             elsewhere=not here or self.home != HOST_NODE,
+            works_at=partial(place_of, self.agent),
         )
 
     def _wiring(self, info: dict) -> None:

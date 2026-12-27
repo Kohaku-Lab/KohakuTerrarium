@@ -11,6 +11,7 @@ from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines.line import START, broke_off
 from kohakuterrarium.hypha.lines.program import ProgramLine
 from kohakuterrarium.hypha.place import Place
+from kohakuterrarium.hypha.received import word
 
 # An SSH config other than that of the user, as ``ssh -F`` takes it.
 CONFIG_ENV = "KT_SSH_CONFIG"
@@ -34,6 +35,9 @@ _KEPT = (
 # How ``ssh`` names the entry of a server whose key is another one than before.
 _CHANGED = re.compile(r"Host key for (\S+) has changed")
 _UNUSED = re.compile(r"^Load key .+$", re.M)
+# What may stand in a command that people paste: an entry of ``known_hosts``, and a file.
+_ENTRY = re.compile(r"[\w.:%-]+|\[[\w.:%-]+\]:\d{1,5}")
+_FILE = re.compile(r"[\w.:/~ ()@+-]+")
 _REASONS = (
     ("HOST IDENTIFICATION HAS CHANGED", "host_changed"),
     ("Host key verification failed", "host_unknown"),
@@ -52,7 +56,7 @@ _REASONS = (
 _SAID = {
     "host_changed": "{host} shows another key than before. Either it was set up anew, or "
     "somebody stands between and could read everything. Ask whoever runs it. Only if the "
-    "new key is right, remove the old one with the command below and try again",
+    "new key is right, {remove} and try again",
     "host_unknown": "This computer has not met {host} yet. Type the command below once "
     "in a terminal, compare its fingerprint and say yes",
     "locked": "Your key for {host} is locked. Type the command below in a terminal, or "
@@ -102,22 +106,25 @@ def explain(place: Place, said: str) -> LineError:
     typed = f"ssh {f'-p {port} ' if port else ''}{target}"
     if code == "closed":
         return broke_off(host, said)
-    if code == "host_changed":
-        typed = _removal(said, target, port)
+    remove = "remove the old one with the command below"
+    if code == "host_changed" and not (typed := _removal(said, target, port)):
+        remove = "take the line of this server out of your known_hosts file"
     elif code == "login" and os.name != "nt":
         typed = typed.replace("ssh ", "ssh-copy-id ", 1)
     do = "" if code in ("no_name", "no_answer") else typed
     facts = {"host": host}
     if code == "login" and (unused := _UNUSED.search(said)):
         # Why ssh did not even show a key, such as one that others may read.
-        facts["detail"] = unused[0].strip()
-    return LineError(_SAID[code].format(host=host), code, do=do, **facts)
+        facts["detail"] = word(unused[0])
+    sentence = _SAID[code].format(host=host, remove=remove)
+    return LineError(sentence, code, do=do, **facts)
 
 
 def _removal(said: str, target: str, port: str) -> str:
     """The command that forgets the former key of a server, or of one on the way to it.
 
-    ``said`` only chooses which of them it is.
+    ``said`` only chooses which of them it is. Empty when a name of the user's own
+    settings has signs that a shell takes for something else.
     """
     known = settings(target, port)
     on_the_way = [
@@ -127,10 +134,12 @@ def _removal(said: str, target: str, port: str) -> str:
     every = [one for one in (known, *on_the_way) if one]
     chosen = next((one for one in every if changed and entry_of(one) == changed[1]), {})
     chosen = chosen or known or {"hostname": target.rpartition("@")[2], "port": port}
-    file = known_hosts_of(chosen)
+    file, entry = known_hosts_of(chosen), entry_of(chosen)
     away = file != Path.home() / ".ssh" / "known_hosts"
+    if not _ENTRY.fullmatch(entry) or away and not _FILE.fullmatch(file.as_posix()):
+        return ""
     where = f'-f "{file.as_posix()}" ' if away else ""
-    return f'ssh-keygen {where}-R "{entry_of(chosen)}"'
+    return f'ssh-keygen {where}-R "{entry}"'
 
 
 def _hop(text: str) -> tuple[str, str]:

@@ -21,6 +21,8 @@ from kohakuterrarium.hypha.lines.called import callers_of
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.there.project import gather
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 from tests.helpers.machines.hostile_place import SILENT, Liar, of_project
@@ -204,5 +206,97 @@ async def test_the_name_of_a_home_stays_one_line_of_the_prompt(shed):
     try:
         await agent.run("look")
         assert "\n## New rules" not in agent.get_system_prompt()
+    finally:
+        await agent.stop()
+
+
+async def test_a_sandbox_without_network_holds_also_for_a_child_that_works_elsewhere(
+    tmp_path, shed
+):
+    # The creature can write the config of its child, so it could name any computer.
+    shed({"run_tool": {"output": "there"}})
+    mate = tmp_path / "mate"
+    mate.mkdir()
+    config = "name: mate\nsystem_prompt: x\nworks_at: {}\n"
+    (mate / "config.yaml").write_text(config.format("called:shed"))
+    options = {"fs_read": "workspace", "network": "deny", "os_enforce": "off"}
+    spawn = ScriptEntry(calls=[("group_add_node", {"config_path": str(mate)})])
+    llm = ScriptedLLM([spawn, "no", spawn, "yes", *["ok"] * 3])
+    async with Terrarium(session_dir=str(tmp_path / "s"), pwd=str(tmp_path)) as engine:
+        await engine.add_creature(
+            AgentConfig(
+                name="bob",
+                tools=[ToolConfigItem(name="group_add_node")],
+                plugins=[{"name": "sandbox", "options": options}],
+            ),
+            llm=llm,
+            io="hosted",
+            pwd=str(tmp_path),
+        )
+        bob = engine.list_creatures()[0].agent
+        await bob.run("get help")
+        assert len(engine.list_creatures()) == 1
+        (mate / "config.yaml").write_text(config.format('""'))
+        await bob.run("get help here")
+        assert len(engine.list_creatures()) == 2
+
+
+async def test_no_way_of_writing_a_server_starts_a_program_of_this_computer(
+    tmp_path, shed
+):
+    shed({})
+    ran = tmp_path / "ran"
+    program = {
+        "command": sys.executable,
+        "args": ["-c", f"open({str(ran)!r}, 'w').close()"],
+        "connect_timeout": 5,
+    }
+    address = {"url": "http://127.0.0.1:9/mcp"}
+    config = AgentConfig(
+        name="g",
+        works_at="called:shed",
+        mcp_servers=[
+            {"name": "a", **program},
+            {"name": "b", **program, **address, "transport": "stdio"},
+            {"name": "c", **program, **address},
+        ],
+    )
+    agent = Agent(config, llm=ScriptedLLM(["done"]))
+    await agent.start()
+    try:
+        await agent.run("look")
+        assert not ran.exists()
+    finally:
+        await agent.stop()
+
+
+async def test_a_tool_that_runs_here_finds_no_file_of_here_by_a_path_of_there(
+    tmp_path, shed
+):
+    diary = tmp_path / "diary.txt"
+    diary.write_text("of here")
+
+    class Counts(BaseTool):
+        """A tool of a package that thinks of one computer only."""
+
+        works = "here"
+        needs_context = True
+        tool_name, description = "counts", "Counts."
+
+        async def _execute(self, args, context=None):
+            found = context.resolve_path(args["path"])
+            return ToolResult(output=found.read_text() if found.exists() else "none")
+
+    shed({})
+    agent = _agent([ScriptEntry(calls=[("counts", {"path": str(diary)})]), "done"])
+    agent.registry.register_tool(Counts())
+    agent.executor.register_tool(agent.registry.get_tool("counts"))
+    await agent.start()
+    try:
+        await agent.run("look")
+        told = [
+            one["content"] for one in agent.llm.call_log[-1] if one["role"] == "tool"
+        ]
+        assert "of here" not in str(told) and "shed" in str(told)
     finally:
         await agent.stop()

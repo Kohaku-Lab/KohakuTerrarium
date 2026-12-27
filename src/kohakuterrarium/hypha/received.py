@@ -361,7 +361,7 @@ ANSWERS: dict[str, Shape] = {
         hunks=many(_plain),
     ),
     "kohakuterrarium.utils.process.shown_env:shown_env": by_name(text(32_000), 2000),
-    "kohakuterrarium.utils.file.text.taking_back:take_all_back": fields(
+    f"{_FILES}take_back": fields(
         "done",
         "refused",
         done=many(
