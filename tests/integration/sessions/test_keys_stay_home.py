@@ -23,6 +23,7 @@ from kohakuterrarium.studio.identity.api_keys import set_key
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.files.raw import raw_file
 from kohakuterrarium.studio.persistence.store import delete_session_files
+from kohakuterrarium.studio.persistence.viewer.export import build_export
 from kohakuterrarium.studio.sessions.lifecycle import start_creature
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
@@ -38,6 +39,30 @@ IN_ADDRESS = "Password-In-Address"
 IN_OPTIONS = "Key-Typed-On-Page"
 IN_TOOL = "Key-Of-A-Tool"
 ALL = (IN_FILE, IN_ARGS, IN_ADDRESS, IN_OPTIONS, IN_TOOL)
+# What the provider of a package keeps on an answer for itself, and what one of KT does.
+ACCOUNT = "mira@example.com"
+OF_KT = {"_kt_message_phases": [["z", 1], {"phase": "final", "length": 5}]}
+KEPT = {"_kt_a_turn": {"z": 1, "account": ACCOUNT}, "reasoning": "short"} | OF_KT
+
+
+class _KeepsNotes(ScriptedLLM):
+    last_assistant_extra_fields = KEPT
+
+
+def _answers(path: Path) -> list[dict]:
+    """The fields that the answers in the file have beside their words, in their order."""
+    store = SessionStore.open_readonly(path)
+    try:
+        saved = store.load_conversation("ann")
+        told = [e["message"] for e in store.get_events("ann") if "message" in e]
+    finally:
+        store.close(update_status=False)
+    return [
+        {key: one[key] for key in one if key in {*KEPT, "_kt_key_order"}}
+        for one in (*saved, *told)
+        if one["role"] == "assistant"
+    ]
+
 
 PLUGIN = """
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -143,7 +168,7 @@ def _taken_away(path: Path, target: Path) -> Path:
 async def _saved_team(tmp_path: Path) -> Path:
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         one = await engine.add_creature(
-            _ann(tmp_path / "ann"), llm=ScriptedLLM(["hello"]), pwd=str(tmp_path)
+            _ann(tmp_path / "ann"), llm=_KeepsNotes(["hello"]), pwd=str(tmp_path)
         )
         await engine.add_creature(
             _bob(), llm=ScriptedLLM([]), pwd=str(tmp_path), graph=one.graph_id
@@ -187,6 +212,21 @@ async def test_a_session_travels_without_the_keys_of_its_team(tmp_path, monkeypa
     away = tmp_path / "away"
     away.mkdir()
     theirs = _taken_away(path, away / path.name)
+    # What a provider keeps for itself stays here, where its prompt cache needs it.
+    here, there = _answers(path), _answers(theirs)
+    assert here and all(one == KEPT for one in here)
+    public = {key: KEPT[key] for key in ("reasoning", *OF_KT)}
+    assert len(there) == len(here) and all(one == public for one in there)
+    assert [json.dumps(one) for one in there] == [
+        json.dumps({key: one[key] for key in one if key in public}) for one in here
+    ]
+    data = theirs.read_bytes()
+    assert ACCOUNT.encode() not in data + _rows(data)
+    store = SessionStore.open_readonly(path)
+    try:
+        assert ACCOUNT not in build_export(store, "ann", "jsonl", None)[1]
+    finally:
+        store.close(update_status=False)
     shutil.move(tmp_path / "ann", tmp_path / "ann-elsewhere")
     monkeypatch.setenv("KT_CONFIG_DIR", str(away / "kt"))
     nothing = {"file": "", "options": "", "tool": "", "args": ""}
@@ -327,7 +367,10 @@ async def test_the_keys_in_an_older_file_are_not_given_away(
     shown += json.dumps(view.get("state", "ann:plugin_options"))
     view.close()
     assert not [secret for secret in in_old_file if secret in shown]
-    assert _found_in(_taken_away(path, tmp_path / "copy.kohakutr")) == set()
+    copy = _taken_away(path, tmp_path / "copy.kohakutr")
+    assert _found_in(copy) == set()
+    assert ACCOUNT.encode() in _rows(path.read_bytes())
+    assert ACCOUNT.encode() not in copy.read_bytes() + _rows(copy.read_bytes())
     assert path.read_bytes() == before
 
     # Opening it keeps them here, also those of servers that wait for the user's yes;

@@ -14,6 +14,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.discovery import IN_BESIDE
 from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.conversation.lines import RUN_PREFIX
+from kohakuterrarium.session.store.records.private_fields import drop_private
 from kohakuterrarium.session.store.records.run_facts import line_of
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
@@ -93,6 +94,7 @@ def copy_for_others(path: Path) -> Path:
     Settings that an earlier KT wrote have marks in their place then. What the user
     allowed for the session is not in it either, nor what agents of plugins did beside
     its creatures: it can hold words of other sessions and of what a plugin remembers.
+    Nor is what the provider of a package keeps on the messages for itself.
     """
     copy = own_copy(path)
     packed = building_name(path.with_name(f"clean-{path.name}"))
@@ -100,6 +102,7 @@ def copy_for_others(path: Path) -> Path:
         with closing(connect_private(copy)) as db, db:
             forget_allowed(copy, db)
             left_out = _forget_beside(db)
+        left_out = drop_private(copy) or left_out
         if not left_out and not _has_secrets(copy):
             return copy
         for name in _SETTINGS:
