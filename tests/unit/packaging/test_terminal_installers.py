@@ -293,22 +293,23 @@ class TestInstallSh:
         assert result.returncode == 1 and helps in result.stderr
 
     @pytest.mark.parametrize(
-        ("system", "status", "base", "follow"),
+        ("system", "status", "of_kt", "follow"),
         [
-            ("Darwin", "404", "", True),
-            ("Darwin", "000", "", False),
-            ("Linux", "404", "", False),
-            ("Darwin", "404", "https://releases.example", False),
+            ("Darwin", "404", True, True),
+            ("Darwin", "000", True, False),
+            ("Linux", "404", True, False),
+            ("Darwin", "404", False, False),
         ],
     )
     def test_a_mac_is_told_that_its_files_follow_a_release(
-        self, machine, system, status, base, follow
+        self, machine, system, status, of_kt, follow
     ):
         """Only where a release of KT itself lacks them, not on a lost connection."""
         processor = "arm64" if system == "Darwin" else "x86_64"
         machine.command("uname", f'[ "$1" = -s ] && echo {system} || echo {processor}')
         machine.command("curl", f"echo said error; echo 000 {status}; exit 22")
-        result = machine(BASE=base)
+        releases = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download"
+        result = machine(BASE=releases if of_kt else "https://releases.example")
         assert result.returncode == 1
         assert ("Run the same line again later" in result.stderr) is follow
         assert not list(machine.home.rglob("terminal*"))

@@ -27,7 +27,7 @@ const offer = (kind, t) => {
 export function install(t, code, packaged) {
   const line = (systems, key, text) => `<div data-on="${systems} any"><p>${t(key)}</p>${command(text, t).replace('data-copy', `data-copy data-word="${plain(t('copy'))}"`)}</div>`
   const choice = SYSTEMS.map((name) => `<label><input type="radio" name="system" value="${name}"><span>${t(name === 'phone' ? 'in.phone' : name)}</span></label>`)
-  const files = Object.entries(OFFERED).map(([system, kinds]) => `<div data-on="${system}">${later(t, 'app', system) || `<ul>${kinds.map((kind) => offer(kind, t)).join('')}</ul>${managers('app', system, t, packaged)}`}</div>`)
+  const files = Object.entries(OFFERED).map(([system, kinds]) => `<div data-on="${system}">${later(t, 'app', system) || `<ul>${kinds.map((kind) => offer(kind, t)).join('')}</ul>`}${managers('app', system, t, packaged)}</div>`)
   const typed = Object.keys(OFFERED).map((system) => [system, later(t, 'terminal', system) + managers('terminal', system, t, packaged)]).filter(([, folded]) => folded).map(([system, folded]) => `<div data-on="${system}">${folded}</div>`)
   const every = `<div data-on="any"><p>${t('in.any')}</p><ul>${Object.keys(OFFERED).map((name) => `<li><a class="button" href="/${code}/download#app">${t(name)}</a></li>`).join('')}</ul></div>`
   return `<section class="install" id="start" aria-label="${plain(t('in.h'))}">

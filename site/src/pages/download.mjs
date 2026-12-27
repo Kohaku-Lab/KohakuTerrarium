@@ -12,7 +12,7 @@ function file(entry, t, main) {
 function system(name, t) {
   const files = release.files.filter((entry) => entry.system === name)
   const missing = later(t, 'app', name)
-  if (missing) return `<section data-for="${name}"><h3>${t(name)}</h3>${missing}</section>`
+  if (missing) return `<section data-for="${name}"><h3>${t(name)}</h3>${missing}${managers('app', name, t)}</section>`
   return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(name === 'macos' && !soon ? 'app.macos.signed' : `app.${name}`)}</p>${managers('app', name, t)}</section>`
 }
 
