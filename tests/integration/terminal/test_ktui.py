@@ -567,6 +567,12 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         rows, y = app.screen(), box()[0]
         return rows[y - 1 - ("#review" in rows[y - 1])].rpartition("│ ")[2].strip()
 
+    def in_first(rail: bool) -> list[str]:
+        """Which of the two the first column shows at work, where it is there."""
+        rows = [row.partition("│")[0] for row in app.screen()] if rail else []
+        both = ("◆ scout", "◆ moth")
+        return [name for name in both if any(name in row for row in rows)]
+
     def third() -> bool:
         """Whether the third column has what both do."""
         return "▾ ◆ scout" in screen() and "▾ ◆ moth" in screen()
@@ -599,9 +605,9 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         )
         assert box() == before and ("2 running" in said()) != wide, (columns, "during")
         assert third() == wide, columns
-        listed = [row.partition("│")[0] for row in app.screen()] if rail else []
-        for name, there in (("◆ scout", rail), ("◆ moth", rail and not wide)):
-            assert any(name in row for row in listed) == there, (columns, name)
+        # the first column hears of the other creature by itself
+        listed = ["◆ scout"] * rail + ["◆ moth"] * (rail and not wide)
+        await _until(lambda: in_first(rail) == listed, f"{columns}: {listed}")
         await out.on_processing_end()
         shell.refresh()
         await _until(lambda: "kohakUwUing" not in screen(), "the turn over")
@@ -2833,8 +2839,8 @@ class TestKtuiWorkflow:
             with monkeypatch.context() as plain:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
-                await _until(lambda: "● helper" in "\n".join(app.screen()), "stopped")
-                assert "◯ root" in "\n".join(app.screen())
+                await _until(lambda: "◯ root" in "\n".join(app.screen()), "the marks")
+                assert "● helper" in "\n".join(app.screen()), "stopped"
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
             await _type(app, "/start")
