@@ -89,6 +89,8 @@ class Attempt:
         # Whether the user has signed in for this attempt, and the models of the account.
         self._signed_in = False
         self._models: list[str] | None = None
+        # The default model from before a login came in.
+        self._begun = ""
 
     def paste_code(self, code: str) -> None:
         """Hand over the code a sign-in page showed, or the address at which it ended.
@@ -147,6 +149,7 @@ class Attempt:
         self._emit("problem", problem=shown.view(self._lang))
 
     async def _connect(self) -> None:
+        self._begun = await asyncio.to_thread(readiness.begun_model)
         if self._request.kind == "program":
             await self._connect_program()
             return
@@ -196,7 +199,7 @@ class Attempt:
             limit = self._used_up(failed.problem, program.name)
         else:
             self._check("answer", "ok", model=program.name)
-        stays = await asyncio.to_thread(self._stays)
+        _, stays = await asyncio.to_thread(self._left)
         if not stays:
             await asyncio.to_thread(
                 state.update, creature=program.creature, unanswered=""
@@ -206,13 +209,16 @@ class Attempt:
         self._emit(
             "done",
             model="",
-            creature=program.creature,
+            creature="" if stays else program.creature,
+            stays=stays,
             text=limit or (self._beside(program.name) if stays else done),
         )
 
-    def _stays(self) -> bool:
-        """Whether what KT begins with is left as it is."""
-        return self._request.beside and readiness.connected(state.load())
+    def _left(self) -> tuple[str, bool]:
+        """The default model that is left as it is, and whether what new conversations
+        begin with is."""
+        default = readiness.kept_model(self._begun)
+        return default, bool(default or readiness.own_creature(state.load()))
 
     def _beside(self, name: str) -> dict[str, Any]:
         return message("done.beside", self._lang, name=name)
@@ -265,9 +271,8 @@ class Attempt:
                 else:
                     self._check("answer", "ok", model=model)
             choice, room = await check.fitted(target, choice)
-        stays = await asyncio.to_thread(self._stays)
         # One that begins with a creature of its own may have no model yet.
-        default = await asyncio.to_thread(readiness.usable_model) if stays else ""
+        default, stays = await asyncio.to_thread(self._left)
         await asyncio.to_thread(_save, target, choice, default)
         if self._request.kind == "openrouter":
             openrouter.keep_waiting("")
@@ -282,10 +287,11 @@ class Attempt:
             "done",
             model=choice.identifier,
             creature="",
+            stays=stays,
             text=limit
             or (
                 self._beside(name)
-                if default
+                if stays
                 else message("done.connected", self._lang, model=model)
             ),
         )
@@ -303,7 +309,8 @@ class Attempt:
                 there = request.signed_in and await asyncio.to_thread(CodexTokens.load)
                 if not there:
                     await self._sign_in_codex()
-                    await asyncio.to_thread(state.update, unanswered="codex")
+                    if self._begun.partition("/")[0] != "codex":
+                        await asyncio.to_thread(state.update, unanswered="codex")
                 self._signed_in = True
                 return Target("codex", signed_in=True, fresh=True)
             case "openrouter":
