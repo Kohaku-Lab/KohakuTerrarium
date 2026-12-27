@@ -1,5 +1,5 @@
 import release from '../data/release.json' with { type: 'json' }
-import { candidate, mark, trial } from '../coming.mjs'
+import { candidate, mark, soon, trial } from '../coming.mjs'
 import { plain, wordsFor } from '../words/index.mjs'
 import { INSTALL, ORDER, command, foot } from './bits.mjs'
 import { extension, megabytes } from './install.mjs'
@@ -11,7 +11,7 @@ function file(entry, t, main) {
 
 function system(name, t) {
   const files = release.files.filter((entry) => entry.system === name)
-  return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(`app.${name}`)}</p>${managers('app', name, t)}</section>`
+  return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(name === 'macos' && !soon ? 'app.macos.signed' : `app.${name}`)}</p>${managers('app', name, t)}</section>`
 }
 
 /** The download page in one language: two products side by side, then the phone, then the first steps. */

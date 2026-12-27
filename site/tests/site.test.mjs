@@ -368,7 +368,7 @@ test('the story of 3.0 has all its pictures and both views, and every other lang
     const pictures = [...page.matchAll(/ (?:src|data-play)="\/([^"]+\.webp)"/g)].map((match) => match[1])
     assert.ok(pictures.length > 300 && pictures.every((name) => files.has(name)), pictures.find((name) => !files.has(name)))
     assert.equal(page.split('<div class="page"').length - 1, 2)
-    assert.equal(page.includes('class="until"'), soon)
+    assert.equal(page.includes('class="until"'), soon || candidate)
   }
 })
 
