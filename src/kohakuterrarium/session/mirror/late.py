@@ -29,11 +29,14 @@ class LateMessages:
         self._of: dict[str, list[tuple[str, Any]]] = {}
         self._timer: asyncio.TimerHandle | None = None
         self._pause = _SOON_SECONDS
+        self._stopped = False
 
     def __contains__(self, session_id: str) -> bool:
         return session_id in self._of
 
     def keep(self, session_id: str, kind: str, message: Any) -> None:
+        if self._stopped:
+            return
         late = self._of.setdefault(session_id, [])
         room = _MOST - sum(map(len, self._of.values()))
         if room > 0:
@@ -53,11 +56,14 @@ class LateMessages:
             self._plan()
 
     def stop(self) -> None:
-        """Try a last time."""
+        """Try a last time, and keep nothing from now on: the machines send it again."""
+        if self._of:
+            self._try()
+        self._stopped = True
+        self._of.clear()
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None
-            self._try()
 
     def _plan(self) -> None:
         if self._timer is not None:

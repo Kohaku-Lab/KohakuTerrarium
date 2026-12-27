@@ -75,10 +75,10 @@ class SessionMirrorWriter(
         self.on_event: Callable[[str, str], None] = _not_heard
         self._artifacts = ArtifactReceiver(
             lambda session_id: artifacts_folder(self.path_of(session_id)),
-            self.store_for,
+            self._store_for_message,
         )
-        self._runs = RunReceiver(self.store_for)
-        self._state = StateReceiver(self.store_for)
+        self._runs = RunReceiver(self._store_for_message)
+        self._state = StateReceiver(self._store_for_message)
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
     def close(self) -> None:
@@ -203,7 +203,7 @@ class SessionMirrorWriter(
             await self._until_brought(session_id)
         if not self._is_from(session_id, sender):
             return {"ends": None, **self._parting(session_id, sender)}
-        store = self.store_for(session_id)
+        store = self._store_for_message(session_id)
         marks = {}
         if channels:
             marks[ASK_KEY] = await store.run(channel_marks, store)
@@ -219,7 +219,7 @@ class SessionMirrorWriter(
             self._late.keep(*late)
             return
         try:
-            store = self.store_for(session_id)
+            store = self._store_for_message(session_id)
             await store.run(write_alone, store, keep_channel_message, store, body)
         except SessionLockedError:
             self._late.keep(*late)
