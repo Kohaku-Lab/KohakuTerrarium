@@ -80,7 +80,7 @@ active one leaves the active one.
 `build-terminal-runtime` and `build-macos-terminal-runtime`) and uploads them, their two parts and both installers to `manifests-<channel>`,
 next to the channel manifest, overwriting the previous ones. Release trees include the
 `ktui` extra. The macOS files can come later than the others; until then a Mac installs the
-release before.
+release before, or, in a channel that never had files for it, `install.sh` says that they follow.
 
 ## Testing an installer locally
 

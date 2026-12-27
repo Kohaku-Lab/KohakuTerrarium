@@ -66,6 +66,9 @@ test('no page loads anything from another host', async () => {
   }
 })
 
+/** The products whose files for a Mac are still to come. */
+const later = release.later ?? []
+
 test('the download page keeps the two products apart and offers each file once', async () => {
   for (const code of LANGUAGES) {
     const page = await read(`${code}/download.html`)
@@ -81,6 +84,7 @@ test('the download page keeps the two products apart and offers each file once',
     }
     assert.ok(page.includes(release.android.url))
     assert.ok(page.includes(release.image))
+    for (const [product, part] of [['terminal', terminal], ['app', app]]) assert.equal(part.includes('class="small later"'), later.includes(product), `${code} ${product}`)
   }
 })
 
@@ -99,8 +103,10 @@ test('the front page begins with both ways to install, apart, and everything on 
     const offers = (system) => app.slice(app.indexOf(`<div data-on="${system}">`)).split('</div>')[0]
     for (const [system, kinds] of [['windows', ['exe', 'msi']], ['macos', ['dmg']], ['linux', ['appimage-x64', 'deb-x64', 'rpm-x64']]]) {
       const urls = [...offers(system).matchAll(/<a class="button main get" href="([^"]+)"/g)].map((match) => match[1])
-      assert.deepEqual(urls, kinds.map((kind) => release.files.find((file) => file.kind === kind).url), `${code} ${system}`)
+      const waits = system === 'macos' && later.includes('app')
+      assert.deepEqual(urls, waits ? [] : kinds.map((kind) => release.files.find((file) => file.kind === kind).url), `${code} ${system}`)
     }
+    for (const [product, part] of [['terminal', terminal], ['app', app]]) assert.equal(part.includes('class="small later"'), later.includes(product), `${code} ${product}`)
     assert.doesNotMatch(app.slice(app.indexOf('<div data-on="any">')), /releases\/download/)
     const stage = page.slice(page.indexOf('id="stage"'), page.indexOf('class="under"'))
     assert.equal(stage.match(/<img [^>]*fetchpriority="high"/g).length, 3)
