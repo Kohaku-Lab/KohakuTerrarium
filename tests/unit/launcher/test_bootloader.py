@@ -163,6 +163,7 @@ def test_only_windows_waits_for_the_command(monkeypatch, windows):
     assert ran == ([] if windows else [command])
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="elsewhere exec replaces it")
 def test_ctrl_c_is_for_the_command_alone(monkeypatch):
     """The launcher ends with the code of the command, not with a traceback."""
     popen = subprocess.Popen
@@ -176,7 +177,6 @@ def test_ctrl_c_is_for_the_command_alone(monkeypatch):
         threading.Timer(0.1, press, [child]).start()
         return child
 
-    monkeypatch.setattr(bootloader, "_IS_WINDOWS", True)
     monkeypatch.setattr(subprocess, "Popen", started)
     code = "import sys; sys.stdin.read(); raise SystemExit(3)"
     assert bootloader._hand_off([sys.executable, "-c", code]) == 3

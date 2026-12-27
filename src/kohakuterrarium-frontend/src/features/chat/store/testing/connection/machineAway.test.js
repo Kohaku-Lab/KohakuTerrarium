@@ -462,6 +462,31 @@ describe("a session while its machine is away", () => {
       expect(shown()).toMatchObject({ replied: true, ...GREEN, answerWaits: true })
     })
 
+    // Fault: who listens hears that it waits for a connection, and never of the machine.
+    it("is told to a screen reader once it is known what the answer waits for", async () => {
+      const heard = []
+      const listen = async (ms) => {
+        for (let gone = 0; gone < ms; gone += 50) {
+          await vi.advanceTimersByTimeAsync(50)
+          const now = document.querySelector("[data-test=said-status]")?.textContent
+          if (now && now !== heard.at(-1)) heard.push(now)
+        }
+      }
+      const hand = terrariumAPI.sendAnswers.getMockImplementation()
+      const fails = async () => Promise.reject(new Error("no connection"))
+      for (const takes of [fails, hand])
+        terrariumAPI.sendAnswers.mockImplementationOnce(async (...args) => {
+          await new Promise((done) => setTimeout(done, 1500))
+          return takes(...args)
+        })
+      await answer()
+      await listen(1400)
+      expect(heard).toEqual([])
+      await listen(30_000)
+      const waits = ["sent when connected", "waits for desk"]
+      expect(heard).toEqual(waits.map((what) => `Green · Which colour? · ${what}`))
+    })
+
     it("hands an answer over later that the server did not take", async () => {
       terrariumAPI.sendAnswers.mockRejectedValueOnce(new Error("no connection"))
       await answer()

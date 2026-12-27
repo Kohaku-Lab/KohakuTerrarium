@@ -6,7 +6,7 @@
  * machine is back; from then on this device keeps it no more.
  * `answersOut` names those that wait, with the `machine` for one the server holds; each can
  * be taken back. One whose question ended first is not sent, and stays there as `ended`
- * until the user closes it.
+ * until the user closes it. A screen reader is told of each that waits, and for what.
  *
  * These actions are mixed into the chat store.
  */
@@ -16,14 +16,18 @@ import { markRaw } from "vue"
 import { useNotificationsStore } from "@/state/attention/notifications"
 import { unsentKeyFor } from "@/features/chat/store/sending/unanswered"
 import { isOpenQuestion } from "@/state/message/widgetModel"
-import { answerGiven } from "@/features/questions/answerGiven"
+import { answerAwaits, answerGiven } from "@/features/questions/answerGiven"
 import { keepRemarks } from "@/features/questions/remarks"
 import { promptSummary } from "@/state/waiting/approval"
 import { terrariumAPI } from "@/platform/api/api"
+import { say } from "@/platform/device/say"
 import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { keepWork, readKept } from "@/platform/prefs/keptWork"
 import { serverSilent } from "@/platform/ws/serverSilent"
+
+/** An answer that is sent within this time is not said to wait, in ms. */
+const WAITS_MS = 600
 
 const newId = () => `a_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 
@@ -36,6 +40,12 @@ function frameOf(eventId, { tab, answer }) {
   if (!answer.viaWidget) return { type: "ui_reply", ...said, action_id: action, values }
   const confirm = answer.sentAs ? { confirm: answer.sentAs } : {}
   return { type: "widget_msg", ...said, name: action, data: values, origin: "renderer", ...confirm }
+}
+
+/** The texts of the app in the language it has now. */
+function wordsNow() {
+  const lang = useLocaleStore().current || "en"
+  return (key, params) => translate(lang, key, params)
 }
 
 const isAnswer = (kept) => !!kept?.tab && typeof kept.answer?.repliedActionId === "string"
@@ -131,8 +141,11 @@ export const answerActions = {
   _sendAnswer(eventId, entry) {
     const { tab, answer } = entry
     if (this.machineAwayAt(tab) || this._isOffSocket(tab)) {
+      entry.handing ??= this._handOver(eventId, entry).finally(() => {
+        entry.handing = null
+        this._tellWaiting(eventId, entry)
+      })
       this._letAnswerWait(eventId, entry)
-      entry.handing ??= this._handOver(eventId, entry).finally(() => (entry.handing = null))
       return
     }
     const linked = this._ws?.readyState === WebSocket.OPEN && !serverSilent.value
@@ -235,10 +248,24 @@ export const answerActions = {
     const { ended } = entry.answer
     const machine = (!ended && entry.held) || ""
     this.answersOut[eventId] = { tab: entry.tab, ...entry.answer, machine }
+    this._tellWaiting(eventId, entry)
     const message = this._findWidgetMessage(entry.tab, eventId)
     if (!message?.answerOut) return
     message.answerWaits = !ended
     message.answerWaitsFor = machine
+  },
+
+  /** Tell a screen reader what an answer waits for, once that is known and each time it is another. */
+  _tellWaiting(eventId, entry) {
+    entry.telling ??= setTimeout(() => {
+      entry.telling = null
+      const out = this._answers?.get(eventId) === entry && this.answersOut[eventId]
+      if (!out || out.ended || entry.handing || entry.told === out.machine) return
+      entry.told = out.machine
+      const t = wordsNow()
+      const said = [answerGiven(out.spec, out, t), out.about, answerAwaits(out.machine, t)]
+      say(said.filter(Boolean).join(" · "))
+    }, WAITS_MS)
   },
 
   /** The server has the answer, or it is not to be sent any more. */
@@ -254,13 +281,11 @@ export const answerActions = {
     entry.held = ""
     this._keepAnswer(eventId, entry)
     this._letAnswerWait(eventId, entry)
-    const lang = useLocaleStore().current || "en"
-    const said = answerGiven(entry.answer.spec, entry.answer, (key, params) =>
-      translate(lang, key, params),
-    )
+    const t = wordsNow()
+    const said = answerGiven(entry.answer.spec, entry.answer, t)
     useNotificationsStore().push({
       level: "warn",
-      title: translate(lang, "chat.answerEnded"),
+      title: t("chat.answerEnded"),
       body: [said, entry.answer.about].filter(Boolean).join(" · "),
       timeoutMs: 8000,
     })

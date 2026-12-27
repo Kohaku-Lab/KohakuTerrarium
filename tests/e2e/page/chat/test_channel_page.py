@@ -74,7 +74,8 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
         page.locator("[data-test=v2-more-agents]").click()
 
         def covers() -> bool:
-            window, members = box("v2-widget-agents"), box("channel-members")
+            window = page.locator("section[data-test=v2-widget-agents]").bounding_box()
+            members = box("channel-members")
             return window["x"] + window["width"] > members["x"] + 50
 
         wait_until_sync(covers, what="the window over the members")

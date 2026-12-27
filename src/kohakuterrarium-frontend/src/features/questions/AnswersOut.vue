@@ -12,16 +12,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, watch } from "vue"
+import { computed } from "vue"
 
 import { answerAwaits, answerGiven } from "@/features/questions/answerGiven"
-import { say } from "@/platform/device/say"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The answers of the session of `chat` that their creatures do not have yet; each can be taken
  * back until it is sent. One whose question ended first stays, not sent, until the user closes it.
- * A screen reader is told of each new one.
  */
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -45,17 +43,4 @@ const answers = computed(() =>
   })),
 )
 const wordsOf = ({ said, about }) => [said, about].filter(Boolean).join(" · ")
-
-/** After how long it is known whether an answer waits, and for which machine, in ms. */
-const KNOWN_MS = 600
-const timers = new Set()
-function tell(id) {
-  const answer = answers.value.find((one) => one.id === id)
-  if (answer && !answer.ended) say([wordsOf(answer), answerAwaits(answer.machine, t)].join(" · "))
-}
-watch(answers, (now, before) => {
-  const had = new Set(before.map(({ id }) => id))
-  for (const { id } of now) if (!had.has(id)) timers.add(setTimeout(tell, KNOWN_MS, id))
-})
-onBeforeUnmount(() => timers.forEach(clearTimeout))
 </script>
