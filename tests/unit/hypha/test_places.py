@@ -119,6 +119,10 @@ def test_the_command_for_a_changed_key_has_no_word_of_the_server(tmp_path, monke
     )
     do = explain(parse_place("dev@garden.example:2222"), said).do
     assert "calc" not in do and do.endswith('-R "[garden.example]:2222"')
+    # Words that KT does not know are shown: a few of them, in the order they were sent.
+    told = explain(parse_place("dev@garden.example"), "exe\u202e" + "x" * 9000)
+    assert "\u202e" not in str(told) and len(str(told)) < 300
+    assert "\u202e" not in told.facts["detail"] and len(told.facts["detail"]) <= 200
 
 
 @pytest.mark.parametrize(

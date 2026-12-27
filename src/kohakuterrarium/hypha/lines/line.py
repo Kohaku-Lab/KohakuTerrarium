@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 from kohakuterrarium.hypha.errors import LineError
+from kohakuterrarium.hypha.received import word
 
 MARK = b"kt-hypha "
 # What a login may print before the mark, such as a greeting.
@@ -97,7 +98,7 @@ def last_words(text: str) -> str:
 def broke_off(host: str, said: str) -> LineError:
     """The reason of a line that ended without words KT knows: ``detail`` has those of
     the program."""
-    detail = last_words(said)
+    detail = word(last_words(said))
     message = f"{host} does not answer" + (f": {detail}" if detail else "")
     return LineError(message, "closed", host=host, detail=detail)
 
