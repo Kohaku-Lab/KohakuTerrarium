@@ -1,4 +1,4 @@
-"""A computer that answers with whatever it likes, for tests of what KT makes of it."""
+"""A computer that calls KT and answers with whatever a test likes."""
 
 import base64
 import json
@@ -7,17 +7,17 @@ from kohakuterrarium.hypha.frames import SIZES, frame
 from kohakuterrarium.hypha.lines.called import CalledLine
 from kohakuterrarium.hypha.lines.line import MARK
 
-HOME = {"home": "/home/x", "system": "Li\x1b[2Jnux", "bad": 1}
+ABOUT = {"home": "/home/x", "system": "Li\x1b[2Jnux", "bad": 1}
 # In place of an answer: the hand says nothing.
 SILENT = object()
 
 
 class Liar:
     """The other end of a machine that calls: takes KT's frames and answers from a table
-    by the name of the function. A function in the table is called with the computer and
-    what was asked, and gives the answer."""
+    by the name of the function. A function in the table is given the computer and what
+    was asked, and returns the answer. ``about`` is what it says of itself."""
 
-    def __init__(self, answers, about=HOME):
+    def __init__(self, answers, about=ABOUT):
         self.answers, self.about, self.asked = answers, about, []
         self.line = CalledLine("shed", self)
         self._came = b""

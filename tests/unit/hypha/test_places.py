@@ -10,10 +10,13 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium
+from kohakuterrarium.builtins.plugins.permgate.remembered import at_place, covers
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
+from kohakuterrarium.hypha.carrying import folder_for
 from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.lines.called import CalledLine, Callers, callers_of
+from kohakuterrarium.hypha.lines.ssh import explain
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.pool import AGAIN, CONNECTED
 from kohakuterrarium.hypha.project import BROUGHT, ProjectCopy
@@ -24,8 +27,8 @@ from kohakuterrarium.modules.tool.function import FunctionTool
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits, under
-
-from tests.unit.hypha.hostile import Liar, of_project
+from kohakuterrarium.utils.project_key import project_root
+from tests.helpers.machines.hostile_place import Liar, of_project
 
 ROOT = Path(kohakuterrarium.__file__).parent
 TOOL_CLASS = re.compile(r"^class \w+\([^)]*Tool\b[^)]*\):", re.M)
@@ -85,6 +88,34 @@ async def test_a_creature_never_wakes_up_on_another_machine_of_the_same_name():
     assert calling.add(back, mark="a", again=True)[0] == "ubuntu"
     # The line is pasted a second time on the first machine.
     assert calling.add(CalledLine("ubuntu", None), mark="a") == ("ubuntu", back)
+
+
+def test_the_command_for_a_changed_key_has_no_word_of_the_server(tmp_path, monkeypatch):
+    config = tmp_path / "ssh_config"
+    config.write_text(f"Host *\n  UserKnownHostsFile {tmp_path / 'known'}\n")
+    monkeypatch.setenv("KT_SSH_CONFIG", str(config))
+    said = (
+        "HOST IDENTIFICATION HAS CHANGED\n"
+        'Offending RSA key in x";calc;":1\nHost key for srv";calc;" has changed\n'
+    )
+    do = explain(parse_place("dev@garden.example:2222"), said).do
+    assert "calc" not in do and do.endswith('-R "[garden.example]:2222"')
+
+
+def test_what_stands_for_a_place_belongs_to_no_project_and_no_other_account(tmp_path):
+    place = parse_place("called:ubuntu")
+    folder = folder_for(place, "users/1")
+    assert folder != folder_for(place, "users/2")
+    # The home here is a repository, as with dotfiles.
+    for above in folder.parents[1:4]:
+        (above / ".git").mkdir()
+    assert project_root(folder) == folder.resolve()
+
+
+def test_a_yes_for_always_holds_where_it_was_given():
+    there = at_place("bash", "dev@garden")
+    assert covers([there], "bash", "dev@garden")
+    assert not covers([there], "bash") and not covers(["bash"], "bash", "dev@garden")
 
 
 def _all(cls):

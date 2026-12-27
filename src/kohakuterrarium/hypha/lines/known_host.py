@@ -6,15 +6,21 @@ key than before is no case for this: the user has to remove the old entry by han
 """
 
 import asyncio
+import base64
+import hashlib
 import re
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines.ssh import (
     command,
     environment,
     host_of,
+    known_hosts_of,
     no_window,
+    settings,
 )
 from kohakuterrarium.hypha.place import Place
 
@@ -23,13 +29,15 @@ _KEY = re.compile(r"Server host key: (\S+) (SHA256:\S+)")
 _JUMPS = "implicit ProxyCommand"
 
 
-async def host_key(place: Place, *, accept: bool = False) -> str:
+async def host_key(place: Place, *, into: Path | None = None) -> str:
     """The kind and fingerprint of the key a server shows; empty when it is not seen.
 
-    With ``accept`` a server that is new is known from then on.
+    ``into`` is a file that takes the key of a server that is new.
     """
-    strict = "accept-new" if accept else "yes"
-    options = {"StrictHostKeyChecking": strict, "LogLevel": "DEBUG1"}
+    options = {"StrictHostKeyChecking": "yes", "LogLevel": "DEBUG1"}
+    if into is not None:
+        options["StrictHostKeyChecking"] = "accept-new"
+        options["UserKnownHostsFile"] = f'"{into.as_posix()}"'
     process = await asyncio.create_subprocess_exec(
         *command(place, extra=options),
         "true",
@@ -59,15 +67,45 @@ async def accept_host(place: Place, key: str) -> None:
     Raises :class:`LineError` when it shows another one by now.
     """
     host = host_of(place)
-    if key and await host_key(place) == key:
-        if await host_key(place, accept=True) == key:
-            return
+    with TemporaryDirectory(prefix="kt-known-") as folder:
+        into = Path(folder) / "known_hosts"
+        if key and await host_key(place, into=into) == key:
+            if await asyncio.to_thread(_keep, place, into, key):
+                return
     raise LineError(
         f"{host} shows another key now than the one you saw. Do not go on before you "
         "know why",
         "host_differs",
         host=host,
     )
+
+
+def _keep(place: Place, new: Path, key: str) -> bool:
+    """Add the line of ``key`` to the user's own ``known_hosts`` (blocking)."""
+    rows = new.read_text(encoding="utf-8").splitlines() if new.is_file() else []
+    mine = [row for row in rows if _print_of(row) == key.split(" ")[-1]]
+    if not mine:
+        return False
+    file = known_hosts_of(settings(*place.ssh_target()))
+    file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    before = file.read_bytes() if file.is_file() else b""
+    lead = "\n" if before and not before.endswith(b"\n") else ""
+    with file.open("a", encoding="utf-8", newline="\n") as known:
+        known.write(lead + "\n".join(mine) + "\n")
+    if not before:
+        file.chmod(0o600)
+    return True
+
+
+def _print_of(row: str) -> str:
+    """The fingerprint of a line of ``known_hosts`` as ``ssh`` writes it."""
+    parts = row.split(" ")
+    try:
+        blob = base64.b64decode(parts[2], validate=True)
+    except (IndexError, ValueError):
+        return ""
+    digest = hashlib.sha256(blob).digest()
+    return "SHA256:" + base64.b64encode(digest).decode("ascii").rstrip("=")
 
 
 __all__ = ["accept_host", "host_key"]

@@ -10,7 +10,7 @@ from typing import Any
 
 SIZES = struct.Struct(">II")
 # Of one frame; what is larger goes in pieces.
-MAX_HEAD, MAX_BODY = 32 * 1024 * 1024, 32 * 1024 * 1024
+MAX_HEAD, MAX_BODY = 16 * 1024 * 1024, 32 * 1024 * 1024
 PIECE = 256 * 1024
 
 
@@ -39,7 +39,7 @@ def parsed(raw: bytes) -> dict[str, Any]:
     """The head of a frame."""
     try:
         head = json.loads(raw)
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         raise BrokenFrameError("a frame has no JSON head") from error
     if not isinstance(head, dict):
         raise BrokenFrameError("the head of a frame is no object")

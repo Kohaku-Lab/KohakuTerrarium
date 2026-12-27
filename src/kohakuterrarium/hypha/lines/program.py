@@ -81,7 +81,7 @@ class ProgramLine:
     async def why(self) -> LineError:
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(asyncio.shield(self._errors), CLOSE_S)
-        return self._explain(self._said)
+        return await asyncio.to_thread(self._explain, self._said)
 
 
 __all__ = ["ProgramLine"]

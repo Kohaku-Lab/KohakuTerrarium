@@ -36,7 +36,7 @@ async def check(service: Any, *, text: str) -> dict[str, Any]:
     The line stays open for a while, so that a creature that starts now finds it.
     """
     place = parse_place(text)
-    lead = lead_to(place, whose(service.engine))
+    lead = lead_to(place, whose(service.engine, place))
     user, began = object(), time.monotonic()
     lead.join(user)
     try:
@@ -95,7 +95,7 @@ async def new_container(
 async def clean(service: Any, *, text: str, container: bool = False) -> None:
     """Take away what KT put at a place, or the whole ``container`` that KT made."""
     place = parse_place(text)
-    lead = lead_to(place, whose(service.engine))
+    lead = lead_to(place, whose(service.engine, place))
     if place.kind == CONTAINER and container:
         await lead.end()
         await docker.remove_container(place.target)

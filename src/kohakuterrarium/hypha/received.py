@@ -14,6 +14,8 @@ from kohakuterrarium.hypha.errors import ThereError
 # Of one text, and of the entries of one list.
 MOST_TEXT = 4 * 1024 * 1024
 MOST_ROWS = 20_000
+# Of one answer altogether, so that no answer holds up the others for long.
+MOST_ENTRIES = 200_000
 _MOST_PATH = 4096
 _MOST_NUMBER = 2**63
 
@@ -22,6 +24,27 @@ Shape = Callable[[Any], Any]
 
 class WrongShapeError(ValueError):
     """Something that is not what was asked for."""
+
+
+class _Count:
+    """How many entries the answer that is taken now may still have, in all its lists."""
+
+    left = MOST_ENTRIES
+
+    def begin(self) -> None:
+        self.left = MOST_ENTRIES
+
+    def take(self, entries: int) -> None:
+        self.left -= entries
+        if self.left < 0:
+            raise TooMuchError("more entries than anybody reads")
+
+
+class TooMuchError(Exception):
+    """An answer as a whole is too large."""
+
+
+_COUNT = _Count()
 
 
 def _wrong(value: Any) -> WrongShapeError:
@@ -85,6 +108,7 @@ def many(shape: Shape, most: int = MOST_ROWS) -> Shape:
         if not isinstance(value, list):
             raise _wrong(value)
         found = []
+        _COUNT.take(min(len(value), most))
         for one in value[:most]:
             try:
                 found.append(shape(one))
@@ -102,6 +126,7 @@ def by_name(shape: Shape, most: int = MOST_ROWS) -> Shape:
         if not isinstance(value, Mapping):
             raise _wrong(value)
         found = {}
+        _COUNT.take(min(len(value), most))
         for name, one in list(value.items())[:most]:
             try:
                 found[path(name)] = shape(one)
@@ -138,6 +163,14 @@ def path(value: Any) -> str:
     """A name of a file; one that is too long is none, for a cut one is another file."""
     named = text(_MOST_PATH + 1)(value)
     if len(named) > _MOST_PATH or "\0" in named:
+        raise _wrong(value)
+    return named
+
+
+def plain_path(value: Any) -> str:
+    """A path that may stand in the middle of a sentence of the prompt."""
+    named = path(value)
+    if not named.isprintable():
         raise _wrong(value)
     return named
 
@@ -301,7 +334,7 @@ ANSWERS: dict[str, Shape] = {
     "kohakuterrarium.hypha.there.project:gather": fields(
         "marks", "changed", marks=by_name(word), changed=by_name(text())
     ),
-    f"{_GIT}diff": fields("branch", "data", branch=word, data=text(64 * 1024 * 1024)),
+    f"{_GIT}diff": fields("branch", "data", branch=word, data=octets),
     f"{_GIT}changes": fields(
         "files",
         working_dir=path,
@@ -385,14 +418,14 @@ ABOUT = fields(
     platform=word,
     machine=word,
     host=word,
-    home=path,
+    home=plain_path,
     user=word,
     is_root=flag,
     shell=word,
     python=word,
     brought=flag,
     free_bytes=number,
-    folder=path,
+    folder=plain_path,
 )
 
 # What a call tells while it runs, and the frames of streams.
@@ -424,10 +457,20 @@ FRAMES: dict[str, Shape] = {
 
 def taken(do: str, answer: Any) -> Any:
     """The answer to the question ``do``, made anew."""
+    _COUNT.begin()
     try:
         return ANSWERS[do](answer)
-    except WrongShapeError as error:
+    except (WrongShapeError, TooMuchError) as error:
         raise ThereError(f"The other computer does not answer as KT does: {error}")
+
+
+def taken_frame(shape: Shape, frame: Any) -> Any:
+    """What the other side says by itself, made anew; raises ``ValueError``."""
+    _COUNT.begin()
+    try:
+        return shape(frame)
+    except TooMuchError as error:
+        raise WrongShapeError(str(error)) from None
 
 
 __all__ = [
@@ -438,4 +481,5 @@ __all__ = [
     "TOLD",
     "WrongShapeError",
     "taken",
+    "taken_frame",
 ]

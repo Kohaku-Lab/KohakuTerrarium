@@ -1,12 +1,12 @@
 """Files that travel between this computer and the place a creature works at."""
 
 import asyncio
-import base64
 import hashlib
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from kohakuterrarium.hypha.place import Place
+from kohakuterrarium.hypha.place import CALLED, Place
 from kohakuterrarium.hypha.project import (
     BROUGHT,
     ProjectCopy,
@@ -129,7 +129,7 @@ class CarriedFiles:
     def _brought_folder(self, name: str) -> Path:
         """Below the folder that stands for the one there, where a tool of a package may
         look too."""
-        folder = folder_for(self.place) / BROUGHT / name
+        folder = self.project.folder / BROUGHT / name
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
@@ -163,7 +163,7 @@ class CarriedFiles:
 
     async def _pieces(self, do: str, data: bytes, **given: Any) -> Any:
         """Send ``data`` in pieces, one after the other; what the last one gives."""
-        link, done = await self.link(), None
+        link, done, given["mark"] = await self.link(), None, uuid4().hex
         for at in range(0, max(len(data), 1), PIECE):
             last = at + PIECE >= len(data)
             done = await link.ask(
@@ -196,7 +196,7 @@ class CarriedFiles:
             against=against,
             of=of,
         )
-        return found["branch"], base64.b64decode(found["data"])
+        return found["branch"], found["data"]
 
     async def saw(self, path: str, context: Any = None) -> None:
         """Note that the creature has seen a file which KT opened for it."""
@@ -205,9 +205,11 @@ class CarriedFiles:
         self._took(reader, rows)
 
 
-def folder_for(place: Place) -> Path:
-    """The folder of KT's own that stands here for ``place``, named as people call it."""
-    digest = hashlib.sha256(place.text.encode()).hexdigest()[:8]
+def folder_for(place: Place, account: str = "") -> Path:
+    """The folder of KT's own that stands here for ``place``, named as people call it;
+    that of a machine that calls is of the ``account`` it called."""
+    whose = f"{account}\0" if account and place.kind == CALLED else ""
+    digest = hashlib.sha256((whose + place.text).encode()).hexdigest()[:8]
     return config_subdir("hypha", "places", digest, safe_name(place.label))
 
 

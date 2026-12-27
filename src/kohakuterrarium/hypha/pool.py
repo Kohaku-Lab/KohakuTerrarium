@@ -8,13 +8,14 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines.called import open_called
+from kohakuterrarium.hypha.lines.called import callers_of, open_called
 from kohakuterrarium.hypha.lines.docker import open_container
 from kohakuterrarium.hypha.lines.line import START, Line, NoPythonError
 from kohakuterrarium.hypha.lines.python import bring
 from kohakuterrarium.hypha.lines.ssh import open_ssh
 from kohakuterrarium.hypha.link import Link
 from kohakuterrarium.hypha.place import CALLED, CONTAINER, Place, SSH, parse_place
+from kohakuterrarium.hypha.saved import opened_by
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -213,10 +214,16 @@ class Lead:
 _leads: WeakKeyDictionary[Any, dict[tuple[str, str], Lead]] = WeakKeyDictionary()
 
 
-def whose(engine: Any) -> str:
-    """Whose machines may be asked for by creatures of ``engine``: the folder of its
-    account, empty for a KT without accounts."""
-    return str(getattr(engine, "data_dir", None) or "")
+def whose(engine: Any, place: Place | None = None) -> str:
+    """The account of ``engine`` by its folder, empty for a KT without accounts. With a
+    ``place`` the account it called: of a machine opened to all that is another one."""
+    account = str(getattr(engine, "data_dir", None) or "")
+    if place is None or place.kind != CALLED:
+        return account
+    if callers_of(account).line_of(place.target) is not None:
+        return account
+    owner = opened_by(place)
+    return account if owner is None else owner
 
 
 def lead_to(place: Place, account: str = "") -> Lead:

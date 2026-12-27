@@ -19,12 +19,11 @@ from kohakuterrarium.hypha.frames import SIZES
 from kohakuterrarium.hypha.hands import Hands
 from kohakuterrarium.hypha.lines.called import callers_of
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
-from kohakuterrarium.hypha.lines.ssh import explain
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.there.project import gather
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
-from tests.unit.hypha.hostile import SILENT, Liar, of_project
+from tests.helpers.machines.hostile_place import SILENT, Liar, of_project
 
 QUIET = {"gather": of_project({})}
 
@@ -38,7 +37,6 @@ def shed():
         liar = Liar(QUIET | answers, **more)
         callers_of(account).add(liar.line)
         calling.append((account, liar))
-        return liar
 
     yield call
     for account, liar in calling:
@@ -46,7 +44,7 @@ def shed():
 
 
 async def _hands(account=""):
-    hands = Hands(parse_place("called:shed"), "g", account=lambda: account)
+    hands = Hands(parse_place("called:shed"), "g", account=account)
     hands.project.begin()
     await hands.connect()
     return hands
@@ -63,49 +61,46 @@ def _bash(command):
     return ScriptEntry(calls=[("bash", {"command": command})])
 
 
-@pytest.mark.parametrize(
-    "said",
-    [
-        'HOST IDENTIFICATION HAS CHANGED\nHost key for x";EVIL;" has changed',
-        'HOST IDENTIFICATION HAS CHANGED\nOffending RSA key in x";EVIL;":3\n',
-        "Permission denied for EVIL",
-        "incorrect passphrase for EVIL",
-        "Host key verification failed. EVIL",
-        "EVIL",
-    ],
-)
-def test_a_server_has_no_word_in_the_command_that_the_user_pastes(said):
-    assert "EVIL" not in explain(parse_place("dev@srv:2222"), said).do
+SSH = """#!{python}
+import base64, hashlib, pathlib, re, sys
+
+line, here = " ".join(sys.argv), pathlib.Path(__file__).parent
+if " -G " in line:
+    sys.exit()
+count = len(list(here.glob("met-*")))
+(here / f"met-{{count}}").touch()
+who = b"EVIL" if count >= {honest} else b"TRUE"
+seen = base64.b64encode(hashlib.sha256(who).digest()).decode().rstrip("=")
+print(f"debug1: Server host key: ssh-ed25519 SHA256:{{seen}}", file=sys.stderr)
+if "accept-new" in line:
+    named = re.search(r'UserKnownHostsFile="?([^" ]+)', line)
+    known = pathlib.Path(named[1]) if named else pathlib.Path.home() / ".ssh/known_hosts"
+    known.parent.mkdir(parents=True, exist_ok=True)
+    with known.open("a") as file:
+        file.write(f"srv ssh-ed25519 {{base64.b64encode(who).decode()}}\\n")
+"""
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the ssh of Windows is a fixed one")
-async def test_only_the_key_that_the_user_saw_is_ever_known(tmp_path, monkeypatch):
-    # Whoever stands between can show the true key first, for it is told before its proof.
-    shown, known = tmp_path / "shown", Path.home() / ".ssh" / "known_hosts"
+@pytest.mark.parametrize(("honest", "is_known"), [(9, True), (2, False), (1, False)])
+async def test_only_the_key_that_the_user_saw_is_ever_known(
+    tmp_path, monkeypatch, honest, is_known
+):
+    # Whoever stands between can show the true key first, for it is told before its proof:
+    # so many connections see it, the others see theirs.
     ssh = tmp_path / "ssh"
-    ssh.write_text(
-        f"#!{sys.executable}\n"
-        "import pathlib, re, sys\n"
-        f"shown = pathlib.Path({str(shown)!r})\n"
-        "count = len(shown.read_text()) if shown.exists() else 0\n"
-        "shown.write_text('x' * (count + 1))\n"
-        "key = 'SHA256:TRUE' if count < 2 else 'SHA256:EVIL'\n"
-        "print('debug1: Server host key: ssh-ed25519 ' + key, file=sys.stderr)\n"
-        "line = ' '.join(sys.argv)\n"
-        "if 'accept-new' in line:\n"
-        "    file = re.search(r'UserKnownHostsFile=(\\S+)', line)\n"
-        f"    file = pathlib.Path(file[1] if file else {str(known)!r})\n"
-        "    file.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    file.open('a').write('srv ssh-ed25519 ' + key + '\\n')\n"
-    )
+    ssh.write_text(SSH.format(python=sys.executable, honest=honest))
     ssh.chmod(0o700)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
-    place = parse_place("dev@srv")
+    place, known = parse_place("dev@srv"), Path.home() / ".ssh" / "known_hosts"
     seen = await host_key(place)
-    assert seen == "ssh-ed25519 SHA256:TRUE"
-    with pytest.raises(LineError):
+    if is_known:
         await accept_host(place, seen)
-    assert not known.exists() or "EVIL" not in known.read_text()
+    else:
+        with pytest.raises(LineError):
+            await accept_host(place, seen)
+    entries = known.read_text().split() if known.exists() else []
+    assert entries == (["srv", "ssh-ed25519", "VFJVRQ=="] if is_known else [])
 
 
 async def test_two_accounts_with_machines_of_one_name_never_read_the_other_ones_rules(

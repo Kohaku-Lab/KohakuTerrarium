@@ -205,7 +205,8 @@ my packages**; then it runs here. A subclass of a built-in tool has to say the w
 `"there"` is for a class in plain Python that imports the standard library, modules of KT that the
 built-in file tools use, and modules of its own package. It gets a `ToolContext` with
 `working_dir`, `resolve_path` and `path_guard` of the other computer, and no agent or session. It is
-made there with the same `options` as here.
+made there with the same `options` as here: **a key or password in them goes to that computer.** A tool that
+needs one is better `"here"` or `"here_with_files"`.
 
 A tool that runs here finds the place in `context.hands`, which is `None` for a creature that works
 on this computer:

@@ -6,16 +6,22 @@ own way to the place is used.
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api.auth.dependencies import is_operator
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.dependencies import get_optional_user, is_operator
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
-from kohakuterrarium.api.deps import get_service, get_service_factory
+from kohakuterrarium.api.deps import (
+    get_service,
+    get_service_factory,
+    service_for_account,
+)
 from kohakuterrarium.api.remote_access.pages.link import web_origin
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.hypha.calling.desk import CODE_S, CallDesk
@@ -23,6 +29,7 @@ from kohakuterrarium.hypha.calling.script import line_for
 from kohakuterrarium.hypha.errors import PlaceTextError
 from kohakuterrarium.hypha.lines.docker import IMAGE
 from kohakuterrarium.hypha.place import Place
+from kohakuterrarium.hypha.pool import whose
 from kohakuterrarium.hypha.saved import SavedPlaces, open_to_accounts
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -114,10 +121,14 @@ async def list_places(
 
 @router.post("", dependencies=[Depends(_not_limited)])
 async def save_place(
-    body: PlaceBody, was: str = "", operator: bool = Depends(is_operator)
+    body: PlaceBody,
+    was: str = "",
+    operator: bool = Depends(is_operator),
+    service: TerrariumService = Depends(get_service),
 ) -> dict[str, Any]:
     """Save a place under a name; ``was`` is the name of the entry to change."""
     facts = {"made_here": body.made_here, "for_accounts": body.for_accounts}
+    facts["account"] = whose(getattr(service, "engine", None))
     if body.for_accounts and not operator:
         raise HTTPException(403, "Only an administrator opens a place to accounts")
     try:
@@ -237,13 +248,17 @@ async def new_call(
     body: CallBody,
     request: Request,
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
+    user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """The line to paste into a terminal of another computer, for each address; without
     an address ``lines`` is empty and the user opens one first."""
+    service()
     desk: CallDesk = request.app.state.call_desk
-    lines = []
+    owner, lines = user.id if user else None, []
+    # Asked anew at each call: the account may have changed or be gone by then.
+    now = partial(service_for_account, request.app.state, owner)
     for one in await asyncio.to_thread(_addresses, request, body.address):
-        code = desk.new_code(one["address"], service, body.name)
+        code = desk.new_code(one["address"], now, body.name, owner)
         lines.append(
             {
                 **one,
@@ -265,11 +280,14 @@ async def read_call(code: str, request: Request) -> dict[str, Any]:
 
 @router.delete("/callers/{name}", dependencies=[Depends(_not_limited)])
 async def let_go(
-    name: str, request: Request, service: TerrariumService = Depends(get_service)
+    name: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Let a machine that calls go; it does not come back by itself."""
     desk: CallDesk = request.app.state.call_desk
-    desk.forget(name)
+    desk.forget(name, user.id if user else None)
     return {"callers": await _ask(service, "let_go", HOST_NODE, name=name)}
 
 

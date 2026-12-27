@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.hypha.errors import PlaceTextError
-from kohakuterrarium.hypha.place import Place, parse_place
+from kohakuterrarium.hypha.place import CALLED, Place, parse_place
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.atomic import read_json, read_json_to_change, write_json
 from kohakuterrarium.utils.logging import get_logger
@@ -27,6 +27,8 @@ class SavedPlace:
     place: Place
     for_accounts: bool = False
     made_here: bool = False
+    # The folder of the account a calling machine belongs to; not told to clients.
+    account: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """The entry for clients and for the file."""
@@ -63,8 +65,11 @@ class SavedPlaces:
         """The place that ``text`` names, a saved one or any other."""
         return parse_place(text, self.by_name())
 
-    def save(self, text: str, name: str, *, was: str = "", **facts: bool) -> SavedPlace:
-        """Add a place, or change the one that ``was`` called so."""
+    def save(
+        self, text: str, name: str, *, was: str = "", account: str = "", **facts: bool
+    ) -> SavedPlace:
+        """Add a place, or change the one that ``was`` called so. A machine that calls
+        belongs to ``account``."""
         name = " ".join(name.split())[:MAX_NAME]
         if not name or any(sign in name for sign in "<>@") or name in (".", ".."):
             raise PlaceTextError("A place needs a name without < > and @")
@@ -72,14 +77,19 @@ class SavedPlaces:
         taken = {one.place.name for one in rows} - {was}
         if name in taken:
             raise ConflictError(f"There is a place {name!r} already")
-        entry = SavedPlace(replace(parse_place(text), name=name), **facts)
+        place = replace(parse_place(text), name=name)
+        account = account if place.kind == CALLED else ""
+        entry = SavedPlace(place, account=account, **facts)
         at = next((i for i, one in enumerate(rows) if one.place.name == was), None)
         if was and at is None:
             raise NotFoundError(f"There is no place {was!r}")
         if at is None:
             rows.append(entry)
         else:
-            rows[at] = replace(entry, made_here=rows[at].made_here)
+            kept = {"made_here": rows[at].made_here}
+            if rows[at].place.base == place.base:
+                kept["account"] = rows[at].account
+            rows[at] = replace(entry, **kept)
         self._write(rows)
         return entry
 
@@ -97,7 +107,8 @@ class SavedPlaces:
 
     def _write(self, rows: list[SavedPlace]) -> None:
         self._file.parent.mkdir(parents=True, exist_ok=True)
-        write_json(self._file, [one.to_dict() for one in rows])
+        rows = [{**one.to_dict(), "account": one.account} for one in rows]
+        write_json(self._file, rows)
 
 
 def _read(rows: Any) -> list[SavedPlace]:
@@ -106,7 +117,8 @@ def _read(rows: Any) -> list[SavedPlace]:
         try:
             place = replace(parse_place(row["text"]), name=str(row["name"]))
             facts = {key: row.get(key) is True for key in ("for_accounts", "made_here")}
-            found.append(SavedPlace(place, **facts))
+            account = str(row.get("account") or "")
+            found.append(SavedPlace(place, account=account, **facts))
         except (KeyError, TypeError, ValueError) as error:
             logger.warning("A saved place cannot be read", error=str(error))
     return found
@@ -130,4 +142,10 @@ def open_to_accounts(place: Place) -> bool:
     )
 
 
-__all__ = ["SavedPlace", "SavedPlaces", "open_to_accounts", "placed_as"]
+def opened_by(place: Place) -> str | None:
+    """The account whose calling machine ``place`` is, when it gave it to all; else None."""
+    entries = (one for one in SavedPlaces().all() if one.place.base == place.base)
+    return next((one.account for one in entries if one.for_accounts), None)
+
+
+__all__ = ["SavedPlace", "SavedPlaces", "open_to_accounts", "opened_by", "placed_as"]
