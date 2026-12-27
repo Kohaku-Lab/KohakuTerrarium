@@ -18,7 +18,7 @@ from kohakuterrarium.session.search.results import (
     keywords_only,
 )
 from kohakuterrarium.session.search.spent import record_tokens
-from kohakuterrarium.session.search.write_lock import IndexBusyError
+from kohakuterrarium.session.search.write_lock import TURN_POLL_SECONDS, IndexBusyError
 from kohakuterrarium.utils.limits import keeping_limits
 from kohakuterrarium.utils.logging import get_logger
 
@@ -259,20 +259,33 @@ class LiveHistoryIndex:
         while await self._store.run(self._history.prepare_vectors):
             self._advance("vectors")
         size = _FIRST_BATCH
-        while batch := await self._store.run(self._history.vector_batch, size):
-            made, missing = [], batch.missing
-            if missing:
-                started = time.monotonic()
-                made = await asyncio.wrap_future(
-                    self._model.submit(self._embedder.encode, missing)
-                )
-                await self._record_tokens()
-                if time.monotonic() - started < _BATCH_SECONDS / 2:
-                    size = min(size * 2, _LAST_BATCH)
-                elif time.monotonic() - started > _BATCH_SECONDS * 2:
-                    size = max(size // 2, 1)
-            await self._store.run(self._history.store_vectors, batch, made)
+        while await self._store.run(self._history.vector_batch, 1):
+            try:
+                while not await self._store.run(self._history.take_turn):
+                    await asyncio.sleep(TURN_POLL_SECONDS)
+                size = await self._make_vectors(size)
+            finally:
+                self._history.end_turn()
             self._advance("vectors")
+
+    async def _make_vectors(self, size: int) -> int:
+        """Give the next rows their vectors; how many rows to take next."""
+        batch = await self._store.run(self._history.vector_batch, size)
+        if batch is None:
+            return size
+        made, missing = [], batch.missing
+        if missing:
+            started = time.monotonic()
+            made = await asyncio.wrap_future(
+                self._model.submit(self._embedder.encode, missing)
+            )
+            await self._record_tokens()
+            if time.monotonic() - started < _BATCH_SECONDS / 2:
+                size = min(size * 2, _LAST_BATCH)
+            elif time.monotonic() - started > _BATCH_SECONDS * 2:
+                size = max(size // 2, 1)
+        await self._store.run(self._history.store_vectors, batch, made)
+        return size
 
     async def _record_tokens(self) -> None:
         await self._store.run(record_tokens, self._store, self._asker, self._embedder)

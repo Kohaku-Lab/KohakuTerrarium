@@ -203,7 +203,7 @@ def _encode_saved(history: Any, seconds: float) -> tuple[int, int] | None:
     deadline = time.monotonic() + seconds
     while history.prepare_vectors():
         pass
-    while history.vector_step() is not None:
+    while history.vector_step(deadline) is not None:
         if time.monotonic() >= deadline:
             return history.vector_coverage()
     return None

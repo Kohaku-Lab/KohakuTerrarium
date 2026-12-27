@@ -673,7 +673,11 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
             for model in ("gpt-image-2.5-flare", "a-new-painter"):
                 tool.refresh_runtime_options({"model": model})
                 bill.answers = {"draw": call("image_gen", prompt="a red fish")}
+                asked = len(bill.calls)
                 assert (await ann.agent.run("draw a fish")).ok
+                # The picture comes later, and is answered then.
+                await wait_until(lambda: len(bill.calls) >= asked + 2, timeout=20)
+                await wait_until(lambda: not ann.agent.is_processing, timeout=20)
 
             path = Path(ann.agent.session_store.path)
 

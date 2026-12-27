@@ -5,6 +5,7 @@ whatever branch it belongs to; which branches a search sees is decided when it
 runs. Indexing advances in short committed steps and goes on where it stopped.
 """
 
+import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -54,7 +55,12 @@ from kohakuterrarium.session.search.tables.vectors import (
     VectorScan,
     VectorTable,
 )
-from kohakuterrarium.session.search.write_lock import IndexWriteLock
+from kohakuterrarium.session.search.write_lock import (
+    TURN_POLL_SECONDS,
+    EmbeddingTurn,
+    IndexWriteLock,
+)
+from kohakuterrarium.session.store.lifecycle.lock import is_being_written
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
 from kohakuterrarium.session.vault.library import Vault, mapped_bytes
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
@@ -130,6 +136,7 @@ class HistoryIndex:
         self._store = store
         self._embedder: BaseEmbedder = NullEmbedder()
         self._writing = IndexWriteLock(db_path)
+        self._turn = EmbeddingTurn(db_path)
         self._resources = IndexResources(db_path)
         try:
             self._open_indexes(db_path)
@@ -137,6 +144,7 @@ class HistoryIndex:
                 self.attach_embedder(embedder)
         except BaseException as primary:
             self._writing.close()
+            self._turn.close()
             try:
                 self._resources.close()
             except BaseException as cleanup:
@@ -189,6 +197,7 @@ class HistoryIndex:
             self._resources.close()
         finally:
             self._writing.close()
+            self._turn.close()
 
     # -- embedding model ---------------------------------------------------
 
@@ -266,8 +275,13 @@ class HistoryIndex:
         """Index the next events of an agent from the Store; True while more remain."""
         if self._hidden(agent):
             return False
-        source = StoredEvents(self._store, agent)
+        source = self._stored_events(agent)
         return self._index_step(agent, source, source.shared)[1]
+
+    def _stored_events(self, agent: str) -> StoredEvents:
+        """The events of ``agent``, all of them in the file, where other programs read them."""
+        self._store.flush_or_hold()
+        return StoredEvents(self._store, agent)
 
     def _index_step(
         self, agent: str, source: ListedEvents | StoredEvents, first: int = 0
@@ -290,7 +304,10 @@ class HistoryIndex:
         cursor = self._index.cursor(number)
         count = cursor["count"]
         if count > len(source):
+            is_behind = self._is_written_elsewhere()
             source.look_again()
+            if count > len(source) and is_behind:
+                return 0, False
         total = len(source)
         events = _read_along(source, max(count - 1, 0), min(total, count + STEP_EVENTS))
         last = next(events, {}) if count else None
@@ -312,6 +329,14 @@ class HistoryIndex:
                 self._extend(ids[0], ids[-1])
             self._index.commit()
         return len(rows), cursor["count"] < total
+
+    def _is_written_elsewhere(self) -> bool:
+        """Whether another store has the session open, and may have events that its file
+        has not yet."""
+        store = self._store
+        if store is None or store.holds_writer_lock:
+            return False
+        return is_being_written(store.path)
 
     def _read_events(
         self,
@@ -406,7 +431,7 @@ class HistoryIndex:
         ``progress`` receives ``(phase, done, total)`` after each step, where
         the phase is ``"events"`` or ``"vectors"``.
         """
-        source = StoredEvents(self._store, agent)
+        source = self._stored_events(agent)
         added, more = 0, not self._hidden(agent)
         while more:
             step, more = self._index_step(agent, source, source.shared)
@@ -535,14 +560,34 @@ class HistoryIndex:
                 progress("vectors", *self.vector_coverage())
         return added
 
-    def vector_step(self) -> int | None:
-        """Encode the next rows; how many got a vector, None when all have one."""
-        batch = self.vector_batch()
-        if not batch:
+    def take_turn(self) -> bool:
+        """Take the turn to make vectors; False while another handle makes some."""
+        return self._turn.take(self.vector_coverage()[0])
+
+    def end_turn(self) -> None:
+        """Give the turn back that :meth:`take_turn` took."""
+        self._turn.give_back()
+
+    def vector_step(self, until: float | None = None) -> int | None:
+        """Encode the next rows; how many got a vector, None when all have one.
+
+        Vectors that another handle makes are waited for, at most ``until`` this time
+        of the monotonic clock.
+        """
+        if self.vector_batch(1) is None:
             return None
-        missing = batch.missing
-        made = self._embedder.encode(missing) if missing else []
-        return len(batch.facts) if self.store_vectors(batch, made) else 0
+        try:
+            while not self.take_turn():
+                if until is not None and time.monotonic() >= until:
+                    return 0
+                time.sleep(TURN_POLL_SECONDS)
+            if (batch := self.vector_batch()) is None:
+                return 0
+            missing = batch.missing
+            made = self._embedder.encode(missing) if missing else []
+            return len(batch.facts) if self.store_vectors(batch, made) else 0
+        finally:
+            self.end_turn()
 
     # -- housekeeping ------------------------------------------------------
 
