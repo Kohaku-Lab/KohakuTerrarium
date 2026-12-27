@@ -46,9 +46,9 @@ export const useRoom = () => inject(ROOM_KEY, null)
 
 /**
  * `tabKey` is the column's conversation; `touch` a ref: gestures and sheets instead of hover
- * and menus; `asksBy(name)` gives what a member asks the user; `lands`: a message opened from another conversation is shown in this column.
+ * and menus; `asksBy(name)` gives what a member asks the user, `leftBy(name)` what it asked and goes on without; `lands`: a message opened from another conversation is shown in this column.
  */
-export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
+export function provideRoom({ ctx, tabKey, touch, asksBy, leftBy = () => [], lands = true }) {
   const { chat } = ctx
   const t = useV2T()
   const notes = useNotificationsStore()
@@ -293,6 +293,10 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
       ? people.members.value.flatMap(({ name }) => asksBy(name).filter((ask) => !isPatient(ask)))
       : [],
   )
+  /** What members asked and go on without. */
+  const left = computed(() =>
+    channel.value ? people.members.value.flatMap(({ name }) => leftBy(name)) : [],
+  )
   const isAtWork = (member) =>
     isCreatureBusy(chat, member.key) && !asks.value.some((ask) => ask.who === member.name)
   const atWork = computed(() => (channel.value ? people.members.value.filter(isAtWork) : []))
@@ -373,6 +377,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     openMessage,
     insertName: (name) => composer?.insertName(name),
     asks,
+    left,
     workingLine,
     teamWorks: computed(() => atWork.value.length > 0),
     stopTeam,
