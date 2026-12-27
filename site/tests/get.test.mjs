@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { afterEach, test } from 'node:test'
 import { onRequestGet } from '../functions/get/[[path]].js'
 import { sha256 } from '../src/get/copies.mjs'
@@ -51,6 +54,39 @@ test('a package that came after the build has its copy and its checksum', async 
   assert.equal(copies[`${AT}@${OLD}`].sha256, 'x')
   const files = [OLD, NEW, 'v0.9.0'].map((ref) => copies[`${AT}@${ref}`].file)
   assert.deepEqual(await Promise.all(files.map((file) => get(`packages/${file}`))), ['one', 'two', 'three'])
+})
+
+test('a package that is too large is left out, and does not stop a deploy', async () => {
+  const large = (size) => ({ [MARKET]: REGISTRY, [`https://codeload.github.com/someone/plant-shop/zip/${NEW}`]: new Uint8Array(size), [`https://codeload.github.com/someone/plant-shop/zip/${OLD}`]: 'one' })
+  const { copies } = JSON.parse(await site({}, large(6e6))('packages/copies.json'))
+  assert.deepEqual(Object.keys(copies), [`${AT}@${OLD}`])
+
+  const out = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-get-'))
+  const [given, warn, log] = [process.argv[2], console.warn, console.log]
+  const said = []
+  Object.assign(console, { warn: (line) => said.push(line), log() {} })
+  try {
+    site({}, large(21e6))
+    process.argv[2] = out
+    await import('../tools/get.mjs?large')
+    const built = JSON.parse(await fs.readFile(path.join(out, 'get/packages/copies.json'), 'utf8')).copies
+    assert.deepEqual(Object.keys(built), [`${AT}@${OLD}`])
+    assert.deepEqual(await fs.readdir(path.join(out, 'get/packages/plant-shop')), [`${OLD}.zip`])
+    assert.ok(said.some((line) => line.includes('over') && line.includes(NEW)))
+
+    // GitHub hangs: a few are waited for, not all
+    let asked = 0
+    globalThis.fetch = async () => {
+      asked += 1
+      throw new TypeError('timeout')
+    }
+    await import('../tools/get.mjs?silent')
+    assert.equal(asked, 3)
+  } finally {
+    Object.assign(console, { warn, log })
+    process.argv[2] = given
+    await fs.rm(out, { recursive: true, force: true })
+  }
 })
 
 test('a library has the files of a mirror and the checksums of PyPI', async () => {

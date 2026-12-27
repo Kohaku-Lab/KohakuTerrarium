@@ -1,20 +1,30 @@
 /**
  * Last step of `npm run build`: puts what `/get/` hands on into the built site, `dist` or the folder given. What does
- * not come is left out and named; `functions/get/` fetches it when somebody asks.
+ * not come, or is too large, is left out and named; `functions/get/` fetches it when somebody asks.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { archiveOf, fileOf, keyOf, sha256, versionsIn } from '../src/get/copies.mjs'
+import { archiveOf, bytesOf, fileOf, keyOf, sha256, versionsIn } from '../src/get/copies.mjs'
 import { CHANNELS, MARKET, RELEASE_FILES, sourceOf } from '../src/get/places.mjs'
 
 const out = path.resolve(process.argv[2] || 'dist', 'get')
 
+/** Cloudflare Pages refuses a whole deploy for one file over 25 MiB. */
+const LARGEST = 20_000_000
+/** So many without an answer in a row, and the others are not asked: a build has 20 minutes. */
+const ENOUGH = 3
+let silent = 0
+
 async function read(url) {
+  if (silent >= ENOUGH) return null
   try {
-    const answer = await fetch(url, { signal: AbortSignal.timeout(60_000) })
-    if (answer.ok) return Buffer.from(await answer.arrayBuffer())
-    console.warn(`[get] ${answer.status} ${url}`)
+    const answer = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+    const bytes = answer.ok ? await bytesOf(answer, LARGEST) : null
+    silent = 0
+    if (bytes) return Buffer.from(bytes)
+    console.warn(`[get] ${answer.ok ? `over ${LARGEST / 1e6} MB` : answer.status} ${url}`)
   } catch (error) {
+    silent += 1
     console.warn(`[get] ${url}: ${error.cause?.code || error.message}`)
   }
   return null
