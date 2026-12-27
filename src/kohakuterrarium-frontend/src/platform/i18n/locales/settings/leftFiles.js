@@ -41,10 +41,13 @@ export default {
     "settings.old.kept.damaged": ({ n }) =>
       `${n === 1 ? "One old file" : `${n} old files`} stayed: the new file is damaged. Open the session, and KT repairs it from the old file.`,
     "settings.buds.row": "Copies of projects for creatures that became two",
-    "settings.buds.hint": "In a Git project the second creature works in a copy of its own. The copy goes when the creature leaves for good and nothing would be lost. Copies in open sessions are counted here and not listed.",
+    "settings.buds.hint":
+      "In a Git project the second creature works in a copy of its own. The copy goes when the creature leaves for good and nothing would be lost. Copies in open sessions are counted here and not listed.",
     "settings.buds.copies": ({ n, size }) => `${n} ${n === 1 ? "copy" : "copies"}, ${size}`,
-    "settings.buds.ask": "Delete these copies with their branches? One with changes that are not merged stays.",
-    "settings.buds.askSaved": "Some belong to saved sessions: when you continue one, KT asks where that creature shall work.",
+    "settings.buds.ask":
+      "Delete these copies with their branches? One with changes that are not merged stays.",
+    "settings.buds.askSaved":
+      "Some belong to saved sessions: when you continue one, KT asks where that creature shall work.",
     "settings.buds.of": "Used in the saved session “{title}”",
     "settings.buds.ofSaved": "Used in a saved session",
     "settings.buds.kept": ({ n }) =>
@@ -96,7 +99,8 @@ export default {
     "settings.old.kept.changed": "有 {n} 個沒刪除：升級之後，舊版 KT 又寫入過。",
     "settings.old.kept.damaged": "有 {n} 個沒刪除：新檔案已損壞。打開那段對話，KT 會用舊檔案修復。",
     "settings.buds.row": "分化出來的生物用的專案副本",
-    "settings.buds.hint": "在 Git 專案裡，分化出來的那隻有自己的一份副本。它離開後，不會丟掉東西的副本會一起刪除。開著的對話正在用的副本只算進總數，不列出來。",
+    "settings.buds.hint":
+      "在 Git 專案裡，分化出來的那隻有自己的一份副本。它離開後，不會丟掉東西的副本會一起刪除。開著的對話正在用的副本只算進總數，不列出來。",
     "settings.buds.copies": ({ n, size }) => `${n} 份，${size}`,
     "settings.buds.ask": "連同分支刪除這些副本嗎？有改動還沒合併的會留著。",
     "settings.buds.askSaved": "其中有些屬於存著的對話：你接著用時，KT 會問那隻生物要在哪裡工作。",
@@ -151,7 +155,8 @@ export default {
     "settings.old.kept.damaged": ({ n }) =>
       `有 ${n} 个没删除：新文件已损坏。打开这个对话，KT 会用旧文件修复。`,
     "settings.buds.row": "分化出来的生物用的项目副本",
-    "settings.buds.hint": "在 Git 项目里，分化出来的那只有自己的一份副本。它离开后，不会丢掉东西的副本会一起删除。打开着的对话正在用的副本只计入总数，不列出来。",
+    "settings.buds.hint":
+      "在 Git 项目里，分化出来的那只有自己的一份副本。它离开后，不会丢掉东西的副本会一起删除。打开着的对话正在用的副本只计入总数，不列出来。",
     "settings.buds.copies": ({ n, size }) => `${n} 份，${size}`,
     "settings.buds.ask": "连同分支删除这些副本吗？有改动还没合并的会留着。",
     "settings.buds.askSaved": "其中有些属于已保存的对话：你继续时，KT 会问那只生物要在哪里工作。",
@@ -208,13 +213,17 @@ export default {
     "settings.old.kept.damaged":
       "{n} 件は残りました。新しいファイルが壊れています。セッションを開くと、KT が古いファイルから修復します。",
     "settings.buds.row": "分かれたクリーチャーが使うプロジェクトのコピー",
-    "settings.buds.hint": "Git プロジェクトでは、分かれた方は自分用のコピーで作業します。そのクリーチャーが去り、失われるものがなければ、コピーも削除されます。開いているセッションのコピーは合計に含まれますが、一覧には出ません。",
+    "settings.buds.hint":
+      "Git プロジェクトでは、分かれた方は自分用のコピーで作業します。そのクリーチャーが去り、失われるものがなければ、コピーも削除されます。開いているセッションのコピーは合計に含まれますが、一覧には出ません。",
     "settings.buds.copies": ({ n, size }) => `${n} 個、${size}`,
-    "settings.buds.ask": "これらのコピーをブランチごと削除しますか？マージされていない変更があるものは残ります。",
-    "settings.buds.askSaved": "保存済みのセッションのものも含まれます。続きを始めるとき、そのクリーチャーの作業場所を KT が尋ねます。",
+    "settings.buds.ask":
+      "これらのコピーをブランチごと削除しますか？マージされていない変更があるものは残ります。",
+    "settings.buds.askSaved":
+      "保存済みのセッションのものも含まれます。続きを始めるとき、そのクリーチャーの作業場所を KT が尋ねます。",
     "settings.buds.of": "保存済みのセッション「{title}」で使用",
     "settings.buds.ofSaved": "保存済みのセッションで使用",
-    "settings.buds.kept": ({ n }) => `${n} 個のコピーが残りました。マージされていない変更があるか、プログラムが使用中です。`,
+    "settings.buds.kept": ({ n }) =>
+      `${n} 個のコピーが残りました。マージされていない変更があるか、プログラムが使用中です。`,
     "settings.copies.row": "KT の古いバージョン",
     "settings.copies.keptHint":
       "更新のあとで元に戻せるように、KT は一つ前のバージョンを残します。削除すると、もう一度ダウンロードするしかありません。",
@@ -263,13 +272,17 @@ export default {
     "settings.old.kept.damaged":
       "{n}개는 남았습니다. 새 파일이 손상되었습니다. 세션을 열면 KT가 옛 파일로 복구합니다.",
     "settings.buds.row": "나뉜 크리처가 쓰는 프로젝트 복사본",
-    "settings.buds.hint": "Git 프로젝트에서 나뉜 크리처는 자기만의 복사본에서 작업합니다. 그 크리처가 떠나고 잃을 것이 없으면 복사본도 삭제됩니다. 열린 세션의 복사본은 합계에만 들어가고 목록에는 나오지 않습니다.",
+    "settings.buds.hint":
+      "Git 프로젝트에서 나뉜 크리처는 자기만의 복사본에서 작업합니다. 그 크리처가 떠나고 잃을 것이 없으면 복사본도 삭제됩니다. 열린 세션의 복사본은 합계에만 들어가고 목록에는 나오지 않습니다.",
     "settings.buds.copies": ({ n, size }) => `${n}개, ${size}`,
-    "settings.buds.ask": "이 복사본들을 브랜치와 함께 삭제할까요? 병합되지 않은 변경이 있는 것은 남습니다.",
-    "settings.buds.askSaved": "일부는 저장된 세션의 것입니다. 그 세션을 이어 가면 KT가 그 크리처가 작업할 위치를 묻습니다.",
+    "settings.buds.ask":
+      "이 복사본들을 브랜치와 함께 삭제할까요? 병합되지 않은 변경이 있는 것은 남습니다.",
+    "settings.buds.askSaved":
+      "일부는 저장된 세션의 것입니다. 그 세션을 이어 가면 KT가 그 크리처가 작업할 위치를 묻습니다.",
     "settings.buds.of": "저장된 세션 “{title}”에서 사용",
     "settings.buds.ofSaved": "저장된 세션에서 사용",
-    "settings.buds.kept": ({ n }) => `복사본 ${n}개가 남았습니다. 병합되지 않은 변경이 있거나 프로그램이 사용 중입니다.`,
+    "settings.buds.kept": ({ n }) =>
+      `복사본 ${n}개가 남았습니다. 병합되지 않은 변경이 있거나 프로그램이 사용 중입니다.`,
     "settings.copies.row": "KT의 이전 버전",
     "settings.copies.keptHint":
       "업데이트한 뒤 되돌릴 수 있도록 KT는 바로 전 버전을 남겨 둡니다. 삭제하면 다시 다운로드해야 합니다.",
@@ -321,10 +334,13 @@ export default {
     "settings.old.kept.damaged": ({ n }) =>
       `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Die neue Datei ist beschädigt. Öffne die Sitzung, dann repariert KT sie mit der alten.`,
     "settings.buds.row": "Projektkopien für Kreaturen, die aus anderen hervorgingen",
-    "settings.buds.hint": "In einem Git-Projekt arbeitet die zweite Kreatur in einer eigenen Kopie. Die Kopie wird gelöscht, wenn die Kreatur endgültig geht und nichts verloren ginge. Kopien in offenen Sitzungen sind hier mitgezählt, aber nicht aufgeführt.",
+    "settings.buds.hint":
+      "In einem Git-Projekt arbeitet die zweite Kreatur in einer eigenen Kopie. Die Kopie wird gelöscht, wenn die Kreatur endgültig geht und nichts verloren ginge. Kopien in offenen Sitzungen sind hier mitgezählt, aber nicht aufgeführt.",
     "settings.buds.copies": ({ n, size }) => `${n} ${n === 1 ? "Kopie" : "Kopien"}, ${size}`,
-    "settings.buds.ask": "Diese Kopien samt ihren Branches löschen? Eine mit Änderungen, die nicht gemergt sind, bleibt.",
-    "settings.buds.askSaved": "Einige gehören zu gespeicherten Sitzungen: Setzt du eine fort, fragt KT, wo die Kreatur arbeiten soll.",
+    "settings.buds.ask":
+      "Diese Kopien samt ihren Branches löschen? Eine mit Änderungen, die nicht gemergt sind, bleibt.",
+    "settings.buds.askSaved":
+      "Einige gehören zu gespeicherten Sitzungen: Setzt du eine fort, fragt KT, wo die Kreatur arbeiten soll.",
     "settings.buds.of": "Verwendet in der gespeicherten Sitzung „{title}“",
     "settings.buds.ofSaved": "Verwendet in einer gespeicherten Sitzung",
     "settings.buds.kept": ({ n }) =>

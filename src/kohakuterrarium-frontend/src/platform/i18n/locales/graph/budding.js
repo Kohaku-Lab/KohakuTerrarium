@@ -49,7 +49,8 @@ export default {
     "budding.giveBack": "Give back to {of}",
     "budding.givesBack": "{name} writes down what {of} should know, then it leaves",
     "budding.copyStays": "{name} left changes behind",
-    "budding.copyWhere": "They are not all in the project: they stay in {folder}, on the branch {branch}.",
+    "budding.copyWhere":
+      "They are not all in the project: they stay in {folder}, on the branch {branch}.",
     "budding.cameOutOf": "Came out of {name}",
     "graph.layer.buds": "Who came out of whom",
     "graph.line.bud": "{target} came out of {source} and knows its past",
@@ -205,7 +206,8 @@ export default {
     "budding.giveBack": "{of} に戻す",
     "budding.givesBack": "{name} は {of} が知っておくべきことを書いてから去ります",
     "budding.copyStays": "{name} の変更が残っています",
-    "budding.copyWhere": "まだ全部はプロジェクトに入っていません。{folder} のブランチ {branch} に残っています。",
+    "budding.copyWhere":
+      "まだ全部はプロジェクトに入っていません。{folder} のブランチ {branch} に残っています。",
     "budding.cameOutOf": "{name} から分かれた",
     "graph.layer.buds": "分かれた元",
     "graph.line.bud": "{target} は {source} から分かれ、その過去を知っています",
@@ -261,7 +263,8 @@ export default {
     "budding.giveBack": "{of}에게 돌려주기",
     "budding.givesBack": "{name}이(가) {of}이(가) 알아야 할 것을 적은 뒤 떠납니다",
     "budding.copyStays": "{name}의 변경이 남아 있습니다",
-    "budding.copyWhere": "아직 모두 프로젝트에 들어가지 않았습니다. {folder}의 브랜치 {branch}에 남아 있습니다.",
+    "budding.copyWhere":
+      "아직 모두 프로젝트에 들어가지 않았습니다. {folder}의 브랜치 {branch}에 남아 있습니다.",
     "budding.cameOutOf": "{name}에서 나뉨",
     "graph.layer.buds": "나뉜 관계",
     "graph.line.bud": "{target}은(는) {source}에서 나뉘었고 그 과거를 압니다",
@@ -319,7 +322,8 @@ export default {
     "budding.giveBack": "An {of} zurückgeben",
     "budding.givesBack": "{name} schreibt auf, was {of} wissen sollte, und geht dann",
     "budding.copyStays": "{name} hat Änderungen hinterlassen",
-    "budding.copyWhere": "Sie sind noch nicht alle im Projekt: Sie bleiben in {folder}, auf dem Branch {branch}.",
+    "budding.copyWhere":
+      "Sie sind noch nicht alle im Projekt: Sie bleiben in {folder}, auf dem Branch {branch}.",
     "budding.cameOutOf": "Stammt von {name}",
     "graph.layer.buds": "Wer aus wem hervorging",
     "graph.line.bud": "{target} stammt von {source} und kennt ihre Vergangenheit",
