@@ -2,7 +2,7 @@
   <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :style="[textZoom(textPlace), roomBelow ? { '--kt-v2-room-below': `${roomBelow}px` } : null, overHeight ? { '--kt-over-room': `${overHeight}px` } : null]" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
-    <PlaceLine v-if="creature?.works_at" class="kt-v2-line shrink-0 border-b" :creature="creature" :session-id="ctx.sessionId.value" :only-lost="!!$slots.above" @changed="ctx.refresh()" />
+    <PlaceLine v-if="creature?.works_at" class="kt-v2-line shrink-0 border-b max-h-[45%] overflow-y-auto" :creature="creature" :session-id="ctx.sessionId.value" :only-lost="!!$slots.above" @changed="ctx.refresh()" />
     <div v-if="empty" ref="greetingEl" class="flex-1 min-h-0 flex flex-col items-center overflow-y-auto px-4" :class="$slots.above ? 'pb-2' : 'pb-6'" :style="overHeight ? { paddingBottom: `${overHeight}px` } : null">
       <RoomEmpty v-if="room.channel.value" class="shrink-0" :class="$slots.above ? 'my-auto' : 'mt-auto'" />
       <ChatEmptyHero v-else class="shrink-0" :class="$slots.above ? 'my-auto' : 'mt-auto'" :tab-key="tabKey" />
