@@ -35,13 +35,6 @@ const { t } = useI18n()
     left: min(max(50%, 16.75rem), 100% - var(--kt-v2-over, 0px) - 0.5rem);
   }
 }
-@media (pointer: coarse) {
-  :global(html[data-room-trial] .kt-v2-transcript--room .jump-latest) {
-    left: auto;
-    right: 0.9375rem;
-    transform: none;
-  }
-}
 .jump-latest-enter-active,
 .jump-latest-leave-active {
   transition: opacity 0.15s ease 0.1s;

@@ -19,7 +19,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 const props = defineProps({
   quote: { type: Object, required: true },
   id: { type: String, default: "" },
-  // One small line with the face of who wrote it, above the message that answers.
+  // One small line with the face of who wrote it.
   brief: { type: Boolean, default: false },
   oneLine: { type: Boolean, default: false },
 })
@@ -57,6 +57,10 @@ const line = computed(() => {
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 0.5em;
 }
+.room-quote b {
+  color: var(--kg-text-2);
+  font-weight: 600;
+}
 .room-quote.room-quote--brief {
   display: flex;
   align-items: center;
@@ -65,22 +69,19 @@ const line = computed(() => {
   border: 0;
   line-height: 1.5;
 }
-.room-quote--brief b {
+.room-quote.room-quote--brief b {
   flex: none;
   max-width: 45%;
+  font-weight: 500;
 }
 .room-quote__face {
   width: 1rem;
   height: 1rem;
-  font-size: 0.625rem;
+  font-size: var(--kt-fs-micro);
 }
 .room-quote__sign {
   flex: none;
   color: var(--kg-mark-taaffeite);
-}
-.room-quote b {
-  color: var(--kg-text-2);
-  font-weight: 600;
 }
 button.room-quote {
   cursor: pointer;

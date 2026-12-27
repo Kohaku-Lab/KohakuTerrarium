@@ -1,29 +1,21 @@
 <template>
-  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--sticker': mine && isSticker(stickers, message), 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing, 'room-row--to-you': toYou, [`room-row--${layout}`]: layout }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
-    <div v-if="trial && day" class="room-day">{{ day }}</div>
-    <div v-else-if="time && !trial" class="room-time">{{ time }}</div>
+  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--sticker': mine && isSticker(stickers, message), 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing, 'room-row--to-you': toYou, 'room-row--phone': phone, 'room-row--column': column }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
+    <div v-if="moment" :class="phone ? 'room-day' : 'room-time'">{{ moment }}</div>
     <div v-if="fresh" class="room-fresh" data-test="room-new">{{ t("room.new") }}</div>
-    <time v-if="trial && mine && opens" class="room-own-time">{{ clockOf(message, locale) }}</time>
+    <time v-if="phone && mine && opens" class="room-clock room-clock--mine">{{ clockOf(message, locale) }}</time>
     <div class="room-line">
-      <RoomFace v-if="!mine && opens && !touch" class="room-side-face" :name="message.sender" />
+      <RoomFace v-if="!mine && opens && !phone" class="room-side-face" :name="message.sender" />
       <div class="room-box" :style="pull ? { transform: `translateX(${pull}px)` } : null">
-        <RoomQuote v-if="message.quote && layout === 'b'" brief :id="room ? message.replyTo : ''" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
-        <div v-if="!mine && opens && trial" class="room-head">
-          <RoomFace class="room-head-face" :name="message.sender" />
-          <div class="room-head-line">
-            <button type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
-            <span v-if="decided" class="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</span>
-            <time>{{ clockOf(message, locale) }}</time>
-          </div>
-        </div>
-        <div v-else-if="!mine && opens" class="room-name">
-          <RoomFace v-if="touch" class="room-name-face" :name="message.sender" />
+        <RoomQuote v-if="message.quote && column && !mine" v-bind="quoted" @jump="(id) => room.jumpTo(id, message)" />
+        <div v-if="!mine && opens" class="room-name">
+          <RoomFace v-if="phone" class="room-name-face" :name="message.sender" />
           <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
           <span v-else class="truncate">{{ message.sender }}</span>
           <SiteChip v-if="site && namesSite" :node-id="site" />
+          <time v-if="phone" class="room-clock">{{ clockOf(message, locale) }}</time>
         </div>
-        <div v-if="decided && !(trial && opens && !mine)" class="room-decided" data-test="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</div>
-        <RoomQuote v-if="message.quote && layout !== 'b'" :brief="!!trial" :id="room ? message.replyTo : ''" class="mb-1.5" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
+        <div v-if="decided" class="room-decided" data-test="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</div>
+        <RoomQuote v-if="message.quote && !(column && !mine)" v-bind="quoted" @jump="(id) => room.jumpTo(id, message)" />
         <div ref="bodyEl" class="room-body" :class="{ 'room-body--folded': fold.folded.value }" :style="fold.folded.value ? { maxHeight: `${fold.most.value}px` } : null"><RoomContent :message="message" /></div>
         <button v-if="fold.tall.value" type="button" class="room-more kt-tap-around" data-test="room-fold" @click="toggleFold">{{ fold.open.value ? t("room.showLess") : t("room.showAll", { n: fold.linesHidden.value }) }}</button>
         <div v-if="room && !touch" class="room-acts" data-test="room-actions">
@@ -65,12 +57,14 @@ import { mayHaveMarkup } from "@/features/chat/widgets/ktui/markup"
 import RoomContent from "@/features/chat/room/RoomContent.vue"
 import RoomFace from "@/features/chat/room/RoomFace.vue"
 import RoomQuote from "@/features/chat/room/RoomQuote.vue"
+import { facePlace } from "@/features/chat/room/phone/faces"
 import { useFold } from "@/features/chat/room/useFold"
 import { useRowTouch } from "@/features/chat/room/useRowTouch"
 import { useRoom } from "@/features/chat/room/room"
 import { clockOf, dayWords, isMine, messageId, momentOf, opensRun, opensTime, speaksToYou, textOf } from "@/features/chat/room/rows"
 import { useMentions } from "@/features/markdown/mentions"
 import { useV2T } from "@/platform/i18n/sessionTexts"
+import { useDensity } from "@/platform/device/useDensity"
 import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 import { listText } from "@/platform/i18n/listText"
@@ -78,8 +72,9 @@ import { listText } from "@/platform/i18n/listText"
 /**
  * One message of a channel: the user's on the right in the colour of the chat,
  * a creature's across the column under its name. The time stands over it after
- * a pause; what can be done with it comes on hover and right click, on a touch
- * screen by holding it and by pulling it left, or by a button that shows once a key or a screen reader is on it.
+ * a pause; what can be done with it comes on hover and right click. In the layout of a
+ * phone or tablet the time is beside the name, the face where the user wants it (`phone/`), and a
+ * message is held or pulled left, or has a button that shows once a key or a screen reader is on it.
  */
 const props = defineProps({
   message: { type: Object, required: true },
@@ -93,21 +88,26 @@ const { locale, t: it } = useI18n()
 const room = useRoom()
 const stickers = useStickers()
 const touch = computed(() => !!room?.touch.value)
+const { isCompact } = useDensity()
+// A saved channel is read in the same layout, without the gestures.
+const phone = computed(() => (room ? touch.value : isCompact.value))
+const column = computed(() => phone.value && facePlace.value === "column")
 const mine = computed(() => isMine(props.message))
 const mentions = useMentions()
 const toYou = computed(() => speaksToYou(props.message, mentions?.names() || []))
 const id = computed(() => messageId(props.message))
 const fresh = computed(() => !!room && room.firstUnread.value === id.value)
-const time = computed(() => (opensTime(props.message, props.prevMessage) ? momentOf(props.message, locale.value) : ""))
+const moment = computed(() => {
+  if (phone.value) return dayWords(props.message, props.prevMessage, locale.value)
+  return opensTime(props.message, props.prevMessage) ? momentOf(props.message, locale.value) : ""
+})
 const comings = computed(() => room?.comings.value.get(id.value) || [])
 const parted = computed(() => !!room?.comings.value.has(messageId(props.prevMessage)))
-const trial = touch.value ? document.documentElement.dataset.roomTrial || "" : ""
-// "a" keeps the layout of now, "b" has a column of faces; the number is the room between two speakers.
-const layout = trial[0] || ""
-const day = computed(() => dayWords(props.message, props.prevMessage, locale.value))
-const opens = computed(() => (layout === "b" && !!props.message.quote) || fresh.value || parted.value || opensRun(props.message, props.prevMessage))
+// A quote over the name needs the name under it.
+const opens = computed(() => (column.value && !!props.message.quote) || fresh.value || parted.value || opensRun(props.message, props.prevMessage))
 // Another machine is named with its creatures, the computer of the server once in the room.
 const namesSite = computed(() => props.site !== "_host" || !room || room.firstFromServer.value === id.value)
+const quoted = computed(() => ({ id: room ? props.message.replyTo : "", class: "mb-1.5", quote: props.message.quote, brief: phone.value }))
 const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
 const later = computed(() => room?.laterOf(props.message) || [])
 const without = computed(() => room?.machinesWithout(props.message) || [])
@@ -116,7 +116,7 @@ const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)
 
 const bodyEl = ref(null)
-const fold = useFold(bodyEl, { touch: () => touch.value, enabled: () => !mayHaveMarkup(textOf(props.message)) })
+const fold = useFold(bodyEl, { touch: () => phone.value, enabled: () => !mayHaveMarkup(textOf(props.message)) })
 async function toggleFold(event) {
   const row = event.currentTarget.closest(".room-row")
   fold.open.value = !fold.open.value
@@ -183,7 +183,6 @@ function onContextMenu(event) {
   pointer-events: none;
 }
 .room-row--touch {
-  --room-gutter: 0px;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -192,9 +191,6 @@ function onContextMenu(event) {
 .room-row--touch :deep(:is(input, textarea)) {
   user-select: text;
   -webkit-user-select: text;
-}
-.room-row--touch.room-row--first {
-  padding-top: 0.875rem;
 }
 .room-time,
 .room-fresh,
@@ -264,9 +260,6 @@ function onContextMenu(event) {
   padding: 0;
   background: none;
 }
-.room-row--touch.room-row--mine .room-box {
-  max-width: 86%;
-}
 .room-name {
   display: flex;
   align-items: center;
@@ -277,14 +270,6 @@ function onContextMenu(event) {
   font-size: var(--kt-fs-body);
   font-weight: 600;
   line-height: 1.5;
-}
-.room-row--touch .room-name {
-  font-size: var(--kt-fs-body);
-}
-.room-name-face {
-  width: 1.25rem;
-  height: 1.25rem;
-  font-size: var(--kt-fs-micro);
 }
 .room-name-button {
   min-width: 0;
@@ -325,10 +310,6 @@ function onContextMenu(event) {
 }
 .room-more:hover {
   text-decoration: underline;
-}
-.room-row--touch .room-more {
-  min-height: 2.5rem;
-  font-size: var(--kt-fs-emphasis);
 }
 .room-acts {
   position: absolute;
@@ -433,4 +414,4 @@ function onContextMenu(event) {
 
 <style scoped src="./flash.css"></style>
 
-<style scoped src="./trial.css"></style>
+<style scoped src="./phone/message.css"></style>

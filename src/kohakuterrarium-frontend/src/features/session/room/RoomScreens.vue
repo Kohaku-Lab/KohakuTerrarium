@@ -1,5 +1,5 @@
 <template>
-  <div v-if="shown.length" class="kt-v2-read px-4 pt-5 pb-3" data-test="room-screens">
+  <div v-if="shown.length" class="kt-v2-read px-[var(--kt-side,1rem)] pt-5 pb-3" data-test="room-screens">
     <ScreenCard v-for="one in shown" :key="`${one.creature}/${one.place}`" :creature="one.creature" :place="one.place" />
   </div>
 </template>
