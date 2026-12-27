@@ -368,6 +368,7 @@ test('a wrong address gets a page in the language it has, with a way on', async 
 test('the story of 3.0 has all its pictures and both views, and every other language leads to it', async () => {
   const rules = (await read('_redirects')).split('\n')
   for (const code of LANGUAGES) if (!NEWS.codes.includes(code)) assert.ok(rules.includes(`/${code}${NEWS.page} /zh-TW${NEWS.page} 302`), code)
+  for (const from of ['/whats-new', NEWS.page]) assert.ok(rules.includes(`${from} /en${NEWS.page} 302`), `${from} without a language`)
   for (const code of NEWS.codes) {
     const page = await read(`${code}${NEWS.page}.html`)
     assert.doesNotMatch(page, /\{\{|whats-new-pictures/)
