@@ -383,7 +383,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 已保存对话的元数据和可用目标列表来自 `GET /api/sessions/{session_name}/history`；目标分页不含旧式的 `meta` 字段。
 
-第一次请求不带游标。要加载更早的记录，从已加载的最旧一页取 `before` 发回去；要追新记录，从最新一页取 `after` 发回去。续页时带上返回的 `history_id` 和 `stream`。游标是不透明的，要做 URL 编码，不要解析，也不要换成数字事件 ID。`before` 和 `after` 不能同时传。`has_older` 或 `has_newer` 为 true 时沿对应方向继续。`reset_required` 为 true 时，丢掉那个 stream 缓存的范围，不带游标和 history ID 重新开始。
+第一次请求不带游标。要加载更早的记录，从已加载的最旧一页取 `before` 发回去；要追新记录，从最新一页取 `after` 发回去。续页时带上返回的 `history_id` 和 `stream`。游标是不透明的，要做 URL 编码，不要解析，也不要换成数字事件 ID。`before` 和 `after` 不能同时传。`has_older` 或 `has_newer` 为 true 时沿对应方向继续。`reset_required` 为 true 时，丢掉那个 stream 缓存的范围，不带游标和 history ID 重新开始。history ID 属于这个会话：正在运行时、从文件读取时、重新打开之后，都是同一个。
 
 `paged=false` 和非正数的 limit（包括 `limit=0`）返回 HTTP 400。运行中生物的端点也拒绝 `since_event_id`，请发不透明的 `after` 游标。只有快照的对话，即使第一次请求要的是事件页，也可能返回 `stream=snapshot`，所以一定要看响应里的 stream。
 

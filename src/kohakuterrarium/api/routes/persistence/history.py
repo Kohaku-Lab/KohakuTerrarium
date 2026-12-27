@@ -87,7 +87,6 @@ def _saved_history_page(
         store = SessionStore.open_to_read(path)
         return history_page_from_store(
             store,
-            session_id=store.session_id,
             session_name=normalize_session_stem(path),
             target=target,
             stream=stream,
@@ -114,7 +113,7 @@ def _saved_history_detail(path: Path, target: str, **kwargs) -> dict:
         raise SessionNotFoundError(str(path))
     store = SessionStore.open_to_read(path)
     try:
-        return history_detail(store, target, session_id=store.session_id, **kwargs)
+        return history_detail(store, target, **kwargs)
     finally:
         store.close(update_status=False)
 

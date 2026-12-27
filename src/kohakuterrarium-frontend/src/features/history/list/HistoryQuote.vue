@@ -16,7 +16,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -24,31 +24,36 @@ import { plainText } from "@/state/message/plainText"
 
 /**
  * The last few prompts and replies of a saved session, quoted — what the
- * session was doing when it was last used. Loads when shown.
+ * session was doing when it was last used. Loads when shown, unless they are
+ * `given`, as null until they are there.
  */
 const props = defineProps({
   sessionKey: { type: String, required: true },
   limit: { type: Number, default: 3 },
   reloadKey: { type: [String, Number], default: "" },
+  given: { type: [Array, null], default: undefined },
 })
 
 const { t } = useI18n()
-const exchanges = ref([])
-const loading = ref(false)
+const read = ref([])
+const exchanges = computed(() => props.given ?? read.value)
+const reads = ref(false)
+const loading = computed(() => reads.value || props.given === null)
 const error = ref("")
 let request = 0
 
 async function load() {
+  if (props.given !== undefined) return
   const mine = ++request
-  loading.value = true
+  reads.value = true
   error.value = ""
   try {
     const data = await sessionAPI.getExchanges(props.sessionKey, props.limit)
-    if (mine === request) exchanges.value = data?.exchanges || []
+    if (mine === request) read.value = data?.exchanges || []
   } catch (err) {
     if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
-    if (mine === request) loading.value = false
+    if (mine === request) reads.value = false
   }
 }
 

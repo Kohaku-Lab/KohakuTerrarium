@@ -14,6 +14,10 @@
 
     <!-- Loading / empty -->
     <div v-if="rollup.loading && !turns.length" class="card p-4 text-secondary kt-text-body">{{ t("common.loading") }}</div>
+    <div v-else-if="!turns.length && rollup.error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body" role="alert">
+      {{ rollup.error }}
+      <button class="ml-2 text-iolite hover:underline" @click="rollup.refresh().catch(() => {})">{{ t("common.retry") }}</button>
+    </div>
     <div v-else-if="!turns.length" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.empty") }}</div>
 
     <template v-else>
@@ -53,7 +57,7 @@
           <span></span>
         </div>
         <template v-for="t2 in turns" :key="t2.turn_index">
-          <button class="cost-row grid items-center gap-2 kt-text-body text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
+          <button class="cost-row grid items-center gap-2 kt-text-body text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" :aria-expanded="expandedTurns.has(t2.turn_index)" data-test="cost-turn" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
             <span class="cost-marks flex flex-wrap items-center gap-x-2 min-w-0">
               <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-micro font-mono">{{ t("sessionViewer.mark.error") }}</span>
@@ -102,6 +106,8 @@
 import { computed, h, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import { useFollowed } from "@/state/sessions/saved/followed"
+import { useKept } from "@/state/sessions/saved/kept"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { formatTokens } from "@/platform/cost/usage"
 import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
@@ -122,6 +128,12 @@ const route = useRoute()
 const aggregateMode = ref(true)
 const agent = ref("")
 const expandedTurns = ref(new Set())
+useKept(detail, "cost", { aggregateMode, agent, expandedTurns })
+useFollowed(detail, () => rollup.refresh())
+watch(
+  () => rollup.error,
+  (error) => error && detail.live && detail.missed(),
+)
 
 const agents = computed(() => detail.agents || [])
 const turns = computed(() => rollup.turns)
@@ -191,15 +203,13 @@ function openTurn(turnIndex) {
 }
 
 watch(
-  // ``detail.reloadKey`` re-runs this with the CURRENT agent/aggregate so
-  // a live session's new rounds refetch without a manual refresh (UXI-01).
-  () => JSON.stringify([detail.name, aggregateMode.value ? null : agent.value || agents.value[0] || null, aggregateMode.value, detail.reloadKey]),
-  async (key) => {
+  () => JSON.stringify([detail.name, aggregateMode.value ? null : agent.value || agents.value[0] || null, aggregateMode.value]),
+  (key, before) => {
     const [name, target, agg] = JSON.parse(key)
     if (!name) return
     if (!agg && !agent.value && target) agent.value = target
-    await rollup.load(name, target, { aggregate: agg })
-    expandedTurns.value = new Set()
+    if (before) expandedTurns.value = new Set()
+    rollup.load(name, target, { aggregate: agg })
   },
   { immediate: true },
 )

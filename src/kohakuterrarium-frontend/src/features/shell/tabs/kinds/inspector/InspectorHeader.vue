@@ -1,8 +1,8 @@
 <template>
   <header class="px-4 py-2 border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950">
-    <div class="flex items-center gap-2 kt-text-body">
-      <span class="w-2 h-2 rounded-full" :class="statusColor" />
-      <span class="font-medium text-warm-800 dark:text-warm-200">{{ name }}</span>
+    <div class="flex items-center gap-2 kt-text-body whitespace-nowrap">
+      <span class="w-2 h-2 shrink-0 rounded-full" :class="statusColor" />
+      <span class="min-w-0 truncate font-medium text-warm-800 dark:text-warm-200" :title="name">{{ name }}</span>
       <span class="text-warm-500">·</span>
       <template v-if="kind"
         ><span class="text-warm-500">{{ kind }}</span

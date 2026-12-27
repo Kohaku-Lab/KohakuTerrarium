@@ -26,7 +26,7 @@ def say(store, *contents, **where):
 
 
 def page(store, target="ag", **asked):
-    return history_page(store, target, session_id="g", **asked)
+    return history_page(store, target, **asked)
 
 
 def items(found):

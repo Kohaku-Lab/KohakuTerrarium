@@ -73,6 +73,7 @@ import { wordsOf } from "@/features/history/list/searchedWords"
 import SearchReading from "@/features/history/search/SearchReading.vue"
 import { useHistorySearch } from "@/features/history/search/useHistorySearch"
 import BuildEmbeddingsModal from "@/features/history/search/BuildEmbeddingsModal.vue"
+import { useKept } from "@/state/sessions/saved/kept"
 import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -118,6 +119,7 @@ const hasIndex = ref(false)
 const buildModalOpen = ref(false)
 const search = useHistorySearch(() => detail.name)
 const { results, loading, error, searched, reading, meaning, wordsOnly } = search
+let isBack = useKept(detail, "find", { query, mode, agent, activeChip, asked, results, searched })
 
 const agents = computed(() => detail.agents || [])
 
@@ -199,7 +201,8 @@ function open(r) {
 
 function openTurn(r) {
   if (r.round == null) return
-  detail.setTab("trace")
+  if (r.agent) detail.showTrace(r.agent)
+  else detail.setTab("trace")
   router.replace({ query: { ...route.query, tab: "trace", turn: r.round } })
 }
 
@@ -220,9 +223,12 @@ onActivated(() => {
 watch(
   () => detail.name,
   () => {
-    search.reset()
-    query.value = ""
-    top = 0
+    if (!isBack) {
+      search.reset()
+      query.value = ""
+      top = 0
+    }
+    isBack = false
     if (away) return
     search.prepare()
     refreshIndexStatus()

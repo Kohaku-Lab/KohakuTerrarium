@@ -4,9 +4,8 @@
  * Cached per ``(sessionName, agent)`` — switching agents within the
  * same session re-fetches; switching sessions clears.
  *
- * Refresh policy: lazy. The store does not subscribe to live events —
- * the caller (TraceTab) decides when to invalidate, e.g. after a
- * live-attach burst settles.
+ * The store does not subscribe to live events: ``refresh`` reads on in
+ * place when the page of a running session asks for it.
  *
  * **Per-scope** (scope = session name).
  */
@@ -49,6 +48,15 @@ function _mergeTurns(...pages) {
       Number(a.turn_index || 0) - Number(b.turn_index || 0) ||
       String(a.agent || a.member_sid || "").localeCompare(String(b.agent || b.member_sid || "")),
   )
+}
+
+/** `rows` with the objects of `known` for those that say the same as before. */
+function _keepSame(known, rows) {
+  const before = new Map(known.map((turn) => [_turnKey(turn), turn]))
+  return rows.map((turn) => {
+    const old = before.get(_turnKey(turn))
+    return old && JSON.stringify(old) === JSON.stringify(turn) ? old : turn
+  })
 }
 
 const _turnRollupOptions = {
@@ -145,15 +153,48 @@ const _turnRollupOptions = {
       } catch (err) {
         if (generation !== this.loadGeneration) return
         this.error = `Failed to load turns: ${err.message || err}`
-        this.turns = []
-        this.total = 0
-        this.windowOffset = 0
       } finally {
         if (this.loadingGeneration === generation) {
           this.loading = false
           this.loadingGeneration = null
         }
       }
+    },
+
+    async _loadAgain() {
+      await this.load(this.sessionName, this.agent || null, { aggregate: this.aggregate })
+      if (this.error) throw new Error(this.error)
+    },
+
+    /** Read the newest turns again in place; older ones that were loaded stay. Throws when it fails. */
+    async refresh() {
+      if (!this.sessionName || this.loading || this.loadingOlder) return
+      const scope = _scopeOf(this)
+      if (this.error) return this._loadAgain()
+      const generation = this.loadGeneration
+      const rows = []
+      let offset = Math.max(this.windowOffset, this.total - TURN_PAGE_SIZE)
+      let total = 0
+      do {
+        const data = await sessionAPI.getTurns(scope.sessionName, {
+          agent: scope.agent || null,
+          limit: TURN_PAGE_SIZE,
+          offset,
+          aggregate: scope.aggregate,
+        })
+        if (generation !== this.loadGeneration || this.loadingOlder) return
+        rows.push(...(data.turns || []))
+        total = Number(data.total || 0)
+        offset += TURN_PAGE_SIZE
+      } while (offset < total)
+      // A history that was cut back has no turns there any more.
+      if (!rows.length && total) return this._loadAgain()
+      const first = Number(rows[0]?.turn_index ?? 0)
+      const older = this.turns.filter((turn) => Number(turn.turn_index) < first)
+      const turns = [...older, ..._keepSame(this.turns, rows)]
+      this.total = total
+      if (turns.length !== this.turns.length || turns.some((turn, at) => turn !== this.turns[at]))
+        this.turns = turns
     },
 
     async loadOlder() {

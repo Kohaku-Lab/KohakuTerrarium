@@ -138,7 +138,7 @@ class OwnNodeService(RemoteTerrariumService):
         def run() -> dict[str, Any]:
             store = SessionStore.open_readonly(path)
             try:
-                return read(store, target, session_id=graph_id, **kwargs)
+                return read(store, target, **kwargs)
             finally:
                 store.close()
 

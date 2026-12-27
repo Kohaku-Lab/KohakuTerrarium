@@ -1,7 +1,7 @@
 <template>
   <div ref="rootEl" class="card p-2 flex flex-col gap-1">
     <!-- Header row -->
-    <button class="w-full flex tight:flex-wrap items-center gap-2 tight:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
+    <button class="w-full flex tight:flex-wrap items-center gap-2 tight:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" :aria-expanded="expanded" data-test="trace-turn" @click="onToggle">
       <span class="i-carbon-chevron-right transition-transform shrink-0" :class="expanded ? 'rotate-90 text-iolite' : 'text-warm-400'" />
       <span class="font-mono w-16 shrink-0 text-warm-700 dark:text-warm-300">#{{ turn.turn_index }}</span>
       <span v-if="agent" class="font-mono text-warm-400 min-w-20 max-w-48 truncate">{{ agentLabel || agent }}</span>
@@ -16,8 +16,12 @@
 
     <!-- Body -->
     <div v-if="expanded" class="flex flex-col gap-0.5 pl-4 border-l border-warm-100 dark:border-warm-800 ml-1">
-      <div v-if="stream.loading && !displayedEvents.length" class="kt-text-caption text-secondary px-1 py-1">{{ t("sessionViewer.trace.loading") }}</div>
-      <div v-else-if="!displayedEvents.length" class="kt-text-caption text-secondary px-1 py-1">{{ t("sessionViewer.trace.turn.empty") }}</div>
+      <div v-if="stream.error" class="kt-text-caption text-coral-shadow dark:text-coral-light px-1 py-1" role="alert" :title="stream.error" data-test="turn-failed">
+        {{ t("sessionViewer.trace.eventsFailed") }}
+        <button class="ml-1 text-iolite hover:underline" @click="loadMore">{{ t("common.retry") }}</button>
+      </div>
+      <div v-if="!displayedEvents.length && !stream.error && (stream.loading || stream.hasMore)" class="kt-text-caption text-secondary px-1 py-1">{{ t("sessionViewer.trace.loadingEvents") }}</div>
+      <div v-else-if="!displayedEvents.length && !stream.error" class="kt-text-caption text-secondary px-1 py-1" data-test="turn-empty">{{ t("sessionViewer.trace.turn.empty") }}</div>
       <template v-else>
         <TraceEventRow v-for="(ev, i) in displayedEvents" :key="`${turn.turn_index}-${ev.event_id || i}`" :event="ev" :selected="selectedEventId != null && ev.event_id === selectedEventId" :dimmed="isOutsideFocus(ev)" @select="onSelect" />
         <button v-if="stream.hasMore" class="kt-text-body text-iolite hover:underline self-start px-1 py-1" :disabled="stream.loading" @click="loadMore">{{ stream.loading ? "…" : t("sessionViewer.trace.turn.loadMore") }}</button>
@@ -33,6 +37,8 @@ import TraceEventRow from "@/features/history/viewer/trace/TraceEventRow.vue"
 import { isTraceErrorEvent } from "@/features/history/viewer/trace/traceErrors"
 import { matchesSearch, parseSearchTerms } from "@/features/history/viewer/trace/traceSearch"
 import { disposeEventStreamStore, useEphemeralEventStreamStore } from "@/features/history/store/eventStream"
+import { useFollowed } from "@/state/sessions/saved/followed"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import CostShort from "@/platform/cost/CostShort.vue"
 import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -40,6 +46,7 @@ import { smoothScroll } from "@/platform/device/motion"
 
 const { t } = useI18n()
 const tokenWords = useTokenWords()
+const detail = useSessionDetailStore()
 
 const props = defineProps({
   turn: { type: Object, required: true },
@@ -50,6 +57,8 @@ const props = defineProps({
   expanded: { type: Boolean, default: false },
   filters: { type: Object, default: () => ({}) },
   liveEvents: { type: Array, default: () => [] },
+  // The newest event of the turn, as far as it is known.
+  lastEventId: { type: Number, default: 0 },
   selectedEventId: { type: Number, default: null },
   focusEventIds: { type: Set, default: null },
   jumpEventId: { type: Number, default: null },
@@ -136,36 +145,28 @@ function _passesFilter(ev) {
   return false
 }
 
-// While a search is active the parent hides turns with zero matching
-// events; report the filtered count so it can decide. Zero is only
-// conclusive once pagination is exhausted — a match may live on a later
-// event page, so page forward (bounded) before reporting it.
 const searchActive = computed(() => parseSearchTerms(props.filters?.search).length > 0)
+const filterActive = computed(() => searchActive.value || Boolean(props.filters?.errorsOnly || props.filters?.typeChips?.length))
 
-let searchPageBudget = 10
-let searchLastQuery = null
-
+// So many events that a filter lets through are looked for before the reader asks for more.
+const SCREENFUL = 200
+// What `Load more` is to bring on beyond what is shown.
+const wanted = ref(SCREENFUL)
 watch(
-  () => [searchActive.value, props.filters?.search, props.expanded, stream.loading, stream.turnIndex, displayedEvents.value.length],
+  () => JSON.stringify([props.filters?.search, props.filters?.errorsOnly, props.filters?.typeChips]),
+  () => (wanted.value = SCREENFUL),
+)
+
+// A filter is looked for in the whole turn, page after page. While something is
+// searched the parent hides turns without a match, which only the end of one tells.
+watch(
+  () => [filterActive.value, searchActive.value, wanted.value, props.expanded, stream.loading, stream.error, stream.nextCursor, stream.turnIndex, displayedEvents.value.length],
   () => {
-    if (!searchActive.value || !props.expanded) return
-    const query = props.filters?.search || ""
-    if (query !== searchLastQuery) {
-      searchLastQuery = query
-      searchPageBudget = 10
-    }
-    if (stream.turnIndex !== props.turn.turn_index || stream.loading) return
+    if (!filterActive.value || !props.expanded) return
+    if (stream.turnIndex !== props.turn.turn_index || stream.loading || stream.error) return
     const count = displayedEvents.value.length
-    if (count > 0) {
-      emit("matches", props.turn.turn_index, count)
-      return
-    }
-    if (stream.hasMore && searchPageBudget > 0) {
-      searchPageBudget -= 1
-      stream.loadMore()
-      return
-    }
-    emit("matches", props.turn.turn_index, 0)
+    if (searchActive.value && (count || !stream.hasMore)) emit("matches", props.turn.turn_index, count)
+    if (stream.hasMore && count < wanted.value) stream.loadMore()
   },
   { immediate: true },
 )
@@ -209,8 +210,29 @@ watch(
 )
 
 function loadMore() {
+  wanted.value = displayedEvents.value.length + SCREENFUL
   stream.loadMore()
 }
+
+/** Read on in an open turn: what it did since, and what could not be loaded before. */
+async function readOn() {
+  if (!props.expanded || stream.turnIndex !== props.turn.turn_index) return
+  if (stream.error) {
+    await stream.loadMore()
+    if (stream.error) throw new Error(stream.error)
+  } else if (props.lastEventId > (stream.events.at(-1)?.event_id ?? 0)) await stream.loadNewer()
+}
+useFollowed(detail, readOn)
+// One that fails is read again with the rest of the page.
+const miss = () => detail.live && detail.missed()
+watch(
+  () => props.lastEventId,
+  () => stream.error || readOn().catch(miss),
+)
+watch(
+  () => stream.error,
+  (error) => error && miss(),
+)
 
 watch(
   () => [props.expanded, props.turn.turn_index, props.agent],

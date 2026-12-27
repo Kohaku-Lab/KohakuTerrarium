@@ -2,7 +2,7 @@
   <div class="card h-full min-h-0 overflow-y-auto p-3 flex flex-col gap-2">
     <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.title") }}</div>
 
-    <div v-if="detail.loadingTree" class="text-secondary kt-text-caption">{{ t("common.loading") }}</div>
+    <div v-if="detail.loadingTree && !detail.tree" class="text-secondary kt-text-caption">{{ t("common.loading") }}</div>
 
     <!-- Always render the tree shell — the focus node belongs even
          when there's no parent / fork / attached siblings to surround

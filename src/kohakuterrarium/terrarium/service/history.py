@@ -86,7 +86,6 @@ class LocalHistoryServiceMixin:
             history_page,
             store,
             record_key(creature),
-            session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent) if wants_snapshot else None,
             is_processing=bool(creature.agent.is_processing),
             live_job_ids=tuple(sorted(agent_live_job_ids(creature.agent))),
@@ -100,7 +99,6 @@ class LocalHistoryServiceMixin:
             history_detail,
             store,
             record_key(creature),
-            session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent),
             **kwargs,
         )
@@ -122,7 +120,6 @@ class LocalHistoryServiceMixin:
                 history_page,
                 store,
                 f"ch:{name}",
-                session_id=graph_id,
                 envelope=envelope,
                 **kwargs,
             )
@@ -134,9 +131,7 @@ class LocalHistoryServiceMixin:
     async def channel_history_detail(self, graph_id: str, name: str, **kwargs) -> dict:
         store = readable_store(self._engine, graph_id)
         if store is not None:
-            return await store.run(
-                history_detail, store, f"ch:{name}", session_id=graph_id, **kwargs
-            )
+            return await store.run(history_detail, store, f"ch:{name}", **kwargs)
         messages = await self.channel_history(graph_id, name)
         return history_detail(
             store,

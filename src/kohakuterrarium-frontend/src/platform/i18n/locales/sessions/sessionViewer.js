@@ -60,6 +60,8 @@ export default {
 
     "sessionViewer.trace.empty": "No turns recorded yet.",
     "sessionViewer.trace.loading": "Loading turns…",
+    "sessionViewer.trace.loadingEvents": "Loading events…",
+    "sessionViewer.trace.eventsFailed": "The events could not be loaded.",
     "sessionViewer.trace.filters.agent": "Creature",
     "sessionViewer.trace.filters.types": "Event types",
     "sessionViewer.trace.filters.errorsOnly": "Errors only",
@@ -122,6 +124,7 @@ export default {
     "sessionViewer.conv.message": "msg {n}",
     "sessionViewer.conv.loading": "Loading history…",
     "sessionViewer.gone": "This session is not saved here any more.",
+    "sessionViewer.behind": "The latest could not be read. Trying again.",
     "sessionViewer.conv.failed": "Failed to load session history",
     "sessionViewer.conv.changed": "History changed on disk — reopen the session",
     "sessionViewer.conv.empty": "No saved messages",
@@ -242,6 +245,8 @@ export default {
 
     "sessionViewer.trace.empty": "還沒有記錄任何輪次。",
     "sessionViewer.trace.loading": "正在載入輪次…",
+    "sessionViewer.trace.loadingEvents": "正在載入事件…",
+    "sessionViewer.trace.eventsFailed": "沒辦法載入事件。",
     "sessionViewer.trace.filters.agent": "生物",
     "sessionViewer.trace.filters.types": "事件類型",
     "sessionViewer.trace.filters.errorsOnly": "只看錯誤",
@@ -301,6 +306,7 @@ export default {
     "sessionViewer.conv.message": "訊息 {n}",
     "sessionViewer.conv.loading": "正在載入歷史…",
     "sessionViewer.gone": "這段對話的紀錄已經不在這裡了。",
+    "sessionViewer.behind": "沒讀到最新的紀錄，正在重試。",
     "sessionViewer.conv.failed": "沒辦法載入對話紀錄",
     "sessionViewer.conv.changed": "硬碟上的紀錄變了，請重新打開這段對話",
     "sessionViewer.conv.empty": "沒有已儲存的訊息",
@@ -418,6 +424,8 @@ export default {
 
     "sessionViewer.trace.empty": "还没有记录任何轮次。",
     "sessionViewer.trace.loading": "正在加载轮次…",
+    "sessionViewer.trace.loadingEvents": "正在加载事件…",
+    "sessionViewer.trace.eventsFailed": "无法加载事件。",
     "sessionViewer.trace.filters.agent": "生物",
     "sessionViewer.trace.filters.types": "事件类型",
     "sessionViewer.trace.filters.errorsOnly": "只看错误",
@@ -478,6 +486,7 @@ export default {
     "sessionViewer.conv.message": "消息 {n}",
     "sessionViewer.conv.loading": "正在加载历史…",
     "sessionViewer.gone": "这份记录已经不在了。",
+    "sessionViewer.behind": "没有读到最新的记录，正在重试。",
     "sessionViewer.conv.failed": "无法加载对话记录",
     "sessionViewer.conv.changed": "磁盘上的历史有变化，请重新打开这个对话",
     "sessionViewer.conv.empty": "没有已保存的消息",
@@ -596,6 +605,8 @@ export default {
 
     "sessionViewer.trace.empty": "記録されたターンはまだありません。",
     "sessionViewer.trace.loading": "ターンを読み込んでいます…",
+    "sessionViewer.trace.loadingEvents": "イベントを読み込んでいます…",
+    "sessionViewer.trace.eventsFailed": "イベントを読み込めませんでした。",
     "sessionViewer.trace.filters.agent": "クリーチャー",
     "sessionViewer.trace.filters.types": "イベントの種類",
     "sessionViewer.trace.filters.errorsOnly": "エラーのみ",
@@ -658,6 +669,7 @@ export default {
     "sessionViewer.conv.message": "メッセージ {n}",
     "sessionViewer.conv.loading": "履歴を読み込んでいます…",
     "sessionViewer.gone": "このセッションの記録はもうありません。",
+    "sessionViewer.behind": "最新の記録を読み込めませんでした。再試行しています。",
     "sessionViewer.conv.failed": "セッション履歴を読み込めませんでした",
     "sessionViewer.conv.changed": "ディスク上の履歴が変わりました。セッションを開き直してください",
     "sessionViewer.conv.empty": "保存されたメッセージはありません",
@@ -779,6 +791,8 @@ export default {
 
     "sessionViewer.trace.empty": "아직 기록된 턴이 없습니다.",
     "sessionViewer.trace.loading": "턴을 불러오는 중…",
+    "sessionViewer.trace.loadingEvents": "이벤트를 불러오는 중…",
+    "sessionViewer.trace.eventsFailed": "이벤트를 불러오지 못했습니다.",
     "sessionViewer.trace.filters.agent": "크리처",
     "sessionViewer.trace.filters.types": "이벤트 종류",
     "sessionViewer.trace.filters.errorsOnly": "오류만",
@@ -841,6 +855,7 @@ export default {
     "sessionViewer.conv.message": "메시지 {n}",
     "sessionViewer.conv.loading": "기록을 불러오는 중…",
     "sessionViewer.gone": "이 세션의 저장된 기록이 더 이상 없습니다.",
+    "sessionViewer.behind": "최신 기록을 읽지 못했습니다. 다시 시도하는 중입니다.",
     "sessionViewer.conv.failed": "세션 기록을 불러오지 못했습니다",
     "sessionViewer.conv.changed": "디스크의 기록이 바뀌었습니다. 세션을 다시 여세요",
     "sessionViewer.conv.empty": "저장된 메시지 없음",
@@ -963,6 +978,8 @@ export default {
 
     "sessionViewer.trace.empty": "Noch keine Runden aufgezeichnet.",
     "sessionViewer.trace.loading": "Runden werden geladen…",
+    "sessionViewer.trace.loadingEvents": "Ereignisse werden geladen…",
+    "sessionViewer.trace.eventsFailed": "Die Ereignisse konnten nicht geladen werden.",
     "sessionViewer.trace.filters.agent": "Kreatur",
     "sessionViewer.trace.filters.types": "Ereignisarten",
     "sessionViewer.trace.filters.errorsOnly": "Nur Fehler",
@@ -1026,6 +1043,8 @@ export default {
     "sessionViewer.conv.message": "Nachricht {n}",
     "sessionViewer.conv.loading": "Verlauf wird geladen…",
     "sessionViewer.gone": "Diese Sitzung ist hier nicht mehr gespeichert.",
+    "sessionViewer.behind":
+      "Der neueste Stand konnte nicht gelesen werden. Es wird erneut versucht.",
     "sessionViewer.conv.failed": "Der Verlauf der Sitzung konnte nicht geladen werden",
     "sessionViewer.conv.changed":
       "Der Verlauf auf der Festplatte hat sich geändert; öffne die Sitzung neu",
