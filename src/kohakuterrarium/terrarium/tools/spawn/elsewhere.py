@@ -1,8 +1,11 @@
 """``group_add_node`` on another machine: the order that the host carries out."""
 
 import asyncio
+import base64
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
@@ -28,6 +31,8 @@ from kohakuterrarium.terrarium.tools.inherit import (
     runs_plugin,
 )
 from kohakuterrarium.terrarium.tools.spawn.at_place import place_refusal
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits, current_limits, under
 
 MODEL_STAYS = (
     "Your model has no name in the settings, so it cannot be used on another machine. "
@@ -59,10 +64,9 @@ async def spawn_elsewhere(
     if refusal:
         return err(refusal)
     try:
-        loaded = await asyncio.to_thread(load_agent_config, asked.config_path)
+        loaded, config = await asyncio.to_thread(_looked_at, asked.config_path)
         if refused := await asyncio.to_thread(place_refusal, gctx, loaded):
             return err(f"cannot spawn {asked.config_path!r}: {refused}")
-        config = await asyncio.to_thread(packed_config, asked.config_path)
     except Exception as exc:
         return err(f"failed to spawn creature from {asked.config_path!r}: {exc}")
     model = caller_model(gctx.caller.agent)
@@ -101,6 +105,30 @@ async def spawn_elsewhere(
     if model.live is not None and choice.source == "default_model":
         told["note"] = MODEL_STAYS
     return ok(told)
+
+
+def _looked_at(config_path: str) -> tuple[AgentConfig, dict[str, Any]]:
+    """The config of a child, read from the very files that its machine gets, and those
+    as :func:`packed_config` gives them."""
+    packed = packed_config(config_path)
+    if "files" not in packed:
+        return load_agent_config(config_path), packed
+    with TemporaryDirectory(prefix="kt-child-") as folder:
+        for name, (_digest, data) in packed["files"].items():
+            file = Path(folder, name)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(base64.b64decode(data))
+        with under(_with_folder(current_limits(), folder)):
+            return load_agent_config(Path(folder, packed["path"])), packed
+
+
+def _with_folder(limits: Limits | None, folder: str) -> Limits | None:
+    """The same limits with ``folder`` open for reading."""
+    if limits is None:
+        return None
+    given = limits.scope.given
+    scope = FolderScope(**{**given, "readable": [*given["readable"], folder]})
+    return Limits(lambda: scope)
 
 
 def packed_config(config_path: str) -> dict[str, Any]:

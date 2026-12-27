@@ -74,6 +74,9 @@ their bytes, a change of a file, facts about a cut. `hands._result` makes a new 
 - **Whoever opens a path asks where it lives.** `agent.hands` says it of a running creature, `context.resolve_path`
   refuses a path of there in a tool that runs here, and `studio/persistence/resume/folders.require_here` raises for
   a saved session. Without an answer the path is refused, never tried here.
+- **What a creature named before stays where it was.** The session keeps in `worked_elsewhere` who ever worked at
+  another place. When such a creature works here again, only files in its folder count as files of here; of one
+  that left the session none do.
 - **Of the project only texts come here** that the model reads: the names in `there/project.py`, and `.md` files
   of skills and sub-agents (`project.is_readable`). Nothing that KT imports or runs.
 - **Nobody looks above the folder that stands for a place.** `config_dir.stands_for_place` says which it is; what

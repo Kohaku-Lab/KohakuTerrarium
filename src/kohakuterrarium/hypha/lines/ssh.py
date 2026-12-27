@@ -135,6 +135,8 @@ def _removal(said: str, target: str, port: str) -> str:
     chosen = next((one for one in every if changed and entry_of(one) == changed[1]), {})
     chosen = chosen or known or {"hostname": target.rpartition("@")[2], "port": port}
     file, entry = known_hosts_of(chosen), entry_of(chosen)
+    if file is None:
+        return ""
     away = file != Path.home() / ".ssh" / "known_hosts"
     if not _ENTRY.fullmatch(entry) or away and not _FILE.fullmatch(file.as_posix()):
         return ""
@@ -144,8 +146,12 @@ def _removal(said: str, target: str, port: str) -> str:
 
 def _hop(text: str) -> tuple[str, str]:
     """Login and port of one server on the way."""
-    target, _, port = text.strip().removeprefix("ssh://").rpartition(":")
-    return (target, port) if target and port.isdigit() else (text.strip(), "")
+    text = text.strip().removeprefix("ssh://")
+    target, _, port = text.rpartition(":")
+    # A bare IPv6 address has colons of its own.
+    if not port.isdigit() or not target or ":" in target and not target.endswith("]"):
+        return text, ""
+    return target, port
 
 
 def settings(target: str, port: str = "") -> dict[str, str]:
@@ -154,7 +160,11 @@ def settings(target: str, port: str = "") -> dict[str, str]:
     line = [program(), *_config(), *(["-p", port] if port else []), "-G", "--", target]
     try:
         told = subprocess.run(
-            line, capture_output=True, timeout=5, creationflags=no_window()
+            line,
+            capture_output=True,
+            timeout=5,
+            env=environment(),
+            creationflags=no_window(),
         )
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -170,14 +180,21 @@ def entry_of(known: dict[str, str]) -> str:
     return f"[{host}]:{port}" if port not in ("", "22") else host
 
 
-def known_hosts_of(known: dict[str, str]) -> Path:
-    """The file into which the user's ``ssh`` writes the servers it knows."""
+def known_hosts_of(known: dict[str, str]) -> Path | None:
+    """The file into which the user's ``ssh`` writes the servers it knows; None when it
+    keeps no list, or when its settings do not tell which of several files it is."""
     named = known.get("userknownhostsfile", "").strip()
     usual = Path.home() / ".ssh" / "known_hosts"
-    if not named:
+    if not named or f"{named} ".startswith((f"{usual} ", f"{usual.as_posix()} ")):
         return usual
-    whole, first = Path(named).expanduser(), Path(named.split()[0]).expanduser()
-    return whole if whole.is_file() or whole.parent.is_dir() else first
+    if named == "none":
+        return None
+    # The names of several files stand in one line, and a name may have spaces.
+    words = named.split(" ")
+    every = [Path(" ".join(words[:n])).expanduser() for n in range(1, len(words) + 1)]
+    if (there := next((one for one in every if one.is_file()), None)) is not None:
+        return there
+    return every[0] if len(every) == 1 and not every[0].exists() else None
 
 
 def _config() -> list[str]:

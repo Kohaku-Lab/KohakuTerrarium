@@ -21,7 +21,7 @@ from kohakuterrarium.session.own.parts import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
-from kohakuterrarium.terrarium.graph.manifest import LEFT_KEY
+from kohakuterrarium.terrarium.graph.manifest import ELSEWHERE_KEY, LEFT_KEY
 from kohakuterrarium.terrarium.session.facts.renamed_guards import renamed_guards
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
@@ -43,6 +43,7 @@ _SETTINGS = (
     "viewer_default_agent",
     OWNERS_KEY,
     LEFT_KEY,
+    ELSEWHERE_KEY,
     TEAM_WAS_KEY,
     OWN_PARTS,
 )
@@ -174,12 +175,13 @@ class Facts:
         )
 
     def _join_left(self, sources: Sequence[Any]) -> None:
-        """The names of who left any of the sessions."""
-        left: dict[str, Any] = {}
-        for source in sources:
-            left |= source.meta.get(LEFT_KEY) or {}
-        if left:
-            self._set(LEFT_KEY, left)
+        """Who left any of the sessions, and who worked at another computer in one."""
+        for key in (LEFT_KEY, ELSEWHERE_KEY):
+            known: dict[str, Any] = {}
+            for source in sources:
+                known |= source.meta.get(key) or {}
+            if known:
+                self._set(key, known)
 
     def _join_guests(self, sources: Sequence[Any]) -> None:
         """The agents outside KT find it, also those that are away just now."""

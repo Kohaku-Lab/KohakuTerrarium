@@ -25,8 +25,9 @@ from kohakuterrarium.hypha.lines.ssh import (
 from kohakuterrarium.hypha.place import Place
 
 _LOOK_S = 25.0
-_KEY = re.compile(r"Server host key: (\S+) (SHA256:\S+)")
-_JUMPS = "implicit ProxyCommand"
+# What ``ssh -v`` says when it meets a server, and of the key that this one shows. On the
+# way through others each ``ssh`` says it of its own server.
+_MEETS = re.compile(r"Authenticating to (\S+) as '|Server host key: (\S+ SHA256:\S+)")
 
 
 async def host_key(place: Place, *, into: Path | None = None) -> str:
@@ -34,14 +35,15 @@ async def host_key(place: Place, *, into: Path | None = None) -> str:
 
     ``into`` is a file that takes the key of a server that is new.
     """
-    options = {"StrictHostKeyChecking": "yes", "LogLevel": "DEBUG1"}
+    options = {"StrictHostKeyChecking": "yes"}
     if into is not None:
         options["StrictHostKeyChecking"] = "accept-new"
         name = into.as_posix()
         options["UserKnownHostsFile"] = f'"{name}"' if " " in name else name
+    known = await asyncio.to_thread(settings, *place.ssh_target())
+    ssh, *rest = command(place, extra=options)
     process = await asyncio.create_subprocess_exec(
-        *command(place, extra=options),
-        "true",
+        *(ssh, "-v", *rest, "true"),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -54,24 +56,40 @@ async def host_key(place: Place, *, into: Path | None = None) -> str:
         process.kill()
         await process.wait()
         return ""
-    said = told.decode("utf-8", "replace")
-    seen = _KEY.findall(said)
-    # The first key on the way through another server is that server's.
-    if not seen or (_JUMPS in said and len(seen) < 2):
-        return ""
-    return " ".join(seen[-1])
+    return _key_in(told.decode("utf-8", "replace"), known)
+
+
+def _key_in(said: str, known: dict[str, str]) -> str:
+    """The key of the server with the settings ``known``, not of one on the way to it."""
+    server, meets = f"{known.get('hostname')}:{known.get('port')}".lower(), ""
+    for found in _MEETS.finditer(said):
+        if found[1]:
+            meets = found[1].lower()
+        elif meets == server:
+            return found[2]
+    return ""
 
 
 async def accept_host(place: Place, key: str) -> None:
     """Know the server at ``place`` by the ``key`` that the user saw.
 
-    Raises :class:`LineError` when it shows another one by now.
+    Raises :class:`LineError` when it shows another one by now, and when the user's
+    ``ssh`` keeps no list of servers.
     """
     host = host_of(place)
+    known = await asyncio.to_thread(settings, *place.ssh_target())
+    file = await asyncio.to_thread(known_hosts_of, known)
+    if file is None:
+        raise LineError(
+            f"Your SSH settings name no file in which {host} could be kept as known. "
+            "Set UserKnownHostsFile for it to one file",
+            "no_list",
+            host=host,
+        )
     with TemporaryDirectory(prefix="kt-known-") as folder:
         into = Path(folder) / "known_hosts"
         if key and await host_key(place, into=into) == key:
-            if await asyncio.to_thread(_keep, place, into, key):
+            if await asyncio.to_thread(_keep, file, into, key):
                 return
     raise LineError(
         f"{host} shows another key now than the one you saw. Do not go on before you "
@@ -81,19 +99,19 @@ async def accept_host(place: Place, key: str) -> None:
     )
 
 
-def _keep(place: Place, new: Path, key: str) -> bool:
-    """Add the line of ``key`` to the user's own ``known_hosts`` (blocking)."""
+def _keep(file: Path, new: Path, key: str) -> bool:
+    """Add the line of ``key`` to ``file``, the user's own ``known_hosts`` (blocking)."""
     rows = new.read_text(encoding="utf-8").splitlines() if new.is_file() else []
     mine = [row for row in rows if _print_of(row) == key.split(" ")[-1]]
     if not mine:
         return False
-    file = known_hosts_of(settings(*place.ssh_target()))
+    is_new = not file.exists()
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     before = file.read_bytes() if file.is_file() else b""
     lead = "\n" if before and not before.endswith(b"\n") else ""
     with file.open("a", encoding="utf-8", newline="\n") as known:
         known.write(lead + "\n".join(mine) + "\n")
-    if not before:
+    if is_new:
         file.chmod(0o600)
     return True
 

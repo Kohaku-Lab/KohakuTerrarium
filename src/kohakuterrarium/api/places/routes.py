@@ -175,7 +175,7 @@ async def check_place(
 ) -> dict[str, Any]:
     """Whether a place answers: ``ok`` with ``about`` and ``ms``, or the ``reason``."""
     place = await found_place(body.text, paths)
-    return _named(place, await _ask(service, "check", body.node, text=place.text))
+    return _named(place, await _ask(service, "check", body.node, text=place.written))
 
 
 @router.post("/know-host", dependencies=[Depends(_not_limited)])

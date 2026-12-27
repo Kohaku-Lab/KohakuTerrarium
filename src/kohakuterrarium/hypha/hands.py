@@ -216,6 +216,7 @@ class Hands(CarriedFiles):
             line = {"state": LOST, "reason": self._not_open().payload()}
         return {
             "text": self.place.text,
+            "written": self.place.written,
             "base": self.place.base,
             "kind": self.place.kind,
             "label": self.place.label,

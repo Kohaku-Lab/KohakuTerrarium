@@ -34,6 +34,7 @@ from kohakuterrarium.studio.persistence.resume.folders import (
     require_here,
     saved_folder_of,
     saved_place_of,
+    worked_elsewhere,
 )
 from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.studio.sessions.giving.reach import Reach
@@ -158,22 +159,26 @@ class Taken:
 
     async def _read(self, place: "_Place", name: str) -> Path | bytes | None:
         """What a copy shows for ``name``; None for what the giver does not see either."""
-        source, outside = None, False
+        source, outside, unknown = None, False, False
         try:
             source = await place.open(name)
             outside = bool(source) and await asyncio.to_thread(
                 place.leads_out, name, source
             )
         except WorkspaceFileError as exc:
-            if exc.code == "away":
-                self.along.away = place.at or place.machine
+            if exc.code == "away" and (where := place.at or place.machine):
+                self.along.away = where
                 self._away.add(name)
+            elif exc.code == "away":
+                unknown = True
         except (KTError, OSError, ValueError, KeyError) as exc:
             logger.info("a shown file was not read", file=name, error=str(exc))
         if source is None:
             source = await asyncio.to_thread(
                 _came_along, self._path, name, place.creature
             )
+        if source is None and unknown and name not in self.along.missing:
+            self.along.missing.append(name)
         if source is None or not source.media_type.startswith(_SHOWN):
             return None
         if source.size > MAX_SHOWN_BYTES:
@@ -198,9 +203,13 @@ class _Place:
     machine: str
     # What the other computer is called at which only its tools work.
     at: str = ""
+    # It worked at another one before: which of its files are of here is not sure.
+    moved: bool = False
 
     async def open(self, name: str) -> FileSource | None:
         closed = self.reach.private_closed
+        if self.moved and not self.at:
+            await asyncio.to_thread(require_here, self.path, self.creature, name)
         if self.running is not None:
             return await open_file(
                 self.service,
@@ -211,7 +220,7 @@ class _Place:
                 private_closed=closed,
                 here=self.reach.here,
             )
-        await asyncio.to_thread(require_here, self.path, self.creature)
+        await asyncio.to_thread(require_here, self.path, self.creature, name)
         if not _WHOLE.match(name):
             if not self.folder:
                 return None
@@ -225,7 +234,10 @@ class _Place:
         )
 
     def leads_out(self, name: str, source: FileSource) -> bool:
-        """Whether ``source``, found as ``name``, is not from the folder (blocking)."""
+        """Whether ``source``, found as ``name``, is not from the folder, or may not be
+        the file that was meant (blocking)."""
+        if self.moved and not self.at:
+            return True
         if self.folder and source.path is not None and not self.machine:
             folder = Path(self.folder).resolve()
             return not source.path.resolve().is_relative_to(folder)
@@ -246,7 +258,8 @@ async def _place(service: Any, path: Path, creature: str, reach: Reach) -> _Plac
     machine = await asyncio.to_thread(owner_of, path)
     text = await asyncio.to_thread(saved_place_of, path, creature)
     at = parse_place(text).label if text else ""
-    return _Place(service, reach, path, creature, running, folder, machine, at)
+    moved = await asyncio.to_thread(worked_elsewhere, path, creature)
+    return _Place(service, reach, path, creature, running, folder, machine, at, moved)
 
 
 def _came_along(path: Path, name: str, creature: str) -> FileSource | None:

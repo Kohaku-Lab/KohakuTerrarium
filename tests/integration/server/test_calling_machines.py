@@ -2,8 +2,11 @@
 
 Ada and Mira each lend a machine that calls itself ubuntu. Mira lets hers go; Ada's holds
 its line for more than a day, breaks off and comes back, also while the server has not yet
-seen that the old line is dead. At last Mira's account goes, and her other machine with it.
+seen that the old line is dead, and once it hangs up before it is let in. At last Mira's account goes, and her other machine with it.
 """
+
+import asyncio
+import contextlib
 
 import pytest
 from fastapi.testclient import TestClient
@@ -81,6 +84,29 @@ def _calls(client, key, mark):
     return client.websocket_connect(address, headers={"X-KT-Hand": key})
 
 
+def _hangs_up_at_the_door(client, key):
+    """It calls and is gone before the server has let it in."""
+
+    async def receive():
+        return {"type": "websocket.connect"}
+
+    async def send(message):
+        raise OSError("the client is gone")
+
+    scope = {
+        "type": "websocket",
+        "path": "/hand/line",
+        "headers": [(b"x-kt-hand", key.encode())],
+        "query_string": b"name=ubuntu&mark=" + b"a" * 16,
+    }
+
+    async def call():
+        with contextlib.suppress(OSError):
+            await asyncio.wait_for(client.app(scope, receive, send), 20)
+
+    client.portal.call(call)
+
+
 def _token(line):
     return dict(line.extra_headers)[b"x-kt-again"].decode()
 
@@ -110,6 +136,7 @@ def test_a_machine_is_of_one_account_and_comes_back_as_long_as_it_may(client, no
             with _calls(client, token, "a"):
                 assert newer.receive()["type"] == "websocket.close"
                 assert ada.machines() == ["ubuntu"]
+    _hangs_up_at_the_door(client, token)
     now[0] += 25 * HOUR
     with pytest.raises(WebSocketDisconnect), _calls(client, token, "a"):
         pass

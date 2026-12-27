@@ -89,18 +89,26 @@ class HandDoor:
             await send({"type": "websocket.close", "code": 1013})
             return
         name = stream.setup["name"]
-        self._desk.called(entry.token, name)
-        headers = [(b"x-kt-again", entry.token.encode())]
         logger.info("A machine calls", machine=name)
-        async with stream:
-            await send({"type": "websocket.accept", "headers": headers})
-            coming = asyncio.create_task(self._bring(receive, stream))
-            try:
-                await self._take(stream, send)
-            finally:
-                coming.cancel()
-                self._desk.gone(entry.token)
+        self._desk.called(entry.token, name)
+        try:
+            async with stream:
+                await self._carry(stream, entry.token, receive, send)
+        finally:
+            self._desk.gone(entry.token)
         logger.info("A machine calls no more", machine=name)
+
+    async def _carry(
+        self, stream: NodeStream, token: str, receive: Receive, send: Send
+    ) -> None:
+        """Let the machine in and carry both ways until one side ends."""
+        headers = [(b"x-kt-again", token.encode())]
+        await send({"type": "websocket.accept", "headers": headers})
+        coming = asyncio.create_task(self._bring(receive, stream))
+        try:
+            await self._take(stream, send)
+        finally:
+            coming.cancel()
 
     async def _bring(self, receive: Receive, stream: NodeStream) -> None:
         """Hand what the machine sends to the node."""

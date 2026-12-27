@@ -276,7 +276,7 @@ class GemPlaces:
                 named = path is None or address.startswith("file:")
                 path = path or Path(address)
                 if named:
-                    require_here(session)
+                    require_here(session, name=str(path))
                     if self._reach.refuses(str(path)):
                         continue
                 if path.is_absolute() and path.is_file():

@@ -56,6 +56,14 @@ WORDS = {
         "{host}이(가) 지금 방금 본 것과 다른 키를 보여 줍니다. 이유를 알기 전에는 계속하지 마세요",
         "{host} zeigt jetzt einen anderen Schlüssel als den, den du gesehen hast. Mach nicht weiter, bevor du weißt, warum",
     ),
+    "Your SSH settings name no file in which {host} could be kept as known. Set "
+    "UserKnownHostsFile for it to one file": (
+        "你的 SSH 設定沒有指定能記住 {host} 的檔案。請把它的 UserKnownHostsFile 設成一個檔案",
+        "你的 SSH 设置没有指定能记住 {host} 的文件。请把它的 UserKnownHostsFile 设成一个文件",
+        "SSH の設定に {host} を記録できるファイルがありません。UserKnownHostsFile にファイルを一つ指定してください",
+        "SSH 설정에 {host}을(를) 기록할 파일이 없습니다. UserKnownHostsFile에 파일 하나를 지정하세요",
+        "Deine SSH-Einstellungen nennen keine Datei, in der {host} als bekannt stehen könnte. Setze UserKnownHostsFile dafür auf eine Datei",
+    ),
     "This computer has not met {host} yet. Type the command below once in a terminal, "
     "compare its fingerprint and say yes": (
         "這台電腦第一次連到 {host}。請在終端機輸入一次下面的指令，核對指紋後回答 yes",

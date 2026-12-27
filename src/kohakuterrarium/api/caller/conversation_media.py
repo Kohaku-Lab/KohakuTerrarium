@@ -64,7 +64,7 @@ class ConversationMedia:
         carried = await asyncio.to_thread(self._carried, graph_id, path)
         if carried is not None:
             return await asyncio.to_thread(file_here, carried)
-        if place := await self._other_place(service, session, creature):
+        if place := await self._other_place(service, session, creature, path):
             return await PlaceFiles(service, node, place).open(path)
         if node == HOST_NODE:
             await asyncio.to_thread(self._paths.check, path, "read")
@@ -138,17 +138,19 @@ class ConversationMedia:
         meta = lifecycle.meta_for(service).get(session) or {}
         return session, owner or meta.get("on_node") or HOST_NODE
 
-    async def _other_place(self, service: Any, session: str, creature: str) -> str:
+    async def _other_place(
+        self, service: Any, session: str, creature: str, path: str
+    ) -> str:
         """The place at which the tools of the creature work; empty for the computer it
-        lives on. Of one that does not run its files are not to be had now."""
+        lives on, when the record of the session says that ``path`` is one of there."""
         found = None
         if creature:
             found = await find_session_creature(service, session, creature)
         found = found or await find_spoken_to(service, session)
-        if found is not None:
-            return (found.works_at or {}).get("text", "")
+        if found is not None and found.works_at:
+            return found.works_at["written"]
         if (saved := await asyncio.to_thread(self._file_of, session)) is not None:
-            await asyncio.to_thread(require_here, saved, creature)
+            await asyncio.to_thread(require_here, saved, creature, path)
         return ""
 
     def _carried(self, graph_id: str, path: str) -> Path | None:

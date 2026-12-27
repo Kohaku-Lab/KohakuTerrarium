@@ -105,6 +105,8 @@ export default {
       "{host} shows another key than before. Either it was set up anew, or somebody stands in between and could read everything. Ask whoever runs it. Only if the new key is right, delete its line from your known_hosts file, then try again.",
     "worksAt.why.host_differs":
       "{host} shows another key now than the one you just saw. Find out why before you go on.",
+    "worksAt.why.no_list":
+      "Your SSH settings name no file for known servers, so KT cannot remember {host}. Set UserKnownHostsFile to one file, then try again.",
     "worksAt.why.closed": "{host} does not answer.",
     "worksAt.why.no_name": "There is no computer called {host}. Check the spelling.",
     "worksAt.why.no_answer": "{host} does not answer. It may be off, or a network lies in between.",
@@ -217,6 +219,8 @@ export default {
     "worksAt.why.host_changed_file":
       "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再從你的 known_hosts 檔案刪掉它那一行，然後重試。",
     "worksAt.why.host_differs": "{host} 現在的金鑰和你剛才看到的不一樣。請先查清楚再繼續。",
+    "worksAt.why.no_list":
+      "你的 SSH 設定沒有指定記錄已知伺服器的檔案，KT 沒辦法記住 {host}。請把 UserKnownHostsFile 設成一個檔案，再試。",
     "worksAt.why.closed": "{host} 沒有回應。",
     "worksAt.why.no_name": "找不到叫 {host} 的電腦。請檢查有沒有打錯。",
     "worksAt.why.no_answer": "{host} 沒有回應。可能沒開機，或中間的網路不通。",
@@ -329,6 +333,8 @@ export default {
     "worksAt.why.host_changed_file":
       "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，能看到所有内容。请先问管理它的人。确定新密钥没问题，再从你的 known_hosts 文件里删掉它那一行，然后重试。",
     "worksAt.why.host_differs": "{host} 现在的密钥和你刚才看到的不一样。请先查清楚再继续。",
+    "worksAt.why.no_list":
+      "你的 SSH 设置没有指定记录已知服务器的文件，KT 没法记住 {host}。请把 UserKnownHostsFile 设成一个文件，再试。",
     "worksAt.why.closed": "{host} 没有回应。",
     "worksAt.why.no_name": "找不到叫 {host} 的电脑。请检查有没有打错。",
     "worksAt.why.no_answer": "{host} 没有回应。可能没开机，或中间的网络不通。",
@@ -450,6 +456,8 @@ export default {
       "{host} のキーが以前と違います。入れ直されたか、誰かが間にいてすべてを読めるかのどちらかです。管理している人に確かめてください。新しいキーが正しいときだけ、known_hosts ファイルからその行を消し、もう一度試してください。",
     "worksAt.why.host_differs":
       "{host} は今、さきほどと違うキーを示しています。理由が分かるまで続けないでください。",
+    "worksAt.why.no_list":
+      "SSH の設定に、既知のサーバーを記録するファイルがないため、KT は {host} を覚えられません。UserKnownHostsFile にファイルを一つ指定してから試してください。",
     "worksAt.why.closed": "{host} が応答しません。",
     "worksAt.why.no_name":
       "{host} というコンピューターは見つかりません。つづりを確かめてください。",
@@ -574,6 +582,8 @@ export default {
       "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 known_hosts 파일에서 그 줄을 지우고 다시 시도하세요.",
     "worksAt.why.host_differs":
       "{host}이(가) 지금 방금 본 것과 다른 키를 보여 줍니다. 이유를 알아본 뒤 계속하세요.",
+    "worksAt.why.no_list":
+      "SSH 설정에 알려진 서버를 기록할 파일이 없어 KT가 {host}을(를) 기억할 수 없습니다. UserKnownHostsFile에 파일 하나를 지정한 뒤 다시 해 보세요.",
     "worksAt.why.closed": "{host}이(가) 응답하지 않습니다.",
     "worksAt.why.no_name": "{host}라는 컴퓨터를 찾을 수 없습니다. 철자를 확인하세요.",
     "worksAt.why.no_answer":
@@ -699,6 +709,8 @@ export default {
       "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, lösche seine Zeile aus deiner Datei known_hosts und versuche es dann erneut.",
     "worksAt.why.host_differs":
       "{host} zeigt jetzt einen anderen Schlüssel als den, den du gerade gesehen hast. Finde heraus, warum, bevor du weitermachst.",
+    "worksAt.why.no_list":
+      "Deine SSH-Einstellungen nennen keine Datei für bekannte Server, deshalb kann KT sich {host} nicht merken. Setze UserKnownHostsFile auf eine Datei und versuche es noch einmal.",
     "worksAt.why.closed": "{host} antwortet nicht.",
     "worksAt.why.no_name": "Es gibt keinen Computer namens {host}. Prüfe die Schreibweise.",
     "worksAt.why.no_answer":

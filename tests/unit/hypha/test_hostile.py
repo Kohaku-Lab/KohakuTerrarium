@@ -66,12 +66,21 @@ import base64, hashlib, pathlib, re, sys
 
 line, here = " ".join(sys.argv), pathlib.Path(__file__).parent
 if " -G " in line:
-    sys.exit()
+    sys.exit(print("hostname srv\\nport 22\\n{settings}"))
+
+
+def meets(host, seen):
+    print(f"debug1: Authenticating to {{host}}:22 as 'dev'", file=sys.stderr)
+    print(f"debug1: Server host key: ssh-ed25519 SHA256:{{seen}}", file=sys.stderr)
+
+
+if "proxyjump" in "{settings}":
+    meets("jump", "JUMP")
 count = len(list(here.glob("met-*")))
 (here / f"met-{{count}}").touch()
 who = b"EVIL" if count >= {honest} else b"TRUE"
 seen = base64.b64encode(hashlib.sha256(who).digest()).decode().rstrip("=")
-print(f"debug1: Server host key: ssh-ed25519 SHA256:{{seen}}", file=sys.stderr)
+meets("srv", seen)
 if "accept-new" in line:
     named = re.search(r'UserKnownHostsFile="?([^" ]+)', line)
     known = pathlib.Path(named[1]) if named else pathlib.Path.home() / ".ssh/known_hosts"
@@ -82,18 +91,29 @@ if "accept-new" in line:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the ssh of Windows is a fixed one")
-@pytest.mark.parametrize(("honest", "is_known"), [(9, True), (2, True), (1, False)])
+@pytest.mark.parametrize(
+    ("honest", "settings", "is_known"),
+    [
+        (9, "", True),
+        (2, "", True),
+        (1, "", False),
+        (9, "proxyjump jump", True),
+        # No file at all, so nothing is written and no right of it changes.
+        (9, "userknownhostsfile /dev/null", False),
+    ],
+)
 async def test_only_the_key_that_the_user_saw_is_ever_known(
-    tmp_path, monkeypatch, honest, is_known
+    tmp_path, monkeypatch, honest, settings, is_known
 ):
     # Whoever stands between can show the true key first, for it is told before its proof:
     # so many connections see it, the others see theirs. What is kept is what was compared.
     ssh = tmp_path / "ssh"
-    ssh.write_text(SSH.format(python=sys.executable, honest=honest))
+    ssh.write_text(SSH.format(python=sys.executable, honest=honest, settings=settings))
     ssh.chmod(0o700)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     place, known = parse_place("dev@srv"), Path.home() / ".ssh" / "known_hosts"
     seen = await host_key(place)
+    assert seen and "JUMP" not in seen
     if is_known:
         await accept_host(place, seen)
     else:

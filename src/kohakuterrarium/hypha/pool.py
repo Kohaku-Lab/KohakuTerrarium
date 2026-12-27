@@ -32,7 +32,15 @@ WAITS_S = (1.0, 2.0, 5.0, 15.0, 60.0)
 HELD_S = 30.0
 # What no waiting changes: the user has to do something first.
 FOR_THE_USER = frozenset(
-    {"login", "locked", "host_unknown", "host_changed", "host_differs", "no_ssh"}
+    {
+        "login",
+        "locked",
+        "host_unknown",
+        "host_changed",
+        "host_differs",
+        "no_list",
+        "no_ssh",
+    }
     | {"no_docker", "no_container", "no_python", "not_linux"}
 )
 

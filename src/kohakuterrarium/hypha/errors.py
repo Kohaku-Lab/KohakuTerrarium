@@ -15,8 +15,8 @@ class LineError(KTError, ConnectionError):
     """There is no line to a place.
 
     ``code`` says why, for clients that have words of their own: ``login``, ``locked``,
-    ``host_unknown``, ``host_changed``, ``host_differs``, ``no_answer``, ``no_name``, ``no_ssh``,
-    ``no_docker``, ``docker_off``, ``no_container``, ``container_off``, ``no_python``,
+    ``host_unknown``, ``host_changed``, ``host_differs``, ``no_list``, ``no_answer``,
+    ``no_name``, ``no_ssh``, ``no_docker``, ``docker_off``, ``no_container``, ``container_off``, ``no_python``,
     ``not_linux``, ``not_calling``, ``not_open``, ``closed`` or ``failed``. ``do`` is a command that
     helps, to be typed by the user.
     """

@@ -6,6 +6,7 @@ const KNOWN = new Set([
   "host_unknown",
   "host_changed",
   "host_differs",
+  "no_list",
   "closed",
   "no_name",
   "no_answer",
