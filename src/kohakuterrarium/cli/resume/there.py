@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from kohakuterrarium.cli.resume.left_out import parts_there
 from kohakuterrarium.cli.resume.missing_pictures import NotRepaired, ask_about
-from kohakuterrarium.cli.session_file import called, session_dir
+from kohakuterrarium.cli.session_file import called, given_title, session_dir
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.machines.holder import HOST_NODE
@@ -189,11 +189,7 @@ def _no_server(name: str, machine: str, refused: str) -> str:
 
 
 def _typed(path: Path) -> str:
-    try:
-        title = str(read_session_meta(path, keys=("name",)).get("name") or "")
-    except Exception:
-        title = ""
-    return typed_session(path, session_dir(), title)
+    return typed_session(path, session_dir(), given_title(path))
 
 
 def _go_on(

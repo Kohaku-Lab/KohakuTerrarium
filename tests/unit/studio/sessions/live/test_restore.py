@@ -64,6 +64,8 @@ async def test_failures_missing_files_and_unhosted_rows(tmp_path, monkeypatch):
     registry.add(broken, session_id="b", session_dir="d", boot_id="earlier")
     gone = tmp_path / "gone.kohakutr"
     registry.add(gone, session_id="g", session_dir="d", boot_id="earlier")
+    away = tmp_path / "not connected" / "away.kohakutr"
+    registry.add(away, session_id="a", session_dir="d", boot_id="earlier")
     elsewhere = tmp_path / "elsewhere.kohakutr"
     SessionStore(str(elsewhere)).close(update_status=False)
     registry.add(elsewhere, session_id="e", session_dir="other", boot_id="earlier")
@@ -79,6 +81,9 @@ async def test_failures_missing_files_and_unhosted_rows(tmp_path, monkeypatch):
     finally:
         await engine.shutdown()
     assert outcomes[str(broken.resolve())]["status"] == "failed"
+    # Nobody made the folder, in whose place a drive will be.
+    assert outcomes[str(away)]["away"] and not away.parent.exists()
+    assert "drive" in registry.get(away)["failed"]
     assert outcomes[str(broken.resolve())]["error"]
     assert registry.get(broken)["failed"] == outcomes[str(broken.resolve())]["error"]
     assert outcomes[str(gone.resolve())]["status"] == "missing"

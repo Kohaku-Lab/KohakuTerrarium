@@ -286,7 +286,8 @@ async def test_a_write_that_fails_is_an_error_and_no_copy_is_kept(
         raise PermissionError("in use")
 
     monkeypatch.setattr(auth.cli_login, "WRITE_SECONDS", 0.1)
-    monkeypatch.setattr(atomic, "_replace_keeping_access", refuse)
+    monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+    monkeypatch.setattr(os, "replace", refuse)
     with pytest.raises(LLMNotConfiguredError, match="could not be saved there: in use"):
         await refresh_tokens(CodexTokens.load())
     assert cli.path.read_bytes() == before

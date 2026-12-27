@@ -126,6 +126,41 @@ def test_the_row_of_a_team_tells_what_its_parts_say(index):
 
 
 @pytest.mark.parametrize(
+    ("here", "there", "shown"),
+    [
+        ({"title": "Ours"}, {"summary": "Bread"}, ("Ours", "Bread", "")),
+        ({}, {"title": "Ours", "summary": "Bread"}, ("Ours", "Bread", "")),
+        ({"summary": "Rye"}, {"summary": "Bread"}, ("", "Rye", "")),
+        (
+            {"kt_name": "ren"},
+            {"summary": "Bread", "kt_name": "ren"},
+            ("", "Bread", "ren"),
+        ),
+        ({"kt_name": "ren"}, {"preview": "Hello"}, ("", "Hello", "ren")),
+        ({"kt_name": "ren"}, {}, ("", "", "ren")),
+    ],
+)
+def test_a_team_is_called_the_same_whichever_part_leads(index, here, there, shown):
+    """Fault: a team had the name of a creature as its title, and another one as soon as
+    the machine of its first part was away."""
+    for lead, machine in (("a", ("_host", "w1")), ("b", ("w1", "_host"))):
+        parts = [here, there] if lead == "a" else [there, here]
+        team = {"a": machine[0], "b": machine[1]}
+        entries = [
+            _entry(name, "", day, team=team) for name, day in (("a", 1), ("b", 2))
+        ]
+        for entry, node, more in zip(entries, machine, parts):
+            said = {"preview": "", **more}
+            for key, value in {"node_id": node, **said}.items():
+                setattr(entry, key, value)
+        index.upsert_many(entries)
+        (row,) = index.list(sort="name").rows
+        said = row["title"], row["summary"] or row["preview"]
+        assert said == (shown[0], shown[1]), lead
+        assert row["kt_name"] == shown[2]
+
+
+@pytest.mark.parametrize(
     ("nodes", "began", "home", "listed"),
     [
         (("w1", ""), ("1", "2"), "b", "ab"),

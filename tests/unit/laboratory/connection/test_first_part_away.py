@@ -1,5 +1,6 @@
 """A team keeps its id and name while the machine of the part it is called after is away."""
 
+import asyncio
 from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
@@ -135,3 +136,67 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
         await wait_until(
             lambda: not one.engine.list_creatures(), timeout=10, what="the end"
         )
+
+
+async def _called(one):
+    """What each list calls the only session: its title, what it is about, what was said
+    first in it, and the name it has without any of these."""
+    [row] = (await one.http.get("/sessions/open")).json()
+    asked = {"refresh": "true"}
+    [saved] = (await one.http.get("/sessions", params=asked)).json()["sessions"]
+    said = [
+        (each["title"], each["summary"] or each["preview"], name)
+        for each, name in ((row, row["config_name"]), (saved, saved["kt_name"]))
+    ]
+    # With a title or words the last one is not shown.
+    said = [one[:2] if any(one[:2]) else one for one in said]
+    assert said[0] == said[1], said
+    return said[0]
+
+
+@pytest.mark.parametrize("first", ["far", "near"])
+async def test_a_team_nobody_named_is_called_by_what_was_said(
+    tmp_path, monkeypatch, first
+):
+    """Fault: a team was called like one of its creatures, or that as soon as a machine
+    was away. ``first`` is the one whose session the team is."""
+    ids = count(1)
+    monkeypatch.setattr(
+        topology, "uuid4", lambda: SimpleNamespace(hex=f"{next(ids):012x}")
+    )
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        on = {"far": "w1", "near": "_host"}
+        made = {
+            name: await _creature(one, name, on[name])
+            for name in sorted(on, key=lambda name: name != first)
+        }
+        team = made[first][0]
+        ends = made["near"][1], made["far"][1]
+        await one.service.connect(*ends, channel="quay", into=ends[1])
+        await wait_until(one.service.mirror.path_of(made["far"][0]).exists, timeout=10)
+        await one.service.saved_teams.settled()
+
+        async def called_so(expected):
+            async with asyncio.timeout(10):
+                while await _called(one) != expected:
+                    await asyncio.sleep(0.05)
+
+        # Nobody has spoken to it: only then it has the name of a creature.
+        await called_so(("", "", "far"))
+        await one.leave()
+        assert await _called(one) == ("", "", "far")
+        await one.come_back()
+        await wait_until(lambda: not one.service._record.joining, timeout=10)
+        for engine, words in ((one.engine, "Red sails"), (one.node.engine, "Blue")):
+            [creature] = engine.list_creatures()
+            assert (await creature.run(words, timeout=10)).ok
+            await called_so(("", words))
+        await one.leave()
+        assert await _called(one) == ("", "Blue")
+        await one.come_back()
+        await wait_until(lambda: not one.service._record.joining, timeout=10)
+        assert await _called(one) == ("", "Blue")
+        # A name of a person goes before all of it, on each machine and in each list.
+        await one.leave()
+        await lifecycle.rename_session(one.service, team, "Pier")
+        await called_so(("Pier", "Blue"))

@@ -48,6 +48,7 @@ from kohakuterrarium.api.caller.session_folders import (
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.hypha.place import Place, files_node, parse_place
 from kohakuterrarium.session.files import lasting_path, session_key
+from kohakuterrarium.session.named import named_by_user
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
@@ -74,7 +75,11 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
-from kohakuterrarium.studio.persistence.session_index.folding import PARTS, place_of_row
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    PARTS,
+    called,
+    place_of_row,
+)
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
@@ -87,7 +92,6 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
     absent_members,
     cluster_groups,
     home_member,
-    naming_member,
 )
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, kept_by
 from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
@@ -97,6 +101,7 @@ from kohakuterrarium.terrarium.multi_node.soon import known_last, list_soon
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.terrarium.session.joined_name import title_in_meta
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
@@ -106,18 +111,25 @@ logger = get_logger(__name__)
 router = Router()
 
 
-def _called(row: dict[str, Any]) -> dict[str, str]:
-    """What the lists call a session by: its title, what it is about, what was said first."""
-    keys = ("title", "summary", "summary_source", "preview")
-    return {key: str(row.get(key) or "") for key in keys}
+def _call(
+    rows: list[dict[str, Any]], parts: dict[str, set[str]], indexed: dict[str, dict]
+) -> None:
+    """Name the running sessions by what all of their parts are saved as, and by what is
+    known already and their files may not have yet."""
+    for row in rows:
+        here, saved_parts = {"node_id": "", **row.pop("own")}, []
+        for name in sorted(parts[row["runtime_id"]]):
+            if (part := indexed.get(name)) is None:
+                continue
+            if normalize_node(part.get("node_id")):
+                saved_parts.append(part)
+            else:
+                here = {**part, **here}
+        row |= called([here, *saved_parts])
 
 
-def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
-    """Name the running sessions that did not tell a name by their saved rows.
-
-    One on another machine tells the name of its team or creature like one it was given,
-    and what it is about only in what it saves.
-    """
+def _seen_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
+    """Tell of the sessions on other machines what only their saved rows say."""
     for row in rows:
         away = normalize_node(row["node_id"])
         name = row.get("saved_name") or (row["runtime_id"] if away else "")
@@ -125,30 +137,12 @@ def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None
         if not saved:
             continue
         if away:
-            members = {str(one.get("name") or "") for one in row["creatures"]}
-            given = saved.get("title")
-            if not given and row["title"] in members | {saved.get("terrarium_name")}:
-                row["title"] = ""
-            row |= {**_called(saved), "title": row["title"] or str(given or "")}
             row["last_active"] = max(
                 row["last_active"], str(saved.get("last_active") or "")
             )
             row["pwd"] = str(saved.get("pwd") or row["pwd"])
             for moving in ("pwd_change_pending", "pwd_change_error"):
                 row[moving] = saved.get(moving) or row[moving]
-        if not (row["title"] or row["summary"]):
-            row.update(_called(saved))
-        row["title"] = row["title"] or str(saved.get("title") or "")
-
-
-def _title_of_team(lead: dict[str, Any], creatures: list[dict[str, Any]]) -> str:
-    """What a person or KT called a team over several machines, by its first session.
-
-    One on another machine tells the name of its creature or recipe when it has no other.
-    """
-    known = {str(one.get("name") or "") for one in creatures}
-    name = str(lead.get("name") or "")
-    return "" if name in known | {lead.get("terrarium_name")} else name
 
 
 def _live_rows(
@@ -221,11 +215,17 @@ def _live_rows(
             or session.has_root
             or len(session.creatures) > 1
         )
-        about = saved_summary(meta)
-        title = meta.get("name")
-        named = naming_member(service, listing.session_id)
-        if home != listing.session_id and named == listing.session_id:
-            title = _title_of_team(lead_meta, session.creatures)
+        # The file of one on another machine may not have a name given just now.
+        told = {"title": str(meta["name"])} if named_by_user(meta) else {}
+        if fact.get("path") and not fact.get("unread"):
+            about = saved_summary(meta)
+            told = {
+                "title": (title := title_in_meta(meta)),
+                "kt_name": "" if title else str(meta.get("name") or ""),
+                "summary": about["text"],
+                "summary_source": about["source"],
+                "created_at": str(meta.get("created_at") or ""),
+            }
         movement = fact.get("move")
         pwd = (
             movement["pwd"]
@@ -245,13 +245,8 @@ def _live_rows(
                 "conversation_id": conversation_id,
                 "runtime_id": listing.session_id,
                 "saved_name": saved_name,
-                **_called(
-                    {
-                        "title": title,
-                        "summary": about["text"],
-                        "summary_source": about["source"],
-                    }
-                ),
+                # What is known without its file, for ``_call``.
+                "own": told,
                 "config_name": session.name,
                 "type": "terrarium" if is_terrarium else "creature",
                 "status": "running",
@@ -312,14 +307,15 @@ def _dormant_row(
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
     present = [{"name": name} for name in row.get("creatures") or ()]
-    display_name = name_in_meta({**row, "name": ""}, saved_name, creatures=present)
+    given = {**row, "name": row.get("kt_name")}
+    display_name = name_in_meta(given, saved_name, creatures=present)
     conversation_id = str(row.get("conversation_id") or "")
     return {
         "id": conversation_id,
         "conversation_id": conversation_id,
         "runtime_id": None,
         "saved_name": saved_name,
-        **_called(row),
+        **called([row]),
         "config_name": display_name,
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
@@ -388,7 +384,10 @@ def _open_rows(
     live_rows, live_paths, live_conversation_ids = _live_rows(service, facts)
     used_ids = {str(row["id"]) for row in live_rows}
     parts = {
-        row["runtime_id"]: _names_of_parts(service, row["runtime_id"])
+        row["runtime_id"]: {
+            *_names_of_parts(service, row["runtime_id"]),
+            str(row.get("saved_name") or row["runtime_id"]),
+        }
         for row in live_rows
     }
     live_saved_names: set[str] = set().union(*parts.values())
@@ -403,7 +402,8 @@ def _open_rows(
     kept = kept_names(session_dir, but=live_paths)
     entries = index.stored()
     saved = {str(one.get("name") or ""): one for one in entries}
-    _call_as_saved(live_rows, saved)
+    _call(live_rows, parts, saved)
+    _seen_as_saved(live_rows, saved)
     _as_late_as_its_parts(live_rows, parts, saved)
     for indexed in entries:
         if not is_open(indexed):

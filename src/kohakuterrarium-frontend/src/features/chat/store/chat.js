@@ -138,6 +138,9 @@ import { openSocket } from "@/platform/ws/wsUrl"
 const BRANCH_RESYNC_DELAY_MS = 350
 // How often a history that was out of date before it came is asked for again.
 const READS_AGAIN = 3
+// So long an open connection waits for a history that was asked for before it.
+const FIRST_READ_MS = 1000
+const after = (ms) => new Promise((done) => setTimeout(done, ms))
 const COME_BACK = { least: 500, most: 10000 }
 // Why a connection is over while the server speaks on others.
 const SERVER_ANSWERS = "server answers"
@@ -3687,7 +3690,7 @@ const _chatStoreOptions = {
           const first = this._firstRead
           this._firstRead = null
           const load = async (tab) => {
-            if (first?.tab === tab) await first.done
+            if (first?.tab === tab) await Promise.race([first.done, after(FIRST_READ_MS)])
             return this._loadHistory(tab, generation)
           }
           const enqueue = (tab) => {

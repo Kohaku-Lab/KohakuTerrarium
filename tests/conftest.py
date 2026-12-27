@@ -48,6 +48,9 @@ if str(_SRC) not in sys.path:
 # while pytest collects) goes to this folder; each test then gets its own.
 _SESSION_CONFIG_DIR = Path(tempfile.mkdtemp(prefix="kt-test-session-config-"))
 os.environ["KT_CONFIG_DIR"] = str(_SESSION_CONFIG_DIR)
+# Each names data of whoever runs the tests that lies outside of that folder.
+for _name in ("KT_SESSION_DIR", "KT_AUTH_DB", "KT_CONFIG_FILE"):
+    os.environ.pop(_name, None)
 # The operator's home, captured before any fixture redirects HOME; read-only.
 os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
 # Tests look at colours; a test without them sets it itself.

@@ -16,6 +16,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     recent_exchanges,
     saved_summary,
 )
+from kohakuterrarium.terrarium.session.joined_name import title_in_meta
 
 EXCHANGE_TEXT_LIMIT = 2000
 MAX_EXCHANGES = 20
@@ -56,7 +57,7 @@ def build_exchanges_payload(
         "session_name": session_name,
         "agent": agent,
         "agents": agents,
-        "title": str(meta.get("name") or ""),
+        "title": title_in_meta(meta),
         "summary": summary["text"],
         "summary_source": summary["source"],
         "stop_reason": ended,

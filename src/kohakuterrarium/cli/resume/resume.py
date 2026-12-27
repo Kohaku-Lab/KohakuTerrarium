@@ -31,6 +31,7 @@ from kohakuterrarium.cli.notes import (
 from kohakuterrarium.cli.run.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume.progress import progress_line
 from kohakuterrarium.cli.session_file import (
+    given_title,
     none_fits,
     resolve_session,
     row_of,
@@ -255,7 +256,7 @@ def resume_cli(
         return 1
     notes = sys.stderr if by_script else sys.stdout
     if not tell_unsaved(since, notes) and (result == 0 or task) and path.exists():
-        title, shown = _title(path), shown_title(path)
+        title, shown = given_title(path), shown_title(path)
         note = resume_note(path, session_dir(), title, shown)
         print(f"\n{note}", file=notes)
     # ktui's /resume picked another session: resume it now, in the same surface
@@ -282,13 +283,6 @@ def _in_server(stopped: StoppedRun, work: Callable[[], int | None]) -> int | Non
             return work()
     except STOPPED:
         return stopped.told()
-
-
-def _title(path) -> str:
-    try:
-        return str(read_session_meta(path, keys=("name",)).get("name") or "")
-    except Exception:
-        return ""
 
 
 def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal[False]:

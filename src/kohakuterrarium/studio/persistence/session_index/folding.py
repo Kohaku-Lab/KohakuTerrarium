@@ -32,7 +32,6 @@ _PART_KEYS = (
 )
 # What a list says about the talk of a session: all of it is that of one creature.
 _TALK = ("last_user", "last_reply", "turn_count")
-_SUMMARY = ("summary", "summary_source")
 _ORIGIN = ("node_id", "place", "pwd", "config_path", "config_type", "created_at")
 
 
@@ -238,6 +237,24 @@ def _teams(by_name: Mapping[str, Row]) -> dict[str, tuple[str, ...]]:
     return teams
 
 
+def called(parts: Iterable[Row]) -> dict[str, str]:
+    """What the lists call a session with these parts, all of them, also those whose
+    machine is away: ``title`` goes before ``summary``, then comes ``preview``, what was
+    said first, and at last ``kt_name``.
+
+    Each is that of the first part that has one: the part here goes first, then the one
+    that began first.
+    """
+    ordered = sorted(parts, key=_from_home)
+    told = {
+        key: next((str(one[key]) for one in ordered if one.get(key)), "")
+        for key in ("title", "preview", "kt_name")
+    }
+    about = next((one for one in ordered if one.get("summary")), {})
+    keys = ("summary", "summary_source")
+    return told | {key: str(about.get(key) or "") for key in keys}
+
+
 def _one_row(parts: list[Row]) -> Row:
     """The row of a team: that of the leading session with what the others add.
 
@@ -245,14 +262,11 @@ def _one_row(parts: list[Row]) -> Row:
     """
     lead, home = parts[0], _home(parts)
     talk = next((one for one in parts if one.get("turn_count")), lead)
-    told = next((one for one in parts if one.get("summary")), lead)
     return {
         **lead,
         **{key: home.get(key) for key in _ORIGIN},
         **{key: talk.get(key) for key in _TALK},
-        **{key: told.get(key) for key in _SUMMARY},
-        "title": next((one["title"] for one in parts if one.get("title")), ""),
-        "preview": next((one["preview"] for one in parts if one.get("preview")), ""),
+        **called(parts),
         "agents": _union(parts, "agents"),
         "creatures": [name for one in parts for name in one.get("creatures") or ()],
         "owners": _union(parts, "owners"),
@@ -273,14 +287,12 @@ def _union(parts: list[Row], key: str) -> list[str]:
 
 def _home(parts: list[Row]) -> Row | None:
     """The part of a team on this computer, else the one that began first."""
-    return min(
-        parts,
-        key=lambda one: (
-            str(one.get("node_id") or "") not in ("", "_host"),
-            _began(one),
-        ),
-        default=None,
-    )
+    return min(parts, key=_from_home, default=None)
+
+
+def _from_home(one: Row) -> tuple[bool, str, str]:
+    there = str(one.get("node_id") or "") not in ("", "_host")
+    return there, _began(one), str(one.get("name") or "")
 
 
 def _gives_place(

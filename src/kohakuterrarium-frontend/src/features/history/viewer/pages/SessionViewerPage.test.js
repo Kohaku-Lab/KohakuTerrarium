@@ -199,7 +199,11 @@ it("shows a session that comes back under the name of a tab that found nothing",
   await flushPromises()
   expect(saved.text()).toContain("not saved here any more")
 
-  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  sessionAPI.getHistoryIndex.mockResolvedValue({
+    meta: { name: "Lesson" },
+    title: "Lesson",
+    targets: [],
+  })
   useConversationsStore().rows = [{ id: "s1", saved_name: "s1" }]
   await flushPromises()
   expect(saved.text()).not.toContain("not saved here any more")
@@ -209,12 +213,20 @@ it("shows a session that comes back under the name of a tab that found nothing",
 it("takes the name another window gives, and closes when that window deletes the session", async () => {
   stubServers({ "": {} })
   testRoute.params = { name: "s1" }
-  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  sessionAPI.getHistoryIndex.mockResolvedValue({
+    meta: { name: "Lesson" },
+    title: "Lesson",
+    targets: [],
+  })
   const tabs = useTabsStore()
   tabs.openTab({ id: "session:s1", kind: "session-viewer", name: "s1", config_name: "Lesson" })
   const saved = mountPage({}, { real: false })
   await flushPromises()
-  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Harbour" }, targets: [] })
+  sessionAPI.getHistoryIndex.mockResolvedValue({
+    meta: { name: "Harbour" },
+    title: "Harbour",
+    targets: [],
+  })
   tellChanged("saved_sessions")
   await flushPromises()
   expect(saved.text()).toContain("Harbour")
@@ -316,6 +328,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
     testRoute.params.name = file
     sessionAPI.getHistoryIndex.mockResolvedValue({
       meta: { name: "demo-failed", config_type: "creature", format_version: 2 },
+      title: "demo-failed",
       targets: [],
     })
     sessionAPI.getTree.mockResolvedValue({
@@ -329,6 +342,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
       sessionAPI.getExchanges.mockResolvedValue({ title, exchanges: [] })
       sessionAPI.getHistoryIndex.mockResolvedValue({
         meta: { name: title, config_type: "creature", format_version: 2 },
+        title,
         targets: [],
       })
       return { title }
@@ -355,7 +369,11 @@ describe("SessionViewerPage — real viewer workflow", () => {
     sessionAPI.getHistoryIndex.mockReturnValueOnce(staleMeta.promise)
     useSessionDetailStore(file).requestReload()
     await useProjectsStore().renameSession(file, "Rail rename")
-    staleMeta.resolve({ meta: { name: "Stale before rename" }, targets: [] })
+    staleMeta.resolve({
+      meta: { name: "Stale before rename" },
+      title: "Stale before rename",
+      targets: [],
+    })
     await flushPromises()
     assertTitle("Rail rename")
     vi.spyOn(ElMessageBox, "prompt").mockResolvedValue({ value: "Overview rename" })
@@ -370,6 +388,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
     testRoute.params.name = "second-file"
     sessionAPI.getHistoryIndex.mockResolvedValue({
       meta: { name: "Second title", config_type: "creature", format_version: 2 },
+      title: "Second title",
       targets: [],
     })
     sessionAPI.getExchanges.mockResolvedValue({ title: "Second title", exchanges: [] })
@@ -387,8 +406,9 @@ describe("SessionViewerPage — real viewer workflow", () => {
       [{ agents: ["Agent fallback"] }, "Agent fallback"],
       [{}, "second-file"],
     ]) {
-      sessionAPI.getHistoryIndex.mockResolvedValue({ meta, targets: [] })
-      sessionAPI.getExchanges.mockResolvedValue({ title: meta.name || "", exchanges: [] })
+      const title = meta.name || ""
+      sessionAPI.getHistoryIndex.mockResolvedValue({ meta, title, targets: [] })
+      sessionAPI.getExchanges.mockResolvedValue({ title, exchanges: [] })
       useSessionDetailStore(file).requestReload()
       await flushPromises()
       expect(w.get("h1").text()).toBe(expected)

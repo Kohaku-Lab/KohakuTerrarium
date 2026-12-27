@@ -53,7 +53,8 @@ What keeps tests independent across workers:
 
 - Every test gets a private root (`kt-<uuid>/`): `HOME`, `USERPROFILE`,
   `XDG_*`, `TMP`/`TEMP`/`TMPDIR` and `tempfile.tempdir` point inside it,
-  and `KT_CONFIG_DIR` points into the test's `tmp_path`. Child processes
+  and `KT_CONFIG_DIR` points into the test's `tmp_path`. `KT_SESSION_DIR`,
+  `KT_AUTH_DB` and `KT_CONFIG_FILE` of your shell are unset. Child processes
   inherit all of it. The operator's real home is only readable through
   `tests/helpers/packages/kt_biome.real_home()` (captured before redirection).
 - Home is a temporary folder before KT is imported, so a path computed at
