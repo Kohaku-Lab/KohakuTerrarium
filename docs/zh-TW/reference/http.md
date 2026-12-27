@@ -948,7 +948,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/codex-usage`
 
-Codex 的用量和各項上限還剩多少。沒登入時 `status` 是 `not_logged_in`；要重新登入才能用時是 `auth_expired`。
+Codex 的用量和各項上限還剩多少。沒登入時 `status` 是 `not_logged_in`；要重新登入才能用時是 `auth_expired`。`401`：這次沒能更新登入。
 
 ### Backend
 

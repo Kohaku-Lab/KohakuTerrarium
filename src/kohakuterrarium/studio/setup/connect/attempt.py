@@ -475,10 +475,14 @@ def _from_key(request: ConnectRequest) -> Target:
 
 
 def _at_sites(provider: str, key: str = "") -> Target:
-    """A provider KT brings, where it is now and at the other sites of its company."""
+    """A provider KT brings, where it is now and at the other sites of its company.
+
+    One that the user pointed at an address of their own is asked there alone.
+    """
     backend = load_backends()[provider]
+    here = backend.base_url.rstrip("/")
     sites = [site.base_url for site in providers.info(provider).sites]
-    places = dict.fromkeys([backend.base_url.rstrip("/"), *sites])
+    places = dict.fromkeys([here, *sites] if here in sites else [here])
     first, *others = [
         Target(provider, place, replace(backend, base_url=place), key)
         for place in places

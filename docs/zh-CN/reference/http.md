@@ -951,7 +951,7 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 #### `GET /api/settings/codex-usage`
 
-Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logged_in`；要重新登录才能用时是 `auth_expired`。
+Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logged_in`；要重新登录才能用时是 `auth_expired`。`401`：这次没能续期登录。
 
 ### 后端
 

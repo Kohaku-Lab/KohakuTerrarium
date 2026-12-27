@@ -1336,7 +1336,7 @@ Return `{"authenticated", "expired"?}`.
 #### `GET /api/settings/codex-usage`
 
 Codex usage and what is left of its limits. Without a login `status` is `not_logged_in`, and
-`auth_expired` when only a new sign-in helps.
+`auth_expired` when only a new sign-in helps. `401`: the login could not be renewed just now.
 
 ### Backends
 

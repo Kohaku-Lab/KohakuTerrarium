@@ -11,7 +11,7 @@ from kohakuterrarium.llm.discovery import endpoints
 from kohakuterrarium.llm.profiles import companies
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend, load_backends
-from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.llm.profiles.resolve import get_default_model, save_backend
 from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -170,6 +170,16 @@ async def test_a_key_of_the_environment_finds_its_site_and_stays_there(
     assert done["type"] == "done", done
     assert _shown("minimax")["site"] == "china"
     assert stored_key("minimax") == ""
+
+
+async def test_a_key_for_an_own_address_does_not_go_to_the_company(at_home):
+    with fake_model_server() as relay:
+        relay.key = "relay-canary-12345"
+        moved = replace(load_backends()["minimax"], base_url=relay.base_url)
+        save_backend(moved)
+        events = await _run("key", "minimax", key=WORLD)
+        assert events[-1]["problem"]["id"] == "key_rejected"
+        assert relay.requests and _asked(at_home) == set()
 
 
 def test_no_two_companies_have_an_address_in_common():

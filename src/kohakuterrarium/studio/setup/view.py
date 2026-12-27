@@ -24,8 +24,8 @@ def build(
 ) -> dict[str, Any]:
     """Everything a screen shows, as plain data in ``lang``.
 
-    ``sources`` is None until detection ran, and the ways there always are stand alone. Texts carry their key and values
-    next to the finished sentence.
+    ``sources`` is None until detection ran; until then only the ways there always are
+    are shown. Texts carry their key and values next to the finished sentence.
     """
     ways = sources or known_sources()
     model = readiness.usable_model()
