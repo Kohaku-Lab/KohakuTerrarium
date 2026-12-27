@@ -11,7 +11,7 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 
 import { useGemsStore } from "@/state/gems/gems"
 import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/kept"
-import { openTutorial, errorOf } from "@/state/setup/sessions"
+import { openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
 import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
 import {

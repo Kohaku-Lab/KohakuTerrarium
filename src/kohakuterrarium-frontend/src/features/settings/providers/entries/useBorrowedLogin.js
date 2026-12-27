@@ -1,7 +1,7 @@
 import { ElMessage } from "element-plus"
 import { computed, toValue } from "vue"
 
-import { errorOf } from "@/state/setup/sessions"
+import { errorOf } from "@/features/setup/sessions"
 import { setupAPI } from "@/state/setup/setupApi"
 import { loadSetup, setup } from "@/state/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -8,7 +8,7 @@
 import { computed, watch } from "vue"
 
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
-import { openTutorial } from "@/state/setup/sessions"
+import { openTutorial } from "@/features/setup/sessions"
 import { connectModel, loadSetup, setup, wasFine } from "@/state/setup/state"
 import { answers } from "@/features/find/match"
 import { usePlaces } from "@/features/find/places"

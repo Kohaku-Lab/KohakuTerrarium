@@ -16,7 +16,7 @@ vi.mock("@/state/setup/setupApi", () => ({
     },
   },
 }))
-vi.mock("@/state/setup/sessions", () => ({ errorOf: (error) => error.message }))
+vi.mock("@/features/setup/sessions", () => ({ errorOf: (error) => error.message }))
 
 import ApprovalsGroup from "@/features/settings/behaviour/ApprovalsGroup.vue"
 import { setup } from "@/state/setup/state"

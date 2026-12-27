@@ -97,7 +97,7 @@ import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
 import { kept } from "@/features/pointing/lessons/kept"
 import { onThisPhone } from "@/platform/device/phoneApp"
 import { showing, wantedRow } from "@/state/setup/state"
-import InstallRows from "@/features/installs/InstallRows.vue"
+import InstallRows from "@/features/setup/installs/InstallRows.vue"
 import { useInstalls } from "@/state/setup/installs"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -114,7 +114,7 @@ const emit = defineEmits(["added"])
 
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
-const ProgramSignIn = lazyView(() => import("@/features/installs/ProgramSignIn.vue"), { prefetch: false })
+const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
 
 const { t } = useI18n()
 const { busy: installing } = useInstalls()

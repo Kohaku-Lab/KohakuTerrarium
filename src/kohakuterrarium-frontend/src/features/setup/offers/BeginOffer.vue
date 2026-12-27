@@ -11,7 +11,7 @@ import { computed, ref } from "vue"
 
 import { ERROR } from "@/features/accounts/hosts/fields/styles"
 import ChoiceList from "@/features/setup/screen/ChoiceList.vue"
-import { beginWith, errorOf, openTutorial } from "@/state/setup/sessions"
+import { beginWith, errorOf, openTutorial } from "@/features/setup/sessions"
 import { loadSetup, setup } from "@/state/setup/state"
 import { setupAPI } from "@/state/setup/setupApi"
 import { useI18n } from "@/platform/i18n/i18n"

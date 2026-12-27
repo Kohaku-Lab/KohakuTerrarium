@@ -22,7 +22,7 @@
 import { computed, ref } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { errorOf } from "@/state/setup/sessions"
+import { errorOf } from "@/features/setup/sessions"
 import { setupAPI } from "@/state/setup/setupApi"
 import { openConnect } from "@/state/connect/openConnect"
 import { useAuditStore } from "@/state/audit/audit"

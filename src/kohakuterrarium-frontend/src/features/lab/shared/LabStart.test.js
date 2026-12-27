@@ -17,7 +17,7 @@ vi.mock("@/features/setup/screen/SetupScreen.vue", () => ({
   default: { template: "<div data-test='setup-screen' />" },
 }))
 
-import InstallsLine from "@/features/installs/InstallsLine.vue"
+import InstallsLine from "@/features/setup/installs/InstallsLine.vue"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "./LabStart.vue"
 import { setup, wantedRow } from "@/state/setup/state"

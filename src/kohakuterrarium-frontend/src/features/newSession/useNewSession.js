@@ -21,7 +21,7 @@ import { usePackageTools } from "@/features/worksAt/usePackageTools"
 import { placeNode, placeOf } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
 import { placeText, usePlacesStore } from "@/state/places/places"
-import { firstBegun } from "@/state/setup/sessions"
+import { firstBegun } from "@/features/setup/sessions"
 import { randomNameFor } from "@/features/newSession/randomName"
 
 const KINDS = ["creature", "terrarium"]

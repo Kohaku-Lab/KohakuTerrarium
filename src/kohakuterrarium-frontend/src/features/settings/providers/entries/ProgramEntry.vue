@@ -20,14 +20,14 @@ import KButton from "@/design/ActionButton.vue"
 import { nameOf } from "@/features/settings/providers/entries/names"
 import ProviderEntry from "@/features/settings/providers/ProviderEntry.vue"
 import ProgramSteps from "@/features/setup/screen/sources/ProgramSteps.vue"
-import { errorOf } from "@/state/setup/sessions"
+import { errorOf } from "@/features/setup/sessions"
 import { keptAPI } from "@/state/connect/keptApi"
 import { useInstalls } from "@/state/setup/installs"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { useI18n } from "@/platform/i18n/i18n"
 
-const ProgramSignIn = lazyView(() => import("@/features/installs/ProgramSignIn.vue"), { prefetch: false })
+const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
 
 /**
  * Claude Code or Antigravity as a provider: a program with a login of its own, `program` as the

@@ -26,7 +26,7 @@ vi.mock("@/state/newSession/firstMessage", () => ({ leaveFirstMessage: left }))
 vi.mock("@/features/chat/store/chat", () => ({ useChatStore: () => held.chat }))
 const remote = vi.hoisted(() => ({ relevant: false }))
 vi.mock("@/state/remote/remoteAccess", () => ({ useRemoteAccessStore: () => remote }))
-vi.mock("@/state/setup/sessions", () => ({
+vi.mock("@/features/setup/sessions", () => ({
   beginWith: sessions.begin,
   showPractice: sessions.show,
   errorOf: (error) => error.message,

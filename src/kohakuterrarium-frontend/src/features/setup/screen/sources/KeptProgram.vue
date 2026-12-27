@@ -31,13 +31,13 @@
 import { computed, onBeforeUnmount, ref } from "vue"
 
 import { ERROR, HINT, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import { errorOf } from "@/state/setup/sessions"
+import { errorOf } from "@/features/setup/sessions"
 import { keptAPI } from "@/state/connect/keptApi"
 import { useInstalls } from "@/state/setup/installs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const ProgramSignIn = lazyView(() => import("@/features/installs/ProgramSignIn.vue"), { prefetch: false })
+const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
 
 /**
  * A program that KT itself installs on the phone it runs on, `source.kept`: the download from

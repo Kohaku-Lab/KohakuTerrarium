@@ -35,7 +35,7 @@ vi.mock("@/state/setup/setupApi", () => ({
 }))
 const accept = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
-vi.mock("@/state/setup/sessions", () => ({
+vi.mock("@/features/setup/sessions", () => ({
   openTutorial: sessions.lessons,
   errorOf: (error) => error.message,
 }))

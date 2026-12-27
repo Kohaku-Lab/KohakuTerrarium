@@ -11,7 +11,7 @@
 import { ElMessage } from "element-plus"
 import { computed } from "vue"
 
-import { STATE_ICONS } from "@/features/installs/icons"
+import { STATE_ICONS } from "@/features/setup/installs/icons"
 import { useInstalls } from "@/state/setup/installs"
 import { connectModel, loadSetup, setup, stepsOpen, unfinished } from "@/state/setup/state"
 import { setupAPI } from "@/state/setup/setupApi"
