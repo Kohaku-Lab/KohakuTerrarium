@@ -70,9 +70,10 @@ async def read_kept(program: str) -> dict[str, Any]:
     """How far a program is that KT installs itself, in its app on a phone.
 
     ``kept``: ``version``, ``newer``, ``size``, ``stage`` (``asking``, ``fetching``,
-    ``unpacking``, ``trying`` or empty), ``done`` of ``total`` bytes, ``begun``,
-    ``fault`` and ``expects`` (``download``, ``size``). ``signing_in``: whether it
-    waits for a login in its terminal, ``/ws/programs/{program}/sign-in``.
+    ``unpacking``, ``trying``, ``waiting`` until the maker answers, or empty), ``done``
+    of ``total`` bytes, ``begun``, ``fault`` and ``expects`` (``download``, ``size``).
+    ``signing_in``: whether it waits for a login in its terminal,
+    ``/ws/programs/{program}/sign-in``.
     """
     await kept.look_for_newer(program)
     return kept.view(program)
