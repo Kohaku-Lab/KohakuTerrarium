@@ -193,6 +193,26 @@ describe("session canvas", () => {
     expect(ctx.side.value.kind).toBe("question")
   })
 
+  it("shows what any member makes while a channel is open, else only what the creature on view makes", async () => {
+    const creatures = [
+      { name: "lead", creature_id: "c1" },
+      { name: "aide", creature_id: "c2" },
+    ]
+    const { ctx, canvas, chat, made } = await open({ creatures })
+    listed.c1 = [pearl("w1")]
+    await made()
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    listed.c2 = [pearl("w2", 2)]
+    await made("aide")
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+
+    chat.activeTab = "ch:tasks"
+    listed.c2 = [...listed.c2, pearl("w3", 3)]
+    await made("aide")
+    expect(ctx.side.value.kind).toBe("canvas")
+    expect(canvas.active.value.key).toBe("pearl:aide:w3")
+  })
+
   describe("while the first pearl is written", () => {
     const draft = (more) => ({
       index: 0,
