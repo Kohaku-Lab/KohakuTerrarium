@@ -18,10 +18,10 @@ export default {
     "asking.failed": "Not changed: {error}",
   },
   "zh-TW": {
-    "asking.short": "更動東西前",
+    "asking.short": "改東西前",
     "asking.first": "先問我",
     "asking.ahead": "直接做",
-    "asking.title": "{name} 要更動東西之前",
+    "asking.title": "{name} 要改東西之前",
     "asking.ask": "先問我",
     "asking.askHint": "執行指令或改東西之前，等你回答。",
     "asking.free": "直接做",
