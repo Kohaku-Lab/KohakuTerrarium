@@ -99,7 +99,7 @@ def persist_remote_workspace_meta(
     }
     index = get_session_index_default(listing_folder(path))
     snapshot = snapshot_mirror(path)
-    store: SessionStore | None = SessionStore(path, writer_lock=True)
+    store: SessionStore | None = SessionStore(path, writer_lock=True, brief=True)
     try:
         store.meta.update(updates | given_to(store.meta, on_node, ends))
         note_told(store.meta, updates)
@@ -130,7 +130,7 @@ def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
     path = current_file(snapshot.path)
     store: SessionStore | None = None
     try:
-        store = SessionStore(path, writer_lock=True)
+        store = SessionStore(path, writer_lock=True, brief=True)
         for key, value in snapshot.meta.items():
             if value is _MISSING:
                 store.meta.pop(key, None)

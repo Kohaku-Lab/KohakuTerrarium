@@ -10,7 +10,9 @@ import pytest
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import _worker_session
 from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.machines.answers.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
@@ -320,3 +322,48 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             mirror.close()
             store.close()
             await engine.shutdown()
+
+
+async def test_the_end_of_a_session_is_sent_once_its_copy_is_free(
+    tmp_path, monkeypatch
+):
+    """Fault: the last words of a session came to the host after a restart of the machine
+    only, because somebody had the copy open when it ended."""
+    monkeypatch.setattr(files, "_PATIENCE_SECONDS", 0.1)
+    monkeypatch.setattr(_worker_session, "_AGAIN_SECONDS", (0.05, 0.2))
+    async with laboratory() as (host,):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        engine, worker = Terrarium(), await join(host, "w1")
+        attacher = WorkerSessionAttacher(engine, worker, session_dir=tmp_path / "w1")
+        store = SessionStore(str(tmp_path / "w1" / "s1.kohakutr"))
+        store.init_meta("s1", "agent", "/c", "/w", ["alice"])
+        copy, ask, refused = mirror.path_of("s1"), worker.request, []
+
+        def said():
+            with closing(SessionStore.open_readonly(copy)) as saved:
+                return [event["content"] for event in saved.get_events("alice")]
+
+        async def request(**what):
+            try:
+                return await ask(**what)
+            except RequestFailedError:
+                refused.append(what["type"])
+                raise
+
+        try:
+            engine._session_stores["s1"] = store
+            store.append_event("alice", "text", {"content": "first"})
+            await wait_until(lambda: copy.exists() and said() == ["first"])
+            monkeypatch.setattr(worker, "request", request)
+            with closing(SessionStore(copy, writer_lock=True)):
+                store.append_event("alice", "text", {"content": "last"})
+                attacher.end_graph("s1")
+                await wait_until(lambda: refused.count("ends") >= 3, timeout=20)
+                # What the host has in memory alone goes with it.
+                mirror.close()
+                mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+            await wait_until(lambda: said() == ["first", "last"], timeout=20)
+        finally:
+            attacher.close_all()
+            await worker.stop()
+            mirror.close()

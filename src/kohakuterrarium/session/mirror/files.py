@@ -1,6 +1,7 @@
 """The files of the mirrors a host keeps, and which of them are open."""
 
 import asyncio
+import time
 from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
@@ -31,6 +32,9 @@ SAVED_PATHS_FILE = "continued.json"
 
 # Between two looks whether a mirror is mended.
 _LOOK_SECONDS = 0.05
+# How long a machine waits for its answer while somebody has the file open; it gives up
+# after half a minute.
+_PATIENCE_SECONDS = 10.0
 
 
 class MirrorFilesMixin:
@@ -174,6 +178,17 @@ class MirrorFilesMixin:
         self.store_for(session_id)
         if session_id in self._late:
             raise SessionLockedError(f"Session is open: {self.path_of(session_id)}")
+
+    async def _until_brought(self, session_id: str) -> None:
+        """Wait until nothing is late for a session; raises when that lasts too long."""
+        end = time.monotonic() + _PATIENCE_SECONDS
+        while session_id in self._late:
+            try:
+                self._bring_late(session_id)
+            except SessionLockedError:
+                if time.monotonic() > end:
+                    raise
+                await asyncio.sleep(_LOOK_SECONDS)
 
     def _write_late(self, session_id: str, store: SessionStore) -> None:
         """Write what is late from the machine that has the session.
