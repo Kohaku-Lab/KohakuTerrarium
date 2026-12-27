@@ -50,6 +50,7 @@ from kohakuterrarium.core.config.resolve import (
     resolve_mcp_tool_listing,
     resolve_pwd_guard,
     resolve_tool_doc_mode,
+    resolve_works_at,
 )
 from kohakuterrarium.core.config.secrets.given import value_of
 from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
@@ -641,6 +642,8 @@ def _construct_agent_config(
         max_messages=0 if max_messages is None else max_messages,
         ephemeral=controller_data.get("ephemeral", config_data.get("ephemeral", False)),
         pwd_guard=resolve_pwd_guard(controller_data, config_data),
+        works_at=resolve_works_at(config_data),
+        package_tools_here=config_data.get("package_tools_here") is True,
         tool_format=controller_data.get(
             "tool_format", config_data.get("tool_format", "native")
         ),

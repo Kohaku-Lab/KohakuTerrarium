@@ -112,9 +112,10 @@ except kt.errors.KTError as e:
 
 建構：
 
-- `await Agent.build(config, *, llm=None, pwd=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`：標準的程式化建構子。
+- `await Agent.build(config, *, llm=None, pwd=None, works_at=None, package_tools_here=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`：標準的程式化建構子。
   - `config`：設定資料夾路徑、`@pkg/...` 參照，或一個 `AgentConfig` 實例。
   - `llm`：供應商實例 (例如 `ScriptedLLM`)、選擇器字串 (profile / preset 名稱、`provider/model[@variations]`，或代表使用者預設模型的 `default`)、`LLMProfile`，或 `None` (從設定解析)。
+  - `works_at`、`package_tools_here`：讓工具[在另一個地方工作](../guides/work-elsewhere.md)，和 config 的同名欄位一樣。
   - `io`：`"config"` (依宣告啟動 I/O)、`"none"` (停用輸入)、`"headless"` (停用輸入且靜音預設輸出；批次任務的預設)。明確指定的 `input_module` / `output_module` 優先於 `io`。
   - `pwd`：生物工作的資料夾；沒有給就用 process 目前的資料夾。資料夾不存在時生物照樣啟動，`MissingFolderWarning` 會說出是哪個資料夾。
   - `tools` / `plugins` / `subagents`：在系統提示詞聚合之前註冊的實例 (`kt.tool` adapter、`BasePlugin` 物件、`SubAgentConfig`)。
@@ -278,13 +279,14 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 
 生物的 CRUD：
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, works_at=None, package_tools_here=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路徑 / `@pkg/...` 參照、`AgentConfig`、`CreatureConfig`，或一個已建好的 `Creature` (對已建好的生物傳建構期 kwargs 會拋錯)。
   - `session`：持久化控制：傳路徑就在那個檔案建立 store；`True` 在預設對話目錄建立 (`session_dir`，否則 `KT_SESSION_DIR`，否則設定目錄裡的 `sessions`)；`False` 即使在 autosession 下也停用持久化；傳 `SessionStore` 直接掛上；`None` (預設) 跟隨引擎 (autosession / 圖既有的 store / 不持久化)。
   - `is_privileged`：這隻生物用 `group_*` 工具變更整張圖，而不只是自己的團隊。`None` (預設) 表示是，除非 `parent_creature_id` 指明了生成它的生物。不會把已建好的生物降權。
   - `spawn_limit`：它最多能開多少隻活著的生物；只能降低它在這條線的位置與設定給它的數字。
   - `io`：路徑或 `AgentConfig` 預設為 `"config"` (執行宣告的輸入與輸出)，`CreatureConfig` 預設為 `"none"`，傳 `io="config"` 才使用它宣告的輸入。`"hosted"` 等於 `"none"`，但不把內容印到終端機：`Studio` 與伺服器用的就是它。
   - `llm` / `strict` / `tools` / `plugins`：契約同 `Agent.build`。
+  - `works_at`、`package_tools_here`：讓工具[在另一個地方工作](../guides/work-elsewhere.md)，和 config 的同名欄位一樣。
   - `name`：生成時的顯示名稱覆寫。
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`：停止 + 移除；可能觸發圖的自動分割 (`split=False` 讓它保持一張圖)。它開出來的生物和頻道交給開它的那隻；`subtree=True` 會把它開出來的全部一起移除。
 - `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`：在同一張圖裡分化出第二隻生物，對話、設定和筆記都一樣；原本那隻不會被打斷。需要有對話。從 `turn` 之後開始，不給就是到現在為止的一切。`folder` 是 `"own"`（Git 專案的 worktree）、`"same"`，或空字串（能有副本就用副本）。`task` 對新的那隻說，`word` 對原本那隻說。見[一隻生物分化成兩隻](../guides/become-two.md)。

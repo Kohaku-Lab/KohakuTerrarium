@@ -7,7 +7,7 @@ import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.recovery.missing_folder import missing_folder
-from kohakuterrarium.errors import EndedMeanwhileError
+from kohakuterrarium.errors import EndedMeanwhileError, KTError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.packages.resolve import is_package_ref
 from kohakuterrarium.session.unread_mail import until_kept
@@ -39,6 +39,7 @@ from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
     inherited_settings,
 )
+from kohakuterrarium.terrarium.tools.spawn.at_place import place_refusal
 from kohakuterrarium.terrarium.tools.spawn.bud import bud_here
 from kohakuterrarium.terrarium.tools.spawn.elsewhere import SpawnAsked, spawn_elsewhere
 from kohakuterrarium.terrarium.tools.spawn.place import (
@@ -118,6 +119,9 @@ class GroupAddNodeTool(GroupTool):
         if asked.bud_of:
             return await bud_here(gctx, asked)
         link = host_link(gctx)
+        if hands := getattr(gctx.caller.agent, "hands", None):
+            if refused := _away(asked, hands):
+                return err(refused)
         if not asked.machine or (link is not None and asked.machine == link.machine):
             return await _spawn_here(gctx, asked)
         if link is None:
@@ -126,6 +130,23 @@ class GroupAddNodeTool(GroupTool):
                 "connected to other machines here"
             )
         return await spawn_elsewhere(gctx, asked, link)
+
+
+def _away(asked: SpawnAsked, hands: Any) -> str:
+    """Why a creature that works on another computer may not start this one; its
+    children work where it does."""
+    if asked.machine:
+        return (
+            f"your children work where you do, on {hands.place.label}; leave `machine` "
+            "out"
+        )
+    if not is_package_ref(asked.config_path):
+        return (
+            "a creature config is read on the computer KT runs on, and you work on "
+            f"{hands.place.label}: name one of a package, such as "
+            "@kt-biome/creatures/general, or use bud_of"
+        )
+    return ""
 
 
 def _read_args(args: dict[str, Any]) -> SpawnAsked:
@@ -157,28 +178,56 @@ def _read_args(args: dict[str, Any]) -> SpawnAsked:
 
 async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
     """Start the creature on this machine."""
-    pwd = child_working_dir(_caller_pwd(gctx), asked.pwd) or _caller_pwd(gctx)
+    hands = getattr(gctx.caller.agent, "hands", None)
+    given = "" if hands is not None else asked.pwd
+    pwd = child_working_dir(_caller_pwd(gctx), given) or _caller_pwd(gctx)
     async with place_for(gctx, asked) as place:
         if "refused" in place:
             return err(place["refused"])
         refusal = child_workspace_refusal(gctx.caller.agent, pwd)
         if refusal:
-            return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
-        return await _started_here(gctx, asked, pwd, place)
+            folder = pwd if hands is None else hands.folder
+            return err(f"cannot spawn a creature in {folder!r}: {refusal}")
+        try:
+            works_at = await _place_of_child(hands, asked.pwd)
+        except (KTError, OSError) as exc:
+            return err(f"cannot spawn a creature in {asked.pwd!r}: {exc}")
+        return await _started_here(gctx, asked, pwd, place, works_at)
+
+
+async def _place_of_child(hands: Any, folder: str) -> dict[str, Any]:
+    """Where the child of a creature that works elsewhere works: at the same place, in
+    ``folder`` there if one is named."""
+    if hands is None:
+        return {}
+    place = hands.place
+    if folder:
+        place = place.at(await hands.resolved(folder))
+    return {"works_at": place.written, "package_tools_here": hands.packages_too}
 
 
 async def _started_here(
-    gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
+    gctx: GroupContext,
+    asked: SpawnAsked,
+    pwd: str,
+    place: dict[str, Any],
+    works_at: dict[str, Any],
 ) -> ToolResult:
     """:func:`_start_here`, which ends when its session is stopped or deleted."""
     try:
-        return await gctx.engine.arrivals.run(_start_here(gctx, asked, pwd, place))
+        return await gctx.engine.arrivals.run(
+            _start_here(gctx, asked, pwd, place, works_at)
+        )
     except EndedMeanwhileError as exc:
         return err(failed(asked, exc))
 
 
 async def _start_here(
-    gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
+    gctx: GroupContext,
+    asked: SpawnAsked,
+    pwd: str,
+    place: dict[str, Any],
+    works_at: dict[str, Any],
 ) -> ToolResult:
     """Build, start and wire the creature, and give it its task.
 
@@ -197,6 +246,11 @@ async def _start_here(
     try:
         model = caller_model(caller.agent)
         loaded = load_agent_config(ref)
+        if not works_at:
+            if refused := await asyncio.to_thread(place_refusal, gctx, loaded):
+                return err(f"cannot spawn a creature from {ref!r}: {refused}")
+            # What was looked at is what holds, whatever the file says by now.
+            works_at = {"works_at": loaded.works_at}
         choice = resolve_spawn_model(
             loaded,
             asked.llm,
@@ -217,6 +271,7 @@ async def _start_here(
             settings=lambda built: inherited_settings(caller.agent, built.agent, pwd),
             _admit=admit,
             _look=place.get("look", ""),
+            **works_at,
             **spawn_llm_args(choice, model.selector, model.live),
         )
     except GroupToolError as exc:

@@ -1556,6 +1556,9 @@ export default {
   "graph.ws.reconnecting": "verbindet erneut",
   "graph.toast.sampleReadOnly": "Beispieldaten sind schreibgeschützt.",
   "graph.toast.connectFailed": "Verbinden fehlgeschlagen",
+  "graph.toast.notHeardYet": "Noch nicht zu hören",
+  "graph.toast.triedAgain":
+    "Die andere Seite hört {channel} noch nicht. KT versucht es von selbst erneut.",
   "graph.toast.removeFailed": "Entfernen fehlgeschlagen",
   "graph.toast.updateFailed": "Verbindung konnte nicht geändert werden",
   "graph.toast.actionFailed": "Aktion fehlgeschlagen",

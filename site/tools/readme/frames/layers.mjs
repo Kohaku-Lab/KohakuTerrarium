@@ -2,18 +2,18 @@
 import { ink } from './ink.mjs'
 
 const WORDS = {
-  title: ['A laboratory holds terrariums, a terrarium holds creatures, a creature is made of parts', 'laboratory 裡有生態瓶，生態瓶裡有生物，生物由各個部分組成', 'laboratory 里有生态瓶，生态瓶里有生物，生物由各个部分组成'],
-  lab: ['laboratory', 'laboratory', 'laboratory'],
+  title: ['A laboratory holds terrariums, a terrarium holds creatures, a creature is made of parts', 'laboratory 裡有生態瓶，生態瓶裡有生物，生物由各個部分組成', '实验室里有生态瓶，生态瓶里有生物，生物由各个部分组成'],
+  lab: ['laboratory', 'laboratory', '实验室'],
   'lab.p': ['your computers', '你的幾台電腦', '你的几台电脑'],
   jar: ['terrarium', '生態瓶', '生态瓶'],
   'jar.p': ['a team', '一隊生物', '一队生物'],
   creature: ['creature', '生物', '生物'],
-  'creature.p': ['an agent', '一個 agent', '一个 agent'],
+  'creature.p': ['an agent', '一個 agent', '一个 Agent'],
   parts: ['inside', '內部', '内部'],
   'parts.p': ['change any part', '每一塊都能換', '每一块都能换'],
   names: [
     ['prompt', 'model', 'tools', 'plugins', 'memory', 'triggers', 'sub-agents', 'in, out'],
-    ['提示詞', '模型', '工具', '外掛', '記憶', '觸發器', '子代理', '輸入輸出'],
+    ['提示詞', '模型', '工具', '外掛', '記憶', '觸發器', 'sub-agent', '輸入輸出'],
     ['提示词', '模型', '工具', '插件', '记忆', '触发器', '子代理', '输入输出'],
   ],
 }

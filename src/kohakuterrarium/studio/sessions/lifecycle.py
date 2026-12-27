@@ -13,6 +13,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
@@ -129,6 +130,8 @@ async def start_creature(
     comes_back: bool = True,
     name_suggested: bool = False,
     sent: str = "",
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
@@ -146,7 +149,11 @@ async def start_creature(
     paths; host-local files can first be copied via
     ``POST /api/nodes/{node_id}/deploy/creature``. ``sent`` is the folder there
     that was sent for this creature; a limited account may read it.
+
+    ``works_at`` is the place its tools work at, when that is not the computer it runs
+    on; ``package_tools_here`` lets tools of packages go on there all the same.
     """
+    placed = await asyncio.to_thread(placed_as, works_at, package_tools_here)
     if on_node == "_host":
         if not runs_here(service):
             raise ValueError("this service has no engine of its own; pass on_node")
@@ -163,6 +170,7 @@ async def start_creature(
                 name=name,
                 watched=watched,
                 comes_back=comes_back,
+                **placed,
             )
         if name and not name_suggested:
             await mark_name_chosen(service, started["session_id"], on_node)
@@ -185,6 +193,7 @@ async def start_creature(
             name=name.strip() if name and name.strip() else None,
             defaults=defaults,
             deployed=sent,
+            placed=placed,
         )
     sid = info.graph_id
     if defaults and not info.prepared:
@@ -194,7 +203,7 @@ async def start_creature(
     meta_for(service)[sid] = {
         "name": called,
         "config_path": config_path or "",
-        "pwd": pwd or "",
+        "pwd": info.pwd if info.works_at else pwd or "",
         "created_at": now_iso(),
         "on_node": on_node,
         # The host needs the worker identity to reconstruct remote Session handles.
@@ -286,13 +295,17 @@ async def start_terrarium(
     on_node: str = "_host",
     watched: bool = False,
     name_suggested: bool = False,
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> Session:
     """Apply a recipe into a fresh graph; start every creature.
 
     ``watched`` and ``name_suggested`` are those of :func:`start_creature`.
 
-    ``on_node`` is this computer or a connected worker.
+    ``on_node`` is this computer or a connected worker. ``works_at`` and
+    ``package_tools_here`` are for the members that name no place of their own.
     """
+    placed = await asyncio.to_thread(placed_as, works_at, package_tools_here)
     if on_node != "_host" and isinstance(service, MultiNodeTerrariumService):
         session = await _start_remote_terrarium(
             service,
@@ -302,6 +315,7 @@ async def start_terrarium(
             llm=llm,
             on_node=on_node,
             watched=watched,
+            placed=placed,
         )
         if name and not name_suggested:
             await mark_name_chosen(service, session.session_id, on_node)
@@ -318,6 +332,7 @@ async def start_terrarium(
             llm=llm,
             watched=watched,
             apart=ids_taken(service),
+            **placed,
         )
     if name and not name_suggested:
         await mark_name_chosen(service, started["session_id"], on_node)
@@ -333,6 +348,7 @@ async def _start_remote_terrarium(
     llm: str | None,
     on_node: str,
     watched: bool,
+    placed: dict[str, Any],
 ) -> Session:
     """Delegate remote recipe startup to its worker-specific lifecycle."""
     return await remote_terrarium.start_remote_terrarium(
@@ -343,6 +359,7 @@ async def _start_remote_terrarium(
         llm=llm,
         on_node=on_node,
         watched=watched,
+        placed=placed,
     )
 
 
@@ -850,6 +867,8 @@ async def add_creature(
     start: bool = True,
     watched: bool = False,
     sent: str = "",
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> str:
     """Hot-plug a creature into an existing session.  Returns creature_id.
 
@@ -867,8 +886,10 @@ async def add_creature(
     session until removed. ``llm`` is its model instead of the config's.
     ``is_privileged`` None makes it privileged, as any
     creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
-    its :func:`cluster_fold.home_member`.
+    its :func:`cluster_fold.home_member`. ``works_at`` as in :func:`start_creature`;
+    without it that is the place where all others of the session work.
     """
+    placed = await asyncio.to_thread(placed_as, works_at, package_tools_here)
     session_id = cluster_fold.home_member(service, session_id)
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
@@ -883,6 +904,7 @@ async def add_creature(
                 is_privileged=is_privileged,
                 start=start,
                 watched=watched,
+                **placed,
             )
 
     meta = meta_for(service).get(session_id)
@@ -909,6 +931,7 @@ async def add_creature(
             enroll=True,
             defaults=defaults,
             deployed=sent,
+            placed=placed,
         )
     if defaults and not info.prepared:
         await _start_added(

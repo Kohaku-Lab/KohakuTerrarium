@@ -164,23 +164,25 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         wait_until_sync(
             lambda: pill.evaluate(NAME_SHOWN) == "claude-think-5.6", what="all of it"
         )
-        # On a phone whose fonts come late it is measured again with them.
+        # On a page whose fonts come late it is measured again with them.
         running = server.get("/api/sessions/active")[0]["session_id"]
-        small = {"width": 320, "height": 640}
-        phone = browser.new_page(viewport=small, has_touch=True, is_mobile=True)
+        late = browser.new_page(viewport={"width": 1280, "height": 860})
         fonts = []
-        phone.route("**/*.woff2", fonts.append)
-        phone.goto(f"{server.url}/?open=session/{running}", wait_until="commit")
-        chip = phone.locator("[data-test=model-name]")
-        phone.locator("[data-test=model-name][data-short]").wait_for(timeout=SHOWN)
+        late.route("**/*.woff2", fonts.append)
+        late.goto(f"{server.url}/?open=session/{running}", wait_until="commit")
+        late.locator("[data-test=v2-chat-column-host]:visible").evaluate(
+            TO_WIDTH, "330px"
+        )
+        chip = late.locator("[data-test=v2-composer-model] [data-test=model-pill-name]")
+        late.locator("[data-test=model-pill-name][data-short]").wait_for(timeout=SHOWN)
         assert fonts
         for font in list(fonts):
             font.continue_()
-        phone.unroute("**/*.woff2")
+        late.unroute("**/*.woff2")
         wait_until_sync(
             lambda: -1.5 < chip.evaluate(NAME_OVER) < 0.5, what="a name that has room"
         )
-        phone.close()
+        late.close()
         page.locator("[data-test=v2-composer-model] .model-pill").click()
         for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
         expect(for_new).not_to_be_checked()

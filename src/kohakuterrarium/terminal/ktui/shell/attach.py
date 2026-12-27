@@ -2,43 +2,47 @@
 
 * ``@`` completes creature names (several creatures) and paths under the focused creature's
   working directory; a folder keeps completing. In a session of a server they are read from
-  the machine the creature works on.
+  the computer the creature works on, and so are those of a creature whose tools work at
+  another place.
 * Every ``@path`` in a message that names an existing file tells the creature where that
   file is; its content is not sent.
 * ``/attach <path>``, alt+v (an image on the clipboard) and the path of an image dropped or
   pasted into the input attach files and folders, as the web's paperclip. They show as chips on the input box, and a line says what of them the
   creature does not get; backspace in an empty input drops the last one. On send pictures
   go by their bytes and other files by their path (attached to a server they are brought
-  there first: ``remote_files.py``).
+  there first: ``remote/files.py``).
 * ctrl+g opens the draft in ``$VISUAL`` / ``$EDITOR``.
 * Each conversation keeps its own unsent draft, files and the message it answers: switching
   creature or channel swaps them.
 """
 
 import asyncio
-import json
 import os
 import tempfile
 import time
-from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.part import by_path, last_not_given, part_of
-from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.llm.media.played import clock
 from kohakuterrarium.llm.message import (
-    FilePart,
     TextPart,
     content_part_from_dict,
 )
 from kohakuterrarium.terminal.ktui.dropped import dropped_images
 from kohakuterrarium.terminal.ktui.format import size_text
 from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
+from kohakuterrarium.terminal.ktui.remote.files import files_of
+from kohakuterrarium.terminal.ktui.shell.named import (
+    completions,
+    file_words,
+    place_part,
+)
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terrarium.attention.named import EVERYBODY
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.answered import part_of_quote
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 try:  # optional: alt+v reads an image from the clipboard
     from PIL import ImageGrab
@@ -50,7 +54,6 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-MAX_SUGGESTIONS = 40
 # between two parts of what a console hands over as one piece
 PIECE_SECONDS = 0.1
 # What the creature does not get of a file, as :func:`last_not_given` names it.
@@ -85,7 +88,7 @@ def working_dir(agent: Any) -> Path:
 
 def shown_folder(agent: Any) -> PurePath:
     """Where the creature works, as its own machine writes that."""
-    files = getattr(agent, "files", None)
+    files = files_of(agent)
     return working_dir(agent) if files is None else files.folder
 
 
@@ -99,29 +102,6 @@ def path_suggestions(root: Path, query: str) -> list[dict]:
     except OSError:
         return []
     return completions(((p.name, p.is_dir(), _size(p)) for p in entries), query)
-
-
-def completions(entries: Iterable[tuple[str, bool, str]], query: str) -> list[dict]:
-    """The ``entries`` (name, whether a folder, size) of the folder that ``query`` names
-    which complete it."""
-    folder, _, stem = query.replace("\\", "/").rpartition("/")
-    out = []
-    for name, is_dir, size in entries:
-        if name.startswith(".") and not stem.startswith("."):
-            continue
-        if stem and not name.lower().startswith(stem.lower()):
-            continue
-        rel = f"{folder}/{name}" if folder else name
-        out.append(
-            {
-                "label": rel + ("/" if is_dir else ""),
-                "value": rel + ("/" if is_dir else ""),
-                "detail": say("folder") if is_dir else size,
-            }
-        )
-        if len(out) >= MAX_SUGGESTIONS:
-            break
-    return out
 
 
 def _size(path: Path) -> str:
@@ -141,30 +121,11 @@ def mentioned_files(text: str, root: Path) -> list[Path]:
     return out
 
 
-def file_words(text: str) -> Iterator[str]:
-    """What the ``@path`` words in ``text`` name."""
-    for word in text.split():
-        if word.startswith("@") and (named := word[1:].rstrip(".,;:!?)")):
-            yield named
-
-
-def place_part(path: PurePath, root: PurePath) -> FilePart:
-    """A content part that says where ``path`` is, relative to ``root`` when it is below."""
-    place = path.relative_to(root) if path.is_relative_to(root) else path
-    said = {"target": "file", "path": place.as_posix()}
-    return FilePart(
-        name=path.name,
-        mime=POINTING_MIME,
-        content=json.dumps(said, ensure_ascii=False),
-        encoding="utf-8",
-        is_inline=True,
-    )
-
-
 def _chip(path: Path) -> str:
     """An attached file as the input box shows it."""
     size = "" if path.is_dir() else _size(path)
-    return f"{path.name} · {size}" if size else path.name
+    name = signs_shown(path.name)
+    return f"{name} · {size}" if size else name
 
 
 class ComposerHelper:
@@ -372,7 +333,7 @@ class ComposerHelper:
             if shell.chrome.channel is not None and EVERYBODY.startswith(query.lower()):
                 detail = say("everyone reads it at once")
                 items.append({"label": EVERYBODY, "value": EVERYBODY, "detail": detail})
-        there = getattr(shell.focused.agent, "files", None)
+        there = files_of(shell.focused.agent)
         word = f"{ask.get('trigger') or '@'}{query}"
         if there is not None:
             shell.spawn(self._complete_there(there, word, items))
@@ -407,8 +368,8 @@ class ComposerHelper:
             self.shell.app.notify(say("usage: /attach <path>"), "info")
             return
         path = Path(raw).expanduser()
-        if getattr(self.shell.focused.agent, "files", None) is not None:
-            # the creature's folder is on the server: from the folder ktui was started in
+        if files_of(self.shell.focused.agent) is not None:
+            # the creature's folder is on another computer: from the folder ktui was started in
             path = path.absolute()
         if not path.is_absolute():
             path = self.root() / path
@@ -488,7 +449,7 @@ class ComposerHelper:
         """
         files = list(self.files)
         root = working_dir(entry.agent)
-        there = getattr(entry.agent, "files", None) is not None
+        there = files_of(entry.agent) is not None
         found = [] if there else mentioned_files(text, root)
         named = [path for path in found if path not in files]
         quote = self.quote if entry is self.shell.focused else None

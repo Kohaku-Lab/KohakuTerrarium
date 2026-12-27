@@ -342,6 +342,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("pictures.of_one", **one) == {"has": False}
     await ask("pictures.choose_for_one", **one, model="openai/gpt-image-2")
 
+    await _work_elsewhere(ask, root, alice)
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -742,6 +744,37 @@ async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:
     return Path(part.path)
 
 
+async def _work_elsewhere(ask, root: Path, creature: str) -> None:
+    """Ask for places that do not answer, and work on in a folder of here."""
+    assert await ask("places.account") == ""
+    assert await ask("places.callers") == []
+    assert await ask("places.let_go", name="shed") == []
+    for text, code in (("called:shed", "not_calling"), ("container:tank", "no_docker")):
+        told = await ask("places.check", text=text)
+        assert (told["ok"], told["reason"]["code"]) == (False, code)
+    told = await ask("places.know_host", text="ada@garden.example", key="SHA256:x")
+    assert told["reason"]["code"] == "no_list"
+    assert (await ask("places.containers"))["code"] == "no_docker"
+    await ask("places.new_container", image="")
+    await ask("places.clean", text="called:shed")
+    page = {"do": "read", "given": {"path": "/note"}}
+    await ask("place.files", place="called:shed", **page)
+    assert await ask("places.package_tools", config_path=str(root / "alice")) == []
+    one = {"creature_id": creature}
+    await ask("places.work_at", **one, works_at="called:shed")
+    here = await ask("places.work_at", **one, works_at="", folder=str(root / "work"))
+    assert here == {"works_at": None, "pwd": str(root / "work")}
+    await ask("places.again", **one)
+    assert await ask("places.let_package_tools", **one, allowed=True)
+
+
+_which = shutil.which
+
+
+def _without_docker(name: str, *args, **given) -> str | None:
+    return None if name == "docker" else _which(name, *args, **given)
+
+
 async def _use_a_computer(ask, sid: str) -> FakePlace:
     """Choose a place, set it up and leave the session one desk in it."""
     place = known_places()["fake.desk"]
@@ -815,6 +848,11 @@ class TestStudioNodeIntegration:
         monkeypatch.setattr(logins, "signed_in", lambda _program: False)
         monkeypatch.setattr(PROGRAM, "set_up", _fetch_nothing)
         monkeypatch.setattr(CONVERTER, "set_up", _fetch_nothing)
+        monkeypatch.setattr(shutil, "which", _without_docker)
+        # A user whose ssh keeps no list of servers: none is asked for its key.
+        ssh = tmp_path / "ssh_config"
+        ssh.write_text("Host *\n  UserKnownHostsFile none\n", encoding="utf-8")
+        monkeypatch.setenv("KT_SSH_CONFIG", str(ssh))
         scripts = {}
         for way in ("local", "cluster"):
             root = tmp_path / way

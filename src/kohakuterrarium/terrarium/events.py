@@ -109,13 +109,15 @@ class ConnectionResult:
 
     Carries the channel name (created if needed), the trigger id
     injected on the receiver, the graph id after connection, and the
-    topology delta kind (``"nothing"`` or ``"merge"``).
+    topology delta kind (``"nothing"`` or ``"merge"``). ``not_heard_yet`` says why
+    a receiver on another machine does not hear the channel yet; that is tried again.
     """
 
     channel: str
     trigger_id: str = ""
     delta_kind: str = "nothing"
     graph_id: str = ""
+    not_heard_yet: str = ""
 
 
 @dataclass

@@ -23,6 +23,7 @@ from kohakuterrarium.modules.tool.base import (
 class ScratchpadTool(BaseTool):
     """Notes by key, for configurations that list ``scratchpad``."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 

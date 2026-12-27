@@ -41,6 +41,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.laboratory._internal.protocol import (
     MESSAGE_IDS_SINCE,
     host_can_serve,
+    too_old,
 )
 from kohakuterrarium.laboratory.config import (
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
@@ -322,12 +323,14 @@ class RemoteTerrariumService(
         defaults: dict[str, Any] | None = None,
         deployed: str = "",
         look: str = "",
+        placed: dict[str, Any] | None = None,
     ) -> CreatureInfo:
         """Add a creature there and start it, with the module ``defaults`` first.
 
         A worker too old for them leaves it stopped, and ``prepared`` is not set.
         ``deployed`` is the folder there that was sent for it, ``look`` what it wears
-        when its config names none.
+        when its config names none. ``placed`` has ``works_at`` and
+        ``package_tools_here`` for a creature that works at another place.
         """
         if isinstance(config, Creature):
             raise TypeError(
@@ -364,12 +367,18 @@ class RemoteTerrariumService(
             payload["enroll"] = True
         if deployed:
             payload["deployed"] = deployed
+        if placed:
+            payload["placed"] = placed
         if look:
             payload["look"] = look
         if defaults:
             payload |= with_defaults(defaults, start)
         body = await self._making_req("add_creature", payload, SPAWN_TIMEOUT)
-        return unpack_creature_info(body["creature_info"])
+        info = unpack_creature_info(body["creature_info"])
+        if placed and placed.get("works_at") and not info.works_at:
+            await self.remove_creature(info.creature_id)
+            raise InvalidRequestError(too_old(self._target_node))
+        return info
 
     async def spawn_creature(self, order: dict[str, Any]) -> CreatureInfo:
         """Start a creature there whose creator lives on another machine."""

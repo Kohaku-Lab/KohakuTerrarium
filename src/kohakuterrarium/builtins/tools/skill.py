@@ -9,6 +9,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.skills.at_place import skill_at_place
 from kohakuterrarium.skills.command import SkillCommand
 from kohakuterrarium.skills.registry import SkillRegistry
 from kohakuterrarium.skills.search import (
@@ -23,6 +24,7 @@ from kohakuterrarium.skills.search import (
 class SkillTool(BaseTool):
     """Browse, search, or invoke a procedural skill."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 
@@ -64,7 +66,11 @@ class SkillTool(BaseTool):
             result = await SkillCommand(registry).execute(command_args, context)
             if result.error:
                 return ToolResult(error=result.error)
-            return ToolResult(output=result.content, exit_code=0)
+            text, skill = result.content, registry.get(name)
+            if skill is not None:
+                hands = getattr(context, "hands", None)
+                text = await skill_at_place(hands, skill, text)
+            return ToolResult(output=text, exit_code=0)
 
         try:
             offset = _int_arg(args.get("offset"), "offset", 0)

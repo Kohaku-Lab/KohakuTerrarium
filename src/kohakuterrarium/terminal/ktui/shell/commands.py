@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.modules.user_command.offered import offered_to
 from kohakuterrarium.session.command_answers import keep_answer, told_by_events
+from kohakuterrarium.terminal.ktui.around.at import choose_place
 from kohakuterrarium.terminal.ktui.around.looks import change_look
 from kohakuterrarium.terminal.ktui.around.machines import show_machines
 from kohakuterrarium.terminal.ktui.around.space import show_space
@@ -112,6 +113,11 @@ LOCAL_COMMANDS = [
     {
         "name": "machines",
         "desc": "other computers whose creatures work with those here; add one",
+    },
+    {
+        "name": "at",
+        "args": "[place]",
+        "desc": "where its tools work: this computer, a server or a container",
     },
     {"name": "look", "desc": "another picture for this creature"},
     {
@@ -383,6 +389,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "sessions":
             await manage_sessions(shell)
+            return
+        case "at":
+            await choose_place(shell, args.strip())
             return
         case "machines":
             await show_machines(shell)

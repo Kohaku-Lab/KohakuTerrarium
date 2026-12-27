@@ -11,6 +11,7 @@ from kohakuterrarium.studio.raising.keeper.offers import KINDS
 class KeeperTool(BaseTool):
     """A tool that needs the desk of the keeper."""
 
+    works = "off"
     needs_context = True
     name = ""
     about = ""

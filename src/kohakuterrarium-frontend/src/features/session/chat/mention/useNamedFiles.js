@@ -38,8 +38,10 @@ export function useNamedFiles(ctx, tabKey) {
   function filesInUse() {
     const { node } = place.value
     const instance = ctx.instance.value
-    const nodeOf = (name) =>
-      instance?.creatures?.find((c) => c.name === name)?.home_node || home.value
+    const nodeOf = (name) => {
+      const creature = instance?.creatures?.find((c) => c.name === name)
+      return creature?.files_node || creature?.home_node || home.value
+    }
     const { _rootSourceName, messagesByTab } = ctx.chat
     const said = { _rootSourceName, messagesByTab: toRaw(messagesByTab) }
     const written = [...writtenFiles(said, instance).values()]

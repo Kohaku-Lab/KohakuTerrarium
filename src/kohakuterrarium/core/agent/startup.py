@@ -88,6 +88,7 @@ class AgentStartupMixin:
         make_mcp_manager(self)
         self._mcp_start = McpStart(self)
 
+        self.reach_place()
         self._init_compact_manager()
         if self.plugins and self.compact_manager is not None:
             self.compact_manager._plugins = self.plugins

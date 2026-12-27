@@ -110,8 +110,13 @@ its own. The desktop app has more ways, see [its guide](desktop-app.md#session-w
 
 ## On a phone
 
-The same pages in a shell made for touch: one page at a time, a strip of creatures above the composer,
-and a header with a way back.
+The same pages in a shell made for touch: one page at a time, and a header with a way back.
+
+The message box has the text above and one row of buttons below it. Two of them are folders. **+** holds what
+you add: a photo, a file, a command, a sticker. The one beside Send holds what goes on in the chat: the other
+creatures and channels, jobs, context, the model's settings. Closed, it shows small what is in it, as a folder on a
+home screen does: the faces of those you can change to, how full the context is, the settings, and at its corner
+the number of jobs. It turns amber when something waits for you.
 
 The first page shows what waits for you and what runs, then the projects used last and a few recent
 sessions, each with a row to all of them. A project opens its own sessions; the plus beside it starts a

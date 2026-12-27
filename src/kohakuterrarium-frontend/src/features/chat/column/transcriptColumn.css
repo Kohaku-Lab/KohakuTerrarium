@@ -29,8 +29,9 @@
   );
   /* Room to scroll the last lines out from under a window (`roomBelow` of the column). */
   margin-bottom: var(--kt-v2-room-below, 0);
-  /* What a figure on the composer keeps free of lines, as a part of the list, so that its growth is followed. */
-  padding: 0 1rem calc(var(--kt-figure-room, 0px) + var(--below-last, 0px));
+  /* What a figure on the composer keeps free of lines, or what floats there on a phone, as a part of the list, so that its growth is followed. */
+  padding: 0 1rem
+    calc(max(var(--kt-figure-room, 0px), var(--kt-over-room, 0px)) + var(--below-last, 0px));
   transition:
     margin-left 0.18s ease,
     padding-bottom var(--kt-figure-room-ease, 0s) ease-out;

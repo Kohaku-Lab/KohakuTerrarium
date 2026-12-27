@@ -21,6 +21,7 @@
     "features/drives",
     "features/converter",
     "features/accounts",
+    "features/worksAt",
     "features/looks",
     "features/stickers",
     "features/chat",

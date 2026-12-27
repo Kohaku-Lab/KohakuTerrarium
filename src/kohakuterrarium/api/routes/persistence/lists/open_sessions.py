@@ -46,6 +46,7 @@ from kohakuterrarium.api.caller.session_folders import (
     get_session_folders,
 )
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
+from kohakuterrarium.hypha.place import Place, files_node, parse_place
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.named import named_by_user
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -74,7 +75,11 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
-from kohakuterrarium.studio.persistence.session_index.folding import PARTS, called
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    PARTS,
+    called,
+    place_of_row,
+)
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
@@ -231,6 +236,9 @@ def _live_rows(
                 else session.pwd or str(meta.get("pwd") or "")
             )
         )
+        place = _place_of(next(iter(session.creatures), {}))
+        if place:
+            pwd = place.named_folder
         rows.append(
             {
                 "id": row_id,
@@ -244,7 +252,8 @@ def _live_rows(
                 "status": "running",
                 "is_live": True,
                 "pwd": pwd,
-                "pwd_exists": ((not pwd or is_dir(pwd)) if own else None),
+                "place": place.base if place else "",
+                "pwd_exists": ((not pwd or is_dir(pwd)) if own and not place else None),
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
                 "node_id": listing.node_id,
@@ -314,10 +323,11 @@ def _dormant_row(
         "pwd": str(row.get("pwd", "") or ""),
         "pwd_exists": (
             None
-            if normalize_node(row.get("node_id"))
+            if normalize_node(row.get("node_id")) or row.get("place")
             else not row.get("pwd") or is_dir(row["pwd"])
         ),
         "node_id": str(row.get("node_id", "") or "_host"),
+        "place": str(row.get("place") or ""),
         "creatures": [{"name": agent} for agent in agents],
         "parts": row.get("parts") or [],
         "last_active": str(row.get("last_active", "") or ""),
@@ -529,13 +539,24 @@ def _look_again(session_dir: Path, running: Collection[str] = ()) -> SessionInde
 
 
 def _places_of(service: TerrariumService, row: dict[str, Any]) -> list[tuple[str, str]]:
-    """Raw ``(node_id, pwd)`` of every part of a session, on every machine."""
+    """Raw ``(node, pwd)`` of every part of a session, on every machine."""
     if not row["is_live"]:
-        parts, key = row["parts"], "node_id"
-    else:
-        absent = absent_members(service, row["runtime_id"])
-        parts, key = [*row["creatures"], *absent], "home_node"
-    return [(str(one.get(key) or ""), str(one.get("pwd") or "")) for one in parts]
+        return [place_of_row(one) for one in row["parts"]]
+    members = [*row["creatures"], *absent_members(service, row["runtime_id"])]
+    return [_folder_of(one) for one in members]
+
+
+def _place_of(creature: dict[str, Any]) -> Place | None:
+    """The other place at which the tools of a creature work, if any."""
+    at = creature.get("works_at")
+    return parse_place(at["text"]) if at else None
+
+
+def _folder_of(creature: dict[str, Any]) -> tuple[str, str]:
+    """``(node, folder)`` of a creature, as files are asked for there."""
+    if place := _place_of(creature):
+        return files_node(creature.get("home_node"), place.base), place.named_folder
+    return str(creature.get("home_node") or ""), str(creature.get("pwd") or "")
 
 
 def build_open_rows_with_projects(

@@ -10,6 +10,7 @@ from kohakuterrarium.terminal.ktui.view.calls.change import (
     counts,
 )
 from kohakuterrarium.terminal.ktui.words import many
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 NAME_CELLS = 40
 
@@ -34,7 +35,8 @@ class Edited:
         """``app.py +12 -3, 2 more files``: the file that changed most, then how many others."""
         path, change = max(self._files.items(), key=lambda file: sum(file[1]))
         signs = (f"{sign}{n}" for sign, n in zip("+-", change) if n)
-        name = one_line(PurePath(path.replace("\\", "/")).name or path, NAME_CELLS)
+        named = PurePath(path.replace("\\", "/")).name or path
+        name = one_line(signs_shown(named), NAME_CELLS)
         file = " ".join((name, *signs))
         others = len(self._files) - 1
         if not others:

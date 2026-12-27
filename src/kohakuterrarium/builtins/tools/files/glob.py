@@ -37,6 +37,7 @@ def split_pattern(folder: str, pattern: str) -> tuple[str, str]:
 class GlobTool(BaseTool):
     """Find files by glob pattern and sort them by modification time."""
 
+    works = "there"
     changes_nothing = True
     needs_context = True
 

@@ -12,6 +12,7 @@ import pytest
 from tests.e2e._kt import Kt
 from tests.helpers.browser.site import FixtureSite
 from tests.helpers.browser.ears import unheard
+from tests.helpers.browser.message_box import has_two_rows
 from tests.helpers.managers.gem_life import call
 
 pytestmark = pytest.mark.timeout(300)
@@ -241,7 +242,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 for step in [
                     "touch-nav-dashboard",
                     "lab-headline",
-                    "strip-jar",
+                    "touch-session-title",
                     *steps,
                 ]:
                     tap(step)
@@ -264,12 +265,24 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 send = page.locator(".kt-chat-composer__primary:visible").last
                 words.wait_for(timeout=SHOWN)
                 page.wait_for_function(IN_VIEW, arg="It is done.", timeout=SHOWN)
+                has_two_rows(page)
+                # Its two folders open over it, and Back closes one and leaves the chat open.
+                for folder, field in (
+                    ("attach-folder", "attach-file"),
+                    ("chat-folder", "folder-context"),
+                ):
+                    tap(folder)
+                    look(folder, field)
+                    page.go_back()
+                    part(field).wait_for(state="detached", timeout=SHOWN)
+                    assert words.is_visible()
                 context.set_offline(True)
                 page.clock.fast_forward(2_000)
                 part("server-silent").wait_for(timeout=SHOWN)
                 words.fill("Count the jars")
                 send.click()
                 part("queue-awaits-link").wait_for(timeout=SHOWN)
+                has_two_rows(page)
                 context.set_offline(False)
                 part("server-silent").wait_for(state="detached", timeout=SHOWN)
                 page.clock.fast_forward(2_000)
@@ -278,7 +291,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 page.wait_for_function(gone, arg="Write the plan", timeout=SHOWN)
 
                 # What the search of the session finds is shown where it was said.
-                tap("strip-jar")
+                tap("touch-session-title")
                 tap("inside-tool-search")
                 field = page.locator("[data-test=v2-widget-search] input")
                 field.fill("Write the plan")
@@ -365,7 +378,12 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             page.locator("[data-test=settings-host]:visible").wait_for(timeout=SHOWN)
             # Above a keyboard the conversation keeps its part of what is left.
             page.goto(f"{server.url}/?open=session/{jars}")
-            page.locator("textarea:visible").tap()
+            # With large letters and a question that waits the box has its two rows as well.
+            page.locator("[data-test=chat-folder].is-asking:visible").wait_for(
+                timeout=SHOWN
+            )
+            has_two_rows(page)
+            page.locator("[data-test=v2-composer-area] textarea").tap()
             page.set_viewport_size({"width": 390, "height": 500})
             page.wait_for_function(HAS_ROOM, arg=0.45, timeout=SHOWN)
             page.goto(f"{server.url}/?open=settings/appearance")

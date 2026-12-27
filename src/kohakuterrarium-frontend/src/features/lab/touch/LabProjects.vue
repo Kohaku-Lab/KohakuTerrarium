@@ -6,7 +6,7 @@
         <span class="shrink-0 text-[17px]" :class="p.exists === false ? 'i-carbon-folder-off text-coral' : isRemoteProject(p) ? 'i-carbon-cloud text-warm-500' : 'i-carbon-folder text-warm-500'" />
         <span class="flex-1 min-w-0">
           <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100" data-test="lab-project-name"
-            >{{ p.name }}<span v-if="p.above && p.above !== p.node" class="kt-text-caption text-warm-600 dark:text-warm-400">&nbsp; {{ p.above }}</span></span
+            >{{ signsShown(p.name) }}<span v-if="p.above && !isSaidBeside(p)" class="kt-text-caption text-warm-600 dark:text-warm-400">&nbsp; {{ signsShown(p.above) }}</span></span
           >
           <span class="flex items-center gap-1.5 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
             <span v-if="p.running_count" class="shrink-0 w-1.5 h-1.5 rounded-full bg-aquamarine" />
@@ -31,12 +31,14 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { signsShown } from "@/design/format/signs"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { whenLabel } from "@/state/sessions/saved/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"
 import LabCap from "@/features/lab/touch/LabCap.vue"
+import { machineName } from "@/state/machines/machineName"
 import { useConversationsStore } from "@/state/sessions/conversations"
-import { projectLabel } from "@/state/sessions/projects/projectName"
+import { isSaidBeside, projectLabel } from "@/state/sessions/projects/projectName"
 import { newHereBlocker } from "@/state/sessions/projects/newHere"
 import { teamHere } from "@/state/sessions/names/sessionLabels"
 import { isRemoteProject, useProjectsStore } from "@/state/sessions/projects/projects"
@@ -64,10 +66,10 @@ const few = computed(() => lastUsed(listed.value).slice(0, SHOWN))
  */
 function about(p) {
   const [team] = p.session_count ? [] : conversations.teamsIn(p.id)
-  if (team) return [p.node, teamHere(t, team)].filter(Boolean).join(" · ")
+  if (team) return [p.node && machineName(p.node, t), teamHere(t, team)].filter(Boolean).join(" · ")
   const running = p.running_count ? t("lab.rail.projects.running", { n: p.running_count }) : ""
   const all = p.session_count > (p.running_count || 0) || !p.running_count ? t("lab.rail.projects.sessions", { n: p.session_count }) : ""
-  const node = isRemoteProject(p) ? p.node : ""
+  const node = isRemoteProject(p) ? machineName(p.node, t) : ""
   return [node, running, all, running ? "" : whenLabel(p.last_active, t)].filter(Boolean).join(" · ")
 }
 </script>

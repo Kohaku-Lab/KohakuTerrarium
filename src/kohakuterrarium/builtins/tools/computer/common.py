@@ -49,6 +49,7 @@ PLACE_SCHEMA = {
 class ComputerTool(BaseTool):
     """One computer tool; ``places`` tells how many places its schema offers."""
 
+    works = "off"
     needs_context = True
     runs_in_folder = False
     allowed_as = "computer_*"

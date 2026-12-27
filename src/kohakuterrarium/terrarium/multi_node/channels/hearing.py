@@ -17,6 +17,14 @@ def hearing(service: Any, key: Subscription) -> frozenset[str]:
     return service._cross_subs.get(key, nobody) | waiting.get(key, nobody)
 
 
+def not_heard_yet(service: Any, graph_id: str, channel: str) -> bool:
+    """Whether a machine of the team of a graph does not hear a channel of it yet."""
+    record = record_of(service)
+    waiting = [one.link for one in record.unheard if one.channel == channel]
+    team = record.team_of(service, graph_id) if waiting else ()
+    return any(graph in team for link in waiting for _node, graph in link)
+
+
 def note_hearing(service: Any, key: Subscription, graph_id: str) -> None:
     """Know that a graph hears by a subscription; a new one waits for its machines."""
     now, waiting = service._cross_subs, record_of(service).subscriptions
@@ -46,4 +54,4 @@ def forget_hearing(service: Any, gone: Iterable[str]) -> None:
                 del held[key]
 
 
-__all__ = ["forget_hearing", "hearing", "note_hearing", "stop_hearing"]
+__all__ = ["forget_hearing", "hearing", "not_heard_yet", "note_hearing", "stop_hearing"]

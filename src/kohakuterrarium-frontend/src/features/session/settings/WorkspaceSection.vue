@@ -1,6 +1,16 @@
 <template>
   <SectionShell :title="t('set.workspace.title')" :hint="t('set.workspace.hint')" :error="error" :status="status" bare>
     <template #aside><CreaturePicker v-model="target" /></template>
+    <SettingsGroup v-if="target" class="mb-4">
+      <div class="px-4 py-3 flex flex-col gap-3" data-test="settings-works-at">
+        <PlaceList stays :node="creature?.home_node" :place="place?.base || ''" :label="it('worksAt.title')" :disabled="moving" @chosen="workAt" @add="adding = true" />
+        <p v-if="moving" class="m-0 kt-text-caption text-warm-500" role="status">{{ it("worksAt.connecting") }}</p>
+        <p v-if="placeError" class="m-0 kt-text-caption text-coral" role="alert" data-test="settings-place-error">{{ placeError }}</p>
+        <PackageTools :model-value="!!place?.packages" :tools="place?.undecided || []" :disabled="moving" @update:model-value="letPackages" />
+        <OffTools :names="off" />
+      </div>
+      <AddPlace v-if="adding" :node="creature?.home_node" @close="adding = false" @added="workAt" />
+    </SettingsGroup>
     <SettingsGroup>
       <SettingsRow :title="t('set.workspace.current')">
         <template #detail
@@ -46,8 +56,16 @@ import { useSectionTarget } from "@/features/session/settings/useSectionTarget"
 import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { terrariumAPI } from "@/platform/api/api"
+import AddPlace from "@/features/worksAt/AddPlace.vue"
+import OffTools from "@/features/worksAt/OffTools.vue"
+import PackageTools from "@/features/worksAt/PackageTools.vue"
+import PlaceList from "@/features/worksAt/PlaceList.vue"
+import { refusalText } from "@/features/worksAt/reasons"
+import { useI18n } from "@/platform/i18n/i18n"
+import { placeText } from "@/state/places/places"
+import { placesAPI } from "@/state/places/placesApi"
 
-/** Switch the directory a creature's tools work in; recent directories are remembered per creature. */
+/** Where a creature's tools work: the place, and the directory there; recent directories are remembered per creature and place. */
 const RECENT_PREFIX = "kt:recent-cwds:"
 const RECENT_MAX = 8
 
@@ -62,7 +80,15 @@ const saving = ref(false)
 const error = ref("")
 const status = ref("")
 
-const recentKey = computed(() => (session.sessionId.value && target.value ? `${session.sessionId.value}:${target.value}` : ""))
+const { t: it } = useI18n()
+const creature = computed(() => session.instance.value?.creatures?.find((one) => one.name === target.value))
+const place = computed(() => creature.value?.works_at || null)
+/** What no switch turns on there. */
+const off = computed(() => (place.value?.off || []).filter((name) => !place.value.undecided?.includes(name)))
+const adding = ref(false)
+const moving = ref(false)
+const placeError = ref("")
+const recentKey = computed(() => (session.sessionId.value && target.value ? [session.sessionId.value, target.value, place.value?.base].filter(Boolean).join(":") : ""))
 const listId = computed(() => `v2-cwd-${recentKey.value.replace(/[^\w-]/g, "_")}`)
 const processing = computed(() => !!(target.value && chat.processingByTab?.[tabKeyFor(target.value, chat._rootSourceName)]))
 const dirty = computed(() => !!draft.value && draft.value !== currentPwd.value)
@@ -92,6 +118,24 @@ async function load(isCurrent) {
   draft.value = currentPwd.value
   if (currentPwd.value && !recent.value.includes(currentPwd.value)) remember(currentPwd.value)
 }
+
+/** Ask for a change of the place, and show what came of it. */
+async function change(ask) {
+  if (moving.value || !creature.value) return
+  moving.value = true
+  placeError.value = ""
+  try {
+    await ask(session.sessionId.value, creature.value.creature_id)
+    await session.refresh()
+  } catch (err) {
+    placeError.value = refusalText(err, it)
+  } finally {
+    moving.value = false
+  }
+}
+
+const workAt = ({ place: to, folder = "" }) => change((id, who) => placesAPI.workAt(id, who, { worksAt: placeText(to, to ? folder : ""), packageTools: place.value ? place.value.packages : null }))
+const letPackages = (allowed) => change((id, who) => placesAPI.letPackageTools(id, who, allowed))
 
 async function apply() {
   if (!canSave.value) return

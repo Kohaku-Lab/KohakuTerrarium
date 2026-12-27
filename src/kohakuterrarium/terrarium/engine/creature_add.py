@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.spawn.budget import (
     privileged_by_default,
     restore,
 )
+from kohakuterrarium.utils.config_dir import stands_for_place
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
@@ -57,6 +58,8 @@ async def add_creature(
     llm: Any = None,
     fallback_llm: str | None = None,
     pwd: str | None = None,
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
     start: bool = True,
     is_privileged: bool | None = None,
     parent_creature_id: str | None = None,
@@ -91,6 +94,8 @@ async def add_creature(
         llm=llm,
         fallback_llm=fallback_llm,
         pwd=pwd,
+        works_at=works_at,
+        package_tools_here=package_tools_here,
         io=io,
         strict=strict,
         name=name,
@@ -299,6 +304,8 @@ def _prepare_creature(
     creature_id: str | None,
     llm: Any,
     pwd: str | None,
+    works_at: str | None,
+    package_tools_here: bool | None,
     io: str | None,
     strict: bool,
     name: str | None,
@@ -314,6 +321,8 @@ def _prepare_creature(
                 ("llm", llm),
                 ("fallback_llm", fallback_llm),
                 ("pwd", pwd),
+                ("works_at", works_at),
+                ("package_tools_here", package_tools_here),
                 ("io", io),
                 ("tools", tools),
                 ("plugins", plugins),
@@ -328,16 +337,21 @@ def _prepare_creature(
             )
         creature = config
     else:
+        # A builder of a program need not know what it is not asked for.
+        placed = {"works_at": works_at, "package_tools_here": package_tools_here}
+        if pwd is None or stands_for_place(pwd):
+            pwd = engine._pwd
         creature = builder(
             config,
             creature_id=creature_id,
-            pwd=pwd if pwd is not None else engine._pwd,
+            pwd=pwd,
             llm=llm,
             io=io,
             strict=strict,
             tools=tools,
             plugins=plugins,
             fallback_llm=fallback_llm,
+            **{key: value for key, value in placed.items() if value is not None},
         )
     if creature_id and creature.creature_id != creature_id:
         creature.creature_id = creature_id

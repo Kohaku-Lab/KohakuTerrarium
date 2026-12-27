@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.listed.reach import left_at
 from kohakuterrarium.terminal.ktui.words import said_by_server, say
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 MARK = "–"
 LATER = {
@@ -124,9 +125,27 @@ def session_away(machines: list[dict[str, Any]], session_id: str) -> Absence | N
 
 
 def machine_of(creature: Any) -> str:
-    """The other machine it runs on; empty for that of its session."""
+    """The place at which only its tools work, with the folder there, and the other machine
+    it runs on; empty for one that is wholly on the machine of its session."""
     home = getattr(creature, "home", HOST_NODE)
-    return "" if home == HOST_NODE else home
+    said = [place_line(place_of(getattr(creature, "agent", None)))]
+    return " · ".join(filter(None, [*said, "" if home == HOST_NODE else home]))
+
+
+def place_of(agent: Any) -> dict[str, Any] | None:
+    """Where the tools of a creature work when that is elsewhere, and how the line is."""
+    if (hands := getattr(agent, "hands", None)) is not None:
+        return hands.to_dict()
+    return getattr(agent, "works_at", None)
+
+
+def place_line(place: dict[str, Any] | None) -> str:
+    """``Station:/srv/bot``, and that there is no line to it."""
+    if place is None:
+        return ""
+    at = signs_shown(f"{place['label']}:{place['folder']}")
+    said = {"lost": say("no connection"), "again": say("connecting again")}
+    return f"{at} ({said[place['state']]})" if place["state"] in said else at
 
 
 def absence_of(creature: Any) -> Absence | None:

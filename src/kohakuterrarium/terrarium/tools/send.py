@@ -60,6 +60,7 @@ def _with_outside(gctx: Any, refusal: str) -> str:
 
 @register_builtin("group_send")
 class GroupSendTool(BaseTool):
+    works = "here"
 
     changes_nothing = True
     needs_context = True
@@ -172,6 +173,7 @@ async def _reach_elsewhere(gctx: GroupContext, channel: str) -> ToolResult | Non
 
 @register_builtin("send_channel")
 class SendChannelTool(BaseTool):
+    works = "here"
 
     changes_nothing = True
     needs_context = True

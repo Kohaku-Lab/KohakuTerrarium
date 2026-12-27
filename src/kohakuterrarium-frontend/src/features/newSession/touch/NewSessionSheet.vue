@@ -1,6 +1,6 @@
 <template>
   <WhoSheet v-if="page === 'who'" :kind="kind" :picked="configPath" :on-node="onNode" @close="close" @back="page = ''" @pick="pickWho" />
-  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :node="onNode" @close="close" @back="page = ''" @pick="pickFolder" />
+  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :node="filesNode" @close="close" @back="page = ''" @pick="pickFolder" />
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
@@ -18,7 +18,10 @@
 
     <ChipRow :title="t('touch.new.who')" :chips="who" :picked="configPath" :more="t('touch.new.all')" :empty="loading ? t('touch.session.loading') : t('touch.new.pickWho')" :disabled="starting" test-id="new-who" @pick="pickWho" @more="open('who')" />
     <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="t('touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
-    <SitePicker v-model="onNode" class="px-4 pt-3 !text-sm" :label="t('cluster.spawn.label')" execution-target />
+    <div class="px-4 pt-3 flex flex-col gap-3">
+      <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
+      <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
+    </div>
 
     <div class="kt-v2-line mt-3 border-t">
       <label v-if="naming" class="min-h-[52px] flex items-center gap-3 px-4">
@@ -38,7 +41,6 @@
 import { ElMessage } from "element-plus"
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 
-import SitePicker from "@/features/cluster/SitePicker.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { quickStarts } from "@/features/newSession/quickStarts"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
@@ -52,6 +54,8 @@ import FolderSheet from "@/features/files/choosing/FolderSheet.vue"
 import WhoSheet from "@/features/newSession/touch/WhoSheet.vue"
 import { folderChips, whoChips } from "@/features/newSession/touch/choices"
 import { useNewSession } from "@/features/newSession/useNewSession"
+import PackageTools from "@/features/worksAt/PackageTools.vue"
+import WorksAtField from "@/features/worksAt/WorksAtField.vue"
 import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
@@ -83,7 +87,7 @@ const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15
 
 const { t } = useI18n()
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode })
-const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
+const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 
 const page = ref("")
 const text = ref([props.given?.text, readLocalPref(DRAFT_KEY)].filter(Boolean).join("\n\n"))
@@ -122,7 +126,7 @@ const folders = computed(() => folderChips({ picked: pwd.value, preset: preset.v
 watch(text, (value) => writeLocalPref(DRAFT_KEY, value || null))
 // The folder the machine starts with stays on offer after another one is picked.
 watch(
-  [onNode, pwd],
+  [filesNode, pwd],
   ([node, path], [before] = []) => {
     if (node !== before) preset.value = ""
     preset.value ||= path
@@ -170,7 +174,7 @@ const forgetDraft = () => writeLocalPref(DRAFT_KEY, null)
 async function start() {
   if (starting.value) return
   if (!configPath.value) return open("who")
-  if (!pwd.value.trim()) return open("folder")
+  if (!pwd.value.trim() && !place.value) return open("folder")
   if (!canSubmit.value) error.value = t("touch.new.pickSite")
   const message = { text: text.value, spoken: wasSpoken.value, attachments: attachments.value, onTaken: forgetDraft }
   const id = await session.start("chat")

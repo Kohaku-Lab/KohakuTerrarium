@@ -11,12 +11,18 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
-from kohakuterrarium.terminal.ktui.remote.absence import Absence, absence_in, absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import (
+    Absence,
+    absence_in,
+    absence_of,
+    place_of,
+)
 from kohakuterrarium.terminal.ktui.remote.adding import RemoteAdding
 from kohakuterrarium.terminal.ktui.remote.drives import RemoteDrives
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
@@ -200,6 +206,8 @@ class RemoteAgent:
         self.config_notes = _config_notes(info)
         self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or "")
+        # the place its tools work at, as ``Hands.to_dict`` has it
+        self.works_at: dict[str, Any] | None = info.get("works_at")
         self._running = bool(info.get("running", True))
         self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
@@ -239,6 +247,7 @@ class RemoteAgent:
         self.config_notes = _config_notes(info)
         self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or self.pwd)
+        self.works_at = info.get("works_at")
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
 
@@ -658,6 +667,7 @@ class RemoteCreature:
             conversation=self.home_graph,
             speaker=self.creature_id,
             elsewhere=not here or self.home != HOST_NODE,
+            works_at=partial(place_of, self.agent),
         )
 
     def _wiring(self, info: dict) -> None:

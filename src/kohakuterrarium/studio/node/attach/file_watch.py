@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import WorkspaceFileError
+from kohakuterrarium.studio.node.at_place.streams import carry
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -66,6 +67,10 @@ async def watch_files(
 ) -> None:
     """Watch the working folder of ``creature_id``; the setup names it as ``root``."""
     agent = service.engine.get_creature(creature_id).agent
+    if hands := getattr(agent, "hands", None):
+        port.ready({"root": hands.folder}, takes_input=False)
+        await carry(hands, port, "watch", both_ways=False)
+        return
     root = getattr(agent, "_working_dir", None) or getattr(
         getattr(agent, "executor", None), "_working_dir", None
     )

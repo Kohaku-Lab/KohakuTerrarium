@@ -27,6 +27,7 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 )
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -81,7 +82,11 @@ def remark_lines(
     """What the user said to parts of it so far; the parts in ``marked`` show themselves
     that they are left out."""
     return [
-        f"✗ {one['place']}" if one.get("out") else f"✎ {words_of(one)}"
+        (
+            f"✗ {signs_shown(one['place'])}"
+            if one.get("out")
+            else f"✎ {signs_shown(words_of(one))}"
+        )
         for one in remarks
         if one["place"] not in marked or not one.get("out")
     ]
@@ -96,7 +101,7 @@ def brief(spec: dict[str, Any], remarks: Sequence[dict[str, Any]] = ()) -> str:
     if shown := spec.get("show"):
         parts.append(
             "\n".join(
-                f"{'✗' if name in out else '↗'} {name}{_size(item)}"
+                f"{'✗' if name in out else '↗'} {signs_shown(name)}{_size(item)}"
                 for name, item in zip(names, shown)
             )
         )
@@ -367,9 +372,9 @@ async def _news(
             continue
         if is_patch(name):
             change = new_in_patch(*texts)
-            shown = Diff(text=change, path=name) if change else None
+            shown = Diff(text=change, path=signs_shown(name)) if change else None
         else:
-            shown = Diff(old=texts[0], new=texts[1], path=name)
+            shown = Diff(old=texts[0], new=texts[1], path=signs_shown(name))
         if shown is not None:
             number = former.spec.get("number")
             parts += [Text(say("New since version {n}:", n=number), bold=True), shown]
@@ -388,7 +393,7 @@ async def places(
             {
                 "label": f"{line.number:>4}  {one_line(line.text, 160)}",
                 "value": line.place(name),
-                "group": line.file or name,
+                "group": signs_shown(line.file or name),
             }
             for line in lines_of(name, text)
         ]
@@ -405,7 +410,7 @@ async def parts(
         patch = is_patch(name) and _is_text(item)
         text = await _text(str(item["url"]), view, shell) if patch else None
         places = [f"{name} {file}" for file in files_of(text or "")] or [name]
-        rows += [{"label": place, "value": place} for place in places]
+        rows += [{"label": signs_shown(place), "value": place} for place in places]
     return rows
 
 
@@ -429,7 +434,7 @@ async def _shown(
     name, url = name_of(item), str(item.get("url") or "")
     if item.get("kind") != "file" or not url:
         target = link_of(url, view.media) if url else None
-        return Text(f"↗ {name}", link=target, tone="accent")
+        return Text(f"↗ {signs_shown(name)}", link=target, tone="accent")
     ending = Path(name).suffix.lower()
     if ending in _IMAGES:
         entry = shell.entries.get(view.creature_id)
@@ -437,9 +442,10 @@ async def _shown(
         return image_cell(await fetch(url) if fetch else url, name, place=view.media)
     text = await _text(url, view, shell)
     if text is None:
-        return Text(f"↗ {name}", link=link_of(url, view.media), tone="accent")
+        link = link_of(url, view.media) or None
+        return Text(f"↗ {signs_shown(name)}", link=link, tone="accent")
     if is_patch(name):
-        return Diff(text=text, path=name)
+        return Diff(text=text, path=signs_shown(name))
     if ending == ".md":
         return Markdown(source=text)
     return Code(value=text, lang=ending.lstrip(".") or None)

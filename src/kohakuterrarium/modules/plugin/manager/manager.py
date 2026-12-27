@@ -258,6 +258,11 @@ class PluginManager(
                 return True
         return False
 
+    def active(self, name: str) -> BasePlugin | None:
+        """The enabled plugin ``name``, if there is one."""
+        found = (p for p in self._active_plugins() if getattr(p, "name", "") == name)
+        return next(found, None)
+
     def working_dir_pinned_by(self) -> str | None:
         """Name of an active plugin that forbids switching the working directory."""
         for plugin in self._active_plugins():

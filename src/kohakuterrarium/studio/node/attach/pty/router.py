@@ -4,11 +4,13 @@ import os
 import shutil
 import sys
 from pathlib import Path
-
-from starlette.websockets import WebSocket
+from typing import TYPE_CHECKING
 
 if sys.platform != "win32":
     import pwd
+
+if TYPE_CHECKING:
+    from starlette.websockets import WebSocket
 
 # What an account has that nobody signs in to, or that chose no shell.
 _NO_CHOICE = {"nologin", "false", "true", "git-shell", "sh", "dash"}
@@ -59,7 +61,7 @@ def session_cwd(holder) -> str:
     return str(cwd or os.getcwd())
 
 
-async def pty_session(websocket: WebSocket, cwd: str) -> None:
+async def pty_session(websocket: "WebSocket", cwd: str) -> None:
     """Bridge a shell to the websocket using the platform-specific backend.
 
     Windows prefers ConPTY when available and otherwise uses subprocess pipes;

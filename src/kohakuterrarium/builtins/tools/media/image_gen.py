@@ -77,6 +77,7 @@ _MOST_AT_ONCE = 10
 class ImageGenTool(BaseTool):
     """Text-to-image and image editing with the picture model the user chose."""
 
+    works = "here_with_files"
     execution_mode = ExecutionMode.BACKGROUND
     needs_context = True
     network_access = True

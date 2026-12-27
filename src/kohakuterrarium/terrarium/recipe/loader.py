@@ -24,11 +24,16 @@ injection is needed.
 import asyncio
 from collections import Counter
 from contextlib import nullcontext
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any, Awaitable, Callable, TYPE_CHECKING
 
-from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.terrarium.config import (
+    CreatureConfig,
+    TerrariumConfig,
+    load_terrarium_config,
+)
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     build_creature,
@@ -50,6 +55,27 @@ def _resolve_recipe(
     if isinstance(recipe, TerrariumConfig):
         return recipe
     return load_terrarium_config(recipe)
+
+
+def team_at(
+    recipe: TerrariumConfig | str | Path,
+    works_at: str | None,
+    package_tools_here: bool | None,
+) -> TerrariumConfig:
+    """``recipe`` with a place for each member that names none itself."""
+    config = _resolve_recipe(recipe)
+    given = {"works_at": works_at, "package_tools_here": package_tools_here}
+    given = {key: value for key, value in given.items() if value is not None}
+
+    def placed(member: CreatureConfig) -> CreatureConfig:
+        return replace(member, config_data={**given, **member.config_data})
+
+    root = (
+        None
+        if config.root is None
+        else replace(config.root, config_data={**given, **config.root.config_data})
+    )
+    return replace(config, creatures=[*map(placed, config.creatures)], root=root)
 
 
 async def apply_recipe(

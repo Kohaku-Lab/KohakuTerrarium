@@ -115,6 +115,21 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 對話的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd", "pwd_exists", "has_root", "home_node"}`。`home_node` 是跑它的電腦，`_host` 表示伺服器自己。
 
+### 生物在哪裡工作
+
+[生物的工具](../guides/work-elsewhere.md)工作的地點。開了帳號時，每個帳號有自己的清單。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `GET /api/places` | `{places, callers, image}`：存過的地點、自己連過來的電腦，以及新容器用的映像檔。 |
+| `POST /api/places`, `DELETE /api/places/{name}` | 儲存地點：`{name, text, for_accounts?, made_here?}`；網址參數 `was` 是要改的那一筆。從清單拿掉；加 `clean=true` 會先清掉 KT 在那邊留下的東西。 |
+| `POST /api/places/check` | 地點有沒有回應：送 `{text}`，得到 `{ok: true, about, ms}`，或帶 `code` 的 `{ok: false, reason}`。這台電腦第一次連的伺服器，`reason.key` 是它的指紋。 |
+| `POST /api/places/know-host` | 接受那個指紋：送 `{text, key}`，回應和 `check` 一樣。如果伺服器這時顯示的金鑰不同，或和以前的不同，就會拒絕。 |
+| `GET \| POST /api/places/containers` | 這台電腦的容器；用 `{image?}` 做一個新的，是一件背景工作。 |
+| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | 給要自己連過來的電腦貼上的那一行（`{name?, address?}`，`address` 是那台電腦連得到的 KT 網址）；它用過了沒有；中斷這樣的電腦。 |
+| `GET /api/places/package-tools` | 某個 config（`config_path`）裡，要打開 `package_tools_here` 才能在別處用的工具。 |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | 讓執行中的生物去某個地點工作：`{works_at, folder?, package_tools_here?}`；`works_at` 留空就回到這裡。`POST …/place/again` 重新連線。 |
+
 ### 頻道與接線
 
 `{topology}` 代表 `/api/sessions/topology/{session_id}`，`{wiring}` 代表 `/api/sessions/wiring/{session_id}/creatures/{creature_id}`。
@@ -128,7 +143,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的電腦，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把它留在對話裡的生物，會在自己的對話裡繼續。 |
-| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個對話的生物會讓它們合成一個，名稱沿用接收方的對話；使用者取的名稱優先於 KT 自動取的。 |
+| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個對話的生物會讓它們合成一個，名稱沿用接收方的對話；使用者取的名稱優先於 KT 自動取的。如果團隊裡有機器暫時還收不到某個頻道，這裡以及接上頻道、合併對話的回應都會用 `not_heard_yet` 寫出它的名稱；KT 會自己再試。 |
 | `POST {topology}/disconnect` | 接收的一方不再聽到傳送的一方，內容相同。還有其他生物在收聽的頻道，傳送的一方會留著。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個對話合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（對話 b 的一隻生物）和 `direction`（`send` 或 `listen`），就只把這隻生物接到對話 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個對話各取一隻生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
@@ -757,6 +772,8 @@ Body 與語義：
 
 除 `browse` 外，這裡的每個 endpoint 都接受 query 參數 `node`：指已連線的哪一台電腦的檔案。不帶時是本伺服器的檔案。另一台電腦的上傳與下載會經由本伺服器串流傳輸。
 
+生物工作地點的檔案改用 `place`：地點的文字，例如 `dev@vps.example`；這時 `node` 是連線出發的那台機器。
+
 錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`exists` → `409`；`remote`（那台電腦上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。對帳號未開放的路徑，有些會改為回傳[登入與 token](../guides/authentication.md)中說明的 `403`。
 
 ### `GET /api/files/tree`
@@ -880,7 +897,7 @@ Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "bi
 
 Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具結果的 `change` 欄位，舊的在前；每個可帶 `only`，也就是要處理的位置編號 (新檔案是位置 `0`；要再做一次時，`made` 需要它的 `text`)。`texts` 是開著但未存檔的檔案內容，以路徑為鍵。
 
-Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、`exists`、`denied` 或 `lost` (改動沒有保存)。
+Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、`exists`、`denied`、`elsewhere` (改動發生在另一台電腦，見 `at`) 或 `lost` (改動沒有保存)。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
 

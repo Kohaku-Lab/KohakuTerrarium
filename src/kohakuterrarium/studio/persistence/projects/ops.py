@@ -35,6 +35,7 @@ from kohakuterrarium.studio.persistence.projects.store import (
     load_document,
     update_document,
 )
+from kohakuterrarium.studio.persistence.session_index.folding import place_of_row
 from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.raising.record import studio_folder
@@ -47,12 +48,12 @@ LiveLocations = Iterable[tuple[str | None, str | None]]
 
 
 def live_locations(open_rows: Iterable[dict[str, Any]]) -> list[Location]:
-    """Raw ``(node_id, pwd)`` of the running rows of ``/api/sessions/open``.
+    """Raw ``(node, pwd)`` of the running rows of ``/api/sessions/open``.
 
     A session that a Gem keeps for itself is no work in the project.
     """
     return [
-        (str(row.get("node_id") or ""), str(row.get("pwd") or ""))
+        place_of_row(row)
         for row in open_rows
         if row.get("is_live") and not row.get("kept_by")
     ]
@@ -469,7 +470,7 @@ def session_scope(
 def annotate_rows(view: ProjectView, rows: Iterable[dict[str, Any]]) -> None:
     """Set ``row["project"]`` to ``{"id", "name"}`` or ``None`` on each row."""
     for row in rows:
-        row["project"] = view.ref_for(row.get("node_id"), row.get("pwd"))
+        row["project"] = view.ref_for(*place_of_row(row))
 
 
 def annotate_teams(

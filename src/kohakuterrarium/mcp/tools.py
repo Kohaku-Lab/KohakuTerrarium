@@ -151,6 +151,7 @@ def _resource_error(action: str, exc: Exception, **fields: Any) -> ToolResult:
 class MCPListTool(BaseTool):
     """List MCP servers, their tools, and one tool's full parameters."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 
@@ -399,6 +400,7 @@ class MCPListTool(BaseTool):
 class MCPCallTool(BaseTool):
     """Call a tool on a connected MCP server."""
 
+    works = "here"
     needs_context = True
 
     @property
@@ -490,6 +492,7 @@ class MCPCallTool(BaseTool):
 class MCPListResourcesTool(BaseTool):
     """List the resources and resource templates of one MCP server."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 
@@ -571,6 +574,7 @@ class MCPListResourcesTool(BaseTool):
 class MCPReadResourceTool(BaseTool):
     """Read one resource from a connected MCP server."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 
@@ -642,6 +646,7 @@ class MCPReadResourceTool(BaseTool):
 class MCPConnectTool(BaseTool):
     """Connect to a new MCP server at runtime."""
 
+    works = "off"
     # A stdio server is a program of its own.
     runs_code = True
     needs_context = True
@@ -799,6 +804,7 @@ class MCPConnectTool(BaseTool):
 class MCPDisconnectTool(BaseTool):
     """Disconnect from an MCP server."""
 
+    works = "here"
     needs_context = True
 
     @property

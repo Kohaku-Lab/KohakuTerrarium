@@ -12,11 +12,12 @@
 import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { attachRows } from "@/features/chat/composer/attachRows"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * What can be put into a message on a phone: a new photo where a finger is used, pictures or files,
+ * What can be put into a message on a touch screen: a new photo where a finger is used, pictures or files,
  * with `project` the path of a file where the creature works, and with
  * `commands` a slash command, with `stickers` a sticker. `files` gives the chosen files and their kind.
  */
@@ -29,15 +30,10 @@ defineProps({
 const emit = defineEmits(["files", "project", "command", "stickers", "close", "back"])
 
 const ROW = "kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800"
-const ROWS = [
-  { id: "camera", icon: "i-carbon-camera", image: true },
-  { id: "image", icon: "i-carbon-image", image: true },
-  { id: "file", icon: "i-carbon-document", image: false },
-]
 
 const { t } = useI18n()
 const { byFinger } = useShellKind()
-const rows = computed(() => ROWS.filter((row) => row.id !== "camera" || byFinger.value))
+const rows = computed(() => attachRows(byFinger.value))
 const inputs = {}
 
 function onChange(event, kind) {

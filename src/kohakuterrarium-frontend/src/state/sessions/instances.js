@@ -4,6 +4,7 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
+import { nodeAtWork } from "@/platform/api/placeNode"
 import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 /**
@@ -202,11 +203,13 @@ export const useInstancesStore = defineStore("instances", {
      * Both produce the same Session shape and end up in the same list.
      */
     async create(mode, configPath, pwd, name = null, opts = {}) {
-      const { onNode = "_host", nameSuggested = false, llm = "" } = opts
+      const { onNode = "_host", nameSuggested = false, llm = "", worksAt, packageTools } = opts
       if (mode === "terrarium") {
         const { terrarium_id, put_away } = await terrariumAPI.create(configPath, pwd, name, {
           onNode,
           nameSuggested,
+          worksAt,
+          packageTools,
         })
         await this.leavePractice(put_away)
         await this.fetchAll()
@@ -216,6 +219,8 @@ export const useInstancesStore = defineStore("instances", {
         onNode,
         nameSuggested,
         llm,
+        worksAt,
+        packageTools,
       })
       await this.leavePractice(put_away)
       await this.fetchAll()
@@ -232,6 +237,19 @@ export const useInstancesStore = defineStore("instances", {
       this.markRuntimeStopped(id)
       const { useTabsStore } = await import("@/state/tabs/tabs")
       await useTabsStore().detach(id)
+    },
+
+    /** What the creature `name` of the session `id` says of the place it works at. */
+    placeTold(id, name, told) {
+      for (const instance of new Set([...this.list, this.current])) {
+        if (instance?.id !== id) continue
+        const creature = instance.creatures.find((one) => one.name === name)
+        if (!creature?.works_at) continue
+        Object.assign(creature.works_at, told)
+        const isOfSession = instance.pwd === creature.pwd
+        creature.pwd = creature.works_at.folder
+        if (isOfSession) instance.pwd = creature.pwd
+      }
     },
 
     markRuntimeStopped(id) {
@@ -291,6 +309,18 @@ function _rootCreatureIndex(creatures) {
   return creatures.findIndex((c) => c?.is_privileged && !c.guest)
 }
 
+/**
+ * Where a creature works: `pwd`, its folder, which may differ from that of the session,
+ * and `files_node`, whose files these are. `works_at` is the other place it works at.
+ */
+function workOf(c, home, sessionPwd) {
+  const node = c.home_node || home
+  const at = c.works_at
+  if (!at) return { works_at: null, pwd: c.pwd || sessionPwd || "", files_node: node }
+  const there = nodeAtWork({ home_node: node, works_at: at })
+  return { works_at: at, pwd: at.folder, files_node: there }
+}
+
 /** Map Session details or SessionListing summaries to InstanceInfo.
  * Summary creature_count is independent of the last-known creatures array.
  */
@@ -305,6 +335,7 @@ function _mapSession(data) {
   const leadIndex = _rootCreatureIndex(rawCreatures)
   const rootIndex = data.has_root ? leadIndex : -1
   const creatures = rawCreatures.map((c, i) => ({
+    ...workOf(c, sessionHome, data.pwd),
     name: c.name || c.creature_id || "",
     config_name: c.config_name || "",
     config_ref: c.config_ref || "",
@@ -348,8 +379,6 @@ function _mapSession(data) {
     is_root: i === rootIndex,
     // Whose chat opens first, also in a team without the "root" of a recipe.
     is_lead: i === leadIndex,
-    // Where it works, which may differ from the session's folder.
-    pwd: c.pwd || data.pwd || "",
     // Per-creature lab cluster site; fall back to session-level home.
     home_node: c.home_node || sessionHome,
   }))
@@ -384,7 +413,9 @@ function _mapSession(data) {
     config_name: data.name || primary.name || "session",
     creature_config_name: primary.config_name || "",
     config_ref: primary.config_ref || "",
-    pwd: data.pwd || "",
+    // Its folder is that of its first creature, also when that one works at another place.
+    pwd: (primary.works_at && primary.pwd) || data.pwd || "",
+    files_node: primary.files_node || sessionHome,
     status: "running",
     has_root: hasRoot,
     config_path: data.config_path || "",

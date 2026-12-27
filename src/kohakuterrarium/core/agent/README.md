@@ -27,6 +27,7 @@ agent/
 ├── observability.py       session-info + observer wiring helpers
 ├── standing.py            what stands over the creature until the user acts
 ├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
+├── place.py               AgentPlaceMixin       where its tools work (`hypha/`)
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP connections + prompt wiring
 ├── mcp_start.py           McpStart              servers connect beside the start; the first turn waits

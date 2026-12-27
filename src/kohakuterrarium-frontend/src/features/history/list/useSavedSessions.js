@@ -19,7 +19,7 @@ import { useNarrowing } from "@/features/history/list/useNarrowing"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { openCreatureInStudio, placeIn } from "@/state/tabs/studioDoor"
 import { useConversationsStore } from "@/state/sessions/conversations"
-import { projectLabel } from "@/state/sessions/projects/projectName"
+import { isSaidBeside, projectLabel } from "@/state/sessions/projects/projectName"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/state/sessions/projects/projects"
 import { namesOf, useSessionMarksStore } from "@/state/sessions/saved/sessionMarks"
 import { useListInStep } from "@/state/sessions/saved/useListInStep"
@@ -116,7 +116,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       id: p.id,
       name: projectLabel(p) || p.path,
       count: p.session_count,
-      node: (p.above !== p.node && projectNode(p)) || "",
+      node: (!isSaidBeside(p) && projectNode(p)) || "",
     }))
     const current = project.value
     if (current && current !== NO_PROJECT && !list.some((p) => p.id === current)) {

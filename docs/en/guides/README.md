@@ -19,6 +19,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Getting Started](getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
 - [Models and keys](models-and-keys.md): connect a provider, store a key or sign in, choose the model.
 - [Asking before changes](asking-before-changes.md): whether creatures ask before they run a command or change a file.
+- [Working on a server or in a container](work-elsewhere.md): a creature here, its commands and files over SSH, in a container, or on a machine that connects to KT.
 - [Settings of the app](settings.md): theme, language, notifications, log files, folders, and what is open to others.
 - [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](cost.md): what a session spends, and how to spend less.

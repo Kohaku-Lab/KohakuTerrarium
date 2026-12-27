@@ -7,7 +7,7 @@
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { isPatient } from "@/features/questions/model"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
-import { otherMachine } from "@/state/sessions/members/creatures"
+import { elsewhere } from "@/state/sessions/members/creatures"
 import { isOpenPrompt } from "@/features/questions/open"
 
 /** When `item` was asked, or null when nobody says. */
@@ -16,7 +16,7 @@ export function askedAt({ message, asked }) {
   return seconds ? new Date(seconds * 1000) : message?.timestamp || null
 }
 
-const machineOf = (row, who) => otherMachine(row.creatures?.find((one) => one.name === who))
+const machineOf = (row, who) => elsewhere(row.creatures?.find((one) => one.name === who))
 
 /** The key of a drive that stopped, among all that waits. */
 export const driveKey = (id) => `drive:${id}`

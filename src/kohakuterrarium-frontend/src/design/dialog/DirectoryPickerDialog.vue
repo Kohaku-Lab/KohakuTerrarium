@@ -9,11 +9,11 @@
         {{ t("studio.picker.roots") }}
       </KButton>
       <input v-if="typing || (!current && !loading)" ref="pathInput" v-model="typed" data-testid="picker-path-input" class="flex-1 min-w-0 rounded border border-warm-300 bg-white px-3 py-1.5 font-mono kt-text-caption text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('studio.picker.typePath')" :aria-label="t('studio.picker.typePath')" @keydown.enter.prevent="goTyped" @keydown.esc="leavePath" @blur="leaveUnchanged" />
-      <div v-else data-testid="picker-path" role="button" tabindex="0" @click="typePath" @keydown.enter.prevent="typePath" class="cursor-text hover:border-iolite/50 flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono kt-text-caption flex items-start" :title="current?.path || ''" :aria-label="`${t('studio.picker.typePath')}: ${current?.path || ''}`">
+      <div v-else data-testid="picker-path" role="button" tabindex="0" @click="typePath" @keydown.enter.prevent="typePath" class="cursor-text hover:border-iolite/50 flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono kt-text-caption flex items-start" :title="signsShown(current?.path)" :aria-label="`${t('studio.picker.typePath')}: ${signsShown(current?.path)}`">
         <span v-if="pathParts.head" data-testid="picker-path-head" dir="rtl" class="min-w-0 shrink truncate"
-          ><bdi dir="ltr">{{ pathParts.head }}</bdi></span
+          ><bdi dir="ltr">{{ signsShown(pathParts.head) }}</bdi></span
         >
-        <span data-testid="picker-path-tail" class="min-w-0 max-w-full shrink-0 break-words whitespace-normal">{{ pathParts.tail }}</span>
+        <span data-testid="picker-path-tail" class="min-w-0 max-w-full shrink-0 break-words whitespace-normal">{{ signsShown(pathParts.tail) }}</span>
       </div>
       <KButton v-if="current" size="sm" icon="i-carbon-folder-add" data-testid="picker-new-folder" @click="nameFolder">
         {{ t("studio.picker.newFolder") }}
@@ -41,7 +41,7 @@
           <div class="flex items-start gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
-              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
+              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ signsShown(r.name) }}</div>
               <PathText v-if="r.path !== r.name" data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono" :path="r.path" />
             </div>
           </div>
@@ -63,11 +63,11 @@
             <div class="flex items-start gap-2 min-w-0">
               <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
               <div class="min-w-0 flex-1">
-                <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
+                <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ signsShown(d.name) }}</div>
               </div>
             </div>
           </button>
-          <button v-if="!isBlocked(d.path)" type="button" class="absolute right-1 inset-y-1 w-8 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('studio.picker.open', { name: d.name })" :aria-label="t('studio.picker.open', { name: d.name })" data-testid="entry-open" @click="browseTo(d.path)"><span class="i-carbon-chevron-right" aria-hidden="true" /></button>
+          <button v-if="!isBlocked(d.path)" type="button" class="absolute right-1 inset-y-1 w-8 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('studio.picker.open', { name: signsShown(d.name) })" :aria-label="t('studio.picker.open', { name: signsShown(d.name) })" data-testid="entry-open" @click="browseTo(d.path)"><span class="i-carbon-chevron-right" aria-hidden="true" /></button>
         </div>
         <div v-if="!loading && !directories.length && !naming" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noSubdirs") }}
@@ -95,6 +95,7 @@
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { ElDialog } from "element-plus"
 

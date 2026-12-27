@@ -35,6 +35,7 @@ from kohakuterrarium.terminal.ktui.words.older import settings as older_settings
 from kohakuterrarium.builtins.plain_words import TABLES as PLAIN
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.hosting import stopped_words as node_words
+from kohakuterrarium.hypha import words as place_words
 from kohakuterrarium.llm.discovery import words as discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
@@ -83,6 +84,7 @@ TABLES = (
     newer_words,
     standing_words,
     discovery_words,
+    place_words,
 )
 # what the server says by itself
 OF_THE_SERVER = (
@@ -91,6 +93,7 @@ OF_THE_SERVER = (
     *node_words.WORDS,
     *unanswered_words.WORDS,
     *away.WORDS,
+    *place_words.WORDS,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated

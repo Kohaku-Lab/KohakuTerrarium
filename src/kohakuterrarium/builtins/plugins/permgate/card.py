@@ -7,6 +7,7 @@ import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.deeds import approval_question
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 ALLOW, ALWAYS, DENY = "allow_once", "allow_session", "deny"
 
@@ -25,6 +26,7 @@ def approval_card(
     always: str,
     ends_asking: bool,
     cwd: str = "",
+    at: str = "",
     job_id: str = "",
     subagent: str = "",
     surface: str = "modal",
@@ -33,7 +35,8 @@ def approval_card(
     """Ask about a call of ``tool`` with the arguments ``shown``, as ``shown_args`` gives them.
 
     ``always`` is what an "Always allow" holds for; ``ends_asking`` offers the answer
-    that ends all asking.
+    that ends all asking. ``at`` names the place the call runs at when that is not the
+    computer the creature lives on, and ``cwd`` is a folder of there.
     """
     return OutputEvent(
         type="confirm",
@@ -43,7 +46,7 @@ def approval_card(
         timeout_s=timeout_s,
         payload={
             "prompt": approval_question(
-                {"tool": tool, "args": shown, "subagent": subagent}
+                {"tool": tool, "args": shown, "subagent": subagent, "at": at}
             ),
             "detail": describe_args(shown),
             "tool": tool,
@@ -51,7 +54,8 @@ def approval_card(
             "subagent": subagent,
             "job_id": job_id,
             "args": shown,
-            "cwd": cwd,
+            "cwd": signs_shown(cwd),
+            **({"at": at} if at else {}),
             "truncated": any("size" in arg for arg in shown),
             "options": [
                 {"id": ALLOW, "label": "Allow once", "style": "primary"},

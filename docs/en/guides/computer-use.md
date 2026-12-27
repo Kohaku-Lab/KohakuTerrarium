@@ -307,7 +307,7 @@ plugins:
 ## Watch and work at the screen
 
 As soon as a creature of the session has a computer, the chat has **Screen** at its
-bottom right, and a phone has it at the end of the strip above the composer. It opens
+bottom right, and a phone has it in the folder beside the Send button. It opens
 the screen beside the chat and starts the desktop if it does not run. The button with a
 screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs;
 the one used last in the conversation is shown first.

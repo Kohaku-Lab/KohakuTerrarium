@@ -8,6 +8,7 @@ import base64
 import binascii
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ from kohakuterrarium.llm.media.reference import (
     session_media_path,
     written_path,
 )
+from kohakuterrarium.utils.wording.signs import signs_shown
 
 DIFF_LINES = 80
 # tools whose result is the message they sent
@@ -35,8 +37,32 @@ SENDS = ("send_channel", "group_send")
 _VERSION = re.compile(r"\w+ \S+ (is now )?version \d")
 
 
-def tool_body(name: str, args: Any, output: str) -> Component | None:
-    """The body for a finished call of ``name``, or None for the plain output box."""
+@dataclass
+class MediaPlace:
+    """Where a conversation's media live: its session file (artifact URLs such as
+    ``/api/sessions/<name>/artifacts/...`` are files beside it) and, attached to a server, the
+    server's address (artifacts not on this machine open from there). Files that ``speaker``
+    of ``conversation`` names by a path are on another machine when ``elsewhere``, or
+    when ``works_at`` tells of a place."""
+
+    session_path: str | None = None
+    server: str | None = None
+    conversation: str = ""
+    speaker: str = ""
+    elsewhere: bool = False
+    works_at: Callable[[], Any] = lambda: None
+
+    @property
+    def is_away(self) -> bool:
+        """Whether a path that the creature names is none of this computer."""
+        return self.elsewhere or self.works_at() is not None
+
+
+def tool_body(
+    name: str, args: Any, output: str, place: MediaPlace | None = None
+) -> Component | None:
+    """The body for a finished call of ``name``, or None for the plain output box;
+    ``place`` tells whether its files are on this computer."""
     if not isinstance(args, dict):
         return None
     path = str(args.get("path", "") or "")
@@ -49,7 +75,7 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
                 old=str(args.get("old", "")),
                 new=new,
                 path=_name(path),
-                start=_line_of(path, new),
+                start=_line_of(path, new, place),
                 max_lines=DIFF_LINES,
             )
         case "multi_edit" if isinstance(args.get("edits"), list):
@@ -64,7 +90,7 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
                 Diff(
                     old=old,
                     new=new,
-                    start=_line_of(path, new),
+                    start=_line_of(path, new, place),
                     max_lines=DIFF_LINES // 2,
                 )
                 for old, new in texts
@@ -133,7 +159,7 @@ def _title(path: str, comes: int, goes: int) -> Text:
     """The line a ``Diff`` with a path begins with."""
     return Text(
         spans=[
-            {"text": _name(path) or path, "bold": True},
+            {"text": _name(path) or signs_shown(path), "bold": True},
             {"text": f"  +{comes}", "tone": "ok"},
             {"text": f" -{goes}", "tone": "danger"},
         ]
@@ -142,12 +168,12 @@ def _title(path: str, comes: int, goes: int) -> Text:
 
 def _name(path: str) -> str | None:
     """The file name: the call's header already shows the whole path."""
-    return Path(path).name or None if path else None
+    return signs_shown(Path(path).name) or None if path else None
 
 
-def _line_of(path: str, text: str) -> int:
+def _line_of(path: str, text: str, place: MediaPlace | None) -> int:
     """The line of ``path`` where ``text`` now starts (1 when unknown)."""
-    if not path or not text:
+    if not path or not text or (place is not None and place.is_away):
         return 1
     try:
         file = Path(path)
@@ -163,20 +189,6 @@ def _line_of(path: str, text: str) -> int:
 IMAGE_WIDTH = 48
 
 
-@dataclass
-class MediaPlace:
-    """Where a conversation's media live: its session file (artifact URLs such as
-    ``/api/sessions/<name>/artifacts/...`` are files beside it) and, attached to a server, the
-    server's address (artifacts not on this machine open from there). Files that ``speaker``
-    of ``conversation`` names by a path are on another machine when ``elsewhere``."""
-
-    session_path: str | None = None
-    server: str | None = None
-    conversation: str = ""
-    speaker: str = ""
-    elsewhere: bool = False
-
-
 def media_path(url: str, place: MediaPlace | None = None) -> Path | None:
     """The local file a media URL names (a path, ``file://`` or a session artifact)."""
     if url.startswith(("http://", "https://", "data:")):
@@ -189,7 +201,7 @@ def media_path(url: str, place: MediaPlace | None = None) -> Path | None:
             return found if found is not None and found.is_file() else None
     except ValueError:
         return None
-    if place is not None and place.elsewhere:
+    if place is not None and place.is_away:
         return None
     path = file_reference_path(url) if url.startswith("file://") else Path(url)
     return path if path is not None and path.is_file() else None
@@ -204,13 +216,14 @@ def _in_a_session(url: str) -> bool:
 
 
 def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
-    """What a click on the media's line opens."""
+    """What a click on the media's line opens; empty for a file that is out of reach."""
     if path is not None:
         return path.resolve().as_uri()
     if place is None or not place.server:
-        return url
+        is_path = not url.startswith(("http://", "https://")) and not _in_a_session(url)
+        return "" if is_path and place is not None and place.is_away else url
     server = place.server.rstrip("/")
-    if url.startswith("file://") and place.elsewhere:
+    if url.startswith("file://") and place.is_away:
         shown = {"conversation": place.conversation, "speaker": place.speaker}
         query = urlencode({"path": written_path(url), **shown})
         return f"{server}/api/files/raw?{query}"
@@ -242,13 +255,14 @@ def image_cell(
         path = media_path(url, place)
         if path is not None:
             source, label = path, name or path.name
+    label = signs_shown(label)
     children: list[Component] = []
     if source is not None:
         children.append(Image.from_file(source, width=width, alt=label))
     if not url.startswith("data:"):
         target = _target(url, path, place)
         children.append(
-            Text(say("{label} · open", label=label), link=target, tone="muted")
+            Text(say("{label} · open", label=label), link=target or None, tone="muted")
         )
     return Cell(role="system", icon="🖼", title=label, children=children)
 
@@ -259,11 +273,14 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     path = media_path(url, place)
     target = _target(url, path, place)
     label = name or (path.name if path else url.rsplit("/", 1)[-1]) or kind
+    label = signs_shown(label)
     # a file of a session has an address of the server, which tells nobody anything
-    shown = str(path) if path is not None else label if url.startswith("/") else url
+    shown = label if path is None and url.startswith("/") else str(path or url)
     children: list[Component] = [
         Text(
-            say("{shown} · open it in a player", shown=shown), link=target, tone="muted"
+            say("{shown} · open it in a player", shown=signs_shown(shown)),
+            link=target or None,
+            tone="muted",
         )
     ]
     return Cell(
@@ -281,9 +298,10 @@ def given_cell(
     path = media_path(url, place)
     if path is None and not _in_a_session(url):
         return None
-    label = name or url.rsplit("/", 1)[-1]
-    shown = str(path) if path is not None else say("{label} · open", label=label)
-    link = Text(shown, link=_target(url, path, place), tone="muted")
+    label = signs_shown(name or url.rsplit("/", 1)[-1])
+    opens = say("{label} · open", label=label)
+    shown = opens if path is None else signs_shown(str(path))
+    link = Text(shown, link=_target(url, path, place) or None, tone="muted")
     return Cell(role="system", icon="⎘", title=label, children=[link])
 
 

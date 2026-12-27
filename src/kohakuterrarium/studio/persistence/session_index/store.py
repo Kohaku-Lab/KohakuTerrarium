@@ -277,6 +277,17 @@ class SessionIndex:
                 self._revision += 1
                 raise
 
+    @contextmanager
+    def _if_room(self) -> Iterator[None]:
+        """What is written inside can be read again from the sessions, so that a full disk
+        goes without it."""
+        try:
+            yield
+        except Exception as error:
+            if not unreadable_for_room(error, Path(self._path).parent):
+                raise
+            logger.info("The disk is full: not kept for the next time", path=self._path)
+
     def _begin_with(self, sidecar_path: Path) -> None:
         """Take what the sidecar has into the index in memory; the rest is read anew.
 
@@ -935,7 +946,7 @@ class SessionIndex:
 
     def keep_use(self, filename: str, record: dict[str, Any]) -> None:
         """Store the token use of a session file that is still in the index."""
-        with self._write_lock:
+        with self._if_room(), self._write_lock:
             if filename in self._kept():
                 self._use.put(filename, record)
 
@@ -948,7 +959,7 @@ class SessionIndex:
 
         The texts of pearls that are not in it any more go.
         """
-        with self._as_one():
+        with self._if_room(), self._as_one():
             if self._entries.get(filename) is None:
                 return
             self._pearls.put(filename, record)
@@ -961,7 +972,7 @@ class SessionIndex:
 
     def keep_pearl_texts(self, filename: str, record: dict[str, Any]) -> None:
         """Store the ``texts`` of the pearls it has, by the name of their file."""
-        with self._write_lock:
+        with self._if_room(), self._write_lock:
             if self._entries.get(filename) is not None:
                 self._put_texts(filename, record)
 
@@ -1000,7 +1011,7 @@ class SessionIndex:
         ``before`` is what :meth:`known_said` answered; when another reader was faster
         nothing is stored.
         """
-        with self._write_lock:
+        with self._if_room(), self._write_lock:
             self._see_others()
             if filename in self._kept() and self._said.state(filename) == before:
                 with self._as_one():

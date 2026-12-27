@@ -4743,6 +4743,12 @@ const _chatStoreOptions = {
 
       if (at === "processing_complete") this._noteAnswers(source, data.answered)
 
+      if (at === "works_at") {
+        const who = creatureNameFor(source, this._rootSourceName)
+        useInstancesStore().placeTold(this._instanceGraphId, who, data.works_at)
+        return
+      }
+
       if (at === "memory_changed") {
         this.memoryRevision += 1
         return

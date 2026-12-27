@@ -23,9 +23,9 @@
             </label>
 
             <template v-if="form.kind === 'creature'">
-              <SitePicker :model-value="form.machine || home" :label="t('add.machine')" execution-target data-test="add-machine" @update:model-value="setMachine" />
-              <div v-if="form.machine" class="flex flex-col gap-1">
-                <LocalPathField v-model="form.pwd" :label="t('add.pwd')" :browse-label="t('add.browse')" :on-node="form.machine" test-id="add-pwd" />
+              <WorksAtField :node="form.machine || home" :place="form.place" :label="it('worksAt.title')" :disabled="busy" @chosen="workAt" @left="close" />
+              <div v-if="form.machine || form.place" class="flex flex-col gap-1">
+                <LocalPathField v-model="form.pwd" :label="t('add.pwd')" :placeholder="form.place ? it('worksAt.folderHome') : ''" :browse-label="t('add.browse')" :on-node="filesNode" test-id="add-pwd" />
                 <span v-if="shown.pwd" class="kt-text-caption text-coral">{{ t(errors.pwd) }}</span>
               </div>
               <div class="flex flex-col gap-1 h-56">
@@ -34,6 +34,7 @@
               </div>
               <LocalPathField v-model="form.configPath" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" :on-node="form.machine || home" test-id="add-path" @picked="suggestFrom" />
               <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
+              <PackageTools v-model="packageTools" :tools="packageNames" :disabled="busy" />
             </template>
 
             <div v-else class="flex flex-col gap-1">
@@ -103,7 +104,11 @@ import { computed, onMounted, reactive, ref } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useLayer } from "@/design/dom/useLayer"
-import SitePicker from "@/features/cluster/SitePicker.vue"
+import PackageTools from "@/features/worksAt/PackageTools.vue"
+import WorksAtField from "@/features/worksAt/WorksAtField.vue"
+import { usePackageTools } from "@/features/worksAt/usePackageTools"
+import { placeNode } from "@/platform/api/placeNode"
+import { placeText, usePlacesStore } from "@/state/places/places"
 import { machineName } from "@/state/machines/machineName"
 import ConnectPanel from "@/features/connect/ConnectPanel.vue"
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
@@ -127,7 +132,8 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
  * document (with its channel and output wiring), a terrarium recipe merged
  * in, a channel with members, or Claude Code, Codex, agy and others. Shows the steps it will run, applies them
  * in order, and on a failed step offers to retry the remaining ones. A creature
- * may run on another machine than the session; it joins by its first channel.
+ * may run on another machine than the session; it joins by its first channel. Its tools
+ * may work at a place of their own.
  */
 const props = defineProps({
   kind: { type: String, default: "creature" },
@@ -165,7 +171,20 @@ const existingChannels = computed(() => visibleChannels(ctx.instance.value).map(
 const form = reactive({ ...emptyAddForm(props.kind), ...joining(props.kind) })
 const errors = computed(() => validateAddForm(form, { creatures: creatures.value, channels: existingChannels.value }))
 const valid = computed(() => Object.keys(errors.value).length === 0)
-const plan = computed(() => (valid.value ? buildAddPlan(form, creatures.value) : []))
+const places = usePlacesStore()
+/** The place where everybody in the session works, whom a new creature joins unless told otherwise. */
+const shared = computed(() => {
+  const [first, ...others] = (ctx.instance.value?.creatures || []).map((c) => c.works_at?.text || "")
+  return first && others.every((text) => text === first) ? ctx.instance.value.creatures[0].works_at : null
+})
+const withOthers = () => (shared.value ? { place: shared.value.base, pwd: shared.value.folder || "" } : {})
+Object.assign(form, withOthers())
+const base = computed(() => places.choiceOf(form.place)?.base || form.place)
+const filesNode = computed(() => (base.value ? placeNode(form.machine || home.value, base.value) : form.machine))
+const { names: packageNames, allowed: packageTools } = usePackageTools({ config: () => form.configPath, place: () => form.place, node: () => form.machine || home.value })
+/** What the start says of another place for the tools. */
+const placed = computed(() => (form.place ? { works_at: placeText(places.choiceOf(form.place)?.id || form.place, form.pwd.trim()), package_tools_here: packageTools.value } : shared.value ? { works_at: "" } : {}))
+const plan = computed(() => (valid.value ? buildAddPlan(form, creatures.value, placed.value) : []))
 const shown = computed(() => {
   const out = {}
   for (const [k, v] of Object.entries(errors.value)) {
@@ -190,11 +209,19 @@ async function joined({ name }) {
 }
 
 function setKind(kind) {
-  Object.assign(form, emptyAddForm(kind), joining(kind))
+  Object.assign(form, emptyAddForm(kind), joining(kind), withOthers())
   importedFrom.value = ""
   importError.value = ""
   attempted.value = false
   failure.value = ""
+}
+
+/** Let its tools work at a place, or add the whole creature on a machine. */
+async function workAt({ node, place, folder }) {
+  form.place = place
+  await setMachine(node)
+  if (place) form.pwd = folder || lastWorkdir(filesNode.value)
+  else if (!form.machine) form.pwd = ""
 }
 
 /** Add it on this machine; "" when the chosen one has left. */
@@ -207,7 +234,7 @@ async function setMachine(node) {
   if (form.pwd) return
   try {
     const info = await configAPI.getServerInfo({ onNode: machine })
-    if (form.machine === machine && !form.pwd) form.pwd = info?.workdir || info?.cwd || ""
+    if (form.machine === machine && !form.pwd && !form.place) form.pwd = info?.workdir || info?.cwd || ""
   } catch {
     /* the field stays editable */
   }
@@ -286,7 +313,7 @@ async function submit() {
     return
   }
   busy.value = false
-  if (form.machine) rememberWorkdir(form.machine, form.pwd.trim())
+  if (filesNode.value) rememberWorkdir(filesNode.value, form.pwd.trim())
   await ctx.refresh()
   const open = conversationToOpen()
   if (open && !(props.channel && form.listen.includes(props.channel))) {

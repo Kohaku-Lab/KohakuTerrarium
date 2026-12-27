@@ -39,7 +39,7 @@ UNIT_LINES = {
     "launcher": 2_300,
     "hosting": 2_200,
     "mcp_server": 2_100,
-    "all others": 16_300,
+    "all others": 17_000,
 }
 UNIT_LEEWAY = 1.03
 

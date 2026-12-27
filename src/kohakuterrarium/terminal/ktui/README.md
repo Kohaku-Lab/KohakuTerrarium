@@ -90,6 +90,7 @@ creature in it, `kt resume` goes on with a session.
 | `start/launcher.py` | The launcher of `kt`: running (attach, stop), recent and hidden sessions and what can be started |
 | `start/saved_actions.py` | What can be done with one saved session (resume, rename, pin, hide, delete), for the launcher and `/sessions` |
 | `around/` | The whole KT beside this session, over its REST API: `gems/`, `pearls`, `made` (`/studio`), `saved` (`/sessions`), `usage`, `space`, `machines`, `looks` (`/look`, the picture on the Graph page); `kt` asks, `reading` shows a longer text, `moving` lets the session go on in the KT server |
+| `around/at/` | `/at`: where the creature on screen works; the list, a new place, connecting again |
 | `around/outside.py` | The REST calls about agents outside KT |
 | `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks somebody new what they want first (this creature or a Gems), asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
 | `pages/teaching.py` | `Teaching`: the short lessons of Work, Graph and `ctrl+k`, one sentence above the input per step; opens each once for somebody new, `/lesson` shows them again. What was seen is kept in `studio/lessons` |

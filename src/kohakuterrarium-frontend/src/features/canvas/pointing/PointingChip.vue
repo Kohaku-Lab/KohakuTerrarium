@@ -1,10 +1,11 @@
 <template>
   <component :is="open ? 'button' : 'span'" :type="open ? 'button' : null" class="pointing-chip" :class="open ? 'pointing-chip-open' : ''" :title="file?.place?.text || (open ? t('pearl.open') : null)" data-test="pointing-chip" @click="open?.()"
-    ><span :class="file ? 'i-carbon-code' : 'i-carbon-touch-1'" class="shrink-0" aria-hidden="true" /><span class="truncate">{{ part.file.name }}</span></component
+    ><span :class="file ? 'i-carbon-code' : 'i-carbon-touch-1'" class="shrink-0" aria-hidden="true" /><span class="truncate">{{ signsShown(part.file.name) }}</span></component
   >
 </template>
 
 <script setup>
+import { signsShown } from "@/design/format/signs"
 import { computed } from "vue"
 
 import { pointedFile } from "@/features/files/reference/fileReference"

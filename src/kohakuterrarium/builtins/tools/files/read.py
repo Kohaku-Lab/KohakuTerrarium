@@ -15,7 +15,6 @@ from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
-from kohakuterrarium.core.given.unseen import agent_sees
 from kohakuterrarium.core.tools.output_size import beginning, output_size
 from kohakuterrarium.llm.media.played import clock
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
@@ -29,13 +28,14 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.file.text.encoding import Encoding, read_with, shown
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 from kohakuterrarium.utils.pdf.text import page_text
 from kohakuterrarium.utils.platform.cpp_runtime import missing_cpp_runtime
 
+agent_sees = deferred("kohakuterrarium.core.given.unseen:agent_sees")
 aiofiles = deferred_module("aiofiles")
 PIL = deferred_module("PIL")
 Image = deferred_module("PIL.Image")
@@ -174,6 +174,7 @@ class _PagesThatFit:
 class ReadTool(BaseTool):
     """Read files with line ranges and multimodal handling where supported."""
 
+    works = "there"
     changes_nothing = True
     needs_context = True
     path_arguments = {"path": "read"}

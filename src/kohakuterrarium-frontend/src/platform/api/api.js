@@ -69,6 +69,7 @@ import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumePro
 import { invalidateProviderModels } from "@/platform/api/providerModels"
 import { doubtServer, heardServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
+import { nodeParams } from "@/platform/api/placeNode"
 
 function encodeTarget(target) {
   return encodeURIComponent(target)
@@ -372,10 +373,15 @@ export const runtimeGraphAPI = {
 }
 
 /** Terrarium lifecycle */
+/** Another place for the tools of what starts; nothing for the computer it lives on. */
+const placeOfStart = ({ worksAt = "", packageTools = false }) =>
+  worksAt ? { works_at: worksAt, package_tools_here: packageTools } : {}
+
 export const terrariumAPI = {
   /** @returns {Promise<{terrarium_id: string}>} */
   async create(configPath, pwd, name = null, opts = {}) {
     const body = { config_path: configPath, watched: true }
+    Object.assign(body, placeOfStart(opts))
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (name && opts.nameSuggested) body.name_suggested = true
@@ -833,6 +839,7 @@ export const agentAPI = {
   /** @returns {Promise<{agent_id: string}>} */
   async create(configPath, pwd, name = null, opts = {}) {
     const body = { config_path: configPath, watched: true }
+    Object.assign(body, placeOfStart(opts))
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (name && opts.nameSuggested) body.name_suggested = true
@@ -1035,7 +1042,7 @@ export const wiringAPI = {
 
 /** File operations */
 const fileCalls = (node) => {
-  const on = (params = {}) => (node ? { ...params, node } : params)
+  const on = (params = {}) => ({ ...params, ...nodeParams(node) })
   const post = async (what, body) => (await api.post(`/files/${what}`, body, { params: on() })).data
   return {
     async getTree(root, depth = 1) {
@@ -1103,7 +1110,7 @@ export const filesAPI = {
   async browseDirectories(path = null, { signal, node = "" } = {}) {
     const params = {}
     if (path) params.path = path
-    if (node && node !== "_host") params.node = node
+    Object.assign(params, nodeParams(node))
     const { data } = await api.get("/files/browse", { params, signal })
     return data
   },

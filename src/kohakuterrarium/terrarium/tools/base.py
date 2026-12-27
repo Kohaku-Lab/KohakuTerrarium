@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.tools.permission import lifecycle_refusal
 class GroupTool(BaseTool):
     """A tool that acts on the caller's graph and answers in the same turn."""
 
+    works = "here"
     needs_context = True
     #: The host runs it for a graph on several machines, with the same rules.
     across = False

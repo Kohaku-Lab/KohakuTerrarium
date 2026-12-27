@@ -13,6 +13,7 @@ from kohakuterrarium.modules.tool.base import (
 class GemTool(BaseTool):
     """One operation of the whole KT, as :data:`.specs.TOOL_SPECS` describes it."""
 
+    works = "off"
     needs_context = True
 
     def __init__(self, plugin: Any, spec: dict[str, Any]) -> None:

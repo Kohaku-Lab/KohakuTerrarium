@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.tools.browser.act import BrowserActTool
 from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 
 
@@ -62,16 +63,22 @@ def test_a_value_or_name_cannot_pass_for_another_argument():
 @pytest.mark.parametrize(
     ("char", "shown"),
     [
-        ("\x1b", "\\x1b"),
-        ("\r", "\\r"),
-        ("\x08", "\\x08"),
-        ("\u202e", "\\u202e"),
-        ("\u200b", "\\u200b"),
-        ("\u2028", "\\u2028"),
+        ("\x1b", "[U+001B]"),
+        ("\r", "[U+000D]"),
+        ("\x08", "[U+0008]"),
+        ("\u202e", "[U+202E]"),
+        ("\u200d", "[U+200D]"),
+        ("\u2028", "[U+2028]"),
     ],
 )
 def test_characters_that_hide_text_are_written_out(char, shown):
     assert detail_of({"command": f"ls{char}x"}) == f"command: ls{shown}x"
+
+
+def test_the_question_names_the_whole_file_and_where_its_name_turns():
+    args = shown_args({"path": "/w/holiday\u202egpj.exe", "content": ""})
+    asked = approval_question({"tool": "write", "args": args, "at": "sh\u202eed"})
+    assert "holiday[U+202E]gpj.exe" in asked and "sh[U+202E]ed" in asked
 
 
 def test_text_in_any_language_is_unchanged():
@@ -105,7 +112,7 @@ def test_a_cut_never_splits_a_character():
 
 
 def test_a_lone_surrogate_is_shown_and_does_not_break_the_question():
-    assert shown_args({"q": "a\ud800b"}) == [{"name": "q", "value": "a\\ud800b"}]
+    assert shown_args({"q": "a\ud800b"}) == [{"name": "q", "value": "a[U+D800]b"}]
 
 
 async def asked(args, **call):

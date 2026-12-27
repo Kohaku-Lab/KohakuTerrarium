@@ -93,7 +93,8 @@ async def merge_sessions(
     except (KeyError, ValueError) as e:
         raise HTTPException(400, error_text(e))
     keep_gid = getattr(result, "graph_id", None) or a_session_id
-    return {"session_id": keep_gid, "merged": True}
+    waits = topology_lib.waits_to_be_heard(service, keep_gid, result.channel)
+    return {"session_id": keep_gid, "merged": True, **waits}
 
 
 async def _join_by_channel(
@@ -114,7 +115,8 @@ async def _join_by_channel(
         )
     except (KeyError, ValueError) as e:
         raise HTTPException(400, error_text(e))
-    return {"session_id": session_id, "merged": apart}
+    waits = topology_lib.waits_to_be_heard(service, session_id, channel)
+    return {"session_id": session_id, "merged": apart, **waits}
 
 
 @router.get("/{session_id}/channels")
@@ -336,7 +338,8 @@ async def wire_session_creature(
         await topology_lib.wire_creature(
             service, session_id, cid, req.channel, req.direction, enabled=True
         )
-        return {"status": "wired"}
+        waits = topology_lib.waits_to_be_heard(service, session_id, req.channel)
+        return {"status": "wired", **waits}
     except (KeyError, ValueError) as e:
         raise HTTPException(400, error_text(e))
 

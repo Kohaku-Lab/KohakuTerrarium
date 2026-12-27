@@ -18,6 +18,9 @@ how-to. For the design rationale see
 To open this KT in the browser of another computer, with the creatures staying here, see
 [Use from outside](use-from-outside.md).
 
+> Only commands and files elsewhere, and nothing to install there? See
+> [Working on a server or in a container](work-elsewhere.md).
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |

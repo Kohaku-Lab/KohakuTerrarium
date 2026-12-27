@@ -21,6 +21,7 @@ from kohakuterrarium.errors import (
     WorkspaceFileError,
     WorkspaceMoveError,
 )
+from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
@@ -101,7 +102,7 @@ def kt_error_status(exc: KTError) -> int:
         return _UNANSWERED_STATUS.get(exc.code, 502)
     if isinstance(exc, (NodeLostError, UnreachableError)):
         return 502
-    if isinstance(exc, NodeStoppedError):
+    if isinstance(exc, (NodeStoppedError, LineError)):
         return 503
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
@@ -139,6 +140,8 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     content = _content(str(exc))
     if isinstance(exc, _WITH_CODE):
         content |= exc.payload()
+    if isinstance(exc, LineError):
+        content |= {"error": "no_line", "reason": exc.payload()}
     if isinstance(exc, ComputerRefusedError):
         content["code"] = exc.code
     status = kt_error_status(exc)

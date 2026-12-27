@@ -17,6 +17,7 @@ from kohakuterrarium.packages.manifest import manifest_notes
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.packages.git_tree import Tree
 
+ADDRESS = "https://git.example/garden"
 TOOL = """
 from stock import PLANTS
 
@@ -126,7 +127,11 @@ def test_a_package_takes_what_its_creature_uses(client, tmp_path, monkeypatch, k
         path = str(folder)
         garden = Tree(tmp_path / "garden")
         garden.commit()
-        install_package(garden.root.as_uri())
+        # An address that Git finds here.
+        git = f'[url "{garden.root.as_uri()}"]\n\tinsteadOf = {ADDRESS}\n'
+        (tmp_path / "gitconfig").write_text(git, encoding="utf-8")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+        install_package(ADDRESS)
     _workspace(folder, "@" if path == "@" else folder.as_posix())
     client.post("/api/studio/workspace/open", json={"path": path}).raise_for_status()
 

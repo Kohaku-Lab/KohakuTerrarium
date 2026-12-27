@@ -1,5 +1,5 @@
 <template>
-  <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none shrink-0" :class="chipClasses" :title="gone ? t('machine.away', { machine: label }) : label">
+  <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none shrink-0" :class="chipClasses" :title="gone ? t('machine.away', { machine: full }) : full">
     <span v-if="gone" class="i-carbon-cloud-offline shrink-0 w-2.5 h-2.5 -ml-px" role="img" :aria-label="t('machine.awayShort')" />
     <span v-else class="w-1.5 h-1.5 rounded-full shrink-0" :class="dotColor" />
     <span class="truncate py-0.5 -my-0.5">{{ label }}</span>
@@ -11,10 +11,11 @@ import { computed } from "vue"
 
 import { machineName } from "@/state/machines/machineName"
 import { useClusterStore } from "@/state/machines/cluster"
+import { placeOf } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
-  /** Wire-side node_id ("_host" / "worker-1"). */
+  /** Wire-side node_id ("_host" / "worker-1"), or the node of a place where only tools work. */
   nodeId: { type: String, default: "" },
   /**
    * Hide the chip in standalone mode (most common usage in tables).
@@ -27,12 +28,17 @@ const cluster = useClusterStore()
 const { t } = useI18n()
 
 const hidden = computed(() => {
-  if (props.alwaysShow) return false
+  if (props.alwaysShow || placeOf(props.nodeId)) return false
   // Hide in standalone or single-site labs — chip carries no info.
   return !cluster.isCluster || cluster.siteCount < 2
 })
 
 const label = computed(() => machineName(props.nodeId, t))
+/** A place with its address, since anybody may have chosen its name. */
+const full = computed(() => {
+  const at = placeOf(props.nodeId)?.place
+  return at && at !== label.value ? `${label.value} · ${at}` : label.value
+})
 
 const gone = computed(() => !cluster.isThere(props.nodeId))
 
