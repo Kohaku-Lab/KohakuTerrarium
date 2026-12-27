@@ -12,7 +12,8 @@ runs:
     - if: runner.environment != 'self-hosted'
       uses: actions/setup-python@v5
       with:
-        python-version: ${{ inputs.python-version }}
+        # Before 3.15.2 KT can fail while it starts.
+        python-version: ${{ inputs.python-version == '3.15' && '>=3.15.2 <3.16' || inputs.python-version }}
     # On macOS actions/setup-python knows only /Users/runner, which GitHub's Macs have.
     - if: runner.environment == 'self-hosted'
       shell: bash

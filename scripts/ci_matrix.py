@@ -16,8 +16,8 @@ from pathlib import Path
 
 # The versions of Python that CI tests on each system.
 PYTHONS = {
-    "ubuntu-latest": ("3.12", "3.13", "3.14"),
-    "windows-latest": ("3.12", "3.13", "3.14"),
+    "ubuntu-latest": ("3.12", "3.13", "3.14", "3.15"),
+    "windows-latest": ("3.12", "3.13", "3.14", "3.15"),
     "macos-latest": ("3.12", "3.13", "3.14"),
     # Where the runtime and the packages for it are built.
     "ubuntu-22.04-arm": ("3.13",),
@@ -25,6 +25,8 @@ PYTHONS = {
 # What a push takes; the rest comes with a full run.
 AT_A_PUSH = ("ubuntu-latest", "windows-latest", "macos-latest")
 MAIN_PYTHON = "3.13"
+# What no push takes, whatever it changes.
+FULL_RUNS_ONLY = ("3.15",)
 # How many jobs share the tests of one Python version, so that each ends in about
 # eight minutes; see scripts/ci_parts.py.
 PARTS = {
@@ -87,7 +89,7 @@ def python_cells(event: str, others: bool = False) -> list[dict[str, str]]:
     """Return the ``{os, python-version, part}`` cells of the test job.
 
     The systems of ``AT_A_PUSH`` run every test, on ``MAIN_PYTHON``. All the rest comes
-    with a full run, and their other versions but for macOS with ``others``. GitHub runs 20
+    with a full run, and with ``others`` what :func:`_with_a_push` names. GitHub runs 20
     jobs of an organisation at once and takes the first ones first, so they come last.
     """
     full = event in FULL_EVENTS
@@ -97,13 +99,19 @@ def python_cells(event: str, others: bool = False) -> list[dict[str, str]]:
         for system, versions in PYTHONS.items()
         for version in versions
         if (system, version) not in cells
-        and (full or (others and system in ("ubuntu-latest", "windows-latest")))
+        and (full or (others and _with_a_push(system, version)))
     ]
     return [
         {"os": os, "python-version": version, "part": f"{part}-of-{PARTS[os]}"}
         for os, version in cells
         for part in range(1, PARTS[os] + 1)
     ]
+
+
+def _with_a_push(system: str, version: str) -> bool:
+    """Return whether a push that needs other versions takes this one."""
+    linux_or_windows = system in ("ubuntu-latest", "windows-latest")
+    return linux_or_windows and version not in FULL_RUNS_ONLY
 
 
 def touches(event: str, changed: list[str] | None, paths: tuple[str, ...]) -> bool:
