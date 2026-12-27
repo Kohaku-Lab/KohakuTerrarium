@@ -22,7 +22,7 @@
         <EdgeFigure v-if="look && figurePx" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
         <div class="kt-v2-canvas" :class="{ invisible: !viewport.isNearBottom.value && !empty }">
           <slot name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
-          <div class="px-4 max-[239px]:px-2">
+          <div class="px-[var(--kt-side,1rem)] max-[239px]:px-2">
             <ConversationError :conversation="conversation" class="mb-1.5" />
             <TurnNotices v-bind="notices" @show-break="room.showBreak" />
             <div ref="overLinesEl" class="kt-over-lines flex flex-col gap-1.5" />
@@ -30,7 +30,7 @@
         </div>
       </div>
       <slot v-else-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
-      <div :class="$slots.above ? 'px-4 max-[239px]:px-2 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
+      <div :class="$slots.above ? ['px-[var(--kt-side,1rem)] max-[239px]:px-2 pt-1.5', room.channel.value ? 'pb-3' : 'pb-2'] : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <ConversationError v-if="!onPhone" :conversation="conversation" class="mb-1.5" />
           <TurnNotices v-if="!onPhone" v-bind="notices" @show-break="room.showBreak" />

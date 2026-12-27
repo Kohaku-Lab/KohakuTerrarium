@@ -3,6 +3,7 @@
 The dock at the bottom right belongs to the conversation: it stays left of the list
 of members at every width, and is back in its corner when the list is closed. An open
 window still covers the list first. What a creature says to the person stands out.
+On a phone the channel has one line at each side, and the person chooses where the faces stand.
 
 Needs what ``test_page.py`` needs.
 """
@@ -36,6 +37,27 @@ ANSWERS = [
     SAID % "@human the sign is ready. Red or blue?",
     "Done.",
 ]
+
+# Where things of a channel stand on a phone, in px: the edges of the message box and of the
+# line of the day, where the text and the face of the first creature begin, and the room
+# between its message and the one before, and between its name and its text.
+PLACES = """() => {
+  const seen = (one) => one.offsetWidth
+  const all = (what) => [...document.querySelectorAll(what)].filter(seen)
+  const box = (one) => one.getBoundingClientRect()
+  const sides = (one) => [Math.round(box(one).left), Math.round(box(one).right)]
+  const rows = all(".room-row")
+  const at = rows.findIndex((row) => row.querySelector(".room-name"))
+  const [name, said] = [".room-name", ".md-content"].map((what) => rows[at].querySelector(what))
+  return {
+    composer: sides(all(".room-composer__box")[0]),
+    day: sides(all(".room-day")[0]),
+    text: Math.round(box(said).left),
+    face: Math.round(box(name.querySelector(".room-name-face")).left),
+    speakers: Math.round(box(name).top - box(rows[at - 1].querySelector(".room-box")).bottom),
+    within: Math.round(box(said).top - box(name).bottom),
+  }
+}"""
 
 
 def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
@@ -95,3 +117,36 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
         to_you.first.wait_for(timeout=30_000)
         assert all("Red or blue?" in said for said in to_you.all_text_contents())
         page.close()
+
+        # The same channel on a phone.
+        phone = browser.new_context(
+            viewport={"width": 360, "height": 740},
+            locale="en-US",
+            has_touch=True,
+            is_mobile=True,
+        )
+        page = phone.new_page()
+        at = f"{server.url}/?tabs=attach:{session['session_id']}&active=0"
+
+        def opens_the_channel() -> dict:
+            page.goto(at)
+            page.locator("[data-test=chat-folder]:visible").tap(timeout=30_000)
+            page.get_by_role("button", name="plan").last.tap()
+            page.locator(".room-row", has_text="Red or blue?").last.wait_for()
+            return page.evaluate(PLACES)
+
+        beside = opens_the_channel()
+        assert beside["composer"] == beside["day"] == [20, 340]
+        assert beside["text"] == beside["face"] == 20
+        assert beside["speakers"] >= 32 > 8 >= beside["within"]
+        page.goto(f"{server.url}/?open=settings/appearance")
+        page.locator("[data-test=settings-room] button").last.tap(timeout=30_000)
+        column = opens_the_channel()
+        assert column["face"] == 20 and column["text"] > 20 + 32
+        assert column["speakers"] == beside["speakers"]
+        # Held, a message opens what can be done with it.
+        message = page.locator(".room-row", has_text="Red or blue?").last
+        message.dispatch_event("pointerdown", {"isPrimary": True, "button": 0})
+        page.locator("[data-test=room-act-reply]").tap(timeout=30_000)
+        page.locator(".room-composer__reply:visible").wait_for()
+        phone.close()

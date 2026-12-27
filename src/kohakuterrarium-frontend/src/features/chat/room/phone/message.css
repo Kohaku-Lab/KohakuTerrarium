@@ -1,0 +1,209 @@
+/* A message of a channel on a phone or tablet. Its distances: 32 px between two speakers, 24 around a day
+   and the ground of what is said to the user, 20 between messages of one speaker, 12 between the parts of
+   a message, 4 to 8 inside its head. */
+.room-row--phone {
+  --room-gutter: 0px;
+  --speaker: 2rem;
+  --ground: 1.5rem;
+  --run: 1.25rem;
+  --part: 0.75rem;
+  padding-top: var(--run);
+}
+.room-row--phone.room-row--first {
+  padding-top: var(--speaker);
+}
+
+/* What stands over a message. */
+.room-row--phone .room-day,
+.room-row--phone .room-fresh {
+  gap: 0.75rem;
+  padding: 0 0 var(--ground);
+}
+.room-day {
+  display: flex;
+  align-items: center;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-micro);
+  font-weight: 600;
+}
+.room-day::before,
+.room-day::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--kg-line);
+}
+.room-day:has(+ .room-fresh) {
+  padding-bottom: var(--part);
+}
+.room-clock {
+  flex: none;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-micro);
+  font-weight: 400;
+}
+.room-clock--mine {
+  display: block;
+  padding-bottom: 0.375rem;
+  text-align: end;
+  line-height: 1.5;
+}
+
+/* The head: the face beside the name, or left of all that was said. */
+.room-row--phone .room-name {
+  position: relative;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+  color: var(--kg-text);
+  line-height: 1.5rem;
+}
+.room-row--phone .room-name > :is(.truncate, .room-clock) {
+  align-self: baseline;
+}
+.room-name-face {
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: var(--kt-fs-micro);
+}
+.room-row--column:not(.room-row--mine) {
+  --room-gutter: 2.75rem;
+}
+.room-row--column .room-name {
+  margin-bottom: 0.25rem;
+}
+.room-row--column .room-name-face {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--room-gutter));
+  top: 0.125rem;
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--kt-fs-caption);
+}
+.room-row--phone .room-decided {
+  margin-bottom: 0.25rem;
+}
+.room-row--phone :deep(.room-quote) {
+  margin-bottom: 0.5rem;
+}
+/* Over the name, its sign stands in the column of the faces. */
+.room-row--column:not(.room-row--mine) :deep(.room-quote) {
+  position: relative;
+  margin-bottom: 0.375rem;
+}
+.room-row--column:not(.room-row--mine) :deep(.room-quote__sign) {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--room-gutter) + 0.5625rem);
+}
+
+/* What was said. */
+.room-row--phone.room-row--mine .room-box {
+  max-width: 86%;
+}
+.room-row--phone.room-row--mine:not(.room-row--sticker) .room-box {
+  padding: 0.625rem 0.875rem;
+}
+.room-row--phone .room-body {
+  text-wrap: pretty;
+}
+.room-row--phone .room-body :deep(.md-content:not(.kt-inline-ui *) > *) {
+  margin-block: 0;
+}
+.room-row--phone .room-body :deep(.md-content:not(.kt-inline-ui *) > * + *) {
+  margin-top: var(--part);
+}
+.room-row--phone .room-body :deep(.md-content:not(.kt-inline-ui *) li) {
+  margin-bottom: 0;
+}
+.room-row--phone .room-body :deep(.md-content:not(.kt-inline-ui *) li + li) {
+  margin-top: 0.375rem;
+}
+.room-row--phone .room-more {
+  min-height: 2.5rem;
+  font-size: var(--kt-fs-emphasis);
+}
+.room-row--phone .room-answered .room-more {
+  min-height: 0;
+  font-size: inherit;
+}
+/* Beside a column of faces code has the whole width, and a table that needs it. The body is the
+   column of the text, by which a table finds out. */
+.room-row--column:not(.room-row--mine) .room-body {
+  container-type: inline-size;
+}
+.room-row--column:not(.room-row--mine)
+  .room-body
+  :deep(.md-content:not(.kt-inline-ui *) > .code-block) {
+  width: calc(100% + var(--room-gutter));
+  margin-inline-start: calc(-1 * var(--room-gutter));
+}
+.room-row--column:not(.room-row--mine) .room-body :deep(.md-content:not(.kt-inline-ui *) > table) {
+  width: max-content;
+  max-width: calc(100% + var(--room-gutter));
+  translate: min(0px, 100cqw - 100%);
+}
+.room-row--column:not(.room-row--mine)
+  .room-body
+  :deep(:is(.md-content img:not(.kt-symbol, .kt-sticker), .kt-conversation-image)) {
+  max-width: 82cqw;
+}
+.room-row--column:not(.room-row--mine) .room-body--folded {
+  margin-inline-start: calc(-1 * var(--room-gutter));
+  padding-inline-start: var(--room-gutter);
+}
+
+/* The ground of what is said to the user has room inside, and room to all that is around it. */
+.room-row--phone.room-row--to-you {
+  padding-block: calc(var(--ground) + var(--part)) 0;
+}
+.room-row--phone.room-row--to-you .room-line {
+  margin-bottom: var(--part);
+}
+.room-row--phone.room-row--to-you .room-line::before {
+  inset: calc(-1 * var(--part));
+}
+
+/* What stands below a message. */
+.room-row--phone :is(.room-answered, .room-unheard) {
+  padding-top: 0.5rem;
+}
+.room-row--phone .room-coming {
+  padding: var(--speaker) 0 0;
+}
+.room-row--phone.room-row--to-you .room-coming {
+  padding-top: var(--ground);
+}
+.room-row--phone .room-coming + .room-coming {
+  padding-top: 0.25rem;
+}
+
+/* The light on a message somebody was led to lies on what was said, not on the room above it. */
+.room-row--phone.room-row--flash::before {
+  content: none;
+}
+.room-row--phone.room-row--flash .room-line {
+  isolation: isolate;
+}
+.room-row--phone.room-row--flash .room-line::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--part));
+  border-radius: 0.75rem;
+  background: var(--kg-wash-iolite);
+  pointer-events: none;
+  animation: room-flash 2.2s forwards;
+}
+@keyframes room-flash {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-row--phone.room-row--flash .room-line::after {
+    animation-duration: 2.2s !important;
+    animation-timing-function: step-end;
+  }
+}
