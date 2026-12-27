@@ -2544,6 +2544,8 @@ class TestWorkerSessionResume:
             await talk(twice, "four")
             await lifecycle.stop_session(service, twice)
             await new_worker()
+            # What was on its way when the last worker ended comes from the next one.
+            await cluster.workers["w1"][2].records_sent(twice)
             assert await heard(twice) == ["one", "two", "three", "four"]
 
     @pytest.mark.parametrize("autosession", [False, True])
