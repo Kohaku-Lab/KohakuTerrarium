@@ -113,7 +113,10 @@ def without_changes(message: Message, keep: str) -> Message:
 def drop_changes(conversation: Any, keep: str) -> None:
     """Take out the told changes that belong to another prompt than ``keep``."""
     messages = conversation.get_messages()
-    others = [without_changes(message, keep) for message in messages]
+    others = [
+        without_changes(message, keep) if SLIPS_KEY in message.metadata else message
+        for message in messages
+    ]
     pairs = enumerate(zip(messages, others))
     conversation.replace({at: new for at, (old, new) in pairs if new is not old})
 

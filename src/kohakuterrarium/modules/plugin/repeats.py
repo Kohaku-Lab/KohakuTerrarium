@@ -7,15 +7,20 @@ from typing import Any
 REPEATED = 5
 
 
-def texts_of(messages: list[Any]) -> Counter[str]:
-    """The plain texts of ``messages``, each with how often it is there."""
-    contents = [one.get("content") for one in messages if isinstance(one, dict)]
+def texts_of(messages: list[Any]) -> list[Any]:
+    """What ``messages`` say, in their order."""
+    return [one.get("content") for one in messages if isinstance(one, dict)]
+
+
+def copies_added(before: list[Any], after: list[Any]) -> int:
+    """How often the text was added to ``before`` that ``after`` has most often besides."""
+    if after == before:
+        return 0
+    return max((_counted(after) - _counted(before)).values(), default=0)
+
+
+def _counted(contents: list[Any]) -> Counter[str]:
     return Counter(text for text in contents if isinstance(text, str) and text)
-
-
-def copies_added(before: Counter[str], after: list[Any]) -> int:
-    """How often the text stands in ``after`` that was added most often."""
-    return max((texts_of(after) - before).values(), default=0)
 
 
 class Repeats:

@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -19,6 +20,11 @@ class ContextSnapshot:
     @property
     def messages(self) -> list[dict[str, Any]]:
         return json.loads(self.messages_json)
+
+    @cached_property
+    def count(self) -> int:
+        """How many messages there are."""
+        return len(self.messages)
 
     @property
     def provenance(self) -> dict[str, Any]:

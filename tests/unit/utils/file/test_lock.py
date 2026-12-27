@@ -27,6 +27,21 @@ def test_one_holder_at_a_time_who_can_be_named(tmp_path):
     # Who writes for a moment does not have the session open.
     with FileLock(path, brief=True):
         assert second.is_taken() and not second.is_kept()
+        # Who has just taken it says so a moment later.
+        with open(path, "r+b", buffering=0) as file:
+            file.seek(1)
+            note = file.read()
+            file.truncate(1)
+            later = threading.Timer(0.05, file.write, (note,))
+            file.seek(1)
+            later.start()
+            assert not second.is_kept()
+            later.join()
+        assert not second.is_kept()
+    # Nor is the next one taken for somebody who had it.
+    with second:
+        pass
+    assert second.read_holder_pid() is None
 
 
 def test_a_look_at_it_does_not_keep_it_from_who_takes_it(tmp_path):

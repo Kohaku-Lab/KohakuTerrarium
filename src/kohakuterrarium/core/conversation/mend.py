@@ -19,6 +19,9 @@ def normalize_tool_names(messages: list[dict[str, Any]]) -> list[dict[str, Any]]
     normalized = []
     for message in messages:
         result = message
+        if message.get("role") != "tool" and not message.get("tool_calls"):
+            normalized.append(message)
+            continue
         if message.get("role") == "tool" and isinstance(message.get("name"), str):
             name = canonical_tool_name(message["name"])
             if name != message["name"]:

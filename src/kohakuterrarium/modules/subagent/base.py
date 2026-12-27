@@ -308,7 +308,7 @@ class SubAgent:
         """How many messages at the start are the creature's."""
         if self.side is not None and self.side.inherited is not None:
             return self.side.inherited
-        return len(self.snapshot.messages) if self.snapshot else 0
+        return self.snapshot.count if self.snapshot else 0
 
     @property
     def is_running(self) -> bool:

@@ -26,6 +26,7 @@ on any given OS, so importing both at module top would fail.
 import os
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import IO
 
@@ -103,11 +104,21 @@ class FileLock:
             return ""
 
     def is_held_briefly(self) -> bool:
-        """Best-effort: whether the holder has said that it holds it for a moment only."""
-        try:
-            return self._read_record()[3] == _BRIEF
-        except (OSError, IndexError):
-            return False
+        """Best-effort: whether the holder has said that it holds it for a moment only.
+
+        Who has just taken it says so a moment later, which is waited for.
+        """
+        for _ in range(_LOOKS):
+            try:
+                record = self._read_record()
+            except OSError:
+                return False
+            if record:
+                return record[3:] == [_BRIEF]
+            if not self.is_taken():
+                return True
+            time.sleep(_LOOK_SECONDS)
+        return False
 
     def is_taken(self) -> bool:
         """Whether anybody holds it, found out without taking it."""
@@ -177,6 +188,10 @@ class FileLock:
         if self._fh is None:
             return
         fh, self._fh = self._fh, None
+        if self._note_holder and not self._brief:
+            # The next holder is not taken for this one before it has said who it is.
+            with suppress(OSError):
+                fh.truncate(_PID_OFFSET)
         try:
             self._release(fh)
         except BaseException:

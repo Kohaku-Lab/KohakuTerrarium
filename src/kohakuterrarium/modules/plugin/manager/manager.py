@@ -608,13 +608,18 @@ class PluginManager(
 
     async def run_pre_hooks(self, hook_name: str, value: Any, **kwargs: Any) -> Any:
         """Run transforming pre-hooks where method wrapping cannot apply."""
+        counts = hook_name == "pre_llm_call"
+        before = texts_of(value) if counts else []
         for plugin in self.hooked(hook_name):
-            before = texts_of(value) if hook_name == "pre_llm_call" else None
             value = await self._change(
                 [plugin], hook_name, value, kwargs, may_block=True
             )
-            if before is not None and copies_added(before, value) >= REPEATED:
+            if not counts:
+                continue
+            after = texts_of(value)
+            if copies_added(before, after) >= REPEATED:
                 self.repeats_itself(plugin)
+            before = after
         return value
 
     def repeats_itself(self, plugin: BasePlugin) -> None:

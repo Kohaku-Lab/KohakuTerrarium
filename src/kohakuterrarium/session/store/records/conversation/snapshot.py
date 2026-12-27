@@ -35,20 +35,19 @@ def branch_path(tag: Any) -> list[list[int]] | None:
     """Decode a snapshot's complete parent lineage and current turn."""
     if not isinstance(tag, dict):
         return None
-    parents = _path(tag.get("parent_branch_path") or [])
-    return (
-        _path([*parents, [tag.get("turn_index"), tag.get("branch_id")]])
-        if parents is not None
-        else None
-    )
+    parents = tag.get("parent_branch_path") or []
+    if not isinstance(parents, (list, tuple)):
+        return None
+    return _path([*parents, [tag.get("turn_index"), tag.get("branch_id")]])
 
 
 def snapshot_tag(agent: Any) -> dict:
     """Capture the branch identity of a live conversation."""
+    parents = getattr(agent, "_parent_branch_path", None)
     return {
         "turn_index": getattr(agent, "_turn_index", None),
         "branch_id": getattr(agent, "_branch_id", None),
-        "parent_branch_path": deepcopy(getattr(agent, "_parent_branch_path", None)),
+        "parent_branch_path": parents if parents is None else list(parents),
         "context_cutoff_event_id": getattr(agent, "_context_cutoff_event_id", 0),
     }
 

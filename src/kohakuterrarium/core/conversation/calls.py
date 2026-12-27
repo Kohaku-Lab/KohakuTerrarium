@@ -27,6 +27,9 @@ _LONGEST_NAME = 64
 _ODD_IN_NAME = re.compile(r"[^a-zA-Z0-9_-]+")
 _PROVIDER_STATE = (KT_CONTENT_KEY, TOOL_CALL_EXTRA_KEY, KT_ASSISTANT_SEGMENTS)
 
+# Calls without a fault by their identity, each with what it said then.
+SoundCalls = dict[int, tuple[dict[str, Any], tuple[Any, Any, Any]]]
+
 
 @dataclass(slots=True)
 class NativeCall:
@@ -132,17 +135,29 @@ def _by_id(
     return found
 
 
+def _said(call: dict[str, Any]) -> tuple[Any, Any, Any]:
+    """The id, the name and the arguments of a call as they are saved."""
+    function = call.get("function") or {}
+    return call.get("id"), function.get("name"), function.get("arguments")
+
+
 def sendable_calls(
-    messages: Iterable[dict[str, Any]], known: Collection[str]
+    messages: Iterable[dict[str, Any]],
+    known: Collection[str],
+    sound: SoundCalls | None = None,
 ) -> list[dict[str, Any]]:
     """Wire messages whose calls every provider takes, for one saved with faults.
 
     Each result follows the call it answers; one without a call is left out. The
     same messages always become the same, and one without a fault stays the same
-    object. ``known`` are the names that may stay as they are.
+    object. ``known`` are the names that may stay as they are. ``sound`` holds, by their
+    identity, the calls found without a fault for the next request of these messages.
     """
-    ids = _Ids()
-    waiting: dict[str, deque[NativeCall]] = {}
+    ids, before = _Ids(), dict(sound or {})
+    if sound is None:
+        sound = {}
+    sound.clear()
+    waiting: dict[str, deque[str]] = {}
     out: list[dict[str, Any]] = []
     for message in messages:
         role = message.get("role")
@@ -151,20 +166,33 @@ def sendable_calls(
             if not waiting.get(given):
                 continue
             own = waiting[given].popleft()
-            if own.id != given:
-                message = {**message, "tool_call_id": own.id}
+            if own != given:
+                message = {**message, "tool_call_id": own}
         elif role in ("assistant", "user"):
             waiting = {}
             if role == "assistant" and message.get("tool_calls"):
-                message, waiting = _sendable(message, ids, known)
+                calls = message["tool_calls"]
+                known_well = [before.get(id(one)) for one in calls]
+                said = [(one, _said(one)) for one in calls]
+                if known_well == said and ids.take(calls):
+                    sound.update({id(one[0]): one for one in said})
+                    waiting = {one["id"]: deque([one["id"]]) for one in calls}
+                else:
+                    message, waiting = _sendable(message, ids, known, sound)
         out.append(message)
     return out
 
 
 def _sendable(
-    message: dict[str, Any], ids: "_Ids", known: Collection[str]
-) -> tuple[dict[str, Any], dict[str, deque[NativeCall]]]:
-    """An assistant message with sound calls, and these by the ids they had."""
+    message: dict[str, Any],
+    ids: "_Ids",
+    known: Collection[str],
+    sound: SoundCalls,
+) -> tuple[dict[str, Any], dict[str, deque[str]]]:
+    """An assistant message with sound calls, and their ids by the ones they had.
+
+    A call that every model takes as it is goes into ``sound``.
+    """
     calls: list[NativeToolCall] = []
     read: list[NativeCall] = []
     for call in message["tool_calls"]:
@@ -185,7 +213,13 @@ def _sendable(
                 "" if readable else "unreadable",
             )
         )
-    waiting = _by_id(calls, read)
+    for call, own in zip(message["tool_calls"], read):
+        if _said(call) == (own.id, call_name(own.name, ()), own.arguments):
+            sound[id(call)] = call, _said(call)
+    waiting = {
+        given: deque(own.id for own in owns)
+        for given, owns in _by_id(calls, read).items()
+    }
     state = {key: message[key] for key in _PROVIDER_STATE if key in message}
     named = named_alike(state, calls, read)
     if named is not state:
@@ -206,6 +240,14 @@ class _Ids:
     def __init__(self) -> None:
         self._used: set[str] = set()
         self._seen: Counter[str] = Counter()
+
+    def take(self, calls: list[dict[str, Any]]) -> bool:
+        """Use the ids of sound ``calls`` as they are; False when one is taken."""
+        given = {call["id"] for call in calls}
+        if len(given) < len(calls) or not self._used.isdisjoint(given):
+            return False
+        self._used |= given
+        return True
 
     def own(self, given: str) -> str:
         own = clean_text(given)

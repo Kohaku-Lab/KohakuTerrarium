@@ -107,9 +107,11 @@ def put_slip(role: str, metadata: dict[str, Any], slip: Slip) -> None:
 
 def placed_slips(metadata: dict[str, Any] | None) -> list[Slip]:
     """The slips of a message that have a source."""
+    if not metadata or SLIPS_KEY not in metadata:
+        return []
     return [
         slip_from_info(entry[1].strip("\n"), entry[2])
-        for entry in (metadata or {}).get(SLIPS_KEY) or []
+        for entry in metadata[SLIPS_KEY] or []
         if len(entry) > 2 and isinstance(entry[2], dict)
     ]
 
