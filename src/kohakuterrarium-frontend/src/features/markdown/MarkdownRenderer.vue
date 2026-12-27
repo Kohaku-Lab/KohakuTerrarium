@@ -246,7 +246,7 @@ let blocks = []
 
 function show(next) {
   blocks = next
-  if (rootEl.value) draw(rootEl.value, blocks)
+  if (rootEl.value) draw(rootEl.value, blocks, { whole: props.whole })
 }
 
 const LONGEST_WAIT_MS = 80
