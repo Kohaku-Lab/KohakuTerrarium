@@ -23,13 +23,16 @@ _READ_AT_ONCE = 1 << 20
 _BATCH = 256
 # How many rows past the last one seen may still be there when the end is damaged.
 _BEYOND = 4096
+# How many bytes of other pages stand for missing ones at most: a damaged header may
+# count any number of them.
+_FILL_AT_MOST = 1 << 30
 _Row = tuple[bytes, bytes]
 # What reading a row of random bytes can end in, besides SQLite's word for damage.
 _LOST_ROW = ("too big", "Could not decode")
 # SQLITE_IOERR_SHORT_READ: the page would lie past the end of the file.
 _PAST_THE_END = 522
-# What SQLite says when it cannot make the file of its shared memory.
-_NO_SHARED_MEMORY = "disk I/O error"
+# What SQLite also says when it cannot make the file of its shared memory.
+_IO_ERROR = "disk I/O error"
 _VECTOR_TABLE = re.compile(r"memory_vec_\d+d\Z")
 _CHUNK_TABLE = re.compile(r"_(?:chunks|vector_chunks\d+|metadatachunks\d+)\Z")
 
@@ -172,7 +175,36 @@ class Work:
     def has_row(self, path: str, table: str) -> bool:
         """Whether at least one row of ``table`` can be read of a damaged file."""
         with closing(self._reader(path)) as db:
-            return table in _tables_left(db) and any(_rows(db, table))
+            return table in _tables_left(db) and any(_rows([db], table))
+
+    @contextmanager
+    def _readers(self, source: str, copy: str) -> Iterator[list[sqlite3.Connection]]:
+        """``source``, and before it a ``copy`` with other pages for those it lacks.
+
+        SQLite may read zeros for a page that is missing or cut, and a row in it would
+        look whole. Only what both say is in the file.
+        """
+        with closing(self._reader(source)) as db:
+            _tables_left(db)
+            page, whole, missing = _missing_pages(db, source)
+            if not missing:
+                yield [db]
+                return
+            try:
+                shutil.copyfile(source, copy)
+                with open(copy, "r+b") as file:
+                    file.truncate(whole * page)
+                    file.seek(0, os.SEEK_END)
+                    for _ in range(missing):
+                        # No page of a table, and none that names a next one.
+                        file.write(bytes(4) + b"\x01" * (page - 4))
+                if Path(f"{source}-wal").exists():
+                    shutil.copyfile(f"{source}-wal", f"{copy}-wal")
+                with closing(self._reader(copy)) as filled:
+                    yield [filled, db]
+            finally:
+                for name in (copy, f"{copy}-wal", f"{copy}-shm"):
+                    Path(name).unlink(missing_ok=True)
 
     def salvage(
         self, source: str, target: str, tables: Sequence[str], page_size: int
@@ -180,12 +212,11 @@ class Work:
         """Copy every readable row of ``source`` into the new file ``target``; how many."""
         count = 0
         with (
-            _in_whole_pages(source, f"{target}-pages") as whole,
-            closing(self._reader(whole)) as old,
+            self._readers(source, f"{target}-pages") as readers,
             closing(sqlite3.connect(target)) as new,
         ):
             new.execute(f"PRAGMA page_size = {page_size}")
-            names = _tables_left(old)
+            names = set.intersection(*map(_tables_left, readers))
             for table in tables:
                 new.execute(
                     f"CREATE TABLE {table} "
@@ -193,7 +224,7 @@ class Work:
                 )
                 if table not in names:
                     continue
-                for rows in _rows(old, table):
+                for rows in _rows(readers, table):
                     new.executemany(
                         f"INSERT OR IGNORE INTO {table} VALUES (?, ?)", rows
                     )
@@ -202,29 +233,25 @@ class Work:
         return count
 
 
-@contextmanager
-def _in_whole_pages(source: str, copy: str) -> Iterator[str]:
-    """``source``, or while this lasts a ``copy`` without the page it is cut within.
-
-    SQLite reads zeros for the rest of such a page, and a row in it would look whole.
-    """
-    with open(source, "rb") as file:
-        page = int.from_bytes(file.read(18)[16:], "big")
-    size = Path(source).stat().st_size
+def _missing_pages(db: sqlite3.Connection, path: str) -> tuple[int, int, int]:
+    """The page size of ``path``, how many whole pages are there and how many are not."""
+    with open(path, "rb") as file:
+        head = file.read(100)
+    page = int.from_bytes(head[16:18], "big")
     # 1 stands for 65536; without a header SQLite says what is wrong.
     page = 0x10000 if page == 1 else page
-    if not page or not size % page:
-        yield source
-        return
+    if not page:
+        return 0, 0, 0
+    whole, rest = divmod(Path(path).stat().st_size, page)
+    # The count of the header holds only when it was written with the last change.
+    told = int.from_bytes(head[28:32], "big") if head[24:28] == head[92:96] else 0
     try:
-        shutil.copyfile(source, copy)
-        os.truncate(copy, size - size % page)
-        if Path(f"{source}-wal").exists():
-            shutil.copyfile(f"{source}-wal", f"{copy}-wal")
-        yield copy
-    finally:
-        for name in (copy, f"{copy}-wal", f"{copy}-shm"):
-            Path(name).unlink(missing_ok=True)
+        counted = db.execute("PRAGMA page_count").fetchone()[0]
+    except sqlite3.DatabaseError as error:
+        _check_lost(error)
+        counted = 0
+    missing = max(counted - whole, told - whole, 1 if rest else 0)
+    return page, whole, min(missing, _FILL_AT_MOST // page)
 
 
 def _tables_left(db: sqlite3.Connection) -> set[str]:
@@ -259,9 +286,7 @@ def _lacks_shared_memory(db: sqlite3.Connection, path: str) -> bool:
         db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
     except sqlite3.Error as error:
         log = Path(f"{path}-wal")
-        return _NO_SHARED_MEMORY in str(error) and not (
-            log.exists() and log.stat().st_size
-        )
+        return _IO_ERROR in str(error) and not (log.exists() and log.stat().st_size)
     return False
 
 
@@ -291,30 +316,48 @@ def _release_vector_space(db: sqlite3.Connection) -> None:
     db.commit()
 
 
-def _check_lost(error: sqlite3.DatabaseError) -> None:
-    """Raise ``error`` again unless what was read is damaged."""
-    lost = getattr(error, "sqlite_errorcode", None) == _PAST_THE_END
+def _check_lost(error: sqlite3.DatabaseError, copied: bool = False) -> None:
+    """Raise ``error`` again unless what was read is damaged.
+
+    Python before 3.11 gives no number. The disk is well when the file was just
+    ``copied``, so that an error of reading means a page past the end.
+    """
+    code = getattr(error, "sqlite_errorcode", None)
+    lost = code == _PAST_THE_END
+    lost = lost or (copied and code is None and _IO_ERROR in str(error))
     lost = lost or any(words in str(error) for words in _LOST_ROW)
     if not lost and not is_corruption(error):
         raise error
 
 
-def _rows(db: sqlite3.Connection, table: str) -> Iterator[list[_Row]]:
-    read = f"SELECT key, value FROM {table} NOT INDEXED WHERE rowid BETWEEN ? AND ?"
-    for start in range(1, _last_row(db, table) + 1, _BATCH):
-        end = start + _BATCH - 1
-        try:
-            found = db.execute(read, (start, end)).fetchall()
-        except sqlite3.DatabaseError as error:
-            _check_lost(error)
-            found = []
-            for row in range(start, end + 1):
-                try:
-                    found += db.execute(read, (row, row)).fetchall()
-                except sqlite3.DatabaseError as error:
-                    _check_lost(error)
+def _rows(readers: Sequence[sqlite3.Connection], table: str) -> Iterator[list[_Row]]:
+    """The rows of ``table`` that every one of ``readers`` has."""
+    for start in range(1, _last_row(readers[0], table) + 1, _BATCH):
+        copied = len(readers) > 1
+        found, *others = (_rows_from(db, table, start, copied) for db in readers)
+        for other in map(set, others):
+            found = [row for row in found if row in other]
         if found:
             yield found
+
+
+def _rows_from(
+    db: sqlite3.Connection, table: str, start: int, copied: bool
+) -> list[_Row]:
+    """The readable rows of one batch."""
+    read = f"SELECT key, value FROM {table} NOT INDEXED WHERE rowid BETWEEN ? AND ?"
+    end = start + _BATCH - 1
+    try:
+        return db.execute(read, (start, end)).fetchall()
+    except sqlite3.DatabaseError as error:
+        _check_lost(error, copied)
+    found = []
+    for row in range(start, end + 1):
+        try:
+            found += db.execute(read, (row, row)).fetchall()
+        except sqlite3.DatabaseError as error:
+            _check_lost(error, copied)
+    return found
 
 
 def _last_row(db: sqlite3.Connection, table: str) -> int:
