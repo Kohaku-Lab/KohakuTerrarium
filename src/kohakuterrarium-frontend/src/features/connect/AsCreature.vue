@@ -174,7 +174,7 @@ const mayFinish = (row) => Boolean(row.package) && node.value === HOST && auth.m
 
 function finish(row) {
   forget()
-  if (mayFinish(row)) attempt.run({ ...requestFor({ kind: "program", provider: row.id }), beside: true })
+  if (mayFinish(row)) attempt.run(requestFor({ kind: "program", provider: row.id }))
   else prepare()
 }
 

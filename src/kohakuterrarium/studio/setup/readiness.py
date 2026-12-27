@@ -46,6 +46,31 @@ def connected(state: SetupState) -> bool:
     return own_login or bool(stored_key(provider))
 
 
+def begun_model() -> str:
+    """The default model the user chose or has worked with, or an empty string.
+
+    One that stands in only because its key lies on this computer does not count, nor
+    one of a sign-in that no model has answered with yet.
+    """
+    model = usable_model()
+    if not model or load_yaml_store().get("default_model"):
+        return model
+    state = load()
+    if model.partition("/")[0] == state.unanswered:
+        return ""
+    worked = state.first_answer or (not state.begun and any_saved_session())
+    return model if worked or connected(state) else ""
+
+
+def kept_model(begun: str) -> str:
+    """The default model that connecting a provider leaves as it is, or an empty string.
+
+    ``begun`` is :func:`begun_model` from before its login came in.
+    """
+    chosen = load_yaml_store().get("default_model")
+    return usable_model() if chosen else begun
+
+
 def needed(state: SetupState) -> bool:
     """Whether setup opens by itself."""
     if state.dismissed or state.first_answer or connected(state):
@@ -60,4 +85,12 @@ def stay_open() -> None:
         update(begun=True)
 
 
-__all__ = ["connected", "needed", "own_creature", "stay_open", "usable_model"]
+__all__ = [
+    "begun_model",
+    "connected",
+    "kept_model",
+    "needed",
+    "own_creature",
+    "stay_open",
+    "usable_model",
+]
