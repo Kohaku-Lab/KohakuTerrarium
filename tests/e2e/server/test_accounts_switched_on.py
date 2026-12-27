@@ -502,6 +502,7 @@ def test_three_people_share_one_server(tmp_path, browser):
         assert "clear" in offered and "env" not in offered
 
         _drives_of_their_own(mira)
+        _servers_of_their_own(ada, mira)
         _the_log_is_for_administrators(server, ada, mira)
         _a_new_password(browser, server, ada, mira)
         _whom_to_ask(browser, server, ada)
@@ -550,6 +551,24 @@ def _drives_of_their_own(person: _Person) -> None:
     assert person.post(f"{one}/transition", end)["status"] == "cancelled"
     elsewhere = person.http.post("/api/sessions/none/drives", json=body)
     assert elsewhere.status_code == 404
+
+
+def _servers_of_their_own(ada: _Person, mira: _Person) -> None:
+    """``mira`` gives MCP servers to the own project, not to everybody's creatures."""
+    session = mira.get("/api/sessions/active")[0]["session_id"]
+    creature = mira.get(f"/api/sessions/active/{session}/creatures")[0]["creature_id"]
+    path = f"/api/sessions/{session}/creatures/{creature}/mcp"
+    choices = mira.get(path)
+    assert choices["for_whom"] == ["creature", "session", "project"]
+    body = {"servers": [{"name": "notes", "command": "no-such-program"}]}
+    everyone = mira.http.post(path, json={**body, "whose": "everyone"})
+    assert everyone.status_code == 403
+    mira.post(path, {**body, "whose": "project"})
+    move = {"whose": "project", "to": "everyone"}
+    assert mira.http.put(f"{path}/notes", json=move).status_code == 403
+    projects = f"/api/projects/{choices['project']['id']}/mcp"
+    assert [one["name"] for one in mira.get(projects)["servers"]] == ["notes"]
+    assert "notes" not in ada.http.get(projects).text
 
 
 def _log_sources(server, person: _Person) -> set[str]:

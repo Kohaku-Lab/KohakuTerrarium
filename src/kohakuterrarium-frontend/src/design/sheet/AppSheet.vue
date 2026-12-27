@@ -24,10 +24,10 @@
 
 <script setup>
 import { signsShown } from "@/design/format/signs"
-import { computed, inject, ref } from "vue"
+import { computed, inject, provide, ref, unref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
-import { LAYER_COVERED, LAYER_Z } from "@/design/sheet/layerZ"
+import { ABOVE_SHEET, LAYER_COVERED, LAYER_Z } from "@/design/sheet/layerZ"
 import { useSheetDrag } from "@/design/sheet/useSheetDrag"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useOpeningTap } from "@/platform/navigation/useOpeningTap"
@@ -54,6 +54,8 @@ const BUTTON = "w-11 h-11 shrink-0 flex items-center justify-center rounded-full
 
 const { t } = useI18n()
 const z = inject(LAYER_Z, null)
+const above = computed(() => ({ zIndex: (unref(z) || 2000) + 1 }))
+provide(ABOVE_SHEET, above)
 const covered = inject(LAYER_COVERED, false)
 const onClick = useOpeningTap()
 const nested = computed(() => props.depth > 1)

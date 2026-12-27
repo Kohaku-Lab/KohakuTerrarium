@@ -6,6 +6,7 @@ export default {
     "選択したクリーチャーの現在の設定を編集します。変更はこのセッションに保存されます。",
   "settings.modules.tools": "ツール",
   "settings.modules.plugins": "プラグイン",
+  "settings.modules.servers": "MCP サーバー",
   "settings.modules.filter": "ツールとプラグインを絞り込む…",
   "settings.modules.refresh": "再読み込み",
   "settings.modules.loading": "読み込み中…",

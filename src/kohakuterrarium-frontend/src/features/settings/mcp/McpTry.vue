@@ -4,7 +4,7 @@
     <details v-else-if="result.ok" class="text-warm-600 dark:text-warm-300">
       <summary class="cursor-pointer">
         <span class="i-carbon-checkmark-filled mr-1 align-middle text-iolite" />
-        {{ t("settings.mcp.testOk", { tools: result.tool_count, ms: result.elapsed_ms }) }}
+        {{ result.elapsed_ms == null ? t("settings.mcp.connected", { n: result.tool_count }) : t("settings.mcp.testOk", { tools: result.tool_count, ms: result.elapsed_ms }) }}
       </summary>
       <div class="mt-1 font-mono [overflow-wrap:anywhere]">{{ (result.tools || []).join(", ") }}</div>
     </details>
@@ -28,8 +28,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   result: { type: Object, required: true },
   program: { type: Boolean, default: false },
+  /** Whether what it says to do, in Settings, is about this server. */
+  help: { type: Boolean, default: true },
 })
 const { t } = useI18n()
 
-const refused = computed(() => (props.result.ok ? "" : saidOfService(t, props.result.error)))
+const refused = computed(() => (props.result.ok ? "" : saidOfService(t, props.result.error, { help: props.help })))
 </script>

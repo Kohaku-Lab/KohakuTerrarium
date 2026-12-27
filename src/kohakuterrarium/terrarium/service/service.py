@@ -1147,7 +1147,10 @@ class LocalTerrariumService(
     # ------------------------------------------------------------------
 
     async def list_modules(self, creature_id: str) -> list[dict[str, Any]]:
-        return _agent_list_modules(self._agent(creature_id))
+        agent = self._agent(creature_id)
+        if (learn := getattr(agent, "learn_mcp_servers", None)) is not None:
+            await learn()
+        return _agent_list_modules(agent)
 
     async def get_module_options(
         self,

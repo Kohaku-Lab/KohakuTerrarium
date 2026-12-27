@@ -85,7 +85,7 @@ _NOT_FOR_OTHERS = (
 _HARMLESS_ROWS = frozenset(
     "notes scratchpad turn_count token_usage snapshot_event_id snapshot_branch "
     "branch_snapshots branch_view cache_key llm_profile model_selection "
-    "disabled_tools".split()
+    "disabled_tools mcp_switches".split()
 )
 _placing = threading.Lock()
 

@@ -23,7 +23,9 @@ from kohakuterrarium.studio.identity.node_settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.manage.afar.host import ManagedAfar
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.studio.node.sessions.known import keep_facts
+from kohakuterrarium.studio.persistence.projects.store import projects_in
 from kohakuterrarium.studio.persistence.session_index.late_talk import (
     TURN_OVER,
     late_talk,
@@ -112,13 +114,15 @@ def make_node(
     else:
         register_group_hooks()
         node = HostNode(
-            Terrarium(
-                session_dir=str(session_dir),
-                data_dir=data_dir,
-                host_resources=host_resources,
-                limits=limits,
-                served=True,
-                **engine,
+            follow_projects(
+                Terrarium(
+                    session_dir=str(session_dir),
+                    data_dir=data_dir,
+                    host_resources=host_resources,
+                    limits=limits,
+                    served=True,
+                    **engine,
+                )
             ),
             session_dir,
             version=__version__,
@@ -127,7 +131,9 @@ def make_node(
         )
     account = asking.account_file(session_dir)
     node.service.host_settings = SettingsForAll(
-        node.service, lambda: asking.host_file() if node.acts_for_host else account
+        node.service,
+        lambda: asking.host_file() if node.acts_for_host else account,
+        projects_in(data_dir),
     )
     refuse_deleted(node.service)
     machines = KnownMachines(node.service, Path(session_dir))

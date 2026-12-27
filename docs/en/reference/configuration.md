@@ -785,6 +785,7 @@ same `name` goes before.
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
+| `enabled` | bool | `true` | `false` leaves the server out. An entry with only `name` and `enabled` is about the server of that name in the settings or in the base config. |
 
 ### Plugins
 
@@ -1702,6 +1703,7 @@ Fields:
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
+| `enabled` | bool | `true` | `false` leaves the server out. An entry with only `name` and `enabled` is about the server of that name in the settings or in the base config. |
 
 ---
 

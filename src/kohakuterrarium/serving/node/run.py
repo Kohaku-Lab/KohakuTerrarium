@@ -28,6 +28,7 @@ from kohakuterrarium.studio.identity.drive_settings import settings as drive_set
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.process import know_peers, settings_of_all
+from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.studio.node.rights import limits_from
 from kohakuterrarium.studio.node.sessions.known import about, describe
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -47,13 +48,15 @@ BRING_BACK_SECONDS = 60.0
 
 def _engine(order: NodeOrder) -> Terrarium:
     rights = order.rights
-    return Terrarium(
-        session_dir=order.session_dir,
-        data_dir=order.data_dir,
-        host_resources=rights.host_resources,
-        limits=limits_from(rights.folders),
-        served=True,
-        **drive_settings.resolve_drive_kwargs(),
+    return follow_projects(
+        Terrarium(
+            session_dir=order.session_dir,
+            data_dir=order.data_dir,
+            host_resources=rights.host_resources,
+            limits=limits_from(rights.folders),
+            served=True,
+            **drive_settings.resolve_drive_kwargs(),
+        )
     )
 
 

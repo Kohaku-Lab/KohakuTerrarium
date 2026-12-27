@@ -1050,7 +1050,7 @@ export default {
     "Woher Modelle kommen: deine Abos und API-Schlüssel, und wie viel davon verbraucht ist.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
   "settings.desc.mcp":
-    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Ein neuer wirkt ab der nächsten Nachricht.",
+    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Die hier gelten ab der nächsten Nachricht für alle Kreaturen. Einen nur einer Kreatur, einer Unterhaltung oder einem Projekt geben oder bei einer Kreatur weglassen: Einstellungen der Unterhaltung > Werkzeuge & Plugins > MCP-Server.",
   "settings.desc.runtime":
     "Wann Kreaturen dich fragen, was sie von deinem Bildschirm wissen und wie groß ihre Teams werden dürfen.",
   "settings.desc.account": "Wer sich bei diesem KohakuTerrarium anmelden kann.",
@@ -1614,6 +1614,8 @@ export default {
   "lab.rail.projects.hide": "Ausblenden",
   "lab.rail.projects.unhide": "Wieder einblenden",
   "lab.rail.projects.forget": "Vergessen",
+  "lab.rail.projects.forgetWithServers": "Vergessen, samt MCP-Servern",
+  "lab.rail.projects.servers": ({ n }) => (n ? `MCP-Server · ${n}` : "MCP-Server"),
   "lab.rail.projects.more": "Projektaktionen",
   "lab.rail.projects.noSessions": "Noch keine Sitzungen.",
   "lab.rail.projects.teamHere": "Das Team „{name}“ arbeitet auch hier",

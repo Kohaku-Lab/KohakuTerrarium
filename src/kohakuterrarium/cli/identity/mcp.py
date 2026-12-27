@@ -6,6 +6,7 @@ Delegates global and per-agent MCP operations to the canonical parser
 
 import argparse
 import asyncio
+import os
 import re
 
 from kohakuterrarium import mcp
@@ -13,9 +14,15 @@ from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.core.config.creature_servers import (
+    CONFIG,
+    EVERYONE,
+    PROJECT,
+    servers_of,
+)
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.mcp_shapes import line_of
-from kohakuterrarium.errors import MCPConfigError
+from kohakuterrarium.errors import KTError, MCPConfigError
 from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.mcp.entry.pasted import PROGRAMS as _PROGRAMS
 from kohakuterrarium.studio.identity.mcp.form import offered, save_all
@@ -23,18 +30,30 @@ from kohakuterrarium.studio.identity.mcp.managed import try_server
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
     find_server,
-    load_agent_mcp_servers,
     load_servers,
     mcp_config_path,
     prompt_server_dict,
     upsert_server,
 )
+from kohakuterrarium.utils.deferred import deferred
 
+servers_for = deferred(
+    "kohakuterrarium.studio.persistence.projects.servers:servers_for"
+)
+projects_path = deferred(
+    "kohakuterrarium.studio.persistence.projects.store:projects_path"
+)
+records_in = deferred("kohakuterrarium.studio.persistence.projects.store:records_in")
 _FROM_WHEN = "Running creatures follow with their next message."
 _PASTE = (
     "Paste the JSON, the command or the address that the README of the server gives, "
     "then an empty line. Only Enter: answer questions about each field instead."
 )
+_WHOSE = {
+    EVERYONE: "for every creature",
+    PROJECT: "for the project of this folder",
+    CONFIG: "from its config",
+}
 _NAME = re.compile(r"[\w.@-]+")
 
 
@@ -229,24 +248,24 @@ def delete_cli(name: str) -> int:
 
 
 def list_for_agent_cli(agent_path: str) -> int:
-    """List MCP servers configured in a specific agent's config."""
-    servers, config_file, error = load_agent_mcp_servers(agent_path)
-    if error:
-        print(say("Error: {error}", error=reason(error)))
+    """List the MCP servers a creature starts with in this folder: its own, those of the
+    project of the folder, and those for every one."""
+    try:
+        project = servers_for(records_in(projects_path()), "", os.getcwd())
+        config = load_agent_config(agent_path)
+        servers = servers_of(config, project=project).values()
+    except (KTError, OSError, ValueError) as e:
+        print(say("Error: {error}", error=reason(e)))
         return 1
-
     if not servers:
-        print(say("{file} names no MCP server.", file=config_file))
+        print(say("{name} has no MCP server.", name=agent_path))
         return 0
-
-    assert config_file is not None
-    print(say("MCP servers in {file}:", file=config_file.name))
-    for number, server in enumerate(servers, 1):
-        if not isinstance(server, dict):
-            print(f"  {number}. {server}")
-            continue
-        print(f"  {number}. {server.get('name') or f'server-{number}'}")
-        print("\n".join(f"   {line}" for line in _of_server(server)))
+    print(say("MCP servers of {name}:", name=agent_path))
+    for server in servers:
+        whose = say(_WHOSE[server.source])
+        off = "" if server.enabled else f" · {say('off for this creature')}"
+        print(f"  {server.name or '?'} ({whose}{off})")
+        print("\n".join(f"   {line}" for line in _of_server(server.entry)))
     return 0
 
 

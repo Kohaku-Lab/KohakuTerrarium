@@ -1,7 +1,7 @@
 <template>
   <section class="st-part" data-test="design-users">
     <PartHead icon="i-carbon-user-avatar" :title="t('design.users.title')" />
-    <ul class="st-rows">
+    <ul v-if="rows.length" class="st-rows">
       <li v-for="one in rows" :key="one.name">
         <button type="button" :data-test="`design-user-${one.name}`" @click="go(one.name)">
           <b class="kt-text-body shrink-0 max-w-1/2 truncate">{{ one.title }}</b
@@ -27,13 +27,15 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   /** Their folders, as the server found them. */
   users: { type: Array, default: () => [] },
+  /** False for a part that the open creature leaves out. */
+  used: { type: Boolean, default: true },
 })
 
 const { t } = useI18n()
 const { close, creature, title } = useDesign()
 const ws = useStudioWorkspaceStore()
 
-const rows = computed(() => [{ name: creature.name, title: title.value, about: creature.config.description }, ...props.users.filter((one) => one !== creature.name).map((one) => ({ name: one, title: one, about: ws.creatures.find((row) => row.name === one)?.description || "" }))])
+const rows = computed(() => [...(props.used ? [{ name: creature.name, title: title.value, about: creature.config.description }] : []), ...props.users.filter((one) => one !== creature.name).map((one) => ({ name: one, title: one, about: ws.creatures.find((row) => row.name === one)?.description || "" }))])
 
 function go(to) {
   close()

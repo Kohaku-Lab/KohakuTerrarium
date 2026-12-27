@@ -1243,7 +1243,7 @@ export default {
   "settings.desc.providers": "모델이 어디서 오는지: 구독과 API 키, 그리고 사용량.",
   "settings.desc.models": "크리처가 사용하는 모델과 선택할 수 있는 다른 모델.",
   "settings.desc.mcp":
-    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 새로 추가한 서버는 다음 메시지부터 쓸 수 있습니다.",
+    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 여기에 추가한 서버는 다음 메시지부터 모든 크리처가 쓸 수 있습니다. 한 크리처, 한 대화, 한 프로젝트에만 주거나 한 크리처에서 빼려면 대화의 '설정 > 도구 및 플러그인 > MCP 서버'에서 하세요.",
   "settings.desc.runtime":
     "크리처가 언제 물어볼지, 화면에 대해 무엇을 알지, 팀이 얼마나 커질 수 있는지.",
   "settings.desc.account": "이 KohakuTerrarium에 누가 로그인할 수 있는지.",
@@ -1553,6 +1553,8 @@ export default {
   "lab.rail.projects.hide": "숨기기",
   "lab.rail.projects.unhide": "다시 표시",
   "lab.rail.projects.forget": "목록에서 지우기",
+  "lab.rail.projects.forgetWithServers": "MCP 서버와 함께 목록에서 지우기",
+  "lab.rail.projects.servers": ({ n }) => (n ? `MCP 서버 · ${n}` : "MCP 서버"),
   "lab.rail.projects.more": "프로젝트 작업",
   "lab.rail.projects.noSessions": "아직 세션이 없습니다.",
   "lab.rail.projects.teamHere": "팀 “{name}”이(가) 여기서도 일하고 있습니다",

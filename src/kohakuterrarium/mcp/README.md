@@ -49,7 +49,7 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py` | Package docstring                                                                                                                                     |
 | `client.py`   | `MCPClientManager`: one connection per server, its tools, calls, pictures and long answers; `MCPServerInfo`; how long a first start may take |
-| `entry/`      | What a user writes: `server` (`MCPServerConfig`, expands `${VAR}`), `pasted` (what a README gives); the shapes other programs write are read by `core/config/mcp_shapes.py` |
+| `entry/`      | What a user writes: `server` (`MCPServerConfig`, expands `${VAR}`), `pasted` (what a README gives), `checked` (a new one as it is kept); the shapes other programs write are read by `core/config/mcp_shapes.py` |
 | `connect/`    | How a connection is made: `owner` (the task that holds it), `program` (environment, folder, last words of a stdio server), `ways` (the two transports over HTTP, one after the other) |
 | `answers.py`  | A result as text, pictures and saved files |
 | `parameters.py` | The parameters of a tool as lines for the model |
@@ -61,8 +61,8 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 
 ## Dependency direction
 
-Imported by: `core/agent/mcp.py` and `core/agent/mcp_start.py` (which follows the servers of the
-settings from turn to turn), `studio/identity/mcp/`, `builtins/tool_catalog`
+Imported by: `core/agent/mcp.py` and `core/agent/mcp_start.py` (which follows, from turn
+to turn, the servers that `core/config/creature_servers.py` finds for the creature), `studio/identity/mcp/`, `builtins/tool_catalog`
 (via `tools.py` at import time).
 
 Imports: `mcp` SDK (optional runtime dep), `builtins.tool_catalog`

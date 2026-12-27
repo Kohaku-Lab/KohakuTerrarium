@@ -61,7 +61,7 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
 )
 from kohakuterrarium.api.routes.persistence.pearls import pearls_mark
-from kohakuterrarium.api.routes.persistence.projects import project_rows
+from kohakuterrarium.api.routes.persistence.projects.listing import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.api.routes.sessions_v2.active import (

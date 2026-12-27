@@ -32,7 +32,7 @@
     </div>
 
     <Teleport to="body">
-      <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
+      <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" :style="above" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
         <div ref="menuEl" role="menu" :aria-label="projectLabel(project)" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ signsShown(projectLabel(project)) }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
@@ -41,6 +41,7 @@
           </template>
         </div>
       </div>
+      <ProjectServers v-if="serversOpen" :project="project" @close="serversOpen = false" @changed="projects.load({ force: true })" />
     </Teleport>
   </div>
 </template>
@@ -48,6 +49,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import DialogFrame from "@/design/DialogFrame.vue"
 import { ElMessageBox } from "@/design/dialog/questions"
 import { signsShown } from "@/design/format/signs"
 import InlineName from "@/design/InlineName.vue"
@@ -62,6 +64,7 @@ import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/fea
 import { useShownMarks } from "@/features/shell/rail/useShownMarks"
 import { isPatient } from "@/features/questions/model"
 import { useWaiting } from "@/features/waiting/useWaiting"
+import { useAboveSheet } from "@/design/sheet/layerZ"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useClusterStore } from "@/state/machines/cluster"
 import { machineName } from "@/state/machines/machineName"
@@ -70,19 +73,22 @@ import { useConversationsStore } from "@/state/sessions/conversations"
 import { isRemoteProject, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
 
 /**
  * One project in the sidebar: its folder, running and session counts, and,
  * when open, all its sessions and the teams of others that work in it. Its menu
- * (right click or the hover button) starts a session there, renames, pins,
- * hides or forgets it. `new-session` asks the section for the dialog.
+ * (right click or the hover button) starts a session there, shows its MCP servers,
+ * renames, pins, hides or forgets it. `new-session` asks the section for the dialog.
  */
 const props = defineProps({ project: { type: Object, required: true }, dropTarget: { type: Object, default: null }, blockSource: { type: Object, default: null } })
 const emit = defineEmits(["new-session", "drag-project", "drag-session", "drag-over", "drag-leave", "drop-on"])
+const ProjectServers = lazyView(() => import("@/features/settings/mcp/ProjectServers.vue"), { prefetch: false, frame: DialogFrame })
 const MENU_ICONS = {
   "new-session": "i-carbon-add-large",
   "open-history": "i-carbon-recently-viewed",
+  servers: "i-carbon-plug",
   rename: "i-carbon-edit",
   pin: "i-carbon-pin",
   unpin: "i-carbon-pin-filled",
@@ -98,6 +104,8 @@ const cluster = useClusterStore()
 const marks = useShownMarks()
 const tabs = useTabsStore()
 const editingName = ref(false)
+const above = useAboveSheet()
+const serversOpen = ref(false)
 // What tells it from another of its name; its machine stands beside it anyway.
 const projectAbove = computed(() => (isSaidBeside(props.project) ? "" : props.project.above))
 const menuAt = ref(null)
@@ -176,6 +184,9 @@ function choose(id) {
       return
     case "open-history":
       return openHistory()
+    case "servers":
+      serversOpen.value = true
+      return
     case "rename":
       return void rename()
     case "pin":

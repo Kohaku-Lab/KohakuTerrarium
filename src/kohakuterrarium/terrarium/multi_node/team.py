@@ -1,6 +1,6 @@
 """Keep what a team shares the same on every machine that holds a part of its graph.
 
-These are its notes, what the user always allows in the session and what the user
+These are its notes, its MCP servers, what the user always allows in the session and what the user
 called decisions in its channels.
 """
 
@@ -8,6 +8,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.attention import newer_block
+from kohakuterrarium.core.config.session_servers import SessionServers
 from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.core.memory.team.record import TeamRecord
 from kohakuterrarium.session.store.records.rooms import newer_mark
@@ -84,6 +85,7 @@ class TeamSync:
         ]
         await asyncio.gather(
             self._share_notes(members),
+            self._share_servers(members),
             self._share_approvals(members),
             self._share_decisions(members),
             self._share_attention(members),
@@ -125,6 +127,15 @@ class TeamSync:
         behind = [m for m, rows in parts.items() if _records(rows) != whole]
         await self._ask(behind, "memory.team_join", {"rows": joined})
 
+    async def _share_servers(self, members: list[tuple[str, str]]) -> None:
+        parts = await self._ask(members, "team.mcp_read", {})
+        board = SessionServers()
+        for rows in parts.values():
+            board.join(rows)
+        joined = _by_name(board.rows())
+        behind = [one for one, rows in parts.items() if _by_name(rows) != joined]
+        await self._ask(behind, "team.mcp_join", {"rows": board.rows()})
+
     async def _ask(
         self, members: list[tuple[str, str]], name: str, args: dict[str, Any]
     ) -> dict[tuple[str, str], Any]:
@@ -153,6 +164,10 @@ class TeamSync:
             else:
                 found[member] = answer
         return found
+
+
+def _by_name(rows: list[Any]) -> dict[str, Any]:
+    return {str(row.get("name")): row for row in rows}
 
 
 def _records(rows: list[Any]) -> dict[str, TeamRecord]:

@@ -11,6 +11,7 @@
         <el-input v-else :id="`mcp-blank-${at}`" v-model="values[at]" size="small" :placeholder="blank.value" />
       </div>
     </template>
+    <slot v-if="text.trim()" />
     <p v-if="found && replaced.length" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ t("settings.mcp.replaces", { names: replaced.join(", ") }) }}</p>
     <div>
       <KButton variant="primary" size="sm" :disabled="busy || !text.trim()" data-control="mcp.addPasted" @click="go">{{ t("settings.mcp.addPasted") }}</KButton>
@@ -27,11 +28,13 @@ import { LABEL } from "@/features/accounts/hosts/fields/styles"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Adds the servers that the README of one gives for other programs. */
+/** Adds the servers that the README of one gives for other programs. The slot asks for more once there is a text. */
 const props = defineProps({
   /** The servers there are; one of the same name is replaced. */
   names: { type: Array, default: () => [] },
   save: { type: Function, required: true },
+  /** Says what servers a text describes, and what it leaves open. */
+  read: { type: Function, default: (text) => settingsAPI.readMCP(text) },
 })
 const { t } = useI18n()
 
@@ -59,7 +62,7 @@ async function go() {
   wrong.value = ""
   try {
     if (!found.value) {
-      found.value = await settingsAPI.readMCP(text.value)
+      found.value = await props.read(text.value)
       values.value = blanks.value.map(() => "")
       if (blanks.value.length || replaced.value.length) return
     }

@@ -23,7 +23,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import rows_that_run
-from kohakuterrarium.api.routes.persistence.projects_call import (
+from kohakuterrarium.api.routes.persistence.projects.call import (
     call_projects as _call,
     user_id_of as _user_id,
 )
@@ -70,7 +70,7 @@ class SessionOrderRequest(BaseModel):
     ] = Field(max_length=10_000)
 
 
-async def _with_live(
+async def with_live(
     service: TerrariumService,
     folders: SessionFolders,
     op: Callable[..., Any],
@@ -96,7 +96,7 @@ async def project_rows(
     include_hidden: bool,
 ) -> Any:
     """The user's projects with session counts, plus the unassigned tally."""
-    return await _with_live(
+    return await with_live(
         service,
         folders,
         projects.list_projects,
@@ -128,7 +128,7 @@ async def add_project(
 ):
     """Save a folder as a project; an already saved folder is returned."""
     path = await work.check(req.path, service=service, node=req.node or "_host")
-    return await _with_live(
+    return await with_live(
         service,
         folders,
         projects.add_project,
@@ -147,7 +147,7 @@ async def reorder_projects(
     user: User | None = Depends(get_optional_user),
 ):
     """Replace the displayed order of one node and pin group."""
-    return await _with_live(
+    return await with_live(
         service,
         folders,
         projects.reorder_projects,
@@ -167,7 +167,7 @@ async def get_session_order(
     user: User | None = Depends(get_optional_user),
 ):
     """Return or initialize the stored order for a project's saved sessions."""
-    return await _with_live(
+    return await with_live(
         service,
         folders,
         projects.get_session_order,
@@ -185,7 +185,7 @@ async def set_session_order(
     user: User | None = Depends(get_optional_user),
 ):
     """Replace the stored order for a project's saved sessions."""
-    return await _with_live(
+    return await with_live(
         service,
         folders,
         projects.set_session_order,
@@ -204,7 +204,7 @@ async def update_project(
     user: User | None = Depends(get_optional_user),
 ):
     """Rename, pin, or hide a project; ``name: null`` restores the default."""
-    return await _with_live(
+    return await with_live(
         service,
         folders,
         projects.update_project,

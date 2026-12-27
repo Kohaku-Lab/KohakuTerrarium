@@ -29,6 +29,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kep
 from kohakuterrarium.terrarium.creature.looks import first_look
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.graph.team import share_servers
 from kohakuterrarium.terrarium.spawn.budget import (
     Place,
     birth,
@@ -178,6 +179,7 @@ async def add_creature(
         executor.left_running = engine.left_running
     creature.on_turn = partial(_tell_turn, engine)
     creature.agent.on_place = partial(_tell_place, engine, creature)
+    share_servers(engine, creature)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
     _take_answers(engine, creature)

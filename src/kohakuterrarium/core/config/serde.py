@@ -13,9 +13,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
-from kohakuterrarium.core.config.merge import (
-    _merge_identity_list as merge_identity_list,
-)
+from kohakuterrarium.core.config.merge import with_shared_servers
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
@@ -122,7 +120,7 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
         shared = load_global_mcp_servers()
         payload["mcp_registry"] = shared
         own = payload.get("mcp_servers") or []
-        payload["mcp_servers"] = merge_identity_list(shared, own, "name")
+        payload["mcp_servers"] = with_shared_servers(shared, own)
     if not d.get(_KNOBS_STATED_ONLY):
         for knob, unstated in _UNSTATED_KNOBS.items():
             if payload.get(knob) == unstated:

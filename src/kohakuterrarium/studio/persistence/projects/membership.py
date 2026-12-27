@@ -14,6 +14,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.core.config.creature_servers import is_switch
 from kohakuterrarium.studio.persistence.projects.paths import (
     LOCAL_NODE,
     ancestors,
@@ -24,6 +25,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     project_id,
     public_node,
 )
+from kohakuterrarium.studio.persistence.projects.store import SERVERS
 
 UNASSIGNED = "none"
 
@@ -75,6 +77,8 @@ class ProjectRoot(_Counts):
     def to_public(self) -> dict[str, Any]:
         """The API project object."""
         record = self.record or {}
+        servers = record.get(SERVERS) or ()
+        count = sum(not is_switch(one) for one in servers)
         return {
             "id": self.id,
             "path": self.path,
@@ -85,6 +89,7 @@ class ProjectRoot(_Counts):
             "hidden": bool(record.get("hidden")),
             "saved": self.saved,
             "exists": os.path.isdir(self.path) if self.node == LOCAL_NODE else None,
+            **({"mcp_servers": count} if servers else {}),
             **self.public_counts(),
         }
 

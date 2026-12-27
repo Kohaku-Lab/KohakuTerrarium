@@ -204,6 +204,8 @@ def test_a_trigger_class_says_which_option_it_needs(tmp_path):
             "tick",
         ),
         ("mcp_servers: [files]", "mcp_servers[0]", "command"),
+        ("mcp_servers: [{name: post, enabled: true}]", "mcp_servers[0]", "post"),
+        ("mcp_servers: [{name: a, enabled: maybe}]", "mcp_servers[0].enabled", "on"),
         ("system_prompt_file: gone.md", "system_prompt_file", "gone.md"),
         ("plugins: {budget: {}}", "plugins", "[budget]"),
         *(

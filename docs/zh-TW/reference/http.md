@@ -578,6 +578,8 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 }
 ```
 
+`mcp_servers` 是這個專案每段對話都有的 MCP 伺服器數量；一個都沒有時，就沒有這個欄位。專案在別台電腦上時也沒有。用 `/api/projects/{id}/mcp` 列出、加入、開關和移除。
+
 `node` 為 `null` 表示本機，否則是 worker 節點 id。`name` 預設為資料夾最後一段。`exists` 表示資料夾在本機是否存在（遠端節點為 `null`）。`running_count` 計算執行中的對話；`session_count` / `last_active` 來自對話索引。
 
 ### `GET /api/projects`

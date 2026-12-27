@@ -4,6 +4,7 @@ export default {
   "settings.modules.sessionHint": "改的是選到的生物在這段對話裡的設定，會跟著對話一起存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "外掛",
+  "settings.modules.servers": "MCP 伺服器",
   "settings.modules.filter": "篩選工具與外掛…",
   "settings.modules.refresh": "重新整理",
   "settings.modules.loading": "載入中…",

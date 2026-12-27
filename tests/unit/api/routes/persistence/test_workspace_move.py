@@ -11,7 +11,8 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.routes.persistence import projects, saved, workspace_move
+from kohakuterrarium.api.routes.persistence import saved, workspace_move
+from kohakuterrarium.api.routes.persistence.projects import listing as projects
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, command

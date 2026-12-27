@@ -541,6 +541,7 @@ output_wiring:
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
+| `enabled` | bool | `true` | `false`：不用這個伺服器。只寫 `name` 和 `enabled` 的那一條，指的是「設定」裡或 base config 裡同名的伺服器。 |
 
 ### 外掛
 
@@ -1201,6 +1202,7 @@ presets:
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
+| `enabled` | bool | `true` | `false`：不用這個伺服器。只寫 `name` 和 `enabled` 的那一條，指的是「設定」裡或 base config 裡同名的伺服器。 |
 
 ---
 

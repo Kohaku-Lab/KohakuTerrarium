@@ -660,9 +660,12 @@ class ConfigEdit:
         if choice == "form":
             await self._server_form(None)
         elif choice == "paste":
-            await self._paste_servers()
+            if servers := await self.pasted_servers():
+                await self._keep_servers(servers)
 
-    async def _paste_servers(self) -> None:
+    async def pasted_servers(self) -> list[dict[str, Any]]:
+        """The servers of a text that is pasted, with what it leaves open filled in;
+        none when that is broken off."""
         shell, text = self.shell, ""
         question = say(
             "Paste the JSON for Claude or Cursor, the command, or the address of the server"
@@ -672,7 +675,7 @@ class ConfigEdit:
                 Prompt(question=question, value=text or None, multiline=True)
             )
             if not (text := str(answer or "")).strip():
-                return
+                return []
             try:
                 offer = offered(text)
                 break
@@ -690,9 +693,8 @@ class ConfigEdit:
             ]
             values = await shell.forms.ask(say("Still to fill in"), fields)
             if values is None:
-                return
-        servers = offer.filled([values[str(at)] for at in range(len(offer.blanks))])
-        await self._keep_servers(servers)
+                return []
+        return offer.filled([values[str(at)] for at in range(len(offer.blanks))])
 
     async def _server_form(self, server: dict[str, Any] | None) -> None:
         shown = fields_of(server or {})

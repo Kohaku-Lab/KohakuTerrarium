@@ -14,12 +14,14 @@ from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, parse_settin
 @dataclass(frozen=True)
 class HostSettings:
     """``never_asks``: no creature asks before it changes something, by the ``decision``
-    of that name. ``attention``: when channel messages are read."""
+    of that name. ``attention``: when channel messages are read. ``projects`` are the
+    places of the saved projects on that worker."""
 
     never_asks: bool = False
     spawn: SpawnSettings = field(default_factory=SpawnSettings)
     decision: str = ""
     attention: AttentionRule = field(default_factory=AttentionRule)
+    projects: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -31,4 +33,5 @@ class HostSettings:
             parse_settings(data.get("spawn")),
             str(data.get("decision") or ""),
             parse_attention(data.get("attention")),
+            tuple(one for one in data.get("projects") or () if isinstance(one, dict)),
         )

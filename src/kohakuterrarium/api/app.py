@@ -157,7 +157,6 @@ from kohakuterrarium.api.routes.persistence.lists import (
     open_sessions as persistence_open,
 )
 from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
-from kohakuterrarium.api.routes.persistence import projects as persistence_projects
 from kohakuterrarium.api.routes.persistence import (
     restore_state as persistence_restore_state,
 )
@@ -168,6 +167,8 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence import several as persistence_several
 from kohakuterrarium.api.routes.persistence.lists import sidebar as persistence_sidebar
+from kohakuterrarium.api.routes.persistence.projects import listing as projects
+from kohakuterrarium.api.routes.persistence.projects import servers as project_servers
 from kohakuterrarium.api.routes.persistence.viewer import (
     subagents as persistence_subagents,
 )
@@ -223,6 +224,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    servers as sessions_creatures_servers,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     shell_lines as sessions_creatures_shell_lines,
@@ -509,8 +513,9 @@ def create_app(
     app.include_router(
         persistence_search_index.router, prefix="/api/sessions", tags=["sessions"]
     )
+    app.include_router(projects.router, prefix="/api/projects", tags=["projects"])
     app.include_router(
-        persistence_projects.router, prefix="/api/projects", tags=["projects"]
+        project_servers.router, prefix="/api/projects", tags=["projects"]
     )
     app.include_router(
         persistence_sidebar.router, prefix="/api/sidebar", tags=["sessions"]
@@ -812,6 +817,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_modules.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_servers.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_asking.router, prefix="/api/sessions", tags=["sessions"]

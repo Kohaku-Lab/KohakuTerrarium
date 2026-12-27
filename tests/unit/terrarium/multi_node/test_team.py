@@ -75,6 +75,7 @@ async def test_every_part_has_every_note(three):
         "approvals.team_read",
         "rooms.team_read",
         "rooms.attention_read",
+        "team.mcp_read",
     }, "nothing to send"
 
 

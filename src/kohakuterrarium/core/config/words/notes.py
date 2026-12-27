@@ -92,6 +92,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`mcp_servers`이(가) 목록이 아니어서 서버가 추가되지 않습니다",
         "`mcp_servers` ist keine Liste und fügt deshalb keinen Server hinzu",
     ),
+    "`{place}` turns on the server '{name}', which neither the settings of this computer nor another config describes": (
+        "`{place}` 打開了伺服器「{name}」，但這台電腦的設定和其他設定檔都沒有寫它是什麼",
+        "`{place}` 打开了服务器“{name}”，但这台电脑的设置和其他配置文件都没有写它是什么",
+        "`{place}` はサーバー「{name}」をオンにしていますが、このコンピューターの設定にもほかの設定ファイルにもその内容がありません",
+        "`{place}`이(가) 서버 '{name}'을(를) 켜지만, 이 컴퓨터의 설정에도 다른 설정 파일에도 그 내용이 없습니다",
+        "`{place}` schaltet den Server „{name}“ ein, den weder die Einstellungen dieses Computers noch eine andere Konfiguration beschreiben",
+    ),
+    "`{place}.enabled` is neither true nor false, so the server is on": (
+        "`{place}.enabled` 不是 true 也不是 false，所以伺服器是開著的",
+        "`{place}.enabled` 既不是 true 也不是 false，所以服务器是打开的",
+        "`{place}.enabled` が true でも false でもないため、サーバーはオンのままです",
+        "`{place}.enabled`이(가) true도 false도 아니어서 서버가 켜져 있습니다",
+        "`{place}.enabled` ist weder true noch false, deshalb ist der Server an",
+    ),
     "`{place}` adds no server": (
         "`{place}` 沒有加入任何伺服器",
         "`{place}` 没有加入任何服务器",

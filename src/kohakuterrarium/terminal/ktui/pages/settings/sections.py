@@ -26,16 +26,13 @@ from kohakuterrarium.terminal.ktui.pages.settings.facts import (
     env_rows,
     package_rows,
 )
-from kohakuterrarium.terminal.ktui.pages.settings.modules import (
-    PLUGIN,
-    TOOLS,
-    Modules,
-)
+from kohakuterrarium.terminal.ktui.pages.settings.modules import PLUGIN, TOOLS, Modules
 from kohakuterrarium.terminal.ktui.pages.settings.rows import (
     Choice,
     Row,
     option_name,
 )
+from kohakuterrarium.terminal.ktui.pages.settings.servers import ADD_SERVER, SERVER
 from kohakuterrarium.terminal.ktui.pages.settings.times import trigger_rows
 from kohakuterrarium.terminal.ktui.remote.absence import MARK, absence_of
 from kohakuterrarium.terminal.ktui.settings.edit import ADD_PROVIDER
@@ -302,6 +299,16 @@ def _tools(source: Source, entry: "Entry") -> Reading:
     )
 
 
+def _servers(source: Source, entry: "Entry") -> Reading:
+    """The MCP servers of this creature, and the row that adds one."""
+    rows = source.modules.rows(entry, (SERVER,))
+    if not source.modules.known(entry):
+        return Reading(_unread(source, entry), rows)
+    said = say("{on} of {all} on", on=sum(bool(r.on) for r in rows), all=len(rows))
+    add = Row(say("+ add an MCP server"), action=ADD_SERVER, enter="add one")
+    return Reading(said if rows else say(NONE), [*rows, add])
+
+
 def _folder(source: Source, entry: "Entry") -> Reading:
     path = shown_folder(entry.agent)
     if not path.name and not path.anchor:
@@ -489,6 +496,16 @@ SECTIONS = (
         THIS_SESSION,
         _tools,
         whose=True,
+        seen=lambda source, entry: absence_of(entry.creature),
+    ),
+    Section(
+        "servers",
+        "Its MCP servers",
+        "Servers with tools for this creature. A switch here is for it alone.",
+        THIS_SESSION,
+        _servers,
+        whose=True,
+        words="mcp server tools connect",
         seen=lambda source, entry: absence_of(entry.creature),
     ),
     Section(

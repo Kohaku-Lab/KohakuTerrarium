@@ -2,14 +2,15 @@
   <div class="flex flex-col gap-4" data-test="module-settings">
     <div class="flex items-center gap-2 flex-wrap">
       <Segments :model-value="tab" :options="kinds" :disabled="busy" :label="t('settings.section.modules')" @update:model-value="(kind) => changeView(() => (tab = kind))" />
-      <el-input :model-value="query" :disabled="busy" @update:model-value="changeView(() => (query = $event))" size="small" clearable class="!w-48 ml-auto tight:!w-full tight:order-last" :placeholder="t('settings.modules.filter')" :aria-label="t('settings.modules.filter')" />
+      <el-input v-if="tab !== 'servers'" :model-value="query" :disabled="busy" @update:model-value="changeView(() => (query = $event))" size="small" clearable class="!w-48 ml-auto tight:!w-full tight:order-last" :placeholder="t('settings.modules.filter')" :aria-label="t('settings.modules.filter')" />
       <button v-if="live && tab === 'tools'" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg kt-text-body" :class="byOrigin ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-500'" :aria-pressed="byOrigin" :disabled="busy" data-test="group-by-origin" @click="changeView(() => (byOrigin = !byOrigin))"><span class="i-carbon-group-objects" aria-hidden="true" />{{ t("settings.modules.groupByOrigin") }}</button>
-      <KButton size="sm" variant="ghost" icon="i-carbon-renew" class="tight:ml-auto" :aria-label="t('settings.modules.refresh')" :disabled="busy" @click="load" />
+      <KButton size="sm" variant="ghost" icon="i-carbon-renew" :class="tab === 'servers' ? 'ml-auto' : 'tight:ml-auto'" :aria-label="t('settings.modules.refresh')" :disabled="busy" @click="load" />
     </div>
     <p v-if="live && tab === 'tools'" class="-mt-2 kt-text-caption text-warm-500 leading-relaxed" data-test="origin-hint">{{ t("settings.modules.originHint") }}</p>
     <p v-if="error" class="kt-text-body text-coral" role="alert">{{ t("settings.moduleForm.operationError") }}: {{ error }}</p>
     <p v-if="notice" class="kt-text-body text-amber-shadow dark:text-amber-light" role="status" data-test="toggle-warning">{{ notice }}</p>
-    <p v-if="loading" class="kt-text-body text-warm-500">{{ t("settings.modules.loading") }}</p>
+    <CreatureServers v-if="tab === 'servers'" :session-id="sessionId" :creature-id="creatureId" :servers="servers" :busy="busy" :toggling="toggling" @toggle="toggle" @look="follow" />
+    <p v-else-if="loading" class="kt-text-body text-warm-500">{{ t("settings.modules.loading") }}</p>
     <p v-else-if="!visible.length" class="kt-text-body text-warm-500">{{ t("settings.modules.empty") }}</p>
     <section v-for="section in sections" :key="section.id" :data-section="section.id">
       <h3 v-if="section.label" class="mb-2 flex items-center gap-2 kt-text-micro uppercase tracking-wider text-warm-500">
@@ -61,6 +62,7 @@ import PluginGaps from "./PluginGaps.vue"
 import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
 
+import CreatureServers from "@/features/settings/mcp/CreatureServers.vue"
 import KButton from "@/design/ActionButton.vue"
 import Segments from "@/design/choice/Segments.vue"
 import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
@@ -71,9 +73,9 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { modulesKind } from "@/platform/ws/serverChanges/poller"
 
 /**
- * Tools and plugins of one live creature (with `sessionId`) or the global
- * defaults for new sessions (without): origin badges, on/off switches and
- * per-module option editors.
+ * Tools, plugins and MCP servers of one live creature (with `sessionId`) or the
+ * global defaults for new sessions (without, no servers): origin badges, on/off
+ * switches and per-module option editors.
  */
 const props = defineProps({
   sessionId: { type: String, default: "" },
@@ -91,7 +93,7 @@ const live = Boolean(sessionId)
 const editors = ref([])
 const modules = ref([])
 const tab = ref("tools")
-const kinds = computed(() => ["tools", "plugins"].map((id) => ({ id, label: t(`settings.modules.${id}`) })))
+const kinds = computed(() => ["tools", "plugins", ...(live ? ["servers"] : [])].map((id) => ({ id, label: t(`settings.modules.${id}`) })))
 const query = ref("")
 const byOrigin = ref(false)
 const selected = ref(null)
@@ -113,14 +115,16 @@ const isOff = (module) => module.type !== "plugin" && module.enabled === false
 const isOpen = (entry) => !entry.held || (unfolded.value[entry.held] ?? Boolean(query.value))
 /** How many there are to have, without those a plugin keeps back. */
 const countOf = (items) => moduleEntries(items).filter((entry) => !entry.held).length
+const tabOf = ({ type }) => ({ plugin: "plugins", mcp: "servers" })[type] || "tools"
+const servers = computed(() => modules.value.filter((module) => module.type === "mcp"))
 const visible = computed(() =>
   modules.value.filter((module) => {
-    const matchesType = tab.value === "plugins" ? module.type === "plugin" : module.type !== "plugin"
     const text = `${moduleSearchText(module)} ${originLabel(module.origin)}`
-    return matchesType && isListed(module, modules.value) && text.toLowerCase().includes(query.value.toLowerCase())
+    return tabOf(module) === tab.value && isListed(module, modules.value) && text.toLowerCase().includes(query.value.toLowerCase())
   }),
 )
 const sections = computed(() => {
+  if (tab.value === "servers") return []
   if (tab.value === "plugins") return visible.value.length ? [{ id: "plugin", label: "", origin: null, items: visible.value }] : []
   return groupTools(visible.value, {
     byOrigin: byOrigin.value,

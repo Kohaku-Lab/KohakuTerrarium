@@ -1,7 +1,8 @@
 """Have the settings for the whole KT hold on every machine of a laboratory.
 
 They live in the files of the host: whether creatures ask before changes, how many
-others they may start, and when they read what is said in a channel. Each worker is told them when it joins and when they change.
+others they may start, when they read what is said in a channel, and which folders
+are projects. Each worker is told them when it joins and when they change.
 """
 
 import asyncio
@@ -10,8 +11,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.studio.node.attach.input_ops import answers_before
+from kohakuterrarium.studio.persistence.projects.servers import saved_on
 from kohakuterrarium.terrarium.attention.settings import (
     load_settings as load_attention,
 )
@@ -37,35 +40,48 @@ _BUTTON_IN = {"ui_reply": "action_id", "widget_msg": "name"}
 
 
 class SettingsForAll:
-    """The settings of one host. ``choice_file`` has what its user said about asking."""
+    """The settings of one host. ``choice_file`` has what its user said about asking,
+    ``projects_file`` the projects of the account."""
 
     def __init__(
-        self, service: "MultiNodeTerrariumService", choice_file: Callable[[], Path]
+        self,
+        service: "MultiNodeTerrariumService",
+        choice_file: Callable[[], Path],
+        projects_file: Path,
     ) -> None:
         self._service = service
         self._choice_file = choice_file
+        self._projects_file = projects_file
         # What each worker was told last; None for one that cannot take it.
         self._told: dict[str, HostSettings | None] = {}
         service.messages.on_arrived.append(self._heed_held)
 
-    def _now(self) -> HostSettings:
+    def _now(self, node: str) -> HostSettings:
         file = self._choice_file()
         return HostSettings(
             asking.is_off(file),
             load_settings(),
             asking.decision_in(file),
             load_attention(),
+            self._projects(node),
         )
+
+    def _projects(self, node: str) -> tuple[dict[str, Any], ...]:
+        try:
+            return tuple(saved_on(self._projects_file, node))
+        except (KTError, OSError) as exc:
+            logger.warning("the projects could not be read", error=str(exc))
+            return told.projects if (told := self._told.get(node)) else ()
 
     async def tell(self, node: str) -> None:
         """Tell a worker that joined, before anything runs there."""
         self._told.pop(node, None)
-        await self._tell(node, await asyncio.to_thread(self._now))
+        await self._tell(node, await asyncio.to_thread(self._now, node))
 
     async def follow(self, node: str) -> None:
         """Tell a worker every change; ends for one that cannot take them."""
         while node not in self._told or self._told[node] is not None:
-            now = await asyncio.to_thread(self._now)
+            now = await asyncio.to_thread(self._now, node)
             if now != self._told.get(node):
                 await self._tell(node, now)
             await asyncio.sleep(LOOKS_EVERY)
@@ -74,7 +90,7 @@ class SettingsForAll:
         """Tell a worker now what changed since it was told last."""
         if (told := self._told.get(node)) is None:
             return
-        now = await asyncio.to_thread(self._now)
+        now = await asyncio.to_thread(self._now, node)
         if now != told:
             await self._tell(node, now)
 

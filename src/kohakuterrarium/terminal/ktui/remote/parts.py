@@ -122,6 +122,30 @@ class RemoteChannel:
         return SentToChannel.from_dict(answer or {})
 
 
+class RemoteServers:
+    """:class:`ServersOf` for a creature of a session in a server."""
+
+    def __init__(self, session: "RemoteSession", cid: str):
+        self._session = session
+        self._base = f"/api/sessions/{session.session_id}/creatures/{cid}/mcp"
+
+    def _path(self, name: str) -> str:
+        return f"{self._base}/{quote(name, safe='')}"
+
+    async def choices(self) -> dict[str, Any]:
+        return await self._session.get(self._base)
+
+    async def put(self, servers: list[dict[str, Any]], whose: str) -> dict:
+        body = {"servers": servers, "whose": whose}
+        return await self._session.post(self._base, body)
+
+    async def take(self, name: str, whose: str) -> dict:
+        return await self._session.delete(f"{self._path(name)}?whose={whose}")
+
+    async def move(self, name: str, whose: str, to: str) -> dict:
+        return await self._session.put(self._path(name), {"whose": whose, "to": to})
+
+
 class RemoteModules:
     """A creature's modules (list, options, toggle), and whether it asks, through the server's routes."""
 
@@ -150,6 +174,10 @@ class RemoteModules:
     ) -> dict:
         path = self._path(cid, f"{kind}/{name}/toggle")
         return await self.session.post(path, {"enabled": enabled}) or {}
+
+    def servers_of(self, cid: str) -> "RemoteServers":
+        """For whom the MCP servers of a creature are."""
+        return RemoteServers(self.session, cid)
 
     def _asking(self, cid: str) -> str:
         return f"/api/sessions/{self.session.session_id}/creatures/{cid}/asking"

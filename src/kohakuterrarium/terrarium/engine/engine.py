@@ -185,6 +185,9 @@ class Terrarium:
         self._limits = limits
         # What the host of a laboratory has set for all creatures; None on the host.
         self.settings_of_host: HostSettings | None = None
+        # The MCP servers of the project that a creature works in (blocking); set by
+        # whoever keeps projects.
+        self.project_servers: Callable[[Any], list[Any]] | None = None
         # Built by default; an explicitly disabled config opts out.
         self._drive_runtime = _drive_runtime.build_drive_runtime(
             self, drive_config, drive_registrations, drive_store

@@ -138,7 +138,7 @@ class AgentInitMixin:
             self._loader,
             strict=getattr(self, "_strict", True),
         )
-        if self.config.mcp_servers:
+        if any(one.enabled for one in self.mcp_servers().values()):
             register_mcp_tools(self, CALL_TOOLS)
         self._drop_unsupported_provider_native_tools()
         self._auto_inject_provider_native_tools()

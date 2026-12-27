@@ -12,7 +12,7 @@ from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.api.routes.persistence.projects_call import (
+from kohakuterrarium.api.routes.persistence.projects.call import (
     call_projects,
     user_id_of,
 )

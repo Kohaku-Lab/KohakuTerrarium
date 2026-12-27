@@ -16,7 +16,7 @@ from kohakuterrarium.api.auth.nodes.scopes import Scopes, _user_session_dir
 from kohakuterrarium.api.auth.routes import router as auth_router
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.api.routes.persistence import projects as projects_mod
+from kohakuterrarium.api.routes.persistence.projects import listing as projects_mod
 from kohakuterrarium.api.routes.persistence import saved as saved_mod
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import close_session_index

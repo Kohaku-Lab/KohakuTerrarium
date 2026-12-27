@@ -8,7 +8,9 @@ import json
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.core.config.creature_servers import is_switch, servers_of
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.mcp_shapes import server_entries
 from kohakuterrarium.packages.walk import manifest_entry_rel_path
 from kohakuterrarium.studio.catalog.catalog_sources import (
     MANIFEST_KEYS,
@@ -104,7 +106,7 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
         "tools": tools,
         "subagents": subagents,
         "inheritance_chain": chain,
-        **_told_facts(cfg_path, cfg),
+        **_told_facts(cfg_path, cfg, data),
     }
 
 
@@ -163,7 +165,7 @@ def _unwritten_prompt(folder: Path) -> str:
     return prompt if is_untouched(prompt) else ""
 
 
-def _told_facts(cfg_path: Path, cfg: Any) -> dict:
+def _told_facts(cfg_path: Path, cfg: Any, data: dict) -> dict:
     """What the page tells of a creature in words, with what it has from its base."""
     return {
         "reasoning_effort": cfg.reasoning_effort or "",
@@ -190,9 +192,19 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
             str(p["name"]): p.get("options") or {} for p in cfg.plugins if p.get("name")
         },
         "mcp_servers": [str(m.get("name") or "") for m in cfg.mcp_servers],
+        "mcp_off": _servers_off(cfg, data),
         "remembers": bool(cfg.memory.get("enabled", True)),
         "compacts": bool((cfg.compact or {}).get("enabled", True)),
     }
+
+
+def _servers_off(cfg: Any, data: dict) -> list[str]:
+    """The MCP servers that are off for the creature, before its own config turns any on
+    or off."""
+    own = server_entries(data.get("mcp_servers")) or []
+    switched = {one["name"]: bool(one["enabled"]) for one in own if is_switch(one)}
+    there = {name: one.enabled for name, one in servers_of(cfg).items()}
+    return [name for name, on in there.items() if switched.get(name, not on)]
 
 
 def load_sidecar_doc(py_path: Path, root_path: Path) -> dict:

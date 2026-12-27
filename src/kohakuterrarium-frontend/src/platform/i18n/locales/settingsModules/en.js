@@ -6,6 +6,7 @@ export default {
     "Edit the selected creature’s current session configuration. Changes are saved with this session.",
   "settings.modules.tools": "Tools",
   "settings.modules.plugins": "Plugins",
+  "settings.modules.servers": "MCP servers",
   "settings.modules.filter": "Filter tools and plugins…",
   "settings.modules.refresh": "Refresh",
   "settings.modules.loading": "Loading…",

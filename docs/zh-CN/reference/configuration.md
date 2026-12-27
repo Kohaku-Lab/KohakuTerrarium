@@ -555,6 +555,7 @@ output_wiring:
 | `url` | str | （无） | `streamable_http`、`http`、`sse` 用的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发给 `url` 的 HTTP 请求头，如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
+| `enabled` | bool | `true` | `false`：不用这个服务器。只写 `name` 和 `enabled` 的那一条，指的是“设置”里或 base config 里同名的服务器。 |
 
 ### 插件
 
@@ -1228,6 +1229,7 @@ presets:
 | `url` | str | （无） | `streamable_http`、`http`、`sse` 用的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发给 `url` 的 HTTP 请求头，如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
+| `enabled` | bool | `true` | `false`：不用这个服务器。只写 `name` 和 `enabled` 的那一条，指的是“设置”里或 base config 里同名的服务器。 |
 
 ---
 

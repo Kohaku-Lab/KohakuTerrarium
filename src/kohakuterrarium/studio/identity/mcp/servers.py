@@ -155,35 +155,3 @@ def prompt_server_dict(
         "connect_timeout": connect_timeout,
         "cwd": existing.get("cwd", ""),
     }
-
-
-def load_agent_mcp_servers(
-    agent_path: str,
-) -> tuple[list[dict[str, Any]], Path | None, str | None]:
-    """Return an agent config's declared MCP servers, source path, and error.
-
-    Successful reads return ``None`` for the error. Missing paths, missing config
-    files, and decoding failures return an empty server list with a message.
-    """
-    path = Path(agent_path)
-    if not path.exists():
-        return [], None, f"Agent path not found: {agent_path}"
-
-    config_file: Path | None = None
-    for name in ("config.yaml", "config.yml"):
-        candidate = path / name
-        if candidate.exists():
-            config_file = candidate
-            break
-
-    if config_file is None:
-        return [], None, f"No config.yaml found in {agent_path}"
-
-    try:
-        with open(config_file, encoding="utf-8") as f:
-            config = yaml.safe_load(f) or {}
-    except Exception as e:
-        return [], config_file, f"Error reading config: {e}"
-
-    servers = config.get("mcp_servers", []) or []
-    return list(servers), config_file, None

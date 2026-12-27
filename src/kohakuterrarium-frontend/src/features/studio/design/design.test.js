@@ -171,3 +171,27 @@ it.each([
     expect(creature.mcpServers).toEqual([{ ...server, transport: other }])
   },
 )
+
+const SWITCH = {
+  props: ["modelValue"],
+  emits: ["change"],
+  template: `<button @click="$emit('change', !modelValue)">{{ modelValue ? "on" : "off" }}</button>`,
+}
+
+it("leaves out a server that every creature has, by a line in its config that goes again", async () => {
+  disk.now.effective = { mcp_servers: ["mail", "maps"], mcp_off: ["maps"] }
+  const page = ({ made }) =>
+    made.value.tools.filter((row) => row.kind === "servers").map((row) => h(ServerPart, { row }))
+  const creature = await open(page, { ElSwitch: SWITCH })
+  const switches = () => wrapper.findAll("[data-test=design-server-on]")
+  const shown = () => switches().map((one) => one.text())
+  expect(shown()).toEqual(["on", "off"])
+  await switches()[0].trigger("click")
+  expect(creature.mcpServers).toEqual([{ name: "mail", enabled: false }])
+  expect(shown()).toEqual(["off", "off"])
+  await switches()[1].trigger("click")
+  expect(shown()).toEqual(["off", "on"])
+  await switches()[0].trigger("click")
+  expect(creature.mcpServers).toEqual([{ name: "maps", enabled: true }])
+  expect(shown()).toEqual(["on", "on"])
+})

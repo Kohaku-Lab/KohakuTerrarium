@@ -8,6 +8,7 @@ from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
 from kohakuterrarium.core.agent.history.selection import (
+    persist_mcp_switches,
     persist_prompt_edits,
     persist_tool_selection,
 )
@@ -279,6 +280,8 @@ class AgentSessionMixin:
         )
         if isinstance(disabled_tools, frozenset) and disabled_tools:
             persist_tool_selection(self, sorted(disabled_tools))
+        if getattr(self, "mcp_switches", None):
+            persist_mcp_switches(self)
         if getattr(self, "_system_prompt_override", None) is not None or getattr(
             self, "_system_prompt_appends", None
         ):

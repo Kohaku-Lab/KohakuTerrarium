@@ -3,9 +3,9 @@
     <template #changed><PartTag v-if="changed" class="ml-auto" :ids="[id]" :text="t('design.written')" /></template>
     <template #users>
       <p v-if="at?.error.value" class="kt-text-caption text-coral pt-4 [overflow-wrap:anywhere]" role="alert" data-test="design-part-error">{{ at.error.value }}</p>
-      <PartUsers :users="at?.part.value?.users">
+      <PartUsers :users="at?.part.value?.users" :used="!row.off">
         <button v-if="mayGo" type="button" class="st-do kt-text-body mt-3.5" data-test="design-part-remove" @click="remove"><span class="i-carbon-subtract" aria-hidden="true" />{{ t("design.users.remove", { name: title }) }}</button>
-        <p v-else class="st-mute kt-text-caption mt-3">{{ t(row.kind === "servers" ? "design.server.shared" : "design.shelf.inherited") }}</p>
+        <p v-else-if="row.kind !== 'servers'" class="st-mute kt-text-caption mt-3">{{ t("design.shelf.inherited") }}</p>
       </PartUsers>
     </template>
   </component>

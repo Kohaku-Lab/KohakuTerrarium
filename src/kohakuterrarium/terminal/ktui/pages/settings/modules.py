@@ -1,5 +1,5 @@
-"""A creature's modules (plugins, tools, sub-agents) for the Settings page: their inventory,
-switching one on or off, and its options in a form. Works on a local engine and on a session
+"""A creature's modules (plugins, tools, sub-agents, MCP servers) for the Settings page: their
+inventory, switching one on or off, and its options in a form. Works on a local engine and on a session
 in a server alike.
 """
 
@@ -24,6 +24,7 @@ from kohakuterrarium.terminal.ktui.pages.settings.options import (
     plain,
 )
 from kohakuterrarium.terminal.ktui.pages.settings.rows import Row
+from kohakuterrarium.terminal.ktui.pages.settings.servers import SERVER, row_of
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -94,6 +95,8 @@ def _held(tool: dict, loaded: list[dict]) -> Row:
 def _entry(modules: list[dict], loaded: list[dict]) -> list[Row]:
     """A module, or what several of them are together: a row that leads to their page
     and a switch for each."""
+    if modules[0]["type"] == SERVER:
+        return [row_of(m) for m in modules]
     rows = [row for m in modules for row in (_switch(m), *_gaps(m))]
     if modules[0].get("held_back_by"):
         return [_held(modules[0], loaded), *rows]
@@ -187,7 +190,7 @@ class Modules:
             self._loading.discard(cid)
         self.shell.chrome.pages.settings.reload()
 
-    def _find(self, cid: str, what: str) -> dict | None:
+    def find(self, cid: str, what: str) -> dict | None:
         kind, _, name = what.partition(":")
         found = (
             m
@@ -200,7 +203,7 @@ class Modules:
 
     async def menu(self, entry: "Entry", what: str) -> None:
         """What can be done with a module, in a list (where no page shows its switch)."""
-        module = self._find(entry.creature.creature_id, what)
+        module = self.find(entry.creature.creature_id, what)
         if module is None:
             return
         actions = []
@@ -250,7 +253,7 @@ class Modules:
     async def toggle(self, entry: "Entry", what: str) -> None:
         shell, cid = self.shell, entry.creature.creature_id
         kind, _, name = what.partition(":")
-        shown = self._find(cid, what)
+        shown = self.find(cid, what)
         wanted = None if shown is None else not shown.get("enabled")
         try:
             service = module_service(shell)
@@ -266,6 +269,11 @@ class Modules:
             if result.get("warning"):
                 shell.app.notify(one_line(result["warning"], 120), "warning")
         await self.load(cid)
+
+    async def again(self, entry: "Entry", name: str) -> None:
+        """Have a server that could not be connected tried once more."""
+        cid = entry.creature.creature_id
+        await module_service(self.shell).toggle_module(cid, SERVER, name, True)
 
     async def options(self, entry: "Entry", what: str) -> None:
         """The module's options as typed fields; a value it does not take stays in the form,

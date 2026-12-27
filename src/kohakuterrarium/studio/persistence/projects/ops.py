@@ -174,9 +174,7 @@ def _position_projects(document, view_of) -> ProjectView:
         for position, row in enumerate(batch, start):
             record = _find_record(document, row["id"])
             if record is None:
-                record = _new_record(
-                    row["id"], row["path"], normalize_node(row["node"])
-                )
+                record = new_record(row["id"], row["path"], normalize_node(row["node"]))
                 record["discovered"] = True
                 document["projects"].append(record)
             record["position"] = position
@@ -188,7 +186,7 @@ def _find_record(document: dict[str, Any], pid: str) -> dict[str, Any] | None:
     return next((r for r in document["projects"] if r.get("id") == pid), None)
 
 
-def _new_record(pid: str, path: str, node: str) -> dict[str, Any]:
+def new_record(pid: str, path: str, node: str) -> dict[str, Any]:
     return {
         "id": pid,
         "path": path,
@@ -247,7 +245,7 @@ def add_project(
     def mutate(document: dict[str, Any]) -> None:
         record = _find_record(document, pid)
         if record is None:
-            record = _new_record(pid, display, node_id)
+            record = new_record(pid, display, node_id)
             document["projects"].append(record)
         record.pop("discovered", None)
         record["hidden"] = False
@@ -282,7 +280,7 @@ def update_project(
     def mutate(document: dict[str, Any]) -> None:
         record = _find_record(document, pid)
         if record is None:
-            record = _new_record(pid, root.path, root.node)
+            record = new_record(pid, root.path, root.node)
             document["projects"].append(record)
         record.pop("discovered", None)
         if "name" in changes:
@@ -394,7 +392,7 @@ def _write_session_order(
         if root is None:
             raise NotFoundError(f"Unknown project: {pid}")
         if record is None:
-            record = _new_record(pid, root.path, root.node)
+            record = new_record(pid, root.path, root.node)
             document["projects"].append(record)
         names = order
         if names is None:

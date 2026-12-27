@@ -68,6 +68,7 @@ from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.studio.sessions.summary.tracking import track as track_summaries
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.config_dir import config_path, speaks_from
@@ -208,7 +209,7 @@ async def running_worker(
     register_group_hooks()
     if drive_kwargs is None:
         drive_kwargs = _drive_settings.resolve_drive_kwargs()
-    engine = Terrarium(served=True, **drive_kwargs)
+    engine = follow_projects(Terrarium(served=True, **drive_kwargs))
     engine._runtime_prompt.attach()
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.

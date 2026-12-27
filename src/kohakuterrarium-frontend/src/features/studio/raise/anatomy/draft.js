@@ -1,6 +1,7 @@
 /** What a creature comes to while its page holds changes that are not saved. */
 
 import { RULE } from "@/features/triggers/happenings"
+import { isSwitch } from "@/features/studio/design/kinds"
 import { SCHEDULE, timeOf } from "@/features/triggers/schedule"
 
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
@@ -102,7 +103,7 @@ export function withDraft(effective, saved, draft) {
           .map((one) => [one.name, one.options || {}]),
       ),
     },
-    mcp_servers: list("mcp_servers"),
+    mcp_servers: list("mcp_servers", (one) => !isSwitch(one)),
     triggers:
       known && same(before.triggers, config.triggers)
         ? all.triggers || []
