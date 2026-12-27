@@ -30,7 +30,7 @@ LangString webview2InstallSuccess ${LANG_KOREAN} "WebView2가 성공적으로 �
 LangString deleteAppData ${LANG_KOREAN} "보내지 않은 글도 삭제하기 (세션과 설정은 남습니다)"
 
 LangString ^FileError ${LANG_KOREAN} "파일을 쓸 수 없습니다:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\n설치를 멈추려면 '중단',$\r$\n다시 쓰려면 '다시 시도',$\r$\n이 파일을 건너뛰려면 '무시'를 누르세요."
-LangString ktSaves ${LANG_KOREAN} "${PRODUCTNAME}이(가) 열려 있으면 세션을 저장하고 종료합니다. 30초쯤 걸릴 수 있습니다."
+LangString ktSaves ${LANG_KOREAN} "${PRODUCTNAME}이(가) 열려 있으면 세션을 저장하고 종료합니다(30초쯤)."
 LangString ktOpenAtInstall ${LANG_KOREAN} "$\r$\n${PRODUCTNAME}이(가) 아직 열려 있습니다:$\r$\n$\r$\n$R7$\r$\n$\r$\n닫은 뒤 다시 시도하세요.$\r$\n"
 LangString ktOpenAtRemoval ${LANG_KOREAN} "${PRODUCTNAME}이(가) 아직 열려 있습니다:$\r$\n$\r$\n$R7$\r$\n$\r$\n닫은 뒤 다시 시도하세요.$\r$\n$\r$\n계속하면 바로 종료하고 ${PRODUCTNAME}을(를) 제거합니다. 쓰고 있던 답변은 사라집니다."
 LangString ktNothingRemoved ${LANG_KOREAN} "아무것도 제거하지 않았습니다."

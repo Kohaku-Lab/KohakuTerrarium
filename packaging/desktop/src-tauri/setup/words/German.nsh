@@ -30,7 +30,7 @@ LangString webview2InstallSuccess ${LANG_GERMAN} "WebView2 erfolgreich installie
 LangString deleteAppData ${LANG_GERMAN} "Auch nicht Gesendetes löschen (Sitzungen und Einstellungen bleiben)"
 
 LangString ^FileError ${LANG_GERMAN} "Diese Datei konnte nicht geschrieben werden:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nAbbrechen beendet die Installation,$\r$\nWiederholen versucht es noch einmal,$\r$\nIgnorieren überspringt diese Datei."
-LangString ktSaves ${LANG_GERMAN} "Falls ${PRODUCTNAME} geöffnet ist, speichert es jetzt seine Sitzungen und wird beendet. Das kann eine halbe Minute dauern."
+LangString ktSaves ${LANG_GERMAN} "Falls geöffnet, speichert ${PRODUCTNAME} und wird beendet (bis zu 30 Sekunden)."
 LangString ktOpenAtInstall ${LANG_GERMAN} "$\r$\n${PRODUCTNAME} ist noch geöffnet:$\r$\n$\r$\n$R7$\r$\n$\r$\nSchließen Sie es und versuchen Sie es noch einmal.$\r$\n"
 LangString ktOpenAtRemoval ${LANG_GERMAN} "${PRODUCTNAME} ist noch geöffnet:$\r$\n$\r$\n$R7$\r$\n$\r$\nSchließen Sie es und versuchen Sie es noch einmal.$\r$\n$\r$\nWenn Sie fortfahren, wird es sofort beendet und ${PRODUCTNAME} entfernt. Eine Antwort, die gerade geschrieben wird, geht verloren."
 LangString ktNothingRemoved ${LANG_GERMAN} "Es wurde nichts entfernt."

@@ -30,7 +30,7 @@ LangString webview2InstallSuccess ${LANG_ENGLISH} "WebView2 installed successful
 LangString deleteAppData ${LANG_ENGLISH} "Also delete unsent text (sessions and settings are kept)"
 
 LangString ^FileError ${LANG_ENGLISH} "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nClick Abort to stop the installation,$\r$\nRetry to try again, or$\r$\nIgnore to skip this file."
-LangString ktSaves ${LANG_ENGLISH} "If ${PRODUCTNAME} is open, it saves its sessions and closes now. This can take half a minute."
+LangString ktSaves ${LANG_ENGLISH} "If ${PRODUCTNAME} is open, it saves its sessions and closes (up to 30 seconds)."
 LangString ktOpenAtInstall ${LANG_ENGLISH} "$\r$\n${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Retry.$\r$\n"
 LangString ktOpenAtRemoval ${LANG_ENGLISH} "${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Try Again.$\r$\n$\r$\nContinue ends it at once and removes ${PRODUCTNAME}. An answer that is being written is lost."
 LangString ktNothingRemoved ${LANG_ENGLISH} "Nothing was removed."

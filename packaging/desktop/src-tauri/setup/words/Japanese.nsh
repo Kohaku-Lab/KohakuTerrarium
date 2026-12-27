@@ -30,7 +30,7 @@ LangString webview2InstallSuccess ${LANG_JAPANESE} "WebView2 が正常にイン�
 LangString deleteAppData ${LANG_JAPANESE} "未送信の文章も削除する（セッションと設定は残ります）"
 
 LangString ^FileError ${LANG_JAPANESE} "ファイルに書き込めません:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nインストールをやめるには「中止」、$\r$\nもう一度書き込むには「再試行」、$\r$\nこのファイルを飛ばすには「無視」を押してください。"
-LangString ktSaves ${LANG_JAPANESE} "${PRODUCTNAME} が起動している場合は、セッションを保存して終了します。30 秒ほどかかることがあります。"
+LangString ktSaves ${LANG_JAPANESE} "起動中の ${PRODUCTNAME} はセッションを保存して終了します（最大約 30 秒）"
 LangString ktOpenAtInstall ${LANG_JAPANESE} "$\r$\n${PRODUCTNAME} がまだ起動しています:$\r$\n$\r$\n$R7$\r$\n$\r$\n終了してから「再試行」を押してください。$\r$\n"
 LangString ktOpenAtRemoval ${LANG_JAPANESE} "${PRODUCTNAME} がまだ起動しています:$\r$\n$\r$\n$R7$\r$\n$\r$\n終了してから「再実行」を押してください。$\r$\n$\r$\n「続行」を押すと、すぐに終了して ${PRODUCTNAME} を削除します。書きかけの回答は失われます。"
 LangString ktNothingRemoved ${LANG_JAPANESE} "何も削除していません。"
