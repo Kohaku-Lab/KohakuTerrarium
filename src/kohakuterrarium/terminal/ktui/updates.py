@@ -14,6 +14,7 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.tree_ops import TreeOpError, read_active_pointer
 from kohakuterrarium.launcher.update_runner import newer_than_package
+from kohakuterrarium.launcher.versions import is_newer
 from kohakuterrarium.packages.installed.newer import UPDATE_ALL, keep_looking, to_tell
 from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
 from kohakuterrarium.terminal.ktui.words import say
@@ -25,7 +26,7 @@ LOOK_SECONDS = 15.0
 
 
 def newer_release() -> str | None:
-    """The newest release's version when it is not the one running, else None."""
+    """The newest release's version when it is newer than the one running, or pinned."""
     package = package_install()
     if package is None and not is_launcher_install():
         return None
@@ -42,7 +43,7 @@ def newer_release() -> str | None:
     active = read_active_pointer()
     if active is None or newest == active.version:
         return None
-    return newest
+    return newest if cfg.pinned_version or is_newer(newest, active.version) else None
 
 
 def update_command() -> str:
