@@ -38,6 +38,7 @@ VAULT = {
     "session/search/tables/previous.py",
     "session/store/lifecycle/tables.py",
     "session/store/records/allowed.py",
+    "session/store/records/private_fields.py",
     "session/vault/aside.py",
     "session/vault/library.py",
     "session/vault/read.py",
