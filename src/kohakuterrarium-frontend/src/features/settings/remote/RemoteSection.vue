@@ -22,7 +22,8 @@
         </div>
         <AgentsPart v-if="part === 'agents'" />
         <template v-else>
-          <MachineWaits />
+          <MachineWaits @start="startOn = $event" />
+          <NewSession v-if="startOn" :initial-node="startOn" @close="startOn = ''" @started="places.needsAddress = false" />
           <PairingCard v-if="remote.status.state === 'open'" ref="pairing" />
           <SettingsGroup data-place="ways" :title="t('remote.ways.title')" :description="t('remote.ways.hint')" data-test="remote-switch">
             <WayRow v-for="way in ways" :key="way.id" :way="way" />
@@ -60,10 +61,12 @@ import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
+import NewSession from "@/features/newSession/NewSession.vue"
 import MachineWaits from "@/features/worksAt/MachineWaits.vue"
 import { askedAnchor } from "@/state/settings/settingsNav"
 import { inPhoneApp } from "@/platform/device/phoneApp"
 import { bringsOwnPhone } from "@/state/remote/ownPhone"
+import { usePlacesStore } from "@/state/places/places"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -73,6 +76,7 @@ import { toPairing } from "@/platform/api/refusals"
 /** Settings: the switch, codes and devices for whoever runs this KT; on a paired device also leaving. */
 const { t } = useI18n()
 const remote = useRemoteAccessStore()
+const places = usePlacesStore()
 const leaving = ref(false)
 const pairing = ref(null)
 const app = inPhoneApp()
@@ -81,6 +85,8 @@ const ownPhone = computed(bringsOwnPhone)
 const parts = computed(() => (remote.status.agents ? ["devices", "agents"] : ["devices"]))
 const ways = computed(() => remote.status.ways.filter(({ serves }) => !serves || serves.includes("devices")))
 const part = ref("devices")
+/** The machine that a new session was asked for on. */
+const startOn = ref("")
 const agents = computed(() => remote.status.agents?.agents.length)
 /** A page of another website asks to come in, or was refused. */
 const pageWaits = computed(() => Boolean(remote.status.request?.page || remote.status.pages?.refused || remote.status.pages?.code))
