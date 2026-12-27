@@ -39,6 +39,7 @@ import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import FolderSheet from "@/features/files/choosing/FolderSheet.vue"
+import WaitsFor from "@/features/setup/installs/WaitsFor.vue"
 import { setup } from "@/state/setup/state"
 import NewSessionSheet from "./NewSessionSheet.vue"
 
@@ -131,7 +132,12 @@ describe("the phone's New session sheet", () => {
     setupApi.installs.mockResolvedValue({ installs: waiting })
     setup.view = { installs: waiting }
     localStorage.setItem("kt.newSession.workdir", JSON.stringify({ _host: "/last" }))
-    const begin = { practice: "/kt/practice", message: "Look around", waits: "kt-biome" }
+    const begin = {
+      practice: "/kt/practice",
+      message: "Look around",
+      waits: "kt-biome",
+      waiting: WaitsFor,
+    }
     await open({ initialConfig: "@kt-biome/creatures/general", begin })
     await vi.dynamicImportSettled()
     await flushPromises()

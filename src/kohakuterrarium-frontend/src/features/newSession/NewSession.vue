@@ -18,7 +18,7 @@ const props = defineProps({
   initialNode: { type: String, default: "_host" },
   /** `{text, attachments}` that its first message begins with. */
   given: { type: Object, default: null },
-  /** `{practice, message, waits}` for the first one: the folder is asked, with the practice folder as a choice. */
+  /** `{practice, message, waits, waiting}` for the first one: the folder is asked, with the practice folder as a choice; `waiting` shows the package `waits` that is on its way. */
   begin: { type: Object, default: null },
 })
 const emit = defineEmits(["close", "started"])

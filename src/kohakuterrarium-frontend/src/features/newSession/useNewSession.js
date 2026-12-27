@@ -4,7 +4,7 @@
  * machine and the working directory, which starts as the one last worked in on that
  * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
  * `{ mode, config, pwd, node, name, fixed }`; with `fixed` its config stays the one given, and
- * the session is called after it. `begin` is what the first session begins with, `{practice, message}`:
+ * the session is called after it. `begin` is what the first session begins with, `{practice, message, waits, waiting}`:
  * no folder is chosen beforehand, and `practice`, for who only wants to try, is not the last worked in.
  */
 
@@ -20,8 +20,8 @@ import { refusalText } from "@/features/worksAt/reasons"
 import { usePackageTools } from "@/features/worksAt/usePackageTools"
 import { placeNode, placeOf } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
+import { firstBegun } from "@/state/setup/firstBegun"
 import { placeText, usePlacesStore } from "@/state/places/places"
-import { firstBegun } from "@/features/setup/sessions"
 import { randomNameFor } from "@/features/newSession/randomName"
 
 const KINDS = ["creature", "terrarium"]

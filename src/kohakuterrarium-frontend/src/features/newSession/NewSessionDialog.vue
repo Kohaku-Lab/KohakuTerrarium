@@ -28,7 +28,7 @@
 
           <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : /^win/i.test(system) ? 'C:\\Users\\me\\my-project' : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
           <BeginFolder v-if="begin" :practice="begin.practice" :projects="nodeProjects" :picked="pwd" :disabled="starting" @pick="setPwd" />
-          <WaitsFor v-if="waits" :name="begin.waits" @here="waits = false" @gone="$emit('close')" />
+          <component :is="begin.waiting" v-if="waits" :name="begin.waits" @here="waits = false" @gone="$emit('close')" />
           <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
 
           <WakesNext v-if="told.wakes_at" :at="told.wakes_at" />
@@ -78,7 +78,6 @@ import { configAPI } from "@/platform/api/api"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { lazyView } from "@/platform/pageVersion/lazyView"
 
 /**
  * The dialog that starts a session: a creature or a terrarium recipe, picked
@@ -110,8 +109,6 @@ const MODES = [
   { id: "terrarium", icon: "i-carbon-network-4" },
 ]
 const OPEN_MODES = ["none", "chat", "both"]
-
-const WaitsFor = lazyView(() => import("@/features/newSession/WaitsFor.vue"), { prefetch: false })
 
 const { t } = useI18n()
 const tabs = useTabsStore()

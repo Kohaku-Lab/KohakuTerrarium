@@ -71,7 +71,7 @@ describe("LabStart", () => {
     await start.get('[data-test="setup-start-own"]').trigger("click")
     await flushPromises()
     expect(api.start).toHaveBeenCalledWith("own")
-    const begin = { practice: "/p", message: "Look", waits: "" }
+    const begin = expect.objectContaining({ practice: "/p", message: "Look", waits: "" })
     expect(start.emitted("new")).toEqual([
       [{ kind: "creature", configPath: "@/creatures/own", begin }],
     ])
