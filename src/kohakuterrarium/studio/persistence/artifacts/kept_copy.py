@@ -77,7 +77,6 @@ class KeptCopy:
             page = history_page(
                 store,
                 self.record_key,
-                session_id=self.graph_id,
                 envelope={
                     "creature_id": self.creature_id,
                     "session_id": self.graph_id,
@@ -100,9 +99,7 @@ class KeptCopy:
     async def detail(self, **kwargs: Any) -> dict[str, Any]:
         """One record in full."""
         return await self._read(
-            lambda store: history_detail(
-                store, self.record_key, session_id=self.graph_id, **kwargs
-            )
+            lambda store: history_detail(store, self.record_key, **kwargs)
         )
 
     async def event(self, event_id: int) -> dict[str, Any]:

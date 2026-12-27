@@ -34,6 +34,7 @@ from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import log_dir
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 
 def _account(here: Here) -> str:
@@ -181,11 +182,17 @@ def _logs(here: Here) -> str:
     return f"deleted after {days} days" if days else "all are kept"
 
 
+_ON_PHONE = (
+    ". What creatures write on this phone is in Android's Files app: the menu at the top "
+    "left, then KohakuTerrarium. Uninstalling the app deletes it, with sessions and settings"
+)
+
+
 def _folders(here: Here) -> str:
     sessions = " and ".join(map(str, here.reach.session_dirs))
     return (
         f"settings in {config_path()}, sessions in {sessions}, "
-        f"log files in {log_dir()}"
+        f"log files in {log_dir()}" + (_ON_PHONE if is_mobile_profile() else "")
     )
 
 
@@ -406,8 +413,9 @@ ENTRIES = (
         "Where KT keeps its files.",
         _folders,
         "settings",
-        words=("folder", "path", "where are my sessions"),
+        words=("folder", "path", "where are my sessions", "phone", "uninstall"),
         by_user=NOTHING,
+        cards=("phone-folders",),
     ),
     setting(
         "providers",

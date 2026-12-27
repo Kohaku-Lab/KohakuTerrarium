@@ -43,6 +43,7 @@ import { ACTION, NOTE, ROW } from "@/features/session/touch/files/look"
 import { useFileActions } from "@/features/session/workspace/useFileActions"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { THIS_SERVER, filesAt } from "@/features/files/filesAt"
+import { isInPhoneFiles, openPhoneFiles } from "@/features/files/phoneFiles"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -145,15 +146,19 @@ const files = useFileActions({
   },
 })
 const OWN = ["download", "rename", "delete"]
+const IN_FILES = "phone-files"
 const rows = computed(() => {
   const items = files.menuItems(acting.value, top.value.path)
-  return acting.value === top.value ? items : items.filter((item) => OWN.includes(item.id))
+  const shown = acting.value === top.value ? items : items.filter((item) => OWN.includes(item.id))
+  if (folder.value.node !== THIS_SERVER || !isInPhoneFiles(acting.value.path)) return shown
+  return [...shown, { id: IN_FILES, icon: "i-carbon-folder", label: t("phoneFiles.open") }]
 })
 
 function act(id) {
   const entry = acting.value
   acting.value = null
-  void files.run(id, entry)
+  if (id === IN_FILES) openPhoneFiles(t, entry.path)
+  else void files.run(id, entry)
 }
 
 function pickFiles() {

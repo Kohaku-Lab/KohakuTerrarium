@@ -75,6 +75,9 @@
         <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" :title="t('debug.download')" @click="download">
           <span class="i-carbon-download" /><span class="tight:hidden">{{ t("debug.download") }}</span>
         </button>
+        <button v-if="!inEditor()" class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-record" :title="t('debug.recordAbout')" :aria-label="t('debug.recordAbout')" @click="openRecord">
+          <span class="i-carbon-radar" /><span class="tight:hidden">{{ t("debug.record") }}</span>
+        </button>
       </div>
     </div>
 
@@ -109,11 +112,13 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
 import TouchPage from "@/features/phone/TouchPage.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useLogStream } from "@/platform/ws/useLogStream"
 import { useAccessStore } from "@/platform/hosts/access"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { terrariumAPI } from "@/platform/api/api"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 /**
  * The v2 Debug tab: Events (every conversation's messages), Logs (the
@@ -242,6 +247,16 @@ watch(
   },
   { immediate: true },
 )
+
+// Room for two pages side by side, in px.
+const TWO_PAGES = 800
+const tabs = useTabsStore()
+/** The inspector of this session, beside it where there is room. */
+function openRecord() {
+  const target = ctx.sessionId.value
+  if (rootEl.value.clientWidth >= TWO_PAGES || tabs.groupCount > 1) tabs.openInspectorBeside(target)
+  else tabs.openSurface(target, "inspector")
+}
 
 function download() {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-")

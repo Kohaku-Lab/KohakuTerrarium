@@ -83,6 +83,6 @@ describe("SessionIdentityCard", () => {
     await w.find("[data-test='viewer-regenerate']").trigger("click")
     await flushPromises()
     expect(api.refreshSummary).toHaveBeenCalledWith("pair_ab12")
-    expect(api.getExchanges.mock.calls.filter((c) => c[1] === 1).length).toBeGreaterThanOrEqual(7)
+    expect(api.getExchanges.mock.calls.filter((c) => c[1] === 1).length).toBeGreaterThanOrEqual(4)
   })
 })

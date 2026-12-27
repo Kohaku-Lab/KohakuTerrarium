@@ -42,7 +42,6 @@ def history_page(
     store: Any,
     target: str,
     *,
-    session_id: str,
     stream: str = "events",
     snapshot: list | None = None,
     envelope: dict | None = None,
@@ -51,10 +50,12 @@ def history_page(
 ) -> dict:
     """Select a stored stream and return its complete response envelope.
 
+    Its ``history_id`` is of the session recorded in ``store``, whoever reads it.
     ``shared_paths`` sends each branch path of an event page once. A ``branch_view``
     in ``envelope`` is brought up to the events of the page.
     """
     envelope = envelope or {}
+    session_id = store.session_id
     if target.startswith("ch:"):
         if stream not in ("events", "channel"):
             raise HistoryPagingError("channel target requires channel stream")
@@ -109,14 +110,17 @@ def history_detail(
     store: Any,
     target: str,
     *,
-    session_id: str,
     stream: str,
     ref: str,
     history_id: str,
     snapshot: list | None = None,
     channel_messages: list | None = None,
+    session_id: str = "",
 ) -> dict:
-    """Read a complete record after validating stream, target, and physical identity."""
+    """Read a complete record after validating stream, target, and physical identity.
+
+    ``session_id`` is for ``channel_messages`` that no store holds.
+    """
     is_channel = target.startswith("ch:")
     if (is_channel and stream != "channel") or (
         not is_channel and stream not in ("events", "snapshot")
@@ -126,6 +130,8 @@ def history_detail(
     cursor = decode_cursor(ref)
     if cursor.stream != stream or cursor.target != name:
         raise HistoryPagingError("detail reference does not match target or stream")
+    if store is not None:
+        session_id = store.session_id
     identity = _stream_identity(session_id, stream, name)
     if stream == "snapshot":
         snapshot = (

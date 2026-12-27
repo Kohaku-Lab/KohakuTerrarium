@@ -338,17 +338,25 @@ async def get_session_timeline(
     session_name: str,
     agent: str | None = None,
     limit: int = 20000,
+    after: int | None = None,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """Compact per-event timing spans for the trace-tab lane overview."""
+    """Compact per-event timing spans for the trace-tab lane overview.
+
+    ``after`` is the last event a page has: it gets what is new since then.
+    """
     limit = max(1, min(limit, 50000))
+    args = {"agent": agent, "limit": limit}
+    if after is not None:
+        # A machine with an older KT does not know it.
+        args["after"] = after
     return await session_view(
         service,
         folders,
         session_name,
         "timeline",
-        {"agent": agent, "limit": limit},
+        args,
     )
 
 

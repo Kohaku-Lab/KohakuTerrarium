@@ -73,6 +73,7 @@ const _eventStreamOptions = {
           this.events.push(...incoming)
         }
         this.nextCursor = data.next_cursor ?? null
+        this.error = ""
       } catch (err) {
         if (generation !== this.loadGeneration) return
         this.error = `Failed to load events: ${err.message || err}`
@@ -82,6 +83,26 @@ const _eventStreamOptions = {
           this.loadingGeneration = null
         }
       }
+    },
+
+    /** Add what the turn did since its last event here; the rest of a turn not read to its end stays unread. */
+    async loadNewer() {
+      if (!this.sessionName || this.loading || this.hasMore) return
+      const { sessionName, agent, turnIndex, loadGeneration: generation } = this
+      let cursor = this.events.at(-1)?.event_id ?? null
+      do {
+        const data = await sessionAPI.getEvents(sessionName, {
+          agent: agent || null,
+          turnIndex,
+          limit: 200,
+          cursor,
+        })
+        if (generation !== this.loadGeneration) return
+        const known = new Set(this.events.map((event) => event.event_id))
+        const news = (data.events || []).filter((event) => !known.has(event.event_id))
+        if (news.length) this.events.push(...news)
+        cursor = data.next_cursor ?? null
+      } while (cursor !== null)
     },
 
     appendLive(eventObj) {

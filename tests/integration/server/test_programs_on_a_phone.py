@@ -9,6 +9,8 @@ import hashlib
 import json
 import os
 import platform
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -139,6 +141,7 @@ def phone(monkeypatch, tmp_path, maker):
     libraries.mkdir()
     (libraries / "libktmusl.so").write_text(LOADER)
     (libraries / "libktmusl.so").chmod(0o755)
+    (libraries / "libgit.so").symlink_to(shutil.which("git"))
     monkeypatch.setattr(platform, "machine", lambda: "aarch64")
     known = {
         "KT_PROFILE": "mobile",
@@ -289,6 +292,23 @@ def test_a_program_from_its_download_to_its_removal(
 
     phone.delete(f"{PROGRAMS}/kept")
     assert _row(phone)["kept"]["version"] == "" and not folder.exists()
+
+
+def test_git_of_the_app_clones_what_lies_on_the_phone(phone, tmp_path):
+    """Git starts a second program for it, which is on no phone but by a link of ours."""
+    there = Tree(tmp_path / "shop")
+    there.write("menu.md", "tea")
+    there.commit()
+    links = os.environ["PATH"].split(os.pathsep)[0]
+    done = subprocess.run(
+        [f"{links}/git", "clone", str(there.root), "copy"],
+        cwd=tmp_path,
+        env=os.environ | {"PATH": links},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "copy/menu.md").read_text() == "tea"
 
 
 def test_a_program_this_phone_cannot_have_is_on_a_computer(phone, monkeypatch):

@@ -46,4 +46,10 @@
     <string name="member_of">這支手機正在替 %1$s 工作</string>
     <string name="member_off">停止</string>
     <string name="tag_told">讀到貼紙：%1$s</string>
+    <string name="folders_about">生物在這支手機上寫的檔案</string>
+    <string name="folders_own">你做的生物</string>
+    <string name="folders_buds">分化出的生物用的專案副本</string>
+    <string name="folders_member">分化出的生物用的專案副本（替電腦工作）</string>
+    <string name="folders_gems">Gems</string>
+    <string name="folders_ideas">%1$s 自己的點子</string>
 </resources>

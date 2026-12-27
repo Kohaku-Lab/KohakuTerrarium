@@ -8,14 +8,16 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.timeline import build_timeline_payload
 
 
-def _timeline(tmp_path, events, limit=100):
+def _timeline(tmp_path, events, limit=100, after=None):
     """``events``: (type, data) or (type, data, options of ``append_event``)."""
     with closing(SessionStore(str(tmp_path / "s.kohakutr"))) as store:
         store.init_meta("sess", "agent", "/p", "/w", ["alice"])
         for kind, data, *options in events:
             store.append_event("alice", kind, data, **(options[0] if options else {}))
         store.flush()
-        return build_timeline_payload(store, "sess", agent=None, limit=limit)
+        return build_timeline_payload(
+            store, "sess", agent=None, limit=limit, after=after
+        )
 
 
 def test_the_spans_of_a_turn_carry_no_content(tmp_path):
@@ -98,7 +100,14 @@ JOB = {"job_id": "j1", "name": "w", "ts": 100.0}
     ids=["tool", "subagent", "background", "turn", "wait"],
 )
 def test_how_long_it_took(tmp_path, events, milliseconds):
-    assert _timeline(tmp_path, events)["spans"][0]["dur"] == milliseconds
+    whole = _timeline(tmp_path, events)
+    assert whole["spans"][0]["dur"] == milliseconds
+    # Who has the first event is told how long it took, once that is known.
+    (tmp_path / "later").mkdir()
+    news = _timeline(tmp_path / "later", events, after=1)
+    told = [(span["eid"], span["dur"]) for span in news["spans"]]
+    assert told == [(1, milliseconds), (2, None)][: 2 * (len(events) - 1)]
+    assert news["total"] == len(events)
 
 
 def test_what_a_new_branch_repeats_has_no_span(tmp_path):
