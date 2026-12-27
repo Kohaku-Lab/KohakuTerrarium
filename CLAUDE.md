@@ -157,6 +157,14 @@ Hooks (`modules/plugin/`): pre-hooks may change the input or block (`PluginBlock
 - `@kohakuterrarium.tool` turns a function into a tool; `kohakuterrarium.packages.ensure()` installs; `kohakuterrarium.validate` checks before a run.
 - `compose/` (`>>`, `&`, `|`, `*`) is for user code; nothing inside the framework imports it.
 
+## What KT assumes of an agent
+
+An agent is not taken for hostile, and not for faultless: its behaviour drifts from what it means to do. So:
+
+1. **Tell it what happened; let it judge.** A model can tell whether something it did was right, but only once the doing stands in its context, not while it does it. A fact about an action therefore goes into the result of that action (`Note: '...' is outside the working directory`), and the next step is its own.
+2. **A stop is not a claim to be done.** Most early stops just happen. `/goal` says that the turn ended while the goal is open; closing the goal is an act of the creature. No second model examines a stop.
+3. **A refusal is for what cannot be undone or is the user's to decide**, and lives in a plugin (`permgate`, `sandbox`), never in a tool.
+
 ## Runtime rules
 
 ### Events and turns
