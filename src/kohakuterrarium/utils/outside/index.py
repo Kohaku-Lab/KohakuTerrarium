@@ -36,6 +36,8 @@ _NOT_REACHED = (
 _FOUND_NONE = "(from versions: none)"
 # A mirror refuses some programs, or lacks a file; pip and uv name the status.
 _REFUSED = re.compile(r"HTTP error [45]\d\d|HTTP status \w+ error \([45]\d\d")
+# A mirror that gives another file, or that says it is busy in a way pip does not know.
+_OTHER_FILE = re.compile(r"DO NOT MATCH THE HASHES|hash mismatch", re.IGNORECASE)
 _SAMPLE = next(one.sample for one in SOURCES if one.start == FILES)
 _CLEARLY = 2.0
 _OF_UV = ("UV_INDEX", "UV_EXTRA_INDEX_URL", "UV_FIND_LINKS", "UV_NO_INDEX")
@@ -182,7 +184,7 @@ def _not_reached(error: subprocess.CalledProcessError, way: str) -> bool:
     said = (error.stderr or b"").decode(errors="replace")
     if any(names_no_answer(line) for line in said.splitlines()):
         return True
-    if _REFUSED.search(said):
+    if _REFUSED.search(said) or (way != INDEX and _OTHER_FILE.search(said)):
         return True
     return found_none(said) and way_to(f"{way}pip/") is not None
 

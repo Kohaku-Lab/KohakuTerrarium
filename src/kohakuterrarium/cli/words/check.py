@@ -44,7 +44,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 릴리스",
         "KT-Versionen",
     ),
-    "market": ("套件市集", "套件市场", "マーケット", "마켓", "Marktplatz"),
+    "market": ("套件市集", "包市场", "マーケット", "마켓", "Marktplatz"),
     "python": ("Python", "Python", "Python", "Python", "Python"),
     "browser": ("瀏覽器", "浏览器", "ブラウザー", "브라우저", "Browser"),
     "reached": ("連得上", "连得上", "つながる", "연결됨", "erreicht"),

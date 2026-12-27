@@ -58,7 +58,7 @@ export default {
     "settings.downloads.above": "已设置 KT_DOWNLOAD_SOURCES，以它为准：{value}",
     "settings.downloads.libraries": "库",
     "settings.downloads.releases": "KT 新版本",
-    "settings.downloads.market": "套件市场",
+    "settings.downloads.market": "包市场",
     "settings.downloads.python": "Python",
     "settings.downloads.browser": "浏览器",
   },

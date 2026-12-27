@@ -13,6 +13,9 @@ GitHub, PyPI or Google's servers do not answer everywhere, or send a few kilobyt
 file from another place by itself. On a network where all of them are fast, nothing changes and nothing more is
 asked.
 
+If you have a proxy, KT uses the one your system is set to, and nothing on this page needs a change:
+[Company and school networks](company-networks.md).
+
 `kt doctor` measures the places and says which are slow:
 
 ```sh
@@ -34,7 +37,7 @@ kt doctor
 | The list of releases, the marketplace, the packages in it, the installers, stickers, model prices | `terrarium.kohaku-lab.org`, KT's own site |
 | The voice model Whisper large v3 turbo | ModelScope |
 
-**A mirror cannot change a file.** KT compares the SHA-256 of what a mirror sends with the one it has from
+**With `automatic`, a mirror cannot change a file unnoticed.** KT compares the SHA-256 of what a mirror sends with the one it has from
 the official place or from its own site. A file that differs is thrown away and fetched from elsewhere. The lists
 themselves have no such number, so they come only from GitHub or from KT's own site, and an older list never
 takes a version back. For the libraries that `pip` looks up itself, KT's site hands on
@@ -43,7 +46,7 @@ you choose `china`.
 
 ## Where to set it
 
-| To do | Web page, desktop app | Terminal UI | Command line |
+| To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Choose where files come from | Settings → **Version and updates** → **Download sources** | `ctrl+k` → **Download sources** | `kt config downloads set kind <automatic\|official\|china>` |
 | Name addresses of your own | The same card → **Addresses of your own** | | `kt config downloads set own <https://START/=https://MIRROR/>` |
@@ -113,5 +116,7 @@ The first creatures come with KT, so `kt` can start without another download.
   ones send large files on to Hugging Face. Take Whisper large v3 turbo, or let a
   [service hear](voice.md), which needs no model on this computer.
 - **The desktop app and the packages of apt, dnf, winget and Homebrew** come from GitHub.
+- **The Docker images** are at GitHub, on `ghcr.io`.
+- **Programs of other companies**, such as Claude Code: KT does not download them. Install them as their makers say.
 - **A package from a Git address** that is not in the marketplace comes from that address only.
 - **The model itself.** Use a provider that is reached from where you are: [Models and keys](models-and-keys.md).
