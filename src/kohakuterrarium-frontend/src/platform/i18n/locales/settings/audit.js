@@ -62,7 +62,7 @@ export default {
     "audit.settings.unread.title": "Settings with a value that KohakuTerrarium does not know",
     "audit.settings.unread.meaning":
       "They are ignored. After each one you see the values it accepts: correct it where KohakuTerrarium is started, or in config.toml, and start it again.",
-    "audit.settings.damaged.title": "Settings files that KohakuTerrarium could not read",
+    "audit.settings.damaged.title": "Settings files that KohakuTerrarium could not fully read",
     "audit.settings.damaged.meaning":
       "A changed setting starts a new file. What was in the old one is kept under these names: copy back what you need, then delete the kept file and it is no longer listed here.",
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
@@ -151,7 +151,7 @@ export default {
     "audit.settings.unread.title": "有些設定的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "這些設定會被當作沒有設定。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
-    "audit.settings.damaged.title": "KohakuTerrarium 讀不了的設定檔",
+    "audit.settings.damaged.title": "KohakuTerrarium 沒能完整讀懂的設定檔",
     "audit.settings.damaged.meaning":
       "改設定時會寫一份新的檔案。原本的內容還在，用下面的名稱保存著：需要的部分複製回去，再把保存的檔案刪掉，這裡就不會再列出。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
@@ -239,7 +239,7 @@ export default {
     "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
-    "audit.settings.damaged.title": "KohakuTerrarium 读不了的设置文件",
+    "audit.settings.damaged.title": "KohakuTerrarium 没能完整读懂的设置文件",
     "audit.settings.damaged.meaning":
       "更改设置时会写一份新的文件。原来的内容还在，用下面的名称保存着：把需要的部分复制回去，再删掉保存的文件，这里就不会再列出。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
@@ -334,7 +334,7 @@ export default {
     "audit.settings.unread.title": "KohakuTerrarium が理解できない値の設定があります",
     "audit.settings.unread.meaning":
       "設定されていないものとして扱います。それぞれの後ろに、使える値を表示しています。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
-    "audit.settings.damaged.title": "KohakuTerrarium が読めなかった設定ファイル",
+    "audit.settings.damaged.title": "KohakuTerrarium が完全には読めなかった設定ファイル",
     "audit.settings.damaged.meaning":
       "設定を変更すると新しいファイルになります。元の内容は次の名前で残っています。必要な部分を戻してから残っているファイルを削除すると、ここには表示されなくなります。",
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
@@ -429,7 +429,7 @@ export default {
     "audit.settings.unread.title": "KohakuTerrarium이 알 수 없는 값의 설정이 있습니다",
     "audit.settings.unread.meaning":
       "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
-    "audit.settings.damaged.title": "KohakuTerrarium이 읽지 못한 설정 파일",
+    "audit.settings.damaged.title": "KohakuTerrarium이 다 읽지 못한 설정 파일",
     "audit.settings.damaged.meaning":
       "설정을 바꾸면 새 파일을 씁니다. 원래 내용은 아래 이름으로 남아 있습니다. 필요한 부분을 옮긴 뒤 남은 파일을 지우면 여기에 더 이상 나오지 않습니다.",
     "audit.accounts.open_registration.title":
@@ -526,7 +526,8 @@ export default {
     "audit.settings.unread.title": "Einstellungen mit einem Wert, den KohakuTerrarium nicht kennt",
     "audit.settings.unread.meaning":
       "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
-    "audit.settings.damaged.title": "Einstellungsdateien, die KohakuTerrarium nicht lesen konnte",
+    "audit.settings.damaged.title":
+      "Einstellungsdateien, die KohakuTerrarium nicht ganz lesen konnte",
     "audit.settings.damaged.meaning":
       "Eine geänderte Einstellung beginnt eine neue Datei. Der alte Inhalt ist unter diesen Namen aufbewahrt: Übernimm daraus, was du brauchst, und lösche dann die aufbewahrte Datei, dann steht sie nicht mehr hier.",
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",

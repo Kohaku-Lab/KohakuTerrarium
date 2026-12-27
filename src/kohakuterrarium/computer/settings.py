@@ -13,11 +13,17 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.file.look import once
-from kohakuterrarium.utils.file.parsed import ParsedFile
+from kohakuterrarium.utils.file.parsed import (
+    ParsedFile,
+    parse_known,
+    read_known_to_change,
+)
 
 _file = ParsedFile(json.loads)
+# Both are on unless somebody writes something else.
+_REFUSED = {"network": False, "project_folder": False}
 # What each file said last, and those that are just being read again.
 _last: dict[Path, "ComputerSettings"] = {}
 _reading: set[Path] = set()
@@ -53,7 +59,9 @@ def parse_settings(raw: Any) -> ComputerSettings:
 
 
 def load_settings() -> ComputerSettings:
-    """The stored settings; a missing or unreadable file means nothing is opened.
+    """The stored settings; a missing or unreadable file means nothing is opened, and a
+    value that means nothing counts as not set; for ``network`` and ``project_folder``
+    it means off.
 
     On an event loop they are what was read or saved last, so that it waits for no disk;
     the file is read again behind that, for whoever asks next.
@@ -78,7 +86,7 @@ def _load() -> ComputerSettings:
 def _read(path: Path) -> ComputerSettings:
     before = _last.get(path)
     try:
-        settings = parse_settings(_file.read(path))
+        settings = parse_known(path, _file.read(path), parse_settings, _REFUSED)
     except (OSError, ValueError):
         settings = ComputerSettings()
     finally:
@@ -94,10 +102,7 @@ def save_settings(values: dict[str, Any]) -> ComputerSettings:
     Raises ``OSError`` when the file is there and cannot be opened.
     """
     path = settings_path()
-    try:
-        before = parse_settings(read_json_to_change(path))
-    except InvalidRequestError:
-        before = ComputerSettings()
+    before = read_known_to_change(path, parse_settings, _REFUSED)
     settings = parse_settings({**asdict(before), **values})
     write_json(path, asdict(settings))
     _last[path] = settings
