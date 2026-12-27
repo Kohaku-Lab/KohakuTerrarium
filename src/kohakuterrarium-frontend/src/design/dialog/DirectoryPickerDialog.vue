@@ -71,7 +71,9 @@
         </div>
         <div v-if="!loading && !directories.length && !naming" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noSubdirs") }}
+          <p v-if="files" class="mt-1 mb-0" data-testid="picker-files">{{ t("studio.picker.files", { n: files }) }}</p>
         </div>
+        <p v-else-if="!loading && files" class="m-0 px-3 py-1.5 kt-text-caption text-warm-500" data-testid="picker-files">{{ t("studio.picker.files", { n: files }) }}</p>
       </div>
 
       <!-- Lies over whatever is listed and lets clicks through, so another folder can still be chosen. -->
@@ -132,6 +134,8 @@ const current = ref(null)
 const parent = ref(null)
 const roots = ref([])
 const directories = ref([])
+// How many files the folder has, which are not listed.
+const files = ref(0)
 const selectedPath = ref("")
 const blocked = ref([])
 // Whether that machine does not list its folders, and the path is only typed.
@@ -268,6 +272,7 @@ async function browseTo(path) {
     parent.value = data.parent || null
     roots.value = data.roots || []
     directories.value = data.directories || []
+    files.value = data.files || 0
     selectedPath.value = data.current?.path || ""
     blocked.value = []
     typing.value = naming.value = false

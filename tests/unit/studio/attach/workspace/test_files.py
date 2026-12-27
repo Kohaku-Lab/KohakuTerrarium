@@ -54,7 +54,9 @@ async def test_a_folder_that_may_not_be_read_is_an_empty_one(folder, monkeypatch
     rows = {row["name"]: row for row in tree["children"]}
     assert len(rows) == 4 and rows["sub"]["children"] == []
     browsed = await wf.browse_directories(str(folder / "sub"))
-    assert browsed["directories"] == []
+    assert (browsed["directories"], browsed["files"]) == ([], 0)
+    # What is not listed is counted.
+    assert (await wf.browse_directories(str(folder)))["files"] == 2
 
 
 @pytest.mark.parametrize(

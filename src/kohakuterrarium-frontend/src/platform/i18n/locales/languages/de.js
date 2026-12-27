@@ -609,6 +609,7 @@ export default {
   "studio.picker.loading": "Ordner werden geladen…",
   "studio.picker.noRoots": "Es gibt keinen Ordner, in dem du beginnen kannst.",
   "studio.picker.noSubdirs": "Hier sind keine Ordner.",
+  "studio.picker.files": "Dateien hier: {n}",
   "studio.picker.typePath": "Pfad eingeben oder einfügen",
   "studio.picker.newFolder": "Neuer Ordner",
   "studio.picker.folderName": "Name des neuen Ordners",

@@ -1008,6 +1008,7 @@ export default {
   "studio.picker.loading": "フォルダーを読み込み中…",
   "studio.picker.noRoots": "開始できるフォルダーがありません。",
   "studio.picker.noSubdirs": "この中にフォルダーはありません。",
+  "studio.picker.files": "この中のファイル：{n} 個",
   "studio.picker.typePath": "パスを入力または貼り付け",
   "studio.picker.newFolder": "新しいフォルダー",
   "studio.picker.folderName": "新しいフォルダーの名前",

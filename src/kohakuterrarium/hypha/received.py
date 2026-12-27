@@ -377,6 +377,7 @@ ANSWERS: dict[str, Shape] = {
         parent=maybe(path),
         roots=many(_node),
         directories=many(_node),
+        files=maybe(number),
     ),
     f"{_PAGE}find": fields("children", children=many(_node)),
     f"{_PAGE}read": _TEXT_FILE,

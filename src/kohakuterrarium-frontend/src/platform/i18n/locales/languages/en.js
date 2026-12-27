@@ -870,6 +870,7 @@ export default {
   "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "There is no folder to start from.",
   "studio.picker.noSubdirs": "There are no folders in here.",
+  "studio.picker.files": "Files in here: {n}",
   "studio.picker.typePath": "Type or paste a path",
   "studio.picker.newFolder": "New folder",
   "studio.picker.folderName": "Name of the new folder",
