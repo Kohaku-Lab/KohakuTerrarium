@@ -45,6 +45,9 @@ public class Asked {
             case "inside": return String.join("\\t", shown.inside(one[1]));
             case "read": return new String(
                 Files.readAllBytes(shown.file(one[1]).toPath()), StandardCharsets.UTF_8);
+            case "write":
+                Files.write(shown.file(one[1]).toPath(), "written".getBytes());
+                return "written";
             case "make": return shown.make(one[1], one[2], false);
             case "folder": return shown.make(one[1], one[2], true);
             case "rename": return shown.rename(one[1], one[2]);
@@ -179,6 +182,10 @@ def test_a_link_leads_nowhere_a_folder_does_not(built, phone):
     (shop / "all").symlink_to(kt)
     (shop / "up").symlink_to("../..")
     (shop / "gone").symlink_to("nothing")
+    (shop / "later").symlink_to(kt / "config.toml")
+    (shop / "hooks").symlink_to(".git/hooks")
+    (shop / ".git/hooks").mkdir(parents=True)
+    (shop / ".git/hooks/pre-commit").write_text("hook")
     (shop / "leaf").symlink_to(kt / "buds/shop-1/leaf")
     names = ask(built, phone, ("inside", "work:tea-shop"))[0].split("\t")
     assert {n.removeprefix("work:tea-shop/") for n in names} == {
@@ -192,8 +199,17 @@ def test_a_link_leads_nowhere_a_folder_does_not(built, phone):
         "work:tea-shop/all/api_keys.yaml",
         "work:tea-shop/all/sessions/a.kohakutr",
         "work:tea-shop/up/codex-auth.json",
+        # A file KT makes only later, and what the listing leaves out: git runs its hooks.
+        "work:tea-shop/later",
+        "work:tea-shop/up/config.toml",
+        "work:tea-shop/.git/hooks/pre-commit",
+        "work:tea-shop/hooks/pre-commit",
     ]
-    assert ask(built, phone, *(("read", one) for one in through)) == ["REFUSED"] * 4
+    for act in ("read", "write"):
+        asked = [(act, one) for one in through]
+        assert ask(built, phone, *asked) == ["REFUSED"] * len(through), act
+    assert not (kt / "config.toml").exists()
+    assert (shop / ".git/hooks/pre-commit").read_text() == "hook"
     assert ask(
         built,
         phone,
@@ -201,13 +217,16 @@ def test_a_link_leads_nowhere_a_folder_does_not(built, phone):
         ("make", "work:tea-shop/up", "new"),
         ("delete", "work:tea-shop/all/sessions"),
         ("rename", "work:tea-shop/key", "k"),
+        ("folder", "work:", ".git"),
+        ("rename", "work:tea-shop/menu.md", ".git"),
+        ("write", "work:tea-shop/new.md"),
         # One within the folders is followed, but an app that got the shop did not get it.
         ("read", "work:tea-shop/leaf/menu.md"),
         ("below", "work:tea-shop", "work:tea-shop/menu.md"),
         ("below", "work:tea-shop", "work:tea-shop/leaf/menu.md"),
         ("below", "work:tea", "work:tea-shop/menu.md"),
         ("below", "work:", "gems:nori/home/found.md"),
-    ) == [*["REFUSED"] * 4, "bud", "true", "false", "false", "true"]
+    ) == [*["REFUSED"] * 6, "written", "bud", "true", "false", "false", "true"]
     # What a link leads to stays when the link, or the folder it lies in, is deleted.
     assert (
         ask(built, phone, ("delete", "work:tea-shop/leaf"), ("delete", "work:tea-shop"))

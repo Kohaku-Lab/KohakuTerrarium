@@ -58,12 +58,13 @@ final class Shown {
         File base = baseOf(id);
         String way = wayOf(id);
         for (String part : way.isEmpty() ? new String[0] : way.split("/", -1)) {
-            if (part.isEmpty() || part.equals(".") || part.equals("..") || part.indexOf('\0') >= 0) {
+            boolean leads = part.isEmpty() || part.equals(".") || part.equals("..");
+            if (leads || part.indexOf('\0') >= 0 || isLeftOut(part)) {
                 throw new FileNotFoundException(id);
             }
         }
         File file = way.isEmpty() ? base : new File(base, way);
-        if (!isIn(file, realBases())) throw new FileNotFoundException(id);
+        if (!isShown(file, realBases())) throw new FileNotFoundException(id);
         return file;
     }
 
@@ -86,10 +87,9 @@ final class Shown {
         Arrays.sort(names);
         List<File> shown = realBases();
         for (String name : names) {
-            if (LEFT_OUT.contains(name) || name.endsWith(LEFT_OUT_END)) continue;
             File one = new File(folder, name);
             // A link may lead out of the folders, or nowhere.
-            if (one.exists() && isIn(one, shown)) found.add(below(id, name));
+            if (!isLeftOut(name) && one.exists() && isShown(one, shown)) found.add(below(id, name));
         }
         return found;
     }
@@ -120,7 +120,9 @@ final class Shown {
                 if (wanted.equals(base)) return one.getKey();
                 if (isIn(wanted, base)) {
                     String way = base.toPath().relativize(wanted.toPath()).toString();
-                    return below(one.getKey(), way.replace(File.separatorChar, '/'));
+                    String id = below(one.getKey(), way.replace(File.separatorChar, '/'));
+                    file(id);
+                    return id;
                 }
             }
         } catch (IOException e) {
@@ -150,7 +152,7 @@ final class Shown {
         File into = file(at);
         if (into == null) throw new FileNotFoundException(at);
         String free = free(into, clean(name));
-        Path made = new File(into, free).toPath();
+        Path made = file(below(at, free)).toPath();
         if (folder) Files.createDirectory(made);
         else Files.createFile(made);
         return below(at, free);
@@ -161,8 +163,9 @@ final class Shown {
         File file = entry(id);
         String now = clean(name);
         if (now.equals(file.getName())) return id;
-        Files.move(file.toPath(), new File(file.getParentFile(), now).toPath());
-        return below(above(id), now);
+        String renamed = below(above(id), now);
+        Files.move(file.toPath(), file(renamed).toPath());
+        return renamed;
     }
 
     /** Delete a file or a folder with what it holds; of a link the link alone. */
@@ -282,22 +285,41 @@ final class Shown {
         return found;
     }
 
-    private static boolean isIn(File file, List<File> realFolders) {
+    /** Whether the file itself, wherever links lead to it, is in one of the folders and not left out there. */
+    private static boolean isShown(File file, List<File> realFolders) {
         try {
             File real = real(file);
-            for (File folder : realFolders) if (isIn(real, folder)) return true;
+            for (File folder : realFolders) {
+                if (!isIn(real, folder)) continue;
+                for (Path part : folder.toPath().relativize(real.toPath())) {
+                    if (isLeftOut(part.toString())) return false;
+                }
+                return true;
+            }
             return false;
         } catch (IOException e) {
             return false;
         }
     }
 
+    private static boolean isLeftOut(String name) {
+        return LEFT_OUT.contains(name) || name.endsWith(LEFT_OUT_END);
+    }
+
     private static boolean isIn(File file, File folder) {
         return file.toPath().startsWith(folder.toPath());
     }
 
+    /**
+     * Where ``file`` lies once every link is followed; it need not be there yet.
+     *
+     * A link to what is not there is refused: writing to it would make the file it names.
+     */
     private static File real(File file) throws IOException {
-        return file.getCanonicalFile();
+        Path path = file.toPath().toAbsolutePath();
+        if (Files.exists(path)) return path.toRealPath().toFile();
+        File above = path.toFile().getParentFile();
+        if (above == null || Files.isSymbolicLink(path)) throw new FileNotFoundException(file.getPath());
+        return new File(real(above), file.getName());
     }
-
 }
