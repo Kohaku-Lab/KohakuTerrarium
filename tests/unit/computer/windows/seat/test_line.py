@@ -139,7 +139,8 @@ async def test_quit_ends_it_and_a_program_outside_the_seat_is_not_believed(name)
             late = await line.SeatLine.open(sessions.own_session())
         except FileNotFoundError:
             return
-        await late.close()
+        late.kill()
+        await late.wait()
         await asyncio.sleep(0.05)
     pytest.fail("it still answers")
 
