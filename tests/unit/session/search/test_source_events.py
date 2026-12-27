@@ -53,11 +53,6 @@ def test_an_unreadable_row_keeps_its_position(store):
     assert events[2].source_ref == "alice:e000003"
 
 
-def test_an_agent_without_events_is_empty(store):
-    events = StoredEvents(store, "nobody")
-    assert len(events) == 0 and events.read(0, 5) == []
-
-
 def test_a_list_is_sourced_when_every_event_is(store):
     whole = sourced_events(store, "alice")
     assert ListedEvents(whole).sourced

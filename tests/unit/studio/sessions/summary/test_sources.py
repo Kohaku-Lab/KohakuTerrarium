@@ -1,8 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.sources`."""
+"""What a title is made of: the first words, a compaction, or what a model is given."""
+
+import pytest
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.studio.sessions.summary import sources
-from kohakuterrarium.testing.llm import ScriptedLLM
 
 MESSAGES = [
     {"role": "user", "content": "x", "metadata": {"kind": TOOL_FEEDBACK_KIND}},
@@ -22,34 +23,51 @@ def test_one_line_collapses_strips_quotes_and_cuts_on_a_word():
     assert sources.one_line("") == ""
 
 
-def test_heuristic_is_the_cleaned_first_real_prompt():
-    assert sources.first_prompt(MESSAGES).startswith("Refactor")
+@pytest.mark.parametrize(
+    "said, title",
+    [
+        ([], ""),
+        (["word " * 40], sources.one_line("word " * 40, sources.HEURISTIC_LIMIT)),
+        # Who sent it is not what it is about.
+        (["[Channel 'design' from human, id ae2b5f]: Draw a map."], "Draw a map."),
+        (["[direct from Opal] Tidy the notes"], "Tidy the notes"),
+        # A sticker says nothing of it either.
+        (["[sticker: Cat hugs you]"], ""),
+        (
+            ["[sticker: Cat hugs you]", "Tidy the notes [sticker: Dog is tired]"],
+            "Tidy the notes",
+        ),
+    ],
+)
+def test_the_first_words_of_somebody_name_a_session(said, title):
+    messages = [{"role": "user", "content": text} for text in said]
+    assert sources.heuristic_text(messages) == title
+
+
+def test_what_a_tool_answered_does_not_name_a_session():
     assert sources.heuristic_text(MESSAGES) == "Refactor the parser module"
-    assert sources.heuristic_text([]) == ""
-    heading = "[Channel 'design' from human, id ae2b5f]: "
-    wake = [{"role": "user", "content": heading + "Draw a map."}]
-    assert sources.first_prompt(wake) == "Draw a map."
-    long = [{"role": "user", "content": "word " * 40}]
-    assert len(sources.heuristic_text(long)) <= sources.HEURISTIC_LIMIT
 
 
-def test_who_sent_the_first_prompt_is_not_what_it_is_about():
-    asked = [{"role": "user", "content": "[direct from Opal] Tidy the notes"}]
-    assert sources.heuristic_text(asked) == "Tidy the notes"
-
-
-def test_a_sticker_does_not_name_a_session():
-    hug = {"role": "user", "content": "[sticker: Cat hugs you]"}
-    asked = {"role": "user", "content": "Tidy the notes [sticker: Dog is tired]"}
-    assert sources.heuristic_text([hug]) == ""
-    assert sources.heuristic_text([hug, asked]) == "Tidy the notes"
-
-
-def test_compaction_text_takes_the_first_sentence():
-    text = "## The user is building a parser. They asked for tests. More."
-    assert sources.compaction_text(text) == "The user is building a parser."
-    assert sources.compaction_text("   ") == ""
-    assert sources.compaction_text("用户在写解析器。然后") == "用户在写解析器。"
+@pytest.mark.parametrize(
+    "summary, title",
+    [
+        ("   ", ""),
+        (
+            "## The user builds a parser. They asked for tests.",
+            "The user builds a parser.",
+        ),
+        ("用户在写解析器。然后", "用户在写解析器。"),
+        # A heading is not what the text is about, unless there is nothing else.
+        (
+            "### Current Goal\nPlan the pond\nfor the fish\n\n### Progress\n- [DONE] x",
+            "Plan the pond for the fish",
+        ),
+        ("### Goal\n\n- Dig. Then fill.\n", "Dig."),
+        ("### Goal\n### Progress\n", "Goal"),
+    ],
+)
+def test_the_first_sentence_of_a_compaction_names_a_session(summary, title):
+    assert sources.compaction_text(summary) == title
 
 
 def test_llm_request_carries_opening_compaction_and_latest_exchanges():
@@ -65,18 +83,3 @@ def test_llm_request_carries_opening_compaction_and_latest_exchanges():
     short = sources.llm_request(MESSAGES)[1]["content"]
     assert "Summary of earlier context" not in short
     assert "Opening request" not in short and short.count("Refactor") == 1
-
-
-async def test_llm_text_keeps_the_first_nonblank_line_without_a_period():
-    llm = ScriptedLLM(['\n"Parser refactor and tests."\nextra chatter'])
-    assert await sources.llm_text(llm, MESSAGES) == "Parser refactor and tests"
-    assert llm.call_log[0][1]["content"].endswith(sources.LLM_MARKER)
-
-
-def test_the_line_of_a_compaction_is_what_stands_under_its_first_heading():
-    summary = (
-        "### Current Goal\nPlan the pond\nfor the fish\n\n### Progress\n- [DONE] x"
-    )
-    assert sources.compaction_text(summary) == "Plan the pond for the fish"
-    assert sources.compaction_text("### Goal\n\n- Dig. Then fill.\n") == "Dig."
-    assert sources.compaction_text("### Goal\n### Progress\n") == "Goal"

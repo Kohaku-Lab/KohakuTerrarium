@@ -94,7 +94,13 @@ async def code_of(world, path, creature_id="alice", session=None, read=None):
     return caught.value.code
 
 
-@pytest.mark.asyncio
+def _limited_to(folder):
+    """As an account that may use only this folder, on either machine."""
+    here = OpenFolders((str(folder),))
+    caller = CommandAuthority("user:1", False, {"_host": here, WORKER: here})
+    return acting_as(lambda: caller, Limits(here.scope))
+
+
 class TestReads:
     async def test_relative_absolute_and_inner_dotdot(self, world):
         for path in (
@@ -110,10 +116,9 @@ class TestReads:
         assert got["content"].startswith("# hi")
 
     async def test_raw_serves_images_as_is_and_html_as_text(self, world):
-        read = read_raw
-        data, mime = await read(world.service, world.g1, "alice", "pic.png")
+        data, mime = await read_raw(world.service, world.g1, "alice", "pic.png")
         assert (data[:4], mime) == (b"\x89PNG", "image/png")
-        assert (await read(world.service, world.g1, "alice", "page.html"))[
+        assert (await read_raw(world.service, world.g1, "alice", "page.html"))[
             1
         ] == "text/plain"
 
@@ -129,9 +134,7 @@ class TestReads:
         assert kind == "text/plain"
 
     async def test_a_limited_account_reads_only_its_folders(self, world):
-        here = OpenFolders((str(world.root / "src"),))
-        caller = CommandAuthority("user:1", False, {"_host": here, WORKER: here})
-        with acting_as(lambda: caller, Limits(here.scope)):
+        with _limited_to(world.root / "src"):
             got = await scoped.read_file(world.service, world.g1, "alice", "src/a b.py")
             assert got["content"].splitlines() == ["x = 1"]
             assert await code_of(world, "page.html") == "denied"
@@ -173,20 +176,18 @@ class TestReads:
             assert (await closed())["content"].splitlines() == ["x = 1"]
 
     async def test_own_artifact_only(self, world):
-        read = read_raw
         for session in ("g1", "g2", "parent-of-a-fork"):
             url = f"/api/sessions/{session}/artifacts/img/x%20y.png"
-            assert (await read(world.service, world.g1, "alice", url))[0] == b"mine"
+            assert (await read_raw(world.service, world.g1, "alice", url))[0] == b"mine"
         for url in (
             "/api/sessions/g2/artifacts/img/only.png",
             "/api/sessions/g1/artifacts/../g2.artifacts/img/only.png",
             "/api/sessions/g1/artifacts/%2e%2e/g2.artifacts/img/only.png",
             "/api/sessions/g1/artifacts/..%5Cg2.artifacts%5Cimg%5Conly.png",
         ):
-            assert await code_of(world, url, read=read) == "missing", url
+            assert await code_of(world, url, read=read_raw) == "missing", url
 
 
-@pytest.mark.asyncio
 class TestRefusals:
     @pytest.mark.parametrize(
         "path",
@@ -197,18 +198,14 @@ class TestRefusals:
             "\\\\.\\PhysicalDrive0",
         ],
     )
-    async def test_a_share_or_device(self, world, path):
-        assert await code_of(world, path) == "outside"
-
-    async def test_share_is_refused_before_the_filesystem_is_touched(
-        self, world, monkeypatch
+    async def test_a_share_or_device_is_not_even_touched(
+        self, world, monkeypatch, path
     ):
         def touched(self, *a, **k):
             raise AssertionError(f"resolved {self}")
 
         monkeypatch.setattr(Path, "resolve", touched)
-        assert await code_of(world, "//evil.example/share/x.png") == "outside"
-        assert await code_of(world, "\\\\evil.example\\s\\x.png") == "outside"
+        assert await code_of(world, path) == "outside"
 
     @pytest.mark.parametrize(
         "path",
@@ -270,7 +267,6 @@ class TestRefusals:
             assert got == (b"<script>1</script>", "text/plain")
 
 
-@pytest.mark.asyncio
 async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
     """Chat text under "sam" belongs to the creature shown as sam, whatever its id."""
     engine = (
@@ -292,65 +288,55 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
         assert raw[0] == owner.encode()
 
 
-async def chunks(*parts):
-    for part in parts:
-        yield part
+async def _save(world, name, *parts, by="alice", folder="attachments"):
+    async def sent():
+        for part in parts:
+            yield await part() if callable(part) else part
+
+    asked = world.service, world.g1, by, name, sent()
+    return await scoped.save_new_file(*asked, folder=folder)
 
 
-@pytest.mark.asyncio
+async def _unsaved(world, **how) -> str:
+    """The reason why nothing was saved."""
+    with pytest.raises(WorkspaceFileError) as caught:
+        await _save(world, "x", b"a", **how)
+    assert not (world.root / "attachments").exists()
+    return caught.value.code
+
+
 class TestAttachments:
     async def test_a_file_lands_in_the_attachments_folder_and_replaces_nothing(
         self, world
     ):
-        async def save(name):
-            return await scoped.save_new_file(
-                world.service,
-                world.g1,
-                "alice",
-                name,
-                chunks(b"ab", b"cd"),
-                folder="attachments",
-            )
-
         folder = world.root / "attachments"
-        first, second = await save("log.txt"), await save("log.txt")
+        first, second = [await _save(world, "log.txt", b"ab", b"cd") for _ in "12"]
         assert Path(first["path"]) == folder / "log.txt"
         assert Path(second["path"]) == folder / "log-2.txt"
         assert (folder / "log-2.txt").read_bytes() == b"abcd" and first["size"] == 4
         for name in ("../../x.txt", "C:\\a\\x.txt", "..", "", "a:b.txt", "."):
-            saved = Path((await save(name))["path"])
+            saved = Path((await _save(world, name, b"abcd"))["path"])
             assert saved.parent == folder and saved.read_bytes() == b"abcd", name
 
     async def test_a_folder_of_the_working_directory_can_be_named(self, world):
         async def save(folder):
-            saved = await scoped.save_new_file(
-                world.service, world.g1, "alice", "a.md", chunks(b"x"), folder=folder
-            )
+            saved = await _save(world, "a.md", b"x", folder=folder)
             return Path(saved["path"]).relative_to(world.root).as_posix()
 
-        assert [await save("."), await save("."), await save("")] == [
+        assert [await save(one) for one in (".", ".", "", "out/pages")] == [
             "a.md",
             "a-2.md",
             "a-3.md",
+            "out/pages/a.md",
         ]
-        assert await save("out/pages") == "out/pages/a.md"
         for outside in ("..", "../elsewhere", str(world.root.parent)):
-            with pytest.raises(WorkspaceFileError) as caught:
-                await save(outside)
-            assert caught.value.code == "outside", outside
-        assert not (world.root.parent / "a.md").exists()
+            assert await _unsaved(world, folder=outside) == "outside", outside
+        assert not (world.root.parent / "x").exists()
 
     async def test_a_large_file_arrives_whole_in_parts(self, world, monkeypatch):
         monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
         data = os.urandom(50_123)
-        saved = await scoped.save_new_file(
-            world.service,
-            world.g1,
-            "alice",
-            "big.bin",
-            chunks(data[:7], data[7:]),
-            folder="attachments",
-        )
+        saved = await _save(world, "big.bin", data[:7], data[7:])
         assert Path(saved["path"]).read_bytes() == data
 
     async def test_an_upload_that_breaks_off_leaves_nothing(self, world, monkeypatch):
@@ -360,59 +346,18 @@ class TestAttachments:
         def kept():
             return list(folder.iterdir()) if folder.exists() else []
 
-        async def broken():
-            yield b"half"
+        async def breaks_off():
             await wait_until(kept)
             raise ConnectionResetError("the browser left")
 
         with pytest.raises(ConnectionResetError):
-            await scoped.save_new_file(
-                world.service,
-                world.g1,
-                "alice",
-                "x.txt",
-                broken(),
-                folder="attachments",
-            )
+            await _save(world, "x.txt", b"half", breaks_off)
         await wait_until(lambda: not kept())
 
-    async def test_a_refused_creature_keeps_nothing(self, world, monkeypatch):
+    async def test_who_may_not_save_keeps_nothing(self, world, monkeypatch):
+        assert await _unsaved(world, by="nowhere") == "missing"
+        assert await _unsaved(world, by="nobody") == "not_running"
+        with _limited_to(world.root / "src"):
+            assert await _unsaved(world) == "denied"
         monkeypatch.setenv("KT_CONFIG_DIR", str(world.root))
-        with pytest.raises(WorkspaceFileError) as caught:
-            await scoped.save_new_file(
-                world.service,
-                world.g1,
-                "alice",
-                "x",
-                chunks(b"a"),
-                folder="attachments",
-            )
-        assert caught.value.code == "denied"
-        assert not (world.root / "attachments").exists()
-        for cid, code in (("nowhere", "missing"), ("nobody", "not_running")):
-            with pytest.raises(WorkspaceFileError) as caught:
-                await scoped.save_new_file(
-                    world.service,
-                    world.g1,
-                    cid,
-                    "x",
-                    chunks(b"a"),
-                    folder="attachments",
-                )
-            assert caught.value.code == code
-
-    async def test_a_limited_account_attaches_only_in_its_folders(self, world):
-        here = OpenFolders((str(world.root / "src"),))
-        caller = CommandAuthority("user:1", False, {"_host": here, WORKER: here})
-        with acting_as(lambda: caller, Limits(here.scope)):
-            with pytest.raises(WorkspaceFileError) as caught:
-                await scoped.save_new_file(
-                    world.service,
-                    world.g1,
-                    "alice",
-                    "x",
-                    chunks(b"a"),
-                    folder="attachments",
-                )
-        assert caught.value.code == "denied"
-        assert not (world.root / "attachments").exists()
+        assert await _unsaved(world) == "denied"

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { isReactive } from "vue"
 
-import { sessionAPI } from "@/platform/api/api"
+import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { answerHistory, openChat, useFreshChat, words } from "../openChat"
 
@@ -134,4 +134,66 @@ describe("a line that another one replaced", () => {
     loads[1]()
     await vi.waitFor(() => expect(words(chat.messagesByTab.main)).toEqual(["hi"]))
   })
+})
+
+describe("the conversation that is shown before its connection is open", () => {
+  const AT = { turn_index: 1, branch_id: 1 }
+  const asked = (words) => [
+    { type: "user_message", content: "hi" },
+    { type: "processing_start" },
+    ...words.map((content, chunk_seq) => ({ type: "text_chunk", content, chunk_seq })),
+  ]
+  /** The record as it is once `words` were written, each of them at its own place in the log. */
+  const record = (...words) => {
+    const events = asked(words).map((one, at) => ({
+      ...{ ...one, ...AT, event_id: at + 1, _history_key: `e:${at + 1}` },
+    }))
+    const page = { version: 1, stream: "events", history_id: "h1", before: null }
+    return {
+      ...{ events, messages: [], live_job_ids: [], is_processing: true },
+      history_page: {
+        ...{ ...page, after: `a${events.length}` },
+        ...{ has_older: false, has_newer: false, reset_required: false },
+      },
+      live: { position: events.length, text: "", ...AT },
+    }
+  }
+
+  it.each(["here", "still on its way"])(
+    "has each word once when the connection opens and it is %s",
+    async (state) => {
+      const gives = []
+      vi.spyOn(terrariumAPI, "getHistoryPage").mockImplementation(
+        () => new Promise((resolve) => gives.push(resolve)),
+      )
+      const chat = openChat()
+      chat.initForInstance(session("g1"))
+      const shown = () => words(chat.messagesByTab.kohaku)
+      await vi.waitFor(() => expect(gives).toHaveLength(1))
+      const [socket] = sockets
+      const open = () => {
+        socket.readyState = 1
+        socket.onopen()
+      }
+      if (state === "here") {
+        gives[0](record("one "))
+        await vi.waitFor(() => expect(shown()).toEqual(["hi", "one "]))
+        open()
+      } else {
+        open()
+        gives[0](record("one "))
+      }
+      await vi.waitFor(() => expect(gives).toHaveLength(2))
+      // "two " was written before the server followed this page: no frame brings it.
+      const say = (content, log_position) =>
+        socket.onmessage({
+          data: JSON.stringify({ type: "text", source: "kohaku", content, log_position, ...AT }),
+        })
+      say("three ", 5)
+      say("four", 6)
+      gives[1](record("one ", "two ", "three "))
+      await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+      expect(shown()).toEqual(["hi", "one two three four"])
+    },
+  )
 })

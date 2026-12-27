@@ -2,11 +2,11 @@
 
 import asyncio
 import time
-from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Awaitable, Callable
 from uuid import uuid4
 
+from kohakuterrarium.utils.async_utils import Bound, Setting
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -15,14 +15,14 @@ _observer: ContextVar[tuple | None] = ContextVar(
 )
 
 
-@contextmanager
-def observe_model_recovery(callback: Callable[[dict], Awaitable[None]]):
+def recovery_observer(callback: Callable[[dict], Awaitable[None]]) -> Setting:
+    """Has ``callback`` hear of recovery in the calling task, not in its children."""
+    return _observer, (asyncio.current_task(), callback)
+
+
+def observe_model_recovery(callback: Callable[[dict], Awaitable[None]]) -> Bound:
     """Observe recovery only in the calling task, excluding inherited child tasks."""
-    token = _observer.set((asyncio.current_task(), callback))
-    try:
-        yield
-    finally:
-        _observer.reset(token)
+    return Bound(recovery_observer(callback))
 
 
 async def notify_model_recovery(payload: dict) -> None:

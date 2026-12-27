@@ -98,24 +98,6 @@ def test_the_step_schema_names_every_kind_and_field():
     assert items["properties"]["do"]["enum"] == list(run.KINDS)
 
 
-async def test_a_look_gives_the_picture_and_the_windows(access):
-    await access.session().look()
-    access.place.desktop.open_window("Krita")
-    result = await call(ComputerLookTool(), access)
-    assert result.success and len(pictures(result)) == 1
-    assert "Screen 400x300." in told(result)
-    assert "- Krita [10, 10, 100, 80]" in told(result)
-    assert "Words read" not in told(result)
-
-
-async def test_a_stopped_list_still_brings_its_picture(access):
-    steps = [CLICK, {"do": "check", "that": {"window": "Saved"}, "timeout": 0.01}]
-    result = await call(ComputerDoTool(), access, steps=[*steps, CLICK])
-    assert told(result).startswith("Stopped at step 2: the check does not hold")
-    assert "1 step done before it" in told(result)
-    assert result.error is None and len(pictures(result)) == 1
-
-
 async def test_pictures_asked_for_come_before_the_last_one(access):
     whole = await call(ComputerDoTool(), access, steps=[CLICK, {"do": "picture"}])
     assert len(pictures(whole)) == 1

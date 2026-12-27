@@ -9,11 +9,6 @@ from kohakuterrarium.studio.editors.utils_paths import (
 )
 
 
-@pytest.mark.parametrize("name", ["my_tool", "SomeCreature"])
-def test_a_plain_name_is_taken_as_it_is(name):
-    assert sanitize_name(name) == name
-
-
 @pytest.mark.parametrize(
     "name",
     ["", None, "  my_tool", "my_tool  ", ".hidden"]

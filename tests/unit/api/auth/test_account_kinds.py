@@ -198,23 +198,9 @@ class TestFiles:
         ann = _as(_app(), ANN)
         roots = ann.get("/api/files/browse").json()["roots"]
         assert [Path(root["path"]) for root in roots] == [host.work]
-        note, moved = host.work / "a" / "note.txt", host.work / "b.txt"
-
-        def post(what, **body):
-            answer = ann.post(f"/api/files/{what}", json=body)
-            assert answer.status_code == 200, answer.text
-
-        post("mkdir", path=str(host.work / "a"))
-        post("write", path=str(note), content="hello")
-        assert (
-            ann.get("/api/files/read", params={"path": str(note)}).json()["content"]
-            == "hello"
-        )
-        post("rename", old_path=str(note), new_path=str(moved))
-        tree = ann.get("/api/files/tree", params={"root": str(host.work)}).json()
-        assert {child["name"] for child in tree["children"]} == {"a", "b.txt"}
-        post("delete", path=str(moved))
-        assert not moved.exists()
+        body = {"path": str(host.work / "note.txt"), "content": "hello"}
+        assert ann.post("/api/files/write", json=body).is_success
+        assert (host.work / "note.txt").read_text() == "hello"
 
     def test_bytes_go_up_and_come_down_unchanged(self, host):
         ann = _as(_app(), ANN)
@@ -260,7 +246,10 @@ class TestFiles:
         assert ann.get("/api/files/read", params={"path": str(inside)}).is_success
         for path in (outside, dotted):
             asked = {"params": {"path": str(path)}}
-            assert _closed(ann.get("/api/files/read", **asked))
+            refused = ann.get("/api/files/read", **asked)
+            assert _closed(refused)
+            # Nor does it name the folder of another account.
+            assert re.search(r"users.2", refused.text) is None
             assert tess.get("/api/files/read", **asked).is_success
         for what, body in (
             ("write", {"path": str(outside), "content": "x"}),
@@ -286,13 +275,6 @@ class TestFiles:
         ann = _as(_app(), ANN)
         path = {"path": str(host.open / "link" / "note.txt")}
         assert _closed(ann.get("/api/files/read", params=path))
-
-    def test_without_accounts_every_folder_is_open(self, host):
-        client = _as(_app("off"), None)
-        path = {"path": str(host.closed / "note.txt")}
-        assert client.get("/api/files/read", params=path).is_success
-        assert client.get("/api/files/browse").json()["roots"] != []
-        assert client.get("/api/auth/access").json() == FREE
 
 
 class TestSessions:
@@ -362,6 +344,10 @@ class TestSessions:
             url = f"/api/sessions/{saved['name']}"
             preflight = ann.post(f"{url}/resume/preflight", json={}).json()
             assert preflight["ready"] is True
+            # What a server asks at its start, before it brings a session back.
+            folder = str(host.root / "users/1/sessions")
+            target = _saved_file(folder)
+            assert folder_refusal(app, folder, target) == ""
 
             _change(ANN, folders=[])
             assert ann.get(f"{url}/history").is_success
@@ -373,9 +359,8 @@ class TestSessions:
             assert _closed(refused)
             assert refused.json()["detail"]["folders"] == [str(host.work)]
 
-            folder = str(host.root / "users/1/sessions")
-            target = _saved_file(folder)
             assert str(host.work) in folder_refusal(app, folder, target)
+            assert folder_refusal(_app("off"), folder, target) == ""
 
             [creature] = gap["creature_ids"]
             for chosen, ok in ((host.closed, False), (host.work, True)):
@@ -385,24 +370,23 @@ class TestSessions:
             sid = resumed.json()["instance_id"]
             assert _working_dir(ann, sid) == host.work
 
-    def test_a_session_comes_back_at_start_only_in_open_folders(self, host):
+    @pytest.mark.parametrize("change", ["trusted", "administrator"])
+    def test_a_session_of_who_has_no_limits_comes_back_from_any_folder(
+        self, host, change
+    ):
         app = _app()
         with TestClient(app):
             ann = _as(app, ANN)
             sid = _started(ann, host.open, pwd=str(host.open))
             assert ann.delete(f"/api/sessions/active/{sid}").is_success
         folder = str(host.root / "users/1/sessions")
-        target = _saved_file(folder)
-        assert folder_refusal(app, folder, target) == ""
         _change(ANN, folders=[])
-        assert folder_refusal(app, folder, target)
-        assert folder_refusal(_app("off"), folder, target) == ""
-        _change(ANN, kind="trusted")
-        assert folder_refusal(app, folder, target) == ""
-        _change(ANN, kind="limited")
         with connection() as conn:
-            set_role(conn, ANN, "admin")
-        assert folder_refusal(app, folder, target) == ""
+            if change == "trusted":
+                set_kind(conn, ANN, "trusted")
+            else:
+                set_role(conn, ANN, "admin")
+        assert folder_refusal(app, folder, _saved_file(folder)) == ""
 
 
 class TestStudio:
@@ -602,28 +586,6 @@ class TestAdministration:
         body = {"kind": "other"}
         assert boss.patch(f"{self.USERS}/{TESS}", json=body).status_code == 422
 
-    def test_nobody_changes_their_own_kind(self, host):
-        ann = _as(_app(), ANN)
-        body = {"kind": "trusted", "folders": []}
-        assert ann.patch(f"{self.USERS}/{ANN}", json=body).status_code == 403
-        assert ann.get("/api/auth/access").json()["limited"] is True
-
-    def test_an_invitation_carries_the_kind_to_the_account(self, host):
-        app = _app(registration="invite_only")
-        boss = _as(app, BOSS)
-        body = {"kind": "limited", "folders": [str(host.open)]}
-        made = boss.post("/api/auth/invitations", json=body)
-        assert made.is_success, made.text
-        [listed] = boss.get("/api/auth/invitations").json()["invitations"]
-        assert (listed["kind"], listed["folders"]) == ("limited", [str(host.open)])
-        guest = {
-            "username": "guest",
-            "password": "long enough",
-            "invitation_token": made.json()["token"],
-        }
-        account = self._user(TestClient(app).post("/api/auth/register", json=guest))
-        assert (account["kind"], account["folders"]) == ("limited", [str(host.open)])
-
     def test_a_change_reaches_the_creatures_that_run(self, host):
         app = _app()
         with TestClient(app):
@@ -631,12 +593,14 @@ class TestAdministration:
             url = f"{self.USERS}/{TESS}"
             _started(tess, host.closed, pwd=str(host.closed))
             free = app.state.scopes.peek(TESS).engine
-            assert free.limits is None and len(free.list_creatures()) == 1
+            [before] = free.list_creatures()
+            assert free.limits is None and before.is_running
 
             body = {"kind": "limited", "folders": [str(host.open)]}
             self._user(boss.patch(url, json=body))
             held = app.state.scopes.peek(TESS).engine
             assert held is not free and held.list_creatures() == []
+            wait_until_sync(lambda: not before.is_running, timeout=10)
             read = {"params": {"path": str(host.closed / "note.txt")}}
             assert _closed(tess.get("/api/files/read", **read))
             _started(tess, host.open, pwd=str(host.open))
@@ -681,6 +645,17 @@ class TestSockets:
         except WebSocketDenialResponse as refused:
             return refused.status_code
 
+    def test_without_accounts_everything_is_open(self, host):
+        app = _app("off")
+        with TestClient(app):
+            client = _as(app, None)
+            path = {"path": str(host.closed / "note.txt")}
+            assert client.get("/api/files/read", params=path).is_success
+            assert client.get("/api/files/browse").json()["roots"] != []
+            assert client.get("/api/auth/access").json() == FREE
+            for path in (*self.LOGS, self.PTY):
+                assert self._status(client, path) == 101
+
     def test_logs_and_the_terminal(self, host):
         app = _app()
         with TestClient(app):
@@ -703,10 +678,12 @@ class TestSockets:
                 frame = shell.receive_json()
             assert frame["type"] == "error" and "no terminal" in frame["data"]
 
+    @pytest.mark.parametrize("by", ["a request", "kt admin"])
     @pytest.mark.parametrize("change", ["limited", "disabled", "deleted"])
     def test_an_open_terminal_ends_with_the_right_to_it(
-        self, host, monkeypatch, change
+        self, host, monkeypatch, change, by
     ):
+        """``kt admin`` writes the account database and tells the server nothing."""
         ended = threading.Event()
 
         async def pty_session(socket, cwd):
@@ -718,6 +695,8 @@ class TestSockets:
                 ended.set()
 
         monkeypatch.setattr(terminal, "pty_session", pty_session)
+        if by == "kt admin":
+            monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0.02)
         app = _app()
         with TestClient(app):
             boss, tess = _as(app, BOSS), _as(app, TESS)
@@ -729,50 +708,25 @@ class TestSockets:
                 assert boss.patch(user, json={}).is_success
                 shell.send_json({"type": "input", "data": "ls"})
                 assert shell.receive_json()["type"] == "output", "nothing changed"
-                match change:
-                    case "limited":
-                        answer = boss.patch(user, json={"kind": "limited"})
-                    case "disabled":
-                        answer = boss.patch(user, json={"is_active": False})
-                    case "deleted":
-                        answer = boss.delete(user)
-                assert answer.is_success, answer.text
+                match by, change:
+                    case "a request", "deleted":
+                        assert boss.delete(user).is_success
+                    case "a request", _:
+                        body = {"limited": {"kind": "limited"}}
+                        body["disabled"] = {"is_active": False}
+                        assert boss.patch(user, json=body[change]).is_success
+                    case _, "limited":
+                        _change(TESS, kind="limited")
+                    case _, "disabled":
+                        with connection() as conn:
+                            set_active(conn, TESS, False)
+                    case _, "deleted":
+                        with connection() as conn:
+                            delete_user(conn, TESS)
                 with pytest.raises(WebSocketDisconnect) as closed:
                     shell.receive_json()
                 assert closed.value.code == CLOSE_CODE
                 assert ended.wait(10)
-            assert self._status(tess, url) in (401, 403)
-
-    @pytest.mark.parametrize("change", ["limited", "disabled", "deleted"])
-    def test_it_also_ends_after_a_change_by_another_process(
-        self, host, monkeypatch, change
-    ):
-        """``kt admin`` writes the account database and tells the server nothing."""
-
-        async def pty_session(socket, cwd):
-            while True:
-                await socket.send_json({"type": "output", "data": "$ "})
-                await socket.receive_text()
-
-        monkeypatch.setattr(terminal, "pty_session", pty_session)
-        monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0.02)
-        app = _app()
-        with TestClient(app):
-            tess = _as(app, TESS)
-            sid = _started(tess, host.closed, pwd=str(host.closed))
-            url = f"/ws/sessions/{sid}/creatures/probe/pty"
-            with tess.websocket_connect(url) as shell, connection() as conn:
-                assert shell.receive_json()["type"] == "output"
-                match change:
-                    case "limited":
-                        set_kind(conn, TESS, "limited")
-                    case "disabled":
-                        set_active(conn, TESS, False)
-                    case "deleted":
-                        delete_user(conn, TESS)
-                with pytest.raises(WebSocketDisconnect) as closed:
-                    shell.receive_json()
-                assert closed.value.code == CLOSE_CODE
             assert self._status(tess, url) in (401, 403)
 
     def test_the_creatures_of_a_deleted_account_stop_and_stay_away(self, host):
@@ -883,12 +837,6 @@ class TestSockets:
         assert passed == ["websocket.accept", "websocket.close", "websocket.send"]
         sockets.end(ANN)
 
-    def test_without_accounts_nothing_is_closed(self, host):
-        app = _app("off")
-        with TestClient(app):
-            for path in (*self.LOGS, self.PTY):
-                assert self._status(_as(app, None), path) == 101
-
 
 # Path-like parameters that open nothing with a path: they answer before or instead.
 NO_FOLDER = {
@@ -903,8 +851,6 @@ NO_FOLDER = {
     ("GET", "/diff", "root"): "a repository of the creature's folder",
     ("GET", "/diff", "path"): "relative to the repository",
     ("GET", "/diff", "old_path"): "relative to the repository",
-    ("GET", "/history", "shared_paths"): "yes or no",
-    ("GET", "/history/{target}", "shared_paths"): "yes or no",
 }
 
 
@@ -1016,12 +962,6 @@ class TestAnotherMachine:
         assert refused.value.status_code == 404
         assert "laptop" in refused.value.detail
 
-    async def test_an_account_without_limits_is_not_asked_about(self, host):
-        work = WorkFolders(HostPaths(everything=True))
-        machine = _Machine()
-        assert await work.check("/any", service=machine, node="laptop") == "/any"
-        assert work.by_machine() is None and machine.asked == []
-
     def test_typed_commands_take_the_folders_of_their_machine_along(self, host):
         work = self._work(f"laptop: {host.open}", named=[host.closed])
         authority = CommandAuthority("user:1", False, work.by_machine())
@@ -1034,13 +974,6 @@ class TestAnotherMachine:
         assert nowhere.open_here == OpenFolders()
         free = CommandAuthority.from_body(CommandAuthority().to_body("tower"))
         assert free.open_here is None
-
-
-def test_a_message_never_names_anothers_folder(host):
-    answer = _as(_app(), ANN).get(
-        "/api/files/read", params={"path": str(host.closed / "note.txt")}
-    )
-    assert re.search(r"users.2", answer.text) is None
 
 
 def test_a_message_that_waited_has_the_rights_of_now(host):

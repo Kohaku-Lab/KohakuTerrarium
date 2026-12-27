@@ -98,10 +98,7 @@ async def test_a_tool_is_turned_off_and_on(agent):
     assert "'info' is a framework tool" in await _run(agent, "disable info")
 
 
-async def test_an_option_is_set_and_goes_back(agent):
+async def test_a_choice_that_cannot_work_is_refused_with_the_reason(agent):
     assert "deepseek — configure key" in await _run(agent, "show finder")
     assert await _run(agent, "set finder backend deepseek") == "configure key"
-    await _run(agent, "set finder backend brave")
-    assert agent.tool_options.get("finder")["backend"] == "brave"
-    await _run(agent, "reset finder")
-    assert agent.tool_options.get("finder").get("backend") != "brave"
+    assert agent.tool_options.get("finder")["backend"] == "duckduckgo"

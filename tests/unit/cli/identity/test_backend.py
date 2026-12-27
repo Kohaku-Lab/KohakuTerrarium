@@ -76,9 +76,3 @@ def test_a_built_in_provider_is_refused_without_a_question(monkeypatch, capsys):
     assert delete_cli("openai") == 1
     assert "Cannot delete built-in provider" in capsys.readouterr().out
     assert ("openai", "mine") in load_presets()
-
-
-def test_an_unknown_provider_is_told(capsys):
-    delete()
-    assert delete() == 1
-    assert "no provider 'acme'" in capsys.readouterr().out

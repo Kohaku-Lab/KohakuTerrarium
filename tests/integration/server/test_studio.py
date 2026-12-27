@@ -940,6 +940,15 @@ class TestStudioIntegration:
                 viewer_summary = studio.persistence.viewer.summary(
                     discovery_store, fork_path.stem
                 )
+                first_turns = studio.persistence.viewer.turns(
+                    discovery_store,
+                    fork_path.stem,
+                    agent=None,
+                    from_turn=None,
+                    to_turn=None,
+                    limit=1,
+                    offset=0,
+                )
             finally:
                 discovery_store.close(update_status=False)
             fork_index = studio.persistence.history_index(fork_path)
@@ -947,6 +956,7 @@ class TestStudioIntegration:
             assert fork_index["targets"] == ["scout"]
             assert fork_index["meta"]["agents"] == ["scout"]
             assert viewer_summary["agents"] == fork_index["viewer_agents"]
+            assert first_turns["agent"] == attached
             with pytest.raises(NotFoundError):
                 studio.persistence.history(fork_path, attached)
             fork_history_after = studio.persistence.history(fork_path, "scout")
@@ -1361,6 +1371,9 @@ class TestStudioIntegration:
                     quoted["exchanges"],
                     quoted["stop_reason"],
                 ) == ("gone", [], "user")
+                for typed, kept in (("Typed", "Typed"), ("  ", None)):
+                    written = await studio.persistence.set_summary(gone_store, typed)
+                    assert written.get("text") == kept
                 written = await studio.persistence.set_summary(
                     gone_store, "Abandoned probe"
                 )
@@ -1638,9 +1651,13 @@ class TestStudioIntegration:
                     studio.service, session_id, "ghost-channel", "hi"
                 )
             sent = await _topology.send_to_channel(
-                studio.service, session_id, "ops", "status check", sender="human"
+                studio.service, session_id, "ops", "status check", sender="scout"
             )
-            assert sent.message_id
+            kept = await studio.sessions.chat.history(session_id, "ch:ops")
+            (said,) = [
+                one for one in kept["events"] if one["content"] == "status check"
+            ]
+            assert (said["sender"], said["message_id"]) == ("scout", sent.message_id)
 
             # --- output wiring: list the creature's edges ---------------
             wiring = studio.sessions.list_output_wiring(creature_id)

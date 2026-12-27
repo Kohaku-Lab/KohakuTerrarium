@@ -150,6 +150,18 @@ let kept = 0
 let told = null
 // A conversation that has just come into view has her room at once.
 let fresh = true
+// Whether the lines of this conversation may be looked at: its first ones are drawn before that.
+let looked = false
+let first = 0
+function lookOnceDrawn() {
+  first ||= requestAnimationFrame(() => {
+    first = requestAnimationFrame(() => {
+      first = 0
+      looked = true
+      measure()
+    })
+  })
+}
 function measure() {
   frame = 0
   const view = props.transcript
@@ -187,11 +199,14 @@ function measure() {
   moved = false
 
   const last = list.lastElementChild
+  if (last && !looked) return lookOnceDrawn()
   const words = last?.getBoundingClientRect().bottom
-  clear.value = !!last && words <= view.getBoundingClientRect().bottom && behind(list, boxes, floor, words) <= 2
+  let deep = null
+  const hidden = () => (deep ??= behind(list, boxes, floor, words))
+  clear.value = !!last && words <= view.getBoundingClientRect().bottom && hidden() <= 2
   // With the reader further up she is down as soon as a line reaches her, whatever stands there then.
   if (props.reading || beside.value) return (covers.value = !!(since = 0))
-  const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && behind(list, boxes, floor, words) > 2
+  const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && hidden() > 2
   if (!covered) return (covers.value = !!(since = 0))
   since ||= performance.now()
   covers.value = performance.now() - since > STAYS_MS
@@ -320,6 +335,7 @@ watch(
   (view, _, onCleanup) => {
     if (!view) return
     fresh = true
+    looked = false
     const changes = new MutationObserver(measureSoon)
     const resized = new ResizeObserver(measureNow)
     changes.observe(view, { childList: true, characterData: true, subtree: true })
@@ -335,6 +351,8 @@ watch(
       told?.style.removeProperty(ROOM)
       told = null
       kept = 0
+      cancelAnimationFrame(first)
+      first = 0
     })
   },
   { immediate: true, flush: "post" },
@@ -343,6 +361,7 @@ onBeforeUnmount(() => {
   sizes?.disconnect()
   parts?.disconnect()
   cancelAnimationFrame(frame)
+  cancelAnimationFrame(first)
   cancelAnimationFrame(still)
 })
 </script>

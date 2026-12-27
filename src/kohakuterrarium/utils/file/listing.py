@@ -1,8 +1,9 @@
 """How tools print paths: each one can be used as it stands in the next call."""
 
-import os
 from collections.abc import Sequence
 from pathlib import Path
+
+from kohakuterrarium.utils.wording.common_start import common_start
 
 # Stands for the folder that the first line of a folded list names.
 FOLD = ".../"
@@ -45,7 +46,7 @@ def fold_paths(paths: Sequence[str]) -> tuple[str, list[str]]:
     for a whole path.
     """
     folders = [path.rpartition("/")[0] for path in paths]
-    common = os.path.commonprefix([f"{folder}/" for folder in folders])
+    common = common_start([f"{folder}/" for folder in folders])
     common = common[: common.rfind("/") + 1]
     first = f"{FOLD} = {common}"
     if (len(common) - len(FOLD)) * len(paths) - len(first) < _WORTH_FOLDING:

@@ -160,19 +160,22 @@ def test_requirements_keep_only_what_android_can_install(project, monkeypatch):
         'dependencies = [\n    "kohakuvault>=1.2.3,<2",\n]\n', encoding="utf-8"
     )
     kept = ["# made by Briefcase", "fastapi>=0.115.0", "huggingface_hub>=1.0"]
-    kept += ["pydantic>=2.0.0", "trafilatura>=2.0.0", "openai>=2.0.0"]
+    kept += ["trafilatura>=2.0.0", "openai>=2.0.0"]
     dropped = ["pymupdf>=1.24.0,<2", "GitPython>=3.1.0", "bcrypt>=4.0.0"]
     dropped += ["pywebview==6.2.1", "hf-xet>=1.4.3", "hf_xet>=1.4.3", "ddgs>=9.0.0"]
     dropped += ["primp>=1.2.3", "lxml_html_clean>=0.4.0", "lxml-html-clean"]
     replaced = ["kohakuvault[fast]>=1.2.3,<2", "rpds-py>=0.30.0"]
     path = project / "app" / "requirements.txt"
-    lines = [*kept, *dropped, "uvicorn[standard]>=0.34.0", *replaced]
+    changed = ["pydantic>=2.12.0,<3", "uvicorn[standard]>=0.34.0"]
+    lines = [*kept, *dropped, *changed, *replaced]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     for _ in range(2):
         assert postcreate.patch_android_requirements(project / "app") == 0
         assert path.read_text(encoding="utf-8").splitlines() == [
             *kept,
+            # The one version that asks for the core of the wheel below.
+            "pydantic==2.12.0",
             "uvicorn>=0.34.0",
             *_wheels(
                 "kohakuvault",

@@ -1,4 +1,4 @@
-"""Unit tests for persisted cluster-membership validation."""
+"""Which lists of the machines of a team count as whole."""
 
 import pytest
 from fastapi import HTTPException

@@ -107,6 +107,23 @@ describe("MarkdownRenderer streaming", () => {
     expect(renderedHtml(wrapper)).toContain("second paragraph")
   })
 
+  /** A text whose drawing took so long that the next one has to wait. */
+  function mountSlow(content) {
+    let at = performance.now()
+    const now = vi.spyOn(performance, "now").mockImplementation(() => (at += 50))
+    const wrapper = mount(MarkdownRenderer, { props: { content } })
+    now.mockRestore()
+    return wrapper
+  }
+
+  it("draws the end of a text at once, however long the last drawing took", async () => {
+    const wrapper = mountSlow("one")
+    await wrapper.setProps({ content: "one two" })
+    expect(wrapper.text()).toBe("one")
+    await wrapper.setProps({ content: "one two three", whole: true })
+    expect(wrapper.text()).toBe("one two three")
+  })
+
   it("keeps the earlier paragraph html stable while a code fence streams closed", async () => {
     const wrapper = mount(MarkdownRenderer, { props: { content: "intro\n\n```js\nconst a = 1;" } })
     const before = renderedHtml(wrapper)
@@ -247,7 +264,7 @@ describe("MarkdownRenderer streaming", () => {
     await vi.advanceTimersByTimeAsync(1600)
     wrapper.unmount()
 
-    const pending = mount(MarkdownRenderer, { props: { content: "initial" } })
+    const pending = mountSlow("initial")
     await pending.setProps({ content: "changed" })
     expect(vi.getTimerCount()).toBe(1)
     pending.unmount()

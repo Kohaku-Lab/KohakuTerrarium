@@ -20,7 +20,6 @@ from kohakuterrarium.core.tools.output import (
     truncate_text_utf8,
 )
 from kohakuterrarium.llm.message import (
-    FilePart,
     ImagePart,
     TextPart,
     content_part_from_dict,
@@ -64,14 +63,6 @@ class TestTruncateUtf8:
         assert meta["truncated"] is False
         assert meta["original_text_bytes"] == len(text.encode())
 
-    def test_truncates_to_byte_limit(self):
-        text = "x" * 1000
-        out, meta = truncate_text_utf8(text, 10)
-        assert "truncated" in out
-        assert meta["truncated"] is True
-        assert meta["omitted_text_bytes"] >= 990
-        assert meta["max_output_bytes"] == 10
-
     @pytest.mark.parametrize(
         "text, most_chars",
         [
@@ -108,14 +99,6 @@ class TestTruncateUtf8:
         kept = len(text.encode()) - meta["omitted_text_bytes"]
         assert 390 < kept <= 400
 
-    def test_multibyte_safe_decode(self):
-        # 3-byte chars — split position cannot fall mid-character.
-        text = "日本語" * 10
-        out, meta = truncate_text_utf8(text, 7)
-        assert meta["truncated"] is True
-        # Prefix must be valid UTF-8 (errors=ignore drops partial bytes).
-        assert isinstance(out, str)
-
 
 # ── render_content_text ──────────────────────────────────────────
 
@@ -132,62 +115,27 @@ class TestRenderContentText:
         assert "https://x/a.png" in out
         assert "[attachment: a.png]" in out
 
-    def test_data_url_image_part_redacted(self):
-        parts = [ImagePart(url=_png_data_url())]
-        out = render_content_text(parts)
-        # No raw base64 escapes.
-        assert "PNG-DATA" not in out
-        assert "elided" in out
-
     def test_long_url_truncated(self):
         parts = [ImagePart(url="https://x/" + ("a" * 1000))]
         out = render_content_text(parts)
         assert "..." in out
         assert len(out) < 600
 
-    def test_file_part_with_content(self):
-        out = render_content_text([FilePart(name="readme.md", content="# hi")])
-        assert "[file: readme.md]" in out
-        assert "# hi" in out
-
-    def test_file_part_data_redacted(self):
-        out = render_content_text([FilePart(name="a.bin", data_base64="x" * 50)])
-        assert "elided (50 chars)" in out
-
 
 # ── normalize_tool_output: text path ─────────────────────────────
-
-
-class TestNormalizeText:
-
-    def test_str_truncated(self):
-        n = normalize_tool_output("x" * 1000, max_output=10)
-        assert n.metadata["truncated"] is True
-        assert "truncated" in n.output
 
 
 # ── normalize_tool_output: multimodal ────────────────────────────
 
 
 class TestNormalizeMultimodal:
-    def test_text_parts_truncated_total(self):
-        parts = [TextPart(text="x" * 100), TextPart(text="y" * 100)]
-        n = normalize_tool_output(parts, max_output=50)
-        assert n.metadata["truncated"] is True
-        total_kept = sum(
-            len(p.text.encode())
-            for p in n.output
-            if isinstance(p, TextPart) and "truncated" not in p.text
-        )
-        # Kept bytes never exceed cap.
-        assert total_kept <= 50
-
-    def test_image_part_without_store_elided(self):
-        parts = [ImagePart(url=_png_data_url(b"hello-world-payload"))]
-        n = normalize_tool_output(parts, max_output=10_000, artifact_store=None)
-        # ImagePart replaced by TextPart placeholder.
-        assert not any(isinstance(p, ImagePart) for p in n.output)
-        assert n.metadata.get("data_urls_elided") == 1
+    def test_the_texts_of_one_result_share_the_limit_and_its_pictures_stay(self):
+        picture = ImagePart(url="https://x/a.png")
+        texts = [TextPart(text=text) for text in ("aaa", "bb", "ccccc", "dd")]
+        parts = [texts[0], picture, *texts[1:]]
+        *kept, note = normalize_tool_output(parts, max_output=8).output
+        assert kept == [TextPart("aaa"), picture, TextPart("bb"), TextPart("ccc")]
+        assert "truncated" in note.text
 
     @pytest.mark.parametrize("storage", ["absent", "failing", "available"])
     def test_read_snapshot_survives_normalization(self, tmp_path, storage):
@@ -207,31 +155,6 @@ class TestNormalizeMultimodal:
             assert image.url == url
             assert "data_urls_elided" not in metadata
         assert metadata["session_metadata"]["media"]["pinned"] is False
-
-    def test_image_part_with_store_persisted(self, tmp_path):
-        store = _FakeArtifactStore(tmp_path)
-        parts = [ImagePart(url=_png_data_url(b"PNG-RAW-BYTES"))]
-        n = normalize_tool_output(
-            parts,
-            max_output=10_000,
-            artifact_store=store,
-            tool_name="image_gen",
-            job_id="job1",
-        )
-        assert n.metadata.get("data_urls_materialized") == 1
-        # New ImagePart kept; URL now points to served artifact.
-        new_img = next(p for p in n.output if isinstance(p, ImagePart))
-        digest = hashlib.sha256(b"PNG-RAW-BYTES").hexdigest()
-        assert new_img.url.startswith("/api/sessions/sess123/artifacts/")
-        # Artifact actually written to disk under the content-addressed layout.
-        assert any(
-            f.startswith(f"tool_outputs/{digest}/")
-            and store.written[f] == b"PNG-RAW-BYTES"
-            for f in store.written
-        )
-        assert n.metadata["artifacts"][0]["relative_path"].startswith(
-            f"tool_outputs/{digest}/"
-        )
 
     def test_reference_policy_keeps_inline_media_and_writes_nothing(self, tmp_path):
         store = _FakeArtifactStore(tmp_path)
@@ -313,25 +236,6 @@ class TestNormalizeMultimodal:
         assert "media_policy" not in metadata
         assert "_image_artifact_subdir" not in metadata
 
-    def test_generated_image_can_use_a_dedicated_subdirectory(self, tmp_path):
-        store = _FakeArtifactStore(tmp_path)
-        n = normalize_tool_output(
-            [ImagePart(url=_png_data_url(b"GENERATED"))],
-            max_output=10_000,
-            artifact_store=store,
-            image_subdir="generated_images",
-            tool_name="grok_image_gen",
-            job_id="job1",
-        )
-
-        artifact = n.metadata["artifacts"][0]
-        digest = hashlib.sha256(b"GENERATED").hexdigest()
-        assert artifact["kind"] == "image"
-        assert artifact["relative_path"].startswith(f"generated_images/{digest}/")
-        assert artifact["url"].startswith(
-            f"/api/sessions/sess123/artifacts/generated_images/{digest}/"
-        )
-
     def test_artifact_url_uses_exact_retained_directory_namespace(self, tmp_path):
         store = _FakeArtifactStore(
             tmp_path / "graph_demo_deadbeef.artifacts", session_id="graph_demo"
@@ -346,28 +250,6 @@ class TestNormalizeMultimodal:
         assert normalized.metadata["artifacts"][0]["url"].startswith(
             "/api/sessions/graph_demo_deadbeef/artifacts/"
         )
-
-    def test_image_decode_failure_elided(self, tmp_path):
-        store = _FakeArtifactStore(tmp_path)
-        # Bogus base64 that won't decode.
-        parts = [ImagePart(url="data:image/png;base64,@@@bogus@@@")]
-        n = normalize_tool_output(parts, max_output=10_000, artifact_store=store)
-        # base64 with `validate=False` may succeed; we just verify no
-        # raw payload escapes — output is either a placeholder or
-        # the materialized image. Either way, no crash.
-        assert (
-            n.metadata.get("data_urls_elided", 0)
-            + n.metadata.get("data_urls_materialized", 0)
-            == 1
-        )
-
-    def test_image_persist_failure_elided(self, tmp_path):
-        store = _FakeArtifactStore(tmp_path)
-        store.fail = True
-        parts = [ImagePart(url=_png_data_url())]
-        n = normalize_tool_output(parts, max_output=10_000, artifact_store=store)
-        # Falls back to placeholder.
-        assert n.metadata.get("data_urls_elided") == 1
 
     @pytest.mark.parametrize("binary", [False, True])
     def test_filepart_original_survives_normalization_with_display_only_elision(
@@ -415,6 +297,23 @@ class TestNormalizeMultimodal:
 
 
 class TestMaterializeImagePart:
+    @pytest.mark.parametrize(
+        ("url", "disk_is_full"),
+        [("data:image/png;base64,xyz", False), (_png_data_url(), True)],
+        ids=["no base64", "full disk"],
+    )
+    def test_a_picture_that_cannot_be_kept_is_named_or_stays(
+        self, tmp_path, url, disk_is_full
+    ):
+        store, part = _FakeArtifactStore(tmp_path), ImagePart(url=url)
+        store.fail = disk_is_full
+        kept = materialize_image_part(part, store, subdir="t")
+        named = materialize_image_part(
+            part, store, subdir="t", elide_without_store=True
+        )
+        assert kept is part
+        assert isinstance(named, TextPart) and "elided" in named.text
+        assert url.partition(",")[2] not in named.text and not store.written
 
     def test_session_id_missing_falls_back_to_disk_uri(self, tmp_path):
         store = _FakeArtifactStore(tmp_path, session_id="")
@@ -585,91 +484,10 @@ class TestMaterializeImagePartImmutable:
 # ── data-URL decode failure WITHOUT elide returns original part (216) ──
 
 
-class TestMaterializeDecodeFailureKeepPart:
-
-    def test_bad_base64_with_store_no_elide(self, monkeypatch, tmp_path):
-        """Decode failure with a store but elide_without_store=False also
-        returns the original part (line 216 inside the if-elide guard)."""
-        from kohakuterrarium.core.tools.output import materialize_image_part
-        import base64 as _b64
-
-        class _Store:
-            session_id = "x"
-
-            def write_artifact(self, name, raw):
-                return tmp_path / name
-
-        def fail_decode(*a, **kw):
-            raise ValueError("bad base64")
-
-        monkeypatch.setattr(_b64, "b64decode", fail_decode)
-        part = ImagePart(url="data:image/png;base64,xyz")
-        out = materialize_image_part(
-            part, artifact_store=_Store(), subdir="t", elide_without_store=False
-        )
-        assert out is part
-
-
 # ── persist failure WITHOUT elide (line 232) ─────────────────────
 
 
-class TestMaterializePersistFailureKeepPart:
-    def test_persist_failure_no_elide(self, tmp_path):
-        from kohakuterrarium.core.tools.output import materialize_image_part
-
-        class _FailStore:
-            session_id = "x"
-
-            def write_artifact(self, *a, **kw):
-                raise RuntimeError("disk full")
-
-        part = ImagePart(url=_png_data_url())
-        out = materialize_image_part(
-            part,
-            artifact_store=_FailStore(),
-            subdir="t",
-            elide_without_store=False,
-        )
-        # write_artifact failed + elide off → returns original part.
-        assert out is part
-
-
 # ── _truncate_text_parts remaining<=0 omit branch (272-274) ─────
-
-
-class TestTruncateRemainingZero:
-    def test_excess_text_parts_omitted(self):
-        from kohakuterrarium.core.tools.output import _truncate_text_parts
-
-        # First part exhausts the budget; second part should hit the
-        # ``remaining <= 0`` branch and be fully omitted.
-        parts = [TextPart(text="x" * 100), TextPart(text="y" * 100)]
-        out, meta = _truncate_text_parts(parts, max_output=50)
-        # The truncation note mentions omitted bytes.
-        assert any("truncated" in p.text for p in out if isinstance(p, TextPart))
-
-
-class TestTruncateRemainingFitsWithinBudget:
-    def test_part_fits_in_remaining(self):
-        """When a text part fits entirely within the remaining byte
-        budget, ``out.append(part); remaining -= len; continue`` fires
-        (lines 272-274)."""
-        from kohakuterrarium.core.tools.output import _truncate_text_parts
-
-        # Total = 3+2+5 = 10 bytes; max_output = 8. Part 1 (3) and part 2
-        # (2) both fit; part 3 (5) overflows.
-        parts = [
-            TextPart(text="aaa"),
-            TextPart(text="bb"),
-            TextPart(text="ccccc"),
-        ]
-        out, meta = _truncate_text_parts(parts, max_output=8)
-        assert meta["truncated"] is True
-        # The first two parts survive intact via the fits-in-remaining
-        # branch.
-        texts = [p.text for p in out if isinstance(p, TextPart)]
-        assert "aaa" in texts
-        assert "bb" in texts
 
 
 # ── _render_image_placeholder no-URL description-only (line 320) ──

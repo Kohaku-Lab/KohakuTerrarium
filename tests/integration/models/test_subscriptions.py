@@ -66,6 +66,7 @@ USAGE = {
         }
     },
     "credits": {"has_credits": True, "unlimited": False, "balance": 12},
+    "rate_limit_reset_credits": {"available_count": 3},
     "additional_rate_limits": [
         {
             "metered_feature": "codex-review",
@@ -173,6 +174,13 @@ def _saved_login() -> dict:
     return json.loads((config_dir() / "codex-auth.json").read_text(encoding="utf-8"))
 
 
+def _identity(account: str) -> str:
+    """An identity token as OpenAI gives it, which names the account."""
+    claims = {"https://api.openai.com/auth": {"chatgpt_account_id": account}}
+    said = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode()
+    return f"header.{said.rstrip('=')}.signature"
+
+
 def _renews_to(chatgpt: FakeChatGPT, access: str) -> None:
     """The current login ends now; its refresh token gives ``access``."""
     chatgpt.good = {access}
@@ -193,6 +201,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert refused.status_code == 401
 
     # The code first, then the page of the browser: both end in the same login.
+    chatgpt.issuer.token[1]["id_token"] = _identity("account-7")
     shown, *_, done = _sign_in(client, "code")
     assert (shown["event"], shown["user_code"]) == ("device_code", "ABCD-1234")
     assert done["event"] == "completed"
@@ -202,10 +211,17 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         "expired": False,
     }
 
+    chatgpt.usage = None
+    assert client.get(f"{SETTINGS}/codex-usage").json()["status"] == "no_data_yet"
+
     # What the plan has left, as the server says it now.
     chatgpt.usage = USAGE
+    chatgpt.credits = None
+    credits = client.get(f"{SETTINGS}/codex-usage").json()["reset_credits"]
+    assert credits == {"available_count": 3, "credits": []}
     chatgpt.credits = {"available_count": 1, "credits": [CREDIT, "not a credit"]}
     usage = client.get(f"{SETTINGS}/codex-usage").json()
+    assert chatgpt.account == "account-7"
     plan, review = usage["snapshots"]
     assert (usage["status"], usage["source"]) == ("ok", "live")
     assert (plan["plan_type"], plan["credits"]["balance"]) == ("pro", "12")
@@ -224,6 +240,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     for code, outcome in (
         ("reset", "reset"),
         ("nothing_to_reset", "nothingToReset"),
+        ("no_credit", "noCredit"),
         ("already_redeemed", "alreadyRedeemed"),
     ):
         chatgpt.outcome = code
@@ -236,6 +253,17 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             "consume",
             {"redeem_request_id": "once", "credit_id": "credit-1"},
         )
+    unnamed = client.post(f"{SETTINGS}/codex-reset-consume", json={"credit_id": ""})
+    assert unnamed.status_code == 422 and not chatgpt.requests
+    # Without a key KT makes one and tells it, so that a second try spends nothing more.
+    spent = client.post(f"{SETTINGS}/codex-reset-consume", json={}).json()
+    assert spent["idempotency_key"]
+    sent = {"redeem_request_id": spent["idempotency_key"]}
+    assert chatgpt.requests.pop() == ("consume", sent)
+    chatgpt.outcome = None
+    spent = client.post(f"{SETTINGS}/codex-reset-consume", json={})
+    assert spent.status_code == 502
+    chatgpt.requests.clear()
 
     where, chat = _open_chat(client, tmp_path)
     with chat as ws:
@@ -254,6 +282,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             "second",
             "r-second",
         )
+        assert chatgpt.accounts["generations"] == "account-7"
         drawn = client.get(f"/api/{where}/history").text
         assert "generated_images" in drawn
 
@@ -412,6 +441,8 @@ def test_the_login_of_the_codex_command_is_used_and_stays_its_own(
         chatgpt.turns = [says("Hello from their login.")]
         assert _turn(ws, "hello") == "Hello from their login."
     assert chatgpt.issuer.requests[-1][1]["refresh_token"] == "theirs"
+    assert client.get(f"{SETTINGS}/codex-usage").status_code == 200
+    assert chatgpt.account == "account-1"
 
     # The command finds a login that works, and everything else it had written.
     now = json.loads(path.read_text(encoding="utf-8"))

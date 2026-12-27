@@ -1,6 +1,7 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.live.restore`."""
+"""What a server that starts brings back, once, and what it leaves to others."""
 
 import os
+from contextlib import closing
 
 import pytest
 
@@ -8,7 +9,7 @@ import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
-from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.sessions.live import live_sessions, restore
 from kohakuterrarium.studio.sessions.live.restore import (
     _held_elsewhere,
     restore_live_sessions,
@@ -34,47 +35,24 @@ async def _saved_creature_session(tmp_path, creature_dir, name="alpha"):
     return path
 
 
-async def test_restores_a_row_left_by_an_earlier_boot(
+async def test_a_session_that_a_list_is_just_reading_comes_back_too(
     tmp_path, scripted, creature_dir, monkeypatch
 ):
     path = await _saved_creature_session(tmp_path, creature_dir)
-    assert [r["path"] for r in live_sessions().rows()] == [str(path)]
-    assert await restore_live_sessions(lambda _d: None) == []
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
     seen = []
 
     def look(_session_dir, _target):
         seen.append(live_sessions().get(path)["coming"])
         return ""
 
-    try:
-        outcomes = await restore_live_sessions(
-            lambda d: service if d == str(tmp_path / "sessions") else None, look
-        )
-        assert seen == ["next"], "claimed, and it looks as if it were back"
-        assert [(o["status"], o["stopped"], o["interrupted"]) for o in outcomes] == [
-            ("restored", [], [])
-        ]
-        sid = outcomes[0]["session_id"]
-        assert [g.graph_id for g in engine.list_graphs()] == [sid]
-        row = live_sessions().get(path)
-        assert (row["claimed_by"], row["failed"]) == ("next", None)
-        assert await restore_live_sessions(lambda d: service) == []
-    finally:
-        await engine.shutdown()
-
-
-async def test_a_session_that_a_list_is_just_reading_comes_back_too(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
-    path = await _saved_creature_session(tmp_path, creature_dir)
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    row = live_sessions().get(path)
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        services = {str(tmp_path / "sessions"): LocalTerrariumService(engine)}
+        # What this process opened itself is not brought back.
+        assert await restore_live_sessions(services.get, look) == []
+        monkeypatch.setattr(rs, "BOOT_ID", "next")
         async with being_opened(path, monkeypatch, until_refused=True):
-            told = await restore_row(LocalTerrariumService(engine), row)
+            (told,) = await restore_live_sessions(services.get, look)
+        assert seen == ["next"], "claimed, and it looks as if it were back"
         assert (told["status"], told.get("error")) == ("restored", None)
         assert [c.name for c in engine.list_creatures()] == ["alpha"]
 
@@ -170,45 +148,48 @@ async def test_restore_row_resolves_its_own_target(tmp_path):
     assert registry.get(broken)["claimed_by"] == rs.BOOT_ID
 
 
-async def test_another_servers_rows_are_left_untouched(
-    tmp_path, scripted, creature_dir, monkeypatch
+@pytest.mark.parametrize("theirs", ["another server", "another process"])
+async def test_what_others_run_is_left_to_them(
+    tmp_path, scripted, creature_dir, monkeypatch, theirs
 ):
-    path = await _saved_creature_session(tmp_path, creature_dir)
-    live_sessions().update(path, server="port:8849")
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    monkeypatch.setattr(rs, "SERVER_KEY", "port:8848")
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        assert await restore_live_sessions(lambda d: service) == []
-        assert engine.list_graphs() == []
-        row = live_sessions().get(path)
-        assert (row["claimed_by"], row["failed"]) == (None, None)
-    finally:
-        await engine.shutdown()
-
-
-async def test_session_held_by_another_process_is_skipped_not_failed(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
+    other = theirs == "another server"
+    monkeypatch.setattr(rs, "SERVER_KEY", "port:8849" if other else "port:8848")
     path = await _saved_creature_session(tmp_path, creature_dir)
     monkeypatch.setattr(rs, "BOOT_ID", "next")
     monkeypatch.setattr(rs, "SERVER_KEY", "port:8848")
-    holder = FileLock(str(path) + ".lock")
-    holder.acquire()
-    # The lock is held in-process here; pretend the recorded holder is a
-    # different process, which is the situation the guard exists for.
-    monkeypatch.setattr(FileLock, "read_holder_pid", lambda self: os.getpid() + 1)
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        assert await restore_live_sessions(lambda d: service) == []
+    holder = FileLock(f"{path}.lock")
+    if not other:
+        with closing(SessionStore(path)) as store:
+            store.meta["lifecycle"] = {"live": True, "boot_id": "another"}
+        holder.acquire()
+        # The lock is taken in this process; its holder is told to be another one.
+        monkeypatch.setattr(FileLock, "read_holder_pid", lambda _lock: os.getpid() + 1)
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        assert await restore_live_sessions(lambda _dir: service) == []
         assert engine.list_graphs() == []
         row = live_sessions().get(path)
         assert (row["claimed_by"], row["failed"]) == (None, None)
-    finally:
+    if not other:
         holder.release()
-        await engine.shutdown()
+
+
+async def test_one_that_is_never_let_go_is_told_and_not_opened(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    path = await _saved_creature_session(tmp_path, creature_dir)
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    monkeypatch.setattr(restore, "FORMER_ENDS_SECONDS", 0)
+    monkeypatch.setattr(FileLock, "read_holder_pid", lambda _lock: os.getpid() + 1)
+    holder = FileLock(f"{path}.lock")
+    holder.acquire()
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        (told,) = await restore_live_sessions(lambda _dir: service)
+        assert engine.list_graphs() == []
+    holder.release()
+    assert told["status"] == "failed" and str(os.getpid() + 1) in told["error"]
+    assert live_sessions().get(path)["failed"] == told["error"]
 
 
 async def test_lock_held_by_this_process_does_not_count_as_elsewhere(tmp_path):
@@ -222,33 +203,14 @@ async def test_lock_held_by_this_process_does_not_count_as_elsewhere(tmp_path):
         leaked.release()
 
 
-async def test_a_row_moves_to_the_converted_file(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
-    path = await _saved_creature_session(tmp_path, creature_dir)
-    store_whole(path, 2)
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        (outcome,) = await restore_live_sessions(lambda _d: service)
-        assert outcome["status"] == "restored"
-        converted = engine._session_stores[outcome["session_id"]].path
-        assert converted == f"{path}-v4"
-        # The old file's row would bring the session back after the user ends it.
-        assert [row["path"] for row in live_sessions().rows()] == [str(converted)]
-    finally:
-        await engine.shutdown()
-
-
-@pytest.mark.parametrize("by_hand", [False, True], ids=["two rows", "opened meanwhile"])
+@pytest.mark.parametrize("before", ["one row", "two rows", "opened meanwhile"])
 async def test_a_session_that_changes_its_file_comes_back_once_and_is_saved(
-    tmp_path, scripted, creature_dir, monkeypatch, by_hand
+    tmp_path, scripted, creature_dir, monkeypatch, before
 ):
     path = await _saved_creature_session(tmp_path, creature_dir)
     store_whole(path, 2)
     registry = live_sessions()
-    if not by_hand:
+    if before == "two rows":
         # KT ran in the new format before, and then its file was taken away.
         folder = str(tmp_path / "sessions")
         registry.add(f"{path}-v4", session_id="x", session_dir=folder, boot_id="before")
@@ -257,12 +219,15 @@ async def test_a_session_that_changes_its_file_comes_back_once_and_is_saved(
     service = LocalTerrariumService(engine)
     rows = registry.rows()
     try:
-        if by_hand:
+        if before == "opened meanwhile":
             await resume_session(service, path)
         outcomes = await restore_live_sessions(lambda _d: service, rows=rows)
-        assert [o["status"] for o in outcomes] == (
-            ["merged"] if by_hand else ["restored", "merged"]
-        )
+        told = {
+            "one row": ["restored"],
+            "two rows": ["restored", "merged"],
+            "opened meanwhile": ["merged"],
+        }
+        assert [o["status"] for o in outcomes] == told[before]
         ((session_id, store),) = engine._session_stores.items()
         assert [row["path"] for row in registry.rows()] == [f"{path}-v4"]
         (graph,) = engine.list_graphs()

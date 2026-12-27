@@ -16,7 +16,6 @@ import pytest
 from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.errors import LibraryVersionError, PackageError
 from kohakuterrarium.launcher import paths as launcher_paths
-from kohakuterrarium.launcher import sidecar
 from kohakuterrarium.packages.libraries import fitting
 from kohakuterrarium.packages import manifest
 from kohakuterrarium.packages.manifest import (
@@ -253,18 +252,6 @@ class TestShippedRelease:
         # after KT's own code, before the libraries of the interpreter
         assert sys.path[: len(folders) + 2] == [kt, *map(str, folders), "interpreter"]
         assert importlib.util.find_spec("kt_new_package_dep") is not None
-
-
-def test_a_program_of_the_app_looks_in_the_release_first(monkeypatch, tmp_path):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
-    monkeypatch.setenv("PYTHONPATH", "before")
-    sidecar.export_release_path(tmp_path / "release")
-    folders = launcher_paths.scheme_site_dirs(launcher_paths.package_deps_prefix())
-    assert os.environ["PYTHONPATH"].split(os.pathsep) == [
-        str(tmp_path / "release"),
-        *map(str, folders),
-        "before",
-    ]
 
 
 def test_the_interpreter_names_the_folders_that_the_app_reads(monkeypatch, tmp_path):

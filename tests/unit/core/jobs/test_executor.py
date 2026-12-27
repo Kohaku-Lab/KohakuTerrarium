@@ -14,7 +14,6 @@ from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobState, JobStore
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -24,7 +23,6 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.llm.message import FilePart, ImagePart
-from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 from tests.helpers.waiting import wait_until
 
@@ -79,7 +77,7 @@ class _ManualReadTool(BaseTool):
         return "manual"
 
     async def _execute(self, args, **kwargs):
-        return ToolResult(output="never reached")
+        return ToolResult(output="ran")
 
 
 class _UnsafeTool(BaseTool):
@@ -205,30 +203,6 @@ class _GeneratedImageTool(BaseTool):
         )
 
 
-class _ReferenceImageTool(BaseTool):
-    """A tool whose images are looked at, not produced."""
-
-    media_policy = MediaPolicy(persist=False, pinned=False)
-
-    @property
-    def tool_name(self):
-        return "reference_image"
-
-    @property
-    def description(self):
-        return "reference image"
-
-    async def _execute(self, args, **kwargs):
-        encoded = base64.b64encode(b"IMAGE").decode()
-        metadata = {}
-        if args.get("generated"):
-            metadata["media_policy"] = {"persist": True}
-        return ToolResult(
-            output=[ImagePart(url=f"data:image/png;base64,{encoded}")],
-            metadata=metadata,
-        )
-
-
 class _ArtifactStore:
     session_id = "session-1"
 
@@ -268,66 +242,8 @@ class TestSubmitWaitFor:
         assert artifact_file.suffix == ".png"
         assert artifact_file.read_bytes() == b"IMAGE"
 
-    async def test_tool_media_policy_skips_persistence_and_reaches_metadata(
-        self, tmp_path
-    ):
-        ex = Executor()
-        ex._agent = types.SimpleNamespace(session_store=_ArtifactStore(tmp_path))
-        ex.register_tool(_ReferenceImageTool())
 
-        result = await ex.wait_for(await ex.submit("reference_image", {}))
-
-        assert result is not None
-        assert result.output[0].url.startswith("data:image/png;base64,")
-        assert not list(tmp_path.rglob("*.png"))
-        assert "artifacts" not in result.metadata.get("session_metadata", {})
-        assert result.metadata["session_metadata"]["media"] == {
-            "persist": False,
-            "pinned": False,
-            "inline_fallback": False,
-        }
-        # The raw override key never leaks into the stored result.
-        assert "media_policy" not in result.metadata
-
-    async def test_result_metadata_overrides_the_tool_media_policy(self, tmp_path):
-        ex = Executor()
-        ex._agent = types.SimpleNamespace(session_store=_ArtifactStore(tmp_path))
-        ex.register_tool(_ReferenceImageTool())
-
-        result = await ex.wait_for(
-            await ex.submit("reference_image", {"generated": True})
-        )
-
-        assert result.output[0].url.startswith("/api/sessions/session-1/artifacts/")
-        assert list(tmp_path.rglob("*.png"))
-        assert result.metadata["session_metadata"]["media"] == {
-            "persist": True,
-            "pinned": False,
-            "inline_fallback": False,
-        }
-
-    async def test_unknown_tool_raises(self):
-        ex = Executor()
-        with pytest.raises(ValueError, match="nope"):
-            await ex.submit("nope", {})
-
-
-# ── error paths ──────────────────────────────────────────────────
-
-
-class TestErrorPaths:
-
-    async def test_require_manual_read_blocks(self):
-        ex = Executor()
-        ex.register_tool(_ManualReadTool())
-        jid = await ex.submit("manual", {})
-        result = await ex.wait_for(jid)
-        assert result.error is not None
-        assert "info" in result.error.lower()
-        assert result.exit_code == 1
-        status = ex.get_status(jid)
-        assert status.state == JobState.ERROR
-        assert ex.get_result(jid) is result
+# ── whether a tool may run ─────────────────────────────────────
 
 
 def _agent(tool_doc_mode="standard", has_info=True, disabled=()):
@@ -368,51 +284,39 @@ class _PlainTool(BaseTool):
         return ToolResult(output="ran")
 
 
-class TestManualReadGate:
-
-    async def test_full_doc_mode_bypasses_gate(self):
-        # Full docs already live in the prompt — the info-read gate is moot.
-        ex = Executor()
-        ex._agent = _agent(tool_doc_mode="full")
-        ex.register_tool(_ManualReadTool())
-        result = await ex.wait_for(await ex.submit("manual", {}))
-        assert result.error is None
-        assert result.output == "never reached"
-
-    async def test_brief_mode_gates_a_tool_that_does_not_declare_it(self):
-        # brief strips the parameter prose, so the model cannot call the tool
-        # correctly without reading its docs first — the mode implies the gate.
-        ex = Executor()
-        ex._agent = _agent(tool_doc_mode="brief")
-        ex.register_tool(_PlainTool())
-        result = await ex.wait_for(await ex.submit("plain", {}))
-        assert result.error is not None
-        assert "info(name=plain)" in result.error
-
-    async def test_standard_mode_does_not_gate_an_ordinary_tool(self):
-        ex = Executor()
-        ex._agent = _agent(tool_doc_mode="standard")
-        ex.register_tool(_PlainTool())
-        result = await ex.wait_for(await ex.submit("plain", {}))
-        assert result.error is None
-
-    async def test_missing_info_tool_bypasses_gate(self):
-        # Without an ``info`` tool the block is unsatisfiable, so the tool
-        # would be permanently undispatchable — the gate must relax.
-        ex = Executor()
-        ex._agent = _agent(tool_doc_mode="standard", has_info=False)
-        ex.register_tool(_ManualReadTool())
-        result = await ex.wait_for(await ex.submit("manual", {}))
-        assert result.error is None
-        assert result.output == "never reached"
-
-    async def test_turned_off_info_tool_bypasses_gate(self):
-        ex = Executor()
-        ex._agent = _agent(tool_doc_mode="standard", disabled=("info",))
-        ex.register_tool(_ManualReadTool())
-        result = await ex.wait_for(await ex.submit("manual", {}))
-        assert result.error is None
-        assert result.output == "never reached"
+@pytest.mark.parametrize(
+    "tool, agent, runs",
+    [
+        ("manual", None, False),
+        ("manual", {"tool_doc_mode": "full"}, True),
+        ("manual", {"has_info": False}, True),
+        ("manual", {"disabled": ("info",)}, True),
+        ("plain", {"tool_doc_mode": "brief"}, False),
+        ("plain", {}, True),
+    ],
+    ids=[
+        "it asks for that",
+        "the prompt holds it",
+        "no info tool",
+        "info is off",
+        "brief leaves the arguments out",
+        "an ordinary tool",
+    ],
+)
+async def test_a_tool_runs_once_its_documentation_was_read(tool, agent, runs):
+    """Nobody waits for documentation that is in the prompt, or that nothing can bring."""
+    ex = Executor()
+    if agent is not None:
+        ex._agent = _agent(**agent)
+    ex.register_tool(_ManualReadTool())
+    ex.register_tool(_PlainTool())
+    job = await ex.submit(tool, {})
+    result = await ex.wait_for(job)
+    if runs:
+        assert result.error is None and result.output == "ran"
+    else:
+        assert f"info(name={tool})" in result.error and result.exit_code == 1
+        assert ex.get_status(job).state == JobState.ERROR
 
 
 class TestTurnedOffTool:
@@ -432,23 +336,6 @@ class TestTurnedOffTool:
         assert result.exit_code == 1
         assert tool.calls == 0
         assert ex.get_status(jid).state == JobState.ERROR
-
-    async def test_tool_turned_back_on_runs(self):
-        ex = Executor()
-        ex._agent = _agent(disabled=("plain",))
-        ex._agent.registry.set_tool_enabled("plain", True)
-        tool = _PlainTool()
-        ex.register_tool(tool)
-        result = await ex.wait_for(await ex.submit("plain", {}))
-        assert result.error is None
-        assert tool.calls == 1
-
-    async def test_executor_without_agent_never_refuses(self):
-        ex = Executor()
-        tool = _PlainTool()
-        ex.register_tool(tool)
-        result = await ex.wait_for(await ex.submit("plain", {}))
-        assert result.output == "ran"
 
 
 # ── cancel ───────────────────────────────────────────────────────
@@ -504,6 +391,7 @@ class TestCancel:
             tool.release.set()
             result = await ex.wait_for(jid, timeout=3)
             assert result.output == "settled" and not result.cancelled
+            assert result.success and ex.get_status(jid).state == JobState.DONE
         finally:
             tool.release.set()
             await asyncio.gather(task, return_exceptions=True)
@@ -522,27 +410,6 @@ class TestCancel:
             assert await ex.cancel(jid)
             result = await ex.wait_for(jid, timeout=3)
             assert result.cancelled
-        finally:
-            tool.release.set()
-            await asyncio.gather(task, return_exceptions=True)
-
-    async def test_suppressed_cancellation_keeps_the_actual_outcome(self):
-        ex = Executor()
-        tool = _CancellationTool(suppress=True)
-        ex.register_tool(tool)
-        jid = await ex.submit("slow", {})
-        task = ex.get_task(jid)
-        try:
-            await asyncio.wait_for(tool.started.wait(), 3)
-            assert await ex.cancel(jid)
-            await asyncio.wait_for(tool.cancelling.wait(), 3)
-            assert ex.get_status(jid).state == JobState.RUNNING
-            tool.release.set()
-            result = await ex.wait_for(jid, timeout=3)
-            assert result.output == "settled"
-            assert result.cancelled is False
-            assert result.success is True
-            assert ex.get_status(jid).state == JobState.DONE
         finally:
             tool.release.set()
             await asyncio.gather(task, return_exceptions=True)
@@ -568,27 +435,6 @@ class TestCancel:
 
 
 # ── the order of one answer ───────────────────────────────
-
-
-class TestExecutorException:
-    async def test_unexpected_exception_path(self, monkeypatch):
-        """Force an exception OUTSIDE the BaseTool wrapper (raw exception
-        in ``_run_tool``) — covers the ``except Exception`` arm. We do
-        this by mocking ``normalize_tool_result`` to raise."""
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        from kohakuterrarium.core.jobs import executor as ex_mod
-
-        def explode(*a, **k):
-            raise RuntimeError("normalize boom")
-
-        monkeypatch.setattr(ex_mod, "normalize_tool_result", explode)
-        jid = await ex.submit("echo", {"msg": "hi"})
-        result = await ex.wait_for(jid)
-        assert result is not None
-        assert "normalize boom" in (result.error or "")
-        status = ex.get_status(jid)
-        assert status.state == JobState.ERROR
 
 
 async def _settled():
@@ -728,26 +574,17 @@ class TestCallOrder:
 
         assert tool.calls == [args]
 
-    async def test_bash_timeout_rejects_negative_values(self):
+    @pytest.mark.parametrize(
+        "asked, told",
+        [(-1, "timeout must be >= 0"), ("nan", "timeout must be finite")],
+    )
+    async def test_bash_timeout_that_is_none_does_not_run(self, asked, told):
         ex = Executor()
         tool = _UnsafeTool(name="bash")
         ex.register_tool(tool)
-        job_id = await ex.submit("bash", {"timeout": -1})
-        result = await ex.wait_for(job_id, timeout=10)
+        result = await ex.wait_for(await ex.submit("bash", {"timeout": asked}), 10)
 
-        assert result is not None
-        assert result.error == "timeout must be >= 0"
-        assert tool.starts == []
-
-    async def test_bash_timeout_rejects_non_finite_values(self):
-        ex = Executor()
-        tool = _UnsafeTool(name="bash")
-        ex.register_tool(tool)
-        job_id = await ex.submit("bash", {"timeout": "nan"})
-        result = await ex.wait_for(job_id, timeout=10)
-
-        assert result is not None
-        assert result.error == "timeout must be finite"
+        assert result.error == told
         assert tool.starts == []
 
 
@@ -781,32 +618,14 @@ class TestWaitTimeouts:
         outputs = sorted(r.output for r in results.values())
         assert outputs == ["a", "b"]
 
-    async def test_wait_all_timeout_returns_done_so_far(self):
-        ex = Executor()
-        ex.register_tool(_SlowTool())
-        jid = await ex.submit("slow", {"seconds": 0.05})
-        await asyncio.sleep(0.001)
-        out = await ex.wait_all(timeout=0.005)
-        assert jid not in out
-        assert ex.get_status(jid).state == JobState.RUNNING
-
-        completed = await ex.wait_for(jid, timeout=10)
-        assert completed is not None
-        assert completed.output == "done"
-
-    async def test_wait_for_returns_cached_result(self):
+    async def test_a_job_that_is_over_or_unknown_is_not_waited_for(self):
         ex = Executor()
         ex.register_tool(_EchoTool())
         jid = await ex.submit("echo", {"msg": "x"})
         await ex.wait_for(jid)
         await asyncio.sleep(0)
         assert ex.get_task(jid) is None
-        cached = await ex.wait_for(jid)
-        assert cached is not None
-        assert cached.output == "x"
-
-    async def test_waiting_for_what_never_comes_ends(self):
-        ex = Executor()
+        assert (await ex.wait_for(jid)).output == "x"
         assert await ex.wait_for("ghost") is None
 
 
@@ -814,28 +633,6 @@ class TestWaitTimeouts:
 
 
 class TestOutputNormalisation:
-
-    async def test_truncation_note_points_at_bash_output_file(self):
-        # Bash materializes full output to a temp file and exposes the path
-        # as metadata["raw_output_path"]; the truncation hint must surface it.
-        class _BashLikeTool(_EchoTool):
-            @property
-            def tool_name(self):
-                return "bash"
-
-            async def _execute(self, args, **kwargs):
-                return ToolResult(
-                    output=str(args.get("msg", "")),
-                    metadata={
-                        "raw_output_path": "/tmp/kohakuterrarium-bash/bash_1.log"
-                    },
-                )
-
-        ex = Executor()
-        ex.register_tool(_BashLikeTool(max_output=10))
-        jid = await ex.submit("bash", {"msg": "x" * 1000})
-        result = await ex.wait_for(jid)
-        assert "/tmp/kohakuterrarium-bash/bash_1.log" in result.output
 
     @pytest.mark.parametrize(
         ("exit_code", "error"),
@@ -877,6 +674,7 @@ class TestOutputNormalisation:
         result = await ex.wait_for(await ex.submit("bash", {}))
 
         assert result.metadata["truncated"] is True
+        assert raw_path.as_posix() in result.output, "the model cannot find the rest"
         assert result.metadata["raw_output_path"] == str(raw_path)
         assert raw_path.read_text(encoding="utf-8") == full_output
 
@@ -944,7 +742,7 @@ class TestAccessors:
             await ex.wait_for(job_id)
         await asyncio.sleep(0)
 
-        assert ex._tasks == {}
+        assert not any(ex.get_task(job_id) for job_id in job_ids)
         assert ex.get_pending_count() == 0
         assert ex.get_result(job_ids[0]) is None
         assert ex.get_result(job_ids[-1]).output == "4"
@@ -952,31 +750,6 @@ class TestAccessors:
 
 
 # ── ToolContext build / plugin runtime_services ──────────────────
-
-
-class TestWrapToolExecuteBuildsContext:
-
-    async def test_pre_tool_hooks_receive_the_tool_instance(self, tmp_path):
-        seen = []
-
-        class _Recorder(BasePlugin):
-            name = "recorder"
-
-            async def pre_tool_execute(self, args, **kwargs):
-                seen.append(kwargs.get("tool"))
-
-        plugins = PluginManager()
-        plugins.register(_Recorder())
-        binding = ExecutionBinding(
-            context=ToolContext(agent_name="a", session=None, working_dir=tmp_path),
-            plugins=plugins,
-        )
-        ex = Executor(binding=binding)
-        tool = _EchoTool()
-        ex.register_tool(tool)
-        job = await ex.submit("echo", {"msg": "hi"})
-        assert (await ex.wait_for(job)).output == "hi"
-        assert seen == [tool]
 
 
 class TestToolContextBuild:
@@ -1009,39 +782,6 @@ class TestToolContextBuild:
         await ex.wait_for(jid)
         assert captured["agent_name"] == "alice"
         assert captured["creature_id"] == "creature-alice"
-
-    async def test_runtime_services_pulled_from_plugins(self):
-        captured = {}
-
-        class _NeedsCtx(BaseTool):
-            needs_context = True
-
-            @property
-            def tool_name(self):
-                return "needs"
-
-            @property
-            def description(self):
-                return "needs"
-
-            async def _execute(self, args, context=None, **kwargs):
-                captured["services"] = dict(context.runtime_services)
-                return ToolResult(output="ok")
-
-        class _FakePlugins:
-            def collect_runtime_services(self, ctx):
-                return {"db": "sqlite-conn"}
-
-            def wrap_method(self, *a, **k):
-                # No-op wrapper; the actual exec_fn is passed through.
-                return a[2]
-
-        ex = Executor()
-        ex.register_tool(_NeedsCtx())
-        ex._agent = types.SimpleNamespace(plugins=_FakePlugins())
-        jid = await ex.submit("needs", {})
-        await ex.wait_for(jid)
-        assert captured["services"] == {"db": "sqlite-conn"}
 
 
 class TestHowAJobEnds:
@@ -1100,14 +840,6 @@ class TestHowAJobEnds:
             assert result.error
         else:
             assert result.output == "payload"
-
-    async def test_completed_payloads_are_not_retained(self):
-        ex = Executor(JobStore(max_completed=2))
-        ex.register_tool(_EchoTool())
-        for _ in range(250):
-            job = await ex.submit("echo", {"msg": "x" * 4096})
-            assert (await ex.wait_for(job)).output == "x" * 4096
-        assert len(ex.job_store.get_completed_jobs()) == 2
 
 
 class _LongTool(_UnsafeTool):

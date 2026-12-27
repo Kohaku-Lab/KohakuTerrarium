@@ -151,89 +151,43 @@ class TestMediaReferences:
         assert len(reads) == 1
 
 
-class TestStreamingReasoningCapture:
-    async def test_reasoning_fields_packed(self, lpm, monkeypatch):
-        module, fake = lpm
-
-        async def _stream():
-            yield _Chunk(
-                _Delta(
-                    model_extra={"reasoning_content": "think "},
-                    model_fields_set={"reasoning_content"},
-                )
-            )
-            yield _Chunk(
-                _Delta(
-                    content="answer",
-                    model_extra={"reasoning_content": "hard"},
-                    model_fields_set={"reasoning_content"},
-                )
-            )
-
-        async def acompletion(**params):
-            return _stream()
-
-        monkeypatch.setattr(fake, "acompletion", acompletion)
-        provider = module.LiteLLMProvider(model="openai/gpt-4o", api_key="k")
-        chunks = []
-        async for chunk in provider._stream_chat([{"role": "user", "content": "q"}]):
-            chunks.append(chunk)
-
-        assert chunks == ["answer"]
-        assert provider._last_assistant_extra_fields == {
-            "reasoning_content": "think hard",
-            "_kt_assistant_segments": [
-                {
-                    "type": "reasoning",
-                    "source": "reasoning_content",
-                    "text": "think hard",
-                },
-                {"type": "text", "text": "answer"},
-            ],
-        }
-
-    async def test_empty_reasoning_not_packed(self, lpm, monkeypatch):
-        module, fake = lpm
-
-        async def _stream():
-            yield _Chunk(_Delta(content="answer"))
-
-        async def acompletion(**params):
-            return _stream()
-
-        monkeypatch.setattr(fake, "acompletion", acompletion)
-        provider = module.LiteLLMProvider(model="openai/gpt-4o", api_key="k")
-        async for _ in provider._stream_chat([{"role": "user", "content": "q"}]):
-            pass
-
-        assert provider._last_assistant_extra_fields == {}
+def _said(kind, content, thought=None):
+    if thought is None:
+        return kind(content)
+    extra = {"reasoning_content": thought}
+    return kind(content, model_extra=extra, model_fields_set=set(extra))
 
 
-class TestCompleteReasoningCapture:
-    async def test_reasoning_fields_packed(self, lpm, monkeypatch):
-        module, fake = lpm
-        message = _Message(
-            content="answer",
-            model_extra={"reasoning_content": "private"},
-            model_fields_set={"reasoning_content"},
-        )
+@pytest.mark.parametrize("streaming", [True, False])
+@pytest.mark.parametrize("thought", ["think hard", None])
+async def test_what_the_model_thought_goes_back_with_its_answer(
+    lpm, monkeypatch, streaming, thought
+):
+    module, fake = lpm
 
-        async def acompletion(**params):
-            return _Response(message)
+    async def acompletion(**params):
+        if not streaming:
+            return _Response(_said(_Message, "answer", thought))
 
-        monkeypatch.setattr(fake, "acompletion", acompletion)
-        provider = module.LiteLLMProvider(model="openai/gpt-4o", api_key="k")
-        response = await provider._complete_chat([{"role": "user", "content": "q"}])
+        async def chunks():
+            if thought:
+                yield _Chunk(_said(_Delta, None, thought[:6]))
+            yield _Chunk(_said(_Delta, "answer", thought and thought[6:]))
 
-        assert response.content == "answer"
-        assert provider._last_assistant_extra_fields == {
-            "reasoning_content": "private",
-            "_kt_assistant_segments": [
-                {"type": "reasoning", "source": "reasoning_content", "text": "private"},
-                {"type": "text", "text": "answer"},
-            ],
-        }
-        assert provider._last_usage["prompt_tokens"] == 10
+        return chunks()
+
+    monkeypatch.setattr(fake, "acompletion", acompletion)
+    provider = module.LiteLLMProvider(model="openai/gpt-4o", api_key="k")
+    asked = provider.chat([{"role": "user", "content": "q"}], stream=streaming)
+    assert "".join([chunk async for chunk in asked]) == "answer"
+    source = {"type": "reasoning", "source": "reasoning_content", "text": thought}
+    kept = {
+        "reasoning_content": thought,
+        "_kt_assistant_segments": [source, {"type": "text", "text": "answer"}],
+    }
+    assert provider.last_assistant_extra_fields == (kept if thought else {})
+    if not streaming:
+        assert provider.last_usage["prompt_tokens"] == 10
 
 
 def _call():

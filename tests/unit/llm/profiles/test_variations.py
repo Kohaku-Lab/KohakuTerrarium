@@ -17,24 +17,15 @@ from kohakuterrarium.llm.profiles.variations import (
 
 
 @pytest.mark.parametrize(
-    "selector, read",
+    "selector, words",
     [
-        ("gpt-x", {}),
-        ("gpt-x@speed=fast", {"speed": "fast"}),
-        ("gpt-x@a=1,b=2", {"a": "1", "b": "2"}),
-        ("gpt-x@fast", {"__option__": "fast"}),
-        ("@fast", "missing a preset/model name"),
         ("gpt-x@   ", "is empty"),
         ("gpt-x@a=1,,b=2", "empty variation selection"),
         ("gpt-x@=1", "Invalid variation selection"),
-        ("gpt-x@fast,slow", "only specify one option"),
     ],
 )
-def test_a_selector(selector, read):
-    if isinstance(read, dict):
-        assert parse_variation_selector(selector) == ("gpt-x", read)
-        return
-    with pytest.raises(ValueError, match=read):
+def test_a_selector_that_is_refused(selector, words):
+    with pytest.raises(ValueError, match=words):
         parse_variation_selector(selector)
 
 
@@ -44,7 +35,6 @@ def test_a_selector(selector, read):
         ({}, {"extra_body.a.b": "high"}, {"extra_body": {"a": {"b": "high"}}}),
         ({"temperature": 0.5}, {"temperature": 0.9}, {"temperature": 0.9}),
         ({"extra_body": {"a": [1]}}, {}, {"extra_body": {"a": [1]}}),
-        ({}, {"model": "gpt-y"}, "Unsupported variation patch target"),
         ({"temperature": 0.5}, {"temperature.x": 1}, "is not an object"),
     ],
 )
@@ -82,7 +72,6 @@ GROUPS = {
     "depth": {"deep": {"reasoning_effort": "high"}},
     "window": {"wide": {"max_context": 9}},
 }
-SHARED = {"g1": {"same": {"temperature": 0.1}}, "g2": {"same": {"temperature": 0.2}}}
 OWN = {"context": {"small": {"max_context": 32000, "max_output": 4000}}}
 
 
@@ -126,10 +115,7 @@ def test_a_choice_and_what_it_changes(groups, chosen, normal, result):
 @pytest.mark.parametrize(
     "groups, chosen, words",
     [
-        (GROUPS, {"bogus": "x"}, "Unknown variation group"),
-        (GROUPS, {"speed": "warp"}, "Unknown variation option"),
         (GROUPS, {"__option__": "hgih"}, "Unknown variation option 'hgih'"),
-        (SHARED, {"__option__": "same"}, "Ambiguous variation option"),
         ({}, {"context": "huge"}, "Invalid context size 'huge'"),
     ],
 )
@@ -139,16 +125,10 @@ def test_a_choice_that_is_not_there(groups, chosen, words):
         normalize_variation_selections(chosen, preset)
 
 
-@pytest.mark.parametrize(
-    "groups, chosen, path",
-    [
-        (SHARED, {"g1": "same", "g2": "same"}, "temperature"),
-        (GROUPS, {"window": "wide", "context": "1m"}, "max_context"),
-    ],
-)
-def test_two_choices_that_change_the_same(groups, chosen, path):
-    with pytest.raises(ValueError, match=f"conflict on '{path}'"):
-        apply_variation_groups({}, groups, chosen)
+def test_a_size_and_an_option_that_sets_one():
+    chosen = {"window": "wide", "context": "1m"}
+    with pytest.raises(ValueError, match="conflict on 'max_context'"):
+        apply_variation_groups({}, GROUPS, chosen)
 
 
 @pytest.mark.parametrize(

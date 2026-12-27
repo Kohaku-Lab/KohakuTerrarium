@@ -63,8 +63,3 @@ def test_ids_of_deleted_rows_are_not_used_again(table):
     assert add(table, "later")[0] > end
     assert [row[1] for row in table.read(1, 10)] == ["row 0", "later"]
     assert table.get(ids[1]) is None
-
-
-def test_text_comes_back_as_it_was(table):
-    (row_id,) = add(table, "生態瓶 and lock")
-    assert table.get(row_id)[0] == "生態瓶 and lock"

@@ -2,6 +2,7 @@
 
 import asyncio
 import queue
+import subprocess
 import sys
 
 import pytest
@@ -70,3 +71,13 @@ async def test_an_error_of_the_read_reaches_the_caller(keyboard):
     keyboard.lines.put(OSError("no console"))
     with pytest.raises(OSError, match="no console"):
         await next_line(keyboard.readline, asyncio.Event())
+
+
+def test_the_encoding_of_the_system_is_known_where_python_uses_utf8():
+    ask = "from kohakuterrarium.utils.file.text import encoding as e;"
+    ask += "print(e.system_encoding())"
+    said = [
+        subprocess.check_output([sys.executable, "-X", f"utf8={mode}", "-c", ask])
+        for mode in (0, 1)
+    ]
+    assert said[0].strip() and said[0] == said[1]

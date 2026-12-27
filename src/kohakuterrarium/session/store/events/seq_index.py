@@ -54,18 +54,6 @@ class EventSeqIndex:
                 seqs.insert(at, seq)
                 self._keys[agent].insert(at, key)
 
-    def discard(self, agent: str, seq: int) -> None:
-        """Remove one deleted key from an already built namespace."""
-        with self._lock:
-            self._generation += 1
-            seqs = self._seqs.get(agent)
-            if seqs is None:
-                return
-            at = bisect_left(seqs, seq)
-            if at < len(seqs) and seqs[at] == seq:
-                del seqs[at]
-                del self._keys[agent][at]
-
     def _built(self, table: Any, agent: str) -> tuple[list[int], list[str]]:
         while True:
             with self._lock:

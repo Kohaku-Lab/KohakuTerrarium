@@ -5,9 +5,7 @@ import re
 from datetime import datetime, timedelta
 
 from kohakuterrarium.session.pearls.record import new_version
-from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.caller import Caller
-from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
@@ -24,23 +22,13 @@ class _Refuses(ScriptedLLM):
 _TODAY = r"\d{4}-\d\d-\d\d"
 
 
-async def test_running_sessions_and_their_exchanges(desk):
-    assert (await desk("kt_look")).text == "No session is running."
-    creature = await desk.life.creature("helper", "My work")
-    own = await desk.life.creature("jewel", "Ruby")
-    desk.home = own.graph_id
-    await creature.agent.run("hello")
-    listed = (await desk("kt_look")).text
-    assert listed.startswith(f'{desk.life.file_of(creature)} "My work" in ')
-    assert "My work ready" in listed and "Ruby" not in listed
-    one = (await desk("kt_look", at="My work")).text
-    assert re.search(rf"> \[{_TODAY} \d\d:\d\d\] hello\nAll done\.", one)
-    assert (await desk("kt_look", at=f"{creature.graph_id}/ghost")).failed
-
-
 async def test_a_saved_session_is_read_without_running_it(desk):
     creature = await desk.life.creature("helper", "Old work")
-    await creature.agent.run("hello")
+    own = await desk.life.creature("jewel", "Ruby")
+    desk.home, home = own.graph_id, desk.life.file_of(own)
+    before = datetime.now()
+    for one in (creature, own):
+        await one.agent.run("hello")
     session_id = desk.life.file_of(creature)
     page = new_version(
         "map", "page", "A map", "pearls/map.html", media_type="text/html"
@@ -54,47 +42,24 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     assert re.search(rf"\(saved, not running since {_TODAY} \d\d:\d\d\)", text)
     assert re.search(rf"> \[{_TODAY} \d\d:\d\d\] hello\nAll done\.", text)
     assert made in text
-    assert desk.life.engine._session_stores == {}
-    assert session_id in (await desk("kt_look", at="recent")).text
+    assert list(desk.life.engine._session_stores) == [own.graph_id]
+    # Its own is no news to it, and the time is that of the clock here.
+    listed = (await desk("kt_look", at="recent")).text
+    assert session_id in listed and home not in listed and "more;" not in listed
+    when = datetime.fromisoformat(re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d", listed)[0])
+    assert abs(when - before) < timedelta(minutes=10)
+    assert "2 there, in " in (await desk("kt_look", at="settings/sessions")).text
     assert session_id in (await desk("kt_look", search="hello")).text
     assert (await desk("kt_look", search="zebra")).text == "No saved session fits."
     # What a Gems is told when it wakes: only what something happened in since.
-    caller, now = Caller("gem", "ruby", "Ruby"), datetime.now().timestamp()
+    caller, now = (
+        Caller("gem", "ruby", "Ruby", home=desk.home),
+        datetime.now().timestamp(),
+    )
     for since, listed in ((now - 3600, True), (now + 3600, False)):
         runs, new = await desk.manage.glance(caller, since, {})
         assert runs == "No session is running."
         assert session_id in new if listed else new == "- none"
-
-
-async def test_saved_sessions_are_listed_without_its_own_and_in_local_time(desk):
-    creature = await desk.life.creature("helper", "Old work")
-    own = await desk.life.creature("jewel", "Ruby")
-    desk.home = own.graph_id
-    before = datetime.now()
-    for one in (creature, own):
-        await one.agent.run("hello")
-    listed = (await desk("kt_look", at="recent")).text
-    assert desk.life.file_of(creature) in listed
-    assert desk.life.file_of(own) not in listed and "more;" not in listed
-    when = datetime.fromisoformat(re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d", listed)[0])
-    assert abs(when - before) < timedelta(minutes=10)
-
-
-async def test_a_waiting_question_with_its_choices_can_be_found(desk):
-    creature = await desk.life.creature("helper", "Asker")
-    await desk.life.service.toggle_plugin(creature.creature_id, "permgate", False)
-    turn = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
-    await wait_until(lambda: question_of(creature))
-    text = (await desk("kt_look", at="waiting")).text
-    assert (
-        "Blue or red? (stands still" in text and "helper" not in text.split(" from ")[0]
-    )
-    question = text.split(" from ")[0]
-    assert question in (await desk("kt_look")).text
-    assert (await desk("kt_send", to=question, text="blue")).did["do"] == "answered"
-    await asyncio.wait_for(turn, 10)
-    assert (await desk("kt_look", at="waiting")).text == "Nobody waits for an answer."
-    assert (await desk("kt_send", to=question, text="red")).failed
 
 
 async def test_a_creature_whose_model_does_not_answer_says_so(desk):
@@ -119,35 +84,14 @@ async def test_a_creature_that_stopped_says_why(desk):
     assert "No credit" not in (await desk("kt_look")).text
 
 
-async def test_the_other_words(desk):
-    assert "computer" in (await desk("kt_look", at="machines")).text
-    assert not (await desk("kt_look", at="catalog")).failed
-    assert not (await desk("kt_look", at="projects")).failed
-    unknown = await desk("kt_look", at="nothing like that")
-    assert unknown.failed and "kt_look without arguments" in unknown.text
-
-
 async def test_a_project_is_there_with_its_first_session(desk, tmp_path):
+    assert not (await desk("kt_look", at="catalog")).failed
     assert "newcomer" not in (await desk("kt_look", at="projects")).text
     (tmp_path / "newcomer").mkdir()
     folder = str(tmp_path / "newcomer")
     await desk("kt_start", task="count", title="Count", project=folder)
     found = (await desk("kt_look", at="projects")).text
     assert f"newcomer: {folder}, 1 sessions" in found
-
-
-async def test_a_user_who_asks_about_kt_gets_the_page_and_the_value(desk):
-    save_prefs({"kt-locale": "en"})
-    creature = await desk.life.creature("helper", "Old work")
-    await creature.agent.run("hello")
-    found = (await desk("kt_look", at="guide", search="where are my old sessions")).text
-    assert "guide/NAME" in found and "Now: 1 there, in " in found
-    page = (await desk("kt_look", at="guide/sessions")).text
-    assert page.startswith("# Sessions") and "(/?open=history)" in page
-    assert "sessions: " in (await desk("kt_look", at="settings", search="old")).text
-    ghost = await desk("kt_look", at="guide/ghost")
-    assert ghost.failed and "No page is called 'ghost'" in ghost.text
-    assert (await desk("kt_look", at="settings/ghost")).failed
 
 
 async def test_a_channel_is_read_and_one_of_its_messages_answered(desk):

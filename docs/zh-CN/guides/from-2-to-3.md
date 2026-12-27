@@ -53,6 +53,7 @@ framework: ">=2.2.0,<4.0.0"
 | `show_card` | 忽略 | 删掉；要让用户做选择，用 `ask` |
 | 子代理 `response` | 忽略 | 删掉；生物自己回答 |
 | 子代理的 `interactive`、`context_mode`、`output_to`、`output_module` | 不起作用 | 删掉；结果交给调用它的生物 |
+| `memory: {path: X}` | `memory_read` 和 `memory_write` 用的是 `X`；2.2 总是用配置旁边的 `memory` | 把 `memory` 里的文件移到 `X`，或者去掉 `path` |
 
 ```yaml
 # before
@@ -83,9 +84,9 @@ subagents:
     tools: [read]
 ```
 
-保留旧的工具名，同一份配置在两个版本上都能用。简写 `- read` 要 3.0 才支持：2.2.7 只认 `{ name: read, type: builtin }`。
+保留旧的工具名，同一份配置在两个版本上都能用。简写 `- read` 要 3.0 才支持：2.2.7 至少要写 `{ name: read }`。
 
-生物不再对频道里的每条消息都开一轮。有 `@name` 或回复是发给它的、频道里只有它一个在收听、或者用户往频道里写消息时，它立刻读；其他消息稍后攒在一起读。如果你的团队依赖“每条消息都让所有生物开一轮”，在频道上加一行就能恢复：
+生物不再对频道里的每条消息都开一轮。有 `@name` 或回复是发给它的、频道里只有它一个在收听、或者用户往它最近发过言的频道里写消息时，它立刻读；其他消息稍后攒在一起读。如果你的团队依赖“每条消息都让所有生物开一轮”，在频道上加一行就能恢复：
 
 ```yaml
 channels:
@@ -108,14 +109,14 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
     return {**args, "k": 5}
 ```
 
-有几个文档里从没出现过的辅助函数删掉了：
+有几个辅助函数删掉了，2.2 的指南和参考页里都没有提过它们：
 
 | 删掉的 | 改用 |
 |---|---|
 | `utils.async_utils`：`run_with_timeout`、`to_thread`、`gather_with_concurrency`、`first_result`、`retry_async`、`collect_async_iterator`、`AsyncQueue` | `asyncio.wait_for`、`asyncio.to_thread`、`asyncio.Semaphore` 和 `asyncio.wait`，或者自己写几行 |
 | `utils.logging`：`suppress_logging`、`restore_logging`、`disable_colors` | 标准库的 `logging` 模块 |
 | `modules.subagent`：`InteractiveSubAgent`、`InteractiveOutput`、`ContextUpdate` | 没有替代品：子代理把结果回给调用它的生物 |
-| `llm.codex.auth.oauth_login` | 没有替代品；测试里要替换它时，给 `monkeypatch.setattr` 传 `raising=False` |
+| `llm.codex.auth.oauth_login` | `llm.codex.sign_in.flow.oauth_login`，参数都要写名字；测试里要替换旧的那个时，给 `monkeypatch.setattr` 传 `raising=False` |
 | `core.conversation.sanitize` | 没有替代品：请求里的每个工具调用本来就都有回答 |
 | controller 的 `push_event` 和 `push_event_sync` | 插件里用 `context.inject_event(event)`，2.2 和 3.0 都能用；其他地方用 `agent.post_event(event)` |
 
@@ -137,9 +138,11 @@ hook 拿到的消息和 2.2 一样，是自己的一份字典，不用改。
 
 有三处不报错，但行为变了：
 
+- 没写 `execution_mode` 的工具类会直接执行，回合会等它的结果；在 2.2 是在后台执行。要跑好几分钟的工具，请写 `execution_mode = ExecutionMode.BACKGROUND`。用 `@kohakuterrarium.tool` 写的函数，在 2.2 就是直接执行。
 - 插件调用 `context.inject_event(event)` 会叫醒空闲的生物，让它开始一轮。在 2.2，事件要等到下一轮才会被读到。
 - 你的代码写进 `context.session.scratchpad` 的内容，按名字仍然查得到，但模型的记忆列表里看不到它了。要在工具的返回结果里把名字告诉模型。
-- `pre_llm_call` hook 在靠前的位置插入会变化的文字（比如在系统提示词后面放当前时间）仍然可行，但供应商每次都得把整个上下文重新读一遍。改成追加在最后一条消息。
+
+`pre_llm_call` hook 在靠前的位置插入会变化的文字（比如在系统提示词后面放当前时间），和 2.2 一样可行，但供应商每次都得把整个上下文重新读一遍。改成追加在最后一条消息。
 
 如果你的测试假定内置的 `explore` 或 `critic` 满足 `max_turns == 14`，测试会失败：它们现在没有固定轮数。
 
@@ -169,7 +172,7 @@ async def bots(engine=Depends(current_engine)):
 
 ## Python 程序
 
-2.2.7 有十二个不需要 Discord 机器人的示例程序，在 3.0 上用同样的调用都能跑，其中一个要先按下面第一处改一下：
+2.2.7 有十二个不需要 Discord 机器人的示例程序，用到的调用在 3.0 上全都还在，其中一个要按下面第一处改一下：
 
 <!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
@@ -191,7 +194,7 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 ## 用 pip 更新之后
 
-KT 3.0 用的是 `pymupdf` 1.x。2.2 没有限制 `pymupdf` 的版本，而 `pymupdf` 2.x 会多带大约 60 MB 的库，KT 用不到。更新时 `pymupdf` 会退回 1.x，那些库则留在原地，所以 pip 会说：
+KT 3.0 用的是 `pymupdf` 1.x。2.2 没有给 `pymupdf` 设版本上限，而 `pymupdf` 2.x 会多带大约 60 MB 的库，KT 用不到。更新时 `pymupdf` 会退回 1.x，那些库则留在原地，所以 pip 会说：
 
 ```text
 pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is incompatible.
@@ -227,6 +230,6 @@ pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is inco
 1. 配置里保留旧的工具名，每个条目用完整写法。
 2. 代码里两个名字都要判断。
 3. 写上 `framework: ">=2.2.0,<4.0.0"`。
-4. 两个版本各在自己的虚拟环境里跑一遍测试，再在 3.0 上跑 `kt validate`。2.2 没有这个命令，在那边用 `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")` 把生物构建一次。
+4. 两个版本各在自己的虚拟环境里跑一遍测试，再在 3.0 上跑 `kt validate`。2.2 没有检查包的命令：`kt doctor <文件夹>` 可以用你设好的模型构建一只生物；没有模型的话，用 `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")` 把生物构建一次。
 
 当包需要只有 3.0 才有的功能时，发一个写着 `>=3.0.0,<4.0.0` 的新版本，给 2.2 的最后一个版本打好标签留着。`kt install @your-package` 会装版本范围包含当前 KohakuTerrarium 的最新版。

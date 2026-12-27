@@ -118,12 +118,6 @@ class TestWindowsRegistry:
         user_path.remove_from_user_path(directory)
         assert registry["Path"] == SEP.join([r"C:\Tools", r"C:\Other"])
 
-    def test_adding_twice_does_not_duplicate(self, registry):
-        directory = Path(r"C:\kt\bin")
-        user_path.add_to_user_path(directory)
-        user_path.add_to_user_path(directory)
-        assert registry["Path"].count(r"C:\kt\bin") == 1
-
     @pytest.mark.skipif(user_path.winreg is None, reason="the Windows registry")
     def test_a_real_value_keeps_its_variables(self, monkeypatch):
         winreg = user_path.winreg

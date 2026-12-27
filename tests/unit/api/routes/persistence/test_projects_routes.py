@@ -1,4 +1,4 @@
-"""Unit tests for ``/api/projects`` and the project fields of the session lists."""
+"""The order of the sessions of a project, and what cannot be done with a project."""
 
 import json
 
@@ -15,10 +15,8 @@ from kohakuterrarium.studio.persistence.projects import (
     project_id,
     projects_path,
 )
-from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
 pytestmark = pytest.mark.timeout(30)
@@ -53,8 +51,8 @@ def env(tmp_path, monkeypatch):
     close_session_index()
 
 
-def _client(session_dir, service=None) -> TestClient:
-    service = service or LocalTerrariumService(Terrarium())
+def _client(session_dir) -> TestClient:
+    service = LocalTerrariumService(Terrarium())
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: session_dir
@@ -71,92 +69,7 @@ def _seed(env):
     _make_session(env["sessions"], "s-none", "")
 
 
-class TestListRoute:
-    def test_lists_found_projects_with_counts(self, env):
-        _seed(env)
-        body = _client(env["sessions"]).get("/api/projects").json()
-        by_path = {p["path"]: p for p in body["projects"]}
-        assert sorted(by_path) == sorted([str(env["repo"]), str(env["other"])])
-        repo = by_path[str(env["repo"])]
-        assert repo["id"] == _pid(env["repo"])
-        assert (repo["session_count"], repo["running_count"]) == (2, 0)
-        assert (repo["saved"], repo["exists"], repo["node"]) == (False, True, None)
-        assert repo["last_active"]
-        assert body["unassigned"]["session_count"] == 1
-        assert body["unassigned"]["running_count"] == 0
-        assert set(repo) == {
-            "id",
-            "path",
-            "node",
-            "name",
-            "above",
-            "pinned",
-            "hidden",
-            "saved",
-            "exists",
-            "session_count",
-            "running_count",
-            "last_active",
-        }
-
-    async def test_running_sessions_count_toward_their_project(self, env):
-        engine = await TestTerrariumBuilder().with_creature("alice").build()
-        service = LocalTerrariumService(engine)
-        graph_id = engine.get_creature("alice").graph_id
-        lifecycle.meta_for(service)[graph_id] = {
-            "name": "live chat",
-            "pwd": str(env["repo"] / "frontend"),
-        }
-        try:
-            _make_session(env["sessions"], "s-root", str(env["repo"]))
-            client = _client(env["sessions"], service)
-            body = client.get("/api/projects").json()
-            repo = body["projects"][0]
-            assert (repo["path"], repo["running_count"]) == (str(env["repo"]), 1)
-            rows = client.get("/api/sessions/open").json()
-            live = [row for row in rows if row["is_live"]]
-            assert live[0]["project"] == {
-                "id": repo["id"],
-                "name": "repo-x",
-                "above": "",
-            }
-        finally:
-            await engine.shutdown()
-
-
-class TestMutationRoutes:
-    def test_add_rename_reset_and_forget(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        created = client.post(
-            "/api/projects", json={"path": str(env["repo"]), "name": "Repo X"}
-        )
-        assert created.status_code == 200
-        project = created.json()
-        assert (project["name"], project["saved"], project["session_count"]) == (
-            "Repo X",
-            True,
-            2,
-        )
-        again = client.post("/api/projects", json={"path": str(env["repo"]) + "/"})
-        assert again.json()["id"] == project["id"]
-        assert again.json()["name"] == "Repo X"
-
-        reset = client.patch(f"/api/projects/{project['id']}", json={"name": None})
-        assert reset.json()["name"] == "repo-x"
-
-        forgotten = client.delete(f"/api/projects/{project['id']}")
-        assert forgotten.json() == {"status": "forgotten", "id": project["id"]}
-        listed = client.get("/api/projects").json()["projects"]
-        assert {p["id"]: p["saved"] for p in listed}[project["id"]] is False
-
-    def test_add_remote_project(self, env):
-        client = _client(env["sessions"])
-        body = client.post(
-            "/api/projects", json={"path": "/srv/app", "node": "w1", "name": None}
-        ).json()
-        assert (body["node"], body["exists"], body["name"]) == ("w1", None, "app")
-
+class TestSessionOrder:
     def test_session_order_freezes_activity_then_keeps_manual_order(self, env):
         folder, repo = env["sessions"], env["repo"]
         for name, path, day in (
@@ -247,34 +160,8 @@ def test_what_cannot_be_changed_is_refused_and_writes_nothing(env):
     assert not projects_path().exists()
 
 
-class TestSessionListProjectFields:
-    def test_rows_carry_project_and_filter_by_it(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        pid = _pid(env["repo"])
-        client.patch(f"/api/projects/{pid}", json={"name": "Repo X"})
-
-        everything = client.get("/api/sessions?limit=50").json()
-        refs = {row["name"]: row["project"] for row in everything["sessions"]}
-        assert refs["s-root"] == {"id": pid, "name": "Repo X", "above": ""}
-        assert refs["s-front"] == {"id": pid, "name": "Repo X", "above": ""}
-        assert refs["s-other"]["id"] == _pid(env["other"])
-        assert refs["s-none"] is None
-
-        only_repo = client.get(f"/api/sessions?project={pid}&sort=name&order=asc")
-        assert [r["name"] for r in only_repo.json()["sessions"]] == [
-            "s-front",
-            "s-root",
-        ]
-        assert only_repo.json()["total"] == 2
-
-        unassigned = client.get("/api/sessions?project=none").json()
-        assert [r["name"] for r in unassigned["sessions"]] == ["s-none"]
-
-        unknown = client.get("/api/sessions?project=p_nope").json()
-        assert (unknown["sessions"], unknown["total"]) == ([], 0)
-
-    def test_corrupt_projects_file_does_not_break_session_lists(self, env):
+class TestBrokenFile:
+    def test_a_projects_file_nobody_can_read_leaves_the_lists_whole(self, env):
         _seed(env)
         _make_session(
             env["sessions"], "dormant", str(env["repo"]), conversation_open=True

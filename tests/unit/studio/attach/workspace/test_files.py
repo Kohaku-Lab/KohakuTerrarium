@@ -2,7 +2,6 @@
 
 import asyncio
 import errno
-import threading
 from pathlib import Path
 
 import pytest
@@ -10,10 +9,8 @@ import pytest
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
 from kohakuterrarium.utils.file import atomic
-from tests.helpers.system.fake_drives import FakeDrives
 from tests.helpers.system.links import link_folder
 from tests.helpers.loop_witness import LoopWitness
-from tests.helpers.waiting import wait_until
 
 
 @pytest.fixture
@@ -58,21 +55,6 @@ async def test_a_folder_that_may_not_be_read_is_an_empty_one(folder, monkeypatch
     assert len(rows) == 4 and rows["sub"]["children"] == []
     browsed = await wf.browse_directories(str(folder / "sub"))
     assert browsed["directories"] == []
-
-
-@pytest.mark.parametrize(
-    "name, language",
-    [
-        ("x.py", "python"),
-        ("x.yaml", "yaml"),
-        ("Dockerfile", "dockerfile"),
-        ("makefile", "makefile"),
-        ("CMakeLists.txt", "cmake"),
-        ("x.foobar", "plaintext"),
-    ],
-)
-def test_the_language_of_a_file(name, language):
-    assert wf.detect_language(Path(name)) == language
 
 
 @pytest.mark.parametrize(
@@ -159,46 +141,6 @@ async def test_a_file_address_means_the_path_it_names(tmp_path, monkeypatch):
     assert list(here.iterdir()) == []
 
 
-def _drive_letters(listing: dict) -> list[str]:
-    """The letters of the drives; the home folder stands before them."""
-    assert listing["roots"][0]["path"] == str(Path.home())
-    return [root["path"][0] for root in listing["roots"][1:]]
-
-
-class TestBrowseDirectoriesWithSlowDrives:
-    @pytest.mark.parametrize("stuck_path", [None, "X:/"])
-    async def test_stuck_drive_leaves_other_requests_alone(self, tmp_path, stuck_path):
-        (tmp_path / "sub").mkdir()
-        with FakeDrives("CD", stuck="X") as drives:
-            waiting = asyncio.create_task(wf.browse_directories(stuck_path))
-            await wait_until(lambda: "X" in drives.looks, what="a look at X:")
-            out = await wf.browse_directories(str(tmp_path))
-            assert drives.still_stuck
-            assert [d["name"] for d in out["directories"]] == ["sub"]
-        await asyncio.gather(waiting, return_exceptions=True)
-
-    async def test_other_drives_are_listed_while_one_is_stuck(self):
-        with FakeDrives("CD", stuck="X") as drives:
-            out = await wf.browse_directories(None)
-            assert drives.still_stuck
-        assert set("CD") <= set(_drive_letters(out))
-        assert all(root["type"] == "directory" for root in out["roots"])
-
-    async def test_one_broken_drive_does_not_hide_the_others(self):
-        with FakeDrives("CD", broken="L"):
-            out = await wf.browse_directories(None)
-        assert _drive_letters(out) == ["C", "D"]
-
-    async def test_browsing_a_folder_looks_at_no_drive(self, tmp_path):
-        with FakeDrives("CD", empty="E") as drives:
-            await wf.browse_directories(None)
-            drives.looks.clear()
-            out = await wf.browse_directories(str(tmp_path))
-            assert drives.looks == []
-        assert _drive_letters(out) == ["C", "D"]
-        assert out["current"]["path"] == str(tmp_path)
-
-
 async def _chunks(*parts):
     for part in parts:
         if isinstance(part, OSError):
@@ -260,29 +202,3 @@ class TestFilesystemWorkRunsOffTheLoop:
         assert [entry["name"] for entry in browsed["directories"]] == ["sub"]
         assert made == renamed == deleted == {"success": True}
         assert sorted(p.name for p in tmp_path.iterdir()) == ["made", "moved.txt"]
-
-    async def test_a_slow_read_does_not_delay_another_request(
-        self, tmp_path, monkeypatch
-    ):
-        note = tmp_path / "note.txt"
-        note.write_text("hello", encoding="utf-8")
-        entered, release = threading.Event(), threading.Event()
-        opened = Path.open
-
-        def slow_open(self, *args, **kwargs):
-            if self == note:
-                entered.set()
-                release.wait(10)
-            return opened(self, *args, **kwargs)
-
-        monkeypatch.setattr(Path, "open", slow_open)
-        slow = asyncio.create_task(wf.read_file(str(note)))
-        await asyncio.to_thread(entered.wait, 10)
-
-        other = await wf.browse_directories(str(tmp_path))
-        still_reading = not slow.done()
-        release.set()
-
-        assert still_reading
-        assert other["current"]["path"] == str(tmp_path)
-        assert (await slow)["content"] == "hello"

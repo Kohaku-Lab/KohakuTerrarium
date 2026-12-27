@@ -1,4 +1,5 @@
-"""Messages for session files that cannot be opened now, as on a full disk."""
+"""Messages for session files that cannot be written now: on a full disk, or while somebody
+else has them open."""
 
 import asyncio
 from collections.abc import Callable
@@ -14,13 +15,13 @@ _MOST = 100_000
 
 
 class LateMessages:
-    """Keeps them in their order until ``open_file`` opens the file of their session.
+    """Keeps them in their order until ``write`` writes those of a session.
 
     It is tried every ``AGAIN_SECONDS``, raises while that fails, and calls ``take``.
     """
 
-    def __init__(self, open_file: Callable[[str], Any]) -> None:
-        self._open_file = open_file
+    def __init__(self, write: Callable[[str], Any]) -> None:
+        self._write = write
         self._of: dict[str, list[tuple[str, Any]]] = {}
         self._timer: asyncio.TimerHandle | None = None
 
@@ -40,6 +41,12 @@ class LateMessages:
         """What waits for a session, which does not wait any more."""
         return self._of.pop(session_id, [])
 
+    def give_back(self, session_id: str, messages: list[tuple[str, Any]]) -> None:
+        """Have ``messages``, which were taken, wait on before those that came since."""
+        if messages:
+            self._of[session_id] = messages + self._of.get(session_id, [])
+            self._plan()
+
     def stop(self) -> None:
         """Try a last time."""
         if self._timer is not None:
@@ -58,10 +65,10 @@ class LateMessages:
         self._plan()
 
     def _try(self) -> None:
-        """Open the files that something waits for, until one does not open."""
+        """Write the files that something waits for, until one cannot be written."""
         for session_id in list(self._of):
             try:
-                self._open_file(session_id)
+                self._write(session_id)
             except Exception:
                 # Another one is tried first the next time.
                 self._of[session_id] = self._of.pop(session_id)

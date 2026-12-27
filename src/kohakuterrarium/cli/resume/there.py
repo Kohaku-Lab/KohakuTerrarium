@@ -110,7 +110,7 @@ def join_running(
     ``kt attach`` does, or have the work of a script done there; the exit code. None when
     nobody has it open, or no KT that can be asked, or ktui is needed and not here.
     """
-    if not FileLock(f"{path}.lock").is_taken():
+    if not FileLock(f"{path}.lock").is_kept():
         return None
     if not by_script and ktui_unavailable():
         return None

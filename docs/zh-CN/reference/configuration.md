@@ -69,7 +69,7 @@ tags:
 | `default_plugins` | list[str] | `[]` | 否 | 内置插件的名字，或 `auto-compact`；生物和它所有的子代理都用。 |
 | `no_inherit` | list[str] | `[]` | 否 | 这些 key 直接取代父配置的值，不做合并。例如 `[tools, subagents]`。 |
 | `prompt_mode` | str | `"concat"` | 否 | 继承来的提示词怎么处理：`concat` 或 `replace`。见[继承规则](#继承规则)。 |
-| `memory` | bool \| dict | `true` | 否 | `false` 不给生物 [`memory`](builtins.md#互动与记忆) 工具；`{enabled: false}` 效果一样。`folder` 决定保留的笔记和谁共享：`project`（默认：同一个项目文件夹里的所有对话）、`creature`（这只生物的所有对话），或者一个文件夹路径（相对于生物的文件夹）。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不给生物 [`memory`](builtins.md#互动与记忆) 工具；`{enabled: false}` 效果一样。`folder` 决定保留的笔记和谁共享：`project`（默认：同一个项目文件夹里的所有对话）、`creature`（这只生物的所有对话），或者一个文件夹路径（相对于生物的文件夹）。`path` 是 [`memory_read` 和 `memory_write`](builtins.md) 所用文件的文件夹，相对于生物的文件夹（默认 `memory`）。 |
 | `history` | dict | `{}` | 否 | 对话记录的搜索：`history.embedding` 下的那些 key。见[历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | 一只生物下面最多能活着多少只生物：`first`、`ratio`、`limit`。见[帮手数量上限](#帮手数量上限)。 |
 | `attention` | dict | `{}` | 否 | 频道名 → 这只生物什么时候读那里的消息，和别的生物不一样时才写。见[频道消息什么时候读](#频道消息什么时候读)。 |

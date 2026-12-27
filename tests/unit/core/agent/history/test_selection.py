@@ -100,13 +100,6 @@ class TestLoad:
 
 
 class TestRestore:
-    def test_restore_model_selection(self):
-        store = _Store()
-        store.state["alice:model_selection"] = "openai/gpt-5.4"
-        agent = _Agent(store=store)
-        restore_selections(agent)
-        assert agent.switched == ["openai/gpt-5.4"]
-
     def test_restore_ignores_invalid_model(self):
         store = _Store()
         store.state["alice:model_selection"] = "bad/model"
@@ -114,24 +107,25 @@ class TestRestore:
         restore_selections(agent)
         assert agent.switched == []
 
-    def test_restore_enables_persisted_plugins(self):
+    @pytest.mark.parametrize(
+        "saved, on",
+        [
+            # What was never saved, or cannot be read, leaves the config as it is.
+            (None, ["other"]),
+            ("{not json", ["other"]),
+            ("[]", []),
+            # On and off as saved; a plugin that is gone is passed over.
+            ('["budget", "gone"]', ["budget"]),
+        ],
+    )
+    def test_plugins_are_on_and_off_as_saved(self, saved, on):
         store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps(["budget", "gone"])
-        agent = _Agent(store=store, plugins=_PluginManager(["budget", "other"]))
-        agent.plugins.disable("budget")
-        restore_selections(agent)
-        assert agent.plugins.is_enabled("budget")
-        # Unknown plugin names are skipped, not fatal.
-        assert agent.plugins.is_enabled("other") is False
-
-    def test_restore_disables_defaults_user_had_off(self):
-        store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps(["budget"])
-        agent = _Agent(store=store, plugins=_PluginManager(["budget", "other"]))
-        # "other" is a config default the user had disabled before save.
-        restore_selections(agent)
-        assert agent.plugins.is_enabled("budget")
-        assert agent.plugins.is_enabled("other") is False
+        if saved is not None:
+            store.state["alice:plugin_selection"] = saved
+        plugins = _PluginManager(["budget", "other"])
+        plugins.disable("budget")
+        restore_selections(_Agent(store=store, plugins=plugins))
+        assert [n for n in ("budget", "other") if plugins.is_enabled(n)] == on
 
     def test_a_plugin_that_came_later_is_not_taken_for_turned_off(self):
         store = _Store()
@@ -171,27 +165,6 @@ class TestRestore:
         restore_selections(_Agent(store=store, plugins=plugins))
         assert plugins.is_enabled("browser")
         assert ("browser" not in plugins.default_on_names()) is chosen
-
-    def test_restore_no_plugin_snapshot_keeps_defaults(self):
-        agent = _Agent(plugins=_PluginManager(["budget"]))
-        restore_selections(agent)
-        assert agent.plugins.is_enabled("budget")
-
-    def test_restore_malformed_plugin_snapshot_keeps_defaults(self):
-        # A corrupted snapshot must be treated like "never saved": do not
-        # disable every plugin.
-        store = _Store()
-        store.state["alice:plugin_selection"] = "{not json"
-        agent = _Agent(store=store, plugins=_PluginManager(["budget"]))
-        restore_selections(agent)
-        assert agent.plugins.is_enabled("budget") is True
-
-    def test_restore_empty_snapshot_disables_all(self):
-        store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps([])
-        agent = _Agent(store=store, plugins=_PluginManager(["budget"]))
-        restore_selections(agent)
-        assert agent.plugins.is_enabled("budget") is False
 
 
 def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):

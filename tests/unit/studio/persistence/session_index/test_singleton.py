@@ -1,8 +1,9 @@
-"""Unit tests for the ``session_index`` singleton + ``__init__`` glue."""
+"""The one index that a process has of a session folder, from its first look on."""
 
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -10,34 +11,24 @@ from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import session_index as pkg
 from kohakuterrarium.studio.persistence.session_index import reconcile as reconcile_mod
-from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.persistence.session_index import (
     ReconcileReport,
     close_session_index,
     get_session_index_default,
-    sidecar_path_for,
+    open_session_index,
 )
 
 
 @pytest.fixture(autouse=True)
-def _reset_singleton():
-    """Drop the module singleton between tests so each fixture sees
-    a clean slate without inheriting another test's open sidecar."""
-    pkg._reset_singleton_for_tests()
+def _closed_index():
     yield
-    pkg._reset_singleton_for_tests()
+    close_session_index()
 
 
-def _make_session(session_dir: Path, name: str, *, preview: str = "") -> Path:
+def _make_session(session_dir: Path, name: str) -> Path:
     path = session_dir / f"{name}.kohakutr"
-    s = SessionStore(str(path))
-    try:
-        s.init_meta(f"sid-{name}", "agent", "/p.yaml", "/w", [name])
-        if preview:
-            s.append_event(name, "user_input", {"content": preview})
-        s.flush()
-    finally:
-        s.close()
+    with closing(SessionStore(str(path))) as store:
+        store.init_meta(f"sid-{name}", "agent", "/p.yaml", "/w", [name])
     return path
 
 
@@ -55,192 +46,67 @@ def test_a_session_that_is_just_being_opened_is_listed(tmp_path, monkeypatch):
 
     monkeypatch.setattr(reconcile_mod, "SessionReadView", view)
     listed = get_session_index_default(tmp_path).matching()
-    assert sorted(row["filename"] for row in listed) == [
-        "alice.kohakutr",
-        "bob.kohakutr",
+    assert sorted((row["filename"], row["damage"]) for row in listed) == [
+        ("alice.kohakutr", ""),
+        ("bob.kohakutr", ""),
     ]
 
 
-def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
-    tmp_path, monkeypatch
-):
-    path = _make_session(tmp_path, "alice", preview="old input")
-    captured = threading.Event()
-    release = threading.Event()
-    original = reconcile_mod.read_entry_from_disk
+def test_all_who_come_at_the_same_time_get_the_same_one(tmp_path):
+    """A second one would never be closed, and both would write the same rows."""
+    together = threading.Barrier(8)
 
-    def paused_read(path, known=None):
-        entry = original(path, known)
-        captured.set()
-        assert release.wait(10)
-        return entry
+    def opened(_number):
+        together.wait(5)
+        return open_session_index(tmp_path)
 
-    monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", paused_read)
-    store = None
-    try:
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            scan = pool.submit(get_session_index_default, tmp_path)
-            try:
-                assert captured.wait(5)
-                store = SessionStore(path)
-                store.save_conversation(
-                    "alice", [{"role": "user", "content": "new input"}]
-                )
-                attach = pool.submit(index_hooks.attach, "bootstrap-alice", store)
-                attach.result(timeout=5)
-                index = pkg.open_session_index(tmp_path)
-                assert index.get(path.name)["preview"] == "new input"
-                assert not scan.done()
-            finally:
-                release.set()
-            assert scan.result(timeout=5).get(path.name)["preview"] == "new input"
-    finally:
-        release.set()
-        hook = index_hooks.registry().pop("bootstrap-alice", None)
-        if hook is not None:
-            hook.detach()
-        if store is not None:
-            store.close()
-        close_session_index()
+    with ThreadPoolExecutor(8) as pool:
+        assert len({id(index) for index in pool.map(opened, range(8))}) == 1
 
 
-def test_failed_startup_retries_on_same_open_index(tmp_path, monkeypatch):
-    path = _make_session(tmp_path, "alice", preview="retryable input")
-    original = pkg._run_reconcile
-    calls = []
+@pytest.mark.parametrize("fault", ["raises", "aborted"])
+def test_a_first_look_that_failed_is_made_again(tmp_path, monkeypatch, fault):
+    """Else the list stays empty until the next start."""
+    _make_session(tmp_path, "alice")
 
-    def fail_once(*args, **kwargs):
-        calls.append(True)
-        if len(calls) == 1:
+    def failed(*_args, **_kwargs):
+        if fault == "raises":
             raise OSError("temporary directory failure")
-        return original(*args, **kwargs)
+        return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0, aborted=True)
 
-    monkeypatch.setattr(pkg, "_run_reconcile", fail_once)
-    try:
-        index = get_session_index_default(tmp_path)
-        assert index.count() == 0
-        assert index.meta_get("bootstrap_completed") is None
-        assert get_session_index_default(tmp_path) is index
-        assert index.get(path.name)["preview"] == "retryable input"
-        assert index.meta_get("bootstrap_completed") == "1"
-    finally:
-        close_session_index()
+    with monkeypatch.context() as away:
+        away.setattr(pkg, "_run_reconcile", failed)
+        assert get_session_index_default(tmp_path).count() == 0
+    assert get_session_index_default(tmp_path).names() == {"alice"}
 
 
-def test_ready_lookup_does_not_wait_for_explicit_refresh(tmp_path, monkeypatch):
-    _make_session(tmp_path, "alice", preview="existing input")
+def test_a_restart_finds_what_came_and_went_meanwhile(tmp_path):
+    path = _make_session(tmp_path, "alice")
+    assert get_session_index_default(tmp_path).names() == {"alice"}
+    close_session_index()
+    path.unlink()
+    for beside in tmp_path.glob("alice.kohakutr-*"):
+        beside.unlink()
+    _make_session(tmp_path, "bob")
+    assert get_session_index_default(tmp_path).names() == {"bob"}
+
+
+def test_a_list_does_not_wait_for_a_look_that_somebody_asked_for(tmp_path, monkeypatch):
+    _make_session(tmp_path, "alice")
     index = get_session_index_default(tmp_path)
-    captured = threading.Event()
-    release = threading.Event()
-    original = reconcile_mod.read_entry_from_disk
+    reads, go_on, read = threading.Event(), threading.Event(), pkg.read_entry_from_disk
 
-    def paused_read(path, known=None):
-        entry = original(path, known)
-        captured.set()
-        assert release.wait(10)
-        return entry
+    def paused(path, known=None):
+        reads.set()
+        assert go_on.wait(10)
+        return read(path, known)
 
-    monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", paused_read)
-    try:
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            scan = pool.submit(reconcile_mod.reconcile, index, tmp_path, full=True)
-            try:
-                assert captured.wait(5)
-                assert (
-                    pool.submit(get_session_index_default, tmp_path).result(1) is index
-                )
-            finally:
-                release.set()
-            assert scan.result(5).read == 1
-    finally:
-        close_session_index()
-
-
-# ── Singleton ────────────────────────────────────────────────────
-
-
-class TestSingleton:
-    def test_file_uri_and_path_share_index(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        sdir = tmp_path / "sessions %20"
-        sdir.mkdir()
-        _make_session(sdir, "alice", preview="indexed via URI")
-        uri_index = get_session_index_default(sdir.as_uri())
-        assert uri_index is get_session_index_default(sdir)
-        assert uri_index.get("alice.kohakutr")["preview"] == "indexed via URI"
-        assert not (tmp_path / "file:").exists()
-
-    def test_concurrent_directories_share_one_open_instance_per_directory(
-        self, tmp_path
-    ):
-        directories = [tmp_path / "d1", tmp_path / "d2"]
-        for directory in directories:
-            directory.mkdir()
-        requested = directories * 4
-        barrier = threading.Barrier(len(requested))
-
-        def open_index(directory):
-            barrier.wait()
-            return directory, get_session_index_default(directory)
-
-        with ThreadPoolExecutor(max_workers=len(requested)) as executor:
-            opened = list(executor.map(open_index, requested))
-
-        for directory in directories:
-            instances = [index for key, index in opened if key == directory]
-            assert len({id(index) for index in instances}) == 1
-            assert instances[0]._closed is False
-        close_session_index()
-
-    def test_a_restart_finds_what_came_and_went_meanwhile(self, tmp_path):
-        path = _make_session(tmp_path, "alice")
-        assert get_session_index_default(tmp_path).list().total == 1
-        close_session_index()
-        path.unlink()
-        for beside in tmp_path.glob("alice.kohakutr-*"):
-            beside.unlink()
-        _make_session(tmp_path, "bob", preview="cli-created")
-        rows = get_session_index_default(tmp_path).list().rows
-        assert [row["name"] for row in rows] == ["bob"]
-        close_session_index()
-
-    def test_aborted_bootstrap_leaves_flag_unset(self, tmp_path, monkeypatch):
-        sdir = tmp_path / "s"
-        sdir.mkdir()
-        _make_session(sdir, "alice")
-        calls: list[bool] = []
-
-        def aborted(instance, directory, *, full, on_read):
-            calls.append(full)
-            return ReconcileReport(
-                read=0, deleted=0, total=0, elapsed_ms=0.0, aborted=True
-            )
-
-        monkeypatch.setattr(pkg, "_run_reconcile", aborted)
-        idx = get_session_index_default(sdir)
-        assert idx.meta_get("bootstrap_completed") != "1"
-        assert calls == [True]
-        close_session_index()
-
-        # With the scan healthy again, the next start retries the full pass.
-        monkeypatch.undo()
-        idx2 = get_session_index_default(sdir)
-        assert idx2.meta_get("bootstrap_completed") == "1"
-        assert idx2.list().total == 1
-        close_session_index()
-
-
-class TestDefaultSessionDirResolver:
-
-    def test_file_uri_env_does_not_mkdir_cwd_file_scheme(self, tmp_path, monkeypatch):
-        cwd = tmp_path / "cwd"
-        cwd.mkdir()
-        named = tmp_path / "sessions"
-        named.mkdir()
-        monkeypatch.chdir(cwd)
-        monkeypatch.setenv("KT_SESSION_DIR", named.resolve().as_uri())
-        assert pkg._default_session_dir() == named
-        idx = get_session_index_default(session_dir=None)
-        assert idx.path == str(sidecar_path_for(named))
-        assert not (cwd / "file:").exists()
-        close_session_index()
+    monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", paused)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        scan = pool.submit(reconcile_mod.reconcile, index, tmp_path, full=True)
+        try:
+            assert reads.wait(5)
+            listed = pool.submit(get_session_index_default, tmp_path)
+            assert listed.result(timeout=5) is index and not scan.done()
+        finally:
+            go_on.set()

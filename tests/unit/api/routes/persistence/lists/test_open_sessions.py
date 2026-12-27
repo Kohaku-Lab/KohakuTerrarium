@@ -1,4 +1,4 @@
-"""Unit tests for the open-conversation aggregation endpoint."""
+"""The list of open conversations: those that run and those that wait to go on."""
 
 import asyncio
 import builtins
@@ -253,7 +253,7 @@ class TestOpenSessions:
         finally:
             close_session_index()
 
-    def test_live_row_disappearing_during_snapshot_is_skipped(self, monkeypatch):
+    def test_a_session_that_stops_meanwhile_is_left_out(self, tmp_path, monkeypatch):
         listing = SimpleNamespace(session_id="stopping")
         monkeypatch.setattr(
             open_sessions.lifecycle, "list_sessions", lambda service: [listing]
@@ -263,7 +263,9 @@ class TestOpenSessions:
             raise KeyError(session_id)
 
         monkeypatch.setattr(open_sessions.lifecycle, "get_session", _stopped)
-        assert open_sessions._live_rows(SimpleNamespace(), {}) == ([], set(), set())
+        service = LocalTerrariumService(Terrarium())
+        assert open_sessions.build_open_session_rows(service, tmp_path, {}) == []
+        close_session_index()
 
     def test_folded_live_cluster_suppresses_every_member_mirror(
         self, tmp_path, monkeypatch
@@ -418,29 +420,6 @@ class TestOpenSessions:
             lifecycle.stores_for(service).pop(session_id, None)
             store.close(update_status=False)
             await engine.shutdown()
-
-    def test_repeated_reads_reconcile_external_session_changes(self, tmp_path):
-        service = LocalTerrariumService(Terrarium())
-        app = FastAPI()
-        app.dependency_overrides[get_service] = lambda: service
-        app.dependency_overrides[resolve_request_session_dir] = lambda: tmp_path
-        app.include_router(open_sessions.router, prefix="/sessions")
-
-        try:
-            client = TestClient(app)
-            assert client.get("/sessions/open").json() == []
-
-            _saved_store(
-                tmp_path / "external.kohakutr",
-                session_id="external",
-                conversation_open=True,
-            )
-
-            response = client.get("/sessions/open")
-            assert response.status_code == 200
-            assert [row["saved_name"] for row in response.json()] == ["external"]
-        finally:
-            close_session_index()
 
 
 @pytest.fixture

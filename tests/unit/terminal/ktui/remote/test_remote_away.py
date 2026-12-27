@@ -62,6 +62,27 @@ async def _kept_open(http):
     yield http
 
 
+async def _attached(http, session_id):
+    """A terminal that asks ``http``; not opened yet."""
+    session = RemoteSession("http://kt", session_id)
+    await session.http.aclose()
+    session.http = http
+    return session
+
+
+async def _team(one):
+    """A creature here, one it has on the other machine, and the session of that one."""
+    lead = await one.service.add_creature(AgentConfig(name="lead"), is_privileged=True)
+    there = await lifecycle.start_creature(
+        one.service, config=AgentConfig(name="far"), on_node="w1"
+    )
+    far = one.engine.get_creature(there.creatures[0]["creature_id"])
+    far.is_privileged, far.parent_creature_id = False, lead.creature_id
+    await one.service.list_creatures()
+    await one.service.group.kin.settled()
+    return lead, far, there.session_id
+
+
 async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
     tmp_path, monkeypatch
 ):
@@ -69,20 +90,10 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         host_and_worker(tmp_path, monkeypatch) as one,
         _page(lambda: one.service) as http,
     ):
-        lead = await one.service.add_creature(
-            AgentConfig(name="lead"), is_privileged=True
-        )
-        there = await lifecycle.start_creature(
-            one.service, config=AgentConfig(name="far"), on_node="w1"
-        )
-        far = one.engine.get_creature(there.creatures[0]["creature_id"])
-        far.is_privileged, far.parent_creature_id = False, lead.creature_id
-        await one.service.list_creatures()
-        await one.service.group.kin.settled()
+        lead, far, far_session = await _team(one)
         told = []
-        session = RemoteSession("http://kt", lead.graph_id)
-        await session.http.aclose()
-        session.http, session.on_state = http, lambda level, text: told.append(text)
+        session = await _attached(http, lead.graph_id)
+        session.on_state = lambda level, text: told.append(text)
         await session.open()
         shown = session.creatures[far.creature_id]
         assert absence_of(shown) is None
@@ -121,7 +132,7 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         live = (await page("distant")).json()
         assert (await read_metrics(one.service))["not_counted"] == []
         written = ends()
-        copy = one.service.mirror.store_for(there.session_id)
+        copy = one.service.mirror.store_for(far_session)
         await wait_until(lambda: copy.event_ends() == written)
 
         await one.leave()
@@ -134,9 +145,7 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         found = await http.get(f"{at}/distant/events/{event_id}")
         assert found.json()["event"]["event_id"] == event_id
         # One that is opened now, and one that was open.
-        late = RemoteSession("http://kt", lead.graph_id)
-        await late.http.aclose()
-        late.http = http
+        late = await _attached(http, lead.graph_id)
         await late.open()
         unseen = late.creatures[far.creature_id]
         assert absence_of(unseen).machine == "w1"
@@ -194,22 +203,11 @@ async def test_a_turn_that_goes_on_while_the_line_breaks_for_a_moment_is_still_o
         host_and_worker(tmp_path, monkeypatch) as one,
         _page(lambda: one.service) as http,
     ):
-        lead = await one.service.add_creature(
-            AgentConfig(name="lead"), is_privileged=True
-        )
-        there = await lifecycle.start_creature(
-            one.service, config=AgentConfig(name="far"), on_node="w1"
-        )
-        far = one.engine.get_creature(there.creatures[0]["creature_id"])
-        far.is_privileged, far.parent_creature_id = False, lead.creature_id
-        await one.service.list_creatures()
-        await one.service.group.kin.settled()
+        lead, far, _ = await _team(one)
         far.agent.llm = far.agent.controller.llm = slow = ScriptedLLM(
             [ScriptEntry("word " * 40, delay_per_chunk=0.1, chunk_size=5)]
         )
-        session = RemoteSession("http://kt", lead.graph_id)
-        await session.http.aclose()
-        session.http = http
+        session = await _attached(http, lead.graph_id)
         await session.open()
         shown = session.creatures[far.creature_id]
         turn = asyncio.create_task(far.run("count", timeout=30))
@@ -238,17 +236,13 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
         )
         copy = one.service.mirror.path_of(far.session_id)
         await wait_until(lambda: copy.exists(), timeout=10)
-        open_one = RemoteSession("http://kt", far.session_id)
-        await open_one.http.aclose()
-        open_one.http = http
+        open_one = await _attached(http, far.session_id)
         await open_one.open()
         (shown,) = open_one.creatures.values()
         await one.leave()
         words = r"runs on w1 · away since \d\d:\d\d · the session is there again"
         for _host in range(2):
-            terminal = RemoteSession("http://kt", far.session_id)
-            await terminal.http.aclose()
-            terminal.http = http
+            terminal = await _attached(http, far.session_id)
             with pytest.raises(NotRunning, match=words):
                 await terminal.open()
             with pytest.raises(NotRunning):
@@ -287,9 +281,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
         error, later = await servers.stop_session("http://kt", far.session_id)
         assert "404" in error and not later
-        attached = RemoteSession("http://kt", far.session_id)
-        await attached.http.aclose()
-        attached.http = http
+        attached = await _attached(http, far.session_id)
         shown = RemoteCreature(attached, {"creature_id": "far", "name": "far"})
         attached.creatures["far"] = shown
         assert _marks(shown) == {("◯", "running", "idle")}

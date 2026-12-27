@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.attach.io_cluster`."""
+"""One connection to a session on several nodes: what is typed there, and what is seen."""
 
 import asyncio
 import json
@@ -105,6 +105,9 @@ def _input(content, target=""):
     return {"type": "input", "content": content, "target": target}
 
 
+TO_BRAVO = {"target": "bravo", "content": "new"}
+
+
 async def _attach(service, bound, *frames, **options):
     socket = _Socket(*frames)
     with pytest.raises(WebSocketDisconnect):
@@ -138,20 +141,28 @@ class TestClusterMembership:
         assert refused[1]["event_id"] == "e1"
         assert all(s[2].closed for s in service.streams.values())
 
-    async def test_a_renamed_creature_keeps_its_earlier_name(self):
+    @pytest.mark.parametrize(
+        "bound, frame, home",
+        [
+            # Not carol, who has the same rights in a session of its own.
+            ("root", _input("new"), "bravo_1"),
+            # The name it had before it was called zed.
+            ("alpha", _input("new"), "alpha_1"),
+            ("bravo", _input("new", "alpha"), "alpha_1"),
+            ("alpha", {"type": "input_edit", "event_id": "p1", **TO_BRAVO}, "bravo_1"),
+            (
+                "alpha",
+                {"type": "input_cancel", "event_id": "p1", **TO_BRAVO},
+                "bravo_1",
+            ),
+        ],
+    )
+    async def test_where_it_goes(self, bound, frame, home):
         renamed = _info("alpha_1", "zed", "g1")
         renamed.config_name = "alpha"
         service = _Service(CAROL, renamed, BRAVO)
-        await _attach(service, "alpha", _input("hi"), _input("a", "alpha"))
-        assert service.inputs == [
-            ("w1", "alpha_1", "hi"),
-            ("w1", "alpha_1", "a"),
-        ]
-
-    async def test_root_means_the_clusters_own_privileged_creature(self):
-        service = _Service(CAROL, ALPHA, BRAVO)
-        await _attach(service, "root", _input("hi"))
-        assert service.inputs == [("w2", "bravo_1", "hi")]
+        await _attach(service, bound, frame)
+        assert [one[1:] for one in service.inputs] == [(home, "new")]
 
     @pytest.mark.parametrize("bound", ["alpha_1", "alpha", "carol_1", "carol"])
     async def test_stopped_or_foreign_creature_is_not_found(self, bound):
@@ -198,10 +209,3 @@ class TestClusterFrames:
         service.on_open = lose
         socket = await _attach(service, "alpha")
         assert socket.closed == NODE_LOST_CLOSE_CODE
-
-    @pytest.mark.parametrize("kind", ["input_edit", "input_cancel"])
-    async def test_a_waiting_input_is_changed_where_it_waits(self, kind):
-        service = _Service(ALPHA, BRAVO)
-        frame = {"type": kind, "target": "bravo", "event_id": "p1", "content": "new"}
-        await _attach(service, "alpha", frame)
-        assert service.inputs == [("w2", "bravo_1", "new")]

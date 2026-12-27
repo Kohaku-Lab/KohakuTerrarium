@@ -34,6 +34,7 @@ from kohakuterrarium.session.history.selection import SelectionCompatibility
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.told import (
     JOB_TOLD,
+    beside_their_calls,
     in_call_order,
     place_ahead,
     tell_uncalled,
@@ -757,9 +758,21 @@ def replay_conversation(
 
     _flush_text()
     if as_told:
+        beside_their_calls(messages, _jobs_by_call(events_list, eligible_ids), endings)
         in_call_order(messages, running)
         tell_uncalled(messages, endings)
     return messages
+
+
+def _jobs_by_call(
+    events: list[dict[str, Any]], eligible_ids: set[int]
+) -> dict[str, list[str]]:
+    """The jobs of each call id in the order of the log."""
+    jobs: dict[str, list[str]] = {}
+    for event in events:
+        if event.get("type") == "tool_call" and event.get("event_id") in eligible_ids:
+            jobs.setdefault(_provider_call_id(event), []).append(job_of(event))
+    return jobs
 
 
 def _inject_synthetic_announcements(

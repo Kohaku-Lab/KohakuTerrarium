@@ -102,7 +102,8 @@ class ChannelRecordsMixin:
 
     def get_channel_message_keys(self, channel: str) -> list[str]:
         """Ordered physical message keys in the channel's current rename view."""
-        records = self.load_meta().get("channel_renames", [])
+        kept = dict(read_values(self.meta, ["channel_renames"], what="meta key"))
+        records = kept.get("channel_renames") or []
 
         def view(name: str, before: int, upto: int | None = None) -> list[str]:
             prior = records[:before]

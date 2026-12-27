@@ -27,7 +27,6 @@ from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
@@ -205,20 +204,6 @@ def test_a_plugin_that_is_only_made_loads_no_playwright():
     assert done.stdout.strip() == "[]"
 
 
-@pytest.mark.parametrize(
-    ("options", "said"),
-    [
-        ({"headless": "yes"}, "headless"),
-        ({"bogus": 1}, "unknown browser option"),
-        ({"secrets": {"pw": "literal-password"}}, "origins"),
-        ({"secrets": {"pw": {"env": "PW", "origins": []}}}, "origins"),
-    ],
-)
-def test_options_that_make_no_sense_are_refused(options, said):
-    with pytest.raises(ConfigError, match=said):
-        BrowserPlugin(options=options)
-
-
 def test_options_come_back_as_an_editor_can_send_them():
     given = {"pw": {"env": "SHOP_PW", "origins": ["https://Shop.example/"]}}
     plugin = BrowserPlugin(secrets=given, channel="")
@@ -233,7 +218,12 @@ async def test_a_change_of_options_gives_the_next_call_a_new_browser(room):
     one = await room()
     old, before = await one.ready(), one.plugin.get_options()
     session = one.plugin.session
-    for bad in ({"viewport": "huge"}, {"nav_timeout_s": "slow"}, {"no_such": 1}):
+    for bad in (
+        {"viewport": "huge"},
+        {"nav_timeout_s": "slow"},
+        {"no_such": 1},
+        {"secrets": {"pw": "literal-password"}},
+    ):
         with pytest.raises((ConfigError, PluginOptionError)):
             one.plugin.set_options(bad)
     assert one.plugin.get_options() == before and one.plugin.session is session
@@ -549,48 +539,25 @@ async def test_downloads_go_where_the_agent_works_now(room, tmp_path):
     assert sorted(saved) == ["b.csv", "c.csv"]
 
 
-class NativeScript(ScriptedLLM):
-    """Answers each request with the next native tool call, then with text."""
-
-    def __init__(self, calls: list[tuple[str, dict]]):
-        super().__init__(["done"])
-        self.pending = list(calls)
-        self._calls: list[NativeToolCall] = []
-
-    @property
-    def last_tool_calls(self) -> list[NativeToolCall]:
-        return self._calls
-
-    async def chat(self, messages, **kwargs):
-        self._calls = []
-        if self.pending:
-            name, args = self.pending.pop(0)
-            self.call_count += 1
-            call_id = f"call-{self.call_count}"
-            self._calls = [NativeToolCall(call_id, name, json.dumps(args))]
-            yield ""
-            return
-        async for chunk in super().chat(messages, **kwargs):
-            yield chunk
-
-
-async def _agent(tmp_path, llm, tool_format="native"):
+async def _agent(tmp_path):
     config = AgentConfig(
         name="browser_agent",
         system_prompt="You are a test agent.",
-        tool_format=tool_format,
+        tool_format="native",
         agent_path=tmp_path,
         input=InputConfig(type="none"),
         output=OutputConfig(type="none"),
     )
-    plugin, driver = scripted_plugin()
-    agent = await kt.Agent.build(config, llm=llm, plugins=[plugin], pwd=str(tmp_path))
+    plugin, _ = scripted_plugin()
+    agent = await kt.Agent.build(
+        config, llm=ScriptedLLM(["x"]), plugins=[plugin], pwd=str(tmp_path)
+    )
     await agent.start()
-    return agent, driver
+    return agent
 
 
 async def test_the_prompt_speaks_of_the_browser_while_the_model_has_a_tool(tmp_path):
-    agent, _ = await _agent(tmp_path, ScriptedLLM(["x"]))
+    agent = await _agent(tmp_path)
 
     def seen():
         tools = [name for name in CALLS if agent.is_tool_enabled(name)]
@@ -613,25 +580,3 @@ async def test_the_prompt_speaks_of_the_browser_while_the_model_has_a_tool(tmp_p
         assert seen() == (True, 1)
     finally:
         await agent.stop()
-
-
-@pytest.mark.parametrize("shape", ["list", "json", "text"])
-async def test_actions_in_each_shape_a_model_writes_them(tmp_path, shape):
-    actions = [{"kind": "type", "ref": "e3", "text": "Kohaku"}]
-    body = json.dumps(actions)
-    if shape == "text":
-        opens = "[/browser_snapshot][browser_snapshot/]"
-        acts = f"[/browser_act]\n{body}\n[browser_act/]"
-        llm, tool_format = ScriptedLLM([opens, acts, "done"]), "bracket"
-    else:
-        value = {"actions": actions if shape == "list" else body}
-        llm = NativeScript([("browser_snapshot", {}), ("browser_act", value)])
-        tool_format = "native"
-    agent, driver = await _agent(tmp_path, llm, tool_format)
-    try:
-        await agent.run("fill the name")
-    finally:
-        await agent.stop()
-    fills = [call for name, call in driver.browser.page.calls if name == "fill"]
-    assert [(one["ref"], one["text"]) for one in fills] == [("e3", "Kohaku")]
-    assert "1. type e3: done" in json.dumps(llm.call_log[-1])

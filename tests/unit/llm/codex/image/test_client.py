@@ -73,23 +73,6 @@ class TestImageRequest:
 
 
 class TestRequests:
-    @pytest.mark.asyncio
-    async def test_generate_posts_to_the_images_endpoint_with_the_login(self):
-        _login()
-        seen = []
-
-        def handler(request):
-            seen.append(request)
-            return httpx.Response(200, json=OK)
-
-        parts = await _client(handler).generate("a frog", transparent_background=True)
-
-        request = seen[0]
-        assert str(request.url) == "https://codex.test/api/codex/images/generations"
-        assert request.headers["authorization"] == "Bearer tok"
-        assert json.loads(request.content)["background"] == "transparent"
-        assert parts[0].url == "data:image/png;base64,QUJD"
-        assert parts[0].source_name == "g-1"
 
     @pytest.mark.asyncio
     async def test_edit_posts_images_to_the_edits_endpoint(self):
@@ -105,6 +88,7 @@ class TestRequests:
         assert seen[0].url.path.endswith("/images/edits")
         assert json.loads(seen[0].content)["images"][0]["image_url"].startswith("data:")
         assert parts[0].url.startswith("data:image/gif;base64,")
+        assert parts[0].source_name == "g-1"
 
     @pytest.mark.asyncio
     async def test_edit_takes_one_to_five_images(self):

@@ -51,13 +51,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function open({ phone = false, creatures = [{ name: "lead", creature_id: "c1" }] } = {}) {
+async function open({
+  phone = false,
+  creatures = [{ name: "lead", creature_id: "c1" }],
+  loaded = true,
+} = {}) {
   const chat = reactive({
     _rootSourceName: "lead",
     activeTab: "root",
     runningJobs: {},
     messagesByTab: {},
-    _historyLoaded: true,
+    _historyLoaded: loaded,
     pearlRevisionByTab: {},
     branchViewByTab: {},
     _browsedBranchByTab: {},
@@ -87,6 +91,25 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
 }
 
 describe("session canvas", () => {
+  it("reads the lists once at the opening, after the conversation", async () => {
+    const { chat } = await open({ loaded: false })
+    // The conversation that is shown says that its pearls may have changed.
+    chat.pearlRevisionByTab.root = 1
+    await flushPromises()
+    expect(pearlsAPI.list).not.toHaveBeenCalled()
+    chat._historyLoaded = true
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(pearlsAPI.list).toHaveBeenCalledOnce()
+  })
+
+  it("reads the lists although the conversation does not come", async () => {
+    listed = { c1: [pearl("w1")] }
+    const { canvas } = await open({ loaded: false })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(canvas.entries.value.map((entry) => entry.key)).toContain("pearl:lead:w1")
+  })
+
   it("shows the pearl chosen elsewhere once its lists are there, on a phone too", async () => {
     const creatures = [
       { name: "lead", creature_id: "c1" },

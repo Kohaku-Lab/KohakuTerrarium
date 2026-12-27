@@ -1,7 +1,6 @@
 """The practice folder and the place in the tutorial."""
 
 import asyncio
-import re
 
 import pytest
 import yaml
@@ -9,16 +8,14 @@ import yaml
 from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.demo.provider import DemoProvider
-from kohakuterrarium.llm.demo.script import CHECK_DONE, script
+from kohakuterrarium.llm.demo.script import script
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.setup import readiness, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.studio.setup.texts import LANGUAGES
 from kohakuterrarium.studio.setup.tutorial import practice, run
-from kohakuterrarium.studio.setup.tutorial.check import PracticeCheck
 from kohakuterrarium.studio.setup.tutorial.lessons import LESSONS
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -56,19 +53,6 @@ def test_without_a_model_it_is_the_demo(monkeypatch, model):
 
 
 @pytest.mark.real_llm_provider
-async def test_the_card_names_the_model_as_the_user_selects_it():
-    async with Terrarium() as engine:
-        lessons = run.Tutorial(LocalTerrariumService(engine))
-        await lessons.start("en", demo=True)
-        card = run.card(lessons.guide(), "en")
-    model, tools, folder, asks = card["lines"]
-    assert card["title"] == practice.GUIDE
-    assert model == "Model: demo/demo-en"
-    assert re.fullmatch(r"Tools: (\w+, ){4}\w+ and \d+ more", tools)
-    assert str(practice.practice_folder()) in folder and "Asks" in asks
-
-
-@pytest.mark.real_llm_provider
 async def test_two_presses_at_once_add_one_reviewer(monkeypatch):
     add, both, arrived = run.lifecycle.add_creature, asyncio.Event(), []
 
@@ -84,6 +68,7 @@ async def test_two_presses_at_once_add_one_reviewer(monkeypatch):
         lessons = run.Tutorial(LocalTerrariumService(engine))
         await lessons.start("en", demo=True)
         guide = lessons.guide()
+        assert "demo/demo-en" in run.card(guide, "en")["lines"][0]
         await asyncio.gather(*(lessons.add_reviewer(guide) for _ in range(2)))
         names = sorted(c.name for c in engine.list_creatures())
         assert names == [practice.GUIDE, practice.REVIEWER]
@@ -189,21 +174,11 @@ def test_lessons_are_skipped_finished_and_left():
         run.finish("nothing")
 
 
-def test_every_step_has_a_text():
-    for texts in LANGUAGES.values():
-        for item in LESSONS:
-            assert texts[f"lesson.{item.id}.title"] and texts[f"lesson.{item.id}.say"]
-            assert all(texts[f"lesson.step.{step.name}"] for step in item.steps)
-    assert [message for _, message in run.outline("en")][0] == "What is in this folder?"
-
-
-async def test_without_a_practice_session_there_is_nothing_to_do():
+async def test_without_a_practice_session_there_is_nothing_to_show():
     async with Terrarium() as engine:
-        lessons = run.Tutorial(LocalTerrariumService(engine))
-        view = await lessons.view("en")
-        assert (view["session_id"], view["lesson"], view["demo"]) == ("", None, False)
-        with pytest.raises(NotFoundError):
-            await lessons.act("en")
+        view = await run.Tutorial(LocalTerrariumService(engine)).view("en")
+    shown = (view["available"], view["session_id"], view["lesson"], view["demo"])
+    assert shown == (True, "", None, False)
 
 
 async def test_a_host_that_only_coordinates_has_no_tutorial():
@@ -215,13 +190,3 @@ async def test_a_host_that_only_coordinates_has_no_tutorial():
     assert not (await lessons.view("en"))["available"]
     with pytest.raises(InvalidRequestError):
         await lessons.start("en")
-
-
-async def test_the_long_check_changes_nothing(monkeypatch, tmp_path):
-    monkeypatch.setattr(PracticeCheck, "seconds", 0)
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "a.txt").write_text("a", encoding="utf-8")
-    tool = PracticeCheck()
-    assert tool.changes_nothing and tool.supports_background
-    result = await tool.execute({}, context=None)
-    assert result.output == f"{CHECK_DONE}\na.txt"

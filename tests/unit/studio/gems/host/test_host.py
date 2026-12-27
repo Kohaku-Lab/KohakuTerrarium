@@ -146,7 +146,9 @@ async def test_one_process_at_a_time_lets_it_live(life, ruby):
     assert [g.name for g in second.living()] == ["Opal"] and not second.elsewhere()
     await life.host.tend()
     assert [gem.name for gem in life.host.elsewhere()] == ["Opal"]
+    folder = second.get("Opal").folder.path
     await second.remove("Opal")
+    assert not folder.exists(), "nothing of it stays"
     await life.host.tend()
     assert life.host.elsewhere() == []
     await second.stop()

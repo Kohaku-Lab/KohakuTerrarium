@@ -25,6 +25,8 @@ import "./code/code-theme.css"
 
 const props = defineProps({
   content: { type: String, default: "" },
+  // Nothing more is added to ``content``: it is drawn without a wait.
+  whole: { type: Boolean, default: false },
   origin: { type: String, default: null },
   // ``breaks: true`` matches the chat-app convention: a single newline
   // becomes a ``<br>`` instead of CommonMark's soft-break-as-space, so
@@ -234,22 +236,25 @@ function renderBlocks(content) {
  * length — running it on every streaming chunk (~30 fps) saturates
  * the CPU.
  *
- * We coalesce rapid updates: the last-requested render runs at most
- * once per THROTTLE_MS, plus a guaranteed trailing render so the
- * final content is always correct. A brand-new mount / cleared
- * content renders synchronously to avoid a flicker of empty output.
+ * We coalesce rapid updates: the next render waits in proportion to
+ * how long the last one took, at most LONGEST_WAIT_MS, plus a guaranteed
+ * trailing render so the final content is always correct. A brand-new
+ * mount, cleared content and one that is `whole` render synchronously.
  */
 const draw = createBlockDom()
 let blocks = []
 
 function show(next) {
   blocks = next
-  if (rootEl.value) draw(rootEl.value, blocks)
+  if (rootEl.value) draw(rootEl.value, blocks, { whole: props.whole })
 }
 
-const THROTTLE_MS = 80 // ~12 fps during streaming; user eye can't tell
+const LONGEST_WAIT_MS = 80
+// Drawing takes at most one part in this many of the time.
+const DRAW_SHARE = 4
 
 let lastRenderAt = 0
+let wait = 0
 let pendingTimer = null
 let pendingContent = null
 
@@ -260,8 +265,10 @@ function doRender(content) {
     mediaImages.dispose()
     return
   }
+  const started = performance.now()
   show(renderBlocks(preprocessLatex(content)))
   lastRenderAt = performance.now()
+  wait = Math.min(LONGEST_WAIT_MS, (lastRenderAt - started) * DRAW_SHARE)
   syncMedia()
 }
 
@@ -270,7 +277,7 @@ function scheduleRender(content) {
   if (pendingTimer !== null) return // trailing render will pick up latest content
   const now = performance.now()
   const elapsed = now - lastRenderAt
-  if (elapsed >= THROTTLE_MS) {
+  if (elapsed >= wait) {
     // Fast path: cooldown elapsed, render immediately.
     doRender(pendingContent)
     pendingContent = null
@@ -282,7 +289,13 @@ function scheduleRender(content) {
     const c = pendingContent
     pendingContent = null
     if (c != null) doRender(c)
-  }, THROTTLE_MS - elapsed)
+  }, wait - elapsed)
+}
+
+function drawNow(content) {
+  clearTimeout(pendingTimer)
+  pendingTimer = pendingContent = null
+  doRender(content)
 }
 
 // Immediate render on first content so the component never mounts empty.
@@ -290,8 +303,11 @@ if (props.content) doRender(props.content)
 onMounted(() => show(blocks))
 
 watch(
-  () => props.content,
-  (content) => scheduleRender(content),
+  () => [props.content, props.whole],
+  ([content, whole], [before]) => {
+    if (!whole) scheduleRender(content)
+    else if (content !== before || pendingTimer !== null) drawNow(content)
+  },
 )
 
 const FENCE = /^[ \t>*+\d.-]*(?:```|~~~)/m

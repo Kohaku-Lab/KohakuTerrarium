@@ -2,7 +2,6 @@
 
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -17,8 +16,8 @@ from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.nodes.scopes import Scopes, _user_session_dir
-from kohakuterrarium.api.deps import _session_dir, get_service, get_service_legacy
+from kohakuterrarium.api.auth.nodes.scopes import _user_session_dir
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.config.words import LANGUAGES
@@ -26,62 +25,9 @@ from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
-from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.open_folders import closed_message
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-
-
-def test_auto_resume_is_on_unless_turned_off(monkeypatch):
-    monkeypatch.delenv("KT_AUTO_RESUME", raising=False)
-    assert auto_resume_enabled() is True
-    for off in ("0", "false", "OFF", " no "):
-        monkeypatch.setenv("KT_AUTO_RESUME", off)
-        assert auto_resume_enabled() is False
-    monkeypatch.setenv("KT_AUTO_RESUME", "1")
-    assert auto_resume_enabled() is True
-
-
-def test_resolver_maps_the_shared_dir_and_rejects_others(monkeypatch, tmp_path):
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "shared"))
-    app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
-    resolve = boot_restore.service_resolver(app)
-    assert resolve(_session_dir()) is get_service_legacy()
-    assert resolve(str(tmp_path / "elsewhere")) is None
-    assert resolve("") is None
-
-
-def test_resolver_maps_user_dirs_to_pool_engines_under_isolation(tmp_path):
-    pool = Scopes()
-    auth = AuthConfig(multi_user="optional")
-    app = SimpleNamespace(state=SimpleNamespace(scopes=pool, auth_config=auth))
-    resolve = boot_restore.service_resolver(app)
-    service = resolve(str(_user_session_dir(7)))
-    assert service.engine is pool.get_or_create(7).engine
-    assert (
-        resolve(str(_user_session_dir(None))).engine is pool.get_or_create(None).engine
-    )
-    assert resolve(str(tmp_path / "users" / "x" / "sessions")) is None
-    asyncio.run(pool.evict_all_async())
-
-
-async def test_restore_on_boot_records_outcomes_and_survives_errors(monkeypatch):
-    app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
-
-    async def _boom(_resolver, _refusal_for):
-        raise RuntimeError("restore exploded")
-
-    monkeypatch.setattr(boot_restore, "restore_live_sessions", _boom)
-    assert await boot_restore.restore_on_boot(app) == []
-    assert app.state.restore_outcomes == []
-
-    async def _two(_resolver, _refusal_for):
-        return [{"path": "a", "status": "restored"}, {"path": "b", "status": "failed"}]
-
-    monkeypatch.setattr(boot_restore, "restore_live_sessions", _two)
-    outcomes = await boot_restore.restore_on_boot(app)
-    assert [o["status"] for o in outcomes] == ["restored", "failed"]
-    assert app.state.restore_outcomes is outcomes
 
 
 def _client(tmp_path):
@@ -211,6 +157,16 @@ async def test_a_session_asked_for_while_it_comes_back_is_waited_for(
             assert not done
             goes_on.set()
             assert (await asyncio.wait_for(asked, 10)).status_code == status
+
+
+async def test_a_restore_that_fails_leaves_a_server_without_sessions(monkeypatch):
+    async def fails(*_):
+        raise RuntimeError("the list cannot be read")
+
+    monkeypatch.setattr(boot_restore, "restore_live_sessions", fails)
+    app = create_app()
+    assert await boot_restore.restore_on_boot(app) == []
+    assert app.state.restore_outcomes == []
 
 
 def _left_by_an_earlier_boot(folder, *names):

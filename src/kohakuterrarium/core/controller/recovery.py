@@ -1,5 +1,6 @@
 """Bind what a provider tells of its request to one main controller request."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -8,14 +9,18 @@ from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.recovery.budget import picture_note, tell_note
 from kohakuterrarium.core.recovery.silence import Request
 from kohakuterrarium.llm.base import LLMProvider
-from kohakuterrarium.llm.media.reference import session_media_scope
+from kohakuterrarium.llm.media.reference import media_session, session_media_scope
 from kohakuterrarium.llm.recovery.recordings import RecordingRefused
-from kohakuterrarium.llm.recovery.status import observe_model_recovery
-from kohakuterrarium.llm.stream.signs import Again, Sign, observe_signs
-from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
+from kohakuterrarium.llm.recovery.status import (
+    observe_model_recovery,
+    recovery_observer,
+)
+from kohakuterrarium.llm.stream.signs import Again, Sign, sign_observer
+from kohakuterrarium.llm.stream.tool_progress import progress_observer
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.utils.limits import Limits, under
+from kohakuterrarium.utils.async_utils import Bound
+from kohakuterrarium.utils.limits import Limits, in_force, under
 
 
 def _unheard(sign: Sign | Again) -> None:
@@ -60,15 +65,20 @@ async def chat_with_recovery(
     with session_media_scope(media_session_path), under(limits):
         stream = llm.chat(messages, **kwargs)
     request = asks() if asks is not None else None
+    hears = request.sign if request is not None else _unheard
+    task, bound = None, Bound()
     try:
         while True:
-            with (
-                observe_model_recovery(notify),
-                observe_tool_call_progress(report, reports.wants_text),
-                observe_signs(request.sign if request is not None else _unheard),
-                session_media_scope(media_session_path),
-                under(limits),
-            ):
+            # Whoever goes on with the stream is the one that is told.
+            if (now := asyncio.current_task()) is not task or task is None:
+                task, bound = now, Bound(
+                    recovery_observer(notify),
+                    progress_observer(report, reports.wants_text),
+                    sign_observer(hears),
+                    media_session(media_session_path),
+                    *in_force(limits),
+                )
+            with bound:
                 try:
                     chunk = await anext(stream)
                 except StopAsyncIteration:

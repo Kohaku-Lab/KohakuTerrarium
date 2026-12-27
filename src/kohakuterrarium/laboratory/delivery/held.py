@@ -126,6 +126,15 @@ class HeldMessages:
             (target, one.message) for target, q in self._queues.items() for one in q
         ]
 
+    def held(self) -> list[tuple[Hashable, Any]]:
+        """Every message whose sender was told that it waits, with its target."""
+        return [
+            (target, one.message)
+            for target, queue in self._queues.items()
+            for one in queue
+            if one.first_answer.done()
+        ]
+
     def withdraw(
         self, target: Hashable, message: Any, *, also_later: bool = False
     ) -> bool:

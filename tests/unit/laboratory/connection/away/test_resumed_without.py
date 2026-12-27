@@ -1,6 +1,7 @@
 """A team is resumed while one of its machines is away: it is whole once that is back."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -9,17 +10,19 @@ import pytest
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.restore.boot import restore_on_boot
-from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.resume import absent, resume
 from kohakuterrarium.api.routes.sessions_v2.creatures import waiting
 from kohakuterrarium.builtins.tools.ask.tool import AskTool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import TerrariumSessionAdapter
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
+from kohakuterrarium.terrarium.tools.context import waiting_messages
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.wiring.wiring import install_output_wiring_resolver
 from tests.helpers.machines.host_and_worker import host_and_worker
@@ -159,7 +162,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         await one.leave()
         if back == "during the resume":
             _comes_back_during_the_resume(one, monkeypatch)
-        said, over, shown = {}, asyncio.Event(), asyncio.Event()
+        said, answers, over, shown = {}, [], asyncio.Event(), asyncio.Event()
 
         async def on_the_channel(text, me):
             sent = await _use(
@@ -170,6 +173,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         async def directly(text, me):
             sent = await _use(me, GroupSendTool, tmp_path, to="far", message=text)
             assert not sent.error, sent.error
+            answers.append(json.loads(sent.output))
 
         async def by_wire(text, me):
             wires = install_output_wiring_resolver(one.node.engine)
@@ -212,9 +216,6 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         [saved] = one.sessions.glob("*.kohakutr")
         answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
         assert answer.status_code == 200, answer.text
-        [lead] = one.node.engine.list_creatures()
-        wrong = await _use(lead, GroupSendTool, tmp_path, to="fra", message="hello")
-        assert "no creature 'fra'" in wrong.error
         shown.set()
         if back == "runs on":
             await one.come_back()
@@ -222,6 +223,11 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         await asyncio.sleep(0.2)
         over.set()
         await asyncio.gather(*talks)
+        # The host is there and runs who asks: it is not what the message waits for.
+        assert "the host" not in {one.get("held_for") for one in answers}
+        if back == "during the resume":
+            waited = [one for one in answers if one.get("team_comes_back")]
+            assert waited and not any(one["delivered"] for one in waited)
 
         [far] = one.engine.list_creatures()
         last = ["as blue as the sea", *(texts[-1] for texts in said.values())]
@@ -231,6 +237,92 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         for texts in said.values():
             assert [read.count(text) for text in texts] == [1] * len(texts)
             assert texts == sorted(texts, key=read.index)
+
+
+@pytest.mark.parametrize("end", ["comes back", "does not start", "leaves again"])
+async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, end):
+    """Fault: a message to a wrong name, sent while a member was just being brought
+    back, waited without end when that one did not come back."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    halfway, go_on = asyncio.Event(), asyncio.Event()
+    answer_of = TerrariumSessionAdapter._dispatch
+
+    async def slowly(self, message):
+        if message.type == "resume":
+            halfway.set()
+            await go_on.wait()
+            if end == "does not start":
+                raise RuntimeError("it does not start")
+        return await answer_of(self, message)
+
+    monkeypatch.setattr(TerrariumSessionAdapter, "_dispatch", slowly)
+    async with _team(tmp_path, monkeypatch) as one:
+        [lead] = one.node.engine.list_creatures()
+        await lifecycle.stop_session(one.service, lead.graph_id)
+        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await one.leave()
+        _comes_back_during_the_resume(one, monkeypatch)
+        [saved] = one.sessions.glob("*.kohakutr")
+        answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
+        assert answer.status_code == 200, answer.text
+        [lead] = one.node.engine.list_creatures()
+        await asyncio.wait_for(halfway.wait(), 10)
+
+        # Who belongs to the team is not settled yet, so both wait.
+        for to in ("fra", "far"):
+            words = {"to": to, "message": f"a word to {to}"}
+            sent = await _use(lead, GroupSendTool, tmp_path, **words)
+            assert json.loads(sent.output)["team_comes_back"], sent.error
+        if end == "leaves again":
+            await one.leave()
+        go_on.set()
+        await wait_until(lambda: "to 'fra' was not delivered" in read_by(lead))
+        assert "to 'far' was not delivered" not in read_by(lead)
+        if end == "leaves again":
+            await one.come_back()
+        if end == "does not start":
+            [waits] = waiting_messages(one.node.engine, lead.creature_id)
+            assert waits.startswith("far")
+        else:
+            await _until_whole(one)
+            [far] = one.engine.list_creatures()
+            await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
+
+
+async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkeypatch):
+    """Fault: between the list of a machine that is back and the resume of its member
+    there was no such creature for who wrote to it first at that moment."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    before_resume, go_on = asyncio.Event(), asyncio.Event()
+    may_return = absent.may_return
+
+    async def slowly(*args):
+        before_resume.set()
+        await go_on.wait()
+        return await may_return(*args)
+
+    async with _team(tmp_path, monkeypatch) as one:
+        [lead] = one.node.engine.list_creatures()
+        await lifecycle.stop_session(one.service, lead.graph_id)
+        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await one.leave()
+        [saved] = one.sessions.glob("*.kohakutr")
+        answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
+        assert answer.status_code == 200, answer.text
+        [lead] = one.node.engine.list_creatures()
+        monkeypatch.setattr(absent, "may_return", slowly)
+        await one.come_back()
+        await asyncio.wait_for(before_resume.wait(), 10)
+
+        words = {"to": "far", "message": "a word to far"}
+        sent = await _use(lead, GroupSendTool, tmp_path, **words)
+        assert not sent.error and json.loads(sent.output)["team_comes_back"]
+        wrong = await _use(lead, GroupSendTool, tmp_path, to="fra", message="hello")
+        assert "no creature 'fra'" in wrong.error
+        go_on.set()
+        await _until_whole(one)
+        [far] = one.engine.list_creatures()
+        await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
 
 
 async def test_who_was_removed_there_meanwhile_does_not_come_back(

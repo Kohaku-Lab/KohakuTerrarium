@@ -323,6 +323,11 @@ def mpo_block(size):
     return encoded(data, "image/jpeg")
 
 
+def is_the_first_frame(image):
+    red, green, _ = (sum(c) for c in zip(*image.resize((8, 8)).getdata()))
+    return red > green
+
+
 def test_many_image_request_resizes_camera_mpo_photo_to_jpeg():
     photo = mpo_block((4032, 3024))
     messages = [
@@ -336,8 +341,7 @@ def test_many_image_request_resizes_camera_mpo_photo_to_jpeg():
     with decode(resized) as image:
         assert image.format == "JPEG"
         assert image.size == (2000, 1500)
-        red, green, _ = (sum(c) for c in zip(*image.resize((8, 8)).getdata()))
-        assert red > green
+        assert is_the_first_frame(image)
     assert resized["source"]["media_type"] == "image/jpeg"
 
 
@@ -352,5 +356,6 @@ def test_request_budget_compresses_large_mpo_photo():
     block = result["messages"][0]["content"][0]
     with decode(block) as image:
         assert image.format == "JPEG"
-        assert max(image.size) <= 2000
+        assert image.size == (2000, 1500)
+        assert is_the_first_frame(image)
     assert block["source"]["media_type"] == "image/jpeg"

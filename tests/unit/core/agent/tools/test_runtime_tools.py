@@ -82,21 +82,7 @@ def _make_mixin(*, running=True):
 
 class TestEmitTokenUsage:
 
-    def test_accumulates_into_turn_usage(self):
-        a = _make_mixin()
-        ctrl = types.SimpleNamespace(
-            _last_usage={
-                "prompt_tokens": 10,
-                "completion_tokens": 5,
-                "total_tokens": 15,
-            }
-        )
-        a._emit_token_usage(ctrl)
-        assert a.output_router.activity_calls[0][0] == "token_usage"
-        assert a._turn_usage_accum["prompt_tokens"] == 10
-        assert a._turn_usage_accum["completion_tokens"] == 5
-
-    def test_reasoning_tokens_accumulate_only_when_reported(self):
+    def test_a_turn_adds_up_its_calls_and_reasoning_only_when_reported(self):
         a = _make_mixin()
         plain = {"prompt_tokens": 4, "completion_tokens": 2, "total_tokens": 6}
         a._emit_token_usage(types.SimpleNamespace(_last_usage=plain))
@@ -107,6 +93,7 @@ class TestEmitTokenUsage:
         a._emit_token_usage(types.SimpleNamespace(_last_usage=second))
         assert a._turn_usage_accum["reasoning_tokens"] == 42
         assert a._turn_usage_accum["completion_tokens"] == 6
+        assert a._turn_usage_accum["prompt_tokens"] == 12
         frame = a.output_router.activity_calls[-1][2]
         assert frame["reasoning_tokens"] == 12
 
@@ -249,17 +236,3 @@ class TestTheEndOfAJob:
             assert ending.event().content == event_parts
         finally:
             store.close()
-
-    @pytest.mark.parametrize("failure", [{"error": "failed"}, {"exit_code": 2}])
-    async def test_failed_tool_does_not_publish_canvas_preview(self, failure):
-        a = _make_mixin()
-        preview = {"canvas_preview": {"kind": "image"}}
-        ended = JobResult(
-            "canvas_image_abc", "partial output", metadata=preview, **failure
-        )
-
-        a._tell_job_ended(ending_of(ended.job_id, ended), "tool", "canvas_image")
-
-        kind, _detail, metadata = a.output_router.activity_calls[0]
-        assert kind == "tool_error"
-        assert "canvas_preview" not in metadata

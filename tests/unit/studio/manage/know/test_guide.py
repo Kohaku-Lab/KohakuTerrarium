@@ -1,7 +1,5 @@
 """``studio/manage/know/guide.py``: the documentation, listed, searched and read."""
 
-import os
-
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
@@ -45,6 +43,10 @@ def test_the_list_has_title_and_summary_and_leaves_out_dev(docs):
 
 
 def test_a_page_is_read_in_the_users_language_and_in_english_without_one(docs):
+    save_prefs({"kt-locale": "zh-CN"})
+    assert guide.language_of_user(None) == "zh-CN"
+    save_prefs({"kt-locale": "ja"})
+    assert guide.language_of_user(None) == "en", "nobody has translated it"
     assert guide.read("zh-TW", "tea").startswith("# 茶")
     assert guide.read("zh-TW", "water").startswith("# Water")
     for name in ("guides/tea", "tea.md", "../guides/tea.md"):
@@ -106,22 +108,6 @@ def test_a_search_finds_the_section_and_other_languages(docs):
     assert "- concepts/deep/water: Water" in guide.search("zh-TW", "boiled")[0]
     none, page = guide.search("en", "zebra")
     assert none.startswith("No page has these words.") and page == ""
-
-
-def test_a_changed_page_is_read_again(docs):
-    assert "Oolong" not in guide.read("en", "tea")
-    file = docs / "en/guides/tea.md"
-    before = file.stat().st_mtime_ns
-    file.write_text("# Oolong\n", encoding="utf-8")
-    os.utime(file, ns=(before + 10**9, before + 10**9))
-    assert "Oolong" in guide.read("en", "tea")
-
-
-def test_the_language_is_the_one_of_the_page():
-    save_prefs({"kt-locale": "ja"})
-    assert guide.language_of_user(None) == "en"
-    save_prefs({"kt-locale": "zh-CN"})
-    assert guide.language_of_user(None) == "zh-CN"
 
 
 def test_without_documentation_it_says_so(tmp_path, monkeypatch):

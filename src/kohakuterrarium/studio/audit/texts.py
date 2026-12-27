@@ -52,6 +52,12 @@ TEXTS: dict[str, tuple[str, str]] = {
         "They count as not set. Behind each is what it takes: correct it where "
         "KohakuTerrarium is started, or in config.toml, and start it again.",
     ),
+    "settings.damaged": (
+        "Settings files that KohakuTerrarium could not fully read",
+        "A changed setting starts a new file. What was in the old one is kept under "
+        "these names: copy back what you need, then delete the kept file and it is no "
+        "longer listed here.",
+    ),
     "accounts.open_registration": (
         "Anyone who can open the page can make an account",
         "Registration is open. With an invitation link you decide who joins.",

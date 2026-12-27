@@ -1,4 +1,4 @@
-"""Unit tests for ``terrarium/creature/kept_inputs.py`` and what uses it."""
+"""An input that was typed is kept until a turn has it, and runs once."""
 
 import asyncio
 
@@ -36,6 +36,17 @@ def _type(service, creature, text, input_id, **frame):
     )
 
 
+def _connection(service, creature, client=None):
+    return chat.ChatConnection(
+        service,
+        client or chat.NoClient(),
+        creature,
+        session_id=creature.graph_id,
+        called="a",
+        authority=CommandAuthority(),
+    )
+
+
 async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypatch):
     engine = Terrarium(session_dir=str(tmp_path))
     service = LocalTerrariumService(engine)
@@ -66,14 +77,7 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
                 service, creature, text, f"p{number}", confirm=f"s{number}", **frame
             )
         await wait_until(lambda: len(creature.agent._event_inbox) == 3)
-        connection = chat.ChatConnection(
-            service,
-            chat.NoClient(),
-            creature,
-            session_id=creature.graph_id,
-            called="a",
-            authority=CommandAuthority(),
-        )
+        connection = _connection(service, creature)
         connection.handle(
             {"type": "input_edit", "event_id": "p3", "content": "changed"}
         )
@@ -131,14 +135,7 @@ async def test_what_is_told_as_sent_outlasts_a_power_cut(tmp_path, monkeypatch):
 
         client = chat.NoClient()
         client.put_nowait = lambda frame: told.setdefault(frame["type"], disk.cut())
-        connection = chat.ChatConnection(
-            service,
-            client,
-            creature,
-            session_id=creature.graph_id,
-            called="a",
-            authority=CommandAuthority(),
-        )
+        connection = _connection(service, creature, client)
         connection.open()
         creature.agent.loop.hold(HELD)
 
@@ -173,14 +170,7 @@ async def test_an_unsent_input_waits_for_the_user_to_send_it_or_take_it_back(tmp
         store, frames = creature.agent.session_store, []
         client = chat.NoClient()
         client.put_nowait = frames.append
-        connection = chat.ChatConnection(
-            service,
-            client,
-            creature,
-            session_id=creature.graph_id,
-            called="a",
-            authority=CommandAuthority(),
-        )
+        connection = _connection(service, creature, client)
 
         def shown():
             waiting = creature.agent.waiting_events

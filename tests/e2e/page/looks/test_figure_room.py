@@ -304,12 +304,12 @@ def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width
         phone.goto(address)
         phone.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         phone.wait_for_timeout(1000)
-        # Whole words of the model's name are there; the stickers give way to it.
+        # What tells the model from others is there; the stickers give way to it.
         name = phone.locator("[data-test=phone-model-chip] [data-test=model-name]")
         said = "(e) => e.dataset.short || e.textContent"
         # On the smallest one the chip is only its sign.
         if width / zoom > 260:
-            assert name.evaluate(said) in ("gpt-6.2-sol", "gpt-6.2…", "gpt…sol")
+            assert name.evaluate(said) in ("gpt-6.2-sol", "…6.2-sol", "6.2-sol")
         else:
             assert not name.is_visible()
         phone.locator(".kt-transcript-viewport:visible").hover()

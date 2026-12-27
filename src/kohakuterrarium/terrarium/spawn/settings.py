@@ -16,6 +16,7 @@ from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.file.look import once, stat_of
+from kohakuterrarium.utils.file.parsed import parse_known, read_known_to_change
 
 # Generations ``by_generation`` lists at most.
 MOST_SHOWN = 12
@@ -67,7 +68,7 @@ def settings_path() -> Path:
 
 
 def load_settings() -> SpawnSettings:
-    """The stored settings; a missing or bad file reads as the defaults."""
+    """The stored settings; what is missing or bad has its default."""
     return once((__name__,), _load)
 
 
@@ -80,7 +81,8 @@ def _load() -> SpawnSettings:
             return SpawnSettings()
         stamp = (str(path), stat.st_mtime_ns, stat.st_size)
         if _read is None or _read[0] != stamp:
-            _read = (stamp, parse_settings(json.loads(path.read_text("utf-8"))))
+            found = json.loads(path.read_text("utf-8"))
+            _read = (stamp, parse_known(path, found, parse_settings))
         return _read[1]
     except (OSError, ValueError):
         return SpawnSettings()
@@ -89,10 +91,12 @@ def _load() -> SpawnSettings:
 def save_settings(values: dict[str, Any]) -> SpawnSettings:
     """Store ``values`` over the current settings; ``None`` brings a default back.
 
-    Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value.
+    Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value, and ``OSError``
+    when the file is there and cannot be opened.
     """
     global _read
-    settings = parse_settings({**asdict(load_settings()), **values})
+    before = read_known_to_change(settings_path(), parse_settings)
+    settings = parse_settings({**asdict(before), **values})
     write_json(config_dir() / "spawn.json", asdict(settings))
     _read = None
     for watcher in list(_watchers):

@@ -50,6 +50,7 @@ from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.testing.output import OutputRecorder
 
 pytestmark = pytest.mark.timeout(30)
 
@@ -306,6 +307,18 @@ class TestProgStudioJourney:
             mod_doc = studio.catalog.modules.doc(ws, "tools", "ping_tool")
             assert mod_doc["exists"] is True
             assert mod_doc["content"] == "# ping_tool\nProcedural notes."
+            # A script that knows its folders does the same without a workspace.
+            modules, kind_dir = studio.editors.modules, ws.module_kind_dir("tools")
+            spare = modules.scaffold(kind_dir, "tools", "spare", None)
+            modules.save_doc(spare, "## spare")
+            assert studio.catalog.modules.doc(ws, "tools", "spare")["exists"] is True
+            source = {"mode": "raw", "raw_source": "# edited\n"}
+            modules.save(
+                "tools", "spare", source, existing_path=spare, fallback_path=spare
+            )
+            assert spare.read_text(encoding="utf-8") == "# edited\n"
+            modules.delete("tools", "spare", spare)
+            assert not spare.exists()
 
             # --- sessions: start a session from that creature -----------
             session = await studio.sessions.start_creature(str(creature_dir))
@@ -768,6 +781,9 @@ class TestProgStudioJourney:
             assert studio.identity.mcp.delete("fs-server") is True
             assert studio.identity.mcp.delete("fs-server") is False
             assert studio.identity.mcp.list() == []
+            studio.identity.mcp.upsert({"name": "old"})
+            studio.identity.mcp.save_all([{"name": "one"}])
+            assert [s["name"] for s in studio.identity.mcp.list()] == ["one"]
 
             # --- identity.ui_prefs: default -> save -> reload -----------
             assert studio.identity.ui_prefs.load()["theme"] == "system"
@@ -924,6 +940,16 @@ class TestProgStudioJourney:
             assert extra_ch["description"] == "side channel"
             extra_channels = await _topology.list_channels(studio.service, team_sid)
             assert "side-net" in {c["name"] for c in extra_channels}
+
+            # --- listen in, and connect two members by one more channel ---
+            sink = await studio.sessions.wire_output_sink(alpha_id, OutputRecorder())
+            unwire = studio.sessions.unwire_output_sink
+            assert await unwire(alpha_id, sink) is True
+            assert await unwire(alpha_id, sink) is False
+            joined = await studio.sessions.connect(alpha_id, "beta", channel="link")
+            assert joined["channel"] == "link"
+            parted = await studio.sessions.disconnect(alpha_id, "beta", channel="link")
+            assert parted["channels"] == ["link"]
 
             await studio.sessions.stop(team_sid)
             assert studio.sessions.list() == []

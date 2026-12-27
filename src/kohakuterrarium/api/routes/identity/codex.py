@@ -10,7 +10,7 @@ from typing import Literal
 
 from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import get_service
@@ -202,10 +202,13 @@ async def get_codex_usage(
 
 
 class CodexResetConsumeRequest(BaseModel):
-    """Identify an optional idempotent Codex reset-credit redemption."""
+    """Identify an optional idempotent Codex reset-credit redemption.
+
+    Without ``credit_id`` any credit is spent; an empty one names none.
+    """
 
     idempotency_key: str | None = None
-    credit_id: str | None = None
+    credit_id: str | None = Field(default=None, min_length=1)
 
 
 @router.post("/codex-reset-consume", dependencies=[Depends(verify_admin_token)])
@@ -223,7 +226,7 @@ async def codex_reset_consume(
         try:
             return await consume_reset_credit_async(
                 idempotency_key=req.idempotency_key or None,
-                credit_id=req.credit_id or None,
+                credit_id=req.credit_id,
             )
         except PermissionError as e:
             raise HTTPException(401, str(e)) from e

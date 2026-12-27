@@ -1,10 +1,11 @@
-"""Unit tests for ``studio/node/staying.py``, each reason in a real engine."""
+"""What keeps a node running, each reason in a real engine."""
 
 import asyncio
 
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig
+from kohakuterrarium.core.loop.calls import ModelCall
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
@@ -22,7 +23,6 @@ from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.node.jobs import NodeJob, jobs_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.file.atomic import write_json
-from kohakuterrarium.core.loop.calls import ModelCall
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

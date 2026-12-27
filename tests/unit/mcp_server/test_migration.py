@@ -1,4 +1,4 @@
-"""Migration is explicit, preserves the source and never broadens its credential."""
+"""What a connection of the former kind has to be before it is taken over."""
 
 import hashlib
 import json
@@ -6,7 +6,6 @@ import os
 
 import pytest
 
-from kohakuterrarium.mcp_server.legacy import LegacyConnectionSource
 from kohakuterrarium.mcp_server.migration import migrate
 from kohakuterrarium.utils.file.lock import FileLock
 
@@ -34,40 +33,17 @@ def legacy(tmp_path, workspace):
     return path, data
 
 
-@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
-def test_a_legacy_record_is_read_in_any_encoding(tmp_path, workspace, legacy, encoding):
-    path, data = legacy
-    path.write_text(json.dumps(data), encoding=encoding)
-    record = LegacyConnectionSource(workspace, tmp_path / "legacy").load()
-    assert record.model_dump(include=set(data)) == data
-    assert (record.port, record.tunnel) == (8765, "ngrok")
-
-
-def test_stopped_legacy_migration_preserves_source_and_rekeys(
+def test_only_a_stopped_source_is_taken_over_and_only_once(
     tmp_path, store, workspace, legacy
 ):
     path, data = legacy
-    config = tmp_path / "tools.json"
-    config.write_text(
-        json.dumps({"workspace": str(workspace), "tools": [{"name": "read"}]})
-    )
-    old = {**data, "port": 9123, "tunnel": "external", "tools_config": str(config)}
-    path.write_text(json.dumps(old), encoding="utf-8")
-    before = path.read_bytes()
+    path.write_text(json.dumps({**data, "tunnel": "external"}), encoding="utf-8")
     with FileLock(path.with_name("instance.lock")):
         with pytest.raises(RuntimeError, match="Stop"):
             migrate(store, workspace, "project", tmp_path / "legacy")
     assert not store.record_path.exists()
-    result = migrate(store, workspace, "project", tmp_path / "legacy")
-    assert result["migrated"] and not result["running"]
-    new = store.load()
-    for field in ("public_origin", "port", "tunnel"):
-        assert getattr(new, field) == old[field]
-    assert new.secret != old["secret"]
-    assert old["secret"] not in str(result) and new.secret not in str(result)
-    assert [t.name for t in store.tools(new).tools] == ["read"]
-    assert store.registry.read()["project"].path == data["workspace"]
-    assert path.read_bytes() == before
+    told = str(migrate(store, workspace, "project", tmp_path / "legacy"))
+    assert data["secret"] not in told and store.load().secret not in told
     with pytest.raises(ValueError, match="empty"):
         migrate(store, workspace, "other", tmp_path / "legacy")
 

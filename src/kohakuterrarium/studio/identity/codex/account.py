@@ -15,7 +15,6 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 from kohakuterrarium.llm.codex.auth import CodexTokens
-from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.rate_limits import snapshots_from_usage_body
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -87,13 +86,12 @@ def _headers(tokens: CodexTokens) -> dict[str, str]:
     The ID token is used only to derive a missing account ID; it is never sent
     as the bearer credential.
     """
-    account_id = tokens.account_id or account_id_from_id_token(tokens.id_token)
     headers = {
         "Authorization": f"Bearer {tokens.access_token}",
         "User-Agent": CODEX_USER_AGENT,
     }
-    if account_id:
-        headers["ChatGPT-Account-Id"] = account_id
+    if tokens.account:
+        headers["ChatGPT-Account-Id"] = tokens.account
     return headers
 
 

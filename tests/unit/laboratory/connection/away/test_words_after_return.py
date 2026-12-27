@@ -35,6 +35,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
+from kohakuterrarium.terrarium.tools.context import waiting_messages
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
 from tests.helpers.machines.two_workers import read_by
 from tests.helpers.waiting import wait_until
@@ -221,14 +222,20 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
             return direct
 
         await one.leave()
-        assert (await say("one")).held_for
+        assert (await say("one")).held_for == "w1"
         for text in ("two", "three"):
             await one.restart_host()
             monkeypatch.setattr(run_state, "BOOT_ID", f"boot {text}")
             deps.set_service(one.service)
             (came,) = await restore_on_boot(app)
             assert came["status"] == "restored", came
-            assert (await say(text)).held_for
+            assert not (await say(text)).to_dict()["delivered"]
+            # Nobody told this process of the machine; the host knows it from the file.
+            engine = one.node.engine
+            [lead] = engine.list_creatures()
+            await wait_until(
+                lambda: "far on w1" in waiting_messages(engine, lead.creature_id)
+            )
         await one.come_back()
         await take_in(one.service, "w1")
 

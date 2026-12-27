@@ -9,6 +9,7 @@ from kohakuterrarium.core.compact import branch as compact_branch
 from kohakuterrarium.session.conversation import line as line_module
 from kohakuterrarium.session.conversation import message_history
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
+from kohakuterrarium.session.vault.io import scan_keys
 
 _real = line_module.read_log_end
 _real_compact = compact_branch._indexed_compact_inputs
@@ -24,8 +25,10 @@ def _log(line: str) -> None:
             handle.write(line + "\n")
 
 
-def _written(store, name) -> tuple[int, int]:
-    return store.event_sequence(name), store.lines.last(name)
+def _written(store, name) -> tuple[int, list[tuple[int, str]]]:
+    """What the file has now, also of what another store wrote there."""
+    rows = [(number, repr(row)) for number, row in store.lines.heads(name)]
+    return len(scan_keys(store.events, f"{name}:e")), rows
 
 
 def shadowed_read_log_end(store, name, chosen=None):

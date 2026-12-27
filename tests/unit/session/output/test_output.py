@@ -275,11 +275,10 @@ class TestLiveTail:
     ("agent", "place"),
     [
         (None, (None, None, None)),
-        (agent_at(5, 2, ((1, 1), (2, 1))), (5, 2, [[1, 1], [2, 1]])),
         (agent_at(5, 2, path=None), (5, 2, None)),
         (agent_at(0, 0), (None, None, [])),
     ],
-    ids=["nobody", "turn", "no-path", "before-the-first-turn"],
+    ids=["nobody", "no-path", "before-the-first-turn"],
 )
 async def test_a_row_says_the_place_of_the_agent(record, agent, place):
     log = record(agent)

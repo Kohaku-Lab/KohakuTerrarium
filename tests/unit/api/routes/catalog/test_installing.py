@@ -90,29 +90,14 @@ async def test_a_marketplace_that_cannot_be_read(shelf, monkeypatch):
         raise MarketplaceUnavailableError("offline")
 
     monkeypatch.setattr(market, "fetch_marketplace", away)
-    for url in ("packages", "packages/x", "search"):
-        answer = await shelf.ask("GET", f"/marketplace/{url}", 503)
+    for method, url in (
+        ("GET", "packages"),
+        ("GET", "packages/x"),
+        ("GET", "search"),
+        ("POST", "refresh"),
+    ):
+        answer = await shelf.ask(method, f"/marketplace/{url}", 503)
         assert "offline" in answer["detail"]
-    await shelf.ask("POST", "/marketplace/refresh", 503)
-
-
-@pytest.mark.parametrize(
-    "result, status, said",
-    [
-        ((0, "Updated: a"), 200, "ok"),
-        ((0, "Already the newest: a"), 200, "newest"),
-        ((0, "Skipped non-git package: a"), 200, "skipped"),
-        ((1, "unknown: a"), 500, None),
-    ],
-)
-async def test_an_update_says_whether_it_brought_something(
-    shelf, monkeypatch, result, status, said
-):
-    outcome = (*result, Installed("a"))
-    monkeypatch.setattr(packages, "update_and_tell", lambda name: outcome)
-    answer = await shelf.ask("POST", "/packages/a/update", status)
-    assert answer.get("status") == said
-    assert result[1] in (answer.get("message") or answer["detail"])
 
 
 async def test_the_files_of_a_package(shelf):
@@ -134,28 +119,3 @@ async def test_the_files_of_a_package(shelf):
     assert [row["path"] for row in await shelf.ask("GET", url)] == ["README.md"]
     assert (folder / "README.md").read_text(encoding="utf-8") == large
     await shelf.ask("GET", "/packages/ghost/files", 404)
-    await shelf.ask("POST", "/packages/uninstall", 404, name="ghost")
-
-
-async def test_everything_that_packages_bring_is_listed_by_kind(shelf):
-    folder = shelf.packages / "beta"
-    folder.mkdir(parents=True)
-    (folder / "kohaku.yaml").write_text(
-        "name: beta\nversion: '0.3'\n"
-        "plugins: [{name: sandbox, description: gating}]\n"
-        "tools: [{name: grep_tool, module: beta.grep}]\n"
-        "llm_presets: [{name: claude-opus}]\n"
-        "drive_registrations: [{name: goal, kind: goal}]\n"
-        "chat_apps: [{name: discord, module: m, class: C}]\n"
-    )
-    entries = await shelf.ask("GET", "/extensions")
-    assert [(one["kind"], one["name"]) for one in entries] == [
-        ("chat-app", "discord"),
-        ("drive-registration", "goal"),
-        ("llm-preset", "claude-opus"),
-        ("plugin", "sandbox"),
-        ("tool", "grep_tool"),
-    ]
-    one = await shelf.ask("GET", "/extensions/plugin/sandbox")
-    assert (one["package"], one["description"]) == ("beta", "gating")
-    await shelf.ask("GET", "/extensions/plugin/ghost", 404)

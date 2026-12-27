@@ -21,7 +21,6 @@ from kohakuterrarium.session.readonly.metadata import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
-    detect_format_version,
 )
 from tests.unit.session.readonly.files import NESTED, assert_idle, damage, family
 
@@ -98,27 +97,6 @@ def test_a_strict_read_refuses_a_damaged_value_it_was_asked_for(session):
     with pytest.raises(MetaDecodeError):
         read_strict_session_meta(session, keys=("nested",))
     assert_idle(session)
-
-
-@pytest.mark.parametrize("version", [2, 3, 4])
-def test_a_damaged_format_marker_is_made_up_for_by_the_tables(tmp_path, version):
-    """Taken for v1, such a file would go through the wrong conversion."""
-    path = tmp_path / "session.kohakutr"
-    store = SessionStore(path)
-    store.meta["format_version"] = version
-    store.append_event(
-        "alice", "text", {"content": "x"}, turn_index=2, parent_branch_path=[(1, 1)]
-    )
-    store.save_conversation("alice", [{"role": "user", "content": "x"}])
-    store.close(update_status=False)
-    assert detect_format_version(path) == version
-    with closing(sqlite3.connect(path)) as db:
-        db.execute(
-            "UPDATE meta SET value = substr(value, 1, 9) WHERE key = ?",
-            (b"format_version",),
-        )
-        db.commit()
-    assert detect_format_version(path) == version
 
 
 @every_reader

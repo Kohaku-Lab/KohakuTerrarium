@@ -51,7 +51,7 @@ async def test_grep_stops_at_the_limit_and_skips_what_is_no_text(run, tmp_path):
     assert "MATCH" in named.output
 
 
-async def test_grep_counts_lines_over_a_long_file(run, tmp_path):
+async def test_grep_counts_lines_over_a_long_file(run, tmp_path, monkeypatch):
     text = "skip\r\n" * 20000 + "你好 needle\r\n" + "x" * 150000 + "NEEDLE\r\nneedle"
     (tmp_path / "text.txt").write_bytes(text.encode())
     result = await run(
@@ -63,8 +63,11 @@ async def test_grep_counts_lines_over_a_long_file(run, tmp_path):
     assert len(shown) < 600
     assert "\n20003: needle" in result.output
     (tmp_path / "text.txt").write_bytes(b"first\n\xffMATCH")
-    result = await run(GrepTool(), pattern="MATCH", path="text.txt")
-    assert "2: \u00ffMATCH" in result.output
+    # the second as over ssh, with the language of a computer that is not there
+    for system in ("utf-8", "ANSI_X3.4-1968"):
+        monkeypatch.setattr("locale.getencoding", lambda system=system: system)
+        result = await run(GrepTool(), pattern="MATCH", path="text.txt")
+        assert "2: \u00ffMATCH" in result.output
 
 
 @pytest.fixture

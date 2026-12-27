@@ -17,6 +17,7 @@ from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.builtins.tools.waiting import naming_the_machine
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -39,7 +40,11 @@ from kohakuterrarium.terrarium.tools.common import (
     resolve_or_error,
     resolve_target_or_error,
 )
-from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.context import (
+    GroupContext,
+    machine_label,
+    machine_links,
+)
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct, explained
 from kohakuterrarium.terrarium.tools.permission import (
     join_refusal,
@@ -106,7 +111,14 @@ class GroupSendTool(BaseTool):
                 link = way
             if link is not None:
                 said = explained(gctx.caller, message, machine=link.machine)
-                sent = await link.send(gctx.caller, to_id, said)
+                machines = machine_links(gctx.engine, gctx.graph.graph_id)
+                sent = await naming_the_machine(
+                    self.tool_name,
+                    context,
+                    link.send(gctx.caller, to_id, said),
+                    # Where the receiver runs is only known when no other can be meant.
+                    lambda: machine_label(*machines) if len(machines) == 1 else to_id,
+                )
                 if sent.refusal:
                     return err(_with_outside(gctx, sent.refusal))
                 return ok({**sent.to_dict(), **_answered(gctx, to_id, to_id)})
@@ -279,7 +291,15 @@ class SendChannelTool(BaseTool):
             reply_to=reply_to,
         )
         hears = {cid for cid, on in graph.listen_edges.items() if channel_name in on}
-        sent = await send_and_confirm(ch, msg)
+        line = getattr(gctx.engine, "_broadcast_adapter", None)
+        sent = await naming_the_machine(
+            self.tool_name,
+            context,
+            send_and_confirm(ch, msg),
+            lambda: ", ".join(
+                map(machine_label, line.not_reached_yet(msg.message_id) if line else ())
+            ),
+        )
         result = {
             "channel": channel_name,
             **sent.to_dict(),

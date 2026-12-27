@@ -15,11 +15,7 @@ from kohakuterrarium.studio.identity.ui_prefs import (
     save_for,
     save_prefs,
 )
-from kohakuterrarium.studio.identity.ui_prefs.belongs import (
-    OF_THE_DEVICE,
-    OF_THE_USER,
-    is_of_the_device,
-)
+from kohakuterrarium.studio.identity.ui_prefs.belongs import is_of_the_device
 from kohakuterrarium.studio.identity.ui_prefs.devices import MOST_DEVICES
 
 APP = ("browser:app", THIS_COMPUTER)
@@ -36,16 +32,16 @@ def seen(names, *keys, **more):
 @pytest.mark.parametrize(
     "key, own",
     [
-        *((name, True) for _, names in OF_THE_DEVICE for name in names),
-        *((name, False) for _, names in OF_THE_USER for name in names),
         ("kt.looks.size", True),
         ("kt.attention.notifyWaiting", True),
         ("kt.models.recent.host.user", False),
         ("kt.looksLike", False),
+        ("kt.voice.talk", True),
+        ("kt.voice.language", False),
         ("kt.offer.away.x", False),
     ],
 )
-def test_each_name_belongs_to_the_device_or_goes_with_the_user(key, own):
+def test_a_name_with_a_part_of_its_own_goes_where_its_family_does(key, own):
     assert is_of_the_device(key) is own
 
 

@@ -34,6 +34,13 @@ class TestBudgetAlarmInjection:
         assert result[3:] == messages[2:]
         assert await plugin.pre_llm_call(messages) is None
 
+    async def test_the_note_about_tools_comes_with_the_result_that_reached_it(self):
+        plugin = BudgetPlugin(tool_call_budget=[1, 9])
+        await plugin.post_llm_call([], "", {})
+        await plugin.post_tool_execute(None)
+        [note] = await plugin.pre_llm_call([])
+        assert "1 of 9 " in note["content"]
+
 
 class TestBudgetReconfigure:
     async def test_updates_preserve_usage_and_recompute_gate(self):
@@ -52,20 +59,18 @@ class TestBudgetReconfigure:
         await plugin.pre_tool_execute({})
         assert await plugin.pre_llm_call([]) is None
 
-    async def test_unchanged_axes_keep_both_pending_alarm_locations(self):
-        plugin = BudgetPlugin(
-            turn_budget={"soft": 1, "hard": 9}, tool_call_budget={"soft": 1, "hard": 9}
-        )
+    async def test_a_change_of_another_limit_loses_no_note(self):
+        limit = {"soft": 1, "hard": 9}
+        plugin = BudgetPlugin(turn_budget=limit, tool_call_budget=limit)
         await plugin.post_llm_call([], "", {})
         await plugin.post_tool_execute(None)
         plugin.set_options({"walltime_budget": {"hard": 20}})
-        assert plugin.budgets.turn.used == 1
-        assert plugin.budgets.tool_call.used == 1
-        assert plugin._pending == [("turn", AlarmState.SOFT)]
-        assert plugin.budgets.tool_call.pending_transitions == [AlarmState.SOFT]
         plugin.set_options({})
-        assert plugin._pending == [("turn", AlarmState.SOFT)]
-        assert plugin.budgets.tool_call.pending_transitions == [AlarmState.SOFT]
+        notes = []
+        for _ in range(3):
+            notes += [row["content"] for row in await plugin.pre_llm_call([]) or []]
+            await plugin.post_llm_call([], "", {})
+        assert len(notes) == 2 and all("1 of 9 " in note for note in notes)
 
     async def test_changed_axis_replaces_stale_alarm_once(self):
         plugin = BudgetPlugin(turn_budget={"soft": 1, "hard": 2})
@@ -74,7 +79,6 @@ class TestBudgetReconfigure:
         messages = await plugin.pre_llm_call([])
         assert len(messages) == 1
         assert "tools have stopped" in messages[0]["content"]
-        assert plugin.budgets.turn.pending_transitions == []
         assert await plugin.pre_llm_call([]) is None
 
     @pytest.mark.parametrize("disabled", [None, {"hard": 0}])

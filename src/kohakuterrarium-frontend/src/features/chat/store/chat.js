@@ -72,6 +72,7 @@ import {
   runsAsCommand,
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/inbound/channelDelivery"
+import { waitsByRow } from "@/features/chat/store/inbound/outputWaits"
 import { channelRow } from "@/features/chat/store/inbound/channelRow"
 import { roomFor } from "@/features/chat/store/history/held"
 import { isUpToDate } from "@/features/chat/store/history/upToDate"
@@ -2582,6 +2583,8 @@ const _chatStoreOptions = {
     outageByTab: {},
     // Tab -> its requests that a service has not begun to answer, `[{service, waits_since, how, job}]`.
     silenceByTab: {},
+    // Tab -> what it passed on by wire and another machine has not got yet, `[{turn, to, machine}]`.
+    outputsWaitingByTab: {},
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
@@ -2716,6 +2719,8 @@ const _chatStoreOptions = {
     _machineWatchStop: null,
     /** @type {boolean} No connection was open yet since the session was opened here. */
     awaitsFirstConnection: false,
+    // The history that was asked for while the first connection was made, as `{ tab, done }`.
+    _firstRead: null,
     /** @type {ReturnType<typeof watchSocket> | null} Finds out that the connection is dead. */
     _socketWatch: null,
     /** @type {(() => void) | null} */
@@ -2843,6 +2848,14 @@ const _chatStoreOptions = {
       const id = state._instanceGraphId || state._instanceId
       return useClusterStore().awayOf(id, home)?.nodeId || ""
     },
+    /** Tab -> row id -> the machines that miss the text of that row, see `waitsByRow`. */
+    outputWaitsByRow: (state) =>
+      Object.fromEntries(
+        Object.entries(state.outputsWaitingByTab).map(([tab, outputs]) => [
+          tab,
+          waitsByRow(state.messagesByTab[tab], outputs),
+        ]),
+      ),
     /** Whether the cluster store knows the session's machine as away or silent. */
     machineMissing: (state) => {
       const home = state.sessionInfo?.homeNode || "_host"
@@ -3128,6 +3141,7 @@ const _chatStoreOptions = {
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
       this.silenceByTab = {}
+      this.outputsWaitingByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
@@ -3227,6 +3241,18 @@ const _chatStoreOptions = {
       const read = preservedActiveTab || kept?.activeTab
       if (read && !isStillThere(instance, read)) this._awaitedTab = read
       this._noteAway(instance)
+      this._readFirst(generation)
+    },
+
+    /**
+     * Show the active tab while its connection is still made. Once that is open the tab is
+     * read again: only that read is sure to have all that no frame will bring.
+     */
+    _readFirst(generation) {
+      const tab = this.activeTab
+      if (!tab || !this.awaitsFirstConnection) return
+      const done = this._loadHistory(tab, generation).catch(() => false)
+      this._firstRead = markRaw({ tab, done })
     },
 
     openTab(tabKey) {
@@ -3658,10 +3684,16 @@ const _chatStoreOptions = {
           // away and back.
           const loads = []
           const seen = new Set()
+          const first = this._firstRead
+          this._firstRead = null
+          const load = async (tab) => {
+            if (first?.tab === tab) await first.done
+            return this._loadHistory(tab, generation)
+          }
           const enqueue = (tab) => {
             if (!tab || seen.has(tab) || this.tabsLeft.includes(tab)) return
             seen.add(tab)
-            loads.push(this._loadHistory(tab, generation))
+            loads.push(load(tab))
           }
           if (this.activeTab) enqueue(this.activeTab)
           enqueue(target)
@@ -3759,6 +3791,7 @@ const _chatStoreOptions = {
         this.modelRecoveryByTab = {}
         this.outageByTab = {}
         this.silenceByTab = {}
+        this.outputsWaitingByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
@@ -4165,6 +4198,10 @@ const _chatStoreOptions = {
       }
       if (data.type === "service_silence") {
         if (source) this.silenceByTab[source] = data.silence || []
+        return
+      }
+      if (data.type === "output_waits") {
+        if (source) this.outputsWaitingByTab[source] = data.outputs || []
         return
       }
       if (data.type === "tool_args_progress") {
@@ -4739,6 +4776,7 @@ const _chatStoreOptions = {
         if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
         if ("outage" in data) this._updateOutage(source, data.outage)
         if (Array.isArray(data.silence)) this.silenceByTab[source] = data.silence
+        if (Array.isArray(data.output_waits)) this.outputsWaitingByTab[source] = data.output_waits
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -6445,8 +6483,6 @@ const _chatStoreOptions = {
         requestCurrent(read?.payload) && !this._heldFollowUpBlocksRead(tab, read?.payload)
       const preFetchMessages = options.initialLoad ? this.messagesByTab[tab] || [] : null
       try {
-        const { terrariumAPI } = await import("@/platform/api/api")
-        if (!branchOwned() || !hostCurrent()) return false
         // Capture BEFORE the fetch: a tab-owned job that starts while
         // this request is in flight is newer than the history it
         // returns, so job-reconciliation must not prune it.
@@ -7541,6 +7577,7 @@ const _chatStoreOptions = {
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
       this.silenceByTab = {}
+      this.outputsWaitingByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
@@ -7597,6 +7634,7 @@ const _chatStoreOptions = {
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
       this.silenceByTab = {}
+      this.outputsWaitingByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}
@@ -7615,6 +7653,7 @@ const _chatStoreOptions = {
       this._reviewTimer = null
       this._chatHeard = false
       this.awaitsFirstConnection = false
+      this._firstRead = null
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null

@@ -56,25 +56,20 @@ async def test_detached_request_runs_once_and_is_read_by_its_operation(quick_gra
         read = {"operation": running["operation"]}
         # Reading on never starts the handler again, whatever body comes with it.
         assert (await client.post("/things/a", json={}, params=read)).status_code == 202
+        # One more that is asked for beside it is another operation.
+        beside = await client.post("/things/b", json={}, params={"wait": "false"})
+        assert beside.json()["operation"] != running["operation"]
+        assert calls == ["a", "b"]
         release.set()
         done = await client.post("/things/a", json={}, params=read)
         assert done.status_code == 200
         assert done.json() == {"thing": "a", "label": "x", "loud": False}
-        assert calls == ["a"]
+        assert calls == ["a", "b"]
         unknown = await client.post("/things/a", json={}, params={"operation": "x"})
         assert unknown.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_two_detached_requests_are_two_operations(quick_grace):
-    release, calls = asyncio.Event(), []
-    transport = ASGITransport(app=_app(release, calls))
-    async with AsyncClient(transport=transport, base_url="http://t") as client:
-        first = await client.post("/things/a", json={}, params={"wait": "false"})
-        second = await client.post("/things/a", json={}, params={"wait": "false"})
-        release.set()
-    assert first.json()["operation"] != second.json()["operation"]
-    assert calls == ["a", "a"]
+        # The same words said again are another operation.
+        await client.post("/things/a", json={}, params={"wait": "false"})
+        assert calls == ["a", "b", "a"]
 
 
 def test_slow_session_routes_can_be_started_without_waiting():

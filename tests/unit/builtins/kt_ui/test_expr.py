@@ -7,14 +7,9 @@ from kohakuterrarium.builtins.kt_ui.expr import (
     ExprError,
     evaluate,
     free_names,
-    normalize,
     number_text,
     parse,
     quote_source,
-    template_expression,
-    template_expressions,
-    to_display,
-    truthy,
 )
 
 
@@ -74,19 +69,9 @@ def test_number_text_matches_javascript(value, text):
     assert number_text(value) == text
 
 
-def test_display_truthiness_and_normalize():
-    assert to_display({"a": [1, None, "x"]}) == '{"a":[1,null,"x"]}'
-    assert to_display(False) == "false"
-    assert truthy({}) is False and truthy({"a": 1}) is True and truthy(0.0) is False
-    assert normalize((1, {"k": 2})) == [1.0, {"k": 2.0}]
-    assert normalize(object()).startswith("<object")
-
-
-def test_template_helpers():
-    assert template_expression(" {{ a }} ") == " a "
-    assert template_expression("{{ a }} {{ b }}") is None
-    assert template_expression("x {{ a }}") is None
-    assert template_expressions("{{a}}-{{ b }}") == ["a", " b "]
+def test_an_empty_object_is_false_and_nothing_in_a_list_is_shown_as_null():
+    assert evaluate("[not {}, not {a: 1}]", {}) == [True, False]
+    assert evaluate("str({a: [1, null, 'x']})", {}) == '{"a":[1,null,"x"]}'
 
 
 def test_quote_source_cuts_long_text():

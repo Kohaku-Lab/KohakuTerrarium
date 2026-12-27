@@ -22,6 +22,7 @@ from kohakuterrarium.llm.media.stored import (
     resolve_artifact_file,
     was_deleted,
 )
+from kohakuterrarium.utils.async_utils import Bound, Setting
 from kohakuterrarium.utils.file.path import file_reference_path
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
@@ -51,14 +52,14 @@ _ARTIFACT_MIME_BY_EXT = {
 _session_path: ContextVar[Path | None] = ContextVar("media_session_path", default=None)
 
 
-@contextmanager
-def session_media_scope(path: str | Path | None):
+def media_session(path: str | Path | None) -> Setting:
+    """What :func:`session_media_scope` sets."""
+    return _session_path, Path(path) if path is not None else None
+
+
+def session_media_scope(path: str | Path | None) -> Bound:
     """Bind artifact ownership to provider execution and its awaited worker tasks."""
-    token = _session_path.set(Path(path) if path is not None else None)
-    try:
-        yield
-    finally:
-        _session_path.reset(token)
+    return Bound(media_session(path))
 
 
 def current_media_session_path() -> Path | None:

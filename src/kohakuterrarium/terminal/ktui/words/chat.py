@@ -742,6 +742,13 @@ WORDS = {
         "{where}에는 아직 도착하지 않음: 다시 연결되면 전달됩니다",
         "noch nicht auf {where}: die Nachricht kommt an, sobald die Maschine zurück ist",
     ),
+    "the team is just coming back: the message arrives with it": (
+        "團隊還在恢復中，恢復好訊息就會送到",
+        "团队正在恢复：好了消息就会送到",
+        "チームを再開しているところです：済むとメッセージが届きます",
+        "팀을 다시 불러오는 중: 끝나면 메시지가 전달됩니다",
+        "das Team kommt gerade zurück: die Nachricht kommt mit ihm an",
+    ),
     "not delivered to {where}: nobody there hears this channel": (
         "沒有送到 {where}：那裡沒有誰收聽這個頻道",
         "没有送到 {where}：那里没有谁收听这个频道",
@@ -884,6 +891,13 @@ WORDS = {
         "{machine}: 前回の情報",
         "{machine}: 마지막으로 확인된 상태",
         "{machine}: zuletzt bekannt",
+    ),
+    "comes back once the KT before this one has closed it": (
+        "等上一個 KT 關好它就會回來",
+        "等上一个 KT 关好它就会恢复",
+        "前の KT が閉じ終えると戻ります",
+        "이전 KT가 닫고 나면 돌아옵니다",
+        "kommt zurück, sobald das vorige KT sie geschlossen hat",
     ),
     "open in another KT": (
         "另一個 KT 正開著它",

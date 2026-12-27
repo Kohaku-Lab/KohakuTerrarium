@@ -13,7 +13,6 @@ import re
 import time
 from collections.abc import Sequence
 from contextlib import ExitStack
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -104,34 +103,22 @@ def build_embeddings(
     )
 
 
-def _search_session_sync(
+def _search_saved(
     path: Path,
     *,
     q: str,
     mode: str,
     k: int,
     wanted: HistoryFilter,
-    live_agent: Any,
-    live_store: SessionStore | None,
     wait: float | None = None,
 ) -> dict[str, Any]:
-    """Run store reads, embedder load, indexing, and the query as one unit.
-
-    Called on the live store's affinity thread or in a worker thread for
-    saved sessions; every blocking step here stays off the event loop.
-    """
+    """Search a saved session: open, index, ask and close as one unit (blocking)."""
     notices: list[str] = []
     try:
         with ExitStack() as stack:
-            # Reuse the live store and its agent configuration when the session is running.
-            if live_store:
-                store = live_store
-                store.flush_or_hold()
-            else:
-                store = SessionStore.open_readonly(path)
-                # Close owned SQLite handles promptly so Windows can delete stopped sessions;
-                # a live creature retains ownership of its shared SessionStore.
-                stack.callback(store.close, update_status=False)
+            store = SessionStore.open_readonly(path)
+            # Windows deletes no session whose file is still open.
+            stack.callback(store.close, update_status=False)
 
             history = history_beside(path, store)
             stack.callback(history.close)
@@ -142,9 +129,7 @@ def _search_session_sync(
             if mode == "fts" or reading:
                 embedder = None
             else:
-                embed_config = session_embedding(
-                    store, getattr(live_agent, "config", None)
-                )
+                embed_config = session_embedding(store, None)
                 try:
                     embedder = create_embedder(embed_config)
                 except Exception as e:
@@ -174,8 +159,7 @@ def _search_session_sync(
                 effective_mode = "fts"
 
             results = history.search(query=q, mode=effective_mode, k=k, wanted=wanted)
-        if live_store is None:
-            record_tokens_in(path, names[0] if names else "", embedder)
+        record_tokens_in(path, names[0] if names else "", embedder)
     except Exception as e:
         # Callers receive a concise typed error while logs retain the traceback.
         logger.exception(
@@ -360,17 +344,6 @@ async def search_session_history(
         logger.exception("History search failed", path=str(path), query=q, mode=mode)
         raise SessionError(f"History search failed: {type(e).__name__}: {e}")
 
-    dispatch = partial(
-        _search_session_sync,
-        path,
-        q=q,
-        mode=mode,
-        k=k,
-        wanted=wanted,
-        live_agent=live_agent,
-        live_store=live_store,
-        wait=wait,
-    )
     if live_store is not None:
         try:
             history = await live_store.run(live_history_for_store, live_store)
@@ -402,4 +375,6 @@ async def search_session_history(
             raise SessionError(
                 f"History search failed: {type(exc).__name__}: {exc}"
             ) from exc
-    return await asyncio.to_thread(dispatch)
+    return await asyncio.to_thread(
+        _search_saved, path, q=q, mode=mode, k=k, wanted=wanted, wait=wait
+    )
