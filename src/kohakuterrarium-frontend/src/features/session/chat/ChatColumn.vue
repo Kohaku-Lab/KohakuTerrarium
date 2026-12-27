@@ -1,9 +1,9 @@
 <template>
-  <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :style="[textZoom(textPlace), roomBelow ? { '--kt-v2-room-below': `${roomBelow}px` } : null]" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
+  <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :style="[textZoom(textPlace), roomBelow ? { '--kt-v2-room-below': `${roomBelow}px` } : null, overHeight ? { '--kt-over-room': `${overHeight}px` } : null]" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <PlaceLine v-if="creature?.works_at" class="kt-v2-line shrink-0 border-b" :creature="creature" :session-id="ctx.sessionId.value" :only-lost="!!$slots.above" @changed="ctx.refresh()" />
-    <div v-if="empty" ref="greetingEl" class="flex-1 min-h-0 flex flex-col items-center overflow-y-auto px-4" :class="$slots.above ? 'pb-2' : 'pb-6'">
+    <div v-if="empty" ref="greetingEl" class="flex-1 min-h-0 flex flex-col items-center overflow-y-auto px-4" :class="$slots.above ? 'pb-2' : 'pb-6'" :style="overHeight ? { paddingBottom: `${overHeight}px` } : null">
       <RoomEmpty v-if="room.channel.value" class="shrink-0" :class="$slots.above ? 'my-auto' : 'mt-auto'" />
       <ChatEmptyHero v-else class="shrink-0" :class="$slots.above ? 'my-auto' : 'mt-auto'" :tab-key="tabKey" />
     </div>
@@ -17,12 +17,23 @@
     </ChatTranscript>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
-      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
-      <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
+      <EdgeFigure v-if="look && figurePx && $slots.above && !onPhone" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
+      <div v-if="onPhone" ref="overEl" class="absolute inset-x-0 bottom-full" data-test="over-chat">
+        <EdgeFigure v-if="look && figurePx" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
+        <div class="kt-v2-canvas" :class="{ invisible: !viewport.isNearBottom.value && !empty }">
+          <slot name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
+          <div class="px-4 max-[239px]:px-2">
+            <ConversationError :conversation="conversation" class="mb-1.5" />
+            <TurnNotices v-bind="notices" @show-break="room.showBreak" />
+            <div ref="overLinesEl" class="kt-over-lines flex flex-col gap-1.5" />
+          </div>
+        </div>
+      </div>
+      <slot v-else-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-4 max-[239px]:px-2 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
-          <ConversationError :conversation="conversation" class="mb-1.5" />
-          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" :unsaved="unsaved" :machine="chat.machineOfTab?.(tabKey) || ''" :silent="!!silentMachine && !streaming && !chat.machineMissing" @show-break="room.showBreak" />
+          <ConversationError v-if="!onPhone" :conversation="conversation" class="mb-1.5" />
+          <TurnNotices v-if="!onPhone" v-bind="notices" @show-break="room.showBreak" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
@@ -93,6 +104,8 @@ import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/composer/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
+import { OVER_CHAT } from "@/features/session/chat/columns/overChat"
+import { useOwnHeight } from "@/design/dom/useOwnHeight"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/files/reference/fileDrag"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -112,6 +125,7 @@ import { approvalOf } from "@/state/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { scopeOfStoreId } from "@/platform/scope/useScope"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -128,7 +142,7 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
- * stays at the bottom, an approval it shows is only noted in the transcript, and
+ * stays at the bottom, and on the narrow one floats over the end of the conversation with its notices, an approval it shows is only noted in the transcript, and
  * the card at the end of a turn that wrote files leads to their changes. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
@@ -179,13 +193,21 @@ provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, asksBy: useSessionWaits(ctx).asksBy, lands: !props.tab })
+// On a phone what the conversation has to say lies over its end, which keeps that room free.
+const { isCompact } = useDensity()
+const { columns } = useShellKind()
+const onPhone = computed(() => isCompact.value && columns.value === 1 && !!slots.above)
+const overEl = ref(null)
+const overLinesEl = ref(null)
+const overHeight = useOwnHeight(overEl)
+provide(OVER_CHAT, overLinesEl)
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 // Nobody gives the rest of the messages of a creature that left; the composer says that it did.
 const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const speaker = useSpeaker()
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => speaker?.value.writeTo || "", toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 watch([viewport.processing, tabKey], ([works, tab], [worked, before]) => worked && !works && tab === before && did(speaker?.value.answeredAs || ""))
@@ -217,6 +239,7 @@ const silentMachine = computed(() => {
   return cluster.isSilent(machine) ? machine : ""
 })
 const unsaved = computed(() => (chat.unsavedByTab?.[tabKey.value] && (viewport.messages.value || []).findLast(isSavingNote)?.note) || null)
+const notices = computed(() => ({ instance: ctx.instance.value, tabKey: tabKey.value, rootName: chat._rootSourceName, processing: viewport.processing.value, kept: viewport.messages.value.length > 0 && !chat.awayMachine, unsaved: unsaved.value, machine: chat.machineOfTab?.(tabKey.value) || "", silent: !!silentMachine.value && !streaming.value && !chat.machineMissing }))
 const silence = useSilence(tabKey, () => chat)
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
@@ -411,6 +434,9 @@ onUnmounted(unlisten)
   .kt-v2-read {
     transition: none;
   }
+}
+.kt-over-lines:has(> *) {
+  padding-block: 0.375rem;
 }
 /* A row for the dock where the chat tab puts it on the composer (`--kt-v2-dock-row`). */
 .kt-v2-composer-pad {

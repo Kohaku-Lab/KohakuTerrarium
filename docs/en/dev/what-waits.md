@@ -57,7 +57,7 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
 | Place | Reads | Appears | Goes |
 |---|---|---|---|
 | Card in the chat | the chat socket: `widget`, `widget_close` | when it is asked; after a reload from the recorded events | stays, and says how it ended |
-| Dock above the input, strip of creatures | `useWaiting` | with the question; when the card is not on the screen | with the question |
+| Dock above the input, strip of creatures, folder of a phone's message box | `useWaiting` | with the question; when the card is not on the screen | with the question |
 | Rail, pill, Home, History, tabs, lists on a phone | `useWaiting` | in every session, also one that sleeps | with the question |
 | Graph (cards, groups, the button in the head) and Lab | `useWaiting`, over `features/graph/store/live.js` | while a creature stands still for it | with the question |
 | Title and icon of the page, tray, status bar of VS Code | `useWaiting().count` | for what is not on the screen before the user | with the question |

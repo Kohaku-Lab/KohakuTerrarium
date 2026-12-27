@@ -1775,7 +1775,8 @@ class TestTerrariumIntegration:
                     "after split resume",
                 ]
 
-        async with Terrarium(session_dir=tmp_path / "parts") as reunited:
+        # Where the divided file lies, which nobody may write into any more.
+        async with Terrarium(session_dir=restart_dir) as reunited:
             for path in split_paths.values():
                 await reunited.adopt_session(path)
             reader, writer = sorted(reunited.list_creatures(), key=lambda c: c.name)

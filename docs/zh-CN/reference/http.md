@@ -143,7 +143,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 发一条消息。请求体：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是离线、回来后会收到的机器，`not_delivered_to` 是没送到的机器。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 让生物收听某个频道或在上面发言。请求体：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 撤掉上面的连接，请求体相同。频道上的其他生物照常；如果对话里没有别的东西留住这只生物，它会转到自己单独的对话里继续。 |
-| `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。分属两个对话的生物连起来后两个对话合成一个，沿用接收方对话的名字；人取的名字优先于 KT 起的。 |
+| `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。分属两个对话的生物连起来后两个对话合成一个，沿用接收方对话的名字；人取的名字优先于 KT 起的。如果团队里有机器暂时还收不到某个频道，这里以及新接频道、合并对话的返回里都会用 `not_heard_yet` 给出它的名字；KT 会自动重试。 |
 | `POST {topology}/disconnect` | 接收方不再听到发送方，请求体相同。如果频道上还有别人在收听，发送方仍留在频道上。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个对话合成一个。查询参数：`channel`，要用的现有频道；再带上 `creature`（对话 b 里的一只）和 `direction`（`send` 或 `listen`）时，只把这只生物按这一个方向接到对话 a 的频道上。不带 `creature` 时，两个对话各取一只生物连起来。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[输出转发](../guides/terrariums.md#输出转发)；或者新建一条：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |

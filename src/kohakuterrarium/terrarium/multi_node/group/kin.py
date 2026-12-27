@@ -62,6 +62,10 @@ class KinAcrossMachines:
         """Tell a machine anew, also when it is being told at this moment."""
         self._told.pop(node, None)
 
+    def look_now(self) -> None:
+        """Something is left to do on machines that are connected."""
+        self._again.now()
+
     def follow(self) -> None:
         """Take in the last lists; machines are told of a change in the background."""
         there, away = self._there(), self._away()

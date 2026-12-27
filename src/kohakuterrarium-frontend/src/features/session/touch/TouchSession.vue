@@ -2,7 +2,7 @@
   <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
     <TouchHeader v-show="!room.low.value && !(room.keyboard.value && room.sideways.value && (columns === 1 || cramped))" :root="alone" :pill-except="isHere" test-id="touch-session-header" @back="back">
       <template #title>
-        <button type="button" class="flex-1 min-w-0 h-12 [@media(hover:hover)_and_(pointer:fine)]:flex-initial [@media(hover:hover)_and_(pointer:fine)]:mr-auto [@media(hover:hover)_and_(pointer:fine)]:h-10 flex flex-col justify-center text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :class="alone ? 'px-3' : 'px-1.5'" :aria-label="`${name}. ${line}. ${t('touch.session.inside')}`" data-test="touch-session-title" @click="ctx.openSheet('inside')">
+        <button type="button" class="flex-1 min-w-0 h-12 [@media(hover:hover)_and_(pointer:fine)]:flex-initial [@media(hover:hover)_and_(pointer:fine)]:mr-auto [@media(hover:hover)_and_(pointer:fine)]:h-10 flex flex-col justify-center text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :class="alone ? 'px-3' : 'px-1.5'" :aria-label="`${name}. ${line}. ${t('touch.session.inside')}`" data-test="touch-session-title" :data-control="room.sideways.value || columns === 2 ? null : 'session.inside'" @click="ctx.openSheet('inside')">
           <span class="flex items-center gap-1 min-w-0 text-base leading-5 font-semibold text-warm-800 dark:text-warm-100"
             ><span class="truncate" data-test="touch-title">{{ name }}</span
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
@@ -25,7 +25,7 @@
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
           <ApprovalDock v-model:asking="askingKey" class="kt-v2-canvas" :asks="asks" :tight="room.tight.value" :at-end="atEnd" @find="find" />
-          <StripBar v-if="room.strip.value" :waiting="waiters" :asked="asked" />
+          <StripBar v-if="room.strip.value && columns === 2" :waiting="waiters" :asked="asked" />
         </template>
       </ChatTab>
     </div>
@@ -106,5 +106,7 @@ const about = computed(() => {
 })
 // What the open conversation of a team is on, when that is another machine.
 const machineOpen = computed(() => ((ctx.instance.value?.creatures || []).length > 1 ? whereabouts(creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)) : ""))
-const line = computed(() => about.value || (isAsking(mark.value) ? waitLine([...asks.value, ...left.value][0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [besideSoleName(ctx.instance.value, name.value), machineOpen.value, ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
+// Of a team, whose conversation is open: on a phone nothing else says it.
+const openName = computed(() => (columns.value === 1 && !room.sideways.value && (ctx.instance.value?.creatures || []).length > 1 && creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)?.name) || "")
+const line = computed(() => about.value || (isAsking(mark.value) ? waitLine([...asks.value, ...left.value][0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [besideSoleName(ctx.instance.value, name.value), openName.value, machineOpen.value, ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
 </script>

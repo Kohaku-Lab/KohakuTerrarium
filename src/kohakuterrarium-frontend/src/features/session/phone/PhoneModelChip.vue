@@ -18,13 +18,13 @@ import { bareModelName } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 
-/** The phone composer's model chip: the model of the conversation `tabKey`, after its creature where the session has several; it opens the model sheet on that agent (on none in a channel). */
-const props = defineProps({ tabKey: { type: String, default: null } })
+/** The phone composer's model chip: the model of the conversation `tabKey`, after its creature where the session has several; it opens the model sheet on that agent (on none in a channel). `bare` leaves the name of the creature to what stands beside it. */
+const props = defineProps({ tabKey: { type: String, default: null }, bare: { type: Boolean, default: false } })
 
 const ctx = useSessionV2()
 const t = useV2T()
 const agent = computed(() => creatureOfTab(ctx.instance.value, props.tabKey, ctx.chat._rootSourceName))
 // The header says the name of a creature alone.
-const named = computed(() => agent.value && (ctx.instance.value?.creatures || []).length > 1)
+const named = computed(() => !props.bare && agent.value && (ctx.instance.value?.creatures || []).length > 1)
 const model = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agent.value))
 </script>

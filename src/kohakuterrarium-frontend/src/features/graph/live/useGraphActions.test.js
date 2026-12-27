@@ -69,6 +69,16 @@ describe("graph actions", () => {
     expect(terrariumAPI.wireCreature).not.toHaveBeenCalled()
   })
 
+  it("says that a channel to another machine is not heard yet", async () => {
+    terrariumAPI.connect.mockResolvedValue({ channel: "a_to_b", not_heard_yet: "a_to_b" })
+    terrariumAPI.wireCreature.mockResolvedValue({ status: "wired", not_heard_yet: "x" })
+    const actions = useGraphActions(makeView())
+    await actions.connect("bridge", creature("a"), creature("b"))
+    await actions.setMembership({ id: "b", sessionId: "g1" }, "x", "none", "listen")
+    const told = useNotificationsStore().toasts.filter((one) => one.level === "info")
+    expect(told.map((one) => /a_to_b|\bx\b/.exec(one.body)?.[0]).sort()).toEqual(["a_to_b", "x"])
+  })
+
   it("says which machines did not get a posted message", async () => {
     terrariumAPI.sendToChannel.mockResolvedValue({ message_id: "m", held_for: ["desk"] })
     const actions = useGraphActions(makeView())

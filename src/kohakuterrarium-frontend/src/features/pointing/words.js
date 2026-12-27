@@ -22,6 +22,7 @@ export const WORDS = {
   "session.new": "lab.new.title",
   "session.model": [],
   "session.screen": [],
+  "session.folder": "touch.session.actions",
   "session.inside": "touch.session.inside",
   "session.graph": [],
   "session.canvas": [],

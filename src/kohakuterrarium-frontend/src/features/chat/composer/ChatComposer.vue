@@ -24,7 +24,8 @@
       <textarea ref="textarea" data-region-start :enterkeyhint="screenKey" :value="modelValue" rows="1" :placeholder="placeholder" :aria-label="label('message', {}, placeholder || 'Message')" :aria-autocomplete="ariaAutocomplete" :aria-expanded="ariaExpanded" :aria-controls="ariaControls" :aria-activedescendant="ariaActivedescendant" :role="inputRole" :disabled="disabled" @input="onInput" @keydown="onKeydown" @paste="onPaste" @focus="onFocus" @blur="onBlur" />
       <slot name="after-input" />
 
-      <button v-if="showAttachmentActions && hostAttach" type="button" class="kt-chat-composer__action--attach" :aria-label="label('attach', {}, 'Attach')" :title="label('attach', {}, 'Attach')" :disabled="disabled" @click="$emit('attach')"><slot name="more-icon">＋</slot></button>
+      <slot v-if="$slots.attach" name="attach" />
+      <button v-else-if="showAttachmentActions && hostAttach" type="button" class="kt-chat-composer__action--attach" :aria-label="label('attach', {}, 'Attach')" :title="label('attach', {}, 'Attach')" :disabled="disabled" @click="$emit('attach')"><slot name="more-icon">＋</slot></button>
       <button v-else-if="showAttachmentActions && compactMode && active" type="button" class="kt-chat-composer__action--more" :aria-label="label('moreActions')" :title="label('moreActions')" :disabled="disabled" @click="secondaryOpen = !secondaryOpen"><slot name="more-icon">＋</slot></button>
       <template v-else-if="showAttachmentActions">
         <button type="button" class="kt-chat-composer__action--file" :aria-label="label('attachFile')" :title="label('attachFile')" :disabled="disabled" @click="openFile"><slot name="file-icon">＋</slot></button>
@@ -77,7 +78,7 @@ const props = defineProps({
   showContextActions: { type: Boolean, default: true },
   contextActionsDisabled: { type: Boolean, default: false },
   showAttachmentActions: { type: Boolean, default: true },
-  // One button that emits `attach`: the host asks what to attach and calls `addFiles`.
+  // One button that emits `attach`: the host asks what to attach and calls `addFiles`. The slot `attach` is a button of its own.
   hostAttach: { type: Boolean, default: false },
   managedSubmit: { type: Boolean, default: false },
   attachments: { type: Array, default: () => [] },
