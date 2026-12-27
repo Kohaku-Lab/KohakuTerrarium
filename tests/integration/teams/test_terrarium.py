@@ -767,10 +767,19 @@ class TestTerrariumIntegration:
                     return text
 
         assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
+        worker = engine.get_creature(worker_id)
+
+        def answered_the_ping() -> bool:
+            """The first reply may be the one to the words on the channels."""
+            talk = _dialogue(worker)
+            heard = any("ping worker" in str(one["content"]) for one in talk)
+            return heard and not worker.agent.is_processing
+
+        await wait_until(answered_the_ping, what="the answer to the ping")
 
         # 6a. while the worker writes, six messages reach it: they wait in the
         # order they were sent, cut no reply, and its next round takes them all.
-        worker_agent = engine.get_creature(worker_id).agent
+        worker_agent = worker.agent
         usual, writer = worker_agent.controller.llm, FedLLM()
         worker_agent.controller.llm = writer
         plan = writer.feed("write the plan")
