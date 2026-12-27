@@ -30,6 +30,10 @@ function isUsual(row, group, option) {
   })
 }
 
+/** The option of `group` that the model `row` goes by when nothing is chosen, "" when that is not known. */
+export const usualOption = (row, group) =>
+  Object.keys(row?.variation_groups?.[group] || {}).find((one) => isUsual(row, group, one)) || ""
+
 /** Of the options chosen for a model, `{group: option}`, those the model `row` does not have anyway. */
 function unusual(selections, row) {
   const found = []

@@ -258,7 +258,7 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         def reached(part):
             return page.locator(part).evaluate("(one) => !one.closest('[inert]')")
 
-        page.locator("[data-test=strip-jar]").tap(timeout=30_000)
+        page.locator("[data-test=touch-session-title]").tap(timeout=30_000)
         comes_to("[data-test=inside-sheet]")
         assert not reached("[data-test=touch-main]")
 
@@ -287,6 +287,6 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
             "[data-test=inside-sheet] [data-test=sheet-close]",
             lambda: not sheet.count(),
         )
-        comes_to("[data-test=strip-jar]")
+        comes_to("[data-test=touch-session-title]")
         assert reached("[data-test=touch-main]")
     assert errors == []

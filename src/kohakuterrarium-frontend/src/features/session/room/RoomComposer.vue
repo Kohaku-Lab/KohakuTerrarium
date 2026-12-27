@@ -1,19 +1,28 @@
 <template>
-  <div class="room-composer kt-tap relative" data-bottom-bar data-control="session.say" :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
+  <div class="room-composer kt-tap relative" data-bottom-bar data-control="session.say" :class="{ 'room-composer--touch': touch, 'room-composer--phone': onPhone }" @keyup="pick.look" @click="pick.look">
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
-    <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="room-waiting">
-      <span class="shrink-0" :class="ASKS_SIGN" />{{ t("room.waiting") }}
-      <button v-for="name in waiters" :key="name" type="button" class="border-0 bg-transparent p-0 font-medium text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('room.openChat', { name })" @click="room.openCreature(name)">{{ name }}</button>
-    </p>
-    <ReadingLine class="mb-1.5" />
-    <VoiceLine v-if="hears" class="mb-1.5" :voice="voice" />
-    <div class="room-composer__box">
+    <Teleport :to="over" :disabled="!over">
+      <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+      <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="room-waiting">
+        <span class="shrink-0" :class="ASKS_SIGN" />{{ t("room.waiting") }}
+        <button v-for="name in waiters" :key="name" type="button" class="border-0 bg-transparent p-0 font-medium text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('room.openChat', { name })" @click="room.openCreature(name)">{{ name }}</button>
+      </p>
+      <ReadingLine class="mb-1.5" />
+      <VoiceLine v-if="hears && !speaks" class="mb-1.5" :voice="voice" />
+    </Teleport>
+    <div class="room-composer__box" :data-speaks="speaks || null">
+      <VoiceLine v-if="speaks" class="mx-1.5 mt-1.5" :voice="voice" />
       <ReplyBar v-if="room.replying.value" class="room-composer__reply" @drop="room.dropReply">
         <RoomQuote :id="messageId(room.replying.value)" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
       </ReplyBar>
       <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" allow-interrupt-when-disabled :processing="room.teamWorks.value" :compact-mode="isCompact" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder, stop: t('room.stopTeam') }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="send" @interrupt="stop" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
-        <template #after-input>
+        <template v-if="onPhone" #attach><AddFolder :more="more" :disabled="movePending" @files="attachFiles" /></template>
+        <template v-if="onPhone" #toolbar>
+          <VoiceButton v-if="hears" :voice="voice" :disabled="movePending" :takes-keys="takesKeys" />
+          <span class="flex-1" />
+          <ChatFolder :tab-key="tabKey" :composer="composer" />
+        </template>
+        <template v-else #after-input>
           <VoiceButton v-if="hears" :voice="voice" :disabled="movePending" :takes-keys="takesKeys" />
           <StickerButton v-model:open="choosing" :disabled="movePending" />
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
@@ -34,7 +43,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue"
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, ref } from "vue"
 
 import { ASKS_SIGN } from "@/design/signs"
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
@@ -53,11 +62,15 @@ import { useVoiceInput } from "@/features/voice/hearing/useVoiceInput"
 import VoiceButton from "@/features/voice/hearing/VoiceButton.vue"
 import VoiceLine from "@/features/voice/hearing/VoiceLine.vue"
 import ReadingLine from "@/features/voice/reading/ReadingLine.vue"
+import AddFolder from "@/features/chat/composer/AddFolder.vue"
+import { OVER_CHAT } from "@/features/session/chat/columns/overChat"
+import ChatFolder from "@/features/session/phone/folder/ChatFolder.vue"
 import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import { PROJECT_MOVE_HINT } from "@/state/sessions/projects/projectMove"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import { waitersOf } from "@/state/waiting/asks"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
@@ -68,7 +81,8 @@ import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
  * the text, an `@` that lists the members and files, send, and stop for the
  * members while they work. The message being answered lies on top of the text. What concerns one creature only (its
  * model, its context, commands) is not here. Who of the room waits for the user
- * is named over it, where no dock asks. Emits `pick-file` to choose a
+ * is named over it, where no dock asks. On a phone it has two rows, the text and under it the folders of what
+ * can be added and of what goes on. Emits `pick-file` to choose a
  * file of the project to point at.
  */
 const props = defineProps({
@@ -83,6 +97,10 @@ const t = useV2T()
 const { t: it } = useI18n()
 const room = useRoom()
 const { isCompact } = useDensity()
+const { columns } = useShellKind()
+// The phone has a box of two rows, as in the chat with a creature.
+const onPhone = computed(() => isCompact.value && columns.value === 1)
+const over = inject(OVER_CHAT, null)
 const touch = room.touch
 const waiters = computed(() => waitersOf(room.asks.value))
 const { inputText, attachments, composerEl } = props.composer
@@ -126,11 +144,19 @@ const { send, stop } = useStopBesideSend(isCompact, {
 
 const hears = !!props.composer.writeSpoken
 const voice = hears && useVoiceInput({ place: props.composer.draftKey, names: props.composer.spokenOf, write: props.composer.writeSpoken })
+/** On a phone what is being said takes the place of the text. */
+const speaks = computed(() => onPhone.value && hears && ["opening", "recording", "writing"].includes(voice.state.value))
 const takesKeys = () => document.activeElement === box()
 
 const filesEl = ref(null)
 const attaching = ref(false)
 const choosing = ref(false)
+/** What a phone has behind the plus besides files. */
+const more = computed(() => [
+  { id: "project", icon: "i-carbon-folder", name: it("touch.attach.project"), run: pickInProject },
+  { id: "mention", icon: "i-carbon-at", name: t("room.pickName"), run: () => pick.begin() },
+  { id: "stickers", icon: "i-carbon-face-satisfied", name: it("stickers.title"), run: () => (choosing.value = true) },
+])
 function attach() {
   if (touch.value) attaching.value = true
   else filesEl.value?.click()
@@ -242,5 +268,28 @@ function pickInProject() {
   border: 0.25rem solid transparent;
   border-radius: 0.75rem;
   background-clip: padding-box;
+}
+.room-composer--phone .room-composer__box {
+  border-radius: 1rem;
+}
+.room-composer--phone :deep(.kt-chat-composer__shell) {
+  align-items: center;
+  gap: 0;
+  padding: 0.25rem 0.25rem 0.125rem 0;
+}
+.room-composer--phone :deep(.kt-chat-composer__shell textarea) {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.5rem 0 0.875rem;
+}
+.room-composer--phone :deep(.kt-chat-composer__shell > button) {
+  width: 2.75rem;
+}
+.room-composer--phone [data-speaks] :deep(textarea) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 </style>
