@@ -42,6 +42,9 @@
         <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t(oneOnly ? 'density.tabletLater' : 'density.layoutHint')">
           <Segments :model-value="layout" :options="layoutOptions" :label="t('density.layout')" @update:model-value="setOverride" />
         </SettingsRow>
+        <SettingsRow v-if="isCompact" data-test="settings-room" :title="t('density.room')" :hint="t('density.roomHint')">
+          <Segments v-model="facePlace" :options="faceOptions" :label="t('density.room')" />
+        </SettingsRow>
         <SettingsRow data-test="settings-enter" :title="t('enter.title')" :hint="t('enter.hint', { key: MOD_KEY })">
           <Segments :model-value="enter" :options="enterOptions" :label="t('enter.title')" @update:model-value="setEnter" />
         </SettingsRow>
@@ -69,6 +72,7 @@ import { computed } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
+import { FACE_PLACES, facePlace } from "@/features/chat/room/phone/faces"
 import { CHAT_SIZES, chatSize, facesShown, looksAnimated, looksShown } from "@/features/looks/store/shown"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -103,6 +107,7 @@ const themeOptions = computed(() => THEMES.map((value) => ({ id: value, label: t
 const LAYOUTS = ["auto", "compact", "tablet", "desktop"]
 const layoutOptions = computed(() => LAYOUTS.map((value) => ({ id: value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
+const faceOptions = computed(() => FACE_PLACES.map((value) => ({ id: value, label: t(`density.room.${value}`) })))
 const enterOptions = computed(() => ENTER_CHOICES.map((value) => ({ id: value, label: t(`enter.${value}`) })))
 // Two columns were chosen and have no room now.
 const oneOnly = computed(() => override.value === "tablet" && columns.value === 1)

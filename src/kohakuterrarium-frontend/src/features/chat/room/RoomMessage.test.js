@@ -5,6 +5,7 @@ import { defineComponent, h } from "vue"
 
 import RoomActions from "./RoomActions.vue"
 import RoomMessage from "./RoomMessage.vue"
+import { facePlace } from "@/features/chat/room/phone/faces"
 import { useRoom } from "@/features/chat/room/room"
 import { useRoomsStore } from "@/state/rooms/rooms"
 import { roomsAPI } from "@/state/rooms/roomsApi"
@@ -128,16 +129,33 @@ describe("a message of a channel", () => {
   })
 
   it("leads to the message it quotes, and can be answered", async () => {
-    const quote = { sender: "human", sender_id: "", text: "Who?" }
-    const asked = row("m1", "human", "Who?")
+    const quote = { sender: "bob", sender_id: "bob", text: "Who, @human or @ann?" }
+    const asked = row("m1", "bob", "Who, @human or @ann?")
     const answer = row("m2", "ann", "I", { replyTo: "m1", quote })
     const { wrapper, room, viewport } = show(answer, { rows: [asked, answer] })
-    expect(wrapper.find("[data-test=room-quote]").text()).toContain("Who?")
+    // The user is called there what the message itself calls them.
+    expect(wrapper.find("[data-test=room-quote]").text()).toContain("Who, @You or @ann?")
     await wrapper.find("[data-test=room-quote]").trigger("click")
     await flushPromises()
     expect(viewport.shown).toEqual(["ch_m1"])
     await wrapper.find("[data-test=room-reply]").trigger("click")
     expect(room.replying.value.message_id).toBe("m2")
+  })
+
+  it("stands on a phone as the user chose, at once: a quote over the name has the name under it", async () => {
+    const first = row("m1", "ann", "one")
+    const quote = { sender: "bob", sender_id: "bob_1", text: "Who?" }
+    const next = row("m2", "ann", "two", { replyTo: "m0", quote })
+    const { wrapper } = show(next, { prev: first, touch: true })
+    const order = () =>
+      wrapper.findAll("[data-test=room-quote], [data-test=room-sender]").map((one) => one.text())
+    expect(order()).toEqual([expect.stringContaining("Who?")])
+    facePlace.value = "column"
+    await flushPromises()
+    expect(order()).toEqual([expect.stringContaining("Who?"), "ann"])
+    facePlace.value = "beside"
+    await flushPromises()
+    expect(order()).toHaveLength(1)
   })
 
   it("held on a touch screen shows its text drawn, with a word for inline UI", async () => {
