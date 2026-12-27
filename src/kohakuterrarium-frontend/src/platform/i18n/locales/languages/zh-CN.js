@@ -29,7 +29,7 @@ export default {
   "settings.providers.noCustom": "尚未添加自定义供应商。",
   "settings.providers.packageTitle": "包提供的供应商",
   "settings.providers.packageHint": "由已安装的包提供。卸载包即可移除。",
-  "settings.providers.packageManaged": "自行登录",
+  "settings.providers.packageManaged": "用它自己的登录",
   "settings.providers.packageKey": "API 密钥",
   "settings.providers.fromPackage": "来自包 {name}",
   "settings.providers.targetNode": "管理哪台机器：",
@@ -289,6 +289,8 @@ export default {
   "software.channel.stable.desc": "经过测试的发布版，推荐。",
   "software.channel.beta.desc": "预发布候选版。",
   "software.channel.nightly.desc": "每日构建，最新但可能不稳定。",
+  "software.channel.candidate":
+    "你现在用的是测试版 {version}：下一个稳定版推出之前，KT 也会提供更新的测试版。",
   "software.latest": "最新 {version}",
   "software.advanced.title": "高级",
   "software.source.title": "发布来源",

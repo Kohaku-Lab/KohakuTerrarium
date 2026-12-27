@@ -1311,6 +1311,8 @@ export default {
   "software.channel.stable.desc": "테스트를 거친 릴리스. 권장합니다.",
   "software.channel.beta.desc": "정식 릴리스 전 후보 버전.",
   "software.channel.nightly.desc": "매일 나오는 빌드. 가장 새롭지만 불안정할 수 있습니다.",
+  "software.channel.candidate":
+    "지금은 베타 {version} 버전을 쓰고 있습니다. 다음 안정 버전이 나올 때까지 KT가 새 베타도 안내합니다.",
   "software.latest": "최신 {version}",
   "software.advanced.title": "고급",
   "software.source.title": "릴리스 출처",
@@ -1327,7 +1329,7 @@ export default {
   "settings.providers.packageTitle": "패키지 제공자",
   "settings.providers.packageHint":
     "설치된 패키지가 제공합니다. 없애려면 해당 패키지를 제거하세요.",
-  "settings.providers.packageManaged": "자체 로그인",
+  "settings.providers.packageManaged": "자체 로그인 사용",
   "settings.providers.packageKey": "API 키",
   "settings.providers.fromPackage": "{name} 패키지 제공",
   "settings.providers.targetNode": "관리 대상:",

@@ -23,15 +23,20 @@ ROOT = Path(__file__).resolve().parents[3]
 INSTALL_SH = ROOT / "packaging" / "terminal" / "install.sh"
 INSTALL_PS1 = ROOT / "packaging" / "terminal" / "install.ps1"
 
-FAKE_PYTHON = """#!/bin/sh
+# Only what the installer says comes from the launcher itself.
+FAKE_PYTHON = f"""#!/bin/sh
 case "$*" in
-    *"import kohakuterrarium.launcher"*) exit ${KT_TEST_BROKEN:-0} ;;
+    *launcher.trouble.installer*) PYTHONPATH="{ROOT / "src"}" exec "${{KT_TEST_OLD:-{sys.executable}}}" "$@" ;;
+    *"import kohakuterrarium.launcher"*) exit ${{KT_TEST_BROKEN:-0}} ;;
 esac
 echo "$*" >> "$HOME/launcher.log"
 case "$*" in
-    *"shims install"*) echo "wrote kt"; echo; echo "advice"; exit ${KT_TEST_NO_SHIMS:-0} ;;
+    *"shims install"*) echo "wrote kt"; echo; echo "advice"; exit ${{KT_TEST_NO_SHIMS:-0}} ;;
 esac
 """
+
+
+DOWNLOADING = "kt-runtime-linux-x64.tar.gz ("
 
 
 def write_member(archive: Path, name: str) -> None:
@@ -76,9 +81,10 @@ class TestInstallSh:
 
         def environment(env):
             return {
-                "PATH": f"{commands}:{os.environ['PATH']}",
+                "PATH": f"{commands}:{env.pop('ON_PATH', commands)}:{os.environ['PATH']}",
                 "HOME": str(home),
                 "SHELL": "/bin/bash",
+                "LC_ALL": "C",
                 **env,
             }
 
@@ -124,7 +130,7 @@ class TestInstallSh:
 
         first = machine()
         assert first.returncode == 0, first.stderr
-        assert "Downloading" in first.stdout
+        assert DOWNLOADING in first.stdout
         assert "--install --channel stable" in (
             machine.home / "launcher.log"
         ).read_text(encoding="utf-8")
@@ -133,16 +139,15 @@ class TestInstallSh:
         (terminal / one / "bootstrap" / "marker").write_text("refreshed by self-update")
         again = machine()
         assert again.returncode == 0, again.stderr
-        assert "Downloading" not in again.stdout
-        assert "already in place" in again.stdout
+        assert DOWNLOADING not in again.stdout
         assert runtimes() == {one: "refreshed by self-update"}
 
         repaired = machine(KT_TEST_BROKEN="1")
-        assert "Downloading" in repaired.stdout
+        assert DOWNLOADING in repaired.stdout
         assert sorted(runtimes().values()) == ["one", "refreshed by self-update"]
 
         digest = machine.publish("two")
-        assert "Downloading" in machine().stdout
+        assert DOWNLOADING in machine().stdout
         assert len(runtimes()) == 3 and runtimes()[digest[:12]] == "two"
         assert (terminal / digest[:12] / "archive.sha256").read_text().strip() == digest
         assert before.is_file()
@@ -167,8 +172,7 @@ class TestInstallSh:
         file.write_text("alias x=y")
         out = machine(SHELL=shell).stdout
         bin = f"{machine.home}/.local/bin"
-        last = f"Start with:  {bin}/kt in the terminal, or {bin}/kt web in the browser"
-        assert out.rstrip().endswith(last)
+        assert f"{bin}/kt serve start for" in out.splitlines()[-1]
         assert str(file) in out
         assert "wrote kt\n" in out and "advice" not in out
         machine(SHELL=shell)
@@ -213,10 +217,10 @@ class TestInstallSh:
         assert remove_from_path(machine.home) == [machine.home / chosen]
 
     def test_the_start_file_is_left_alone_on_request(self, machine):
-        out = machine(KT_NO_MODIFY_PATH="1").stdout
+        out = machine(KT_NO_MODIFY_PATH="1", KT_TEST_OLD="/missing").stdout
         assert not (machine.home / ".bashrc").exists()
         assert f"add this line to {machine.home}/.bashrc:" in out
-        assert PATH_MARK in out
+        assert PATH_MARK in out and "/missing" not in out
 
     @pytest.mark.parametrize("answer", ["0", "1"])
     def test_in_a_terminal_the_setup_opens_and_its_end_is_no_failure(
@@ -237,11 +241,10 @@ class TestInstallSh:
         assert machine.in_terminal("hello\n") == 0
         assert ran.read_text() == "setup --if-needed hello []\n"
 
-    def test_the_last_line_is_short_when_the_folder_is_on_path(self, machine):
-        path = f"{machine.home}/../commands:{os.environ['PATH']}"
-        out = machine(PATH=f"{path}:{machine.home}/.local/bin").stdout
-        last = "Start with:  kt in the terminal, or kt web in the browser"
-        assert out.rstrip().endswith(last)
+    def test_the_last_line_is_short_and_in_the_language_of_the_system(self, machine):
+        bin = f"{machine.home}/.local/bin"
+        out = machine(ON_PATH=bin, LC_ALL="zh_TW.UTF-8").stdout
+        assert out.endswith("\n在終端機使用 KT：kt。在瀏覽器使用：kt serve start。\n")
 
     @pytest.mark.parametrize(
         ("getconf", "ldd", "said"),
@@ -258,7 +261,7 @@ class TestInstallSh:
         result = machine()
         assert result.returncode == 1
         assert said in result.stderr and "pip install kohakuterrarium" in result.stderr
-        assert "Downloading" not in result.stdout
+        assert DOWNLOADING not in result.stdout
         assert not (machine.home / ".kohakuterrarium").exists()
 
     @pytest.mark.parametrize(
@@ -350,7 +353,7 @@ cp "{folder}/${{url##*/}}" "$out" """,
             start_new_session=True,
         )
         assert result.returncode == 0, result.stderr
-        assert "python from registry.npmmirror.com" in result.stdout
+        assert "python (registry.npmmirror.com)" in result.stdout
         asked = (machine.home / "asked").read_text()
         assert ("github" in asked) is (sources == "")
         terminal = machine.home / ".kohakuterrarium/runtime/terminal"
@@ -451,11 +454,19 @@ class TestInstallPs1:
 Get-KtParts "https://site.example" "win-x64" "{out}" """
         first = self._run(tmp_path, body)
         assert first.returncode == 0, first.stderr
-        assert "python from registry.npmmirror.com" in first.stdout
+        assert "python (registry.npmmirror.com)" in first.stdout
         assert (out / "kt-runtime/python/python.exe").read_text() == "x"
         assert (out / "kt-runtime/bootstrap/m").read_text() == "x"
         again = self._run(tmp_path, body, KT_TEST_MIRROR="1")
-        assert "python from github.com" in again.stdout
+        assert "python (github.com)" in again.stdout
+
+    def test_the_last_line_is_in_the_language_of_the_system(self, tmp_path):
+        """PowerShell would lose quotes and spaces on the way to a program."""
+        say = f'Write-KtWords "{sys.executable}" "{ROOT / "src"}" "Plain: kt."'
+        body = f'{say} start "kt=kt" "serve=kt serve start"\n{say} unknown'
+        said = self._run(tmp_path, body, LC_ALL="de_DE.UTF-8")
+        assert said.stderr.strip() == "KT im Terminal: kt. Im Browser: kt serve start."
+        assert said.stdout.strip() == "Plain: kt."
 
     def test_only_the_wanted_runtime_that_starts_is_kept(self, tmp_path):
         (tmp_path / "python").mkdir()

@@ -31,7 +31,7 @@ curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-装完会直接进入 `kt setup`：连接模型，开始第一个对话。以后敲 `kt` 在终端里打开 KT，敲 `kt web` 在浏览器里打开。如果装完提示找不到 `kt`，新开一个终端就好。更新用 `kt self-update`，卸载用 `kt self-uninstall`，细节见[终端命令](terminal-commands.md)。
+装完会直接进入 `kt setup`：连接模型，开始第一个对话。以后敲 `kt` 在终端里打开 KT；想在浏览器里用就敲 `kt serve start`，它会打印出网址。如果装完提示找不到 `kt`，新开一个终端就好。更新用 `kt self-update`，卸载用 `kt self-uninstall`，细节见[终端命令](terminal-commands.md)。
 
 有现成安装版的平台：Linux x64 / arm64（需要 glibc 2.28 及以上，即 Debian 10、Ubuntu 20.04、RHEL 8 或更新版本；Alpine 不行）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 

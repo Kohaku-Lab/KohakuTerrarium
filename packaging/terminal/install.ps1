@@ -68,16 +68,14 @@ function Install-KohakuTerrarium {
         New-Item -ItemType Directory -Force -Path $terminal | Out-Null
         $own = Get-ChildItem $terminal -Directory | ForEach-Object { $_.FullName } |
             Where-Object { Test-KtRuntime $_ $wanted } | Select-Object -First 1
-        if ($own) {
-            Write-Host "The KohakuTerrarium runtime is already in place."
-        } else {
-            Write-Host "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
+        if (-not $own) {
+            Write-Host "KohakuTerrarium ($channel, $platform)"
             $fresh = Join-Path $staging "kt-runtime"
             $whole = {
                 param([bool] $hurried)
                 $archive = Join-Path $staging $name
+                Write-Host "  $name ($(([uri] $base).Host))..."
                 Get-KtChecked "$base/$name" $archive $wanted $hurried
-                Write-Host "Unpacking..."
                 Expand-KtArchive $archive $staging
             }
             $parts = { Get-KtParts "$KtSite/$channel" $platform $staging }
@@ -86,7 +84,6 @@ function Install-KohakuTerrarium {
             else {
                 try { & $whole $true } catch {
                     $first = $_
-                    Write-Host "It does not come from GitHub. Trying mirrors..."
                     try { & $parts } catch { throw $first }
                 }
             }
@@ -115,13 +112,12 @@ function Install-KohakuTerrarium {
 
         $bin = Join-Path $env:LOCALAPPDATA "KohakuTerrarium\bin"
         if ($env:KT_NO_MODIFY_PATH) {
-            Write-Host "PATH left as it is (KT_NO_MODIFY_PATH): add $bin to use the commands."
+            Write-KtWords $python $bootstrap "To type just kt, add $bin to your PATH." path-folder "folder=$bin"
         }
         if (($env:Path -split ";") -notcontains $bin) { $env:Path = "$env:Path;$bin" }
 
         # the same last step as in setup.nsi: the release, the kt commands, PATH, and
         # what remembers the runtime before
-        Write-Host "Installing the newest $channel release..."
         $install = @("-m", "kohakuterrarium.launcher", "--install", "--channel", $channel, "--add-commands")
         if ($env:KT_FEED_URL) { $install += @("--feed-url", $env:KT_FEED_URL) }
         & $python @install | Out-Host
@@ -131,26 +127,45 @@ function Install-KohakuTerrarium {
     }
 
     Write-Host ""
-    Write-Host "KohakuTerrarium is installed."
     if (-not $env:KT_NO_SETUP -and (Test-KtTerminal)) {
-        Write-Host "Opening the setup; the first start takes a little longer."
+        Write-KtWords $python $bootstrap "Starting. The first time takes a little longer." setup
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }
-    Show-KtLostSettings
-    Write-Host "Start with:  kt in the terminal, or kt web in the browser"
-    Write-Host "(open a new terminal if 'kt' is not found yet)"
+    Show-KtLostSettings $python $bootstrap
+    $plain = "Start KT with kt in the terminal, or with kt serve start for the browser."
+    Write-KtWords $python $bootstrap $plain start "kt=kt" "serve=kt serve start"
+    Write-KtWords $python $bootstrap "If kt is not found, open a new terminal." not-found
+}
+
+# A sentence of launcher/trouble/installer.py, filled in with the name=value after it;
+# $plain where the runtime does not have it.
+function Write-KtWords([string] $python, [string] $bootstrap, [string] $plain) {
+    $code = @'
+import sys
+sys.path.insert(0, sys.argv.pop(1))
+try:
+    from kohakuterrarium.launcher.trouble.installer import main
+    main(sys.argv[1:])
+except Exception:
+    sys.exit(1)
+'@
+    & $python -s -c $code $bootstrap @args
+    if ($LASTEXITCODE -ne 0) { Write-Host $plain }
+    $global:LASTEXITCODE = 0
 }
 
 # The settings of this window that KT needs in every one, and how to keep them.
-function Show-KtLostSettings {
+function Show-KtLostSettings([string] $python, [string] $bootstrap) {
     $lost = "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "PIP_INDEX_URL", "KT_MARKETPLACE_SOURCES", "KT_DOWNLOAD_SOURCES" | Where-Object {
         [Environment]::GetEnvironmentVariable($_) -and
         -not [Environment]::GetEnvironmentVariable($_, "User") -and
         -not [Environment]::GetEnvironmentVariable($_, "Machine")
     }
     if (-not $lost) { return }
-    Write-Host "KT needs these settings of this window in new ones too: $($lost -join ', '). To keep them:"
+    $names = $lost -join ", "
+    $plain = "KT needs these settings of this terminal in new ones too: $names"
+    Write-KtWords $python $bootstrap $plain settings "names=$names"
     foreach ($name in $lost) {
         Write-Host "    [Environment]::SetEnvironmentVariable('$name', `$env:$name, 'User')"
     }
@@ -208,7 +223,7 @@ function Get-KtParts([string] $site, [string] $platform, [string] $dir) {
         }
         if (-not $found) { throw $first }
         Expand-KtArchive $file $into
-        Write-Host "  $part from $(([uri] $found).Host)"
+        Write-Host "  $part ($(([uri] $found).Host))"
     }
 }
 

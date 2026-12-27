@@ -17,7 +17,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
-async def _add(engine, name, *plugins, tools=("bash",)):
+async def _add(engine, name, *plugins, tools=("bash",), graph=None):
     config = AgentConfig(
         name=name,
         system_prompt="x",
@@ -25,7 +25,9 @@ async def _add(engine, name, *plugins, tools=("bash",)):
         tools=[ToolConfigItem(name=tool, type="builtin") for tool in tools],
         plugins=list(plugins),
     )
-    return await engine.add_creature(config, llm=ScriptedLLM(["ok"]), io="none")
+    return await engine.add_creature(
+        config, llm=ScriptedLLM(["ok"]), io="none", graph=graph
+    )
 
 
 def _by_id(found):
@@ -61,10 +63,12 @@ async def test_creatures_are_named_where_something_is_open(way, tmp_path, monkey
         assert _labels(found["browser.own_servers"]) == ["surfer"]
         assert "approvals.off" not in found and "approvals.remembered" not in found
 
+        # A yes in the chat of one creature counts for its whole team.
+        await _add(engine, "checks", {"name": "permgate"}, graph=asks.graph_id)
         remembered.allow(remembered.context_of(asks.agent), "bash")
         found = _by_id(await report(node.service))
         (item,) = found["approvals.remembered"]["items"]
-        assert (item["label"], item["detail"]) == ("bash", "asks")
+        assert (item["label"], item["detail"]) == ("bash", "asks, checks")
         assert item["session"] == asks.graph_id
         args = {"creature_id": item["creature"], "tool": item["tool"]}
         assert await on_node(node.service, "", "audit.forget", args) is True
@@ -77,6 +81,7 @@ async def test_creatures_are_named_where_something_is_open(way, tmp_path, monkey
         assert found["approvals.off"]["fix"] == "ask"
         assert _labels(found["creatures.free"]) == [
             "asks",
+            "checks",
             "reader",
             "free",
             "surfer",

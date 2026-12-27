@@ -19,6 +19,7 @@ vi.mock("@/state/settings/settingsNav", async (original) => ({
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/state/settings/settingsNav"
+import { useConversationsStore } from "@/state/sessions/conversations"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { auditAPI } from "@/state/audit/auditApi"
 import { openExternal } from "@/platform/links/openLinks"
@@ -131,6 +132,7 @@ describe("AuditSection", () => {
   })
 
   it("closes one thing and looks again", async () => {
+    useConversationsStore().rows = [{ runtime_id: "g1", saved_name: "s1", title: "Tea shop" }]
     const page = await show([
       finding("approvals.off", { fix: "ask", node: "gpu" }),
       finding("accounts.open_registration", { fix: "invite_only", level: "others" }),
@@ -138,10 +140,13 @@ describe("AuditSection", () => {
         fix: "forget",
         items: [
           { label: "bash", detail: "alice", tool: "bash", creature: "c1", session: "g1" },
-          { label: "browser_*", tool: "browser_*", creature: "c1", session: "g1" },
+          { label: "browser_*", detail: "a, b", tool: "browser_*", creature: "c2", session: "g2" },
         ],
       }),
     ])
+    // The yes belongs to the session: its name, or all who are in it.
+    expect(row(page, "approvals.remembered").text()).toContain("Tea shop")
+    expect(row(page, "approvals.remembered").text()).toContain("a, b")
     const check = vi.spyOn(useAuthStore(), "check").mockResolvedValue({})
     const press = async (id) => {
       await row(page, id).get("[data-fix]").trigger("click")

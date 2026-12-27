@@ -1333,6 +1333,8 @@ export default {
   "software.channel.stable.desc": "テスト済みのリリース。おすすめです。",
   "software.channel.beta.desc": "リリース前の候補版。",
   "software.channel.nightly.desc": "毎日のビルド。最新ですが不安定なことがあります。",
+  "software.channel.candidate":
+    "いまはベータ版 {version} を使っています。次の安定版が出るまでは、新しいベータ版も案内します。",
   "software.latest": "最新 {version}",
   "software.advanced.title": "詳細設定",
   "software.source.title": "配布元",
@@ -1349,7 +1351,7 @@ export default {
   "settings.providers.packageTitle": "パッケージのプロバイダー",
   "settings.providers.packageHint":
     "インストール済みパッケージのプロバイダーです。削除するにはパッケージをアンインストールしてください。",
-  "settings.providers.packageManaged": "独自のログイン",
+  "settings.providers.packageManaged": "自身のログインを使用",
   "settings.providers.packageKey": "API キー",
   "settings.providers.fromPackage": "パッケージ {name}",
   "settings.providers.targetNode": "管理先：",

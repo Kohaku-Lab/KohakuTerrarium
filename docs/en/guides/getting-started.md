@@ -31,7 +31,7 @@ curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-At the end it opens `kt setup`, which connects a model and starts your first session. Later `kt` opens KT in the terminal and `kt web` in the browser. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
+At the end it opens `kt setup`, which connects a model and starts your first session. Later `kt` opens KT in the terminal; `kt serve start` starts it for the browser and prints the address. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 

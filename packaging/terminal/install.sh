@@ -37,6 +37,15 @@ MIN_GLIBC=2.28  # GLIBC_FLOOR in scripts/build_release_tree.py
 USE_PIP="With Python 3.10 or newer, use instead:  python3 -m venv ~/kt-venv && ~/kt-venv/bin/pip install kohakuterrarium"
 
 say() { printf '%s\n' "$*"; }
+# The sentence $2 of launcher/trouble/installer.py, filled in with the name=value after it;
+# $1 where the runtime does not have it.
+tell() {
+    plain="$1"
+    shift
+    sentence="$(PYTHONPATH="$bootstrap" PYTHONNOUSERSITE=1 "$python" \
+        -m kohakuterrarium.launcher.trouble.installer "$@" </dev/null 2>&1)" || sentence="$plain"
+    say "$sentence"
+}
 fail() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
 usage() {
@@ -161,8 +170,10 @@ keep_the_way() {
             lost="$lost $name"
     done
     [ -n "$lost" ] || return 0
-    say "KT needs these settings of this terminal in new ones too:$lost"
-    say "Put their export lines into $(shell_start_file)."
+    tell "KT needs these settings of this terminal in new ones too:$lost" \
+        settings "names=${lost# }"
+    tell "Put their export lines into $(shell_start_file)." \
+        settings-file "file=$(shell_start_file)"
 }
 
 sha256() {
@@ -206,7 +217,8 @@ add_to_path() {
     grep -qF "$MARK" "$file" 2>/dev/null && return 0
     mkdir -p "$(dirname "$file")" 2>/dev/null || return 1
     (printf '\n%s\n' "$(path_line)" >> "$file") 2>/dev/null || return 1
-    say "Added ~/.local/bin to your PATH in $file (KT_NO_MODIFY_PATH=1 leaves it alone)."
+    tell "$file now puts ~/.local/bin on your PATH (KT_NO_MODIFY_PATH=1 leaves it alone)." \
+        path-added "folder=~/.local/bin" "file=$file"
 }
 
 # Whether somebody is at this terminal: under `curl | sh` only stdin is taken.
@@ -236,6 +248,8 @@ fetch_checked() {
 
 # The runtime as one archive. $1 as $3 in try_fetch.
 whole_runtime() {
+    host="${base#*://}"
+    say "  $name (${host%%/*})..."
     fetch_checked "$base/$name" "$staging/$name" "$wanted" "${1:-}" || return 1
     tar -xzf "$staging/$name" -C "$staging"
 }
@@ -261,20 +275,19 @@ runtime_in_parts() {
         [ -n "$found" ] || return 1
         tar -xzf "$staging/part.tar.gz" -C "$into" || return 1
         host="${found#*://}"
-        say "  $part from ${host%%/*}"
+        say "  $part (${host%%/*})"
     done < "$parts"
     [ -x "$staging/kt-runtime/python/bin/python3" ] && [ -d "$staging/kt-runtime/bootstrap" ]
 }
 
 install_runtime() {
-    say "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
+    say "KohakuTerrarium ($channel, $platform)"
     if [ -z "$mirrors" ]; then
         whole_runtime || fail "$told"
     elif [ "$mirrors" = first ]; then
         runtime_in_parts || whole_runtime || fail "$told"
     elif ! whole_runtime 10; then
         first="$told"
-        say "It does not come from GitHub. Trying mirrors..."
         runtime_in_parts || fail "$first"
     fi
     printf '%s\n' "$wanted" > "$staging/kt-runtime/$RECORD"
@@ -337,18 +350,13 @@ main() {
             fetch "$base/$name.sha256" "$staging/$name.sha256"
     fi
     wanted="$(cut -d' ' -f1 < "$staging/$name.sha256")"
-    if find_runtime "$wanted"; then
-        say "The KohakuTerrarium runtime is already in place."
-    else
-        install_runtime
-    fi
+    find_runtime "$wanted" || install_runtime
 
     python="$own/python/bin/python3"
     bootstrap="$own/bootstrap"
     export PYTHONPATH="$bootstrap" PYTHONNOUSERSITE=1 KT_PYTHON="$python" \
         KT_BOOTSTRAP_DIR="$bootstrap" KT_LAUNCHER_TERMINAL=1
 
-    say "Installing the newest $channel release..."
     # stdin is not theirs: under `curl | sh` it is the rest of this script
     if [ -n "$feed_url" ]; then
         "$python" -m kohakuterrarium.launcher --install --channel "$channel" \
@@ -365,27 +373,28 @@ main() {
 
     bin="$HOME/.local/bin"
     say ""
-    say "KohakuTerrarium is installed."
-    start=kt web="kt web"
+    start=kt
     case ":$PATH:" in
         *":$bin:"*) ;;
         *)
-            start="$bin/kt" web="$bin/kt web"
+            start="$bin/kt"
             if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
-                say "To type just kt, add this line to $(shell_start_file):"
+                tell "To type just kt, add this line to $(shell_start_file):" \
+                    path-line "file=$(shell_start_file)"
                 say "    $(path_line)"
             else
-                say "New terminals find the command kt. For this one, type:"
+                tell "New terminals find the command kt. For this one, type:" path-here
                 say "    $(path_line | sed 's/ *#.*//')"
             fi ;;
     esac
     unset PYTHONPATH PYTHONNOUSERSITE KT_PYTHON KT_BOOTSTRAP_DIR KT_LAUNCHER_TERMINAL
     if [ -z "${KT_NO_SETUP:-}" ] && at_terminal; then
-        say "Opening the setup; the first start takes a little longer."
+        tell "Starting. The first time takes a little longer." setup
         "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
     fi
     keep_the_way
-    say "Start with:  $start in the terminal, or $web in the browser"
+    tell "Start KT with $start in the terminal, or with $start serve start for the browser." \
+        start "kt=$start" "serve=$start serve start"
 }
 
 main "$@"

@@ -35,7 +35,7 @@
             <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
             <span class="flex-1 min-w-0">
               <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("programs.title") }}</span>
-              <span class="block kt-text-caption leading-5 text-warm-500">{{ t("programs.about") }}</span>
+              <span class="block kt-text-caption leading-5 text-warm-500">{{ t("setup.programs.about") }}</span>
             </span>
             <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
           </button>

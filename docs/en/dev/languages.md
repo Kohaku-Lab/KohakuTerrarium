@@ -25,6 +25,7 @@ page: change the table with them.
 | slash commands | `src/kohakuterrarium/builtins/command_words/` |
 | tools and plugins in Settings | `src/kohakuterrarium/builtins/module_words/` |
 | what KT says of a failed tool call, page and terminals | `src/kohakuterrarium/builtins/tool_words/` |
+| the launcher, the one-line installers | `src/kohakuterrarium/launcher/trouble/words.py` |
 | `kt` and its help | `src/kohakuterrarium/cli/words/`, `terminal/select/words.py`, `hosting/installs/words.py`, `studio/gems/words/`, `core/config/words/` |
 | what every surface says of a session or a package | `src/kohakuterrarium/session/occupancy/open_words.py`, `packages/installed/newer_words.py` |
 | the VS Code extension | `extensions/vscode/l10n/`, `extensions/vscode/package.nls*.json` |

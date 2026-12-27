@@ -116,6 +116,7 @@ export function useAppUpdate() {
 
   async function probeFeed() {
     const data = await appUpdateAPI.probeFeed()
+    state.followed_channel = data.channel || state.followed_channel
     probe.latest = data.latest_version || null
     probe.updateAvailable = data.update_available ?? null
     probe.reinstall = data.reinstall || null

@@ -16,7 +16,7 @@
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 flex flex-wrap gap-x-2 [&>*]:[overflow-wrap:anywhere]">
                 <span class="font-mono">{{ item.tool ? allowedName(item.tool, t) : item.label }}</span>
-                <span v-if="item.detail" class="text-warm-500">{{ item.detail }}</span>
+                <span v-if="item.detail" class="text-warm-500">{{ detailOf(item) }}</span>
                 <span v-if="item.brought" class="text-warm-500">{{ t("audit.brought") }}</span>
               </span>
               <KButton v-if="ITEM_FIXES[finding.fix]" class="ml-auto shrink-0" size="sm" variant="ghost" :disabled="busy" :data-fix="finding.fix" @click="run(ITEM_FIXES[finding.fix], finding, item)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
@@ -46,6 +46,7 @@ import { useAuditStore } from "@/state/audit/audit"
 import { allowedName } from "@/state/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/state/settings/settingsNav"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
@@ -78,6 +79,7 @@ const { t, locale } = useI18n()
 const audit = useAuditStore()
 const auth = useAuthStore()
 const tabs = useTabsStore()
+const sessions = useSessionNames()
 const busy = ref(false)
 const loaded = ref(false)
 const error = ref("")
@@ -87,6 +89,9 @@ let left = false
 
 const others = computed(() => audit.findings.some((finding) => ["others", "chosen"].includes(finding.level)))
 const shownItems = (finding) => (opened.has(finding.id) ? finding.items : finding.items.slice(0, FEW))
+
+/** The session a tool is allowed in, else the creatures of it; the detail of any other item as it came. */
+const detailOf = (item) => (item.tool ? sessions.nameOf(item.session, { given: [item.detail] }) : item.detail)
 
 /** The words for a finding; the host's own English for one this page does not know. */
 function say(finding, part) {

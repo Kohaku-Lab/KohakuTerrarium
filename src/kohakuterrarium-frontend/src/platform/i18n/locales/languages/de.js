@@ -1120,6 +1120,8 @@ export default {
   "software.channel.stable.desc": "Getestete Versionen. Empfohlen.",
   "software.channel.beta.desc": "Kandidaten vor der Veröffentlichung.",
   "software.channel.nightly.desc": "Tägliche Builds. Ganz neu, nicht immer stabil.",
+  "software.channel.candidate":
+    "Du benutzt die Beta {version}: Bis die nächste stabile Version da ist, bietet KT dir auch neuere Betas an.",
   "software.latest": "Neueste {version}",
   "software.advanced.title": "Erweitert",
   "software.source.title": "Bezugsquelle",
@@ -1136,7 +1138,7 @@ export default {
   "settings.providers.packageTitle": "Anbieter aus Paketen",
   "settings.providers.packageHint":
     "Kommen aus installierten Paketen. Deinstalliere das Paket, um sie zu entfernen.",
-  "settings.providers.packageManaged": "Eigene Anmeldung",
+  "settings.providers.packageManaged": "Nutzt eigene Anmeldung",
   "settings.providers.packageKey": "API-Schlüssel",
   "settings.providers.fromPackage": "Aus Paket {name}",
   "settings.providers.targetNode": "Verwalten auf:",

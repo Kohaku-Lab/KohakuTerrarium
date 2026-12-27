@@ -38,7 +38,7 @@ class TerminalProgress:
         if percent - self.shown < 10 and percent < 100:
             return
         self.shown = percent
-        text = f"  {phase:<10} {percent:5.1f}%  {message}".rstrip()
+        text = f"  {percent:5.1f}%  {message or phase}"
         self.stream.write(text + "\n")
         self.stream.flush()
 
