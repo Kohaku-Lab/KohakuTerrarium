@@ -101,7 +101,14 @@ def test_tests_and_scripts_left_out_and_signed_libraries_are_no_damage(site_fold
     site_folder.lay("kt-slim")
     record = site_folder.path("kt_slim-1.0.dist-info/RECORD")
     left_out = "kt-slim/tests/test_a.py,,4\n../../bin/kt_slim_setup.py,,4\n"
-    record.write_text(f"{left_out}kt-slim/a.so,,4\nkt-slim/b.pyc,,4")
+    # a release put together from wheels keeps the names of the wheel
+    of_the_wheel = "".join(
+        f"kt_slim-1.0.data/{name},,4\n"
+        for name in ("scripts/kt_slim_run.py", "platlib/kt-slim/a.so", "headers/c.py")
+    )
+    script = site_folder.path("bin/kt_slim_run.py")
+    script.write_bytes(b"here")
+    record.write_text(f"{left_out}{of_the_wheel}kt-slim/a.so,,4\nkt-slim/b.pyc,,4")
     site_folder.path("kt-slim/a.so").write_bytes(b"longer than it was")
     assert _found() == set()
 

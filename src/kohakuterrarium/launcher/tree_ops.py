@@ -47,17 +47,23 @@ def partial_dir_for(version: str) -> Path:
 
 
 def promote_partial(version: str) -> Path:
-    """Replace any existing release with its validated partial tree."""
+    """Replace any existing release with its validated partial tree; one that is in use
+    where that forbids it stays as it is."""
     partial = partial_dir_for(version)
     final = version_dir(version)
     if not partial.is_dir():
         raise TreeOpError(f"no partial dir to promote: {partial}")
-    if final.exists():
-        shutil.rmtree(final, ignore_errors=True)
+    before = partial_dir_for(f"{version}.before")
+    shutil.rmtree(before, ignore_errors=True)
     try:
+        if final.exists():
+            final.replace(before)
         partial.replace(final)
     except OSError as e:
+        if before.exists() and not final.exists():
+            before.replace(final)
         raise TreeOpError(f"promote_partial failed: {e}") from e
+    shutil.rmtree(before, ignore_errors=True)
     return final
 
 

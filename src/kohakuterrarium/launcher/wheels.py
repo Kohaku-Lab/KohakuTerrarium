@@ -17,10 +17,9 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from kohakuterrarium.launcher.downloader import DownloadError, download_to, sha256_of
+from kohakuterrarium.launcher.whole import place_of
 
 _AT_ONCE = 4
-# Where pip puts what a wheel holds apart from its modules, with ``--target``.
-_PLACES = {"purelib": "", "platlib": "", "scripts": "bin", "data": ""}
 
 
 def fetch_wheels(
@@ -99,11 +98,7 @@ def _place_of(name: str) -> PurePosixPath | None:
     path = PurePosixPath(name)
     if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name:
         raise DownloadError(f"unsafe path in a wheel: {name!r}")
-    first, *rest = path.parts
-    if not first.endswith(".data") or len(rest) < 2:
-        return path
-    place = _PLACES.get(rest[0])
-    return None if place is None else PurePosixPath(place, *rest[1:])
+    return place_of(path)
 
 
 __all__ = ["fetch_wheels", "put_together"]
