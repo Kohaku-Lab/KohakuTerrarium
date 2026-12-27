@@ -4,8 +4,8 @@
  * machine and the working directory, which starts as the one last worked in on that
  * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
  * `{ mode, config, pwd, node, name, fixed }`; with `fixed` its config stays the one given, and
- * the session is called after it. With `practice`, the folder for who only wants to try, none is
- * chosen beforehand, and that one is not the last worked in.
+ * the session is called after it. `begin` is what the first session begins with, `{practice, message}`:
+ * no folder is chosen beforehand, and `practice`, for who only wants to try, is not the last worked in.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -21,6 +21,7 @@ import { usePackageTools } from "@/features/worksAt/usePackageTools"
 import { placeNode, placeOf } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
 import { placeText, usePlacesStore } from "@/state/places/places"
+import { firstBegun } from "@/features/setup/sessions"
 import { randomNameFor } from "@/features/newSession/randomName"
 
 const KINDS = ["creature", "terrarium"]
@@ -46,13 +47,15 @@ export function useNewSession(initial = {}) {
     base.value ? placeNode(onNode.value, base.value) : onNode.value,
   )
   const pwd = ref(initial.pwd || "")
-  const pwdTouched = ref(Boolean(initial.pwd || initial.practice))
+  const pwdTouched = ref(Boolean(initial.pwd || initial.begin))
   const projects = ref([])
   const nodeProjects = computed(() => {
     return projects.value.filter((p) => !p.hidden && (p.node || "_host") === filesNode.value)
   })
   const configPath = ref(initial.config || lastOf())
   const starting = ref(false)
+  /** The system of the machine whose folders are asked for, as its server names it. */
+  const system = ref("")
   const error = ref("")
   let pwdRequest = 0
   const { names: packageNames, allowed: packageTools } = usePackageTools({
@@ -124,6 +127,7 @@ export function useNewSession(initial = {}) {
     const known = pwd.value
     try {
       const info = await configAPI.getServerInfo({ onNode: onNode.value })
+      if (request === pwdRequest) system.value = info?.platform || ""
       // The server also knows the sessions that did not begin on this page.
       const folder = info?.last_workdir || known || info?.workdir || info?.cwd
       if (request === pwdRequest && folder && !pwdTouched.value) pwd.value = folder
@@ -174,8 +178,10 @@ export function useNewSession(initial = {}) {
             }
           : {}),
       })
-      if (workdir !== initial.practice) rememberWorkdir(filesNode.value, workdir)
+      if (workdir !== initial.begin?.practice) rememberWorkdir(filesNode.value, workdir)
       rememberConfig(onNode.value, { kind: mode.value, configPath: config })
+      // Here, for the page around may be gone by now.
+      if (initial.begin) void firstBegun(id, initial.begin)
       return id
     } catch (err) {
       error.value = refusalText(err, t)
@@ -214,6 +220,7 @@ export function useNewSession(initial = {}) {
     starting,
     error,
     canSubmit,
+    system,
     setMode,
     choose,
     setPwd,

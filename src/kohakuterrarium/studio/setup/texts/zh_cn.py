@@ -230,7 +230,7 @@ TEXTS: dict[str, str] = {
     "installs.title": "还没完成",
     "installs.enough": "先这样就好",
     "installs.program": "正在下载 {program}",
-    "installs.waiting": "{program} 等着安装",
+    "installs.network": "暂时连不上网络，{program} 一连上就会继续",
     "installs.package": "正在安装 {program}",
     "installs.open": "{program} 还没装完",
     "installs.failed": "{program} 没有装好",

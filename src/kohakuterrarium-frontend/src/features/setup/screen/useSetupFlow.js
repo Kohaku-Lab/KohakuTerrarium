@@ -11,7 +11,7 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 
 import { useGemsStore } from "@/state/gems/gems"
 import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/kept"
-import { beginWith, firstBegun, openTutorial, errorOf } from "@/features/setup/sessions"
+import { beginWith, openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
 import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
 import {
@@ -163,7 +163,8 @@ export function useSetupFlow({ again = false } = {}) {
 
   /** The first steps are over, and the lab is there. */
   function leaveSteps() {
-    justConnected.value = connected.value
+    // A step of its own has said it already.
+    justConnected.value = stage.value === "model" ? connected.value : ""
     stepsOpen.value = false
     void loadSetup()
   }
@@ -231,7 +232,6 @@ export function useSetupFlow({ again = false } = {}) {
   /** The window for a new session, with the first creature chosen; null while it is closed. */
   const opening = ref(null)
   const start = () => guarded("start", async () => (opening.value = await beginWith()))
-  const started = ({ id }) => firstBegun(id, opening.value.begin)
 
   const tutorial = (options) => guarded("tutorial", () => onwards(() => openTutorial(options)))
 
@@ -289,7 +289,6 @@ export function useSetupFlow({ again = false } = {}) {
     endSignIn,
     opening,
     start,
-    started,
     tutorial,
     later,
   }

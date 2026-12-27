@@ -60,6 +60,16 @@ export function connectModel({ show = false, row = "", from = null, then = null 
   openSettingsSection("providers")
 }
 
+let looked = false
+
+/** On the first call since the page was loaded: open the ways again where an attempt was left in Settings. */
+export async function cameBack() {
+  if (looked) return
+  looked = true
+  if (!setup.view) await loadSetup()
+  if (setup.view?.attempt && !unfinished(setup.view) && !connecting.value) connectModel()
+}
+
 /** Settings shows its providers again. */
 export function leaveConnecting() {
   connecting.value = false

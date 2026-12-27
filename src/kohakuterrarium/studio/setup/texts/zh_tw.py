@@ -231,7 +231,7 @@ TEXTS: dict[str, str] = {
     "installs.title": "還沒完成",
     "installs.enough": "先這樣就好",
     "installs.program": "正在下載 {program}",
-    "installs.waiting": "{program} 等著安裝",
+    "installs.network": "暫時連不上網路，{program} 一連上就會繼續",
     "installs.package": "正在安裝 {program}",
     "installs.open": "{program} 還沒裝完",
     "installs.failed": "{program} 沒有裝好",

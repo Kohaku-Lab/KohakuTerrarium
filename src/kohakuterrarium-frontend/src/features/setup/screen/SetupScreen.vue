@@ -74,7 +74,7 @@
       </div>
     </template>
 
-    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" @started="started" />
+    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" />
     <p v-if="error" :class="ERROR" role="alert" data-test="setup-failed">{{ error }}</p>
   </div>
   <p v-else-if="error" :class="ERROR" role="alert">{{ error }}</p>
@@ -119,7 +119,7 @@ const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/Pro
 
 const { t } = useI18n()
 const { busy: installing } = useInstalls()
-const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, opening, start, started, tutorial, later } = useSetupFlow({ again: props.again })
+const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, opening, start, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
   /** Whether an attempt is shown, which `back` leaves. */
   trying: computed(() => Boolean(attempt.request.value)),

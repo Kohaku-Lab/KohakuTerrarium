@@ -9,6 +9,7 @@
     </div>
     <div v-if="part" class="h-1.5 rounded-full overflow-hidden bg-warm-200 dark:bg-warm-800" role="progressbar" :aria-label="row.name" :aria-valuenow="part" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-iolite" :style="{ width: `${part}%` }" /></div>
     <p v-if="arrived" class="m-0 kt-text-caption text-warm-500">{{ arrived }}</p>
+    <p v-if="row.fault" class="m-0 kt-text-caption leading-5 text-warm-500 [overflow-wrap:anywhere] select-text">{{ row.fault }}</p>
     <template v-if="row.problem">
       <p class="m-0 kt-text-caption leading-5 text-warm-600 dark:text-warm-300">{{ row.problem.cause.text }}</p>
       <p v-if="row.problem.detail" class="m-0 kt-text-caption leading-5 text-warm-500 [overflow-wrap:anywhere] select-text">{{ row.problem.detail }}</p>

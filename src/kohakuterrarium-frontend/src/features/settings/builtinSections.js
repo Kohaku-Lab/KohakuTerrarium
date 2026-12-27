@@ -1,5 +1,6 @@
 import { useAuditStore } from "@/state/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { setup } from "@/state/setup/state"
 import { useClusterStore } from "@/state/machines/cluster"
 import { inPhoneApp } from "@/platform/device/phoneApp"
 import { bringsOwnPhone } from "@/state/remote/ownPhone"
@@ -76,6 +77,7 @@ const BUILTIN_SECTIONS = [
     order: 10,
     scope: "node",
     visible: mayChangeHost,
+    note: () => setup.view?.installs?.map((row) => row.text).join(" · "),
   },
   {
     id: "models",

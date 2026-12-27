@@ -238,7 +238,7 @@ TEXTS: dict[str, str] = {
     "installs.title": "Noch nicht fertig",
     "installs.enough": "Das reicht fürs Erste",
     "installs.program": "{program} wird heruntergeladen",
-    "installs.waiting": "{program} kommt als Nächstes",
+    "installs.network": "Gerade nicht erreichbar; {program} geht von selbst weiter",
     "installs.package": "{program} wird installiert",
     "installs.open": "{program} ist noch nicht fertig installiert",
     "installs.failed": "{program} konnte nicht installiert werden",

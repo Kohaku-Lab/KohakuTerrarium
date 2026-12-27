@@ -238,7 +238,7 @@ TEXTS: dict[str, str] = {
     "installs.title": "아직 끝나지 않음",
     "installs.enough": "지금은 이만하면 됐어요",
     "installs.program": "{program}을(를) 다운로드하는 중",
-    "installs.waiting": "{program} 설치 차례를 기다리는 중",
+    "installs.network": "지금은 연결할 수 없습니다. {program}은(는) 연결되면 저절로 계속됩니다",
     "installs.package": "{program}을(를) 설치하는 중",
     "installs.open": "{program} 설치가 아직 끝나지 않았습니다",
     "installs.failed": "{program}을(를) 설치하지 못했습니다",

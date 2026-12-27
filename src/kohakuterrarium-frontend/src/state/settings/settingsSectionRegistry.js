@@ -2,7 +2,7 @@
  * Settings registry: groups and the sections inside them.
  *
  * A section is { id, label | labelKey, icon, group, order, keywords, scope, width, visible, badge,
- * component }. ``order`` ranks a section inside its group only; ``width`` is "form", "wide" or
+ * note, component }. ``order`` ranks a section inside its group only; ``width`` is "form", "wide" or
  * "fill" (the section manages its own scrolling). ``inline`` sections are built in and rendered
  * by SettingsPage; every other section renders its ``component``.
  */
@@ -47,6 +47,7 @@ export function registerSettingsSection({
   inline = false,
   visible = null,
   badge = null,
+  note = null,
 }) {
   if (!id) return
   if (!inline && !component) throw new Error(`settings section ${id} needs a component`)
@@ -66,6 +67,7 @@ export function registerSettingsSection({
     inline,
     visible,
     badge,
+    note,
   })
 }
 

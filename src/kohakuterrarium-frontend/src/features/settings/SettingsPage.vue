@@ -134,7 +134,8 @@ import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
 import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
 import ConnectedGroup from "@/features/setup/settings/ConnectedGroup.vue"
-import { connecting } from "@/state/setup/state"
+import { cameBack, connecting } from "@/state/setup/state"
+import { useInstalls } from "@/state/setup/installs"
 import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
 import McpSection from "@/features/settings/mcp/McpSection.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
@@ -222,6 +223,10 @@ const sectionHint = (section) => (section.descriptionKey ? t(section.description
 
 // A guide to a model points at what stands on that page.
 watchEffect(() => activeTab.value === "providers" && step.value?.control.startsWith("setup.") && (connecting.value = true))
+
+// The list says what is being installed, and a page that was loaded anew goes on where the user was.
+useInstalls()
+onMounted(cameBack)
 
 // ───────── Provider auth state ─────────
 

@@ -1645,6 +1645,8 @@ export default {
   "lab.new.mode.terrarium.hint": "Mit mehreren, bereits verbundenen Kreaturen beginnen",
   "lab.new.name": "Name",
   "lab.new.reroll": "Anderer Zufallsname",
+  "lab.new.pickFolder": "Wähle einen Ordner",
+  "lab.new.waits": "Sobald es da ist, kann es losgehen.",
   "lab.new.practice": "Einfach im Übungsordner ausprobieren",
   "lab.new.practiceHint": "Ein Ordner von KT mit ein paar Dateien, in dem nichts schiefgehen kann.",
   "lab.new.pwd": "Arbeitsordner",
