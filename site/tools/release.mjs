@@ -1,6 +1,8 @@
 /**
  * Read the newest release from GitHub and write what the download page offers to `src/data/release.json`.
  * With `--candidate` the newest one before a release (`v3.0.0rc1`), and beside it the last release.
+ * With `--without-mac` also when files for macOS are still to come: `later` names the products without them, and the
+ * site says so until the next call finds them.
  */
 import fs from 'node:fs/promises'
 
@@ -25,9 +27,14 @@ async function read(url, headers = {}) {
   return response.json()
 }
 
+const missing = []
+
 function describe(release, system, kind, pattern) {
   const asset = release.assets.find(({ name }) => pattern.test(name))
-  if (!asset) throw new Error(`${release.tag_name} has no file for ${kind}`)
+  if (!asset) {
+    missing.push([system, kind])
+    return null
+  }
   if (!asset.digest?.startsWith('sha256:')) throw new Error(`${asset.name} has no SHA-256`)
   return { system, kind, name: asset.name, size: asset.size, sha256: asset.digest.slice(7), url: asset.browser_download_url }
 }
@@ -46,10 +53,25 @@ await read(`https://ghcr.io/v2/${IMAGE}/manifests/${version}`, {
   accept: 'application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json',
 })
 
+const channel = candidate ? 'beta' : 'stable'
+const lists = `https://github.com/${REPOSITORY}/releases/download/manifests-${channel}`
+
 // `/install.sh` of the site leads to these.
 for (const name of ['install.sh', 'install.ps1']) {
-  const url = `https://github.com/${REPOSITORY}/releases/download/manifests-${candidate ? 'beta' : 'stable'}/${name}`
+  const url = `${lists}/${name}`
   if (!(await fetch(url, { method: 'HEAD' })).ok) throw new Error(`${url} is not there yet`)
+}
+
+// What the one line installs is in the list of the channel, not among the files of the release.
+const list = await read(`${lists}/${channel}.json`)
+const kt = list.releases.find((entry) => entry.version === version)
+if (!kt?.artifacts.some(({ platform }) => platform === 'macos-arm64')) missing.push(['macos', 'kt'])
+const files = FILES.map((file) => describe(latest, ...file)).filter(Boolean)
+if (missing.length) {
+  const said = `${latest.tag_name} has no file for ${missing.map(([, kind]) => kind).join(', ')}`
+  if (missing.some(([system]) => system !== 'macos')) throw new Error(said)
+  if (!process.argv.includes('--without-mac')) throw new Error(`${said}. To go on without macOS: --without-mac`)
+  console.warn(`${said} yet: the site will say that macOS follows. Run this again once it is there.`)
 }
 
 const data = {
@@ -58,7 +80,8 @@ const data = {
   notes: latest.html_url,
   image: `ghcr.io/${IMAGE}:${version}`,
   ...(candidate && { stable: { version: releases[0].tag_name.slice(1), notes: releases[0].html_url } }),
-  files: FILES.map((file) => describe(latest, ...file)),
+  ...(missing.length && { later: missing.map(([, kind]) => (kind === 'kt' ? 'terminal' : 'app')) }),
+  files,
   android: { version: android.tag_name.slice(1), ...describe(android, 'android', 'apk', /\.apk$/) },
 }
 await fs.writeFile(new URL('../src/data/release.json', import.meta.url), `${JSON.stringify(data, null, 2)}\n`)

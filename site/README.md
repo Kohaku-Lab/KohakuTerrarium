@@ -46,6 +46,7 @@ npm run dev       # the whole site with live reload
 npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
 npm run release -- --candidate   # after a candidate (3.0.0rc1), then build
+npm run release -- --candidate --without-mac   # while its macOS files are still to come: the site says so until the next call finds them
 npm run snippets  # after a change of the code on the front page
 npm test          # runs that code, builds and follows every link here; CI does this too
 python tools/looks/make.py  # after a change of the pictures in KT

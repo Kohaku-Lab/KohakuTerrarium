@@ -1,5 +1,5 @@
 import release from '../data/release.json' with { type: 'json' }
-import { candidate, mark, soon, trial } from '../coming.mjs'
+import { candidate, later, mark, soon, trial } from '../coming.mjs'
 import { plain, wordsFor } from '../words/index.mjs'
 import { INSTALL, ORDER, command, foot } from './bits.mjs'
 import { extension, megabytes } from './install.mjs'
@@ -11,6 +11,8 @@ function file(entry, t, main) {
 
 function system(name, t) {
   const files = release.files.filter((entry) => entry.system === name)
+  const missing = later(t, 'app', name)
+  if (missing) return `<section data-for="${name}"><h3>${t(name)}</h3>${missing}</section>`
   return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(name === 'macos' && !soon ? 'app.macos.signed' : `app.${name}`)}</p>${managers('app', name, t)}</section>`
 }
 
@@ -27,7 +29,7 @@ export function download({ code }) {
 <div class="order">
 <div class="ways">
 <section class="way" id="terminal" aria-labelledby="terminal-h"><h2 id="terminal-h">${t('term.h')}</h2><p class="what">${t('term.p', { soon: mark(t) })}</p>
-<div class="order"><section data-for="macos linux"><h3>${t('term.unix')}</h3>${command(INSTALL.unix, t)}${managers('terminal', 'macos', t)}${managers('terminal', 'linux', t)}</section>
+<div class="order"><section data-for="macos linux"><h3>${t('term.unix')}</h3>${command(INSTALL.unix, t)}${later(t, 'terminal', 'macos')}${managers('terminal', 'macos', t)}${managers('terminal', 'linux', t)}</section>
 <section data-for="windows"><h3>${t('term.windows')}</h3>${command(INSTALL.windows, t)}${managers('terminal', 'windows', t)}</section></div>
 <p class="small">${t('term.scope', { unix: '/install.sh', windows: '/install.ps1' })}</p>
 <h3>${t('term.after')}</h3><dl class="uses">${uses.map(([line, key, more = '']) => `<div><dt><code>${line}</code>${more}</dt><dd>${t(key)}</dd></div>`).join('')}</dl>
