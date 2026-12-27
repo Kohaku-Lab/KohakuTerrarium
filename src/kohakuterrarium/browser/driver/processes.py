@@ -18,6 +18,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager, suppress
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.identity import identity
 
 logger = get_logger(__name__)
 
@@ -148,6 +149,9 @@ class BrowserProcesses:
         self.pids = list(pids)
         self._holds = [_hold(pid) for pid in self.pids]
         self._began = {} if _HAS_HOLDS else _ask_ps(self.pids)
+        # Of a root without a hold, what tells it from a later process with its id.
+        unheld = bool(self.pids) and self._holds[0] is None
+        self._root = identity(self.pids[0]) if unheld else None
         self._killed = False
         self._lock = threading.Lock()
         self._users = 0
@@ -163,7 +167,7 @@ class BrowserProcesses:
         with self._in_use() as (pids, holds):
             if not pids:
                 return
-            if _still_running(holds[0], pids[0]):
+            if _still_running(holds[0], pids[0], self._root):
                 kill_tree(pids[0])
             for pid, hold in zip(pids, holds):
                 _kill_held(hold, pid)
@@ -246,8 +250,8 @@ def _hold(pid: int) -> int | None:
     return None
 
 
-def _still_running(hold: int | None, pid: int) -> bool:
-    """Whether the held root is the same process and still runs."""
+def _still_running(hold: int | None, pid: int, known: str | None) -> bool:
+    """Whether the root is the same process and still runs; ``known`` is its identity."""
     if sys.platform == "win32":
         if hold is None:
             return False
@@ -258,6 +262,8 @@ def _still_running(hold: int | None, pid: int) -> bool:
             return True
         except OSError:
             return False
+    if known is None or identity(pid) != known:
+        return False
     try:
         return os.getpgid(pid) == pid
     except OSError:

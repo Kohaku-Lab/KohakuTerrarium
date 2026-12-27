@@ -32,6 +32,8 @@ PARENT = (
     "print(child.pid, flush=True)\n"
     "time.sleep(60)\n"
 )
+# No system gives a process so high a number.
+NO_PROCESS = 2**30
 KILLED = 1 if sys.platform == "win32" else -signal.SIGKILL
 POSIX_ONLY = pytest.mark.skipif(sys.platform == "win32", reason="POSIX processes")
 LINUX_ONLY = pytest.mark.skipif(
@@ -147,6 +149,26 @@ class TestBrowserProcesses:
         processes.kill()
         assert killed == []
         assert why != "released" or process.poll() is None
+
+    @POSIX_ONLY
+    @pytest.mark.parametrize("system", ["no_hold", "like_macos"])
+    def test_a_later_process_with_the_id_of_the_browser_keeps_its_group(
+        self, spawn, monkeypatch, request, system
+    ):
+        """Without a hold only the time a process began tells the two apart."""
+        request.getfixturevalue(system)
+        later = spawn()
+        began = processes_module.identity(later.pid)
+        with monkeypatch.context() as earlier:
+            earlier.setattr(processes_module, "identity", lambda _pid: f"not {began}")
+            earlier.setattr(processes_module, "_ask_ps", lambda _pids: {})
+            processes = BrowserProcesses([later.pid])
+        processes.kill()
+        with pytest.raises(subprocess.TimeoutExpired):
+            later.wait(0.3)
+        same = BrowserProcesses([later.pid])
+        same.kill()
+        assert later.wait(10) == KILLED
 
     @pytest.mark.usefixtures("no_hold")
     def test_a_process_without_a_hold_counts_as_running_while_it_exists(self, spawn):
@@ -272,7 +294,9 @@ async def launched(*pids: int, driver=None, persistent=False, layout="_client"):
     return handle
 
 
-def driver_process(pid: int = 7000, returncode: int | None = None, kill=lambda: None):
+def driver_process(
+    pid: int = NO_PROCESS, returncode: int | None = None, kill=lambda: None
+):
     return SimpleNamespace(pid=pid, returncode=returncode, kill=kill)
 
 
