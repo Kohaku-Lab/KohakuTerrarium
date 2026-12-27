@@ -74,10 +74,25 @@ tags:
 | 通道 | 内容 | 什么时候选它 |
 |---|---|---|
 | `stable` | 测试过的正式版 | 默认，推荐 |
-| `beta` | 预发布候选版 | 帮我们验证下一个大版本 |
+| `beta` | 候选版（`3.0.0rc1`），以及每个正式版 | 帮我们试用下一个版本 |
 | `nightly` | 每天自动构建 | 尝鲜、贡献代码 |
 
 在 **设置 → 版本与更新 → 要哪种版本** 里选，或运行 `kt self-update --channel <name>`；选了会记住。
+
+### 试用候选版
+
+候选版是正式发布前先给大家试用的版本。在设置里选 `beta`，或者直接装在现有的版本上：
+
+```bash
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh -s -- --channel beta
+```
+
+```powershell
+$env:KT_CHANNEL = "beta"; irm https://terrarium.kohaku-lab.org/install.ps1 | iex
+```
+
+装了候选版的人（用桌面应用的安装包装的也一样），会收到下一个候选版，然后是正式版；换到正式版以后，就只收到正式版。
+想连以后的候选版也收到，就在设置里选 `beta`。`kt self-update --rollback` 可以退回上一个版本。
 
 ## 固定版本
 

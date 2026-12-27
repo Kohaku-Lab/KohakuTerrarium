@@ -9,16 +9,18 @@ manifests remain available during network failures.
 import json
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
-from kohakuterrarium.launcher.package_install import SITE
+from kohakuterrarium.launcher.package_install import SITE, package_install
 from kohakuterrarium.launcher.paths import manifest_cache_dir
 from kohakuterrarium.launcher.settings import AppSettings
 from kohakuterrarium.launcher.tags import current_platform_tag, current_py_abi_tag
+from kohakuterrarium.launcher.tree_ops import read_active_pointer
 from kohakuterrarium.launcher.urls import allowed_url, landed_url
+from kohakuterrarium.launcher.versions import is_candidate
 
 MANIFEST_SCHEMA = 1
 USER_AGENT = "KohakuTerrarium-Launcher/1"
@@ -56,6 +58,20 @@ class ReleaseTarget:
     platform: str
     py_abi: str
     release_notes_url: str | None = None
+
+
+def followed(settings: AppSettings) -> AppSettings:
+    """``settings`` with the channel that is really read.
+
+    A KT on ``stable`` that runs a candidate gets the next ones and then their release
+    from ``beta``, and with the release it is on ``stable`` again.
+    """
+    if settings.channel != "stable" or settings.feed.kind != "github_releases":
+        return settings
+    active = read_active_pointer() if package_install() is None else None
+    if active is None or not is_candidate(active.version):
+        return settings
+    return replace(settings, channel="beta")
 
 
 def manifest_url(settings: AppSettings) -> str:
@@ -127,6 +143,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     ``force_refresh`` bypasses cached content and validators.
     """
     log = get_logger()
+    settings = followed(settings)
     url = manifest_url(settings)
     channel = settings.channel
     cached = None if force_refresh else _read_cached_manifest(channel)
@@ -294,6 +311,7 @@ __all__ = [
     "OtherPythonError",
     "ReleaseTarget",
     "fetch_manifest",
+    "followed",
     "manifest_url",
     "newest_version",
     "pick_target",

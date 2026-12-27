@@ -91,11 +91,28 @@ quit and relaunch the app; the new pointer is read on next launch.
 | Channel | What | When you'd pick it |
 |---|---|---|
 | `stable` | Tested releases | default, recommended |
-| `beta` | Pre-release candidates | helping us validate the next major |
+| `beta` | Candidates (`3.0.0rc1`), and every release | helping us try the next version |
 | `nightly` | Daily automatic builds | cutting-edge / contributors |
 
 Choose it in **Settings → Version and updates → Which versions** or with
 `kt self-update --channel <name>`; the choice is kept.
+
+### Trying a candidate
+
+A candidate is a version given out to be tried before its release. Get it by choosing `beta`, or by
+installing it over what you have:
+
+```bash
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh -s -- --channel beta
+```
+
+```powershell
+$env:KT_CHANNEL = "beta"; irm https://terrarium.kohaku-lab.org/install.ps1 | iex
+```
+
+Whoever installs a candidate, also with the installer of the desktop app, is offered the next candidate
+and then the release, and after the release only releases. To get the candidates of later versions too,
+choose `beta` in the settings. `kt self-update --rollback` goes back to the version before.
 
 ## Pinned version
 

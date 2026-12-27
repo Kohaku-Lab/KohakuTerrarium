@@ -5,7 +5,7 @@
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">KohakuTerrarium</h3>
-          <span v-if="update.managed.value" class="chip-iolite" data-channel>{{ t(`software.channel.${update.form.channel}`) }}</span>
+          <span v-if="update.managed.value" class="chip-iolite" data-channel>{{ t(`software.channel.${update.channel.value}`) }}</span>
         </div>
         <div class="mt-0.5 font-mono kt-text-body text-iolite dark:text-iolite-light break-all" data-version>{{ version }}</div>
         <div v-if="meta" class="mt-0.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-warm-500">

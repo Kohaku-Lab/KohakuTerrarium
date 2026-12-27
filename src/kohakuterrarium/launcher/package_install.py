@@ -109,8 +109,9 @@ class PackageInstall:
             said = json.loads(manifest_path(self.release).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             said = {}
-        channel = said.get("channel") or "stable"
-        name = "kohakuterrarium" + ("" if channel == "stable" else f"-{channel}")
+        # A candidate has no source of its own: its release comes from the usual one.
+        nightly = said.get("channel") == "nightly"
+        name = "kohakuterrarium" + ("-nightly" if nightly else "")
         return ADD_SOURCE[self.manager].format(name=name, site=SITE)
 
     def leave_source_commands(self) -> list[str]:
