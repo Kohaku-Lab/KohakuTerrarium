@@ -28,6 +28,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 NIGHTLY = {"ref": "main", "version": "2.1.2.dev20260904", "channel": "nightly"}
+#: What a run by hand is given while ``pyproject.toml`` may name a candidate.
+RELEASE = {"version": "2.1.2"}
 NIGHTLY_NO_DRY_RUN = {**NIGHTLY, "dry_run": "false"}
 
 
@@ -129,7 +131,7 @@ class TestReleaseMeta:
             event=event,
             git_ref=git_ref,
             git_ref_name=git_ref.rsplit("/", 1)[1],
-            **{"channel": "" if event == "push" else "stable", **inputs},
+            **{"channel": "" if event == "push" else "stable", **RELEASE, **inputs},
         )
         assert meta["publish"] == publish
 
@@ -178,17 +180,23 @@ class TestReleaseMeta:
             channel="stable",
             git_ref="refs/heads/main",
             git_ref_name="main",
+            **RELEASE,
         )
+        assert meta["channel"] == "stable"
         assert meta["keep_nightlies"] == ""
+
+    def test_a_run_that_is_given_no_version_builds_the_one_of_pyproject(self, tmp_path):
+        meta = _run(
+            tmp_path, channel="beta", git_ref="refs/heads/main", git_ref_name="main"
+        )
         assert meta["stamp"] == "false"
-        # Falls back to pyproject as the source of truth.
         assert meta["version"][0].isdigit(), meta["version"]
 
     @pytest.mark.parametrize(
         ("tag", "channel"),
         [
             ("v2.2.0rc1", ""),
-            ("v2.2.0rc1", "stable"),
+            ("v2.2.0rc1", "beta"),
             ("v2.2.0b1", ""),
             ("v2.0.0.dev6", ""),
         ],
@@ -196,10 +204,30 @@ class TestReleaseMeta:
     def test_a_prerelease_reaches_only_beta_and_leaves_the_nightlies(
         self, tmp_path, tag, channel
     ):
-        """``channel`` is the input of a run by hand, whose default is ``stable``."""
         meta = _run(
             tmp_path, git_ref=f"refs/tags/{tag}", git_ref_name=tag, channel=channel
         )
         assert meta["prerelease"] == "true"
         assert meta["channel"] == meta["channels"] == "beta"
         assert meta["keep_nightlies"] == ""
+
+    @pytest.mark.parametrize(
+        "started",
+        [
+            {"git_ref": "refs/tags/v2.2.0rc1", "git_ref_name": "v2.2.0rc1"},
+            {
+                "git_ref": "refs/heads/main",
+                "git_ref_name": "main",
+                "version": "2.2.0rc1",
+            },
+        ],
+        ids=["its-tag", "its-number"],
+    )
+    def test_a_run_that_would_put_a_prerelease_on_stable_ends_at_once(
+        self, tmp_path, started
+    ):
+        """Fault: the channel of a run by hand is ``stable`` when nobody touches it,
+        and everybody would be offered the candidate."""
+        with pytest.raises(subprocess.CalledProcessError):
+            _run(tmp_path, event="workflow_dispatch", channel="stable", **started)
+        assert not (tmp_path / "gh_output").read_text()

@@ -119,8 +119,13 @@ jobs:
               *dev*|*rc*|*a*|*b*) prerelease=true ;;
               *) prerelease=false ;;
             esac
-            # The input has a default: a candidate never lands on stable by it.
-            if [ "${prerelease}" = "true" ]; then channel="beta"; fi
+            if [ "${prerelease}" = "true" ]; then
+              if [ "${{ inputs.channel }}" = "stable" ]; then
+                echo "::error::${version} is a prerelease and never goes to stable. Start the run again with the channel beta."
+                exit 1
+              fi
+              channel="beta"
+            fi
             # A formal release supersedes the nightly backlog. A candidate and a
             # manual dispatch prune nothing.
             if [[ "${GITHUB_REF}" == refs/tags/v* && "${prerelease}" = "false" ]]; then
