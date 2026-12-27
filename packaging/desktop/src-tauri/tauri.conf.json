@@ -49,12 +49,24 @@
     "windows": {
       "wix": {
         "fragmentPaths": ["msi-hooks.wxs"],
-        "componentGroupRefs": ["KtHooks"]
+        "componentGroupRefs": ["KtHooks"],
+        "dialogImagePath": "setup/pictures/msi-first.bmp",
+        "bannerPath": "setup/pictures/msi-head.bmp"
       },
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "nsis-hooks.nsh",
-        "customLanguageFiles": { "English": "nsis-english.nsh" },
+        "languages": ["English", "TradChinese", "SimpChinese", "Japanese", "German", "Korean"],
+        "customLanguageFiles": {
+          "English": "setup/words/English.nsh",
+          "TradChinese": "setup/words/TradChinese.nsh",
+          "SimpChinese": "setup/words/SimpChinese.nsh",
+          "Japanese": "setup/words/Japanese.nsh",
+          "German": "setup/words/German.nsh",
+          "Korean": "setup/words/Korean.nsh"
+        },
+        "sidebarImage": "setup/pictures/side.bmp",
+        "headerImage": "setup/pictures/head.bmp",
         "installerIcon": "../../../src/kohakuterrarium/app_icons/app.ico",
         "uninstallerIcon": "../../../src/kohakuterrarium/app_icons/app.ico"
       }

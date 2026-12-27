@@ -38,7 +38,7 @@ function Get-Open($Found = (Find-Open), [switch] $ForAll) {
         $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
         if ($ForAll -and $words -cmatch '^kt\b') { $words = if ($words -cmatch '^kt [a-z][a-z-]*(?= |$)') { $Matches[0] } else { 'kt' } }
         if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
-        "$words  (process $($one.ProcessId))"
+        "$words  (PID $($one.ProcessId))"
     }
     $lines | Select-Object -First 6
 }
@@ -185,7 +185,8 @@ function Get-Options($State) {
     }
 }
 
-# Starts the servers of KT_SERVERS_FILE again as they were started, and names those that do not run then.
+# Starts the servers of KT_SERVERS_FILE again as they were started, and names those that do not run then, in the
+# words of KT_SERVER_STAYS where setup gives them.
 # The release that starts them can be another KT than the one that wrote the file, also a KT 2.
 function Start-Servers {
     if (-not (Test-Path -LiteralPath $env:KT_SERVERS_FILE)) { return }
@@ -199,7 +200,8 @@ function Start-Servers {
         if (Get-Servers | Where-Object { $_.Id -notin $running.Id }) { continue }
         $port = if ($state.port -and $state.port -ne 8001) { " --port $($state.port)" }
         $folder = if ($state.given.home_dir) { " --home-dir `"$($state.given.home_dir)`"" }
-        "The KT server at $($state.url) did not start again. To start it: kt serve start$port$folder"
+        $said = if ($env:KT_SERVER_STAYS) { $env:KT_SERVER_STAYS } else { 'The KT server at {0} did not start again. To start it: {1}' }
+        $said -f $state.url, "kt serve start$port$folder"
     }
 }
 

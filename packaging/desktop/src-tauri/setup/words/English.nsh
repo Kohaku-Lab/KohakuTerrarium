@@ -1,5 +1,6 @@
-; English.nsh of the bundler in @tauri-apps/cli 2.12.4, with deleteAppData saying what is kept, a plainer appRunningOkKill, and
-; a page for the same number that also fits a candidate: 3.0.0rc1 is numbered 3.0.0 too.
+; English.nsh of the bundler in @tauri-apps/cli 2.12.4 with the words of nsis-hooks.nsh at its end. What differs from it: how an
+; installed KT is named (3.0.0rc1 is numbered 3.0.0 too), what closing it does and what is kept.
+SetFont /LANG=${LANG_ENGLISH} "Segoe UI" 9
 LangString addOrReinstall ${LANG_ENGLISH} "Install over it. Your sessions and settings stay."
 LangString alreadyInstalled ${LANG_ENGLISH} "Already Installed"
 LangString alreadyInstalledLong ${LANG_ENGLISH} "${PRODUCTNAME} ${VERSION}, or a candidate for it, is already installed. Choose what to do and click Next."
@@ -28,5 +29,15 @@ LangString webview2InstallError ${LANG_ENGLISH} "Error: Installing WebView2 fail
 LangString webview2InstallSuccess ${LANG_ENGLISH} "WebView2 installed successfully"
 LangString deleteAppData ${LANG_ENGLISH} "Delete the application data (sessions and settings are kept)"
 
-; See nsis-hooks.nsh.
+LangString ^FileError ${LANG_ENGLISH} "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nClick Abort to stop the installation,$\r$\nRetry to try again, or$\r$\nIgnore to skip this file."
+LangString ktSaves ${LANG_ENGLISH} "If ${PRODUCTNAME} is open, it saves its sessions and closes now. This can take half a minute."
+LangString ktOpenAtInstall ${LANG_ENGLISH} "$\r$\n${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Retry.$\r$\n"
+LangString ktOpenAtRemoval ${LANG_ENGLISH} "${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Try Again.$\r$\n$\r$\nContinue removes ${PRODUCTNAME} now: what is open can stop working, and the files it uses are deleted when you next sign in to Windows."
+LangString ktNothingRemoved ${LANG_ENGLISH} "Nothing was removed."
+LangString ktDeletedLater ${LANG_ENGLISH} "Still in use, deleted when you next sign in to Windows: $R7"
+LangString ktServerStarts ${LANG_ENGLISH} "Starting the KT server again..."
+LangString ktServerStays ${LANG_ENGLISH} "The KT server at {0} did not start again. To start it: {1}"
+LangString ktInstalled ${LANG_ENGLISH} "${PRODUCTNAME} is installed.$\r$\n$\r$\n$R7"
+
+; Once, in one of the files that the bundler includes last; see nsis-hooks.nsh.
 !insertmacro KT_GUI_INIT

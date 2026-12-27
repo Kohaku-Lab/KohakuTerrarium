@@ -62,6 +62,7 @@ are light, so they are never given to a place that changes the ink. No place use
 | `src/kohakuterrarium/app_icons/app.ico` | Windows: the program, its windows, the taskbar, notifications, shortcuts, both installers and the entry in Apps & features; also the window of `kt app` |
 | `src/kohakuterrarium/app_icons/app.png`, `app-mac.png` | the window of `kt app` on Linux, and its place in the Dock |
 | `src/kohakuterrarium/app_icons/app-*-<pixels>.png` | Briefcase's Android targets: launcher, round launcher, upper layer of the adaptive icon, splash |
+| `packaging/desktop/src-tauri/setup/pictures/*.bmp` | the windows of both Windows installers: the figure on warm stone, or on white in the head of a page |
 | `mark/*.png` | nothing yet: the mark for a light and for a dark ground |
 | `packaging/android/template/app/src/main/res/drawable*/kt_*` | Android: the ground of the launcher icon, its shape for themed icons, and the mark of the notification in the status bar |
 | `src/kohakuterrarium-frontend/public/favicon.ico` | the tab of the browser |

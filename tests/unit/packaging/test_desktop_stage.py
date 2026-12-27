@@ -219,3 +219,18 @@ def test_only_release_archives_are_shipped_and_at_least_one(tmp_path):
     # A release for another Python than the one the app brings would not start.
     with pytest.raises(FileNotFoundError):
         stage.stage_release(source, tmp_path / "other", "3.14")
+
+
+def test_setup_is_told_what_the_first_start_unpacks(tmp_path):
+    """With another number setup.exe promises a KT of a third of its size."""
+    build = load_script("scripts/build_release_tree.py")
+    tree = tmp_path / "tree/site-packages"
+    tree.mkdir(parents=True)
+    for name, size in {"empty": 0, "small": 1, "one": 4096, "more": 5000}.items():
+        (tree / name).write_bytes(b"x" * size)
+    manifest = {"unpacked_bytes": build.unpacked_bytes(tree.parent)}
+    kept = tmp_path / "kohakuterrarium-3.0.0-win-x64-py3.13.tar.zst.manifest.json"
+    kept.write_text(json.dumps(manifest), encoding="utf-8")
+    stage.write_unpacked_size(tmp_path, tmp_path / "unpacked-size.nsh")
+    said = (tmp_path / "unpacked-size.nsh").read_text(encoding="utf-8")
+    assert said == "!define KT_UNPACKED_KB 16\n"

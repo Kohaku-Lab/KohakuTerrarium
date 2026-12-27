@@ -4,6 +4,7 @@ use tauri::webview::{Color, PageLoadEvent};
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::backend::Backend;
+use crate::chrome;
 use crate::material::{self, Material};
 use crate::navigation::{is_backend_resource, is_internal, is_openable, RETURN_TO_APP};
 use crate::os::image;
@@ -65,6 +66,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
             .unwrap_or_default(),
         material::windows_build(),
     );
+    app.manage(material);
     let navigation = app.handle().clone();
     let page_load = app.handle().clone();
     let page = if crate::development::active() {
@@ -84,7 +86,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
         .center()
         .transparent(material != Material::None)
         .background_color(if material == Material::None {
-            Color(0xe3, 0xdd, 0xd5, 0xff)
+            chrome::ground(chrome::opens_dark(app.handle()))
         } else {
             Color(0, 0, 0, 0)
         })

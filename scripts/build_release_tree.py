@@ -314,6 +314,12 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def unpacked_bytes(root: Path, block: int = 4096) -> int:
+    """What the files of ``root`` take on a disk that gives space in blocks."""
+    sizes = (path.stat().st_size for path in root.rglob("*") if path.is_file())
+    return sum(-(-size // block) * block for size in sizes)
+
+
 def _in_whole_seconds(entry: tarfile.TarInfo) -> tarfile.TarInfo:
     """Keep the time as bytecode names it, which takes no header of its own."""
     entry.mtime = int(entry.mtime)
@@ -393,6 +399,7 @@ def main() -> int:
     _pack_tarball(root, tarball, use_zstd=not args.no_zstd)
     info["sha256"] = _sha256(tarball)
     info["size_bytes"] = tarball.stat().st_size
+    info["unpacked_bytes"] = unpacked_bytes(root)
     info["wheels"] = library_wheels(work / "pip-report.json")
     # The publish step consumes artifact metadata from an adjacent sidecar.
     sidecar = tarball.with_suffix(tarball.suffix + ".manifest.json")

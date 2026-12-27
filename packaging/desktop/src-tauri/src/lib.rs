@@ -235,6 +235,9 @@ pub fn run() {
                 }
                 return;
             }
+            if let tauri::WindowEvent::ThemeChanged(theme) = event {
+                chrome::follow_theme(window.app_handle(), window.label(), *theme);
+            }
             if popout::is_popout_label(window.label()) {
                 match event {
                     tauri::WindowEvent::CloseRequested { .. } => {

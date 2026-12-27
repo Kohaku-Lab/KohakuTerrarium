@@ -16,8 +16,54 @@ Var KtOpen
 ; What the last window of setup says.
 Var KtFinish
 !define MUI_FINISHPAGE_TEXT "$KtFinish"
-; The words of NSIS when a file is in use, with the KT that is open.
-FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nClick Abort to stop the installation,$\r$\nRetry to try again, or$\r$\nIgnore to skip this file."
+; KT_UNPACKED_KB, what the first start unpacks into the folder of the settings; stage_runtime.py writes it.
+!include "${KT_HOOKS}\..\stage\unpacked-size.nsh"
+; The words, $(kt...), are in setup/words, one file for each language, the pictures in setup/pictures.
+!define MUI_HEADERIMAGE_RIGHT
+
+; Draws the picture FILE anew with a width of $R1 and a height of $R2 pixels, smoothly; Windows would only leave out lines of it.
+!macro KT_FIT FILE
+  System::Call '*(i 1, p 0, i 0, i 0) p .R3'
+  System::Call 'gdiplus::GdiplusStartup(*p .R4, p R3, p 0)'
+  System::Free $R3
+  System::Call 'gdiplus::GdipCreateBitmapFromFile(w "${FILE}", *p .R5)'
+  System::Call 'gdiplus::GdipCreateBitmapFromScan0(i R1, i R2, i 0, i 0x21808, p 0, *p .R6)' ; 24 bits a pixel
+  System::Call 'gdiplus::GdipGetImageGraphicsContext(p R6, *p .R7)'
+  System::Call 'gdiplus::GdipSetInterpolationMode(p R7, i 7)' ; bicubic, of high quality
+  IntOp $R1 $R1 + 2 ; its soft edge lies outside
+  IntOp $R2 $R2 + 2
+  System::Call 'gdiplus::GdipDrawImageRectI(p R7, p R5, i -1, i -1, i R1, i R2)'
+  System::Call 'gdiplus::GdipDeleteGraphics(p R7)'
+  System::Call 'gdiplus::GdipDisposeImage(p R5)' ; lets go of the file
+  System::Call 'gdiplus::GdipSaveImageToFile(p R6, w "${FILE}", g "{557CF400-1A04-11D3-9A73-0000F81EF32E}", p 0)'
+  System::Call 'gdiplus::GdipDisposeImage(p R6)'
+  System::Call 'gdiplus::GdiplusShutdown(p R4)'
+!macroend
+
+; The picture in the head of a page, in the size it has on this screen.
+!macro KT_FIT_HEAD
+  GetDlgItem $R0 $HWNDPARENT 1046
+  System::Call '*(i 0, i 0, i 0, i 0) p .R3'
+  System::Call 'user32::GetClientRect(p R0, p R3)'
+  System::Call '*$R3(i, i, i .R1, i .R2)'
+  System::Free $R3
+  !insertmacro KT_FIT "$PLUGINSDIR\modern-header.bmp"
+  SetBrandingImage /IMGID=1046 /RESIZETOFIT "$PLUGINSDIR\modern-header.bmp"
+!macroend
+
+; The bar of the installation moves on while one large file is unpacked: STATE is 1 for a bar without an end, 0 for the one of NSIS.
+!macro KT_BAR STATE
+  FindWindow $R7 "#32770" "" $HWNDPARENT
+  GetDlgItem $R7 $R7 1004
+  System::Call 'user32::GetWindowLongW(p R7, i -16) i .R8'
+  !if ${STATE} = 1
+    IntOp $R8 $R8 | 8 ; PBS_MARQUEE
+  !else
+    IntOp $R8 $R8 & 0xFFFFFFF7
+  !endif
+  System::Call 'user32::SetWindowLongW(p R7, i -16, i R8)'
+  SendMessage $R7 0x40A ${STATE} 30 ; PBM_SETMARQUEE
+!macroend
 
 ; The uninstaller also gets the file for what it ends that has to start again.
 !macro KT_REPLACE
@@ -67,7 +113,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
 
 ; The bundler's code that comes after it has Windows close the app, which saves its sessions first.
 !macro KT_SAY_WAIT
-  DetailPrint "If ${PRODUCTNAME} is open, it saves its sessions and closes now. This can take half a minute."
+  DetailPrint "$(ktSaves)"
 !macroend
 
 ; Without a last window, what was noted goes where Windows keeps it.
@@ -135,11 +181,23 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
 !macroend
 
 ; What the page about an installed KT does next is known to the uninstaller it runs. On the page for the
-; same version of setup.exe only "Uninstall" runs one: that is a farewell. nsis-english.nsh inserts it:
+; same version of setup.exe only "Uninstall" runs one: that is a farewell. setup/words/English.nsh inserts it:
 ; the bundler includes that file outside of every section, where VERSION and UNINSTKEY are known.
 !define MUI_CUSTOMFUNCTION_GUIINIT KtGuiInit
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.KtGuiInit
 !macro KT_GUI_INIT
+  Function un.KtGuiInit
+    !insertmacro KT_FIT_HEAD
+  FunctionEnd
+
   Function KtGuiInit
+    !insertmacro KT_FIT_HEAD
+    ; The size that the first and the last page of MUI give their picture.
+    System::Call '*(i 0, i 0, i 109, i 193) p .R3'
+    System::Call 'user32::MapDialogRect(p $HWNDPARENT, p R3)'
+    System::Call '*$R3(i, i, i .R1, i .R2)'
+    System::Free $R3
+    !insertmacro KT_FIT "$PLUGINSDIR\modern-wizard.bmp"
     Call FindWixInstall
     ReadRegStr $R7 SHCTX "${UNINSTKEY}" "DisplayVersion"
     ${If} $R6 != ""
@@ -152,6 +210,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ; An installation that ended before its end leaves nothing stopped, unless the old KT is gone: its uninstaller goes
   ; with it, and that of the new one is written last.
   Function .onInstFailed
+    !insertmacro KT_BAR 0
     InitPluginsDir
     ${If} ${FileExists} "$INSTDIR\uninstall.exe"
       !insertmacro KT_START_WORKERS
@@ -166,6 +225,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
 ; A worker or server that starts at login runs from the app's own Python and holds its files open. Whether an open app
 ; may be closed is asked first (the bundler's code, which asks again later and then finds none): Cancel changes nothing.
 !macro NSIS_HOOK_PREINSTALL
+  AddSize ${KT_UNPACKED_KB}
   !insertmacro KT_REMOVE_MSI
   !insertmacro KT_OWN_FOLDER
   !insertmacro KT_SAY_WAIT
@@ -181,29 +241,38 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ${Else}
     !insertmacro KT_ASK "open"
     ${If} $R7 != ""
-      StrCpy $KtOpen "$\r$\n${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Retry.$\r$\n"
+      StrCpy $KtOpen "$(ktOpenAtInstall)"
     ${EndIf}
   ${EndIf}
   ; The archive of the version before has another name.
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst"
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
+  !insertmacro KT_BAR 1
 !macroend
 
 ; Names the publisher in the list of apps, and starts those again that ran before the files
 ; were replaced. bundle.publisher would also name the registry key that remembers the folder.
 !macro NSIS_HOOK_POSTINSTALL
+  !insertmacro KT_BAR 0
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "Kohaku-Lab"
+  ReadRegDWORD $R8 SHCTX "${UNINSTKEY}" "EstimatedSize"
+  IntOp $R8 $R8 + ${KT_UNPACKED_KB}
+  WriteRegDWORD SHCTX "${UNINSTKEY}" "EstimatedSize" $R8
+  ; The uninstaller asks for the language where setup had no window that kept it.
+  WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
   ; What `winget uninstall` runs; without it winget opens the window of the uninstaller and says that it is done.
   WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
   !insertmacro KT_RUN "after-install"
   !insertmacro KT_START_WORKERS
   StrCpy $KtFinish "$(MUI_TEXT_FINISH_INFO_TEXT)"
   ${If} ${FileExists} "$PLUGINSDIR\kt-servers.txt"
-    DetailPrint "Starting the KT server again..."
+    DetailPrint "$(ktServerStarts)"
+    StrCpy $R7 "$(ktServerStays)"
+    System::Call 'kernel32::SetEnvironmentVariable(t "KT_SERVER_STAYS", t R7)'
     !insertmacro KT_ASK "start-servers"
     ${If} $R7 != ""
       DetailPrint "$R7"
-      StrCpy $KtFinish "${PRODUCTNAME} is installed.$\r$\n$\r$\n$R7"
+      StrCpy $KtFinish "$(ktInstalled)"
     ${EndIf}
     !insertmacro KT_LOG
   ${EndIf}
@@ -233,12 +302,12 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
         ${ExitDo}
       ${EndIf}
       ; MB_CANCELTRYCONTINUE | MB_ICONEXCLAMATION
-      StrCpy $R7 "${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Try Again.$\r$\n$\r$\nContinue removes ${PRODUCTNAME} now: what is open can stop working, and the files it uses are deleted when you next sign in to Windows."
+      StrCpy $R7 "$(ktOpenAtRemoval)"
       System::Call 'user32::MessageBoxW(p $HWNDPARENT, w R7, w "${PRODUCTNAME}", i 0x36) i .R8'
       ${If} $R8 = 11 ; Continue
         ${ExitDo}
       ${ElseIf} $R8 <> 10 ; Try Again
-        Abort "Nothing was removed."
+        Abort "$(ktNothingRemoved)"
       ${EndIf}
     ${Loop}
   ${EndIf}
@@ -264,7 +333,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ${ElseIf} $UpdateMode <> 1
     !insertmacro KT_ASK "removed"
     ${If} $R7 != ""
-      DetailPrint "Still in use, deleted when you next sign in to Windows: $R7"
+      DetailPrint "$(ktDeletedLater)"
     ${EndIf}
     SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=1000
     SetOutPath "$TEMP"

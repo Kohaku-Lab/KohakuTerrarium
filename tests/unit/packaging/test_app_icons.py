@@ -230,7 +230,7 @@ def test_the_files_are_what_the_script_makes_of_the_pictures():
     # Of the website and the README only the icons are its own.
     folders = {path.parent for path in made} - {ROOT / "images" / "readme"}
     folders = {folder for folder in folders if ROOT / "site" not in folder.parents}
-    kinds = {".png", ".ico", ".icns", ".webp", ".svg"}
+    kinds = {".png", ".ico", ".icns", ".webp", ".svg", ".bmp"}
     present = {
         path for folder in folders for path in folder.iterdir() if path.suffix in kinds
     }

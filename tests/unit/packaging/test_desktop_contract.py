@@ -394,7 +394,7 @@ def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path
     """
     said = run_installer(code, tmp_path, KT_CASE=str(tmp_path / "lines.json"))
     logged, shown = said.split("--\n", 1)[0], said.rsplit("--\n", 1)[1]
-    assert re.findall(r"^(.+?)  \(process \d+\)$", logged, re.M) == [
+    assert re.findall(r"^(.+?)  \(PID \d+\)$", logged, re.M) == [
         "kt run",
         "kt worker",
         "kt",
@@ -404,7 +404,7 @@ def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path
         "python.exe",
     ]
     assert "secret" not in logged.lower()
-    assert "kt run secret/creature --llm secret  (process 900000001)" in shown
+    assert "kt run secret/creature --llm secret  (PID 900000001)" in shown
 
 
 def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
@@ -455,11 +455,42 @@ def _bundler() -> str:
     return json.loads(tools)["devDependencies"]["@tauri-apps/cli"]
 
 
-def test_the_words_of_the_installer_are_those_of_the_bundler_in_use():
-    """A newer bundler may ask for words that this copy of its file does not have."""
-    windows = _json("tauri.conf.json")["bundle"]["windows"]
-    words = TAURI / windows["nsis"]["customLanguageFiles"]["English"]
-    assert f"@tauri-apps/cli {_bundler()}," in words.read_text(encoding="utf-8")
+def _setup_words() -> dict[str, str]:
+    """The file with the words of setup.exe for each of its languages, English first."""
+    nsis = _json("tauri.conf.json")["bundle"]["windows"]["nsis"]
+    files = nsis["customLanguageFiles"]
+    assert list(files) == nsis["languages"] and nsis["languages"][0] == "English"
+    return {name: (TAURI / file).read_text("utf-8") for name, file in files.items()}
+
+
+def test_setup_has_every_word_in_every_language_of_kt():
+    """NSIS leaves a window or message empty where a language lacks a word."""
+    page = ROOT / "src/kohakuterrarium-frontend/src/platform/i18n/languages.js"
+    named = {
+        "en": "English",
+        "zh-TW": "TradChinese",
+        "zh-CN": "SimpChinese",
+        "ja": "Japanese",
+        "de": "German",
+        "ko": "Korean",
+    }
+    languages = re.findall(r'"([\w-]+)"', page.read_text("utf-8"))
+    files = _setup_words()
+    assert set(files) == {named[one] for one in languages}
+
+    word = r'^LangString (\S+) \$\{LANG_(\w+)\} "(.+)"$'
+    words = {name: re.findall(word, text, re.M) for name, text in files.items()}
+    asked = re.findall(r"\$\((kt\w+)\)", (TAURI / "nsis-hooks.nsh").read_text("utf-8"))
+    for name, found in words.items():
+        # A newer bundler may ask for words that this copy of its file does not have.
+        assert f"@tauri-apps/cli {_bundler()} " in files[name], name
+        assert {language for _, language, _ in found} == {name.upper()}
+        said = {key: text for key, _, text in found}
+        assert len(said) == len(found) == len(words["English"]), name
+        assert set(asked) <= set(said) == {key for key, *_ in words["English"]}, name
+        # installer.ps1 puts the address of the server and the command there.
+        assert all(place in said["ktServerStays"] for place in ("{0}", "{1}")), name
+        assert "$R7" in said["ktOpenAtInstall"] and "$R7" in said["ktInstalled"], name
 
 
 def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
@@ -472,7 +503,7 @@ def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
     template = kept.read_text(encoding="utf-8")
     nsis = _json("tauri.conf.json")["bundle"]["windows"]["nsis"]
     ours = (TAURI / nsis["installerHooks"]).read_text(encoding="utf-8")
-    ours += (TAURI / nsis["customLanguageFiles"]["English"]).read_text(encoding="utf-8")
+    ours += "".join(_setup_words().values())
 
     macros = set(re.findall(r"^!macro (\w+)", ours, re.M))
     assert macros <= set(re.findall(r"!insertmacro (\w+)", ours + template))
@@ -480,9 +511,10 @@ def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
     assert set(re.findall(r"^ *Call (\w+)", ours, re.M)) <= functions
 
     declared = set(re.findall(r"^Var (\w+)", ours + template, re.M))
-    built_in = {"INSTDIR", "PLUGINSDIR", "SYSDIR", "TEMP", "HWNDPARENT"}
+    built_in = {"INSTDIR", "PLUGINSDIR", "SYSDIR", "TEMP", "HWNDPARENT", "LANGUAGE"}
     registers = {f"{kind}{number}" for kind in ("", "R") for number in range(10)}
-    used = set(re.findall(r"(?<!\$)\$(\w+)", re.sub(r"\$\\[rnt]", " ", ours)))
+    plain = re.sub(r"\$\\[rnt]", " ", ours)
+    used = set(re.findall(r"(?<!\$)\$(\w+)", plain, re.ASCII))
     assert used <= declared | built_in | registers
 
     find = re.search(

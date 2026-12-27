@@ -28,6 +28,7 @@ VSCODE_MEDIA = REPO / "extensions" / "vscode" / "media"
 SITE_ASSETS = REPO / "site" / "src" / "assets"
 README_IMAGES = REPO / "images" / "readme"
 ANDROID_RES = REPO / "packaging/android/template/app/src/main/res"
+SETUP_PICTURES = REPO / "packaging/desktop/src-tauri/setup/pictures"
 
 HICOLOR_SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
@@ -55,6 +56,11 @@ ICNS_PNG = (
 LAUNCHER_SIZES = (48, 72, 96, 144, 192)
 SPLASH_SIZES = (320, 480, 640, 960, 1280)
 ADAPTIVE_SIZES = (108, 162, 216, 324, 432)
+# The pictures of the Windows installers, each for a screen at 200 % or more.
+SIDE_SIZE = (410, 785)
+HEAD_SIZE = (375, 142)
+MSI_FIRST_SIZE = (986, 624)
+MSI_HEAD_SIZE = (986, 116)
 # The mark in the status bar of a phone, 24 dp, by the density of the screen.
 NOTICE_SIZES = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
 
@@ -63,6 +69,8 @@ GROUND = ("#38568A", "#1A2B4B")
 OUTLINE = "#F5B63F"
 # The ground of the small icons: on a dark bar the tile keeps its edge.
 GROUND_SMALL = ("#5375B3", "#284069")
+# The warm stone of the page in light, beside the white of a setup window.
+GROUND_SETUP = ("#F4EFE8", "#E3DDD5")
 # Apple's grid: the tile is 824 of 1024 pixels, its corners 185.
 MAC_TILE = 824 / 1024
 CORNER = 185 / 824
@@ -344,6 +352,51 @@ def android_ground() -> bytes:
     return ANDROID_GROUND.format(start=start, end=end).encode()
 
 
+def _resting(
+    size: tuple[int, int], wide: float, low: float, middle: float
+) -> Image.Image:
+    """KT ``wide`` pixels wide on an empty sheet, ``low`` of her height below its lower end."""
+    art = scaled(FIGURE, round(wide), round(wide * FIGURE.height / FIGURE.width))
+    sheet = Image.new("RGBA", size)
+    sheet.paste(
+        art,
+        (round(middle - art.width / 2), round(size[1] - art.height * (1 - low))),
+    )
+    return sheet
+
+
+def setup_side(size: tuple[int, int] = SIDE_SIZE) -> Image.Image:
+    """The tall picture of the first and the last page: KT rests at the lower end, on warm stone."""
+    width, height = size
+    ground = Image.new("RGB", (1, height))
+    for y in range(height):
+        ground.putpixel((0, y), ground_at((y + 0.5) / height, GROUND_SETUP))
+    out = ground.resize(size).convert("RGBA")
+    out.alpha_composite(_resting(size, width * WHOLE.width, 0.03, width / 2))
+    return out.convert("RGB")
+
+
+def setup_head(size: tuple[int, int]) -> Image.Image:
+    """The head of the other pages: KT looks over its line at the right end, on white."""
+    out = Image.new("RGBA", size, "white")
+    wide = size[1] * 1.28
+    out.alpha_composite(_resting(size, wide, 0.27, size[0] - wide * 0.62))
+    return out.convert("RGB")
+
+
+def msi_first() -> Image.Image:
+    """The first page of the .msi, whose picture is the whole page with the text upon it."""
+    out = Image.new("RGB", MSI_FIRST_SIZE, "white")
+    out.paste(setup_side((round(MSI_FIRST_SIZE[0] * 164 / 493), MSI_FIRST_SIZE[1])))
+    return out
+
+
+def bmp_bytes(image: Image.Image) -> bytes:
+    data = io.BytesIO()
+    image.save(data, "BMP")
+    return data.getvalue()
+
+
 def png_bytes(image: Image.Image) -> bytes:
     data = io.BytesIO()
     image.save(data, "PNG", optimize=True)
@@ -477,9 +530,16 @@ def icon_files() -> dict[Path, bytes]:
         WEB_MARKS / f"kt-mark-{size}.webp": webp_bytes(tray_icon(size))
         for size in PAGE_MARK_SIZES
     }
+    setup = {
+        SETUP_PICTURES / "side.bmp": bmp_bytes(setup_side()),
+        SETUP_PICTURES / "head.bmp": bmp_bytes(setup_head(HEAD_SIZE)),
+        SETUP_PICTURES / "msi-first.bmp": bmp_bytes(msi_first()),
+        SETUP_PICTURES / "msi-head.bmp": bmp_bytes(setup_head(MSI_HEAD_SIZE)),
+    }
     return (
         files
         | marks
+        | setup
         | _site_files()
         | {
             HERE / "app.icns": icns_bytes(),

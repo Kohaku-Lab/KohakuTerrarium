@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowB
 use url::Url;
 
 use crate::backend::Backend;
+use crate::chrome;
 use crate::commands::{string_arg, Args};
 use crate::navigation::is_internal;
 use crate::overlay::is_label;
@@ -156,6 +157,7 @@ pub fn open(app: &AppHandle, spec: &Value) -> bool {
         .title(title)
         .inner_size(1000.0, 760.0)
         .min_inner_size(520.0, 360.0)
+        .background_color(chrome::ground(chrome::opens_dark(app)))
         .initialization_script(THEME_SYNC)
         .on_navigation(move |url| is_internal(url, navigation.state::<Backend>().port()))
         .on_page_load(move |_window, payload| {
