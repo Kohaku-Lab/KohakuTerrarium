@@ -10,6 +10,7 @@ import asyncio
 import time
 import uuid
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -17,14 +18,17 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_tokens,
 )
 from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usage
+from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery.cache import invalidate_discovery
-from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
+from kohakuterrarium.llm.sign_in.callback import code_of_address
+from kohakuterrarium.llm.sign_in.failure import CODE_WARNING, SignInFailed
 from kohakuterrarium.studio.identity.codex.account import (
     consume_reset_credit,
     fetch_usage,
     list_reset_credits,
 )
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -78,6 +82,41 @@ def _print_code(url: str, code: str, seconds: int) -> None:
     print("Waiting for you to finish there (Ctrl+C cancels)...", flush=True)
 
 
+async def _login_by_address() -> None:
+    """Sign in on the page of a browser elsewhere, for an account that has no codes."""
+    pasted = asyncio.get_running_loop().create_future()
+
+    async def read(state: str) -> None:
+        while not pasted.done():
+            typed = await asyncio.to_thread(input, "Address: ")
+            try:
+                pasted.set_result(code_of_address(typed, state, SERVICE))
+            except ValueError:
+                print("This is another page. The right address contains code=.")
+            except SignInFailed as failed:
+                pasted.set_exception(failed)
+
+    async def show(url: str) -> None:
+        print(
+            "ChatGPT offers this account no code. Sign in with a browser on any device:"
+        )
+        print()
+        print(url)
+        print()
+        print(
+            "Then the browser goes to a page that does not open. Copy its whole address"
+        )
+        print("and paste it here.", flush=True)
+        [state] = parse_qs(urlsplit(url).query)["state"]
+        reading.append(asyncio.create_task(read(state)))
+
+    reading: list[asyncio.Task[None]] = []
+    try:
+        await oauth_login(way="paste", on_browser_url=show, pasted=pasted)
+    finally:
+        await end_tasks(*reading)
+
+
 def run_login_blocking(way: str = "") -> int:
     """Sign in on the terminal and return the CLI exit code."""
     existing = CodexTokens.load()
@@ -90,9 +129,16 @@ def run_login_blocking(way: str = "") -> int:
             return 0
 
     try:
-        asyncio.run(
-            oauth_login(way=way, on_browser_url=_print_page, on_device_code=_print_code)
-        )
+        try:
+            asyncio.run(
+                oauth_login(
+                    way=way, on_browser_url=_print_page, on_device_code=_print_code
+                )
+            )
+        except SignInFailed as failed:
+            if failed.kind != "code_off":
+                raise
+            asyncio.run(_login_by_address())
         print()
         print("Signed in.")
         print(f"Tokens saved to: {_default_token_path()}")

@@ -225,9 +225,9 @@ async function prepare() {
   if (row.installs) load()
 }
 
-function act(action, value) {
+function act(action, value, given) {
   const { request } = attempt
-  if (request.value && ["retry", "choose_model"].includes(action)) attempt.run(changed(request.value, action, value))
+  if (request.value && ["retry", "choose_model"].includes(action)) attempt.run(changed(request.value, action, value, given))
   else if (action === "retry") prepare()
   else if (action === "sign_in") signing.value = true
   else if (action === "sign_in_here") {

@@ -30,6 +30,7 @@
         <span class="i-carbon-renew kt-text-caption mr-1" aria-hidden="true" />
         {{ t("codexLogin.retry") }}
       </el-button>
+      <el-button v-if="phase === 'error' && onHost" size="small" data-test="codex-other-way" @click="otherWay">{{ t("setup.connect") }}</el-button>
       <el-button size="small" @click="onCancel">
         {{ phase === "success" ? t("codexLogin.close") : t("codexLogin.cancel") }}
       </el-button>
@@ -46,6 +47,7 @@ import { hostHeaders } from "@/platform/api/hostHeaders"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 import { besideServer } from "@/platform/hosts/sameComputer"
+import { connectModel } from "@/state/setup/state"
 
 /**
  * The Codex sign-in on `node`: in the browser where that comes back to the
@@ -158,6 +160,12 @@ function fail(message) {
 function onCancel() {
   stop()
   emit("close")
+}
+
+/** The page to connect a model says why it failed and has every other way. */
+function otherWay() {
+  onCancel()
+  connectModel()
 }
 
 watch(

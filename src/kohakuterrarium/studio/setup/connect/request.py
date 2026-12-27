@@ -17,6 +17,9 @@ class ConnectRequest:
 
     ``api`` is one of :data:`APIS`; empty takes what the address says. ``beside``
     adds to what answers already: the default model and the first creature stay.
+    ``signed_in`` goes on with the sign-in that an earlier attempt made. ``way`` is how
+    to sign in with ChatGPT, one of ``llm.codex.sign_in.flow.WAYS``; empty takes the
+    browser on the ``same_computer`` and else a code.
     """
 
     kind: str
@@ -27,6 +30,8 @@ class ConnectRequest:
     api: str = ""
     same_computer: bool = False
     beside: bool = False
+    signed_in: bool = False
+    way: str = ""
 
     def __repr__(self) -> str:
         return f"ConnectRequest(kind={self.kind!r}, provider={self.provider!r})"
@@ -36,7 +41,8 @@ class ConnectRequest:
 class Target:
     """Where the check goes and what is saved once it succeeded.
 
-    ``login`` names the other application whose login is used; ``elsewhere`` are
+    ``login`` names the other application whose login is used, and ``fresh`` is a
+    sign-in that was made for this attempt; ``elsewhere`` are
     other places where the service of a typed address may be.
     """
 
@@ -46,6 +52,7 @@ class Target:
     key: str = ""
     login: str = ""
     signed_in: bool = False
+    fresh: bool = False
     starts_program: bool = False
     elsewhere: tuple["Target", ...] = ()
 

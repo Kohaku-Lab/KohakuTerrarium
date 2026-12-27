@@ -11,6 +11,7 @@ from kohakuterrarium.studio.setup import programs, readiness, state
 from kohakuterrarium.studio.setup.connect import attempt
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
+from kohakuterrarium.validate import CreatureSilentError
 
 
 @pytest.fixture
@@ -22,9 +23,17 @@ def world(monkeypatch):
         install_error: Exception | None = None
         doctor_error: Exception | None = None
         probe_error: Exception | None = None
+        says: Exception | str = "ok"
+        asked: list[str] = []
 
     world = World()
-    world.installed = []
+    world.installed, world.asked = [], []
+
+    async def answers(creature, *, timeout):
+        world.asked.append(creature)
+        if isinstance(world.says, Exception):
+            raise world.says
+        return world.says
 
     def ensure(spec):
         if world.install_error:
@@ -49,6 +58,7 @@ def world(monkeypatch):
     monkeypatch.setattr(programs, "package_backend", lambda _name: object())
     monkeypatch.setattr(programs, "bound_backend", lambda _name: object())
     monkeypatch.setattr(attempt, "discover_models", models)
+    monkeypatch.setattr(attempt, "creature_answers", answers)
     return world
 
 
@@ -64,6 +74,33 @@ async def test_antigravity_is_installed_probed_and_becomes_the_first_creature(wo
     assert "kt-agy" in first and "github.com/Kohaku-Lab/kt-agy" in first
     assert events[-1]["creature"] == "@kt-agy/creatures/agy"
     assert state.load().creature == "@kt-agy/creatures/agy"
+    assert world.asked == ["@kt-agy/creatures/agy"]
+
+
+@pytest.mark.parametrize(
+    ("said", "name", "first"),
+    [
+        ("Your account is not eligible for Antigravity", "no_access", "copy_command"),
+        ("Antigravity is not signed in (x)", "signed_out", "copy_command"),
+        ("agy reported an agent error: broken", "refused", "retry"),
+        (TimeoutError(), "no_answer", "retry"),
+        ("429 RESOURCE_EXHAUSTED: Quota exceeded", "", ""),
+    ],
+)
+async def test_a_signed_in_program_counts_only_once_its_model_answers(
+    world, said, name, first
+):
+    world.says = said if isinstance(said, Exception) else CreatureSilentError(said)
+    end = (await _run())[-1]
+    if not name:
+        # The login works, and its allowance comes back by itself.
+        assert end["type"] == "done" and "used up" in end["text"]["text"]
+        return
+    problem = end["problem"]
+    ways = [entry["id"] for entry in problem["actions"]]
+    assert (problem["id"], ways[0]) == (name, first)
+    assert "choose_model" not in ways
+    assert state.load().creature == ""
 
 
 @pytest.mark.parametrize("before", ["", "my-model"])

@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
@@ -14,6 +15,7 @@ vi.mock("@/platform/i18n/i18n", () => ({
 vi.mock("@/platform/links/openLinks", () => ({ openExternal: vi.fn() }))
 
 import { openExternal } from "@/platform/links/openLinks"
+import { connecting, leaveConnecting } from "@/state/setup/state"
 import CodexLoginModal from "./CodexLoginModal.vue"
 
 const Dialog = { template: "<div><slot /><slot name='footer' /></div>" }
@@ -42,6 +44,7 @@ function server(...streams) {
 }
 
 async function open(props = {}, host = null) {
+  setActivePinia(createPinia())
   state.activeHost = host
   const wrapper = mount(CodexLoginModal, {
     props: { open: true, ...props },
@@ -143,6 +146,19 @@ describe("CodexLoginModal", () => {
     await flushPromises()
     expect(at(modal, "setup-open-page").exists()).toBe(true)
     modal.unmount()
+  })
+
+  it("leads from a failure to every other way to connect a model", async () => {
+    const failed = { event: "error", message: "Codex is not enabled for this workspace." }
+    server({ lines: [failed] }, { lines: [failed] })
+    const modal = await open()
+    await at(modal, "codex-other-way").trigger("click")
+    expect(modal.emitted("close")).toHaveLength(1)
+    expect(connecting.value).toBe(true)
+    leaveConnecting()
+    // The ways of the setup page are those of the host, not of a worker.
+    const worker = await open({ node: "w1" })
+    expect(at(worker, "codex-other-way").exists()).toBe(false)
   })
 
   it("sends each credential of a remote host in its own header, and none to its own", async () => {

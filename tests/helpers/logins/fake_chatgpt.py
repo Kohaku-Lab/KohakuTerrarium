@@ -8,10 +8,13 @@ from typing import Any
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.codex import auth, provider, web_search
 from kohakuterrarium.llm.codex.image import client as image_client
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
+from kohakuterrarium.llm.discovery import discovery
 from kohakuterrarium.studio.identity.codex import account, oauth
+from kohakuterrarium.studio.setup.connect import attempt
 from tests.helpers.logins.fake_codex_issuer import FakeIssuer, fake_codex_issuer
 from tests.helpers.network.local_server import serving
 
@@ -54,6 +57,9 @@ class FakeChatGPT:
         # What a picture took, as the service counts it.
         self.drew = {"input_tokens": 100, "output_tokens": 1000}
         self.requests: list[tuple[str, dict[str, Any]]] = []
+        # The models it lists, None for no list, and those of them it refuses all the same.
+        self.models: list[str] | None = None
+        self.withheld: set[str] = set()
         # Off: an open socket closes after its answer, and no new one opens.
         self.sockets = True
         self.headers: dict[str, str] = {}
@@ -114,9 +120,20 @@ class FakeChatGPT:
             self.account = request.headers.get("chatgpt-account-id")
             return await call_next(request)
 
+        @app.get("/codex/models")
+        async def models():
+            if self.models is None:
+                return JSONResponse({"detail": "Not now"}, 503)
+            rows = [{"slug": name, "display_name": name} for name in self.models]
+            return {"models": rows}
+
         @app.post("/codex/responses")
         async def respond(request: Request):
-            events = self._events("http", await request.json())
+            body = await request.json()
+            if body["model"] in self.withheld:
+                said = "The model is not supported when using Codex with a ChatGPT account."
+                return JSONResponse({"detail": said}, 400)
+            events = self._events("http", body)
             numbered = ({**e, "sequence_number": n} for n, e in enumerate(events))
             lines = (f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in numbered)
             return StreamingResponse(
@@ -173,10 +190,13 @@ def fake_chatgpt(monkeypatch) -> Iterator[FakeChatGPT]:
         fake = FakeChatGPT(issuer)
         monkeypatch.setattr(auth, "TOKEN_URL", f"{issuer.url}/oauth/token")
         # The login server is local, so the real sign-in may run.
-        monkeypatch.setattr(oauth, "oauth_login", oauth_login)
+        for module in (oauth, attempt):
+            monkeypatch.setattr(module, "oauth_login", oauth_login)
         with serving(fake.app()) as url:
-            for module in (provider, web_search, image_client):
+            for module in (provider, discovery, web_search, image_client):
                 monkeypatch.setattr(module, "CODEX_BASE_URL", f"{url}/codex")
+            # Nothing is known of the speeds of its models.
+            monkeypatch.setattr(model_registry, "_MODELS_DEV_URL", f"{url}/api.json")
             credits_url = f"{url}/wham/rate-limit-reset-credits"
             monkeypatch.setattr(account, "USAGE_URL", f"{url}/wham/usage")
             monkeypatch.setattr(account, "RESET_CREDITS_URL", credits_url)

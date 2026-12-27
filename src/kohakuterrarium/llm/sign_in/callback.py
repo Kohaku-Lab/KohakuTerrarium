@@ -47,12 +47,13 @@ class Callback:
         show: Callable[[str], Awaitable[None]],
         exchange: Callable[[str, str], Awaitable[Login]],
         seconds: float,
+        pasted: Awaitable[str] | None = None,
     ) -> Login:
         """Wait for the browser and return the login.
 
         ``show(redirect_uri)`` presents the sign-in page and ``exchange(code,
         redirect_uri)`` turns the answer into a login; the browser gets its page
-        after that. Raises ``NoCallbackPort`` before anything is shown,
+        after that. ``pasted`` is the code when the person brings it. Raises ``NoCallbackPort`` before anything is shown,
         ``TimeoutError`` when nobody came back, and ``SignInFailed``.
         """
         loop = asyncio.get_running_loop()
@@ -64,11 +65,7 @@ class Callback:
             redirect_uri = f"http://{self._host}:{port}{self._path}"
             await show(redirect_uri)
             try:
-                code = await asyncio.wait_for(self._code, seconds)
-            except asyncio.TimeoutError:
-                raise TimeoutError(
-                    f"Nobody finished the sign-in within {seconds / 60:.0f} minutes"
-                ) from None
+                code = await in_time(self._first(pasted), seconds)
             except SignInFailed as error:
                 self._ended.set_result(error)
                 raise
@@ -81,6 +78,14 @@ class Callback:
             return login
         finally:
             await self._part(server)
+
+    async def _first(self, pasted: Awaitable[str] | None) -> str:
+        """The code from the browser or from the person, whoever is first."""
+        ways = {self._code}
+        if pasted is not None:
+            ways.add(asyncio.ensure_future(pasted))
+        done, _ = await asyncio.wait(ways, return_when=asyncio.FIRST_COMPLETED)
+        return done.pop().result()
 
     async def _listen(self) -> asyncio.Server:
         keep_listening()
@@ -149,16 +154,44 @@ class Callback:
         return "400 Bad Request", page.failed(self._service, languages, error)
 
     def _take(self, values: dict[str, str]) -> None:
-        code = values.get("code", "")
-        if "error" not in values and code:
-            self._code.set_result(code)
-            return
-        said = values.get("error_description") or values.get("error", "")
-        if "entitlement" in said.lower():
-            kind = "no_access"
-        else:
-            kind = "denied" if "error" in values else "no_code"
-        self._code.set_exception(SignInFailed(kind, said, service=self._service))
+        try:
+            self._code.set_result(_code_in(values, self._service))
+        except SignInFailed as failed:
+            self._code.set_exception(failed)
+
+
+async def in_time(code: Awaitable[str], seconds: float) -> str:
+    """``code``, or ``TimeoutError`` when nobody signed in within ``seconds``."""
+    try:
+        return await asyncio.wait_for(code, seconds)
+    except asyncio.TimeoutError:
+        raise TimeoutError(
+            f"Nobody finished the sign-in within {seconds / 60:.0f} minutes"
+        ) from None
+
+
+def code_of_address(address: str, state: str, service: str) -> str:
+    """The code in the address at which the browser ended, copied by the person.
+
+    Raises ``ValueError`` when it is not where the sign-in with ``state`` ends, and
+    ``SignInFailed`` when the page of ``service`` said no.
+    """
+    values = dict(parse_qsl(urlsplit(address.strip()).query))
+    if not values.get("state", "").startswith(state):
+        raise ValueError("This is not the address at which this sign-in ends")
+    return _code_in(values, service)
+
+
+def _code_in(values: dict[str, str], service: str) -> str:
+    code = values.get("code", "")
+    if "error" not in values and code:
+        return code
+    said = values.get("error_description") or values.get("error", "")
+    if "entitlement" in said.lower():
+        kind = "no_access"
+    else:
+        kind = "denied" if "error" in values else "no_code"
+    raise SignInFailed(kind, said, service=service)
 
 
 async def _request(reader: asyncio.StreamReader) -> tuple[str, str]:
@@ -183,4 +216,4 @@ def _response(status: str, body: str) -> bytes:
     return "\r\n".join(lines).encode("latin-1") + content
 
 
-__all__ = ["Callback"]
+__all__ = ["Callback", "code_of_address", "in_time"]

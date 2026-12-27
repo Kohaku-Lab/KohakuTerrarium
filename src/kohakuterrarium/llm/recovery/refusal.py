@@ -15,7 +15,7 @@ from kohakuterrarium.errors import (
     ResponseStreamError,
     UnusableResponseError,
 )
-from kohakuterrarium.launcher.outside.told import UNREACHED, way_of
+from kohakuterrarium.launcher.outside.told import NOT_ALLOWED, UNREACHED, way_of
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.profiles.service_name import service_name
@@ -67,8 +67,17 @@ NO_TOOLS = (
 )
 REGION = (
     "unsupported_country",
+    "territory not supported",
     "user location is not supported",
     "not available in your",
+)
+# The key or the account is known, and this is not in its rights.
+NO_ACCESS = (
+    "insufficient permissions",
+    "missing scopes",
+    "deactivated_workspace",
+    "not eligible",
+    "not allowed for this organization",
 )
 _FLAGGED = (
     "invalid_prompt",
@@ -161,6 +170,8 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
     said = provider_error_text(exc).lower()
     if _has(said, REGION):
         return "region"
+    if _has(said, NO_ACCESS):
+        return "model"
     if _has(said, SPENT):
         return "limit"
     if status == 402 or _has(said, NO_CREDIT):
@@ -183,9 +194,11 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
     body = getattr(exc, "body", None)
     # Some servers send an error as a mere text; a page tells nothing of a model.
     page = isinstance(body, str) and ("model" not in said or body.lstrip()[:1] == "<")
+    if status == 403 and page:
+        return NOT_ALLOWED
     if status in (404, 405) and (page or "model" not in said):
         return "model" if _has(said, NO_MODEL) and not page else "address"
-    if status == 403 and not page or status and _has(said, NO_MODEL):
+    if status == 403 or status and _has(said, NO_MODEL):
         return "model"
     if status == 404:
         return "model"
@@ -200,6 +213,7 @@ def _has(said: str, marks: tuple[str, ...]) -> bool:
 
 __all__ = [
     "BAD_KEY",
+    "NO_ACCESS",
     "NO_MODEL",
     "NO_TOOLS",
     "REGION",

@@ -23,6 +23,7 @@ from tests.unit._fakes.package_backend import (
     PROVIDER_SOURCE,
     echo_backend,
     install_backend_package,
+    HARNESS_SOURCE,
     install_harness_package,
     kt_home,  # noqa: F401
 )
@@ -184,6 +185,24 @@ class TestBoundBackends:
         install_harness_package(kt_home)
         with pytest.raises(ExternalBackendBindingError, match="a ping target"):
             await validate.ping("fakeh/h-1")
+
+    async def test_its_creature_is_asked_one_question(self, kt_home, tmp_path):
+        source = f"""{HARNESS_SOURCE}
+class Silent(ScriptedExternalCreature):
+    default_turns = [[("end", "error", "This account is not eligible")]]
+"""
+        install_harness_package(kt_home)
+        named = {"package": "silent-pkg", "name": "silent", "creature_class": "Silent"}
+        install_harness_package(kt_home, source=source, **named)
+        for name, backend in (("a", "fakeh"), ("b", "silent")):
+            folder = tmp_path / name
+            folder.mkdir()
+            text = f"name: x\nsystem_prompt: hi\nllm: {backend}/h-1\n"
+            (folder / "config.yaml").write_text(text, encoding="utf-8")
+        assert "ok" in await validate.creature_answers(str(tmp_path / "a"))
+        with pytest.raises(validate.CreatureSilentError) as silent:
+            await validate.creature_answers(str(tmp_path / "b"))
+        assert silent.value.said == "This account is not eligible"
 
     def test_creature_dry_run_builds_the_bound_class(self, kt_home, tmp_path):
         install_harness_package(kt_home)

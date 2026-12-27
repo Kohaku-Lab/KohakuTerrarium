@@ -8,7 +8,9 @@ from collections.abc import Awaitable, Callable
 from urllib.parse import urlencode
 
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
+from kohakuterrarium.studio.setup.connect.ways import BROWSER, CODE, sign_in_problem
 from kohakuterrarium.studio.setup.problems import problem
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.outside.clients import async_client
 
@@ -19,6 +21,19 @@ AUTH_URL = "https://openrouter.ai/auth"
 EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/keys"
 LIFETIME = 600
 SERVICE = "OpenRouter"
+
+# The key of the last sign-in until a model has answered with it, by configuration.
+_waiting: dict[str, str] = {}
+
+
+def waiting_key() -> str:
+    """The key of a sign-in with which no model has answered yet, or empty."""
+    return _waiting.get(str(config_path()), "")
+
+
+def keep_waiting(key: str) -> None:
+    """Remember ``key`` for the next attempt; empty forgets it."""
+    _waiting[str(config_path())] = key
 
 
 async def sign_in(
@@ -46,12 +61,10 @@ async def sign_in(
         await show(f"{AUTH_URL}?{urlencode(query)}", True)
         code = await asyncio.wait_for(pasted, LIFETIME)
         return await _exchange(code.strip(), verifier)
-    except (TimeoutError, asyncio.TimeoutError):
-        raise problem("code_expired", "new_code", "other_way") from None
-    except SignInFailed as failed:
-        raise problem(
-            "sign_in_failed", "retry", "other_way", detail=str(failed)
-        ) from failed
+    except (TimeoutError, asyncio.TimeoutError, SignInFailed) as failed:
+        late = failed if isinstance(failed, SignInFailed) else TimeoutError()
+        way = BROWSER if same_computer else CODE
+        raise sign_in_problem(late, "openrouter", way) from failed
 
 
 async def _with_browser(
@@ -80,10 +93,22 @@ async def _exchange(code: str, verifier: str) -> str:
                 "code_challenge_method": "S256",
             },
         )
-    if response.status_code in (400, 403):
+    if response.status_code == 400 or (
+        response.status_code == 403 and response.text.lstrip()[:1] == "{"
+    ):
         raise problem("code_expired", "new_code", "other_way")
     response.raise_for_status()
-    return str(response.json()["key"])
+    try:
+        return str(response.json()["key"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise SignInFailed("no_code", service=SERVICE) from error
 
 
-__all__ = ["AUTH_URL", "EXCHANGE_URL", "LIFETIME", "sign_in"]
+__all__ = [
+    "AUTH_URL",
+    "EXCHANGE_URL",
+    "LIFETIME",
+    "keep_waiting",
+    "sign_in",
+    "waiting_key",
+]

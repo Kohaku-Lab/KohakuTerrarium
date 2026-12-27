@@ -5,6 +5,7 @@ import time
 from kohakuterrarium.launcher.outside.told import way_of
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.recovery.errors import said_words
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -73,9 +74,12 @@ def refused(answer: "httpx.Response") -> SignInFailed:
         else:
             reason = body.get("error_description") or error
     except (ValueError, AttributeError):
-        reason = ""
+        reason = said_words(answer.text)
     return SignInFailed(
-        "refused", f"{said}: {reason}" if reason else said, service=SERVICE
+        "refused",
+        f"{said}: {reason}" if reason else said,
+        service=SERVICE,
+        response=answer,
     )
 
 
