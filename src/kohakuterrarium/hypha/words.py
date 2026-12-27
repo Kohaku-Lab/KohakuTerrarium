@@ -9,8 +9,8 @@ MEETS = "{host} is new to this computer. Compare its fingerprint with the one yo
 
 WORDS = {
     MEETS: (
-        "這台電腦第一次連到 {host}。請核對它的指紋和你拿到的是否一樣",
-        "这台电脑第一次连到 {host}。请核对它的指纹和你拿到的是否一样",
+        "這台電腦第一次連到 {host}。請核對它的指紋是否和你拿到的一樣",
+        "这台电脑第一次连到 {host}。请核对它的指纹和你拿到的是否一致",
         "このコンピューターは {host} に初めてつながります。指紋を手元のものと比べてください",
         "이 컴퓨터는 {host}에 처음 연결합니다. 지문을 받은 것과 비교하세요",
         "{host} ist neu für diesen Computer. Vergleiche den Fingerabdruck mit dem, den du bekommen hast",
@@ -22,12 +22,12 @@ WORDS = {
         "이 서버가 맞습니다",
         "Es ist dieser Server",
     ),
-    "Not now": ("先不要", "先不要", "今はやめる", "나중에", "Jetzt nicht"),
+    "Not now": ("先不要", "暂不", "今はやめる", "나중에", "Jetzt nicht"),
     "{host} shows another key than before. Either it was set up anew, or somebody stands "
     "between and could read everything. Ask whoever runs it. Only if the new key is right, "
     "remove the old one with the command below and try again": (
-        "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再用下面的指令刪掉舊的，然後重試",
-        "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，看得到所有内容。请先问管理它的人。确定新密钥没问题，再用下面的命令删掉旧的，然后重试",
+        "{host} 的金鑰和以前不一樣。可能是重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人。確定新金鑰沒問題，再用下面的指令刪掉舊的，然後重試",
+        "{host} 的密钥和以前不一样。可能是重装过，也可能有人从中拦截，能看到所有内容。请先问管理它的人。确定新密钥没问题，再用下面的命令删掉旧的，然后重试",
         "{host} のキーが以前と違います。入れ直されたか、誰かが間にいてすべてを読めるかのどちらかです。管理している人に確かめてください。新しいキーが正しいときだけ、下のコマンドで古いキーを消してもう一度試してください",
         "{host}의 키가 전과 다릅니다. 새로 설치했거나, 누군가 중간에서 모든 내용을 볼 수 있는 상태입니다. 관리하는 사람에게 물어보세요. 새 키가 맞을 때만 아래 명령으로 옛 키를 지우고 다시 시도하세요",
         "{host} zeigt einen anderen Schlüssel als früher. Entweder wurde es neu aufgesetzt, oder jemand steht dazwischen und könnte alles mitlesen. Frag, wer es betreibt. Nur wenn der neue Schlüssel stimmt, entferne den alten mit dem Befehl unten und versuche es erneut",
@@ -134,7 +134,7 @@ WORDS = {
         "Dort fehlt Python 3.10 oder neuer, und KT konnte keines holen: {error}",
     ),
     "This names no place. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
-        "這裡沒有寫地點。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
+        "沒有寫地點。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
         "这里没有写地点。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
         "場所が書かれていません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",
         "장소가 적혀 있지 않습니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
@@ -142,14 +142,14 @@ WORDS = {
     ),
     "{target} is no login. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
         "{target} 不是登入名稱。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
-        "{target} 不是登录名称。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
+        "{target} 不是有效的登录地址。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
         "{target} はログイン先ではありません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",
         "{target}은(는) 로그인 대상이 아닙니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
         "{target} ist keine Anmeldung. Schreib user@host, einen Namen aus deiner SSH-Konfiguration, container:NAME oder einen gespeicherten Ort, auf Wunsch jeweils mit :/ordner dahinter",
     ),
     "{target} is no name of a {kind}. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
         "{target} 不是可以用的名稱。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
-        "{target} 不是可以用的名称。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
+        "{target} 不是有效的名称。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
         "{target} は使える名前ではありません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",
         "{target}은(는) 쓸 수 있는 이름이 아닙니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
         "{target} ist kein gültiger Name. Schreib user@host, einen Namen aus deiner SSH-Konfiguration, container:NAME oder einen gespeicherten Ort, auf Wunsch jeweils mit :/ordner dahinter",
