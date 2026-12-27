@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest"
 
-import { rowHeight, rowWidth } from "@/features/looks/helpers/animals"
+import { ANIMALS, rowHeight, rowWidth, swims } from "@/features/looks/helpers/animals"
 
 it.each([
   ["all the room there is", { subagents: 2, commands: 1 }, 58, 900, 58],
@@ -14,3 +14,19 @@ it.each([
   else expect(now).toBe(is)
   if (now) expect(rowWidth(counts, now)).toBeLessThanOrEqual(room)
 })
+
+it.each(["fish", "axolotl"])(
+  "each %s swims all of its loop, all of them change together, two not in step",
+  (kind) => {
+    const { ms } = ANIMALS[kind]
+    const crowd = [0.05, 0.4, 0.93]
+    const seen = crowd.map(() => new Set())
+    for (let now = 12_345; now < 15_345; now += swims(ms, now, 0).lasts) {
+      const all = crowd.map((part) => swims(ms, now, part))
+      all.forEach(({ cell }, n) => seen[n].add(cell))
+      expect(new Set(all.map(({ lasts }) => lasts)).size).toBe(1)
+      expect(new Set(all.map(({ cell }) => cell)).size).toBe(crowd.length)
+    }
+    for (const cells of seen) expect(cells.size).toBe(ms.length)
+  },
+)
