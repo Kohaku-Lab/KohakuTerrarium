@@ -63,7 +63,7 @@ async def _versions(creature, store):
 
 async def test_without_a_session_nothing_is_recorded(creature):
     listed = await creature_pearls(creature, None)
-    assert listed == {"recorded": False, "pearls": [], "deleted": {}}
+    assert listed == {"recorded": False, "pearls": [], "deleted": {}, "returnable": {}}
 
 
 async def test_a_page_restores_as_the_newest_version_and_the_running_app(

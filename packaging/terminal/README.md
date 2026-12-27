@@ -17,7 +17,7 @@ runtime in two parts: the pinned Python from npmmirror, and `kt-bootstrap-<platf
 the rest) from `terrarium.kohaku-lab.org/get/releases/<channel>/`. `kt-parts-<platform>.txt`
 there names both with their SHA-256. `KT_DOWNLOAD_SOURCES=china` begins with them. The
 launcher then installs the release from the wheels it is made of, which the channel manifest
-names with their SHA-256 (`launcher/wheels.py`). A base of one's own (`KT_INSTALL_BASE`) is
+names with their SHA-256 (`launcher/libraries/wheels.py`). A base of one's own (`KT_INSTALL_BASE`) is
 the only place asked.
 
 ## How an install goes

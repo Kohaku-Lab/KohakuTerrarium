@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from kohakuterrarium.launcher.downloader import DownloadError, download_to, sha256_of
-from kohakuterrarium.launcher.whole import place_of
+from kohakuterrarium.launcher.libraries.whole import place_of
 
 _AT_ONCE = 4
 

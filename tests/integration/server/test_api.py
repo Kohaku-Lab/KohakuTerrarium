@@ -1237,7 +1237,7 @@ class TestApiIntegration:
                 new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
             )
 
-        nothing = {"recorded": True, "pearls": [], "deleted": {}}
+        nothing = {"recorded": True, "pearls": [], "deleted": {}, "returnable": {}}
         assert client.get(f"{base}/pearls").json() == nothing
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()

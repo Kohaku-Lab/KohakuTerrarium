@@ -68,8 +68,8 @@ from kohakuterrarium.launcher.trouble.kinds import (
     trouble_of,
 )
 from kohakuterrarium.launcher.versions import is_newer
-from kohakuterrarium.launcher.wheels import fetch_wheels, put_together
-from kohakuterrarium.launcher.whole import is_whole
+from kohakuterrarium.launcher.libraries.wheels import fetch_wheels, put_together
+from kohakuterrarium.launcher.libraries.whole import is_whole
 
 
 @dataclass

@@ -255,7 +255,7 @@ def library_wheels(report: Path) -> list[dict]:
     """The wheels of the libraries in the tree, as the Python index names them.
 
     The launcher puts the release together from them where its archive does not come
-    (``launcher/wheels.py``). Empty when one is no wheel of the index.
+    (``launcher/libraries/wheels.py``). Empty when one is no wheel of the index.
     """
     if not report.is_file():
         return []

@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.launcher.whole import has_all
+from kohakuterrarium.launcher.libraries.whole import has_all
 from kohakuterrarium.utils.install.kind import NAME, checkout_folder, started_by
 
 try:

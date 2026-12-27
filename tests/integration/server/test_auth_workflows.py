@@ -921,7 +921,12 @@ class TestAuthIntegration:
             # Nor can another account list, open, restore or delete what the creature made.
             pearls = f"/api/sessions/{session_id}/creatures/{scope['creature']}/pearls"
             r = client2.get(pearls, headers=new_bearer)
-            assert r.json() == {"recorded": True, "pearls": [], "deleted": {}}
+            assert r.json() == {
+                "recorded": True,
+                "pearls": [],
+                "deleted": {},
+                "returnable": {},
+            }
             live = app.state.scopes.get_or_create(alice_id).engine.get_creature(
                 scope["creature"]
             )
