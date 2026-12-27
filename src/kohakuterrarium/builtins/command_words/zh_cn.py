@@ -607,7 +607,7 @@ WORDS = {
     "Model profile not found: {name}": "没有叫“{name}”的模型。",
     "The service of the model cannot be reached": "连不上模型服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
-        "先用 {command} 连接模型，再把消息发一次。聊天记录还在。"
+        "先用 {command} 添加供应商，再把消息发一次。聊天记录还在。"
     ),
     # While a service has a request and has not begun to answer
     "The service of {service} has the request and has not begun to answer": (

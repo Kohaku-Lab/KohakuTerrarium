@@ -226,16 +226,19 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次设置
 
-在界面上连接模型。没开账号时，打开服务器的人就能设置；开了账号时需要管理员角色或管理员 Token。`lang` 取 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
+在界面上添加供应商。没开账号时，打开服务器的人就能设置；开了账号时需要管理员角色或管理员 Token。`lang` 取 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 设置界面要显示的内容；第一个对话得到回答之前、且设置没被推迟时 `fresh` 为真，`logins` 列出 KT 在读取的其他应用的登录，`practice` 是练习文件夹，`lessons_over` 表示用户已经上完了课。无权做设置的调用方只拿到 `{audience: "guest", reason, needed, texts}`，`reason` 是 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不包含主机的任何信息。不登录也能访问。 |
+| `GET /api/setup` | 设置界面要显示的内容；模型已经能回答、首次设置还有问题没问完时 `fresh` 为真，开始页还要问“你想怎么开始？”时 `beginning` 为真，`logins` 列出 KT 在读取的其他应用的登录，`practice` 是练习文件夹，`lessons_over` 表示用户已经上完了课。无权做设置的调用方只拿到 `{audience: "guest", reason, needed, texts}`，`reason` 是 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不包含主机的任何信息。不登录也能访问。 |
 | `POST /api/setup/detect` | 在主机上找登录、密钥和模型服务器，返回同样的内容。 |
-| `POST /api/setup/connect` | 检查一个选项，模型答上来之后才保存。请求体：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指名另一个应用的登录，就等于允许 KT 读它。按行流式返回 JSON：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。`problem` 的每个动作和 `models` 都用 `set` 带着下一次请求的字段：`signed_in` 沿用已有的登录，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服务的回复。`done` 的 `model` 是答上来的模型；原本就有能用的默认模型或起始生物时，两者都保持原样，`stays` 为 true；`creature` 是新的起始生物。关掉连接就是取消。 |
+| `POST /api/setup/connect` | 检查一个选项，模型答上来之后才保存。请求体：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指名另一个应用的登录，就等于允许 KT 读它。按行流式返回 JSON：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。`problem` 的每个动作和 `models` 都用 `set` 带着下一次请求的字段：`signed_in` 沿用已有的登录，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服务的回复。`done` 的 `model` 是答上来的模型；原本就有能用的默认模型或起始生物时，两者都保持原样，`stays` 为 true；`creature` 是新的起始生物。关掉连接后会继续；新的尝试会取代它。请求体里的 `after` 是上一次的 `attempt`，沿用它的密钥。 |
+| `GET /api/setup/connect`、`DELETE /api/setup/connect` | 从头读取现有尝试的同样内容；没有时返回 404。`DELETE` 停掉它，或收起它的结果；带 `?attempt=` 时只处理那一个。`GET /api/setup` 的 `attempt` 是 `{id, request}`（不含密钥）或 null。 |
 | `POST /api/setup/code` | 提交登录页上显示的验证码，或它最后停在的网址：`{attempt, code}`。 |
-| `POST /api/setup/approvals` | 生物改东西之前要不要先问：`{choice}` 是 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
-| `POST /api/setup/start` | 准备第一只生物：`{choice}` 是 `ready` 或 `own`；不带就用设置时连接出来的那只。返回 `{creature, folder, message}`。 |
+| `POST /api/setup/approvals` | 生物改东西之前要不要先问：`{choice}` 是 `ask`、`free`，或 `later`（保持原样）。`free` 对正在运行的生物也生效。 |
+| `POST /api/setup/start` | 准备第一只生物：`{choice}` 是 `ready` 或 `own`；不带就用设置时连接出来的那只。返回 `{creature, folder, message, waits}`；`waits` 是还在为它安装的包，没有时是空串。 |
+| `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替用户安装、还没连接好的东西，`GET /api/setup` 里也有：`{installs}`，每项是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 里的程序或 `kt-biome`。`POST` 安装或继续，`DELETE` 停止。不需要开着页面，重启后会继续。 |
+| `POST /api/setup/quiet` | 从开始页拿掉一行：`{about}` 是 `begin`（你想怎么开始）或某个安装的 `id`。 |
 | `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、这台主机用得上、这个用户也没关掉的包，每项是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，后者的 `program` 是它在 `/api/programs` 里的 id；`state` 是 `missing`，KT 自带的包则是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，两者有一个是 null。 |
 | `DELETE /api/setup/offers/{package}` | 以后别再向这个用户提它。 |
@@ -245,7 +248,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新开始提供设置。 |
 | `GET /api/programs` | 能当生物用的 Claude Code、Codex 和 Antigravity，每项是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：机器上有没有装、登录了没有。查询参数：`lang`、`node`（一台已连接的机器）。 |
 | `POST /api/programs/{program}/prepare` | 缺包时安装，检查程序，返回启动这类生物需要的 `{creature, models: [{id, name}], model}`；用户得先做的事以 `{problem}` 返回，和设置时一样。`program` 是 `claude-code`、`codex` 或 `agy`。不会向任何模型发问。查询参数：`lang`、`node`。 |
-| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 手机上的 KT 应用里，针对 `claude-code` 和 `agy`：查程序准备到哪一步；安装、更新到最新版或继续其中任一步；删除；中断下载。都返回 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空串。`GET /api/programs` 的每一行带同样的 `kept`，在电脑上是 `null`，这时这些路由返回 404。 |
+| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 手机上的 KT 应用里，针对 `claude-code` 和 `agy`：查程序准备到哪一步；安装、更新到最新版或继续其中任一步；删除；中断下载。都返回 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying`、`waiting`（等网络，原因在 `fault`）或空串。`GET /api/programs` 的每一行带同样的 `kept`，在电脑上是 `null`，这时这些路由返回 404。 |
 | `DELETE /api/programs/{program}/sign-in` | 同样是手机上：结束在终端里等登录的那个程序，见 [`WS /ws/programs/{program}/sign-in`](#ws-wsprogramsprogramsign-in)。返回内容相同。 |
 | `POST /api/setup/withdraw` | 不再使用另一个应用的登录：`{source}`。 |
 | `GET /api/lessons` | 用户看过页面上哪些小课程：`{new, way, seen}`。`new`：KT 第一次问时他们还没有任何保存的对话。`way`：`creature`、`gem` 或空，即他们想先要什么。`seen`：课程 id。 |

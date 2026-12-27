@@ -1,5 +1,5 @@
 <template>
-  <ChatTranscriptSection v-bind="$attrs" class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': tabKey?.startsWith('ch:') }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="emptyTitle || it('chat.noMessagesYet')" :empty-subtitle="emptySubtitle" :processing="processing && viewport.atEnd.value" :processing-label="processingLabel" :processing-actions="processingActions" :processing-still="processingStill" :processing-quiet="processingQuiet" :reconnecting="reconnecting" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage?.[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!page?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="conversation.resetRequired.value" :reset-label="t('transcript.reset')" :can-load-earlier="conversation.canLoadEarlier.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="conversation.earlierState.value" :earlier-status="conversation.earlierStatus.value" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="conversation.reload" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove">
+  <ChatTranscriptSection v-bind="$attrs" class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': isRoom, 'kt-v2-transcript--phone-room': isRoom && isCompact }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="emptyTitle || it('chat.noMessagesYet')" :empty-subtitle="emptySubtitle" :processing="processing && viewport.atEnd.value" :processing-label="processingLabel" :processing-actions="processingActions" :processing-still="processingStill" :processing-quiet="processingQuiet" :reconnecting="reconnecting" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage?.[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!page?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="conversation.resetRequired.value" :reset-label="t('transcript.reset')" :can-load-earlier="conversation.canLoadEarlier.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="conversation.earlierState.value" :earlier-status="conversation.earlierStatus.value" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="conversation.reload" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove">
     <template v-if="$slots.end && viewport.atEnd.value && !page?.hasNewer" #end><slot name="end" /></template>
   </ChatTranscriptSection>
   <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
@@ -18,6 +18,7 @@ import { useSpeaker } from "@/features/chat/message/speaker"
 import SpeakerLine from "@/features/chat/message/SpeakerLine.vue"
 import { useMathAhead } from "@/features/chat/transcript/mathAhead"
 import { perMessage, placesIn } from "@/features/chat/transcript/places"
+import { useDensity } from "@/platform/device/useDensity"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -47,6 +48,8 @@ const { t: it } = useI18n()
 const t = useV2T()
 const { chat, viewport } = props.conversation
 const tabKey = computed(() => props.conversation.tabKey.value)
+const isRoom = computed(() => !!tabKey.value?.startsWith("ch:"))
+const { isCompact } = useDensity()
 const page = computed(() => props.conversation.page.value)
 useMathAhead(viewport.messages)
 const placeOf = placesIn(viewport.messages)

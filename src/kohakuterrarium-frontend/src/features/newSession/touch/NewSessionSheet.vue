@@ -20,7 +20,7 @@
     <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="practising ? '' : t(begin ? 'touch.new.pickFolder' : 'touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
     <div v-if="begin" class="px-4 pt-2 flex flex-col gap-3">
       <BeginFolder :practice="begin.practice" :picked="pwd" :disabled="starting" @pick="setPwd" />
-      <WaitsFor v-if="waits" :name="begin.waits" @here="waits = false" />
+      <WaitsFor v-if="waits" :name="begin.waits" @here="fetching = false" @gone="$emit('close')" />
     </div>
     <div class="px-4 pt-3 flex flex-col gap-3">
       <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
@@ -100,7 +100,8 @@ const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, pac
 
 const page = ref("")
 // The creature comes with a package that KT is still fetching.
-const waits = ref(Boolean(props.begin?.waits))
+const fetching = ref(Boolean(props.begin?.waits))
+const waits = computed(() => fetching.value && configPath.value === props.initialConfig)
 const text = ref([props.given?.text, readLocalPref(DRAFT_KEY)].filter(Boolean).join("\n\n"))
 const wasSpoken = ref(false)
 const attachments = ref([...(props.given?.attachments || [])])

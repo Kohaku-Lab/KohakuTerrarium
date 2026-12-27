@@ -16,10 +16,11 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `view.py` | the plain data a screen draws |
 | `readiness.py` | whether something answers, whether setup opens by itself |
 | `start.py` | first creature and folder, ready-made or own |
+| `installs.py` | what KT installs for the user: it goes on without a screen and after a restart, until it is connected |
 | `offers.py` | the packages KT recommends: which are missing here, installing one, putting it away for an account |
 | `state.py` | `setup.json`: what setup remembers |
 | `detect/` | what is on this computer |
-| `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `ways` says what leads on from a failure for the way the user came; `look` checks a saved provider without asking a model |
+| `connect/` | one attempt, which goes on when its page is gone and is told again from its beginning (`kept`): find the place that answers (`locate`), reach, ask, save; `ways` says what leads on from a failure for the way the user came; `look` checks a saved provider without asking a model |
 | `programs.py` | programs with their own login, through a package |
 | `kept.py` | the same programs where KT installs them itself, in its app on a phone |
 | `sign_in_window.py` | the terminal in which such a program itself asks for its login; what is typed there is neither read nor kept |
@@ -48,6 +49,14 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
   an OpenRouter sign-in waits in memory only.
 - A problem says what happened in one sentence, `said` is what the service wrote, and each
   action carries in `set` the fields of the request that comes next.
+- An installation and an attempt belong to KT. A screen shows them, asks for them and stops them;
+  closing it stops nothing. `setup.json` keeps what was asked for (`asked`) and which attempt ran
+  (`trying`): installations go on when KT starts again, an attempt is told as broken off.
+- Nothing a program lacks is a failure while a step is left to do: a missing sign-in is a problem
+  with `step`.
+- The first steps stand in place of the lab until a model is connected or setup was put off
+  (`needed`, `fresh`). How to begin is an offer (`beginning`), gone for good once it was closed or
+  there was any conversation besides the lessons.
 - No key or token is in an event, a problem, a log line or `setup.json`.
 - A key in the environment works without setup, but setup still offers itself
   until something was chosen. A saved session means setup never opens by itself.

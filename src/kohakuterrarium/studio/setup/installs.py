@@ -277,8 +277,9 @@ def rows(lang: str) -> list[dict[str, Any]]:
     """What was asked for and is not finished, each with its state and one sentence.
 
     ``state`` is ``installing``, with ``fault`` while it cannot reach the maker and waits,
-    ``waiting`` when nobody goes on with it, ``failed`` with its ``problem``, ``sign_in`` when only the login is missing, or ``ready`` when no model
-    has answered yet. Reads files and may ask a program.
+    ``waiting`` when nobody goes on with it, ``failed`` with its ``problem``, ``sign_in``
+    when only the login is missing, or ``ready`` when no model has answered yet. Reads
+    files and may ask a program.
     """
     known = state.load()
     names = [name for name in known.asked if name == STARTER or name in PROGRAMS]

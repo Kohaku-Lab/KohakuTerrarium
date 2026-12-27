@@ -133,6 +133,6 @@ kt ui examples/terrariums/<name>
 
 ## 延伸閱讀
 
-- [快速開始](getting-started.md)：安裝 KT、連接模型。
+- [快速開始](getting-started.md)：安裝 KT、加入供應商。
 - [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：官方套件，很多範例的做法和它一樣。
 - [教學](../tutorials/README.md)：一步一步帶你做，可以和這些範例一起看。

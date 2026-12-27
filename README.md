@@ -47,13 +47,13 @@ curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-It helps you connect a model and opens your first session. Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own.
+It helps you add a provider for the models and opens your first session. Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own.
 
 In your own Python environment, 3.12 to 3.14:
 
 ```bash
 pip install "kohakuterrarium[ktui]"
-kt setup                  # connects a model
+kt setup                  # adds a provider for the models
 kt install @kt-biome      # the creatures used below
 ```
 

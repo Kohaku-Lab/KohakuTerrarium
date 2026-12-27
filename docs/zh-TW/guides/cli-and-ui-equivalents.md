@@ -43,7 +43,7 @@ KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介�
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
 | `kt config show / path` | 設定 → **檔案** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 檔案 → 那一列的**編輯** | ✅ |
-| `kt setup` | 設定 → **供應商** → **連接模型**；課程在設定 → **認識 KT** | ✅ |
+| `kt setup` | 設定 → **供應商** → **加入供應商**；課程在設定 → **認識 KT** | ✅ |
 | `kt config drive` | 設定 → 行為 → **進階** → **Drive** | ✅ |
 
 ## 對話（sessions）

@@ -27,6 +27,7 @@ vi.mock("@/platform/navigation/useBackClose", () => ({ useBackClose: vi.fn() }))
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
 const setupApi = vi.hoisted(() => ({
   installs: vi.fn(),
+  stopInstall: vi.fn(async () => ({ installs: [] })),
   view: vi.fn(async () => ({ audience: "owner", installs: [] })),
 }))
 vi.mock("@/state/setup/setupApi", () => ({ setupAPI: setupApi }))
@@ -149,6 +150,20 @@ describe("the phone's New session sheet", () => {
     await type(box(), "real work")
     await click(send())
     expect(createSession.mock.calls.at(-1)[0].pwd).not.toBe("/kt/practice")
+    w.unmount()
+    // Another creature waits for nothing, and stopping the package gives up beginning with this one.
+    setup.view = { installs: waiting }
+    await open({ initialConfig: "@kt-biome/creatures/general", begin })
+    await click($("install-stop-kt-biome"))
+    expect(w.emitted("close")).toHaveLength(1)
+    w.unmount()
+    setup.view = { installs: waiting }
+    createSession.mockClear()
+    await open({ initialConfig: "@kt-biome/creatures/general", begin })
+    await click($("new-practice"))
+    await click($("new-who-coder"))
+    await click(send())
+    expect(createSession.mock.calls[0][0].configPath).toBe("@b/creatures/coder")
   })
 
   it("starts at Enter from a real keyboard, not from one on the screen", async () => {

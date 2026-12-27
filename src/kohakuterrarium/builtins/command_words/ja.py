@@ -627,7 +627,7 @@ WORDS = {
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
-        "{command} でモデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。"
+        "{command} でプロバイダーを追加してから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),
     # While a service has a request and has not begun to answer
     "The service of {service} has the request and has not begun to answer": (

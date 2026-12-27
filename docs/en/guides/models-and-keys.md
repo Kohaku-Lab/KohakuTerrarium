@@ -1,6 +1,6 @@
 ---
 title: Models and keys
-summary: Connect a model provider, store its key or sign in, choose the default model, and change the model of one session.
+summary: Add a provider, store its key or sign in, choose the default model, and change the model of one session.
 tags:
   - guides
   - models
@@ -17,7 +17,7 @@ is already there.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Connect a first model | Settings → **Providers** → **Connect a model** | `/setup` | `kt setup` |
+| Add the first provider | Settings → **Providers** → **Add a provider** | `/setup` | `kt setup` |
 | Enter a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config key set <provider>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
@@ -41,11 +41,11 @@ With [accounts](authentication.md) on, only an administrator sees Providers and 
 ChatGPT, Grok, Kimi Code, GLM Coding and OpenCode Go need no address. ChatGPT: `kt login codex`, or
 **Log in** under Settings → **Providers**. Grok: KT uses the sign-in of the Grok CLI. The others give
 you a key on their page; enter it at their name. Claude and Antigravity work through the packages
-`kt-claude-code` and `kt-agy`; **Connect a model** installs them as models, and [connecting them](connect-agents.md) as creatures of a team. What is left of a subscription is under Settings → **Providers**.
+`kt-claude-code` and `kt-agy`; **Add a provider** installs them as models, and [connecting them](connect-agents.md) as creatures of a team. What is left of a subscription is under Settings → **Providers**.
 
 ### OpenRouter
 
-One key for the models of many companies. In **Connect a model** you sign in on the page of OpenRouter
+One key for the models of many companies. In **Add a provider** you sign in on the page of OpenRouter
 and KT gets a key by itself, or enter a key at **OpenRouter**. Then choose models under
 Settings → **Models** → **Add a model**.
 
@@ -68,7 +68,7 @@ These services differ in what they accept. KT learns it from the first refusal, 
 
 ### A model on your own computer
 
-Start the server first; **Connect a model** finds Ollama, LM Studio, vLLM and llama.cpp on this
+Start the server first; **Add a provider** finds Ollama, LM Studio, vLLM and llama.cpp on this
 computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
 
 - **Room.** KT works best with a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
@@ -181,7 +181,7 @@ accounts have a switch for it: look at the privacy page of your provider.
 
 ## When connecting does not work
 
-**Connect a model** counts a login or a key as connected once a model has answered. Until then it says
+**Add a provider** counts a login or a key as connected once a model has answered. Until then it says
 what is in the way, what the service answered, and has a button that leads on:
 
 - **KT runs on another computer, in a container or over SSH.** ChatGPT shows a code to enter on its
