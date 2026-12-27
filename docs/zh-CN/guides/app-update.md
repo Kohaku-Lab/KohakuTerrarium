@@ -101,7 +101,7 @@ $env:KT_CHANNEL = "beta"; irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 - 新版本把你依赖的某个行为改坏了，你想先不升级，留时间报问题、等修复。
 - 统一管理的部署里，所有节点用同一个指定版本。
 
-`kt self-update --pin 3.0.0` 设置固定，`--pin ""` 取消。**设置 → 版本与更新 → 高级 → 固定版本** 里列出当前通道的版本供你选。
+`kt self-update --pin 3.0.0` 设置固定，`--pin=` 取消。**设置 → 版本与更新 → 高级 → 固定版本** 里列出当前通道的版本供你选。
 
 <a id="自定义-feed镜像--离线服务器"></a>
 

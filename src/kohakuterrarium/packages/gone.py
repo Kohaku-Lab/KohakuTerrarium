@@ -39,11 +39,14 @@ def lost_limits(name: str, options: Any) -> dict[str, str]:
     """A sentence for each limit that ``options`` set at such a plugin, and where it is now.
 
     Its entry names under ``limits`` the options that held a creature back, each with the
-    ``plugin.option`` or ``plugin.option.step`` that does so today, or nothing.
+    ``plugin.option`` or ``plugin.option.step`` that does so today, or nothing. For KT 2
+    the options of some plugins had to stand under one more ``options``.
     """
     package, entry = declared_by("plugins", name) or ("", {})
     if not is_gone(entry) or not isinstance(options, Mapping):
         return {}
+    if isinstance(inner := options.get("options"), Mapping):
+        options = {**inner, **options}
     lost = {}
     for key, place in (entry.get("limits") or {}).items():
         if not (value := options.get(key)):
