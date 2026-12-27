@@ -23,18 +23,11 @@
             </label>
 
             <template v-if="form.kind === 'creature'">
-              <WorksAtField :node="form.machine || home" :place="form.place" :label="it('worksAt.title')" :disabled="busy" @chosen="workAt" @left="close" />
-              <div v-if="form.machine || form.place" class="flex flex-col gap-1">
-                <LocalPathField v-model="form.pwd" :label="t('add.pwd')" :placeholder="form.place ? it('worksAt.folderHome') : ''" :browse-label="t('add.browse')" :on-node="filesNode" test-id="add-pwd" />
-                <span v-if="shown.pwd" class="kt-text-caption text-coral">{{ t(errors.pwd) }}</span>
-              </div>
               <div class="flex flex-col gap-1 h-56">
                 <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("add.config") }}</span>
                 <ConfigPicker v-model="form.configPath" kind="creature" :on-node="form.machine || home" class="flex-1" @left="close" @picked="(row) => suggestFrom(row.name)" />
               </div>
-              <LocalPathField v-model="form.configPath" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" :on-node="form.machine || home" test-id="add-path" @picked="suggestFrom" />
               <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
-              <PackageTools v-model="packageTools" :tools="packageNames" :disabled="busy" />
             </template>
 
             <div v-else class="flex flex-col gap-1">
@@ -51,6 +44,18 @@
             </div>
 
             <WiringPart v-model:listen="form.listen" v-model:send="form.send" v-model:new-channels="form.newChannels" v-model:output-to="form.outputTo" v-model:inputs-from="form.inputsFrom" :kind="form.kind" :creatures="creatures" :channels="existingChannels" :errors="wiringErrors" />
+            <details v-if="form.kind === 'creature'" :open="!!(form.machine || form.place || shown.pwd)">
+              <FoldSummary class="kt-text-body pl-1.5 !gap-2" data-test="add-more">{{ t("add.more") }}</FoldSummary>
+              <div class="pt-3 flex flex-col gap-4">
+                <WorksAtField :node="form.machine || home" :place="form.place" :label="it('worksAt.title')" :disabled="busy" @chosen="workAt" @left="close" />
+                <div v-if="form.machine || form.place" class="flex flex-col gap-1">
+                  <LocalPathField v-model="form.pwd" :label="t('add.pwd')" :placeholder="form.place ? it('worksAt.folderHome') : ''" :browse-label="t('add.browse')" :on-node="filesNode" test-id="add-pwd" />
+                  <span v-if="shown.pwd" class="kt-text-caption text-coral">{{ t(errors.pwd) }}</span>
+                </div>
+                <PackageTools v-model="packageTools" :tools="packageNames" :disabled="busy" />
+                <LocalPathField v-model="form.configPath" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" :on-node="form.machine || home" test-id="add-path" @picked="suggestFrom" />
+              </div>
+            </details>
           </template>
 
           <template v-else-if="form.kind === 'terrarium'">
@@ -103,6 +108,7 @@
 import { computed, onMounted, reactive, ref } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
+import FoldSummary from "@/design/FoldSummary.vue"
 import { useLayer } from "@/design/dom/useLayer"
 import PackageTools from "@/features/worksAt/PackageTools.vue"
 import WorksAtField from "@/features/worksAt/WorksAtField.vue"

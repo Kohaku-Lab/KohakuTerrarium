@@ -47,7 +47,7 @@ it("leads to the library where nothing is installed, not where the filter finds 
   await some.find("input").setValue("zzz")
   expect(some.find("[data-test=add-library]").exists()).toBe(false)
 
-  expect(some.text()).toContain("No configs found.")
+  expect(some.text()).toContain("Nothing found.")
 
   configs.rows = []
   const none = mount(ConfigPicker)
