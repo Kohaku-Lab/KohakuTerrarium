@@ -372,7 +372,8 @@ def _team_in_a_window(page, there: str, far: str) -> None:
     _looks(page, "team-wide-picture")
 
     part("rail-new-session").click()
-    part("new-session").locator("select").first.select_option("desk")
+    part("works-at-open").click()
+    part("place-desk").click()
     wait_until_sync(
         lambda: part("new-pwd-input").input_value().endswith("other"),
         what="the first folder of that machine",
@@ -405,9 +406,10 @@ def _team_on_a_phone(page, there: str, far: str) -> None:
     _looks(page, "team-phone-project")
     part("touch-nav-dashboard").click(timeout=SHOWN)
     part("lab-new").click(timeout=SHOWN)
-    part("new-session-sheet").locator("select").select_option("desk")
     # A new sheet drops what still belongs to the double tap that opened it.
     page.clock.fast_forward(600)
+    part("works-at-open").click()
+    part("place-desk").click()
     part("new-where-more").click()
     part("new-folder-path").fill(there)
     part("new-folder-path").press("Enter")
