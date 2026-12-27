@@ -27,7 +27,7 @@ kt doctor
 
 | 下载什么 | 其他来源 |
 |---|---|
-| Python 库，包括浏览器、图片、声音和语音用的 | 阿里云、清华大学（TUNA）、腾讯云、华为云的 PyPI 镜像站 |
+| Python 库，包括浏览器、图片、声音和语音用的 | 华为云、阿里云、腾讯云、清华大学（TUNA）的 PyPI 镜像站 |
 | [浏览器](browser.md)用的 Chromium、给其他电脑用的 Python | npmmirror |
 | 新版本列表、包市场和里面的包、安装脚本、贴纸、模型价格 | KT 自己的网站 `terrarium.kohaku-lab.org` |
 | 语音模型 Whisper large v3 turbo | ModelScope（魔搭） |
@@ -87,10 +87,10 @@ irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 有 Python 3.10 以上的话，也可以用 `pip` 安装：
 
 ```sh
-pip install -i https://terrarium.kohaku-lab.org/get/pypi/aliyun/ kohakuterrarium
+pip install -i https://terrarium.kohaku-lab.org/get/pypi/huawei/ kohakuterrarium
 ```
 
-这样 KT 本身来自它自己的网站，新版本一发布就有；它的库则来自阿里云的镜像站。两者都会核对 PyPI 的校验值。想用别的镜像站，把 `aliyun` 换成 `tencent`、`huawei` 或 `tuna`。
+这样 KT 本身来自它自己的网站，新版本一发布就有；它的库则来自华为云的镜像站。两者都会核对 PyPI 的校验值。想用别的镜像站，把 `huawei` 换成 `aliyun`、`tencent` 或 `tuna`。它们收到新库的时间更晚，有时差好几个小时，这时 `pip` 会对其中一个报 `404`。
 
 KT 本身就带了几只生物，所以装好之后不用再下载什么就能启动 `kt`。
 

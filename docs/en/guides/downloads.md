@@ -32,7 +32,7 @@ kt doctor
 
 | What | Other places |
 |---|---|
-| Python libraries, also those of the browser, of pictures and sounds, and of voice | The mirrors of PyPI at Aliyun, Tsinghua (TUNA), Tencent and Huawei |
+| Python libraries, also those of the browser, of pictures and sounds, and of voice | The mirrors of PyPI at Huawei, Aliyun, Tencent and Tsinghua (TUNA) |
 | Chromium for the [browser](browser.md), Python for other computers | npmmirror |
 | The list of releases, the marketplace, the packages in it, the installers, stickers, model prices | `terrarium.kohaku-lab.org`, KT's own site |
 | The voice model Whisper large v3 turbo | ModelScope |
@@ -102,11 +102,12 @@ irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 With Python 3.10 or newer, `pip` does it too:
 
 ```sh
-pip install -i https://terrarium.kohaku-lab.org/get/pypi/aliyun/ kohakuterrarium
+pip install -i https://terrarium.kohaku-lab.org/get/pypi/huawei/ kohakuterrarium
 ```
 
-KT itself then comes from its own site, as soon as a version is out, and its libraries from the mirror at Aliyun, both
-with the checksums of PyPI. For another mirror write `tencent`, `huawei` or `tuna` in place of `aliyun`.
+KT itself then comes from its own site, as soon as a version is out, and its libraries from the mirror at Huawei Cloud,
+both with the checksums of PyPI. For another mirror write `aliyun`, `tencent` or `tuna` in place of `huawei`. Those get new
+libraries later, sometimes by hours, and `pip` then says `404` for one of them.
 
 The first creatures come with KT, so `kt` can start without another download.
 

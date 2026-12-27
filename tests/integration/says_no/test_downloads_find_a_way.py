@@ -381,7 +381,7 @@ import json, os, sys
 index = os.environ.get("PIP_INDEX_URL") or os.environ.get("UV_DEFAULT_INDEX", "")
 with open(sys.argv[1], "a") as told:
     told.write(index + "\\n")
-if "/aliyun/" in index and index != sys.argv[2]:
+if "/huawei/" in index and index != sys.argv[2]:
     sys.exit("ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE.")
 if index and index != sys.argv[2]:
     sys.exit("ERROR: HTTP error 403 while getting https://m.example/x.whl")

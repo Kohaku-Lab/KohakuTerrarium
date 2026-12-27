@@ -23,9 +23,10 @@ _WHISPER = (
 # The mirrors of the Python index: their files, and their own index. All keep a file under
 # the path it has there, which is made of a checksum.
 _MIRRORS = {
+    # The first one: it has a file as soon as PyPI has it, the others hours later.
+    "huawei": "https://repo.huaweicloud.com/repository/pypi/",
     "aliyun": "https://mirrors.aliyun.com/pypi/",
     "tencent": "https://mirrors.cloud.tencent.com/pypi/",
-    "huawei": "https://repo.huaweicloud.com/repository/pypi/",
     # The last one: it refuses some versions of pip.
     "tuna": "https://pypi.tuna.tsinghua.edu.cn/",
 }
