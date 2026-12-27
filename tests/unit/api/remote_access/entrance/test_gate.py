@@ -7,11 +7,7 @@ from starlette.testclient import WebSocketDenialResponse
 
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
-from kohakuterrarium.api.remote_access.entrance.gate import (
-    CHECK_HEADER,
-    COOKIE_SECONDS,
-    PROOF_HEADER,
-)
+from kohakuterrarium.api.remote_access.entrance.gate import COOKIE_SECONDS
 from kohakuterrarium.api.remote_access.pairing.devices import TOUCH_SECONDS
 
 from tests.helpers.network.entrance import Entrance
@@ -127,26 +123,8 @@ class TestPairing:
         assert foreign.json()["detail"]["error"] == "pairing_required"
         assert entrance.desk.code == code
 
-    def test_a_waiting_device_goes_on_after_the_address_was_checked(
-        self, client, entrance
-    ):
-        """Fault: its page took the check for the end, and Allow led nowhere."""
-        entrance.gate.pairing_open = False
-        assert _start(client, entrance).status_code == 503
-        assert entrance.desk.request is None
-        entrance.gate.pairing_open = True
-        ticket = {"ticket": _start(client, entrance).json()["ticket"]}
-        entrance.gate.pairing_open = False
-        entrance.desk.answer(entrance.desk.request.id, True)
-        # The page asks again after 5xx alone.
-        answer = client.post("/pair/wait", json=ticket)
-        assert answer.status_code == 503 and entrance.devices.all() == []
-        entrance.gate.pairing_open = True
-        answer = client.post("/pair/wait", json=ticket)
-        assert answer.json() == {"state": "allowed"}
-
     def test_nobody_pairs_at_an_address_for_agents(self, client, entrance):
-        entrance.gate.for_devices = entrance.gate.pairing_open = False
+        entrance.gate.for_devices = False
         assert _start(client, entrance).json()["detail"]["error"] == "pairing_required"
         assert entrance.desk.request is None
 
@@ -167,14 +145,6 @@ class TestStrangers:
         assert (known.status_code, known.headers[mark]) == (401, "*")
         assert known.json()["detail"]["error"] == "pairing_required"
         assert mark not in client.get("/api/sessions", headers=page).headers
-
-    def test_a_refusal_is_signed_for_a_checker(self, client, entrance):
-        answer = client.get("/api/x", headers={CHECK_HEADER: "abc"})
-        assert answer.headers[PROOF_HEADER] == entrance.gate.proof("abc")
-        assert entrance.gate.proof("abc") != entrance.gate.proof("abd")
-        assert PROOF_HEADER not in client.get("/api/x").headers
-        too_long = client.get("/api/x", headers={CHECK_HEADER: "a" * 65})
-        assert PROOF_HEADER not in too_long.headers
 
     @pytest.mark.parametrize("host", ["127.0.0.1", "kt.example.evil.test", "kt"])
     def test_another_name_for_the_entrance_is_refused(self, client, entrance, host):

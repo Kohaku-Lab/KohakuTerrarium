@@ -11,7 +11,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.hosting.tunnel.names import wait_for_name
 from kohakuterrarium.hosting.tunnel.running import Reader, Tunnel, TunnelError
 
-# A program that connects several times in a row makes KT look once.
+# A connection that is back sooner was not lost.
 _SETTLE_SECONDS = 3
 
 
@@ -19,13 +19,41 @@ class _TunnelLine(Line):
     def __init__(self, origin: str, tunnel: Tunnel) -> None:
         super().__init__(origin, origin)
         self._tunnel = tunnel
+        self._losing: asyncio.TimerHandle | None = None
         self._watcher = asyncio.create_task(self._watch())
+
+    def tell(self, connected: bool) -> None:
+        """Take in what the program says of its connection."""
+        if connected:
+            self._stop_losing()
+            self._turn(True)
+        elif self.is_connected and self._losing is None:
+            loop = asyncio.get_running_loop()
+            self._losing = loop.call_later(_SETTLE_SECONDS, self._lose)
+
+    def heard(self) -> None:
+        self.tell(True)
+
+    def _lose(self) -> None:
+        self._losing = None
+        self._turn(False)
+
+    def _stop_losing(self) -> None:
+        if self._losing is not None:
+            self._losing.cancel()
+            self._losing = None
+
+    def _turn(self, connected: bool) -> None:
+        if connected != self.is_connected:
+            self.is_connected = connected
+            self.changed.set()
 
     async def _watch(self) -> None:
         await self._tunnel.wait_ended()
         self.end("tunnel_ended")
 
     async def close(self) -> None:
+        self._stop_losing()
         await self._tunnel.stop()
         await self._watcher
 
@@ -70,18 +98,18 @@ class TunneledWay:
         return "127.0.0.1", 0
 
     async def connect(self, listener: Listener) -> Line:
-        line: Line | None = None
-        loop = asyncio.get_running_loop()
-        settling: asyncio.TimerHandle | None = None
+        line: _TunnelLine | None = None
+        connected = True
 
-        def connected_again() -> None:
-            nonlocal settling
-            if line is not None and (settling is None or settling.when() < loop.time()):
-                settling = loop.call_later(_SETTLE_SECONDS, line.changed.set)
+        def tell(now: bool) -> None:
+            nonlocal connected
+            connected = now
+            if line is not None:
+                line.tell(now)
 
         program = await asyncio.to_thread(self.program)
         command = await asyncio.to_thread(self.command, program, listener.port)
-        tunnel = Tunnel(command, self.reader(), connected_again)
+        tunnel = Tunnel(command, self.reader(), tell)
         try:
             origin = await tunnel.address()
             await self._name_known(urlsplit(origin).hostname or "")
@@ -92,6 +120,7 @@ class TunneledWay:
                 raise WayError(exc.reason, error_text(exc), exc.shown) from exc
             raise
         line = _TunnelLine(origin, tunnel)
+        line.tell(connected)
         return line
 
 

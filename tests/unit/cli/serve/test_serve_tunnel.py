@@ -13,6 +13,7 @@ import uvicorn
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.remote_access.ways import tunneled
 from kohakuterrarium.api.remote_access.ways.cloudflare.fixed import CloudflareFixedWay
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
@@ -25,8 +26,8 @@ from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.hosting.tunnel.cloudflared.program import ProgramError
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 
-from tests.helpers.network.fake_internet import FakeInternet, name_known
-from tests.helpers.network.fake_tunnel_programs import launcher
+from tests.helpers.network.fake_internet import name_known
+from tests.helpers.network.fake_tunnel_programs import about, launcher
 from tests.helpers.waiting import wait_until_sync
 
 
@@ -155,7 +156,6 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     )
     way.setup.on_change = remote._note_change
     remote._ways[way.id] = way
-    remote._check = FakeInternet(folder).check
     answers = ["", "taken.example.com", "kt.example.com"]
 
     def answer(question):
@@ -168,6 +168,18 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     assert _run(url, "--way", "cloudflare-fixed") == 0
     said = capsys.readouterr().out
     assert "already uses this name" in said and "https://kt.example.com/#pair=" in said
+
+    # The address is lost for a while: the command waits for it and opens no other.
+    program_id = about(folder)["pid"]
+    monkeypatch.setattr(tunneled, "_SETTLE_SECONDS", 0)
+    (folder / "lost").touch()
+    wait_until_sync(lambda: remote.status()["state"] == "waiting", what="the loss")
+    assert _run(url, "status") == 0
+    assert "is not reachable at the moment" in capsys.readouterr().out
+    threading.Timer(0.3, (folder / "again").touch).start()
+    assert _run(url, "--way", "cloudflare-fixed") == 0
+    assert "https://kt.example.com/#pair=" in capsys.readouterr().out
+    assert about(folder)["pid"] == program_id
     assert _run(url, "forget", "cloudflare-fixed") == 0
     assert not remote.is_open and way.setup.address() is None
 

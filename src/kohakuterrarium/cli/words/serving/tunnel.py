@@ -121,13 +121,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 컴퓨터용 cloudflared가 없습니다",
         "für diesen Computer gibt es kein cloudflared",
     ),
-    "KT could get in without pairing, so it was closed at once": (
-        "不用配對就進得來，所以馬上關閉了",
-        "不用配对就进得来，所以马上关闭了",
-        "ペアリングなしで入れてしまうため、すぐに閉じました",
-        "페어링 없이 KT에 들어올 수 있어 바로 닫았습니다",
-        "KT kam ohne Kopplung hinein, darum wurde es sofort geschlossen",
-    ),
     "the entrance stopped": (
         "入口停止了",
         "入口停止了",
@@ -184,12 +177,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "터널이 주소를 주지 않았습니다. `{command}`을(를) 보세요",
         "der Tunnel hat keine Adresse geliefert; siehe `{command}`",
     ),
-    "KT could not reach its own address": (
-        "KT 連不到自己的位址",
-        "KT 连不上自己的地址",
-        "KT が自分のアドレスにつながりませんでした",
-        "KT가 자기 주소에 연결하지 못했습니다",
-        "KT hat seine eigene Adresse nicht erreicht",
+    "the tunnel program has no connection at the moment": (
+        "tunnel 程式目前沒有連線",
+        "隧道程序目前没有连接",
+        "トンネルのプログラムが今は接続していません",
+        "터널 프로그램이 지금 연결되어 있지 않습니다",
+        "das Tunnelprogramm hat gerade keine Verbindung",
     ),
     "the login at Cloudflare is for another domain": (
         "Cloudflare 登入的是另一個網域",
@@ -298,12 +291,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "실험적 기능입니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있습니다. 주소가 계속 작동한다는 보장도 없습니다.",
         "Experimentell. Alles läuft über Cloudflare und ist dort lesbar; Cloudflare verspricht auch nicht, dass die Adresse weiter funktioniert.",
     ),
-    "Opening and checking the address ...": (
-        "正在開啟並檢查位址…",
-        "正在开启并检查地址…",
-        "アドレスを開いて確認しています…",
-        "주소를 열고 확인하는 중...",
-        "Die Adresse wird geöffnet und geprüft ...",
+    "Opening the address ...": (
+        "正在開啟位址…",
+        "正在开启地址…",
+        "アドレスを開いています…",
+        "주소를 여는 중...",
+        "Die Adresse wird geöffnet ...",
     ),
     "Not open: {reason}.": (
         "沒有開啟：{reason}。",
@@ -433,12 +426,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Erlaubt, in diesem Browser. Ansehen mit: {command}",
     ),
     # The program of a way
-    "This way needs {name}, a program by Cloudflare. KT downloads it from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms": (
-        "這個方式需要 {name}，Cloudflare 的程式。KT 會從 {source} 下載（{size} MB）並檢查它的指紋。適用 Cloudflare 的條款：cloudflare.com/website-terms",
-        "这个方式需要 {name}，Cloudflare 的程序。KT 会从 {source} 下载（{size} MB）并检查它的指纹。适用 Cloudflare 的条款：cloudflare.com/website-terms",
-        "この方法には Cloudflare のプログラム {name} が必要です。KT が {source} からダウンロードし（{size} MB）、フィンガープリントを確認します。Cloudflare の規約が適用されます: cloudflare.com/website-terms",
-        "이 방법에는 Cloudflare의 프로그램 {name}이(가) 필요합니다. KT가 {source}에서 내려받고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
-        "Dieser Weg braucht {name}, ein Programm von Cloudflare. KT lädt es von {source} herunter ({size} MB) und prüft seinen Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
+    "This way needs {name}, a program by Cloudflare. KT downloads it from {source} ({size} MB). Cloudflare's terms apply: cloudflare.com/website-terms": (
+        "這個方式需要 {name}，Cloudflare 的程式。KT 會從 {source} 下載（{size} MB）。適用 Cloudflare 的條款：cloudflare.com/website-terms",
+        "这个方式需要 {name}，Cloudflare 的程序。KT 会从 {source} 下载（{size} MB）。适用 Cloudflare 的条款：cloudflare.com/website-terms",
+        "この方法には Cloudflare のプログラム {name} が必要です。KT が {source} からダウンロードします（{size} MB）。Cloudflare の規約が適用されます: cloudflare.com/website-terms",
+        "이 방법에는 Cloudflare의 프로그램 {name}이(가) 필요합니다. KT가 {source}에서 내려받습니다({size} MB). Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
+        "Dieser Weg braucht {name}, ein Programm von Cloudflare. KT lädt es von {source} herunter ({size} MB). Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
     ),
     "{done} of {size} MB": (
         "{done} / {size} MB",
@@ -532,6 +525,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ほかのデバイスから使えます。",
         "다른 기기에서 쓸 수 있습니다.",
         "Andere Geräte können dieses KT nutzen.",
+    ),
+    "Use from other devices is not reachable at the moment.": (
+        "其他裝置目前連不到這台電腦的 KT。",
+        "其他设备目前连不上这台电脑的 KT。",
+        "ほかのデバイスからは今つながりません。",
+        "지금은 다른 기기에서 연결할 수 없습니다.",
+        "Andere Geräte erreichen dieses KT gerade nicht.",
     ),
     "Use from other devices is closed.": (
         "其他裝置不能使用這台電腦的 KT。",

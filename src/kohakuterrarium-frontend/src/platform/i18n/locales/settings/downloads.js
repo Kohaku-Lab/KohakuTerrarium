@@ -5,12 +5,11 @@ export default {
     "settings.downloads.kind": "Where files come from",
     "settings.downloads.automatic": "Automatic",
     "settings.downloads.automatic.hint":
-      "The official places. When one does not answer or crawls, KT takes a faster mirror and remembers it for this network. Every file is checked.",
+      "The official places. When one does not answer or crawls, KT takes a faster mirror and remembers it for this network.",
     "settings.downloads.official": "Official only",
     "settings.downloads.official.hint": "Nothing but the official places, also when they are slow.",
     "settings.downloads.china": "Mirrors in mainland China",
-    "settings.downloads.china.hint":
-      "Mirrors first, the official places last. Every file is checked.",
+    "settings.downloads.china.hint": "Mirrors first, the official places last.",
     "settings.downloads.own": "Addresses of your own",
     "settings.downloads.own.hint":
       "One in each line: the start of an address = where to ask first.",
@@ -27,11 +26,11 @@ export default {
     "settings.downloads.kind": "檔案從哪裡下載",
     "settings.downloads.automatic": "自動",
     "settings.downloads.automatic.hint":
-      "先用官方來源。連不上或慢到不行時，KT 會換成比較快的鏡像站，並記住這個網路適合哪一個。每個檔案都會核對。",
+      "先用官方來源。連不上或慢到不行時，KT 會換成比較快的鏡像站，並記住這個網路適合哪一個。",
     "settings.downloads.official": "只用官方",
     "settings.downloads.official.hint": "只從官方來源下載，再慢也不換。",
     "settings.downloads.china": "中國大陸鏡像站",
-    "settings.downloads.china.hint": "先用鏡像站，最後才用官方來源。每個檔案都會核對。",
+    "settings.downloads.china.hint": "先用鏡像站，最後才用官方來源。",
     "settings.downloads.own": "自己指定的網址",
     "settings.downloads.own.hint": "一行一個：原本網址的開頭 = 要先去哪裡下載。",
     "settings.downloads.now": "這個網路目前：{list}",
@@ -47,11 +46,11 @@ export default {
     "settings.downloads.kind": "文件从哪里下载",
     "settings.downloads.automatic": "自动",
     "settings.downloads.automatic.hint":
-      "先用官方来源。连不上或特别慢时，KT 会换成更快的镜像站，并记住当前网络适合哪一个。每个文件都会校验。",
+      "先用官方来源。连不上或特别慢时，KT 会换成更快的镜像站，并记住当前网络适合哪一个。",
     "settings.downloads.official": "只用官方",
     "settings.downloads.official.hint": "只从官方来源下载，再慢也不换。",
     "settings.downloads.china": "中国大陆镜像站",
-    "settings.downloads.china.hint": "先用镜像站，最后才用官方来源。每个文件都会校验。",
+    "settings.downloads.china.hint": "先用镜像站，最后才用官方来源。",
     "settings.downloads.own": "自己指定的网址",
     "settings.downloads.own.hint": "一行一个：原网址的开头 = 先去哪里下载。",
     "settings.downloads.now": "当前网络：{list}",
@@ -67,12 +66,11 @@ export default {
     "settings.downloads.kind": "ファイルの取得先",
     "settings.downloads.automatic": "自動",
     "settings.downloads.automatic.hint":
-      "まず公式の場所を使います。つながらないときや極端に遅いときは速いミラーに切り替え、このネットワーク用に覚えます。どのファイルも照合します。",
+      "まず公式の場所を使います。つながらないときや極端に遅いときは速いミラーに切り替え、このネットワーク用に覚えます。",
     "settings.downloads.official": "公式のみ",
     "settings.downloads.official.hint": "遅くても公式の場所だけを使います。",
     "settings.downloads.china": "中国本土のミラー",
-    "settings.downloads.china.hint":
-      "ミラーを先に、公式の場所を最後に使います。どのファイルも照合します。",
+    "settings.downloads.china.hint": "ミラーを先に、公式の場所を最後に使います。",
     "settings.downloads.own": "自分で指定するアドレス",
     "settings.downloads.own.hint": "1 行に 1 つ：元のアドレスの先頭 = 先に取りに行く場所。",
     "settings.downloads.now": "このネットワークでは：{list}",
@@ -88,12 +86,11 @@ export default {
     "settings.downloads.kind": "파일을 받는 곳",
     "settings.downloads.automatic": "자동",
     "settings.downloads.automatic.hint":
-      "공식 출처를 먼저 씁니다. 응답이 없거나 아주 느리면 더 빠른 미러로 바꾸고 이 네트워크용으로 기억합니다. 모든 파일을 검증합니다.",
+      "공식 출처를 먼저 씁니다. 응답이 없거나 아주 느리면 더 빠른 미러로 바꾸고 이 네트워크용으로 기억합니다.",
     "settings.downloads.official": "공식만",
     "settings.downloads.official.hint": "느려도 공식 출처만 씁니다.",
     "settings.downloads.china": "중국 본토 미러",
-    "settings.downloads.china.hint":
-      "미러를 먼저, 공식 출처를 마지막에 씁니다. 모든 파일을 검증합니다.",
+    "settings.downloads.china.hint": "미러를 먼저, 공식 출처를 마지막에 씁니다.",
     "settings.downloads.own": "직접 지정한 주소",
     "settings.downloads.own.hint": "한 줄에 하나: 원래 주소의 앞부분 = 먼저 받을 곳.",
     "settings.downloads.now": "이 네트워크에서: {list}",
@@ -110,12 +107,11 @@ export default {
     "settings.downloads.kind": "Woher Dateien kommen",
     "settings.downloads.automatic": "Automatisch",
     "settings.downloads.automatic.hint":
-      "Die offiziellen Quellen. Antwortet eine nicht oder nur sehr langsam, nimmt KT einen schnelleren Spiegelserver und merkt ihn sich für dieses Netz. Jede Datei wird geprüft.",
+      "Die offiziellen Quellen. Antwortet eine nicht oder nur sehr langsam, nimmt KT einen schnelleren Spiegelserver und merkt ihn sich für dieses Netz.",
     "settings.downloads.official": "Nur offizielle",
     "settings.downloads.official.hint": "Nur die offiziellen Quellen, auch wenn sie langsam sind.",
     "settings.downloads.china": "Spiegelserver in Festlandchina",
-    "settings.downloads.china.hint":
-      "Zuerst Spiegelserver, zuletzt die offiziellen Quellen. Jede Datei wird geprüft.",
+    "settings.downloads.china.hint": "Zuerst Spiegelserver, zuletzt die offiziellen Quellen.",
     "settings.downloads.own": "Eigene Adressen",
     "settings.downloads.own.hint":
       "Eine je Zeile: der Anfang einer Adresse = wo zuerst gefragt wird.",

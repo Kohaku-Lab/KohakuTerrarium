@@ -121,9 +121,10 @@ async def my_new_code(
     remote: RemoteAccess = Depends(remote_access),
 ) -> dict[str, Any]:
     """Show the caller a code for one phone of theirs; 409 while no address is open."""
-    if not remote.open_at:
-        raise refused(WayError("not_open"))
-    remote.desks.of(user.username).new_code()
+    try:
+        remote.new_code(remote.desks.of(user.username))
+    except WayError as exc:
+        raise refused(exc) from exc
     return await run_in_io_executor(_status, remote, user, body.page)
 
 

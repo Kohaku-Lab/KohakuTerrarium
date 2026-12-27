@@ -18,13 +18,18 @@ async def test_the_address_is_this_computers_and_its_port_stays(tmp_path):
     assert HomeWay(tmp_path, lambda: "10.0.0.2").listen_at() == ("10.0.0.2", 9123)
 
 
-async def test_another_network_address_ends_the_way(tmp_path, monkeypatch):
+async def test_the_way_ends_when_the_computer_has_its_address_no_more(
+    tmp_path, monkeypatch
+):
+    """A VPN that takes over the way to the internet ends nothing."""
     monkeypatch.setattr(home, "LOOK_SECONDS", 0.01)
-    addresses = ["192.168.1.5"]
-    line = await HomeWay(tmp_path, lambda: addresses[-1]).connect(_Listener())
+    here, outwards = ["192.168.1.5"], ["192.168.1.5"]
+    way = HomeWay(tmp_path, lambda: outwards[-1], lambda address: address in here)
+    line = await way.connect(_Listener())
+    outwards.append("198.18.0.1")
     ended = asyncio.ensure_future(line.wait_ended())
     await asyncio.sleep(0.05)
     assert not ended.done()
-    addresses.append(None)
+    here.clear()
     assert await asyncio.wait_for(ended, 10) == "network_changed"
     await line.close()

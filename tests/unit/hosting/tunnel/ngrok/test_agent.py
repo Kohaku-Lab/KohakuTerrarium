@@ -14,12 +14,18 @@ def _line(**entry):
 def test_the_log_gives_address_connections_and_errors():
     reader = NgrokReader("")
     assert not reader.read("not json") and not reader.read("[1]")
-    assert not reader.read(_line(msg="client session established"))
+    assert reader.read(_line(msg="client session established")) and not reader.address
     assert not reader.read(_line(msg="started tunnel", url="http://plain.example"))
     assert reader.read(_line(msg="started tunnel", url="https://a.ngrok-free.dev"))
     assert reader.address == "https://a.ngrok-free.dev"
+    for message in (
+        "session closed, starting reconnect loop",
+        "failed to reconnect session",
+    ):
+        assert reader.read(_line(lvl="error", msg=message, obj="csess")) is False
     assert reader.read(_line(msg="client session established"))
-    assert not reader.read(_line(msg="join connections", url="https://visitor.example"))
+    visitor = _line(msg="join connections", url="https://visitor.example")
+    assert reader.read(visitor) is None
     assert reader.address == "https://a.ngrok-free.dev"
     assert reader.problem().reason == "tunnel_failed"
     reader.read(_line(msg="failed", err="limit\nERR_NGROK_725"))

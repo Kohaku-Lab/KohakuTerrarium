@@ -42,7 +42,6 @@ class _OpenAILine(Line):
         super().__init__(f"http://127.0.0.1:{port}", tunnel_id)
         self._process = process
         self._probe = probe
-        self._ready = True
         self._watchers = [
             asyncio.create_task(self._watch_end()),
             asyncio.create_task(self._watch_answers()),
@@ -56,13 +55,9 @@ class _OpenAILine(Line):
         while True:
             await asyncio.sleep(_LATER_SECONDS)
             state = await self._probe()
-            if state.ready != self._ready:
-                self._ready = state.ready
+            if state.ready != self.is_connected:
+                self.is_connected = state.ready
                 self.changed.set()
-
-    async def is_reached(self) -> bool:
-        self._ready = (await self._probe()).ready
-        return self._ready
 
     async def close(self) -> None:
         await self._process.stop()

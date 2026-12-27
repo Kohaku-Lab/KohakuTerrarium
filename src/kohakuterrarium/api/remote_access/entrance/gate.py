@@ -6,9 +6,6 @@ computer and makes everybody look local. A caller without a device gets the pair
 page or a refusal, always with status 401, and the app is not called.
 """
 
-import hashlib
-import hmac
-import secrets
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -37,11 +34,6 @@ from kohakuterrarium.api.remote_access.pairing.body import read_small_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-# A checker sends a random value; the gate's refusal carries its keyed hash.
-CHECK_HEADER = "x-kt-check"
-PROOF_HEADER = "x-kt-entrance"
-_MAX_CHECK_CHARS = 64
 
 COOKIE_SECONDS = 400 * 24 * 3600
 # Headers of the way here; KT must not read them as facts about the caller.
@@ -74,18 +66,12 @@ class EntranceGate:
         self._desks = desks
         self._devices = devices
         self._connections = connections
-        self._proof_key = secrets.token_bytes(32)
         # Unset until the way is known: then nobody is let in.
         self.address: Address | None = None
-        self.pairing_open = False
         # Unset while the address is open for agents only: a device is then a stranger.
         self.for_devices = True
         # Set while the address closes: nobody gets in any more, paired or not.
         self.closing = False
-
-    def proof(self, check: str) -> str:
-        """What only this gate can answer to a checker's random value."""
-        return hmac.new(self._proof_key, check.encode(), hashlib.sha256).hexdigest()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
@@ -152,12 +138,8 @@ class EntranceGate:
             and self.is_for_here(headers)
             and self._is_own_page(headers)
         ):
-            if self.pairing_open:
-                body = await read_small_json(Request(scope, receive))
-                answer = await step(body, headers)
-            else:
-                # the page asks again: the address is only being checked
-                answer = Response(status_code=503)
+            body = await read_small_json(Request(scope, receive))
+            answer = await step(body, headers)
             answer.headers.update(_COMMON_HEADERS)
         else:
             answer = self._refuse_stranger(scope, headers)
@@ -181,9 +163,6 @@ class EntranceGate:
         answer.headers.update(_COMMON_HEADERS)
         if scope["path"] == _KNOWN_PATH:
             answer.headers["Access-Control-Allow-Origin"] = "*"
-        check = headers.get(CHECK_HEADER, "")
-        if check and len(check) <= _MAX_CHECK_CHARS and check.isascii():
-            answer.headers[PROOF_HEADER] = self.proof(check)
         return answer
 
     async def _start_pairing(self, body: dict[str, Any], headers: Headers) -> Response:
@@ -285,4 +264,4 @@ def _without_device(raw: list[tuple[bytes, bytes]]) -> bytes:
     return "; ".join(kept).encode("latin-1")
 
 
-__all__ = ["CHECK_HEADER", "EntranceGate", "PROOF_HEADER"]
+__all__ = ["EntranceGate"]

@@ -4,8 +4,8 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.hosting.records import write_json
-from kohakuterrarium.hosting.tunnel.cloudflared.command import CONNECTED, base_command
-from kohakuterrarium.hosting.tunnel.running import Reader
+from kohakuterrarium.hosting.tunnel.cloudflared.command import base_command
+from kohakuterrarium.hosting.tunnel.cloudflared.connections import ConnectionReader
 
 _LOGIN_LINK = re.compile(r"https://\S*argotunnel\S*")
 _ROUTED = re.compile(
@@ -81,15 +81,12 @@ def is_taken(line: str) -> bool:
     return bool(_TAKEN.search(line))
 
 
-class NamedReader(Reader):
+class NamedReader(ConnectionReader):
     """Knows the address beforehand and waits for the connection."""
 
     def __init__(self, host: str) -> None:
         super().__init__()
         self.address = f"https://{host}"
-
-    def _connected(self, line: str) -> bool:
-        return CONNECTED in line
 
 
 __all__ = [

@@ -152,7 +152,7 @@ export default {
     "Overridden for this server by KT_SESSION_SUMMARY_SOURCE={value}.",
   "settings.sessionSummary.saved": "Saved",
   "advanced.description":
-    "The settings files of KohakuTerrarium. A file is checked before it is saved and holds at once.",
+    "The settings files of KohakuTerrarium. A change holds as soon as it is saved.",
   "advanced.colName": "Name",
   "advanced.colKind": "Kind",
   "advanced.colSize": "Size",
