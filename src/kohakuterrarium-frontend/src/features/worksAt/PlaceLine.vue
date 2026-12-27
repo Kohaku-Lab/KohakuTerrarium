@@ -12,7 +12,9 @@
       </template>
       <WhyNot v-else class="basis-full" :reason="place.reason" :label="place.label"> {{ t(isLost ? "worksAt.lost" : "worksAt.comesBack") }}</WhyNot>
       <button type="button" class="h-7 [@media(pointer:coarse)]:h-10 px-3 rounded-lg kt-text-body disabled:opacity-50" :class="isLost ? 'bg-iolite text-white' : 'kt-v2-edge kt-v2-panel border text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :disabled="trying" data-test="place-again" @click="again">{{ t(trying ? "worksAt.connecting" : isLost ? "worksAt.again" : "worksAt.now") }}</button>
+      <button v-if="needsLine" type="button" class="h-7 [@media(pointer:coarse)]:h-10 px-3 rounded-lg kt-text-body kt-v2-edge kt-v2-panel border text-warm-700 dark:text-warm-200 hover:border-iolite/50" data-test="place-new-line" @click="adding = true">{{ t("worksAt.calls.again") }}</button>
       <CommandLine v-if="place.reason?.do && place.reason.code !== 'host_unknown'" class="basis-full" :command="place.reason.do" />
+      <AddPlace v-if="adding" first="calls" @close="adding = false" @left="adding = false" />
     </template>
   </div>
 </template>
@@ -22,6 +24,7 @@ import { computed, ref } from "vue"
 
 import { signsShown } from "@/design/format/signs"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
+import AddPlace from "@/features/worksAt/AddPlace.vue"
 import HostQuestion from "@/features/worksAt/HostQuestion.vue"
 import WhyNot from "@/features/worksAt/WhyNot.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -39,12 +42,15 @@ const emit = defineEmits(["changed"])
 
 const { t } = useI18n()
 const trying = ref(false)
+const adding = ref(false)
 const place = computed(() => props.creature?.works_at || null)
 const lives = computed(() => (props.creature?.home_node && props.creature.home_node !== "_host" ? machineName(props.creature.home_node, t) : ""))
 const isLost = computed(() => place.value?.state === "lost")
 /** There is no line; KT connects again by itself unless it is lost. */
 const isGone = computed(() => isLost.value || place.value?.state === "again")
 const isComing = computed(() => place.value?.state === "connecting")
+/** The machine has to call, for which it may need another line; it calls the server only. */
+const needsLine = computed(() => place.value?.reason?.code === "not_calling" && !lives.value)
 
 async function again() {
   trying.value = true
