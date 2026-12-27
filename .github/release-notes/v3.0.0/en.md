@@ -620,7 +620,6 @@ Repaired:
 - What a Gems points at also appears when the page was just loading again.
 - A graph in which creatures work takes less processor time in the browser.
 - Two searches by meaning at the same moment pay a service only once. In rc1 it could still be twice.
-- When a turn ends before a goal is reached, the creature is told that the goal is still open.
 
 ## Thank you
 
