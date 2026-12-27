@@ -293,7 +293,7 @@ async def _let_go(rows: list[dict]) -> AsyncIterator[dict]:
     """
     held = []
     for row in rows:
-        if not await asyncio.to_thread(_held_elsewhere, row["path"]):
+        if not await asyncio.to_thread(_is_held, row["path"]):
             yield row
         elif await asyncio.to_thread(_ran_last_in, row):
             logger.info("the KT before this one still closes it", path=row["path"])
@@ -303,10 +303,16 @@ async def _let_go(rows: list[dict]) -> AsyncIterator[dict]:
         await asyncio.sleep(_LOOK_SECONDS)
         waited = time.monotonic() > until
         for row in list(held):
-            if waited or not await asyncio.to_thread(_held_elsewhere, row["path"]):
+            if waited or not await asyncio.to_thread(_is_held, row["path"]):
                 held.remove(row)
                 if await asyncio.to_thread(_ran_last_in, row):
                     yield row
+
+
+def _is_held(path: str) -> bool:
+    """:func:`_held_elsewhere`; False without a look when the folder is not there, as
+    a look would make it."""
+    return not folder_is_away(path) and _held_elsewhere(path)
 
 
 def _ran_last_in(row: dict) -> bool:
