@@ -66,14 +66,16 @@ const props = defineProps({
 
 const { t } = useI18n()
 
-const version = computed(() => props.update.state.active?.version || props.diagnostics?.version || "—")
+/** The release this server runs from; a checkout may share its home with one that it is not. */
+const release = computed(() => (props.update.managed.value || props.update.state.package || !props.diagnostics ? props.update.state.active : null))
+const version = computed(() => release.value?.version || props.diagnostics?.version || "—")
 
 const meta = computed(() => {
   const parts = []
   const kind = props.diagnostics?.install_kind
   if (kind && kind !== "phone") parts.push(kind === "wrapper" ? t("about.installWrapper") : t("about.installUser"))
   if (props.update.state.platform) parts.push(props.update.state.platform)
-  if (props.update.state.active?.build_id) parts.push(t("software.build", { id: props.update.state.active.build_id }))
+  if (release.value?.build_id) parts.push(t("software.build", { id: release.value.build_id }))
   return parts
 })
 
