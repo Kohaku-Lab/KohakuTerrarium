@@ -199,9 +199,7 @@ class SessionMirrorWriter(
 
         A worker whose session another machine has now is told which part to send.
         """
-        if session_id in self._late:
-            # Raises while it cannot be written: the worker asks again.
-            self._bring_late(session_id)
+        await self._until_brought(session_id)
         if not self._is_from(session_id, sender):
             return {"ends": None, **self._parting(session_id, sender)}
         store = self.store_for(session_id)

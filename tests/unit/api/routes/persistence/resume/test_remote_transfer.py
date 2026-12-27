@@ -18,6 +18,7 @@ from kohakuterrarium.session.building import BUILDING_SUFFIX
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import is_open_to_write
 from tests.helpers.system.other_process import run_elsewhere
 
 
@@ -51,7 +52,13 @@ def test_index_failure_rolls_back_store_and_index(monkeypatch, tmp_path):
     index = remote_mod.get_session_index_default(tmp_path)
     original_index_row = index.get(path.name)
     original_meta = remote_mod.read_session_meta(path)
-    monkeypatch.setattr(remote_mod, "push_index_update", lambda *_args: None)
+    turned_away = []
+
+    def no_index(*_args):
+        # What the machine sends meanwhile waits here instead of in memory alone.
+        turned_away.append(is_open_to_write(path))
+
+    monkeypatch.setattr(remote_mod, "push_index_update", no_index)
 
     with pytest.raises(RuntimeError, match="session index update failed"):
         remote_mod.persist_remote_workspace_meta(
@@ -69,6 +76,7 @@ def test_index_failure_rolls_back_store_and_index(monkeypatch, tmp_path):
     for key in remote_mod._MIRROR_KEYS:
         assert restored_meta.get(key) == original_meta.get(key)
     assert index.get(path.name) == original_index_row
+    assert turned_away == [False]
 
 
 def test_undoing_a_resume_reaches_the_file_the_session_was_converted_into(tmp_path):
