@@ -763,9 +763,8 @@ def _merge_environment_into(engine: "Terrarium", keep_gid: str, drop_gid: str) -
     # resolve the engine.
     register_engine_handle(keep_env, engine)
     keep_env.team_notes.join(drop_env.team_notes.rows())
-    # Each side learns what the other has while its creatures are still its own.
-    drop_env.mcp_servers.join(keep_env.mcp_servers.rows())
-    keep_env.mcp_servers.join(drop_env.mcp_servers.rows())
+    # While the creatures of the other graph are still its own.
+    keep_env.mcp_servers.take_in(drop_env.mcp_servers)
 
     # Re-inject triggers for creatures whose graph_id is now keep_gid
     # but whose existing triggers still point at drop_env.

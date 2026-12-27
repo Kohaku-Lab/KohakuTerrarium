@@ -21,8 +21,7 @@ def share_servers(engine: "Terrarium", creature: Any) -> None:
     ours, brought = agent.environment.mcp_servers, SessionServers()
     brought.join(agent.config.mcp_servers or ())
     brought.host = ServersHost(agents=lambda: [agent], changed=lambda: None)
-    brought.join(ours.rows())
-    ours.join(brought.rows())
+    ours.take_in(brought)
 
 
 def connect_team(env: Environment, engine: "Terrarium") -> None:

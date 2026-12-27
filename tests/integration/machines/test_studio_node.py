@@ -599,6 +599,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         assert await ask("team.mcp_join", **here, rows=rows) is False
         found = (await ask("creatures.look_for_mcp", **of))["servers"]
         assert [one["source"] for one in found] == ([whence] if whence else [])
+    # Those of a project on this machine; what they are given is not told.
+    shop = {"node": "", "path": str(Path.home())}
+    await ask("projects.put_mcp", **shop, servers=[{**server, "env": {"A": "key"}}])
+    for enabled in (False, True):
+        await ask("projects.switch_mcp", **shop, name="notes", enabled=enabled)
+        [row] = await ask("projects.list_mcp", **shop)
+        said = {"name": "notes", "about": "no-such-program", "source": "project"}
+        assert row == {**said, "enabled": enabled}
+    await ask("projects.take_mcp", **shop, name="notes")
+    assert await ask("projects.list_mcp", **shop) == []
     place = await ask("creatures.mcp_place", creature_id=first.creature_id)
     assert (place["place"], Path(place["folder"]).is_dir()) == ("", True)
     await _raise_creatures(ask, script, engine, team["session_id"])

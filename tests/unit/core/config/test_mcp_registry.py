@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.core.config.creature_servers import servers_of
 from kohakuterrarium.core.config.load import build_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.config.mcp_servers import mcp_config_path
 
 
@@ -63,3 +64,36 @@ def test_a_creature_turns_a_server_off_or_on_that_another_place_describes(
     )
     [one] = servers_of(config).values()
     assert (one.entry["url"], one.source, one.enabled) == expected
+
+
+ORDER = ("everyone", "config", "project", "session", "creature")
+FULL = {"name": "a", "url": "http://own"}
+
+
+@pytest.mark.parametrize(
+    "places, expected",
+    [({one: FULL for one in ORDER[: n + 1]}, (ORDER[n], True)) for n in range(5)]
+    + [({"everyone": FULL, one: A_OFF}, ("everyone", False)) for one in ORDER[1:]]
+    + [
+        ({"config": FULL, "project": A_OFF}, ("config", False)),
+        ({"everyone": FULL, "config": A_OFF, "project": A_ON}, ("everyone", True)),
+        ({"everyone": FULL, "project": A_OFF, "session": A_ON}, ("everyone", True)),
+        ({"everyone": FULL, "config": A_ON, "project": A_OFF}, ("everyone", False)),
+        ({"project": A_OFF, "session": FULL}, ("session", True)),
+        ({"project": {**FULL, **A_OFF}, "creature": A_ON}, ("project", True)),
+    ],
+)
+def test_the_nearer_place_counts_for_a_name_also_when_it_says_off(places, expected):
+    listed = [places[one] for one in ("config",) if one in places]
+    listed += [
+        {**places[one], "added_here": one}
+        for one in ("creature", "session")
+        if one in places
+    ]
+    shared = [
+        {**places[one], "cwd": "of-all"} for one in ("everyone",) if one in places
+    ]
+    config = AgentConfig(name="x", mcp_servers=listed, mcp_registry=shared)
+    project = [places[one] for one in ("project",) if one in places]
+    [one] = servers_of(config, project=project).values()
+    assert (one.source, one.enabled) == expected

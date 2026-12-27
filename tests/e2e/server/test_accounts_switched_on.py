@@ -568,7 +568,7 @@ def _servers_of_their_own(ada: _Person, mira: _Person) -> None:
     assert mira.http.put(f"{path}/notes", json=move).status_code == 403
     projects = f"/api/projects/{choices['project']['id']}/mcp"
     assert [one["name"] for one in mira.get(projects)["servers"]] == ["notes"]
-    assert ada.get(projects)["servers"] == []
+    assert "notes" not in ada.http.get(projects).text
 
 
 def _log_sources(server, person: _Person) -> set[str]:

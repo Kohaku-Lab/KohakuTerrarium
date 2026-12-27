@@ -13,28 +13,14 @@ from kohakuterrarium.core.config.creature_servers import (
     plain,
     servers_of,
 )
-from kohakuterrarium.errors import MCPConfigError, NotFoundError
-from kohakuterrarium.mcp.entry.server import MCPServerConfig
-from kohakuterrarium.mcp.transports import normalize_mcp_transport
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.mcp.entry.checked import checked_entry
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent.mcp_start import McpStart
 
 logger = get_logger(__name__)
-
-
-def _fields_of(entry: dict[str, Any]) -> dict[str, Any]:
-    """The fields of a new server that say something; raises for one that cannot be."""
-    config = MCPServerConfig.from_entry(entry, expand_env=False)
-    if not config.name.strip():
-        raise MCPConfigError("Name is required")
-    if normalize_mcp_transport(config.transport) == "stdio":
-        if not config.command:
-            raise MCPConfigError("Command is required for a server that KT starts")
-    elif not config.url:
-        raise MCPConfigError("An address is required for this server")
-    return {name: value for name, value in vars(config).items() if value}
 
 
 def _is_own(entry: Any) -> bool:
@@ -75,14 +61,9 @@ class AgentServersMixin:
         logger.info("MCP server switched", server=name, enabled=enabled)
         await self.look_for_mcp_servers(name)
 
-    def check_mcp_server(self, entry: dict[str, Any]) -> dict[str, Any]:
-        """The fields of a new server; raises :class:`MCPConfigError` for one that names
-        no program or address."""
-        return _fields_of(entry)
-
     async def add_mcp_server(self, entry: dict[str, Any]) -> None:
         """Give this creature alone a server; it takes the place of one of that name."""
-        mine = {**_fields_of(entry), ADDED: CREATURE}
+        mine = {**checked_entry(entry), ADDED: CREATURE}
         self.config.mcp_servers = [*self._without_own(mine["name"]), mine]
         await self.look_for_mcp_servers(mine["name"])
 

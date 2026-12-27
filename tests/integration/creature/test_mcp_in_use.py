@@ -16,12 +16,17 @@ from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
 from kohakuterrarium.studio.node.project_servers import follow_projects
+from kohakuterrarium.studio.persistence.projects.store import (
+    projects_path,
+    records_in,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.creature.servers import ServersOf
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.network import odd_mcp_server
 from tests.helpers.waiting import wait_until
@@ -139,6 +144,15 @@ class _Page:
         )
         answer = await self._client.request(method, at, json=body or None)
         return answer.status_code, answer.json()
+
+    async def post(self, path: str, body: dict) -> dict:
+        answer = await self._client.post(path, json=body)
+        assert answer.is_success, answer.text
+        return answer.json()
+
+    async def put(self, path: str, body: dict) -> None:
+        answer = await self._client.put(path, json=body)
+        assert answer.is_success, answer.text
 
     async def servers(self, name: str) -> dict[str, tuple]:
         _, there = await self.ask("GET", name, "modules")
@@ -260,17 +274,26 @@ async def test_one_creature_has_other_servers_than_the_rest_of_its_team(tmp_path
 async def test_a_server_is_for_a_creature_a_session_a_project_or_everybody(tmp_path):
     """added for the session: the other one has it, and one that comes later; both have it
     after the session was split → moved to the project: a session in a folder of that
-    project has it, one elsewhere has not → moved to everybody → back to the creature
-    alone → two sessions with other servers of one name are joined: nobody loses theirs.
-    """
+    project has it, one elsewhere has not, also after it moved there; a fork has what the
+    session has → off for the project, on again → moved to everybody → back to the
+    creature alone → two sessions with other servers of one name are joined: that of the
+    one that takes the other in stays, the creature of the other keeps its own."""
     work, elsewhere = tmp_path / "work", tmp_path / "elsewhere"
     for folder in (work / "deep", elsewhere):
         folder.mkdir(parents=True)
     program = {"command": sys.executable, "args": [str(PROGRAM)]}
     ours = {"name": "ours", **program, "env": {"ODD_KEY": SECRET}}
-    home = tmp_path / "sessions"
+    home = saved_sessions_dir()
     async with follow_projects(Terrarium(session_dir=home)) as engine:
         page = _Page(engine)
+
+        async def fork_of(name: str) -> dict[str, tuple]:
+            """The servers of that creature in a fork of its session."""
+            store = Path(page.creature(name).agent.session_store.path)
+            at = f"/api/sessions/{store.name.split('.kohakutr')[0]}/fork"
+            made = await page.post(at, {"at_turn": 1})
+            async with await Terrarium.resume(made["path"], io="headless") as other:
+                return await _Page(other).servers(name)
 
         async def join(name: str, folder: Path, **about):
             config = build_agent_config({"name": name, "system_prompt": "."}, folder)
@@ -300,6 +323,8 @@ async def test_a_server_is_for_a_creature_a_session_a_project_or_everybody(tmp_p
         files = [*home.glob("*.kohakutr")]
         assert files and not [p for p in files if SECRET.encode() in p.read_bytes()]
 
+        assert await whose("ann") == "session"
+        assert (await fork_of("cas"))["ours"][0] == "session"
         # Each in a session of its own from here on.
         await engine.connect(page.creature("ann"), page.creature("ben"), channel="talk")
         await engine.disconnect(
@@ -321,6 +346,16 @@ async def test_a_server_is_for_a_creature_a_session_a_project_or_everybody(tmp_p
         _, choices = await page.ask("GET", "ann", "mcp")
         assert choices["project"]["name"] == "work"
         assert choices["for_whom"] == ["creature", "session", "project", "everyone"]
+        dee = page.creature("dee").agent
+        for folder, whence in ((elsewhere, None), (work / "deep", "project")):
+            dee.workspace.set(str(folder))
+            assert await whose("dee") == whence
+        at = f"/api/projects/{choices['project']['id']}/mcp"
+        for enabled in (False, True):
+            await page.put(f"{at}/ours", {"enabled": enabled})
+            await whose("dee")
+            status = (await page.servers("dee"))["ours"][1]
+            assert status == ("connected" if enabled else "off")
 
         await move("dee", "project", "everyone")
         assert [await whose(one) for one in everyone] == ["everyone"] * 5
@@ -335,13 +370,14 @@ async def test_a_server_is_for_a_creature_a_session_a_project_or_everybody(tmp_p
         body = {"servers": [{**ours, "env": {}}], "whose": "session"}
         assert (await page.ask("POST", "dee", "mcp", **body))[0] == 200
         dee, eva = page.creature("dee"), page.creature("eva")
-        await engine.connect(dee, eva, channel="talk")
-        assert dee.graph_id == eva.graph_id
-        assert [await whose(one) for one in ("dee", "eva")] == ["session", "creature"]
+        kept = eva.graph_id
+        await engine.connect(eva, dee, channel="talk")
+        assert dee.graph_id == eva.graph_id == kept
+        assert [await whose(one) for one in ("eva", "dee")] == ["session", "creature"]
         env = eva.agent.mcp_servers()["ours"].entry["env"]
-        assert env == {"ODD_KEY": SECRET}, "it keeps the one it had"
+        assert env == {"ODD_KEY": SECRET}, "older, and of the session that stays"
         assert (await page.ask("DELETE", "dee", "mcp/ours?whose=session"))[0] == 200
-        assert [await whose(one) for one in ("dee", "eva")] == [None, "creature"]
+        assert [await whose(one) for one in ("eva", "dee")] == [None, "creature"]
 
 
 async def test_the_servers_of_a_team_on_two_machines(tmp_path, monkeypatch):
@@ -376,6 +412,11 @@ async def test_the_servers_of_a_team_on_two_machines(tmp_path, monkeypatch):
         await of(wil).move("ours", "session", "project")
         assert has(wil) == ("project", ours["env"])
         await wait_until(lambda: has(ann) is None, what="gone here")
+        # Kept there and not here, where only the place is known.
+        [far] = [one for one in records_in(projects_path()) if one["node"] == "w1"]
+        assert "mcp_servers" not in far and SECRET not in str(
+            one.engine.settings_of_host
+        )
         mia = await start("mia", deep, "w1")
         await wait_until(lambda: (has(mia) or [""])[0] == "project", what="below")
         assert (await of(mia).project()).path == str(work)

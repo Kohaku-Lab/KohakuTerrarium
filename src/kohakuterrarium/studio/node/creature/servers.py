@@ -8,9 +8,11 @@ from kohakuterrarium.core.config.creature_servers import (
     EVERYONE,
     PROJECT,
     SESSION,
+    servers_of,
 )
 from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.mcp.entry.checked import checked_entry
 from kohakuterrarium.studio.identity.mcp.servers import delete_server, upsert_server
 from kohakuterrarium.terrarium.creature.modules import mcp_inventory
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -29,7 +31,7 @@ async def put_mcp_servers(
     """Give ``servers`` to this creature, to all of its session or of this machine; each
     takes the place of its name. ``turn_on``: this creature has them on."""
     agent = _creature(service, creature_id).agent
-    entries = [agent.check_mcp_server(server) for server in servers]
+    entries = [checked_entry(server) for server in servers]
     for entry in entries:
         match whose:
             case "creature":
@@ -121,7 +123,8 @@ def _entry(agent: Any, name: str, whose: str) -> dict[str, Any]:
     server = agent.mcp_servers().get(name)
     if server is None or server.source != whose:
         raise NotFoundError(f"This creature has no MCP server {name!r} from there")
-    return server.entry
+    settled = servers_of(agent.config, project=agent.project_servers)[name]
+    return {**server.entry, **({} if settled.enabled else {"enabled": False})}
 
 
 async def _looked(

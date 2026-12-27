@@ -23,7 +23,6 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
-from kohakuterrarium.utils.file.private import restrict_to_owner
 
 FILE_VERSION = 1
 # The MCP servers that every session of a project has, in its record.
@@ -161,8 +160,6 @@ def update_document(
             document["version"] = document.get("version") or FILE_VERSION
             payload = json.dumps(document, ensure_ascii=False, indent=2)
             write_atomic(path, payload.encode("utf-8"))
-            if any(one.get(SERVERS) for one in document["projects"]):
-                restrict_to_owner(path)
             _file.wrote(path, payload)
             return result
         finally:

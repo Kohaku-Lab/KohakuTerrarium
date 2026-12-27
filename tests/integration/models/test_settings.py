@@ -212,14 +212,21 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
     at = f"/api/projects/{_done(client.post('/api/projects', json=path))['id']}"
     given = {"servers": [{"name": "till", "command": "x", "env": {"A": "s3cret"}}]}
     _done(client.post(f"{at}/mcp", json=given))
-    [shown] = _done(client.get(f"{at}/mcp"))["servers"]
-    assert shown["name"] == "till" and "s3cret" not in str(shown)
+    listed = _done(client.get(f"{at}/mcp"))["servers"]
+    [shown] = [one for one in listed if one["source"] == "project"]
+    assert shown == {"name": "till", "about": "x", "source": "project", "enabled": True}
     rows = _done(client.get("/api/projects"))["projects"]
     assert [one["mcp_servers"] for one in rows if one["name"] == "shop"] == [1]
     said = kt("mcp", "list", "--agent", str(creature))
     assert "stones" in said and "till" not in said
     monkeypatch.chdir(deep)
     assert "till" in kt("mcp", "list", "--agent", str(creature))
+    # One of everybody's can be off for the project; what lists projects says no key.
+    _done(client.put(f"{at}/mcp/files", json={"enabled": False}))
+    said = kt("mcp", "list", "--agent", str(creature))
+    assert "off for this creature" in said and "s3cret" not in said
+    assert "s3cret" not in client.get("/api/projects").text
+    _done(client.put(f"{at}/mcp/files", json={"enabled": True}))
     _done(client.delete(f"{at}/mcp/till"))
     assert "till" not in kt("mcp", "list", "--agent", str(creature))
     kt("mcp", "list", "--agent", str(tmp_path / "nobody"), ends=1)

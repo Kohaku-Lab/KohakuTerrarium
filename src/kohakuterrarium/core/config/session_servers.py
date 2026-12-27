@@ -47,7 +47,8 @@ class SessionServers:
 
     def put(self, entry: Entry) -> None:
         """Give every creature of the graph a server; it replaces one of its name."""
-        self._change(str(entry["name"]), plain(entry))
+        off = {"enabled": False} if entry.get("enabled") is False else {}
+        self._change(str(entry["name"]), {**plain(entry), **off})
 
     def drop(self, name: str) -> None:
         """Take a server away from every creature of the graph."""
@@ -71,7 +72,7 @@ class SessionServers:
         """Take in the servers of another board; return whether anything changed here.
 
         Of two servers of one name that were added apart, the later one is that of the
-        graph, and the creatures here keep theirs for themselves.
+        graph, and the creatures here keep theirs for themselves (see :meth:`take_in`).
         """
         lost, changed = [], False
         for other in of_session(rows):
@@ -86,6 +87,25 @@ class SessionServers:
         if changed:
             self.tell(lost)
         return changed
+
+    def take_in(self, other: "SessionServers") -> None:
+        """Share the servers of a graph that joins this one, both ways.
+
+        Of two different ones of one name that of this graph stays; the creatures of the
+        other keep theirs for themselves.
+        """
+        for theirs in other.rows():
+            mine = self._entries.get(str(theirs.get("name") or ""))
+            if mine is None or mine.get(SHARED_ID) == theirs.get(SHARED_ID):
+                continue
+            ours = not mine.get(GONE) or theirs.get(GONE)
+            board, stays, goes = (self, mine, theirs) if ours else (other, theirs, mine)
+            if _age(stays) <= _age(goes):
+                later = {**stays, SHARED_AT: _age(goes)[0] + 0.001}
+                board._entries[str(stays["name"])] = later
+        other.join(self.rows())
+        self.join(other.rows())
+        self.tell()
 
     def tell(self, lost: Iterable[Entry] = ()) -> None:
         """Have every creature here know the servers, and keep those that are ``lost``."""

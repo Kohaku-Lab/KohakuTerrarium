@@ -1,7 +1,6 @@
 """For whom an MCP server is: give a creature one, move it, take it away.
 
-What is for the creature, its session or every creature is changed where the creature
-runs; what is for its project in the projects of the account, on the host.
+Each is changed on the machine where the creature runs.
 """
 
 import asyncio
@@ -17,12 +16,9 @@ from kohakuterrarium.core.config.creature_servers import (
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.hypha.place import files_node
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.persistence.projects.asking import ServersOfProject
 from kohakuterrarium.studio.persistence.projects.membership import ProjectRoot
 from kohakuterrarium.studio.persistence.projects.ops import build_view
-from kohakuterrarium.studio.persistence.projects.servers import (
-    put_project_servers,
-    take_project_server,
-)
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
@@ -92,9 +88,7 @@ class ServersOf:
             return await self._ask("creatures.put_mcp_servers", **asked)
         if (project := await self.project()) is None:
             raise NotFoundError("This creature works in no project")
-        await asyncio.to_thread(
-            put_project_servers, project, servers, user_id=self._user_id
-        )
+        await self._of(project).put(servers)
         return await self._look(servers[-1]["name"], turn_on)
 
     async def take(self, name: str, whose: str) -> dict[str, Any]:
@@ -102,13 +96,9 @@ class ServersOf:
         if whose != PROJECT:
             asked = {"name": name, "whose": whose}
             return await self._ask("creatures.take_mcp_server", **asked)
-        project = await self.project()
-        await asyncio.to_thread(
-            take_project_server,
-            project.id if project else "",
-            name,
-            user_id=self._user_id,
-        )
+        if (project := await self.project()) is None:
+            raise NotFoundError("This creature works in no project")
+        await self._of(project).take(name)
         return await self._look(name, False)
 
     async def move(self, name: str, whose: str, to: str) -> dict[str, Any]:
@@ -118,6 +108,9 @@ class ServersOf:
         entry = await self._ask("creatures.mcp_entry", name=name, whose=whose)
         moved = await self.put([entry], to, turn_on=False)
         return moved if to == whose else await self.take(name, whose)
+
+    def _of(self, project: ProjectRoot) -> ServersOfProject:
+        return ServersOfProject(self._service, project, user_id=self._user_id)
 
     async def _look(self, name: str, turn_on: bool) -> dict[str, Any]:
         if keeper := getattr(self._service, "host_settings", None):

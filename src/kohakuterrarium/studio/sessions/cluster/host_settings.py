@@ -1,8 +1,8 @@
 """Have the settings for the whole KT hold on every machine of a laboratory.
 
 They live in the files of the host: whether creatures ask before changes, how many
-others they may start, when they read what is said in a channel, and the MCP servers of
-projects. Each worker is told them when it joins and when they change.
+others they may start, when they read what is said in a channel, and which folders
+are projects. Each worker is told them when it joins and when they change.
 """
 
 import asyncio
@@ -14,7 +14,7 @@ import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.studio.node.attach.input_ops import answers_before
-from kohakuterrarium.studio.persistence.projects.servers import projects_on
+from kohakuterrarium.studio.persistence.projects.servers import saved_on
 from kohakuterrarium.terrarium.attention.settings import (
     load_settings as load_attention,
 )
@@ -68,7 +68,7 @@ class SettingsForAll:
 
     def _projects(self, node: str) -> tuple[dict[str, Any], ...]:
         try:
-            return tuple(projects_on(self._projects_file, node))
+            return tuple(saved_on(self._projects_file, node))
         except (KTError, OSError) as exc:
             logger.warning("the projects could not be read", error=str(exc))
             return told.projects if (told := self._told.get(node)) else ()

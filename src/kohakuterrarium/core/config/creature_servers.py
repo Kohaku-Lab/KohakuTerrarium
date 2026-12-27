@@ -1,8 +1,7 @@
 """Which MCP servers one creature has: :func:`servers_of` joins the places they are in.
 
-From the widest to the narrowest: the servers for every creature, those of the project,
-of the config of the creature, of the session, and of this creature in it. The narrower
-one goes before for a name. ``enabled: false`` turns a server off; an entry that names
+In rising order: the servers for every creature, those of the config of the creature, of
+the project, of the session, and of this creature in it. The later one counts for a name. ``enabled: false`` turns a server off; an entry that names
 only the server and that switch is about the one of this name below it.
 """
 
@@ -65,8 +64,8 @@ def servers_of(
     own = own_entries(config)
     layers = (
         (EVERYONE, getattr(config, "mcp_registry", None) or ()),
-        (PROJECT, project),
         (CONFIG, in_files(own)),
+        (PROJECT, project),
         (SESSION, _added(own, SESSION)),
         (CREATURE, _added(own, CREATURE)),
     )

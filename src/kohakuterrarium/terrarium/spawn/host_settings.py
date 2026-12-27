@@ -15,7 +15,7 @@ from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, parse_settin
 class HostSettings:
     """``never_asks``: no creature asks before it changes something, by the ``decision``
     of that name. ``attention``: when channel messages are read. ``projects`` are the
-    saved projects on that worker, for their MCP servers."""
+    places of the saved projects on that worker."""
 
     never_asks: bool = False
     spawn: SpawnSettings = field(default_factory=SpawnSettings)
