@@ -824,6 +824,9 @@ export default {
   "graph.ws.reconnecting": "再接続中",
   "graph.toast.sampleReadOnly": "サンプルデータは読み取り専用です。",
   "graph.toast.connectFailed": "接続できませんでした",
+  "graph.toast.notHeardYet": "まだ届きません",
+  "graph.toast.triedAgain":
+    "相手側にはまだ {channel} のメッセージが届きません。KT が自動でもう一度試します。",
   "graph.toast.removeFailed": "削除できませんでした",
   "graph.toast.updateFailed": "配線を更新できませんでした",
   "graph.toast.actionFailed": "操作に失敗しました",

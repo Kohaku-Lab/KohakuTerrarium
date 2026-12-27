@@ -1510,6 +1510,8 @@ export default {
   "graph.ws.reconnecting": "reconnecting",
   "graph.toast.sampleReadOnly": "Sample data is read-only.",
   "graph.toast.connectFailed": "Could not connect",
+  "graph.toast.notHeardYet": "Not heard yet",
+  "graph.toast.triedAgain": "The other side does not hear {channel} yet. KT tries again by itself.",
   "graph.toast.removeFailed": "Could not remove",
   "graph.toast.updateFailed": "Could not update the wire",
   "graph.toast.actionFailed": "Action failed",

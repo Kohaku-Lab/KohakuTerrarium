@@ -75,6 +75,13 @@ export function useGraphActions(view) {
 
   const saySample = () => notify.push({ level: "info", title: t("graph.toast.sampleReadOnly") })
 
+  /** A channel to another machine that does not carry messages yet. */
+  function sayNotHeard(channel) {
+    if (!channel) return
+    const [title, body] = [t("graph.toast.notHeardYet"), t("graph.toast.triedAgain", { channel })]
+    notify.push({ level: "info", title, body })
+  }
+
   async function run(label, fn) {
     if (view.isSample) {
       saySample()
@@ -83,6 +90,7 @@ export function useGraphActions(view) {
     try {
       const result = await fn()
       await live.refresh()
+      sayNotHeard(result?.not_heard_yet)
       return result ?? true
     } catch (err) {
       const open = unansweredFrom(err)
@@ -152,9 +160,10 @@ export function useGraphActions(view) {
     const at = [creature.sessionId, creature.id, channelName]
     return run(t("graph.toast.connectFailed"), async () => {
       // Added first, so it never leaves the channel, and its session, on the way.
-      for (const dir of only(to, from)) await terrariumAPI.wireCreature(...at, dir)
+      let done = true
+      for (const dir of only(to, from)) done = await terrariumAPI.wireCreature(...at, dir)
       for (const dir of only(from, to)) await terrariumAPI.unwireCreature(...at, dir)
-      return true
+      return done
     })
   }
 
