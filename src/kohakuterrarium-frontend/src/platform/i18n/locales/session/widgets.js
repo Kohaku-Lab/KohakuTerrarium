@@ -88,7 +88,7 @@ export default {
     "widget.plugins.type.plugin": "外掛",
     "widget.plugins.type.native_tool": "原生工具",
     "widget.plugins.type.tool": "工具",
-    "widget.plugins.type.subagent": "sub-agent",
+    "widget.plugins.type.subagent": "Sub-agent",
     "widget.plugins.type.mcp": "MCP 伺服器",
     "widget.plugins.type.trigger": "觸發器",
     "widget.search.placeholder": "搜尋這段對話…",

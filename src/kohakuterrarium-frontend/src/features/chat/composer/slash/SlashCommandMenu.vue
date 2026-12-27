@@ -4,7 +4,7 @@
     <div v-else-if="error" class="px-3 py-2 kt-text-caption text-coral-shadow dark:text-coral-light" role="alert">{{ t("chat.slash.error") }}</div>
     <div v-else-if="!visualEntries.length" class="px-3 py-2 kt-text-caption text-warm-500">{{ t("chat.slash.empty") }}</div>
     <template v-for="item in visualEntries" :key="item.key">
-      <div v-if="item.heading" class="bg-warm-50 px-3 py-1 kt-text-micro font-semibold uppercase tracking-wide text-warm-500 dark:bg-warm-900/60">
+      <div v-if="item.heading" class="bg-warm-50 px-3 py-1 kt-text-micro font-semibold text-warm-500 dark:bg-warm-900/60">
         {{ item.heading }}
       </div>
       <button v-else :id="`slash-option-${item.visualIndex}`" type="button" role="option" :aria-selected="item.visualIndex === selectedIndex" class="flex w-full items-start gap-3 px-3 py-2 [@media(pointer:coarse)]:py-3 text-left hover:bg-primary-50 dark:hover:bg-primary-950/30" :class="item.visualIndex === selectedIndex ? 'bg-primary-50 dark:bg-primary-950/30' : ''" @mouseenter="$emit('select-index', item.visualIndex)" @click="$emit('choose', item.entry)" @mousedown.prevent>

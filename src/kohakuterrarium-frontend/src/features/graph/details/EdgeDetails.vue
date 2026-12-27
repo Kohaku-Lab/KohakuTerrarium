@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
-      <div class="kt-text-caption uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.bud ? "bud" : edge.kind}`) }}</div>
+      <div class="kt-text-caption" :class="edge.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.bud ? "bud" : edge.kind}`) }}</div>
       <div class="flex items-center gap-2 kt-text-body min-w-0">
         <button class="font-semibold truncate hover:underline" @click="selectEnd(fromId)">{{ fromName }}</button>
         <span class="text-warm-400">{{ edge.kind === "channel" && edge.mode === "both" ? "⇄" : "→" }}</span>
@@ -40,7 +40,7 @@
         <span class="text-warm-500">{{ t("graph.edge.prompt") }}</span>
         <textarea id="graph-wire-prompt" v-model="prompt" rows="3" class="input-field kt-text-caption font-mono" :placeholder="t('graph.edge.promptPlaceholder')" />
       </label>
-      <div class="flex justify-between gap-2">
+      <div class="flex flex-wrap justify-between gap-2 whitespace-nowrap">
         <button class="kt-graph-action" :disabled="!!endWaits" @click="actions.reverseWire(edge)"><span class="i-carbon-arrows-horizontal" />{{ t("graph.edge.reverse") }}</button>
         <button class="kt-graph-action kt-graph-action--primary" :disabled="!promptDirty || !!endWaits" @click="savePrompt">{{ t("graph.action.save") }}</button>
       </div>

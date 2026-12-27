@@ -25,7 +25,7 @@ export default {
     "side.subagent.empty": "The sub-agent has not said anything yet.",
     "side.subagent.system": "system prompt ({n} chars)",
     "side.subagent.live": "live",
-    "side.subagent.user": "task",
+    "side.subagent.user": "Task",
     "side.peek.empty": "No messages in this conversation yet.",
     "side.peek.open": "Open in chat",
     "side.drive.missing": "This drive is no longer in the session.",

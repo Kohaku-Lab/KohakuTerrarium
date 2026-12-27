@@ -73,7 +73,7 @@
 
       <ul v-else-if="rows.length" class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
         <template v-for="{ key: entryKey, head, row: r } in entries" :key="entryKey">
-          <li v-if="head" class="kt-v2-line border-b flex items-center gap-2 px-4 py-1.5 bg-warm-100/60 dark:bg-warm-800/40 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-300" :data-test="`history-group-${head.id || NO_PROJECT}`">
+          <li v-if="head" class="kt-v2-line border-b flex items-center gap-2 px-4 py-1.5 bg-warm-100/60 dark:bg-warm-800/40 kt-text-micro text-warm-600 dark:text-warm-300" :data-test="`history-group-${head.id || NO_PROJECT}`">
             <span :class="head.id ? 'i-carbon-folder' : 'i-carbon-document-blank'" class="shrink-0" />
             <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>

@@ -76,10 +76,10 @@
         </p>
 
         <div v-for="slot in nonEmptySlots(pkg)" :key="slot.key" class="flex flex-col gap-1">
-          <div class="flex items-center gap-1.5 kt-text-micro uppercase tracking-wider text-warm-500">
+          <div class="flex items-center gap-1.5 kt-text-micro text-warm-500">
             <span :class="slot.icon" class="kt-text-caption" aria-hidden="true" />
             <span>{{ t(`library.part.${slot.key}`) }}</span>
-            <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
+            <span class="text-warm-400 dark:text-warm-500">({{ slot.items.length }})</span>
           </div>
           <ul class="flex flex-col gap-0.5 pl-5">
             <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300 [overflow-wrap:anywhere]">

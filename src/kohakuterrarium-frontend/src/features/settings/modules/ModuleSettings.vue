@@ -13,8 +13,8 @@
     <p v-else-if="loading" class="kt-text-body text-warm-500">{{ t("settings.modules.loading") }}</p>
     <p v-else-if="!visible.length" class="kt-text-body text-warm-500">{{ t("settings.modules.empty") }}</p>
     <section v-for="section in sections" :key="section.id" :data-section="section.id">
-      <h3 v-if="section.label" class="mb-2 flex items-center gap-2 kt-text-micro uppercase tracking-wider text-warm-500">
-        <span v-if="section.origin" class="normal-case tracking-normal font-normal"><ToolOriginBadge :origin="section.origin" /></span>
+      <h3 v-if="section.label" class="mb-2 flex items-center gap-2 kt-text-micro text-warm-500">
+        <span v-if="section.origin" class="font-normal"><ToolOriginBadge :origin="section.origin" /></span>
         <span v-else>{{ section.label }}</span>
         <span class="font-normal tabular-nums">{{ countOf(section.items) }}</span>
       </h3>

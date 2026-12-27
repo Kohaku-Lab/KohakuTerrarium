@@ -84,7 +84,7 @@ export default {
     "budding.task": "對新的那隻說",
     "budding.word": "對 {name} 說",
     "budding.optional": "可以不填",
-    "budding.wires": "它聽得到 {name} 聽的頻道。output wiring 留在 {name} 那邊，結果才不會送兩次。",
+    "budding.wires": "它聽得到 {name} 聽的頻道。交接線留在 {name} 那邊，同一個結果才不會送兩次。",
     "budding.cannot.outside": "{name} 在 KT 外面執行：它的對話不在這裡，所以不能分化。",
     "budding.cannot.program":
       "{name} 由另一個程式執行，對話存在那個程式裡。KT 只能複製一半，所以不能分化。",
@@ -130,7 +130,7 @@ export default {
     "budding.task": "对新的那只说",
     "budding.word": "对 {name} 说",
     "budding.optional": "可以不填",
-    "budding.wires": "它收听 {name} 收听的频道。输出转发仍归 {name}，免得同一个结果发两次。",
+    "budding.wires": "它收听 {name} 收听的频道。交接线留在 {name} 那边，免得同一个结果送两次。",
     "budding.cannot.outside": "{name} 在 KT 外面运行：它的聊天记录不在这里，所以不能分化。",
     "budding.cannot.program":
       "{name} 由另一个程序运行，聊天记录存在那个程序里。KT 只能复制一半，所以不能分化。",
@@ -183,7 +183,7 @@ export default {
     "budding.word": "{name} へ",
     "budding.optional": "空のままでもかまいません",
     "budding.wires":
-      "{name} が聞くチャンネルを聞きます。結果が二重に届かないよう、出力の配線は {name} に残ります。",
+      "{name} が聞くチャンネルを聞きます。結果が二重に届かないよう、回答の引き渡しは {name} に残ります。",
     "budding.cannot.outside":
       "{name} は KT の外で動いています。会話がここにないので、2 つに分けられません。",
     "budding.cannot.program":
@@ -238,7 +238,7 @@ export default {
     "budding.word": "{name}에게",
     "budding.optional": "비워 두어도 됩니다",
     "budding.wires":
-      "{name}이(가) 듣는 채널을 듣습니다. 결과가 두 번 가지 않도록 출력 연결은 {name}에 남습니다.",
+      "{name}이(가) 듣는 채널을 듣습니다. 결과가 두 번 가지 않도록 답 넘기기는 {name}에 남습니다.",
     "budding.cannot.outside":
       "{name}은(는) KT 밖에서 실행됩니다. 대화가 여기에 없어서 둘로 나눌 수 없습니다.",
     "budding.cannot.program":
@@ -293,7 +293,7 @@ export default {
     "budding.word": "An {name}",
     "budding.optional": "darf leer bleiben",
     "budding.wires":
-      "Sie hört die Kanäle, die {name} hört. Die Ausgabeverbindungen bleiben bei {name}, damit kein Ergebnis zweimal ankommt.",
+      "Sie hört die Kanäle, die {name} hört. Die Übergaben bleiben bei {name}, damit kein Ergebnis zweimal ankommt.",
     "budding.cannot.outside":
       "{name} läuft außerhalb von KT: Das Gespräch liegt nicht hier, deshalb geht es nicht.",
     "budding.cannot.program":

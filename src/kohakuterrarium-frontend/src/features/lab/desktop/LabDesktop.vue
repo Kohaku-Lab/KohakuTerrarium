@@ -21,8 +21,8 @@
         <LabOffers />
         <template v-if="sessions.length">
           <ConnectLine />
-          <h2 class="shrink-0 flex items-center gap-1.5 kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
-            {{ t("lab.running") }}<span class="font-mono font-normal tracking-normal text-warm-400" data-test="lab-count-running">{{ sessions.length }}</span>
+          <h2 class="shrink-0 flex items-center gap-1.5 kt-text-micro font-semibold text-warm-500">
+            {{ t("lab.running") }}<span class="font-mono font-normal text-warm-400" data-test="lab-count-running">{{ sessions.length }}</span>
           </h2>
           <div ref="benchEl" class="flex-1 min-h-0 overflow-y-auto" data-test="lab-bench">
             <div class="grid content-start items-start" :style="{ gap: `${TILE.gap}px`, gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${TILE.minWidth}px), 1fr))` }">

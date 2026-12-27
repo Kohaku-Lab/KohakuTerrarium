@@ -1,5 +1,5 @@
 <template>
-  <div class="px-4 pt-4 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("touch.settings.device") }}</div>
+  <div class="px-4 pt-4 pb-1 kt-text-micro text-warm-400">{{ t("touch.settings.device") }}</div>
   <button type="button" :class="ROW" data-test="settings-host" @click="pickHost">
     <span class="i-carbon-bare-metal-server kt-text-title text-warm-500 shrink-0" />
     <span class="flex-1 min-w-0">

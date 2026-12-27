@@ -39,7 +39,7 @@ export default {
     "chat.subagent.run": "run {run}",
     "chat.subagent.success": "success",
     "chat.subagent.error": "error",
-    "chat.subagent.system": "system",
+    "chat.subagent.system": "System",
     "chat.subagent.promptSize": "prompt ({count} chars)",
     "chat.subagent.assistant": "assistant",
     "chat.side.captured": "Captured turn {turn} · branch {branch}",

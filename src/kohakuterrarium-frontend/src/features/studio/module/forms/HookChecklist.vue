@@ -8,7 +8,7 @@
     </div>
     <template v-else>
       <div v-for="group in groups" :key="group.name" class="flex flex-col gap-1">
-        <div class="kt-text-micro font-medium uppercase tracking-wider text-warm-500 px-1">
+        <div class="kt-text-micro font-medium text-warm-500 px-1">
           {{ t(`studio.module.hooks.group.${group.name}`) || group.name }}
         </div>
         <label v-for="hook in group.hooks" :key="hook.name" class="flex items-start gap-2 px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-900 cursor-pointer">

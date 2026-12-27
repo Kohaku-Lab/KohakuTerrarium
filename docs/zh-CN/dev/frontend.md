@@ -150,10 +150,13 @@ src/kohakuterrarium-frontend/src/
 | `kt-text-body` | 14 px | 拿来点选和操作的东西：名字、行、标签页、按钮、输入框、菜单 |
 | `kt-text-code` | 13.5 px | 代码，以及本身就是代码的名字 |
 | `kt-text-caption` | 13 px | 名字下面那行、数值、提示 |
-| `kt-text-micro` | 12 px | 计数、全大写的小标题 |
+| `kt-text-micro` | 12 px | 计数、小标题 |
 | `kt-text-title`、`-h2`、`-h1` | 18、20、24 px | 标题 |
 
-手写字号会让 `src/style.text-scale.test.js` 失败；有自己一套字号的地方也列在这个测试里。
+标签怎么写就怎么显示，不强制全大写；它的层级由字号和灰色表示。只有用户要输入的代码和头像里的首字母用大写。标签那一栏
+和最长的标签一样宽（`grid-cols-[max-content_minmax(0,1fr)]`），因为同一个词换一种语言可能更长；让出宽度的是值。
+
+强制大写或手写字号会让 `src/style.text-scale.test.js` 失败；有自己一套字号的地方也列在这个测试里。
 
 <a id="页面的宽度"></a>
 

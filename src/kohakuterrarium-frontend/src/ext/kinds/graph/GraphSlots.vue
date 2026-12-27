@@ -53,8 +53,6 @@ provide(
 .kt-graph-panel-title {
   margin-bottom: 0.25rem;
   font-size: var(--kt-fs-caption);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   opacity: 0.6;
 }
 </style>

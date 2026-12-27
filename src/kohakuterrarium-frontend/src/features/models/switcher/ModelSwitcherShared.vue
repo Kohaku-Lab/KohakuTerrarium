@@ -80,7 +80,7 @@
                 <button v-for="preset in shownPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" :aria-pressed="draftPreset === preset.name" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
                     <span class="font-medium kt-text-body truncate">{{ preset.name }}</span>
-                    <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
+                    <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite shrink-0">{{ t("switcher.default") }}</span>
                     <span v-if="hasVariations(preset)" class="kt-text-micro text-warm-400 shrink-0">{{ t("switcher.options", { count: Object.keys(preset.variation_groups).length }) }}</span>
                   </div>
                   <div class="kt-text-micro text-warm-400 font-mono truncate w-full">
@@ -106,7 +106,7 @@
 
         <div v-if="draftPresetData && !contextClash && !ctx.noContext" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="kt-text-micro uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
+            <span class="kt-text-micro text-warm-400 mr-1">{{ t("switcher.context") }}</span>
             <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
             <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': contextPinned && contextValue === count }" :aria-pressed="contextPinned && contextValue === count" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? t("switcher.sizeOfModel", { size: formatContext(count) }) : formatContext(count) }}</button>
           </div>
@@ -766,8 +766,6 @@ onUnmounted(() => {
 .model-switcher-heading {
   margin-bottom: 0.25rem;
   font-size: var(--kt-fs-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   white-space: nowrap;
   color: var(--kg-muted);
 }

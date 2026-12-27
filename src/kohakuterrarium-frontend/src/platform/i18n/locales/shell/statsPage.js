@@ -64,7 +64,7 @@ export default {
     "shell.stats.state.unconfigured": "未設定",
     "shell.stats.kindOf.LLM": "LLM",
     "shell.stats.kindOf.Tool": "工具",
-    "shell.stats.kindOf.Sub": "sub-agent",
+    "shell.stats.kindOf.Sub": "Sub-agent",
     "shell.stats.kindOf.Plugin": "外掛",
   },
   "zh-CN": {
