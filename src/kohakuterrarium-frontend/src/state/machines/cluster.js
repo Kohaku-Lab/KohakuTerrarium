@@ -54,7 +54,7 @@ import { computed, ref, watch } from "vue"
 
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { nodesAPI } from "@/platform/api/api"
-import { placeOf } from "@/platform/api/placeNode"
+import { placeLabel, placeOf } from "@/platform/api/placeNode"
 import { watchKind } from "@/platform/ws/serverChanges/feed"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
@@ -79,13 +79,15 @@ function anyBack(before, after) {
  * Deterministic color hash for a site id.  Returns one of a fixed
  * palette so the same ``worker-1`` is the same color across the UI.
  * The host always renders as ``neutral`` — never gets a color.
+ * A place has the color of its name, whichever machine works there.
  */
 const SITE_PALETTE = ["teal", "amber", "iolite", "rose", "violet", "cyan", "lime"]
 export function siteColorFor(nodeId) {
   if (!nodeId || nodeId === HOST_SITE_ID) return "neutral"
+  const named = placeLabel(nodeId) || nodeId
   let hash = 0
-  for (let i = 0; i < nodeId.length; i++) {
-    hash = (hash * 31 + nodeId.charCodeAt(i)) & 0xffffffff
+  for (let i = 0; i < named.length; i++) {
+    hash = (hash * 31 + named.charCodeAt(i)) & 0xffffffff
   }
   return SITE_PALETTE[Math.abs(hash) % SITE_PALETTE.length]
 }
