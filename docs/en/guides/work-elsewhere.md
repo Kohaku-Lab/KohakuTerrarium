@@ -132,8 +132,9 @@ from that machine, with its SSH login.
 
 ## With user accounts
 
-Each account has its own list. The SSH login is the one of whoever runs KT, so an account that may not
-run commands gets only the places that an administrator opened with **Every account may work here**.
+The list is one for this KT: every account that may run commands sees it, and works with the SSH login of
+whoever runs KT. A machine that connects to KT belongs to the account that made its line. An account that may
+not run commands gets only the places that an administrator opened with **Every account may work here**.
 
 ## See also
 

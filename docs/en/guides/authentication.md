@@ -390,7 +390,8 @@ when creating it, or in the invitation, and can change it later in the account l
 A trusted account can in effect read everything on the host, because its creatures
 run commands as the server's system account. Accounts that existed before this
 choice are trusted. Accounts from open registration are trusted too. An
-administrator can do everything. **Admin → Security** lists who reaches what.
+administrator can do everything. All trusted accounts share one list of [servers and containers to
+work at](work-elsewhere.md#with-user-accounts), and the SSH login of that system account. **Admin → Security** lists who reaches what.
 
 Name folders one per line, or with ``--folder``. ``laptop: /home/me/code`` is a
 folder on the connected machine ``laptop``.
