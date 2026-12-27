@@ -808,6 +808,9 @@ li + li > .st-pick {
   }
 }
 @container st-design (max-width: 700px) {
+  .st-stage {
+    --st-stacked: 1;
+  }
   .st-life {
     grid-template-columns: 1fr;
     gap: 34px;
