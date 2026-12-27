@@ -23,6 +23,7 @@ RUNTIME_STATE_SUBDIRS: tuple[str, ...] = (
     "run",
     "logs",
     "sessions/mirror",
+    "buds",
 )
 
 # A file's size and modification time; None for a session, which KT may write.
@@ -111,20 +112,27 @@ def is_session_file(path: Path) -> bool:
 def snapshot() -> dict[str, Stamp]:
     """Stamp every file of the real configuration directory, unread."""
     result: dict[str, Stamp] = {}
-    for folder, subfolders, names in os.walk(REAL_CONFIG_DIR):
-        subfolders[:] = [
-            name for name in subfolders if not is_runtime_state(Path(folder, name))
-        ]
-        for name in names:
-            path = Path(folder, name)
+    folders = [str(REAL_CONFIG_DIR)]
+    while folders:
+        try:
+            # A listing brings the stamps along; asking file by file is slow in a big folder.
+            with os.scandir(folders.pop()) as listed:
+                entries = list(listed)
+        except OSError:
+            continue
+        for entry in entries:
+            path = Path(entry.path)
             if is_runtime_state(path):
                 continue
             try:
-                found = path.stat()
+                if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                    folders.append(entry.path)
+                    continue
+                found = entry.stat()
             except OSError:
                 continue
             stamp = (found.st_size, found.st_mtime_ns)
-            result[str(path)] = None if is_session_file(path) else stamp
+            result[entry.path] = None if is_session_file(path) else stamp
     return result
 
 

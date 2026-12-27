@@ -1,13 +1,18 @@
 """The network cards as Linux and macOS list them."""
 
-import ctypes
+import fcntl
 import socket
+import struct
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 from kohakuterrarium.utils.network.cards.card import Card
 
+_IS_MAC = sys.platform == "darwin"
+# The requests SIOCGIFFLAGS and SIOCGIFADDR: 16 bytes of name, then the answer.
+_ASK_FLAGS = 0xC0206911 if _IS_MAC else 0x8913
+_ASK_ADDRESS = 0xC0206921 if _IS_MAC else 0x8915
+_REQUEST = struct.Struct("16s24x")
 _UP, _LOOPBACK, _POINT_TO_POINT, _RUNNING = 0x1, 0x8, 0x10, 0x40
 _ROUTES = Path("/proc/net/route")
 _DEVICES = Path("/sys/class/net")
@@ -15,76 +20,52 @@ _DEVICES = Path("/sys/class/net")
 _IP_BOUND_IF = 25
 
 
-class _Entry(ctypes.Structure):
-    """``struct ifaddrs`` as far as it is read."""
-
-
-_Entry._fields_ = [
-    ("next", ctypes.POINTER(_Entry)),
-    ("name", ctypes.c_char_p),
-    ("flags", ctypes.c_uint),
-    ("address", ctypes.c_void_p),
-]
-
-
 def cards() -> list[Card]:
-    """Every IPv4 address of a connected card but the loopback ones.
+    """The first IPv4 address of every connected card but the loopback ones.
 
     Raises ``OSError`` when the system does not list them.
     """
-    is_mac = sys.platform == "darwin"
-    with_gateway = set() if is_mac else _cards_with_gateway()
-    return [
-        Card(
-            address,
-            is_tunnel=bool(flags & _POINT_TO_POINT),
-            has_gateway=_has_way_out(name) if is_mac else name in with_gateway,
-            is_hardware=name.startswith("en") if is_mac else _is_hardware(name),
-        )
-        for name, flags, address in _addresses(is_mac)
-        if flags & _UP and flags & _RUNNING and not flags & _LOOPBACK
-    ]
+    metrics = {} if _IS_MAC else _default_routes()
+    found = []
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for index, name in socket.if_nameindex():
+            asked = _REQUEST.pack(name.encode())
+            try:
+                answer = fcntl.ioctl(sock, _ASK_FLAGS, asked)
+                (flags,) = struct.unpack_from("=H", answer, 16)
+                if flags & _LOOPBACK or not (flags & _UP and flags & _RUNNING):
+                    continue
+                # Family and port come before the address.
+                address = fcntl.ioctl(sock, _ASK_ADDRESS, asked)[20:24]
+            except OSError:
+                continue  # A card without an IPv4 address, or one that just went.
+            found.append(
+                Card(
+                    socket.inet_ntoa(address),
+                    is_tunnel=bool(flags & _POINT_TO_POINT),
+                    has_gateway=_has_way_out(index) if _IS_MAC else name in metrics,
+                    is_hardware=name.startswith("en") if _IS_MAC else _is_device(name),
+                    metric=metrics.get(name, 0),
+                )
+            )
+    return found
 
 
-def _addresses(is_mac: bool) -> Iterator[tuple[str, int, str]]:
-    library = ctypes.CDLL(None, use_errno=True)
-    library.freeifaddrs.argtypes = [ctypes.c_void_p]
-    library.freeifaddrs.restype = None
-    first = ctypes.POINTER(_Entry)()
-    if library.getifaddrs(ctypes.byref(first)):
-        raise OSError(ctypes.get_errno(), "getifaddrs")
-    try:
-        entry = first
-        while entry:
-            now = entry.contents
-            if now.address:
-                raw = ctypes.string_at(now.address, 8)
-                # macOS puts the length of the address before its family.
-                family = raw[1] if is_mac else int.from_bytes(raw[:2], sys.byteorder)
-                if family == socket.AF_INET:
-                    name = now.name.decode("utf-8", "replace")
-                    yield name, now.flags, socket.inet_ntoa(raw[4:])
-            entry = now.next
-    finally:
-        library.freeifaddrs(first)
-
-
-def _cards_with_gateway() -> set[str]:
-    """Linux: the cards a default route goes over."""
+def _default_routes() -> dict[str, int]:
+    """Linux: the cards a default route goes over by a gateway, and its metric."""
     try:
         rows = _ROUTES.read_text(encoding="ascii").splitlines()[1:]
     except OSError:
-        return set()
-    routes = [row.split() for row in rows]
-    # Name, destination, gateway, flags, three counters, mask.
-    return {
-        route[0]
-        for route in routes
-        if int(route[1], 16) == int(route[7], 16) == 0 and int(route[2], 16)
-    }
+        return {}
+    metrics: dict[str, int] = {}
+    for row in rows:
+        name, target, gateway, _, _, _, metric, mask, *_ = row.split()
+        if int(target, 16) == int(mask, 16) == 0 and int(gateway, 16):
+            metrics[name] = min(int(metric), metrics.get(name, int(metric)))
+    return metrics
 
 
-def _is_hardware(name: str) -> bool:
+def _is_device(name: str) -> bool:
     """Linux: whether a card is a device or lies on one, as a bridge does."""
     card = _DEVICES / name
     try:
@@ -93,11 +74,10 @@ def _is_hardware(name: str) -> bool:
         return False
 
 
-def _has_way_out(name: str) -> bool:
+def _has_way_out(index: int) -> bool:
     """macOS: whether a card alone leads to the internet; nothing is sent."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         try:
-            index = socket.if_nametoindex(name)
             sock.setsockopt(socket.IPPROTO_IP, _IP_BOUND_IF, index)
             sock.connect(("192.0.2.1", 9))
         except OSError:
