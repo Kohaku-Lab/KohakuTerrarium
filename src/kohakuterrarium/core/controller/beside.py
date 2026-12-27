@@ -18,15 +18,13 @@ def message_marks(messages: list[dict[str, Any]]) -> list[int]:
 
 
 def _mark(value: Any) -> int:
-    if isinstance(value, dict):
-        try:
-            # Most messages hold nothing but texts.
-            return hash(tuple(value.items()))
-        except TypeError:
-            pass
     match value:
         case dict():
-            return hash(tuple((key, _mark(one)) for key, one in value.items()))
+            said = [
+                (key, one if isinstance(one, str) else _mark(one))
+                for key, one in value.items()
+            ]
+            return hash(tuple(said))
         case list() | tuple():
             return hash(tuple(map(_mark, value)))
         case str() | int() | float() | None:

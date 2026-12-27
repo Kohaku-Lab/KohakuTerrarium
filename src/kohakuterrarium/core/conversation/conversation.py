@@ -37,7 +37,7 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
     says_nothing,
 )
-from kohakuterrarium.core.conversation.calls import sendable_calls
+from kohakuterrarium.core.conversation.calls import SoundCalls, sendable_calls
 from kohakuterrarium.core.conversation.locator import opens_reply
 from kohakuterrarium.core.conversation.mend import (
     answered_name,
@@ -151,6 +151,8 @@ class Conversation:
         # The same messages, for readers.
         self._messages: MessageList = []
         self._sealed = False
+        # Its calls that the last request found without a fault.
+        self._sound_calls: SoundCalls = {}
         self._history_token = object()
         # Hears of every change of the messages.
         self._watcher: Callable[[], None] | None = None
@@ -458,7 +460,7 @@ class Conversation:
             if notices:
                 messages = _coalesce_notices(messages, notices)
         if slips:
-            messages = sendable_calls(messages, known_names)
+            messages = sendable_calls(messages, known_names, self._sound_calls)
         if slips:
             messages = [
                 m
