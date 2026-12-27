@@ -95,6 +95,10 @@ class _FakeAgent:
         """What the agent cost, counted as for a real one."""
         return await whole_cost(self)
 
+    def has_system_prompt_section(self, owner: str, content: str) -> bool:
+        """Whether that is what ``owner`` added last."""
+        return self.prompt_sections.get(owner, "") == content
+
     def set_system_prompt_section(self, owner: str, content: str) -> None:
         """Keep what ``owner`` adds to the prompt, which no model here reads."""
         self.prompt_sections[owner] = content

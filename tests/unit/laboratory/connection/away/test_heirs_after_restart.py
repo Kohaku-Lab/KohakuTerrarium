@@ -5,6 +5,7 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.machines.two_workers import know_all
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -22,8 +23,7 @@ async def _line(one):
     last = await one.engine.add_creature(
         AgentConfig(name="last"), parent_creature_id=middle.creature_id
     )
-    await one.service.list_creatures()
-    await one.service.group.kin.settled()
+    await know_all(one.service)
     assert one.service._cluster_links
     return lead.creature_id, middle.creature_id, last
 

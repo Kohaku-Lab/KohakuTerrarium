@@ -145,7 +145,7 @@ export function historyRow(session, t = null) {
   const studio = session?.studio || null
   const [from, name] = calledBy(session)
   const labelFrom = from || "recipe"
-  const label = name || recipe
+  const label = name || session?.kt_name || recipe
   const typed = (session?.last_user || "").trim()
   const lastUser = t ? quotedAnswer(typed, t) : typed
   const lastReply = (session?.last_reply || "").trim()
@@ -186,6 +186,8 @@ export function historyRow(session, t = null) {
     status: sessionStatus(session),
     // What else has it open, in every language.
     openIn: session?.open_in || null,
+    // It comes back once the KT before this one has closed it.
+    formerEnds: Boolean(session?.former_ends),
     // the port of the KT it ran in, which alone brings it back
     ofPort: session?.of_port || null,
     notBack: notBackIn(session),

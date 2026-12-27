@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.core.events` (TriggerEvent + factories)."""
 
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -35,51 +36,29 @@ class TestGetTextContent:
         assert "caption" in text
 
 
-class TestWithContext:
-
-    def test_merges_kwargs(self):
-        a = TriggerEvent(type="x", context={"orig": 1})
-        b = a.with_context(extra=2)
-        assert b.context == {"orig": 1, "extra": 2}
-
-    def test_kwarg_overrides_existing(self):
-        a = TriggerEvent(type="x", context={"k": "old"})
-        b = a.with_context(k="new")
-        assert b.context == {"k": "new"}
-
-    def test_preserves_other_fields(self):
-        a = TriggerEvent(
-            type="x",
-            content="body",
-            timestamp=datetime(2024, 1, 1),
-            job_id="j",
-            prompt_override="p",
-            stackable=False,
-        )
-        b = a.with_context(x=1)
-        assert b.type == "x"
-        assert b.content == "body"
-        assert b.timestamp == datetime(2024, 1, 1)
-        assert b.job_id == "j"
-        assert b.prompt_override == "p"
-        assert b.stackable is False
+def test_with_context_changes_the_context_of_a_copy_and_nothing_else():
+    event = TriggerEvent(
+        type="x",
+        content="body",
+        context={"kept": 1, "k": "old"},
+        timestamp=datetime(2024, 1, 1),
+        job_id="j",
+        prompt_override="p",
+        stackable=False,
+    )
+    changed = event.with_context(k="new", extra=2)
+    context = {"kept": 1, "k": "new", "extra": 2}
+    assert changed == replace(event, context=context)
+    assert event.context == {"kept": 1, "k": "old"}
 
 
-class TestCreateUserInputEvent:
+def test_message_source_is_the_users_way_in_or_the_kind_of_event():
+    assert message_source(create_user_input_event("hi", source="web")) == "web"
+    assert message_source(TriggerEvent(type=EventType.USER_INPUT)) == ""
+    timer = TriggerEvent(type="timer", context={"source": "web"})
+    assert message_source(timer) == "timer"
 
-    def test_message_source_is_the_users_way_in_or_the_kind_of_event(self):
-        assert message_source(create_user_input_event("hi", source="web")) == "web"
-        assert message_source(TriggerEvent(type=EventType.USER_INPUT)) == ""
-        timer = TriggerEvent(type="timer", context={"source": "web"})
-        assert message_source(timer) == "timer"
 
-    def test_multimodal_content_normalised(self):
-        e = create_user_input_event([{"type": "text", "text": "hi"}])
-        # Should be normalised into list[ContentPart].
-        assert isinstance(e.content, list)
-        # The first part has a ``text`` attr with the original value.
-        assert e.content[0].text == "hi"
-
-    def test_empty_part_list_stays_an_empty_list(self):
-        e = create_user_input_event([])
-        assert e.content == []
+def test_the_parts_of_a_message_from_outside_become_parts():
+    event = create_user_input_event([{"type": "text", "text": "hi"}])
+    assert event.content == [TextPart(text="hi")]

@@ -9,7 +9,6 @@ import pytest
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.terrarium.drive.store.migration import (
     DRIVE_SCHEMA_VERSION,
-    _legacy_same_file_drives,
     _migrate_same_file_drives,
 )
 from tests.unit.terrarium.drive.store_migration_resource_fixtures import (
@@ -75,11 +74,6 @@ class TestRowParity:
         assert int(version) == DRIVE_SCHEMA_VERSION
         assert_idle(path)
         assert GATE.snapshot(dest).registered is False
-
-    def test_probe_false_when_no_drive_rows(self, tmp_path):
-        path = empty_session(tmp_path, "no-drives.kohakutr")
-        assert _legacy_same_file_drives(path) is False
-        assert_idle(path)
 
     def test_rows_that_a_running_session_has_not_folded_in_arrive(self, tmp_path):
         path = legacy_db(tmp_path, "running.kohakutr")

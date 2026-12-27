@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.attention import channel_block, members_called
+from kohakuterrarium.core.config.judged import Judged
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.config.secrets.fields import Place
@@ -21,7 +22,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.session.machines.holder import NODE_KEY
 from kohakuterrarium.session.moved import followed_meta
-from kohakuterrarium.session.own.parts import saved_parts, vouch
+from kohakuterrarium.session.own.parts import add_seals, saved_fingerprints
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.session.vault.io import read_values
@@ -46,6 +47,8 @@ if TYPE_CHECKING:
 MANIFEST_KEY = "live_graph_manifest"
 # The names of creatures that left the graph, by id.
 LEFT_KEY = "left_creatures"
+# The creatures whose tools ever worked at another computer: id -> what they are called.
+ELSEWHERE_KEY = "worked_elsewhere"
 MANIFEST_KIND = "kohakuterrarium.live_graph"
 MANIFEST_VERSION = 1
 
@@ -182,15 +185,16 @@ def _times(value: object, field: str) -> dict[str, float]:
     return times
 
 
-def _parse_creature(value: object, index: int) -> ManifestCreature:
+def _parse_creature(value: object, index: int, are_read: bool) -> ManifestCreature:
     prefix = f"creatures[{index}]"
     data = _mapping(value, prefix)
     snapshot = _mapping(_required(data, "config_snapshot"), f"{prefix}.config_snapshot")
     packed = dict(snapshot)
-    try:
-        unpack_agent_config(packed)
-    except Exception as exc:
-        raise _error(str(exc), f"{prefix}.config_snapshot") from exc
+    if not are_read:
+        try:
+            unpack_agent_config(packed)
+        except Exception as exc:
+            raise _error(str(exc), f"{prefix}.config_snapshot") from exc
 
     privileged = _required(data, "is_privileged")
     if not isinstance(privileged, bool):
@@ -423,8 +427,11 @@ def _validate_edges(
             raise _error(f"unknown channel {channel!r}", field)
 
 
-def parse_manifest(raw: object) -> GraphManifest:
-    """Validate raw metadata; creatures keep their order, the rest is sorted."""
+def parse_manifest(raw: object, *, configs_are_read: bool = False) -> GraphManifest:
+    """Validate raw metadata; creatures keep their order, the rest is sorted.
+
+    ``configs_are_read``: whether every config can be unpacked is known, or not asked.
+    """
     data = _mapping(raw, "root")
     kind = _required(data, "kind")
     if kind != MANIFEST_KIND:
@@ -442,7 +449,8 @@ def parse_manifest(raw: object) -> GraphManifest:
     if not creature_values:
         raise _error("at least one creature is required", "creatures")
     creatures = tuple(
-        _parse_creature(value, index) for index, value in enumerate(creature_values)
+        _parse_creature(value, index, configs_are_read)
+        for index, value in enumerate(creature_values)
     )
     max_creatures = data.get("max_creatures", 0)
     if type(max_creatures) is not int or max_creatures < 0:
@@ -514,6 +522,15 @@ def _as_dict(manifest: GraphManifest) -> dict[str, Any]:
     }
 
 
+def _unpacks(snapshot: dict[str, Any]) -> bool:
+    unpack_agent_config(snapshot)
+    return True
+
+
+# Raises what :func:`unpack_agent_config` raises for a config it cannot unpack.
+_is_whole = Judged(_unpacks)
+
+
 def capture_config(creature: Any) -> dict[str, Any]:
     """The config that builds ``creature`` as it is now."""
     snapshot = getattr(creature, "config_snapshot", None)
@@ -544,7 +561,7 @@ def capture_config(creature: Any) -> dict[str, Any]:
             snapshot = left_out.saved_config(snapshot)
         creature.config_snapshot = snapshot
     try:
-        unpack_agent_config(snapshot)
+        _is_whole(snapshot)
     except Exception as exc:
         raise SessionNotResumableError(
             f"Creature {creature.name!r} ({creature.creature_id}) has invalid "
@@ -644,7 +661,7 @@ def capture_manifest(
             for channel in channels
         ],
     }
-    return parse_manifest(raw)
+    return parse_manifest(raw, configs_are_read=True)
 
 
 def _saved_channel(channel: ChannelInfo, graph: GraphTopology) -> ManifestChannel:
@@ -694,12 +711,14 @@ def unpack_creature_config(creature: ManifestCreature) -> AgentConfig:
     return saved_agent_config(creature.config_snapshot)
 
 
-def load_manifest(store: "SessionStore") -> GraphManifest | None:
+def load_manifest(
+    store: "SessionStore", *, configs_are_read: bool = False
+) -> GraphManifest | None:
     """Load and validate a store manifest, or return None when it is absent."""
     present, raw = _raw_from_store(store)
     if not present:
         return None
-    return parse_manifest(raw)
+    return parse_manifest(raw, configs_are_read=configs_are_read)
 
 
 def with_creature_ids(
@@ -803,7 +822,10 @@ def save_display_name(store: "SessionStore", creature_id: str, name: str) -> Non
 
 def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:
     """Validate and atomically assign one complete manifest metadata value."""
-    payload = manifest_to_dict(manifest)
+    _save(store, manifest_to_dict(manifest))
+
+
+def _save(store: "SessionStore", payload: dict[str, Any]) -> None:
     try:
         store.meta[MANIFEST_KEY] = payload
         flush = getattr(store, "flush_or_hold", None)
@@ -820,16 +842,17 @@ def checkpoint_graph(engine: "Terrarium", graph_id: str) -> GraphManifest | None
     store = engine._session_stores.get(graph_id)
     if store is None:
         return None
-    raw = store.meta.get(MANIFEST_KEY)
-    previous = load_manifest(store) if raw is not None else None
+    previous = load_manifest(store, configs_are_read=True)
     revision = previous.revision + 1 if previous is not None else 1
     manifest = capture_manifest(engine, graph_id, revision=revision)
     if previous is not None:
         remember_left(store, previous, manifest)
+    remember_elsewhere(store, manifest)
     before = None if previous is None else _as_dict(previous)
-    note_step(store, graph_id, _as_dict(manifest), before)
+    payload = _as_dict(manifest)
+    note_step(store, graph_id, payload, before)
     _seal_live(engine, store, manifest)
-    save_manifest(store, manifest)
+    _save(store, payload)
     return manifest
 
 
@@ -845,13 +868,17 @@ def _seal_live(
     engine: "Terrarium", store: "SessionStore", manifest: GraphManifest
 ) -> None:
     """Have the session say of all that its creatures run now that it is known here."""
+    # Most creatures of a team run the same: each part is sealed once.
+    found: dict[bool, dict[str, None]] = {}
     for item in manifest.creatures:
         agent = getattr(engine.get_creature(item.creature_id), "agent", None)
         left = getattr(agent, "left_out", None)
         out = left.fingerprints if left is not None else frozenset()
-        meta = {"config_snapshot": item.config_snapshot, "pwd": item.pwd}
-        parts = [one for one in saved_parts(meta) if one.fingerprint not in out]
-        vouch(store, parts, limited=limits_of(agent) is not None)
+        own = found.setdefault(limits_of(agent) is not None, {})
+        names = saved_fingerprints(item.config_snapshot, item.pwd)
+        own.update(dict.fromkeys(name for name in names if name not in out))
+    for limited, fingerprints in found.items():
+        add_seals(store, fingerprints, limited=limited)
 
 
 def remember_left(
@@ -868,9 +895,30 @@ def remember_left(
         store.meta[LEFT_KEY] = {**(store.meta.get(LEFT_KEY) or {}), **left}
 
 
+def names_of(creature: ManifestCreature) -> set[str]:
+    """Everything a client may call a saved creature by."""
+    own = (creature.creature_id, creature.name)
+    also = (creature.display_name, creature.created_name, *creature.former_ids)
+    return {name for name in (*own, *also) if name}
+
+
+def remember_elsewhere(store: "SessionStore", now: GraphManifest) -> None:
+    """Keep who worked at another computer: a path they named may be one of there."""
+    known = store.meta.get(ELSEWHERE_KEY) or {}
+    ids = {*known, *(name for names in known.values() for name in names)}
+    found = {}
+    for one in now.creatures:
+        called = names_of(one)
+        if (one.config_snapshot or {}).get("works_at") or called & ids:
+            found[one.creature_id] = sorted({*known.get(one.creature_id, ()), *called})
+    if found and {**known, **found} != known:
+        store.meta[ELSEWHERE_KEY] = {**known, **found}
+
+
 __all__ = [
     "ChannelManifest",
     "CreatureManifest",
+    "ELSEWHERE_KEY",
     "GraphManifest",
     "LEFT_KEY",
     "MANIFEST_KEY",

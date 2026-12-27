@@ -423,6 +423,14 @@ class HostRecord:
             and (node, graph) not in self.not_whole
         )
 
+    def creatures_of(self, place: tuple[str, str]) -> tuple["CreatureInfo", ...]:
+        """The creatures of a graph that is not there now, as they were known last."""
+        if had := self.returns.creatures_of(place):
+            return had
+        node, graph_id = place
+        listed = self.creatures.get(node, ())
+        return tuple(one for one in listed if one.graph_id == graph_id)
+
     def holder(self, one: str) -> str | None:
         """The worker that is away with a creature or graph."""
         return self.away.get(one, (None,))[0]

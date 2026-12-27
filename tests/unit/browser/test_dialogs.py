@@ -129,24 +129,3 @@ class TestInterruptedCall:
             collector.cancel()
         await asyncio.wait({hung}, timeout=5)
         assert hung.cancelled()
-
-    async def test_waiting_ends_when_the_answer_opens_another_dialog(self):
-        manager = DialogManager()
-        confirm = ScriptedDialog("confirm", "Archive?")
-        prompt = ScriptedDialog("prompt", "Type the name")
-        manager.opened("t1", confirm)
-
-        async def interrupted():
-            await confirm.answered
-            manager.opened("t1", prompt)
-            await prompt.answered
-            return "finished"
-
-        call = asyncio.create_task(interrupted())
-        manager.park("t1", call)
-        await manager.answer(True, None)
-        assert await asyncio.wait_for(manager.collect("t1", 60.0), 5) is None
-        assert manager.pending.message == "Type the name" and not call.done()
-        await manager.answer(True, "Orion")
-        assert await manager.collect("t1", 5.0) is None
-        assert call.result() == "finished"

@@ -53,7 +53,8 @@ What keeps tests independent across workers:
 
 - Every test gets a private root (`kt-<uuid>/`): `HOME`, `USERPROFILE`,
   `XDG_*`, `TMP`/`TEMP`/`TMPDIR` and `tempfile.tempdir` point inside it,
-  and `KT_CONFIG_DIR` points into the test's `tmp_path`. Child processes
+  and `KT_CONFIG_DIR` points into the test's `tmp_path`. `KT_SESSION_DIR`,
+  `KT_AUTH_DB` and `KT_CONFIG_FILE` of your shell are unset. Child processes
   inherit all of it. The operator's real home is only readable through
   `tests/helpers/packages/kt_biome.real_home()` (captured before redirection).
 - Home is a temporary folder before KT is imported, so a path computed at
@@ -245,6 +246,11 @@ Before writing a test, name the fault in KT it would catch. If you cannot, do
 not write it. Cases that differ in one value are one parametrized table. Test a
 behaviour once, at the layer where it can break.
 
+`tests/unit/test_file_sizes.py` counts the lines of each folder of `tests/unit` and
+fails when one grows by more than 3 % over the number written there. The way out is
+a journey that goes one step further, not a larger number. Raise the number only for
+tests that no journey can hold, in the same commit, and say there why.
+
 Not allowed in a new test: asserting private names (`obj._x`), asserting that a
 stand-in was called, shape checks alone, the words of a text, real waiting time.
 A refactor that forces a test to change shows that the test checked the code and
@@ -413,8 +419,8 @@ reply; nothing sleeps.
 
 | Graph | Holds | Played in |
 |---|---|---|
-| `helpers/protocols/history_protocol.py` | one job (declared, requested or promoted to the background) beside one compaction, with branch switches refused until all is settled | `core/conversation/test_continuation.py -k history_model` |
-| `helpers/protocols/two_job_protocol.py` | two background jobs, their results taken together or one by one | `core/conversation/test_continuation.py -k two_job` |
+| `helpers/protocols/history_protocol.py` | one job (declared, requested or promoted to the background) beside one compaction, with branch switches refused until all is settled | `session/conversation/test_continuation.py -k history_model` |
+| `helpers/protocols/two_job_protocol.py` | two background jobs, their results taken together or one by one | `session/conversation/test_continuation.py -k two_job` |
 | `helpers/protocols/compact_protocol.py` | two compactions, the second one also started while the first is being cancelled | `core/compact/test_manager.py -k compact_model` |
 
 After every step the adapter compares the state, the events, the stored history

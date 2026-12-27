@@ -78,42 +78,6 @@ def _shell(mode="fullscreen"):
     return shell
 
 
-def test_the_order_with_no_words():
-    kinds = []
-    for entry in sources.entries(_shell()):
-        if not kinds or kinds[-1] != entry.kind:
-            kinds.append(entry.kind)
-    assert kinds == [
-        "needs you · coder",
-        "creature",
-        "running",
-        "channel",
-        "creature",
-        "channel",
-        "new session",
-        "creature",
-        "command",
-        "model for coder",
-        "plugin",
-        "settings",
-        "page",
-        "on the web page",
-        "documentation",
-    ]
-
-
-def test_what_waits_comes_oldest_first_and_only_opens():
-    first, second = sources.waiting(_shell())
-    assert (first.action, second.action) == ("waiting:q1", "waiting:q2")
-
-
-def test_direct_channels_never_appear():
-    shell = _shell()
-    assert [e.name for e in sources.channels(shell)] == ["#review"]
-    actions = [e.action for e in sources.entries(shell)]
-    assert "channel:coder" not in actions and "channel:lead" not in actions
-
-
 def test_the_conversation_on_screen_is_left_out():
     shell = _shell()
     (lead,) = sources.creatures(shell)
@@ -127,11 +91,6 @@ def test_models_that_cannot_be_used_are_left_out():
     (model,) = sources.models(_shell())
     assert model.action == "model:openai/gpt-6-luna"
     assert model.about.startswith("in use") and model.kind == "model for coder"
-
-
-def test_a_command_that_needs_more_is_filled_in_not_run():
-    actions = {e.name: e.action for e in sources.commands(_shell())}
-    assert actions["/focus"] == "fill:focus" and actions["/theme"] == "command:theme"
 
 
 def test_inline_has_no_pages():

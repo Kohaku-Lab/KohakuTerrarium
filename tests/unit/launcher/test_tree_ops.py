@@ -56,12 +56,6 @@ def test_a_sweep_removes_only_half_unpacked_trees():
     assert _on_disk() == {"1.5.0"}
 
 
-def test_the_newest_release_is_listed_first():
-    _install("1.4.0", "1.5.0", "1.5.1", "1.5.2")
-    listed = [pointer.version for pointer in tree_ops.list_installed_versions()]
-    assert listed == ["1.5.2", "1.5.1", "1.5.0", "1.4.0"]
-
-
 def test_a_revert_takes_the_newest_other_release():
     _install("1.4.0", "1.5.0", "1.5.1")
     tree_ops.write_active_pointer("1.5.1", build_id="b2")

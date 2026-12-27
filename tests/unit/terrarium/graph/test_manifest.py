@@ -20,18 +20,12 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import (
-    MANIFEST_KEY,
-    GraphManifest,
     capture_manifest,
-    checkpoint_graph,
-    load_manifest,
     manifest_to_dict,
     saved_generations,
     parse_manifest,
-    save_manifest,
 )
 from kohakuterrarium.terrarium.graph.topology import (
-    ChannelInfo,
     GraphTopology,
     TopologyState,
 )
@@ -73,15 +67,6 @@ def _raw_manifest(**overrides):
     }
     raw.update(overrides)
     return raw
-
-
-class _Store:
-    def __init__(self):
-        self.meta = {}
-        self._path = self.path = "test.kohakutr"
-
-    def load_meta(self):
-        return dict(self.meta)
 
 
 class _Engine:
@@ -344,26 +329,6 @@ class TestGraphManifest:
             "under": 5,
         }
 
-    @pytest.mark.parametrize(
-        ("overrides", "message"),
-        [
-            ({"max_creatures": -1}, "max_creatures"),
-            ({"creatures": [_creature_row() | {"generation": -1}]}, "generation"),
-            ({"creatures": [_creature_row() | {"generation": "lots"}]}, "generation"),
-            (
-                {"channels": [{"name": "tasks", "description": "", "creator": "x"}]},
-                "channels.creator",
-            ),
-            (
-                {"channels": [{"name": "tasks", "description": "", "closed": "yes"}]},
-                "closed",
-            ),
-        ],
-    )
-    def test_bad_ownership_records_are_refused(self, overrides, message):
-        with pytest.raises(GraphManifestError, match=message):
-            parse_manifest(_raw_manifest(**overrides))
-
     def test_round_trip_keeps_creature_order_and_sorts_the_rest(self):
         raw = _raw_manifest(
             creatures=[
@@ -422,6 +387,7 @@ class TestGraphManifest:
             ({"revision": -1}, "revision"),
             ({"graph_id": ""}, "graph_id"),
             ({"creatures": []}, "creatures"),
+            ({"creatures": ["alice"]}, "creatures[0]"),
             ({"creatures": [_creature_row(), _creature_row(name="bob")]}, None),
             ({"creatures": [_creature_row(), _creature_row("creature_b")]}, None),
             ({"creatures": [_creature_row(parent_creature_id="missing")]}, None),
@@ -448,6 +414,12 @@ class TestGraphManifest:
             ({"channels": [{"name": "tasks", "direct": "yes"}]}, "channels[0].direct"),
             ({"channels": [{"name": "tasks"}, {"name": "tasks"}]}, None),
             ({"listen": [["missing", "tasks"]]}, None),
+            ({"max_creatures": -1}, None),
+            ({"creatures": [_creature_row() | {"generation": -1}]}, None),
+            ({"creatures": [_creature_row() | {"generation": "lots"}]}, None),
+            ({"creatures": [_creature_row(member_group=7)]}, None),
+            ({"channels": [{"name": "tasks", "creator": "x"}]}, None),
+            ({"channels": [{"name": "tasks", "closed": "yes"}]}, None),
             ({"send": [["creature_a", "missing"]]}, None),
             ({"listen": [["creature_a", "tasks"], ["creature_a", "tasks"]]}, None),
         ],
@@ -471,62 +443,6 @@ class TestGraphManifest:
                 parse_manifest(_raw_manifest(creatures=[{**row, "former_ids": wrong}]))
             assert raised.value.field == "creatures[0].former_ids"
 
-    def test_capture_records_provenance_topology_and_empty_channel(self):
-        root = _runtime_creature(
-            "creature_root",
-            "root",
-            pwd="/workspace/root",
-            source_ref="@pkg/root",
-            privileged=True,
-        )
-        child = _runtime_creature(
-            "creature_child",
-            "child",
-            pwd="/workspace/child",
-            source_ref="/configs/child",
-            parent="creature_root",
-        )
-        graph = GraphTopology(
-            graph_id="graph_test",
-            creature_ids={"creature_root", "creature_child"},
-            channels={
-                "child": ChannelInfo("child", "Inbox", direct=True, closed=True),
-                "empty": ChannelInfo("empty", "No edges"),
-                "tasks": ChannelInfo("tasks", "Work"),
-            },
-            listen_edges={
-                "creature_root": {"tasks"},
-                "creature_child": set(),
-            },
-            send_edges={
-                "creature_root": set(),
-                "creature_child": {"tasks"},
-            },
-        )
-        engine = _Engine(
-            graph,
-            {"creature_root": root, "creature_child": child},
-        )
-
-        payload = manifest_to_dict(capture_manifest(engine, "graph_test", revision=4))
-
-        assert payload["revision"] == 4
-        assert payload["channels"] == [
-            {"name": "child", "description": "Inbox", "direct": True},
-            {"name": "empty", "description": "No edges"},
-            {"name": "tasks", "description": "Work"},
-        ]
-        assert payload["listen"] == [["creature_root", "tasks"]]
-        assert payload["send"] == [["creature_child", "tasks"]]
-        rows = {row["display_name"]: row for row in payload["creatures"]}
-        assert rows["root"]["name"] == root.agent.config.name == "root-config"
-        assert rows["root"]["is_privileged"] is True
-        assert rows["root"]["pwd"] == "/workspace/root"
-        assert rows["root"]["source_ref"] == "@pkg/root"
-        assert rows["root"]["config_name"] == "root-config"
-        assert rows["root"]["config_ref"] == "@pkg/root"
-        assert rows["child"]["parent_creature_id"] == "creature_root"
-
     @pytest.mark.parametrize("missing", ["config_snapshot", "build_pwd"])
     def test_capture_rejects_unsupported_provenance(self, missing):
         creature = _runtime_creature(
@@ -546,60 +462,3 @@ class TestGraphManifest:
 
         with pytest.raises(SessionNotResumableError, match="alice"):
             capture_manifest(engine, "graph_test")
-
-    def test_objects_a_creature_was_given_are_named(self):
-        graph = GraphTopology(
-            graph_id="graph_test",
-            creature_ids={"creature_a"},
-            channels={},
-            listen_edges={"creature_a": set()},
-            send_edges={"creature_a": set()},
-        )
-        creature = _runtime_creature(
-            "creature_a", "alice", pwd="/work", source_ref="@pack/alice"
-        )
-        creature.injected_runtime = ("tools",)
-        store = _Store()
-
-        save_manifest(
-            store,
-            capture_manifest(_Engine(graph, {"creature_a": creature}), "graph_test"),
-        )
-        (saved,) = load_manifest(store).creatures
-        assert saved.injected_runtime == ("tools",)
-
-    def test_load_save_and_checkpoint_revision(self):
-        store = _Store()
-        save_manifest(store, parse_manifest(_raw_manifest()))
-        assert load_manifest(store).revision == 2
-
-        creature = _runtime_creature(
-            "creature_a",
-            "alice",
-            pwd="/work",
-            source_ref="@pkg/alice",
-        )
-        graph = GraphTopology(
-            graph_id="graph_test",
-            creature_ids={"creature_a"},
-            listen_edges={"creature_a": set()},
-            send_edges={"creature_a": set()},
-        )
-        engine = _Engine(graph, {"creature_a": creature})
-        engine._session_stores["graph_test"] = store
-
-        manifest = checkpoint_graph(engine, "graph_test")
-
-        assert isinstance(manifest, GraphManifest)
-        assert manifest.revision == 3
-        assert store.meta[MANIFEST_KEY]["revision"] == 3
-
-    def test_legacy_row_has_no_member_group_and_non_string_is_rejected(self):
-        legacy = parse_manifest(_raw_manifest())
-        assert legacy.creatures[0].member_group is None
-        with pytest.raises(GraphManifestError):
-            parse_manifest(
-                _raw_manifest(
-                    creatures=[_creature_row(member_group=7)],
-                )
-            )

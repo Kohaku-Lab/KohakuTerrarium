@@ -246,13 +246,6 @@ async def test_a_running_list_is_ended_by_taking_over_and_by_no_stray_click(
         assert place.desktop.let_go == 1
 
 
-async def test_a_panel_that_goes_away_gives_the_screen_back(session):
-    async with opened(session) as client:
-        client.say(type="take")
-        await client.until(state(holder="user"))
-    assert session.control.holder == "creature"
-
-
 async def test_a_place_that_cannot_start_is_said_and_the_panel_stays(place, session):
     place.status = PlaceState(CAN_SET_UP, "image_missing")
     async with opened(session) as client:

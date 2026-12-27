@@ -65,7 +65,7 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
         return any(row["provider"] == provider and row["has_key"] for row in rows)
 
     def choose_models() -> None:
-        _done(client.post(f"{SETTINGS}/default-model", json={"name": "acme/large"}))
+        _done(client.post(f"{SETTINGS}/default-model", json={"name": "large"}))
         _done(client.post(f"{SETTINGS}/compact-model", json={"name": "acme/small"}))
 
     def saved() -> dict:
@@ -237,6 +237,24 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
     kt("config", "llm", "default", "acme/tuned")
     default = _done(client.get(f"{SETTINGS}/default-model"))["default_model"]
     assert default == "acme/tuned"
+
+    # A model may have a slash in its name, as those of OpenRouter have.
+    for name in ("org/wide", "openai/wide"):
+        body = {"name": name, "model": name, "provider": "acme"}
+        _done(client.post(f"{SETTINGS}/profiles", json={**body, "background": True}))
+        _done(client.post(f"{SETTINGS}/profiles", json=body))
+    kept = yaml.safe_load((home / "llm_profiles.yaml").read_text("utf-8"))
+    wide = [one for one in _presets(kept) if one["model"].endswith("/wide")]
+    assert [one["background"] for one in wide] == [True, True]
+    chosen = _done(client.post(f"{SETTINGS}/default-model", json={"name": "org/wide"}))
+    assert chosen["default_model"] == "acme/org/wide"
+    # Where another provider is meant, the page says the whole name.
+    other = client.post(f"{SETTINGS}/default-model", json={"name": "openai/wide"})
+    assert other.status_code == 404 and "acme/openai/wide" in other.json()["detail"]
+    # Taken back, no model that was chosen before stays the default.
+    _done(client.post(f"{SETTINGS}/default-model", json={"name": ""}))
+    default = _done(client.get(f"{SETTINGS}/default-model"))["default_model"]
+    assert not default.startswith("acme/")
 
     # Every kind of provider that the page offers can be chosen in the terminal.
     types = _done(client.get(f"{SETTINGS}/backend-types"))["backend_types"]

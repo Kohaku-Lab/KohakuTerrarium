@@ -80,7 +80,6 @@ FORM = """<!doctype html><title>Form</title>
 <button onclick="out.textContent='far'">Far button</button>
 """
 DIALOGS = """<!doctype html><title>Dialogs</title>
-<button onclick="document.title='prompt=' + prompt('Name?', 'x')">Prompt</button>
 <button onclick="alert('Hello there'); document.title='alerted'">Alert</button>
 <a href="/form">Leave</a>
 <script>addEventListener('beforeunload', e => { if (window.guard) { e.preventDefault(); e.returnValue = ''; } });</script>
@@ -355,23 +354,9 @@ async def live(site, browser_env, downloads):
 
 
 @LIVE
-async def test_snapshot_refs_and_every_action_kind(live, site):
-    first = await live.navigate(site.url("/form"))
+async def test_the_kinds_of_action_the_page_journey_has_not(live, site):
+    await live.navigate(site.url("/form"))
     text = (await live.snapshot()).text
-    assert first.text.startswith(f'[t1] {site.url("/form")}\n<page_content')
-    assert first.text.splitlines()[2] == 'Title: "Form"'
-    name, color = ref_of(text, "textbox", "Name"), ref_of(text, "combobox", "Color")
-    agree, save = ref_of(text, "checkbox", "Agree"), ref_of(text, "button", "Save")
-    result = await live.act(
-        [
-            {"kind": "type", "ref": name, "text": "Ada"},
-            {"kind": "select", "ref": color, "values": ["Blue"]},
-            {"kind": "check", "ref": agree},
-            {"kind": "click", "ref": save},
-        ]
-    )
-    assert result.meta["ok"], result.text
-    assert "status: saved Ada Blue true" in result.text
 
     async def out() -> str:
         return (await live.evaluate("out.textContent")).text.split("\n")[2]
@@ -645,11 +630,8 @@ async def test_a_checked_type_fails_when_its_element_changed_after_the_check(
 
 
 @LIVE
-async def test_a_prompt_an_alert_and_a_page_that_asks_before_it_is_left(live, site):
+async def test_an_alert_and_a_page_that_asks_before_it_is_left(live, site):
     text = (await live.navigate(site.url("/dialogs"))).text
-    await live.act([{"kind": "click", "ref": ref_of(text, "button", "Prompt")}])
-    await live.act([{"kind": "dialog", "text": "Ada"}])
-    assert (await live.evaluate("document.title")).text.split("\n")[2] == '"prompt=Ada"'
     alerted = await live.act(
         [{"kind": "click", "ref": ref_of(text, "button", "Alert")}]
     )

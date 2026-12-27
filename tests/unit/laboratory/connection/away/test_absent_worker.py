@@ -30,7 +30,12 @@ from kohakuterrarium.terrarium.tools.send import SendChannelTool
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.machines.lab_sockets import Heard
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
-from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.two_workers import (
+    know_all,
+    read_by,
+    team_of_two,
+    two_workers,
+)
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -331,8 +336,7 @@ async def test_a_session_that_splits_while_its_worker_is_away_hears_on():
         await pairs.is_back()
         # What the page asks for all the time.
         for _again in range(2):
-            await service.list_creatures()
-            await service.group.kin.settled()
+            await know_all(service)
         await pairs.are_two_teams()
 
 

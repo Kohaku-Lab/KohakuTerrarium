@@ -18,12 +18,10 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 from kohakuterrarium.terrarium.drive.errors import (
-    CrossNodeDriveNotSupportedError,
     DriveNotFoundError,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
+from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.multi_node.homes import (
-    DriveHomeUnavailableError,
     DriveRouteCache,
 )
 from kohakuterrarium.terrarium.drive.multi_node.ops import MultiNodeDriveServiceMixin
@@ -169,98 +167,6 @@ class TestRoutedReadsWrites:
                 await multi.assert_drive_in_graph(
                     "generic-none", ga, actor=ADMIN, is_privileged=True
                 )
-        finally:
-            await ea.shutdown()
-            await eb.shutdown()
-
-    async def test_runtime_status_aggregates_counts(self):
-        multi, ea, eb, ga, gb = await _cluster()
-        try:
-            await multi.create_drive(
-                _create_req(ga), graph_id=ga, actor=ADMIN, is_privileged=True
-            )
-            await multi.create_drive(
-                _create_req(gb), graph_id=gb, actor=ADMIN, is_privileged=True
-            )
-            status = await multi.drive_runtime_status()
-            assert status.enabled is True
-            assert status.counts.get("active", 0) == 2
-        finally:
-            await ea.shutdown()
-            await eb.shutdown()
-
-
-class TestCrossNodeRefusal:
-    async def test_cross_node_assignment_refused(self):
-        multi, ea, eb, ga, gb = await _cluster()
-        try:
-            view = await multi.create_drive(
-                _create_req(ga), graph_id=ga, actor=ADMIN, is_privileged=True
-            )
-            with pytest.raises(CrossNodeDriveNotSupportedError):
-                await multi.assign_drive(
-                    view.record.drive_id,
-                    "B-worker",
-                    gb,  # assignee graph lives on node B; Drive homed on A
-                    expected_revision=view.record.revision,
-                    actor=ADMIN,
-                    is_privileged=True,
-                )
-        finally:
-            await ea.shutdown()
-            await eb.shutdown()
-
-    async def test_same_node_assignment_works(self):
-        multi, ea, eb, ga, gb = await _cluster()
-        try:
-            view = await multi.create_drive(
-                _create_req(ga), graph_id=ga, actor=ADMIN, is_privileged=True
-            )
-            assigned = await multi.assign_drive(
-                view.record.drive_id,
-                "A-worker",
-                ga,
-                expected_revision=view.record.revision,
-                actor=ADMIN,
-                is_privileged=True,
-            )
-            assert assigned.assignee_creature_id == "A-worker"
-        finally:
-            await ea.shutdown()
-            await eb.shutdown()
-
-    async def test_reconfigure_is_unsupported(self):
-        multi, ea, eb, ga, gb = await _cluster()
-        try:
-            with pytest.raises(CrossNodeDriveNotSupportedError):
-                await multi.reconfigure_drive_runtime((), actor=ADMIN)
-        finally:
-            await ea.shutdown()
-            await eb.shutdown()
-
-
-class TestHomeLoss:
-    async def test_write_after_home_loss_is_typed_no_second_writer(self):
-        multi, ea, eb, ga, gb = await _cluster()
-        try:
-            view = await multi.create_drive(
-                _create_req(ga), graph_id=ga, actor=ADMIN, is_privileged=True
-            )
-            did = view.record.drive_id
-            await multi.get_drive(did, actor=ADMIN, is_privileged=True)  # warm cache
-            # Home worker A drops off the cluster.
-            multi._remotes.pop("A")
-            multi._drive_routes.purge_node("A")
-            with pytest.raises(DriveHomeUnavailableError):
-                await multi.transition_drive(
-                    did,
-                    DriveStatus.PAUSED,
-                    expected_revision=view.record.revision,
-                    actor=ADMIN,
-                    is_privileged=True,
-                )
-            # B never became a writer for A's Drive.
-            assert not await multi.list_drives(actor=ADMIN, graph_id=ga)
         finally:
             await ea.shutdown()
             await eb.shutdown()

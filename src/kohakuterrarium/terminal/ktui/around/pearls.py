@@ -268,7 +268,7 @@ class _TextSearch:
 def _entry(row: dict[str, Any], sessions: dict[str, Any]) -> Entry:
     session = sessions.get(row["session"]) or {}
     kind, mark = KINDS.get(row["kind"], (row["kind"], "·"))
-    where = shown_name(session) or row["session"]
+    where = shown_name(session) or session.get("kt_name") or row["session"]
     versions = say("{n} versions", n=row["latest"]) if row["latest"] > 1 else ""
     about = (say("made by {name}", name=row["creature"]), versions, one_line(where, 60))
     at = (row["session"], row["creature"], row["pearl_id"])

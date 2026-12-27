@@ -109,4 +109,26 @@ class NodeFiles:
         )
 
 
-__all__ = ["NodeFiles", "pace_from", "readable_refusals", "send_upload"]
+class PlaceFiles(NodeFiles):
+    """The files of ``place``, where creatures of ``node`` work, asked through it."""
+
+    def __init__(self, service: "TerrariumService", node: str, place: str) -> None:
+        super().__init__(service, node, private_closed=False)
+        self._place = place
+
+    async def _call(self, name: str, **args: Any) -> Any:
+        args.pop("private_closed", None)
+        asked = {"place": self._place, "do": name, "given": args}
+        with readable_refusals(self._node):
+            return await self._service.node_call("place.files", asked, node=self._node)
+
+    async def upload(
+        self, path: str, chunks: AsyncIterator[bytes], *, replace: bool
+    ) -> dict[str, Any]:
+        args = {"place": self._place, "path": path, "replace": replace}
+        return await send_upload(
+            self._service, "place.upload", args, chunks, node=self._node
+        )
+
+
+__all__ = ["NodeFiles", "PlaceFiles", "pace_from", "readable_refusals", "send_upload"]

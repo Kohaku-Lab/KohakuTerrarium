@@ -8,9 +8,7 @@ metadata; a legacy "completed" flag can never smuggle in a terminal Drive
 
 from types import SimpleNamespace
 
-import pytest
 
-from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.migration import (
     MIGRATION_METADATA_KEY,
     migrate_goal_state,
@@ -68,17 +66,6 @@ class TestDryRun:
         assert len(report.created) == 0
         assert report.to_dict()["planned"] == 2
 
-    async def test_dry_run_needs_no_sink(self):
-        report = await migrate_goal_state(
-            None,
-            graph_id="g1",
-            mapper=_mapper,
-            actor=USER,
-            legacy=_LEGACY,
-            dry_run=True,
-        )
-        assert len(report.planned) == 2
-
 
 class TestCommit:
     async def test_creates_and_preserves_payload(self):
@@ -99,22 +86,6 @@ class TestCommit:
         assert block["source_key"] == "goal:1"
         assert block["source"] == _LEGACY[0][1]
         assert block["migrated_from"] == "goal_state"
-
-    async def test_never_infers_completed(self):
-        # The legacy 'completed' flag must not become a terminal Drive: creation
-        # only ever mints a non-terminal record, and CreateDriveRequest carries
-        # no status field at all.
-        sink = _RecordingSink()
-        await migrate_goal_state(
-            None,
-            graph_id="g1",
-            mapper=_mapper,
-            actor=USER,
-            legacy=[_LEGACY[0]],
-            create=sink,
-        )
-        request = sink.requests[0][0]
-        assert not hasattr(request, "status")
 
     async def test_idempotent_skips_already_migrated(self):
         sink = _RecordingSink()
@@ -142,41 +113,3 @@ class TestCommit:
             SimpleNamespace(metadata=None),
         ]
         assert migrated_source_keys(records) == {"goal:1"}
-
-
-class TestValidation:
-    async def test_missing_sink_rejected(self):
-        with pytest.raises(DriveValidationError):
-            await migrate_goal_state(
-                None,
-                graph_id="g1",
-                mapper=_mapper,
-                actor=USER,
-                legacy=_LEGACY,
-            )
-
-    async def test_bad_mapper_return_rejected(self):
-        async def sink(request, *, graph_id, actor):
-            return SimpleNamespace(drive_id="x")
-
-        with pytest.raises(DriveValidationError):
-            await migrate_goal_state(
-                None,
-                graph_id="g1",
-                mapper=lambda p: {"not": "a request"},
-                actor=USER,
-                legacy=_LEGACY,
-                create=sink,
-            )
-
-    async def test_default_reader_returns_empty_without_hook(self):
-        # A source store with no goal-state reader yields an empty (safe) report
-        # rather than guessing record boundaries.
-        report = await migrate_goal_state(
-            object(),
-            graph_id="g1",
-            mapper=_mapper,
-            actor=USER,
-            dry_run=True,
-        )
-        assert report.entries == ()

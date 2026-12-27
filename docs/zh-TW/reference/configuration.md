@@ -62,13 +62,15 @@ tags:
 | `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作資料夾之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作資料夾只是預設位置，不是沙盒；需要真正的能力限制請用 `sandbox` 外掛。 |
+| `works_at` | str | `""` | 否 | 工具[在另一個地方工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 設定檔裡的名稱、`container:NAME:/folder`，或存過的地點。生物本身留在這裡。在團隊裡每個成員各有自己的。 |
+| `package_tools_here` | bool | `false` | 否 | 搭配 `works_at`：也使用套件裡沒有說明在哪裡工作的工具；它們在 KT 所在的電腦上執行。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自己定義的格式。用 `native` 時，供應商要支援工具呼叫。 |
 | `mcp_servers` | list | `[]` | 否 | 這隻生物的 MCP 伺服器。見[下面](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `default_plugins` | list[str] | `[]` | 否 | 內建外掛的名稱，或 `auto-compact`；用於這隻生物與它所有的 sub-agent。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
 | `prompt_mode` | str | `"concat"` | 否 | 對繼承來的提示詞用 `concat` 或 `replace`。見 [繼承規則](#繼承規則)。 |
-| `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 決定誰共用保留的筆記：`project`（預設，同一個專案資料夾的所有對話）、`creature`（這隻生物的所有對話），或一個資料夾的路徑（相對於生物的資料夾）。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 決定誰共用保留的筆記：`project`（預設，同一個專案資料夾的所有對話）、`creature`（這隻生物的所有對話），或一個資料夾的路徑（相對於生物的資料夾）。`path` 是 [`memory_read` 與 `memory_write`](builtins.md) 所用檔案的資料夾，相對於生物的資料夾（預設 `memory`）。 |
 | `history` | dict | `{}` | 否 | 對話歷史的搜尋：`history.embedding` 的各個 key。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `attention` | dict | `{}` | 否 | 頻道名稱對應到這隻生物什麼時候讀那裡的訊息，和其他生物不同時才寫。見 [頻道訊息什麼時候讀](#頻道訊息什麼時候讀)。 |

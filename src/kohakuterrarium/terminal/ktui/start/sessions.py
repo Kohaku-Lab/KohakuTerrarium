@@ -48,10 +48,12 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     row_in,
     saved_files,
 )
+from kohakuterrarium.studio.persistence.files.known_as import NAMING_KEYS
 from kohakuterrarium.studio.persistence.listed.marked import by_marks
 from kohakuterrarium.studio.persistence.listed.waiting import to_decide_in_files
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.folding import called
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
 )
@@ -60,6 +62,7 @@ from kohakuterrarium.studio.persistence.viewer.export import (
     build_export,
 )
 from kohakuterrarium.studio.sessions.summary.edit import set_title
+from kohakuterrarium.terrarium.session.joined_name import title_in_meta
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -126,9 +129,16 @@ def _words(saved: SessionIndexEntry) -> str:
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
+def given_title(store: Any) -> str:
+    """The title of an open session, "" without one."""
+    return title_in_meta({key: store.meta.get(key) for key in NAMING_KEYS})
+
+
 def _called(saved: SessionIndexEntry) -> str:
-    """What the list calls a session: the title as it was given, else what it is about."""
-    return one_line(saved.title, 60) or said_line(saved.shown, 60)
+    """What the list calls a session: the title as it was given, else what it is about,
+    and one in which nothing was said by the name KT gave it."""
+    said = one_line(saved.title, 60) or said_line(saved.shown, 60)
+    return said or one_line(saved.kt_name, 60)
 
 
 def _entry(
@@ -142,7 +152,9 @@ def _entry(
     if not parts:
         name = normalize_session_stem(path)
         return SavedEntry(name=name, about=where, kind=age(seconds), action=str(path))
-    saved = next((one for one in parts if one.shown), parts[0])
+    rows = [part.to_dict() for part in parts]
+    talk = next((one for one in parts if one.shown), parts[0])
+    saved = replace(talk, **called(rows))
     about = saved.shown
     agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or who_is_in(agents)
@@ -153,7 +165,6 @@ def _entry(
     opened = _open_in(row)
     told = [waits[name] for name in row.names if name in waits]
     if not told:
-        rows = [part.to_dict() for part in parts]
         told = [to_decide_in_files(rows, elsewhere=bool(opened))]
     said = (
         count_to_decide(sum(told)),
@@ -377,7 +388,7 @@ class Sessions:
         there = self.there
         try:
             if not title:
-                name = await there.title() if there else store.meta.get("name")
+                name = await there.title() if there else given_title(store)
                 said = say(
                     "title: {name} · /rename <new title>",
                     name=name or say("(untitled)"),

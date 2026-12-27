@@ -14,44 +14,29 @@ def _clean_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_regular_interpreter_is_used_as_is():
-    assert interpreter.executable_is_stub() is False
-    assert interpreter.python_command() == [sys.executable]
+@pytest.mark.parametrize(
+    "environment, stub, bundled, command",
+    [
+        ({}, False, False, ["{here}"]),
+        ({STUB_ENV: "{here}"}, True, True, ["{here}", FLAG]),
+        ({STUB_ENV: "{here}.other"}, False, False, ["{here}"]),
+        ({"KT_LAUNCHER_EXEC": "1"}, False, True, ["{here}"]),
+        ({STUB_ENV: "{here}", interpreter.PYTHON_ENV: "/py"}, True, True, ["/py"]),
+    ],
+    ids=["python", "stub", "stub of another", "launcher", "named"],
+)
+def test_what_runs_a_child_process(monkeypatch, environment, stub, bundled, command):
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value.format(here=sys.executable))
+    assert interpreter.executable_is_stub() is stub
+    assert interpreter.is_briefcase_runtime() is bundled
+    wanted = [part.format(here=sys.executable) for part in command]
+    assert interpreter.python_command() == wanted
 
 
-def test_stub_executable_is_addressed_through_its_flag(monkeypatch):
-    monkeypatch.setenv(STUB_ENV, sys.executable)
-    assert interpreter.executable_is_stub() is True
-    assert interpreter.python_command() == [sys.executable, FLAG]
-
-
-def test_stub_marker_for_a_different_executable_is_ignored(monkeypatch):
-    monkeypatch.setenv(STUB_ENV, sys.executable + ".other")
-    assert interpreter.executable_is_stub() is False
-    assert interpreter.python_command() == [sys.executable]
-
-
-def test_path_file_beside_the_executable_marks_a_stub(monkeypatch, tmp_path):
+def test_a_path_file_beside_the_executable_marks_a_stub(monkeypatch, tmp_path):
     exe = tmp_path / "App.exe"
-    exe.write_text("", encoding="utf-8")
-    (tmp_path / "python313._pth").write_text("", encoding="utf-8")
+    exe.touch()
+    (tmp_path / "python313._pth").touch()
     monkeypatch.setattr(sys, "executable", str(exe))
-    assert interpreter.executable_is_stub() is True
     assert interpreter.python_command() == [str(exe), FLAG]
-
-
-def test_explicit_override_wins_over_stub_detection(monkeypatch):
-    monkeypatch.setenv(STUB_ENV, sys.executable)
-    monkeypatch.setenv(interpreter.PYTHON_ENV, "/opt/bundled/python")
-    assert interpreter.python_command() == ["/opt/bundled/python"]
-
-
-def test_launcher_marker_alone_is_a_briefcase_runtime_but_not_a_stub(monkeypatch):
-    monkeypatch.setenv("KT_LAUNCHER_EXEC", "1")
-    assert interpreter.is_briefcase_runtime() is True
-    assert interpreter.executable_is_stub() is False
-    assert interpreter.python_command() == [sys.executable]
-
-
-def test_plain_runtime_is_not_briefcase():
-    assert interpreter.is_briefcase_runtime() is False

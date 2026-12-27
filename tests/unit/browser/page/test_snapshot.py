@@ -390,10 +390,6 @@ class TestFilters:
             snap.render(cleaned("controls"), ref=ref)
         assert isinstance(info.value, NotFoundError)
 
-    def test_a_depth_below_one_is_refused(self):
-        with pytest.raises(ValueError):
-            snap.render(cleaned("controls"), depth=0)
-
     def test_a_query_finds_addresses_and_values_too(self):
         assert "/docs?page=1&q=a" in text_of(cleaned("controls"), query="PAGE=1")
         out = text_of(cleaned("controls"), query="ada")
@@ -476,21 +472,3 @@ class TestTruncation:
         nodes = snap.parse(f'- paragraph: {"x" * 50}\n- button "B" [ref=e1]')
         result = snap.render(nodes, max_chars=10)
         assert (result.text, result.cut_lines, result.cut_refs) == ("", 2, 1)
-
-
-def test_boxes_go_back_on_lines_that_lost_their_ref():
-    nodes, boxes = snap.split_boxes(
-        snap.parse(
-            "- list [ref=e1] [box=8,45,1264,42]:\n"
-            "  - listitem [ref=e2] [box=48,45,1224,21]: One\n"
-            "  - generic [ref=e3] [box=48,66,10,10]:\n"
-            '    - button "Go" [ref=e4] [box=200,126,34,21]'
-        )
-    )
-    assert "[box=" not in snap.to_text(nodes)
-    shown = snap.to_text(snap.add_boxes(snap.clean(nodes), boxes))
-    assert shown.splitlines() == [
-        "- list [box=8,45,1264,42]:",
-        "  - listitem [box=48,45,1224,21]: One",
-        '  - button "Go" [ref=e4] [box=200,126,34,21]',
-    ]

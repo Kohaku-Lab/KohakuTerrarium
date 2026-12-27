@@ -85,6 +85,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "사용할 모델. 예: codex/gpt-6.2-sol, gemini, anthropic/claude-sonnet-5.6",
         "Das Modell, zum Beispiel codex/gpt-6.2-sol, gemini oder anthropic/claude-sonnet-5.6",
     ),
+    "Let its tools work on another computer while KT and your keys stay here: user@host:/folder, a name of your SSH config, container:NAME:/folder, or a place you saved": (
+        "讓它的工具在另一台電腦上工作，KT 和金鑰留在這裡：user@host:/資料夾、SSH 設定檔裡的名稱、container:名稱:/資料夾，或你存過的地方",
+        "让它的工具在另一台电脑上工作，KT 和密钥留在这里：user@host:/文件夹、SSH 配置文件里的名称、container:名称:/文件夹，或你存过的地方",
+        "ツールを別のコンピューターで動かし、KT とキーはここに残します：user@host:/フォルダー、SSH 設定の名前、container:名前:/フォルダー、または保存した場所",
+        "도구를 다른 컴퓨터에서 움직이고 KT와 키는 여기에 둡니다: user@host:/폴더, SSH 설정의 이름, container:이름:/폴더, 또는 저장한 곳",
+        "Ihre Werkzeuge auf einem anderen Computer arbeiten lassen, während KT und deine Schlüssel hier bleiben: user@host:/Ordner, ein Name aus deiner SSH-Konfiguration, container:NAME:/Ordner oder ein gespeicherter Ort",
+    ),
+    "With --at, also use the tools of packages that do not say where they work. They run on this computer": (
+        "搭配 --at：也使用套件裡沒有說明在哪裡工作的工具。它們在這台電腦上執行",
+        "搭配 --at：也使用包里没有说明在哪里工作的工具。它们在这台电脑上运行",
+        "--at と一緒に：作業する場所を示していないパッケージのツールも使います。このコンピューターで動きます",
+        "--at과 함께: 작업하는 곳을 밝히지 않은 패키지의 도구도 씁니다. 이 컴퓨터에서 실행됩니다",
+        "Mit --at: auch die Werkzeuge von Paketen verwenden, die nicht sagen, wo sie arbeiten. Sie laufen auf diesem Computer",
+    ),
     "Where you talk to it. ktui: inline, hybrid or full screen, as it was last; cli: inline; tui: full screen; plain: standard input and output; none: nowhere, only its own input and output modules run. Without this option the config of the creature decides. Without a terminal, the lines of standard input are the input and their end ends the run.": (
         "在哪裡和它對話。ktui：和上次一樣的顯示方式；cli：直接顯示在終端機的內容裡；tui：全螢幕；plain：標準輸入與輸出；none：不開介面，只用它自己的輸入輸出模組。不寫就看生物的設定。沒有終端機時，標準輸入的每一行就是輸入，讀完就結束。",
         "在哪里和它聊天。ktui：和上次一样的显示方式；cli：直接显示在终端的内容里；tui：全屏；plain：标准输入与输出；none：不开界面，只用它自己的输入输出模块。不写就看生物的配置。没有终端时，标准输入的每一行就是输入，读完就结束。",

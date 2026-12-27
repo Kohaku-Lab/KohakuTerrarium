@@ -60,10 +60,14 @@ class Network:
             await joining.stop()
 
 
-async def _reaches(port: int, host: str) -> bool:
+def _answers(port: int, host: str = OLD) -> bool:
     with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
         probe.settimeout(5)
         return probe.connect_ex((host, port)) == 0
+
+
+async def _reaches(port: int, host: str) -> bool:
+    return _answers(port, host)
 
 
 async def test_the_page_never_shows_an_address_the_computer_lost(tmp_path):
@@ -225,5 +229,7 @@ def test_with_accounts_only_an_administrator_has_the_switch(tmp_path):
             tokens = [ask("GET", "/token", n).json()["token"] for n in ("ann", "eve")]
             assert len(set(tokens)) == 2, "each has machines of their own"
             assert ask("GET", "/token", "eve").json()["token"] == tokens[1]
+            assert _answers(body["port"])
+        assert not _answers(body["port"]), "it closes with the server"
     finally:
         set_service(None)

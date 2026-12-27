@@ -23,6 +23,15 @@ def _record(home, exe):
 
 
 @pytest.fixture
+def app(home):
+    """The app, installed and recorded."""
+    exe = home / "app.exe"
+    exe.write_text("x")
+    _record(home, exe)
+    return exe
+
+
+@pytest.fixture
 def launched(monkeypatch):
     """What was started as the app. KT asks ``/bin/ps`` on macOS, and that goes on for real."""
     calls = []
@@ -54,27 +63,25 @@ def test_a_corrupt_record_means_no_app(home):
     assert open_in_app.shell_executable() is None
 
 
-def test_folders_and_session_files_are_handed_over_as_absolute_paths(home, launched):
-    exe = home / "app.exe"
-    exe.write_text("x")
-    _record(home, exe)
+def test_folders_and_session_files_are_handed_over_as_absolute_paths(
+    home, app, launched, monkeypatch
+):
     folder = home / "work"
     folder.mkdir()
     session = home / "chat.kohakutr"
     session.write_text("x")
 
-    assert open_in_app.open_cli([str(folder), str(session)]) == 0
+    monkeypatch.setattr("sys.argv", ["kt", "open", "work", str(session)])
+    monkeypatch.chdir(home)
+    assert cli.main() == 0
     argv, kwargs = launched[0]
-    assert argv == [str(exe), str(folder.resolve()), str(session.resolve())]
+    assert argv == [str(app), str(folder.resolve()), str(session.resolve())]
     assert kwargs["stdin"] is subprocess.DEVNULL
 
 
 def test_other_files_and_missing_paths_are_refused_before_anything_starts(
-    home, launched
+    home, app, launched
 ):
-    exe = home / "app.exe"
-    exe.write_text("x")
-    _record(home, exe)
     notes = home / "notes.txt"
     notes.write_text("x")
 
@@ -89,12 +96,3 @@ def test_without_the_app_nothing_is_launched_and_the_reason_is_printed(
     assert open_in_app.open_cli([str(home)]) == 1
     assert "desktop app" in capsys.readouterr().err
     assert launched == []
-
-
-def test_kt_open_hands_its_paths_over(home, launched, monkeypatch):
-    exe = home / "app.exe"
-    exe.write_text("x")
-    _record(home, exe)
-    monkeypatch.setattr("sys.argv", ["kt", "open", str(home)])
-    assert cli.main() == 0
-    assert launched[0][0] == [str(exe), str(home.resolve())]

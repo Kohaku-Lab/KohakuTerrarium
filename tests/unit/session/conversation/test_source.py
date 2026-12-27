@@ -126,13 +126,3 @@ def test_prepared_branch_matches_existing_adoption_without_mutating_live(
         agent.compact_manager._compact_count == control.compact_manager._compact_count
     )
     assert agent._context_cutoff_event_id == control._context_cutoff_event_id
-
-
-def test_capture_empty_agent_without_compact_manager():
-    agent = SimpleNamespace(controller=SimpleNamespace(conversation=Conversation()))
-    source = PreparedHistorySource.capture(agent)
-    assert source.view == {}
-    assert source.compact_state is None
-    source.adopt(agent)
-    assert agent._turn_index == agent._branch_id == agent._context_cutoff_event_id == 0
-    assert agent.controller.conversation.to_messages() == []

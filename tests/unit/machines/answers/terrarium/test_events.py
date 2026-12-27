@@ -1,4 +1,4 @@
-"""Unit tests for :class:`TerrariumEventsAdapter` with fake LabNode."""
+"""The words of a creature that another machine listens to, one by one."""
 
 import asyncio
 
@@ -9,346 +9,124 @@ from kohakuterrarium.machines.answers.terrarium.events import (
     TerrariumEventsAdapter,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.waiting import wait_until
 
 
 class _FakeLabNode:
-    """Mimics LabNode without actually wiring transport."""
-
     def __init__(self):
-        self.app_extensions = {}
-        self.notifications = []
+        self.told = []
 
     def register_app_extension(self, ns, handler):
-        self.app_extensions[ns] = handler
+        self.ask = handler
 
     def unregister_app_extension(self, ns):
-        return self.app_extensions.pop(ns, None) is not None
+        pass
 
     async def notify(self, *, to_node, namespace, type, body):
-        self.notifications.append(
-            {"to": to_node, "namespace": namespace, "type": type, "body": body}
-        )
+        self.told.append(body)
 
 
-def _app_msg(type_, body, sender="ctrl"):
+def _msg(type_, **body):
     return AppMessage(
-        sender_node=sender,
+        sender_node="ctrl",
         namespace="terrarium.events",
         type=type_,
-        body=body,
+        body={"stream_id": "s1", **body},
         request_id="r1",
         in_reply_to=None,
     )
 
 
-# ── _dispatch error wrappers ─────────────────────────────────
+SAY_HI = _msg("start_chat", creature_id="alice", message="hi")
 
 
-class TestDispatch:
-    async def test_unknown_type_returns_error(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
+@pytest.fixture
+async def listening():
+    """An engine with ``alice``, and the node that hears of it."""
+    engine = await (
+        TestTerrariumBuilder().with_creature("alice", responses=["hello"]).build()
+    )
+    node = _FakeLabNode()
+    adapter = TerrariumEventsAdapter(engine, node)
+    yield engine, node
+    adapter.detach()
+    await engine.shutdown()
+
+
+async def test_who_is_not_there_is_told_before_anything_is_streamed(listening):
+    _engine, node = listening
+    out = await node.ask(_msg("start_chat", creature_id="ghost", message="hi"))
+    assert out["error"]["kind"] == "not_found"
+    # Nor is a request that a newer machine makes.
+    out = await node.ask(_msg("start_dance"))
+    assert out["error"]["kind"] == "unknown_type"
+
+
+async def test_a_stopped_creature_is_started_and_heard_to_the_end(listening):
+    engine, node = listening
+    await engine.stop("alice")
+    await node.ask(SAY_HI)
+    await wait_until(lambda: len(node.told) >= 2, timeout=10)
+    assert node.told == [
+        {"stream_id": "s1", "token": "hello"},
+        {"stream_id": "s1", "eof": True},
+    ]
+    assert engine.get_creature("alice").status == "idle"
+
+
+async def test_a_turn_that_fails_is_no_end(listening):
+    """Else the listener takes half an answer for a whole one."""
+    engine, node = listening
+
+    async def fails(_message):
+        yield "half"
+        raise RuntimeError("llm provider unreachable")
+
+    engine.get_creature("alice").chat = fails
+    await node.ask(SAY_HI)
+    await wait_until(lambda: len(node.told) >= 2, timeout=10)
+    half, end = node.told
+    assert half["token"] == "half" and "eof" not in end
+    assert end["error"]["kind"] == "engine"
+    assert "llm provider unreachable" in end["error"]["message"]
+
+    # The same for who listens to all that happens.
+    async def breaks(_filter):
+        raise RuntimeError("engine died")
+        yield
+
+    engine.subscribe = breaks
+    node.told.clear()
+    await node.ask(_msg("start_subscribe"))
+    await wait_until(lambda: node.told, timeout=10)
+    assert [frame["error"]["message"] for frame in node.told] == ["engine died"]
+
+
+async def test_nothing_is_sent_to_who_stopped_listening(listening):
+    engine, node = listening
+    begun, left = asyncio.Event(), asyncio.Event()
+
+    async def goes_on(_message):
+        begun.set()
         try:
-            adapter = TerrariumEventsAdapter(t, node)
-            resp = await adapter._dispatch(_app_msg("garbage", {}))
-            assert resp["error"]["kind"] == "unknown_type"
+            await asyncio.Event().wait()
+            yield "never"
         finally:
-            adapter.detach()
-            await t.shutdown()
+            left.set()
 
-    async def test_start_chat_unknown_creature(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "start_chat",
-                    {
-                        "stream_id": "s1",
-                        "creature_id": "ghost",
-                        "message": "hi",
-                    },
-                )
-            )
-            assert resp["error"]["kind"] == "not_found"
-        finally:
-            adapter.detach()
-            await t.shutdown()
+    engine.get_creature("alice").chat = goes_on
+    await node.ask(SAY_HI)
+    await asyncio.wait_for(begun.wait(), 10)
+    assert (await node.ask(_msg("cancel_stream")))["cancelled"] is True
+    await asyncio.wait_for(left.wait(), 10)
+    await asyncio.sleep(0)
+    assert node.told == []
 
-
-# ── start_chat success ───────────────────────────────────────
-
-
-class TestStartChat:
-    async def test_start_chat_streams_tokens(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice", responses=["hello"]).build()
-        )
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "start_chat",
-                    {
-                        "stream_id": "s1",
-                        "creature_id": "alice",
-                        "message": "hi",
-                    },
-                )
-            )
-            assert resp["started"] is True
-            # Wait for the pump task to complete.
-            task = adapter._active.get("s1")
-            if task is not None:
-                await asyncio.wait_for(task, timeout=10)
-            # Notifications received include token + eof.
-            assert any("token" in n["body"] for n in node.notifications)
-            assert any("eof" in n["body"] for n in node.notifications)
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_start_chat_wakes_a_stopped_creature(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice", responses=["hello"]).build()
-        )
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            alice = t.get_creature("alice")
-            await t.stop("alice")
-            await adapter._dispatch(
-                _app_msg(
-                    "start_chat",
-                    {"stream_id": "s1", "creature_id": "alice", "message": "hi"},
-                )
-            )
-            await asyncio.wait_for(adapter._active["s1"], timeout=10)
-            bodies = [n["body"] for n in node.notifications]
-            assert [b.get("token") for b in bodies if "token" in b] == ["hello"]
-            assert not any("error" in b for b in bodies)
-            assert (alice.status, alice.agent.start_calls) == ("idle", 2)
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-
-# ── cancel_stream ────────────────────────────────────────────
-
-
-class TestCancelStream:
-
-    async def test_cancel_running_stream(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-
-            async def _slow():
-                await asyncio.sleep(10)
-
-            task = asyncio.create_task(_slow())
-            adapter._active["s2"] = task
-            resp = await adapter._dispatch(
-                _app_msg("cancel_stream", {"stream_id": "s2"})
-            )
-            assert resp["cancelled"] is True
-            await asyncio.sleep(0.05)
-            assert task.cancelled() or task.done()
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-
-# ── start_subscribe ─────────────────────────────────────────
-
-
-class TestStartSubscribe:
-
-    async def test_subscribe_pump_streams_engine_events(self):
-        # An EngineEvent emitted on the engine must reach the consumer
-        # as an ``event`` frame carrying the stream id.
-        from kohakuterrarium.terrarium.events import EngineEvent, EventKind
-
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            await adapter._dispatch(
-                _app_msg(
-                    "start_subscribe",
-                    {"stream_id": "sub-ev", "filter": None},
-                )
-            )
-            # Let the pump task subscribe before we emit.
-            await asyncio.sleep(0.05)
-            t._emit(
-                EngineEvent(
-                    kind=EventKind.CREATURE_STARTED,
-                    creature_id="alice",
-                    graph_id=t.get_creature("alice").graph_id,
-                )
-            )
-            for _ in range(500):
-                if any("event" in n["body"] for n in node.notifications):
-                    break
-                await asyncio.sleep(0.02)
-            event_frames = [n for n in node.notifications if "event" in n["body"]]
-            assert event_frames
-            assert event_frames[0]["body"]["stream_id"] == "sub-ev"
-        finally:
-            task = adapter._active.get("sub-ev")
-            if task is not None:
-                task.cancel()
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_subscribe_pump_emits_eof_on_natural_end(self):
-        # When engine.subscribe ends naturally (generator exhausted),
-        # the pump emits a final ``eof`` frame so the consumer's
-        # iterator terminates cleanly.
-        from kohakuterrarium.terrarium.events import EngineEvent, EventKind
-
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-
-            async def _finite_subscribe(filter_):
-                yield EngineEvent(kind=EventKind.CREATURE_STARTED)
-                # generator ends here → pump should send eof
-
-            t.subscribe = _finite_subscribe
-            await adapter._dispatch(
-                _app_msg(
-                    "start_subscribe",
-                    {"stream_id": "sub-eof", "filter": None},
-                )
-            )
-            task = adapter._active.get("sub-eof")
-            await asyncio.wait_for(task, timeout=10)
-            # Both the event frame and the trailing eof frame arrived.
-            assert any("event" in n["body"] for n in node.notifications)
-            assert any(n["body"].get("eof") for n in node.notifications)
-            # The pump cleared its own bookkeeping in ``finally``.
-            assert "sub-eof" not in adapter._active
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_subscribe_pump_error_emits_error_frame(self):
-        # If engine.subscribe blows up mid-iteration, the pump catches
-        # it and forwards a structured ``error`` frame to the consumer.
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-
-            async def _boom_subscribe(filter_):
-                raise RuntimeError("subscribe backend down")
-                yield  # pragma: no cover - makes this an async generator
-
-            t.subscribe = _boom_subscribe
-            await adapter._dispatch(
-                _app_msg(
-                    "start_subscribe",
-                    {"stream_id": "sub-err", "filter": None},
-                )
-            )
-            for _ in range(500):
-                if any("error" in n["body"] for n in node.notifications):
-                    break
-                await asyncio.sleep(0.02)
-            err_frames = [n for n in node.notifications if "error" in n["body"]]
-            assert err_frames
-            err = err_frames[0]["body"]["error"]
-            assert err["kind"] == "events"
-            assert "subscribe backend down" in err["message"]
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-
-# ── _pump_chat error + cancel paths ──────────────────────────────
-
-
-class TestChatPumpFailureModes:
-    async def test_chat_pump_exception_emits_error_frame(self):
-        # When creature.chat raises, the chat pump surfaces a structured
-        # ``error`` frame rather than dropping the stream silently.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            creature = t.get_creature("alice")
-
-            async def _boom_chat(message):
-                raise RuntimeError("llm provider unreachable")
-                yield  # pragma: no cover - async generator marker
-
-            creature.chat = _boom_chat
-            await adapter._dispatch(
-                _app_msg(
-                    "start_chat",
-                    {
-                        "stream_id": "chat-err",
-                        "creature_id": "alice",
-                        "message": "hi",
-                    },
-                )
-            )
-            for _ in range(500):
-                if any("error" in n["body"] for n in node.notifications):
-                    break
-                await asyncio.sleep(0.02)
-            err_frames = [n for n in node.notifications if "error" in n["body"]]
-            assert err_frames
-            err = err_frames[0]["body"]["error"]
-            assert err["kind"] == "engine"
-            assert "llm provider unreachable" in err["message"]
-            # No eof frame is sent on the error path.
-            assert not any("eof" in n["body"] for n in node.notifications)
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_chat_pump_cancellation_sends_no_eof(self):
-        # A cancelled chat pump (consumer left) must NOT emit eof — the
-        # consumer is gone, so a trailing frame would be pointless.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumEventsAdapter(t, node)
-            creature = t.get_creature("alice")
-            entered = asyncio.Event()
-
-            async def _hang_chat(message):
-                entered.set()
-                await asyncio.Event().wait()
-                yield "never"  # pragma: no cover
-
-            creature.chat = _hang_chat
-            await adapter._dispatch(
-                _app_msg(
-                    "start_chat",
-                    {
-                        "stream_id": "chat-cancel",
-                        "creature_id": "alice",
-                        "message": "hi",
-                    },
-                )
-            )
-            await asyncio.wait_for(entered.wait(), timeout=10)
-            task = adapter._active["chat-cancel"]
-            task.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await task
-            # Cancelled mid-pump → no eof frame delivered.
-            assert not any("eof" in n["body"] for n in node.notifications)
-            # And the pump cleared its own bookkeeping in ``finally``.
-            assert "chat-cancel" not in adapter._active
-        finally:
-            adapter.detach()
-            await t.shutdown()
+    # Nor of what else happens.
+    await node.ask(_msg("start_subscribe"))
+    await asyncio.sleep(0)
+    assert (await node.ask(_msg("cancel_stream")))["cancelled"] is True
+    await engine.stop("alice")
+    for _ in range(20):
+        await asyncio.sleep(0)
+    assert node.told == []

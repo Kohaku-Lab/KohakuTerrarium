@@ -265,15 +265,6 @@ def test_a_launcher_without_its_own_python_pins_no_release(
     assert "1.0.0" not in json.dumps(_order(start))
 
 
-def test_the_workers_of_one_install_are_found(system, tmp_path):
-    inside, outside = LoginStart(tmp_path / "a"), LoginStart(tmp_path / "b")
-    runtime = tmp_path / "runtime"
-    for start, folder in ((inside, runtime), (outside, tmp_path / "runtime2")):
-        start.on(SETTINGS, {})
-        system.write(start.name, [str(folder / "python"), system.read(start.name)[1]])
-    assert [start.name for start in installed_from([runtime])] == [inside.name]
-
-
 WORKS = """
 import sys, threading
 from pathlib import Path

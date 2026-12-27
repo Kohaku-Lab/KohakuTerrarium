@@ -3,7 +3,7 @@
     <button v-for="p in choices" :key="p.id" type="button" role="radio" :aria-checked="project === p.id" :class="SHEET_ROW" :data-test="`history-project-${p.id || 'all'}`" @click="project = p.id">
       <span :class="[SHEET_ICON, p.icon]" />
       <span class="flex-1 min-w-0 truncate"
-        >{{ p.name }}<span v-if="p.node" class="text-sm text-warm-600 dark:text-warm-400"> · {{ t("lab.rail.projects.onNode", { node: p.node }) }}</span></span
+        >{{ p.name }}<span v-if="p.node" class="text-sm text-warm-600 dark:text-warm-400"> · {{ t("lab.rail.projects.onNode", { node: machineName(p.node, t) }) }}</span></span
       >
       <span v-if="p.count != null" class="shrink-0 text-sm text-warm-600 dark:text-warm-400 tabular-nums">{{ p.count }}</span>
       <span v-if="project === p.id" class="i-carbon-checkmark shrink-0 text-lg text-iolite dark:text-iolite-light" />
@@ -15,6 +15,7 @@
 import { computed } from "vue"
 
 import { SHEET_ICON, SHEET_ROW } from "@/features/phone/sheet/look"
+import { machineName } from "@/state/machines/machineName"
 import { NO_PROJECT } from "@/state/sessions/projects/projects"
 import { useI18n } from "@/platform/i18n/i18n"
 

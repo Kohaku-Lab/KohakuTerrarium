@@ -99,6 +99,14 @@ class _NotHostedHere(KeyError):
     """
 
 
+def _placed(body: dict[str, Any]) -> dict[str, Any]:
+    """The other place that the host names for what it adds."""
+    given = body.get("placed") or {}
+    return {
+        key: given[key] for key in ("works_at", "package_tools_here") if key in given
+    }
+
+
 async def _added(
     creatures: list[Creature], defaults: dict[str, Any] | None = None
 ) -> list[dict[str, Any]]:
@@ -485,6 +493,7 @@ class TerrariumRuntimeAdapter:
                 session_name=str(body.get("session_name") or ""),
                 io="hosted",
                 settings={"defaults": defaults} if defaults else None,
+                **_placed(body),
             )
         members = self._members_of(graph.graph_id)
         if defaults:
@@ -521,6 +530,7 @@ class TerrariumRuntimeAdapter:
             session=False,
             settings={"defaults": defaults} if defaults else None,
             _look=body.get("look", ""),
+            **_placed(body),
         )
         # The tee keeps worker persistence and the controller mirror consistent.
         if defaults:

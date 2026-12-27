@@ -40,15 +40,20 @@ def left_behind(service, tmp_path):
     """The session file as it was at each save."""
     kept: list[Path] = []
 
+    def copy(file, folder):
+        # SQLite makes the shared memory anew after a forced end.
+        folder.mkdir()
+        for part in (file, file.with_name(f"{file.name}-wal")):
+            if part.exists():
+                shutil.copy(part, folder)
+
     def keep(_graph_id, store):
         store.flush()
         file, folder = Path(store.path), tmp_path / f"left-{len(kept)}"
-        folder.mkdir()
-        for end in ("", "-wal", "-shm"):
-            part = file.with_name(file.name + end)
-            if part.exists():
-                shutil.copy(part, folder)
+        # A copy that fails is missed when it is opened.
         kept.append(folder / file.name)
+        # The log is moved into the file on this thread, so not during the copy.
+        store.submit(copy, file, folder).result(timeout=20)
 
     observe_session_stores(service.engine, lambda *_: None, saved=keep)
     return kept
@@ -98,7 +103,9 @@ def _who_asks(engine) -> dict[str, bool]:
 async def _all_ask(files, tmp_path, names):
     """Each file opens with creatures that all ask, the last one with ``names``."""
     told = {}
+    assert files
     for file in files:
+        assert file.is_file()
         # Opened twice: what the first engine gave them is saved.
         for _ in range(2):
             engine = Terrarium(session_dir=str(tmp_path / "later"))

@@ -892,6 +892,13 @@ WORDS = {
         "{machine}: 마지막으로 확인된 상태",
         "{machine}: zuletzt bekannt",
     ),
+    "comes back once the KT before this one has closed it": (
+        "等上一個 KT 關好它就會回來",
+        "等上一个 KT 关好它就会恢复",
+        "前の KT が閉じ終えると戻ります",
+        "이전 KT가 닫고 나면 돌아옵니다",
+        "kommt zurück, sobald das vorige KT sie geschlossen hat",
+    ),
     "open in another KT": (
         "另一個 KT 正開著它",
         "另一个 KT 正开着它",
@@ -1206,6 +1213,20 @@ WORDS = {
         "ツール {tool} を許可しますか？（サブエージェント {name}）",
         "{tool} 도구를 허용할까요? (하위 에이전트 {name})",
         "Werkzeug {tool} erlauben? (Sub-Agent {name})",
+    ),
+    "{what} on {place}": (
+        "在 {place} {what}",
+        "在 {place} {what}",
+        "{place} での{what}",
+        "{place}에서 {what}",
+        "auf {place} {what}",
+    ),
+    "It runs on {place}": (
+        "在 {place} 執行",
+        "在 {place} 执行",
+        "{place} で実行",
+        "{place}에서 실행",
+        "Läuft auf {place}",
     ),
     "Allow it to {what}?": (
         "允許它{what}？",

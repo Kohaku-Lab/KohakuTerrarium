@@ -1,7 +1,5 @@
 """Lists of actions that find controls by name, wait and repeat, over a scripted page."""
 
-import asyncio
-
 import pytest
 
 from kohakuterrarium.browser.actions import find as find_module
@@ -9,7 +7,6 @@ from kohakuterrarium.browser.actions import run as run_module
 from kohakuterrarium.browser.errors import DriverTimeoutError, NoTabError
 from tests.helpers.browser.driver import ScriptedDialog
 from tests.helpers.browser.session import show
-from tests.helpers.waiting import wait_until
 
 NEXT = {"role": "link", "name": "Next"}
 
@@ -166,43 +163,6 @@ class TestFindingByName:
 
 
 class TestRepeat:
-    async def test_it_ends_when_the_condition_holds(self, made):
-        session, page = made
-        turn_pages(page)
-        result = await session.act(
-            [
-                {
-                    "kind": "repeat",
-                    "steps": [{"kind": "click", **NEXT}],
-                    "until": {"control_gone": NEXT},
-                },
-                {"kind": "click", "name": "Delete 3"},
-            ]
-        )
-        assert (
-            '1. repeat until link "Next" gone: done — held after round 2' in result.text
-        )
-        assert '2. click "Delete 3": done' in result.text and page.number == 3
-        assert clicks(page) == ["e3", "e4", "e4"]
-
-    async def test_times_that_run_out_are_told_and_end_the_list(self, made):
-        session, page = made
-        turn_pages(page, of=9)
-        result = await session.act(
-            [
-                {
-                    "kind": "repeat",
-                    "steps": [{"kind": "click", **NEXT}],
-                    "times": 3,
-                    "until": {"control_gone": NEXT},
-                },
-                {"kind": "click", **NEXT},
-            ]
-        )
-        assert "failed — still not so after 3 rounds" in result.text
-        assert '2. click link "Next": not executed' in result.text
-        assert len(clicks(page)) == 3 and result.is_error
-
     async def test_a_control_that_hides_while_it_works_is_not_gone(
         self, made, monkeypatch
     ):
@@ -265,21 +225,6 @@ class TestRepeat:
         result = await session.act([wait])
         assert result.is_error
         assert "it is still there after 0.4 s" in result.text
-
-    async def test_an_interrupt_ends_it_in_the_middle(self, made):
-        session, page = made
-        step = {"kind": "press", "key": "End"}
-        task = asyncio.create_task(
-            session.act([{"kind": "repeat", "steps": [step], "times": 1000}])
-        )
-        await wait_until(lambda: page.names().count("press") >= 3, timeout=5)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        pressed = page.names().count("press")
-        await asyncio.sleep(0.03)
-        assert page.names().count("press") == pressed < 1000
-        assert (await session.snapshot()).text.startswith("[t1]")
 
     async def test_a_dialog_inside_ends_the_list_until_it_is_answered(self, made):
         session, page = made

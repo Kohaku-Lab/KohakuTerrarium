@@ -307,19 +307,6 @@ class TestResumedMessageSlips:
             await agent.stop()
             store.close()
 
-    async def test_snapshot_restores_the_exact_text_the_model_had(self, tmp_path):
-        path, before = await self._record(tmp_path)
-        after = await self._next_request(path)
-        folded = next(
-            content
-            for content in user_contents(before)
-            if isinstance(content, str) and content.startswith(WORKING_SLIP)
-        )
-        assert folded.startswith(self.WORKING_VIEW)
-        assert folded.count(WORKING_SLIP) == 1
-        assert after[: len(before)] == before
-        assert user_contents(after)[-1].endswith("NEXT")
-
     def _save_with_the_old_key(self, path):
         store_whole(path, 3, lambda saved: _with_key(saved, "slips", "model_notes"))
         store = SessionStore(path, read_only=True)

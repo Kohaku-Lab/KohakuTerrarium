@@ -138,6 +138,9 @@ import { openSocket } from "@/platform/ws/wsUrl"
 const BRANCH_RESYNC_DELAY_MS = 350
 // How often a history that was out of date before it came is asked for again.
 const READS_AGAIN = 3
+// So long an open connection waits for a history that was asked for before it.
+const FIRST_READ_MS = 1000
+const after = (ms) => new Promise((done) => setTimeout(done, ms))
 const COME_BACK = { least: 500, most: 10000 }
 // Why a connection is over while the server speaks on others.
 const SERVER_ANSWERS = "server answers"
@@ -2719,6 +2722,8 @@ const _chatStoreOptions = {
     _machineWatchStop: null,
     /** @type {boolean} No connection was open yet since the session was opened here. */
     awaitsFirstConnection: false,
+    // The history that was asked for while the first connection was made, as `{ tab, done }`.
+    _firstRead: null,
     /** @type {ReturnType<typeof watchSocket> | null} Finds out that the connection is dead. */
     _socketWatch: null,
     /** @type {(() => void) | null} */
@@ -3239,6 +3244,18 @@ const _chatStoreOptions = {
       const read = preservedActiveTab || kept?.activeTab
       if (read && !isStillThere(instance, read)) this._awaitedTab = read
       this._noteAway(instance)
+      this._readFirst(generation)
+    },
+
+    /**
+     * Show the active tab while its connection is still made. Once that is open the tab is
+     * read again: only that read is sure to have all that no frame will bring.
+     */
+    _readFirst(generation) {
+      const tab = this.activeTab
+      if (!tab || !this.awaitsFirstConnection) return
+      const done = this._loadHistory(tab, generation).catch(() => false)
+      this._firstRead = markRaw({ tab, done })
     },
 
     openTab(tabKey) {
@@ -3670,10 +3687,16 @@ const _chatStoreOptions = {
           // away and back.
           const loads = []
           const seen = new Set()
+          const first = this._firstRead
+          this._firstRead = null
+          const load = async (tab) => {
+            if (first?.tab === tab) await Promise.race([first.done, after(FIRST_READ_MS)])
+            return this._loadHistory(tab, generation)
+          }
           const enqueue = (tab) => {
             if (!tab || seen.has(tab) || this.tabsLeft.includes(tab)) return
             seen.add(tab)
-            loads.push(this._loadHistory(tab, generation))
+            loads.push(load(tab))
           }
           if (this.activeTab) enqueue(this.activeTab)
           enqueue(target)
@@ -4719,6 +4742,12 @@ const _chatStoreOptions = {
       }
 
       if (at === "processing_complete") this._noteAnswers(source, data.answered)
+
+      if (at === "works_at") {
+        const who = creatureNameFor(source, this._rootSourceName)
+        useInstancesStore().placeTold(this._instanceGraphId, who, data.works_at)
+        return
+      }
 
       if (at === "memory_changed") {
         this.memoryRevision += 1
@@ -6457,8 +6486,6 @@ const _chatStoreOptions = {
         requestCurrent(read?.payload) && !this._heldFollowUpBlocksRead(tab, read?.payload)
       const preFetchMessages = options.initialLoad ? this.messagesByTab[tab] || [] : null
       try {
-        const { terrariumAPI } = await import("@/platform/api/api")
-        if (!branchOwned() || !hostCurrent()) return false
         // Capture BEFORE the fetch: a tab-owned job that starts while
         // this request is in flight is newer than the history it
         // returns, so job-reconciliation must not prune it.
@@ -7629,6 +7656,7 @@ const _chatStoreOptions = {
       this._reviewTimer = null
       this._chatHeard = false
       this.awaitsFirstConnection = false
+      this._firstRead = null
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null

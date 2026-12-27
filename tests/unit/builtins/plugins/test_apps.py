@@ -18,41 +18,22 @@ from kohakuterrarium.modules.tool.base import ToolResult
 from tests.unit.test_tool_doc_shape import DISCOURAGING
 
 
-def test_contributes_one_configured_canvas_tool():
+def test_options_reach_the_tool_together_or_not_at_all():
     plugin = AppsPlugin(allowed_hosts=["tailwind"], default_surface="chat")
     (tool,) = plugin.contribute_tools()
-    assert isinstance(tool, CanvasTool) and tool is plugin.contribute_tools()[0]
     assert tool.allowed_hosts == ("cdn.tailwindcss.com",)
     assert tool.default_surface == "chat"
-    assert plugin.get_options() == {
-        "allowed_hosts": ["tailwind"],
-        "default_surface": "chat",
-        "max_document_kb": 256,
-    }
-
-
-def test_options_changed_in_a_session_reach_the_tool_together_or_not_at_all():
-    plugin = AppsPlugin()
     plugin.set_options({"allowed_hosts": ["cdn.example.org"], "max_document_kb": 64})
-    assert plugin.tool.allowed_hosts == ("cdn.example.org",)
-    assert plugin.tool.max_document_bytes == 64 * 1024
     before = plugin.get_options()
     with pytest.raises(ValueError):
         plugin.set_options({"max_document_kb": 8, "allowed_hosts": ["http://a.b"]})
     assert plugin.get_options() == before
-    assert plugin.tool.max_document_bytes == 64 * 1024
-
-
-def test_options_dict_and_defaults():
-    plugin = AppsPlugin(options={"allowed_hosts": [], "max_document_kb": 64})
-    assert plugin.tool.allowed_hosts == ()
-    assert plugin.tool.max_document_bytes == 64 * 1024
-    assert "esm.sh" in AppsPlugin().tool.allowed_hosts
-
-
-def test_bad_hosts_fail_the_load():
+    assert tool.allowed_hosts == ("cdn.example.org",)
+    assert tool.max_document_bytes == 64 * 1024
     with pytest.raises(ValueError):
         AppsPlugin(allowed_hosts=["http://evil.example"])
+    assert AppsPlugin(options={"allowed_hosts": []}).tool.allowed_hosts == ()
+    assert "esm.sh" in AppsPlugin().tool.allowed_hosts
 
 
 def _context(renderers, visible, tool=None):
@@ -70,23 +51,19 @@ def _context(renderers, visible, tool=None):
     return PluginContext(_host_agent=agent)
 
 
-def test_presentation_part_follows_canvas_visibility():
-    plugin = AppsPlugin()
-    assert plugin.presentation_contribution(_context({}, visible=False)) is None
-    assert plugin.presentation_contribution(PluginContext()) is None
-    part = plugin.presentation_contribution(_context({"kt.app": 1}, visible=True))
-    assert part == FULL_PAGE_PART
-    with_inline = plugin.presentation_contribution(
-        _context({"kt.app": 1, "kt.ui": 1}, visible=True)
-    )
-    assert with_inline == f"{FULL_PAGE_PART} {WITH_INLINE_LINE}"
-    for phrase in DISCOURAGING:
-        assert phrase not in with_inline.lower()
+@pytest.mark.parametrize(
+    ("renderers", "visible"), [({"kt.app": 1}, False), ({"kt.ui": 1}, True)]
+)
+def test_no_page_is_taught_without_the_tool_or_a_client_that_draws_it(
+    renderers, visible
+):
+    context = _context(renderers, visible, tool=CanvasTool())
+    assert AppsPlugin().presentation_contribution(context) is None
 
 
-def test_the_part_needs_a_client_that_draws_pages():
-    terminal = _context({"kt.ui": 1}, visible=True, tool=CanvasTool())
-    assert AppsPlugin().presentation_contribution(terminal) is None
+def test_the_part_does_not_discourage():
+    part = f"{FULL_PAGE_PART} {WITH_INLINE_LINE}".lower()
+    assert not [phrase for phrase in DISCOURAGING if phrase in part]
 
 
 @pytest.mark.parametrize(

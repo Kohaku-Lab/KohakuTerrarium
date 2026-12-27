@@ -4,7 +4,11 @@ from typing import Any
 
 from kohakuterrarium.core.events import create_creature_output_event
 from kohakuterrarium.core.incoming.ways import ALONG
-from kohakuterrarium.core.known_files.handover import message_note, with_note
+from kohakuterrarium.core.known_files.handover import (
+    message_note,
+    place_note,
+    with_note,
+)
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.spawn.answer import note_task
@@ -19,7 +23,19 @@ def explained(source: Any, message: Any, *, to: Any = None, machine: str = "") -
     """
     executor = getattr(getattr(to, "agent", None), "executor", None)
     folder = getattr(executor, "_working_dir", None)
+    of_source, of_reader = _place_of(source), _place_of(to)
+    if to is not None and of_source != of_reader:
+        where = of_source or "the one KT runs on"
+        return with_note(message, place_note(source.name, message, where))
+    if to is None and of_source:
+        return with_note(message, place_note(source.name, message, of_source))
     return with_note(message, message_note(source, message, folder, machine))
+
+
+def _place_of(creature: Any) -> str:
+    """The name of the place a creature works at; empty for the computer it lives on."""
+    hands = getattr(getattr(creature, "agent", None), "hands", None)
+    return hands.place.label if hands is not None else ""
 
 
 def deliver_direct(

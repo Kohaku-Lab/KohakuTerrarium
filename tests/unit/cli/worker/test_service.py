@@ -141,6 +141,20 @@ def test_workers_of_the_system_leave_nothing_behind(tmp_path, monkeypatch, capsy
     assert not state.exists() or not [*state.rglob("*")]
 
 
+@pytest.fixture
+def systemd(tmp_path, monkeypatch):
+    """One that says yes to everything; the files of its units lie in ``tmp_path``."""
+    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
+        monkeypatch.setattr(service, name, tmp_path)
+    monkeypatch.setattr(service, "_systemctl", lambda *_: 0)
+    monkeypatch.setattr(service, "_print_restart", lambda _units: None)
+    monkeypatch.setattr(service, "_require_linux", lambda: None)
+    monkeypatch.setattr(service, "_require_root", lambda _role: None)
+    monkeypatch.setattr(service, "login_entries", lambda: None)
+    _install_kt_as(monkeypatch, "/bin/sh")
+    return tmp_path
+
+
 OPEN = "Other computers can open"
 CLOSED = "Only this computer can open"
 FROM_2_2 = "KT 2.2 set that"
@@ -161,16 +175,9 @@ FROM_2_2 = "KT 2.2 set that"
     ],
 )
 def test_a_new_install_keeps_the_addresses_somebody_gave(
-    tmp_path, monkeypatch, capsys, unit, env, options, page, told
+    systemd, capsys, unit, env, options, page, told
 ):
-    _install_kt_as(monkeypatch, "/bin/sh")
-    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
-        monkeypatch.setattr(service, name, tmp_path)
-    monkeypatch.setattr(service, "_systemctl", lambda *_: 0)
-    monkeypatch.setattr(service, "_print_restart", lambda _units: None)
-    monkeypatch.setattr(service, "_require_linux", lambda: None)
-    monkeypatch.setattr(service, "_require_root", lambda _role: None)
-    unit_file, env_file = tmp_path / service.UNIT_HOST, tmp_path / service.ENV_HOST
+    unit_file, env_file = systemd / service.UNIT_HOST, systemd / service.ENV_HOST
     if unit:
         start = f"/bin/kt serve start \\\n    {unit} --port 9001 \\\n"
         start += "    --lab-bind 127.0.0.1:8100"
@@ -178,7 +185,7 @@ def test_a_new_install_keeps_the_addresses_somebody_gave(
     token = "KT_HOST_TOKEN=t0ken\n" if unit else ""
     env_file.write_text(f"{env}\n{token}KT_LOG_LEVEL=DEBUG\n", encoding="utf-8")
 
-    home = f"--home-dir {(tmp_path / 'home').as_posix()}"
+    home = f"--home-dir {(systemd / 'home').as_posix()}"
     words = f"service install --host {home} {options}".split()
     assert service.service_cli(build_parser().parse_args(words)) == 0
     [start] = _lines(unit_file.read_text(encoding="utf-8"))["ExecStart"]
@@ -203,12 +210,9 @@ def test_a_new_install_keeps_the_addresses_somebody_gave(
 
 
 def test_the_status_reads_what_the_service_will_start_with(
-    tmp_path, monkeypatch, capsys
+    systemd, tmp_path, monkeypatch, capsys
 ):
-    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
-        monkeypatch.setattr(service, name, tmp_path)
     monkeypatch.setattr(service, "_systemctl", lambda *_: 3)
-    monkeypatch.setattr(service, "_require_linux", lambda: None)
     status = build_parser().parse_args(["service", "status", "--all"])
 
     def shown() -> str:
@@ -227,15 +231,7 @@ def test_the_status_reads_what_the_service_will_start_with(
 
 
 @pytest.mark.parametrize("role", ["host", "all", "client"])
-def test_a_new_install_stays_in_the_folder_of_the_old_one(tmp_path, monkeypatch, role):
-    _install_kt_as(monkeypatch, "/bin/sh")
-    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
-        monkeypatch.setattr(service, name, tmp_path)
-    monkeypatch.setattr(service, "_systemctl", lambda *_: 0)
-    monkeypatch.setattr(service, "_print_restart", lambda _units: None)
-    monkeypatch.setattr(service, "_require_linux", lambda: None)
-    monkeypatch.setattr(service, "_require_root", lambda _role: None)
-    monkeypatch.setattr(service, "login_entries", lambda: None)
+def test_a_new_install_stays_in_the_folder_of_the_old_one(systemd, tmp_path, role):
     words = f"service install --{role} --host-token t --host-url ws://h".split()
     unit_file = tmp_path / service._service(role, "").unit_file
     folders = []

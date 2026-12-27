@@ -53,6 +53,9 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
 from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.machines.routes import router as joining_router
+from kohakuterrarium.api.places.door import HandDoor
+from kohakuterrarium.api.places.routes import router as places_router
+from kohakuterrarium.hypha.calling.desk import CallDesk
 from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.push.routes import router as push_router
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
@@ -416,6 +419,10 @@ def create_app(
     app.add_middleware(AskedMiddleware, asked=app.state.asked)
     app.add_middleware(CutRequestMiddleware)
 
+    # Machines that call to lend their hands; a code in the address lets them in.
+    app.state.call_desk = CallDesk()
+    app.add_middleware(HandDoor, desk=app.state.call_desk)
+
     # Configure config discovery directories on the new catalog scan routers.
     app.state.config_roots = [
         *(creatures_dirs or []),
@@ -441,6 +448,7 @@ def create_app(
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
     app.include_router(programs_route.router, prefix="/api/programs", tags=["programs"])
     app.include_router(link_router, prefix="/api/link", tags=["link"])
+    app.include_router(places_router, prefix="/api/places", tags=["places"])
 
     # Session-facing and concern-specific prefixes mount the same router objects,
     # preserving the frontend contract without a forwarding shim.

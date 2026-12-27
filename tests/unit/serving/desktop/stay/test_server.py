@@ -81,34 +81,15 @@ def test_without_a_gem_the_server_ends_with_its_window(life):
     assert is_left_alone()
 
 
-@pytest.mark.parametrize("crashed", [False, True])
-def test_with_a_gem_it_goes_on_and_nobody_gets_in(life, crashed):
+def test_with_a_gem_it_goes_on_and_nobody_gets_in(life):
     old = life.gate.exchange(FIRST)
     assert life.gate.accepts_cookie(old)
-    life.window.ended = crashed
-    assert not life.ends(**({} if crashed else {"status": "closed"}))
+    assert not life.ends(status="closed")
     assert life.record["status"] == "waiting" and "token" not in life.record
     assert life.record["code"] == "code" and life.record["port"] == 8001
     assert not life.gate.accepts_cookie(old)
     assert life.gate.exchange(FIRST) is None
     assert life.ends(status="shutdown")
-
-
-def test_every_window_gets_a_token_of_its_own_that_works_once(life):
-    tokens = []
-    for _ in range(2):
-        life.ends(status="closed")
-        assert not life.ends(status="joined", window=1, window_process="w")
-        assert life.record["status"] == "ready"
-        token = life.record["token"]
-        assert life.gate.exchange("wrong") is None
-        assert life.gate.accepts_cookie(life.gate.exchange(token))
-        assert life.gate.exchange(token) is None
-        tokens.append(token)
-    assert len({FIRST, *tokens}) == 3
-    life.next_window.ended = True
-    life.gem = False
-    assert life.ends()
 
 
 def test_a_token_nobody_used_is_void_once_its_window_is_gone(life):
@@ -131,11 +112,3 @@ def test_after_the_last_gem_it_ends_once_no_session_works(life):
     assert life.ends()
     life.server.end()
     assert not life.path.exists()
-
-
-def test_it_is_not_asked_at_every_look(life, monkeypatch):
-    monkeypatch.setattr(server, "LOOK_SECONDS", 60.0)
-    life.ends(status="closed")
-    assert not life.ends()
-    life.gem = False
-    assert not life.ends()

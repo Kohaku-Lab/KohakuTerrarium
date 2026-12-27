@@ -227,6 +227,7 @@ class TestOrphanedResponseDoesNotCorruptClient:
         host = await _start_host(port=103)
         client = await _start_client(port=103, name="solo")
         try:
+            line = client.link
             env = build_app_envelope(
                 from_node="_host",
                 to_node="solo",
@@ -251,6 +252,8 @@ class TestOrphanedResponseDoesNotCorruptClient:
                 timeout=2.0,
             )
             assert resp == {"ok": True}
+            # Over the line there was, not over a new one after a crash.
+            assert client.link == line
         finally:
             await client.stop()
             await host.stop()

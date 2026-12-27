@@ -5,7 +5,7 @@ of another KT, or for another account of this one, says nothing here, and nobody
 the key can make one.
 """
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from kohakuterrarium.core.config.foreign.parts import (
     parts_of,
     search_part,
 )
+from kohakuterrarium.core.config.judged import Judged
 from kohakuterrarium.session.own.seals import is_older, is_sealed, seal, whose
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.utils.limits import current_limits
@@ -125,6 +126,21 @@ def saved_parts(meta: Mapping[str, Any]) -> Iterable[Part]:
         if one.get("pwd"):
             found.append(folder_part(str(one["pwd"])))
         yield from (replace(part, place=(number, *part.place)) for part in found)
+
+
+def _fingerprints(config: Any) -> tuple[str, ...]:
+    return tuple(part.fingerprint for part in parts_of(config))
+
+
+_known_fingerprints = Judged(_fingerprints)
+
+
+def saved_fingerprints(config: Mapping[str, Any], pwd: str) -> Iterator[str]:
+    """The fingerprints of :func:`saved_parts` of one creature."""
+    yield WITH_LATE.fingerprint
+    yield from _known_fingerprints(config)
+    if pwd:
+        yield folder_part(pwd).fingerprint
 
 
 def vouch(store: Any, parts: Iterable[Part], *, limited: bool = False) -> None:
@@ -266,6 +282,7 @@ __all__ = [
     "keep_seals",
     "known_in",
     "may_search_with",
+    "saved_fingerprints",
     "saved_parts",
     "sealed_in",
     "search_seals",

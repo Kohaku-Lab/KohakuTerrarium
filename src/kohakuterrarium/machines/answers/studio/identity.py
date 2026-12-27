@@ -23,7 +23,6 @@ from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
     refresh_subscription_tokens,
 )
-from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.pictures.choice import told_to_worker
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
@@ -209,8 +208,7 @@ class StudioIdentityAdapter:
                 "access_token": tokens.access_token,
                 "expires_at": tokens.expires_at,
                 "expires_in": tokens.expires_at - time.time(),
-                "account_id": tokens.account_id
-                or account_id_from_id_token(tokens.id_token),
+                "account_id": tokens.account,
             }
         }
 

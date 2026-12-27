@@ -128,7 +128,7 @@ export function agentRows(
         model: info.llmName || c.llm_name || info.model || c.model || "",
         tokens: (usage.prompt || 0) + (usage.completion || 0),
         job: jobsByTab.get(key) || null,
-        homeNode: c.home_node || instance?.home_node || "_host",
+        homeNode: c.files_node || c.home_node || instance?.home_node || "_host",
         privileged: isPrivileged(c),
         guest: !!c.guest,
         action: offeredAction(c, creatureStatus(c)),

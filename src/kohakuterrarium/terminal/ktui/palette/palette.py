@@ -7,7 +7,6 @@ the input box; it is taken out of it again and stands in the line.
 """
 
 import asyncio
-import os
 from collections.abc import Awaitable, Callable
 from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, Protocol
@@ -28,6 +27,7 @@ from kohakuterrarium.terminal.ktui.palette.entry import (
 from kohakuterrarium.terminal.ktui.palette.rank import SLASH, found
 from kohakuterrarium.terminal.ktui.palette.sources import entries, typed_commands
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.wording.common_start import common_start
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -47,7 +47,7 @@ def list_rows(lines: int) -> int:
 
 def added(before: str, now: str) -> str | None:
     """What was typed into ``before`` to make it ``now``; None when something went too."""
-    start = os.path.commonprefix([before, now])
+    start = common_start([before, now])
     rest = before[len(start) :]
     if len(now) < len(before) or not now.endswith(rest):
         return None

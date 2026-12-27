@@ -12,7 +12,9 @@ for a focused single-creature stream.
 
 import asyncio
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -33,6 +35,7 @@ from kohakuterrarium.cli.notes import (
     warn,
 )
 from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
+from kohakuterrarium.cli.run.reaching import reach_or_ask
 from kohakuterrarium.cli.run.recipe_terminal import (
     let_person_talk,
     person_at_terminal,
@@ -45,6 +48,8 @@ from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.hypha.errors import LineError
+from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
@@ -93,8 +98,14 @@ def run_agent_cli(
     extra_creatures: list[str] | None = None,
     extra_channels: list[str] | None = None,
     task: Task | None = None,
+    at: str | None = None,
+    package_tools: bool = False,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
+
+    ``at`` names another place where the tools work, of every creature that says none
+    itself; it is reached before anything starts. ``package_tools`` lets tools of packages
+    that say nothing of their place run on this computer all the same.
 
     ``task`` gives the creature, or the root of a recipe, that input and exits once
     its team has nothing left to do: the reply goes to stdout, everything else to
@@ -182,6 +193,7 @@ def run_agent_cli(
                 task=task,
                 only_errors=only_errors,
                 stopped=stopped,
+                placed=placed_as(at, package_tools or None),
             )
             return asyncio.run(watched(stopped.ends_with(run)))
     except STOPPED:
@@ -197,6 +209,8 @@ def run_agent_cli(
 
 def _print_error(error: object) -> None:
     print(say("Error: {error}", error=reason(error)), file=sys.stderr)
+    if isinstance(error, LineError) and error.do:
+        print(f"\n    {error.do}\n", file=sys.stderr)
 
 
 def _task_refusal(io_mode: str | None) -> str:
@@ -216,6 +230,8 @@ def resolve_then_run(
     log_stderr: str = "auto",
     extra_creatures: list[str] | None = None,
     extra_channels: list[str] | None = None,
+    at: str | None = None,
+    package_tools: bool = False,
 ) -> int:
     """Resolve a creature/recipe (or run the startup picker) then run it.
 
@@ -246,6 +262,8 @@ def resolve_then_run(
         log_stderr=log_stderr,
         extra_creatures=extra_creatures or [],
         extra_channels=extra_channels or [],
+        at=at,
+        package_tools=package_tools,
     )
 
 
@@ -260,6 +278,7 @@ async def _run(
     task: Task | None = None,
     only_errors: bool = False,
     stopped: StoppedRun | None = None,
+    placed: Mapping[str, Any] = MappingProxyType({}),
 ) -> int:
     from kohakuterrarium.cli.run.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
@@ -276,6 +295,8 @@ async def _run(
     on_screen = io_mode in ("cli", "tui", "ktui")
     approvals = TerminalApprovals(io_mode)
     choose_login_of(llm)
+    if placed.get("works_at"):
+        await reach_or_ask(placed["works_at"])
 
     # Resolve node-local Drive settings once; absent or disabled settings keep
     # the engine Drive-free.
@@ -318,6 +339,7 @@ async def _run(
                 strict=False,
                 start=not (talk or on_screen or task is not None),
                 created_ids=member_ids,
+                **placed,
             )
             focus_creature_id = _pick_focus_creature(engine, graph.graph_id)
             graph_id = graph.graph_id
@@ -363,6 +385,7 @@ async def _run(
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
+                **placed,
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
@@ -412,6 +435,7 @@ async def _run(
             extra_channels=extra_channels,
             approvals=approvals,
             task_run=task_run,
+            placed=placed,
         )
         if from_recipe or extra_creatures:
             await engine.enroll_members(graph_id)
@@ -513,6 +537,7 @@ async def _apply_cli_topology(
     extra_channels: list[str],
     approvals: "TerminalApprovals | None" = None,
     task_run: "TaskRun | None" = None,
+    placed: Mapping[str, Any] = MappingProxyType({}),
 ) -> None:
     """Compose the on-the-fly team described by ``--add`` / ``--channel``.
 
@@ -538,6 +563,7 @@ async def _apply_cli_topology(
                 llm=llm,
                 strict=False,
                 start=False,
+                **placed,
             )
             if reads_terminal(added.agent.input):
                 replace_input(added.agent)

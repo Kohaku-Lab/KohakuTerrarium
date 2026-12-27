@@ -7,6 +7,7 @@ the encodings that Windows used for each language.
 import codecs
 import locale
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -165,7 +166,7 @@ def _legacy(sample: bytes) -> Encoding:
     if mostly_utf8(sample):
         return Encoding()
     whole = sample[: sample.rfind(b"\n") + 1] or sample
-    own = _system_encoding()
+    own = _own_encoding()
     scores = {name: _score(whole, name) for name in _COMMON}
     # Korean read as Chinese looks common too; Chinese read as Korean does not.
     order = ("cp949", "cp932", "gb18030", "cp950")
@@ -204,12 +205,22 @@ def _score(raw: bytes, name: str) -> float:
     return sum(c[1] >= second for c in common) / len(chars)
 
 
-def _system_encoding() -> str:
+def system_encoding() -> str:
+    """What this system writes text in that is not UTF-8, also where Python itself reads
+    and writes UTF-8 (its UTF-8 mode, which is usual from 3.15 on)."""
+    if sys.version_info >= (3, 11):
+        return locale.getencoding()
+    return locale.getpreferredencoding(False)
+
+
+def _own_encoding() -> str:
     try:
-        name = codecs.lookup(locale.getpreferredencoding(False)).name
+        name = codecs.lookup(system_encoding()).name
     except LookupError:
         return "utf-8"
-    return {"gbk": "gb18030", "big5": "cp950", "shift_jis": "cp932"}.get(name, name)
+    # ASCII is what a system without a language has: it says nothing of other bytes.
+    same = {"gbk": "gb18030", "big5": "cp950", "shift_jis": "cp932", "ascii": "utf-8"}
+    return same.get(name, name)
 
 
 __all__ = [
@@ -220,5 +231,6 @@ __all__ = [
     "mostly_utf8",
     "read_with",
     "shown",
+    "system_encoding",
     "utf16_of",
 ]

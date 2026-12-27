@@ -29,6 +29,7 @@ from tests.e2e.machines.test_comes_back import (
 )
 from tests.helpers.managers.outside_agent import Machine, kt_link
 from tests.helpers.machines.slow_start import SlowCreature
+from tests.helpers.packages.git_tree import Tree
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -134,7 +135,12 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
         assert packages("desk") >= {"shorebirds", "woodland"}
 
         # A start by an agent that manages KT brings what is missing in the same way.
-        host.run("install", _package(host.home / "fields", "meadow", "lark"))
+        # The address of this one is a folder that the desk does not have.
+        fields = Tree(host.home / "meadow")
+        _package(fields.root, "meadow", "lark")
+        fields.commit()
+        host.run("install", fields.root.as_uri())
+        fields.root.rename(host.home / "moved")
         invited = server.post("/api/symbionts/invitations", {"at": server.url})
         [join] = re.findall(r"kt-link (join .*)", invited["text"])
         kt_link(agent, *join.split(), "--name", "Ada")

@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections import Counter
 from contextlib import closing
 
 import pytest
@@ -9,7 +10,9 @@ import pytest
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import _worker_session
 from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.machines.answers.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
@@ -221,6 +224,20 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             with closing(SessionStore.open_readonly(path)) as saved:
                 return [event["content"] for event in saved.get_events("alice")]
 
+        def kept(path=copy):
+            """What is no event: a row of the state, and what a sub-agent said."""
+            with closing(SessionStore.open_readonly(path)) as saved:
+                talk = saved.load_subagent_conversation("alice", "explore", 0)
+                return saved.state.get("alice:triggers"), talk
+
+        ask, asked = worker.request, Counter()
+
+        async def request(**what):
+            try:
+                return await ask(**what)
+            finally:
+                asked[what["type"]] += 1
+
         def heard():
             with closing(SessionStore.open_readonly(copy)) as saved:
                 return [one["content"] for one in saved.get_channel_messages("team")]
@@ -238,10 +255,22 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             say(store, "there")
             await wait_until(lambda: copy.exists() and said() == ["there"])
             here = SessionStore(copy, writer_lock=True)
+            say(store, "then")
             if taken_over:
+                # What came before that waits to be written, if the machine still has it.
+                await asyncio.sleep(0.3)
                 take_from_worker(here.meta, here.opened_ends)
-            say(store, "then", "the last there")
-            await asyncio.sleep(0.5)
+            say(store, "the last there")
+            store.state["alice:triggers"] = [{"trigger_id": "t"}]
+            talk = [{"role": "assistant", "content": "I looked."}]
+            meta = {"status": "done"}
+            monkeypatch.setattr(worker, "request", request)
+            store.save_subagent("alice", "explore", 0, meta, messages=talk)
+            if taken_over or host_restarts:
+                await asyncio.sleep(0.5)
+            else:
+                # Both were turned away, the run as often as it is tried in a row.
+                await wait_until(lambda: asked["state"] and asked["run_piece"] >= 3)
             if host_restarts:
                 wire.cut()
                 mirror.close()
@@ -260,7 +289,8 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                     return alone(path, *known)
 
                 monkeypatch.setattr(files, "alone_in", after_another)
-            here.close(update_status=False)
+            if not taken_over:
+                here.close(update_status=False)
             if taken_over and not host_restarts:
                 wire.cut()
             if taken_over or host_restarts:
@@ -272,10 +302,14 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 attacher.end_graph("s1")
                 await wait_until(lambda: len(part()) >= 2, timeout=20)
                 assert part() == ["then", "the last there"]
+                # It does so while the session goes on here.
+                here.close(update_status=False)
                 assert said() == ["there", "here", "and here again"]
                 return
             await wait_until(lambda: len(said()) >= len(told), timeout=20)
             assert said() == told
+            await wait_until(lambda: kept() == kept(store.path), timeout=20)
+            assert all(kept())
             for turn in "abc":
                 with closing(SessionStore(copy, writer_lock=True)) as here:
                     say(store, f"there {turn}")
@@ -294,3 +328,48 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             mirror.close()
             store.close()
             await engine.shutdown()
+
+
+async def test_the_end_of_a_session_is_sent_once_its_copy_is_free(
+    tmp_path, monkeypatch
+):
+    """Fault: the last words of a session came to the host after a restart of the machine
+    only, because somebody had the copy open when it ended."""
+    monkeypatch.setattr(files, "_PATIENCE_SECONDS", 0.1)
+    monkeypatch.setattr(_worker_session, "_AGAIN_SECONDS", (0.05, 0.2))
+    async with laboratory() as (host,):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        engine, worker = Terrarium(), await join(host, "w1")
+        attacher = WorkerSessionAttacher(engine, worker, session_dir=tmp_path / "w1")
+        store = SessionStore(str(tmp_path / "w1" / "s1.kohakutr"))
+        store.init_meta("s1", "agent", "/c", "/w", ["alice"])
+        copy, ask, refused = mirror.path_of("s1"), worker.request, []
+
+        def said():
+            with closing(SessionStore.open_readonly(copy)) as saved:
+                return [event["content"] for event in saved.get_events("alice")]
+
+        async def request(**what):
+            try:
+                return await ask(**what)
+            except RequestFailedError:
+                refused.append(what["type"])
+                raise
+
+        try:
+            engine._session_stores["s1"] = store
+            store.append_event("alice", "text", {"content": "first"})
+            await wait_until(lambda: copy.exists() and said() == ["first"])
+            monkeypatch.setattr(worker, "request", request)
+            with closing(SessionStore(copy, writer_lock=True)):
+                store.append_event("alice", "text", {"content": "last"})
+                attacher.end_graph("s1")
+                await wait_until(lambda: refused.count("ends") >= 3, timeout=20)
+                # What the host has in memory alone goes with it.
+                mirror.close()
+                mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+            await wait_until(lambda: said() == ["first", "last"], timeout=20)
+        finally:
+            attacher.close_all()
+            await worker.stop()
+            mirror.close()

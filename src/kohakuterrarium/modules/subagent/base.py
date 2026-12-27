@@ -168,7 +168,7 @@ class SubAgent:
         # Everything its own conversation and its creature's named.
         self.known_files = KnownFiles(
             lambda: self.conversation.get_messages(),
-            lambda: self.executor.working_folder,
+            lambda: None if self.executor.hands else self.executor.working_folder,
             known_files,
         )
         self.executor = ChildExecutor(
@@ -226,9 +226,12 @@ class SubAgent:
         """The tools of the config, and those of them that it does not get: the creature
         does not have them, or the user turned them off."""
         own, missing, off = Registry(), [], []
+        own.hands = hands = parent.hands
         for name in self.config.tools:
             if tool := parent.get_tool(name):
-                if parent.is_tool_enabled(name):
+                if hands is not None and not hands.runs(tool):
+                    off.append(name)
+                elif parent.is_tool_enabled(name):
                     own.register_tool(tool, origin=parent.get_origin(name))
                 else:
                     off.append(name)
@@ -305,7 +308,7 @@ class SubAgent:
         """How many messages at the start are the creature's."""
         if self.side is not None and self.side.inherited is not None:
             return self.side.inherited
-        return len(self.snapshot.messages) if self.snapshot else 0
+        return self.snapshot.count if self.snapshot else 0
 
     @property
     def is_running(self) -> bool:
@@ -526,7 +529,8 @@ class SubAgent:
 
     def _new_folder(self) -> str:
         """The line about the working folder when the model has not heard of it."""
-        folder = str(self.executor.working_folder)
+        hands = self.executor.hands
+        folder = hands.folder if hands else str(self.executor.working_folder)
         if folder == self._told_folder:
             return ""
         first, self._told_folder = not self._told_folder, folder
@@ -534,7 +538,8 @@ class SubAgent:
             return ""
         if not works_in_folder(self.registry, self.registry.list_tools()):
             return ""
-        return working_folder_line(folder)
+        place = getattr(self._host_agent, "place_note", "") if hands else ""
+        return f"{working_folder_line(folder)} {place}".rstrip()
 
     def _budget_is_spent(self) -> SubAgentResult | None:
         """Take one iteration of the budget, or the result of a run without any left."""

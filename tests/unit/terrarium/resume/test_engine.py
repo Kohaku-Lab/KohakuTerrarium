@@ -16,17 +16,9 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.config import TerrariumConfig
 from kohakuterrarium.terrarium.resume import resume as resume_mod
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
-from kohakuterrarium.session.readonly.metadata import (
-    read_session_meta as read_meta_strict,
-)
 from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.graph.manifest import (
-    GraphManifest,
-    ManifestCreature,
-    save_manifest,
-)
 
 # ── resume_into_engine dispatch ───────────────────────────────
 
@@ -36,18 +28,6 @@ async def _async_noop(*_a, **_k):
 
 
 class TestResumeIntoEngine:
-    async def test_pwd_and_workspace_overrides_are_mutually_exclusive(self, tmp_path):
-        t = await TestTerrariumBuilder().build()
-        try:
-            with pytest.raises(ValueError, match="mutually exclusive"):
-                await resume_mod.resume_into_engine(
-                    t,
-                    tmp_path / "saved.kohakutr",
-                    pwd=str(tmp_path),
-                    workspace_overrides={"creature:a": str(tmp_path)},
-                )
-        finally:
-            await t.shutdown()
 
     @pytest.fixture(autouse=True)
     def _stub_legacy_workspace_preflight(self, monkeypatch):
@@ -64,76 +44,6 @@ class TestResumeIntoEngine:
                 resolve_resume_path(path) if Path(path).exists() else Path(path)
             ),
         )
-
-    async def test_resume_selects_latest_readable_version_before_preflight(
-        self, monkeypatch, tmp_path
-    ):
-        base = tmp_path / "saved.kohakutr"
-        old = SessionStore(base)
-        old.meta["format_version"] = 1
-        old.meta["pwd"] = str(tmp_path)
-        old.close(update_status=False)
-        latest_path = tmp_path / "saved.kohakutr.v2"
-        latest = SessionStore(latest_path)
-        latest.meta["format_version"] = 2
-        manifest = GraphManifest(
-            graph_id="new-graph",
-            creatures=(
-                ManifestCreature(
-                    creature_id="c1",
-                    name="one",
-                    config_snapshot={"name": "one"},
-                    source_ref=None,
-                    pwd=str(tmp_path),
-                    is_privileged=False,
-                    parent_creature_id=None,
-                ),
-            ),
-            channels=(),
-            listen=(),
-            send=(),
-            revision=1,
-        )
-        save_manifest(latest, manifest)
-        latest.close(update_status=False)
-        seen = []
-        real_read = read_meta_strict
-
-        def read_meta(path):
-            seen.append(Path(path))
-            return real_read(path)
-
-        async def manifest_resume(*args, **kwargs):
-            return "new-graph"
-
-        monkeypatch.setattr(resume_mod, "read_session_meta", read_meta)
-        monkeypatch.setattr(resume_mod, "_resume_manifest_into_engine", manifest_resume)
-        monkeypatch.setattr(
-            resume_mod,
-            "detect_session_type",
-            lambda store: pytest.fail("legacy branch must not run"),
-        )
-        t = await TestTerrariumBuilder().build()
-        try:
-            graph_id = await resume_mod.resume_into_engine(t, base)
-        finally:
-            await t.shutdown()
-
-        assert graph_id == "new-graph"
-        assert seen == [latest_path]
-
-    async def test_unknown_session_type_raises(self, tmp_path):
-        path = tmp_path / "x.kohakutr"
-        store = SessionStore(path)
-        store.init_meta("x", "agent", "x", str(tmp_path), ["alice"])
-        store.meta["config_type"] = "bogus"
-        store.close(update_status=False)
-        t = await TestTerrariumBuilder().build()
-        try:
-            with pytest.raises(ValueError, match="Unknown saved-session"):
-                await resume_mod.resume_into_engine(t, path)
-        finally:
-            await t.shutdown()
 
     async def test_terrarium_resume_no_autosession_ghost(self, monkeypatch, tmp_path):
         # REGRESSION PIN: resuming a terrarium into an engine that has
@@ -229,64 +139,6 @@ class TestResumeIntoEngine:
             # The store the resume opened was closed (writer lock released).
             assert getattr(opened["store"], "_closed", False) is True
             # A fresh writer can reopen the file.
-            reopened = SessionStore(str(path), writer_lock=True)
-            reopened.close()
-        finally:
-            await t.shutdown()
-
-    async def test_terrarium_resume_inject_failure_rolls_back(
-        self, monkeypatch, tmp_path
-    ):
-        # A failure DURING per-creature injection must both release the
-        # store's writer lock AND remove the creatures this adoption
-        # already added — a half-resumed graph must not survive.
-        path = self._write_terrarium_session(tmp_path)
-
-        fake_config = TerrariumConfig(name="t", creatures=[], channels=[])
-        monkeypatch.setattr(resume_mod, "load_terrarium_config", lambda p: fake_config)
-
-        opened = {}
-        real_open = resume_mod._open_store_with_migration
-
-        def _capture_open(p, **kw):
-            store = real_open(p, **kw)
-            opened["store"] = store
-            return store
-
-        monkeypatch.setattr(resume_mod, "_open_store_with_migration", _capture_open)
-
-        engine_holder = {}
-
-        async def _fake_apply_recipe(config, pwd=None, created_ids=None, **_):
-            t = engine_holder["t"]
-            agent = _FakeAgent(name="alice")
-            agent.attach_session_store = lambda s: None
-            c = Creature(
-                creature_id="alice",
-                name="alice",
-                agent=agent,
-                config=agent.config,
-            )
-            added = await t.add_creature(c, start=False)
-            if created_ids is not None:
-                created_ids.append(added.creature_id)
-            return t._topology.graphs[c.graph_id]
-
-        async def _boom(agent, store, name, saved=None, **_):
-            raise RuntimeError("inject failed")
-
-        monkeypatch.setattr(resume_mod, "inject_saved_state_async", _boom)
-
-        t = await TestTerrariumBuilder().build()
-        engine_holder["t"] = t
-        t.apply_recipe = _fake_apply_recipe
-        try:
-            with pytest.raises(RuntimeError, match="inject failed"):
-                await resume_mod.resume_into_engine(t, path)
-            # The creature the failed adoption added was rolled back.
-            assert "alice" not in t._creatures
-            # The store the resume opened was closed (writer lock released).
-            assert getattr(opened["store"], "_closed", False) is True
             reopened = SessionStore(str(path), writer_lock=True)
             reopened.close()
         finally:

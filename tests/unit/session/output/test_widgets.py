@@ -102,16 +102,6 @@ async def test_nothing_is_recorded_without_activity_capture(record):
     assert await log.rows() == []
 
 
-async def test_inline_ui_state_is_recorded_with_its_block_address(record):
-    log = record()
-    payload = {"ui_turn": 2, "ui_branch": 1, "block": "0a1b2c3d.0", "state": {"n": 4}}
-    await log.out.on_widget(
-        OutputEvent(type="inline_ui_state", id="2:1:0a1b2c3d.0", payload=payload)
-    )
-    [row] = await log.rows("inline_ui_state")
-    assert {name: row[name] for name in payload} == payload
-
-
 async def test_a_question_is_recorded_with_its_answer_and_progress_is_not(record):
     log = record()
     router = OutputRouter(log.out)

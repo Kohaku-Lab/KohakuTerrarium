@@ -43,6 +43,8 @@ class Change(BaseModel):
     lost: str | None = None
     only: list[int] | None = None
     by: str = Field("", max_length=200)
+    # The other computer it was made on.
+    at: str = Field("", max_length=500)
 
 
 class Undo(BaseModel):

@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.host_paths import (
     require_unlimited,
 )
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.places.routes import chosen_place
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.errors import KTError, WorkspaceMoveError
@@ -208,7 +209,10 @@ async def set_working_dir(
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
     node = await machine_of(service, cid)
-    folder = await work.check(req.path, service=service, node=node)
+    info = await service.get_creature_info(cid)
+    folder = req.path
+    if info is None or not info.works_at:
+        folder = await work.check(folder, service=service, node=node)
     try:
         applied = await _set_folder(service, node, cid, folder, req.with_unused)
     except WorkspaceMoveError:
@@ -220,6 +224,58 @@ async def set_working_dir(
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"status": "saved", **applied}
+
+
+class PlaceRequest(BaseModel):
+    """Where a creature works from now on: another place, or in ``folder`` of the computer
+    it lives on when ``works_at`` is empty. Only what is given changes."""
+
+    works_at: str | None = None
+    folder: str = ""
+    package_tools_here: bool | None = None
+
+
+@router.put("/{session_id}/creatures/{creature_id}/place")
+async def set_place(
+    session_id: str,
+    creature_id: str,
+    req: PlaceRequest,
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
+    work: WorkFolders = Depends(get_work_folders),
+):
+    """Let the tools of a creature work at another place; it is reached first, and when
+    that fails nothing changes."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    asked: dict[str, Any] = {"creature_id": cid}
+    if req.works_at is None:
+        asked["allowed"] = bool(req.package_tools_here)
+        return await service.node_call("places.let_package_tools", asked, creature=cid)
+    if req.works_at:
+        asked["works_at"] = await chosen_place(req.works_at, paths)
+    else:
+        node = await machine_of(service, cid)
+        asked["works_at"] = ""
+        asked["folder"] = await work.start_in(
+            req.folder or None, service=service, node=node
+        )
+        asked["folder"] = asked["folder"] or ""
+    asked["package_tools_here"] = req.package_tools_here
+    try:
+        return await service.node_call("places.work_at", asked, creature=cid)
+    except (RuntimeError, PluginLockedError) as e:
+        raise HTTPException(409, str(e))
+
+
+@router.post("/{session_id}/creatures/{creature_id}/place/again")
+async def reach_place_again(
+    session_id: str,
+    creature_id: str,
+    service: TerrariumService = Depends(get_service),
+):
+    """Try the line to the place of a creature again now."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    return await service.node_call("places.again", {"creature_id": cid}, creature=cid)
 
 
 async def _set_folder(

@@ -319,6 +319,19 @@ class TestRuntimeTopologyResume:
             context=ctx_of(child),
         )
         assert made.error is None, made.error
+        # A changed one is told of at once, and saved.
+        told = engine1.subscribe()
+        hears = asyncio.create_task(anext(told))
+        await asyncio.sleep(0)
+        words = "Where the team of the child meets."
+        before = store.load_meta()[MANIFEST_KEY]["revision"]
+        await engine1.update_channel(gid, "team-room", description=words)
+        assert (await asyncio.wait_for(hears, 10)).channel == "team-room"
+        await told.aclose()
+        manifest = store.load_meta()[MANIFEST_KEY]
+        saved = {one["name"]: one for one in manifest["channels"]}
+        assert saved["team-room"]["description"] == words
+        assert manifest["revision"] > before, "a resume sees a change by its number"
         await engine1.set_spawn_budget(child_id, limit=33)
         await engine1.set_spawn_budget(parent.creature_id, ratio=0.25)
 

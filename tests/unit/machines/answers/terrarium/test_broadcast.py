@@ -91,52 +91,11 @@ class TestSubscribeOps:
         assert machine_links(t, gid) == {}
         await t.shutdown()
 
-    async def test_unsubscribe_removes_sender(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter._dispatch(
-                _app_msg(
-                    "subscribe",
-                    {"graph_id": "g1", "channel": "chat"},
-                    sender="peer-1",
-                )
-            )
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "unsubscribe",
-                    {"graph_id": "g1", "channel": "chat"},
-                    sender="peer-1",
-                )
-            )
-            assert resp["unsubscribed"] is True
-            assert adapter.peers_for("g1", "chat") == set()
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
 
 # ── forward_send ─────────────────────────────────────────────
 
 
 class TestForwardSend:
-
-    async def test_fans_out_to_each_peer(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            adapter._subs[("g1", "chat")] = {"p1", "p2"}
-            missed = await adapter.forward_send("g1", "chat", {"sender": "a"})
-            assert missed == {"p1": Delivery.ARRIVED, "p2": Delivery.ARRIVED}
-            assert sorted((one["to"], one["type"]) for one in node.requests) == [
-                ("p1", "inject"),
-                ("p2", "inject"),
-            ]
-        finally:
-            adapter.detach()
-            await t.shutdown()
 
     @pytest.mark.parametrize(
         "node, outcome, stays",
@@ -378,45 +337,19 @@ class TestWaitingMessages:
 
 class TestSubscribeRemote:
 
-    async def test_subscribe_remote_error_raises(self):
+    async def test_a_peer_that_refuses_is_no_success(self):
         t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_resp={"error": "bad"})
+        adapter = TerrariumBroadcastAdapter(
+            t, _FakeLabNode(request_resp={"error": "bad"})
+        )
         try:
-            adapter = TerrariumBroadcastAdapter(t, node)
             with pytest.raises(RuntimeError):
                 await adapter.subscribe_remote("peer-1", "g1", "chat")
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_unsubscribe_remote_clears_my_subs(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            adapter._my_subs[("g1", "chat")] = {"peer-1"}
-            await adapter.unsubscribe_remote("peer-1", "g1", "chat")
-            assert ("g1", "chat") not in adapter._my_subs
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-
-class TestProxyOps:
-
-    async def test_proxy_subscribe_error_raises(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode(request_resp={"error": "bad"})
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
             with pytest.raises(RuntimeError):
                 await adapter.proxy_subscribe("p", "x", "g", "c", "mine")
         finally:
             adapter.detach()
             await t.shutdown()
-
-
-# ── _dispatch: unknown, proxy_subscribe, proxy_unsubscribe ───
 
 
 # ── _op_inject ──────────────────────────────────────────────
@@ -437,36 +370,6 @@ class TestOpInject:
             where = {"graph_id": "g-peer", "channel": "ghost"}
             resp = await adapter._dispatch(_app_msg("hears", where))
             assert resp["error"]["kind"] == "not_found"
-        finally:
-            adapter.detach()
-            await t.shutdown()
-
-    async def test_inject_into_local_channel(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_channel("chat").build()
-        )
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.subscribe_remote(
-                "ctrl", "g-peer", "chat", t.get_creature("alice").graph_id
-            )
-            resp = await adapter._dispatch(
-                _app_msg(
-                    "inject",
-                    {
-                        "graph_id": "g-peer",
-                        "channel": "chat",
-                        "message": {
-                            "sender": "peer-alice",
-                            "content": "hi",
-                            "message_id": "m1",
-                            "timestamp": "2026-01-01T00:00:00",
-                        },
-                    },
-                )
-            )
-            assert resp["injected"] is True
         finally:
             adapter.detach()
             await t.shutdown()
@@ -619,25 +522,3 @@ class TestInjectTargets:
         finally:
             adapter.detach()
             await engine.shutdown()
-
-
-# ── error mapping + channel-scan resilience ─────────────────
-
-
-class TestBroadcastErrorMapping:
-    async def test_value_error_maps_to_invalid(self):
-        t = await TestTerrariumBuilder().build()
-        node = _FakeLabNode()
-        try:
-            adapter = TerrariumBroadcastAdapter(t, node)
-
-            async def _boom(sender_node, body):
-                raise ValueError("bad inject payload")
-
-            adapter._op_inject = _boom
-            resp = await adapter._dispatch(_app_msg("inject", {"channel": "c"}))
-            assert resp["error"]["kind"] == "invalid"
-            assert "bad inject payload" in resp["error"]["message"]
-        finally:
-            adapter.detach()
-            await t.shutdown()

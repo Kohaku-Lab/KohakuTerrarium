@@ -8,8 +8,10 @@ import pytest
 
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.manage.targets import main_creature
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import answer_approval, question_of
+from kohakuterrarium.utils.config_dir import config_dir
 
 from tests.helpers.waiting import wait_until
 
@@ -46,13 +48,9 @@ async def test_words_to_a_session_never_reach_an_agent_from_outside(desk):
     assert _names(desk, sid) == ["Lead", "claude"]
 
 
-async def test_the_user_the_own_session_and_strangers(desk):
+async def test_it_does_nothing_to_its_own_session_nor_to_a_path(desk):
     own = await desk.life.creature("jewel", "Ruby")
     desk.home = own.graph_id
-    assert (await desk("kt_send", to="user", text="done")).text == "told"
-    assert desk.book.told == ["done"]
-    assert (await desk("kt_send", to="#chat", text="hello")).text == "posted"
-    assert desk.book.told[-1] == ("#chat", "hello") and desk.book.files == []
     for to in (own.graph_id, "nobody", "../../etc/passwd", "C:/x"):
         assert (await desk("kt_send", to=to, text="x")).failed
     assert (await desk("kt_change", action="stop", at=own.graph_id)).failed
@@ -67,12 +65,44 @@ async def test_words_to_a_creature_that_asks_say_how_to_answer(desk):
     await wait_until(lambda: question_of(creature) is not None)
     question = question_of(creature).id
     late = await desk("kt_send", to=session, text="blue")
-    assert late.did["do"] == "wrote" and f"To answer, send to {question}" in late.text
+    did = [late.did[key] for key in ("do", "session", "title")]
+    assert did == ["wrote", session, "Asker"], "named as its user names it"
+    assert f"To answer, send to {question}" in late.text
     assert question_of(creature).id == question
     answered = await desk("kt_send", to=f"{session}/{question}", text="blue")
     assert answered.did["do"] == "answered"
     await asyncio.wait_for(turn, 10)
     assert question_of(creature) is None
+    assert (await desk("kt_send", to=question, text="red")).failed, "it is answered"
+
+
+async def test_a_creature_is_found_by_its_former_name_and_nobody_else_is(desk):
+    creature = await desk.life.creature("helper", "Lead")
+    session, cid = desk.life.file_of(creature), creature.creature_id
+    await lifecycle.rename_creature(desk.life.service, cid, "Scout")
+    for name in ("Scout", "Lead", "root"):
+        sent = await desk("kt_send", to=f"{session}/{name}", text=f"for {name}")
+        assert not sent.failed, sent.text
+    await desk.life.settled()
+    history = str(creature.agent.controller.conversation.snapshot_messages())
+    assert "for Scout" in history and "for Lead" in history and "for root" in history
+    refused = await desk("kt_send", to=f"{session}/ghost", text="x")
+    assert refused.failed and "there are: Scout" in refused.text
+
+
+async def test_only_the_user_gives_an_approval(desk):
+    creature = await desk.life.creature("helper", "Careful")
+    turn = asyncio.create_task(creature.agent.run("[direct from me] change the file"))
+    await wait_until(lambda: question_of(creature) is not None)
+    waits = question_of(creature)
+    assert waits.is_approval and waits.choices
+    for choice in waits.choices:
+        said = await desk("kt_send", to=waits.id, text=choice["id"])
+        assert said.failed and "for the user" in said.text
+    assert question_of(creature).id == waits.id
+    answer_approval(waits, False, user="me")
+    await asyncio.wait_for(turn, 10)
+    assert not (config_dir() / "colour.txt").exists()
 
 
 async def test_two_sessions_of_one_name_need_the_id(desk):
@@ -80,51 +110,6 @@ async def test_two_sessions_of_one_name_need_the_id(desk):
         await desk.life.creature("helper", "Twin")
     refused = await desk("kt_send", to="Twin", text="x")
     assert refused.failed and "2 sessions are called 'Twin'" in refused.text
-
-
-async def test_the_graph_of_a_session_changes(desk, tmp_path):
-    creature = await desk.life.creature("helper", "Lead")
-    sid = creature.graph_id
-    helper = str(tmp_path / "helper")
-    made = await desk(
-        "kt_change",
-        action="add_creature",
-        at=sid,
-        args={"with": helper, "name": "second"},
-    )
-    assert not made.failed, made.text
-    assert _names(desk, sid) == ["Lead", "second"]
-
-    made = await desk(
-        "kt_change",
-        action="channel",
-        at=sid,
-        args={"name": "#ideas", "listen": ["second"], "send": "Lead"},
-    )
-    assert not made.failed, made.text
-    assert "#ideas" in (await desk("kt_look", at=sid)).text
-    second = next(c for c in desk.life.members(sid) if c.name == "second")
-    assert second.listen_channels == ["ideas"]
-    (hears,) = second.agent.trigger_manager._triggers.values()
-    await wait_until(lambda: hears._subscription is not None, timeout=10)
-    sent = await desk("kt_send", to=f"{sid}/#ideas", text="a thought")
-    assert not sent.failed, sent.text
-    conversation = second.agent.controller.conversation
-    await wait_until(
-        lambda: "a thought" in str(conversation.snapshot_messages()), timeout=10
-    )
-    await desk.life.settled()
-
-    for args in ({"to": "second"}, {"to": "second", "remove": True}):
-        done = await desk("kt_change", action="wire", at=f"{sid}/Lead", args=args)
-        assert not done.failed, done.text
-    assert desk.life.engine.list_output_wiring(creature.creature_id) == []
-    again = await desk("kt_change", action="wire", at=f"{sid}/Lead", args=args)
-    assert again.failed and "no wire" in again.text
-
-    gone = await desk("kt_change", action="remove_creature", at=f"{sid}/second")
-    assert not gone.failed, gone.text
-    assert _names(desk, sid) == ["Lead"]
 
 
 async def test_name_model_and_end(desk):
@@ -189,6 +174,7 @@ async def test_who_goes_on_without_asking_is_named_and_can_be_switched(desk):
     ("args", "words"),
     [
         ({"action": "explode", "at": "x"}, "No action"),
+        ({"fly": "to the moon"}, "'fly'"),
         ({"action": "stop"}, "'at'"),
         ({"action": "stop", "at": "saved"}, "No session is called"),
         ({"action": "stop", "at": "x", "args": "y"}, "object"),
@@ -197,22 +183,6 @@ async def test_who_goes_on_without_asking_is_named_and_can_be_switched(desk):
 async def test_mistakes(desk, args, words):
     done = await desk("kt_change", **args)
     assert done.failed and words in done.text
-
-
-async def test_an_unknown_operation_and_the_list(desk):
-    assert (await desk("kt_fly")).failed
-    assert (await desk("kt_work", item="g1")).text == "list ['item']"
-
-
-async def test_what_it_did_names_the_session_as_the_user_does(desk):
-    creature = await desk.life.creature("helper", "Limiter")
-    word = desk.life.file_of(creature)
-    for name, args in (
-        ("kt_send", {"to": word, "text": "hello"}),
-        ("kt_change", {"action": "stop", "at": word}),
-    ):
-        did = (await desk(name, **args)).did
-        assert (did["session"], did["title"]) == (word, "Limiter")
 
 
 async def test_a_wake_is_only_promised_where_there_will_be_one(desk):

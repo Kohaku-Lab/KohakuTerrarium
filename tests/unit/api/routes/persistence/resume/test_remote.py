@@ -164,7 +164,7 @@ def test_what_the_worker_says_of_the_session_is_the_answer(kt):
 @pytest.mark.parametrize(
     "request_, answer, begun",
     [
-        ("write_begin", RuntimeError("the line is down"), False),
+        ("write_begin", OSError("the line is down"), False),
         ("stat", {"error": {"message": "no write"}}, False),
         ("stat", {"ok": True}, False),
         ("stat", asyncio.CancelledError(), False),

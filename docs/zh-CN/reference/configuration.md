@@ -69,7 +69,7 @@ tags:
 | `default_plugins` | list[str] | `[]` | 否 | 内置插件的名字，或 `auto-compact`；生物和它所有的子代理都用。 |
 | `no_inherit` | list[str] | `[]` | 否 | 这些 key 直接取代父配置的值，不做合并。例如 `[tools, subagents]`。 |
 | `prompt_mode` | str | `"concat"` | 否 | 继承来的提示词怎么处理：`concat` 或 `replace`。见[继承规则](#继承规则)。 |
-| `memory` | bool \| dict | `true` | 否 | `false` 不给生物 [`memory`](builtins.md#互动与记忆) 工具；`{enabled: false}` 效果一样。`folder` 决定保留的笔记和谁共享：`project`（默认：同一个项目文件夹里的所有对话）、`creature`（这只生物的所有对话），或者一个文件夹路径（相对于生物的文件夹）。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不给生物 [`memory`](builtins.md#互动与记忆) 工具；`{enabled: false}` 效果一样。`folder` 决定保留的笔记和谁共享：`project`（默认：同一个项目文件夹里的所有对话）、`creature`（这只生物的所有对话），或者一个文件夹路径（相对于生物的文件夹）。`path` 是 [`memory_read` 和 `memory_write`](builtins.md) 所用文件的文件夹，相对于生物的文件夹（默认 `memory`）。 |
 | `history` | dict | `{}` | 否 | 对话记录的搜索：`history.embedding` 下的那些 key。见[历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | 一只生物下面最多能活着多少只生物：`first`、`ratio`、`limit`。见[帮手数量上限](#帮手数量上限)。 |
 | `attention` | dict | `{}` | 否 | 频道名 → 这只生物什么时候读那里的消息，和别的生物不一样时才写。见[频道消息什么时候读](#频道消息什么时候读)。 |
@@ -81,6 +81,8 @@ tags:
 | `max_iterations` | int \| null | `null` | 否 | 父控制器和继承它的子代理共用的迭代预算。 |
 | `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理和它创建的帮手用什么模型。见[为单一生物覆盖模型设置](#为单一生物覆盖模型设置)。 |
 | `pwd_guard` | str | `"warn"` | 否 | 访问工作目录之外的文件时怎么办：`warn`（放行；某个路径第一次用到时，结果里会说一声）、`block`（一律拒绝）或 `off`（不检查）。工作目录只是默认位置，不是沙箱；要真正限制能力，用 `sandbox` 插件。 |
+| `works_at` | str | `""` | 否 | 工具[在另一个地方工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或保存过的地点。生物本身留在这里。在团队里每个成员各有自己的。 |
+| `package_tools_here` | bool | `false` | 否 | 搭配 `works_at`：也使用包里没有说明在哪里工作的工具；它们在 KT 所在的电脑上运行。 |
 
 ### Controller 块
 

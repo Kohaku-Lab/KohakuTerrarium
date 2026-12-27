@@ -24,9 +24,10 @@
             </div>
           </label>
 
-          <SitePicker v-model="onNode" :label="t('cluster.spawn.label')" execution-target />
+          <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @left="$emit('close')" />
 
-          <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" :on-node="onNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
+          <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
+          <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
 
           <WakesNext v-if="told.wakes_at" :at="told.wakes_at" />
 
@@ -63,11 +64,12 @@
 import { onMounted, ref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
-import SitePicker from "@/features/cluster/SitePicker.vue"
 import ConfigPicker from "@/features/newSession/ConfigPicker.vue"
 import LocalPathField from "@/features/newSession/LocalPathField.vue"
 import WakesNext from "@/features/newSession/WakesNext.vue"
 import { useNewSession } from "@/features/newSession/useNewSession"
+import PackageTools from "@/features/worksAt/PackageTools.vue"
+import WorksAtField from "@/features/worksAt/WorksAtField.vue"
 import { configAPI } from "@/platform/api/api"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -110,7 +112,7 @@ const given = props.initialConfig
 const title = given ? t("lab.new.run", { name: given.split(/[\\/]/).filter(Boolean).pop() }) : t("lab.new.title")
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true })
-const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, setMode, setPwd, rerollName } = session
+const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, setMode, setPwd, rerollName } = session
 
 /** What the given one says of itself, and when it wakes by itself. */
 const told = ref({})

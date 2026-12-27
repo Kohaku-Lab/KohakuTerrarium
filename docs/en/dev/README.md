@@ -32,6 +32,8 @@ imports, logging instead of `print`).
   WebSocket contracts.
 - [What waits for the user](what-waits.md): the one state behind
   every sign of an open question, on the page, in ktui and outside.
+- [Creatures that work elsewhere](hypha.md): how tools run at another place, and what to look at when you
+  add one or read a working folder.
 - [Languages](languages.md): the words of each language and where the
   texts are.
 - [Tauri source development](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md):

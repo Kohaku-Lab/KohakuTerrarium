@@ -899,11 +899,18 @@ class TestModulesIntegration:
             mgr.set_plugin_options("sandbox", {"fs_write": "default"})
             assert writes.check("downloads/page.pdf") is None
 
-            # A relative write follows the agent's working directory as it moves.
+            # A relative write follows the agent's working directory as it moves. What
+            # was read counts for the same place there, if the file holds the same.
+            agent.executor.register_tool(ReadTool())
+            (outside / "allowed.txt").write_text("inside")
+            assert (await run("read", {"path": "allowed.txt"})).error is None
             agent.workspace.set(outside)
             assert writes.check("x") is None
             assert "outside working directory" in writes.check(work / "x")
+            changed = {"path": "allowed.txt", "content": "changed"}
+            assert (await run("write", changed)).error is None
             agent.workspace.set(work)
+            assert "since last read" in (await run("write", changed)).error
 
             # Every tool call, a fork's included, carries the held services
             # themselves; a disabled sandbox publishes none, and a held one

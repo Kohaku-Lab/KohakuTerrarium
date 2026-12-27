@@ -12,6 +12,7 @@ context for ``needs_engine`` commands.
 import asyncio
 import shutil
 from collections.abc import AsyncIterator, Callable, Coroutine
+from functools import partial
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -22,7 +23,11 @@ from kohakutui.ui import Button, Card, Component, Composer, Node, Stack
 from rich.cells import cell_len
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of, machine_of
+from kohakuterrarium.terminal.ktui.remote.absence import (
+    absence_of,
+    machine_of,
+    place_of,
+)
 from kohakuterrarium.terminal.ktui.around.gems.gems import Gems
 from kohakuterrarium.terminal.ktui.around.kt import Kt
 from kohakuterrarium.terminal.ktui.around.looks import Pictures
@@ -252,7 +257,8 @@ class KtuiShell(ShellInput):
         if getattr(self.engine, "keeps_running", False):
             view.media = creature.media_place()
         else:
-            view.media = MediaPlace(session_path=getattr(store, "path", None))
+            path, at = getattr(store, "path", None), partial(place_of, creature.agent)
+            view.media = MediaPlace(session_path=path, works_at=at)
         router = creature.agent.output_router
         output = KtuiOutput(self, view, creature.agent)
         entry = Entry(creature, view, output, router.default_output)

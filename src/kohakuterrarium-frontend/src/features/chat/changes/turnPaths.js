@@ -41,7 +41,7 @@ export function writtenFiles(chat, instance) {
     const creature = (instance?.creatures || []).find((c) => c.name === name)
     writesIn(messages, (named, call) => {
       const path = fullPath(creature?.pwd || instance?.pwd || "", named)
-      const key = fileKey(creature?.home_node, path)
+      const key = fileKey(creature?.files_node || creature?.home_node, path)
       const file = files.get(key) || { path, who: [], calls: [] }
       if (!file.who.includes(name)) file.who.push(name)
       file.calls.push(call)

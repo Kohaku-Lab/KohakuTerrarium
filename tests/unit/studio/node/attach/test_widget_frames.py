@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.node.attach.widget_frames`."""
+"""What clients send of the widgets they show, and what comes of it."""
 
 import asyncio
 import errno
@@ -15,7 +15,6 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import (
-    WIDGET_CLIENT_FRAMES,
     apply_client_hello,
     handle_widget_frame,
     handle_widget_msg,
@@ -40,15 +39,6 @@ class _Agent:
         self.injected.append(event)
 
 
-def test_hello_reaches_every_stream_output_and_tolerates_bad_maps():
-    a = StreamOutput("a", asyncio.Queue())
-    b = StreamOutput("b", asyncio.Queue())
-    apply_client_hello({"renderers": {"kt.app": 1}}, [a, b, object()])
-    assert a.ui_renderers() == b.ui_renderers() == {"kt.app": 1}
-    apply_client_hello({"renderers": ["kt.app"]}, [a])
-    assert a.ui_renderers() == {}
-
-
 async def test_a_pearl_version_reaches_the_client_without_the_pages_data():
     queue = asyncio.Queue()
     stream = StreamOutput("alice", queue)
@@ -64,41 +54,48 @@ async def test_a_pearl_version_reaches_the_client_without_the_pages_data():
     assert "data" not in frame
 
 
-async def test_message_routes_to_agent_and_acks():
-    agent = _Agent()
-    sent = []
-    handle_widget_msg(
-        {"event_id": "w1", "name": "go", "data": {"x": 1}, "origin": "app", "ts": 5},
-        agent,
-        "alice",
-        sent.append,
+INLINE = '<ui><state n={1}/><number bind="n"/></ui>'
+((BLOCK, _),) = block_ids(INLINE)
+PLACE = {"ui_turn": 1, "ui_branch": 1, "block": BLOCK}
+
+
+@pytest.mark.parametrize(
+    "kind, frame, status",
+    [
+        ("widget_msg", {"name": "go"}, None),
+        ("widget_msg", {"event_id": "w1", "name": 3}, "unknown"),
+        ("widget_state", {"state": {}}, None),
+        ("widget_state", {"event_id": "w1", "state": "x"}, "dropped"),
+        ("widget_state", {"event_id": "gone", "state": {}}, "unknown"),
+        ("inline_ui_state", {**PLACE, "block": "gone.0", "state": {}}, "unknown"),
+        ("inline_ui_state", {**PLACE, "state": {"x": 1}}, "dropped"),
+    ],
+)
+async def test_a_frame_that_makes_no_sense_changes_nothing(kind, frame, status):
+    agent, sent = _Agent(), []
+    messages = [SimpleNamespace(role="assistant", content=INLINE)]
+    agent.controller = SimpleNamespace(
+        conversation=SimpleNamespace(get_messages=lambda: messages)
     )
+    router = agent.output_router
+    router.inline_ui = InlineUiStates(router)
+    router.inline_ui.bind_agent(agent)
+    handle_widget_frame(kind, frame, agent, None, "alice", sent.append)
+    await router.widgets.drain()
+    assert [one["status"] for one in sent] == ([status] if status else [])
+    assert agent.injected == [] and not router.widgets.registry.get("w1").state
+    assert not router.inline_ui.get(1, 1, BLOCK)
+
+
+@pytest.mark.parametrize("said, taken", [("evil", "renderer"), ("app", "app")])
+async def test_only_an_app_speaks_as_one(said, taken):
+    agent, sent = _Agent(), []
+    frame = {"event_id": "w1", "name": "go", "data": "no map", "origin": said}
+    handle_widget_msg(frame, agent, "alice", sent.append)
     await agent.output_router.widgets.drain()
-    assert sent[0]["type"] == "widget_ack" and sent[0]["kind"] == "message"
-    assert sent[0]["status"] == "accepted" and sent[0]["source"] == "alice"
     (event,) = agent.injected
-    assert event.context["origin"] == "app" and event.context["data"] == {"x": 1}
-
-
-async def test_message_edge_cases():
-    agent = _Agent()
-    sent = []
-    handle_widget_msg({"name": "go"}, agent, "alice", sent.append)
-    assert sent == [], "no event id, no ack"
-    handle_widget_msg({"event_id": "w1", "name": 3}, agent, "alice", sent.append)
-    handle_widget_msg(
-        {"event_id": "w1", "name": "go"}, SimpleNamespace(), "x", sent.append
-    )
-    handle_widget_msg(
-        {"event_id": "w1", "name": "go", "data": "notadict", "origin": "evil"},
-        agent,
-        "alice",
-        sent.append,
-    )
-    await agent.output_router.widgets.drain()
-    assert [s["status"] for s in sent] == ["unknown", "unknown", "accepted"]
-    assert agent.injected[0].context["origin"] == "renderer"
-    assert agent.injected[0].context["data"] == {}
+    assert (event.context["origin"], event.context["data"]) == (taken, {})
+    assert sent[0]["status"] == "accepted"
 
 
 @pytest.mark.parametrize("full", [False, True])
@@ -118,98 +115,10 @@ async def test_a_state_is_confirmed_only_when_the_session_has_it(full):
     handle_widget_state(frame, agent, None, "alice", sent.append)
     await wait_until(lambda: done and (full or sent))
     assert done == [[]]
+    assert agent.output_router.widgets.find("w1").state == {"a": 1}
     assert [(s["status"], s["confirm"]) for s in sent] == (
         [] if full else [("accepted", "c1")]
     )
-
-
-async def test_state_acks_only_failures_and_skips_the_source():
-    agent = _Agent()
-    source = StreamOutput("src", asyncio.Queue())
-    agent.output_router.add_secondary(source)
-    sent = []
-    handle_widget_state(
-        {"event_id": "w1", "state": {"a": 1}}, agent, source, "alice", sent.append
-    )
-    handle_widget_state(
-        {"event_id": "w1", "state": "x"}, agent, source, "alice", sent.append
-    )
-    handle_widget_state(
-        {"event_id": "w9", "state": {}}, agent, source, "alice", sent.append
-    )
-    handle_widget_state(
-        {"event_id": "w1", "state": {}}, SimpleNamespace(), None, "x", sent.append
-    )
-    handle_widget_state({"state": {}}, agent, source, "alice", sent.append)
-    await agent.output_router.widgets.drain()
-    assert [(s["kind"], s["status"]) for s in sent] == [
-        ("state", "dropped"),
-        ("state", "unknown"),
-        ("state", "unknown"),
-    ]
-    assert agent.output_router.widgets.registry.get("w1").state == {"a": 1}
-    assert source._q.empty(), "the sending client gets no echo"
-
-
-class _Message:
-    role = "assistant"
-    content = '<ui><state n={1}/><number bind="n"/></ui>'
-
-
-async def test_inline_ui_state_frames_merge_broadcast_and_ack_failures():
-    agent = _Agent()
-    agent.controller = SimpleNamespace(
-        conversation=SimpleNamespace(get_messages=lambda: [_Message()])
-    )
-    agent.output_router.inline_ui = InlineUiStates(agent.output_router)
-    agent.output_router.inline_ui.bind_agent(agent)
-    source = StreamOutput("src", asyncio.Queue())
-    other = StreamOutput("other", asyncio.Queue())
-    agent.output_router.add_secondary(source)
-    agent.output_router.add_secondary(other)
-    ((block, _),) = block_ids(_Message.content)
-    frame = {"ui_turn": 1, "ui_branch": 1, "block": block, "state": {"n": 4}}
-    sent = []
-    assert "inline_ui_state" in WIDGET_CLIENT_FRAMES
-    handle_widget_frame("inline_ui_state", frame, agent, source, "alice", sent.append)
-    handle_widget_frame(
-        "inline_ui_state",
-        {**frame, "block": "deadbeef.0"},
-        agent,
-        source,
-        "alice",
-        sent.append,
-    )
-    handle_widget_frame(
-        "inline_ui_state",
-        {**frame, "state": {"x": 1}},
-        agent,
-        source,
-        "alice",
-        sent.append,
-    )
-    handle_widget_frame(
-        "inline_ui_state", frame, SimpleNamespace(), None, "x", sent.append
-    )
-    await asyncio.sleep(0)
-    assert [(s["kind"], s["status"], s["event_id"]) for s in sent] == [
-        ("inline_ui_state", "unknown", "1:1:deadbeef.0"),
-        ("inline_ui_state", "dropped", f"1:1:{block}"),
-        ("inline_ui_state", "unknown", f"1:1:{block}"),
-    ]
-    assert agent.output_router.inline_ui.get(1, 1, block) == {"n": 4}
-    assert source._q.empty(), "the sending client gets no echo"
-    forwarded = other._q.get_nowait()
-    assert forwarded["source"] == "other"
-    assert {
-        k: forwarded[k] for k in ("type", "ui_turn", "ui_branch", "block", "state")
-    } == {
-        "type": "inline_ui_state",
-        "ui_turn": 1,
-        "ui_branch": 1,
-        "block": block,
-        "state": {"n": 4},
-    }
 
 
 class _ViewAgent:

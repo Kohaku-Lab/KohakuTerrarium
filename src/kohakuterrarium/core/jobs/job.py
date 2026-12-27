@@ -74,6 +74,8 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
+    # What its creature calls that file, when the command runs on another computer.
+    output_place: str = ""
     # the job before this one that has to be done first, or ``WAITS_FOR_USER``
     waiting_for: str = ""
     # its call was answered without it: nobody gets its result any more
@@ -119,7 +121,7 @@ class JobStatus:
         return f"{self.type_name} ({self.job_id}, {after}{waits})"
 
     def to_context_string(self) -> str:
-        """Format job status for inclusion in controller context."""
+        """A job that is under way, for the model that asks for it."""
         status_str = self.state.value
         duration_str = f"{self.duration:.1f}s"
 
@@ -132,21 +134,6 @@ class JobStatus:
 
         if self.waiting_for:
             parts.append(f"waiting_for={self.waiting_for}")
-
-        if self.output_lines > 0:
-            parts.append(f"lines={self.output_lines}")
-
-        if self.output_bytes > 0:
-            parts.append(f"bytes={self.output_bytes}")
-
-        if self.preview:
-            preview = self.preview[:100]
-            if len(self.preview) > 100:
-                preview += "..."
-            parts.append(f'preview="{preview}"')
-
-        if self.error:
-            parts.append(f'error="{self.error[:50]}"')
 
         return " ".join(parts)
 

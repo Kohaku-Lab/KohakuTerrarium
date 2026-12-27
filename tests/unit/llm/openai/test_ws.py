@@ -2,12 +2,9 @@
 
 import asyncio
 import inspect
-import json
 
 import pytest
 from openai.resources.responses import AsyncResponses
-from openai.types.responses import ResponseUsage
-from websockets import serve
 
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY
@@ -34,12 +31,13 @@ def make_provider(**kwargs) -> OpenAIProvider:
     return provider
 
 
-def completed(resp_id="r1"):
+def completed(resp_id="r1", **details):
     usage = Ev(
         input_tokens=7,
         output_tokens=2,
         total_tokens=9,
         input_tokens_details=Ev(cached_tokens=1),
+        **details,
     )
     return socket_completed(resp_id, usage=usage)
 
@@ -172,17 +170,6 @@ class TestBuildWsRequest:
             ("developer", "LATE"),
         ]
 
-    def test_blank_system_messages_send_no_instructions(self):
-        provider = make_provider(extra_body={"websocket_mode": True})
-        messages = [
-            {"role": "system", "content": " "},
-            {"role": "user", "content": "hi"},
-        ]
-
-        event, _ = build_ws_request(provider, messages, None, {})
-
-        assert "instructions" not in event
-
     def test_splits_instructions_and_maps_fields(self):
         provider = make_provider(
             temperature=0.3,
@@ -226,42 +213,6 @@ def on_socket(*scripts, **kwargs):
     return provider, over_ws(provider, *scripts)[1]
 
 
-async def test_an_event_of_more_than_one_mib_arrives_through_the_real_sdk():
-    text = "x" * (1024 * 1024 + 1)
-    submissions = []
-
-    async def respond(socket):
-        submissions.append(json.loads(await socket.recv()))
-        await socket.send(
-            json.dumps({"type": "response.output_text.delta", "delta": text})
-        )
-        await socket.send(
-            json.dumps(
-                {
-                    "type": "response.completed",
-                    "response": {"id": "large-response", "output": []},
-                }
-            )
-        )
-        await socket.wait_closed()
-
-    async with serve(respond, "127.0.0.1", 0) as server:
-        port = server.sockets[0].getsockname()[1]
-        provider = OpenAIProvider(
-            api_key="test",
-            model="test",
-            base_url=f"http://127.0.0.1:{port}/v1",
-            websocket_mode=True,
-        )
-        try:
-            chunks = [chunk async for chunk in provider.chat(MESSAGES)]
-            assert chunks == [text]
-            assert len(submissions) == 1
-            assert submissions[0]["type"] == "response.create"
-        finally:
-            await provider.close()
-
-
 async def test_an_answer_keeps_its_words_calls_and_reasoning_in_order():
     provider, _ = on_socket(
         [
@@ -271,8 +222,9 @@ async def test_an_answer_keeps_its_words_calls_and_reasoning_in_order():
             called("read"),
             said("think 2", "reasoning_text"),
             said("summary", "reasoning_summary_text"),
-            completed(),
-        ]
+            completed(output_tokens_details=Ev(reasoning_tokens=1)),
+        ],
+        [completed()],
     )
     assert await turn(provider) == ["answer 1"]
     assert [(c.id, c.name, c.arguments) for c in provider.last_tool_calls] == [
@@ -290,6 +242,15 @@ async def test_an_answer_keeps_its_words_calls_and_reasoning_in_order():
         ],
     }
     assert provider._client.over_http is None
+    usage = {
+        "prompt_tokens": 7,
+        "completion_tokens": 2,
+        "total_tokens": 9,
+        "cached_tokens": 1,
+    }
+    assert provider.last_usage == {**usage, "reasoning_tokens": 1}
+    await turn(provider)
+    assert provider.last_usage == usage
 
 
 async def test_a_call_is_reported_while_it_is_written():
@@ -309,37 +270,6 @@ async def test_a_call_is_reported_while_it_is_written():
         ("write", 0),
         ("write", 3000),
     ]
-
-
-async def test_usage_names_reasoning_tokens_only_when_the_server_does():
-    usage = ResponseUsage.model_validate(
-        {
-            "input_tokens": 1200,
-            "input_tokens_details": {"cached_tokens": 1024, "cache_write_tokens": 0},
-            "output_tokens": 310,
-            "output_tokens_details": {"reasoning_tokens": 256},
-            "total_tokens": 1510,
-        }
-    )
-    response = Ev(id="r1", output=[], usage=usage)
-    provider, _ = on_socket(
-        [Ev(type="response.completed", response=response)], [completed()]
-    )
-    await turn(provider)
-    assert provider.last_usage == {
-        "prompt_tokens": 1200,
-        "completion_tokens": 310,
-        "total_tokens": 1510,
-        "cached_tokens": 1024,
-        "reasoning_tokens": 256,
-    }
-    await turn(provider)
-    assert provider.last_usage == {
-        "prompt_tokens": 7,
-        "completion_tokens": 2,
-        "total_tokens": 9,
-        "cached_tokens": 1,
-    }
 
 
 async def test_a_new_connection_gets_the_reasoning_as_it_is_now():

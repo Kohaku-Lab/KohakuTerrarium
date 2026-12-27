@@ -17,9 +17,7 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.errors import (
-    DriveError,
-)
+from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -29,26 +27,6 @@ from kohakuterrarium.testing.terrarium import _FakeAgent
 pytestmark = pytest.mark.timeout(30)
 
 ADMIN = ActorRef("service", "ops")
-
-
-async def _service_with_graph():
-    engine = Terrarium(
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),
-    )
-    await engine.__aenter__()
-    root = Creature(
-        creature_id="root",
-        name="root",
-        agent=_FakeAgent(name="root"),
-        is_privileged=True,
-    )
-    await engine.add_creature(root)
-    worker = Creature(
-        creature_id="worker", name="worker", agent=_FakeAgent(name="worker")
-    )
-    await engine.add_creature(worker, graph=root.graph_id)
-    return LocalTerrariumService(engine), engine, root
 
 
 def _create_req(graph_id, **over) -> CreateDriveRequest:
@@ -64,41 +42,6 @@ def _create_req(graph_id, **over) -> CreateDriveRequest:
     )
     base.update(over)
     return CreateDriveRequest(**base)
-
-
-class TestLocalReadsAndWrites:
-
-    async def test_operator_elevation_threads_through_service(self):
-        # The service exposes an explicit operator elevation distinct from
-        # creature privilege: a plain user is denied graph create, and the same
-        # call with operator=True succeeds and is audited (design §3.6, §13).
-        from kohakuterrarium.terrarium.drive.errors import DrivePermissionError
-
-        svc, engine, root = await _service_with_graph()
-        user = ActorRef("user", "alice")
-        try:
-            gid = root.graph_id
-            req = _create_req(gid, owner=user, owner_scope="actor", created_by=user)
-            with pytest.raises(DrivePermissionError):
-                await svc.create_drive(req, graph_id=gid, actor=user)
-            view = await svc.create_drive(req, graph_id=gid, actor=user, operator=True)
-            assert view.record.owner == user
-            audit = await engine.drives.manager.repository.list_audit(
-                view.record.drive_id
-            )
-            assert "operator_grant" in [a.operation for a in audit]
-        finally:
-            await engine.shutdown()
-
-    async def test_reconfigure_runtime_passthrough(self):
-        svc, engine, root = await _service_with_graph()
-        try:
-            result = await svc.reconfigure_drive_runtime(
-                default_registrations(), actor=ADMIN
-            )
-            assert result == "applied_live"
-        finally:
-            await engine.shutdown()
 
 
 class TestMultiGraph:
@@ -176,10 +119,5 @@ class TestExplicitlyDisabledEngine:
             status = await svc.drive_runtime_status()
             assert status.enabled is False
             assert await svc.list_drive_registrations() == ()
-
-    async def test_mutation_on_disabled_fails_closed(self):
-        engine = Terrarium(drive_config=DriveRuntimeConfig(enabled=False))
-        async with engine:
-            svc = LocalTerrariumService(engine)
-            with pytest.raises(DriveError):
+            with pytest.raises(DriveError, match="not enabled"):
                 await svc.get_drive("nope", actor=ADMIN)

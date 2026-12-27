@@ -3,152 +3,118 @@
 import asyncio
 import contextlib
 import threading
-import weakref
 
 import pytest
-from kohakuterrarium.errors import (
-    ConflictError,
-    InvalidRequestError,
-)
 
-from kohakuterrarium.studio.persistence import fork as fork_mod
+from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.fork import (
+    fork_session_handler,
+    fork_target_path,
+    mutation_from_payload,
+)
+from tests.helpers.waiting import wait_until
 
 
-def _build_store_with_event(tmp_path):
-    """Build a real store + return the path and an event_id."""
+@pytest.fixture
+def parent(tmp_path):
+    """A session with one message of the user, which is its event 1."""
     path = tmp_path / "parent.kohakutr"
-    store = SessionStore(str(path))
-    store.init_meta("p", "agent", "/p", "/w", ["alice"])
-    store.append_event("alice", "user_message", {"content": "hi"})
-    store.flush()
-    # Find the event_id we just appended.
-    events = list(store.get_all_events())
-    eid = events[0][1]["event_id"]
-    store.close()
-    return path, eid
+    with contextlib.closing(SessionStore(str(path))) as store:
+        store.init_meta("p", "agent", "/p", "/w", ["alice"])
+        store.append_event("alice", "user_message", {"content": "hi"})
+    return path
 
 
-class TestForkSessionHandler:
-    @pytest.mark.parametrize("name", ["/../../b/x", "\\..\\x", "x:stream"])
-    async def test_a_name_with_a_folder_part_is_refused(self, tmp_path, name):
-        path, eid = _build_store_with_event(tmp_path)
-        before = sorted(tmp_path.rglob("*"))
-        with pytest.raises(InvalidRequestError, match="Invalid fork name"):
-            await fork_mod.fork_session_handler(
-                path, at_event_id=eid, mutate_kind=None, mutate_args=None, name=name
-            )
-        assert {x for x in tmp_path.rglob("*") if x.suffix == ".kohakutr"} <= set(
-            before
-        )
-
-    @pytest.mark.parametrize(
-        "kind, args, kept",
-        [
-            (None, None, ["hi"]),
-            ("drop_trailing", None, []),
-            ("edit_user_message", {"content": "new"}, ["new"]),
-        ],
+async def _fork(path, name=None, kind=None, args=None, at=1):
+    return await fork_session_handler(
+        path, at_event_id=at, mutate_kind=kind, mutate_args=args, name=name
     )
-    async def test_the_fork_says_what_was_asked_of_it(self, tmp_path, kind, args, kept):
-        path, eid = _build_store_with_event(tmp_path)
-        await fork_mod.fork_session_handler(
-            path, at_event_id=eid, mutate_kind=kind, mutate_args=args, name="f"
-        )
-        for file, said in (
-            (fork_mod.fork_target_path(path, "f"), kept),
-            (path, ["hi"]),
-        ):
-            with contextlib.closing(SessionStore(file)) as store:
-                events = [e for _, e in store.get_all_events()]
-            told = [e["content"] for e in events if e["type"] == "user_message"]
-            assert told == said
-
-    @pytest.mark.parametrize(
-        "kind, args, event",
-        [
-            ("edit_user_message", {"content": "x"}, "assistant_tool_calls"),
-            ("edit_user_message", {}, "user_message"),
-            ("inject_user_message", {}, "user_message"),
-            (
-                "inject_tool_result",
-                {"tool_call_id": "x", "output": "y"},
-                "user_message",
-            ),
-            ("inject_tool_result", {}, "assistant_tool_calls"),
-            ("ghost_op", None, "user_message"),
-        ],
-    )
-    def test_a_change_that_does_not_fit_is_refused(self, kind, args, event):
-        with pytest.raises(InvalidRequestError):
-            fork_mod.mutation_from_payload(kind, args, {"type": event})
-
-    async def test_an_event_that_is_not_there_is_refused(self, tmp_path):
-        path, _ = _build_store_with_event(tmp_path)
-        with pytest.raises(InvalidRequestError, match="999"):
-            await fork_mod.fork_session_handler(
-                path, at_event_id=999, mutate_kind=None, mutate_args=None, name=None
-            )
-
-    async def test_target_already_exists(self, monkeypatch, tmp_path):
-        path, eid = _build_store_with_event(tmp_path)
-        # Pre-create the target path so fork_target_path's result hits.
-        existing = fork_mod.fork_target_path(path, "existing")
-        existing.write_text("x")
-        with pytest.raises(ConflictError):
-            await fork_mod.fork_session_handler(
-                path,
-                at_event_id=eid,
-                mutate_kind=None,
-                mutate_args=None,
-                name="existing",
-            )
 
 
-async def test_cancelled_fork_open_closes_unclaimed_store(tmp_path, monkeypatch):
-    path, eid = _build_store_with_event(tmp_path)
-    entered = threading.Event()
-    release = threading.Event()
-    returned = threading.Event()
-    vaults = []
-    pipelines = []
+def _said(path, kind) -> list[str]:
+    with contextlib.closing(SessionStore(path)) as store:
+        events = [event for _, event in store.get_all_events()]
+    return [event["content"] for event in events if event["type"] == kind]
 
-    opened = SessionStore.open_to_read
 
-    def gated_open(*args, **kwargs):
-        store = opened(*args, **kwargs)
-        vaults.append(weakref.ref(store.events))
-        pipelines.append(store._flush)
-        entered.set()
-        assert release.wait(5)
-        returned.set()
-        return store
+async def test_a_place_that_is_not_there_is_refused(parent):
+    """Not the whole session is copied instead."""
+    with pytest.raises(InvalidRequestError, match="999"):
+        await _fork(parent, "f", at=999)
+    assert not fork_target_path(parent, "f").exists()
 
-    monkeypatch.setattr(SessionStore, "open_to_read", gated_open)
-    task = asyncio.create_task(
-        fork_mod.fork_session_handler(
-            path, at_event_id=eid, mutate_kind=None, mutate_args=None, name="cancelled"
-        )
-    )
-    try:
-        assert await asyncio.to_thread(entered.wait, 3)
-        task.cancel()
-        await asyncio.sleep(0)
-        release.set()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        assert await asyncio.to_thread(returned.wait, 3)
-        await asyncio.sleep(0)
-        assert all(ref() is None or ref()._closed for ref in vaults)
-        assert all(pipeline._closed for pipeline in pipelines)
-        assert all(pipeline._timer is None for pipeline in pipelines)
-        assert not fork_mod.fork_target_path(path, "cancelled").exists()
-    finally:
-        release.set()
-        for ref in vaults:
-            vault = ref()
-            if vault is not None:
-                await asyncio.to_thread(vault.close)
+
+async def test_who_does_not_wait_for_a_fork_leaves_no_file_open(parent, monkeypatch):
+    """Else the session cannot be deleted until KT ends."""
+    begun, goes_on, opened = threading.Event(), threading.Event(), []
+    real = SessionStore.open_to_read
+
+    def slowly(path):
+        begun.set()
+        assert goes_on.wait(5)
+        opened.append(real(path))
+        return opened[0]
+
+    monkeypatch.setattr(SessionStore, "open_to_read", slowly)
+    forking = asyncio.create_task(_fork(parent, "f"))
+    assert await asyncio.to_thread(begun.wait, 5)
+    forking.cancel()
+    asyncio.get_running_loop().call_later(0.05, goes_on.set)
+    with pytest.raises(asyncio.CancelledError):
+        await forking
+    await wait_until(lambda: opened, what="the file to be opened")
+    reader = try_fast(parent, eligible=True).lease
+    assert reader is not None
+    reader.finish(source_released=True)
+    assert not fork_target_path(parent, "f").exists()
+
+
+@pytest.mark.parametrize("name", ["/../../b/x", "\\..\\x", "x:stream"])
+async def test_a_name_with_a_folder_part_is_refused(parent, name):
+    before = sorted(parent.parent.rglob("*.kohakutr*"))
+    with pytest.raises(InvalidRequestError, match="Invalid fork name"):
+        await _fork(parent, name)
+    assert {*parent.parent.rglob("*.kohakutr*")} <= {*before}
+
+
+async def test_a_file_that_is_there_is_not_written_over(parent):
+    existing = fork_target_path(parent, "existing")
+    existing.write_text("x")
+    with pytest.raises(ConflictError):
+        await _fork(parent, "existing")
+    assert existing.read_text() == "x"
+
+
+@pytest.mark.parametrize(
+    "kind, args, kept",
+    [
+        (None, None, ["hi"]),
+        ("drop_trailing", None, []),
+        ("edit_user_message", {"content": "new"}, ["new"]),
+    ],
+)
+async def test_the_fork_says_what_was_asked_of_it(parent, kind, args, kept):
+    await _fork(parent, "f", kind, args)
+    assert _said(fork_target_path(parent, "f"), "user_message") == kept
+    assert _said(parent, "user_message") == ["hi"]
+
+
+@pytest.mark.parametrize(
+    "kind, args, event",
+    [
+        ("edit_user_message", {"content": "x"}, "assistant_tool_calls"),
+        ("edit_user_message", {}, "user_message"),
+        ("inject_user_message", {}, "user_message"),
+        ("inject_tool_result", {"tool_call_id": "x", "output": "y"}, "user_message"),
+        ("inject_tool_result", {}, "assistant_tool_calls"),
+        ("ghost_op", None, "user_message"),
+    ],
+)
+def test_a_change_that_does_not_fit_is_refused(kind, args, event):
+    with pytest.raises(InvalidRequestError):
+        mutation_from_payload(kind, args, {"type": event})
 
 
 @pytest.mark.parametrize(
@@ -167,7 +133,5 @@ async def test_a_fork_behind_a_turn_ends_with_the_version_shown(tmp_path, asked,
         for said, turn, branch in (("one", 1, 1), ("two", 1, 2), ("three", 2, 1)):
             at = {"turn_index": turn, "branch_id": branch}
             store.append_event("alice", "text", {"content": said}, **at)
-    made = await fork_mod.fork_session_handler(path, **asked)
-    with contextlib.closing(SessionStore(made["path"])) as store:
-        events = [event for _, event in store.get_all_events()]
-    assert [one["content"] for one in events if one["type"] == "text"] == kept
+    made = await fork_session_handler(path, **asked)
+    assert _said(made["path"], "text") == kept

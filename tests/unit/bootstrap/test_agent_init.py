@@ -1,341 +1,130 @@
-"""Unit tests for :mod:`kohakuterrarium.bootstrap.agent_init`.
+"""What a creature is assembled of, for what its config, its model and its packages say."""
 
-``AgentInitMixin`` is a bag of ``_init_*`` / ``_create_*`` methods that
-read ``self.<attr>`` and mutate ``self.<other>``. Each test builds a
-minimal stand-in ``self`` (a ``SimpleNamespace`` carrying just the
-attributes the method under test touches), invokes the unbound mixin
-method against it, and asserts the resulting state mutation — the
-documented contract of that method.
-"""
-
-from types import SimpleNamespace
+import sys
 
 import pytest
 
-from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
-from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
-from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.bootstrap import agent_init, plugins
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
-from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
-from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.config.types import (
+    AgentConfig,
+    SubAgentConfigItem,
+    ToolConfigItem,
+)
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
+from kohakuterrarium.modules.tool.function import tool
+from kohakuterrarium.modules.user_command.aggregate import UserCommandCollisionError
+from kohakuterrarium.modules.user_command.base import (
+    BaseUserCommand,
+    UserCommandContext,
+    UserCommandResult,
+)
+from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.skills import Skill
 from kohakuterrarium.testing.llm import ScriptedLLM
-
-pytestmark = pytest.mark.usefixtures("native_image_gen")
-
-
-class _FakeLLM:
-    """Minimal LLM stand-in carrying the provider-identity attributes
-    ``_drop_unsupported_provider_native_tools`` / ``_auto_inject`` read."""
-
-    def __init__(self, provider_name="", native_tools=frozenset()):
-        self.provider_name = provider_name
-        self.provider_native_tools = native_tools
-        self.model = "fake-model"
+from kohakuterrarium.testing.output import OutputRecorder
 
 
-class _FakeAgent(AgentInitMixin):
-    """Real ``AgentInitMixin`` subclass so cross-method calls resolve.
-
-    Tests assign just the attributes the method under test reads; the
-    mixin methods themselves are exercised unchanged.
-    """
-
-    def __init__(self, **attrs):
-        for key, value in attrs.items():
-            setattr(self, key, value)
-
-    def capture_context(self) -> ContextSnapshot:
-        return ContextSnapshot.from_dict({"messages": [], "provenance": {}})
-
-
-# ── _drop_unsupported_provider_native_tools ─────────────────────
-
-
-class TestDropUnsupportedProviderNativeTools:
-    def test_drops_native_tool_unsupported_by_active_provider(self):
-        registry = Registry()
-        # image_gen is provider-native, supported only by 'codex'.
-        registry.register_tool(get_builtin_tool("image_gen"))
-        registry.register_tool(get_builtin_tool("bash"))
-        fake = SimpleNamespace(registry=registry, llm=_FakeLLM(provider_name="openai"))
-        AgentInitMixin._drop_unsupported_provider_native_tools(fake)
-        # image_gen dropped (openai not in its provider_support); bash kept.
-        assert "image_gen" not in registry.list_tools()
-        assert "bash" in registry.list_tools()
-
-    def test_keeps_native_tool_when_provider_supported(self):
-        registry = Registry()
-        registry.register_tool(get_builtin_tool("image_gen"))
-        fake = SimpleNamespace(registry=registry, llm=_FakeLLM(provider_name="codex"))
-        AgentInitMixin._drop_unsupported_provider_native_tools(fake)
-        # codex IS in image_gen.provider_support → tool stays.
-        assert "image_gen" in registry.list_tools()
-
-
-# ── _auto_inject_provider_native_tools ──────────────────────────
-
-
-class TestAutoInjectProviderNativeTools:
-    def test_injects_advertised_native_tool(self):
-        registry = Registry()
-        fake = SimpleNamespace(
-            registry=registry,
-            llm=_FakeLLM(provider_name="codex", native_tools=frozenset(["image_gen"])),
-            config=AgentConfig(name="a"),
-        )
-        AgentInitMixin._auto_inject_provider_native_tools(fake)
-        # The provider advertises image_gen → it's auto-registered.
-        assert "image_gen" in registry.list_tools()
-
-    def test_grok_media_tools_are_auto_injected_as_local_tools(self):
-        registry = Registry()
-        fake = SimpleNamespace(
-            registry=registry,
-            llm=_FakeLLM(
-                provider_name="grok-subscription",
-                native_tools=frozenset(["grok_image_gen", "video_gen"]),
-            ),
-            config=AgentConfig(name="a"),
-        )
-
-        AgentInitMixin._auto_inject_provider_native_tools(fake)
-
-        assert set(registry.list_tools()) == {"image_gen", "video_gen"}
-        assert not registry.get_tool("video_gen").is_provider_native
-
-    def test_disabled_tool_not_injected(self):
-        registry = Registry()
-        fake = SimpleNamespace(
-            registry=registry,
-            llm=_FakeLLM(native_tools=frozenset(["image_gen"])),
-            config=AgentConfig(name="a", disable_provider_tools=["image_gen"]),
-        )
-        AgentInitMixin._auto_inject_provider_native_tools(fake)
-        # Explicitly opted out → not registered.
-        assert "image_gen" not in registry.list_tools()
-
-    def test_already_registered_tool_left_as_is(self):
-        registry = Registry()
-        user_wired = get_builtin_tool("image_gen")
-        registry.register_tool(user_wired)
-        fake = SimpleNamespace(
-            registry=registry,
-            llm=_FakeLLM(native_tools=frozenset(["image_gen"])),
-            config=AgentConfig(name="a"),
-        )
-        AgentInitMixin._auto_inject_provider_native_tools(fake)
-        # User's own wiring is respected — same instance still there.
-        assert registry.get_tool("image_gen") is user_wired
-
-    def test_unknown_native_tool_skipped(self):
-        registry = Registry()
-        fake = SimpleNamespace(
-            registry=registry,
-            llm=_FakeLLM(native_tools=frozenset(["no_such_native_tool"])),
-            config=AgentConfig(name="a"),
-        )
-        # A native tool name not in the catalog is skipped, not fatal.
-        AgentInitMixin._auto_inject_provider_native_tools(fake)
-        assert "no_such_native_tool" not in registry.list_tools()
-
-
-# ── _resolve_tool_format ────────────────────────────────────────
-
-
-class TestResolveToolFormat:
-
-    @pytest.mark.parametrize(
-        "written, read",
-        [
-            ("bracket", BRACKET_FORMAT),
-            ("xml", XML_FORMAT),
-            ("native", None),
-            ("bogus", BRACKET_FORMAT),
-        ],
+@pytest.mark.usefixtures("native_image_gen")
+@pytest.mark.parametrize(
+    ("provider", "offered", "listed", "refused", "there"),
+    [
+        # A tool that runs at the provider needs a provider that has it.
+        ("openai", [], ["image_gen", "bash"], [], {"bash"}),
+        ("codex", [], ["image_gen"], [], {"image_gen"}),
+        # What the provider offers comes by itself, under the name of today.
+        ("codex", ["image_gen"], [], [], {"image_gen"}),
+        (
+            "grok-subscription",
+            ["grok_image_gen", "video_gen"],
+            [],
+            [],
+            {"image_gen", "video_gen"},
+        ),
+        ("codex", ["image_gen"], [], ["image_gen"], set()),
+        ("codex", ["no_such_tool"], [], [], set()),
+    ],
+)
+async def test_the_tools_of_a_provider(provider, offered, listed, refused, there):
+    model = ScriptedLLM()
+    model.provider_name, model.provider_native_tools = provider, frozenset(offered)
+    config = AgentConfig(
+        name="a",
+        tools=[ToolConfigItem(name=name) for name in listed],
+        disable_provider_tools=refused,
     )
-    def test_a_name_stands_for_a_format(self, written, read):
-        fake = SimpleNamespace(config=AgentConfig(name="a", tool_format=written))
-        assert AgentInitMixin._resolve_tool_format(fake) is read
-
-    def test_dict_builds_custom_format(self):
-        cfg = AgentConfig(
-            name="a",
-            tool_format={"start_char": "<", "end_char": ">"},
-        )
-        fake = SimpleNamespace(config=cfg)
-        fmt = AgentInitMixin._resolve_tool_format(fake)
-        # A dict config produces a custom ToolCallFormat carrying its markers.
-        assert fmt.start_char == "<"
-        assert fmt.end_char == ">"
-
-    def test_non_str_non_dict_falls_back_to_bracket(self):
-        # A tool_format that is neither str nor dict (e.g. None) is
-        # defensively coerced to the bracket default.
-        cfg = AgentConfig(name="a")
-        cfg.tool_format = None
-        fake = SimpleNamespace(config=cfg)
-        assert AgentInitMixin._resolve_tool_format(fake) is BRACKET_FORMAT
+    agent = await Agent.build(config, llm=model, io="headless")
+    asked_about = {"image_gen", "video_gen", "bash", "no_such_tool"}
+    assert asked_about & set(agent.registry.list_tools()) == there
 
 
-# ── _init_skills ────────────────────────────────────────────────
+@pytest.mark.usefixtures("native_image_gen")
+async def test_an_offered_tool_keeps_what_the_config_says_of_it():
+    model = ScriptedLLM()
+    model.provider_name = "codex"
+    model.provider_native_tools = frozenset({"image_gen"})
+    listed = ToolConfigItem(name="image_gen", options={"request_replay": "forbid"})
+    config = AgentConfig(name="a", tools=[listed])
+    agent = await Agent.build(config, llm=model, io="headless")
+    assert agent.registry.get_tool("image_gen").config.request_replay == "forbid"
 
 
-class TestInitSkills:
+async def test_a_format_nobody_knows_is_the_one_of_brackets():
+    pinged = []
 
-    def test_discovery_failure_yields_empty_registry(self, tmp_path, monkeypatch):
-        from kohakuterrarium.bootstrap import agent_init as ai_mod
+    @tool
+    def ping() -> str:
+        """Ping."""
+        pinged.append(1)
+        return "pong"
 
-        def boom(**kw):
-            raise RuntimeError("scan blew up")
-
-        monkeypatch.setattr(ai_mod, "discover_skills", boom)
-        session = Session(key="s2")
-        executor = Executor()
-        executor._working_dir = tmp_path
-        fake = SimpleNamespace(
-            config=AgentConfig(name="a"),
-            executor=executor,
-            session=session,
-            scratchpad=session.scratchpad,
-        )
-        AgentInitMixin._init_skills(fake)
-        # Discovery failure is swallowed — registry still exists, just empty.
-        assert len(fake.skills) == 0
-
-    def test_builds_registry_and_mirrors_onto_session(self, tmp_path):
-        from kohakuterrarium.skills import SkillRegistry
-
-        session = Session(key="skill-sess")
-        cfg = AgentConfig(name="a")
-        executor = Executor()
-        executor._working_dir = tmp_path
-        fake = SimpleNamespace(
-            config=cfg,
-            executor=executor,
-            session=session,
-            scratchpad=session.scratchpad,
-        )
-        AgentInitMixin._init_skills(fake)
-        # A SkillRegistry is created and mirrored onto session.extra so
-        # plugins / studio routes can reach it without an agent ref.
-        assert isinstance(fake.skills, SkillRegistry)
-        assert session.extra["skills_registry"] is fake.skills
+    config = AgentConfig(name="a", tool_format="yodel")
+    model = ScriptedLLM(["[/ping][ping/]", "done"])
+    async with await Agent.build(config, llm=model, io="headless", tools=[ping]) as a:
+        await a.run("go")
+    assert pinged == [1]
 
 
-# ── _prepare_injected_input ─────────────────────────────────────
+class _PlainInput:
+    """An input of somebody else that knows nothing of commands."""
+
+    async def start(self): ...
+
+    async def stop(self): ...
+
+    async def get_input(self):
+        return None
 
 
-def _agent_with_slash_result(result, output_router=None):
-    """An _FakeAgent whose slash dispatcher returns a fixed result."""
-    agent = _FakeAgent(output_router=output_router)
+@pytest.mark.parametrize("own_input", [None, _PlainInput()], ids=["KT's", "another"])
+async def test_a_typed_line_is_a_command_or_a_skill_with_any_input(
+    monkeypatch, own_input
+):
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    screen, model = OutputRecorder(), ScriptedLLM(["reviewed"])
+    agent = await Agent.build(
+        AgentConfig(name="a"),
+        llm=model,
+        io="none",
+        input_module=own_input,
+        output_module=screen,
+    )
+    agent.skills.add(Skill(name="deploy", description="d", body="x", enabled=False))
+    agent.skills.add(Skill(name="review", description="d", body="HOW TO REVIEW"))
 
-    async def _stub(text):
-        return result
+    def told(kind):
+        return [a.detail for a in screen.activities if a.activity_type == kind]
 
-    agent._try_slash_command_text = _stub
-    return agent
-
-
-class TestPrepareInjectedInput:
-
-    async def test_slash_command_error_notifies_and_returns_none(self):
-        from kohakuterrarium.modules.user_command.base import UserCommandResult
-
-        notes = []
-        router = SimpleNamespace(
-            notify_activity=lambda kind, msg, metadata=None: notes.append((kind, msg))
-        )
-        fake = _agent_with_slash_result(
-            UserCommandResult(error="bad command"), output_router=router
-        )
-        result = await AgentInitMixin._prepare_injected_input(fake, "/bad", "src")
-        # Error → consumed (None) and the router was notified.
-        assert result is None
-        assert notes == [("command_error", "bad command")]
-
-    async def test_consumed_command_with_output_notifies(self):
-        from kohakuterrarium.modules.user_command.base import UserCommandResult
-
-        notes = []
-        router = SimpleNamespace(
-            notify_activity=lambda kind, msg, metadata=None: notes.append((kind, msg))
-        )
-        fake = _agent_with_slash_result(
-            UserCommandResult(output="done", consumed=True), output_router=router
-        )
-        result = await AgentInitMixin._prepare_injected_input(fake, "/ok", "src")
-        # consumed → None, and the command result was surfaced.
-        assert result is None
-        assert notes == [("command_result", "done")]
-
-    async def test_non_consumed_command_output_replaces_input(self):
-        from kohakuterrarium.modules.user_command.base import UserCommandResult
-
-        fake = _agent_with_slash_result(
-            UserCommandResult(output="expanded text", consumed=False)
-        )
-        result = await AgentInitMixin._prepare_injected_input(fake, "/skill", "src")
-        # Not consumed → the command's output becomes the new input turn.
-        assert result == "expanded text"
-
-
-# ── _try_slash_command_text ─────────────────────────────────────
-
-
-class TestTrySlashCommandText:
-
-    async def test_a_command_answers_in_the_language_of_the_computer(self, monkeypatch):
-        monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
-        fake = SimpleNamespace(input=None, session=None, skills=None)
-        result = await AgentInitMixin._try_slash_command_text(fake, "/exit")
-        assert result.output == "Die Sitzung wird beendet."
-
-    async def test_disabled_skill_returns_error_result(self, tmp_path):
-        from kohakuterrarium.skills import Skill, SkillRegistry
-
-        registry = SkillRegistry()
-        skill = Skill(
-            name="deploy",
-            description="d",
-            body="how to deploy",
-            base_dir=tmp_path,
-            origin="test",
-            enabled=False,
-        )
-        registry.add(skill)
-        fake = SimpleNamespace(input=None, session=None, skills=registry)
-        result = await AgentInitMixin._try_slash_command_text(fake, "/deploy")
-        # A disabled skill yields an error result, not a silent None.
-        assert result is not None
-        assert "disabled" in result.error
-
-    async def test_enabled_skill_returns_unconsumed_turn(self, tmp_path):
-        from kohakuterrarium.skills import Skill, SkillRegistry
-
-        registry = SkillRegistry()
-        skill = Skill(
-            name="review",
-            description="d",
-            body="how to review code",
-            base_dir=tmp_path,
-            origin="test",
-            enabled=True,
-        )
-        registry.add(skill)
-        fake = SimpleNamespace(input=None, session=None, skills=registry)
-        result = await AgentInitMixin._try_slash_command_text(fake, "/review args")
-        # An enabled skill turns into an UNconsumed turn (it feeds the LLM).
-        assert result is not None
-        assert result.consumed is False
-        assert result.output
-
-
-# ── the sub-agents in the prompt ────────────────────────────────
+    async with agent:
+        await agent.inject_input("/memory")
+        # In the language of who typed it.
+        assert told("command_result") == ["Das Gedächtnis ist leer"]
+        await agent.inject_input("/deploy")
+        assert len(told("command_error")) == 1 and model.call_count == 0
+        await agent.inject_input("/review the roof")
+    assert "HOW TO REVIEW" in model.last_user_message
+    assert "the roof" in model.last_user_message
 
 
 class _OnlyCritic(BasePlugin):
@@ -373,189 +162,103 @@ async def test_the_prompt_lists_the_subagents_that_no_schema_tells_of(
     assert [n for n in names if any(f"- {n}:" in line for line in lines)] == listed
 
 
-# ── _init_user_commands ─────────────────────────────────────────
+class _Prune(BaseUserCommand):
+    name, description = "prune", "Cut the hedge"
+
+    async def _execute(self, args, context):
+        return UserCommandResult(output="cut")
 
 
-class _RecordingInput:
-    def __init__(self):
-        self.commands = None
-        self.context = None
-        self.calls = 0
-
-    def set_user_commands(self, commands, context):
-        self.commands = commands
-        self.context = context
-        self.calls += 1
-
-
-class _StubUserCommand:
-    def __init__(self, name, override=False):
-        self.name = name
-        self.override = override
-
-
-class _CommandPlugin(BasePlugin):
-    def __init__(self, name, cmd_name, override=False):
-        super().__init__()
-        self.name = name
-        self._cmd = _StubUserCommand(cmd_name, override=override)
-        self._cmd_name = cmd_name
+class _Gardener(BasePlugin):
+    name = "gardener"
 
     def contribute_user_commands(self):
-        return {self._cmd_name: self._cmd}
+        return {"prune": _Prune()}
 
 
-class TestUserCommandAggregation:
-    def _agent(self, monkeypatch, plugins=None, extra=None, pkg_entries=()):
-        from kohakuterrarium.bootstrap import agent_init as ai_mod
+async def test_a_screen_hears_which_commands_there_are_after_a_switch():
+    agent = await Agent.build(
+        AgentConfig(name="a"),
+        llm=ScriptedLLM(),
+        io="headless",
+        plugins=[_Gardener()],
+    )
+    heard = []
+    async with agent:
+        agent.add_user_command_listener(lambda commands: heard.append(set(commands)))
+        agent.plugins.disable("gardener")
+        assert "prune" not in heard[-1] and "clear" in heard[-1]
+        agent.plugins.enable("gardener")
+        assert "prune" in heard[-1]
 
-        monkeypatch.setattr(
-            ai_mod, "iter_package_user_command_entries", lambda: list(pkg_entries)
-        )
-        return _FakeAgent(
-            input=_RecordingInput(),
-            session=None,
-            plugins=plugins,
-            _extra_user_commands=extra or {},
-        )
 
-    def test_aggregation_includes_builtins_and_plugin_command(self, monkeypatch):
-        mgr = PluginManager()
-        mgr.register(_CommandPlugin("goal", "goal"))
-        fake = self._agent(monkeypatch, plugins=mgr)
-        AgentInitMixin._init_user_commands(fake)
-        assert "goal" in fake._user_command_registry
-        assert "clear" in fake._user_command_registry  # a builtin
-        assert fake._user_command_provenance["goal"].source == "plugin"
-        # Wired into the input module.
-        assert fake.input.commands is fake._user_command_registry
+@pytest.mark.parametrize("says_so", [False, True])
+async def test_a_plugin_replaces_a_command_of_kt_only_when_it_says_so(says_so):
+    class Clear(_Prune):
+        override = says_so
 
-    def test_collision_builtin_vs_plugin_is_hard_error(self, monkeypatch):
-        from kohakuterrarium.modules.user_command.aggregate import (
-            UserCommandCollisionError,
-        )
+    class Shadow(BasePlugin):
+        name = "shadow"
 
-        mgr = PluginManager()
-        mgr.register(_CommandPlugin("dup", "clear"))  # shadows a builtin
-        fake = self._agent(monkeypatch, plugins=mgr)
-        with pytest.raises(UserCommandCollisionError):
-            AgentInitMixin._init_user_commands(fake)
+        def contribute_user_commands(self):
+            return {"clear": Clear()}
 
-    def test_plugin_override_wins_over_builtin(self, monkeypatch):
-        mgr = PluginManager()
-        mgr.register(_CommandPlugin("dup", "clear", override=True))
-        fake = self._agent(monkeypatch, plugins=mgr)
-        AgentInitMixin._init_user_commands(fake)
-        assert fake._user_command_provenance["clear"].source == "plugin"
-
-    def test_constructor_injected_command_present(self, monkeypatch):
-        injected = {"mycmd": _StubUserCommand("mycmd")}
-        fake = self._agent(monkeypatch, extra=injected)
-        AgentInitMixin._init_user_commands(fake)
-        assert fake._user_command_registry["mycmd"] is injected["mycmd"]
-
-    def test_refresh_reflects_plugin_disable_and_fires_listener(self, monkeypatch):
-        mgr = PluginManager()
-        mgr.register(_CommandPlugin("goal", "goal"))
-        fake = self._agent(monkeypatch, plugins=mgr)
-        AgentInitMixin._init_user_commands(fake)
-        seen = []
-        AgentInitMixin.add_user_command_listener(fake, lambda cmds: seen.append(cmds))
-        assert "goal" in fake._user_command_registry
-        # Disable the plugin and refresh: /goal disappears everywhere.
-        mgr.disable("goal")
-        AgentInitMixin.refresh_user_commands(fake)
-        assert "goal" not in fake._user_command_registry
-        assert "goal" not in fake.input.commands
-        assert seen and "goal" not in seen[-1]
-
-    def test_load_package_command_class_and_skip_bad_module(self, monkeypatch):
-        # One resolvable entry (points at a real builtin command class) plus one
-        # broken entry that must be logged-and-skipped, not fatal.
-        good = (
-            "pkg-a",
-            {
-                "name": "pkgcmd",
-                "module": "kohakuterrarium.builtins.user_commands.clear",
-                "class": "ClearCommand",
-            },
-        )
-        bad = (
-            "pkg-b",
-            {"name": "broken", "module": "no.such.module", "class": "Nope"},
-        )
-        from kohakuterrarium.bootstrap import agent_init as ai_mod
-
-        monkeypatch.setattr(ai_mod, "ensure_package_importable", lambda _n: None)
-        fake = self._agent(monkeypatch, pkg_entries=(good, bad))
-        contribs = AgentInitMixin._load_package_user_command_contributions(fake)
-        names = {c.name for c in contribs}
-        assert "pkgcmd" in names
-        assert "broken" not in names
-        assert next(c for c in contribs if c.name == "pkgcmd").provenance.origin == (
-            "pkg-a"
+    def build():
+        return Agent.build(
+            AgentConfig(name="a"), llm=ScriptedLLM(), io="headless", plugins=[Shadow()]
         )
 
-    def test_list_user_commands_returns_copy(self, monkeypatch):
-        fake = self._agent(monkeypatch)
-        AgentInitMixin._init_user_commands(fake)
-        snap = AgentInitMixin.list_user_commands(fake)
-        snap["injected_after"] = object()
-        assert "injected_after" not in fake._user_command_registry
+    if says_so:
+        assert type((await build()).list_user_commands()["clear"]) is Clear
+    else:
+        with pytest.raises(UserCommandCollisionError, match="shadow"):
+            await build()
 
 
-class TestInitExecutor:
-    def test_memory_path_resolved_from_agent_path(self, tmp_path):
-        registry = Registry()
-        cfg = AgentConfig(name="a", agent_path=tmp_path)
-        cfg.memory = {"path": "mem"}
-        fake = SimpleNamespace(
-            registry=registry,
-            _background_mover=lambda job_id: None,
-            config=cfg,
-            _explicit_session=None,
-            _explicit_pwd=None,
-        )
-        AgentInitMixin._init_executor(fake)
-        # memory.path is resolved against the agent's config directory.
-        assert fake.executor._memory_path == tmp_path / "mem"
-
-    def test_explicit_session_used_directly(self):
-        registry = Registry()
-        cfg = AgentConfig(name="a")
-        explicit = Session(key="my-explicit-session")
-        fake = SimpleNamespace(
-            registry=registry,
-            _background_mover=lambda job_id: None,
-            config=cfg,
-            _explicit_session=explicit,
-            _explicit_pwd=None,
-        )
-        AgentInitMixin._init_executor(fake)
-        # The injected session is used verbatim, not re-derived.
-        assert fake.session is explicit
+async def test_a_package_brings_commands_and_a_broken_one_is_left_out(monkeypatch):
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    shed = packages_dir() / "shed"
+    shed.mkdir(parents=True)
+    (shed / "kohaku.yaml").write_text(
+        "name: shed\nuser_commands:\n"
+        "  - {name: water, module: shed_of_commands, class: Water}\n"
+        "  - {name: broken, module: no.such.module, class: Nope}\n",
+        encoding="utf-8",
+    )
+    (shed / "shed_of_commands.py").write_text(
+        "from kohakuterrarium.modules.user_command.base import (\n"
+        "    BaseUserCommand,\n    UserCommandResult,\n)\n\n\n"
+        "class Water(BaseUserCommand):\n"
+        '    name, description = "water", "Water the pots"\n\n'
+        "    async def _execute(self, args, context):\n"
+        '        return UserCommandResult(output=f"watered {args}")\n',
+        encoding="utf-8",
+    )
+    agent = await Agent.build(AgentConfig(name="a"), llm=ScriptedLLM(), io="headless")
+    commands = agent.list_user_commands()
+    assert "broken" not in commands and "clear" in commands
+    done = await commands["water"].execute("the fern", UserCommandContext(agent=agent))
+    assert done.output == "watered the fern"
 
 
-class TestInitRegistry:
-    def test_builds_registry_and_runs_native_tool_steps(self, monkeypatch):
-        from kohakuterrarium.bootstrap import agent_init as ai_mod
+async def test_a_session_that_the_caller_gives_is_the_one_used():
+    session = Session(key="shared by two")
+    agent = await Agent.build(
+        AgentConfig(name="a"), llm=ScriptedLLM(), io="headless", session=session
+    )
+    assert agent.session is session and agent.scratchpad is session.scratchpad
 
-        calls = []
 
-        def fake_init_tools(cfg, reg, loader, strict=False):
-            calls.append("init_tools")
-            # Wire a provider-native tool the active provider can't serve.
-            reg.register_tool(get_builtin_tool("image_gen"))
+@pytest.mark.parametrize(
+    ("module", "looks"), [(agent_init, "discover_skills"), (plugins, "list_packages")]
+)
+async def test_a_creature_works_when_what_is_installed_cannot_be_read(
+    monkeypatch, module, looks
+):
+    def broken(*_args, **_kwargs):
+        raise OSError("the disk is gone")
 
-        monkeypatch.setattr(ai_mod, "init_tools", fake_init_tools)
-        fake = _FakeAgent(
-            config=AgentConfig(name="a"),
-            _loader=None,
-            llm=_FakeLLM(provider_name="openai"),
-        )
-        AgentInitMixin._init_registry(fake)
-        # A fresh Registry is created, init_tools wired config entries, and
-        # the unsupported-provider-native drop step ran (image_gen gone).
-        assert isinstance(fake.registry, Registry)
-        assert calls == ["init_tools"]
-        assert "image_gen" not in fake.registry.list_tools()
+    monkeypatch.setattr(module, looks, broken)
+    model = ScriptedLLM(["here"])
+    async with await Agent.build(AgentConfig(name="a"), llm=model, io="headless") as a:
+        assert (await a.run("hello")).text == "here"

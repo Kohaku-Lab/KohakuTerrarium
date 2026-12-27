@@ -98,7 +98,7 @@ class TerrariumOutputWireAdapter:
         self._cluster_members = cluster_members or (lambda graph_id: {graph_id})
         self._away_at = away_at or (lambda _name, _graph_ids: "")
         self._has_peers: Callable[[], bool] = lambda: True
-        self._may_return: Callable[[str], bool] = lambda _graph_id: False
+        self._may_return: Callable[[str, str], bool] = lambda _graph_id, _name: False
         self._missed: Callable[[str], list[str]] = lambda _graph_id: []
         self._is_starting: Callable[[str], bool] = lambda _creature_id: False
         self._held = HeldMessages(
@@ -153,8 +153,9 @@ class TerrariumOutputWireAdapter:
     def set_has_peers(self, has_peers: Callable[[], bool]) -> None:
         self._has_peers = has_peers
 
-    def set_may_return(self, may_return: Callable[[str], bool]) -> None:
-        """``may_return(graph_id)``: whether creatures of its team may still come back."""
+    def set_may_return(self, may_return: Callable[[str, str], bool]) -> None:
+        """``may_return(graph_id, name)``: whether that creature may still come back to
+        its team."""
         self._may_return = may_return
 
     def set_missed(self, missed: Callable[[str], list[str]]) -> None:
@@ -186,7 +187,9 @@ class TerrariumOutputWireAdapter:
             entries = {entry for entry in entries if entry[0] in graph_ids}
             if not entries and (
                 self._away_at(target_name, graph_ids)
-                or (self._may_return(graph_id) and self._has_team(graph_id))
+                or (
+                    self._may_return(graph_id, target_name) and self._has_team(graph_id)
+                )
             ):
                 return "_host"
         return "_host" if len(entries) == 1 else None
@@ -381,7 +384,8 @@ class TerrariumOutputWireAdapter:
                 return {
                     "delivered": False,
                     "error": "target not found or ambiguous",
-                    "may_return": not entries and self._may_return(source_graph_id),
+                    "may_return": not entries
+                    and self._may_return(source_graph_id, target_name),
                     "machine": ", ".join(self._missed(source_graph_id)),
                 }
             target_graph_id, peer, target_creature_id = next(iter(entries))

@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.drive.registration.options import (
 )
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import keep_damaged
 from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
@@ -304,7 +305,11 @@ def load_settings() -> DriveSettings:
             if not refused and disk_full(exc) is None:
                 raise
             return default_settings()
-    data = path.read_bytes()
+    return _parsed(path.read_bytes())
+
+
+def _parsed(data: bytes) -> DriveSettings:
+    """The settings ``data`` holds; raises :class:`DriveValidationError`."""
     try:
         raw = yaml.safe_load(data.decode("utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError) as exc:
@@ -312,6 +317,17 @@ def load_settings() -> DriveSettings:
             f"drive-settings.yaml is not valid YAML: {exc}"
         ) from exc
     return parse_settings(raw, revision=_revision_of(data))
+
+
+def _keep_unusable(path: Path) -> None:
+    """Keep beside ``path`` what it holds, when that cannot be used."""
+    if not path.exists():
+        return
+    data = path.read_bytes()
+    try:
+        _parsed(data)
+    except DriveValidationError:
+        keep_damaged(path, data)
 
 
 def current_revision() -> str | None:
@@ -351,6 +367,7 @@ def save_settings(
                 expected_revision=expected_revision,
                 expected_exists=expected_exists,
             )
+            _keep_unusable(path)
             dir_barrier = _atomic_write(path, new_bytes)
         finally:
             file_lock.release()

@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.hypha.errors import PlaceTextError
+from kohakuterrarium.hypha.place import Place, parse_place
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
@@ -34,6 +36,7 @@ from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.raising.record import WHOSE
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.session.joined_name import title_in_meta
 
 
 def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
@@ -61,6 +64,19 @@ def _worker_of(meta: dict[str, Any]) -> str:
     return "" if node == "_host" else node
 
 
+def _place_in(meta: dict[str, Any]) -> Place | None:
+    """The other place at which the tools of its first creature work, if any."""
+    graph = meta.get(MANIFEST_KEY)
+    there = graph.get("creatures") if isinstance(graph, dict) else None
+    first = next((one for one in there or () if isinstance(one, dict)), {})
+    config = first.get("config_snapshot")
+    text = config.get("works_at") if isinstance(config, dict) else None
+    try:
+        return parse_place(text) if text else None
+    except PlaceTextError:
+        return None
+
+
 # Bump for any stored or FTS schema change; the derived sidecar is rebuilt on
 # mismatch. Version 2 added terrarium/config search fields and WAL-aware
 # fingerprints. Version 3 added the persisted conversation-open marker;
@@ -85,7 +101,9 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 21 has the words of a session only in the table of what was said.
 # Version 23 has the creature that Studio raised in a session.
 # Version 24 has who gave a session, and the answer to a question by its option alone.
-SCHEMA_VERSION = 24
+# Version 25 tells the name that KT gave a session from its title.
+# Version 26 has the other place at which its tools work, and the folder there.
+SCHEMA_VERSION = 26
 
 # The kind of a keeper that raises creatures (``studio/raising/``).
 STUDIO = "studio"
@@ -158,6 +176,7 @@ SHOWN_FIELDS = (
     "pwd",
     "status",
     "node_id",
+    "place",
     "terrarium_name",
     "conversation_open",
     "has_vector_index",
@@ -216,7 +235,9 @@ class SessionIndexEntry:
     team: dict[str, str] = field(default_factory=dict)
     migrated_from_version: int | None = None
     creatures: list[str] = field(default_factory=list)
+    # The name a person gave it (``title_in_meta``), and in place of that the one KT did.
     title: str = ""
+    kt_name: str = ""
     summary: str = ""
     summary_source: str = ""
     last_user: str = ""
@@ -225,6 +246,7 @@ class SessionIndexEntry:
     # Whether the primary creature's last turn ended with an error.
     last_turn_failed: bool = False
     lifecycle: dict = field(default_factory=dict)
+    place: str = ""
     pwd_change_pending: bool = False
     pwd_change_error: dict | None = None
     # A row without it reads like a session without owners, so no rebuild is due.
@@ -298,6 +320,8 @@ class SessionIndexEntry:
         exchange = exchange or {}
         primary = primary_agent(meta)
         successor = merged_into(meta)
+        place = _place_in(meta)
+        folder = str(meta.get(PENDING_KEY) or meta.get("pwd") or "")
         forked_raw = meta.get("forked_children") or []
         forked_children = [
             c.get("session_id") if isinstance(c, dict) else c
@@ -312,13 +336,14 @@ class SessionIndexEntry:
             preview=str(preview or ""),
             config_path=str(meta.get("config_path", "") or ""),
             agents=list(meta.get("agents") or []),
-            pwd=str(meta.get(PENDING_KEY) or meta.get("pwd") or ""),
+            pwd=place.named_folder if place else folder,
             config_type=str(meta.get("config_type", "unknown") or "unknown"),
             status=str(meta.get("status", "") or ""),
             last_active=str(meta.get("last_active", "") or ""),
             created_at=str(meta.get("created_at", "") or ""),
             format_version=int(meta.get("format_version", 1) or 1),
             node_id=_worker_of(meta),
+            place=place.base if place else "",
             terrarium_name=str(meta.get("terrarium_name", "") or ""),
             conversation_open=bool(meta.get("conversation_open", False)),
             conversation_id=(
@@ -335,7 +360,8 @@ class SessionIndexEntry:
                 (migration or {}).get("source_version") if migration else None
             ),
             creatures=_present(meta),
-            title=str(meta.get("name") or ""),
+            title=(title := title_in_meta(meta)),
+            kt_name="" if title else str(meta.get("name") or ""),
             summary=summary["text"],
             summary_source=summary["source"],
             last_user=str(exchange.get("last_user") or ""),
@@ -438,6 +464,7 @@ class SessionIndexEntry:
             "migrated_from_version",
             "creatures",
             "title",
+            "kt_name",
             "summary",
             "summary_source",
             "last_user",
@@ -445,6 +472,7 @@ class SessionIndexEntry:
             "turn_count",
             "last_turn_failed",
             "lifecycle",
+            "place",
             "pwd_change_pending",
             "pwd_change_error",
             "owners",
@@ -475,7 +503,7 @@ class SessionIndexEntry:
             "pwd": self.pwd,
             "terrarium_name": self.terrarium_name,
             "config_type": self.config_type,
-            "title": self.title,
+            "title": self.title or self.kt_name,
             "summary": self.summary,
             "last_user": self.last_user,
             "last_reply": self.last_reply,

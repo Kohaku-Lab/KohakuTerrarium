@@ -435,10 +435,6 @@ def list_agent_namespaces(store: SessionStore) -> list[tuple[str, str]]:
         if isinstance(name, str) and name and name not in seen:
             out.append((name, "main"))
             seen.add(name)
-    for name in store.discover_agents_from_events():
-        if name not in seen:
-            out.append((name, "main"))
-            seen.add(name)
     for entry in store.discover_attached_agents():
         ns = entry.get("namespace") or ""
         if ns and ns not in seen and not is_beside(ns):

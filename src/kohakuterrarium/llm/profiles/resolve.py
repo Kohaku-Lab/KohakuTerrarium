@@ -618,19 +618,25 @@ def _get_preset_definition(
     *,
     definitions: dict[tuple[str, str], LLMPreset] | None = None,
 ) -> LLMPreset | None:
-    """Resolve qualified names, aliases, or uniquely matched bare preset names."""
+    """Resolve qualified names, aliases, or uniquely matched bare preset names.
+
+    A bare name may have a slash itself; what stands before it is a provider first.
+    """
     base_name, _ = parse_variation_selector(name)
+    if definitions is None:
+        definitions = _all_preset_definitions()
     qualified_provider, bare_name = _split_provider_prefix(base_name)
     if provider:
         qualified_provider = provider
+        if (provider, base_name) in definitions:
+            bare_name = base_name
+    elif _is_name_with_slash(definitions, base_name, qualified_provider, bare_name):
+        qualified_provider, bare_name = "", base_name
 
     if not qualified_provider:
         aliased = resolve_alias(bare_name)
         if aliased is not None:
             qualified_provider, bare_name = aliased
-
-    if definitions is None:
-        definitions = _all_preset_definitions()
 
     if qualified_provider:
         preset = definitions.get((qualified_provider, bare_name))
@@ -654,6 +660,18 @@ def _get_preset_definition(
             f"'{providers[0]}/{bare_name}') or set controller.provider."
         )
     return matches[0]
+
+
+def _is_name_with_slash(
+    definitions: dict[tuple[str, str], LLMPreset], name: str, before: str, after: str
+) -> bool:
+    """Whether ``name`` is a preset's own, and ``before`` its slash no provider."""
+    return (
+        bool(before)
+        and (before, after) not in definitions
+        and any(own == name for _, own in definitions)
+        and before not in load_backends()
+    )
 
 
 def _with_provider(presets: list[LLMPreset]) -> list[LLMPreset]:
@@ -712,7 +730,8 @@ def near_models(selector: str, limit: int = 3) -> list[str]:
         if provider not in usable:
             usable[provider] = provider_available(provider)
         elsewhere = bool(owner) and provider.lower() != owner
-        found.append((elsewhere, not usable[provider], -close, full))
+        other = name.lower() != asked
+        found.append((other, elsewhere, not usable[provider], -close, full))
     return [one[-1] for one in sorted(found)[:limit]]
 
 
@@ -911,7 +930,9 @@ def _picked_profile(
     ``provider``, from the config, only tells models of the same bare name apart.
     """
     base, picked = parse_variation_selector(llm)
-    if "/" in base or not provider or _get_preset_definition(base, provider) is None:
+    if "/" in base and (provider, base) not in _all_preset_definitions():
+        provider = ""
+    elif provider and _get_preset_definition(base, provider) is None:
         provider = ""
     selections = picked
     preset = _get_preset_definition(base, provider) if stated else None

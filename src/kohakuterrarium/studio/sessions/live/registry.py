@@ -19,6 +19,7 @@ Where a full disk keeps the file from being opened, its rows are in memory until
 is room.
 """
 
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -73,6 +74,8 @@ class LiveSessions:
         # The keys that changed in memory, None while the file is open.
         self._unsaved: set[str] | None = None
         self._look_at = 0.0
+        # The last time that was given to a row.
+        self._told = 0.0
         self._hold: FileHold | None = None
         self._table = self._open()
 
@@ -172,7 +175,7 @@ class LiveSessions:
             "session_id": session_id,
             "session_dir": str(session_dir or ""),
             "server": server,
-            "added_at": time.time(),
+            "added_at": self._now(),
             "boot_id": boot_id,
             "claimed_by": None,
             "failed": None,
@@ -191,6 +194,12 @@ class LiveSessions:
                     row["starting"] = starting or prev.get("starting")
             self._put(key, row)
         return row
+
+    def _now(self) -> float:
+        """The time, later at each call: a clock may stand still between two."""
+        with _lock:
+            self._told = max(time.time(), math.nextafter(self._told, math.inf))
+            return self._told
 
     def get(self, path: str | Path) -> dict | None:
         value = self._kv.get(path_key(path))

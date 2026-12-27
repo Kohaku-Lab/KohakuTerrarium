@@ -6,9 +6,11 @@ are secret and where they stay.
 """
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from typing import Any
 
+from kohakuterrarium.core.config.judged import Judged
+from kohakuterrarium.core.config.secrets.given import given_values
 from kohakuterrarium.core.config.secrets.home import hidden_config, hidden_options
 from kohakuterrarium.core.config.secrets.marks import hide
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
@@ -27,6 +29,18 @@ OPTION_SUFFIXES = (":plugin_options", ":tool_options", ":native_tool_options")
 MOVED_KEY = "secrets_moved"
 
 _Hide = Callable[[Any], Any]
+
+
+def _has_none(config: Any, given: Collection[str]) -> bool:
+    return hide(config, known=given) is config
+
+
+# Whether a config has no secret, those that the user gave among them.
+_is_clean = Judged(_has_none)
+
+
+def _shown_config(config: Any) -> Any:
+    return config if _is_clean(config, frozenset()) else hide(config)
 
 
 def _of_manifest(manifest: Any, hidden: _Hide) -> Any:
@@ -96,12 +110,19 @@ def _changed(key: Any, value: Any, configs: _Hide, options: _Hide) -> Any:
 
 def shown_row(key: Any, value: Any) -> Any:
     """``value`` as it may be read, whoever wrote it."""
-    return _changed(key, value, hide, hide)
+    return _changed(key, value, _shown_config, hide)
 
 
 def saved_row(key: Any, value: Any) -> Any:
     """``value`` as it is written: its secrets go where they stay (blocking)."""
-    return _changed(key, value, hidden_config, hidden_options)
+    if not is_secret_row(key):
+        return value
+    given = given_values()
+
+    def config(one: Any) -> Any:
+        return one if _is_clean(one, given) else hidden_config(one, given=given)
+
+    return _changed(key, value, config, hidden_options)
 
 
 def _moved_row(key: Any, value: Any) -> Any:

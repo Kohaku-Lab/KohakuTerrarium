@@ -62,6 +62,8 @@ Positional：
 | `--llm` | str |（無）| 這次用哪個模型，配方裡的每隻生物都適用（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以連選項一起寫，見[設定檔參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；工具呼叫前的詢問，或隊友提出的問題，由下一行回答；recipe 則由 root（或第一隻生物）對話。不給這個選項或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給選項、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
+| `--at` | 地點 |（無）| 讓生物[在伺服器或容器裡工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 設定檔裡的名稱、`container:NAME:/folder`，或你存過的地點。用在團隊時，沒有自己指定地點的成員都會照這個。 |
+| `--package-tools` | flag |（無）| 搭配 `--at`：也使用套件裡沒有說明在哪裡工作的工具。它們在這台電腦上執行。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物（或 recipe 的 root）處理這段輸入，工作完成後結束。見下文與[在腳本裡使用 KT](../guides/scripts.md)。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。和 `--task` 一起用時，文字接在它的話後面。 |
@@ -177,7 +179,7 @@ kt ui attach [session] [flags]
 | 選項 | 適用 | 說明 |
 |---|---|---|
 | `--llm`、`--log-level`、`--log-stderr` | 啟動、`resume` | 同 `kt run`。 |
-| `--session`、`--no-session`、`--add`、`--channel` | 啟動 | 同 `kt run`。 |
+| `--session`、`--no-session`、`--add`、`--channel`、`--at`、`--package-tools` | 啟動 | 同 `kt run`。 |
 | `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行對話。`/exit` 只會離開，對話繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session` 與 `--no-session`。加上 `--url` 時，對話在那個 server 裡執行；server 要求登入時會先問你。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
 | `--url` | 啟動、`attach` | 啟動器也會列出它的對話、或 `attach` 要連線的 KT server。預設是 `KT_SERVER_URL`，沒有則是這台電腦上的 server。 |
 | `--pwd`、`--last`、`--here`、`--missing-images`、`--all-parts` | `resume` | 同 `kt resume`。 |

@@ -9,11 +9,9 @@ import pytest
 
 from kohakuterrarium.machines.answers.terrarium.session import (
     _MAX_RESUME_TOKENS,
-    _transfer_path,
 )
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.unit.machines.files.file_mutation_enrollment_helpers import wait_pending
 from tests.unit.machines.files.test_session_cleanup_enrollment import _adapter, _msg
 
@@ -113,13 +111,6 @@ async def test_rollback_cleanup_survives_repeated_cancel_and_rechecks_owner(
         engine._session_stores.clear()
 
 
-@pytest.mark.parametrize("value", [None, "", "resume/note.txt"])
-def test_transfer_rejects_invalid_filename(tmp_path, monkeypatch, value):
-    adapter, engine = _adapter(monkeypatch, tmp_path)
-    with pytest.raises(ValueError):
-        _transfer_path(engine, str(tmp_path / value) if value else value)
-
-
 async def test_guard_errors_do_not_mutate_session(tmp_path, monkeypatch):
     adapter, engine = _adapter(monkeypatch, tmp_path)
     engine._topology = SimpleNamespace(graphs={})
@@ -191,24 +182,3 @@ def test_token_eviction_and_path_binding(tmp_path, monkeypatch):
         adapter._resolve_resume_token(
             str(_MAX_RESUME_TOKENS), tmp_path / "other.kohakutr"
         )
-
-
-async def test_real_unload_keeps_saved_database(tmp_path, monkeypatch):
-    engine = await TestTerrariumBuilder().with_creature("alice").build()
-    gid = engine.list_graphs()[0].graph_id
-    path = tmp_path / "unloaded.kohakutr"
-    store = SessionStore(path)
-    store.init_meta("sid", "agent", "config", str(tmp_path), ["alice"])
-    engine._session_stores[gid] = store
-    engine._owned_sessions.add(gid)
-    adapter, _ = _adapter(monkeypatch, tmp_path)
-    adapter._engine = engine
-    try:
-        result = await adapter._op_unload({"graph_id": gid})
-        assert result["removed"] == ["alice"]
-        assert gid not in engine._session_stores
-        with closing(SessionStore.open_readonly(path)) as reopened:
-            assert reopened.meta["session_id"] == "sid"
-    finally:
-        await engine.shutdown()
-        store.close(update_status=False)

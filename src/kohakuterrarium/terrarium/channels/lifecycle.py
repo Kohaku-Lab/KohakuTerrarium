@@ -31,6 +31,7 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING
 
+import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.session.coord as _session_coord
 import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.core.environment import Environment
@@ -148,8 +149,7 @@ async def unwire_creature(
             apply_split_bookkeeping(engine, delta)
         else:
             _tell_unwired(engine, graph_id, {creature_id, *also_tell})
-    for changed in delta.new_graph_ids:
-        await engine.checkpoint_graph(changed)
+    await _checkpoint.checkpoint_many(engine, delta.new_graph_ids)
     await engine._drain_drive_topology()
     return delta
 

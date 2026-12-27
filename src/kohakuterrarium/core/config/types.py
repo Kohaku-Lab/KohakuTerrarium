@@ -191,6 +191,13 @@ class AgentConfig:
     # Treatment of file access outside the working directory: warn | block | off.
     pwd_guard: str = "warn"
 
+    # Another place its tools work at, as ``hypha/place.py`` reads it: ``user@host:/folder``,
+    # ``container:NAME`` or a saved place. Empty for the computer it lives on.
+    works_at: str = ""
+    # At another place, whether tools of packages that do not say where they run may run
+    # on the computer the creature lives on.
+    package_tools_here: bool = False
+
     input: InputConfig = field(default_factory=InputConfig)
     triggers: list[TriggerConfig] = field(default_factory=list)
     tools: list[ToolConfigItem] = field(default_factory=list)

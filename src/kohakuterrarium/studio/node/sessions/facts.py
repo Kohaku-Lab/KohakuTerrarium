@@ -10,6 +10,7 @@ from kohakuterrarium.studio.persistence import workspace_move as _move
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.joined_name import NAME_KEYS
 
 # What the lists show of a session's metadata, and what a host keeps of one.
 _META = (
@@ -18,7 +19,8 @@ _META = (
     "config_type",
     "pwd",
     "last_active",
-    "name",
+    *NAME_KEYS,
+    "agents",
     "summary",
     "terrarium_name",
     "config_path",

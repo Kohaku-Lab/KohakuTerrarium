@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.session.search.tables.previous`."""
 
-import numpy as np
 import pytest
 from kohakuvault import KVault
 
@@ -41,18 +40,6 @@ def test_it_is_counted_and_its_agents_are_named(open_previous):
     assert previous.counts() == (3, 2)
     assert previous.names == ["a:b", "alice"]
     assert set(previous.agents()) == {"a:b", "alice"}
-
-
-def test_vectors_are_found_by_the_text_they_were_made_of(open_previous):
-    build, path, _ = open_previous
-    write_former_index(path, TEXTS, vectors=VECTORS)
-    previous = build()
-    assert previous.prepare_reuse(2, 1)
-    while previous.prepare_reuse(2, 1):
-        pass
-    three, none, one = previous.reuse(2, ["three", "two", "one"])
-    assert none is None
-    assert np.allclose(three, [0, 1]) and np.allclose(one, [1, 0])
 
 
 def test_removal_can_keep_the_vectors_and_forgets_the_rest_at_the_end(

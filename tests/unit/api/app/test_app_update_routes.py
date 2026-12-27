@@ -1,4 +1,4 @@
-"""``/api/app``: settings of the launcher, what may be installed, and the update itself."""
+"""``/api/app``: what may be installed, and the update itself."""
 
 import asyncio
 import json
@@ -18,8 +18,7 @@ SOCKET = "/ws/app/update"
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+def client():
     app = FastAPI()
     app.state.lab_mode = "standalone"
     app.include_router(app_update.router, prefix="/api/app")
@@ -51,29 +50,6 @@ def test_an_app_that_does_not_own_its_install_offers_nothing(client, state, code
         with client.websocket_connect(SOCKET):
             pass
     assert closed.value.code == 4404
-
-
-def test_settings_are_kept_and_what_cannot_be_used_becomes_the_default(client):
-    url = "/api/app/settings"
-    fresh = client.get(url).json()
-    assert (fresh["feed"]["kind"], fresh["channel"]) == ("github_releases", "stable")
-    assert fresh["update"]["mode"] == "notify-on-launch"
-    wanted = {
-        "feed": {"kind": "github_releases", "repo": "x/y"},
-        "channel": "beta",
-        "pinned_version": "1.5.0",
-        "update": {"mode": "manual", "check-cache-hours": 12, "keep-versions": 5},
-    }
-    client.put(url, json=wanted)
-    kept = client.get(url).json()
-    assert (kept["feed"]["repo"], kept["channel"]) == ("x/y", "beta")
-    assert (kept["pinned_version"], kept["update"]) == ("1.5.0", wanted["update"])
-    wrong = {"channel": "experimental", "update": {"mode": "weekly"}}
-    answer = client.put(url, json=wrong).json()
-    assert (answer["channel"], answer["update"]["mode"]) == (
-        "stable",
-        "notify-on-launch",
-    )
 
 
 def test_an_install_without_the_launcher_has_no_release_and_changes_nothing(client):

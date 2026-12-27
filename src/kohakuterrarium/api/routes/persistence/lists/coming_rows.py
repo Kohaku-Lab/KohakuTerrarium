@@ -35,6 +35,7 @@ def is_back(row: dict) -> bool:
 def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
     """Give those of ``rows`` that wait to be brought back ``stop_reason`` ``coming``.
 
+    ``former_ends`` is set in one that the KT before this one has not closed yet.
     One that another KT process has open gets ``elsewhere``; those that failed say why
     in ``return_failed``. One that ran in a server with another port, which alone brings
     it back, has that as ``of_port``. ``rows`` have the ``name`` of a session of
@@ -61,6 +62,8 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
         left = row.get("stop_reason") in (run_state.STOP_CRASH, run_state.STOP_SHUTDOWN)
         if left and row.get("name") in waiting:
             row["stop_reason"] = run_state.STOP_COMING
+            if _is_held(known[row["name"]]):
+                row["former_ends"] = True
         elif row.get("stop_reason") == run_state.STOP_CRASH:
             path = _file_of(folders, row.get("name") or "")
             if path is not None and is_open_elsewhere(path):
@@ -83,6 +86,12 @@ def _file_of(folders: SessionFolders, name: str) -> Path | None:
         for folder, _owner in folders.listed()
     )
     return next((path for path in found if path is not None), None)
+
+
+def _is_held(row: dict) -> bool:
+    """Whether a live row that waits is still open in the process that ran it before."""
+    begun = run_state.is_this_boot(row.get("coming"))
+    return not begun and is_open_elsewhere(row["path"])
 
 
 def _failed_now(row: dict) -> bool:

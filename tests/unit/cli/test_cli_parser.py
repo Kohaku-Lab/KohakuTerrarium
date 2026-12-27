@@ -105,6 +105,7 @@ def test_version_wins_over_a_command(monkeypatch, capsys, argv):
         "run agent --task-background-wait=soon",
         "client --token --name desk",
         "client --token",
+        "mcp-serve start --public-origin https://example.com",
     ],
 )
 def test_options_that_make_no_sense_are_refused(line):

@@ -65,6 +65,8 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
         log_stderr=args.log_stderr,
         extra_creatures=args.add_creatures,
         extra_channels=args.add_channels,
+        at=args.at,
+        package_tools=args.package_tools,
     )
 
 

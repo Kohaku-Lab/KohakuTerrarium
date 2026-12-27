@@ -1,5 +1,6 @@
 /** The creatures of a running session: who they are, what each does and where, and the conversations they give. */
 
+import { nodeAtWork, placeLabel } from "@/platform/api/placeNode"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 
@@ -41,18 +42,26 @@ export function configNameOf(creature) {
   return config === creature?.name ? "" : config
 }
 
+/** Where it works, and where it lives when that is another machine, in words; "" for all on the server. */
+export const whereabouts = (creature) =>
+  [placeLabel(elsewhere(creature)), otherMachine(creature)].filter(Boolean).join(" · ")
+
 /** The machine of a creature that runs on another one than the server; "" otherwise. */
 export function otherMachine(creature) {
   const node = creature?.home_node || ""
   return node === "_host" ? "" : node
 }
 
+/** The node of the place its tools work at, or of the other machine it runs on; "" when both are the server. */
+export const elsewhere = (creature) =>
+  creature?.works_at ? nodeAtWork(creature) : otherMachine(creature)
+
 /** What stands beside the `name` of a session that is one creature: its config and its other machine. */
 export function besideSoleName(instance, name) {
   const creatures = instance?.creatures || []
   if (creatures.length !== 1) return ""
   const config = configNameOf(creatures[0])
-  const parts = [config === name ? "" : config, otherMachine(creatures[0])]
+  const parts = [config === name ? "" : config, whereabouts(creatures[0])]
   return parts.filter(Boolean).join(" · ")
 }
 

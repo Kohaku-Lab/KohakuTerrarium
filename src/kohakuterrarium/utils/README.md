@@ -13,7 +13,7 @@ tasks and blocking calls.
 | `logging.py` | `get_logger`, `set_level`: structured logging with colors in the terminal; tokens and logins of addresses never reach a line |
 | `log_files.py`  | How long log files are kept, and the daily removal of older ones in the background                                                |
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
-| `async_utils.py` | `let_loop_run`, `cancel_tasks`, `start_in_daemon_thread` |
+| `async_utils.py` | `let_loop_run`, `cancel_tasks`, `start_in_daemon_thread`; `Bound`: several context variables set for one stretch of code after another, as each step of a stream needs it |
 | `loop_steps.py` | `part`, `in_steps`, `run_step`: which tool, hook or other part from outside KT has the event loop now, and for how long |
 | `secrets.py` | `mask_secrets`, `find_secret`, `hide_logins`: keys, passwords and the login of an address in text that is stored or shown |
 | `wording/carried.py` | `clean_text`, `clean_values`: text that UTF-8 can hold; `says_yes`: a yes or no that a model wrote as text; `fault_text`: what an exception says |
@@ -46,6 +46,7 @@ tasks and blocking calls.
 | `file/outlast.py` | `force_commits_to_disk`, `force_to_disk`: wait until the drive has what was written, so that a power cut does not take it |
 | `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer; `beside_program`: whether a file is on the drive the program runs from |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
+| `file/parsed.py` | `ParsedFile`: the content of a small settings file, parsed again only once it changed; `parse_known`, `read_known_to_change`: a small settings file in which a value that means nothing costs only itself; the log names it |
 | `process/identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
 | `process/after_end.py` | Linux and macOS. `end_with_us`: a command ends when this process does, however that ends, until `may_go_on`; a small shell beside it sees to that |
 | `process/left.py` | `left_in`: what a command that ended left running, on every system, and `end` for all of it |

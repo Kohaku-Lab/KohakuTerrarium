@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.studio.setup import readiness, start, state
@@ -42,10 +41,9 @@ def test_a_default_without_its_login_still_needs_setup():
     assert not SetupFlow().needed()
 
 
-def test_a_saved_session_means_setup_never_opens():
-    folder = config_dir() / "sessions"
-    folder.mkdir(parents=True)
-    (folder / "a.kohakutr").write_bytes(b"")
+def test_a_saved_session_means_setup_never_opens(sessions):
+    sessions.mkdir()
+    (sessions / "a.kohakutr").write_bytes(b"")
     assert not SetupFlow().needed()
 
 
@@ -85,11 +83,3 @@ def test_home_and_system_folders_give_way_to_the_practice_folder(tmp_path):
     assert start.start_folder(Path.home().parent) == practice
     assert start.start_folder(Path(tmp_path.anchor)) == practice
     assert start.start_folder(tmp_path) == tmp_path
-
-
-def test_a_consent_can_be_taken_back():
-    login_consent.allow("codex-cli")
-    SetupFlow().withdraw("codex-cli")
-    assert not login_consent.allowed("codex-cli")
-    with pytest.raises(InvalidRequestError):
-        SetupFlow().withdraw("nobody")

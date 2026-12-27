@@ -28,6 +28,8 @@ logger = get_logger(__name__)
 
 # Why no turn opens, besides that nothing waits.
 NOT_STARTED, PAUSED, RESTORING = "not started", "paused", "restoring"
+# The line to the place it works at is being opened.
+REACHING = "reaching its place"
 
 
 class AgentCourseMixin(
@@ -139,4 +141,4 @@ class AgentCourseMixin(
         self.output_router.notify_activity(SILENCE_ACTIVITY, "", {"silence": told})
 
 
-__all__ = ["NOT_STARTED", "PAUSED", "RESTORING", "AgentCourseMixin"]
+__all__ = ["NOT_STARTED", "PAUSED", "REACHING", "RESTORING", "AgentCourseMixin"]

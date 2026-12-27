@@ -43,6 +43,17 @@ def is_chosen(meta: Mapping[str, Any]) -> bool:
     return name != meta.get("terrarium_name") and name not in (meta.get("agents") or ())
 
 
+def title_in_meta(meta: Mapping[str, Any]) -> str:
+    """The name of a session where it is its title, which goes before what was said in it.
+
+    That is one a person gave it, or the one it has since it was split off. Any other is
+    KT's: that of its creature or recipe, or one lent by its team.
+    """
+    name = str(meta.get("name") or "")
+    made = (meta.get(SPLIT_NAME_KEY) or ("", ""))[1]
+    return name if name == made or is_chosen(meta) else ""
+
+
 def write_name(meta: Any, name: str, *, chosen: bool) -> None:
     """Call a session ``name`` in its metadata, and say who does."""
     meta["name"] = name
@@ -68,5 +79,6 @@ __all__ = [
     "Named",
     "is_chosen",
     "name_that_stays",
+    "title_in_meta",
     "write_name",
 ]

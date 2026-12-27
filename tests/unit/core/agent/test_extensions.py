@@ -1,21 +1,12 @@
-"""Unit tests for extension instance injection (E7) —
-:mod:`core.agent_extensions` + :mod:`modules.tool.function`.
+"""What code of the user adds to an agent: tools, prompt texts and plugins."""
 
-Pins the headline contracts:
-
-- ``@kt.tool`` turns a plain function into a working agent tool.
-- ``Agent.build(tools=[...])`` puts injected tools in the INITIAL
-  system prompt; ``agent.add_tool`` refreshes the live prompt.
-- ``add_plugin`` after ``start()`` fires ``on_load`` (it never did).
-- The plugin constructor contract is ONE spelling: ``cls(**options)``.
-"""
+import sys
+import textwrap
 
 import kohakuterrarium as kt
 from kohakuterrarium.bootstrap.plugins import _load_one
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 
@@ -30,50 +21,13 @@ def _cfg(tmp_path, name="ext_agent"):
     )
 
 
-@kt.tool
-def add_numbers(a: int, b: int) -> str:
-    """Add two integers."""
-    return str(a + b)
+async def test_exception_becomes_tool_error():
+    @kt.tool
+    def boom() -> str:
+        raise RuntimeError("nope")
 
-
-class TestFunctionTool:
-
-    async def test_sync_function_executes_through_executor(self):
-        executor = Executor()
-        executor.register_tool(add_numbers)
-        job_id = await executor.submit("add_numbers", {"a": 2, "b": 40})
-
-        result = await executor.wait_for(job_id)
-
-        assert result is not None
-        assert result.output == "42"
-        assert result.error is None
-
-    async def test_missing_required_arg_is_error(self):
-        result = await add_numbers.execute({"a": 1})
-        assert result.error and "b" in result.error
-
-    async def test_exception_becomes_tool_error(self):
-        @kt.tool
-        def boom() -> str:
-            raise RuntimeError("nope")
-
-        result = await boom.execute({})
-        assert result.error and "nope" in result.error
-
-
-class TestConstructorInjection:
-    async def test_tools_land_in_initial_prompt_and_work(self, tmp_path):
-        agent = await kt.Agent.build(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(["[/add_numbers]a=1 b=2[add_numbers/]", "Done: 3"]),
-            tools=[add_numbers],
-        )
-        # In the registry AND on the wire. Native providers carry the
-        # inventory as schema, so the prompt no longer repeats it.
-        assert "add_numbers" in agent.registry.list_tools()
-        schemas = build_tool_schemas(agent.registry)
-        assert "add_numbers" in {s.name for s in schemas}
+    result = await boom.execute({})
+    assert result.error and "nope" in result.error
 
 
 class TestRuntimeAdds:
@@ -99,19 +53,6 @@ class TestRuntimeAdds:
             == agent.get_system_prompt()
         )
 
-    async def test_add_tool_refreshes_live_prompt(self, tmp_path):
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        await agent.start()
-        try:
-            assert "add_numbers" not in agent.registry.list_tools()
-            agent.add_tool(add_numbers)
-            # Registry + executor + the schemas the next call will carry.
-            assert "add_numbers" in agent.registry.list_tools()
-            schemas = build_tool_schemas(agent.registry)
-            assert "add_numbers" in {s.name for s in schemas}
-        finally:
-            await agent.stop()
-
     async def test_add_plugin_after_start_gets_on_load(self, tmp_path):
         loads: list[str] = []
 
@@ -127,31 +68,6 @@ class TestRuntimeAdds:
             await agent.add_plugin(LateProbe())
             # E7 fix: post-start registration used to never fire on_load.
             assert loads == ["loaded"]
-        finally:
-            await agent.stop()
-
-    async def test_add_plugin_contributes_user_command_and_disable_removes(
-        self, tmp_path
-    ):
-        # A plugin's user-command contribution enters the live registry on add
-        # and leaves it on disable (design §11.3).
-        class _Cmd:
-            name = "probecmd"
-
-        class UserCmdPlugin(BasePlugin):
-            name = "usercmd_probe"
-
-            def contribute_user_commands(self):
-                return {"probecmd": _Cmd()}
-
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        await agent.start()
-        try:
-            assert "probecmd" not in agent.list_user_commands()
-            await agent.add_plugin(UserCmdPlugin())
-            assert "probecmd" in agent.list_user_commands()
-            agent.plugins.disable("usercmd_probe")
-            assert "probecmd" not in agent.list_user_commands()
         finally:
             await agent.stop()
 
@@ -177,7 +93,7 @@ class TestRuntimeAdds:
             assert "dupcmd" not in agent.list_user_commands()
             await agent.add_plugin(DupPlugin())
             # Exactly one active instance now, contributing its command.
-            names = [getattr(p, "name", "") for p in agent.plugins._plugins]
+            names = [p["name"] for p in agent.plugins.list_plugins()]
             assert names.count("dup_probe") == 1
             assert "dupcmd" in agent.list_user_commands()
         finally:
@@ -189,9 +105,6 @@ class TestPluginConstructorContract:
         # Both load paths must call ``cls(**options)`` — the no-loader
         # path used ``cls(options=options)``, silently dropping every
         # plugin written for the documented contract.
-        import sys
-        import textwrap
-
         mod_dir = tmp_path / "mods"
         mod_dir.mkdir()
         (mod_dir / "kwplug.py").write_text(

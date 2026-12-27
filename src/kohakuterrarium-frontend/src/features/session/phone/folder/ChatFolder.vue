@@ -10,7 +10,7 @@
       </span>
       <span v-if="jobs" class="font-mono text-aquamarine-shadow dark:text-aquamarine-light" data-test="closed-jobs">{{ jobs > 9 ? "9+" : jobs }}</span>
       <span v-if="unread" class="font-mono text-amber-shadow dark:text-amber-light" data-test="closed-unread">{{ unread > 9 ? "9+" : unread }}</span>
-      <span v-else-if="othersTell" data-test="closed-team"><CreatureMark :state="sessionState(others)" /></span>
+      <span v-else-if="othersTell" data-test="closed-team"><CreatureMark :state="othersState" /></span>
     </span>
   </FolderButton>
 </template>
@@ -31,7 +31,7 @@ import { stripTabs } from "@/features/session/touch/model/strip"
 import CreatureSign from "@/features/session/phone/folder/CreatureSign.vue"
 import { useAsking } from "@/features/session/model/useAsking"
 import { useContextFill } from "@/features/session/model/status/useUsage"
-import { modelOfCreature, variationsShown } from "@/features/session/phone/folder/chatFolder"
+import { isCutOff, modelOfCreature, variationsShown } from "@/features/session/phone/folder/chatFolder"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { bareModelName, formatTokens } from "@/features/session/settings/settingsModel"
@@ -39,7 +39,7 @@ import { useAccessStore } from "@/platform/hosts/access"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
-import { creatureOfTab, screensOf } from "@/state/sessions/members/creatures"
+import { creatureOfTab, screensOf, whereabouts } from "@/state/sessions/members/creatures"
 import { waitersOf } from "@/state/waiting/asks"
 
 /**
@@ -47,7 +47,7 @@ import { waitersOf } from "@/state/waiting/asks"
  * signs: how the creature stands, or that somebody waits for the user, how full its context is, how many jobs run,
  * and of a team what is unread or what the others do; at rest the context alone, larger. Open it has the team to change between, and what the message
  * box of the desktop has: context, compacting, jobs, the model where `modelOutside()` says that it is not beside the folder, its
- * options, and whether the creature asks first. `composer` is that of the chat.
+ * options, the place it works at when that is another one, and whether the creature asks first. `composer` is that of the chat.
  */
 const props = defineProps({
   tabKey: { type: String, default: null },
@@ -76,13 +76,18 @@ watch(open, (now) => {
 })
 
 const { asks, left } = useSessionWaits(ctx)
-const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value), waitersOf(left.value)))
+// One that rests while the place it works at does not answer is away.
+const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value), waitersOf(left.value)).map((row) => (row.mark === "idle" && isCutOff(row.creature) ? { ...row, mark: "away", status: "away" } : row)))
 const mine = computed(() => rows.value.find((row) => row.key === props.tabKey))
 const others = computed(() => rows.value.filter((row) => row.kind === "creature" && row !== mine.value))
 const isChannel = computed(() => !!props.tabKey?.startsWith("ch:"))
 const state = computed(() => (isChannel.value ? sessionState(rows.value) : mine.value?.mark || "idle"))
 const tells = computed(() => asks.value.length > 0 || state.value !== "idle" || !fill.value?.maxContext)
-const othersTell = computed(() => sessionState(others.value) !== "idle" && others.value.length > 0)
+const othersState = computed(() => {
+  const now = sessionState(others.value)
+  return now === "idle" && others.value.some((row) => row.mark === "away") ? "away" : now
+})
+const othersTell = computed(() => othersState.value !== "idle" && others.value.length > 0)
 const unread = computed(() => rows.value.reduce((sum, row) => sum + (row.unread || 0), 0))
 const { activeContext: fill } = useContextFill(ctx, () => props.tabKey)
 const jobs = computed(() => Object.keys(chat.runningJobs || {}).length)
@@ -111,8 +116,8 @@ const team = computed(() => {
   return shown.map((row) => ({
     id: `folder-tab-${row.key}`,
     name: row.name,
-    value: [row.unread && `+${row.unread}`, row.kind === "creature" && stateWords(row.mark, t)].filter(Boolean).join(" · "),
-    heardAs: rowWords(row, { state: row.mark, unread: row.unread, t }),
+    value: [row.unread && `+${row.unread}`, row.kind === "creature" && whereabouts(row.creature), row.kind === "creature" && stateWords(row.mark, t)].filter(Boolean).join(" · "),
+    heardAs: rowWords({ ...row, beside: whereabouts(row.creature) }, { state: row.mark, unread: row.unread, t }),
     ...(row.kind === "creature" ? { sign: CreatureSign, signProps: { look: row.creature?.look, state: row.mark } } : { icon: "i-carbon-hashtag" }),
     on: row.active,
     asks: row.waits,
@@ -128,6 +133,11 @@ const going = computed(() => {
   if (fill.value?.maxContext) {
     fields.push({ id: "folder-context", icon: "i-carbon-meter", name: t("touch.session.context"), value: `${formatTokens(fill.value.lastPrompt)}/${formatTokens(fill.value.limit)}`, figures: true, run: () => ctx.openWidget("usage") })
     fields.push({ id: "folder-compact", icon: "i-carbon-collapse-all", name: t("chat.compactContext"), disabled: away.value, run: () => props.composer.compact() })
+  }
+  const place = creature.value?.works_at
+  if (place && access.isOpen("workspace")) {
+    const gone = isCutOff(creature.value)
+    fields.push({ id: "folder-place", icon: gone ? "i-carbon-cloud-offline" : "i-carbon-bare-metal-server", name: t("worksAt.title"), value: [place.label, gone && t("machine.awayShort")].filter(Boolean).join(" · "), run: () => ctx.openSettings("workspace") })
   }
   if (selector.value) {
     if (!outside.value) fields.push({ id: "folder-model", icon: "i-carbon-chip", name: vt("phone.model"), value: shortName(bareModelName(selector.value), MODEL_LETTERS), heardAs: `${vt("phone.model")}: ${bareModelName(selector.value)}`, figures: true, marks: { "data-control": "session.model" }, run: toModel })

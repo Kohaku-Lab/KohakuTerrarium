@@ -40,7 +40,7 @@ def show_remote_session_as(
     if meta is None or not meta.get("on_node"):
         return
     meta["creature_name"] = own_name(meta)
-    meta["name"] = name
+    write_name(meta, name, chosen=True)
 
 
 def persist_session_name(
@@ -227,7 +227,7 @@ async def rename_remote_session(
         except NodeOperationError:
             logger.info("the machine keeps the session's name", node=node)
     meta["creature_name"] = own_name(meta)
-    meta["name"] = name
+    write_name(meta, name, chosen=True)
 
 
 def _shown_as(

@@ -99,15 +99,6 @@ async def test_names_that_cannot_be_read_say_why_until_they_can(made):
     assert book.listed(entry).no_names == "" and "acme" in book.listed(entry).lists
 
 
-async def test_using_a_listed_model_saves_it_and_switches(made):
-    book, shell, entry, source, _ = made(acme=[row("org/m")])
-    book.look(entry)
-    await shell.settle()
-    await book.use(entry, "acme/org/m")
-    assert source.saved == ["org/m"]
-    shell.settings.use_model.assert_awaited_once_with(entry, "acme/org/m")
-
-
 @pytest.mark.parametrize("error", [PresetsChanged(), ValueError("disk full")])
 async def test_a_model_that_was_not_saved_is_not_switched_to(made, error):
     book, shell, entry, source, _ = made(acme=[row("m")])

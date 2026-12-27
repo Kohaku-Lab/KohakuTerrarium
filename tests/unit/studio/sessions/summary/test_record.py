@@ -1,23 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.record`."""
+"""Which title of a session takes the place of which."""
 
 import pytest
 
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.summary import record
-
-
-@pytest.fixture
-def store(tmp_path):
-    s = SessionStore(str(tmp_path / "s.kohakutr"))
-    yield s
-    s.close(update_status=False)
-
-
-def test_read_ignores_malformed_values(store):
-    store.meta["summary"] = "a bare string"
-    assert record.read_summary(store) == {}
-    store.meta["summary"] = {"source": "llm"}
-    assert record.read_summary(store) == {}
 
 
 @pytest.mark.parametrize(

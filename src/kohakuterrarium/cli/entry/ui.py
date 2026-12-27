@@ -151,6 +151,8 @@ def _run(ns: argparse.Namespace, ref: str) -> int:
             log_stderr=log_stderr,
             extra_creatures=list(getattr(ns, "add_creatures", None) or []),
             extra_channels=list(getattr(ns, "add_channels", None) or []),
+            at=getattr(ns, "at", None),
+            package_tools=bool(getattr(ns, "package_tools", False)),
         )
 
     return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)

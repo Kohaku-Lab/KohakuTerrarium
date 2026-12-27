@@ -1,4 +1,4 @@
-/** What the folder of a phone's chat knows of a creature's model. */
+/** What the folder of a phone's chat knows of a creature: its model and its place. */
 
 import { variationGroups } from "@/features/session/model/phone/modelPick"
 
@@ -13,3 +13,6 @@ export function variationsShown(entry, selections) {
     : Object.keys(selections || {})
   return names.filter((group) => group !== "context")
 }
+
+/** Whether the other place a creature works at does not answer. */
+export const isCutOff = (creature) => ["lost", "again"].includes(creature?.works_at?.state)

@@ -16,7 +16,7 @@ from kohakuterrarium.launcher.settings import AppSettings, FeedConfig
 from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.recovery.refusal import refusal_of
-from kohakuterrarium.packages import manifest
+from kohakuterrarium.packages import git_backend, manifest
 from kohakuterrarium.packages.git_backend import clone_repo
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import MarketplaceError
@@ -122,6 +122,20 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
             assert "p@ss" not in str(error.value) and "p%40ss" not in str(error.value)
         return found
 
+    async def told_after_silence() -> str:
+        """What KT makes of the words of git on Ubuntu 22.04, the same for each reason."""
+        silent = (
+            b"fatal: unable to access 'https://git.example/': Empty reply from server"
+        )
+
+        def of_ubuntu(command, *_, **__):
+            raise subprocess.CalledProcessError(128, command, stderr=silent)
+
+        with monkeypatch.context() as patched, pytest.raises(RuntimeError) as error:
+            patched.setattr(git_backend, "run_outside", of_ubuntu)
+            await git()
+        return told_apart(str(error.value))[0].kind
+
     every = ("market", "file", "feed", "models", "git", "chat")
 
     # no name and password: each asks once and says what the proxy wants
@@ -132,11 +146,13 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
     # signed in, but the certificates of the company are not known here
     monkeypatch.setenv("HTTPS_PROXY", f"http://ann:p%40ss@{network.address}")
     assert await told_by_each() == dict.fromkeys(every, "untrusted")
+    assert await told_after_silence() == "untrusted"
 
     # the company lets nobody to these sites
     monkeypatch.setenv("SSL_CERT_FILE", str(network.authority))
     network.closed = hosts
     assert await told_by_each() == dict.fromkeys(every, "proxy")
+    assert await told_after_silence() == "proxy"
 
     # or it shows a page of its own in place of them
     network.closed, network.shown = set(), dict.fromkeys(hosts, BLOCKED)

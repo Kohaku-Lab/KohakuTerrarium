@@ -129,7 +129,7 @@ async def test_closing_the_picker_ends_the_reading():
         return None
 
     picker, _ = _picker(source, leave)
+    before = asyncio.all_tasks()
     await picker.choose()
     await _settled()
-    others = asyncio.all_tasks() - {asyncio.current_task()}
-    assert not [t for t in others if "_read" in repr(t) or "_fill" in repr(t)]
+    assert source.asked and asyncio.all_tasks() == before

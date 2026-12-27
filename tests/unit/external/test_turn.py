@@ -31,23 +31,6 @@ async def _running(creature, text="go"):
 
 
 class TestInputs:
-    async def test_user_text_reaches_run_turn_and_the_transcript(self):
-        creature, out = build(turns=[[("text", "hel"), ("text", "lo")]])
-        async with creature:
-            result = await creature.run("hi there")
-        assert result.text == "hello"
-        [[item]] = creature.received
-        assert (item.text, item.kind, item.source) == (
-            "hi there",
-            "user_input",
-            "programmatic",
-        )
-        assert creature.conversation_history[-2:] == [
-            {"role": "user", "content": "hi there"},
-            {"role": "assistant", "content": "hello"},
-        ]
-        assert out.processing_starts == 1 and out.processing_ends == 1
-
     @pytest.mark.parametrize(
         "cls, text, images",
         [
@@ -69,24 +52,6 @@ class TestInputs:
         assert item.text == text and [p.url for p in item.images] == images
         mirrored = creature.conversation_history[-2]["content"]
         assert ("image_url" in str(mirrored)) == bool(images)
-
-    @pytest.mark.parametrize(
-        "cls, text",
-        [(ScriptedExternalCreature, "ping"), (Plain, "[channel_message] ping")],
-        ids=["with triggers", "without"],
-    )
-    async def test_a_channel_message_is_formatted_unless_triggers_are_declared(
-        self, cls, text
-    ):
-        creature, _ = build(cls)
-        context = {"channel": "news", "sender": "bob", "raw_content": "ping"}
-        async with creature:
-            await creature.inject_event(
-                TriggerEvent(type="channel_message", content="ping", context=context)
-            )
-        [[item]] = creature.received
-        assert item.text == text and item.kind == "channel_message"
-        assert (item.channel, item.sender) == ("news", "bob")
 
     async def test_an_event_with_nothing_to_say_does_not_run_the_harness(self):
         creature, _ = build()
@@ -165,15 +130,6 @@ class TestMidTurnInput:
 
 
 class TestInterrupt:
-    async def test_declared_interrupt_asks_the_harness_to_stop(self):
-        creature, out = build(turns=[[("wait",), ("text", "late")]])
-        async with creature:
-            turn = await _running(creature)
-            creature.interrupt()
-            result = await turn
-        assert "interrupt" in creature.calls and "interrupt" in out.activity_types()
-        assert result.interrupted_by_user is True and "late" not in result.text
-
     @pytest.mark.parametrize("kind", [ScriptedExternalCreature, Plain])
     async def test_a_stop_while_the_turn_opens_does_not_run_the_harness(self, kind):
         creature, _ = build(kind)
@@ -190,18 +146,6 @@ class TestInterrupt:
             second = await creature.run("two")
         assert first.interrupted_by_user and second.text == "echo: two"
         assert [[item.text for item in turn] for turn in creature.received] == [["two"]]
-
-    async def test_without_interrupt_the_turn_ends_when_the_harness_ends(self):
-        creature, _ = build(Plain, turns=[[("wait",), ("text", "late")]])
-        async with creature:
-            turn = await _running(creature)
-            creature.interrupt()
-            await asyncio.sleep(0.05)
-            assert not turn.done()
-            creature.release()
-            result = await turn
-        assert "interrupt" not in creature.calls
-        assert result.interrupted_by_user is True and result.text == "late"
 
     async def test_interrupt_cancels_the_kt_tool_the_harness_awaits(self):
         working = asyncio.Event()

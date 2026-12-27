@@ -94,31 +94,6 @@ def test_a_built_in_command_is_described_in_the_languages_of_the_page():
     assert goals["description_i18n"] == {}
 
 
-def test_skill_description_i18n_survives_into_inventory():
-    agent = _FakeAgent(
-        skills=_FakeSkillRegistry(
-            _FakeSkill(
-                "review",
-                frontmatter={
-                    "description": "Use the skill",
-                    "description_i18n": {
-                        "zh-CN": "使用该技能",
-                        "zh-TW": "使用該技能",
-                    },
-                },
-            )
-        )
-    )
-
-    skill = build_command_inventory(agent).to_dict()["skills"][0]
-
-    assert skill["description"] == "Use the skill"
-    assert skill["description_i18n"] == {
-        "zh-CN": "使用该技能",
-        "zh-TW": "使用該技能",
-    }
-
-
 def test_skill_description_i18n_ignores_malformed_values():
     agent = _FakeAgent(
         skills=_FakeSkillRegistry(

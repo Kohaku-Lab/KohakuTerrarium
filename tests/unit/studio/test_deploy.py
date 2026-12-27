@@ -1,8 +1,6 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.deploy`."""
+"""A creature goes to a worker whole, and nothing there is written over."""
 
 import asyncio
-import base64
-import hashlib
 from pathlib import Path
 
 import pytest
@@ -13,78 +11,45 @@ from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.loop_witness import LoopWitness
 
 
-class _FakeSender:
-    def __init__(self, response=None, raises=None):
-        self._response = response or {"target_path": "/remote/path", "deployed": []}
-        self._raises = raises
-        self.calls = []
+class _Machine:
+    """Answers every request with the same body."""
 
-    async def request(self, *, to_node, namespace, type, body, timeout):
-        self.calls.append(
-            {
-                "to": to_node,
-                "namespace": namespace,
-                "type": type,
-                "body": body,
-                "timeout": timeout,
-            }
-        )
-        if self._raises:
-            raise self._raises
-        return self._response
+    def __init__(self, answer):
+        self._answer = answer
+
+    async def request(self, **_asked):
+        return self._answer
 
 
-# ── deploy_creature_to_node ──────────────────────────────────
+HALF = {"partial": True, "deployed": ["a"], "remaining": ["b"], "error": "disk full"}
 
 
-class TestDeployCreatureToNode:
+@pytest.mark.parametrize(
+    "answer, said",
+    [
+        ({"error": {"kind": "invalid", "message": "bad ref"}}, "bad ref"),
+        ({**HALF, "target_path": "/there"}, "partial.*disk full"),
+    ],
+)
+async def test_what_did_not_arrive_whole_is_not_started(tmp_path, answer, said):
+    (tmp_path / "config.yaml").write_text("name: x")
+    with pytest.raises(deploy_mod.DeployError, match=said):
+        await deploy_mod.deploy_creature_to_node(_Machine(answer), "w1", tmp_path)
 
-    async def test_remote_error_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("name: x")
-        sender = _FakeSender(
-            response={"error": {"kind": "invalid", "message": "bad ref"}}
-        )
-        with pytest.raises(deploy_mod.DeployError, match="invalid"):
-            await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
 
-    async def test_partial_response_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("name: x")
-        sender = _FakeSender(
-            response={
-                "partial": True,
-                "deployed": ["a"],
-                "remaining": ["b"],
-                "error": "failed to commit 'b': disk full",
-            }
-        )
-        with pytest.raises(deploy_mod.DeployError, match="partial.*disk full"):
-            await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
+async def test_the_folder_is_read_off_the_loop(tmp_path, monkeypatch):
+    (tmp_path / "config.yaml").write_text("name: x")
+    witness = LoopWitness(asyncio.get_running_loop())
+    walk = deploy_mod.carried_creature
 
-    async def test_workspace_walk_runs_off_the_loop(self, tmp_path, monkeypatch):
-        (tmp_path / "config.yaml").write_bytes(b"name: alice")
-        witness = LoopWitness(asyncio.get_running_loop())
-        walk = deploy_mod.carried_creature
+    def observed_walk(root):
+        witness.observe()
+        return walk(root)
 
-        def observed_walk(root):
-            witness.observe()
-            return walk(root)
-
-        monkeypatch.setattr(deploy_mod, "carried_creature", observed_walk)
-        sender = _FakeSender(response={"target_path": "/remote/alice"})
-
-        out = await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
-
-        assert witness.never_blocked
-        assert out == "/remote/alice"
-        assert sender.calls[0]["body"] == {
-            "name": tmp_path.name,
-            "files": {
-                "config.yaml": [
-                    hashlib.sha256(b"name: alice").hexdigest(),
-                    base64.b64encode(b"name: alice").decode("ascii"),
-                ]
-            },
-        }
+    monkeypatch.setattr(deploy_mod, "carried_creature", observed_walk)
+    machine = _Machine({"target_path": "/there"})
+    sent = await deploy_mod.deploy_creature_to_node(machine, "w1", tmp_path)
+    assert witness.never_blocked and sent == "/there"
 
 
 class TestSentAgain:

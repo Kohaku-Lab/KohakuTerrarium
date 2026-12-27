@@ -30,6 +30,7 @@ def _stopping(job_id: str) -> str:
 class StopTaskTool(BaseTool):
     """Cancel a running background tool or sub-agent by job ID."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 

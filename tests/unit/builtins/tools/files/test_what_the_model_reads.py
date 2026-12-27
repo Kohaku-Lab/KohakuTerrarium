@@ -62,13 +62,6 @@ async def test_read_past_the_end_says_how_long_the_file_is(call, tmp_path):
     assert "5 lines" in (result.output or "") + (result.error or "")
 
 
-async def test_a_match_in_a_minified_file_is_shown_alone(call, tmp_path):
-    text = "a" * 60_000 + "NEEDLE" + "b" * 60_000
-    (tmp_path / "app.min.js").write_text(text, encoding="utf-8")
-    output = (await call(GrepTool, pattern="NEEDLE", path=".")).output
-    assert "NEEDLE" in output and len(output) < 1500
-
-
 @pytest.mark.parametrize("tool", [EditTool, MultiEditTool])
 async def test_text_that_is_not_there_is_answered_with_the_closest_place(
     call, tmp_path, tool

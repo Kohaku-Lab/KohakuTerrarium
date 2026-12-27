@@ -9,6 +9,7 @@ truth. Kept free of any KohakuTerrarium imports so low-level modules
 """
 
 import re
+from functools import lru_cache
 
 # The arguments that say what a call works on, the first one present counts.
 SUBJECT_ARGS = ("command", "path", "file_path")
@@ -16,6 +17,7 @@ SUBJECT_ARGS = ("command", "path", "file_path")
 _JOB_LABEL = re.compile(r"([^\[\]\r\n]+)\[[0-9a-fA-F]{6}\]")
 
 
+@lru_cache(maxsize=1024)
 def canonical_tool_name(name: str) -> str:
     """Restore names from the hex-suffixed display labels emitted by KT."""
     match = _JOB_LABEL.fullmatch(name)

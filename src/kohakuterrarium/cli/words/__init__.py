@@ -37,6 +37,7 @@ from kohakuterrarium.cli.words.serving import (
 )
 from kohakuterrarium.core.config.words import told
 from kohakuterrarium.hosting import stopped_words
+from kohakuterrarium.hypha import words as place_words
 from kohakuterrarium.llm.discovery import words as discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
@@ -81,6 +82,7 @@ WORDS: Table = (
     | outlets.WORDS
     | packages.WORDS
     | pictures.WORDS
+    | place_words.WORDS
     | voice.WORDS
     | reasons.WORDS
     | run.WORDS
@@ -102,6 +104,7 @@ _REASONS: Table = (
     | mcp_serve.WORDS
     | packages.WORDS
     | pictures.WORDS
+    | place_words.WORDS
     | voice.WORDS
     | reasons.WORDS
     | run.WORDS

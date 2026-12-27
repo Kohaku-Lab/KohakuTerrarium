@@ -42,6 +42,15 @@ class ChildExecutor(Executor):
             self.tell_note, self._parts = host.tell_note, host._parts
 
     @property
+    def hands(self) -> Any:
+        """A sub-agent works where its creature works."""
+        return self._own_hands if self._host is None else self._host.hands
+
+    @hands.setter
+    def hands(self, hands: Any) -> None:
+        self._own_hands = hands
+
+    @property
     def _execution_plugins(self) -> Any:
         return self._plugins
 
@@ -94,6 +103,7 @@ class ChildExecutor(Executor):
             subagent=self._name,
             file_read_state=self._file_read_state,
             known_files=self._known_files,
+            plugins=self._plugins,
             runtime_services={**own, **services, **joined},
         )
 

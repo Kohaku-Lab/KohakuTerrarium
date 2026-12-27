@@ -11,7 +11,6 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     next_clock_time,
     parse_wake,
     say_rule,
-    zone_of,
     zone_to_keep,
 )
 
@@ -99,11 +98,6 @@ def test_window_over_midnight():
     assert in_window(moment("2027-01-05 07:59"), "22:00", "08:00", TAIPEI)
     assert not in_window(moment("2027-01-05 08:00"), "22:00", "08:00", TAIPEI)
     assert not in_window(NOW, "09:00", "09:00", TAIPEI)
-
-
-def test_unknown_zone_is_that_of_this_computer():
-    assert zone_of("") is None and zone_of("Mars/Base") is None
-    assert zone_of("Asia/Taipei") == TAIPEI
 
 
 def test_a_zone_is_kept_where_the_clock_here_shows_something_else():

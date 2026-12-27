@@ -42,6 +42,9 @@ logger = get_logger(__name__)
 # Tools that write their whole output to a file, which is kept when it is cut.
 RECORDED_TOOLS = ("bash", "python")
 
+# In the metadata of a result that was cut where the tool ran: how, as ``_cut_facts``.
+CUT_THERE = "cut_there"
+
 # The fields of a file part that hold its content.
 _HELD = ("content", "data_base64", "encoding", "is_inline")
 
@@ -171,9 +174,11 @@ def normalize_tool_result(
     image_subdir = result_metadata.pop("_image_artifact_subdir", "tool_outputs")
     media_policy = resolve_media_policy(tool, result_metadata)
     result_metadata.pop(MEDIA_POLICY_KEY, None)
+    # What another computer has cut already is whole here.
+    cut_there = result_metadata.pop(CUT_THERE, None)
     normalized = normalize_tool_output(
         result.output,
-        max_output=most_output(tool),
+        max_output=0 if cut_there else most_output(tool),
         job_id=job_id,
         tool_name=tool.tool_name,
         artifact_store=artifact_store,
@@ -182,6 +187,7 @@ def normalize_tool_result(
         saved_to=result_metadata.get("raw_output_path"),
         media_policy=media_policy,
     )
+    normalized.metadata.update(cut_there or {})
     metadata = merge_tool_metadata(result_metadata, normalized.metadata)
     if tool.tool_name in RECORDED_TOOLS and not normalized.metadata.get("truncated"):
         discard_raw_output_file(metadata)

@@ -48,6 +48,7 @@ Each has a README of its own.
 | Package | Purpose |
 | --- | --- |
 | `browser/` | the browser of a creature, and the kept one whose logins an account's creatures share |
+| `hypha/` | a creature that lives here while its tools work at another place: SSH, a container, a machine that calls |
 | `computer/` | the desktops a creature works at: Linux, Windows, Android |
 | `screen/` | a desktop or browser shown to the user live, and who has mouse and keyboard |
 

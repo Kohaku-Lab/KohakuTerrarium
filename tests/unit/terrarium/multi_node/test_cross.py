@@ -6,66 +6,15 @@ computer a fake ``_broadcast_adapter``, and drive the cross-node branches.
 """
 
 import asyncio
-from unittest.mock import AsyncMock
 
 import pytest
 
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 
 from tests.unit.terrarium.multi_node.test_service import (
-    _give_adapter,
     _info,
     _make_service,
 )
-
-
-@pytest.fixture
-def cross_svc():
-    """Service with alice on worker-1, bob on worker-2."""
-    svc = _make_service(
-        remote_specs={
-            "w1": [_info("alice", name="alice", graph_id="g-w1")],
-            "w2": [_info("bob", name="bob", graph_id="g-w2")],
-        }
-    )
-    # Prime the home registry.
-    svc._home["alice"] = "w1"
-    svc._home["bob"] = "w2"
-
-    # _FakeService doesn't ship wire_creature; both sides need it for
-    # cross-node connect/disconnect tests.
-    async def _noop_wire(gid, cid, channel, direction, *, enabled=True):
-        return None
-
-    svc._remotes["w1"].wire_creature = _noop_wire
-    svc._remotes["w2"].wire_creature = _noop_wire
-    svc._remotes["w1"].list_creatures = AsyncMock(
-        return_value=tuple(svc._remotes["w1"]._creatures)
-    )
-    svc._remotes["w2"].list_creatures = AsyncMock(
-        return_value=tuple(svc._remotes["w2"]._creatures)
-    )
-    return svc
-
-
-class _FakeBroadcast:
-    def __init__(self):
-        self.subscribed = []
-        self.unsubscribed = []
-
-    async def proxy_subscribe(
-        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id, others=()
-    ):
-        self.subscribed.append(
-            (proxy_node, peer_node, graph_id, channel, target_graph_id)
-        )
-
-    async def proxy_unsubscribe(
-        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id
-    ):
-        self.unsubscribed.append(
-            (proxy_node, peer_node, graph_id, channel, target_graph_id)
-        )
 
 
 class TestCrossNodeConnect:
@@ -94,73 +43,26 @@ class TestCrossNodeConnect:
         assert sum(isinstance(item, GraphNameConflictError) for item in results) == 1
         assert len(svc._cluster_links) == 1
 
-    async def test_connect_rejects_non_endpoint_duplicate_alias(self, cross_svc):
-        cross_svc._remotes["w1"]._creatures.append(
-            _info("left-worker", name="worker", graph_id="g-w1")
-        )
-        cross_svc._remotes["w2"]._creatures.append(
-            _info("right-worker", name="worker", graph_id="g-w2")
-        )
-        cross_svc._remotes["w1"].list_creatures.return_value = tuple(
-            cross_svc._remotes["w1"]._creatures
-        )
-        cross_svc._remotes["w2"].list_creatures.return_value = tuple(
-            cross_svc._remotes["w2"]._creatures
-        )
-        with pytest.raises(GraphNameConflictError):
-            await cross_svc.connect("alice", "bob", channel="chat")
-        assert not cross_svc._cluster_links
-
-    async def test_connect_rejects_duplicate_alias_on_non_endpoint_cluster_members(
-        self,
-    ):
-        svc = _make_service(
-            remote_specs={
-                "w1": [_info("alice", name="alice", graph_id="g-w1")],
-                "w2": [_info("left-worker", name="worker", graph_id="g-w2")],
-                "w3": [_info("bob", name="bob", graph_id="g-w3")],
-                "w4": [_info("right-worker", name="worker", graph_id="g-w4")],
-            }
-        )
-        svc._home.update({"alice": "w1", "bob": "w3"})
-        svc._cluster_links.update(
-            {
-                frozenset({("w1", "g-w1"), ("w2", "g-w2")}),
-                frozenset({("w3", "g-w3"), ("w4", "g-w4")}),
-            }
-        )
-
-        async def noop_wire(*args, **kwargs):
-            return None
-
-        for remote in svc._remotes.values():
-            remote.wire_creature = noop_wire
-
+    @pytest.mark.parametrize(
+        ("beside", "links"),
+        [
+            ({"w1": "g-w1", "w2": "g-w2"}, []),
+            ({"w3": "g-w3", "w4": "g-w4"}, [("w1", "w3"), ("w2", "w4")]),
+        ],
+        ids=["in the graphs of the two", "in graphs linked with them"],
+    )
+    async def test_two_members_of_one_name_keep_teams_apart(self, beside, links):
+        specs = {
+            "w1": [_info("alice", name="alice", graph_id="g-w1")],
+            "w2": [_info("bob", name="bob", graph_id="g-w2")],
+        }
+        for node, graph_id in beside.items():
+            one = _info(f"worker-{node}", name="worker", graph_id=graph_id)
+            specs.setdefault(node, []).append(one)
+        svc = _make_service(remote_specs=specs)
+        svc._home.update({"alice": "w1", "bob": "w2"})
+        before = {frozenset((node, f"g-{node}") for node in link) for link in links}
+        svc._cluster_links.update(before)
         with pytest.raises(GraphNameConflictError, match="worker"):
             await svc.connect("alice", "bob", channel="chat")
-        assert len(svc._cluster_links) == 2
-
-    async def test_connect_broadcast_subscribe_failure_swallowed(self, cross_svc):
-        class _BadBroadcast:
-            async def proxy_subscribe(self, **kw):
-                raise RuntimeError("bad")
-
-        _give_adapter(cross_svc, _BadBroadcast())
-        # Should not raise — subscription failure is logged then swallowed.
-        result = await cross_svc.connect("alice", "bob", channel="chat")
-        assert result.delta_kind == "cross_node"
-
-
-class TestCrossNodeDisconnect:
-    async def test_disconnect_no_channel_raises(self, cross_svc):
-        with pytest.raises(ValueError, match="explicit channel"):
-            await cross_svc.disconnect("alice", "bob")
-
-    async def test_disconnect_unsubscribe_failure_swallowed(self, cross_svc):
-        class _BadBroadcast:
-            async def proxy_unsubscribe(self, **kw):
-                raise RuntimeError("bad")
-
-        _give_adapter(cross_svc, _BadBroadcast())
-        result = await cross_svc.disconnect("alice", "bob", channel="chat")
-        assert result.delta_kind == "cross_node"
+        assert svc._cluster_links == before

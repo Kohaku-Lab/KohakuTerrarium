@@ -45,6 +45,8 @@ export function emptyAddForm(kind = "creature") {
     // Another machine than that of the session, and its folder to work in.
     machine: "",
     pwd: "",
+    // A place where only its tools work, in the folder `pwd` there.
+    place: "",
     listeners: [],
     senders: [],
   }
@@ -94,7 +96,7 @@ export function validateAddForm(form, ctx = {}) {
     ) {
       errors.newChannels = "add.err.unknownChannel"
     }
-    if (form.machine && !form.pwd.trim()) errors.pwd = "add.err.pwdRequired"
+    if (form.machine && !form.place && !form.pwd.trim()) errors.pwd = "add.err.pwdRequired"
     if (form.machine && !form.listen.length && !form.send.length)
       errors.newChannels = "add.err.joinsByChannel"
     if (form.outputTo && !creatures.has(form.outputTo)) errors.outputTo = "add.err.unknownTarget"
@@ -121,9 +123,10 @@ export function validateAddForm(form, ctx = {}) {
  * membership is wired after the add so every session kind takes it. The
  * `creatures` of the session join a channel that comes with the creature.
  * One on another machine starts there (startThere {body}) and comes into the
- * session by its first channel (join {channel, direction}).
+ * session by its first channel (join {channel, direction}). `placed` is what the start
+ * says of a place where only its tools work.
  */
-export function buildAddPlan(form, creatures = []) {
+export function buildAddPlan(form, creatures = [], placed = {}) {
   const steps = []
   if (isCreatureKind(form.kind)) {
     const name = form.name.trim()
@@ -131,9 +134,11 @@ export function buildAddPlan(form, creatures = []) {
     if (form.kind === "creature") body.config_path = form.configPath.trim()
     else body.config_yaml = form.configYaml
     if (form.llm) body.llm = form.llm
+    Object.assign(body, placed)
+    const pwd = form.place ? {} : { pwd: form.pwd.trim() }
     steps.push(
       form.machine
-        ? { op: "startThere", body: { ...body, pwd: form.pwd.trim(), on_node: form.machine } }
+        ? { op: "startThere", body: { ...body, ...pwd, on_node: form.machine } }
         : { op: "addCreature", body },
     )
     for (const ch of usedNewChannels(form))

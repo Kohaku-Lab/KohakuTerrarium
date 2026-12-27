@@ -524,19 +524,17 @@ class TestTerrariumSessionAdapter:
                 # A fresh worker holds no session stores.
                 assert await call("stores", {}) == {"session_ids": []}
 
-                # history names its missing argument.
-                resp = await call("history", {"session_id": "nonexistent"})
-                assert resp["error"] == {
-                    "kind": "invalid",
-                    "message": "agent is required",
-                }
-
-                # With complete arguments, a session with no live store is not_found.
-                resp = await call(
-                    "history", {"session_id": "nonexistent", "agent": "ghost"}
-                )
-                assert resp["error"]["kind"] == "not_found"
-                assert "nonexistent" in resp["error"]["message"]
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await call("bogus", {})
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await host.request(
+                        to_node="w-sess", namespace="terrarium.runtime", type="bogus"
+                    )
 
                 # resume needs a path (or scope + rel) to a saved session.
                 resp = await call("resume", {"session_id": "nonexistent"})
@@ -2382,6 +2380,9 @@ class TestWorkerSessionResume:
             assert store.meta["name"] == session.name
             return session.session_id
 
+        def names():
+            return sorted(one.name for one in lifecycle.list_sessions(service))
+
         async def coder(session_id):
             info = await find_session_creature(service, session_id, "coder")
             return info.creature_id
@@ -2433,12 +2434,14 @@ class TestWorkerSessionResume:
 
         # Two starts at once.
         both = await asyncio.gather(start("w1"), start("w2"))
+        assert names() == ["team", "team #2"]
         got = [await told(*at) for at in zip(both, ("w1", "w2"))]
         assert sorted(got) == ["coder", "coder_2"]
         for session_id in both:
             await lifecycle.stop_session(service, session_id)
 
         first, second = await start("w1"), await start("w2")
+        assert names() == ["team", "team #2"]
         # The log is kept at the worker that runs the creature.
         await service.inject_input("tester", "say it")
         tester = workers["w1"][1].get_creature("tester")
@@ -2462,6 +2465,10 @@ class TestWorkerSessionResume:
         with pytest.raises(ValueError, match="creature_id collision"):
             await start("w2")
         assert workers["w2"][1].list_graphs() == []
+        # The name of a start that failed is free again.
+        after = await start("w1")
+        assert names() == ["team", "team #2"]
+        await lifecycle.stop_session(service, after)
         assert await resume(first, "w2") == {"coder_3", "tester_3"}
         assert await told(first, "w2") == "coder_3"
 
@@ -2981,6 +2988,12 @@ class TestStudioIdentityAdapter:
                 resp = await call("get_codex_token", {})
                 assert resp["error"]["kind"] == "not_found"
                 assert "Codex tokens" in resp["error"]["message"]
+
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await call("bogus", {})
             finally:
                 clear_api_key_resolver()
                 await client.stop()
@@ -3050,6 +3063,12 @@ class TestStudioCatalogAdapter:
                     "kind": "invalid",
                     "message": "source is required",
                 }
+
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await call("bogus", {})
             finally:
                 await client.stop()
         finally:
@@ -3138,6 +3157,14 @@ class TestStudioDeployAdapter:
                 resp = await push(host, "../escape", {})
                 assert resp["error"]["kind"] == "invalid"
                 assert not (worker_cfg.parent / "escape").exists()
+
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await host.request(
+                        to_node="w-deploy", namespace="studio.deploy", type="bogus"
+                    )
             finally:
                 await client.stop()
                 await engine.shutdown()

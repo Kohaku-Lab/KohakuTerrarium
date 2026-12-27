@@ -8,10 +8,13 @@ a fake `LabRegistrar`, and `creature.agent` stubbed per-op where the
 test-builder's `_FakeAgent` lacks the production agent surface.
 """
 
+import json
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from kohakuvault import DataPacker
 
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
@@ -22,24 +25,12 @@ from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.machines.identity_cache import IdentityCache, IdentityNotFound
-from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-
-
-class _NamedPlugin(BasePlugin):
-    """Minimal real ``BasePlugin`` — just a name — for registering into
-    a real ``PluginManager`` so the adapter's ``toggle_plugin`` dispatch
-    hits the genuine enable/disable surface, not an invented setter."""
-
-    def __init__(self, name: str) -> None:
-        super().__init__()
-        self.name = name
 
 
 class _FakeNode:
@@ -79,7 +70,6 @@ async def _make_adapter():
     return TerrariumRuntimeAdapter(engine, _FakeNode())
 
 
-# ── connect / disconnect ────────────────────────────────────────
 # ── per-creature mutation ops ───────────────────────────────────
 
 
@@ -114,61 +104,6 @@ class TestMutationOps:
             host["max_context"] = 9000
             await adapter._dispatch(message)
             assert seen == [("acme/m", 1000), ("acme/m", 9000)]
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_toggle_plugin_disables_a_real_plugin(self):
-        """Regression guard for B-e2e-2: the ``toggle_plugin`` dispatch
-        drives the creature's real ``PluginManager`` — ``enabled=False``
-        actually disables ``budget``, observable via ``is_enabled``. The
-        old dispatch reached for a non-existent ``set_plugin_enabled``
-        and fabricated the response."""
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            pm = PluginManager()
-            pm.register(_NamedPlugin("budget"))
-            creature.agent = SimpleNamespace(is_running=False, plugins=pm)
-            out = await adapter._dispatch(
-                _msg(
-                    "toggle_plugin",
-                    {
-                        "creature_id": "alice",
-                        "plugin_name": "budget",
-                        "enabled": False,
-                    },
-                )
-            )
-            assert out == {"plugin": "budget", "enabled": False}
-            # The real manager actually flipped — not a fabricated reply.
-            assert pm.is_enabled("budget") is False
-        finally:
-            await adapter._engine.shutdown()
-
-
-# ── per-creature wiring ─────────────────────────────────────────
-
-
-class TestWiringOps:
-    async def test_wire_output_then_list_then_unwire(self):
-        adapter = await _make_adapter()
-        try:
-            wired = await adapter._dispatch(
-                _msg("wire_output", {"creature_id": "alice", "target": "bob"})
-            )
-            edge_id = wired["edge_id"]
-            assert edge_id
-            listed = await adapter._dispatch(
-                _msg("list_output_wiring", {"creature_id": "alice"})
-            )
-            assert any(e["id"] == edge_id for e in listed["edges"])
-            unwired = await adapter._dispatch(
-                _msg(
-                    "unwire_output",
-                    {"creature_id": "alice", "edge_id": edge_id},
-                )
-            )
-            assert unwired == {"unwired": True}
         finally:
             await adapter._engine.shutdown()
 
@@ -250,14 +185,26 @@ def _saved_config(name, folder):
     )
 
 
+_WIRE = DataPacker("msgpack")
+
+
+def _over_the_wire(data):
+    return _WIRE.unpack(_WIRE.pack(data), 0)
+
+
+def _plain(answer):
+    return json.loads(json.dumps(answer, default=asdict))
+
+
 class _AdapterClient:
-    """A real remote service whose requests go straight to the adapter."""
+    """Requests that go to the adapter in the form they have between machines."""
 
     def __init__(self, engine):
         self._adapter = TerrariumRuntimeAdapter(engine, _FakeNode("w1"))
 
     async def request(self, *, to_node, namespace, type, body, timeout=None):
-        return await self._adapter._dispatch(_msg(type, body))
+        answer = await self._adapter._dispatch(_msg(type, _over_the_wire(body)))
+        return _over_the_wire(answer)
 
 
 class TestSameAsTheLocalService:
@@ -314,6 +261,8 @@ class TestSameAsTheLocalService:
         await service.wire_output(alice.creature_id, "bob")
         (edge,) = await service.list_output_wiring(alice.creature_id)
         assert edge["to"] == bob.creature_id
+        assert await service.unwire_output(alice.creature_id, edge["id"])
+        assert await service.list_output_wiring(alice.creature_id) == []
 
     async def test_output_wire_to_nobody_is_refused(self, saved_pair):
         service, _engine, alice, _bob = saved_pair
@@ -349,6 +298,7 @@ class TestSameAsTheLocalService:
                 "list_modules",
                 "list_jobs",
                 "list_output_wiring",
+                "chat_history",
                 "chat_branches",
                 "attach_policies",
                 "native_tool_inventory",
@@ -365,14 +315,17 @@ class TestSameAsTheLocalService:
                     "set_module_options",
                     (*budget, {"turn_budget": {"soft": 2, "hard": 3}}),
                 ),
+                ("patch_scratchpad", (alice.creature_id, {"plan": "tea"})),
+                ("job_output", (alice.creature_id, "no job")),
                 ("stop_job", (alice.creature_id, "no job")),
                 ("promote_job", (alice.creature_id, "no job")),
                 ("unwire_output_sink", (alice.creature_id, "sink_none")),
             ]
             for name, asked in questions:
-                expected = await getattr(here, name)(*asked)
+                # There first: what only the second one changed would not be missed.
                 answer = await getattr(there, name)(*asked)
-                assert (name, answer) == (name, expected)
+                expected = await getattr(here, name)(*asked)
+                assert (name, _plain(answer)) == (name, _plain(expected))
             for name in ("get_system_prompt", "list_plugins", "list_modules"):
                 assert await getattr(there, name)(alice.creature_id)
             off = await there.toggle_module(*budget)

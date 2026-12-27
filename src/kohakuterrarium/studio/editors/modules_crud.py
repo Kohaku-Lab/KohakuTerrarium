@@ -21,6 +21,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     save_sidecar_doc,
     write_codegen_sidecars,
 )
+from kohakuterrarium.utils.file.atomic import write_user_text
 
 
 def _singular(kind: str) -> str:
@@ -55,8 +56,7 @@ def scaffold_module(
     if path.exists():
         raise FileExistsError(f"{kind}/{name}")
     source = render_module(kind, name, template, description)
-    kind_dir.mkdir(parents=True, exist_ok=True)
-    path.write_text(source, encoding="utf-8")
+    write_user_text(path, source)
     write_codegen_sidecars(get_codegen(kind), starter_form(kind, template), path)
     return path
 
@@ -145,8 +145,7 @@ def save_module(
     path = existing_path or fallback_path
     on_disk = path.read_text(encoding="utf-8") if path.exists() else None
     source = rendered_source(kind, name, data, on_disk, declared)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(source, encoding="utf-8")
+    write_user_text(path, source)
     write_codegen_sidecars(get_codegen(kind), data.get("form") or {}, path)
     return path
 

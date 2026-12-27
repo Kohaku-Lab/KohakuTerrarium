@@ -41,13 +41,15 @@ class GroupToolError(Exception):
 class GroupContext:
     """Resolved tool-call context: the engine, the caller and its graph.
 
-    ``changes`` carries out what a tool does to the graph.
+    ``changes`` carries out what a tool does to the graph. ``network`` is the
+    ``network_policy`` of a sandbox that holds the caller.
     """
 
     engine: "Terrarium"
     caller: "Creature"
     graph: "GraphTopology"
     changes: Any = None
+    network: Any = None
 
     def __post_init__(self) -> None:
         if self.changes is None:
@@ -93,7 +95,8 @@ def resolve_group_context(
     if graph is None or caller_id not in graph.creature_ids:
         error = CallerGraphNotFoundError(caller_id, graph_id)
         raise GroupToolError(str(error)) from error
-    return GroupContext(engine=engine, caller=caller, graph=graph)
+    network = ctx.runtime_services.get("network_policy")
+    return GroupContext(engine=engine, caller=caller, graph=graph, network=network)
 
 
 def compute_group(ctx: GroupContext) -> dict[str, "Creature"]:

@@ -1,4 +1,6 @@
-"""Unit tests for persisted sub-agent viewer payloads."""
+"""Which saved run of a sub-agent a call in the page opens."""
+
+from contextlib import closing
 
 import pytest
 
@@ -9,198 +11,62 @@ from kohakuterrarium.studio.persistence.viewer.subagents import (
     build_subagent_runs_payload,
 )
 
+ONE, TWO = "agent_explore_11111111", "agent_explore_22222222"
 
-class TestSubagentViewerPayloads:
-    def test_lists_and_reads_exact_job(self, tmp_path):
-        store = SessionStore(str(tmp_path / "session.kohakutr"))
-        try:
-            store.init_meta("session", "agent", "/p", "/w", ["parent"])
-            store.save_subagent(
-                "parent",
-                "explore",
-                0,
-                {
-                    "job_id": "agent_explore_11111111",
-                    "task": "first task",
-                    "success": True,
-                },
-                messages=[{"role": "assistant", "content": "first"}],
-            )
-            store.save_subagent(
-                "parent",
-                "explore",
-                1,
-                {
-                    "job_id": "agent_explore_22222222",
-                    "task": "second task",
-                    "success": True,
-                },
-                messages=[{"role": "assistant", "content": "second"}],
-            )
 
-            listed = build_subagent_runs_payload(
-                store, "session", parent="parent", name="explore"
-            )
-            assert [row["job_id"] for row in listed["runs"]] == [
-                "agent_explore_11111111",
-                "agent_explore_22222222",
-            ]
+@pytest.fixture
+def store(tmp_path):
+    with closing(SessionStore(str(tmp_path / "s.kohakutr"))) as store:
+        store.init_meta("s", "terrarium", "/p", "/w", ["a", "b"])
+        yield store
 
-            payload = build_subagent_conversation_payload(
-                store,
-                "session",
-                parent="parent",
-                job_id="agent_explore_11111111",
-                name="explore",
-                run=None,
-            )
-            assert payload["run"] == 0
-            assert payload["job_id"] == "agent_explore_11111111"
-            assert payload["live"] is False
-            assert payload["can_receive"] is False
-            assert payload["messages"][-1]["content"] == "first"
-            assert payload["resolution"] == "exact_job_id"
-        finally:
-            store.close()
 
-    def test_job_id_takes_precedence_over_stale_parent_and_coordinates(self, tmp_path):
-        store = SessionStore(str(tmp_path / "precedence.kohakutr"))
-        try:
-            store.init_meta("precedence", "agent", "/p", "/w", ["parent"])
-            store.save_subagent(
-                "parent",
-                "explore",
-                0,
-                {"job_id": "agent_explore_11111111", "task": "first"},
-                messages=[{"role": "assistant", "content": "first"}],
-            )
-            store.save_subagent(
-                "parent",
-                "explore",
-                1,
-                {"job_id": "agent_explore_22222222", "task": "second"},
-                messages=[{"role": "assistant", "content": "second"}],
-            )
+def _ran(store, run, said, job="", parent="a"):
+    """A run of ``explore``; without a job it is one of an older KT."""
+    about = {"task": said, "success": True} | ({"job_id": job} if job else {})
+    answer = {"role": "assistant", "content": said}
+    store.save_subagent(parent, "explore", run, about, messages=[answer])
 
-            payload = build_subagent_conversation_payload(
-                store,
-                "precedence",
-                parent="renamed-parent",
-                job_id="agent_explore_11111111",
-                name="stale-name",
-                run=99,
-            )
-            assert payload["parent"] == "parent"
-            assert payload["name"] == "explore"
-            assert payload["run"] == 0
-            assert payload["messages"][-1]["content"] == "first"
-        finally:
-            store.close()
 
-    def test_duplicate_exact_job_ids_are_ambiguous(self, tmp_path):
-        store = SessionStore(str(tmp_path / "duplicate-job.kohakutr"))
-        try:
-            store.init_meta("duplicate-job", "terrarium", "/p", "/w", ["a", "b"])
-            for parent in ("a", "b"):
-                store.save_subagent(
-                    parent,
-                    "explore",
-                    0,
-                    {"job_id": "agent_explore_11111111", "task": parent},
-                    messages=[{"role": "assistant", "content": parent}],
-                )
+def _opened(store, **asked):
+    asked = {"parent": "a", "job_id": ONE, "name": "explore", "run": None} | asked
+    return build_subagent_conversation_payload(store, "s", **asked)
 
-            with pytest.raises(
-                ConflictError, match="multiple persisted runs match job_id"
-            ):
-                build_subagent_conversation_payload(
-                    store,
-                    "duplicate-job",
-                    parent="a",
-                    job_id="agent_explore_11111111",
-                    name="explore",
-                    run=None,
-                )
-            listed = build_subagent_runs_payload(
-                store,
-                "duplicate-job",
-                parent=None,
-                name=None,
-                job_id="agent_explore_11111111",
-            )
-            assert {row["parent"] for row in listed["runs"]} == {"a", "b"}
-        finally:
-            store.close()
 
-    def test_legacy_fallback_requires_one_unambiguous_candidate(self, tmp_path):
-        store = SessionStore(str(tmp_path / "legacy.kohakutr"))
-        try:
-            store.init_meta("legacy", "agent", "/p", "/w", ["parent"])
-            store.save_subagent(
-                "parent",
-                "explore",
-                0,
-                {"task": "legacy first"},
-                messages=[{"role": "assistant", "content": "legacy one"}],
-            )
+def _listed(store, **asked):
+    asked = {"parent": None, "name": None, "job_id": ONE} | asked
+    runs = build_subagent_runs_payload(store, "s", **asked)["runs"]
+    return [(row["parent"], row["run"]) for row in runs]
 
-            unique = build_subagent_conversation_payload(
-                store,
-                "legacy",
-                parent="parent",
-                job_id="agent_explore_11111111",
-                name="explore",
-                run=None,
-            )
-            assert unique["run"] == 0
-            assert unique["resolution"] == "unique_legacy_candidate"
 
-            store.save_subagent(
-                "parent",
-                "explore",
-                1,
-                {"task": "legacy second"},
-                messages=[{"role": "assistant", "content": "legacy two"}],
-            )
-            store.save_subagent(
-                "parent",
-                "explore",
-                2,
-                {"job_id": "agent_explore_22222222", "task": "unrelated modern"},
-                messages=[{"role": "assistant", "content": "modern"}],
-            )
-            with pytest.raises(ConflictError, match="multiple legacy runs"):
-                build_subagent_conversation_payload(
-                    store,
-                    "legacy",
-                    parent="parent",
-                    job_id="agent_explore_11111111",
-                    name="explore",
-                    run=None,
-                )
-            listed = build_subagent_runs_payload(
-                store,
-                "legacy",
-                parent="parent",
-                name="explore",
-                job_id="agent_explore_11111111",
-            )
-            assert [row["run"] for row in listed["runs"]] == [0, 1]
-        finally:
-            store.close()
+@pytest.mark.parametrize(
+    "beside", [{}, {"parent": "renamed", "name": "stale", "run": 99}]
+)
+def test_the_job_says_which_one_whatever_stands_beside_it(store, beside):
+    _ran(store, 0, "first", ONE)
+    _ran(store, 1, "second", TWO)
+    opened = _opened(store, **beside)
+    assert (opened["parent"], opened["name"], opened["run"]) == ("a", "explore", 0)
+    assert opened["messages"][-1]["content"] == "first"
+    assert (opened["live"], opened["can_receive"]) == (False, False)
+    assert _listed(store, parent="a", job_id=None) == [("a", 0), ("a", 1)]
 
-    def test_missing_identifiers_or_runs_are_not_found(self, tmp_path):
-        store = SessionStore(str(tmp_path / "missing.kohakutr"))
-        try:
-            store.init_meta("missing", "agent", "/p", "/w", ["parent"])
-            with pytest.raises(NotFoundError):
-                build_subagent_conversation_payload(
-                    store,
-                    "missing",
-                    parent="parent",
-                    job_id="agent_explore_11111111",
-                    name="explore",
-                    run=None,
-                )
-        finally:
-            store.close()
+
+def test_one_job_of_two_creatures_is_for_the_user_to_choose(store):
+    for parent in ("a", "b"):
+        _ran(store, 0, parent, ONE, parent)
+    with pytest.raises(ConflictError):
+        _opened(store)
+    assert _listed(store) == [("a", 0), ("b", 0)]
+
+
+def test_a_run_without_a_job_is_opened_when_it_is_the_only_one(store):
+    with pytest.raises(NotFoundError):
+        _opened(store)
+    _ran(store, 0, "legacy one")
+    assert _opened(store)["run"] == 0
+    _ran(store, 1, "legacy two")
+    _ran(store, 2, "of today", TWO)
+    with pytest.raises(ConflictError):
+        _opened(store)
+    assert _listed(store, parent="a", name="explore") == [("a", 0), ("a", 1)]

@@ -85,7 +85,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `default_plugins` | list[str] | `[]` | no | Built-in plugins by name, or `auto-compact`, for the creature and all of its sub-agents. |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
 | `prompt_mode` | str | `"concat"` | no | `concat` or `replace` for the inherited prompt. See [Inheritance rules](#inheritance-rules). |
-| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. `folder` says who shares the kept notes: `project` (default: all sessions in the same project folder), `creature` (all sessions of this creature), or the path of a folder, relative to the creature's. |
+| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. `folder` says who shares the kept notes: `project` (default: all sessions in the same project folder), `creature` (all sessions of this creature), or the path of a folder, relative to the creature's. `path` is the folder of files that the sub-agents [`memory_read` and `memory_write`](builtins.md) work on, relative to the creature's (default: `memory`). |
 | `history` | dict | `{}` | no | Search of the session history: the keys of `history.embedding`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `attention` | dict | `{}` | no | Channel name to when this creature reads its messages, where not as the others do. See [When a channel message is read](#when-a-channel-message-is-read). |
@@ -97,6 +97,8 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `subagent_models`, `child_models` | dict[str,str] | `{}` | no | Models for sub-agents and for creatures it spawns. See [Per-creature model overrides](#per-creature-model-overrides). |
 | `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
+| `works_at` | str | `""` | no | Another place its tools [work at](../guides/work-elsewhere.md): `user@host:/folder`, a name of your SSH config, `container:NAME:/folder`, or a saved place. The creature itself stays here. In a recipe each member has its own. |
+| `package_tools_here` | bool | `false` | no | With `works_at`: also use the tools of packages that do not say where they work; they run on the computer KT runs on. |
 
 ### Controller block
 

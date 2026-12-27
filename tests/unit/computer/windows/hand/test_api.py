@@ -55,12 +55,13 @@ def test_a_dialog_hears_which_of_its_buttons_was_pressed():
         user.DestroyWindow(parent)
 
 
-def test_the_desktop_has_a_size_and_the_user_a_last_input():
+def test_the_desktop_has_a_size_a_front_and_the_last_input_of_the_user():
     api = WindowsApi()
     _, _, width, height = api.work_area()
     assert width > 0 and height > 0
     assert api.idle_ms() >= 0 and len(api.pointer()) == 2
     assert api.button_is_down() in (True, False)
+    assert api.front() >= 0
 
 
 def test_a_program_goes_on_when_it_is_no_longer_bound():
@@ -82,8 +83,3 @@ def test_a_program_goes_on_when_it_is_no_longer_bound():
     api = WindowsApi()
     assert left in api.parents()
     api.end(left)
-
-
-def test_the_front_is_a_window():
-    api = WindowsApi()
-    assert api.front() >= 0

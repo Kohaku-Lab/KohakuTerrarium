@@ -399,10 +399,6 @@ class EventAppendMixin:
         self._digest_record(agent, key, seq, data)
         return key, event_id
 
-    @property
-    def _unflushed_event_count(self) -> int:
-        return 0 if self._flush is None else self._flush.unflushed
-
     def _flush_events_cache(self) -> None:
         """Commit buffered events; reads of this store see them either way."""
         if self._flush is not None:

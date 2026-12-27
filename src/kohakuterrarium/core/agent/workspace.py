@@ -147,8 +147,13 @@ class WorkspaceController:
         ):
             self._add_slip(folder)
 
+    def _told(self, folder: Path) -> str:
+        """The folder as the model knows it, which may be one of another computer."""
+        return getattr(self._agent, "told_folder", "") or str(folder)
+
     def _add_slip(self, folder: Path) -> None:
-        text = f"[{working_folder_line(folder)} {_ANOTHER_BEFORE}]"
+        line = working_folder_line(self._told(folder))
+        text = f"[{line} {_ANOTHER_BEFORE}]"
         self._agent.add_slip(text, source="workspace", key="folder", in_summary=True)
 
     def tell_after_resume(self) -> None:
@@ -168,12 +173,13 @@ class WorkspaceController:
             messages[0].get_text_content(),
         )
         folder, now = Path(self.get()), agent.get_system_prompt()
-        line = working_folder_line(folder)
+        told_folder = self._told(folder)
+        line = working_folder_line(told_folder)
         if line in now:
             has_heard = line in told
         else:
-            has_heard = names_folder(told, str(folder))
-            has_heard = has_heard or not names_folder(now, str(folder))
+            has_heard = names_folder(told, told_folder)
+            has_heard = has_heard or not names_folder(now, told_folder)
         if not has_heard:
             self._add_slip(folder)
 

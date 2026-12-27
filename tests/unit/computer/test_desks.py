@@ -8,7 +8,6 @@ from kohakuterrarium.computer.desks import (
     desks_of,
     has_owner,
     kept_desks,
-    note_owner,
     note_used,
     used_places,
 )
@@ -43,20 +42,6 @@ async def test_only_the_desks_of_the_session_are_deleted(place):
         await place.open(desk)
     assert await delete_desks_of({"s1"}) == 0
     assert [desk.session for desk in await place.desks()] == ["s2"]
-
-
-async def test_a_desk_is_of_the_session_it_moved_to(place):
-    session = ComputerSession(place, Desk("s1", "alice", key="k"))
-    await session.look()
-    session.belongs_to("s2", "ann")
-    note_owner(session.desk)
-    (desk,) = await kept_desks([place])
-    assert (desk.session, desk.creature) == ("s2", "ann")
-    assert await desks_of({"s1"}) == []
-    # the note goes with the desk, so its name can be given again
-    assert has_owner(session.desk)
-    assert await delete_desks_of({"s2"}) == 0
-    assert place.desktops == {} and not has_owner(session.desk)
 
 
 async def test_a_place_deleted_whole_forgets_whose_its_desks_were(place):

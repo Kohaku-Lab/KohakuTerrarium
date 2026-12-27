@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
-from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.ws import runtime_graph
 from kohakuterrarium.core.channel import ChannelMessage
@@ -17,9 +16,8 @@ from tests.helpers.machines.node_link import node_under_test
 class _Page:
     """The browser's end of the socket."""
 
-    def __init__(self, leaves_at=None):
-        self.frames, self.left, self.leaves_at = [], False, leaves_at
-        self.closed = False
+    def __init__(self):
+        self.frames = []
         self.arrived = asyncio.Condition()
         self.reads = asyncio.Event()
         self.reads.set()
@@ -32,13 +30,7 @@ class _Page:
     async def accept(self, **_):
         pass
 
-    async def close(self, *_, **__):
-        self.closed = True
-
     async def send_json(self, frame):
-        if frame["type"] == self.leaves_at:
-            self.left = True
-            raise WebSocketDisconnect()
         async with self.arrived:
             self.frames.append(frame)
             self.arrived.notify_all()
@@ -141,32 +133,6 @@ async def test_a_page_that_reads_slowly_loses_events_and_stops_nobody(monkeypatc
         assert len(said) < 20 and not task.done()
         task.cancel()
         await asyncio.wait({task})
-
-
-async def test_a_page_that_left_ends_the_socket_quietly():
-    engine, page = await _team(), _Page(leaves_at="creature_started")
-    async with node_under_test(engine, "local") as node:
-        task = asyncio.create_task(
-            runtime_graph.runtime_graph_stream(page, node.service)
-        )
-        async with asyncio.timeout(20):
-            while not page.left:
-                _mark(engine, "any")
-                await asyncio.sleep(0.01)
-            await task
-    assert [f["type"] for f in page.frames] == ["subscribed", "snapshot"]
-
-
-async def test_a_graph_that_cannot_be_read_is_told_and_closes():
-    async def snapshot():
-        raise RuntimeError("no graph today")
-
-    page = _Page()
-    await runtime_graph.runtime_graph_stream(
-        page, SimpleNamespace(runtime_graph_snapshot=snapshot)
-    )
-    assert page.frames == [{"type": "error", "message": "no graph today"}]
-    assert page.closed
 
 
 class _Odd:

@@ -27,6 +27,7 @@ _session_targets = deferred(
 _delete_session = deferred(
     "kohakuterrarium.studio.persistence.store:delete_session_files"
 )
+title_in_meta = deferred("kohakuterrarium.terrarium.session.joined_name:title_in_meta")
 _saved_meta = deferred("kohakuterrarium.session.readonly.metadata:read_session_meta")
 _count_drives = deferred("kohakuterrarium.terrarium.drive.snapshot.saved:count_drives")
 
@@ -69,7 +70,7 @@ class RunEnd:
         self._path = Path(store.path)
         # The engine closed it when the last creature was removed.
         meta = _saved_meta(self._path) if store._closed else store.meta
-        self._title = str(meta.get("name") or "")
+        self._title = title_in_meta(dict(meta.items()))
         unused = False
         try:
             unused = removable and await self._looks_unused(engine, graph_id, store)

@@ -28,6 +28,7 @@ def _there(agent: Any) -> str:
 class DeleteTriggerTool(BaseTool):
     """Stop and remove a trigger by id."""
 
+    works = "here"
     needs_context = True
 
     @property

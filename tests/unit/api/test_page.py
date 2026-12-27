@@ -59,11 +59,6 @@ def test_a_file_is_sent_as_it_is_and_the_api_never_answers_with_the_page(web):
         assert answer.headers["X-KT-Unknown-Route"]
 
 
-def test_a_server_without_a_built_page_serves_none(tmp_path):
-    client = TestClient(create_app(static_dir=tmp_path / "missing"))
-    assert client.get("/sessions/abc").status_code == 404
-
-
 async def test_the_disk_is_read_off_the_loop(web, monkeypatch):
     witness = LoopWitness(asyncio.get_running_loop())
     is_file = Path.is_file

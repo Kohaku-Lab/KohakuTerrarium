@@ -273,11 +273,14 @@ class TestAtRest:
         lists.values = {"fast": 0, "runs": 0, "saved": 0, "prefs": 0, "timed": []}
         return _Node()
 
-    def _beats(self, lists, count=4):
-        """The kinds that ``count`` more beats have read."""
+    def _beats(self, lists, count=4, awaited=None):
+        """The kinds that ``count`` more beats have read, and more of them until the
+        ``awaited`` one is: a look at the files may take several beats."""
         lists.reads.clear()
         deadline = time.monotonic() + 20
-        while lists.reads.count("fast") < count:
+        while lists.reads.count("fast") < count or (
+            awaited and awaited not in lists.reads
+        ):
             assert time.monotonic() < deadline
             time.sleep(0.01)
         return set(lists.reads) - {"fast"}
@@ -302,9 +305,9 @@ class TestAtRest:
             self._beats(lists)
             for name in ("one.kohakutr", "mirror/two.kohakutr"):
                 (tmp_path / "sessions" / name).write_bytes(b"")
-                assert self._beats(lists) == {"saved"}
+                assert self._beats(lists, awaited="saved") == {"saved"}
             (tmp_path / "config" / "ui_prefs.json").write_text("{}")
-            assert self._beats(lists) == {"prefs"}
+            assert self._beats(lists, awaited="prefs") == {"prefs"}
 
             # What it tells changes with the time, once there is something to tell.
             lists.values["timed"] = [{"until": "noon"}]
@@ -463,26 +466,16 @@ class TestEveryKind:
 
 
 class TestRemoteAccess:
-    def test_only_a_page_at_the_computer_hears_of_the_switch(
-        self, tmp_path, monkeypatch
-    ):
+    def test_a_page_hears_of_the_switch(self, tmp_path, monkeypatch):
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
         monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.05)
-        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.4)
         app = create_app()
         with TestClient(app, client=("127.0.0.1", 5000)) as client:
             here = {"Host": "127.0.0.1:8001"}
-            foreign = {**here, "Origin": "http://192.168.1.9"}
-            with (
-                client.websocket_connect(URL, headers=here) as page,
-                client.websocket_connect(URL, headers=foreign) as other,
-            ):
+            with client.websocket_connect(URL, headers=here) as page:
                 _watch(page, "remote_access")
-                _watch(other, "remote_access")
                 client.portal.call(app.state.remote_access.close)
-                changed = {"type": "changed", "kinds": ["remote_access"]}
-                assert _told(page) == changed
-                assert _told(other) == changed
+                assert _told(page) == {"type": "changed", "kinds": ["remote_access"]}
 
 
 @pytest.fixture

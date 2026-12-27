@@ -25,8 +25,8 @@ _MISTAKES = (
     ("argument {name}: invalid {kind} value: '{value}'", "{name} cannot be '{value}'."),
 )
 _CHOICE = re.compile(
-    r"argument (?P<name>\S+): invalid choice: '(?P<value>.*?)' "
-    r"\(choose from (?P<choices>.*)\)",
+    r"argument (?P<name>\S+): invalid choice: '(?P<value>.*?)'"
+    r"(?:, maybe you meant '.*?'\?)? \(choose from (?P<choices>.*)\)",
     re.DOTALL,
 )
 
@@ -172,3 +172,25 @@ def _in_words(message: str) -> str:
 
 
 __all__ = ["Help", "Parser", "add_home_dir", "help_with"]
+
+
+def add_place_args(parser: argparse.ArgumentParser) -> None:
+    """``--at`` and ``--package-tools``: where the tools of what starts work."""
+    parser.add_argument(
+        "--at",
+        default=None,
+        metavar="PLACE",
+        help=(
+            "Let its tools work on another computer while KT and your keys stay here: "
+            "user@host:/folder, a name of your SSH config, container:NAME:/folder, or a "
+            "place you saved"
+        ),
+    )
+    parser.add_argument(
+        "--package-tools",
+        action="store_true",
+        help=(
+            "With --at, also use the tools of packages that do not say where they "
+            "work. They run on this computer"
+        ),
+    )

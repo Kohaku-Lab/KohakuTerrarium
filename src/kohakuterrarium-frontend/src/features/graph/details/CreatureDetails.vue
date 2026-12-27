@@ -9,7 +9,7 @@
       </template>
       <button class="kt-graph-action" @click="actions.openChatTab(creature.sessionId, tabKey)"><span class="i-carbon-launch" />{{ t("graph.action.openTab") }}</button>
       <button class="kt-graph-action" @click="actions.openInspector(creature.sessionId)"><span class="i-carbon-search-locate" />{{ t("graph.action.inspect") }}</button>
-      <SiteChip class="ml-auto" :node-id="creature.hostId" />
+      <SiteChip class="ml-auto" :node-id="creature.workNode || creature.hostId" />
     </div>
 
     <ReturnFailed v-if="creature.notBack" :failed="creature.notBack">

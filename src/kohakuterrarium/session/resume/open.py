@@ -5,7 +5,6 @@ workspace preflight, and session-type detection. Pure file work — callers
 decide which thread or executor runs it.
 """
 
-import os
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionLockedError, SessionNotResumableError
@@ -23,6 +22,7 @@ from kohakuterrarium.session.readonly.target import reject_retired_writer
 from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
+from kohakuterrarium.utils.config_dir import is_folder
 
 logger = get_logger(__name__)
 
@@ -108,7 +108,7 @@ def preflight_legacy_workspace(
     pwd = pwd_override or saved_pwd
     if not pwd_override and is_unread(path, meta):
         return str(pwd)
-    if not (pwd and os.path.isdir(pwd)):
+    if not (pwd and is_folder(pwd)):
         source = "override" if pwd_override else "saved"
         raise SessionNotResumableError(
             f"The {source} working directory is missing or invalid: {pwd!r}. "

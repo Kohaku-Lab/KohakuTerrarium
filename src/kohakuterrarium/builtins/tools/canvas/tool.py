@@ -98,6 +98,7 @@ class CanvasTool(BaseTool):
     one that draws pages is attached.
     """
 
+    works = "here_with_files"
     changes_nothing = True
     shows_draft: ClassVar[bool] = True
     needs_context: bool = True
@@ -228,7 +229,13 @@ class CanvasTool(BaseTool):
     # -- what a call brings ---------------------------------------------
 
     def _file(self, path: str, context: ToolContext | None) -> Path:
-        """The local file ``path`` names, when this creature may read it."""
+        """The local file ``path`` names, when this creature may read it.
+
+        Of a creature that works on another computer it is a copy; blocks until it is
+        here.
+        """
+        if (hands := getattr(context, "hands", None)) is not None:
+            return hands.brought_now(path, context)
         found = resolve_tool_path(path, context)
         if context and context.path_guard:
             refused = context.path_guard.check(str(found))
@@ -323,7 +330,7 @@ class CanvasTool(BaseTool):
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
-        shown += self._faults(html, context)
+        shown += await asyncio.to_thread(self._faults, html, context)
         return await self._shown(handle, call, shown, context)
 
     async def _make_text(
@@ -436,6 +443,9 @@ class CanvasTool(BaseTool):
 
         def read(name: str) -> str:
             beside = file.parent / name if file is not None else None
+            hands = getattr(context, "hands", None)
+            if hands is not None and beside is not None:
+                return file_data_url(hands.beside_now(file, name, context))
             there = beside is not None and beside.is_file()
             return file_data_url(self._file(str(beside) if there else name, context))
 
@@ -490,7 +500,9 @@ class CanvasTool(BaseTool):
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
             if kept.kind == "page" and kept.text != newest.text:
                 no_picture, there = desk.pictures()
-                meanwhile += self._faults(kept.text, there, no_picture)
+                meanwhile += await asyncio.to_thread(
+                    self._faults, kept.text, there, no_picture
+                )
         return await self._shown(handle, call, said + meanwhile, context)
 
     def _is_based_on(self, call: CanvasCall, newest: KeptVersion, caller: str) -> bool:

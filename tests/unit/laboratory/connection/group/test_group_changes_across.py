@@ -7,6 +7,9 @@ import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.machines.answers.terrarium.broadcast import (
+    TerrariumBroadcastAdapter,
+)
 from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
@@ -79,7 +82,7 @@ async def test_a_creature_of_another_machine_is_controlled_by_the_same_rules():
         assert a.is_running
 
 
-async def test_a_channel_works_across_machines_from_wiring_to_deletion():
+async def test_a_channel_works_across_machines_from_wiring_to_deletion(monkeypatch):
     channel = GroupChannelTool()
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
@@ -111,6 +114,27 @@ async def test_a_channel_works_across_machines_from_wiring_to_deletion():
         for one in (a, b):
             graph = engines["w1" if one is a else "w2"].get_graph(one.graph_id)
             assert graph.channels["plans"].closed is False
+
+        # Who listened first hears a sender who comes later, on another machine.
+        await engines["w1"].add_channel(a.graph_id, "later")
+        await service.wire_creature(a.graph_id, a.creature_id, "later", "listen")
+        await service.wire_creature(b.graph_id, b.creature_id, "later", "send")
+        await say(b, "later", "are you there")
+        await wait_until(lambda: "are you there" in read_by(a), timeout=10)
+        await use(a, channel, action="delete", channel="later")
+
+        # One that could not be heard at first is, once it is connected again.
+        async def fails(*_args, **_more):
+            raise RuntimeError("the line is busy")
+
+        ends = (b.creature_id, a.creature_id)
+        with monkeypatch.context() as busy:
+            busy.setattr(TerrariumBroadcastAdapter, "subscribe_remote", fails)
+            await service.connect(*ends, channel="retried")
+        await service.connect(*ends, channel="retried")
+        await say(b, "retried", "now it works")
+        await wait_until(lambda: "now it works" in read_by(a), timeout=10)
+        await use(a, channel, action="delete", channel="retried")
 
         # One of two channels goes: the graph stays whole.
         done = await use(a, channel, action="delete", channel="plans")

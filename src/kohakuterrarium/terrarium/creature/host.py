@@ -1023,6 +1023,7 @@ class Creature:
             "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
             "pwd": pwd,
+            "works_at": agent.place_facts() if hasattr(agent, "place_facts") else None,
             "listen_channels": list(self.listen_channels),
             "send_channels": list(self.send_channels),
             "is_privileged": self.is_privileged,
@@ -1176,6 +1177,8 @@ def build_creature(
     tools: list[Any] | None = None,
     plugins: list[Any] | None = None,
     fallback_llm: str | None = None,
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> Creature:
     """Build a :class:`Creature` from any of the supported config shapes.
 
@@ -1213,6 +1216,8 @@ def build_creature(
       preserved.
 
     ``fallback_llm`` selects the model when neither ``llm`` nor the config does.
+    ``works_at`` and ``package_tools_here`` go before those of the config; an empty
+    ``works_at`` is this computer.
     """
     if io is None:
         io = "none" if isinstance(config, CreatureConfig) else "config"
@@ -1230,6 +1235,7 @@ def build_creature(
             tools=tools,
             plugins=plugins,
             fallback_llm=fallback_llm,
+            placed={"works_at": works_at, "package_tools_here": package_tools_here},
         )
 
 
@@ -1246,6 +1252,7 @@ def _build_creature_from_config(
     tools: list[Any] | None,
     plugins: list[Any] | None,
     fallback_llm: str | None = None,
+    placed: dict[str, Any] | None = None,
 ) -> Creature:
     """Load the config, whatever its shape, and build the one agent for it."""
     member = copy(config) if isinstance(config, CreatureConfig) else None
@@ -1270,6 +1277,9 @@ def _build_creature_from_config(
         )
     agent_config, left_out = sifted_config(agent_config)
     agent_config = _with_terrarium_plugin_defaults(agent_config)
+    placed = {key: one for key, one in (placed or {}).items() if one is not None}
+    if placed:
+        agent_config = replace(agent_config, **placed)
     if llm is None and fallback_llm and not names_own_model(agent_config):
         # Not picked for it: what its config writes about the model still counts.
         agent_config = replace(agent_config, llm_profile=fallback_llm, model="")

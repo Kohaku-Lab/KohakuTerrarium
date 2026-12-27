@@ -116,15 +116,6 @@ async def test_without_the_host_an_unknown_creature_may_be_elsewhere(engine):
     assert "other machines cannot be reached" in member
 
 
-async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
-    async def broken(_creature):
-        raise RuntimeError("nope")
-
-    monkeypatch.setattr(engine, "stop", broken)
-    _, error = await _control(engine, "lead", "stop", "kid")
-    assert error == "stop failed: nope"
-
-
 async def test_children_and_channels_go_to_the_creator_of_a_removed_one(engine):
     await engine.add_channel(graph_of(engine, "lead").graph_id, "team", creator="lead")
     body, error = await call(

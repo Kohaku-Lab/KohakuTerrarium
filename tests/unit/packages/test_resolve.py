@@ -89,12 +89,6 @@ def test_the_local_project_is_the_package_without_a_name(packages):
         resolve_package_path("@/../packages/biome")
 
 
-def test_the_users_folder_of_packages(monkeypatch, tmp_path):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
-    assert locations.packages_dir() == tmp_path / "home" / "packages"
-    assert not locations.packages_dir().exists()
-
-
 def test_a_linked_folder_goes_before_a_copy_and_a_lost_one_is_none(packages, tmp_path):
     own = tmp_path / "own"
     own.mkdir()

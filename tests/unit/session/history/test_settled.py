@@ -18,6 +18,12 @@ def _event(event_id, kind, identity, turn, **extra):
     }
 
 
+def _calls(*ids):
+    """The calls of one answer as its provider made them."""
+    function = {"name": "work", "arguments": "{}"}
+    return [{"id": one, "type": "function", "function": function} for one in ids]
+
+
 def _projected(event):
     return {
         **{key: value for key, value in event.items() if key != "event_id"},
@@ -165,58 +171,9 @@ def test_same_turn_result_after_assistant_round_is_projected_to_call():
     assert actual == [events[0], _projected(events[3]), events[1], events[2]]
 
 
-def test_same_turn_projection_preserves_single_explicit_announcement():
-    events = [
-        _event(1, "user_message", "", 3, branch_id=1, content="go"),
-        _event(
-            2,
-            "tool_call",
-            "job",
-            3,
-            branch_id=1,
-            name="work",
-            tool_call_id="call1",
-            args={},
-        ),
-        _event(
-            3,
-            "assistant_tool_calls",
-            "",
-            3,
-            branch_id=1,
-            tool_calls=[
-                {
-                    "id": "call1",
-                    "type": "function",
-                    "function": {"name": "work", "arguments": "{}"},
-                }
-            ],
-        ),
-        _event(4, "assistant_round_start", "", 3, branch_id=1),
-        _event(5, "tool_result", "job", 3, branch_id=1, output="done"),
-    ]
-    messages = history.replay_with_settled_tools(events, branch_view={3: 1})
-    announcements = [
-        call["id"] for message in messages for call in message.get("tool_calls", [])
-    ]
-    assert announcements == ["call1"]
-    call_index = next(
-        i for i, message in enumerate(messages) if message.get("tool_calls")
-    )
-    assert messages[call_index + 1]["role"] == "tool"
-    assert messages[call_index + 1]["content"] == "done"
-
-
 @pytest.mark.parametrize("canonical", [False, True])
 def test_same_turn_grouped_late_results_keep_one_announcement_and_text(canonical):
-    calls = [
-        {
-            "id": f"call{i}",
-            "type": "function",
-            "function": {"name": "work", "arguments": "{}"},
-        }
-        for i in (1, 2)
-    ]
+    calls = _calls("call1", "call2")
     events = [
         _event(1, "user_message", "", 3, branch_id=1, content="go"),
         _event(9, "assistant_round_start", "", 3, branch_id=1),
@@ -271,13 +228,7 @@ def test_same_turn_grouped_late_results_keep_one_announcement_and_text(canonical
 
 
 def test_mismatched_canonical_announcement_is_not_projected():
-    calls = [
-        {
-            "id": "other",
-            "type": "function",
-            "function": {"name": "work", "arguments": "{}"},
-        }
-    ]
+    calls = _calls("other")
     events = [
         _event(1, "user_message", "", 3, branch_id=1, content="go"),
         _event(2, "assistant_round_start", "", 3, branch_id=1),
@@ -300,13 +251,7 @@ def test_mismatched_canonical_announcement_is_not_projected():
 
 
 def test_same_turn_reused_provider_id_in_later_turn_is_not_suppressed():
-    calls = [
-        {
-            "id": "shared",
-            "type": "function",
-            "function": {"name": "work", "arguments": "{}"},
-        }
-    ]
+    calls = _calls("shared")
     events = [
         _event(1, "user_message", "", 1, branch_id=1, content="one"),
         _event(
@@ -441,13 +386,8 @@ def test_covered_live_call_still_owns_the_first_match(
     assert events == before
 
 
-# ── PR3: promotion ack vs bg-dispatch placeholder, resume behaviour ─
-
-
-@pytest.mark.parametrize("ack_phase", ["pending", "final"])
-def test_pr3_promotion_ack_and_late_result_resume_identically(ack_phase):
-    """A promoted job's ack (either phase) plus its later recorded result
-    rebuilds exactly one tool message per tool_call_id on resume."""
+def test_a_job_that_moved_to_the_background_has_one_answer_after_a_resume():
+    """Its call was answered at once, and what it found came in a later turn."""
     events = [
         _event(1, "user_message", "", 3, branch_id=1, content="go"),
         _event(9, "assistant_round_start", "", 3, branch_id=1),
@@ -465,14 +405,9 @@ def test_pr3_promotion_ack_and_late_result_resume_identically(ack_phase):
                 {"id": "call1", "type": "function", "function": {"name": "bash"}}
             ],
         ),
-        # The ack is the snapshot message; the late completion is recorded
-        # as a tool_result event on a later turn of the same branch.
         _event(7, "tool_result", "job1", 4, branch_id=1, output="late output"),
     ]
     messages = history.replay_with_settled_tools(events, branch_view={3: 1})
-    tools = [m for m in messages if m.get("role") == "tool"]
-    assert len(tools) == 1
-    assert tools[0]["tool_call_id"] == "call1"
-    assert tools[0]["content"] == "late output"
-    # The result appears exactly once anywhere in the rebuilt list.
+    [answer] = [m for m in messages if m.get("role") == "tool"]
+    assert (answer["tool_call_id"], answer["content"]) == ("call1", "late output")
     assert [m.get("content") for m in messages].count("late output") == 1

@@ -20,6 +20,7 @@ from fastapi import WebSocketDisconnect
 from kohakuterrarium.api.routes.identity.grok import grok_usage
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import ConflictError, WorkspaceFileError
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async,
     send_to_subagent,
@@ -103,6 +104,7 @@ from tests.helpers.logins.grok_usage_script import (
 )
 from tests.helpers.sessions.shared_paths import with_paths
 from tests.helpers.waiting import wait_until
+from tests.unit.modules.subagent.runs import Holding
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -698,6 +700,21 @@ class TestLaboratoryMultiNodeService:
                 await service.send_to_subagent(
                     alpha.creature_id, "fork", "must not restart", job_id=task_id
                 )
+            # One that still works reads it, and the user is told that it was sent.
+            manager = alpha.agent.subagent_manager
+            with monkeypatch.context() as patch:
+                holding = Holding(["looked", "looked again"], begins="")
+                patch.setattr(manager, "llm", holding)
+                manager.register(SubAgentConfig(name="explore"))
+                task_id = await manager.spawn("explore", "look around", background=True)
+                await asyncio.wait_for(holding.asked.wait(), 10)
+                sent = await service.send_to_subagent(
+                    alpha.creature_id, "explore", "and the attic", job_id=task_id
+                )
+                assert (sent["status"], sent["job_id"]) == ("sent", task_id)
+                holding.release.set()
+                await manager.wait_for(task_id)
+            assert "and the attic" in str(manager.get_subagent_conversation(task_id))
             with pytest.raises(KeyError):
                 await service.read_subagent_conversation(
                     alpha.creature_id, job_id="absent"
@@ -1378,7 +1395,16 @@ class TestLaboratoryMultiNodeService:
                         timeout=5.0,
                     )
 
-            # ── cross-node assignment is refused (design §10.1) ──
+            # ── it is given to a creature of its own machine, and to no other ──
+            paused = await service.assign_drive(
+                did,
+                c1.creature_id,
+                g1,
+                expected_revision=paused.record.revision,
+                actor=admin,
+                is_privileged=True,
+            )
+            assert paused.assignee_creature_id == c1.creature_id
             with pytest.raises(CrossNodeDriveNotSupportedError):
                 await service.assign_drive(
                     did,

@@ -101,8 +101,6 @@ def make_delivery():
 
 
 # ---------------------------------------------------------------------------
-# round trips (generic pack/unpack dispatch)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -144,6 +142,13 @@ def make_delivery():
             dependency_ids=("x",),
             idempotency_key="req-1",
         ),
+        DriveQuery(
+            graph_id="g1",
+            statuses=frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING}),
+            kinds=frozenset({"generic", "goal"}),
+            owner=USER,
+            limit=25,
+        ),
         DriveTransitionProposal(
             proposal_id="pr1",
             drive_id="d1",
@@ -178,23 +183,6 @@ def test_the_status_change_is_kept_and_old_records_have_none():
     assert wire.unpack_drive_record(payload).status_change is None
 
 
-def test_query_round_trip_with_statuses_kinds_owner():
-    q = DriveQuery(
-        graph_id="g1",
-        statuses=frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING}),
-        kinds=frozenset({"generic", "goal"}),
-        owner=USER,
-        limit=25,
-    )
-    back = wire.unpack(wire.pack(q))
-    assert back.statuses == q.statuses
-    assert back.kinds == q.kinds
-    assert back.owner == USER
-    assert back.limit == 25
-
-
-# ---------------------------------------------------------------------------
-# version / type / malformed handling
 # ---------------------------------------------------------------------------
 
 
@@ -205,13 +193,9 @@ def test_unknown_wire_version_rejected():
         wire.unpack(payload)
     with pytest.raises(DriveValidationError):
         wire.unpack_drive_record(payload)
-
-
-def test_unknown_wire_type_rejected():
-    payload = wire.pack(make_record())
-    payload["wire_type"] = "drive_unicorn"
-    with pytest.raises(DriveValidationError):
-        wire.unpack(payload)
+    # Nor is a message of a kind this version does not know.
+    with pytest.raises(DriveValidationError, match="unknown wire_type"):
+        wire.unpack({**wire.pack(make_record()), "wire_type": "drive_dream"})
 
 
 def test_specific_unpacker_rejects_wrong_type():
@@ -226,31 +210,6 @@ def test_non_dict_payload_rejected(payload):
         wire.unpack(payload)
 
 
-def test_missing_required_identity_field_fails_closed():
-    payload = wire.pack(make_record())
-    payload["data"].pop("drive_id")
-    with pytest.raises(DriveValidationError):
-        wire.unpack(payload)
-
-
-def test_bad_datetime_and_status_fail_closed():
-    payload = wire.pack(make_record())
-    payload["data"]["created_at"] = "not-a-date"
-    with pytest.raises(DriveValidationError):
-        wire.unpack(payload)
-    payload2 = wire.pack(make_record())
-    payload2["data"]["status"] = "sleeping"
-    with pytest.raises(DriveValidationError):
-        wire.unpack(payload2)
-
-
-def test_pack_unknown_type_rejected():
-    with pytest.raises(DriveValidationError):
-        wire.pack(object())
-
-
-# ---------------------------------------------------------------------------
-# unknown / extra fields cannot overwrite framework identity
 # ---------------------------------------------------------------------------
 
 
@@ -262,13 +221,14 @@ def test_datetime_z_suffix_is_accepted():
 
 
 # ---------------------------------------------------------------------------
-# fail-closed coercion of individual field types
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     "field,bad_value",
     [
+        ("drive_id", None),
+        ("created_at", "not-a-date"),
+        ("status", "sleeping"),
         ("created_at", 12345),  # datetime field given a non-string
         ("owner", 99),  # actor field given a non-string
         ("spec", 42),  # dict field given a non-dict

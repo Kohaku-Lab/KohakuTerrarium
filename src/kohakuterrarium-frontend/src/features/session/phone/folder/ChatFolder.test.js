@@ -128,4 +128,30 @@ describe("the folder of what goes on in a chat", () => {
     await busy.wrapper.get("[data-test='folder-jobs']").trigger("click")
     expect(busy.ctx.widget.value).toBe("jobs")
   })
+
+  it("says where a creature works, and that its place does not answer", async () => {
+    const at = (state) => ({ base: "ssh:me@shed", label: "Shed", folder: "~/work", state })
+    const team = (state) => ({
+      ...PHONE_INSTANCE,
+      creatures: PHONE_INSTANCE.creatures.map((one) =>
+        one.name === "lead" ? { ...one, works_at: at(state) } : one,
+      ),
+    })
+    const signOf = ({ wrapper }) =>
+      wrapper.findAll("[data-test^='closed-']").map((one) => one.attributes("data-test"))
+    const near = folder({ instance: team("open"), chat: { unreadCounts: {} } })
+    await near.open()
+    expect(near.wrapper.get("[data-test='folder-tab-root']").text()).toContain("Shed")
+    expect(near.wrapper.get("[data-test='folder-tab-worker']").text()).not.toContain("Shed")
+    await near.wrapper.get("[data-test='folder-place']").trigger("click")
+    expect(near.ctx.settingsSection.value).toBe("workspace")
+
+    // Seen from the chat of another one, too.
+    const lost = folder({ instance: team("lost"), chat: { unreadCounts: {} }, tabKey: "worker" })
+    expect(signOf(lost)).toContain("closed-team")
+    expect(lost.button.attributes("aria-label")).toContain("away")
+    await lost.open()
+    expect(lost.wrapper.get("[data-test='folder-tab-root']").text()).toContain("away")
+    expect(lost.fields()).not.toContain("folder-place")
+  })
 })

@@ -3,7 +3,7 @@
 import argparse
 from typing import Any
 
-from kohakuterrarium.cli.parser.base import help_with
+from kohakuterrarium.cli.parser.base import add_place_args, help_with
 from kohakuterrarium.cli.parser.doors import (
     add_attach_args,
     add_all_parts_arg,
@@ -121,6 +121,7 @@ def add_run(subparsers: Any) -> None:
             "anthropic/claude-sonnet-5.6"
         ),
     )
+    add_place_args(run_parser)
     run_parser.add_argument(
         "--mode",
         choices=["cli", "plain", "tui", "ktui", "none"],

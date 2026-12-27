@@ -28,7 +28,7 @@ from kohakuterrarium.core.given.share import (
 from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
-from kohakuterrarium.errors import ArtifactDeletedError
+from kohakuterrarium.errors import ArtifactDeletedError, KTError
 from kohakuterrarium.llm.media.played import kind_of
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -179,6 +179,9 @@ class GivenFiles:
         shares = self._shares(messages)
         for message, share in zip(reversed(messages), reversed(shares)):
             is_new = is_new and message.role != "assistant"
+            if message.fitted is None and isinstance(message.content, str):
+                if not may_be_long(message, most):
+                    continue
             if files_of(message):
                 content = []
                 for part in message.content:
@@ -237,7 +240,8 @@ class GivenFiles:
             cut = await asyncio.to_thread(
                 cut_parts, whole, most, senses.pictures, self._keep_text
             )
-        now = {"path": shown["path"], "parts": cut}
+        now = {key: shown[key] for key in ("path", "at", "copy") if key in shown}
+        now["parts"] = cut
         if much:
             now["much"] = much
         if cut is not whole:
@@ -248,6 +252,11 @@ class GivenFiles:
         """Write a text into a file that the creature may open; its path (blocking)."""
         shelf = self._controller.session_store or self._own_shelf()
         path = str(keep_file(text.encode("utf-8", "replace"), FILE_NAME, shelf)[1])
+        if (hands := self._hands()) is not None:
+            try:
+                return hands.given_now(Path(path))
+            except (KTError, OSError):
+                return path
         self._allow(path)
         return path
 
@@ -257,7 +266,8 @@ class GivenFiles:
         return [
             (
                 {**message, "content": await self._in_place(message["content"])}
-                if _has_given(message.get("content"))
+                if isinstance(message.get("content"), list)
+                and _has_given(message["content"])
                 else message
             )
             for message in messages
@@ -274,6 +284,12 @@ class GivenFiles:
             return part, [_text(pointing_text(part.content))]
         known = part.shown
         label = part.name or Path(part.path or "file").name
+        if (hands := self._hands()) is not None:
+            part = await self._shown_there(hands, part, label, most)
+            if part.shown is None:
+                return part, [_text(f"[File could not be read: {label}]")]
+            head = _text(f"Attached file: {label}\nPath: {part.shown['path']}")
+            return part, [head, *deepcopy(part.shown["parts"])]
         try:
             path = known["path"] if known and Path(known["path"]).exists() else None
             path = path or await asyncio.to_thread(self._place, part)
@@ -291,11 +307,40 @@ class GivenFiles:
         if known is None:
             read = await self._read(path, part, most or 0)
             part = changed(part, shown={"path": path, "parts": read})
-        elif known["path"] != path:
-            part = changed(part, shown={**known, "path": path})
+        elif known["path"] != path or "at" in known:
+            kept = {key: known[key] for key in known if key not in ("at", "copy")}
+            part = changed(part, shown={**kept, "path": path})
         part = await self._play(part, most)
         head = _text(f"Attached file: {label}\nPath: {path}")
         return part, [head, *deepcopy(part.shown["parts"])]
+
+    def _hands(self) -> Any:
+        """What works at another place for the creature; None for one that works here."""
+        return getattr(self._controller.executor, "hands", None)
+
+    async def _shown_there(
+        self, hands: Any, part: FilePart, label: str, most: int | None
+    ) -> FilePart:
+        """``part`` with its content, and its path at the place of the creature: a file
+        that the session keeps is put there, one that is named by its path is of there.
+        """
+        known = part.shown
+        if known is not None and known.get("at") == hands.place.base:
+            return await self._play(part, most)
+        try:
+            if part.path and not part.path.startswith(_LOCAL_ADDRESSES):
+                there = await hands.resolved(part.path)
+                copy = str(await hands.brought(there))
+            else:
+                copy = await asyncio.to_thread(self._place, part)
+                there = await hands.put_given(Path(copy))
+        except (KTError, OSError, ValueError) as error:
+            parts = [_text(f"Not shown here: {fault_text(error)}")]
+            told = known or {"path": part.path or label, "parts": parts}
+            return changed(part, shown=told)
+        parts = known["parts"] if known else await self._read(copy, part, most or 0)
+        shown = {"path": there, "parts": parts, "at": hands.place.base, "copy": copy}
+        return await self._play(changed(part, shown=shown), most)
 
     async def _play(self, part: FilePart, most: int | None) -> FilePart:
         """A sound or a video with what the present model gets of it."""
@@ -305,9 +350,9 @@ class GivenFiles:
             return part
         parts = deepcopy(shown["parts"])
         waited = waits(parts)
-        await asyncio.to_thread(filled, Path(shown["path"]), parts, senses, most)
+        await asyncio.to_thread(filled, _opened(shown), parts, senses, most)
         if waits(parts) and not waited:
-            self._waiting.append(part.name or Path(shown["path"]).name)
+            self._waiting.append(part.name or _opened(shown).name)
         parts = await keep_given(parts, controller.session_store)
         return changed(part, shown={**shown, "parts": parts})
 
@@ -332,6 +377,11 @@ class GivenFiles:
         if (place := self._pictures.get(key)) is None:
             store = self._controller.session_store
             place = await asyncio.to_thread(picture_place, part, store)
+            if place and (hands := self._hands()) is not None:
+                try:
+                    place = await hands.put_given(Path(place))
+                except (KTError, OSError):
+                    return part.place or ""
             self._pictures[key] = place
         return place
 
@@ -465,6 +515,11 @@ class GivenFiles:
         return placed
 
 
+def _opened(shown: dict[str, Any]) -> Path:
+    """The file of here that is read for what is shown."""
+    return Path(shown.get("copy") or shown["path"])
+
+
 async def _read_in(
     room: Room, tool: BaseTool, path: str, context: ToolContext
 ) -> ToolResult:
@@ -486,10 +541,9 @@ def _is_given_picture(address: str) -> bool:
     return is_kept and f"/artifacts/{PICTURES}/" in address
 
 
-def _has_given(content: Any) -> bool:
+def _has_given(content: list[Any]) -> bool:
     typed = (
-        content_part_from_dict(one) if isinstance(one, dict) else one
-        for one in (content if isinstance(content, list) else ())
+        content_part_from_dict(one) if isinstance(one, dict) else one for one in content
     )
     return any(
         isinstance(one, FilePart)

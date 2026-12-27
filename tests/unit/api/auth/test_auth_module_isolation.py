@@ -1,26 +1,4 @@
-"""Dep-graph guard — the auth invariant.
-
-Per design.md §1 and CLAUDE.md:
-
-    Auth lives entirely in ``src/kohakuterrarium/api/auth/`` and is
-    invisible to everything below ``api/``.  The engine, Studio,
-    terrarium runtime, session store, and framework core have ZERO
-    knowledge of users, tokens, admin gates, or hosts.
-
-This test walks the source tree and asserts:
-
-1. **No upward imports.**  No module outside ``src/kohakuterrarium/api/``
-   (or its known carve-outs) imports ``kohakuterrarium.api.auth.*``.
-2. **Carve-outs are documented.**  ``cli/admin/admin.py`` is the one legitimate
-   non-api consumer (it shares the auth DB + write paths so the CLI
-   and API admin-rotation routes can't drift).  Anything else is a
-   bug.
-
-If a future change adds a new cross-boundary importer, the test fails
-loudly with the exact file:line so we can decide: legitimate
-carve-out (extend the allowlist with a written reason) or drift (move
-the code).
-"""
+"""Auth lives in ``src/kohakuterrarium/api/auth/``; nothing below ``api/`` knows of it."""
 
 import ast
 from pathlib import Path
@@ -30,11 +8,7 @@ from tests.helpers.source_tree import SOURCE, modules_naming
 _AUTH_MOD = "kohakuterrarium.api.auth"
 
 
-# Modules outside ``src/kohakuterrarium/api/`` that may legitimately
-# import from ``kohakuterrarium.api.auth.*``.  Add new entries with a
-# one-line reason (visible in the failure message) and a code-review
-# discussion — the bar is "this code conceptually owns auth state,
-# not just consumes it."
+# The modules outside ``api/`` that own a part of the accounts themselves, and why.
 _ALLOWED_OUTSIDE_API: dict[str, str] = {
     "cli/admin/admin.py": (
         "kt admin shares the auth.db + config.toml write paths with the "
@@ -53,8 +27,7 @@ _ALLOWED_OUTSIDE_API: dict[str, str] = {
     "cli/admin/qr.py": (
         "``kt admin show-host-qr`` reads ``host_token`` from the auth "
         "config to build the ``ktconnect://`` URI; same boundary "
-        "rationale as cli/admin/admin.py.  Split out only to keep "
-        "admin.py under the 600-line file-size budget."
+        "rationale as cli/admin/admin.py."
     ),
     "cli/doctor/open_things.py": (
         "``kt doctor`` reads the host and admin token from the auth config to "
@@ -108,9 +81,7 @@ class TestAuthIsolation:
         )
 
     def test_carve_outs_actually_use_auth(self):
-        """Sanity: every allowlisted carve-out actually imports from
-        ``api.auth.*`` — otherwise the entry is stale and someone is
-        about to accidentally re-introduce a bypass."""
+        """An entry that is no longer true would let a new import through."""
         for rel, reason in _ALLOWED_OUTSIDE_API.items():
             path = SOURCE / rel
             assert (
@@ -122,19 +93,3 @@ class TestAuthIsolation:
                 f"kohakuterrarium.api.auth.* — stale entry; remove it.\n"
                 f"reason was: {reason}"
             )
-
-
-class TestAuthInvariantDocumentation:
-    """Ensure the README + ``__init__`` text matches the actual guard.
-
-    The README claims a dep-graph guard exists; this test pins that the
-    guard described above is what the documentation references.  If
-    someone deletes this test file, the README claim becomes false —
-    catch it by asserting the file exists on the rel path the README
-    points at."""
-
-    def test_this_guard_lives_in_a_predictable_location(self):
-        # If we ever rename / relocate this test, update auth/README.md
-        # alongside so the documented claim stays accurate.
-        assert Path(__file__).name == "test_auth_module_isolation.py"
-        assert Path(__file__).parent.name == "auth"

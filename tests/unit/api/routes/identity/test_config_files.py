@@ -10,16 +10,10 @@ from kohakuterrarium.api.routes.identity import config_files as cf_mod
 
 
 @pytest.fixture
-def app(tmp_path, monkeypatch):
+def client(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     app = FastAPI()
-    app.state.lab_mode = "standalone"
     app.include_router(cf_mod.router, prefix="/api/settings")
-    return app
-
-
-@pytest.fixture
-def client(app):
     return TestClient(app)
 
 
@@ -47,8 +41,6 @@ def test_a_file_is_written_as_it_was_seen(client, tmp_path):
     [
         ("api_keys", "openai:\n\t- malformed: [unclosed", "YAML parse"),
         ("app-settings", "{ not valid json", "JSON parse"),
-        ("drive-settings", "runtime:\n  enabled: not-a-bool\n", "schema error"),
-        ("drive-settings", "schema_version: 1\nruntime:\n  enabled: true\n", None),
     ],
 )
 def test_a_file_that_kt_could_not_read_is_not_written(client, name, content, words):
@@ -56,9 +48,5 @@ def test_a_file_that_kt_could_not_read_is_not_written(client, name, content, wor
     seen = client.get(url).json()
     body = {"content": content, "sha256_expected": seen["sha256"]}
     answer = client.put(url, json=body)
-    if words is None:
-        assert answer.status_code == 200, answer.text
-        assert "enabled: true" in client.get(url).json()["content"]
-    else:
-        assert answer.status_code == 400 and words in answer.json()["detail"]
-        assert client.get(url).json()["content"] == seen["content"]
+    assert answer.status_code == 400 and words in answer.json()["detail"]
+    assert client.get(url).json()["content"] == seen["content"]

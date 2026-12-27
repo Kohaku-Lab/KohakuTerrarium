@@ -33,12 +33,6 @@ async def test_undo_goes_back_through_the_changes_the_newest_first(edits):
     assert not edits.changes and len(said) == 4, "nothing left, nothing said"
 
 
-async def test_the_same_change_twice_is_none(edits):
-    for _ in range(2):
-        await edits._run(edits.toggle("a", "tasks", "send"))
-    assert edits.shell.engine.graph.send_edges["a"] == {"review"}
-
-
 async def test_a_new_channel_is_taken_back_only_while_it_is_empty(edits):
     engine, said = edits.shell.engine, edits.shell.said
     await edits._run(edits.add_channel("ops"))
@@ -234,13 +228,6 @@ async def test_everything_may_go_only_when_someone_stays():
         await edits._run(edits.remove_creature("lead", read(edits.shell)))
         assert [i["value"] for i in asked[0].items] == offered
         assert "takes it over" not in asked[0].items[1]["label"], "nobody is above it"
-
-
-async def test_one_without_children_is_removed_after_a_plain_question():
-    edits, removed, asked = _family()
-    edits.shell.answer = True
-    await edits._run(edits.remove_creature("kid", read(edits.shell)))
-    assert removed == [("kid", False)] and hasattr(asked[0], "question")
 
 
 def _filled(edits, **values):

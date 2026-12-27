@@ -96,6 +96,7 @@ def _replace_unchanged(
 class WriteTool(BaseTool):
     """Write complete file content, creating parent directories as needed."""
 
+    works = "there"
     needs_context = True
     path_arguments = {"path": "write"}
     # An answer may change a file and then use it: its calls keep their order.

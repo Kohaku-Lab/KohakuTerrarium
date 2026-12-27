@@ -150,7 +150,13 @@ async def test_a_service_goes_on_at_the_time_of_the_clock_here(tmp_path, monkeyp
         try:
             await wait_until(lambda: page.of_type("service_outage"), what="the wait")
             there = far.turn_status()
-            [row] = await open_session_rows(one.service, one.folders, None)
+            # A reading that the worker answers late has what was known before.
+            async with asyncio.timeout(10):
+                while True:
+                    [row] = await open_session_rows(one.service, one.folders, None)
+                    if (row["turn"].get("outage") or {}).get("at"):
+                        break
+                    await asyncio.sleep(0.05)
             assert is_here(there["started_at"], row["turn"]["started_at"])
             next_try = there["outage"]["at"]
             assert is_here(next_try, row["turn"]["outage"]["at"])

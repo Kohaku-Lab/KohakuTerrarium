@@ -34,6 +34,9 @@ from kohakuterrarium.terrarium.recipe.carried import (
     carried_creature,
     carried_recipe,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+comes_from = deferred("kohakuterrarium.packages.installed.record:comes_from")
 
 
 def package_of(ref: str) -> str:
@@ -80,12 +83,12 @@ async def offered_there(
 async def bring_package(service: Any, node: str, name: str) -> None:
     """Install a package of this computer on ``node``, in the version it has here.
 
-    One that came from no address, a linked one for example, is sent.
+    One that no other computer can get, a linked one for example, is sent.
     """
     root = await run_in_io_executor(get_package_root, name)
     if root is None:
         raise HTTPException(404, f"Package not found: {name}")
-    source = await run_in_io_executor(installs_again, name)
+    source = await run_in_io_executor(_found_elsewhere, name)
 
     async def install() -> dict[str, Any]:
         where = source or await send_package(service, node, name, root)
@@ -99,6 +102,12 @@ async def bring_package(service: Any, node: str, name: str) -> None:
     if not done["complete"]:
         why = "\n".join(note["text"] for note in done["notes"])
         raise HTTPException(502, f"{node}: {why}")
+
+
+def _found_elsewhere(name: str) -> str:
+    """What installs a package on any computer as it is here; empty for one of this
+    computer alone (requires blocking)."""
+    return installs_again(name) if comes_from(name) else ""
 
 
 async def send_package(service: Any, node: str, name: str, root: Path) -> str:

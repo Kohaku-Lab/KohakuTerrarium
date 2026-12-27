@@ -464,6 +464,7 @@ class MultiNodeTerrariumService(
         enroll: bool = False,
         defaults: dict[str, Any] | None = None,
         deployed: str = "",
+        placed: dict[str, Any] | None = None,
     ) -> CreatureInfo:
         """Spawn a creature, routed to ``on_node``.
 
@@ -471,12 +472,14 @@ class MultiNodeTerrariumService(
         ``name`` is the user's chosen display-name override, threaded to
         the target node so the spawned creature carries it. A worker gives it the
         module ``defaults`` before it starts. ``deployed`` is the folder there that
-        was sent for this creature.
+        was sent for this creature, ``placed`` as in :meth:`RemoteTerrariumService.add_creature`.
         """
         svc = self.service_for(on_node)
         more = {"defaults": defaults} if defaults else {}
         if deployed:
             more["deployed"] = deployed
+        if placed:
+            more |= {"placed": placed} if on_node != HOST_NODE else placed
         if on_node != HOST_NODE:
             more["look"] = look_for(self, graph_id or "")
         info = await svc.add_creature(

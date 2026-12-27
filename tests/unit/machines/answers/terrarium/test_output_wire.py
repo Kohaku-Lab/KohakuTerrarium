@@ -106,23 +106,6 @@ class TestForwardEnvelope:
         assert await adapter.forward_event(target_name="target-id", event={}) is False
         messenger.request.assert_not_awaited()
 
-    async def test_request_ack_controls_delivered_result(self):
-        messenger = _Messenger("worker-a", response={"delivered": False})
-        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        delivered = await adapter.forward_event(
-            target_name="target-id",
-            event={"content": "hello"},
-            source_creature_id="source-id",
-            source_graph_id="graph-a",
-        )
-        assert delivered is False
-        destination, msg_type, body = messenger.request.await_args.args
-        assert (destination, msg_type) == ("_host", "inject")
-        assert body["source_creature_id"] == "source-id"
-        assert body["source_graph_id"] == "graph-a"
-        assert body["hop"] == 0
-        assert body["peer"] == "worker-a"
-
 
 class TestWaitingOutput:
     async def test_it_goes_on_when_its_source_runs_again(self, tmp_path, monkeypatch):
@@ -176,29 +159,41 @@ class TestWaitingOutput:
             SimpleNamespace(_creatures={}), _Messenger("_host")
         )
         adapter.set_names({"source-id": {("graph-a", "worker-a", "source-id")}})
-        adapter.set_may_return(lambda graph_id: may_return and graph_id == "graph-a")
+        adapter.set_may_return(
+            lambda graph_id, _name: may_return and graph_id == "graph-a"
+        )
         answer = await adapter._dispatch(_msg("worker-a", _body()))
         assert (answer["delivered"], answer["may_return"]) == (False, may_return)
 
 
 class TestHostRelay:
-    async def test_relay_propagates_receiver_failure(self):
-        messenger = _Messenger("_host", response={"delivered": False})
+    @pytest.mark.parametrize(
+        "sender, changed",
+        [
+            ("worker-forged", {"peer": "worker-forged"}),
+            ("worker-a", {"event": {"context": {"source": "forged-id"}}}),
+            ("worker-a", {"peer": "worker-forged"}),
+            ("worker-a", {"hop": 2}),
+            ("worker-a", {"target_name": "twice"}),
+        ],
+        ids=["source", "event source", "peer", "too far", "two of the name"],
+    )
+    async def test_what_is_forged_or_unclear_goes_nowhere(self, sender, changed):
+        messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
         adapter.set_names(
             {
                 "source-id": {("graph-a", "worker-a", "source-id")},
                 "target-id": {("graph-a", "worker-b", "target-id")},
+                "twice": {("graph-a", "node-a", "id-a"), ("graph-a", "node-b", "id-b")},
             }
         )
-        result = await adapter._dispatch(_msg("worker-a", _body()))
-        assert result == {"delivered": False}
-        destination, msg_type, body = messenger.request.await_args.args
-        assert (destination, msg_type) == ("worker-b", "inject")
-        assert body["target_graph_id"] == "graph-a"
-        assert body["target_creature_id"] == "target-id"
-        assert body["hop"] == 1
-        assert body["peer"] == "_host"
+        result = await adapter._dispatch(_msg(sender, _body(**changed)))
+        assert result["delivered"] is False
+        messenger.request.assert_not_awaited()
+        # As it is, it reaches its target.
+        assert (await adapter._dispatch(_msg("worker-a", _body())))["delivered"]
+        assert messenger.request.await_args.args[0] == "worker-b"
 
     async def test_a_resume_that_ends_before_the_refusal_arrives_is_no_loss(self):
         messenger = _Messenger("_host")
@@ -223,100 +218,29 @@ class TestHostRelay:
             "delivered": False
         }
 
-    async def test_forged_source_identity_fails_closed(self):
-        messenger = _Messenger("_host")
-        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_names(
-            {
-                "source-id": {("graph-a", "worker-a", "source-id")},
-                "target-id": {("graph-a", "worker-b", "target-id")},
-            }
-        )
-        result = await adapter._dispatch(
-            _msg("worker-forged", _body(peer="worker-forged"))
-        )
-        assert result == {"delivered": False, "error": "forged source identity"}
-        messenger.request.assert_not_awaited()
-
-    async def test_forged_event_context_source_fails_closed(self):
-        messenger = _Messenger("_host")
-        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_names(
-            {
-                "source-id": {("graph-a", "worker-a", "source-id")},
-                "target-id": {("graph-a", "worker-b", "target-id")},
-            }
-        )
-        result = await adapter._dispatch(
-            _msg(
-                "worker-a",
-                _body(event={"context": {"source": "forged-id"}}),
-            )
-        )
-        assert result == {"delivered": False, "error": "forged event source"}
-        messenger.request.assert_not_awaited()
-
-    async def test_cross_worker_local_graph_ids_share_one_cluster(self):
-        messenger = _Messenger("_host")
-        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_names(
-            {
-                "source-id": {("graph-a", "worker-a", "source-id")},
-                "target-id": {("graph-b", "worker-b", "target-id")},
-            }
-        )
-        adapter.set_cluster_members(lambda graph_id: {"graph-a", "graph-b"})
-        result = await adapter._dispatch(_msg("worker-a", _body()))
-        assert result == {"delivered": True}
-        assert messenger.request.await_args.args[0] == "worker-b"
-
-    async def test_ambiguous_same_graph_target_fails_closed(self):
-        messenger = _Messenger("_host")
-        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_names(
-            {
-                "source-id": {("graph-a", "worker-a", "source-id")},
-                "worker": {
-                    ("graph-a", "node-a", "id-a"),
-                    ("graph-a", "node-b", "id-b"),
-                },
-            }
-        )
-        result = await adapter._dispatch(_msg("worker-a", _body(target_name="worker")))
-        assert result["delivered"] is False
-        messenger.request.assert_not_awaited()
-
-    async def test_forged_peer_and_excess_hop_fail_closed(self):
-        messenger = _Messenger("_host")
-        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_names({"source-id": {("graph-a", "worker-a", "source-id")}})
-        forged = await adapter._dispatch(_msg("worker-a", _body(peer="worker-forged")))
-        excess = await adapter._dispatch(_msg("worker-a", _body(hop=2)))
-        assert forged["delivered"] is False
-        assert excess["delivered"] is False
-        messenger.request.assert_not_awaited()
-
 
 class TestWorkerDelivery:
-    async def test_stopped_target_is_not_reported_as_delivered(self):
-        messenger = _Messenger("worker-b")
+    @pytest.mark.parametrize(
+        "sender, running, why",
+        [
+            ("_host", False, "target not running"),
+            ("worker-forged", True, "invalid relay peer"),
+        ],
+    )
+    async def test_what_a_target_does_not_get_is_not_reported_as_delivered(
+        self, sender, running, why
+    ):
         target = _Creature("target-id", "worker", "graph-a")
-        target.agent._running = False
+        target.agent._running = running
         adapter = TerrariumOutputWireAdapter(
-            SimpleNamespace(_creatures={target.creature_id: target}), messenger
+            SimpleNamespace(_creatures={target.creature_id: target}),
+            _Messenger("worker-b"),
         )
+        exact = {"target_graph_id": "graph-a", "target_creature_id": "target-id"}
         result = await adapter._dispatch(
-            _msg(
-                "_host",
-                _body(
-                    peer="_host",
-                    hop=1,
-                    target_graph_id="graph-a",
-                    target_creature_id="target-id",
-                ),
-            )
+            _msg(sender, _body(peer=sender, hop=1, **exact))
         )
-        assert result == {"delivered": False, "error": "target not running"}
+        assert result == {"delivered": False, "error": why}
         target.agent.post_event.assert_not_called()
 
     async def test_exact_id_same_graph_is_queued_before_success(self):
@@ -354,55 +278,3 @@ class TestWorkerDelivery:
         assert event.notice.metadata["from"] == "scout"
         assert event.notice.metadata["cross_node"] is True
         foreign.agent.post_event.assert_not_called()
-
-    async def test_worker_rejects_non_host_relay(self):
-        messenger = _Messenger("worker-b")
-        target = _Creature("target-id", "worker", "graph-a")
-        adapter = TerrariumOutputWireAdapter(
-            SimpleNamespace(_creatures={target.creature_id: target}), messenger
-        )
-        result = await adapter._dispatch(
-            _msg(
-                "worker-forged",
-                _body(
-                    peer="worker-forged",
-                    hop=1,
-                    target_graph_id="graph-a",
-                    target_creature_id="target-id",
-                ),
-            )
-        )
-        assert result == {"delivered": False, "error": "invalid relay peer"}
-        target.agent.post_event.assert_not_called()
-
-    async def test_graph_mismatch_and_unknown_target_fail_closed(self):
-        messenger = _Messenger("worker-b")
-        target = _Creature("target-id", "worker", "graph-b")
-        engine = SimpleNamespace(_creatures={target.creature_id: target})
-        adapter = TerrariumOutputWireAdapter(engine, messenger)
-        mismatch = await adapter._dispatch(
-            _msg(
-                "_host",
-                _body(
-                    peer="_host",
-                    hop=1,
-                    target_graph_id="graph-a",
-                    target_creature_id="target-id",
-                ),
-            )
-        )
-        unknown = await adapter._dispatch(
-            _msg(
-                "_host",
-                _body(
-                    target_name="missing",
-                    peer="_host",
-                    hop=1,
-                    target_graph_id="graph-a",
-                    target_creature_id="missing",
-                ),
-            )
-        )
-        assert mismatch["delivered"] is False
-        assert unknown["delivered"] is False
-        target.agent.post_event.assert_not_called()

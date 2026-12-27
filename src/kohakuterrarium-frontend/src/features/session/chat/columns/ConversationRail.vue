@@ -76,7 +76,7 @@ import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, creatureWork, isSessionBusy, otherMachine } from "@/state/sessions/members/creatures"
+import { configNameOf, conversationOptions, creatureState, creatureWork, isSessionBusy, whereabouts } from "@/state/sessions/members/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
@@ -169,9 +169,9 @@ function closeRemoval() {
 }
 const labelOf = (o) => o.name
 // Its machine, when that is another one, and what it was made from.
-const underName = (o) => [otherMachine(o.creature), configNameOf(o.creature)].filter(Boolean).join(" · ")
-const titleOf = (o) => [labelOf(o), o.privileged && t("privileged"), otherMachine(o.creature)].filter(Boolean).join(" · ")
-const heardAs = (o) => rowWords({ name: labelOf(o), kind: o.kind, privileged: o.privileged, beside: otherMachine(o.creature) || underName(o) }, { state: o.kind === "creature" && stateOf(o), unread: unread(o) && chat.unreadCounts[o.key], t: it })
+const underName = (o) => [whereabouts(o.creature), configNameOf(o.creature)].filter(Boolean).join(" · ")
+const titleOf = (o) => [labelOf(o), o.privileged && t("privileged"), whereabouts(o.creature)].filter(Boolean).join(" · ")
+const heardAs = (o) => rowWords({ name: labelOf(o), kind: o.kind, privileged: o.privileged, beside: whereabouts(o.creature) || underName(o) }, { state: o.kind === "creature" && stateOf(o), unread: unread(o) && chat.unreadCounts[o.key], t: it })
 function badgeTone(o) {
   if (o.key === chat.activeTab) return "bg-iolite text-white"
   if (o.kind === "channel") return "bg-aquamarine/15 text-aquamarine"

@@ -118,12 +118,15 @@ class TestBundleCancelHoldsPublish:
             hold.set()
 
 
-class TestStreamCancelFailedReplace:
-    def test_failed_replace_on_cancel_retains_transfer_for_retry(
-        self, monkeypatch, tmp_path
+class TestStreamCancel:
+    @pytest.mark.parametrize("fails", [False, True])
+    def test_a_commit_that_is_cancelled_twice_waits_for_its_replace(
+        self, monkeypatch, tmp_path, fails
     ):
+        """One whose replace failed is kept, so that it can be tried again."""
         adapter = make_files_adapter(monkeypatch, tmp_path)
         payload = b"retry-bytes"
+        real_replace = os.replace
         begin = asyncio.run(
             adapter._dispatch(
                 msg(
@@ -151,16 +154,14 @@ class TestStreamCancelFailedReplace:
         staging = transfer.staging
         hold, entered = threading.Event(), threading.Event()
 
-        def fail_replace(source, dest):
+        def slow_replace(source, dest):
             entered.set()
             hold.wait(5)
-            raise OSError("replace failed")
+            if fails:
+                raise OSError("replace failed")
+            real_replace(source, dest)
 
-        async def boom_cleanup(transfer_id, staging_path):
-            raise AssertionError("must not cleanup a failed replace")
-
-        monkeypatch.setattr(mut.os, "replace", fail_replace)
-        monkeypatch.setattr(adapter, "_cleanup_after_commit", boom_cleanup)
+        monkeypatch.setattr(mut.os, "replace", slow_replace)
 
         async def run():
             outer = asyncio.create_task(
@@ -170,18 +171,21 @@ class TestStreamCancelFailedReplace:
             assert GATE.snapshot(target).legacy_active == 1
             assert GATE.snapshot(staging).legacy_active == 1
             outer.cancel()
+            await asyncio.sleep(0)
+            outer.cancel()
             await asyncio.sleep(0.05)
-            assert tid in adapter._transfers
+            assert GATE.snapshot(target).legacy_active == 1
+            assert tid in adapter._transfers and staging.exists()
             hold.set()
             with pytest.raises(asyncio.CancelledError) as caught:
                 await outer
-            assert isinstance(caught.value.__cause__, OSError)
-            assert "replace failed" in str(caught.value.__cause__)
-            # Failed worker skips on_success, so the transfer remains for retry.
-            assert tid in adapter._transfers
-            assert adapter._transfers[tid] is transfer
-            assert staging.exists()
-            assert not target.exists() or target.read_bytes() != payload
+            if fails:
+                assert "replace failed" in str(caught.value.__cause__)
+                assert tid in adapter._transfers and staging.exists()
+                assert not target.exists()
+            else:
+                assert tid not in adapter._transfers
+                assert target.read_bytes() == payload
             assert_idle(target)
             assert_idle(staging)
 

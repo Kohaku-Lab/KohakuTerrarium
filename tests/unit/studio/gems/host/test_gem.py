@@ -36,7 +36,6 @@ from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terminal.ktui.format import trigger_line
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of, send_direct
-from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.saved_sessions import any_saved_session
@@ -124,9 +123,12 @@ async def test_its_chat_says_why_it_woke(life, ruby):
         prefer(None)
 
 
-async def test_a_gem_before_setup_leaves_its_questions_open(life, ruby):
-    folder = config_dir() / "sessions"
-    folder.mkdir(parents=True, exist_ok=True)
+async def test_a_gem_before_setup_leaves_its_questions_open(
+    life, ruby, tmp_path, monkeypatch
+):
+    folder = tmp_path / "saved"
+    folder.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
     shutil.copy(ruby.gem.state.session_path, folder)
     assert any_saved_session()
     assert SetupFlow().needed()
@@ -149,6 +151,7 @@ async def test_a_wake_asked_for_in_a_talk_begins_when_that_ends(life, ruby):
     ruby.wake_now()
     await asyncio.sleep(0.05)
     assert life.wakes(start) == [] and ruby.gem.state.open_wake is None
+    assert ruby.state() == "working"
     life.minds.release()
     await talk
     await life.settled()
@@ -260,12 +263,6 @@ async def test_a_rest_ends_a_wake_that_waits_for_its_sub_agent(life, ruby):
     assert len(life.wakes(start)) == 1 and ruby.state() == "resting"
     life.minds.others_hold.set()
     await life.settled()
-
-
-async def test_its_first_words_are_shown_also_when_it_found_nothing(life, ruby):
-    (first,) = life.wakes()
-    assert (first["said"], first["did"]) == ("Nothing to do.", [])
-    assert not first["nothing"]
 
 
 async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, ruby):
@@ -429,21 +426,6 @@ async def test_a_wake_outlasts_a_silent_service(life, ruby):
     assert wake["outcome"] == "done" and wake["ended"] - start > 5 * HOUR
 
 
-async def test_talking_to_the_user_is_no_wake_and_none_begins_meanwhile(life, ruby):
-    life.minds.hold = asyncio.Event()
-    creature = ruby.session.creature
-    chat = asyncio.create_task(creature.agent.run("hello Ruby"))
-    await wait_until(lambda: creature.agent.in_turn)
-    start = life.clock.now()
-    ruby.wake_now()
-    await asyncio.sleep(0.1)
-    assert ruby.state() == "working" and ruby.gem.state.open_wake is None
-    life.minds.release()
-    await chat
-    await life.pass_time(60)
-    assert len(life.wakes(start)) == 1
-
-
 async def test_who_writes_to_it_has_seen_what_rang(life, ruby):
     """Results that wait for the night's end stay new; a creature's letter opens none."""
     results, creature = ruby.folder.results, ruby.session.creature
@@ -530,13 +512,14 @@ async def test_a_card_rings_once_until_it_is_answered(life, ruby):
 
 
 async def test_a_wake_that_only_tidies_its_list_found_nothing(life, ruby):
-    start = life.clock.now()
+    """The first one speaks to its user, also when it found nothing."""
     for says in ({"what": "the tests"}, {"item": "g1", "note": "still red"}):
         life.minds.gem = [call("kt_work", **says), "Noted."]
         ruby.wake_now()
         await life.settled()
         await life.pass_time(60)
-    assert [wake["nothing"] for wake in life.wakes(start)] == [False, True]
+    assert [wake["nothing"] for wake in life.wakes()] == [False, False, True]
+    assert (life.wakes()[0]["said"], life.wakes()[0]["did"]) == ("Nothing to do.", [])
 
 
 async def test_it_is_told_the_language_of_the_page_of_its_user(life, ruby):
@@ -561,6 +544,7 @@ async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
     await life.pass_time(HOUR)
     (wake,) = life.wakes(start)
     assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
+    assert not wake["nothing"], "who wrote has been read"
 
 
 async def test_a_session_it_stops_itself_was_not_stopped_by_its_user(life, ruby):
@@ -764,29 +748,7 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert str(life.folder / "work" / ".gems" / "ruby") in life.minds.read[-1]
 
 
-async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):
-    config = tmp_path / "jewel" / "config.yaml"
-    text = config.read_text(encoding="utf-8").replace(
-        "tools:\n", "tools:\n  - {name: write, type: builtin}\n"
-    )
-    config.write_text(text, encoding="utf-8")
-    life.minds.gem = [
-        call("write", "fixed", path=str(tmp_path / "note.txt")),
-        "I fixed the typo.",
-        call("info", name="write"),
-        "Nothing to do.",
-    ]
-    opal = await life.host.create({"name": "Opal", "creature": str(config.parent)})
-    await life.settled()
-    opal.wake_now()
-    await life.settled()
-    looked, wrote = opal.folder.diary.page(2)
-    assert (tmp_path / "note.txt").exists()
-    assert (wrote["did"], wrote["nothing"]) == ([], False)
-    assert (looked["did"], looked["nothing"]) == ([], True)
-
-
-async def test_a_command_that_only_looked_did_nothing(life, tmp_path):
+async def test_a_wake_that_changed_something_did_not_do_nothing(life, tmp_path):
     shop = tmp_path / "shop"
     shop.mkdir()
     git = f"git -C {shop.as_posix()} -c user.name=u -c user.email=u@x"
@@ -802,13 +764,20 @@ async def test_a_command_that_only_looked_did_nothing(life, tmp_path):
     config.write_text(text, encoding="utf-8")
     opal = await life.host.create({"name": "Opal", "creature": str(config.parent)})
     await life.settled()
-    for command in (f"{git} log", f"{git} commit --allow-empty -m fix"):
-        life.minds.gem = [call("bash", command), "The shop is well."]
+    note, nothing = tmp_path / "note.txt", []
+    for does in (
+        call("bash", f"{git} log"),
+        call("bash", f"{git} commit --allow-empty -m fix"),
+        call("info", name="write"),
+        call("write", "fixed", path=str(note)),
+    ):
+        life.minds.gem = [does, "The shop is well."]
         opal.wake_now()
         await life.settled()
-    fixed, looked = opal.folder.diary.page(2)
-    assert (looked["did"], looked["nothing"]) == ([], True)
-    assert (fixed["did"], fixed["nothing"]) == ([], False)
+        (wake,) = opal.folder.diary.page(1)
+        assert wake["did"] == []
+        nothing.append(wake["nothing"])
+    assert nothing == [True, False, True, False] and note.exists()
 
 
 async def test_a_deed_in_a_turn_no_user_began_has_its_cost(life, ruby):
@@ -997,16 +966,6 @@ async def test_its_notes_and_the_words_of_its_user_stay_whole(life, ruby):
     earlier = life.minds.given.split("I read my notes.")[0]
     assert "entry 29" in earlier.split("[/kt_work]")[1]
     assert "the note ends" in earlier.split("[/memory]")[-1]
-
-
-async def test_a_letter_is_its_reason_and_never_nothing(life, ruby):
-    creature = await life.creature("helper", "Friend")
-    letters.deliver(life.engine, creature, "Ruby", "help me")
-    await life.settled()
-    await life.pass_time(60)
-    wake = life.wakes()[-1]
-    assert wake["reasons"] == ["a creature wrote to you, see below"]
-    assert (wake["said"], wake["nothing"]) == ("Nothing to do.", False)
 
 
 async def test_no_model_is_asked_for_a_summary_of_its_own_session(

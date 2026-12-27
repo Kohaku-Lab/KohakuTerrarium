@@ -32,7 +32,6 @@ from kohakuterrarium.builtins.tools.web.search_duckduckgo import (
     _parse_ddg_html as _parse_ddg_html,
     _search_ddg,
     _search_httpx_ddg,
-    _unwrap_ddg_redirect as _unwrap_ddg_redirect,
     ddgs_package,
     duckduckgo_refusal,
 )
@@ -212,6 +211,7 @@ class DeepSeekSearchBackend:
 class WebSearchTool(BaseTool):
     """Search using a configured backend without changing the caller's LLM."""
 
+    works = "here"
     needs_context = True
     changes_nothing = True
     supports_background = True

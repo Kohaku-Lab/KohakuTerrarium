@@ -178,6 +178,16 @@ def _agent_config(name: str, tmp_path: Path) -> AgentConfig:
     )
 
 
+def _assert_ended_and_free(path) -> None:
+    """The file of a session that goes on in others: who opens it has it alone."""
+    store = SessionStore(path, writer_lock=True)
+    try:
+        assert store.meta["status"] == "completed"
+        assert not store.meta["conversation_open"]
+    finally:
+        store.close(update_status=False)
+
+
 def _dialogue(creature):
     return [
         message
@@ -767,10 +777,19 @@ class TestTerrariumIntegration:
                     return text
 
         assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
+        worker = engine.get_creature(worker_id)
+
+        def answered_the_ping() -> bool:
+            """The first reply may be the one to the words on the channels."""
+            talk = _dialogue(worker)
+            heard = any("ping worker" in str(one["content"]) for one in talk)
+            return heard and not worker.agent.is_processing
+
+        await wait_until(answered_the_ping, what="the answer to the ping")
 
         # 6a. while the worker writes, six messages reach it: they wait in the
         # order they were sent, cut no reply, and its next round takes them all.
-        worker_agent = engine.get_creature(worker_id).agent
+        worker_agent = worker.agent
         usual, writer = worker_agent.controller.llm, FedLLM()
         worker_agent.controller.llm = writer
         plan = writer.feed("write the plan")
@@ -1684,6 +1703,8 @@ class TestTerrariumIntegration:
             workers[1].agent.session_store.state["plugin:workflow:progress:legacy"] = 99
             connected = await before_restart.connect(*workers, channel="team")
             current_path = before_restart._session_stores[connected.graph_id].path
+            for left in set(original_paths) - {current_path}:
+                _assert_ended_and_free(left)
             expected_ids = [worker.creature_id for worker in workers]
             merged_graph = before_restart.get_graph(connected.graph_id)
             assert list(merged_graph.creature_ids) == expected_ids
@@ -1711,7 +1732,8 @@ class TestTerrariumIntegration:
                 # Repeated resume attaches to the existing canonical graph.
                 assert await restored.adopt_session(old_path) == connected.graph_id
                 assert len(restored.list_creatures()) == 2
-        async with Terrarium(session_dir=restart_dir) as merged:
+        # The parts go into another folder than the file they come from.
+        async with Terrarium(session_dir=tmp_path / "parts") as merged:
             await merged.adopt_session(current_path)
             members = sorted(merged.list_creatures(), key=lambda c: c.config.name)
             for member in members:
@@ -1723,6 +1745,7 @@ class TestTerrariumIntegration:
                 member.config.name: merged._session_stores[member.graph_id].path
                 for member in members
             }
+            _assert_ended_and_free(current_path)
             for member in members:
                 assert (
                     plugin_context(member).get_state("count")
@@ -1752,7 +1775,7 @@ class TestTerrariumIntegration:
                     "after split resume",
                 ]
 
-        async with Terrarium(session_dir=restart_dir) as reunited:
+        async with Terrarium(session_dir=tmp_path / "parts") as reunited:
             for path in split_paths.values():
                 await reunited.adopt_session(path)
             reader, writer = sorted(reunited.list_creatures(), key=lambda c: c.name)
@@ -1973,7 +1996,14 @@ class TestTerrariumIntegration:
         assert engine._session_stores[alice_gid].meta["parent_session_ids"] == [gid]
         assert engine._session_stores[carol_gid].meta["parent_session_ids"] == [gid]
 
+        def drive_tasks():
+            running = [task.get_coro().__qualname__ for task in asyncio.all_tasks()]
+            return [name for name in running if "Dispatcher" in name]
+
+        # What still ran after the end would read the Drives of a closed file.
+        assert drive_tasks()
         await service.shutdown()
+        assert drive_tasks() == []
 
     @pytest.mark.timeout(120)
     async def test_hotplug_into_running_session_then_stop(self, make_service, tmp_path):

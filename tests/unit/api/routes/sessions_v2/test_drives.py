@@ -85,39 +85,30 @@ async def two():
             yield one
 
 
-async def test_a_drive_from_its_making_to_its_end(two):
+async def test_a_drive_is_given_back_woken_reported_on_and_ended(two):
     http, url = two.http, f"/{two.here}/drives"
     # Who made it is who is logged in, whatever the body says.
-    made = await _json(
-        http.post(
-            url,
-            json={
-                "kind": "generic",
-                "title": "watch",
-                "spec": {"instruction": "monitor"},
-                "created_by": "user:evil",
-            },
-        )
-    )
+    body = {"kind": "generic", "title": "watch", "spec": {"instruction": "monitor"}}
+    made = await _json(http.post(url, json={**body, "created_by": "user:evil"}))
     one = f"{url}/{made['drive_id']}"
     assert made["created_by"] == "user:local"
-    assert (await _json(http.get(one)))["spec"] == {"instruction": "monitor"}
-    [row] = (await _json(http.get(url)))["drives"]
-    assert "spec" not in row and "presentation" not in row
+    theirs = {"kind": "generic", "title": "of a", "owner": "creature:a"}
+    await _json(http.post(url, json=theirs))
+    for asked, found in (
+        ({}, 2),
+        ({"mine": True}, 1),
+        ({"owner": made["owner"]}, 1),
+        ({"owner": "creature:a"}, 1),
+        ({"owner": "creature:b"}, 0),
+    ):
+        listed = await _json(http.get(url, params=asked))
+        assert len(listed["drives"]) == found, asked
 
-    new = {"expected_revision": made["revision"], "title": "watch it"}
-    changed = await _json(http.patch(one, json=new))
-    assert changed["title"] == "watch it"
-    await _json(http.patch(one, json={**new, "title": "late"}), 409)
-    revision = {"expected_revision": changed["revision"]}
-
-    given = await _json(
-        http.post(f"{one}/assign", json={"assignee_creature_id": "a", **revision})
-    )
-    assert given["assignee_creature_id"] == "a"
+    assign = {"assignee_creature_id": "a", "expected_revision": made["revision"]}
+    given = await _json(http.post(f"{one}/assign", json=assign))
     revision = {"expected_revision": given["revision"]}
     taken = await _json(http.post(f"{one}/unassign", json=revision))
-    assert not taken["assignee_creature_id"]
+    assert (given["assignee_creature_id"], taken["assignee_creature_id"]) == ("a", None)
     revision = {"expected_revision": taken["revision"]}
     woken = await _json(http.post(f"{one}/wake", json=revision))
     assert woken["drive_id"] == made["drive_id"]
@@ -135,7 +126,7 @@ async def test_a_drive_from_its_making_to_its_end(two):
     assert ended["status"] == "completed"
     again = {"target_status": "active", "expected_revision": ended["revision"]}
     await _json(http.post(f"{one}/transition", json=again), 422)
-    await _json(http.get(f"{url}/ghost"), 404)
+    await _json(http.post(f"{one}/approve", json={"proposal_id": "ghost"}), 400)
 
 
 async def test_a_drive_is_reached_through_its_own_session_only(two):

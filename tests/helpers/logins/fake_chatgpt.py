@@ -59,7 +59,12 @@ class FakeChatGPT:
         self.headers: dict[str, str] = {}
         self.usage: dict[str, Any] | None = {}
         self.credits: dict[str, Any] | None = {}
-        self.outcome = "reset"
+        # What a request for a new limit is answered: a code, or an HTTP status.
+        self.outcome: str | int | None = "reset"
+        # The account that the last request over HTTP named.
+        self.account: str | None = None
+        # The account that each kind of picture request named last.
+        self.accounts: dict[str, str | None] = {}
 
     def _refused(self, request: Request | WebSocket) -> bool:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -106,6 +111,7 @@ class FakeChatGPT:
         async def signed_in(request: Request, call_next):
             if self._refused(request):
                 return JSONResponse({"error": {"message": "token expired"}}, 401)
+            self.account = request.headers.get("chatgpt-account-id")
             return await call_next(request)
 
         @app.post("/codex/responses")
@@ -136,6 +142,7 @@ class FakeChatGPT:
         @app.post("/codex/images/{what}")
         async def draw(what: str, request: Request):
             self.requests.append((what, await request.json()))
+            self.accounts[what] = self.account
             picture = {"b64_json": PIXEL, "generation_id": "gen_1"}
             return {"data": [picture], "output_format": "png", "usage": self.drew}
 
@@ -152,6 +159,8 @@ class FakeChatGPT:
         @app.post("/wham/rate-limit-reset-credits/consume")
         async def consume(request: Request):
             self.requests.append(("consume", await request.json()))
+            if isinstance(self.outcome, int):
+                return JSONResponse({}, self.outcome)
             return {"code": self.outcome}
 
         return app

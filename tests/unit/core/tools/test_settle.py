@@ -8,7 +8,6 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
-from kohakuterrarium.builtins.tools.files.multi_edit import MultiEditTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.settle import settle_arguments, settled_call
 from kohakuterrarium.parsing import (
@@ -48,14 +47,6 @@ class TestTextCalls:
             XML_FORMAT,
         )
         assert call.args == {"pearl": "w1", "edits": EDITS}
-
-    def test_edits_of_multi_edit_arrive_as_a_list(self):
-        edits = [{"old": "x", "new": "y"}]
-        call = _call(
-            f"[/multi_edit]@@path=a.py\n@@edits={json.dumps(edits)}\n[multi_edit/]",
-            MultiEditTool(),
-        )
-        assert call.args == {"path": "a.py", "edits": edits}
 
     def test_without_a_registry_the_call_is_unchanged(self):
         call = ToolCallEvent(name="canvas", args={"edits": "[]"})
@@ -99,9 +90,6 @@ class TestSettleArguments:
         schema = {"properties": {"rows": {"type": "array"}, "content": {}}}
         args = {"rows": "[1,", "content": "2]"}
         assert settle_arguments(args, schema) == (args, "")
-
-    def test_a_native_value_stays(self):
-        assert settle_arguments({"rows": [1]}, self.SCHEMA)[0] == {"rows": [1]}
 
 
 def _settled(tool, args):

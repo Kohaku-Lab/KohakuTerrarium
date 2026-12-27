@@ -341,7 +341,7 @@ def _list_via_index(
         row["kept_by"] = kept.get(row["name"])
         now = raised.get(row["name"])
         row["studio"] = raised_in(row.get("studio"), now, records)
-        if row.get("node_id"):
+        if row.get("node_id") or row.get("place"):
             continue
         pwd = row.get("pwd") or ""
         row["pwd_exists"] = (not pwd) or os.path.isdir(pwd)

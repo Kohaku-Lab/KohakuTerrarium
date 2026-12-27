@@ -660,59 +660,36 @@ def test_live_history_does_not_end_a_call_that_still_runs():
     ]
 
 
+def in_one_turn(*rows):
+    """The first turn of a log, of ``(type, fields)`` in their order."""
+    return [row(n, kind, (1, 1), **fields) for n, (kind, fields) in enumerate(rows, 1)]
+
+
+def job_told(content, *, role="tool", jobs=(), running=(), **fields):
+    """What the model was told of jobs that ended or run."""
+    known = {"metadata": {}, "jobs": [*jobs], "running": [*running]}
+    return "job_told", {"role": role, "content": content, **known, **fields}
+
+
 @pytest.mark.parametrize("told", [True, False], ids=["told", "older"])
 def test_the_model_finds_its_two_calls_of_one_sub_agent_with_their_answers(told):
     """Fault: a call without its id gets the answer of the other, or none."""
-    place = {"turn_index": 1, "branch_id": 1}
-    calls = [
-        {
-            "id": f"call_{n}",
-            "type": "function",
-            "function": {"name": "explore", "arguments": f'{{"task": "t{n}"}}'},
-        }
-        for n in (1, 2)
-    ]
-    rows = [
-        {"type": "user_message", "content": "go"},
-        *(
-            {
-                "type": "subagent_call",
-                "name": "explore",
-                "task": f"t{n}",
-                "job_id": f"agent_explore_{n}",
-            }
-            for n in (1, 2)
-        ),
-        {"type": "assistant_tool_calls", "content": "", "tool_calls": calls},
-    ]
+    calls = [call(f"call_{n}", "explore", f'{{"task": "t{n}"}}') for n in (1, 2)]
+    rows = [("user_message", {"content": "go"})]
+    for n in (1, 2):
+        begun = {"name": "explore", "task": f"t{n}", "job_id": f"agent_explore_{n}"}
+        rows.append(("subagent_call", begun))
+    rows.append(("assistant_tool_calls", {"content": "", "tool_calls": calls}))
     for n in (2, 1):
-        job, answer = f"agent_explore_{n}", f"answer {n}"
-        rows.append(
-            {
-                "type": "subagent_result",
-                "name": "explore",
-                "job_id": job,
-                "output": answer,
-                "success": True,
-            }
-        )
+        job, answer = {"name": "explore", "job_id": f"agent_explore_{n}"}, f"answer {n}"
+        rows.append(("subagent_result", {**job, "output": answer, "success": True}))
         if told:
-            rows.append(
-                {
-                    "type": "job_told",
-                    "role": "tool",
-                    "content": answer,
-                    "metadata": {},
-                    "jobs": [job],
-                    "running": [],
-                    "tool_call_id": f"call_{n}",
-                    "name": "explore",
-                }
-            )
-    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+            answered = {"tool_call_id": f"call_{n}", "name": "explore"}
+            rows.append(job_told(answer, jobs=[job["job_id"]], **answered))
+    events = in_one_turn(*rows)
     for as_told in (True, False):
         messages = replay_conversation(events, as_told=as_told)
-        assert [call["id"] for m in messages for call in m.get("tool_calls") or ()] == [
+        assert [one["id"] for m in messages for one in m.get("tool_calls") or ()] == [
             "call_1",
             "call_2",
         ]
@@ -722,37 +699,28 @@ def test_the_model_finds_its_two_calls_of_one_sub_agent_with_their_answers(told)
         assert answers == {"call_1": "answer 1", "call_2": "answer 2"}
 
 
+RUNS = "helper runs in the background."
+
+
 @pytest.mark.parametrize("kind", ["tool", "subagent"])
 def test_a_result_that_came_during_the_next_answer_follows_its_call(kind):
     """Fault: a kill before the result was told loses it, and its call with it."""
-    place = {"turn_index": 1, "branch_id": 1}
     named = {"name": "helper", "call_id" if kind == "tool" else "job_id": "helper_1"}
-    called = {"name": "helper", "arguments": "{}"}
-    calls = [{"id": "call_1", "type": "function", "function": called}]
-    rows = [
-        {"type": "user_message", "content": "go"},
-        {"type": f"{kind}_call", **named, "tool_call_id": "call_1"},
-        {"type": "assistant_tool_calls", "content": "", "tool_calls": calls},
-        {
-            "type": "job_told",
-            "role": "tool",
-            "content": "helper runs in the background.",
-            "metadata": {},
-            "jobs": [],
-            "running": ["helper_1"],
-            "tool_call_id": "call_1",
-            "name": "helper",
-        },
-        {"type": "assistant_round_start"},
-        {"type": "text_chunk", "content": "Meanwhile"},
-        {"type": f"{kind}_result", **named, "output": "found it"},
-    ]
-    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
-    asked, call, result, text = replay_conversation(
+    calls = [call("call_1", "helper")]
+    events = in_one_turn(
+        ("user_message", {"content": "go"}),
+        (f"{kind}_call", {**named, "tool_call_id": "call_1"}),
+        ("assistant_tool_calls", {"content": "", "tool_calls": calls}),
+        job_told(RUNS, running=["helper_1"], tool_call_id="call_1", name="helper"),
+        ("assistant_round_start", {}),
+        ("text_chunk", {"content": "Meanwhile"}),
+        (f"{kind}_result", {**named, "output": "found it"}),
+    )
+    asked, called, result, text = replay_conversation(
         events, include_metadata=True, as_told=True
     )
     assert (asked["content"], text["content"]) == ("go", "Meanwhile")
-    assert [one["id"] for one in call["tool_calls"]] == ["call_1"]
+    assert [one["id"] for one in called["tool_calls"]] == ["call_1"]
     assert (result["tool_call_id"], result["content"]) == ("call_1", "found it")
     assert result["metadata"]["result_event_id"] == 7
 
@@ -761,28 +729,18 @@ def test_a_result_that_came_during_the_next_answer_follows_its_call(kind):
 @pytest.mark.parametrize("kind", ["tool", "subagent"])
 def test_a_result_that_was_not_told_in_a_text_format_is_told_by_itself(kind, word):
     """Fault: a kill before the result was told loses it, as no answer holds its call."""
-    place = {"turn_index": 1, "branch_id": 1}
     named = {"name": "helper", "call_id" if kind == "tool" else "job_id": "helper_1"}
     other = {"name": "echo", "call_id": "echo_1"}
-    said = "[/helper]\nlook\n[helper/]"
-    runs = {
-        "type": "job_told",
-        "role": "user",
-        "content": "helper runs in the background.",
-        "metadata": {},
-        "jobs": [],
-        "running": ["helper_1"],
-    }
-    rows = [
-        {"type": "user_message", "content": "go"},
-        *([] if word else [{"type": "tool_call", **other}]),
-        {"type": f"{kind}_call", **named},
-        {"type": "assistant_message", "content": said},
-        *([runs, {"type": "assistant_round_start"}] if word else []),
-        {"type": f"{kind}_result", **named, "output": "found it"},
-        *([] if word else [{"type": "tool_result", **other, "output": "echo"}]),
-    ]
-    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+    runs = job_told(RUNS, role="user", running=["helper_1"])
+    events = in_one_turn(
+        ("user_message", {"content": "go"}),
+        *([] if word else [("tool_call", other)]),
+        (f"{kind}_call", named),
+        ("assistant_message", {"content": "[/helper]\nlook\n[helper/]"}),
+        *([runs, ("assistant_round_start", {})] if word else []),
+        (f"{kind}_result", {**named, "output": "found it"}),
+        *([] if word else [("tool_result", {**other, "output": "echo"})]),
+    )
     messages = replay_conversation(
         normalize_resumable_events(events), include_metadata=True, as_told=True
     )

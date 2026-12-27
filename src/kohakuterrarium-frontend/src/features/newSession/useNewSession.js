@@ -15,12 +15,19 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { configAPI, projectsAPI } from "@/platform/api/api"
 import { editorFolder } from "@/platform/desktop/vscode/editor"
 import { besideEditor } from "@/platform/hosts/besideEditor"
+import { refusalText } from "@/features/worksAt/reasons"
+import { usePackageTools } from "@/features/worksAt/usePackageTools"
+import { placeNode, placeOf } from "@/platform/api/placeNode"
+import { useI18n } from "@/platform/i18n/i18n"
+import { placeText, usePlacesStore } from "@/state/places/places"
 import { randomNameFor } from "@/features/newSession/randomName"
 
 const KINDS = ["creature", "terrarium"]
 
 export function useNewSession(initial = {}) {
   const tabs = useTabsStore()
+  const { t } = useI18n()
+  const places = usePlacesStore()
 
   const mode = ref(KINDS.includes(initial.mode) ? initial.mode : KINDS[0])
   const name = ref(initial.name || "")
@@ -28,20 +35,38 @@ export function useNewSession(initial = {}) {
   const namePlaceholder = ref(
     given ? given.split(/[\\/]/).filter(Boolean).pop() : randomNameFor(mode.value),
   )
-  const onNode = ref(initial.node || "_host")
+  const startsAt = placeOf(initial.node)
+  const onNode = ref(startsAt?.home || initial.node || "_host")
+  /** The place its tools work at, "" for the machine it lives on. */
+  const place = ref(startsAt?.place || "")
+  /** The node whose folders are chosen from. */
+  const base = computed(() => places.choiceOf(place.value)?.base || place.value)
+  const filesNode = computed(() =>
+    base.value ? placeNode(onNode.value, base.value) : onNode.value,
+  )
   const pwd = ref(initial.pwd || "")
   const pwdTouched = ref(Boolean(initial.pwd))
   const projects = ref([])
   const nodeProjects = computed(() => {
-    return projects.value.filter((p) => !p.hidden && (p.node || "_host") === onNode.value)
+    return projects.value.filter((p) => !p.hidden && (p.node || "_host") === filesNode.value)
   })
   const configPath = ref(initial.config || lastOf())
   const starting = ref(false)
   const error = ref("")
   let pwdRequest = 0
+  const { names: packageNames, allowed: packageTools } = usePackageTools({
+    config: () => configPath.value,
+    place: () => place.value,
+    node: () => onNode.value,
+  })
 
+  // At another place no folder means the home folder there.
   const canSubmit = computed(
-    () => !starting.value && !!onNode.value && !!pwd.value.trim() && !!configPath.value.trim(),
+    () =>
+      !starting.value &&
+      !!onNode.value &&
+      !!(pwd.value.trim() || place.value) &&
+      !!configPath.value.trim(),
   )
 
   /** The creature or recipe last started on this machine, when `mode` is its kind. */
@@ -69,7 +94,25 @@ export function useNewSession(initial = {}) {
     pwdTouched.value = true
   }
 
+  /** Work at `at.place`, in the folder saved with it or the one last used there; or live on `at.node`. */
+  function workAt(at) {
+    const before = place.value
+    place.value = at.place
+    if (at.place) {
+      pwdRequest += 1
+      pwdTouched.value = false
+      onNode.value = at.node
+      pwd.value = at.folder || lastWorkdir(filesNode.value)
+      error.value = ""
+      return
+    }
+    if (before) pwdTouched.value = false
+    if (onNode.value !== at.node) onNode.value = at.node
+    else if (before) refreshPwd()
+  }
+
   async function refreshPwd() {
+    if (place.value) return
     const request = ++pwdRequest
     if (!pwdTouched.value) {
       const open = onNode.value === "_host" && besideEditor() ? editorFolder() : ""
@@ -122,12 +165,19 @@ export function useNewSession(initial = {}) {
         nameSuggested: !name.value.trim(),
         attachMode: openMode,
         onNode: onNode.value,
+        ...(place.value
+          ? {
+              pwd: "",
+              worksAt: placeText(places.choiceOf(place.value)?.id || place.value, workdir),
+              packageTools: packageTools.value,
+            }
+          : {}),
       })
-      rememberWorkdir(onNode.value, workdir)
+      rememberWorkdir(filesNode.value, workdir)
       rememberConfig(onNode.value, { kind: mode.value, configPath: config })
       return id
     } catch (err) {
-      error.value = err?.response?.data?.detail || err?.message || String(err)
+      error.value = refusalText(err, t)
       return null
     } finally {
       starting.value = false
@@ -152,6 +202,11 @@ export function useNewSession(initial = {}) {
     name,
     namePlaceholder,
     onNode,
+    place,
+    filesNode,
+    workAt,
+    packageNames,
+    packageTools,
     pwd,
     nodeProjects,
     configPath,

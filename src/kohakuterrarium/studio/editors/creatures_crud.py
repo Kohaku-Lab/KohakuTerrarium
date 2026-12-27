@@ -23,7 +23,11 @@ from kohakuterrarium.studio.editors.yaml.creature import (
     merge_yaml_text,
     save_creature_merged,
 )
-from kohakuterrarium.utils.file.atomic import remove_file, replace_file
+from kohakuterrarium.utils.file.atomic import (
+    remove_file,
+    replace_file,
+    write_user_text,
+)
 from kohakuterrarium.utils.file.path import real_path
 
 
@@ -57,9 +61,7 @@ def scaffold_creature(
         model=model,
     )
     for rel, text in files.items():
-        target = creature_dir / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
+        write_user_text(creature_dir / rel, text)
     return creature_dir
 
 
@@ -163,8 +165,7 @@ def save_creature(creatures_dir: Path, name: str, body: dict, now: str = "") -> 
         if content is None:
             _remove(target, real_path(creature_dir))
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        write_user_text(target, content)
     return creature_dir
 
 
@@ -213,5 +214,4 @@ def write_prompt(creatures_dir: Path, creature: str, rel: str, body: str) -> Non
     creature_dir = creatures_dir / creature
     creature_dir.mkdir(parents=True, exist_ok=True)
     target = ensure_in_root(creature_dir, rel)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(body, encoding="utf-8")
+    write_user_text(target, body)

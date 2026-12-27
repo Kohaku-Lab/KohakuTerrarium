@@ -53,6 +53,7 @@ _DATA_IMAGE_RE = re.compile(
 class VideoGenTool(BaseTool):
     """Generate a video through xAI's asynchronous video API."""
 
+    works = "here_with_files"
     execution_mode = ExecutionMode.BACKGROUND
     needs_context = True
     network_hosts = (XAI_HOST,)
@@ -230,8 +231,10 @@ async def _resolve_input_image(reference: str, context: ToolContext) -> str:
         raise ValueError("Could not resolve the local media reference for input_image")
 
     parsed = urlparse(reference)
-    if parsed.scheme in {"http", "https"} and parsed.hostname:
-        return reference
+    if parsed.scheme in {"http", "https"}:
+        if parsed.hostname:
+            return reference
+        raise ValueError(f"{reference} names no address")
 
     path = context.resolve_path(reference)
     if _is_temporary_path(path) and not path.is_file():

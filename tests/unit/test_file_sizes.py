@@ -1,4 +1,4 @@
-"""Guard: the size of source files, in statements, and of the folders of tests."""
+"""Guard: the size of source files, in statements, and of the tests."""
 
 import ast
 import warnings
@@ -14,6 +14,34 @@ SOFT_CAP_STATEMENTS = 500
 HARD_CAP_STATEMENTS = 1000
 VSCODE_CAP_LINES = 600
 TEST_FOLDER_CAP_FILES = 20
+
+# The lines of each folder of tests/unit. Raise one only on purpose, in the commit
+# that needs it, and say there why no journey can hold the new tests.
+UNIT_LINES = {
+    "terrarium": 31_200,
+    "core": 28_100,
+    "session": 27_400,
+    "studio": 26_600,
+    "api": 24_000,
+    "llm": 18_900,
+    "terminal": 14_800,
+    "builtins": 14_400,
+    "laboratory": 14_000,
+    "browser": 10_500,
+    "computer": 8_800,
+    "cli": 7_800,
+    "utils": 7_200,
+    "machines": 6_700,
+    "modules": 6_100,
+    "packaging": 3_200,
+    "scripts": 2_700,
+    "packages": 2_500,
+    "launcher": 2_300,
+    "hosting": 2_200,
+    "mcp_server": 2_100,
+    "all others": 17_000,
+}
+UNIT_LEEWAY = 1.03
 
 
 def count_statements(source: str) -> int:
@@ -75,6 +103,25 @@ def test_folders_of_tests_under_file_cap():
     sizes = Counter(p.parent.relative_to(ROOT).as_posix() for p in files)
     large = {name: n for name, n in sizes.items() if n > TEST_FOLDER_CAP_FILES}
     assert not large, "sort these by what they are about"
+
+
+def test_the_unit_tests_do_not_grow_back():
+    lines = Counter()
+    for path in (TESTS / "unit").rglob("*.py"):
+        folder = path.relative_to(TESTS / "unit").parts[0]
+        lines[
+            folder if folder in UNIT_LINES else "all others"
+        ] += path.read_bytes().count(b"\n")
+    grown = {
+        folder: f"{n} lines, {UNIT_LINES[folder]} are planned"
+        for folder, n in lines.items()
+        if n > UNIT_LINES[folder] * UNIT_LEEWAY
+    }
+    assert not grown, (
+        "tests/unit grew. Add the new behaviour to a journey of tests/integration or "
+        "tests/e2e. If no journey can reach it (many cases, lost data, security, wire "
+        "formats, races), raise UNIT_LINES in this file and say why in the commit."
+    )
 
 
 def test_statement_counter_ignores_docstrings_imports_and_formatting():

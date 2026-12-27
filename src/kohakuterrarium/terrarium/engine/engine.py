@@ -391,6 +391,7 @@ class Terrarium:
         config: "CreatureBuildInput | Creature",
         *,
         pwd: str | None = None,
+        works_at: str | None = None,
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
@@ -408,7 +409,7 @@ class Terrarium:
             drive_registrations=drive_registrations,
             drive_store=drive_store,
         )
-        creature = await engine.add_creature(config, io=io)
+        creature = await engine.add_creature(config, io=io, works_at=works_at)
         return engine, creature
 
     # ------------------------------------------------------------------
@@ -501,6 +502,8 @@ class Terrarium:
         creature_id: str | None = None,
         llm: Any = None,
         pwd: str | None = None,
+        works_at: str | None = None,
+        package_tools_here: bool | None = None,
         start: bool = True,
         is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
@@ -526,7 +529,8 @@ class Terrarium:
         creatures may live below a spawned one. ``fallback_llm`` selects the
         model when neither ``llm`` nor the config does. ``io`` is described at
         :func:`build_creature`. ``settings`` (see ``creature.settling``) are given to
-        it before it starts; without ``start`` by :meth:`settle`.
+        it before it starts; without ``start`` by :meth:`settle`. ``works_at`` names
+        another place its tools work at (``hypha/place.py``), empty for this computer.
         """
         limits = self.limits_for_new(parent_creature_id)
         if limits is not None and isinstance(config, Creature):
@@ -543,6 +547,8 @@ class Terrarium:
                 llm=llm,
                 fallback_llm=fallback_llm,
                 pwd=pwd,
+                works_at=works_at,
+                package_tools_here=package_tools_here,
                 start=start and not settles,
                 is_privileged=is_privileged,
                 parent_creature_id=parent_creature_id,
@@ -1217,6 +1223,8 @@ class Terrarium:
         *,
         graph: GraphRef | None = None,
         pwd: str | None = None,
+        works_at: str | None = None,
+        package_tools_here: bool | None = None,
         llm: Any = None,
         strict: bool = True,
         start: bool = True,
@@ -1232,12 +1240,16 @@ class Terrarium:
 
         ``session`` follows ``add_creature`` and creates one graph store, which is
         called ``session_name`` from its first record on.
+        ``works_at`` and ``package_tools_here`` are for the members that say no place of
+        their own.
         ``created_ids`` collects only creatures added by this call.
         ``on_applied`` runs after the members are in place and before the
         checkpoint; if it raises, the whole application rolls back.
         ``settings`` are for each creature, which :meth:`settle` gives it: with them
         the recipe does not start any.
         """
+        if works_at is not None or package_tools_here is not None:
+            recipe = _recipe.team_at(recipe, works_at, package_tools_here)
         return await self.arrivals.run(
             self._apply_recipe(
                 recipe,

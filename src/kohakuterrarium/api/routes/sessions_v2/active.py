@@ -8,6 +8,7 @@ adapt the same session model for older clients.
 import asyncio
 from contextlib import suppress
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import yaml
@@ -19,6 +20,7 @@ from kohakuterrarium.api.caller.session_folders import get_session_owner
 from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.places.routes import chosen_place
 from kohakuterrarium.api.routes.gems.looks import get_looks
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
@@ -83,6 +85,8 @@ class CreaturePayload(BaseModel):
     name: str | None = None
     name_suggested: bool = False
     on_node: str | None = None  # Omission targets the lab host.
+    works_at: str | None = None  # Another place for the tools; see hypha/place.py.
+    package_tools_here: bool | None = None  # Tools of packages go on here all the same.
     watched: bool = False  # A person sees the session and can be asked.
 
 
@@ -145,6 +149,7 @@ async def create_creature_session(
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
     bringer: Bringer = Depends(),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     """Start a single-creature session on the host or a selected worker.
 
@@ -152,6 +157,7 @@ async def create_creature_session(
     """
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
+    works_at = await chosen_place(req.works_at, paths)
     config = await bringer.creature(req.config_path, node)
     with start_errors_told():
         session = await lifecycle.start_creature(
@@ -164,6 +170,8 @@ async def create_creature_session(
             name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
+            works_at=works_at,
+            package_tools_here=req.package_tools_here,
         )
         await record_owner(service, session, owner)
         if config.folder:
@@ -180,10 +188,12 @@ async def create_terrarium_session(
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
     bringer: Bringer = Depends(),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
+    works_at = await chosen_place(req.works_at, paths)
     await bringer.team(req.config_path, node)
     with start_errors_told():
         session = await lifecycle.start_terrarium(
@@ -195,6 +205,8 @@ async def create_terrarium_session(
             llm=req.llm,
             on_node=node,
             watched=req.watched,
+            works_at=works_at,
+            package_tools_here=req.package_tools_here,
         )
         await record_owner(service, session, owner)
         await bringer.dress(session, req.config_path, node)
@@ -214,9 +226,11 @@ async def create_agent_compat(
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
     bringer: Bringer = Depends(),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
+    works_at = await chosen_place(req.works_at, paths)
     config = await bringer.creature(req.config_path, node)
     with start_errors_told():
         session = await lifecycle.start_creature(
@@ -229,6 +243,8 @@ async def create_agent_compat(
             name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
+            works_at=works_at,
+            package_tools_here=req.package_tools_here,
         )
         await record_owner(service, session, owner)
         if config.folder:
@@ -252,9 +268,11 @@ async def create_terrarium_compat(
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
     bringer: Bringer = Depends(),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
+    works_at = await chosen_place(req.works_at, paths)
     await bringer.team(req.config_path, node)
     with start_errors_told():
         session = await lifecycle.start_terrarium(
@@ -266,6 +284,8 @@ async def create_terrarium_compat(
             llm=req.llm,
             on_node=node,
             watched=req.watched,
+            works_at=works_at,
+            package_tools_here=req.package_tools_here,
         )
         await record_owner(service, session, owner)
         await bringer.dress(session, req.config_path, node)
@@ -654,7 +674,13 @@ async def add_session_creature(
     try:
         with start_errors_told():
             cid = await _added(
-                service, session_id, cfg, llm=req.llm, watched=req.watched
+                service,
+                session_id,
+                cfg,
+                llm=req.llm,
+                watched=req.watched,
+                works_at=await chosen_place(req.works_at, paths),
+                package_tools_here=req.package_tools_here,
             )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
@@ -665,15 +691,11 @@ async def _added(
     service: TerrariumService,
     session_id: str,
     config: CreatureConfig,
-    *,
-    llm: str | None,
-    watched: bool,
+    **how: Any,
 ) -> str:
     """The id of a creature that joined; a mistyped field in its config is a 400."""
     try:
-        return await lifecycle.add_creature(
-            service, session_id, config, llm=llm, watched=watched
-        )
+        return await lifecycle.add_creature(service, session_id, config, **how)
     except (TypeError, AttributeError) as e:
         raise HTTPException(400, error_text(e)) from e
 

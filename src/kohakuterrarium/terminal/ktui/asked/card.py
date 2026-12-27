@@ -437,7 +437,7 @@ async def _shown(
         return image_cell(await fetch(url) if fetch else url, name, place=view.media)
     text = await _text(url, view, shell)
     if text is None:
-        return Text(f"↗ {name}", link=link_of(url, view.media), tone="accent")
+        return Text(f"↗ {name}", link=link_of(url, view.media) or None, tone="accent")
     if is_patch(name):
         return Diff(text=text, path=name)
     if ending == ".md":

@@ -1,9 +1,9 @@
 <template>
   <!-- Assistant text: Markdown, with each inline <ui> block drawn as a kt.ui tree. -->
-  <MarkdownRenderer v-if="!segments" :content="shown" :breaks="breaks" :origin="origin" />
+  <MarkdownRenderer v-if="!segments" :content="shown" :whole="!streaming" :breaks="breaks" :origin="origin" />
   <div v-else class="kt-assistant-text" data-test="assistant-text">
     <template v-for="(segment, i) in segments" :key="`${i}:${segment.kind}`">
-      <MarkdownRenderer v-if="segment.kind === 'markdown'" :content="segment.text" :breaks="breaks" :origin="origin" />
+      <MarkdownRenderer v-if="segment.kind === 'markdown'" :content="segment.text" :whole="!streaming" :breaks="breaks" :origin="origin" />
       <ExtensionFenceBlock v-else-if="segment.kind === 'fence'" :id="segment.id" :source="segment.source" @say="(text) => emit('say', text)" />
       <InlineUiBlock v-else :source="segment.source" :closed="segment.closed" :streaming="streaming" :can-open-canvas="canOpenCanvas" :binding="bindingFor(blockIds[i])" :say-blocked="sayBlocked" @say="(text) => emit('say', text)" @open-canvas="(payload) => emit('open-canvas', payload)" />
     </template>

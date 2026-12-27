@@ -52,6 +52,10 @@ describe("history rows", () => {
     })
     const shown = Object.entries(bare).filter(([k]) => k !== "key")
     expect(shown.some(([, v]) => String(v).includes("3d736342"))).toBe(false)
+    // The name KT gave a team, that of a creature, is only for one nobody has spoken to.
+    expect(historyRow({ ...base, kt_name: "ren" }).label).toBe("older prompt")
+    const unspoken = historyRow({ ...base, preview: "", last_user: "", kt_name: "ren" })
+    expect(unspoken).toMatchObject({ label: "ren", labelFrom: "recipe", recipe: "pair" })
     expect(historyRow({ name: "solo" })).toMatchObject({ label: "solo", line: "" })
     expect(historyRow({ name: "x", preview: "p" })).toMatchObject({ label: "p", line: "" })
     const cut = historyRow({

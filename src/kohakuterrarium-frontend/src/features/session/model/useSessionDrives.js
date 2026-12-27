@@ -32,7 +32,7 @@ export function useSessionDrives(ctx, { poll = false, kept = false } = {}) {
       DRIVE_POLL_MS,
     )
     const start = () => {
-      if (!ensureLoaded() && store.sessionId) store.reconcile()
+      if (!ensureLoaded() && store.sessionId && !store.loading) store.reconcile()
       poller.start()
     }
     if (kept) {

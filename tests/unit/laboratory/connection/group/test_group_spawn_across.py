@@ -45,7 +45,12 @@ from kohakuterrarium.terrarium.tools.permission import own_ids
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
-from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.two_workers import (
+    know_all,
+    read_by,
+    team_of_two,
+    two_workers,
+)
 from tests.helpers.managers.gem_life import call
 from tests.helpers.waiting import wait_until
 
@@ -493,8 +498,7 @@ async def test_a_grandchild_counts_and_comes_back_to_the_first_machine(scout):
         await use(lead, GroupRemoveNodeTool(), creature_id="middle")
         assert last.parent_creature_id == lead.creature_id
         assert engines["w2"].list_creatures() == []
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         # Both run on w1 now, and the lead still leads it.
         assert not machine_links(engines["w2"], middle.graph_id)
         await use(lead, GroupControlNodeTool(), creature_id="last", action="pause")
@@ -557,8 +561,7 @@ async def test_a_team_stays_one_while_a_worker_is_away(scout):
         [link] = service._cluster_links
         counted = service._cluster_link_refs[link]
         await service.leave()
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         away = (await run(lead, GroupStatusTool())).output
         assert "far" in away and "w1 (away since" in away
         assert "Creatures below you: 1." in away
@@ -594,8 +597,7 @@ async def test_a_worker_that_was_started_again_joins_the_team_on_resume(scout):
             parent_creature_id=lead.creature_id,
             start=False,
         )
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         assert service._cluster_links == {link}
         assert service._cluster_link_refs[link] == counted
         await use(lead, GroupRemoveNodeTool(), creature_id="far")
@@ -603,8 +605,7 @@ async def test_a_worker_that_was_started_again_joins_the_team_on_resume(scout):
 
 
 async def settled(service):
-    await service.list_creatures()
-    await service.group.kin.settled()
+    await know_all(service)
 
 
 @pytest.fixture
@@ -857,8 +858,7 @@ async def test_a_new_host_corrects_what_a_machine_was_told_before():
         stale = {"machines": ["w2"], "creator": "", "has_team": True}
         engines["w1"]._kin_elsewhere = {info.creature_id: stale}
         service.group.kin.forget("w1")
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         assert machine_links(engines["w1"], info.graph_id) == {}
 
 
@@ -879,8 +879,7 @@ async def test_a_machine_that_left_while_it_was_told_is_told_again(monkeypatch):
             return answer
 
         monkeypatch.setattr(service, "node_call", restarted_meanwhile)
-        await service.list_creatures()
-        await service.group.kin.settled()
+        await know_all(service)
         assert restarts == []
         assert machine_links(engines["w1"], info.graph_id) == {}
 

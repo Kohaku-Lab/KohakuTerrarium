@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from math import inf
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.agent.place import PLACE_ACTIVITY
 from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.terminal.ktui.remote.outbox import (
     BLOCK_STATE,
@@ -399,6 +400,8 @@ class FrameDispatch:
             return
         if kind == FILE_NOTE and (note := md.get("note")):
             md["note"] = with_its_machine(note, creature.home)
+        if kind == PLACE_ACTIVITY and creature.agent.works_at is not None:
+            creature.agent.works_at |= md["works_at"]
         out.on_activity_with_metadata(kind, detail, md)
         if kind == "session_info":
             agent = creature.agent

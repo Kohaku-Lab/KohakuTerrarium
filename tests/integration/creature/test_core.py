@@ -29,7 +29,7 @@ import copy
 import json
 import re
 import time
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 from typing import Callable
 
@@ -641,6 +641,21 @@ class _SubagentGatePlugin(BasePlugin):
         if kwargs.get("name") == self._blocked:
             raise PluginBlockError(f"{self._blocked} is forbidden")
         return f"{task} [gated]"
+
+
+class _EndlessTrigger(BaseTrigger):
+    """A trigger that never fires, and whose end takes until ``release``."""
+
+    def __init__(self) -> None:
+        super().__init__(prompt="")
+        self.ending, self.release = asyncio.Event(), asyncio.Event()
+
+    async def wait_for_trigger(self) -> TriggerEvent | None:
+        await asyncio.Event().wait()
+
+    async def _on_stop(self) -> None:
+        self.ending.set()
+        await self.release.wait()
 
 
 class _OneShotTrigger(BaseTrigger):
@@ -2181,10 +2196,7 @@ class TestCoreIntegration:
         agent.subagent_manager.register(plan_cfg)
         agent.registry.register_subagent("planner", plan_cfg)
         # The sub-agents share one deterministic LLM; each spawn consumes
-        # the next scripted reply in order. The gate plugin appends
-        # " [gated]" to every task — the explore sub-agent's third spawn
-        # receives a task ending in "[gated]", so its scripted reply is
-        # keyed on that exact substring.
+        # the next scripted reply in order.
         agent.subagent_manager.llm = ScriptedLLM(
             [
                 "explored:done",
@@ -2233,10 +2245,8 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 4
 
             # --- Turn 3: pre_subagent_run rewrites the task -------------
-            # The gate plugin appends "[gated]" to the dispatched task.
-            # The explore sub-agent's scripted reply is keyed on that
-            # exact suffix, so a green turn here PROVES the rewrite
-            # reached ``spawn_from_event``.
+            # The gate plugin appends "[gated]" to the dispatched task, and the
+            # sub-agent is asked with it.
             agent.plugins.register(_SubagentGatePlugin("planner"))
             await _drain_chat(creature, "gated rerun please")
             await _settle(lambda: agent.llm.call_count == 6 and not agent.is_processing)
@@ -2246,6 +2256,8 @@ class TestCoreIntegration:
                 for m in agent.controller.conversation.get_messages()
             )
             assert "explored:gated ok" in convo_text3
+            asked = str(agent.subagent_manager.llm.call_log[-1])
+            assert "check again [gated]" in asked
             assert agent.llm.call_count == 6
 
             # --- Turn 4: pre_subagent_run VETOES a forbidden delegate --
@@ -3621,6 +3633,24 @@ class TestCoreIntegration:
                 await hung_agent.stop()
             assert again.value.report.terminated
 
+        # A stop without a limit waits for a trigger that does not end. Who asks with
+        # a limit meanwhile gets an answer, and nothing late is written.
+        endless = _EndlessTrigger()
+        config = AgentConfig(name="endless", system_prompt="plain")
+        waiting = await Agent.build(config, llm=ScriptedLLM(["OK"]), io="headless")
+        await waiting.start()
+        await waiting.add_trigger(endless)
+        unbounded = asyncio.create_task(waiting.stop())
+        await asyncio.wait_for(endless.ending.wait(), 5)
+        with pytest.raises(ShutdownIncompleteError) as late:
+            await asyncio.wait_for(waiting.stop(grace=0), 20)
+        assert late.value.report.timed_out and not unbounded.done()
+        assert waiting.controller.conversation.sealed
+        assert waiting.output_router.revoked
+        endless.release.set()
+        with suppress(ShutdownIncompleteError):
+            await asyncio.wait_for(unbounded, 20)
+
     @pytest.mark.timeout(120)
     async def test_a_server_beside_the_work(self, tmp_path):
         """A creature starts a server for the background, goes on beside it in the
@@ -4220,6 +4250,7 @@ class TestCoreIntegration:
             )
             new_dir = agent_path / "subtree"
             new_dir.mkdir()
+            store.meta["last_active"] = ""
             resolved = agent.workspace.set(new_dir)
             assert resolved == str(new_dir.resolve())
             # The switch took on the executor — every fresh ToolContext
@@ -4227,8 +4258,9 @@ class TestCoreIntegration:
             assert str(agent.executor._working_dir) == str(new_dir.resolve())
             assert agent.workspace.get() == str(new_dir.resolve())
             # The session store's meta picked up the new pwd so resume
-            # restores the latest cwd.
+            # restores the latest cwd; the session counts as used now.
             assert store.meta["pwd"] == str(new_dir.resolve())
+            assert store.meta["last_active"]
             # A non-existent path is rejected before any state changes.
             with pytest.raises(ValueError):
                 agent.workspace.set(agent_path / "does-not-exist")

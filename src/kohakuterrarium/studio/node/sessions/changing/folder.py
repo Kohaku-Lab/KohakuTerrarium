@@ -29,12 +29,13 @@ async def set_folder(
         for cid in engine.get_graph(chosen.graph_id).creature_ids
     ]
     going = [chosen]
-    if with_unused:
+    if with_unused and chosen.agent.hands is None:
         going += [
             other
             for other in members
             if other is not chosen
             and hasattr(other.agent, "workspace")
+            and other.agent.hands is None
             and other.agent.workspace.get() == before
             and not _has_worked(other)
         ]

@@ -2,13 +2,13 @@
 text of what was piped in."""
 
 import asyncio
-import locale
 import sys
 from collections.abc import Callable
 from concurrent.futures import Future
 from typing import Any, TypeVar
 
 from kohakuterrarium.utils.async_utils import start_in_daemon_thread
+from kohakuterrarium.utils.file.text.encoding import system_encoding
 
 T = TypeVar("T")
 
@@ -21,7 +21,7 @@ def decoded(data: bytes) -> str:
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return data.decode(locale.getpreferredencoding(False), "replace")
+        return data.decode(system_encoding(), "replace")
 
 
 def piped_text(text: str) -> str:

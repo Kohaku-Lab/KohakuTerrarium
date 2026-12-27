@@ -129,6 +129,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._stop_watching: Callable[[], None] | None = None
         self._task: asyncio.Task | None = None
         self._stopping = False
+        self._leaves_turns = False
         # Serial admission per assignee prevents concurrent drive turns from
         # bypassing fairness accounting.
         self._inflight: dict[str, str] = {}
@@ -167,18 +168,22 @@ class DriveDispatcher(DeliveryFailureMixin):
         """Start the dispatcher unless it is already running."""
         if self._task is not None:
             return
-        self._stopping = False
+        self._stopping = self._leaves_turns = False
         self._loop = asyncio.get_running_loop()
         watch = getattr(self._repo, "watch_changes", None)
         self._stop_watching = watch(self._on_change) if watch is not None else None
         self._task = asyncio.create_task(self._run())
 
-    async def stop(self) -> None:
+    async def stop(self, *, leave_turns: bool = False) -> None:
         """Stop the loop, drain settlements, and release outstanding claims.
+
+        With ``leave_turns`` nobody waits for a turn that runs: this process ends, and its
+        delivery stays admitted for the next one, as after a crash.
 
         Repository closure may race shutdown. In that case no claim can be
         released through the closed store, so closure is treated as quiescence.
         """
+        self._leaves_turns = leave_turns
         task = self._task
         self._task = None
         if self._stop_watching is not None:
@@ -616,6 +621,9 @@ class DriveDispatcher(DeliveryFailureMixin):
         )
 
     async def _drain_settlements(self) -> None:
+        for assignee, turn in self._turns.items():
+            if self._leaves_turns and not turn.ends.done():
+                self._settling[assignee].cancel()
         tasks = list(self._settle_tasks)
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)

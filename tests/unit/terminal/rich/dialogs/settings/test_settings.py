@@ -129,3 +129,13 @@ def test_an_edited_mcp_server_keeps_its_headers_and_an_old_one_its_transport():
     (transport,) = (f for f in overlay._form.fields if f.key == "transport")
     assert transport.options == ["stdio", "streamable_http", "sse"]
     assert transport.value == "sse"
+
+
+def test_what_a_readme_says_of_a_server_fills_the_form_when_it_is_pasted():
+    overlay = _open("MCP")
+    overlay.handle_text(
+        '{"mcpServers": {"gh": {"command": "gh-mcp", "env": {"T": "<t>"}}}}'
+    )
+    shown = {field.key: field.value for field in overlay._form.fields}
+    assert (shown["name"], shown["command"], shown["env"]) == ("gh", "gh-mcp", "T=<t>")
+    assert "<t>" in overlay._form.message

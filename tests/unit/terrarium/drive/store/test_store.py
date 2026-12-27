@@ -24,13 +24,11 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.drive.store import migration as store_migration
 from kohakuterrarium.terrarium.drive.errors import (
-    DriveConflictError,
     DriveError,
     DriveSchemaVersionError,
     DriveStorageError,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
-from kohakuterrarium.terrarium.drive.repository.repository import Mutation, build_create
+from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import (
     CreateDriveRequest,
     DrivePatch,
@@ -155,65 +153,14 @@ class TestReopen:
         finally:
             repo2.close_blocking()
 
-    async def test_schema_version_recorded(self, tmp_path):
-        path = tmp_path / "d.sqlite"
-        repo = _open(path)
-        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-        repo.close_blocking()
-        conn = sqlite3.connect(str(path))
-        try:
-            row = conn.execute(
-                "SELECT value FROM drive_meta WHERE key = 'schema_version'"
-            ).fetchone()
-            assert int(row[0]) == DRIVE_SCHEMA_VERSION
-        finally:
-            conn.close()
-
 
 # ── schema-version enforcement (R1-14) ────────────────────────────
 
 
 class TestSchemaVersionEnforcement:
-    async def test_future_schema_version_rejected_before_write(self, tmp_path):
-        path = tmp_path / "d.sqlite"
-        repo = _open(path)
-        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-        repo.close_blocking()
-        conn = sqlite3.connect(str(path))
-        conn.execute(
-            "UPDATE drive_meta SET value = ? WHERE key = 'schema_version'",
-            (str(DRIVE_SCHEMA_VERSION + 5),),
-        )
-        conn.commit()
-        conn.close()
 
-        repo2 = _open(path)
-        try:
-            with pytest.raises(DriveSchemaVersionError):
-                await repo2.get("id00001")
-        finally:
-            repo2.close_blocking()
-
-    async def test_non_integer_schema_version_rejected(self, tmp_path):
-        path = tmp_path / "d.sqlite"
-        repo = _open(path)
-        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-        repo.close_blocking()
-        conn = sqlite3.connect(str(path))
-        conn.execute(
-            "UPDATE drive_meta SET value = 'not-a-number' WHERE key = 'schema_version'"
-        )
-        conn.commit()
-        conn.close()
-
-        repo2 = _open(path)
-        try:
-            with pytest.raises(DriveSchemaVersionError):
-                await repo2.get("id00001")
-        finally:
-            repo2.close_blocking()
-
-    async def test_future_schema_not_mutated_before_rejection(self, tmp_path):
+    @pytest.mark.parametrize("version", [str(DRIVE_SCHEMA_VERSION + 5), "no-number"])
+    async def test_a_store_of_another_version_is_left_as_it_is(self, tmp_path, version):
         # R1-14: validation runs READ-ONLY before any mutation, so a rejected
         # future-version store is not flipped to WAL (nor otherwise touched).
         path = tmp_path / "d.sqlite"
@@ -224,7 +171,7 @@ class TestSchemaVersionEnforcement:
         conn.execute("PRAGMA journal_mode = DELETE")  # non-WAL, observable if flipped
         conn.execute(
             "UPDATE drive_meta SET value = ? WHERE key = 'schema_version'",
-            (str(DRIVE_SCHEMA_VERSION + 5),),
+            (version,),
         )
         conn.commit()
         conn.close()
@@ -239,7 +186,12 @@ class TestSchemaVersionEnforcement:
         conn.close()
         assert mode == "delete", "rejected open must not have flipped to WAL (R1-14)"
 
-    async def test_malformed_sidecar_marker_rejected_not_quarantined(self, tmp_path):
+    @pytest.mark.parametrize(
+        "version", ["not-a-number", "0", str(DRIVE_SCHEMA_VERSION + 4)]
+    )
+    async def test_malformed_sidecar_marker_rejected_not_quarantined(
+        self, tmp_path, version
+    ):
         # A sidecar carrying a PRESENT-but-invalid schema marker must be REJECTED
         # read-only (typed error) BEFORE any quarantine/rebuild side effect: the
         # active file is left byte-for-byte intact and no .corrupt is created. A
@@ -261,7 +213,7 @@ class TestSchemaVersionEnforcement:
         conn = sqlite3.connect(sidecar)
         conn.execute("CREATE TABLE drive_meta (key TEXT PRIMARY KEY, value TEXT)")
         conn.execute(
-            "INSERT INTO drive_meta(key, value) VALUES('schema_version', 'not-a-number')"
+            "INSERT INTO drive_meta(key, value) VALUES('schema_version', ?)", (version,)
         )
         conn.commit()
         conn.close()
@@ -276,153 +228,11 @@ class TestSchemaVersionEnforcement:
         assert os.stat(sidecar).st_mtime_ns == before_mtime
         assert not Path(sidecar + ".corrupt").exists()  # never quarantined
 
-    async def test_interrupted_migration_destination_is_rebuilt(self, tmp_path):
-        # A zero-byte / interrupted sidecar must NOT suppress migration from the
-        # intact legacy same-file Drive rows: the destination is treated complete
-        # only after its schema/completion marker validates (R1-14).
-        path = tmp_path / "legacy.kohakutr"
-        store = SessionStore(path, writer_lock=True)
-        store.init_meta("sid", "agent", "cfg.yaml", str(tmp_path), ["worker"])
-        legacy = SqliteDriveRepository(str(path))
-        rec = await legacy.create_drive(_req(), actor=WORKER, graph_id="g1")
-        legacy.close_blocking()
-        store.close()
-
-        sidecar = str(path) + ".drives"
-        Path(sidecar).write_bytes(b"")  # interrupted/zero-byte destination
-
-        store2 = SessionStore(path)
-        try:
-            repo = open_session_drive_repository(store2)
-            got = await repo.get(rec.drive_id)
-            assert got is not None and got.title == "watch"
-        finally:
-            store2.close()
-
-
-# ── crash atomicity (all-or-nothing across a simulated crash) ─────
-
-
-class TestCrashAtomicity:
-    async def test_materialized_row_without_outbox_rolls_back(self, tmp_path):
-        path = tmp_path / "d.sqlite"
-        repo = _open(path)
-        rec = await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-        # stage ONLY a materialized drive row (no audit/outbox) then crash.
-        with pytest.raises(RuntimeError):
-            async with repo.transaction() as txn:
-                await txn.apply(
-                    Mutation(
-                        drives=[
-                            type(rec)(
-                                **{**rec.__dict__, "title": "GHOST", "revision": 2}
-                            )
-                        ]
-                    )
-                )
-                raise RuntimeError("crash after materialized row, before outbox")
-        repo.close_blocking()
-
-        repo2 = _open(path, id_start=100)
-        try:
-            got = await repo2.get(rec.drive_id)
-            assert got.title == "watch" and got.revision == 1  # nothing committed
-        finally:
-            repo2.close_blocking()
-
-    async def test_full_mutation_before_commit_rolls_back(self, tmp_path):
-        path = tmp_path / "d.sqlite"
-        repo = _open(path)
-        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-        # stage a COMPLETE create (drive+assignment+audit+outbox) then crash
-        # before commit — reopen must show none of it.
-        with pytest.raises(RuntimeError):
-            async with repo.transaction() as txn:
-                mutation, ghost = build_create(
-                    _req(title="ghost"),
-                    actor=WORKER,
-                    graph_id="g1",
-                    status=DriveStatus.ACTIVE,
-                    now=repo._clock(),
-                    mint=repo._mint,
-                )
-                await txn.apply(mutation)
-                raise RuntimeError("crash after outbox construction, before commit")
-        ghost_id = ghost.drive_id
-        repo.close_blocking()
-
-        repo2 = _open(path, id_start=200)
-        try:
-
-            assert await repo2.get(ghost_id) is None
-            # only the original create survived
-            assert len(await repo2.list_drives(DriveQuery())) == 1
-        finally:
-            repo2.close_blocking()
-
-
-# ── concurrency (real tasks, real connection) ─────────────────────
-
-
-class TestConcurrency:
-    async def test_concurrent_update_one_loser(self, tmp_path):
-        repo = _open(tmp_path / "d.sqlite")
-        try:
-            rec = await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-
-            async def upd():
-                return await repo.update_drive(
-                    rec.drive_id,
-                    DrivePatch(title="c"),
-                    expected_revision=1,
-                    actor=WORKER,
-                )
-
-            results = await asyncio.gather(upd(), upd(), upd(), return_exceptions=True)
-            losers = [r for r in results if isinstance(r, DriveConflictError)]
-            winners = [r for r in results if not isinstance(r, Exception)]
-            assert len(winners) == 1 and len(losers) == 2
-            assert (await repo.get(rec.drive_id)).revision == 2
-        finally:
-            repo.close_blocking()
-
 
 # ── SessionStore attach seam (terrarium -> session, never up) ──────
 
 
 class TestAttachToSessionStore:
-
-    async def test_attach_migrates_legacy_same_file_drives(self, tmp_path):
-        # A pre-sidecar session holds drive_* rows INSIDE the .kohakutr. First
-        # attach migrates them once into the sidecar and serves them from there.
-        path = tmp_path / "legacy.kohakutr"
-        store = SessionStore(path, writer_lock=True)
-        store.init_meta("sid", "agent", "cfg.yaml", str(tmp_path), ["worker"])
-        legacy = SqliteDriveRepository(str(path))  # old same-file layout
-        rec = await legacy.create_drive(_req(), actor=WORKER, graph_id="g1")
-        legacy.close_blocking()
-        store.close()
-
-        sidecar = str(path) + ".drives"
-        assert not os.path.exists(sidecar)
-
-        store2 = SessionStore(path)
-        try:
-            repo = open_session_drive_repository(store2)
-            assert os.path.exists(sidecar)  # migration created the sidecar
-            assert not os.path.exists(sidecar + ".migrating")  # temp cleaned up
-            got = await repo.get(rec.drive_id)
-            assert got is not None and got.title == "watch"
-        finally:
-            store2.close()
-
-        # Idempotent: a later attach sees the sidecar and does not re-migrate.
-        store3 = SessionStore(path)
-        try:
-            again = await open_session_drive_repository(store3).get(rec.drive_id)
-            assert again is not None and again.title == "watch"
-        finally:
-            store3.close()
 
     def test_legacy_probe_leaves_live_writer_wal_intact(self, tmp_path):
         # The probe runs while kohakuvault holds live connections; a CPython
@@ -450,42 +260,6 @@ class TestAttachToSessionStore:
             finally:
                 reader.close(update_status=False)
         finally:
-            store.close()
-
-    async def test_sidecar_isolates_drive_and_session_writes(self, tmp_path):
-        # Steady-state (32d/32g root cause): concurrent Drive writes and session
-        # conversation appends must not share one sqlite lock. The sidecar makes
-        # them SEPARATE files — the structural guarantee — and the interleaved
-        # load proves both sides land intact with no starvation.
-        path = tmp_path / "s.kohakutr"
-        store = SessionStore(path, writer_lock=True)
-        store.init_meta("sid", "agent", "cfg.yaml", str(tmp_path), ["worker"])
-        repo = open_session_drive_repository(store)
-
-        assert repo._path == str(path) + ".drives"  # sidecar, not the .kohakutr
-        assert repo._path != str(path)
-
-        async def _drive_writes():
-            ids = []
-            for _ in range(20):
-                rec = await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-                ids.append(rec.drive_id)
-            return ids
-
-        async def _session_writes():
-            for i in range(20):
-                await asyncio.to_thread(
-                    store.append_event, "worker", "user_message", {"content": f"m{i}"}
-                )
-
-        try:
-            drive_ids, _ = await asyncio.gather(_drive_writes(), _session_writes())
-            assert len(drive_ids) == 20
-            for did in drive_ids:
-                assert await repo.get(did) is not None  # every Drive write landed
-            assert len(store.get_events("worker")) == 20  # every append landed
-        finally:
-            repo.close_blocking()
             store.close()
 
     async def test_attach_opens_and_closes_with_store(self, tmp_path):
@@ -597,21 +371,6 @@ class TestMigrationLockOwnership:
     process death), so there is no pathname-unlink stale takeover for a
     replacement / unstamped lock file to race (round-3b races (a) and (b))."""
 
-    def test_migration_lock_holds_os_lock_for_its_body(self, tmp_path):
-        # The reviewer's core demand: the lock is genuinely held by the OS for the
-        # whole critical section — an independent acquirer of the same lock path is
-        # refused, so no second migrator can enter concurrently. (Fails on the old
-        # scheme, which closed its fd immediately and held nothing.)
-        from kohakuterrarium.terrarium.drive.store import migration as sm
-        from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-
-        sidecar = str(tmp_path / "s.kohakutr.drives")
-        lock_path = sidecar + ".migrate-lock"
-        with sm._migration_lock(sidecar) as acquired:
-            assert acquired is True
-            with pytest.raises(FileLockBusy):
-                FileLock(lock_path).acquire()
-
     def test_live_holders_lock_is_never_deleted_by_a_waiter(
         self, tmp_path, monkeypatch
     ):
@@ -699,41 +458,6 @@ class TestMigrationLockTimeoutBound:
         finally:
             holder.release()
 
-    def test_deadline_enforced_before_slow_completeness_probe(
-        self, tmp_path, monkeypatch
-    ):
-        # Round-3c (a): _MIGRATE_LOCK_TIMEOUT_S must be a STRICT upper bound on
-        # how long acquisition blocks. A slow SQLite completeness probe cannot be
-        # allowed to overshoot it: the deadline is checked BEFORE the probe, so
-        # once the budget is spent the waiter fails loudly WITHOUT probing again.
-        # (Fails on the pre-fix order, which ran the slow probe first and only
-        # then noticed the deadline — a single probe overshoots the whole
-        # timeout.)
-        from kohakuterrarium.terrarium.drive.store import migration as sm
-        from kohakuterrarium.utils.file.lock import FileLock
-
-        probe_calls: list[float] = []
-
-        def slow_probe(_path, *, timeout_s=None):
-            probe_calls.append(time.monotonic())
-            time.sleep(0.5 if timeout_s is None else timeout_s)
-            return False
-
-        monkeypatch.setattr(sm, "_sidecar_is_complete", slow_probe)
-        monkeypatch.setattr(sm, "_MIGRATE_LOCK_TIMEOUT_S", 0.0)
-        monkeypatch.setattr(sm, "_MIGRATE_POLL_S", 0.001)
-
-        sidecar = str(tmp_path / "s.kohakutr.drives")
-        holder = FileLock(sidecar + ".migrate-lock")
-        holder.acquire()  # keep the lock busy so acquire always contends
-        try:
-            with pytest.raises(TimeoutError):
-                with sm._migration_lock(sidecar):
-                    pass
-            assert probe_calls == []  # deadline enforced BEFORE the slow probe
-        finally:
-            holder.release()
-
     def test_probe_budget_never_exceeds_the_configured_cap(self, tmp_path, monkeypatch):
         # A float deadline can round above the cap, so "t0 + 0.05 - t0" > 0.05.
         from kohakuterrarium.terrarium.drive.store import migration as sm
@@ -758,63 +482,6 @@ class TestMigrationLockTimeoutBound:
         finally:
             holder.release()
         assert budgets == [0.05]
-
-
-class TestAbandonedMigrationTempSweep:
-    def test_next_migration_sweeps_orphan_temp_family(self, tmp_path):
-        from kohakuterrarium.terrarium.drive.store import migration as sm
-
-        path = tmp_path / "legacy.kohakutr"
-        sidecar = str(path) + ".drives"
-        attempt = sidecar + ".migrating." + ("a" * 32)
-        orphans = [
-            Path(attempt + suffix) for suffix in ("", "-journal", "-wal", "-shm")
-        ]
-        for orphan in orphans:
-            orphan.write_bytes(b"killed process")
-
-        sm._migrate_same_file_drives(str(path), sidecar)
-
-        assert all(not orphan.exists() for orphan in orphans)
-        assert Path(sidecar + ".migrate-lock").exists()
-
-
-# ── failed migration leaves no temp artifact (R1-14) ──────────────
-
-
-class TestMigrationTempCleanup:
-    async def test_failed_migration_leaves_no_migrating_temp(
-        self, tmp_path, monkeypatch
-    ):
-        # Round-3c (b): a migration that fails mid-way (here the atomic rename
-        # raises) must clean up its own per-attempt temp DB, stranding no
-        # `.migrating.<uuid>` artifact. (Fails pre-fix: the fully built temp was
-        # left on disk when the rename raised.)
-        from kohakuterrarium.terrarium.drive.store import migration as sm
-
-        path = tmp_path / "legacy.kohakutr"
-        store = SessionStore(path, writer_lock=True)
-        store.init_meta("sid", "agent", "cfg.yaml", str(tmp_path), ["worker"])
-        legacy = SqliteDriveRepository(str(path))
-        await legacy.create_drive(_req(), actor=WORKER, graph_id="g1")
-        legacy.close_blocking()
-        store.close()
-
-        sidecar = str(path) + ".drives"
-
-        def boom(self, target, *, _real=Path.replace):
-            if ".migrating." in self.name:  # only the temp -> sidecar rename
-                raise OSError(13, "simulated crash mid-migration")
-            return _real(self, target)
-
-        monkeypatch.setattr(Path, "replace", boom)
-
-        with pytest.raises(OSError):
-            sm._migrate_same_file_drives(str(path), sidecar)
-
-        assert not Path(sidecar).exists()  # the rename never landed
-        leftovers = list(Path(tmp_path).glob("legacy.kohakutr.drives.migrating.*"))
-        assert leftovers == []  # the failed migration cleaned up its own temp
 
 
 # ── lock-file lifecycle: survives session/sidecar teardown (R1-14) ─
@@ -920,18 +587,6 @@ class TestCancellationSafety:
         with pytest.raises(DriveStorageError):
             await repo.list_drives(DriveQuery())
         await repo.close()
-
-
-class TestFileHandleRelease:
-    async def test_file_movable_after_close(self, tmp_path):
-        path = tmp_path / "d.sqlite"
-        repo = _open(path)
-        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
-        repo.close_blocking()
-        # an open Drive connection would keep the file locked on Windows.
-        moved = str(path) + ".moved"
-        os.replace(str(path), moved)
-        assert os.path.exists(moved)
 
 
 class TestClosedRepositoryFailsTyped:

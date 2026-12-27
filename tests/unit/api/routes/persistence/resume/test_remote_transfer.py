@@ -1,4 +1,4 @@
-"""Atomic transfer and controller-mirror boundaries for remote resume."""
+"""What a worker is sent of a session, and the host's own copy when a resume there fails."""
 
 import base64
 import sqlite3
@@ -8,15 +8,17 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
-from aiofiles.base import AiofilesContextManager
 
 from kohakuterrarium.api.routes.persistence.resume import (
     remote_transfer as transfer_mod,
 )
 from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
+from kohakuterrarium.laboratory.file_transfer import FileTransferSourceError
+from kohakuterrarium.session.building import BUILDING_SUFFIX
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import is_open_to_write
 from tests.helpers.system.other_process import run_elsewhere
 
 
@@ -50,7 +52,13 @@ def test_index_failure_rolls_back_store_and_index(monkeypatch, tmp_path):
     index = remote_mod.get_session_index_default(tmp_path)
     original_index_row = index.get(path.name)
     original_meta = remote_mod.read_session_meta(path)
-    monkeypatch.setattr(remote_mod, "push_index_update", lambda *_args: None)
+    turned_away = []
+
+    def no_index(*_args):
+        # What the machine sends meanwhile waits here instead of in memory alone.
+        turned_away.append(is_open_to_write(path))
+
+    monkeypatch.setattr(remote_mod, "push_index_update", no_index)
 
     with pytest.raises(RuntimeError, match="session index update failed"):
         remote_mod.persist_remote_workspace_meta(
@@ -68,6 +76,7 @@ def test_index_failure_rolls_back_store_and_index(monkeypatch, tmp_path):
     for key in remote_mod._MIRROR_KEYS:
         assert restored_meta.get(key) == original_meta.get(key)
     assert index.get(path.name) == original_index_row
+    assert turned_away == [False]
 
 
 def test_undoing_a_resume_reaches_the_file_the_session_was_converted_into(tmp_path):
@@ -89,43 +98,6 @@ def test_undoing_a_resume_reaches_the_file_the_session_was_converted_into(tmp_pa
     assert [row["filename"] for row in index.iter_entries()] == [converted.name]
 
 
-async def test_source_close_error_is_404_and_aborts_before_commit(
-    tmp_path, monkeypatch
-):
-    source = _saved(tmp_path / "close-error.kohakutr")
-    original_exit = AiofilesContextManager.__aexit__
-
-    async def close_error(manager, *args):
-        await original_exit(manager, *args)
-        raise OSError("source close failed")
-
-    class Host(_Host):
-        def __init__(self):
-            self.calls = []
-
-        async def request(self, *, type, **kwargs):
-            self.calls.append(type)
-            if type == "write_begin":
-                return {"transfer_id": "close-error"}
-            if type == "write_commit":
-                raise AssertionError("source must close before commit")
-            return {}
-
-    monkeypatch.setattr(AiofilesContextManager, "__aexit__", close_error)
-    host = Host()
-    with pytest.raises(HTTPException) as error:
-        await transfer_mod.push_and_resume_member(
-            host=host,
-            request=_request_without_mirror(),
-            path=source,
-            on_node="w1",
-        )
-    assert error.value.status_code == 404
-    assert "source close failed" in error.value.detail
-    assert host.calls == ["write_begin", "write_chunk", "write_abort"]
-    source.unlink()
-
-
 async def test_a_worker_that_cannot_read_the_file_is_not_sent_it(tmp_path):
     source, host = _saved(tmp_path / "s.kohakutr"), _Host()
     host.lab_version_of = {"desk": "1.0"}.get
@@ -137,6 +109,23 @@ async def test_a_worker_that_cannot_read_the_file_is_not_sent_it(tmp_path):
             on_node="desk",
         )
     assert refused.value.status_code == 409
+
+
+async def test_a_file_that_cannot_be_read_is_no_fault_of_the_worker(
+    tmp_path, monkeypatch
+):
+    async def unreadable(*_args, **_options):
+        raise FileTransferSourceError("source close failed")
+
+    monkeypatch.setattr(transfer_mod, "stream_write_path", unreadable)
+    with pytest.raises(HTTPException, match="source close failed") as failed:
+        await transfer_mod.push_and_resume_member(
+            host=_Host(),
+            request=_request_without_mirror(),
+            path=_saved(tmp_path / "s.kohakutr"),
+            on_node="w1",
+        )
+    assert failed.value.status_code == 404
 
 
 _WRITE_AND_DIE = """
@@ -174,23 +163,4 @@ async def test_what_is_only_in_the_log_is_sent_too(tmp_path):
     arrived.write_bytes(sent)
     with closing(sqlite3.connect(arrived)) as db:
         assert db.execute("SELECT x FROM late").fetchall() == [("in the log only",)]
-    assert [one.name for one in tmp_path.glob("whole-*")] == []
-
-
-async def test_transport_os_error_is_502_and_source_handle_is_closed(tmp_path):
-    source = _saved(tmp_path / "source.kohakutr")
-
-    class Host(_Host):
-        async def request(self, **kwargs):
-            raise OSError("transport disconnected")
-
-    with pytest.raises(HTTPException) as error:
-        await transfer_mod.push_and_resume_member(
-            host=Host(),
-            request=_request_without_mirror(),
-            path=source,
-            on_node="w1",
-        )
-    assert error.value.status_code == 502
-    assert "transport disconnected" in error.value.detail
-    source.unlink()
+    assert [one.name for one in tmp_path.glob(f"*{BUILDING_SUFFIX}*")] == []

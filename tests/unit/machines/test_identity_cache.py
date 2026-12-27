@@ -33,30 +33,23 @@ class _FakeSender:
 # ── get_api_key ──────────────────────────────────────────────────
 
 
-class TestGetApiKey:
-    async def test_fetches_and_caches(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "sk-abc"}})
-        c = IdentityCache(sender)
-        out = await c.get_api_key("openai")
-        assert out == "sk-abc"
-        # Second call uses cache.
-        out2 = await c.get_api_key("openai")
-        assert out2 == "sk-abc"
-        # Only one underlying request.
-        assert len(sender.calls) == 1
+async def test_a_key_is_fetched_once_for_all_who_need_it():
+    arrives = asyncio.Event()
 
-    async def test_concurrent_fetch_coalesces(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "sk"}})
-        c = IdentityCache(sender)
-        # Run several concurrent fetches.
-        results = await asyncio.gather(
-            c.get_api_key("p"),
-            c.get_api_key("p"),
-            c.get_api_key("p"),
-        )
-        assert results == ["sk", "sk", "sk"]
-        # Only one wire request.
-        assert len(sender.calls) == 1
+    class Slow(_FakeSender):
+        async def request(self, **message):
+            answer = await super().request(**message)
+            await arrives.wait()
+            return answer
+
+    sender = Slow(responses={"get_api_key": {"key": "sk-abc"}})
+    cache = IdentityCache(sender)
+    asks = [asyncio.create_task(cache.get_api_key("openai")) for _ in range(3)]
+    await asyncio.sleep(0.01)
+    arrives.set()
+    assert await asyncio.gather(*asks) == ["sk-abc"] * 3
+    assert await cache.get_api_key("openai") == "sk-abc"
+    assert len(sender.calls) == 1
 
 
 # ── get_profile / get_mcp_server ────────────────────────────────
@@ -144,29 +137,6 @@ class TestSyncApiKey:
 
 class TestCodexTokens:
 
-    async def test_sync_codex_tokens_returns_CodexTokens_after_warm(self):
-        from kohakuterrarium.llm.codex.auth import CodexTokens
-
-        sender = _FakeSender(
-            responses={
-                "get_codex_token": {
-                    "tokens": {
-                        "access_token": "at-warm",
-                        "refresh_token": "rt-warm",
-                        "expires_at": 9999999999,
-                        "id_token": "id-warm",
-                        "account_id": "acc-warm",
-                    }
-                }
-            }
-        )
-        c = IdentityCache(sender)
-        await c.prefetch_for_codex_if_needed()
-        tokens = c.sync_codex_tokens()
-        assert isinstance(tokens, CodexTokens)
-        assert tokens.access_token == "at-warm"
-        assert tokens.account_id == "acc-warm"
-
     @pytest.mark.parametrize("ahead", [2 * 86400, -2 * 86400])
     @pytest.mark.parametrize(("left", "ended"), [(3600, False), (-3600, True)])
     async def test_a_login_ends_in_time_when_the_clocks_differ(
@@ -182,43 +152,15 @@ class TestCodexTokens:
         await c.get_codex_token()
         assert c.sync_codex_tokens().is_expired() is ended
 
-    async def test_invalidate_codex_clears(self):
-        sender = _FakeSender(
-            responses={
-                "get_codex_token": {
-                    "tokens": {
-                        "access_token": "at",
-                        "refresh_token": "rt",
-                        "expires_at": 9999999999,
-                        "id_token": "",
-                        "account_id": "",
-                    }
-                }
-            }
-        )
+    @pytest.mark.parametrize("kind", ["codex", "all"])
+    async def test_a_login_that_counts_no_more_is_forgotten(self, kind):
+        tokens = {"access_token": "at", "expires_at": 9999999999, "account_id": "acc"}
+        sender = _FakeSender(responses={"get_codex_token": {"tokens": tokens}})
         c = IdentityCache(sender)
-        await c.get_codex_token()
-        assert c.sync_codex_tokens() is not None
-        c.invalidate(kind="codex")
-        assert c.sync_codex_tokens() is None
-
-    async def test_invalidate_all_clears_codex_too(self):
-        sender = _FakeSender(
-            responses={
-                "get_codex_token": {
-                    "tokens": {
-                        "access_token": "at",
-                        "refresh_token": "rt",
-                        "expires_at": 9999999999,
-                        "id_token": "",
-                        "account_id": "",
-                    }
-                }
-            }
-        )
-        c = IdentityCache(sender)
-        await c.get_codex_token()
-        c.invalidate(kind="all")
+        await c.prefetch_for_codex_if_needed()
+        kept = c.sync_codex_tokens()
+        assert (kept.access_token, kept.account_id) == ("at", "acc")
+        c.invalidate(kind=kind)
         assert c.sync_codex_tokens() is None
 
 

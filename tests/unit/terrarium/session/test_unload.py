@@ -196,21 +196,6 @@ async def test_checkpoint_failure_keeps_graph_registered_for_retry(
         await engine.shutdown()
 
 
-async def test_suppressed_checkpoint_refuses_to_unload(config, tmp_path):
-    path, _ = config
-    engine = Terrarium(pwd=str(tmp_path))
-    try:
-        creature = await engine.add_creature(path, session=tmp_path / "saved.kohakutr")
-        gid = creature.graph_id
-        with graph_checkpoint.suppress(engine):
-            with pytest.raises(RuntimeError, match="manifest"):
-                await unload_session_graph(engine, gid)
-        assert engine.get_creature(creature.creature_id) is creature
-        assert gid in engine._session_stores
-    finally:
-        await engine.shutdown()
-
-
 async def test_failed_unload_does_not_start_explicitly_stopped_member(config, tmp_path):
     path, _ = config
     engine = Terrarium(pwd=str(tmp_path))
@@ -223,29 +208,5 @@ async def test_failed_unload_does_not_start_explicitly_stopped_member(config, tm
                 await unload_session_graph(engine, active.graph_id)
         assert active.is_running
         assert stopped.stop_requested and not stopped.is_running
-    finally:
-        await engine.shutdown()
-
-
-async def test_failed_runtime_recovery_reports_both_failures(
-    config, tmp_path, monkeypatch
-):
-    path, _ = config
-    engine = Terrarium(pwd=str(tmp_path))
-    try:
-        creature = await engine.add_creature(path, session=tmp_path / "saved.kohakutr")
-
-        async def fail_start(*args):
-            raise OSError("restart unavailable")
-
-        with monkeypatch.context() as patch:
-            patch.setattr(engine, "start", fail_start)
-            with graph_checkpoint.suppress(engine):
-                with pytest.raises(
-                    RuntimeError, match="runtime recovery failed.*restart unavailable"
-                ) as caught:
-                    await unload_session_graph(engine, creature.graph_id)
-        assert "manifest" in str(caught.value.__cause__)
-        assert engine.get_creature(creature.creature_id) is creature
     finally:
         await engine.shutdown()

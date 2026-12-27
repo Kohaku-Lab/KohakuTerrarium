@@ -31,6 +31,7 @@ CANNOT = {
     "there.",
 }
 SAME_FOLDER = {
+    "elsewhere": "it works on another computer: both change the same files",
     "not_a_repository": "no Git project, so no copy: both change the same files",
     "no_git": "Git is not installed, so no copy: both change the same files",
     "no_commit": "nothing is committed yet, so no copy: both change the same files",

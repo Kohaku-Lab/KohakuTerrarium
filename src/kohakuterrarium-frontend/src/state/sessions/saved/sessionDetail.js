@@ -51,6 +51,8 @@ const _sessionDetailOptions = {
     name: "",
     activeTab: "overview",
     meta: null,
+    /** The title of the session as the lists have it, "" without one. */
+    title: "",
     /** The one-line summary the session is listed with, "" without one. */
     summaryLine: "",
     // What was said first in a session without a name and a summary.
@@ -248,6 +250,7 @@ const _sessionDetailOptions = {
         if (!current()) return
         if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
         this.meta = data.meta || null
+        this.title = data.title || ""
         this.summaryLine = data.summary || ""
         this.firstSaid = data.preview || ""
         this.targets = data.targets || []

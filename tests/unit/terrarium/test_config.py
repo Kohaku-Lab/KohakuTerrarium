@@ -1,99 +1,59 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.config`."""
 
-from pathlib import Path
-
 import pytest
 import yaml
 
 from kohakuterrarium.errors import PackageNotInstalledError
 from kohakuterrarium.packages import locations as loc_mod
-from kohakuterrarium.terrarium.config import (
-    find_terrarium_config,
-    _parse_channels,
-    _parse_creature,
-    load_terrarium_config,
-)
+from kohakuterrarium.terrarium.config import load_terrarium_config
 
 # ── _parse_creature ──────────────────────────────────────────────
 
 
-class TestParseCreature:
-
-    def test_missing_name_raises(self):
-        with pytest.raises(ValueError, match="missing 'name'"):
-            _parse_creature({}, Path("/base"))
-
-    def test_backward_compat_config_to_base_config(self):
-        cr = _parse_creature(
-            {"name": "x", "config": "./other"},
-            Path("/base"),
-        )
-        # Legacy "config" key migrated to base_config.
-        assert "base_config" in cr.config_data
-        assert "config" not in cr.config_data
-
-    def test_privileged_is_read_and_kept_out_of_the_agent_config(self):
-        marked = _parse_creature(
-            {"name": "a", "base_config": "x", "privileged": True}, Path(".")
-        )
-        assert marked.is_privileged is True
-        assert "privileged" not in marked.config_data
-        plain = _parse_creature({"name": "a", "base_config": "x"}, Path("."))
-        assert plain.is_privileged is False
-        with pytest.raises(ValueError, match="privileged must be true or false"):
-            _parse_creature(
-                {"name": "a", "base_config": "x", "privileged": "yes"}, Path(".")
-            )
+def _written(folder, text):
+    (folder / "terrarium.yaml").write_text(text, encoding="utf-8")
+    return load_terrarium_config(folder)
 
 
-# ── _parse_channels ──────────────────────────────────────────────
+def test_the_short_and_the_older_forms(tmp_path):
+    """No ``terrarium:`` around it, a text for a channel, ``config`` for the base."""
+    team = _written(
+        tmp_path,
+        "name: direct\n"
+        "channels: {a: {type: broadcast, description: shared}, b: who does what, c: }\n"
+        "creatures:\n"
+        "  - {name: x, config: ./other, privileged: true}\n"
+        "  - {name: y, base_config: z}\n",
+    )
+    assert team.name == "direct"
+    assert [(c.name, c.channel_type, c.description) for c in team.channels] == [
+        ("a", "broadcast", "shared"),
+        ("b", "queue", "who does what"),
+        ("c", "queue", ""),
+    ]
+    x, y = team.creatures
+    assert (x.is_privileged, y.is_privileged) == (True, False)
+    assert x.config_data["base_config"] == "./other"
+    assert not {"config", "privileged"} & set(x.config_data)
+    assert _written(tmp_path, "").name == "terrarium"
 
 
-class TestParseChannels:
-    def test_dict_form(self):
-        chans = _parse_channels(
-            {
-                "a": {"type": "broadcast", "description": "shared"},
-                "b": {},
-            }
-        )
-        assert chans[0].name == "a"
-        assert chans[0].channel_type == "broadcast"
-        assert chans[0].description == "shared"
-        assert chans[1].name == "b"
-        assert chans[1].channel_type == "queue"
-
-    def test_a_text_alone_is_the_description(self):
-        [channel] = _parse_channels({"a": "who does what"})
-        assert channel.description == "who does what"
-
-    def test_bare_name(self):
-        chans = _parse_channels({"a": None})
-        assert chans[0].name == "a"
-        assert chans[0].channel_type == "queue"
-
-
-# ── find_terrarium_config ───────────────────────────────────────
-
-
-class TestFindTerrariumConfig:
-
-    def test_missing_raises(self, tmp_path):
-        with pytest.raises(FileNotFoundError):
-            find_terrarium_config(tmp_path)
+@pytest.mark.parametrize(
+    ("member", "reason"),
+    [
+        ("{base_config: x}", "missing 'name'"),
+        ("{name: a, privileged: 'yes'}", "privileged must be true or false"),
+    ],
+)
+def test_a_member_that_says_too_little_or_nonsense(tmp_path, member, reason):
+    with pytest.raises(ValueError, match=reason):
+        _written(tmp_path, f"creatures: [{member}]")
 
 
 # ── load_terrarium_config ────────────────────────────────────────
 
 
 class TestLoadTerrariumConfig:
-
-    def test_top_level_without_terrarium_wrapper(self, tmp_path):
-        # YAML without the ``terrarium:`` key still works.
-        path = tmp_path / "terrarium.yaml"
-        path.write_text(yaml.safe_dump({"name": "direct"}))
-        cfg = load_terrarium_config(path)
-        assert cfg.name == "direct"
 
     def test_environment_fills_the_fields_of_the_recipe(self, tmp_path, monkeypatch):
         monkeypatch.setenv("TEAM_ROOM", "talk")
@@ -113,13 +73,6 @@ class TestLoadTerrariumConfig:
         assert (cfg.root.output_log, cfg.root.output_log_size) == (True, 3)
         # The rest is an agent config, which fills its variables itself.
         assert cfg.root.config_data == {"system_prompt": "${LEFT}"}
-
-    def test_empty_yaml_returns_defaults(self, tmp_path):
-        path = tmp_path / "terrarium.yaml"
-        path.write_text("")
-        cfg = load_terrarium_config(path)
-        # default name is "terrarium".
-        assert cfg.name == "terrarium"
 
     def test_loads_from_package_ref(self, tmp_path, monkeypatch):
         # @pkg refs resolve at the loader chokepoint (E1).

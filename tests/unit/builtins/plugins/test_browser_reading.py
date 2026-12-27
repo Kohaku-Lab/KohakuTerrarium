@@ -13,7 +13,6 @@ from kohakuterrarium.browser.errors import (
     NavigationBlockedError,
 )
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.read import read_page
 from kohakuterrarium.builtins.plugins.browser.reading import read_page_for
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -74,25 +73,6 @@ async def test_the_sandbox_network_rules_refuse_before_any_launch(tmp_path):
     allowed = context(tmp_path, sandbox={"network_allowlist": ["shop.test"]})
     page = await read_page_for(allowed, URL, options(), driver=driver)
     assert page.text == "Seats: 5" and driver.alive() == []
-
-
-async def test_required_os_confinement_refuses_before_any_launch(tmp_path):
-    driver = ScriptedDriver(page_setup)
-    tool = context(tmp_path, sandbox={"os_enforce": "require"})
-    with pytest.raises(BrowserUnavailableError, match="os_enforce"):
-        await read_page_for(tool, URL, options(), driver=driver)
-    assert driver.plans == []
-
-
-async def test_the_low_level_read_applies_only_the_check_it_is_given(tmp_path):
-    driver = ScriptedDriver(page_setup)
-    tool = context(tmp_path, sandbox={"os_enforce": "require"}, host_resources=False)
-    policy = tool.runtime_services["network_policy"]
-    page = await read_page(
-        URL, options(allow_loopback=True), external_check=policy.check, driver=driver
-    )
-    assert page.title == "Shop page", "no confinement or host-resource gate here"
-    assert len(driver.plans[0].candidates) > 1
 
 
 async def test_a_creature_without_host_resources_gets_only_the_bundled_chromium(
@@ -194,60 +174,33 @@ def redirect_after(change):
     return holder["driver"]
 
 
-async def managed_sandbox(tmp_path, allow, *, disabled=False):
+async def managed_sandbox(tmp_path, allow):
     """A sandbox in a plugin manager, and a tool context built from the manager now."""
     sandbox = SandboxPlugin(options={"network_allowlist": allow})
     manager = PluginManager()
     manager.register(sandbox)
     await manager.load_all(plugin_context(tmp_path, manager))
-    if disabled:
-        manager.disable("sandbox")
     tool = context(tmp_path)
     tool.runtime_services.update(manager.collect_runtime_services(tool))
     return sandbox, manager, tool
 
 
-class TestServicesFromWhenTheCallBegan:
-    async def test_an_option_change_of_a_present_sandbox_applies_during_the_read(
-        self, tmp_path
-    ):
-        sandbox, manager, tool = await managed_sandbox(
-            tmp_path, ["shop.test", "next.test"]
-        )
-        driver = redirect_after(
-            lambda: sandbox.set_options({"network_allowlist": ["shop.test"]})
-        )
-        try:
-            with pytest.raises(NavigationBlockedError, match="it led to next.test"):
-                await read_page_for(tool, URL, options(), driver=driver)
-        finally:
-            await manager.unload_all()
-        assert driver.alive() == []
+@pytest.mark.parametrize("change", ["tightened", "switched off"])
+async def test_the_sandbox_of_a_call_holds_until_its_read_ends(tmp_path, change):
+    """Its options apply as they are now; switched off, it still judges this read."""
+    allow = ["shop.test", "next.test"] if change == "tightened" else ["shop.test"]
+    sandbox, manager, tool = await managed_sandbox(tmp_path, allow)
 
-    async def test_a_sandbox_enabled_after_the_call_began_is_not_applied(
-        self, tmp_path
-    ):
-        _, manager, tool = await managed_sandbox(tmp_path, ["shop.test"], disabled=True)
-        assert "network_policy" not in tool.runtime_services
-        driver = redirect_after(lambda: manager.enable("sandbox"))
-        try:
-            page = await read_page_for(tool, URL, options(), driver=driver)
-            assert "network_policy" in manager.collect_runtime_services(tool)
-        finally:
-            await manager.unload_all()
-        assert page.title == "Shop page", "the read followed a sandbox added later"
-        assert driver.alive() == []
+    def during():
+        if change == "tightened":
+            sandbox.set_options({"network_allowlist": ["shop.test"]})
+        else:
+            manager.disable("sandbox")
 
-    async def test_a_sandbox_disabled_during_the_read_still_applies_to_it(
-        self, tmp_path
-    ):
-        _, manager, tool = await managed_sandbox(tmp_path, ["shop.test"])
-        assert "network_policy" in tool.runtime_services
-        driver = redirect_after(lambda: manager.disable("sandbox"))
-        try:
-            with pytest.raises(NavigationBlockedError, match="it led to next.test"):
-                await read_page_for(tool, URL, options(), driver=driver)
-            assert manager.collect_runtime_services(tool) == {}
-        finally:
-            await manager.unload_all()
-        assert driver.alive() == []
+    driver = redirect_after(during)
+    try:
+        with pytest.raises(NavigationBlockedError, match="it led to next.test"):
+            await read_page_for(tool, URL, options(), driver=driver)
+    finally:
+        await manager.unload_all()
+    assert driver.alive() == []

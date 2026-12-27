@@ -9,6 +9,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     list_all,
     missing_provider,
+    near_models,
     profile_to_identifier,
     set_default_model,
     unresolved_model,
@@ -81,7 +82,9 @@ def _resolved(name: str) -> tuple[str, str | None]:
     if not profile and missing_provider(name):
         return "", str(unresolved_model(name))
     if not profile:
-        return "", f"Preset not found: {name}"
+        near = ", ".join(near_models(name))
+        hint = f". Did you mean {near}?" if near else ""
+        return "", f"Preset not found: {name}{hint}"
     # Round-trip the variation selections too; rebuilding "provider/name" by
     # hand dropped them, so `kt model default x@reasoning=ultra` silently
     # stored plain x.

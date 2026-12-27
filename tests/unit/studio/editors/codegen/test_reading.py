@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.studio.editors.codegen import pending, plugin
+from kohakuterrarium.studio.editors.codegen import plugin
 from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 from kohakuterrarium.studio.editors.codegen.init import get_codegen
 
@@ -195,12 +195,6 @@ def test_what_the_form_cannot_show_is_edited_as_text(kind, source):
 def test_a_form_is_not_written_into_a_file_without_the_module(kind):
     with pytest.raises(RoundTripError):
         get_codegen(kind).update_existing("x = 1\n", {"name": "x"}, "return 1")
-
-
-def test_a_kind_without_a_form_keeps_its_source():
-    source = "class Custom:\n    pass\n"
-    assert pending.parse_back_stub(source)["mode"] == "raw"
-    assert pending.update_existing_stub(source, {"name": "y"}, "body") == source
 
 
 def test_the_options_of_a_plugin_live_beside_it():

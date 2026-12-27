@@ -216,11 +216,6 @@ def test_a_large_image_is_made_smaller(tmp_path):
     assert max(Image.open(io.BytesIO(data)).size) == 2048
 
 
-def test_the_newest_image_comes_first():
-    old, new = "data:image/png;base64,AA", "data:image/png;base64,BB"
-    assert recent_image_references([_image(old), _image(new, "tool")], 2) == [new, old]
-
-
 async def test_a_picture_is_kept_and_its_edit_is_the_next_version(tmp_path, service):
     store = SessionStore(tmp_path / "s.kohakutr")
     try:

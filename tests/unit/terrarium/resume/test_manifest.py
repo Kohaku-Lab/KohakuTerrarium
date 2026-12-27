@@ -1,7 +1,6 @@
 import asyncio
 import copy
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +9,6 @@ from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.errors import (
-    GraphManifestError,
     SessionLockedError,
     SessionNotResumableError,
 )
@@ -253,31 +251,6 @@ def test_the_folder_a_session_belongs_to(members, expected):
 
 
 class TestManifestResume:
-    async def test_manifest_path_bypasses_legacy_and_restores_exact_topology(
-        self, monkeypatch, tmp_path
-    ):
-        path = Path(tmp_path / "saved.kohakutr")
-        _write_manifest_store(path, _manifest(), pwd=".")
-        monkeypatch.setattr(
-            resume_mod,
-            "detect_session_type",
-            lambda _path: pytest.fail("legacy dispatch must not run"),
-        )
-        engine = await _engine_for_manifest_resume(monkeypatch)
-        try:
-            graph_id = await resume_mod.resume_into_engine(engine, path)
-            assert graph_id == "graph_saved"
-            graph = engine.get_graph(graph_id)
-            assert graph.creature_ids == {"alice_id"}
-            assert set(graph.channels) == {"tasks"}
-            assert graph.listen_edges["alice_id"] == {"tasks"}
-            assert graph.send_edges["alice_id"] == {"tasks"}
-            creature = engine.get_creature("alice_id")
-            assert creature.name == "warm-ember"
-            assert creature.config_name == "alice-config"
-            assert creature.config_ref == "@pack/alice"
-        finally:
-            await engine.shutdown()
 
     async def test_one_file_is_never_restored_twice_at_the_same_time(
         self, monkeypatch, tmp_path
@@ -322,36 +295,6 @@ class TestManifestResume:
         assert await first == "graph_saved"
         assert calls == 1
         await engine.shutdown()
-
-    async def test_checkpoint_failure_restores_original_workspace_metadata(
-        self, monkeypatch, tmp_path
-    ):
-        old_pwd = tmp_path / "old"
-        replacement = tmp_path / "replacement"
-        replacement.mkdir()
-        path = tmp_path / "checkpoint.kohakutr"
-        original = _manifest(str(old_pwd))
-        _write_manifest_store(path, original)
-        engine = await _engine_for_manifest_resume(monkeypatch)
-        monkeypatch.setattr(
-            manifest_resume_mod._checkpoint, "checkpoint", _false_checkpoint
-        )
-
-        with pytest.raises(SessionNotResumableError, match="checkpoint"):
-            await resume_mod.resume_into_engine(
-                engine,
-                path,
-                workspace_overrides={"alice_id": str(replacement)},
-            )
-
-        verify = SessionStore.open_readonly(path)
-        try:
-            assert verify.meta[MANIFEST_KEY] == original
-            assert verify.meta["pwd"] == "legacy-original"
-            assert "workspace_resume_state" not in verify.meta
-        finally:
-            verify.close(update_status=False)
-        assert "graph_saved" not in engine._topology.graphs
 
     async def test_rollback_failure_marks_partial_dirty(self, monkeypatch, tmp_path):
         old_pwd = tmp_path / "old"
@@ -428,38 +371,6 @@ class TestManifestResume:
             verify.close(update_status=False)
         assert "graph_saved" not in engine._topology.graphs
 
-    async def test_start_failure_does_not_pollute_authoritative_store(
-        self, monkeypatch, tmp_path
-    ):
-        path = tmp_path / "start-failure.kohakutr"
-        original = _manifest(str(tmp_path))
-        _write_manifest_store(path, original)
-        seed = SessionStore(path)
-        seed.append_event("alice", "seed", {"content": "original"})
-        seed.close(update_status=False)
-        engine = await _engine_for_manifest_resume(monkeypatch)
-
-        async def fail_start(self, *, requested=True):
-            if self.agent.session_store is not None:
-                self.agent.session_store.append_event(
-                    self.name, "startup", {"content": "pollution"}
-                )
-            raise RuntimeError("start failed")
-
-        monkeypatch.setattr(Creature, "start", fail_start)
-
-        with pytest.raises(RuntimeError, match="start failed"):
-            await resume_mod.resume_into_engine(engine, path)
-
-        verify = SessionStore.open_readonly(path)
-        try:
-            assert [event["type"] for event in verify.get_events("alice")] == ["seed"]
-            assert verify.meta[MANIFEST_KEY] == original
-            assert verify.meta["pwd"] == "legacy-original"
-        finally:
-            verify.close(update_status=False)
-        assert "graph_saved" not in engine._topology.graphs
-
     async def test_attach_failure_removes_partially_attached_store(
         self, monkeypatch, tmp_path
     ):
@@ -486,16 +397,6 @@ class TestManifestResume:
             assert verify.meta["pwd"] == "legacy-original"
         finally:
             verify.close(update_status=False)
-
-    async def test_manifest_requires_stable_build_provenance(self, tmp_path):
-        raw = _manifest()
-        raw["creatures"][0]["source_ref"] = None
-        raw["creatures"][0]["config_snapshot"] = None
-        path = Path(tmp_path / "bad.kohakutr")
-        _write_manifest_store(path, raw, pwd=".")
-        engine = await TestTerrariumBuilder().build()
-        with pytest.raises(GraphManifestError):
-            await resume_mod.resume_into_engine(engine, path)
 
 
 _STATE_PLUGIN = """

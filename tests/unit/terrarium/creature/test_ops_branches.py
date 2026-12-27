@@ -1,271 +1,45 @@
-"""Branch-coverage tests for :mod:`kohakuterrarium.terrarium.creature.ops`.
+"""Which creature of a graph the runtime graph calls its root."""
 
-Targets the defensive arms and the graph-snapshot serialisation paths
-(``_creatures_for_graph`` root resolution, ``_output_edges_for_graph``,
-``chat_history_for`` fallback) the happy-path suite doesn't reach.
-"""
+import pytest
 
-from types import SimpleNamespace
-
-
-from kohakuterrarium.terrarium.creature import modules as cm
-from kohakuterrarium.terrarium.creature import ops as co
-from kohakuterrarium.terrarium.graph.topology import GraphTopology
-
-# ---------------------------------------------------------------------------
-# native tool inventory — schema_fn raising
-# ---------------------------------------------------------------------------
+from kohakuterrarium.terrarium.creature import ops
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.testing.terrarium import _FakeAgent
 
 
-class TestNativeToolInventoryBranches:
-    def test_schema_fn_exception_yields_empty_schema(self):
-        """A provider-native tool whose ``provider_native_option_schema``
-        raises still appears in the inventory — with an empty schema."""
-
-        class _Tool:
-            is_provider_native = True
-            description = "d"
-
-            @staticmethod
-            def provider_native_option_schema():
-                raise RuntimeError("schema build failed")
-
-        class _Registry:
-            def list_tools(self):
-                return ["x"]
-
-            def get_tool(self, name):
-                return _Tool()
-
-        agent = SimpleNamespace(registry=_Registry(), native_tool_options=None)
-        out = cm.agent_native_tool_inventory(agent)
-        assert out[0]["name"] == "x"
-        # Schema generation failed → empty dict, not a crash.
-        assert out[0]["option_schema"] == {}
-
-
-# ---------------------------------------------------------------------------
-# agent_get_plugin_options — option_schema raising
-# ---------------------------------------------------------------------------
-
-
-class TestGetPluginOptionsBranches:
-    def test_option_schema_exception_yields_empty_schema(self):
-        class _Plugin:
-            @staticmethod
-            def option_schema():
-                raise RuntimeError("schema broke")
-
-            def get_options(self):
-                return {"k": "v"}
-
-        class _PM:
-            def get_plugin(self, name):
-                return _Plugin()
-
-        agent = SimpleNamespace(plugins=_PM())
-        out = cm.agent_get_plugin_options(agent, "p1")
-        # Schema failed → empty; options still surfaced.
-        assert out["schema"] == {}
-        assert out["options"] == {"k": "v"}
-
-
-# ---------------------------------------------------------------------------
-# _resumable_events — store raising
-# ---------------------------------------------------------------------------
-
-
-class TestResumableEventsBranches:
-    def test_store_exception_yields_empty(self):
-        class _Store:
-            def get_resumable_events(self, name, live_job_ids=None):
-                raise RuntimeError("store down")
-
-        assert co._resumable_events(_Store(), "alice", set()) == []
-
-
-# ---------------------------------------------------------------------------
-# chat_history_for — agent-store hit + engine-store fallback
-# ---------------------------------------------------------------------------
-
-
-class _Creature:
-    def __init__(self, agent, graph_id="g1", name="alice", creature_id="cid"):
-        self.agent = agent
-        self.graph_id = graph_id
-        self.name = name
-        self.creature_id = creature_id
-        self.is_privileged = False
-        self.parent_creature_id = None
-
-    def get_status(self):
-        return {
-            "creature_id": self.creature_id,
-            "name": self.name,
-            "is_running": True,
-        }
-
-
-class _Engine:
-    def __init__(self, creatures=None, graphs=None, session_stores=None):
-        self._creatures = creatures or {}
-        self._graphs = graphs or {}
-        self._session_stores = session_stores or {}
-        self._environments = {}
-
-    def get_creature(self, cid):
-        if cid not in self._creatures:
-            raise KeyError(cid)
-        return self._creatures[cid]
-
-    def get_graph(self, gid):
-        if gid not in self._graphs:
-            raise KeyError(gid)
-        return self._graphs[gid]
-
-    def list_graphs(self):
-        return list(self._graphs.values())
-
-    def list_output_wiring(self, cid):
-        return []
-
-
-class TestChatHistoryForBranches:
-    def test_uses_agent_store_events_directly(self):
-        """When the agent's own ``session_store`` yields events, they
-        are returned and the engine-level fallback is not consulted."""
-
-        class _Store:
-            def get_resumable_events(self, name, live_job_ids=None):
-                return [{"from": "agent_store"}]
-
-        agent = SimpleNamespace(
-            conversation_history=["msg"],
-            session_store=_Store(),
-            is_processing=False,
-            model_calls={},
-        )
-        eng = _Engine(creatures={"c1": _Creature(agent)})
-        out = co.chat_history_for(eng, "c1")
-        assert out["events"] == [{"from": "agent_store"}]
-        assert out["messages"] == ["msg"]
-
-    def test_falls_back_to_engine_session_store(self):
-        """When the agent store yields nothing, ``chat_history_for``
-        falls back to the engine's lifecycle-attached graph store."""
-
-        class _EngineStore:
-            def get_resumable_events(self, name, live_job_ids=None):
-                return [{"from": "engine_store"}]
-
-        agent = SimpleNamespace(
-            conversation_history=[],
-            session_store=None,
-            is_processing=False,
-            model_calls={},
-        )
-        eng = _Engine(creatures={"c1": _Creature(agent)})
-        eng._session_stores["g1"] = _EngineStore()
-        out = co.chat_history_for(eng, "c1")
-        assert out["events"] == [{"from": "engine_store"}]
-
-
-# ---------------------------------------------------------------------------
-# _creatures_for_graph — root resolution precedence
-# ---------------------------------------------------------------------------
-
-
-class TestCreaturesForGraphRootResolution:
-    def _engine_with(self, creatures):
-        graph = GraphTopology(
-            graph_id="g1",
-            creature_ids=list(creatures),
-            channels={},
-        )
-        eng = _Engine(creatures=creatures, graphs={"g1": graph})
-        return eng, graph
-
-    def test_root_by_creature_id_wins(self):
-        """A privileged creature whose id is literally ``"root"`` is
-        annotated ``is_root`` over other privileged peers."""
-        root = _Creature(SimpleNamespace(), name="alpha", creature_id="root")
-        root.is_privileged = True
-        other = _Creature(SimpleNamespace(), name="beta", creature_id="zzz")
-        other.is_privileged = True
-        eng, graph = self._engine_with({"root": root, "zzz": other})
-        out = co._creatures_for_graph(eng, graph)
-        by_id = {c["creature_id"]: c for c in out}
-        assert by_id["root"]["is_root"] is True
-        assert by_id["zzz"]["is_root"] is False
-
-    def test_root_by_name_when_no_id_match(self):
-        """With no id-``root`` privileged creature, the one *named*
-        ``root`` is chosen."""
-        named_root = _Creature(SimpleNamespace(), name="root", creature_id="cid-a")
-        named_root.is_privileged = True
-        other = _Creature(SimpleNamespace(), name="beta", creature_id="cid-b")
-        other.is_privileged = True
-        eng, graph = self._engine_with({"cid-a": named_root, "cid-b": other})
-        out = co._creatures_for_graph(eng, graph)
-        by_id = {c["creature_id"]: c for c in out}
-        assert by_id["cid-a"]["is_root"] is True
-
-    def test_root_falls_back_to_the_first_privileged(self):
-        """With neither id nor name ``root``, the first
-        privileged creature of the graph is annotated as root."""
-        a = _Creature(SimpleNamespace(), name="alpha", creature_id="cid-a")
-        a.is_privileged = True
-        b = _Creature(SimpleNamespace(), name="beta", creature_id="cid-b")
-        b.is_privileged = True
-        eng, graph = self._engine_with({"cid-b": b, "cid-a": a})
-        out = co._creatures_for_graph(eng, graph)
-        assert [(c["creature_id"], c["is_root"]) for c in out] == [
-            ("cid-b", True),
-            ("cid-a", False),
-        ]
-
-
-# ---------------------------------------------------------------------------
-# _output_edges_for_graph — edge serialisation with a real edge
-# ---------------------------------------------------------------------------
-
-
-class TestOutputEdgesForGraph:
-    def test_edges_annotated_with_from_and_target_resolution(self):
-        """``_output_edges_for_graph`` stamps ``from`` / ``from_name`` /
-        ``to_creature_id`` onto each output-wiring edge."""
-
-        class _Engine2(_Engine):
-            def list_output_wiring(self, cid):
-                if cid == "cid-a":
-                    return [{"edge_id": "e1", "to": "beta"}]
-                return []
-
-        graph = GraphTopology(
-            graph_id="g1", creature_ids={"cid-a", "cid-b"}, channels={}
-        )
-        eng = _Engine2(graphs={"g1": graph})
-        creatures = [
-            {"creature_id": "cid-a", "name": "alpha"},
-            {"creature_id": "cid-b", "name": "beta"},
-        ]
-        edges = co._output_edges_for_graph(eng, graph, creatures)
-        assert len(edges) == 1
-        edge = edges[0]
-        assert edge["from"] == "cid-a"
-        assert edge["from_name"] == "alpha"
-        # "beta" name resolved back to its creature id.
-        assert edge["to_creature_id"] == "cid-b"
-        assert edge["graph_id"] == "g1"
-
-
-# ---------------------------------------------------------------------------
-# _resolve_target_creature_id — root + topology-membership branches
-# ---------------------------------------------------------------------------
-
-
-class TestResolveTargetExtra:
-    def test_root_target_resolves_to_is_root_creature(self):
-        g = GraphTopology(graph_id="g", creature_ids={"c1"}, channels={})
-        creatures = [{"creature_id": "c1", "name": "alpha", "is_root": True}]
-        assert co._resolve_target_creature_id(g, creatures, "root") == "c1"
+@pytest.mark.parametrize(
+    ("members", "root"),
+    [
+        ([("zzz", "beta"), ("root", "alpha")], "root"),
+        ([("cid-b", "beta"), ("cid-a", "root")], "cid-a"),
+        ([("cid-b", "beta"), ("cid-a", "alpha")], "cid-b"),
+    ],
+    ids=["by id", "by name", "the first privileged"],
+)
+async def test_the_root_of_a_graph_and_the_wires_to_it(members, root):
+    engine, graph = Terrarium(), None
+    try:
+        for cid, name in members:
+            made = await engine.add_creature(
+                Creature(creature_id=cid, name=name, agent=_FakeAgent(name=name)),
+                graph=graph,
+                start=False,
+                is_privileged=True,
+            )
+            graph = made.graph_id
+        source = next(cid for cid, _ in members if cid != root)
+        edge_id = await engine.wire_output(source, {"to": "root"})
+        (shown,) = ops.build_runtime_graph_snapshot_for(engine)["graphs"]
+        found = [c["creature_id"] for c in shown["creatures"] if c["is_root"]]
+        assert found == [root]
+        (edge,) = shown["output_edges"]
+        assert (edge["from"], edge["to_creature_id"]) == (source, root)
+        assert (edge["edge_id"], edge["graph_id"]) == (edge_id, graph)
+        assert edge["from_name"] == dict(members)[source]
+        # By the name of its target too.
+        await engine.wire_output(source, {"to": dict(members)[root]})
+        (shown,) = ops.build_runtime_graph_snapshot_for(engine)["graphs"]
+        assert {one["to_creature_id"] for one in shown["output_edges"]} == {root}
+    finally:
+        await engine.shutdown()

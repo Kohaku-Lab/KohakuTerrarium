@@ -27,8 +27,9 @@ from kohakuterrarium.builtins.plugins.sandbox.roots import (
 )
 from kohakuterrarium.modules.sandbox.profile import SandboxProfile
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.process.own_script import script_of
 
-LAUNCHER = Path(__file__).with_name("landlock_exec.py")
+LAUNCHER = "kohakuterrarium.builtins.plugins.sandbox.landlock_exec"
 
 
 @functools.cache
@@ -133,7 +134,7 @@ def confine_argv(argv: list[str], grants: int | str) -> list[str]:
         sys.executable,
         "-I",
         "-S",
-        str(LAUNCHER),
+        str(script_of(LAUNCHER)),
         GRANTS_FILE_FLAG if isinstance(grants, str) else GRANTS_FD_FLAG,
         str(grants),
         "--",

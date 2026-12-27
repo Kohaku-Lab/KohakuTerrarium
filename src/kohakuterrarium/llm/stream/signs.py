@@ -9,12 +9,12 @@ the first two for a client of httpx.
 import asyncio
 import sys
 from collections.abc import AsyncIterator, Callable
-from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
+from kohakuterrarium.utils.async_utils import Bound, Setting
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -40,14 +40,14 @@ class Again:
 _observer: ContextVar[tuple | None] = ContextVar("service_sign_observer", default=None)
 
 
-@contextmanager
-def observe_signs(callback: Callable[[Sign | Again], None]):
+def sign_observer(callback: Callable[[Sign | Again], None]) -> Setting:
+    """What :func:`observe_signs` sets."""
+    return _observer, (asyncio.current_task(), callback)
+
+
+def observe_signs(callback: Callable[[Sign | Again], None]) -> Bound:
     """Hear the signs of a request that runs in the calling task."""
-    token = _observer.set((asyncio.current_task(), callback))
-    try:
-        yield
-    finally:
-        _observer.reset(token)
+    return Bound(sign_observer(callback))
 
 
 def _observed() -> Callable[[Sign | Again], None] | None:

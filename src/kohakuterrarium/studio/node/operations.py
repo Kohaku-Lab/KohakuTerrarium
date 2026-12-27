@@ -11,6 +11,7 @@ from kohakuterrarium.studio.node import (
     process,
     rights,
 )
+from kohakuterrarium.studio.node.at_place import files as place_files
 from kohakuterrarium.studio.node.attach import (
     chat,
     events,
@@ -48,6 +49,7 @@ _MODULES: tuple[ModuleType, ...] = (
     events,
     file_watch,
     file_actions,
+    place_files,
     undo,
     memory,
     owners,
@@ -278,6 +280,23 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.at_login": (
         ("login.renew_token", "login.state", "login.switch"),
         (),
+    ),
+    "kohakuterrarium.studio.node.at_place.places": (
+        (
+            "places.again",
+            "places.account",
+            "places.callers",
+            "places.check",
+            "places.clean",
+            "places.containers",
+            "places.know_host",
+            "places.let_go",
+            "places.let_package_tools",
+            "places.new_container",
+            "places.package_tools",
+            "places.work_at",
+        ),
+        ("places.lend",),
     ),
     "kohakuterrarium.studio.node.attach.screen": (
         (),
