@@ -47,7 +47,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "market": ("套件市集", "套件市场", "マーケット", "마켓", "Marktplatz"),
     "python": ("Python", "Python", "Python", "Python", "Python"),
     "browser": ("瀏覽器", "浏览器", "ブラウザー", "브라우저", "Browser"),
-    "it answers": ("正常", "正常", "応答あり", "응답함", "antwortet"),
+    "reached": ("連得上", "连得上", "つながる", "연결됨", "erreicht"),
     "not reached": ("連不上", "连不上", "つながらない", "연결 안 됨", "nicht erreicht"),
     "{name}: {host} {speed}": (
         "{name}：{host} {speed}",

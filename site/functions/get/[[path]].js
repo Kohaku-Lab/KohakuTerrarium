@@ -2,7 +2,7 @@
  * `/get/…`: the file as it is at its source now, kept for a few minutes, else the copy of the last build of the site.
  * So a release and a new package are there without a build, and an outage of GitHub is not seen here.
  */
-import { archiveOf, fileOf, sha256, versionsIn } from '../../src/get/copies.mjs'
+import { archiveOf, fileOf, keyOf, sha256, versionsIn } from '../../src/get/copies.mjs'
 import { INDEX_TYPE, MARKET, pageOf, sourceOf, typeOf, withFiles } from '../../src/get/places.mjs'
 
 const MINUTES = 60
@@ -36,12 +36,12 @@ async function listed(context) {
   const kept = await built(context, 'packages/copies.json')
   const copies = kept ? (await kept.json()).copies : {}
   const market = await live(MARKET, 5 * MINUTES)
-  const missing = market ? versionsIn(await market.text()).filter(({ commit }) => !copies[commit]) : []
+  const missing = market ? versionsIn(await market.text()).filter((version) => !copies[keyOf(version)]) : []
   await Promise.all(
     missing.slice(0, NEW_AT_ONCE).map(async (version) => {
       const answer = await live(archiveOf(version), DAY)
       if (!answer || Number(answer.headers.get('Content-Length')) > LARGEST) return
-      copies[version.commit] = { file: fileOf(version), sha256: await sha256(await answer.arrayBuffer()) }
+      copies[keyOf(version)] = { file: fileOf(version), sha256: await sha256(await answer.arrayBuffer()) }
     }),
   )
   return copies

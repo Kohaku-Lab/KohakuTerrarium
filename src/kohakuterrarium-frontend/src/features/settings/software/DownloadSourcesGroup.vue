@@ -9,7 +9,7 @@
     </SettingsRow>
     <SettingsRow :title="t('settings.downloads.own')" :hint="t('settings.downloads.own.hint')">
       <template #detail>
-        <el-input v-model="own" type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" class="mt-2 font-mono" :disabled="busy" :aria-label="t('settings.downloads.own')" placeholder="https://github.com/=https://mirror.example/github/" data-test="download-own" @change="(text) => save({ own: text.split('\n') })" />
+        <el-input v-model="own" type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" class="mt-2 font-mono" :input-style="{ fontVariantLigatures: 'none' }" :disabled="busy" :aria-label="t('settings.downloads.own')" placeholder="https://github.com/=https://mirror.example/github/" data-test="download-own" @change="(text) => save({ own: text.split('\n') })" />
       </template>
     </SettingsRow>
   </SettingsGroup>

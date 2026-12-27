@@ -15,7 +15,9 @@ packages:
         commit: ${NEW}
       - tag: v1.0.0
         commit: ${OLD}
+      - tag: v0.9.0
 `
+const AT = 'https://github.com/someone/plant-shop'
 const MARKET = 'https://raw.githubusercontent.com/Kohaku-Lab/TerrariumMarket/main/registry.yaml'
 const RELEASES = 'https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable'
 const real = globalThis.fetch
@@ -42,12 +44,13 @@ test('a list is the one of now, and that of the last build when GitHub is away',
 })
 
 test('a package that came after the build has its copy and its checksum', async () => {
-  const built = { '/get/packages/copies.json': JSON.stringify({ copies: { [OLD]: { file: `plant-shop/${OLD}.zip`, sha256: 'x' } } }), [`/get/packages/plant-shop/${OLD}.zip`]: 'one' }
-  const get = site(built, { [MARKET]: REGISTRY, [`https://codeload.github.com/someone/plant-shop/zip/${NEW}`]: 'two' })
+  const built = { '/get/packages/copies.json': JSON.stringify({ copies: { [`${AT}@${OLD}`]: { file: `plant-shop/${OLD}.zip`, sha256: 'x' } } }), [`/get/packages/plant-shop/${OLD}.zip`]: 'one' }
+  const get = site(built, { [MARKET]: REGISTRY, [`https://codeload.github.com/someone/plant-shop/zip/${NEW}`]: 'two', 'https://codeload.github.com/someone/plant-shop/zip/refs/tags/v0.9.0': 'three' })
   const { copies } = JSON.parse(await get('packages/copies.json'))
-  assert.deepEqual(copies[NEW], { file: `plant-shop/${NEW}.zip`, sha256: await sha256(new TextEncoder().encode('two')) })
-  assert.equal(copies[OLD].sha256, 'x')
-  assert.deepEqual([await get(`packages/${copies[OLD].file}`), await get(`packages/${copies[NEW].file}`)], ['one', 'two'])
+  assert.deepEqual(copies[`${AT}@${NEW}`], { file: `plant-shop/${NEW}.zip`, sha256: await sha256(new TextEncoder().encode('two')) })
+  assert.equal(copies[`${AT}@${OLD}`].sha256, 'x')
+  const files = [OLD, NEW, 'v0.9.0'].map((ref) => copies[`${AT}@${ref}`].file)
+  assert.deepEqual(await Promise.all(files.map((file) => get(`packages/${file}`))), ['one', 'two', 'three'])
 })
 
 test('a library has the files of a mirror and the checksums of PyPI', async () => {

@@ -70,7 +70,7 @@ def network(tmp_path, monkeypatch):
     ours = f"{OUR_HOST}/get"
     copies = {OLD: _archive("1.0.0"), NEW: _archive("2.0.0")}
     listed = {
-        commit: {
+        f"https://github.com/someone/plant-shop@{commit}": {
             "file": f"plant-shop/{commit}.zip",
             "sha256": hashlib.sha256(data).hexdigest(),
         }

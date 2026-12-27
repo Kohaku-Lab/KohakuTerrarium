@@ -68,7 +68,7 @@ def _told(sample: Sample) -> str:
     if sample.speed < CRAWL:
         return f"{sample.speed / 1000:,.0f} KB/s"
     if sample.size < _SMALL:
-        return say("it answers")
+        return say("reached")
     return f"{sample.speed / _MB:,.1f} MB/s"
 
 

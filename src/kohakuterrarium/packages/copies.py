@@ -1,10 +1,9 @@
-"""The files of a repository at one commit: by git, or the copy at KT's own address.
+"""The files of a repository at one version: by git, or the copy at KT's own address.
 
-The copies are those of the versions in the marketplace. Which commit is wanted comes from
-its list, and what a copy of it has to be from the one beside the copies.
+The copies are those of the versions in the marketplace, by repository and by the commit or
+tag its list names. What a copy has to be stands in the list beside the copies.
 """
 
-import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -26,7 +25,6 @@ logger = get_logger(__name__)
 
 COPIES = f"{OURS}packages/"
 _GITHUB = "https://github.com/"
-_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
 def bring(url: str, target: Path, ref: str | None) -> None:
@@ -36,21 +34,20 @@ def bring(url: str, target: Path, ref: str | None) -> None:
     so before. Raises RuntimeError as :func:`git_backend.clone_repo` does.
     """
     kind = settings.sources().kind
-    if kind == OFFICIAL or not (
-        url.startswith(_GITHUB) and _COMMIT.fullmatch(ref or "")
-    ):
+    if kind == OFFICIAL or not (url.startswith(_GITHUB) and ref):
         return git_backend.clone_repo(url, target, ref=ref)
+    wanted = f"{url.rstrip('/').removesuffix('.git')}@{ref}"
     with tempfile.TemporaryDirectory(prefix="kt-copy-") as made:
         copy = Path(made) / "package"
         copy_first = kind == CHINA or good_way(_GITHUB) == COPIES
-        if not (copy_first and _copied(ref, copy)):
+        if not (copy_first and _copied(wanted, copy)):
             try:
                 git_backend.clone_repo(
-                    url, target, ref=ref, slow=lambda: _copied(ref, copy)
+                    url, target, ref=ref, slow=lambda: _copied(wanted, copy)
                 )
                 return remember(_GITHUB, _GITHUB)
             except RuntimeError:
-                if not (copy.exists() or _copied(ref, copy)):
+                if not (copy.exists() or _copied(wanted, copy)):
                     raise
         if target.exists():
             _force_rmtree(target)
@@ -59,14 +56,14 @@ def bring(url: str, target: Path, ref: str | None) -> None:
     logger.info("Package from KT's own copy", package=url, source=host_of(COPIES))
 
 
-def _copied(commit: str, target: Path) -> bool:
-    """Put the copy of ``commit`` to ``target``; whether there is one that is whole."""
+def _copied(wanted: str, target: Path) -> bool:
+    """Put the copy of ``wanted`` to ``target``; whether there is one that is whole."""
     new = target.with_name("new")
     shutil.rmtree(new, ignore_errors=True)
     try:
         with client(timeout=20) as asking:
             answer = asking.get(f"{COPIES}copies.json").raise_for_status()
-        found = answer.json()["copies"].get(commit)
+        found = answer.json()["copies"].get(wanted)
         if not found:
             return False
         archive = target.with_name("copy.zip")
@@ -75,7 +72,7 @@ def _copied(commit: str, target: Path) -> bool:
             shutil.copytree(folder, new)
         new.replace(target)
     except (httpx.HTTPError, DownloadError, RuntimeError, OSError) as error:
-        logger.debug("No copy of a package", commit=commit, error=str(error))
+        logger.debug("No copy of a package", package=wanted, error=str(error))
         return False
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         logger.warning("The list of copies cannot be read", error=str(error))
