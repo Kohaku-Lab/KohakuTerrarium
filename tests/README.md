@@ -246,6 +246,11 @@ Before writing a test, name the fault in KT it would catch. If you cannot, do
 not write it. Cases that differ in one value are one parametrized table. Test a
 behaviour once, at the layer where it can break.
 
+`tests/unit/test_file_sizes.py` counts the lines of each folder of `tests/unit` and
+fails when one grows by more than 3 % over the number written there. The way out is
+a journey that goes one step further, not a larger number. Raise the number only for
+tests that no journey can hold, in the same commit, and say there why.
+
 Not allowed in a new test: asserting private names (`obj._x`), asserting that a
 stand-in was called, shape checks alone, the words of a text, real waiting time.
 A refactor that forces a test to change shows that the test checked the code and
