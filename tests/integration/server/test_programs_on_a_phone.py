@@ -1,5 +1,5 @@
-"""Workflow: the app on a phone installs Claude Code, also when the network or KT itself
-goes away meanwhile, signs it in, brings the package that uses it, updates and removes it.
+"""Workflow: the app on a phone installs Claude Code, also when the network goes away
+meanwhile, signs it in, brings the package that uses it, updates and removes it.
 
 The program and the loader of the app are small shell scripts, and its maker answers from
 here; the links, the download, the first start and the sign-in are real.
@@ -314,40 +314,25 @@ class _App:
             del self.shown[name]
 
 
-def test_an_installation_outlives_the_network_and_kt_itself(phone, maker, monkeypatch):
+def test_an_installation_waits_for_the_network(phone, maker, monkeypatch):
     app = _App()
     monkeypatch.setattr(told, "app_class", lambda name: app)
     monkeypatch.setattr(installed, "AGAIN_SECONDS", (0.05,))
-    # Without a network it waits, and says why.
     maker.refuses, maker.stalls = 0, True
-    with TestClient(create_app()) as first:
-        first.post(f"{PROGRAMS}/kept")
-        waits = _until(first, lambda told: told["kept"]["stage"] == "waiting")["kept"]
-        assert "cannot be reached" in waits["fault"] and app.shown == {"Claude Code": 0}
-        maker.refuses = None
-        _until(first, lambda told: told["kept"]["done"] == 20_000)
-        assert 0 < app.shown["Claude Code"] < 100
+    phone.post(f"{PROGRAMS}/kept")
+    waits = _until(phone, lambda told: told["kept"]["stage"] == "waiting")["kept"]
+    assert "cannot be reached" in waits["fault"] and app.shown == {"Claude Code": 0}
+    maker.refuses = None
+    _until(phone, lambda told: told["kept"]["done"] == 20_000)
+    assert 0 < app.shown["Claude Code"] < 100
+    phone.post(f"{PROGRAMS}/kept/stop")
 
-    # Android has ended KT and starts it again; nobody presses anything.
-    maker.stalls = False
-    with TestClient(create_app()) as anew:
-        kept = _until(anew, lambda told: told["kept"]["version"])["kept"]
-        assert (kept["stage"], kept["fault"]) == ("", "")
-        assert maker.ranges[-1] == "bytes=20000-" and app.shown == {}
-
-        # A press on Stop holds over the next start, and a refusal is no reason to wait.
-        maker.latest, maker.stalls = "2.0.2", True
-        anew.post(f"{PROGRAMS}/kept")
-        _until(anew, lambda told: told["kept"]["done"] == 20_000)
-        anew.post(f"{PROGRAMS}/kept/stop")
-        maker.refuses = 403
-        begun = anew.post(f"{PROGRAMS}/kept").json()["kept"]
-        assert begun["stage"]
-        kept = _until(anew, lambda told: not told["kept"]["stage"])["kept"]
-        assert "403" in kept["fault"]
-    asked = len(maker.ranges)
-    with TestClient(create_app()) as later:
-        assert not _row(later)["kept"]["stage"] and len(maker.ranges) == asked
+    # A refusal is no reason to wait.
+    maker.refuses, maker.stalls = 403, False
+    assert "403" in _installed(phone)["fault"] and app.shown == {}
+    maker.refuses = None
+    assert _installed(phone)["version"] == "2.0.1"
+    assert maker.ranges[-1] == "bytes=20000-" and app.shown == {}
 
 
 def test_a_program_this_phone_cannot_have_is_on_a_computer(phone, monkeypatch):

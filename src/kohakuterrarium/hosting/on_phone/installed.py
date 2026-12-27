@@ -33,8 +33,6 @@ TRY_SECONDS = 90
 LOOK_SECONDS = 24 * 3600
 # Before each new try while the maker cannot be reached; the last one again and again.
 AGAIN_SECONDS = (5, 15, 30, 60)
-# Lies in the folder of a program from the press on "Install" until it is over.
-WANTED = "wanted"
 _CHUNK = 1 << 20
 _MB = 1_000_000
 
@@ -42,7 +40,7 @@ _MB = 1_000_000
 class PhoneProgram:
     """The program of ``maker``: what is installed, and the work on it that goes on
     when nobody watches. A download that was broken off goes on where it was: by itself
-    once the maker can be reached again, and after a restart of KT with :meth:`go_on`.
+    once the maker can be reached again.
     """
 
     def __init__(self, maker: Maker) -> None:
@@ -110,13 +108,7 @@ class PhoneProgram:
         if not self.busy:
             self._done = self._total = 0
             self._rests = False
-            self._want(True)
             self._waiting = asyncio.create_task(self._begin())
-
-    def go_on(self) -> None:
-        """Begin again what the end of KT broke off; needs a running loop."""
-        if (self.folder / WANTED).is_file():
-            self.begin()
 
     async def _begin(self) -> None:
         try:
@@ -129,7 +121,6 @@ class PhoneProgram:
             )
         finally:
             self._told.rests()
-        self._want(False)
 
     async def _until_reached(self) -> None:
         """Install it; while the maker cannot be reached, try again after a pause."""
@@ -148,20 +139,8 @@ class PhoneProgram:
             await asyncio.sleep(next(pauses, AGAIN_SECONDS[-1]))
             self._rests = False
 
-    def _want(self, wanted: bool) -> None:
-        """Remember over the end of KT whether the program is to be installed."""
-        try:
-            if wanted:
-                self.folder.mkdir(parents=True, exist_ok=True)
-                (self.folder / WANTED).touch()
-            else:
-                (self.folder / WANTED).unlink(missing_ok=True)
-        except OSError as error:
-            logger.warning("an installation is not remembered", error=str(error))
-
     def stop(self) -> None:
         """Break off what is being done; what has arrived stays."""
-        self._want(False)
         self._work.stop()
         if self.busy:
             self._waiting.cancel()
@@ -338,15 +317,6 @@ def phone_program(command: str) -> PhoneProgram | None:
     return _programs.setdefault(command, PhoneProgram(maker))
 
 
-def go_on() -> None:
-    """Go on with every installation that the end of KT broke off; needs a running loop."""
-    if place.libraries() is None:
-        return
-    for command in MAKERS:
-        if program := phone_program(command):
-            program.go_on()
-
-
 def start_up(certificates: str = "") -> None:
     """Make the programs and skills of this phone ready; for the start of the app, before
     any creature runs."""
@@ -361,4 +331,4 @@ def start_up(certificates: str = "") -> None:
             program.clear()
 
 
-__all__ = ["PhoneProgram", "go_on", "phone_program", "start_up"]
+__all__ = ["PhoneProgram", "phone_program", "start_up"]
