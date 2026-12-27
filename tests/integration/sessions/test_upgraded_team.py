@@ -16,7 +16,7 @@ from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.studio.persistence.store import disk_usage
 from kohakuterrarium.studio.sessions.search import build, search
 from kohakuterrarium.studio.sessions.search.search import search_session_history
-from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from tests.helpers.sessions.session_formats import store_whole
 from tests.unit.session.search.former_index import write_former_index
 
@@ -45,6 +45,8 @@ async def test_a_team_changes_after_the_upgrade(tmp_path, monkeypatch, change):
         alice = engine.get_creature("alice")
         await alice.agent.run("said before")
         graph = alice.graph_id
+        service = LocalTerrariumService(engine)
+        await service.send_channel_message(graph, "talk", "to all of you")
     old = folder / f"{graph}.kohakutr"
     store_whole(old, version=3)
     saved = old.read_bytes()
@@ -67,6 +69,8 @@ async def test_a_team_changes_after_the_upgrade(tmp_path, monkeypatch, change):
         path = studio.persistence.resolve_path(now)
         said = str(studio.persistence.history(path, "alice"))
         assert "said before" in said and "said after" in said
+        [heard] = studio.persistence.history(path, "ch:talk")["events"]
+        assert (heard["channel"], heard["content"]) == ("talk", "to all of you")
     assert old.read_bytes() == saved
 
 
