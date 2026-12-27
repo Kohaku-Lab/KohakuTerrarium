@@ -117,6 +117,8 @@ export const useThemeStore = defineStore("theme", {
     apply() {
       const root = document.documentElement
       root.classList.toggle("dark", this.dark)
+      // The desktop app gives its window the theme chosen here.
+      root.dataset.chosenTheme = chosenTheme()
       // The browser paints its own bar, and the clock's line of a home-screen page, like the top bar.
       const ground = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
       const bar = document.querySelector('meta[name="theme-color"]')
