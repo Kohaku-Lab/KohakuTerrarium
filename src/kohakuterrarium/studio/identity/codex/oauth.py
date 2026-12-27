@@ -21,6 +21,7 @@ from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usag
 from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery.cache import invalidate_discovery
+from kohakuterrarium.llm.profiles.resolve import default_stays
 from kohakuterrarium.llm.sign_in.callback import code_of_address
 from kohakuterrarium.llm.sign_in.failure import CODE_WARNING, SignInFailed
 from kohakuterrarium.studio.identity.codex.account import (
@@ -51,12 +52,13 @@ async def login_async(
     The parameters are those of :func:`oauth_login`. A caller that shows the page
     itself turns ``open_browser`` off. Cancelling it ends the login.
     """
-    tokens = await oauth_login(
-        way=way,
-        on_device_code=on_device_code,
-        open_browser=open_browser,
-        on_browser_url=on_browser_url,
-    )
+    with default_stays():
+        tokens = await oauth_login(
+            way=way,
+            on_device_code=on_device_code,
+            open_browser=open_browser,
+            on_browser_url=on_browser_url,
+        )
     invalidate_discovery()
     return {"status": "ok", "expires_at": tokens.expires_at}
 
@@ -117,6 +119,17 @@ async def _login_by_address() -> None:
         await end_tasks(*reading)
 
 
+async def _login(way: str) -> None:
+    try:
+        await oauth_login(
+            way=way, on_browser_url=_print_page, on_device_code=_print_code
+        )
+    except SignInFailed as failed:
+        if failed.kind != "code_off":
+            raise
+        await _login_by_address()
+
+
 def run_login_blocking(way: str = "") -> int:
     """Sign in on the terminal and return the CLI exit code."""
     existing = CodexTokens.load()
@@ -129,16 +142,8 @@ def run_login_blocking(way: str = "") -> int:
             return 0
 
     try:
-        try:
-            asyncio.run(
-                oauth_login(
-                    way=way, on_browser_url=_print_page, on_device_code=_print_code
-                )
-            )
-        except SignInFailed as failed:
-            if failed.kind != "code_off":
-                raise
-            asyncio.run(_login_by_address())
+        with default_stays():
+            asyncio.run(_login(way))
         print()
         print("Signed in.")
         print(f"Tokens saved to: {_default_token_path()}")

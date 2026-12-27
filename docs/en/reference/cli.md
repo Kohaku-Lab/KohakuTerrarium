@@ -297,7 +297,9 @@ kt setup --check [--json]
   key comes from `--key-env`.
 - `--api`: the kind of API behind `--url`: `openai` (chat completions), `responses`
   or `anthropic`. Without it the address decides, `openai` for most.
-- `--model`: the model to use. Needed when a server offers several.
+- `--model`: the model that is asked. Needed when a server offers several. It becomes the default
+  model when there is none that works; otherwise the default stays, and
+  [`kt model default`](#kt-model) changes it.
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
 - `--approvals`: `ask` or `free`: whether creatures ask before they change something;

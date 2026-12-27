@@ -319,10 +319,13 @@ class Setup:
         if self._to_gem:
             await self._use(event["model"])
             return not self.missing()
+        if event["stays"] and not self.missing():
+            return True
         await self._choose_approvals()
         if event["creature"]:
             return await self._start(event["creature"])
-        await self._use(event["model"])
+        if event["model"]:
+            await self._use(event["model"])
         if self.missing():
             return False
         if self._flow.fresh() and not self._held:

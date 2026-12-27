@@ -79,6 +79,8 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
         return _lessons(prompts, lang, demo=True)
     if to_gem:
         return _start_gem(prompts)
+    if event["stays"] and not flow.fresh():
+        return 0
     creature = event["creature"]
     dialog.choose_approvals()
     if not creature:

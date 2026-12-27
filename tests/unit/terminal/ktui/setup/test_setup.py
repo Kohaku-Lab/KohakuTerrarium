@@ -420,7 +420,8 @@ async def test_a_picked_login_is_connected_without_another_question(view, monkey
 async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, store):
     async def connect(self, source):
         creature = "@kt-claude-code/creatures/claude"
-        return {"creature": creature, "model": "", "text": {"text": "Connected"}}
+        text = {"text": "Connected"}
+        return {"creature": creature, "model": "", "stays": False, "text": text}
 
     monkeypatch.setattr(Steps, "connect", connect)
     shell = _Shell("start")

@@ -57,7 +57,6 @@ class ConnectBody(BaseModel):
     model: str = ""
     api: str = ""
     same_computer: bool = False
-    beside: bool = False
     signed_in: bool = False
     way: str = ""
     after: str = ""
