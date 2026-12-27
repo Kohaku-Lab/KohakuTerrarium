@@ -7,7 +7,7 @@ export const MARKET = 'https://raw.githubusercontent.com/Kohaku-Lab/TerrariumMar
 export const CHANNELS = ['stable', 'beta', 'nightly']
 /** The files of the release `manifests-CHANNEL` that are handed on. */
 export const RELEASE_FILES = ['install.sh', 'install.ps1', 'shell.json']
-const RELEASE = /^releases\/(stable|beta|nightly)\/(?:(?:stable|beta|nightly|shell)\.json|install\.(?:sh|ps1)|kt-(?:bootstrap|runtime)-[\w-]+\.(?:json|tar\.gz\.sha256)|kt-bootstrap-[\w-]+\.tar\.gz)$/
+const RELEASE = /^releases\/(stable|beta|nightly)\/(?:(?:stable|beta|nightly|shell)\.json|install\.(?:sh|ps1)|kt-runtime-[\w-]+\.(?:tar\.gz|zip)\.sha256|kt-parts-[\w-]+\.txt|kt-bootstrap-[\w-]+\.(?:tar\.gz|zip))$/
 
 /** Where the file at `name` below `/get/` comes from, or null. The packages are not here: they are of `copies.mjs`. */
 export function sourceOf(name) {

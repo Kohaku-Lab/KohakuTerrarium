@@ -70,7 +70,19 @@ kt config downloads set own https://github.com/=https://mirror.example/github/
 
 ## 連不上 GitHub 時怎麼安裝
 
-有 Python 3.10 以上的話，從 PyPI 的鏡像站安裝：
+一行安裝會自己找到路：Python 來自 npmmirror，KT 和它的函式庫來自 PyPI 的鏡像站，清單和 checksum 則來自 KT 自己的網站。設定 `KT_DOWNLOAD_SOURCES=china` 就不必先等 GitHub：
+
+```sh
+export KT_DOWNLOAD_SOURCES=china
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
+```
+
+```powershell
+$env:KT_DOWNLOAD_SOURCES = "china"
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
+```
+
+有 Python 3.10 以上的話，也可以從 PyPI 的鏡像站安裝：
 
 ```sh
 pip install -i https://mirrors.aliyun.com/pypi/simple/ kohakuterrarium

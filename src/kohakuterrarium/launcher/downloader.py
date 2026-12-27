@@ -14,7 +14,7 @@ import tarfile
 import urllib.request
 import zlib
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
@@ -61,12 +61,15 @@ def download_to(
     progress: ProgressCallback | None = None,
     chunk_size: int = 65536,
     timeout: float = 30.0,
+    instead: Sequence[str] = (),
 ) -> None:
     """Download an HTTPS resource and atomically verify it into ``dest``.
 
     Data is streamed into a temporary file, by another way that KT knows when the first
     one does not answer or crawls. Network, file, or checksum failures remove the
-    temporary file and raise :class:`DownloadError`.
+    temporary file and raise :class:`DownloadError`. ``instead`` are addresses of the
+    same thing in another form: with them it is given up earlier, and as soon as it
+    crawls and one of them is faster.
     """
     log = get_logger()
     if not allowed_url(url):
@@ -82,10 +85,13 @@ def download_to(
             goes_by(url, way)
             whole = not tmp.exists()
             try:
-                if better := _receive(way, tmp, progress, chunk_size, timeout, ways):
+                others = [*ways, *instead]
+                if better := _receive(way, tmp, progress, chunk_size, timeout, others):
+                    if better in instead:
+                        raise DownloadError(f"{way} is slow, and {better} is not")
                     ways = [better, *(one for one in ways if one != better), way]
                     continue
-                actual = _sha256_of(tmp)
+                actual = sha256_of(tmp)
             except OSError as e:
                 if isinstance(e, NotReachedError):
                     first = first or DownloadError(str(e))
@@ -157,7 +163,7 @@ def _receive(
     return ""
 
 
-def _sha256_of(file: Path) -> str:
+def sha256_of(file: Path) -> str:
     seen = hashlib.sha256()
     with file.open("rb") as stream:
         while block := stream.read(1 << 20):
@@ -263,14 +269,16 @@ def fetch_and_extract(
     *,
     progress: ProgressCallback | None = None,
     unpacking: ProgressCallback | None = None,
+    instead: Sequence[str] = (),
 ) -> None:
     """Download a verified archive and replace its extraction directory.
 
-    ``progress`` tells of the download, ``unpacking`` of what follows it.
+    ``progress`` tells of the download, ``unpacking`` of what follows it; ``instead`` as
+    :func:`download_to` takes it.
     The verified archive remains in ``tarball_cache`` for caller-managed retry
     or cleanup. A failed extraction removes the partial destination.
     """
-    download_to(url, tarball_cache, expected_sha256, progress=progress)
+    download_to(url, tarball_cache, expected_sha256, progress=progress, instead=instead)
     if extract_dir.exists():
         shutil.rmtree(extract_dir, ignore_errors=True)
     try:
@@ -287,4 +295,5 @@ __all__ = [
     "download_to",
     "extract_tarball",
     "fetch_and_extract",
+    "sha256_of",
 ]

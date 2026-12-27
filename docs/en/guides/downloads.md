@@ -83,6 +83,19 @@ All settings for a network without the open internet are in
 
 ## Install where GitHub does not answer
 
+The one-line install finds the way by itself: it takes the Python from npmmirror, KT and its libraries from the mirrors
+of PyPI, and the list with the checksums from KT's own site. `KT_DOWNLOAD_SOURCES=china` skips the wait for GitHub:
+
+```sh
+export KT_DOWNLOAD_SOURCES=china
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
+```
+
+```powershell
+$env:KT_DOWNLOAD_SOURCES = "china"
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
+```
+
 With Python 3.10 or newer, from a mirror of PyPI:
 
 ```sh

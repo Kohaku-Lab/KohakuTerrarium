@@ -18,6 +18,8 @@
 #   KT_CONFIG_DIR                   another home than ~/.kohakuterrarium
 #   KT_NO_MODIFY_PATH=1             leave the shell's start file alone
 #   KT_NO_SETUP=1                   do not open the setup at the end
+#   KT_DOWNLOAD_SOURCES=china       mirrors in mainland China first; without it they are
+#                                   taken when GitHub does not answer or crawls
 #   HTTPS_PROXY, SSL_CERT_FILE      the proxy and the certificates of a company network
 # Update later with `kt self-update`; remove with `kt self-uninstall`.
 
@@ -27,6 +29,9 @@
 set -eu
 
 RECORD=archive.sha256  # in the runtime: the checksum of the archive it came from
+# KT's own site hands on what is small, and the Python is at a mirror as well.
+SITE=https://terrarium.kohaku-lab.org/get/releases
+PYTHONS="https://registry.npmmirror.com/-/binary/python-build-standalone https://github.com/astral-sh/python-build-standalone/releases/download"
 MARK="# added by the KohakuTerrarium installer"
 MIN_GLIBC=2.28  # GLIBC_FLOOR in scripts/build_release_tree.py
 USE_PIP="With Python 3.10 or newer, use instead:  python3 -m venv ~/kt-venv && ~/kt-venv/bin/pip install kohakuterrarium"
@@ -39,7 +44,7 @@ usage() {
 KohakuTerrarium installer (Linux, macOS)
   curl -fsSL .../install.sh | sh -s -- [--channel stable|beta|nightly] [--base URL] [--feed-url URL]
 Environment: KT_CHANNEL, KT_INSTALL_BASE, KT_FEED_URL, KT_CONFIG_DIR,
-  KT_NO_MODIFY_PATH, KT_NO_SETUP
+  KT_NO_MODIFY_PATH, KT_NO_SETUP, KT_DOWNLOAD_SOURCES
 EOF
 }
 
@@ -84,10 +89,17 @@ check_libc() {
 
 # Download $1 to $2, or say what stands in the way.
 fetch() {
+    try_fetch "$1" "$2" || fail "$told"
+}
+
+# Download $1 to $2; when it fails, $told says why. With $3 it gives up early, for who
+# knows another place.
+try_fetch() {
     status=""  # of the proxy and of the server, which curl does not always name
     if command -v curl >/dev/null 2>&1; then
-        said="$(curl -fsSL --connect-timeout 20 -w '%{http_connect} %{http_code}' \
-            "$1" -o "$2" 2>&1)" && return 0
+        # shellcheck disable=SC2086
+        said="$(curl -fsSL --connect-timeout ${3:+6 --speed-limit 50000 --speed-time }${3:-20} \
+            -w '%{http_connect} %{http_code}' "$1" -o "$2" 2>&1)" && return 0
         status="$(say "$said" | tail -n 1)"
         said="$(say "$said" | head -n 1)"  # advice of curl follows
     elif command -v wget >/dev/null 2>&1; then
@@ -95,9 +107,10 @@ fetch() {
     else
         fail "needs curl or wget"
     fi
-    fail "could not download $1
+    told="could not download $1
   $said
   $(what_helps "$said $status" "$1")"
+    return 1
 }
 
 # wget knows the proxy only in small letters and, in some builds, no SSL_CERT_FILE.
@@ -134,7 +147,7 @@ what_helps() {
 keep_the_way() {
     lost=""
     for name in HTTPS_PROXY https_proxy ALL_PROXY all_proxy NO_PROXY no_proxy \
-        SSL_CERT_FILE PIP_INDEX_URL KT_MARKETPLACE_SOURCES; do
+        SSL_CERT_FILE PIP_INDEX_URL KT_MARKETPLACE_SOURCES KT_DOWNLOAD_SOURCES; do
         eval "value=\"\${$name:-}\""
         [ -n "$value" ] || continue
         grep -qs "$name=" /etc/environment /etc/profile /etc/profile.d/* "$HOME/.profile" \
@@ -206,12 +219,58 @@ find_runtime() {
     return 1
 }
 
+# Download $1 to $2 and compare it with the checksum $3; $4 as in try_fetch.
+fetch_checked() {
+    try_fetch "$1" "$2" "${4:-}" || return 1
+    actual="$(sha256 "$2")"
+    [ "$3" = "$actual" ] && return 0
+    told="checksum mismatch for $1 (expected $3, got $actual)"
+    return 1
+}
+
+# The runtime as one archive. $1 as $3 in try_fetch.
+whole_runtime() {
+    fetch_checked "$base/$name" "$staging/$name" "$wanted" "${1:-}" || return 1
+    tar -xzf "$staging/$name" -C "$staging"
+}
+
+# The same runtime in two parts: the Python from a mirror, the rest from KT's site.
+runtime_in_parts() {
+    parts="$staging/parts.txt"
+    try_fetch "$SITE/$channel/kt-parts-$platform.txt" "$parts" || return 1
+    rm -rf "$staging/kt-runtime"
+    mkdir -p "$staging/kt-runtime"
+    while read -r sum part path; do
+        case "$part" in
+            python) places="$PYTHONS" into="$staging/kt-runtime" ;;
+            bootstrap) places="$SITE/$channel" into="$staging" ;;
+            *) continue ;;
+        esac
+        found=""
+        for place in $places; do
+            fetch_checked "$place/$path" "$staging/part.tar.gz" "$sum" </dev/null || continue
+            found="$place"
+            break
+        done
+        [ -n "$found" ] || return 1
+        tar -xzf "$staging/part.tar.gz" -C "$into" || return 1
+        host="${found#*://}"
+        say "  $part from ${host%%/*}"
+    done < "$parts"
+    [ -x "$staging/kt-runtime/python/bin/python3" ] && [ -d "$staging/kt-runtime/bootstrap" ]
+}
+
 install_runtime() {
     say "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
-    fetch "$base/$name" "$staging/$name"
-    actual="$(sha256 "$staging/$name")"
-    [ "$wanted" = "$actual" ] || fail "checksum mismatch for $name (expected $wanted, got $actual)"
-    tar -xzf "$staging/$name" -C "$staging"
+    if [ -z "$mirrors" ]; then
+        whole_runtime || fail "$told"
+    elif [ "$mirrors" = first ]; then
+        runtime_in_parts || whole_runtime || fail "$told"
+    elif ! whole_runtime 10; then
+        first="$told"
+        say "It does not come from GitHub. Trying mirrors..."
+        runtime_in_parts || fail "$first"
+    fi
     printf '%s\n' "$wanted" > "$staging/kt-runtime/$RECORD"
 
     # earlier ones stay: KT deletes them once nothing runs from them
@@ -239,6 +298,15 @@ main() {
         stable|beta|nightly) ;;
         *) fail "channel must be stable, beta or nightly (got '$channel')" ;;
     esac
+    # where else to look: nowhere beside a base of the user's own
+    mirrors=""
+    if [ -z "$base" ]; then
+        case " ${KT_DOWNLOAD_SOURCES:-} " in
+            *" official "*) ;;
+            *" china "*) mirrors=first ;;
+            *) mirrors=later ;;
+        esac
+    fi
     base="${base:-https://github.com/$repo/releases/download/manifests-$channel}"
     base="${base%/}"
     platform="$(detect_platform)"
@@ -256,7 +324,12 @@ main() {
     trap 'rm -rf "$staging"' EXIT
     trap 'rm -rf "$staging"; exit 130' INT TERM
 
-    fetch "$base/$name.sha256" "$staging/$name.sha256"
+    if [ -z "$mirrors" ]; then
+        fetch "$base/$name.sha256" "$staging/$name.sha256"
+    elif [ "$mirrors" = first ] || ! try_fetch "$base/$name.sha256" "$staging/$name.sha256" 10; then
+        try_fetch "$SITE/$channel/$name.sha256" "$staging/$name.sha256" ||
+            fetch "$base/$name.sha256" "$staging/$name.sha256"
+    fi
     wanted="$(cut -d' ' -f1 < "$staging/$name.sha256")"
     if find_runtime "$wanted"; then
         say "The KohakuTerrarium runtime is already in place."

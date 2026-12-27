@@ -22,6 +22,7 @@ Usage::
 """
 
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -36,6 +37,9 @@ _spec = spec_from_file_location(
 )
 _versions = module_from_spec(_spec)
 _spec.loader.exec_module(_versions)
+
+
+FILES = "https://files.pythonhosted.org/packages/"
 
 
 def parse_args() -> argparse.Namespace:
@@ -66,6 +70,13 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional URL added to the release entry.",
     )
+    p.add_argument(
+        "--wheel",
+        type=Path,
+        default=None,
+        help="KohakuTerrarium's own wheel as it goes to PyPI: with it the list says what "
+        "each archive is made of.",
+    )
     p.add_argument("--out", type=Path, required=True, help="Output JSON path.")
     p.add_argument(
         "--max-releases",
@@ -91,7 +102,30 @@ def _load_sidecars(artifacts_dir: Path) -> list[dict]:
     return out
 
 
-def _group_into_release(sidecars: list[dict], prefix: str, notes: str | None) -> dict:
+def own_wheel(file: Path) -> dict:
+    """Where PyPI keeps ``file``: its paths are made of a checksum of the content."""
+    data = file.read_bytes()
+    path = hashlib.blake2b(data, digest_size=32).hexdigest()
+    return {
+        "url": f"{FILES}{path[:2]}/{path[2:4]}/{path[4:]}/{file.name}",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+    }
+
+
+def _parts(sidecar: dict, wheel: dict | None) -> dict:
+    """What the archive is made of, and what its tree says about itself."""
+    libraries = sidecar.get("wheels")
+    if not (wheel and libraries):
+        return {}
+    apart = {"sha256", "size_bytes", "wheels", "_archive"}
+    about = {name: value for name, value in sidecar.items() if name not in apart}
+    return {"wheels": [wheel, *libraries], "about": about}
+
+
+def _group_into_release(
+    sidecars: list[dict], prefix: str, notes: str | None, wheel: dict | None = None
+) -> dict:
     """Collapse all per-(plat, abi) sidecars into one release entry."""
     versions = {s.get("version") for s in sidecars}
     if len(versions) != 1:
@@ -113,6 +147,7 @@ def _group_into_release(sidecars: list[dict], prefix: str, notes: str | None) ->
                 "url": url,
                 "sha256": s["sha256"],
                 "size_bytes": int(s.get("size_bytes") or 0),
+                **_parts(s, wheel),
             }
         )
     artifacts.sort(key=lambda a: (a["platform"], a["py_abi"]))
@@ -158,7 +193,10 @@ def main() -> int:
     if not sidecars:
         raise SystemExit(f"no sidecars found in {args.artifacts_dir}")
     release = _group_into_release(
-        sidecars, args.release_url_prefix, args.release_notes_url
+        sidecars,
+        args.release_url_prefix,
+        args.release_notes_url,
+        own_wheel(args.wheel) if args.wheel else None,
     )
 
     known: dict[str, dict] = {}

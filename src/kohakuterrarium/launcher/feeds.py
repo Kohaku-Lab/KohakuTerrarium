@@ -9,7 +9,7 @@ manifests remain available during network failures.
 import json
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
@@ -61,6 +61,10 @@ class ReleaseTarget:
     platform: str
     py_abi: str
     release_notes_url: str | None = None
+    # What the archive is made of, for where it does not come: ``url``, ``sha256`` and
+    # ``size`` of each wheel, and what the tree says about itself.
+    wheels: list[dict] = field(default_factory=list)
+    about: dict = field(default_factory=dict)
 
 
 def followed(settings: AppSettings) -> AppSettings:
@@ -289,7 +293,22 @@ def pick_target(
         platform=platform_tag,
         py_abi=py_abi_tag,
         release_notes_url=release.get("release_notes_url"),
+        wheels=_whole_list(artifact.get("wheels")),
+        about=artifact.get("about") or {},
     )
+
+
+def _whole_list(wheels: object) -> list[dict]:
+    """The wheels of an artifact; none when one of them could not be checked."""
+    if not isinstance(wheels, list):
+        return []
+    whole = all(
+        isinstance(one, dict)
+        and one.get("sha256")
+        and allowed_url(one.get("url") or "")
+        for one in wheels
+    )
+    return wheels if whole else []
 
 
 def newest_version(settings: AppSettings, *, force_refresh: bool = False) -> str:

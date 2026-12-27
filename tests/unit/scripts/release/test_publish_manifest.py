@@ -52,6 +52,24 @@ def test_a_release_names_the_archive_and_checksum_of_every_system(publish):
     }
 
 
+def test_a_release_names_the_wheels_it_is_made_of(publish, tmp_path):
+    wheel = tmp_path / "kohakuterrarium-2.0.0-py3-none-any.whl"
+    wheel.write_bytes(b"")
+    library = {"url": "https://files.pythonhosted.org/x.whl", "sha256": "1", "size": 3}
+    listed = {"wheels": [library], "session_format": 4}
+    builds = ({"platform": "win-x64"} | listed, {"platform": "linux-x64"})
+    (release,) = publish(*builds, args=["--wheel", wheel])
+    linux, windows = release["artifacts"]
+    assert "wheels" not in linux
+    own, other = windows["wheels"]
+    assert other == library
+    # The path PyPI gives a file is the BLAKE2b-256 of it; this is the one of nothing.
+    path = "0e/57/51c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+    assert own["url"].endswith(f"/packages/{path}/{wheel.name}")
+    assert windows["about"]["session_format"] == 4
+    assert "sha256" not in windows["about"]
+
+
 def test_the_feed_keeps_the_newest_releases_and_each_version_once(publish):
     before = [{"version": version} for version in (VERSION, "1.9", "1")]
     releases = publish({}, before=before, args=["--max-releases", 2])

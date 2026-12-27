@@ -26,6 +26,9 @@ from kohakuterrarium.launcher.feeds import (
     resolve_feed,
 )
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.outside.chosen import CHINA
+from kohakuterrarium.launcher.outside.ways import ways_to
+from kohakuterrarium.launcher.outside.ways.remembered import good_way, remember
 from kohakuterrarium.launcher.package_install import (
     PackageInstall,
     package_install,
@@ -65,6 +68,7 @@ from kohakuterrarium.launcher.trouble.kinds import (
     trouble_of,
 )
 from kohakuterrarium.launcher.versions import is_newer
+from kohakuterrarium.launcher.wheels import fetch_wheels, put_together
 
 
 @dataclass
@@ -105,6 +109,10 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
     except Exception as e:  # pragma: no cover - callback isolation
         get_logger().debug("progress callback raised: %s", e)
 
+
+_GITHUB = "https://github.com/"
+# The names under which it is remembered that the wheels were better on a network.
+_ARCHIVES, _WHEELS = "archives of releases", "wheels"
 
 # Where the bar stands when a release is unpacked, and while one is downloaded before.
 UNPACKED = 95.0
@@ -258,6 +266,57 @@ def _install_from_feed(
     return _download_smoke_swap(target, progress, ahead=ahead)
 
 
+def _fetch_release(
+    target: ReleaseTarget, tarball: Path, partial: Path, progress: ProgressCallback
+) -> bool:
+    """Put the release into ``partial``: its archive, or the wheels it is made of where
+    that does not come or crawls. Whether it was the wheels."""
+    log = get_logger()
+    downloading = _downloading(target.version, progress)
+    unpacking = _unpacking(target.version, progress, DOWNLOADED)
+
+    def by_wheels() -> bool:
+        """Whether they came; an answer of False is in the log."""
+        folder = tarball.with_name(f"wheels-{target.version}")
+        try:
+            files = fetch_wheels(target.wheels, folder, downloading)
+            put_together(files, target.about, partial, unpacking)
+        except DownloadError as e:
+            log.warning("runner: the wheels of %s did not come: %s", target.version, e)
+            return False
+        shutil.rmtree(folder, ignore_errors=True)
+        remember(_ARCHIVES, _WHEELS)
+        log.info("runner: %s from %d wheels", target.version, len(files))
+        return True
+
+    # A feed of the user's own is asked for all it has.
+    offered = target.wheels if target.url.startswith(_GITHUB) else []
+    instead: list[str] = []
+    if offered:
+        china = _settings.sources().kind == CHINA
+        if (china or good_way(_ARCHIVES) == _WHEELS) and by_wheels():
+            return True
+        largest = max(offered, key=lambda one: int(one.get("size") or 0))
+        instead = ways_to(largest["url"], checked=True)
+    try:
+        fetch_and_extract(
+            target.url,
+            target.sha256,
+            tarball,
+            partial,
+            progress=downloading,
+            unpacking=unpacking,
+            instead=instead,
+        )
+    except DownloadError as e:
+        log.warning("runner: the archive of %s did not come: %s", target.version, e)
+        if offered and by_wheels():
+            return True
+        raise
+    remember(_ARCHIVES, _ARCHIVES)
+    return False
+
+
 def _download_smoke_swap(
     target: ReleaseTarget, progress: ProgressCallback, *, ahead: bool = False
 ) -> UpdateResult:
@@ -269,14 +328,7 @@ def _download_smoke_swap(
     tarball = cache_dir / Path(target.url).name
 
     try:
-        fetch_and_extract(
-            target.url,
-            target.sha256,
-            tarball,
-            partial,
-            progress=_downloading(target.version, progress),
-            unpacking=_unpacking(target.version, progress, DOWNLOADED),
-        )
+        of_wheels = _fetch_release(target, tarball, partial, progress)
     except DownloadError as e:
         remove_partial(target.version)
         if tarball.exists():
@@ -299,7 +351,7 @@ def _download_smoke_swap(
         remove_partial(target.version)
         return _failed(e)
 
-    if ahead:
+    if ahead or of_wheels:
         compile_release(final)
     write_active_pointer(target.version, target.build_id)
     log.info("runner: promoted %s (build %s)", final, target.build_id)

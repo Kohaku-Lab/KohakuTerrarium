@@ -489,6 +489,12 @@ jobs:
           find tarballs -type f \( -name "*.tar.zst" -o -name "*.manifest.json" \) -exec cp {} release-trees/ \;
           ls -la release-trees/
 
+      # The list names what an archive is made of, KT's own wheel included, as it is at PyPI.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: wheel
+
       - name: Fetch the channel manifests of before
         shell: bash
         run: |
@@ -519,6 +525,7 @@ jobs:
               --release-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}" \
               --artifacts-dir release-trees/ \
               --previous-manifest "previous-${channel}.json" \
+              --wheel wheel/*.whl \
               --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" \
               ${more} ${max_releases} \
               --out "lists/${channel}.json"
@@ -578,7 +585,7 @@ jobs:
             mkdir -p "installers/${channel}"
             python packaging/terminal/for_channel.py "${channel}" --out "installers/${channel}"
             gh release upload "manifests-${channel}" \
-              "installers/${channel}"/install.* terminal-runtime/kt-runtime-* \
+              "installers/${channel}"/install.* terminal-runtime/kt-* \
               --clobber \
               -R "${GITHUB_REPOSITORY}"
             if [ "${channel}" != "stable" ] && [ -s shell.json ]; then

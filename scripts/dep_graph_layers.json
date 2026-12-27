@@ -180,7 +180,7 @@
       "reason": "One command per file, that of /model with a second one for pictures."
     },
     "launcher": {
-      "files": 26,
+      "files": 27,
       "reason": "Shells already installed start these modules by name."
     },
     "utils": {

@@ -10,6 +10,16 @@ The one-line installers and what they download.
 | `build_setup.py`, `setup.nsi` | Builds `kt-<version>-win-x64-setup.exe`: that runtime with one packed release in a setup program, for winget |
 | `build_portable.py` | Builds `kt-<version>-macos-arm64.tar.gz`: that runtime with one packed release, for Homebrew. KT runs from a copy of both in the home folder, so that an upgrade leaves an open KT its files |
 
+## Without GitHub
+
+When GitHub does not answer, or sends less than 50 KB a second, the installers take the same
+runtime in two parts: the pinned Python from npmmirror, and `kt-bootstrap-<platform>` (all
+the rest) from `terrarium.kohaku-lab.org/get/releases/<channel>/`. `kt-parts-<platform>.txt`
+there names both with their SHA-256. `KT_DOWNLOAD_SOURCES=china` begins with them. The
+launcher then installs the release from the wheels it is made of, which the channel manifest
+names with their SHA-256 (`launcher/wheels.py`). A base of one's own (`KT_INSTALL_BASE`) is
+the only place asked.
+
 ## How an install goes
 
 1. On Linux, `install.sh` first refuses a system without glibc 2.28 or newer (`MIN_GLIBC`,
@@ -67,7 +77,7 @@ active one leaves the active one.
 ## Releases
 
 `.github/workflows/release.yml` builds `kt-runtime-*` on each platform (jobs
-`build-terminal-runtime` and `build-macos-terminal-runtime`) and uploads them with both installers to `manifests-<channel>`,
+`build-terminal-runtime` and `build-macos-terminal-runtime`) and uploads them, their two parts and both installers to `manifests-<channel>`,
 next to the channel manifest, overwriting the previous ones. Release trees include the
 `ktui` extra. The macOS files can come later than the others; until then a Mac installs the
 release before.
