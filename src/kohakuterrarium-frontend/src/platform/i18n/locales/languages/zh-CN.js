@@ -169,7 +169,7 @@ export default {
   "settings.sessionSummary.override":
     "这台服务器设置了 KT_SESSION_SUMMARY_SOURCE={value}，以它为准。",
   "settings.sessionSummary.saved": "已保存",
-  "advanced.description": "KohakuTerrarium 的配置文件。保存前会先检查，保存后立即生效。",
+  "advanced.description": "KohakuTerrarium 的配置文件。保存后立即生效。",
   "advanced.colName": "名称",
   "advanced.colKind": "类型",
   "advanced.colSize": "大小",
