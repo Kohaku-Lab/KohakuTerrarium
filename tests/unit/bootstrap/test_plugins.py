@@ -121,6 +121,7 @@ def test_a_config_with_a_plugin_that_is_gone_starts_and_says_what_to_use(
     "written, is_told",
     [
         ({"options": {"budget": 5.0}}, True),
+        ({"options": {"options": {"budget": 5.0}}}, True),
         ({"options": {"budget": 0}}, False),
         ({"options": {"budget": 5.0}, "enabled": False}, False),
     ],

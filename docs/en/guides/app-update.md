@@ -123,7 +123,7 @@ Useful when:
   to report + wait for a fix.
 - A managed deployment standardises on a known version across nodes.
 
-`kt self-update --pin 3.0.0` sets it; `--pin ""` clears it. **Settings → Version and updates →
+`kt self-update --pin 3.0.0` sets it; `--pin=` clears it. **Settings → Version and updates →
 Advanced → Pinned version** offers the versions of the channel.
 
 ## Custom feeds (mirrors / offline servers)

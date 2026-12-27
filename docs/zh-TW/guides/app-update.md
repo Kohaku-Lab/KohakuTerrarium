@@ -101,7 +101,7 @@ $env:KT_CHANNEL = "beta"; irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 - 新版本弄壞你依賴的行為，你要時間回報、等修好。
 - 有人管理的部署要讓多台電腦用同一個已知版本。
 
-`kt self-update --pin 3.0.0` 設定；`--pin ""` 清除。「設定」→ **版本與更新** → **進階** → **固定版本** 列出那個頻道有哪些版本。
+`kt self-update --pin 3.0.0` 設定；`--pin=` 清除。「設定」→ **版本與更新** → **進階** → **固定版本** 列出那個頻道有哪些版本。
 
 ## 自訂 feed（mirror / 離線伺服器）
 
