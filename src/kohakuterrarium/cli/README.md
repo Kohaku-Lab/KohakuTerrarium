@@ -31,6 +31,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `entry/beside.py` | `kt web` beside a KT that runs: opens the page of that one |
 | `doctor/doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
 | `doctor/left_libraries.py` | The part of `kt doctor` about libraries that an earlier KT left                                                     |
+| `doctor/left_programs.py` | The part of `kt doctor` about programs that commands left running and whose KT has ended |
 | `doctor/way_out.py`     | The part of `kt doctor` about the way to the internet: proxy, certificates, what is out of reach |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
 | `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |

@@ -184,7 +184,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/subagents/{name}/send` | 寫訊息給執行中的 sub-agent：`{content, job_id?}`。 |
 | `GET {creature}/jobs` | 執行中的作業。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停止一個作業。 |
-| `GET /api/sessions/{id}/left-running` | 指令結束後還在執行的程式，例如測試用的伺服器：`id`、`node`、`command`、`creature`、`since`，生物是否還在（`here`）、對話是否開著（`open`）。對話已關閉的會出現在每一份清單。 |
+| `GET /api/sessions/{id}/left-running` | 指令結束後還在執行的程式，例如測試用的伺服器：`id`、`node`、`command`、`creature`、`since`，生物是否還在（`here`）、對話是否開著（`open`）。對話已關閉的會出現在每一份清單，先前的 KT 留下的也一樣。 |
 | `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | 停掉其中一個。 |
 | `POST {creature}/promote/{job_id}` | 讓執行中的呼叫改到背景繼續。 |
 | `POST {creature}/shell-lines` | 在生物的資料夾、它所在的電腦上執行使用者的一行 shell 指令：`{id, line}`，`id` 由你自己取，同一個 `id` 再來一次不會重跑。傳回 `machine` 與 `folder`。受限的帳號不能用，下面兩個也是。 |

@@ -16,6 +16,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.mcp.entry.server import MCPServerConfig
 from kohakuterrarium.utils.platform.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.after_end import leaving_nothing
 
 program_environment = deferred(
     "kohakuterrarium.launcher.outside.programs:program_environment"
@@ -149,16 +150,19 @@ async def program(
         raise MCPConfigError(
             f"MCP server {config.name}: stdio transport requires 'command'"
         )
-    params = StdioServerParameters(
-        command=config.command,
-        args=config.args,
-        env=await asyncio.to_thread(server_environment, config.env),
-        cwd=await _started_in(folder_of(config, working)),
-        encoding_error_handler="replace",
-    )
-    async with stdio_client(params, errlog=words.file) as streams:
-        words.close()
-        yield streams
+    environment = await asyncio.to_thread(server_environment, config.env)
+    folder = await _started_in(folder_of(config, working))
+    with leaving_nothing(environment) as env:
+        params = StdioServerParameters(
+            command=config.command,
+            args=config.args,
+            env=env,
+            cwd=folder,
+            encoding_error_handler="replace",
+        )
+        async with stdio_client(params, errlog=words.file) as streams:
+            words.close()
+            yield streams
 
 
 __all__ = [

@@ -209,8 +209,8 @@ The Work page shows an entry beside its list: a command with its output, the tra
 drive with its goal and progress.
 
 A program that a command left running after it ended, such as a test server, has a group of its own, with the
-creature that started it, also when that creature is gone. `s` ends it; nothing else does while it runs. KT knows
-of it until KT itself is started again.
+creature that started it, also when that creature is gone. `s` ends it; nothing else does while it runs. KT still
+lists it when KT itself is started again.
 
 | Key | Does |
 | --- | --- |

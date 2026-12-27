@@ -37,8 +37,8 @@ memory, plugins, search, and the panels of extensions.
 
 Under the jobs stand programs that a command left running after it ended, such as a test server, with the
 creature that started them. They stay there when that creature is gone or its conversation is closed, and
-**Stop** ends one. KT ends none by itself and knows of them until it is started again. Commands that a sandbox
-runs are not among them.
+**Stop** ends one. KT ends none by itself, and a KT that is started again still lists them; `kt doctor` names
+those of a KT that has ended. Commands that a sandbox runs are not among them.
 
 The window lies over the page at the right edge, first over the list of members. Where it needs more
 room, the text moves left into its margin and keeps its width, so no line wraps anew; in a narrow window

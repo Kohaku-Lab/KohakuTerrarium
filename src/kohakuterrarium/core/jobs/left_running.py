@@ -3,9 +3,11 @@
 import asyncio
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.core.jobs.left_kept import Kept, LeftOnDisk
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process.left import LeftBehind
 
@@ -48,11 +50,15 @@ class Left:
 class LeftRunning:
     """All of it on one engine, or of one agent alone; it outlives the creatures.
 
-    It is known as long as KT runs. The programs themselves go on after that.
+    With ``sessions``, the folder of the saved sessions, it also knows what a KT that
+    has ended left there: the programs themselves go on after KT.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, sessions: str | Path | None = None) -> None:
         self._all: dict[str, Left] = {}
+        self._disk = LeftOnDisk(sessions) if sessions else None
+        self._earlier: asyncio.Future[list[Kept]] | None = None
+        self._writing: set[asyncio.Future[None]] = set()
 
     def note(self, programs: LeftBehind, **about: str) -> None:
         """Keep what a command left; ``about`` are the other fields of :class:`Left`."""
@@ -62,15 +68,40 @@ class LeftRunning:
         asyncio.get_running_loop().call_later(_TELL_AFTER_SECONDS, self._tell, left)
 
     def _tell(self, left: Left) -> None:
-        if left.programs.runs():
-            logger.info(
-                "A command left something running", tool=left.tool, left=left.id
-            )
+        if not left.programs.runs():
+            return
+        logger.info("A command left something running", tool=left.tool, left=left.id)
+        if self._disk is not None:
+            writing = asyncio.ensure_future(asyncio.to_thread(self._keep, left))
+            self._writing.add(writing)
+            writing.add_done_callback(self._writing.discard)
+
+    def _keep(self, left: Left) -> None:
+        self._disk.keep(left.to_dict(), left.programs.traces())
+
+    async def look_earlier(self) -> None:
+        """Take in what an earlier KT left; it is looked for once."""
+        if self._disk is None:
+            return
+        if self._earlier is None:
+            looking = asyncio.to_thread(self._disk.earlier)
+            self._earlier = asyncio.ensure_future(looking)
+            self._earlier.add_done_callback(self._take)
+        await asyncio.shield(self._earlier)
+
+    def _take(self, looked: asyncio.Future[list[Kept]]) -> None:
+        for one in looked.result():
+            left = Left(one.programs, **one.about)
+            self._all[left.id] = left
+            logger.info("An earlier KT left something running", left=left.id)
 
     def running(self) -> list[Left]:
         """What still runs, the oldest first."""
-        self._all = {id: one for id, one in self._all.items() if one.programs.runs()}
-        return list(self._all.values())
+        for id in [id for id, one in self._all.items() if not one.programs.runs()]:
+            del self._all[id]
+            if self._disk is not None:
+                self._disk.forget(id)
+        return sorted(self._all.values(), key=lambda one: one.since)
 
     def moved(self, creature_id: str, graph_id: str) -> None:
         """Note where the creature is, or was when it left."""
