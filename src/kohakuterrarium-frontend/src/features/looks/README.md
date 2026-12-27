@@ -39,8 +39,8 @@ still picture how large a frame is drawn (`width`, `height`) and how far up the 
 The page fetches a picture when it is drawn. The size of all of them is part of the wheel, of the
 desktop app and of the VS Code extension.
 
-They have a licence of their own, which `pictures/LICENSE.md` says; a build carries it as `web_dist/licenses/figures.md`,
-and the choice of a look shows it (`store/licence.js`).
+They have a licence of their own, `LICENSE-figures.md` at the top of the repository; a build carries
+it as `web_dist/licenses/figures.md`, and the choice of a look shows it (`store/licence.js`).
 
 ## What moves when
 

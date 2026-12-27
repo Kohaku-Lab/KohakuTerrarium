@@ -1,6 +1,6 @@
 # Licence of the figures
 
-The pictures of the figures of KohakuTerrarium are not covered by the licence of
+The pictures of the figures of KohakuTerrarium (`src/kohakuterrarium-frontend/src/features/looks/pictures/`) are not covered by the licence of
 KohakuTerrarium itself (`LICENSE` at the top of the repository). They have their own:
 
 | Pictures | Licence |
@@ -21,5 +21,5 @@ CC BY-NC-SA 4.0.
 
 The same holds for the other places these pictures are in: the small ones for terminals
 (`src/kohakuterrarium/looks/small/`, of which `kohaku.webp` is Kohaku), the example of a look
-(`features/looks/own/example/`, which shows KT) and the copies of all of them in a built
+(`src/kohakuterrarium-frontend/src/features/looks/own/example/`, which shows KT) and the copies of all of them in a built
 page or app.
