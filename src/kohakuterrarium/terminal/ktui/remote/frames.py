@@ -401,7 +401,7 @@ class FrameDispatch:
         if kind == FILE_NOTE and (note := md.get("note")):
             md["note"] = with_its_machine(note, creature.home)
         if kind == PLACE_ACTIVITY and creature.agent.works_at is not None:
-            creature.agent.works_at |= md["works_at"]
+            creature.agent.works_at |= md.get("works_at") or {}
         out.on_activity_with_metadata(kind, detail, md)
         if kind == "session_info":
             agent = creature.agent

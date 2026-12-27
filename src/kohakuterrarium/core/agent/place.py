@@ -1,6 +1,7 @@
 """Where the tools of a creature work: on the computer it lives on, or at another place."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,8 @@ class AgentPlaceMixin:
     executor: Any
     registry: Any
     loop: Any
+    # Called when the place or its line is another.
+    on_place: Callable[[], None] | None = None
 
     @property
     def hands(self) -> Any:
@@ -94,6 +97,8 @@ class AgentPlaceMixin:
         if router is not None and self.hands is not None:
             told = {"works_at": self.hands.to_dict()}
             router.notify_activity(PLACE_ACTIVITY, "", told)
+        if self.on_place is not None:
+            self.on_place()
 
     def _know_place(self) -> None:
         """The place answers for the first time, perhaps long after the start."""

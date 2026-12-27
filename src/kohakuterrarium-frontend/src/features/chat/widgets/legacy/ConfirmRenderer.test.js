@@ -35,13 +35,14 @@ function layout({ content, view, top = 0 }) {
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => vi.restoreAllMocks())
 
-it("names the machine of an approval from another one, and only then", () => {
-  const machine = (at) => {
-    const widget = widgetFromLegacyMessage({ payload: { options: OPTIONS } }, "", at)
+it("names where an approval runs when that is elsewhere, and only then", () => {
+  const machine = (from, at) => {
+    const widget = widgetFromLegacyMessage({ payload: { options: OPTIONS, at } }, "", from)
     const card = mount(ConfirmRenderer, { props: { widget, host: { send: vi.fn() } } })
     return card.find('[data-test="confirm-machine"]')
   }
   expect(machine("gpu-box").text()).toBe("gpu-box")
+  expect(machine("gpu-box", "Garden server").text()).toBe("Garden server")
   expect(machine("").exists()).toBe(false)
 })
 
