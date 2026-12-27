@@ -474,7 +474,7 @@ export default {
     "design.server.about": "一个 MCP 服务器，带着自己的工具",
     "design.server.shared": "来自设置，每只生物都有。",
     "design.server.on": "使用它",
-    "design.server.off": "这只生物关掉了",
+    "design.server.off": "对这只生物已关闭",
     "design.server.sharedOff": "来自设置，每只生物都有；这一只不用它。",
     "design.settings.title": "设置",
     "design.settings.none": "没有要设置的。",
