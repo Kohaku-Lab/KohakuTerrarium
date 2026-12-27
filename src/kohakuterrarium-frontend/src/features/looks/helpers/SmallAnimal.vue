@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from "vue"
 import { onClock } from "@/features/looks/figure/clock"
 import { watchInView } from "@/features/looks/figure/inView"
 import { looksMove } from "@/features/looks/store/shown"
-import { ANIMALS } from "@/features/looks/helpers/animals"
+import { ANIMALS, swims } from "@/features/looks/helpers/animals"
 
 /** An axolotl or a fish that swims on the spot, or holds still in one picture. */
 const props = defineProps({
@@ -20,16 +20,12 @@ const animal = computed(() => ANIMALS[props.kind])
 const width = computed(() => Math.round((animal.value.width / animal.value.height) * props.height))
 const root = ref(null)
 const visible = ref(false)
-// Two of them do not beat in step.
-const ahead = Math.random() * 3000
+const part = Math.random()
 
 function draw(now) {
-  const { ms } = animal.value
-  let left = (now + ahead) % ms.reduce((a, b) => a + b, 0)
-  let cell = 0
-  while (left >= ms[cell]) left -= ms[cell++]
+  const { cell, lasts } = swims(animal.value.ms, now, part)
   show(cell)
-  return now + ms[cell] - left
+  return now + lasts
 }
 function show(cell) {
   if (root.value) root.value.style.backgroundPositionX = `${(cell / (animal.value.ms.length - 1)) * 100}%`

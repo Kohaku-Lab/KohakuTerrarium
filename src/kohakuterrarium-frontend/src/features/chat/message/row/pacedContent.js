@@ -1,4 +1,15 @@
-import { getCurrentScope, nextTick, onScopeDispose, ref, watch } from "vue"
+import {
+  getCurrentScope,
+  hasInjectionContext,
+  inject,
+  nextTick,
+  onScopeDispose,
+  ref,
+  watch,
+} from "vue"
+
+/** Under this a conversation provides a ref: whether another tab of its session stands before it. */
+export const BEHIND_TAB = Symbol("behind a tab")
 
 /** Shortest time from one look of the parsers at a streamed text to the next. */
 export const STREAM_PACE_MS = 16
@@ -13,10 +24,12 @@ const DRAW_SHARE = 4
  * Settled text is passed through at once. While ``streaming()`` is true the
  * copy catches up at once after a pause, else at most every ``STREAM_PACE_MS``,
  * less often the longer the last catch-up took to draw, and not at all while the
- * document is hidden: it catches up once when the page is shown again.
+ * document is hidden or the conversation is behind another tab: it catches up once
+ * when it is shown again.
  */
 export function usePacedContent(content, streaming) {
   const shown = ref(content())
+  const behindTab = hasInjectionContext() ? inject(BEHIND_TAB, null) : null
   let timer = null
   let waitingForShow = false
   let pace = STREAM_PACE_MS
@@ -33,7 +46,7 @@ export function usePacedContent(content, streaming) {
   }
 
   function hidden() {
-    return typeof document !== "undefined" && document.hidden === true
+    return !!behindTab?.value || (typeof document !== "undefined" && document.hidden === true)
   }
 
   function catchUp() {
@@ -88,6 +101,7 @@ export function usePacedContent(content, streaming) {
     { flush: "sync" },
   )
 
+  if (behindTab) watch(behindTab, () => waitingForShow && onVisibility(), { flush: "sync" })
   if (getCurrentScope()) onScopeDispose(cancel)
   return shown
 }

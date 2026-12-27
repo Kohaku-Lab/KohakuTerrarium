@@ -182,7 +182,8 @@ something works therefore goes in steps, 30 a second, and all of them step at th
 1/30 s of its duration (1 s: `steps(30)`). What is seen only for a moment, or goes a way of many px, stays smooth.
 
 A drawn loop keeps the times its pictures were drawn with: never round them to a beat, one would see it stumble
-(`features/looks/figure/clock.js`).
+(`features/looks/figure/clock.js`). Many of one kind (figures that breathe, the small animals) begin whole steps apart
+instead: each is at another place of its loop, and all change at the same moment.
 
 ## Sizes of text
 

@@ -121,6 +121,11 @@ export function breathAt(through, lasts) {
   const part = (Math.floor(through / STEP) * STEP) / lasts
   return transformOf({ ...REST, high: 1 + (FULL * (1 - Math.cos(part * 2 * Math.PI))) / 2 })
 }
+/**
+ * How far into her breath one is while another begins, for `part` (0 to 1) of a breath of `lasts` ms.
+ * All change their pose at the same moments, so that the window is drawn once for all of them.
+ */
+export const breathBegins = (part, lasts) => Math.floor((part * lasts) / STEP) * STEP
 /** When that pose changes, in ms after `through`. */
 export const breathGoesOn = (through) => STEP - (through % STEP)
 

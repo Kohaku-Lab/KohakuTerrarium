@@ -13,7 +13,7 @@
  * All times are ms on one clock that the caller reads.
  */
 
-import { MOVES, breathAt, breathGoesOn } from "./moves.js"
+import { MOVES, breathAt, breathBegins, breathGoesOn } from "./moves.js"
 
 const SECOND = 1000
 const STRONG_AGAIN = [20 * SECOND, 40 * SECOND]
@@ -92,7 +92,7 @@ export function createTempo(
   let held = ""
 
   // Two who stand side by side do not breathe as one.
-  const early = breath && random() * breath
+  const early = breath && breathBegins(random(), breath)
   /** What is shown of `action`, or of the still picture, by one who only breathes. */
   const resting = (now, action = "") =>
     action || breath
