@@ -72,11 +72,11 @@ async def on_creature_stopped(manager, creature_id: str) -> None:
     after restoration.
     """
     repo = manager.repository
-    now = manager.now()
     for record in await repo.list_drives(DriveQuery(assignee_creature_id=creature_id)):
-        for delivery in await repo.list_deliveries(record.drive_id):
-            if delivery.state == "claimed":
-                await repo.mark_delivery(delivery.delivery_id, "pending", now=now)
+        deliveries = await repo.list_deliveries(record.drive_id)
+        await repo.release_claims(
+            each.delivery_id for each in deliveries if each.state == "claimed"
+        )
 
 
 async def on_creature_removed(

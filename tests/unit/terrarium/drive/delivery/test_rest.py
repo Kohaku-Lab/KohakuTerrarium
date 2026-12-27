@@ -1,6 +1,7 @@
 """The running dispatcher: nothing is read while nothing is due, and what is due fires."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
 import pytest
@@ -14,6 +15,7 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
     GenericDriveRegistration,
     Readiness,
 )
+from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 from kohakuterrarium.terrarium.drive.sink import SettlementStatus
 from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
@@ -25,6 +27,7 @@ from tests.unit.terrarium.drive._harness import (
     build_manager,
     creature_request,
     ids,
+    kinds,
     make_config,
     make_snapshot,
 )
@@ -32,11 +35,23 @@ from tests.unit.terrarium.drive._harness import (
 STEP = 0.02
 # More turns of the event loop than one round of the dispatcher takes.
 TURNS = 100
+# More of them than a look at the drives of a creature takes.
+MOMENTS = 40
 
 
 class _Sink(FakeSink):
     def takes_deliveries(self, creature_id) -> bool:
         return creature_id not in self.stopped
+
+
+class _GivesWay(MemoryDriveRepository):
+    """Lets others run before each use, as a storage with a thread of its own does."""
+
+    @asynccontextmanager
+    async def _txn(self):
+        await asyncio.sleep(0)
+        async with super()._txn() as txn:
+            yield txn
 
 
 class _Running:
@@ -94,6 +109,14 @@ class _Running:
             actor=WORKER,
             graph_id="g1",
             initial_status=status,
+        )
+
+    async def rename(self, drive) -> None:
+        await self.h.manager.update_drive(
+            drive.drive_id,
+            DrivePatch(title="another"),
+            expected_revision=drive.revision,
+            actor=WORKER,
         )
 
     async def quiet(self) -> bool:
@@ -194,13 +217,31 @@ async def test_a_time_that_passed_while_the_session_was_closed_fires_at_the_star
         assert await again.delivered(1)
 
 
-async def test_a_paused_creature_costs_nothing_and_gets_its_drive_afterwards():
-    async with _Running() as run:
-        run.h.sink.stopped.add("worker")
-        await run.create()
+@pytest.mark.parametrize(
+    "turns, renamed", [(0, False), (0, True), (1, False), (1, True)]
+)
+async def test_a_paused_creature_costs_nothing_and_gets_its_drive_afterwards(
+    turns, renamed
+):
+    sink = _Sink()
+    sink.gate = asyncio.Event()
+    async with _Running(
+        sink=sink, snapshot=make_snapshot(GoalDriveRegistration())
+    ) as run:
+        if turns == 0:
+            sink.stopped.add("worker")
+        drive = await run.create(kind="goal", spec=build_goal_spec("go"))
+        if turns == 1:
+            assert await run.delivered(1)
+            sink.stopped.add("worker")
+            sink.gate.set()
         assert await run.quiet()
-        tried = len(run.h.sink.delivered)
-        run.h.sink.stopped.clear()
+        if renamed:
+            await run.rename(drive)
+            assert await run.quiet()
+        tried = len(sink.delivered)
+        sink.gate = asyncio.Event()
+        sink.stopped.clear()
         assert await run.delivered(tried + 1)
 
 
@@ -271,3 +312,61 @@ async def test_a_storage_that_does_not_tell_of_writes_is_read_again_and_again():
     run.h.repo.watch_changes = None
     async with run:
         assert not await run.quiet()
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+@pytest.mark.parametrize("turn", ["begins", "ends"])
+async def test_a_look_at_a_started_creature_changes_nothing_for_its_running_turn(
+    turn, renamed
+):
+    """Whenever the look falls between the steps of a turn that begins or ends."""
+    pause = timedelta(seconds=60)
+    seen = {}
+    for moment in range(MOMENTS):
+        clock, sink = Clock(), _Sink()
+        sink.gate = asyncio.Event()
+        async with _Running(
+            clock=clock,
+            sink=sink,
+            repo=_GivesWay(clock=clock, id_factory=ids("r")),
+            config=make_config(readiness_cooldown_s=pause.total_seconds()),
+            snapshot=make_snapshot(GoalDriveRegistration()),
+        ) as run:
+            drive = await run.create(kind="goal", spec=build_goal_spec("go"))
+            if turn == "ends":
+                assert await run.delivered(1)
+                await run.quiet()
+                if renamed:
+                    await run.rename(drive)
+                    await run.quiet()
+                look = asyncio.create_task(_look(run.h.manager, drive))
+                await _moments(moment)
+            else:
+                await _moments(moment)
+                look = asyncio.create_task(_look(run.h.manager, drive))
+                await look
+                assert await run.delivered(1)
+                await run.quiet()
+                rows = await run.h.manager.list_deliveries(drive.drive_id)
+                assert [row.state for row in rows] == ["admitted"], moment
+                if renamed:
+                    await run.rename(drive)
+            sink.gate.set()
+            await look
+            await run.quiet()
+            seen[moment] = (len(sink.delivered), run.next_turn() == clock() + pause)
+            clock.advance(61)
+            assert await run.delivered(2), moment
+            assert kinds(run.h.observations).count("drive_updated") == renamed
+    assert set(seen.values()) == {(1, True)}, seen
+
+
+async def _look(manager, drive) -> None:
+    """What the start of a creature does with a drive of its graph."""
+    await manager.remap_graph(drive.drive_id, "g1")
+    await manager.reconcile(all=True)
+
+
+async def _moments(count: int) -> None:
+    for _ in range(count):
+        await asyncio.sleep(0)

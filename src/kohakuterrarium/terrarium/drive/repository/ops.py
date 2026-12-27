@@ -3,6 +3,7 @@
 Delivery, query, outbox, and row-transfer operations shared by repositories.
 """
 
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -53,7 +54,13 @@ class DeliveryOpsMixin:
         reason: str,
         available_at: datetime | None = None,
         readiness_generation: int = 0,
-    ) -> DriveDelivery:
+        admits: Callable[[DriveRecord, Sequence[DriveDelivery]], bool] | None = None,
+    ) -> DriveDelivery | None:
+        """Queue a delivery for the drive as it is now.
+
+        ``admits`` is asked with the drive and its deliveries of this moment; when
+        it refuses, nothing is queued and the result is ``None``.
+        """
         async with self._txn() as txn:
             current = await self._require(txn, drive_id)
             assignment = await txn.get_assignment(drive_id)
@@ -61,6 +68,10 @@ class DeliveryOpsMixin:
                 raise DriveValidationError(
                     f"cannot enqueue delivery for unassigned Drive {drive_id!r}"
                 )
+            if admits is not None and not admits(
+                current, await txn.deliveries_for_drive(drive_id)
+            ):
+                return None
             now = self._clock()
             delivery = DriveDelivery(
                 delivery_id=self._mint(),
@@ -140,6 +151,18 @@ class DeliveryOpsMixin:
             if claimed:
                 await txn.apply(mutation)
             return tuple(claimed)
+
+    async def release_claims(self, delivery_ids: Iterable[str]) -> None:
+        """Queue claimed deliveries again; one that went on meanwhile stays as it is."""
+        async with self._txn() as txn:
+            rows = [await txn.get_delivery(each) for each in delivery_ids]
+            released = [
+                replace(row, state="pending")
+                for row in rows
+                if row is not None and row.state == "claimed"
+            ]
+            if released:
+                await txn.apply(Mutation(deliveries=released))
 
     async def mark_delivery(
         self,

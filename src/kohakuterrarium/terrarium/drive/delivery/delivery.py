@@ -328,6 +328,8 @@ class DriveDispatcher(DeliveryFailureMixin):
             # physical duplicates are superseded before delivery.
             self._withdrawn.discard(delivery.delivery_id)
             await self._supersede(delivery)
+            # The scan of this round still counted it as the next turn of its drive.
+            self.notify()
             return
         assignee = delivery.assignee_creature_id
         # One assignee cannot receive overlapping drive admissions.
