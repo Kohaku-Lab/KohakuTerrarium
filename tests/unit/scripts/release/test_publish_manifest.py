@@ -12,7 +12,7 @@ VERSION = "2.0.0.dev20260601"
 def publish(run, tmp_path):
     """Publish these builds after ``before``; returns the releases of the feed."""
 
-    def _publish(*builds, before=(), args=()) -> list[dict]:
+    def _publish(*builds, before=(), args=(), channel="nightly") -> list[dict]:
         built = tmp_path / "built"
         built.mkdir()
         for changes in builds:
@@ -29,7 +29,7 @@ def publish(run, tmp_path):
             (built / name).write_text(json.dumps(build), encoding="utf-8")
         previous, out = tmp_path / "previous.json", tmp_path / "nightly.json"
         previous.write_text(json.dumps({"releases": list(before)}), encoding="utf-8")
-        given = ["--channel", "nightly", "--artifacts-dir", built, "--out", out]
+        given = ["--channel", channel, "--artifacts-dir", built, "--out", out]
         given += ["--release-url-prefix", "https://example.test/n/"]
         given += ["--previous-manifest", previous]
         assert run("publish_manifest", *given, *args) == 0
@@ -67,6 +67,13 @@ def test_a_candidate_stays_on_top_when_an_older_line_gets_a_release(publish, tmp
     late = {"version": "2.2.8", "build_id": "20270105"}
     releases = publish(late, before=before, args=["--previous-manifest", stable])
     assert [one["version"] for one in releases] == ["3.0.0rc1", "2.2.8", "2.2.7"]
+
+
+@pytest.mark.parametrize("version", ["3.0.0rc1", "3.0.0b2", VERSION, "3.0.0rc2.dev1"])
+def test_the_list_of_stable_takes_no_prerelease(publish, tmp_path, version):
+    with pytest.raises(SystemExit, match="prerelease"):
+        publish({"version": version}, channel="stable")
+    assert not (tmp_path / "nightly.json").exists()
 
 
 def test_macos_files_that_come_later_complete_their_release_where_it_stands(publish):

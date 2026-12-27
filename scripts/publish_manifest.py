@@ -160,6 +160,8 @@ def main() -> int:
     release = _group_into_release(
         sidecars, args.release_url_prefix, args.release_notes_url
     )
+    if args.channel == "stable" and not _versions.is_final(release["version"]):
+        raise SystemExit(f"{release['version']} is a prerelease, stable takes none")
 
     known: dict[str, dict] = {}
     for path in filter(Path.is_file, args.previous_manifest):

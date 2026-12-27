@@ -42,10 +42,16 @@ def is_candidate(version: str) -> bool:
     return match is not None and bool(match["pre"]) and match["dev"] is None
 
 
+def is_final(version: str) -> bool:
+    """Whether ``version`` is a release, and neither a candidate nor a nightly."""
+    key = version_key(version)
+    return key is not None and key[1:] == (_FINAL_RANK, 0, _NO_DEV)
+
+
 def is_newer(candidate: str, current: str) -> bool:
     """Whether ``candidate`` is strictly newer; unparseable versions never are."""
     a, b = version_key(candidate), version_key(current)
     return a is not None and b is not None and a > b
 
 
-__all__ = ["is_candidate", "is_newer", "version_key"]
+__all__ = ["is_candidate", "is_final", "is_newer", "version_key"]
