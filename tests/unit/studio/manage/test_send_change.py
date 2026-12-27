@@ -8,6 +8,7 @@ import pytest
 
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.manage.targets import main_creature
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.service.direct import answer_approval, question_of
 from kohakuterrarium.utils.config_dir import config_dir
@@ -73,6 +74,20 @@ async def test_words_to_a_creature_that_asks_say_how_to_answer(desk):
     await asyncio.wait_for(turn, 10)
     assert question_of(creature) is None
     assert (await desk("kt_send", to=question, text="red")).failed, "it is answered"
+
+
+async def test_a_creature_is_found_by_its_former_name_and_nobody_else_is(desk):
+    creature = await desk.life.creature("helper", "Lead")
+    session, cid = desk.life.file_of(creature), creature.creature_id
+    await lifecycle.rename_creature(desk.life.service, cid, "Scout")
+    for name in ("Scout", "Lead", "root"):
+        sent = await desk("kt_send", to=f"{session}/{name}", text=f"for {name}")
+        assert not sent.failed, sent.text
+    await desk.life.settled()
+    history = str(creature.agent.controller.conversation.snapshot_messages())
+    assert "for Scout" in history and "for Lead" in history and "for root" in history
+    refused = await desk("kt_send", to=f"{session}/ghost", text="x")
+    assert refused.failed and "there are: Scout" in refused.text
 
 
 async def test_only_the_user_gives_an_approval(desk):

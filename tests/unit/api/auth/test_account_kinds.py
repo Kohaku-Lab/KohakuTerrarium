@@ -741,6 +741,9 @@ class TestSockets:
             assert app.state.scopes.peek(TESS) is None
             # Nor does a session that was left running come back with the server.
             assert service_resolver(app)(str(_user_session_dir(TESS))) is None
+            # One of a folder that is no account's is not given to the administrator.
+            for folder in (str(host.closed), str(host.root / "users/x/sessions"), ""):
+                assert service_resolver(app)(folder) is None
 
     def test_the_creatures_of_an_account_rest_while_it_is_not_active(
         self, host, monkeypatch

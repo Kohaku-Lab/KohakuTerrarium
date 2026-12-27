@@ -260,9 +260,11 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert spent["idempotency_key"]
     sent = {"redeem_request_id": spent["idempotency_key"]}
     assert chatgpt.requests.pop() == ("consume", sent)
-    chatgpt.outcome = None
-    spent = client.post(f"{SETTINGS}/codex-reset-consume", json={})
-    assert spent.status_code == 502
+    # A login that ended is told as such, everything else as a fault over there.
+    for outcome, told in ((None, 502), (503, 502), (401, 401)):
+        chatgpt.outcome = outcome
+        spent = client.post(f"{SETTINGS}/codex-reset-consume", json={})
+        assert spent.status_code == told
     chatgpt.requests.clear()
 
     where, chat = _open_chat(client, tmp_path)

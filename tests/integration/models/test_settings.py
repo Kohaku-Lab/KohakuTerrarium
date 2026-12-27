@@ -251,6 +251,10 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
     # Where another provider is meant, the page says the whole name.
     other = client.post(f"{SETTINGS}/default-model", json={"name": "openai/wide"})
     assert other.status_code == 404 and "acme/openai/wide" in other.json()["detail"]
+    # Taken back, no model that was chosen before stays the default.
+    _done(client.post(f"{SETTINGS}/default-model", json={"name": ""}))
+    default = _done(client.get(f"{SETTINGS}/default-model"))["default_model"]
+    assert not default.startswith("acme/")
 
     # Every kind of provider that the page offers can be chosen in the terminal.
     types = _done(client.get(f"{SETTINGS}/backend-types"))["backend_types"]

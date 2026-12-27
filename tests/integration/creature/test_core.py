@@ -29,7 +29,7 @@ import copy
 import json
 import re
 import time
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 from typing import Callable
 
@@ -641,6 +641,21 @@ class _SubagentGatePlugin(BasePlugin):
         if kwargs.get("name") == self._blocked:
             raise PluginBlockError(f"{self._blocked} is forbidden")
         return f"{task} [gated]"
+
+
+class _EndlessTrigger(BaseTrigger):
+    """A trigger that never fires, and whose end takes until ``release``."""
+
+    def __init__(self) -> None:
+        super().__init__(prompt="")
+        self.ending, self.release = asyncio.Event(), asyncio.Event()
+
+    async def wait_for_trigger(self) -> TriggerEvent | None:
+        await asyncio.Event().wait()
+
+    async def _on_stop(self) -> None:
+        self.ending.set()
+        await self.release.wait()
 
 
 class _OneShotTrigger(BaseTrigger):
@@ -3617,6 +3632,24 @@ class TestCoreIntegration:
             with pytest.raises(ShutdownIncompleteError) as again:
                 await hung_agent.stop()
             assert again.value.report.terminated
+
+        # A stop without a limit waits for a trigger that does not end. Who asks with
+        # a limit meanwhile gets an answer, and nothing late is written.
+        endless = _EndlessTrigger()
+        config = AgentConfig(name="endless", system_prompt="plain")
+        waiting = await Agent.build(config, llm=ScriptedLLM(["OK"]), io="headless")
+        await waiting.start()
+        await waiting.add_trigger(endless)
+        unbounded = asyncio.create_task(waiting.stop())
+        await asyncio.wait_for(endless.ending.wait(), 5)
+        with pytest.raises(ShutdownIncompleteError) as late:
+            await asyncio.wait_for(waiting.stop(grace=0), 20)
+        assert late.value.report.timed_out and not unbounded.done()
+        assert waiting.controller.conversation.sealed
+        assert waiting.output_router.revoked
+        endless.release.set()
+        with suppress(ShutdownIncompleteError):
+            await asyncio.wait_for(unbounded, 20)
 
     @pytest.mark.timeout(120)
     async def test_a_server_beside_the_work(self, tmp_path):
