@@ -75,13 +75,21 @@ def _with(scheme: str, base_url: str) -> str:
 async def _look(
     target: Target, loading: Callable[[], None]
 ) -> tuple[Target, list[DiscoveredModel] | None]:
-    silent = None
-    for place in (target, *target.elsewhere):
+    silent = refused = None
+    places = (target, *target.elsewhere)
+    for at, place in enumerate(places):
         with ExitStack() as trials:
             if place.key:
                 trials.enter_context(trial_key(place.provider, place.key))
             trials.enter_context(model_trial("", place.backend))
-            models = await check.reach(place, loading)
+            try:
+                models = await check.reach(place, loading)
+            except SetupProblem as failed:
+                # Another site of the same company may have made the key.
+                if failed.problem.id != "key_rejected" or not _moves_on(places, at):
+                    raise refused or failed
+                refused = refused or failed
+                continue
         if models is not None:
             return place, models
         if silent is None and await _takes_requests(place):
@@ -91,6 +99,12 @@ async def _look(
             "address_wrong", "edit_address", "other_way", address=target.base_url
         )
     return silent, None
+
+
+def _moves_on(places: tuple[Target, ...], at: int) -> bool:
+    """Whether the place after ``at`` is on another host."""
+    here, *after = (urlsplit(place.base_url).hostname for place in places[at:])
+    return any(host != here for host in after)
 
 
 async def _takes_requests(place: Target) -> bool:

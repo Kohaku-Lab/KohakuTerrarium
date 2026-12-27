@@ -1,7 +1,7 @@
 <template>
   <div v-if="told.length" class="kt-v2-card !rounded-lg shrink-0 w-full pl-3 pr-1.5 py-1.5 flex items-center gap-x-2 kt-text-body text-warm-700 dark:text-warm-200" data-test="installs-line">
     <span class="flex-1 min-w-0 flex flex-col">
-      <button v-for="row in told" :key="row.id" type="button" class="min-h-11 sm:min-h-7 py-1 px-0 flex items-center gap-2 border-none bg-transparent text-left leading-5 hover:text-iolite" :data-test="`installs-line-${row.id}`" @click="connectModel({ row: row.id })"><span :class="STATE_ICONS[row.state]" class="shrink-0" aria-hidden="true" />{{ row.text }}</button>
+      <button v-for="row in told" :key="row.id" type="button" class="min-h-11 sm:min-h-7 py-1 px-0 flex items-center gap-2 border-none bg-transparent text-left leading-5 [text-wrap:balance] hover:text-iolite" :data-test="`installs-line-${row.id}`" @click="connectModel({ row: row.id })"><span :class="STATE_ICONS[row.state]" class="shrink-0" aria-hidden="true" />{{ row.text }}</button>
     </span>
     <button type="button" class="w-11 h-11 sm:w-7 sm:h-7 shrink-0 flex items-center justify-center rounded-md border-none bg-transparent text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('common.close')" data-test="installs-line-close" @click="close"><span class="i-carbon-close" /></button>
   </div>

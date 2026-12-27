@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.lessons.lessons import WAYS
 from kohakuterrarium.studio.setup import approvals, installs, readiness, start
-from kohakuterrarium.studio.setup.detect import Sources
+from kohakuterrarium.studio.setup.detect import Sources, known_sources
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.offers import STARTER_OFFER
 from kohakuterrarium.studio.setup.state import SetupState
@@ -24,9 +24,10 @@ def build(
 ) -> dict[str, Any]:
     """Everything a screen shows, as plain data in ``lang``.
 
-    ``sources`` is None until detection ran. Texts carry their key and values
+    ``sources`` is None until detection ran, and the ways there always are stand alone. Texts carry their key and values
     next to the finished sentence.
     """
+    ways = sources or known_sources()
     model = readiness.usable_model()
     creature = start.creature(state)
     folder = start.start_folder(here)
@@ -48,14 +49,8 @@ def build(
         "step": _step(state),
         "model": model,
         "searched": sources is not None,
-        "found": [
-            {**source.view(lang), "part": "found"}
-            for source in (sources.found if sources else ())
-        ],
-        "other": [
-            {**source.view(lang), "part": source.part}
-            for source in (sources.other if sources else ())
-        ],
+        "found": [{**source.view(lang), "part": "found"} for source in ways.found],
+        "other": [{**source.view(lang), "part": source.part} for source in ways.other],
         "starter": STARTER_OFFER.view(lang),
         "way": _way(lang),
         "start": _start(lang, state),

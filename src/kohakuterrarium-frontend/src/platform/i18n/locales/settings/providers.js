@@ -3,7 +3,8 @@ export default {
   en: {
     "providers.name.codex": "ChatGPT subscription",
     "providers.name.grok": "Grok subscription",
-    "providers.none": "Nothing here yet. Creatures think with the models of a provider.",
+    "providers.can": "Providers you can connect",
+    "providers.toMore": "Connect another one",
     "providers.connected": "{name} is connected",
     "providers.added": "{name} is added",
     "providers.state.ready": "Ready",
@@ -34,7 +35,8 @@ export default {
   "zh-TW": {
     "providers.name.codex": "ChatGPT 訂閱",
     "providers.name.grok": "Grok 訂閱",
-    "providers.none": "這裡還沒有供應商。生物要用供應商的模型來思考。",
+    "providers.can": "可以接的供應商",
+    "providers.toMore": "接其他供應商",
     "providers.connected": "{name} 已連接",
     "providers.added": "{name} 已加入",
     "providers.state.ready": "可以用",
@@ -65,7 +67,8 @@ export default {
   "zh-CN": {
     "providers.name.codex": "ChatGPT 订阅",
     "providers.name.grok": "Grok 订阅",
-    "providers.none": "这里还没有供应商。生物要用供应商的模型来思考。",
+    "providers.can": "可以接入的供应商",
+    "providers.toMore": "接入其他供应商",
     "providers.connected": "{name} 已连接",
     "providers.added": "{name} 已添加",
     "providers.state.ready": "可以用",
@@ -96,8 +99,8 @@ export default {
   ja: {
     "providers.name.codex": "ChatGPT サブスクリプション",
     "providers.name.grok": "Grok サブスクリプション",
-    "providers.none":
-      "まだプロバイダーがありません。クリーチャーはプロバイダーのモデルで考えます。",
+    "providers.can": "接続できるプロバイダー",
+    "providers.toMore": "ほかのプロバイダーを接続",
     "providers.connected": "{name} を接続しました",
     "providers.added": "{name} を追加しました",
     "providers.state.ready": "使えます",
@@ -128,7 +131,8 @@ export default {
   ko: {
     "providers.name.codex": "ChatGPT 구독",
     "providers.name.grok": "Grok 구독",
-    "providers.none": "아직 제공자가 없습니다. 크리처는 제공자의 모델로 생각합니다.",
+    "providers.can": "연결할 수 있는 제공자",
+    "providers.toMore": "다른 제공자 연결",
     "providers.connected": "{name} 연결됨",
     "providers.added": "{name} 추가됨",
     "providers.state.ready": "사용 가능",
@@ -159,7 +163,8 @@ export default {
   de: {
     "providers.name.codex": "ChatGPT-Abo",
     "providers.name.grok": "Grok-Abo",
-    "providers.none": "Hier ist noch nichts. Kreaturen denken mit den Modellen eines Anbieters.",
+    "providers.can": "Anbieter, die du verbinden kannst",
+    "providers.toMore": "Weiteren Anbieter verbinden",
     "providers.connected": "{name} ist verbunden",
     "providers.added": "{name} ist hinzugefügt",
     "providers.state.ready": "Bereit",

@@ -30,6 +30,7 @@ from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
     package_provider_records,
 )
+from kohakuterrarium.llm.profiles.companies import title_at
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.removal import DeletedProvider, delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
@@ -123,7 +124,7 @@ def list_backends() -> list[dict[str, Any]]:
         rows.append(
             {
                 "name": name,
-                "title": provider_title(name),
+                "title": provider_title(name) or title_at(name, backend.base_url),
                 "backend_type": backend.backend_type,
                 "base_url": backend.base_url or "",
                 "api_dialect": backend.api_dialect,

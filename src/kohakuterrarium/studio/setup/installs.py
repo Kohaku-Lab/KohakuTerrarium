@@ -6,7 +6,6 @@ remembers what was asked for until it is connected, so a KT that starts again go
 
 import asyncio
 import time
-import weakref
 from dataclasses import replace
 from typing import Any, NamedTuple
 
@@ -28,8 +27,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 STARTER = start.STARTER_PACKAGE
-# What is being done: the program itself on a phone, then its package after its turn.
-PROGRAM, WAITING, PACKAGE = "program", "waiting", "package"
+# What is being done: the program itself on a phone, then its package.
+PROGRAM, PACKAGE = "program", "package"
 _LOOK_SECONDS = 0.3
 # How long the answer of a program about its login holds.
 _KNOWN_SECONDS = 30.0
@@ -68,12 +67,15 @@ class _Work:
         return self.program.package if self.program else STARTER
 
     @property
+    def fetched(self) -> dict[str, Any]:
+        """How far the program itself is, while it is being fetched."""
+        return kept_program(self.program).view() if self.step == PROGRAM else {}
+
+    @property
     def arrived(self) -> tuple[int, int]:
         """Bytes of the program that are here, and of how many."""
-        if self.step != PROGRAM:
-            return 0, 0
-        view = kept_program(self.program).view()
-        return int(view["done"]), int(view["total"])
+        view = self.fetched
+        return int(view.get("done", 0)), int(view.get("total", 0))
 
     def complete(self) -> bool:
         """Whether all of it is here; reads files."""
@@ -83,9 +85,15 @@ class _Work:
         return (there is None or bool(there.version)) and installed(self.program)
 
     def begin(self) -> None:
-        if not self.running:
-            self.problem = None
-            self.task = asyncio.create_task(self._run())
+        if self.running:
+            return
+        self.problem = None
+        there = kept_program(self.program) if self.program else None
+        self.step = PROGRAM if there and not there.version else PACKAGE
+        if self.step == PROGRAM:
+            # Begun here, so that whoever looks next sees it at work.
+            there.begin()
+        self.task = asyncio.create_task(self._run())
 
     def stop(self) -> None:
         if self.running:
@@ -109,9 +117,9 @@ class _Work:
 
     async def _run(self) -> None:
         try:
-            if self.program:
+            if self.step == PROGRAM:
                 await self._fetch_program()
-            self.step = WAITING
+            self.step = PACKAGE
             if self._fetching is None or self._fetching.done():
                 self._fetching = asyncio.create_task(self._fetch_package())
                 # Whoever waited may have left before it failed.
@@ -130,10 +138,6 @@ class _Work:
 
     async def _fetch_program(self) -> None:
         there = kept_program(self.program)
-        if there is None or there.version:
-            return
-        self.step = PROGRAM
-        there.begin()
         while there.busy:
             await asyncio.sleep(_LOOK_SECONDS)
         if not there.version:
@@ -144,27 +148,18 @@ class _Work:
             )
 
     async def _fetch_package(self) -> None:
-        async with _one_package_at_a_time():
-            self.step = PACKAGE
-            if self.program is not None:
-                if not await asyncio.to_thread(installed, self.program):
-                    await install(self.program)
-            else:
-                try:
-                    await asyncio.to_thread(start.prepare_ready_made)
-                except Exception as error:
-                    raise not_installed(STARTER, error) from error
-            await asyncio.to_thread(start.lists_changed)
+        if self.program is not None:
+            if not await asyncio.to_thread(installed, self.program):
+                await install(self.program)
+        else:
+            try:
+                await asyncio.to_thread(start.prepare_ready_made)
+            except Exception as error:
+                raise not_installed(STARTER, error) from error
+        await asyncio.to_thread(start.lists_changed)
 
 
 _works: dict[str, _Work] = {}
-_turns: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = (
-    weakref.WeakKeyDictionary()
-)
-
-
-def _one_package_at_a_time() -> asyncio.Lock:
-    return _turns.setdefault(asyncio.get_running_loop(), asyncio.Lock())
 
 
 def _work(name: str) -> _Work:
@@ -275,8 +270,8 @@ def is_at_work() -> bool:
 def rows(lang: str) -> list[dict[str, Any]]:
     """What was asked for and is not finished, each with its state and one sentence.
 
-    ``state`` is ``installing``, ``waiting`` when nobody goes on with it, ``failed`` with
-    its ``problem``, ``sign_in`` when only the login is missing, or ``ready`` when no model
+    ``state`` is ``installing``, with ``fault`` while it cannot reach the maker and waits,
+    ``waiting`` when nobody goes on with it, ``failed`` with its ``problem``, ``sign_in`` when only the login is missing, or ``ready`` when no model
     has answered yet. Reads files and may ask a program.
     """
     known = state.load()
@@ -287,15 +282,17 @@ def rows(lang: str) -> list[dict[str, Any]]:
 def _row(work: _Work, lang: str, hidden: bool) -> dict[str, Any]:
     now = _state(work)
     done, total = work.arrived if now == "installing" else (0, 0)
-    # The sentence of ``waiting`` belongs to the queue; what nobody goes on with is open.
-    said = {"installing": work.step or WAITING, "waiting": "open"}.get(now, now)
+    fetched = work.fetched if now == "installing" else {}
+    stage = "network" if fetched.get("stage") == "waiting" else work.step or PACKAGE
+    said = {"installing": stage, "waiting": "open"}.get(now, now)
     window = work.program and kept_program(work.program)
     return {
         "id": work.name,
         "name": work.shown_name,
         "package": work.package,
         "state": now,
-        "stage": work.step,
+        "stage": stage if now == "installing" else "",
+        "fault": fetched.get("fault", "") if stage == "network" else "",
         "done": done,
         "total": total,
         "hidden": hidden,

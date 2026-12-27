@@ -6,7 +6,6 @@ export default {
   "settings.oauth.relogin": "再ログイン",
   "settings.oauth.borrowed": "{source} のログインを使用",
   "settings.providers.oauthTitle": "サブスクリプション",
-  "settings.providers.showUnconfigured": "見つからない場合は名前から選ぶ（{n}）",
   "settings.providers.noKeyNeeded": "キー不要",
   "settings.providers.changeKey": "キーを変更",
   "settings.providers.more": "その他の操作",
@@ -1554,6 +1553,8 @@ export default {
   "lab.new.mode.terrarium.hint": "すでに接続された複数のクリーチャーで始めます",
   "lab.new.name": "名前",
   "lab.new.reroll": "別の名前にする",
+  "lab.new.pickFolder": "フォルダーを選んでください",
+  "lab.new.waits": "そろいしだい始められます。",
   "lab.new.practice": "まず練習フォルダーで試す",
   "lab.new.practiceHint":
     "KT が用意した、ファイルがいくつか入ったフォルダーです。失敗しても大丈夫です。",

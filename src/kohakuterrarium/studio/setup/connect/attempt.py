@@ -311,7 +311,7 @@ class Attempt:
             case "env":
                 return _from_environment(request.provider)
             case "key":
-                return _from_key(request)
+                return await asyncio.to_thread(_from_key, request)
             case "server":
                 return await asyncio.to_thread(_from_address, request)
             case "codex":
@@ -442,6 +442,12 @@ def _from_key(request: ConnectRequest) -> Target:
             for name in providers.KEY_PROVIDERS
         ]
         raise problem("key_ambiguous", action("choose_provider", providers=names))
+    if places := providers.info(provider).addresses:
+        found = [
+            _from_address(replace(request, provider=provider, base_url=place, api=""))
+            for place in places
+        ]
+        return replace(found[0], elsewhere=tuple(found[1:]))
     if provider not in key_variables():
         raise InvalidRequestError(f"{provider!r} takes no key")
     return Target(provider, key=key)

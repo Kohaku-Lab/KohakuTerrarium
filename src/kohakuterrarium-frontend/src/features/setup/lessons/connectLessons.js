@@ -77,7 +77,7 @@ const LESSONS = {
   claude: program(...PROGRAMS.claude),
   agy: program(...PROGRAMS.agy),
   openrouter: [
-    step("setup.way:key", "openrouter.way", "click"),
+    step("setup.way:key:openrouter", "openrouter.way", "click"),
     step("setup.key-page:openrouter", "openrouter.page", "click", STARTED),
     step("setup.value:key", "openrouter.key", "filled", STARTED),
     ...checked,
@@ -95,11 +95,10 @@ const LESSONS = {
 export const LESSON_IDS = Object.keys(LESSONS)
 
 /** Those whose way is among `sources`, as setup lists them. */
-export const lessonsOf = (sources) =>
-  LESSON_IDS.filter((id) => {
-    const [{ control }] = LESSONS[id]
-    return sources.some((source) => control === `setup.way:${source.id}`)
-  })
+export function lessonsOf(sources) {
+  const ways = sources.flatMap(({ id, pages = [] }) => [id, ...pages.map((one) => `key:${one.id}`)])
+  return LESSON_IDS.filter((id) => ways.includes(LESSONS[id][0].control.replace("setup.way:", "")))
+}
 
 /** Lead the user through lesson `id`, in the words of `t`; `sources` are the ways on the page. */
 export function showLesson(id, t, sources = []) {

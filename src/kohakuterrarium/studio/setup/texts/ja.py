@@ -238,7 +238,7 @@ TEXTS: dict[str, str] = {
     "installs.title": "まだ終わっていません",
     "installs.enough": "今はこれで十分",
     "installs.program": "{program} をダウンロードしています",
-    "installs.waiting": "{program} は順番を待っています",
+    "installs.network": "いま接続できません。{program} はつながりしだい自動で続きます",
     "installs.package": "{program} をインストールしています",
     "installs.open": "{program} のインストールはまだ終わっていません",
     "installs.failed": "{program} をインストールできませんでした",

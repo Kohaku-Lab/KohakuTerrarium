@@ -7,7 +7,6 @@ export default {
   "settings.oauth.relogin": "Log in again",
   "settings.oauth.borrowed": "Reuse the {source} login",
   "settings.providers.oauthTitle": "Subscriptions",
-  "settings.providers.showUnconfigured": "Not found? Pick the provider by name ({n})",
   "settings.providers.noKeyNeeded": "Needs no key",
   "settings.providers.changeKey": "Change key",
   "settings.providers.more": "More actions",

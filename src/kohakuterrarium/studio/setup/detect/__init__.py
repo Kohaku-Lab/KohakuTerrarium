@@ -35,15 +35,25 @@ async def find_sources() -> Sources:
     servers.sort(key=lambda server: not server.models)
     ready = [program for program in programs if program.detail in PROGRAM_READY]
     grok_known = any(login.provider == "grok-subscription" for login in logins)
-    other = [
+    waiting = [program for program in programs if program not in ready]
+    other = _ways(waiting, grok=not grok_known)
+    return Sources((*logins, *ready, *keys, *servers), other)
+
+
+def known_sources() -> Sources:
+    """The ways there always are, before anything was looked for."""
+    return Sources(other=_ways(find_programs(ask=False)))
+
+
+def _ways(programs: list[Source], *, grok: bool = True) -> tuple[Source, ...]:
+    return (
         _account("codex", signed_in=(config_path() / "codex-auth.json").is_file()),
-        *(program for program in programs if program not in ready),
-        *([] if grok_known or is_mobile_profile() else [_grok()]),
+        *programs,
+        *([_grok()] if grok and not is_mobile_profile() else []),
         _account("openrouter", signed_in=bool(stored_key("openrouter"))),
         Source("key"),
         Source("address"),
-    ]
-    return Sources((*logins, *ready, *keys, *servers), tuple(other))
+    )
 
 
 def _account(name: str, *, signed_in: bool) -> Source:
@@ -61,4 +71,4 @@ def _grok() -> Source:
     )
 
 
-__all__ = ["Source", "Sources", "find_sources"]
+__all__ = ["Source", "Sources", "find_sources", "known_sources"]

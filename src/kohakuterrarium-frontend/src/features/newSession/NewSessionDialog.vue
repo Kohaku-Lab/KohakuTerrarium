@@ -26,8 +26,8 @@
 
           <WorksAtField :node="onNode" :place="place" :label="t('worksAt.title')" :disabled="starting" @chosen="workAt" @gone="onNode = ''" @left="$emit('close')" />
 
-          <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
-          <BeginFolder v-if="begin" :practice="begin.practice" :picked="pwd === begin.practice" :disabled="starting" @pick="setPwd" />
+          <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" :placeholder="place ? t('worksAt.folderHome') : /^win/i.test(system) ? 'C:\\Users\\me\\my-project' : '/home/user/my-project'" :browse-label="t('lab.new.browse')" :on-node="filesNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
+          <BeginFolder v-if="begin" :practice="begin.practice" :projects="nodeProjects" :picked="pwd" :disabled="starting" @pick="setPwd" />
           <WaitsFor v-if="waits" :name="begin.waits" @here="waits = false" />
           <PackageTools v-model="packageTools" :tools="packageNames" :disabled="starting" />
 
@@ -52,8 +52,9 @@
           <div class="flex flex-wrap items-center gap-2">
             <button v-if="!given" type="button" class="kt-text-body whitespace-nowrap text-iolite dark:text-iolite-light hover:underline" data-test="new-history" @click="openHistory">{{ t("lab.new.resumeInstead") }}</button>
             <span class="flex items-center gap-2 ml-auto">
+              <span v-if="missing" class="kt-text-caption text-warm-500" data-test="new-missing">{{ missing }}</span>
               <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="starting" @click="close">{{ t("lab.new.cancel") }}</button>
-              <button type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit || waits" :title="canSubmit || starting ? '' : t('lab.new.missing')" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
+              <button type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit || waits" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
             </span>
           </div>
         </footer>
@@ -63,7 +64,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
 import BeginFolder from "@/features/newSession/BeginFolder.vue"
@@ -118,11 +119,16 @@ const tabs = useTabsStore()
 const given = props.initialConfig
 const title = given ? t("lab.new.run", { name: given.split(/[\\/]/).filter(Boolean).pop() }) : t("lab.new.title")
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
-const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true, practice: props.begin?.practice })
-const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, setMode, setPwd, rerollName } = session
+const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true, begin: props.begin })
+const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, system, setMode, setPwd, rerollName } = session
 
 // The creature comes with a package that KT is still fetching.
 const waits = ref(Boolean(props.begin?.waits))
+/** Why it cannot start yet. */
+const missing = computed(() => {
+  if (canSubmit.value || starting.value) return ""
+  return t(given && !pwd.value.trim() ? "lab.new.pickFolder" : "lab.new.missing")
+})
 
 /** What the given one says of itself, and when it wakes by itself. */
 const told = ref({})

@@ -1,26 +1,28 @@
 <template>
-  <AddProvider v-if="connecting" :providers="providers" :form="form" :title="title" :wanted="wanted" :start="starting" @added="added" />
-  <SectionShell v-else :title="title" :hint="hint" bare>
-    <template #aside><NodeScope :model-value="providers.node" :hint="t('settings.providers.targetNodeHint')" @update:model-value="providers.lookAt" /></template>
-    <div class="flex flex-col items-start gap-3" data-place="first-model">
-      <KButton variant="primary" class="tight:[@media(pointer:coarse)]:!h-11 tight:[@media(pointer:coarse)]:!px-4" data-control="provider.new" data-test="provider-new" @click="connectModel()"><span class="i-carbon-add" aria-hidden="true" />{{ t("setup.connect") }}</KButton>
+  <SectionShell :title="trying ? t('setup.connect') : title" :hint="trying ? '' : hint" bare>
+    <template #aside><NodeScope v-if="!trying" :model-value="providers.node" :hint="t('settings.providers.targetNodeHint')" @update:model-value="providers.lookAt" /></template>
+    <KButton v-if="trying && !isCompact" variant="ghost" class="self-start -ml-3" data-test="setup-section-back" @click="leave"><span class="i-carbon-arrow-left" aria-hidden="true" />{{ title }}</KButton>
+    <template v-if="!trying">
       <p v-if="told" class="m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" role="status" data-control="setup.done" data-test="provider-added"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" aria-hidden="true" />{{ told }}</p>
-    </div>
+      <LoadingLine v-if="!providers.loaded" />
+      <template v-else-if="providers.have.length">
+        <button v-if="providers.have.length > FEW" type="button" :class="LINK" class="self-start -ml-1 -my-2 flex items-center gap-1.5" data-test="to-ways" @click="revealAnchor('add-provider')">{{ t("providers.toMore") }}<span class="i-carbon-arrow-down" aria-hidden="true" /></button>
+        <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden" data-place="providers" data-test="providers-have">
+          <div v-for="{ kind, backend, program } in providers.have" :key="backend.name" :data-place="places[backend.name]">
+            <CodexEntry v-if="kind === 'codex'" :backend="backend" :node="providers.node" :again="providers.logins" :extra="ownItems(backend)" @login="signIn" @changed="providers.load" />
+            <GrokEntry v-else-if="kind === 'grok'" :backend="backend" :node="providers.node" :extra="ownItems(backend)" @changed="providers.load" />
+            <ProgramEntry v-else-if="kind === 'program'" :backend="backend" :program="program" :install="providers.installOf(backend.name)" :load="providers.loadPrograms" @search="providers.loadPrograms" @go-on="ways.connect(backend.name)" />
+            <PackageEntry v-else-if="kind === 'package'" :backend="backend" />
+            <KeyEntry v-else :backend="backend" :providers="providers" :asked="isAsked(backend.name)" :is-new="backend.name === made" :extra="ownItems(backend)" />
+            <OwnForm v-if="form.shown && form.editing === backend.name" :form="form" class="px-4 pb-4" />
+          </div>
+        </div>
+      </template>
+    </template>
 
-    <LoadingLine v-if="!providers.loaded" />
-    <p v-else-if="!providers.have.length" class="m-0 kt-text-body text-warm-500" data-test="providers-none">{{ t("providers.none") }}</p>
-    <div v-else class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden" data-test="providers-have">
-      <div v-for="{ kind, backend, program } in providers.have" :key="backend.name" :data-place="places[backend.name]">
-        <CodexEntry v-if="kind === 'codex'" :backend="backend" :node="providers.node" :again="providers.logins" :extra="ownItems(backend)" @login="signIn" @changed="providers.load" />
-        <GrokEntry v-else-if="kind === 'grok'" :backend="backend" :node="providers.node" :extra="ownItems(backend)" @changed="providers.load" />
-        <ProgramEntry v-else-if="kind === 'program'" :backend="backend" :program="program" :install="providers.installOf(backend.name)" :load="providers.loadPrograms" @search="providers.loadPrograms" @go-on="goOn(backend.name)" />
-        <PackageEntry v-else-if="kind === 'package'" :backend="backend" />
-        <KeyEntry v-else :backend="backend" :providers="providers" :asked="isAsked(backend.name)" :is-new="backend.name === made" :extra="ownItems(backend)" />
-        <OwnForm v-if="form.shown && form.editing === backend.name" :form="form" class="px-4 pb-4" />
-      </div>
-    </div>
+    <WaysToAdd v-if="providers.loaded" ref="ways" :providers="providers" :form="form" :wanted="wanted" @added="added" />
 
-    <SettingsFold v-if="providers.onHost && hasOutage(providers.backends)" :inside="[t('settings.outage.title')]" :places="['service-outage']">
+    <SettingsFold v-if="!trying && providers.onHost && hasOutage(providers.backends)" :inside="[t('settings.outage.title')]" :places="['service-outage']">
       <OutageSettings :backends="providers.backends" @saved="providers.load" />
     </SettingsFold>
   </SectionShell>
@@ -37,8 +39,8 @@ import SectionShell from "@/design/settings/SectionShell.vue"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { step } from "@/features/pointing/pointing"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
-import AddProvider from "@/features/settings/providers/adding/AddProvider.vue"
 import OwnForm from "@/features/settings/providers/adding/OwnForm.vue"
+import WaysToAdd from "@/features/settings/providers/adding/WaysToAdd.vue"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
 import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
 import CodexEntry from "@/features/settings/providers/entries/CodexEntry.vue"
@@ -50,13 +52,16 @@ import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
 import { hasOutage } from "@/features/settings/providers/outage"
 import { useOwnProvider } from "@/features/settings/providers/useOwnProvider"
 import { isOwn } from "@/features/settings/providers/useProviders"
-import { askedAnchor } from "@/state/settings/settingsNav"
-import { connecting, connectModel, loadSetup } from "@/state/setup/state"
+import { LINK } from "@/features/accounts/hosts/fields/styles"
+import { useDensity } from "@/platform/device/useDensity"
+import { useInnerPage } from "@/state/settings/innerPage"
+import { askedAnchor, revealAnchor } from "@/state/settings/settingsNav"
+import { backToBefore, connecting, leaveConnecting, loadSetup } from "@/state/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Settings → Providers: the way to add one, then each that is there once, with its state, what is
- * left of it and its next step. While `connecting` the ways to add one stand in its place.
+ * Settings → Providers: each that is there once, with its state, what is left of it and its next
+ * step; then, always open, what else can be connected. While one is tried only that is shown.
  */
 const props = defineProps({
   providers: { type: Object, required: true }, // of `useProviders`
@@ -64,24 +69,38 @@ const props = defineProps({
   hint: { type: String, default: "" },
 })
 
+// So many stand above the list without hiding it.
+const FEW = 2
 const { t } = useI18n()
+const { isCompact } = useDensity()
 const form = useOwnProvider(props.providers)
 loadSetup()
+
+const ways = ref(null)
+const trying = computed(() => Boolean(ways.value?.trying))
+/** Out of an attempt to the list, and from there to where somebody was led from. */
+const leave = () => (trying.value ? ways.value.back() : backToBefore() || leaveConnecting())
+useInnerPage({
+  title: () => (trying.value ? t("setup.connect") : ""),
+  back: leave,
+  isOpen: () => isCompact.value && (trying.value || connecting.value),
+  levels: () => (trying.value && connecting.value ? 2 : 1),
+})
+onBeforeUnmount(leaveConnecting)
 
 // What was added last: a line that says so, and the name of one's own that is new.
 const told = ref("")
 const made = ref("")
-function added({ text, name = "" }) {
+async function added({ text, name = "" }) {
+  leaveConnecting()
   told.value = text
   made.value = name
-  props.providers.load()
+  wanted.value = ""
+  await props.providers.load()
   props.providers.loadPrograms()
+  revealAnchor("providers")
 }
-
-watch(connecting, (adding) => {
-  if (adding) told.value = ""
-  else wanted.value = starting.value = ""
-})
+watch(trying, (now) => now && (told.value = ""))
 
 const signing = ref(false)
 const signIn = () => (signing.value = true)
@@ -102,47 +121,25 @@ const places = computed(() => {
   return found
 })
 const isHere = (name) => props.providers.have.some((one) => one.backend.name === name)
-const [KEY, SETUP] = ["key.edit:", "setup."]
-const WAYS = ["setup.way:", "setup.use:"]
+const KEY = "key.edit:"
 const FORM = ["provider.add", "provider.name", "provider.kind", "provider.address", "provider.save"]
-// The way of adding that stands open: `key`, `address`, or none.
+// The way to add one that stands open: `address`, `key:ID` of a company, or none.
 const wanted = ref("")
-// The program whose last step, an answer of a model, begins at once.
-const starting = ref("")
-function goOn(name) {
-  starting.value = name
-  connectModel()
-}
-function add(way = "") {
-  wanted.value = way
-  connecting.value = true
-}
 
 const led = ref("")
 const isAsked = (name) => led.value === name || step.value?.control === KEY + name
 watchEffect(() => {
-  const control = step.value?.control || ""
-  const lacks = control.startsWith(KEY) && !isHere(control.slice(KEY.length))
-  // The steps after a way may end here, at the line that says what was added.
-  const guided = WAYS.some((way) => control.startsWith(way)) || (control.startsWith(SETUP) && !told.value)
-  if (!props.providers.loaded) return
-  if (lacks || control === "keys.unfold") add("key")
-  else if (FORM.includes(control)) add("address")
-  else if (guided) connecting.value = true
+  if (FORM.includes(step.value?.control)) wanted.value = "address"
 })
 watch(
   [askedAnchor, () => props.providers.loaded],
   ([anchor, loaded]) => {
     if (!anchor || !loaded) return
     const [kind, name] = anchor.split(":")
-    if (kind === "provider" && isHere(name)) led.value = name
-    else if (kind === "provider") {
-      add("key")
-      if (props.providers.lacking.some((one) => one.name === name)) props.providers.editKey(name)
-    } else if (kind === "keys") add("key")
-    else if (kind === "own-providers") add("address")
-    else if (kind === "subscriptions" && !Object.values(places.value).includes(kind)) add()
-    else return
+    if (kind === "own-providers") wanted.value = "address"
+    else if (kind !== "provider") return
+    else if (isHere(name)) led.value = name
+    else wanted.value = `key:${name}`
     askedAnchor.value = ""
   },
   { immediate: true },

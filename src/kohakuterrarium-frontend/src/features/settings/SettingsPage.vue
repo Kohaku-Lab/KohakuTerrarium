@@ -73,6 +73,7 @@ import DesktopAppSettings from "@/features/settings/sections/DesktopAppSettings.
 import { onShownAgain } from "@/design/settings/useSectionLoad"
 import ProvidersSection from "@/features/settings/providers/ProvidersSection.vue"
 import { HOST, useProviders } from "@/features/settings/providers/useProviders"
+import { cameBack } from "@/state/setup/state"
 import McpSection from "@/features/settings/mcp/McpSection.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
@@ -167,6 +168,8 @@ function sayNotLoaded(err) {
 }
 
 onMounted(providers.load)
+// A page that was loaded anew goes on where the user was.
+onMounted(cameBack)
 useServerChanged(["settings", "packages"], providers.load)
 </script>
 

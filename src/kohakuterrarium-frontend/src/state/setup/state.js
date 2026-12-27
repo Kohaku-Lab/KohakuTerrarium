@@ -23,7 +23,7 @@ export const setup = reactive({ view: null, failed: false })
 /** The session with a bar over it: the practice session, or the first one until it has answered. */
 export const followed = ref(readFollowed())
 
-/** Whether Settings shows the ways to connect a model in place of its providers. */
+/** Whether somebody was led to the ways to connect a provider and has not left them. */
 export const connecting = ref(false)
 
 /** Whether the first steps stand in place of the lab although a model answers already. */
@@ -48,19 +48,29 @@ function whereNow() {
 }
 
 /**
- * Open Settings on the ways to add a provider; `show` offers to lead through a way, and `row` names the program
- * they are opened at. Leaving them goes back to where the user was; the
- * tab `from` waits for the model and is shown again as soon as there is one, which calls `then`.
+ * Open Settings at the list of what can be connected; `show` offers to lead through a way, and
+ * `row` names the provider to show. Leaving it goes back to where the user was; the tab `from`
+ * waits for the model and is shown again as soon as there is one, which calls `then`.
  */
 export function connectModel({ show = false, row = "", from = null, then = null } = {}) {
   before = { tab: from || whereNow(), pages: currentPages(), returns: Boolean(from), then }
   showing.value = show
   wantedRow.value = row
   connecting.value = true
-  openSettingsSection("providers")
+  openSettingsSection("providers", { anchor: row ? `provider:${row}` : "add-provider" })
 }
 
-/** Settings shows its providers again. */
+let looked = false
+
+/** On the first call since the page was loaded: open the ways again where an attempt was left in Settings. */
+export async function cameBack() {
+  if (looked) return
+  looked = true
+  if (!setup.view) await loadSetup()
+  if (setup.view?.attempt && !unfinished(setup.view) && !connecting.value) connectModel()
+}
+
+/** Forget where the user was led from. */
 export function leaveConnecting() {
   connecting.value = false
   before = null

@@ -412,7 +412,7 @@ ENTRIES = (
     setting(
         "providers",
         "first-model",
-        "The button 'Add a provider': every way to one, the first and any further.",
+        "What can be connected and is not yet: every way to a provider, the first and any further.",
         _first_model,
         "models-and-keys",
         words=("begin", "start", "first run"),

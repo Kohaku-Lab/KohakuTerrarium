@@ -100,8 +100,6 @@ export const WORDS = {
   "setup.done": [],
   "lessons.begin": "setup.startTutorial",
   "subscription.sign-in:": ["settings.oauth.login", "settings.oauth.relogin"],
-  "provider.new": "setup.connect",
-  "keys.unfold": ["settings.providers.showUnconfigured"],
   "key.edit:": ["settings.keys.setKey", "settings.providers.changeKey"],
   "key.field:": "settings.keys.enterKey",
   "key.save:": "common.save",

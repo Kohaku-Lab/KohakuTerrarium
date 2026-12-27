@@ -27,25 +27,26 @@ def find_logins() -> list[Source]:
     ]
 
 
-def find_programs() -> list[Source]:
+def find_programs(*, ask: bool = True) -> list[Source]:
     """Every program with a login of its own that a package can use.
 
-    A program that is here is asked for its status; it answers without KT
-    seeing the login.
+    With ``ask`` a program that is here is asked for its status; it answers without
+    KT seeing the login.
     """
-    return [_program(program) for program in PROGRAMS.values()]
+    return [_program(program, ask) for program in PROGRAMS.values()]
 
 
-def _program(program: Program) -> Source:
+def _program(program: Program, ask: bool) -> Source:
     kept = kept_program(program)
     known = None
     if shutil.which(program.command) is None:
         nowhere = kept is None and is_mobile_profile()
         detail = ELSEWHERE if nowhere else "absent"
     else:
-        known = signed_in(program)
+        known = signed_in(program) if ask else None
         detail = {True: "detail", None: "unknown", False: "signed_out"}[known]
-    installs.note_signed_in(program.provider, known)
+    if ask:
+        installs.note_signed_in(program.provider, known)
     return Source(
         "program",
         program.provider,

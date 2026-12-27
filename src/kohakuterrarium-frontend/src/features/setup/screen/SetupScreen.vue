@@ -22,15 +22,16 @@
     </template>
 
     <template v-else-if="stage === 'model'">
-      <header>
-        <h2 v-if="!again" :class="TITLE">{{ view.texts.title.text }}</h2>
-        <p v-if="!again" class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
+      <header v-if="!again">
+        <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
+        <p class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
         <p v-if="remote" class="m-0 mt-1 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
-        <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
+        <ShowMe />
       </header>
-      <LessonList v-if="showing" :sources="[...ways.found, ...ways.other]" @pick="lead" />
-      <InstallRows @connect="connectProgram" />
-      <SourceList v-if="view.searched" :view="ways" :searching="searching" :wanted="wanted" :covered="covered" @pick="pick" @search="search">
+      <p v-else-if="remote" class="m-0 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
+      <LessonList v-if="showing && !again" :sources="[...ways.found, ...ways.other]" @pick="lead" />
+      <InstallRows v-if="!again" @connect="connectProgram" />
+      <SourceList v-if="ways.other.length" :view="ways" :searching="searching" :wanted="wanted" :covered="covered" :places="again" @pick="pick" @search="search">
         <template #first><StarterCard v-if="offersStarter" :offer="view.starter" /></template>
         <template #key><slot name="key" /></template>
         <template #address><slot name="address" /></template>
@@ -52,9 +53,11 @@
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <button v-if="kept.way && kept.isNew && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-back" @click="choose('')">{{ t("common.back") }}</button>
-        <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search">{{ t("setup.search") }}</button>
-        <button v-if="view.needed" type="button" :class="LINK" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
+        <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search"><span v-if="searching" class="i-carbon-circle-dash animate-spin mr-1 inline-block align-[-0.125em]" aria-hidden="true" />{{ t(searching ? "setup.searching" : "setup.search") }}</button>
+        <ShowMe v-if="again" />
+        <button v-if="view.needed && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
       </div>
+      <LessonList v-if="showing && again" :sources="[...ways.found, ...ways.other]" @pick="lead" />
     </template>
 
     <template v-else>
@@ -76,7 +79,7 @@
       </div>
     </template>
 
-    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" @started="started" />
+    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" />
     <p v-if="error" :class="ERROR" role="alert" data-test="setup-failed">{{ error }}</p>
   </div>
   <p v-else-if="error" :class="ERROR" role="alert">{{ error }}</p>
@@ -94,6 +97,7 @@ import GuestCard from "@/features/setup/screen/GuestCard.vue"
 import LessonsCard from "@/features/setup/lessons/LessonsCard.vue"
 import LessonList from "@/features/setup/lessons/LessonList.vue"
 import { showLesson } from "@/features/setup/lessons/connectLessons"
+import ShowMe from "@/features/setup/lessons/ShowMe.vue"
 import SourceList from "@/features/setup/screen/sources/SourceList.vue"
 import PlaceQuestion from "@/features/setup/screen/PlaceQuestion.vue"
 import StarterCard from "@/features/setup/screen/StarterCard.vue"
@@ -111,8 +115,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  * Setup in a page, from no model to the lab or the first Gems: in the app of a
  * phone where KT runs, then which of the two, both asked of somebody new, the ways to a model,
  * one attempt, what else is not finished, and whether creatures ask. `again` shows only the ways
- * to a provider and the attempt, on a page that has a title and a Back of its own: `hides(source)`
- * leaves a way out; `wanted`, `covered` and the slots `key` and `address` are those of `SourceList`. It emits `added` with the end of the attempt that added a provider.
+ * to a provider and the attempt, as a part of a page that has a title and a Back of its own:
+ * `hides(source)` leaves a way out, also a company `{kind: "company", provider}`; `wanted`, `covered` and the slots `key` and `address` are those of `SourceList`. It emits `added` with the end of the attempt that added a provider.
  */
 const props = defineProps({ again: { type: Boolean, default: false }, hides: { type: Function, default: null }, wanted: { type: String, default: "" }, covered: { type: Boolean, default: false } })
 const emit = defineEmits(["added"])
@@ -123,20 +127,27 @@ const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/Pro
 
 const { t } = useI18n()
 const { busy: installing } = useInstalls()
-const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, opening, start, started, tutorial, later } = useSetupFlow({ again: props.again })
+const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, opening, start, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
-  /** Whether an attempt is shown, which `back` leaves. */
-  trying: computed(() => Boolean(attempt.request.value)),
-  back: attemptOver,
+  /** Whether an attempt, or what follows it, stands in place of the ways, which `back` shows again. */
+  trying: computed(() => Boolean(attempt.request.value) || stage.value !== "model"),
+  back: () => (attempt.request.value ? attemptOver() : otherWays()),
   /** Connect the program `id`, which is installed and signed in. */
   connect: connectProgram,
 })
 const ways = computed(() => {
-  const shown = (sources) => (props.hides ? sources.filter((source) => !props.hides(source)) : sources)
+  const isLeft = (source) => !props.hides?.(source)
+  const left = (source) => (source.pages ? { ...source, pages: source.pages.filter(({ id }) => isLeft({ kind: "company", provider: id })) } : source)
+  const shown = (sources) => sources.filter(isLeft).map(left)
   return { ...view.value, found: shown(view.value.found), other: shown(view.value.other) }
 })
 const added = computed(() => (props.again && stage.value === "done" && !attempt.request.value ? attempt.state.done : null))
-watch(added, (done) => done && emit("added", done))
+watch(added, (done) => {
+  if (!done) return
+  attempt.cancel()
+  otherWays()
+  emit("added", done)
+})
 
 // Settings has the lessons, and the creatures of a package, on pages of their own.
 const offersLessons = computed(() => !view.value.lessons_over && !toGem.value && !props.again)

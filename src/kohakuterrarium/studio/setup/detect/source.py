@@ -5,6 +5,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.llm.profiles import companies as providers
+from kohakuterrarium.llm.profiles.backends import SUBSCRIPTION_PROVIDERS
 from kohakuterrarium.studio.setup.connect.request import APIS
 from kohakuterrarium.studio.setup.texts import message, text
 
@@ -119,7 +120,13 @@ class Source:
             }
         if self.kind == "key":
             shown["pages"] = [
-                {"id": known.id, "name": known.name, "url": known.key_page}
+                {
+                    "id": known.id,
+                    "name": known.name,
+                    "url": known.key_page,
+                    "urls": list(known.key_pages),
+                    "plan": known.id in SUBSCRIPTION_PROVIDERS,
+                }
                 for known in map(providers.info, providers.KEY_PROVIDERS)
             ]
         return shown

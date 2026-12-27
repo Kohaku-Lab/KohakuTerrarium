@@ -7,7 +7,6 @@ export default {
   "settings.oauth.relogin": "重新登录",
   "settings.oauth.borrowed": "沿用 {source} 的登录",
   "settings.providers.oauthTitle": "订阅",
-  "settings.providers.showUnconfigured": "找不到？按名称选供应商（{n} 家）",
   "settings.providers.addCustom": "全部自己设置",
   "settings.providers.fromPackage": "来自包 {name}",
   "settings.providers.targetNode": "管理哪台机器：",

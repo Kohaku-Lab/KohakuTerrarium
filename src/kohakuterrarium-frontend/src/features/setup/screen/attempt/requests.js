@@ -1,10 +1,15 @@
 /** The request behind a picked source or behind a way out of a problem. */
 
-/** The request for `source`; `value` is the typed key or address, `api` and `key` go with an address. */
-export function requestFor(source, { value = "", api = "", key = "", same = false } = {}) {
+/**
+ * The request for `source`; `value` is the typed key or address, `api` and `key` go with an address, and
+ * `provider` with the key of a company that was chosen. */
+export function requestFor(
+  source,
+  { value = "", api = "", key = "", provider = "", same = false } = {},
+) {
   switch (source.kind) {
     case "key":
-      return { kind: "key", key: value }
+      return provider ? { kind: "key", key: value, provider } : { kind: "key", key: value }
     case "address":
       return { kind: "server", base_url: value, api, key }
     case "server":

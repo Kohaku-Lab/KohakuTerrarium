@@ -40,7 +40,7 @@
         <button type="button" :class="SECONDARY" data-test="lesson-close" @click="follow(null)">{{ t("common.close") }}</button>
       </div>
     </template>
-    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" @started="({ id }) => firstBegun(id, opening.begin)" />
+    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" />
     <p v-if="error" :class="ERROR" role="alert" data-test="lesson-error">{{ error }}</p>
   </section>
 </template>
@@ -49,7 +49,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { ERROR, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import { beginWith, errorOf, firstBegun, showPractice } from "@/features/setup/sessions"
+import { beginWith, errorOf, showPractice } from "@/features/setup/sessions"
 import { connectModel, follow, followedReturns, loadSetup, setup } from "@/state/setup/state"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
 import NewSession from "@/features/newSession/NewSession.vue"
