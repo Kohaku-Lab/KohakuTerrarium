@@ -1,6 +1,7 @@
 /** Strings of the choice whether a creature asks before it changes something. */
 export default {
   en: {
+    "asking.short": "Before changes",
     "asking.first": "Asks first",
     "asking.ahead": "Goes ahead",
     "asking.title": "Before {name} changes something",
@@ -17,6 +18,7 @@ export default {
     "asking.failed": "Not changed: {error}",
   },
   "zh-TW": {
+    "asking.short": "更動東西前",
     "asking.first": "先問我",
     "asking.ahead": "直接做",
     "asking.title": "{name} 要更動東西之前",
@@ -33,6 +35,7 @@ export default {
     "asking.failed": "沒有改成：{error}",
   },
   "zh-CN": {
+    "asking.short": "更改东西前",
     "asking.first": "先问我",
     "asking.ahead": "直接做",
     "asking.title": "{name} 要更改东西之前",
@@ -49,6 +52,7 @@ export default {
     "asking.failed": "没有改成：{error}",
   },
   ja: {
+    "asking.short": "変更の前",
     "asking.first": "先に確認",
     "asking.ahead": "そのまま進む",
     "asking.title": "{name} が変更する前に",
@@ -65,6 +69,7 @@ export default {
     "asking.failed": "変更できませんでした：{error}",
   },
   ko: {
+    "asking.short": "변경 전",
     "asking.first": "먼저 묻기",
     "asking.ahead": "바로 진행",
     "asking.title": "{name}이(가) 무언가를 바꾸기 전에",
@@ -81,6 +86,7 @@ export default {
     "asking.failed": "바꾸지 못했습니다: {error}",
   },
   de: {
+    "asking.short": "Vor Änderungen",
     "asking.first": "Fragt erst",
     "asking.ahead": "Macht einfach",
     "asking.title": "Bevor {name} etwas ändert",

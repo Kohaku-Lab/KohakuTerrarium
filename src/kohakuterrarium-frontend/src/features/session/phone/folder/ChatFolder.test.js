@@ -14,6 +14,13 @@ vi.mock("@/platform/api/api", async (importOriginal) => {
   }
 })
 
+const waits = vi.hoisted(() => ({ asks: null }))
+vi.mock("@/features/session/model/useSessionWaits", async () => {
+  const { ref } = await import("vue")
+  waits.asks = ref([])
+  return { useSessionWaits: () => ({ asks: waits.asks, left: ref([]) }) }
+})
+
 const composer = { compact: vi.fn(), clear: vi.fn() }
 const jobsOf = (n) =>
   Object.fromEntries(Array.from({ length: n }, (_, i) => [`j${i}`, { name: "bash", tab: "root" }]))
@@ -31,6 +38,7 @@ const many = {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  waits.asks.value = []
 })
 
 function folder({ instance = PHONE_INSTANCE, chat, tabKey = "root" } = {}) {
@@ -54,7 +62,7 @@ describe("the folder of what goes on in a chat", () => {
     [
       "one that rests",
       { instance: alone, chat: { unreadCounts: {} } },
-      ["state", "context"],
+      ["context"],
       ["idle", "Context 0 of 1,000"],
     ],
     [
@@ -64,7 +72,19 @@ describe("the folder of what goes on in a chat", () => {
       ["Jobs 2"],
     ],
     ["news in a team", {}, ["state", "unread"], ["2 creatures", "3"]],
-    ["a team without news", { chat: { unreadCounts: {} } }, ["state", "team"], ["2 creatures"]],
+    ["a team that rests", { chat: { unreadCounts: {} } }, ["state"], ["2 creatures"]],
+    [
+      "one who works while the open one rests",
+      {
+        instance: {
+          ...alone,
+          creatures: [...alone.creatures, { name: "b", status: "running", is_processing: true }],
+        },
+        chat: { unreadCounts: {}, processingByTab: { b: true } },
+      },
+      ["context", "team"],
+      ["2 creatures"],
+    ],
   ])("says closed, in signs and in words, %s", (_, given, signs, words) => {
     const { wrapper, button } = folder(given)
     expect(
@@ -73,7 +93,7 @@ describe("the folder of what goes on in a chat", () => {
     for (const word of words) expect(button.attributes("aria-label")).toContain(word)
   })
 
-  it("has a field for each conversation, and one for the rest where they are many", async () => {
+  it("has a field for each conversation, first for who waits for the user", async () => {
     const few = folder()
     await few.open()
     expect(few.fields().slice(0, 3)).toEqual([
@@ -85,12 +105,15 @@ describe("the folder of what goes on in a chat", () => {
     expect(few.chat.activeTab).toBe("worker")
     expect(few.fields()).toEqual([])
 
+    waits.asks.value = [{ who: "c7" }]
     const crowd = folder({ instance: many, tabKey: "c0" })
+    expect(crowd.button.classes()).toContain("is-asking")
     await crowd.open()
-    const team = crowd.fields().filter((id) => id.startsWith("folder-tab-") || id === "folder-all")
-    expect(team).toHaveLength(9)
-    await crowd.wrapper.get("[data-test='folder-all']").trigger("click")
-    expect(crowd.ctx.sheet.value.kind).toBe("inside")
+    const team = crowd.fields().filter((id) => id.startsWith("folder-tab-"))
+    expect(team).toHaveLength(12)
+    expect(team[0]).toBe("folder-tab-c7")
+    await crowd.wrapper.get("[data-test='folder-asks']").trigger("click")
+    expect(crowd.chat.activeTab).toBe("c7")
   })
 
   it("speaks of jobs only while some run, and leads to the lists there are", async () => {
