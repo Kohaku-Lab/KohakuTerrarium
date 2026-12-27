@@ -262,6 +262,9 @@ class GoalDriveRegistration:
         if criteria:
             lines.append("Success criteria:")
             lines.extend(f"- {c}" for c in criteria)
+        # "ready" follows a turn that settled; a goal with a time of its own can start so.
+        if reason == "ready" and getattr(drive, "not_before", None) is None:
+            lines.append("Your turn ended while this goal is still open.")
         lines.append(
             "Go on with it. Propose completion with evidence when it is reached."
         )
