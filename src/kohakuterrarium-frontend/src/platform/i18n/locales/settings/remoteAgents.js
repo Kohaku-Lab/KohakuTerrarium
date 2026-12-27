@@ -42,7 +42,6 @@ export default {
     "remote.agents.ask.there": "Answer at the computer KT runs on, or on a paired device.",
     "remote.agents.address.title": "Address for agents",
     "remote.agents.open": "Open. An agent gets in only after you allowed it.",
-    "remote.agents.checking": "Checking that nobody gets in without your permission…",
     "remote.agents.quickEnds":
       "This address ends when KT or the connection ends. Then remove KT in ChatGPT or Claude, add it again with the new address, and allow it here once more.",
     "remote.agents.ways.title": "How agents reach this computer",
@@ -110,7 +109,7 @@ export default {
     "remote.way.openai": "OpenAI 的 tunnel",
     "remote.agents.way.openai":
       "只給 ChatGPT 用，沒有公開網址。需要 OpenAI 平台帳號，和 OpenAI 的程式 tunnel-client。",
-    "remote.agents.openai.title": "tunnel ID",
+    "remote.agents.openai.title": "Tunnel ID",
     "remote.agents.openai.open": "已開啟。只有 ChatGPT 能從你的 tunnel 進來。",
     "remote.agents.openai.only": "只有 ChatGPT 能從你的 tunnel 進來。",
     "remote.agents.openai.1": "打開 chatgpt.com/plugins，按 +，選「Add custom MCP server」。",
@@ -144,10 +143,9 @@ export default {
     "remote.agents.ask.there": "請到執行 KT 的電腦或配對過的裝置上回答。",
     "remote.agents.address.title": "給 agent 的網址",
     "remote.agents.open": "已開啟。agent 要你允許過才進得來。",
-    "remote.agents.checking": "正在確認未經你允許的人進不來…",
     "remote.agents.quickEnds":
       "KT 結束或連線中斷後，這個網址就失效。那時要在 ChatGPT 或 Claude 裡移除 KT、用新網址重新加入，再回來允許一次。",
-    "remote.agents.ways.title": "agent 如何連到這台電腦",
+    "remote.agents.ways.title": "Agent 如何連到這台電腦",
     "remote.agents.ways.hint": "固定的網址在 KT 重新啟動後會自動再開啟，agent 可以直接繼續用。",
     "remote.agents.way.cloudflare_quick":
       "不用帳號，適合試用。網址每次都不同，所以每次重新啟動後，都要在 ChatGPT 或 Claude 裡重新加入 KT。",
@@ -238,7 +236,6 @@ export default {
     "remote.agents.ask.there": "请到运行 KT 的电脑或配对过的设备上回答。",
     "remote.agents.address.title": "给 Agent 的网址",
     "remote.agents.open": "已打开。Agent 要你允许过才进得来。",
-    "remote.agents.checking": "正在确认未经你允许的人进不来…",
     "remote.agents.quickEnds":
       "KT 退出或连接中断后，这个网址就失效。那时要在 ChatGPT 或 Claude 里移除 KT、用新网址重新添加，再回来允许一次。",
     "remote.agents.ways.title": "Agent 如何连到这台电脑",
@@ -339,7 +336,6 @@ export default {
       "KT が動いているコンピューターかペアリング済みのデバイスで答えてください。",
     "remote.agents.address.title": "エージェント用のアドレス",
     "remote.agents.open": "開いています。許可したエージェントだけが入れます。",
-    "remote.agents.checking": "許可なしでは入れないことを確認しています…",
     "remote.agents.quickEnds":
       "KT か接続が終わると、このアドレスは使えなくなります。そのときは ChatGPT や Claude で KT を削除し、新しいアドレスで追加し直して、ここでもう一度許可します。",
     "remote.agents.ways.title": "エージェントからの接続方法",
@@ -449,7 +445,6 @@ export default {
     "remote.agents.ask.there": "KT가 실행 중인 컴퓨터나 페어링한 기기에서 답하세요.",
     "remote.agents.address.title": "에이전트용 주소",
     "remote.agents.open": "열려 있습니다. 허용한 에이전트만 들어올 수 있습니다.",
-    "remote.agents.checking": "허용 없이는 들어올 수 없는지 확인하는 중…",
     "remote.agents.quickEnds":
       "KT나 연결이 끝나면 이 주소는 더 이상 쓸 수 없습니다. 그때는 ChatGPT나 Claude에서 KT를 제거하고 새 주소로 다시 추가한 뒤 여기서 한 번 더 허용하세요.",
     "remote.agents.ways.title": "에이전트가 이 컴퓨터에 연결하는 방법",
@@ -558,7 +553,6 @@ export default {
       "Antworte an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät.",
     "remote.agents.address.title": "Adresse für Agenten",
     "remote.agents.open": "Offen. Ein Agent kommt erst herein, wenn du ihn erlaubt hast.",
-    "remote.agents.checking": "KT prüft, ob wirklich niemand ohne deine Erlaubnis hineinkommt…",
     "remote.agents.quickEnds":
       "Diese Adresse endet, wenn KT oder die Verbindung endet. Entferne KT dann in ChatGPT oder Claude, füge es mit der neuen Adresse wieder hinzu und erlaube es hier noch einmal.",
     "remote.agents.ways.title": "Wie Agenten diesen Computer erreichen",

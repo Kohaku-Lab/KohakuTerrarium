@@ -1,6 +1,6 @@
 <template>
   <template v-for="machine in machines" :key="machine.nodeId">
-    <LabCap :title="machine.nodeId" class="!normal-case" :data-test="`lab-away-${machine.nodeId}`"
+    <LabCap :title="machine.nodeId" :data-test="`lab-away-${machine.nodeId}`"
       ><span class="font-normal tracking-normal text-warm-500" data-test="lab-away-since">{{ awayShort(machine) }}</span></LabCap
     >
     <p v-if="!machine.sessions.length" class="kt-v2-line m-0 px-4 pb-3 border-b text-[13px] text-warm-500">{{ t("machine.noSessions") }}</p>

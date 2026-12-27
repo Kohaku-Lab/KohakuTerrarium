@@ -142,7 +142,7 @@
   "settings.moduleInfo.tool.group_remove_node": "仕事を終えたクリーチャーをチームから削除します。",
   "settings.moduleInfo.tool.group_send": "チームのクリーチャー 1 体に直接メッセージを送ります。",
   "settings.moduleInfo.tool.group_status": "チームの様子を見ます。メンバー、チャンネル、配線、あと何体加えられるか。",
-  "settings.moduleInfo.tool.group_wire": "クリーチャーのターン終了時の文章を別のクリーチャーへ流す配線を足すか外します。",
+  "settings.moduleInfo.tool.group_wire": "クリーチャーのターンごとの回答を別のクリーチャーに渡すようにするか、それをやめます。",
   "settings.moduleInfo.tool.image_gen": "選んだモデルで画像を生成・編集します。",
   "settings.moduleInfo.tool.info": "ツール、サブエージェント、スキルの説明を読みます。",
   "settings.moduleInfo.tool.mcp_call": "接続中の MCP サーバーのツールを呼び出します。",

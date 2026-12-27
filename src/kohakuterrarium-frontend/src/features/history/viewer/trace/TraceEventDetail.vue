@@ -18,7 +18,7 @@
     <div v-if="subagentRef" class="shrink-0 card p-2 flex items-center gap-2 bg-iolite/5 border-iolite/20">
       <div class="i-carbon-bot text-iolite" />
       <div class="flex flex-col flex-1 min-w-0">
-        <div class="kt-text-micro text-warm-400 uppercase tracking-wider">{{ t("sessionViewer.tree.attached") }}</div>
+        <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.attached") }}</div>
         <div class="font-mono text-warm-700 dark:text-warm-300 truncate">{{ subagentRef.label }}</div>
       </div>
       <button :disabled="!subagentRef.ready" data-test="subagent-open-conversation" :title="subagentRef.ready ? '' : t('sessionViewer.detail.conversationPending')" class="kt-text-caption px-2 py-1 rounded border border-iolite/40 text-iolite hover:bg-iolite/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent shrink-0" @click="subagentRef.ready && $emit('open-conversation', subagentRef)">{{ t("sessionViewer.detail.openSubagentConversation") }}</button>
@@ -26,19 +26,19 @@
 
     <!-- Primary content (text-y fields) -->
     <div v-if="primaryText" class="shrink-0 flex flex-col gap-1">
-      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.content") }}</div>
+      <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.detail.content") }}</div>
       <div class="font-mono text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words bg-warm-50 dark:bg-warm-800 rounded p-2 max-h-48 overflow-y-auto">{{ primaryText }}</div>
     </div>
 
     <!-- Image artifact preview (single-image legacy fields) -->
     <div v-if="imageUrl" class="shrink-0 flex flex-col gap-1">
-      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }}</div>
+      <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.detail.image") }}</div>
       <img :src="imageUrl" class="max-h-64 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="t('sessionViewer.detail.image')" />
     </div>
 
     <!-- Multi-modal images parsed out of structured content -->
     <div v-if="contentImages.length" class="shrink-0 flex flex-col gap-1">
-      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }} ({{ contentImages.length }})</div>
+      <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.detail.image") }} ({{ contentImages.length }})</div>
       <div class="flex flex-wrap gap-2">
         <img v-for="(url, i) in contentImages" :key="i" :src="url" class="max-h-32 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="`${t('sessionViewer.detail.image')} ${i + 1}`" />
       </div>
@@ -46,7 +46,7 @@
 
     <!-- Token usage breakdown -->
     <div v-if="tokens" class="shrink-0 flex flex-col gap-1">
-      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.tokens") }}</div>
+      <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.detail.tokens") }}</div>
       <div class="grid grid-cols-2 tight:grid-cols-1 gap-2 font-mono">
         <div v-if="tokens.in != null">
           <span class="text-warm-400">{{ t("common.in") }}:</span> {{ tokens.in }}
@@ -65,7 +65,7 @@
 
     <!-- Ordered reasoning segments -->
     <div v-if="reasoningSegments.length" class="shrink-0 flex flex-col gap-1">
-      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.reasoning") }}</div>
+      <div class="kt-text-micro text-warm-400">{{ t("sessionViewer.detail.reasoning") }}</div>
       <div class="flex flex-col gap-2">
         <details v-for="(segment, i) in reasoningSegments" :key="i" class="rounded border border-iolite/20 bg-iolite/5 p-2">
           <summary class="kt-text-caption text-iolite cursor-pointer select-none">
@@ -78,7 +78,7 @@
 
     <!-- Raw JSON (full) -->
     <div class="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
-      <div class="kt-text-micro uppercase tracking-wider text-warm-400 shrink-0">{{ t("sessionViewer.detail.rawJson") }}</div>
+      <div class="kt-text-micro text-warm-400 shrink-0">{{ t("sessionViewer.detail.rawJson") }}</div>
       <pre class="flex-1 min-h-0 font-mono kt-text-caption text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words bg-warm-50 dark:bg-warm-800 rounded p-2 overflow-auto">{{ rawJson }}</pre>
     </div>
   </div>

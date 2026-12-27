@@ -27,7 +27,9 @@ class Line:
     def __init__(self, origin: str, place: str) -> None:
         self.origin = origin
         self.place = place
-        # Set after every new connection, which makes KT check the address again.
+        # Whether whoever leads the address here says that it does now.
+        self.is_connected = True
+        # Set when ``is_connected`` changed.
         self.changed = asyncio.Event()
         self._ended: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
@@ -40,9 +42,8 @@ class Line:
         """The reason the way ended, once it did."""
         return await asyncio.shield(self._ended)
 
-    async def is_reached(self) -> bool:
-        """Whether the way itself works, as far as it can tell."""
-        return True
+    def heard(self) -> None:
+        """Note that a request came in through the address."""
 
     async def close(self) -> None:
         """Release what the way holds."""

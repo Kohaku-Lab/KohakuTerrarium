@@ -7,13 +7,13 @@
     </header>
     <div class="flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5 [@media(pointer:coarse)]:px-0.5' : 'px-2'">
       <section v-for="group in groups" :key="group.id" class="mb-3">
-        <div v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 [@media(pointer:coarse)]:pr-0 pb-1 [@media(pointer:coarse)]:pb-0 kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
+        <div v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 [@media(pointer:coarse)]:pr-0 pb-1 [@media(pointer:coarse)]:pb-0 kt-text-micro font-semibold text-warm-400">
           <h2 class="m-0 flex items-center gap-1 text-[length:inherit] font-[inherit]">
             <span>{{ t(`rail.${group.id}`) }}</span> <span class="font-mono font-normal">{{ group.items.length }}</span>
           </h2>
           <span class="flex-1" />
           <LessonEntry v-if="group.id === 'channels' && hasTeam" id="channels" small :busy="isSessionBusy(chat)" />
-          <button type="button" class="w-5 h-5 rounded flex items-center justify-center normal-case text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" :data-control="group.id === 'agents' ? 'session.add-creature' : 'session.add-channel'" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
+          <button type="button" class="w-5 h-5 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" :data-control="group.id === 'agents' ? 'session.add-creature' : 'session.add-channel'" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
         </div>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
         <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" v-bind="group.order.row(group.idOf(o))" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && hasMore(o), 'is-beside': !collapsed && o.key === beside, 'opacity-50': group.order.dragged.value === group.idOf(o) }">

@@ -1,6 +1,6 @@
 <template>
   <div class="px-4 py-3 flex flex-col gap-3" data-variation-preview>
-    <div class="kt-text-caption uppercase tracking-wider text-warm-500">{{ t("settings.models.variations.try") }}</div>
+    <div class="kt-text-caption text-warm-500">{{ t("settings.models.variations.try") }}</div>
 
     <div v-for="group in picks" :key="group.name" class="flex items-center gap-2 flex-wrap">
       <span class="kt-text-caption font-mono text-warm-500 w-28 tight:w-full shrink-0 truncate">{{ group.name }}</span>

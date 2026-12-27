@@ -12,14 +12,14 @@
       </span>
     </div>
 
-    <div class="flex items-stretch gap-2">
+    <div class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-1.5">
       <!-- Lane labels -->
-      <div class="flex flex-col justify-between py-0 kt-text-micro text-warm-400 select-none shrink-0 w-16" aria-hidden="true">
-        <span v-for="lane in TIMELINE_LANES" :key="lane" class="h-4 leading-4 truncate">{{ t(`sessionViewer.trace.timeline.lane.${lane}`) }}</span>
+      <div class="flex flex-col justify-between py-0 kt-text-micro text-warm-400 whitespace-nowrap select-none" aria-hidden="true">
+        <span v-for="lane in TIMELINE_LANES" :key="lane" class="h-4 leading-4">{{ t(`sessionViewer.trace.timeline.lane.${lane}`) }}</span>
       </div>
 
       <!-- Track -->
-      <div ref="trackEl" class="relative flex-1 min-w-0 rounded bg-warm-50 dark:bg-warm-800/40 overflow-hidden touch-none select-none" :style="{ height: `${TIMELINE_LANES.length * 18}px` }" :class="panning ? 'cursor-grabbing' : 'cursor-crosshair'" tabindex="0" :title="t('sessionViewer.trace.timeline.hint')" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerEnd" @pointercancel="onPointerCancel" @pointerleave="onPointerLeave" @dblclick.prevent="resetAll" @contextmenu.prevent @keydown="onKeyDown">
+      <div ref="trackEl" class="relative min-w-0 rounded bg-warm-50 dark:bg-warm-800/40 overflow-hidden touch-none select-none" :style="{ height: `${TIMELINE_LANES.length * 18}px` }" :class="panning ? 'cursor-grabbing' : 'cursor-crosshair'" tabindex="0" :title="t('sessionViewer.trace.timeline.hint')" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerEnd" @pointercancel="onPointerCancel" @pointerleave="onPointerLeave" @dblclick.prevent="resetAll" @contextmenu.prevent @keydown="onKeyDown">
         <div v-if="!model" class="absolute inset-0 flex items-center justify-center kt-text-caption text-warm-400">{{ t("sessionViewer.trace.timeline.empty") }}</div>
         <template v-else>
           <!-- Lane separators -->
@@ -40,12 +40,9 @@
           <div ref="selectionEl" data-testid="timeline-selection" class="absolute top-0 bottom-0 left-0 w-full origin-left bg-iolite/15 border-x border-iolite/60 pointer-events-none will-change-transform" style="display: none" />
         </template>
       </div>
-    </div>
 
-    <!-- Minimap: full-domain overview with viewport highlight -->
-    <div v-if="model" class="flex items-stretch gap-2 mt-1.5">
-      <div class="w-16 shrink-0" aria-hidden="true" />
-      <div ref="minimapEl" class="relative flex-1 min-w-0 rounded bg-warm-50 dark:bg-warm-800/40 overflow-hidden touch-none select-none" :class="viewport ? 'cursor-pointer' : ''" :style="{ height: `${TIMELINE_LANES.length * 4}px` }" :title="t('sessionViewer.trace.timeline.minimapHint')" @pointerdown="onMinimapPointerDown" @pointermove="onMinimapPointerMove" @pointerup="onMinimapPointerUp" @pointercancel="minimapDragging = false">
+      <!-- Minimap: full-domain overview with viewport highlight -->
+      <div v-if="model" ref="minimapEl" class="relative col-start-2 min-w-0 rounded bg-warm-50 dark:bg-warm-800/40 overflow-hidden touch-none select-none" :class="viewport ? 'cursor-pointer' : ''" :style="{ height: `${TIMELINE_LANES.length * 4}px` }" :title="t('sessionViewer.trace.timeline.minimapHint')" @pointerdown="onMinimapPointerDown" @pointermove="onMinimapPointerMove" @pointerup="onMinimapPointerUp" @pointercancel="minimapDragging = false">
         <div v-for="b in minimapBuckets" :key="b.key" class="absolute" :class="bucketClass(b)" :style="minimapBucketStyle(b)" />
         <!-- committed focus range, in full-domain coordinates -->
         <div v-if="rangeFractionFull" class="absolute top-0 bottom-0 bg-iolite/25 pointer-events-none" :style="{ left: `${rangeFractionFull.start}%`, width: `${rangeFractionFull.end - rangeFractionFull.start}%` }" />

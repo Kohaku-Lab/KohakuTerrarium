@@ -11,22 +11,25 @@ use crate::popout;
 use crate::settings::ShellSettings;
 use crate::smoke;
 
-/// Keeps the native caption in step with the page's light or dark mode.
+/// Keeps the native caption in step with the light or dark mode chosen in the page.
+///
+/// The theme of the window is also what the page reads as that of the system. So while the
+/// page follows the system, the window has to do the same.
 pub const THEME_SYNC: &str = r#"(() => {
   if (window.top !== window || location.hostname !== "127.0.0.1") return;
   const invoke = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke;
   if (!invoke) return;
   let last;
   const sync = () => {
-    const dark = document.documentElement.classList.contains("dark");
-    if (dark === last) return;
-    last = dark;
-    invoke("set_desktop_theme", { args: [dark] }).catch(() => {});
+    const theme = document.documentElement.dataset.chosenTheme;
+    if (!theme || theme === last) return;
+    last = theme;
+    invoke("set_desktop_theme", { args: [theme] }).catch(() => {});
   };
   const start = () => {
     new MutationObserver(sync).observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class"],
+      attributeFilter: ["data-chosen-theme"],
     });
     sync();
   };

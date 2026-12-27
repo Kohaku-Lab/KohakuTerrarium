@@ -52,7 +52,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 
 /** The rail in Studio mode: the workspace, New, which is the start page, and every creature, team and own part of the workspace. */
-const HEAD = "mt-3 px-3 pb-1 flex items-center gap-1 kt-text-micro uppercase tracking-wider text-warm-500"
+const HEAD = "mt-3 px-3 pb-1 flex items-center gap-1 kt-text-micro text-warm-500"
 const EMPTY = "px-3 py-1 kt-text-caption text-warm-400"
 
 const { t } = useI18n()

@@ -4,7 +4,7 @@
       <div class="i-carbon-function kt-text-body" />
       <span class="font-mono"> def {{ methodName }}({{ methodSignature }}): </span>
       <div class="flex-1" />
-      <span v-if="readOnly" class="uppercase tracking-wider kt-text-micro px-1 rounded bg-warm-200 dark:bg-warm-800">{{ t("studio.field.readOnly") }}</span>
+      <span v-if="readOnly" class="kt-text-micro px-1 rounded bg-warm-200 dark:bg-warm-800">{{ t("studio.field.readOnly") }}</span>
     </div>
     <div class="flex-1 min-h-0">
       <MonacoEditor language="python" :model-value="displayValue" :read-only="readOnly" :minimal="false" @update:model-value="onChange" @save="$emit('save')" />

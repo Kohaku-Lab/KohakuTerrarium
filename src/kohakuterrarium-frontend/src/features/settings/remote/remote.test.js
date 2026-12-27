@@ -137,10 +137,14 @@ describe("at the computer", () => {
     await show(DeviceRequest)
     const section = await show(RemoteSection)
     expect(section.find("[data-qr]").exists()).toBe(false)
-    server.status = OPEN
+    server.status = { ...CLOSED, state: "opening", way: "home" }
     await button(section, "open").trigger("click")
     await flushPromises()
     expect(server.asked).toContainEqual(["open", "home"])
+    expect(section.find("[data-qr]").exists()).toBe(false)
+    server.status = OPEN
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushPromises()
     expect(section.get("[data-qr] path").attributes("d")).toBe(OPEN.code.qr.path)
     const above = section.findAll("[data-place=pairing], [data-place=ways]")
     expect(above[0].find("[data-qr]").exists()).toBe(true)
@@ -211,10 +215,10 @@ describe("at the computer", () => {
   })
 
   it("says why it is closed or cannot open", async () => {
-    server.status = { ...CLOSED, way: "home", reason: "not_protected" }
+    server.status = { ...CLOSED, way: "home", reason: "network_changed" }
     await show(DeviceRequest)
     const section = await show(RemoteSection)
-    expect(section.get("[data-row-status]").classes()).toContain("text-coral-shadow")
+    expect(section.get("[data-row-status]").text()).toContain("another network address")
     server.status = { ...CLOSED, ways: [{ id: "home", missing: "no_network" }] }
     await poller.callback()
     await flushPromises()

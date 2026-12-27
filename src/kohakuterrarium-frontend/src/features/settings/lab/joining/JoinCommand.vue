@@ -11,7 +11,7 @@
       </div>
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3" data-control="machine.command">
         <div class="flex items-center justify-between mb-2">
-          <span class="kt-text-micro text-warm-500 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
+          <span class="kt-text-micro text-warm-500">{{ t("cluster.wizard.command") }}</span>
           <KButton size="sm" icon="i-carbon-copy" :disabled="!command" @click="copy">{{ t("cluster.wizard.copy") }}</KButton>
         </div>
         <pre class="m-0 font-mono kt-text-caption whitespace-pre-wrap break-all select-all text-warm-700 dark:text-warm-200">{{ command }}</pre>

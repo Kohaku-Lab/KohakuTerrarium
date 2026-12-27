@@ -24,7 +24,6 @@ class Entrance:
         self.connections = Connections(lambda: None)
         self.gate = EntranceGate(app, self.desks, self.devices, self.connections)
         self.gate.address = address
-        self.gate.pairing_open = True
 
     def client(self, **options) -> TestClient:
         """A client on this computer, which is where a tunnel program runs too."""

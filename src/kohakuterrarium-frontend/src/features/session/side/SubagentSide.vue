@@ -21,7 +21,7 @@
           <pre v-if="expanded.has(i)" class="mt-1 max-h-60 overflow-y-auto rounded bg-warm-100 dark:bg-warm-800/70 px-2 py-1 font-mono kt-text-caption text-warm-500 whitespace-pre-wrap break-words">{{ b.text }}</pre>
         </template>
         <div v-else-if="b.kind === 'user'" class="rounded-lg bg-warm-100 dark:bg-warm-800/80 px-3 py-2">
-          <div v-if="b.by" class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5" data-test="said-by">{{ { creature: t("side.subagent.user"), user: tGlobal("chat.you"), kt: "KT" }[b.by] }}</div>
+          <div v-if="b.by" class="kt-text-micro text-warm-400 mb-0.5" data-test="said-by">{{ { creature: t("side.subagent.user"), user: tGlobal("chat.you"), kt: "KT" }[b.by] }}</div>
           <ConversationMessage :message="b.message" :render-text="renderText" bare />
         </div>
         <ConversationMessage v-else :message="b.message" :render-text="renderText" bare />

@@ -20,7 +20,7 @@
           <label :class="['flex items-center gap-2 px-3 py-1 kt-text-body cursor-pointer transition-colors', isSelected(tool.name) ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'hover:bg-warm-200/60 dark:hover:bg-warm-900']">
             <input type="checkbox" :checked="isSelected(tool.name)" class="shrink-0" @change="toggle(tool.name)" />
             <span class="font-mono flex-1 truncate">{{ tool.name }}</span>
-            <span v-if="tool.source && tool.source !== 'builtin'" class="shrink-0 kt-text-micro uppercase tracking-wider px-1 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500">
+            <span v-if="tool.source && tool.source !== 'builtin'" class="shrink-0 kt-text-micro px-1 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500">
               {{ shortSource(tool.source) }}
             </span>
           </label>

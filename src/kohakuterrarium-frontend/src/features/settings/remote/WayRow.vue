@@ -30,7 +30,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** One way other devices can reach this computer: its program, its switch, what became of it. */
 const props = defineProps({ way: { type: Object, required: true } })
 
-const ALARMING = ["not_protected", "fingerprint_wrong"]
 /** What still has to be done; no fault. */
 const TO_DO = ["program_missing", "setup_needed", "ngrok_missing"]
 
@@ -61,7 +60,7 @@ const tone = computed(() => {
   if (waiting.value) return "warn"
   if (active.value) return remote.status.state === "open" ? "ok" : "muted"
   if (downloading.value || TO_DO.includes(reason.value)) return "muted"
-  return ALARMING.includes(reason.value) ? "error" : "warn"
+  return reason.value === "fingerprint_wrong" ? "error" : "warn"
 })
 
 async function forget() {

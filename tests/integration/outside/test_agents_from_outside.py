@@ -20,9 +20,9 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.auth import OAuthClientMetadata
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.remote_access.opening import Timing
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
-from kohakuterrarium.api.remote_access.check.outside import try_to_get_in
 from kohakuterrarium.api.remote_access.ways import openai
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.computer.places import known
@@ -32,6 +32,7 @@ from tests.helpers.network import fake_tunnel_client
 from tests.helpers.computer.fake_computer import FakePlace
 from tests.helpers.network.fake_internet import FakeInternet, name_known
 from tests.helpers.network.fake_tunnel_programs import about, launcher
+from tests.helpers.network.stranger import got_in
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
@@ -71,12 +72,11 @@ class _Computer:
         self.internet = FakeInternet(self.fake)
         self.app = create_app()
         self.remote = self.app.state.remote_access
-        self.remote._check = self.internet.check
-        ngrok = str(launcher(self.fake, "ngrok"))
+        self.installed = {"ngrok": str(launcher(self.fake, "ngrok"))}
         cloudflared = SimpleNamespace(present=True, available=True)
         cloudflared.path = lambda: launcher(self.fake, "cloudflared")
         for way in (
-            NgrokWay(folder, name_known, lambda _: ngrok),
+            NgrokWay(folder, name_known, self.installed.get),
             CloudflareQuickWay(folder, ProgramDownload(cloudflared), name_known),
         ):
             self.remote._ways[way.id] = way
@@ -236,6 +236,9 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
         # The user's own devices were not let in with the agents.
         status = await computer.ask("GET", "")
         assert (status["state"], status["code"]) == ("closed", None)
+        assert (
+            await got_in(computer.internet, address.removesuffix("/agents/mcp")) == []
+        )
 
         # It signs in, is allowed once, and works in the folder.
         assert await _is_out(
@@ -357,6 +360,9 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
         # The user's phone and the agents share the address; closing for one of them
         # leaves the other alone.
         cookies = await _phone_gets_in(computer)
+        assert (
+            await got_in(computer.internet, address.removesuffix("/agents/mcp")) == []
+        )
         async with computer.agent(address, computer.signs_in(address, claude)) as one:
             assert "from this computer" in await _reads(one)
         await computer.ask("POST", "/close")
@@ -370,22 +376,18 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
             async with computer.browser() as browser:
                 await browser.get(address)
 
-        # An address that lets strangers in closes by itself, and what an agent left
+        # An address that is gone for good closes by itself, and what an agent left
         # running ends as when the user closes it.
+        computer.remote._timing = Timing(again=0.1)
         assert await computer.open_for_agents("ngrok") == address
         async with computer.agent(address, computer.signs_in(address, claude)) as one:
             its = await _starts_beating(one, project, "last.txt")
-        computer.remote._check = _finds_an_open_door
-        line = computer.remote.agents.opening._line
-        await asyncio.to_thread(computer.page.portal.call, line.changed.set)
+        computer.installed.clear()
+        (computer.fake / "end").touch()
         await computer.until(lambda status: status["agents"]["state"] == "closed")
         ended = its.stat().st_size
         await asyncio.sleep(0.3)
         assert its.stat().st_size == ended
-
-
-async def _finds_an_open_door(_origin, _proof):
-    return "open"
 
 
 async def _phone_gets_in(computer):
@@ -455,8 +457,6 @@ async def test_chatgpt_comes_through_openais_tunnel(tmp_path, monkeypatch):
         )
 
     async with _Computer(tmp_path).on() as computer:
-        # Its address is on this computer, so KT can look at it itself.
-        computer.remote._check = try_to_get_in
         for wrong, reason in (
             ({"name": "my-tunnel"}, "tunnel_id_invalid"),
             ({"key": "two words"}, "openai_key_invalid"),
@@ -503,12 +503,11 @@ async def test_chatgpt_comes_through_openais_tunnel(tmp_path, monkeypatch):
         assert status["agents"]["agents"][0]["calls"][0]["tool"] == "read"
 
         answers.write_text(json.dumps({"failure_category": "network_error"}))
-        await computer.until(lambda s: s["agents"]["state"] == "checking")
+        await computer.until(lambda s: s["agents"]["state"] == "waiting")
         answers.unlink()
         await computer.until(lambda s: s["agents"]["state"] == "open")
 
     again = _Computer(tmp_path)
-    again.remote._check = try_to_get_in
     async with again.on() as computer:
         await computer.until(lambda s: s["agents"]["state"] == "open")
         said = await calls("read", workspace_id="project", path="notes.txt")

@@ -10,7 +10,7 @@
 
     <div id="kt-find-list" ref="listEl" class="kt-find-list overflow-y-auto" role="listbox" :aria-label="t('palette.placeholder')">
       <div v-for="group in groups" :key="group.id" role="group" :aria-label="group.title" :data-test="`find-${group.id}`">
-        <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-500 dark:text-warm-400">{{ group.title }}</div>
+        <div class="px-3 pt-3 pb-1 kt-text-micro text-warm-500 dark:text-warm-400">{{ group.title }}</div>
         <button v-for="entry in group.entries" :id="`kt-find-${placeOf(entry)}`" :key="entry.id" type="button" role="option" tabindex="-1" class="kt-find-row w-full flex items-center gap-3 px-3 py-1.5 text-left rounded-lg text-warm-700 dark:text-warm-200" :class="placeOf(entry) === highlighted ? ['is-chosen', marks && 'bg-iolite/10 dark:bg-iolite/20'] : ''" :aria-selected="placeOf(entry) === highlighted" :data-find="entry.id" @click="commit(entry)" @pointermove="highlighted = placeOf(entry)">
           <EntryIcon :entry="entry" class="w-5 kt-text-emphasis text-warm-500 dark:text-warm-400"><GemFace :look="entry.look" :state="entry.gem" :size="20" class="-mx-0.5" /></EntryIcon>
           <span class="flex-1 min-w-0">

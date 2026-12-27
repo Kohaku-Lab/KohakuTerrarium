@@ -1,11 +1,11 @@
 <template>
   <div class="kt-v2-usage h-full min-h-0 overflow-y-auto" data-test="v2-widget-usage">
     <div v-if="contexts.length" class="kt-v2-line px-3 py-3 border-b flex flex-col gap-2">
-      <span class="kt-text-micro uppercase tracking-wide text-warm-400">{{ t("status.contextPerAgent") }}</span>
+      <span class="kt-text-micro text-warm-400">{{ t("status.contextPerAgent") }}</span>
       <ContextBar v-for="row in contexts" :key="row.name" :row="row" :active="row.key === activeContext?.key" />
     </div>
 
-    <div class="px-3 pt-2.5 kt-text-micro uppercase tracking-wide text-warm-400">{{ t("status.sessionScope") }}</div>
+    <div class="px-3 pt-2.5 kt-text-micro text-warm-400">{{ t("status.sessionScope") }}</div>
     <div class="kt-v2-usage-cells kt-v2-line grid grid-cols-4 border-b text-center">
       <div v-for="cell in cells" :key="cell.key" class="py-2.5 flex flex-col gap-0.5">
         <span class="font-mono kt-text-body" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
