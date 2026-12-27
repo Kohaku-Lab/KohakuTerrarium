@@ -89,7 +89,13 @@ check_libc() {
 
 # Download $1 to $2, or say what stands in the way.
 fetch() {
-    try_fetch "$1" "$2" || fail "$told"
+    try_fetch "$1" "$2" && return 0
+    case "$base $platform $said $status" in
+        "https://github.com/$repo/"*" macos-"*404*)
+            fail "The files for macOS follow a release by some hours, and these are not there yet ($channel).
+  Nothing was installed on this Mac. Run the same line again later." ;;
+    esac
+    fail "$told"
 }
 
 # Download $1 to $2; when it fails, $told says why. With $3 it gives up early, for who

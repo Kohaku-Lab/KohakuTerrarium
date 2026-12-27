@@ -292,6 +292,27 @@ class TestInstallSh:
         result = machine(BASE="https://releases.example", **env)
         assert result.returncode == 1 and helps in result.stderr
 
+    @pytest.mark.parametrize(
+        ("system", "status", "base", "follow"),
+        [
+            ("Darwin", "404", "", True),
+            ("Darwin", "000", "", False),
+            ("Linux", "404", "", False),
+            ("Darwin", "404", "https://releases.example", False),
+        ],
+    )
+    def test_a_mac_is_told_that_its_files_follow_a_release(
+        self, machine, system, status, base, follow
+    ):
+        """Only where a release of KT itself lacks them, not on a lost connection."""
+        processor = "arm64" if system == "Darwin" else "x86_64"
+        machine.command("uname", f'[ "$1" = -s ] && echo {system} || echo {processor}')
+        machine.command("curl", f"echo said error; echo 000 {status}; exit 22")
+        result = machine(BASE=base)
+        assert result.returncode == 1
+        assert ("Run the same line again later" in result.stderr) is follow
+        assert not list(machine.home.rglob("terminal*"))
+
     @pytest.mark.parametrize("sources", ["", "china"])
     def test_without_github_the_runtime_comes_in_two_parts(self, machine, sources):
         """Someone in mainland China waits for GitHub, and gets no KT at all."""
