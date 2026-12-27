@@ -25,6 +25,7 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.DocumentsContract.Path;
 import android.provider.DocumentsContract.Root;
 import android.provider.DocumentsProvider;
 import android.util.Log;
@@ -41,6 +42,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -48,6 +50,9 @@ public final class Folders extends DocumentsProvider {
     private static final String TAG = "KtFolders";
     private static final String ROOT = "kt";
     private static final String UNKNOWN_TYPE = "application/octet-stream";
+    // Opens in an editor.  Android knows no ending for it, so a copy elsewhere keeps its name:
+    // of ``text/plain`` it would make ``shop.ts.txt``.
+    private static final String CODE_TYPE = "text/x-code";
     private static final int LOOK_BYTES = 1024;
     private static final long CALM_MS = 400;
     // Endings Android takes for a film and for something of a server.
@@ -98,7 +103,9 @@ public final class Folders extends DocumentsProvider {
         try {
             activity.startActivity(new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(what, type)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                // Else a Files app that had this folder before shows where it was left.
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    | Intent.FLAG_GRANT_READ_URI_PERMISSION
                     | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
@@ -174,6 +181,20 @@ public final class Folders extends DocumentsProvider {
         return shown(getContext()).isBelow(above, id);
     }
 
+    /** The folders on the way to ``id``; without it the Files app opens at a place of its own. */
+    @Override
+    public Path findDocumentPath(String from, String id) throws FileNotFoundException {
+        Shown shown = shown(getContext());
+        shown.file(id);
+        LinkedList<String> way = new LinkedList<>();
+        way.add(id);
+        while (!way.getFirst().equals(from) && !Shown.TOP.equals(way.getFirst())) {
+            way.addFirst(shown.above(way.getFirst()));
+        }
+        if (from != null && !from.equals(way.getFirst())) throw new FileNotFoundException(id);
+        return new Path(from == null ? ROOT : null, way);
+    }
+
     @Override
     public String getDocumentType(String id) throws FileNotFoundException {
         return typeOf(shown(getContext()).file(id));
@@ -204,10 +225,9 @@ public final class Folders extends DocumentsProvider {
         if (Shown.TOP.equals(id)) return appName(context);
         if (!shown.isBase(id)) return file.getName();
         if (Shown.GEMS.equals(id)) return Words.of(context, "folders_gems");
-        if (!id.startsWith(Shown.GEMS)) {
-            return Words.of(context, id.startsWith("project") ? "folders_own"
-                : id.startsWith("member") ? "folders_member" : "folders_buds");
-        }
+        if (id.startsWith("project")) return Words.of(context, "folders_own");
+        if (id.startsWith("buds")) return Words.of(context, "folders_buds");
+        if (id.startsWith("member")) return Words.of(context, "folders_member");
         String gem = gemName(shown.gemOf(id));
         return id.endsWith("/changes") ? Words.of(context, "folders_ideas", gem) : gem;
     }
@@ -233,8 +253,7 @@ public final class Folders extends DocumentsProvider {
         String known = CODE.contains(ending)
             ? null : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ending);
         if (known != null) return known;
-        // As text it opens in an editor, as something unknown in nothing.
-        return isText(file) ? "text/plain" : UNKNOWN_TYPE;
+        return isText(file) ? CODE_TYPE : UNKNOWN_TYPE;
     }
 
     private static boolean isText(File file) {
@@ -277,7 +296,8 @@ public final class Folders extends DocumentsProvider {
     public String createDocument(String at, String type, String name) throws FileNotFoundException {
         boolean folder = Document.MIME_TYPE_DIR.equals(type);
         String ending = MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
-        boolean lacks = !folder && ending != null && name.lastIndexOf('.') <= 0;
+        boolean lacks = !folder && ending != null && !UNKNOWN_TYPE.equals(type)
+            && name.indexOf('.') < 0;
         try {
             String made = shown(getContext()).make(at, lacks ? name + "." + ending : name, folder);
             changed(at);

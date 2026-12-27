@@ -108,6 +108,8 @@ def ask(built, phone, *requests) -> list[str]:
         input="\n".join("\t".join(map(str, one)) for one in requests).encode(),
         capture_output=True,
         cwd=phone,
+        # Java names files in the letters of the language; Android's are always UTF-8.
+        env=os.environ | {"LC_ALL": "C.UTF-8"},
         check=True,
         timeout=60,
     )

@@ -86,7 +86,8 @@ message field adds files, pictures and photos of the phone.
 **What creatures write on the phone** is in Android's Files app: tap the menu at the top left, then KohakuTerrarium. There you
 can open, change, rename, copy and delete the files, and creatures see it. Any other app that lets you choose a file reaches them
 too. In KT, **Open in Files** stands in the menu of a project and below a file. Keys, logins and sessions are not shown. A cable
-does not reach these files; copy them to Documents or Downloads for that. **Uninstalling KohakuTerrarium deletes them**, with your
+does not reach these files. To take a whole project along, press its folder long and choose **Copy to…** in the menu: in Documents or
+Downloads the copy is a folder like any other. **Uninstalling KohakuTerrarium deletes them**, with your
 sessions and settings; an update keeps them.
 
 When the computer does not answer, the app says so and offers the phone meanwhile; it goes back by itself once the

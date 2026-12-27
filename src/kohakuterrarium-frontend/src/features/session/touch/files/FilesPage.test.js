@@ -423,7 +423,13 @@ describe("FilePage", () => {
   })
 
   it("opens a file of this phone in its Files app, or says where that has it", async () => {
-    api.get.mockResolvedValue({ data: { path: "/w/src/a.py", content: "one" } })
+    const lies = (path) =>
+      api.get.mockImplementation((route) =>
+        route === "/files/read"
+          ? Promise.resolve({ data: { path, content: "one" } })
+          : new Promise(() => {}),
+      )
+    lies("/w/src/a.py")
     const opened = []
     const phone = { at: window.location.origin, app: true }
     window.KohakuBridge = {
@@ -457,9 +463,9 @@ describe("FilePage", () => {
       phone.app = true
       const has = async (...where) => find(await page(...where), "file-phone-files").exists()
       // One of KT's own beside the folders, one of another machine, and a computer's page.
-      api.get.mockResolvedValue({ data: { path: "/kt/keys.yaml", content: "one" } })
+      lies("/kt/keys.yaml")
       expect(await has("/kt/keys.yaml")).toBe(false)
-      api.get.mockResolvedValue({ data: { path: "/w/src/a.py", content: "one" } })
+      lies("/w/src/a.py")
       expect(await has("src/a.py", "gpu-box")).toBe(false)
       phone.at = "http://somewhere.else"
       expect(await has("src/a.py")).toBe(false)

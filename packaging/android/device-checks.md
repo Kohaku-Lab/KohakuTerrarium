@@ -208,6 +208,7 @@ With **Run on this phone**, and a creature that wrote a few files into a folder.
 | Without KT: open every file app of the phone (on ASUS "File Manager" too) and look at its menu | In Android's own "Files" stands KohakuTerrarium; write down which of the others have it |
 | Change a text file there, make a folder, rename and delete one, then ask the creature for its files | It names what is there now, and reads the new text |
 | Leave the Files app open and have the creature write a file | It appears by itself |
+| Press the folder of a project long, menu, **Copy to…**, Downloads | The whole folder is in Downloads, every file under its own name |
 | In another app, such as a mail, attach a file and choose KohakuTerrarium in the menu | The file is attached |
 | In KT, the menu of a project, and a file of a session: **Open in Files** | The folder of it |
 
