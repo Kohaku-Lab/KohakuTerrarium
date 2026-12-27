@@ -10,6 +10,7 @@ import pytest
 
 from kohakuterrarium.builtins.plugins.sandbox import confine
 from kohakuterrarium.builtins.plugins.sandbox import landlock
+from kohakuterrarium.builtins.plugins.sandbox import landlock_exec
 from kohakuterrarium.builtins.plugins.sandbox import plugin as plugin_mod
 from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.builtins.plugins.sandbox import seatbelt
@@ -99,7 +100,7 @@ class TestBackendChoice:
         try:
             argv = command.argv
             (fd,) = command.pass_fds
-            assert argv[:4] == [sys.executable, "-I", "-S", str(landlock.LAUNCHER)]
+            assert argv[:4] == [sys.executable, "-I", "-S", landlock_exec.__file__]
             assert argv[4:] == ["--grants-fd", str(fd), "--", "/bin/true"]
             grants = json.loads(os.pread(fd, 1 << 20, 0))
             assert os.path.realpath(tmp_path) in grants
