@@ -4,20 +4,30 @@ import hashlib
 
 import pytest
 
-from kohakuterrarium.launcher import feeds, paths, settings, tree_ops, update_runner
+from kohakuterrarium.launcher import (
+    bootloader,
+    feeds,
+    paths,
+    settings,
+    tree_ops,
+    update_runner,
+)
 from tests.unit.launcher.conftest import release_members, write_archive
 
-STABLE = (
+LISTS = (
     f"https://github.com/{settings.DEFAULT_REPO}/releases/download/"
-    "manifests-stable/stable.json"
+    "manifests-{0}/{0}.json"
 )
+STABLE = LISTS.format("stable")
 
 
 @pytest.fixture
 def feed(cfg_home, web, tmp_path):
-    """Publish a release on the stable channel."""
+    """Publish a release on a channel."""
 
-    def publish(version: str, *, members=None, body=None, sha256=None) -> None:
+    def publish(
+        version: str, *, members=None, body=None, sha256=None, channel="stable"
+    ) -> None:
         archive = tmp_path / f"{version}.tar.gz"
         write_archive(archive, members or release_members(version))
         whole = archive.read_bytes()
@@ -29,7 +39,8 @@ def feed(cfg_home, web, tmp_path):
             "sha256": sha256 or hashlib.sha256(body or whole).hexdigest(),
         }
         release = {"version": version, "build_id": "feed", "artifacts": [artifact]}
-        web.serve(STABLE, {"schema": 1, "channel": "stable", "releases": [release]})
+        whole_list = {"schema": 1, "channel": channel, "releases": [release]}
+        web.serve(LISTS.format(channel), whole_list)
         web.serve(url, body or whole)
 
     return publish
@@ -90,6 +101,29 @@ def test_an_update_goes_backwards_only_to_a_pinned_version(
     assert result.restart_required is (after != active)
     assert _active() == after
     assert _on_disk() == {active, after}
+
+
+@pytest.mark.parametrize("by", ["shipped", "one-line"])
+def test_a_candidate_gets_the_next_one_then_its_release_and_is_on_stable_again(
+    ship, feed, by
+):
+    feed("2.2.7")
+    feed("3.0.0rc1", channel="beta")
+    if by == "shipped":
+        ship("3.0.0rc1")
+        bootloader.prepare([])
+    else:
+        bootloader.prepare(["--install", "--channel", "beta"])
+    assert _active() == "3.0.0rc1" and settings.load().channel == "stable"
+
+    for version in ("3.0.0rc2", "3.0.0"):
+        feed(version, channel="beta")
+        assert update_runner.run_update().version == version == _active()
+    # The next candidate is not for someone who has a release.
+    feed("3.0.0")
+    feed("3.1.0rc1", channel="beta")
+    assert update_runner.run_update().skipped_reason == "up-to-date"
+    assert _active() == "3.0.0"
 
 
 @pytest.mark.parametrize(

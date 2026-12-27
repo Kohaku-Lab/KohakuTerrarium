@@ -17,7 +17,7 @@ the same pages without their dates and says so.
 | `src/pages/` | one module for each page: HTML from words and data |
 | `src/menu.mjs` | the entries of the menu, for the bar of the site and the docs and for the end of a page |
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
-| `src/coming.mjs` | the time before 3.0: the line above every page and the words beside what works only then |
+| `src/coming.mjs` | the time before 3.0: the line above every page, the words beside what works only then, and what stands beside a candidate |
 | `src/story/`, `src/assets/story/` | the page about what is new, one file for each language, with its styles and pictures; written by a script from sources outside of this folder |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
@@ -43,6 +43,7 @@ npm install
 npm run dev       # the whole site with live reload
 npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
+npm run release -- --candidate   # after a candidate (3.0.0rc1), then build
 npm run snippets  # after a change of the code on the front page
 npm test          # runs that code, builds and follows every link here; CI does this too
 python tools/looks/make.py  # after a change of the pictures in KT
@@ -54,7 +55,8 @@ Terminal and desktop app are two products: the one-line install is for `kt` and
 `kt serve`, the installers are the desktop app. No page mixes them.
 
 `/install.sh` and `/install.ps1` redirect to the installers on the `manifests-stable`
-release, so they never need a deploy. `/apt/` and `/rpm/` follow
+release, so they never need a deploy; while `release.json` holds a candidate, to those on
+`manifests-beta`. `/apt/` and `/rpm/` follow
 `packaging/linux/repository/redirects.txt`: the packages of a release, and the index on the
 `package-index` branch.
 

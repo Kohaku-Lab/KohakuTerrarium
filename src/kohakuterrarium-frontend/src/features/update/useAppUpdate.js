@@ -30,6 +30,7 @@ export function useAppUpdate() {
   })
   const state = reactive({
     active: null,
+    followed_channel: null,
     installed: [],
     launcher_install: false,
     container: false,
@@ -53,6 +54,10 @@ export function useAppUpdate() {
   const progress = useUpdateProgressStore()
 
   const managed = computed(() => state.launcher_install && !state.package)
+  // A candidate of the next release follows the candidates, also under "stable".
+  const channel = computed(() =>
+    form.channel === "stable" ? state.followed_channel || "stable" : form.channel,
+  )
   const target = computed(() => form.pinned || probe.latest)
   const previous = computed(
     () => (state.installed || []).find((item) => item.version !== state.active?.version) || null,
@@ -86,6 +91,7 @@ export function useAppUpdate() {
 
   function applyState(payload) {
     state.active = payload.active || null
+    state.followed_channel = payload.followed_channel || null
     state.installed = payload.installed || []
     state.launcher_install = !!payload.launcher_install
     state.container = !!payload.container
@@ -231,6 +237,7 @@ export function useAppUpdate() {
     error,
     progress,
     managed,
+    channel,
     target,
     previous,
     canRollback,

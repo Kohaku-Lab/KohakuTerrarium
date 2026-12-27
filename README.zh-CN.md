@@ -39,12 +39,12 @@ KT 以 [Karyo](https://github.com/Kohaku-Lab/Karyo) 为内核。想从零做一�
 
 ```bash
 # macOS 和 Linux
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 ```powershell
 # Windows，在 PowerShell 里
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 装好会带你连接模型，再打开第一个对话。不想用终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口。

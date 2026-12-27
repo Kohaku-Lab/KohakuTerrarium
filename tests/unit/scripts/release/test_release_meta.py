@@ -137,6 +137,7 @@ class TestReleaseMeta:
         meta = _run(tmp_path, git_ref="refs/tags/v2.1.2", git_ref_name="v2.1.2")
         assert meta["version"] == "2.1.2"
         assert meta["channel"] == "stable"
+        assert meta["channels"].split() == ["stable", "beta"]
         assert meta["tag"] == "v2.1.2"
         assert meta["prerelease"] == "false"
         # The tag already carries the version; nothing is stamped.
@@ -185,9 +186,20 @@ class TestReleaseMeta:
 
     @pytest.mark.parametrize(
         ("tag", "channel"),
-        [("v2.2.0rc1", "beta"), ("v2.2.0b1", "beta"), ("v2.0.0.dev6", None)],
+        [
+            ("v2.2.0rc1", ""),
+            ("v2.2.0rc1", "stable"),
+            ("v2.2.0b1", ""),
+            ("v2.0.0.dev6", ""),
+        ],
     )
-    def test_a_tag_of_a_prerelease_is_never_the_latest(self, tmp_path, tag, channel):
-        meta = _run(tmp_path, git_ref=f"refs/tags/{tag}", git_ref_name=tag)
+    def test_a_prerelease_reaches_only_beta_and_leaves_the_nightlies(
+        self, tmp_path, tag, channel
+    ):
+        """``channel`` is the input of a run by hand, whose default is ``stable``."""
+        meta = _run(
+            tmp_path, git_ref=f"refs/tags/{tag}", git_ref_name=tag, channel=channel
+        )
         assert meta["prerelease"] == "true"
-        assert channel in (None, meta["channel"])
+        assert meta["channel"] == meta["channels"] == "beta"
+        assert meta["keep_nightlies"] == ""

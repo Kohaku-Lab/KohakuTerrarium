@@ -4,7 +4,7 @@
 
 import { existsSync } from "node:fs"
 import docs from "../docs/docs.config.js"
-import { line, soon } from "./src/coming.mjs"
+import { candidate, line, soon } from "./src/coming.mjs"
 import { FRAMEWORK, menu, news, NEWS, SOURCE } from "./src/menu.mjs"
 import { plain, wordsFor } from "./src/words/index.mjs"
 
@@ -246,8 +246,8 @@ function nav(locale) {
   ]
 }
 
-/** The release that always holds the current terminal installers. */
-const installers = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable"
+/** The release that always holds the current terminal installers, of a candidate while there is one. */
+const installers = `https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-${candidate ? "beta" : "stable"}`
 
 const brand = {
   title: "KohakuTerrarium",

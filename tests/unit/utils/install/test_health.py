@@ -96,11 +96,12 @@ def test_a_checkout_is_asked_what_it_needs_now(
     assert {fault.package for fault in outdated()} == old
 
 
-def test_tests_left_out_and_signed_libraries_are_no_damage(site_folder):
+def test_tests_and_scripts_left_out_and_signed_libraries_are_no_damage(site_folder):
     site_folder.lay("kohakuterrarium", "9.0", "kt-slim")
     site_folder.lay("kt-slim")
     record = site_folder.path("kt_slim-1.0.dist-info/RECORD")
-    record.write_text("kt-slim/tests/test_a.py,,4\nkt-slim/a.so,,4\nkt-slim/b.pyc,,4")
+    left_out = "kt-slim/tests/test_a.py,,4\n../../bin/kt_slim_setup.py,,4\n"
+    record.write_text(f"{left_out}kt-slim/a.so,,4\nkt-slim/b.pyc,,4")
     site_folder.path("kt-slim/a.so").write_bytes(b"longer than it was")
     assert _found() == set()
 

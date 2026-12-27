@@ -23,12 +23,12 @@ KohakuTerrarium 分两部分：核心框架，以及一套安装现成生物包�
 
 ```bash
 # Linux / macOS
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 ```powershell
 # Windows PowerShell
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 装完会直接进入 `kt setup`：连接模型，开始第一个对话。以后敲 `kt` 在终端里打开 KT，敲 `kt web` 在浏览器里打开。如果装完提示找不到 `kt`，新开一个终端就好。更新用 `kt self-update`，卸载用 `kt self-uninstall`，细节见[终端命令](terminal-commands.md)。

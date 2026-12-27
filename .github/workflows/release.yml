@@ -10,7 +10,7 @@ on:
         required: false
         default: ""
       version:
-        description: "Stamp this version before building (nightlies pass X.Y.Z.devN)"
+        description: "Stamp this version before building (a nightly has .devN at its end)"
         required: false
         default: ""
       channel:
@@ -55,6 +55,8 @@ jobs:
     outputs:
       version: ${{ steps.m.outputs.version }}
       channel: ${{ steps.m.outputs.channel }}
+      # The channels whose lists get this release: its own, and beta every stable one.
+      channels: ${{ steps.m.outputs.channels }}
       tag: ${{ steps.m.outputs.tag }}
       title: ${{ steps.m.outputs.title }}
       prerelease: ${{ steps.m.outputs.prerelease }}
@@ -117,9 +119,11 @@ jobs:
               *dev*|*rc*|*a*|*b*) prerelease=true ;;
               *) prerelease=false ;;
             esac
-            # A formal release supersedes the nightly backlog. A manual
-            # dispatch is not a release and prunes nothing.
-            if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            # The input has a default: a candidate never lands on stable by it.
+            if [ "${prerelease}" = "true" ]; then channel="beta"; fi
+            # A formal release supersedes the nightly backlog. A candidate and a
+            # manual dispatch prune nothing.
+            if [[ "${GITHUB_REF}" == refs/tags/v* && "${prerelease}" = "false" ]]; then
               keep_nightlies=1
             else
               keep_nightlies=""
@@ -148,6 +152,12 @@ jobs:
             echo "notes_since=${notes_since}"
             echo "version=${version}"
             echo "channel=${channel}"
+            # Who runs a candidate reads the list of beta, and finds the release there.
+            if [ "${channel}" = "stable" ]; then
+              echo "channels=stable beta"
+            else
+              echo "channels=${channel}"
+            fi
             echo "tag=${tag}"
             echo "title=${title}"
             echo "prerelease=${prerelease}"
@@ -479,17 +489,19 @@ jobs:
           find tarballs -type f \( -name "*.tar.zst" -o -name "*.manifest.json" \) -exec cp {} release-trees/ \;
           ls -la release-trees/
 
-      - name: Fetch previous channel manifest (if any)
+      - name: Fetch the channel manifests of before
         shell: bash
         run: |
-          channel="${{ needs.meta.outputs.channel }}"
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/manifests-${channel}/${channel}.json"
-          curl -fsSL "${url}" -o "previous-${channel}.json" || echo "no previous manifest"
+          # beta holds the stable releases too: a system whose files of a candidate are
+          # still to come gets the newest of them.
+          for channel in stable ${{ needs.meta.outputs.channels }}; do
+            url="https://github.com/${GITHUB_REPOSITORY}/releases/download/manifests-${channel}/${channel}.json"
+            curl -fsSL "${url}" -o "previous-${channel}.json" || echo "no manifest of ${channel} yet"
+          done
 
-      - name: Build channel manifest
+      - name: Build the channel manifests
         shell: bash
         run: |
-          channel="${{ needs.meta.outputs.channel }}"
           tag="${{ needs.meta.outputs.tag }}"
           # Nightly entries are bounded to match the prune below: a manifest
           # entry must never outlive the release its URLs point at.
@@ -497,41 +509,47 @@ jobs:
           if [ -n "${{ needs.meta.outputs.max_releases }}" ]; then
             max_releases="--max-releases ${{ needs.meta.outputs.max_releases }}"
           fi
-          # shellcheck disable=SC2086
-          python scripts/publish_manifest.py \
-            --channel "${channel}" \
-            --release-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}" \
-            --artifacts-dir release-trees/ \
-            --previous-manifest "previous-${channel}.json" \
-            --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" \
-            ${max_releases} \
-            --out "${channel}.json"
+          mkdir lists
+          for channel in ${{ needs.meta.outputs.channels }}; do
+            more=""
+            if [ "${channel}" = "beta" ]; then more="--previous-manifest previous-stable.json"; fi
+            # shellcheck disable=SC2086
+            python scripts/publish_manifest.py \
+              --channel "${channel}" \
+              --release-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}" \
+              --artifacts-dir release-trees/ \
+              --previous-manifest "previous-${channel}.json" \
+              --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" \
+              ${more} ${max_releases} \
+              --out "lists/${channel}.json"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
           name: channel-manifest
-          path: ${{ needs.meta.outputs.channel }}.json
+          path: lists/
           overwrite: true
 
-      - name: Publish manifest to manifests-<channel> release
+      - name: Publish each manifest to its manifests-<channel> release
         # Overwrites the asset on the fixed-tag release so the launcher's
         # canonical URL stays stable.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          channel="${{ needs.meta.outputs.channel }}"
-          tag="manifests-${channel}"
-          if ! gh release view "${tag}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release create "${tag}" \
-              --title "Channel manifest: ${channel}" \
-              --notes "Auto-updated channel manifest for ${channel}. Do not delete." \
-              --prerelease \
+          for channel in ${{ needs.meta.outputs.channels }}; do
+            tag="manifests-${channel}"
+            if ! gh release view "${tag}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+              gh release create "${tag}" \
+                --title "Channel manifest: ${channel}" \
+                --notes "Auto-updated channel manifest for ${channel}. Do not delete." \
+                --prerelease \
+                -R "${GITHUB_REPOSITORY}"
+            fi
+            gh release upload "${tag}" "lists/${channel}.json" \
+              --clobber \
               -R "${GITHUB_REPOSITORY}"
-          fi
-          gh release upload "${tag}" "${channel}.json" \
-            --clobber \
-            -R "${GITHUB_REPOSITORY}"
+          done
 
       - uses: actions/download-artifact@v4
         with:
@@ -539,25 +557,34 @@ jobs:
           pattern: terminal-runtime-${{ env.PLATFORMS }}-*
           merge-multiple: true
 
-      - name: Publish the one-line installers and terminal runtimes
+      - name: Publish the one-line installers, the terminal runtimes and the shell manifests
         # Fixed URLs: .../releases/download/manifests-<channel>/install.sh (or .ps1) and the
         # kt-runtime-<platform> archives they fetch, overwritten by every release that is
-        # the newest of its channel.
+        # the newest of its channel. The script of a channel installs from it unasked.
+        # The desktop shell reads shell.json there; for stable it is the latest.json of
+        # the latest release.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          channel="${{ needs.meta.outputs.channel }}"
-          newest=$(jq -r '.releases[0].version' "${channel}.json")
-          if [ "${newest}" != "${{ needs.meta.outputs.version }}" ]; then
-            echo "${newest} is newer: its installers stay"
-            exit 0
-          fi
-          gh release upload "manifests-${channel}" \
-            packaging/terminal/install.sh packaging/terminal/install.ps1 \
-            terminal-runtime/kt-runtime-* \
-            --clobber \
-            -R "${GITHUB_REPOSITORY}"
+          gh release download "${{ needs.meta.outputs.tag }}" -R "${GITHUB_REPOSITORY}" \
+            -p latest.json -O shell.json || echo "no latest.json: a build without the signing key"
+          for channel in ${{ needs.meta.outputs.channels }}; do
+            newest=$(jq -r '.releases[0].version' "lists/${channel}.json")
+            if [ "${newest}" != "${{ needs.meta.outputs.version }}" ]; then
+              echo "${newest} is newer on ${channel}: its installers stay"
+              continue
+            fi
+            mkdir -p "installers/${channel}"
+            python packaging/terminal/for_channel.py "${channel}" --out "installers/${channel}"
+            gh release upload "manifests-${channel}" \
+              "installers/${channel}"/install.* terminal-runtime/kt-runtime-* \
+              --clobber \
+              -R "${GITHUB_REPOSITORY}"
+            if [ "${channel}" != "stable" ] && [ -s shell.json ]; then
+              gh release upload "manifests-${channel}" shell.json --clobber -R "${GITHUB_REPOSITORY}"
+            fi
+          done
 
   # ── Tauri desktop shell: bundled interpreter + launcher + one release tree ─
   # Builds the installer, installs it on the runner and runs the headless
@@ -1078,8 +1105,8 @@ jobs:
           find all-artifacts/desktop-* -type f -exec cp {} release/ \;
           # Packages for apt and dnf, and the setup program of kt for Windows
           find all-artifacts/linux-packages all-artifacts/terminal-setup -type f -exec cp {} release/ \;
-          # The shell's updater reads this from the latest stable release; a
-          # nightly carries one too so the signed path can be tried against it.
+          # The shell's updater reads this from the latest stable release, and from
+          # the lists of the other channels (publish-channel-manifests).
           if compgen -G "release/*.sig" > /dev/null; then
             python packaging/desktop/updater_manifest.py \
               --version "${{ needs.meta.outputs.version }}" \
@@ -1140,25 +1167,6 @@ jobs:
           # "Latest" on the release page. Resolved once, in ``meta``.
           prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
 
-      # Nightly shells read the newest nightly's updater manifest from this
-      # fixed address.
-      - name: Publish the nightly shell manifest
-        if: needs.meta.outputs.channel == 'nightly' && hashFiles('release/latest.json') != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          tag="manifests-nightly"
-          if ! gh release view "${tag}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release create "${tag}" \
-              --title "Channel manifest: nightly" \
-              --notes "Auto-updated channel manifest for nightly. Do not delete." \
-              --prerelease \
-              -R "${GITHUB_REPOSITORY}"
-          fi
-          cp release/latest.json shell.json
-          gh release upload "${tag}" shell.json --clobber -R "${GITHUB_REPOSITORY}"
-
       - name: Prune old nightly releases
         if: needs.meta.outputs.keep_nightlies != ''
         # Nightlies keep the newest 5, matching the manifest's --max-releases:
@@ -1179,9 +1187,10 @@ jobs:
           done
 
   # ── Tell the package managers, once the files they fetch are there ──
-  # Each does nothing without its secret. winget gets stable releases only.
+  # Each does nothing without its secret. apt and dnf know stable and nightly, winget
+  # stable releases only.
   publish-package-indexes:
-    if: needs.meta.outputs.publish == 'true'
+    if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.channel != 'beta'
     needs: [meta, package-indexes, github-release]
     runs-on: ubuntu-latest
     env:
@@ -1528,7 +1537,7 @@ jobs:
         run: bash packaging/homebrew/check_on_mac.sh assets "${{ needs.meta.outputs.version }}"
 
   # Adds the macOS files to the release and to its lists: checksums, the desktop
-  # updater's manifest and, while no newer release is out, the nightly shell manifest.
+  # updater's manifest.
   publish-macos:
     if: needs.meta.outputs.publish == 'true'
     needs: [meta, build-macos-desktop, sign-macos-updater, build-macos-portable, github-release, publish-channel-manifests]
@@ -1601,13 +1610,6 @@ jobs:
           gh release download "manifests-${CHANNEL}" -R "${GITHUB_REPOSITORY}" -p "${CHANNEL}.json" -D now
           newest=$(jq -r --arg version "${VERSION}" '.releases[0].version == $version' "now/${CHANNEL}.json")
           echo "newest=${newest}" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Publish the nightly shell manifest
-        if: needs.meta.outputs.channel == 'nightly' && steps.newest.outputs.newest == 'true' && hashFiles('lists/latest.json') != ''
-        shell: bash
-        run: |
-          cp lists/latest.json shell.json
-          gh release upload manifests-nightly shell.json --clobber -R "${GITHUB_REPOSITORY}"
 
   # The launcher and the one-line installer read these; a Mac gets the release before
   # this one until then.

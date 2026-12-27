@@ -56,6 +56,20 @@ it.each([
   page.unmount()
 })
 
+it.each([
+  ["3.0.0", "stable", "Stable"],
+  ["3.0.0rc1", "beta", "Beta"],
+])("names the channel that %s follows", async (version, followed, name) => {
+  server.state = { ...launcher, active: { version }, followed_channel: followed, package: null }
+  server.probe = { latest_version: version, update_available: false }
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  const page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect(page.find("[data-channel]").text()).toBe(name)
+  page.unmount()
+})
+
 it("sends to the website when only a new installation brings the newest version", async () => {
   const site = "https://example.invalid"
   server.state = { ...launcher, package: null }

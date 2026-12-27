@@ -47,10 +47,11 @@ body:
       label: Interface
       description: How are you running KohakuTerrarium?
       options:
-        - CLI (kt run)
-        - TUI (kt run --mode tui)
-        - Web dashboard (kt serve)
+        - Terminal (kt, kt ui, kt run)
+        - Web page (kt serve)
         - Desktop app
+        - Phone
+        - VS Code
         - Programmatic (Python API)
         - Other
     validations:
@@ -60,8 +61,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `kt --version` or `pip show kohakuterrarium`
-      placeholder: "1.0.0b8"
+      description: The line `KohakuTerrarium` of `kt doctor`, or in the page Settings > Version and updates > Copy diagnostic info
+      placeholder: "3.0.0rc1, by its own installer, Python 3.13.18, Windows 11 AMD64"
     validations:
       required: true
 
@@ -73,10 +74,3 @@ body:
     validations:
       required: true
 
-  - type: input
-    id: python
-    attributes:
-      label: Python version
-      placeholder: "3.13"
-    validations:
-      required: true

@@ -168,6 +168,7 @@ async def get_state(
         ),
         "installed": installed,
         "settings": _launcher_settings.to_public_dict(cfg),
+        "followed_channel": feeds.followed(cfg).channel,
         "launcher_install": is_launcher_install(),
         "package": describe_package(package) if package else None,
         "container": in_container(),
@@ -236,7 +237,7 @@ async def post_feeds_probe(request: Request) -> dict[str, Any]:
     )
     latest = reinstall or (releases[0]["version"] if releases else None)
     return {
-        "channel": cfg.channel,
+        "channel": feeds.followed(cfg).channel,
         "feed": _launcher_settings.to_public_dict(cfg)["feed"],
         "platform": plat,
         "py_abi": abi,

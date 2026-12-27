@@ -20,13 +20,13 @@ tags:
 Linux 和 macOS：
 
 ```sh
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 Windows PowerShell：
 
 ```powershell
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 它只装给当前用户，不需要管理员权限，也不要求你自己装过 Python：

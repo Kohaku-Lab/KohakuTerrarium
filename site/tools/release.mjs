@@ -1,4 +1,7 @@
-/** Read the newest release from GitHub and write what the download page offers to `src/data/release.json`. */
+/**
+ * Read the newest release from GitHub and write what the download page offers to `src/data/release.json`.
+ * With `--candidate` the newest one before a release (`v3.0.0rc1`), and beside it the last release.
+ */
 import fs from 'node:fs/promises'
 
 const REPOSITORY = 'Kohaku-Lab/KohakuTerrarium'
@@ -29,9 +32,12 @@ function describe(release, system, kind, pattern) {
   return { system, kind, name: asset.name, size: asset.size, sha256: asset.digest.slice(7), url: asset.browser_download_url }
 }
 
-const releases = (await read(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`)).filter((entry) => !entry.prerelease && !entry.draft && /^v\d/.test(entry.tag_name))
-const [latest] = releases
-const android = releases.find((entry) => entry.assets.some(({ name }) => name.endsWith('.apk')))
+const all = (await read(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`)).filter((entry) => !entry.draft && /^v\d/.test(entry.tag_name))
+const releases = all.filter((entry) => !entry.prerelease)
+const candidate = process.argv.includes('--candidate') && all.find((entry) => /^v[\d.]+rc\d+$/.test(entry.tag_name))
+if (process.argv.includes('--candidate') && !candidate) throw new Error('there is no candidate')
+const latest = candidate || releases[0]
+const android = [latest, ...releases].find((entry) => entry.assets.some(({ name }) => name.endsWith('.apk')))
 const version = latest.tag_name.slice(1)
 
 const { token } = await read(`https://ghcr.io/token?scope=repository:${IMAGE}:pull`)
@@ -45,6 +51,7 @@ const data = {
   published: latest.published_at.slice(0, 10),
   notes: latest.html_url,
   image: `ghcr.io/${IMAGE}:${version}`,
+  ...(candidate && { stable: { version: releases[0].tag_name.slice(1), notes: releases[0].html_url } }),
   files: FILES.map((file) => describe(latest, ...file)),
   android: { version: android.tag_name.slice(1), ...describe(android, 'android', 'apk', /\.apk$/) },
 }

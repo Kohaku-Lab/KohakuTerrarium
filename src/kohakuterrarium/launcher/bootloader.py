@@ -119,7 +119,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--channel",
         choices=_settings.CHANNELS,
         default=None,
-        help="With --install: the release channel to follow from now on.",
+        help="With --install: the release channel to follow from now on; with beta "
+        "the newest candidate now, and its release when that is out.",
     )
     parser.add_argument(
         "--feed-url",
@@ -214,7 +215,12 @@ def _prepare(
     cfg = _settings.load()
 
     if args.install:
-        return replace(_install(args, cfg, log), done=True)
+        followed = cfg.channel
+        try:
+            return replace(_install(args, cfg, log), done=True)
+        finally:
+            if args.channel == "beta" and followed != "beta":
+                _follow_releases()
 
     if progress is None and in_terminal():
         # started from a terminal wrapper: text lines instead of a splash window
@@ -443,6 +449,13 @@ def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     list_version(pointer.version)
     _say_installed(replace(result, version=result.version or pointer.version))
     return PrepareResult()
+
+
+def _follow_releases() -> None:
+    """Set the channel ``stable``, on which a candidate still finds the next ones."""
+    cfg = _settings.load()
+    cfg.channel = "stable"
+    _settings.save(cfg)
 
 
 def _add_commands(version_root: Path) -> int:

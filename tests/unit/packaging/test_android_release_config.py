@@ -27,8 +27,9 @@ def test_the_desktop_extra_and_the_launcher_take_the_same_pywebview():
 
 
 def test_the_version_code_follows_the_version():
-    major, minor, patch = map(int, PROJECT["project"]["version"].split("."))
-    assert APP["android"]["version_code"] == f"{major}{minor:02}{patch:02}000"
+    versions = load_script("scripts/set_pyproject_version.py")
+    code = versions.android_version_code(PROJECT["project"]["version"])
+    assert APP["android"]["version_code"] == code
 
 
 def test_what_the_build_replaces_or_drops_the_audit_knows():

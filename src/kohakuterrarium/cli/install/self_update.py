@@ -26,6 +26,7 @@ from kohakuterrarium.cli.install.told import several_lines, update_lines
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
     FeedError,
+    followed,
     resolve_feed,
 )
 from kohakuterrarium.launcher.migration import is_launcher_install
@@ -199,7 +200,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
             "Would install {version}. Now: {current}, from {feed}, channel {channel}. "
             "Nothing was changed."
         )
-        values = {"feed": cfg.feed.kind, "channel": cfg.channel}
+        values = {"feed": cfg.feed.kind, "channel": followed(cfg).channel}
         _print(say(would, version=target.version, current=active, **values))
         return 0
 

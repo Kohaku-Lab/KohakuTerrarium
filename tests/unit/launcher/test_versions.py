@@ -16,6 +16,11 @@ from kohakuterrarium.launcher.versions import is_newer, version_key
         ("2.2.1.dev20261101", "2.2.1.dev20261031"),
         ("2.10.0", "2.9.9"),
         ("2.2.1", "2.2"),
+        ("3.0.0rc1", "2.2.8.dev20261226"),
+        ("3.0.0rc2.dev20261230", "3.0.0rc1"),
+        ("3.0.0rc2.dev20261231", "3.0.0rc2.dev20261230"),
+        ("3.0.0rc2", "3.0.0rc2.dev20261231"),
+        ("3.0.0", "3.0.0rc2"),
     ],
 )
 def test_newer_orders_before_older(newer, older):

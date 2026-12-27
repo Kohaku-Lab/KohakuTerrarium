@@ -25,6 +25,10 @@ from kohakuterrarium.cli.doctor.way_out import out_of_reach, places, way_out
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.errors import KTError, NoModelYetError, PackageError
+from kohakuterrarium.hosting.installs.version import (
+    detect_install_source,
+    get_package_version,
+)
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     package_backend,
@@ -127,6 +131,18 @@ def _window() -> str:
     return (native_window_available() and window_missing()) or describe()
 
 
+def _this_kt() -> str:
+    """What someone who reports a problem has to name first."""
+    return ", ".join(
+        (
+            get_package_version(),
+            detect_install_source(),
+            f"Python {platform.python_version()}",
+            f"{platform.system()} {platform.release()} {platform.machine()}",
+        )
+    )
+
+
 def _installed_packages() -> str:
     """The installed packages; a link whose folder is not there is a failure."""
     try:
@@ -216,6 +232,8 @@ def doctor_cli(
         if refusal := cannot_lock(d):
             raise refusal
         return say("{path}, on a network share", path=d) if on_share(d) else d
+
+    run("KohakuTerrarium", _this_kt)
 
     run(say("config dir writable"), _config_dir)
 

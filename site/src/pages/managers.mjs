@@ -1,6 +1,6 @@
 /** The installs through a package manager of the system, folded below the way that everybody can take. */
 import known from '../data/managers.json' with { type: 'json' }
-import { mark } from '../coming.mjs'
+import { packaged } from '../coming.mjs'
 import { command, escape } from './bits.mjs'
 
 /**
@@ -14,5 +14,5 @@ export function managers(product, system, t, list = known) {
   const names = own.map(({ name }) => name).join(t('pkg.or'))
   const steps = own.map(({ name, first, line }) => `${own.length > 1 ? `<h4>${name}</h4>` : ''}${first ? `<p>${t('pkg.first')}</p>${command(escape(first), t)}<p>${t('pkg.then')}</p>` : ''}${command(escape(line), t)}`)
   const updates = own.some(({ first }) => first) ? `${t('pkg.updates')} ` : ''
-  return `<details class="managers"><summary>${t('pkg.h', { names })}${mark(t)}</summary>${steps.join('')}<p>${updates}${t('pkg.more')}</p></details>`
+  return `<details class="managers"><summary>${t('pkg.h', { names })}${packaged(t)}</summary>${steps.join('')}<p>${updates}${t('pkg.more')}</p></details>`
 }

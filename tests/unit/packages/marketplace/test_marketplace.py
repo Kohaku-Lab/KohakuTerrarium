@@ -274,6 +274,22 @@ async def test_the_version_that_is_taken(
     assert (await marketplace.resolve(spec))[1].tag == tag
 
 
+@pytest.mark.parametrize(
+    ("running", "fits"),
+    [
+        ("2.2.7", ["<3.0.0", ">=2.2.0,<4.0.0"]),
+        ("3.0.0rc1", [">=2.2.0,<4.0.0", ">=3.0.0,<4.0.0", ">=3.0.0rc1"]),
+        ("3.0.0rc2.dev20261230", [">=2.2.0,<4.0.0", ">=3.0.0,<4.0.0", ">=3.0.0rc1"]),
+        ("3.0.0", [">=2.2.0,<4.0.0", ">=3.0.0,<4.0.0", ">=3.0.0rc1"]),
+    ],
+)
+def test_a_candidate_takes_the_packages_of_its_release(monkeypatch, running, fits):
+    current = Version(running)
+    monkeypatch.setattr(marketplace, "_current_framework_version", lambda: current)
+    limits = ["<3.0.0", ">=2.2.0,<4.0.0", ">=3.0.0,<4.0.0", ">=3.0.0rc1", ">=4"]
+    assert [limit for limit in limits if marketplace.tried_with(limit)] == fits
+
+
 async def test_a_version_nobody_tried_with_this_kt_is_said(monkeypatch, caplog):
     _runs(monkeypatch, "2.5.0")
     monkeypatch.setattr(logging.getLogger("kohakuterrarium"), "propagate", True)

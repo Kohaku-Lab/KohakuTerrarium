@@ -25,7 +25,17 @@ import argparse
 import json
 import sys
 from datetime import datetime, timezone
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+
+# The launcher takes the first release of the list, so its own order counts. The file
+# needs only the standard library; the package around it is not installed here.
+_spec = spec_from_file_location(
+    "launcher_versions",
+    Path(__file__).parents[1] / "src/kohakuterrarium/launcher/versions.py",
+)
+_versions = module_from_spec(_spec)
+_spec.loader.exec_module(_versions)
 
 
 def parse_args() -> argparse.Namespace:
@@ -46,8 +56,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--previous-manifest",
         type=Path,
-        default=None,
-        help="Existing channel manifest to merge into (preserves older releases).",
+        action="append",
+        default=[],
+        help="Existing channel manifest to merge into (preserves older releases); "
+        "may be given more than once.",
     )
     p.add_argument(
         "--release-notes-url",
@@ -135,6 +147,10 @@ def _py_minor(abi: str) -> str:
     return abi
 
 
+def _order(release: dict) -> tuple:
+    return _versions.version_key(release.get("version") or "") or ()
+
+
 def main() -> int:
     """Merge matrix sidecars into a bounded channel release manifest."""
     args = parse_args()
@@ -145,17 +161,18 @@ def main() -> int:
         sidecars, args.release_url_prefix, args.release_notes_url
     )
 
-    if args.previous_manifest and args.previous_manifest.is_file():
-        prev = json.loads(args.previous_manifest.read_text(encoding="utf-8"))
-        releases = prev.get("releases") or []
-    else:
-        releases = []
+    known: dict[str, dict] = {}
+    for path in filter(Path.is_file, args.previous_manifest):
+        before = json.loads(path.read_text(encoding="utf-8")).get("releases") or []
+        for one in before:
+            known.setdefault(one.get("version"), one)
+    releases = list(known.values())
 
-    # A version is unique in the feed. A build id starts with the time of the build, so
-    # a release completed after a newer one came out stays below it.
+    # A version is unique in the feed, and the newest is on top, whenever it was built:
+    # ``beta`` holds candidates and releases, and a release before them can come later.
     releases = [r for r in releases if r.get("version") != release["version"]]
     releases.insert(0, release)
-    releases.sort(key=lambda r: r.get("build_id") or "", reverse=True)
+    releases.sort(key=_order, reverse=True)
     releases = releases[: args.max_releases]
 
     manifest = {

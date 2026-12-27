@@ -654,12 +654,8 @@ def _framework_compatible(constraint: str, current: "Version | None") -> bool:
     to over-install than to silently reject a real package because
     its entry.yaml typed the spec wrong.
 
-    ``prereleases=True`` is passed explicitly so dev builds of the
-    framework itself (e.g. ``2.0.0.dev11``) match constraints that
-    cover their major like ``>=1.4.0,<3.0.0``.  Note: PEP 440's
-    ``<X`` operator still excludes pre-releases of ``X``
-    specifically, so entry authors targeting the dev-toward-N.0.0
-    line should write ``<(N+1).0.0`` to admit ``N.0.0.devM`` users.
+    A pre-release of the framework (``3.0.0rc1``) stands for its release:
+    it fits ``>=3.0.0,<4.0.0`` and not ``<3.0.0``.
     """
     if not constraint or current is None:
         return True
@@ -671,7 +667,10 @@ def _framework_compatible(constraint: str, current: "Version | None") -> bool:
             constraint=constraint,
         )
         return True
-    return spec.contains(current, prereleases=True)
+    return any(
+        spec.contains(version, prereleases=True)
+        for version in {str(current), current.base_version}
+    )
 
 
 async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:

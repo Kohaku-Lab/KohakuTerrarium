@@ -39,12 +39,12 @@ KT is built on [Karyo](https://github.com/Kohaku-Lab/Karyo), its kernel. Buildin
 
 ```bash
 # macOS and Linux
-curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 ```
 
 ```powershell
 # Windows, in PowerShell
-irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
 It helps you connect a model and opens your first session. Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own.

@@ -1,4 +1,5 @@
 import release from '../data/release.json' with { type: 'json' }
+import { trial } from '../coming.mjs'
 import { SYSTEM } from '../system.mjs'
 import { plain } from '../words/index.mjs'
 import { INSTALL, command } from './bits.mjs'
@@ -34,6 +35,7 @@ export function install(t, code, packaged) {
 <div class="two" data-on="windows macos linux any"><section id="start-terminal"><h2>${t('term.h')} <small>${t('in.term')}</small></h2>${line('windows', 'term.windows', INSTALL.windows)}${line('macos linux', 'term.unix', INSTALL.unix)}${typed.join('')}</section>
 <section id="start-app"><h2>${t('app.h')} <small>${t('in.app')}</small></h2>${files.join('')}${every}</section></div>
 <section class="mobile" id="start-phone" data-on="phone"><h2>${t('phone.h')}</h2><p>${t('in.phone.p')}</p><ul><li><a class="button main" href="/${code}/download#phone">${t('in.phone.how')}</a></li><li data-android><a class="button" href="${release.android.url}">${t('in.phone.app', { version: release.android.version })}</a></li></ul></section>
+${trial(t)}
 <p class="small" data-on="windows macos linux any">${t('in.more')}</p>
 </section>
 <script>{
