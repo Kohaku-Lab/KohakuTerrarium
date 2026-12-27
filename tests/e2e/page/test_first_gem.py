@@ -105,6 +105,11 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
 
             wait_until_sync(opened, interval=0.2, what="the form for an address")
             address.fill(models.base_url)
+            part("setup-value-key").fill("sk-of-somebody-else")
+            part("setup-value-send").tap()
+            # What the service wrote stands there, and the first button leads on.
+            part("setup-problem-said").get_by_text("Incorrect API key").wait_for()
+            part("setup-act-edit_key").tap()
             part("setup-value-key").fill(models.key)
             part("setup-value-send").tap()
             part("setup-approvals-ask").tap()

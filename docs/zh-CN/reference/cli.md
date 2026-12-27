@@ -227,7 +227,7 @@ kt setup --check [--json]
 - `--key-env NAME`：存着密钥的环境变量。`key` 把密钥复制进 KT；`env` 每次读这个变量，什么都不复制。
 - `--url`：模型服务器的地址，或列表里没有的供应商的地址；密钥从 `--key-env` 取。
 - `--api`：`--url` 背后是哪种 API：`openai`（chat completions）、`responses` 或 `anthropic`。不给时按地址判断，多数是 `openai`。
-- `--model`：要用的模型。服务器上有好几个模型时必填。
+- `--model`：用来测试的模型。服务器上有好几个模型时必填。还没有能用的默认模型时，它会成为默认模型；已经有的话，默认模型保持原样，要改用 `kt model default`。
 - `--start`：`ready` 从 kt-biome 的生物开始，`own` 给你新建一只简单的生物。
 - `--approvals`：`ask` 或 `free`，即生物改东西之前要不要先问你；见[改东西前先询问](../guides/asking-before-changes.md)。
 - `--tutorial`：在练习文件夹（配置文件夹下的 `practice`）里上五节短课：一只生物、改动前的询问、一个频道、后台工作，以及关掉后又继续的对话。没有模型时以演示方式运行，回答是事先写好的；工具、文件和询问都是真的。

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Component, Node, Prompt
 
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.texts import text
@@ -36,7 +37,7 @@ class AttemptCard:
         # when the check that runs began
         self._began = 0.0
         self._url = ""
-        self._pastes = False
+        self._pastes = ""
         self._code_instead = False
         self._changed = asyncio.Event()
         self._node: Node | None = None
@@ -79,16 +80,23 @@ class AttemptCard:
 
     def _answered(self, answer: Any) -> bool:
         """Act on what the user did; False stops the attempt."""
-        if answer == "copy":
-            self._shell.app.copy(self._url)
-            self._shell.app.notify(self._text("ktui.copied"), "success")
+        if answer == "copy" or (self._pastes and answer is not None and not answer):
+            self._copy()
             return True
         if self._pastes and answer and str(answer).strip():
-            self._attempt.paste_code(str(answer).strip())
-            self._pastes = False
+            try:
+                self._attempt.paste_code(str(answer).strip())
+            except InvalidRequestError as wrong:
+                self._shell.app.notify(str(wrong), "warning")
+            else:
+                self._pastes = ""
             return True
         # a panel that closed because the next one takes its place
         return answer is None and self._changed.is_set()
+
+    def _copy(self) -> None:
+        self._shell.app.copy(self._url)
+        self._shell.app.notify(self._text("ktui.copied"), "success")
 
     async def _read(self) -> dict[str, Any]:
         event: dict[str, Any] = {}
@@ -119,10 +127,14 @@ class AttemptCard:
             self._line(event["paste_text"]["text"])
         else:
             self._line(self._text("sign_in.waiting"))
-        self._pastes = bool(event.get("paste"))
+        # What the user brings back: the ``code`` of the page, or its ``address``.
+        self._pastes = event.get("field", "code") if event.get("paste") else ""
         self._code_instead = not self._pastes and not event.get("code")
         if has_browser():
             self._shell.app.open_url(self._url)
+        elif self._pastes:
+            # The prompt has no buttons, and a folded address cannot be marked whole.
+            self._copy()
         self._changed.set()
 
     def _check(self, passed: bool, line: str) -> None:
@@ -147,7 +159,8 @@ class AttemptCard:
 
     def _panel(self) -> Component:
         if self._pastes:
-            question = [*self._lines, self._text("ktui.code")]
+            asked = "address_back" if self._pastes == "address" else "code"
+            question = [*self._lines, self._text(f"ktui.{asked}")]
             return Prompt(question="\n".join(question))
         actions = [{"id": "cancel", "label": self._text("ktui.cancel")}]
         if self._url:

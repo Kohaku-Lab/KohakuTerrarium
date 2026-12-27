@@ -15,6 +15,7 @@ first failure, allowing scripts and CI to use validation as a gate::
 """
 
 import asyncio
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.errors import (
     ConfigError,
     ExternalBackendBindingError,
+    KTError,
     NoModelYetError,
     PackageError,
     UnusableResponseError,
@@ -304,6 +306,41 @@ async def answers(selector: str, *, timeout: float = 20.0, tool: bool = False) -
     finally:
         await replies.aclose()
         await provider.close()
+
+
+class CreatureSilentError(KTError, RuntimeError):
+    """A creature whose program did not answer: ``said`` is what it told instead."""
+
+    def __init__(self, said: str, refusal: dict[str, str] | None = None) -> None:
+        super().__init__(said)
+        self.said = said
+        self.refusal = refusal
+
+
+async def creature_answers(creature: str, *, timeout: float = 180.0) -> str:
+    """Ask a creature that a program runs one short question; its answer.
+
+    It works in an empty folder and leaves no session behind.
+
+    Raises:
+        CreatureSilentError: The turn failed, or nothing was said.
+        TimeoutError: Nothing came within ``timeout`` seconds.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix="kt-answers-", ignore_cleanup_errors=True
+    ) as folder:
+        agent = await Agent.build(creature, pwd=folder, io="headless")
+        async with agent:
+            result = await agent.run(
+                "Reply with exactly: ok", timeout=timeout, raise_on_error=False
+            )
+    if result.status == "timeout":
+        raise TimeoutError(f"No answer within {timeout:.0f} seconds")
+    if not result.ok or not result.text.strip():
+        told = result.error_details
+        said = told.get("error") or result.error or "The program returned no text."
+        raise CreatureSilentError(said, told.get("refusal"))
+    return result.text
 
 
 async def ping(selector_or_provider: Any = None, *, timeout: float = 30.0) -> str:

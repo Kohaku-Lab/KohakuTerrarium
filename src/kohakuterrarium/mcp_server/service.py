@@ -141,8 +141,8 @@ def start(
 ) -> dict:
     """Start the saved setup, or, without one or if wanted, a temporary address.
 
-    Waits ``wait`` seconds for the public address once the server is up; without it,
-    only until a fixed address has failed to answer a few times.
+    Waits ``wait`` seconds for the tunnel once the server is up; without it, only
+    until a program for a fixed address has failed to connect.
     """
     return _start(store, temporary=temporary, wait=wait)
 
@@ -192,7 +192,7 @@ def _start(
         record, saved = planned or next_start(store, temporary=temporary)
         patience = None
         if wait is None and record.tunnel != "cloudflare_quick":
-            patience = Patience(record.tunnel)
+            patience = Patience()
         wait = _seconds(wait, record)
         store.validate(record)
         run_id = secrets.token_hex(16)

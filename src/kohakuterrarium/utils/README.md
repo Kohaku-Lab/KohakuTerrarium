@@ -40,6 +40,7 @@ tasks and blocking calls.
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
+| `network/lan_address.py`, `network/cards/` | `lan_address`: where other devices of the network reach this computer; a VPN or a proxy that takes the way to the internet does not change it. `cards/` lists the network cards of Windows, Linux and macOS and chooses the real one |
 | `network/json_text.py` | `json_text`: JSON as a browser reads it too; NaN and the infinities are `null` |
 | `network/listening.py` | `keep_listening`: a server on Windows outlives a client that breaks off while it connects; Python up to 3.13 closes the listener. Everything of KT that listens calls it first |
 | `network/staying.py` | `stay`: the local address of a sign-in that ended answers for a while longer, so that its page can be loaded again; `end_stays` before the next one, which may need the port |

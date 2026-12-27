@@ -168,6 +168,16 @@ CASES = {
         _said(403, "Not supported", code="unsupported_country_region_territory"),
         "region",
     ),
+    "no right": (
+        "relay",
+        _said(401, "Missing scopes: model.request"),
+        "model",
+    ),
+    "web page": (
+        "relay",
+        Answer(status=403, body="<html><title>Just a moment...</title></html>"),
+        "not_allowed",
+    ),
     "openai context": (
         "relay",
         _said(400, "Too many tokens.", code="context_length_exceeded"),

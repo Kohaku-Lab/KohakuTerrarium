@@ -10,6 +10,7 @@ import subprocess
 import time
 from contextlib import suppress
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
@@ -19,13 +20,16 @@ from kohakuterrarium.api.mcp.tools import create_app
 from kohakuterrarium.api.remote_access.shared_address import has_open
 from kohakuterrarium.hosting.quiet_server import QuietServer
 from kohakuterrarium.hosting.records import write_json
+from kohakuterrarium.hosting.tunnel.cloudflared.named import NamedReader
 from kohakuterrarium.hosting.tunnel.cloudflared.program import kept_program
 from kohakuterrarium.hosting.tunnel.cloudflared.temporary import TemporaryAddress
+from kohakuterrarium.hosting.tunnel.ngrok.agent import NgrokReader
 from kohakuterrarium.hosting.tunnel.openai.client import (
     ANSWER_SECONDS,
     SILENT,
     probe_client,
 )
+from kohakuterrarium.hosting.tunnel.running import Reader
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import (
     management_snapshot,
@@ -45,6 +49,8 @@ logger = logging.getLogger(__name__)
 _LOOK_SECONDS = 3
 _STOP_SECONDS = 10
 _JUST_OPENED_SECONDS = 15
+# The programs of these ways print when they connect and when they lose it.
+_TELL_BY_THEMSELVES = frozenset({"cloudflare", "cloudflare_quick", "ngrok"})
 
 
 async def _publish(store, snapshot):
@@ -57,8 +63,11 @@ async def _publish(store, snapshot):
         )
 
 
-async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
-    """Verify the configured HTTPS route reaches this exact tool instance."""
+async def probe_public(record, instance_id: str) -> bool:
+    """Whether the public address leads to this exact tool instance from here.
+
+    That it does not says nothing: a client may still get in.
+    """
     try:
         async with httpx.AsyncClient(
             timeout=5, follow_redirects=False, trust_env=False, proxy=record.probe_proxy
@@ -78,34 +87,73 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
                 },
             )
             if response.status_code != 200:
-                return False, f"Public endpoint returned HTTP {response.status_code}"
+                return False
             instructions = response.json().get("result", {}).get("instructions", "")
-            if f"KT instance_id: {instance_id}" not in instructions.splitlines():
-                return False, "Public endpoint did not identify this instance"
-            return True, None
+            return f"KT instance_id: {instance_id}" in instructions.splitlines()
     except (httpx.HTTPError, ValueError, AttributeError):
-        return False, "Public endpoint unavailable or not an MCP JSON response"
+        return False
 
 
-def _until_next_look(reached: bool, running_for: float) -> float:
+def _until_next_look(tunnel: str, reached: bool, running_for: float) -> float:
     """Seconds; a way in that was opened just now is looked at more often."""
-    if reached:
+    if tunnel in _TELL_BY_THEMSELVES:
+        return 0
+    if reached or tunnel == "external":
         return 10
     return 0.5 if running_for < _JUST_OPENED_SECONDS else 2
 
 
-async def _probe(
-    store, record, instance_id: str, running_for: float
-) -> tuple[bool, str | None]:
-    """Whether a client outside reaches this instance through the chosen way in.
+async def _look(
+    store, record, instance_id: str, tunnel, running_for: float
+) -> tuple[bool | None, str | None]:
+    """Whether clients reach this instance, by the word of the tunnel's program.
 
-    ``running_for`` is how many seconds ago the tunnel program was started.
+    An ``external`` way has no program of KT's: there it is True, or None for "not
+    known". ``running_for`` is how many seconds ago the program was started.
     """
+    if record.tunnel == "external":
+        return await probe_public(record, instance_id) or None, None
     if record.tunnel == "openai":
         state = await probe_client(store.openai_url_path)
         overdue = state.silent and running_for >= ANSWER_SECONDS
         return state.ready, SILENT if overdue else state.said
-    return await probe_public(record, instance_id)
+    return await asyncio.to_thread(tunnel.is_connected), None
+
+
+def _state(record, snapshot: dict) -> str:
+    """How the server is, once it listens on this computer."""
+    if snapshot["management"]["state"] in {"failed", "degraded"}:
+        return "degraded"
+    if record.tunnel == "external":
+        return "ready" if snapshot.get("public_checked_at") else "starting"
+    return "ready" if snapshot["public_ready"] else "offline"
+
+
+class _Log:
+    """What a tunnel program says of its connection in the log it writes to."""
+
+    def __init__(self, path: Path, reader: Reader) -> None:
+        self._path = path
+        self._reader = reader
+        self._at = path.stat().st_size if path.is_file() else 0
+        self._connected = False
+
+    def is_connected(self) -> bool:
+        """What the program said last; reads what is new."""
+        try:
+            with self._path.open("rb") as log:
+                log.seek(self._at)
+                new = log.read()
+        except OSError:
+            logger.warning("The log of the tunnel program could not be read")
+            return self._connected
+        whole = new[: new.rfind(b"\n") + 1]
+        self._at += len(whole)
+        for line in whole.decode("utf-8", "replace").splitlines():
+            said = self._reader.read(line)
+            if said is not None:
+                self._connected = said and self._reader.address is not None
+        return self._connected
 
 
 class _Guarded:
@@ -113,9 +161,13 @@ class _Guarded:
 
     origin = None
 
-    def __init__(self, process: subprocess.Popen) -> None:
+    def __init__(self, process: subprocess.Popen, log: _Log | None = None) -> None:
         self._process = process
+        self._log = log
         self.pid = process.pid
+
+    def is_connected(self) -> bool:
+        return self._log is not None and self._log.is_connected()
 
     @property
     def ended(self) -> str | None:
@@ -144,7 +196,14 @@ def _open_way(store: EndpointStore, record, run_id: str):
     if record.tunnel == "cloudflare_quick":
         config = store.directory / "cloudflared-quick.json"
         return TemporaryAddress(kept_program(store.home_dir), record.port, config)
-    return _Guarded(_start_tunnel(store, run_id))
+    if record.tunnel == "openai":
+        return _Guarded(_start_tunnel(store, run_id))
+    if record.tunnel == "ngrok":
+        reader = NgrokReader("")
+    else:
+        reader = NamedReader(urlsplit(record.public_origin).hostname or "")
+    log = _Log(store.directory / "tunnel.log", reader)
+    return _Guarded(_start_tunnel(store, run_id), log)
 
 
 def _start_tunnel(store: EndpointStore, run_id: str):
@@ -281,30 +340,24 @@ async def _monitor(
                 and now >= next_probe
             ):
                 probing = asyncio.create_task(
-                    _probe(store, record, snapshot["instance_id"], now - opened)
+                    _look(store, record, snapshot["instance_id"], tunnel, now - opened)
                 )
             if probing is not None and probing.done():
                 ok, error = probing.result()
                 probing = None
                 snapshot.update(
-                    public_ready=ok and ingress_alive,
-                    error=error,
+                    public_ready=ok if ingress_alive else False,
                     public_checked_at=time.time(),
                 )
-                if ok and record.tunnel != "external" and ingress_alive:
-                    snapshot["tunnel_state"] = "online"
-                    retry_delay = 1
-                next_probe = now + _until_next_look(ok, now - opened)
-                snapshot["state"] = "ready" if snapshot["public_ready"] else "offline"
-            if not ingress_alive and server.started:
-                snapshot["state"] = "offline"
+                if ok or error:
+                    snapshot["error"] = error
+                if record.tunnel != "external" and ingress_alive:
+                    snapshot["tunnel_state"] = "online" if ok else "connecting"
+                    retry_delay = 1 if ok else retry_delay
+                next_probe = now + _until_next_look(record.tunnel, ok, now - opened)
             snapshot["management"] = management_snapshot(management, health)
             if server.started:
-                snapshot["state"] = (
-                    "degraded"
-                    if snapshot["management"]["state"] in {"failed", "degraded"}
-                    else "ready" if snapshot["public_ready"] else "offline"
-                )
+                snapshot["state"] = _state(record, snapshot)
             snapshot["updated_at"] = time.time()
             await _publish(store, snapshot)
             await asyncio.sleep(0.25)

@@ -14,8 +14,15 @@
     </div>
     <p v-if="signIn.code" :class="HINT" data-test="setup-code-warning">{{ t("setup.signIn.codeWarning") }}</p>
     <p v-if="copied === MANUAL" class="m-0 kt-text-caption leading-5 text-warm-500 break-all select-all">{{ signIn.url }}</p>
-    <ValueForm v-if="signIn.paste" kind="code" @send="$emit('code', $event)" />
-    <button v-else-if="!signIn.code" type="button" :class="LINK" class="self-start -ml-1 text-left !whitespace-normal" data-test="setup-by-code" @click="$emit('by-code')">{{ t("setup.signIn.byCode") }}</button>
+    <template v-if="signIn.field === 'address'">
+      <button v-if="signIn.returns" type="button" :class="LINK" class="self-start -ml-1 text-left !whitespace-normal" :aria-expanded="stuck" data-test="setup-stuck" @click="stuck = !stuck">{{ t("setup.signIn.stuck") }}</button>
+      <div v-if="stuck || signIn.paste" class="flex flex-col gap-2" data-test="setup-returned">
+        <p :class="HINT">{{ signIn.paste_text.text }}</p>
+        <ValueForm kind="returned" @send="$emit('code', $event)" />
+      </div>
+    </template>
+    <ValueForm v-else-if="signIn.paste" kind="code" @send="$emit('code', $event)" />
+    <button v-if="!signIn.code && !signIn.paste" type="button" :class="LINK" class="self-start -ml-1 text-left !whitespace-normal" data-test="setup-by-code" @click="$emit('by-code')">{{ t("setup.signIn.byCode") }}</button>
   </section>
 </template>
 
@@ -29,9 +36,9 @@ import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The page of a sign-in, `{url, code?, paste?}`: with a code to enter there, with
- * a code to bring back (`code`), or coming back by itself unless the user wants a
- * code instead (`by-code`).
+ * The page of a sign-in, `{url, code?, paste?, field?, returns?}`: with a code to enter
+ * there, with its code or the `address` at which it ended to bring back (`code`), or
+ * coming back by itself unless the user wants a code instead (`by-code`).
  */
 defineProps({ signIn: { type: Object, required: true } })
 defineEmits(["code", "by-code"])
@@ -39,6 +46,8 @@ defineEmits(["code", "by-code"])
 const MANUAL = Symbol("manual")
 const { t } = useI18n()
 const copied = ref("")
+// Whether the page that comes back by itself did not get here.
+const stuck = ref(false)
 
 async function copy(text) {
   try {
