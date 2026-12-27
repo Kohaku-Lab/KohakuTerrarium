@@ -112,9 +112,10 @@ fetch() {
 try_fetch() {
     status=""  # of the proxy and of the server, which curl does not always name
     if command -v curl >/dev/null 2>&1; then
+        limits="--connect-timeout 20 --speed-limit 1 --speed-time 60"
+        [ -z "${3:-}" ] || limits="--connect-timeout 6 --speed-limit 50000 --speed-time $3"
         # shellcheck disable=SC2086
-        said="$(curl -fsSL --connect-timeout ${3:+6 --speed-limit 50000 --speed-time }${3:-20} \
-            -w '%{http_connect} %{http_code}' "$1" -o "$2" 2>&1)" && return 0
+        said="$(curl -fsSL $limits -w '%{http_connect} %{http_code}' "$1" -o "$2" 2>&1)" && return 0
         status="$(say "$said" | tail -n 1)"
         said="$(say "$said" | head -n 1)"  # advice of curl follows
     elif command -v wget >/dev/null 2>&1; then
