@@ -28,21 +28,23 @@ def run_outside(
 ) -> None:
     """As ``subprocess.run`` with ``check``, but not in vain for minutes; blocks.
 
-    One that takes long is ended when nobody is reached at ``url``, and the ``stderr``
-    of the error says why. ``elsewhere`` tells whether the program's own settings lead
-    it to another address or through another proxy: then it is left alone. ``slow`` is
-    asked beside a program that takes long: it is ended too when there is a better way.
+    One that takes long is ended when nobody is reached at ``url``; the ``stderr`` of the
+    error says why, and its ``way`` is what stood in the way. ``elsewhere`` tells whether
+    the program's own settings lead it to another address or through another proxy: then
+    it is left alone. ``slow`` is asked beside a program that takes long: it is ended too
+    when there is a better way.
     """
     # Into files: what the program started may hold a pipe open after its end.
     with tempfile.TemporaryFile() as said, tempfile.TemporaryFile() as answer:
         process = subprocess.Popen(command, stdout=answer, stderr=said, **given)
-        closed = ""
+        closed, way = "", None
         try:
             process.wait(_PATIENCE_S)
         except subprocess.TimeoutExpired:
             alone = elsewhere()
-            closed = "" if alone else _closed(url)
-            asked = slow is not None and not (alone or closed)
+            way = None if alone else way_to(url)
+            closed = f"\nConnection to {way.host} failed: {way.said}" if way else ""
+            asked = slow is not None and not (alone or way)
             if asked and slow() and process.poll() is None:
                 closed = f"\nConnection to {urlsplit(url).hostname} failed: too slow"
             if not closed:
@@ -53,13 +55,9 @@ def run_outside(
         stderr = said.read() + closed.encode()
     if process.returncode or closed:
         code = process.returncode or 1
-        raise subprocess.CalledProcessError(code, command, stderr=stderr)
-
-
-def _closed(url: str) -> str:
-    """Why nobody is reached at ``url``, or ``""``."""
-    way = way_to(url)
-    return f"\nConnection to {way.host} failed: {way.said}" if way else ""
+        error = subprocess.CalledProcessError(code, command, stderr=stderr)
+        error.way = way
+        raise error
 
 
 def way_to(url: str) -> Way | None:

@@ -36,7 +36,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.launcher import settings
-from kohakuterrarium.launcher.outside.told import PROXY, UNREACHED, UNTRUSTED, why
+from kohakuterrarium.launcher.outside.told import (
+    PROXY,
+    UNREACHED,
+    UNTRUSTED,
+    way_of,
+    why,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.refused import refusal_by
@@ -503,7 +509,7 @@ def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
     told = _why(exc) or type(exc).__name__
     said = f"{type(exc).__name__} {told}".lower()
     from_git = getattr(exc, "stderr", None)
-    way = why(told if from_git else exc, url, known_proxy(url) or "")
+    way = way_of(exc) or why(told if from_git else exc, url, known_proxy(url) or "")
     host = _HOST.match(hide_logins(url))
     if not host:
         return RuntimeError(f"{what}: {told}")
