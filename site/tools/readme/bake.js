@@ -4,7 +4,7 @@ import { embed } from './figures.js'
 /** What a creature plays in each state: a loop over and over, or once. */
 const PLAYS = { working: 'work', waiting: 'wait' }
 const RATE = 10
-const POINTS = 72
+const POINTS = 50
 const HAN = { 'zh-CN': "'PingFang SC','Noto Sans SC','Microsoft YaHei'" }
 const font = () => `Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',${HAN[document.documentElement.lang] ?? "'PingFang TC','Noto Sans TC','Microsoft JhengHei'"},sans-serif`
 const MONO = "ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace"
@@ -184,7 +184,7 @@ export async function bake({ world, length, advance, caption, width, height, foo
   const c = Object.fromEntries(Object.entries({
     card: 'var(--kg-card)', rim: 'var(--kg-line-strong)', inner: 'color-mix(in oklab, var(--kg-text) 13%, transparent)', water: 'color-mix(in oklab, var(--kg-mark-aquamarine) 15%, transparent)',
     earth: 'color-mix(in oklab, var(--kg-mark-amber) 24%, var(--kg-card))', moss: 'color-mix(in oklab, var(--kg-mark-aquamarine) 60%, var(--kg-mark-amber))',
-    text: 'var(--kg-text)', canvas: 'var(--kg-canvas)', idle: 'var(--kg-ink-amber)', waiting: 'var(--kg-ink-amber)', working: 'var(--kg-ink-aquamarine)',
+    text: 'var(--kg-text)', canvas: 'var(--kg-canvas)', idle: 'var(--kg-ink-aquamarine)', waiting: 'var(--kg-ink-amber)', working: 'var(--kg-ink-aquamarine)',
     pill: 'color-mix(in oklab, var(--kg-mark-aquamarine) 28%, var(--kg-card))', send: 'var(--kg-mark-aquamarine)', wire: 'var(--kg-mark-sapphire)', parent: 'var(--kg-mark-sage)',
     dot: 'var(--kg-mark-amber)', ring: 'var(--kg-mark-aquamarine)', bead: 'var(--kg-ink-aquamarine)', beadwire: 'var(--kg-ink-sapphire)',
   }).map(([k, v]) => [k, colour(v)]))
@@ -195,8 +195,8 @@ export async function bake({ world, length, advance, caption, width, height, foo
   let rims = ''
   let clips = ''
   glasses.forEach((g, i) => {
-    const [outer, a] = moves(g.outer, 'd', outline, 0.9)
-    const [inner, b] = moves(g.inner, 'd', outline, 0.9)
+    const [outer, a] = moves(g.outer, 'd', outline, 1.2)
+    const [inner, b] = moves(g.inner, 'd', outline, 1.2)
     defs += `<path id="o${i}" d="${outer}">${a}</path>`
     back += `<use href="#o${i}" fill="${c.card}">${shown(g)}</use>`
     clips += `<g clip-path="url(#k${i})">${shown(g)}<use href="#sea"/></g>`
@@ -236,9 +236,9 @@ export async function bake({ world, length, advance, caption, width, height, foo
     return all
   }
   const DOTS = {
-    idle: `<circle r="4" fill="${c.dot}"/>`,
-    working: `<path d="M3.2 -3.2A4.5 4.5 0 1 1 -3.2 -3.2" fill="none" stroke="${c.ring}" stroke-width="2"><animateTransform attributeName="transform" type="rotate" dur="1.1s" repeatCount="indefinite" values="0;360"/></path>`,
-    waiting: `<path transform="scale(.44) translate(-16 -16)" d="M16 5L29 28H3ZM16 14v7M16 23.6v1.8" fill="none" stroke="${c.dot}" stroke-width="3" stroke-linejoin="round"/>`,
+    idle: `<circle r="3" fill="none" stroke="${c.ring}" stroke-width="2"/>`,
+    working: `<circle r="4" fill="${c.ring}"/>`,
+    waiting: `<path transform="scale(.44) translate(-16 -16)" d="M16 2a14 14 0 1 0 14 14A14 14 0 0 0 16 2m0 26a12 12 0 1 1 12-12a12 12 0 0 1-12 12M16 22a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M17 8h-1.5a4.49 4.49 0 0 0-4.5 4.5v.5h2v-.5a2.5 2.5 0 0 1 2.5-2.5H17a2.5 2.5 0 0 1 0 5h-2v4.5h2V17a4.5 4.5 0 0 0 0-9" fill="${c.dot}"/>`,
   }
   const cardOf = ({ state, card: { width: wide_, height: high, name, dot, word } }) =>
     `<rect x="${n1(-wide_ / 2)}" y=".75" width="${n1(wide_)}" height="${n1(high - 1.5)}" rx="10" fill="${c.card}" stroke="${c.rim}"/><text x="${n1(name.x)}" y="${n1(name.y + 13 * text * 0.35)}" font-size="${n1(13 * text)}" font-weight="600" text-anchor="start" fill="${c.text}">${escape(name.text)}</text><g transform="translate(${n1(dot.x + dot.wide / 2)} ${n1(dot.y)})">${DOTS[state]}</g><text x="${n1(word.x)}" y="${n1(word.y + 11.5 * text * 0.35)}" font-size="${n1(11.5 * text)}" text-anchor="start" fill="${c[state]}">${escape(word.text)}</text>`
