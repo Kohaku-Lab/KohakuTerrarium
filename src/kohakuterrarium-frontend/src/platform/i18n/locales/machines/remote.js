@@ -14,7 +14,7 @@ export default {
   },
   "zh-TW": {
     "remote.silent": "KT 沒有回應，這一頁會再試。",
-    "remote.silentStart": "如果 KT 已經關掉，請在它的電腦上打開 KT app，或執行 {command}。",
+    "remote.silentStart": "如果 KT 已經關掉，請到執行它的那台電腦打開 KT app，或執行 {command}。",
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「手機與遠端」；如果網址變了，請掃描新的 QR code。",
     "remote.refused.unknownPage":

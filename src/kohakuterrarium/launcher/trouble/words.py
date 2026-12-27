@@ -309,7 +309,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Damit kt allein genügt, nimm {folder} in deinen PATH auf.",
     ),
     KEEP_SETTINGS: (
-        "KT 在新的終端機裡也需要這個終端機的這些設定：{names}",
+        "KT 需要這個終端機裡的這些設定，新開的終端機也要有：{names}",
         "KT 在新的终端里也需要这个终端的这些设置：{names}",
         "KT は、このターミナルの次の設定を新しいターミナルでも必要とします: {names}",
         "KT는 새 터미널에서도 이 터미널의 다음 설정이 필요합니다: {names}",
