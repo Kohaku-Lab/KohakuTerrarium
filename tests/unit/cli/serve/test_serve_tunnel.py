@@ -26,7 +26,7 @@ from kohakuterrarium.hosting.tunnel.cloudflared.program import ProgramError
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 
 from tests.helpers.network.fake_internet import FakeInternet, name_known
-from tests.helpers.network.fake_tunnel_programs import launcher
+from tests.helpers.network.fake_tunnel_programs import about, launcher
 from tests.helpers.waiting import wait_until_sync
 
 
@@ -168,6 +168,22 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     assert _run(url, "--way", "cloudflare-fixed") == 0
     said = capsys.readouterr().out
     assert "already uses this name" in said and "https://kt.example.com/#pair=" in said
+
+    # The address is lost for a while: the command waits for it and opens no other.
+    program_id, back = about(folder)["pid"], threading.Event()
+
+    async def leads_here(_origin, _proof):
+        return back.is_set()
+
+    remote._leads_here = leads_here
+    serve_tunnel._Server(url).ask("POST", "/code")
+    wait_until_sync(lambda: remote.status()["state"] == "waiting", what="the loss")
+    assert _run(url, "status") == 0
+    assert "is not reachable at the moment" in capsys.readouterr().out
+    threading.Timer(0.3, back.set).start()
+    assert _run(url, "--way", "cloudflare-fixed") == 0
+    assert "https://kt.example.com/#pair=" in capsys.readouterr().out
+    assert about(folder)["pid"] == program_id
     assert _run(url, "forget", "cloudflare-fixed") == 0
     assert not remote.is_open and way.setup.address() is None
 

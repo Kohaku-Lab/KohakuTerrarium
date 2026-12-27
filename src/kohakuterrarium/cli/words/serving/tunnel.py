@@ -526,6 +526,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 기기에서 쓸 수 있습니다.",
         "Andere Geräte können dieses KT nutzen.",
     ),
+    "Use from other devices is not reachable at the moment.": (
+        "其他裝置目前連不到這台電腦的 KT。",
+        "其他设备目前连不上这台电脑的 KT。",
+        "ほかのデバイスからは今つながりません。",
+        "지금은 다른 기기에서 연결할 수 없습니다.",
+        "Andere Geräte erreichen dieses KT gerade nicht.",
+    ),
     "Use from other devices is closed.": (
         "其他裝置不能使用這台電腦的 KT。",
         "其他设备不能使用这台电脑的 KT。",

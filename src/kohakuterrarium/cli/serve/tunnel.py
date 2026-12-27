@@ -29,6 +29,7 @@ NGROK_KEY_PAGE = "https://dashboard.ngrok.com/get-started/your-authtoken"
 _STATES = {
     "open": "Use from other devices is open.",
     "opening": "Use from other devices is being opened.",
+    "waiting": "Use from other devices is not reachable at the moment.",
 }
 # Fixed addresses, which open again when KT starts.
 _REOPENING = ("cloudflare_fixed", "ngrok")
