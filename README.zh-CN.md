@@ -2,7 +2,7 @@
 
 <p align="center"><b>一个生态瓶，养一整队生物</b></p>
 
-<p align="center">3.0 还在开发中（WIP），这一页介绍的是 3.0。现在装到的是 2.2.7：<a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/v2.2.7/README.zh-CN.md">它的 README</a>。</p>
+<p align="center">一行命令和下载装到的是候选版 3.0.0rc1，正式发布前先给大家试用。用 pip 装到的是 2.2.7：<a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/v2.2.7/README.zh-CN.md">它的 README</a>。</p>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-zh-CN.webp">
