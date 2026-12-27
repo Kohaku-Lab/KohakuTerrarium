@@ -11,7 +11,7 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 
 import { useGemsStore } from "@/state/gems/gems"
 import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/kept"
-import { beginWith, openTutorial, errorOf } from "@/features/setup/sessions"
+import { openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
 import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
 import {
@@ -232,10 +232,6 @@ export function useSetupFlow({ again = false } = {}) {
       if (choice === "free") void useAuditStore().accept("approvals.off")
     })
 
-  /** The window for a new session, with the first creature chosen; null while it is closed. */
-  const opening = ref(null)
-  const start = () => guarded("start", async () => (opening.value = await beginWith()))
-
   const tutorial = (options) => guarded("tutorial", () => onwards(() => openTutorial(options)))
 
   const later = () =>
@@ -290,8 +286,6 @@ export function useSetupFlow({ again = false } = {}) {
     signing,
     signedIn,
     endSignIn,
-    opening,
-    start,
     tutorial,
     later,
   }

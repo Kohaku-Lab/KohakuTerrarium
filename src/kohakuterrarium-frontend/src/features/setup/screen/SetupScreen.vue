@@ -70,12 +70,8 @@
         <ChoiceList :question="view.approvals" :busy="busy" test-id="setup-approvals" @pick="answer" />
         <button type="button" :class="LINK" class="self-start -ml-1" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
       </template>
-      <div v-else class="flex flex-wrap items-center gap-3" data-test="setup-done">
-        <button type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start()"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("setup.begin") }}</button>
-      </div>
     </template>
 
-    <NewSession v-if="opening" :initial-config="opening.configPath" :begin="opening.begin" @close="opening = null" />
     <p v-if="error" :class="ERROR" role="alert" data-test="setup-failed">{{ error }}</p>
   </div>
   <p v-else-if="error" :class="ERROR" role="alert">{{ error }}</p>
@@ -102,7 +98,6 @@ import { kept } from "@/features/pointing/lessons/kept"
 import { onThisPhone } from "@/platform/device/phoneApp"
 import { showing, wantedRow } from "@/state/setup/state"
 import InstallRows from "@/features/setup/installs/InstallRows.vue"
-import NewSession from "@/features/newSession/NewSession.vue"
 import { useInstalls } from "@/state/setup/installs"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -123,7 +118,7 @@ const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/Pro
 
 const { t } = useI18n()
 const { busy: installing } = useInstalls()
-const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, opening, start, tutorial, later } = useSetupFlow({ again: props.again })
+const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
   /** Whether an attempt, or what follows it, stands in place of the ways, which `back` shows again. */
   trying: computed(() => Boolean(attempt.request.value) || stage.value !== "model"),

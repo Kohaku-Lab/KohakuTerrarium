@@ -7,7 +7,7 @@
       <LoadingLine v-if="!providers.loaded" />
       <template v-else-if="providers.have.length">
         <button v-if="providers.have.length > FEW" type="button" :class="LINK" class="self-start -ml-1 -my-2 flex items-center gap-1.5" data-test="to-ways" @click="revealAnchor('add-provider')">{{ t("providers.toMore") }}<span class="i-carbon-arrow-down" aria-hidden="true" /></button>
-        <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden" data-place="providers" data-test="providers-have">
+        <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden" data-test="providers-have">
           <div v-for="{ kind, backend, program } in providers.have" :key="backend.name" :data-place="places[backend.name]">
             <CodexEntry v-if="kind === 'codex'" :backend="backend" :node="providers.node" :again="providers.logins" :extra="ownItems(backend)" @login="signIn" @changed="providers.load" />
             <GrokEntry v-else-if="kind === 'grok'" :backend="backend" :node="providers.node" :extra="ownItems(backend)" @changed="providers.load" />

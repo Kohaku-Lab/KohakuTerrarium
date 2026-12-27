@@ -416,6 +416,7 @@ ENTRIES = (
         _first_model,
         "models-and-keys",
         words=("begin", "start", "first run"),
+        cards=("add-provider",),
         matters_in=("getting-started",),
         by_user=ACCESS,
     ),

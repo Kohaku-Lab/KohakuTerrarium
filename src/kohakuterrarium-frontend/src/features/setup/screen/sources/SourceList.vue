@@ -49,7 +49,7 @@
 
     <section v-if="keys" class="flex flex-col gap-2" :data-place="places ? 'keys' : null" data-test="setup-source-key">
       <h3 class="kt-text-micro m-0 text-warm-500">{{ t("companies.title") }}</h3>
-      <PasteKey :named="!open.startsWith(KEY)" @send="(value) => $emit('pick', keys, { value })" />
+      <PasteKey :named="!open" @send="(value) => $emit('pick', keys, { value })" />
       <CompanyGrid :companies="companies" :open="open.startsWith(KEY) ? open.slice(KEY.length) : ''" :sign-ins="signIns" :places="places" @update:open="(id) => (open = id ? keyOf(id) : '')" @send="sendKey" @sign-in="(source) => $emit('pick', source, {})"><slot name="key" /></CompanyGrid>
     </section>
 

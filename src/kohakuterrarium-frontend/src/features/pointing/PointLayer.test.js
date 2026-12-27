@@ -158,23 +158,23 @@ it("leads through a setup that waits for the server, where the user already is",
 })
 
 it("shows first what has to be opened, when whoever made the guide left that out", async () => {
-  const list = put('<button data-control="keys.unfold" id="more">More</button>')
-  point([{ control: "key.field:openrouter", text: "Paste it here" }])
+  const list = put('<button data-control="graph.add" id="more">More</button>')
+  point([{ control: "graph.create", text: "Add it here" }])
   await nextTick()
   await show()
   await show()
   expect(document.querySelector("[data-pointed]").id).toBe("more")
   expect(shown("point-note")).toBe(true)
-  expect(find("point-note").textContent).not.toContain("Paste it here")
+  expect(find("point-note").textContent).not.toContain("Add it here")
   await click("#more")
-  put('<button data-control="key.edit:openrouter" id="edit">Set</button>')
+  put('<button data-control="graph.add-creature" id="edit">One more</button>')
   await show()
   expect(document.querySelector("[data-pointed]").id).toBe("edit")
   await click("#edit")
-  put('<input data-control="key.field:openrouter" id="field">')
+  put('<button data-control="graph.create" id="field">Add</button>')
   await show()
   expect([...document.querySelectorAll("[data-pointed]")].map((one) => one.id)).toEqual(["field"])
-  expect(find("point-note").textContent).toContain("Paste it here")
+  expect(find("point-note").textContent).toContain("Add it here")
   expect(progress.value).toEqual({ at: 0, of: 1 })
   list.remove()
 })
@@ -195,9 +195,9 @@ it("waits behind a tab that is open already, instead of asking to open it", asyn
 })
 
 it("opens the place of a control that is not in view, and a click beside ends it", async () => {
-  point([{ control: "keys.unfold", text: "Here", done: "click" }])
+  point([{ control: "setup.search", text: "Here", done: "click" }])
   expect(opened).toEqual(["settings/providers"])
-  put('<button data-control="keys.unfold">More</button><button id="other">x</button>')
+  put('<button data-control="setup.search">More</button><button id="other">x</button>')
   await nextTick()
   await show()
   await click("#other")
@@ -225,8 +225,8 @@ it("frames the part of the settings page that a setting has", async () => {
 it("brings its control back when the page pushes it away, not when the user scrolls", async () => {
   let brought = 0
   Element.prototype.scrollIntoView = () => (brought += 1)
-  const button = put('<button data-control="keys.unfold">More</button>').firstChild
-  point([{ control: "keys.unfold", text: "Here" }])
+  const button = put('<button data-control="setup.search">More</button>').firstChild
+  point([{ control: "setup.search", text: "Here" }])
   await nextTick()
   await show()
   await show()
@@ -338,7 +338,7 @@ it("goes on when what was only shown is used and leaves, and with any one of a k
 it("takes no guide with a control that no page has", () => {
   expect(
     point([
-      { control: "keys.unfold", text: "a", done: "click" },
+      { control: "setup.search", text: "a", done: "click" },
       { control: "nowhere", text: "b", done: "next" },
     ]),
   ).toBe(false)

@@ -22,6 +22,7 @@
       </el-dropdown>
     </div>
     <slot />
+    <div v-if="$slots.usage" class="empty:hidden" data-place="usage"><slot name="usage" /></div>
   </div>
 </template>
 

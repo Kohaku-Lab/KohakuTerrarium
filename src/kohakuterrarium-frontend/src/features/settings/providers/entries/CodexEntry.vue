@@ -3,7 +3,7 @@
     <template v-if="ended || !backend.available" #action>
       <KButton size="sm" :data-control="`subscription.sign-in:${backend.name}`" @click="$emit('login')">{{ t(ended ? "settings.oauth.relogin" : "settings.oauth.login") }}</KButton>
     </template>
-    <CodexUsage v-if="backend.built_in && !ended" data-place="usage" :usage="codex.usage.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @redeem="redeem" />
+    <template v-if="backend.built_in && !ended" #usage><CodexUsage :usage="codex.usage.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @redeem="redeem" /></template>
   </ProviderEntry>
 </template>
 

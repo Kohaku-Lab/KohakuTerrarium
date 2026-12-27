@@ -1,5 +1,5 @@
 import { nameIn } from "@/features/models/inventory/companies"
-import { useLocaleStore } from "@/platform/i18n/locale"
+import { useSharedLocale } from "@/platform/i18n/sharedT"
 
 const KNOWN = {
   codex: "ChatGPT",
@@ -25,7 +25,7 @@ const KNOWN = {
  */
 export function providerName(name, builtIn = true, title = "") {
   const brand = title || (builtIn && KNOWN[name])
-  return brand ? nameIn(useLocaleStore().locale, name, brand) : name
+  return brand ? nameIn(useSharedLocale().value, name, brand) : name
 }
 
 const SIGN_IN = new Set(["codex", "grok-subscription"])

@@ -17,7 +17,6 @@ const api = vi.hoisted(() => ({
 }))
 const wire = vi.hoisted(() => ({ requests: [], scripts: [], signals: [], followed: [] }))
 const sessions = vi.hoisted(() => ({
-  begin: vi.fn(async () => ({ configPath: "@/creatures/x", begin: { practice: "/p" } })),
   lessons: vi.fn(async () => {}),
 }))
 
@@ -34,16 +33,9 @@ vi.mock("@/state/setup/setupApi", () => ({
     for (const event of wire.scripts.shift() || []) yield await event
   },
 }))
-vi.mock("@/features/newSession/NewSession.vue", () => ({
-  default: {
-    props: ["initialConfig"],
-    template: "<div data-test='window'>{{ initialConfig }}</div>",
-  },
-}))
 const accept = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
 vi.mock("@/features/setup/sessions", () => ({
-  beginWith: sessions.begin,
   openTutorial: sessions.lessons,
   errorOf: (error) => error.message,
 }))
@@ -56,8 +48,7 @@ vi.mock("@/platform/api/api", () => ({ default: lessons }))
 
 import { kept } from "@/features/pointing/lessons/kept"
 import SetupScreen from "./SetupScreen.vue"
-import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
-import { connectModel, connecting, justConnected, setup, stepsOpen } from "@/state/setup/state"
+import { connectModel, justConnected, setup, stepsOpen } from "@/state/setup/state"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { loadLocale } from "@/platform/i18n/locales"
@@ -89,8 +80,15 @@ async function click(screen, name) {
   await flushPromises()
 }
 async function type(screen, kind, value) {
-  await at(screen, `setup-value-${kind}`).setValue(value)
-  await screen.find("form").trigger("submit")
+  const field = at(screen, `setup-value-${kind}`)
+  await field.setValue(value)
+  field.element.closest("form").dispatchEvent(new Event("submit", { cancelable: true }))
+  await flushPromises()
+}
+/** Send a key in the field that takes one of any company. */
+async function paste(screen, key) {
+  await at(screen, "setup-paste-key").setValue(key)
+  await at(screen, "setup-source-key").find("form").trigger("submit")
   await flushPromises()
 }
 const connected = (extra = {}) =>
@@ -109,14 +107,13 @@ beforeEach(() => {
 describe("SetupScreen", () => {
   it("goes from a key to the start page, asking once whether creatures ask", async () => {
     const screen = await open()
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
     wire.scripts.push([
       { type: "check", check: "credentials", state: "ok", text: said("Login read") },
       { type: "notice", text: said("one short request") },
       done,
     ])
     connected()
-    await type(screen, "key", " sk-1 ")
+    await paste(screen, " sk-1 ")
     expect(wire.requests).toEqual([{ kind: "key", key: "sk-1" }])
     expect(at(screen, "setup-connected").text()).toBe("Connected to x")
 
@@ -142,8 +139,7 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-way-back").exists()).toBe(true)
     wire.scripts.push([done])
     connected({ way })
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
-    await type(screen, "key", "sk-1")
+    await paste(screen, "sk-1")
     expect(at(screen, "setup-approvals").exists()).toBe(false)
     Object.assign(kept, { isNew: false, way: "" })
     lessons.get.mockResolvedValue({ data: { new: false, way: "", seen: [] } })
@@ -219,7 +215,11 @@ describe("SetupScreen", () => {
   })
 
   it("shows a code with its page, takes a pasted one, and can go without the way back", async () => {
-    const screen = await open(ownerView({ other: [source("openrouter")] }))
+    const pages = [{ id: "openrouter", name: "OpenRouter", url: "https://or/keys" }]
+    const screen = await open(
+      ownerView({ other: [source("openrouter"), source("key", { pages })] }),
+    )
+    await click(screen, "company-openrouter")
     const never = new Promise(() => {})
     const signIn = (extra) => ({
       type: "sign_in",
@@ -278,10 +278,11 @@ describe("SetupScreen", () => {
       await flushPromises()
     }
     expect(answers).toHaveLength(2)
-    answers[1](ownerView({ other: [source("key", { title: said("Schlüssel") })] }))
-    answers[0](ownerView({ other: [source("key", { title: said("キー") })] }))
+    const found = (title) => ownerView({ found: [source("env", { title: said(title) })] })
+    answers[1](found("Schlüssel"))
+    answers[0](found("キー"))
     await flushPromises()
-    expect(at(screen, "setup-source-key").text()).toContain("Schlüssel")
+    expect(at(screen, "setup-source-env").text()).toContain("Schlüssel")
   })
 
   it("does not offer what cannot be used yet, and says what a program needs first", async () => {
@@ -312,10 +313,9 @@ describe("SetupScreen", () => {
   it("stays with what else was asked for, and leaves it to KT when the user has enough", async () => {
     const rows = [install("agy", "installing", { done: 5, total: 10 }), install("claude", "ready")]
     const screen = await open(ownerView({ installs: rows }))
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
     connected({ installs: rows })
     wire.scripts.push([done], [done])
-    await type(screen, "key", "sk-1")
+    await paste(screen, "sk-1")
     expect(at(screen, "setup-connected").exists()).toBe(true)
     expect(at(screen, "install-agy").attributes("data-state")).toBe("installing")
     await click(screen, "install-next-claude")
@@ -330,8 +330,7 @@ describe("SetupScreen", () => {
     const other = await open(ownerView({ installs: rows }))
     connected({ installs: rows })
     wire.scripts.push([done])
-    await other.find('[data-test="setup-source-key"] button').trigger("click")
-    await type(other, "key", "sk-1")
+    await paste(other, "sk-1")
     await click(other, "setup-finish")
     const approvals = { ...ownerView().approvals, answered: true }
     api.approvals.mockResolvedValue(approvals)
@@ -362,37 +361,29 @@ describe("SetupScreen", () => {
     expect(api.endAttempt).toHaveBeenLastCalledWith("a1")
   })
 
-  it("offers the demo before the other ways, under what was found here", async () => {
+  it("lists every way first, then what else there is, and leads from a phone to the KT of a computer", async () => {
+    const away = { elsewhere: true, how: "Start KT there", button: "Connect" }
     const found = [source("server", { models: ["a"] })]
-    const other = [source("key")]
-    const screen = await open(ownerView({ found, other }))
-    const order = screen
-      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
-      .map((part) => part.attributes("data-test"))
-    expect(order).toEqual(["setup-source-server", "setup-demo", "setup-source-key"])
-  })
-
-  it("puts the subscriptions first and leads from a phone to the KT of a computer", async () => {
-    const away = {
-      part: "subscriptions",
-      elsewhere: true,
-      how: "Start KT there",
-      button: "Connect",
-    }
     const other = [
-      source("codex", { part: "subscriptions" }),
+      source("codex"),
       source("program", { id: "program:claude-code", command: "claude auth login", ...away }),
-      source("key", { part: "other" }),
+      source("key", { pages: [{ id: "deepseek", name: "DeepSeek", url: "https://ds/keys" }] }),
+      source("address"),
     ]
-    const screen = await open(ownerView({ other }))
-    const order = screen
-      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
-      .map((part) => part.attributes("data-test"))
+    const screen = await open(ownerView({ found, other, starter: offer("kt-biome") }))
+    const parts = ["source-", "starter", "programs", "demo"].map(
+      (one) => `[data-test^="setup-${one}"]`,
+    )
+    const order = screen.findAll(parts.join()).map((part) => part.attributes("data-test"))
     expect(order).toEqual([
+      "setup-source-server",
       "setup-source-codex",
       "setup-source-program:claude-code",
-      "setup-demo",
       "setup-source-key",
+      "setup-source-address",
+      "setup-starter",
+      "setup-programs",
+      "setup-demo",
     ])
     await screen.find('[data-test="setup-source-program:claude-code"] button').trigger("click")
     const pages = []
@@ -420,8 +411,25 @@ describe("SetupScreen", () => {
 
   it("plays the demo without a model", async () => {
     const screen = await open()
-    await click(screen, "setup-demo")
-    expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: true })
+    for (const way of ["setup-demo", "setup-no-account"]) {
+      sessions.lessons.mockClear()
+      await click(screen, way)
+      expect(sessions.lessons.mock.calls, way).toEqual([[{ demo: true }]])
+    }
+  })
+
+  it("sends a key to the company whose name was pressed", async () => {
+    const pages = ["moonshot", "deepseek"].map((id) => ({
+      id,
+      name: id,
+      url: `https://${id}/keys`,
+    }))
+    const screen = await open(ownerView({ other: [source("key", { pages })] }))
+    await click(screen, "company-moonshot")
+    wire.scripts.push([done])
+    connected()
+    await type(screen, "key", " k1 ")
+    expect(wire.requests).toEqual([{ kind: "key", key: "k1", provider: "moonshot" }])
   })
 
   it("offers the lessons in the first steps only, and to who has not been through them", async () => {
@@ -439,35 +447,13 @@ describe("SetupScreen", () => {
     connectModel({ from: gem })
     openTab.mockClear()
     const screen = await open(ownerView(), { again: true })
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
     connected()
     wire.scripts.push([done])
-    await type(screen, "key", "sk-1")
+    await paste(screen, "sk-1")
     expect(openTab).not.toHaveBeenCalled()
     api.approvals.mockResolvedValue({ ...ownerView().approvals, answered: true, chosen: "ask" })
     await click(screen, "setup-approvals-ask")
     expect(openTab.mock.calls).toEqual([[gem]])
-  })
-
-  it("has one Back in Settings, which leaves an attempt first and then the ways", async () => {
-    const found = [source("env", { provider: "openai" })]
-    const view = ownerView({ needed: false, fresh: false, connected: true, model: "m/x", found })
-    setup.view = null
-    api.view.mockResolvedValue(view)
-    api.detect.mockResolvedValue(view)
-    connecting.value = true
-    const section = mount(ConnectPart, { global: { stubs: { DirectoryPicker: true } } })
-    await flushPromises()
-    wire.scripts.push([problem("refused", [action("retry")])])
-    await section.find('[data-test="setup-source-env"] button').trigger("click")
-    await flushPromises()
-    expect(at(section, "setup-attempt").exists()).toBe(true)
-    expect(at(section, "setup-cancel").exists()).toBe(false)
-    await click(section, "setup-section-back")
-    expect(at(section, "setup-sources").exists()).toBe(true)
-    await click(section, "setup-section-back")
-    expect(connecting.value).toBe(false)
-    section.unmount()
   })
 
   it("tells a guest who has to act and shows no way to enter a key", async () => {
@@ -479,21 +465,5 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-enter").exists()).toBe(false)
     expect(api.detect).not.toHaveBeenCalled()
     expect(at(await open(guest("admin_token")), "setup-enter").exists()).toBe(true)
-  })
-
-  it("says when the host did not carry out a step, and lets it be tried again", async () => {
-    connecting.value = true
-    const answered = { ...ownerView().approvals, answered: true }
-    const screen = await open(ownerView(), { again: true })
-    connected({ approvals: answered })
-    wire.scripts.push([done])
-    await screen.find('[data-test="setup-source-key"] button').trigger("click")
-    await type(screen, "key", "sk-1")
-    sessions.begin.mockRejectedValueOnce(new Error("no package"))
-    await click(screen, "setup-begin")
-    expect(at(screen, "setup-failed").text()).toBe("no package")
-    await click(screen, "setup-begin")
-    expect(at(screen, "window").text()).toBe("@/creatures/x")
-    connecting.value = false
   })
 })

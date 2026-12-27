@@ -410,7 +410,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     login = config_dir() / "codex-auth.json"
     login.write_text(json.dumps({**_saved_login(), "expires_at": 1}), encoding="utf-8")
     assert client.get(f"{SETTINGS}/codex-status").json()["expired"] is True
-    assert client.get(f"{SETTINGS}/codex-usage").status_code == 401
+    assert client.get(f"{SETTINGS}/codex-usage").json()["status"] == "auth_expired"
 
 
 def _connect(client: TestClient, request: dict, bring=None) -> list[dict]:

@@ -440,8 +440,8 @@ describe("shared ModelSwitcher host context", () => {
     const wrapper = mountShared(context)
     await flushPromises()
     await openDrawer(wrapper)
-    await buttonByText(wrapper, "MiMo").trigger("click")
-    await buttonByText(wrapper, "Qwen · DashScope").trigger("click")
+    await buttonByText(wrapper, "Xiaomi MiMo").trigger("click")
+    await buttonByText(wrapper, "Qwen").trigger("click")
     await flushPromises()
     finishMimo({ models: [{ id: "stale", name: "Wrong provider" }] })
     await flushPromises()
@@ -585,7 +585,7 @@ describe("shared ModelSwitcher host context", () => {
     const providerTab = wrapper.get(
       '[data-test="model-provider-tabs"] [role="tab"][aria-selected="true"]',
     )
-    expect(providerTab.text()).toBe("Codex")
+    expect(providerTab.text()).toBe("ChatGPT")
     expect(providerTab.attributes("tabindex")).toBe("0")
 
     expect(wrapper.get(".model-row.is-active").text()).toContain("Sol")
@@ -891,7 +891,7 @@ describe("shared ModelSwitcher backend selection flags", () => {
   it("hides an exclusive backend from a creature of another class", async () => {
     for (const creatureClass of [null, "pkg.mod:Other"]) {
       const wrapper = await open(FLAGGED, { creatureClass, lockedBackend: null })
-      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["Codex", "disc"])
+      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["ChatGPT", "disc"])
     }
   })
 
@@ -901,7 +901,7 @@ describe("shared ModelSwitcher backend selection flags", () => {
       { creatureClass: "pkg.mod:Ext", lockedBackend: null },
       "ext/e-1",
     )
-    expect(tabs(free).map((t) => t.replace(/\d+$/, ""))).toEqual(["Codex", "disc", "ext"])
+    expect(tabs(free).map((t) => t.replace(/\d+$/, ""))).toEqual(["ChatGPT", "disc", "ext"])
     const locked = await open(
       FLAGGED,
       { creatureClass: "pkg.mod:Ext", lockedBackend: "ext" },

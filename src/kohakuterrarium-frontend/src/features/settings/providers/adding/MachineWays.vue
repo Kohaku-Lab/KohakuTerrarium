@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="!providers.usable('codex')" :title="t('settings.providers.oauthTitle')" data-test="machine-ways">
+  <SettingsGroup v-if="!providers.usable('codex')" :title="t('settings.providers.oauthTitle')" data-place="subscriptions" data-test="machine-ways">
     <SettingsRow :title="t('providers.name.codex')" :hint="t('connect.codex.way')" inline>
       <KButton size="sm" variant="primary" data-control="subscription.sign-in:codex" @click="signing = true">{{ t("settings.oauth.login") }}</KButton>
     </SettingsRow>

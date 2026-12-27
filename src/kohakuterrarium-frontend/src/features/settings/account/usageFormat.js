@@ -6,12 +6,6 @@ export function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null
 }
 
-export function remainingPercent(used) {
-  const n = finiteNumber(used)
-  if (n == null) return null
-  return Math.min(100, Math.max(0, 100 - n))
-}
-
 /** <80 purple, 80–<95 amber, >=95 coral. Unknown usage has no tone. */
 export function barTone(used) {
   const n = finiteNumber(used)
@@ -57,9 +51,6 @@ export function formatDateTime(epochSeconds, style = "full") {
   if (!Number.isFinite(date.getTime())) return ""
   if (style === "full") return dateText(date)
   const time = { hour: "2-digit", minute: "2-digit" }
-  if (style === "updated" && date.toDateString() === new Date().toDateString()) {
-    return dateText(date, time)
-  }
   return dateText(date, { month: "short", day: "numeric", ...time })
 }
 

@@ -164,8 +164,8 @@ it("goes on with a server that needs no key when its form is sent at once", asyn
 })
 
 it("leads to the page of the key and back", async () => {
-  expect(await begin("openrouter")).toBe("setup.way:key")
-  expect(await press("setup.way:key")).toBe("setup.key-page:openrouter")
+  expect(await begin("openrouter")).toBe("setup.way:key:openrouter")
+  expect(await press("setup.way:key:openrouter")).toBe("setup.key-page:openrouter")
   expect(await press("setup.key-page:openrouter")).toBe("setup.value:key")
   expect(opened).toEqual(["https://or/keys"])
   expect(await fill("setup.value:key", "sk-or-1")).toBe("setup.send")

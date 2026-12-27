@@ -1,10 +1,10 @@
 <template>
   <ProviderEntry :id="backend.name" :name="nameOf(backend, t)" :state="state" :note="note" :items="[...items, ...extra]">
     <template v-if="ended" #action>
-      <KButton size="sm" data-control="grok.check" @click="load">{{ t("providers.do.check") }}</KButton>
+      <KButton size="sm" data-test="grok-check" @click="load">{{ t("providers.do.check") }}</KButton>
     </template>
     <p v-if="ended" class="m-0 kt-text-caption text-warm-500">{{ t("settings.account.grok.authExpired") }}</p>
-    <GrokUsage v-else data-place="usage" :usage="grok.usage.value" :initial="grok.initial.value" :error="grok.error.value" :stale="grok.stale.value" :stale-at="grok.staleAt.value" />
+    <template v-if="!ended" #usage><GrokUsage :usage="grok.usage.value" :initial="grok.initial.value" :error="grok.error.value" :stale="grok.stale.value" :stale-at="grok.staleAt.value" /></template>
   </ProviderEntry>
 </template>
 
