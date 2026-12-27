@@ -18,6 +18,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     normalize_session_stem,
 )
+from kohakuterrarium.terrarium.budding.copies import births_in, tidy_left
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred
@@ -96,6 +97,7 @@ def _session_id(path: Path) -> str:
 
 def _delete(files: set[Path], artifacts: bool) -> int:
     deleted = 0
+    births = [own for path in files for own in births_in(path)]
     staging = (config_dir() / STAGING_FOLDER).resolve()
     for path in sorted(files):
         if path.exists():
@@ -106,6 +108,7 @@ def _delete(files: set[Path], artifacts: bool) -> int:
         if folder.parent.resolve() == staging and not any(folder.glob("*.artifacts")):
             # The folder was made for this copy.
             shutil.rmtree(folder, ignore_errors=True)
+    tidy_left(births, {path.parent for path in files})
     return deleted
 
 

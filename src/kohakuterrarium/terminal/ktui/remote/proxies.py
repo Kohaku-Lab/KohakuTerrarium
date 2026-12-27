@@ -8,7 +8,7 @@ drives (``remote_drives.py``).
 
 import asyncio
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import partial
@@ -715,6 +715,7 @@ class RemoteEngine:
 
     def __init__(self, session: "RemoteSession"):
         self.session = session
+        self._copies: list[dict[str, str]] = []
 
     @property
     def moved(self) -> dict[str, Moved]:
@@ -818,7 +819,12 @@ class RemoteEngine:
         path = f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
         body = await self.session.delete(f"{path}?subtree=true" if subtree else path)
         await self.session.refresh_creatures()
+        self._copies = (body or {}).get("copies") or []
         return (body or {}).get("waiting") or []
+
+    def copies_left(self, _creature_ids: Iterable[str]) -> list[dict[str, str]]:
+        """The copies of projects that stay of the creatures that were just removed."""
+        return self._copies
 
     async def bud_before(self, cid: str) -> dict[str, Any]:
         """What to know before a creature becomes two; an older server cannot do it."""

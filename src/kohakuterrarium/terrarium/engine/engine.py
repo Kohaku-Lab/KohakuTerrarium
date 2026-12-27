@@ -61,6 +61,7 @@ from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owne
 from kohakuterrarium.terrarium.attention.settings import watch_attention_settings
 from kohakuterrarium.terrarium.attention.watch import look_again
 from kohakuterrarium.terrarium.budding.asked import BudAsked
+from kohakuterrarium.terrarium.budding.leaving import CopiesOfBuds
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -205,6 +206,7 @@ class Terrarium:
         self.arrivals = Arrivals()
         # What commands of its creatures left running, also of those that are gone.
         self.left_running = LeftRunning(session_dir)
+        self.bud_copies = CopiesOfBuds(self)
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
@@ -665,13 +667,35 @@ class Terrarium:
         to how it was. What a guest leaves behind always stays in one graph.
         With the last creature of a graph its guests leave, and its session is
         paused and closed; after an undone add that is up to the caller.
+        The copy of a project that a bud worked in goes with it when nothing in it would
+        be lost; ``bud_copies.left_by`` tells of one that stays.
         Raises ``KeyError`` when the creature is not in the engine.
         """
+        tidying: list[asyncio.Task[None]] = []
+        await self._remove(creature, split, subtree, tidying)
+        await self.bud_copies.settle(tidying)
+
+    def copies_left(self, creature_ids: Iterable[str]) -> list[dict[str, str]]:
+        """``name``, ``folder`` and ``branch`` of the copies of projects that stay of
+        these buds, which were removed."""
+        return self.bud_copies.left_by(creature_ids)
+
+    async def _remove(
+        self,
+        creature: CreatureRef,
+        split: bool,
+        subtree: bool,
+        tidying: list[asyncio.Task[None]],
+    ) -> None:
+        """:meth:`remove_creature`; what tidies the copies of buds goes into ``tidying``."""
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(self._no_creature(cid))
         ends_session = split
+        # Without its session here it was only being brought back, and may come again.
+        saved = ends_session and c.graph_id in self._session_stores
+        copy = self.bud_copies.of(c) if saved else None
         if is_guest(c):
             split = False
             if not c.agent.left:
@@ -688,12 +712,12 @@ class Terrarium:
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
-                await self.remove_creature(below[-1], split=split)
+                await self._remove(below[-1], split, False, tidying)
         graph = self._topology.graphs.get(c.graph_id)
         if ends_session and graph is not None and set(graph.resident_ids) == {cid}:
             for guest in graph.creature_ids - {cid}:
                 self._creatures[guest].agent.left = True
-                await self.remove_creature(guest)
+                await self._remove(guest, True, False, tidying)
         old_gid = c.graph_id
         await c.stop(requested=False)
         if self._creatures.get(cid) is not c:
@@ -793,6 +817,8 @@ class Terrarium:
         await self._drain_drive_topology()
         if ends_session:
             await _autosession.close_emptied_session(self, old_gid)
+        if copy is not None:
+            tidying.append(self.bud_copies.leave(copy))
 
     def capture_context(self, creature: CreatureRef) -> ContextSnapshot:
         """Capture the immutable context of a creature hosted by this engine."""

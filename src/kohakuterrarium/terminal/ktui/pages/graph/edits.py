@@ -374,14 +374,26 @@ class GraphEdit:
             if await shell.panel(Confirm(question=question)):
                 waiting = await shell.engine.remove_creature(cid)
                 shell.app.notify(_removed(name, 0, waiting), "success")
+                self._tell_copies([cid])
             return
         choices = _removals(name, team, cid, len(below) + 1 < len(shell.entries))
         answer = await shell.panel(Picker(items=choices, title=question))
         if answer not in (ONLY, SUBTREE):
             return
         waiting = await shell.engine.remove_creature(cid, subtree=answer == SUBTREE)
-        gone = len(below) if answer == SUBTREE else 0
-        shell.app.notify(_removed(name, gone, waiting), "success")
+        gone = below if answer == SUBTREE else []
+        shell.app.notify(_removed(name, len(gone), waiting), "success")
+        self._tell_copies([cid, *gone])
+
+    def _tell_copies(self, removed: list[str]) -> None:
+        """Say where the work is that buds which were removed left in their copies."""
+        for one in self.shell.engine.copies_left(removed):
+            said = say(
+                "What {name} changed is not all in the project. It stays in {folder}, "
+                "on the branch {branch}.",
+                **one,
+            )
+            self.shell.app.notify(said, "warning")
 
 
 def _removed(name: str, below: int, waiting: Any) -> str:

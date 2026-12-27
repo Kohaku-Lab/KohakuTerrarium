@@ -479,8 +479,8 @@ ENTRIES = (
         "storage",
         "left-files",
         "Files that stayed on the computer KT runs on when their session was deleted, "
-        "old files of upgraded sessions, and older releases of KT, some of them kept to go "
-        "back to after an update.",
+        "old files of upgraded sessions, copies of Git projects that buds work in, and older "
+        "releases of KT, some of them kept to go back to after an update.",
         _left_files,
         "sessions",
         host=False,

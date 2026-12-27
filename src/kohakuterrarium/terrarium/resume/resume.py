@@ -27,7 +27,6 @@ from kohakuterrarium.session.own.resuming import (
     known_of,
     legacy_folder,
     readable,
-    unread_folders,
 )
 from kohakuterrarium.session.machines.holder import (
     HOST_NODE,
@@ -159,7 +158,7 @@ def prepare_resume_workspace(
         replacements,
         allow_valid_targets=pwd is not None,
         closed_members=closed_members,
-        unread=unread_folders(path, meta),
+        unread=_workspace.folders_not_asked(path, meta),
     )
 
 
@@ -353,7 +352,7 @@ async def resume_into_engine(
             replacements,
             allow_valid_targets=pwd is not None,
             closed_members=closed_members,
-            unread=await asyncio.to_thread(unread_folders, path, meta),
+            unread=await asyncio.to_thread(_workspace.folders_not_asked, path, meta),
         )
         resumed = await _resume_manifest_into_engine(
             engine,

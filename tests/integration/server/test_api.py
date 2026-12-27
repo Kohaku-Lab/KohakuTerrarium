@@ -3752,7 +3752,7 @@ terrarium:
         # creature route accepts name or id); the session shrinks back.
         resp = client.delete(f"/api/sessions/active/{session_id}/creatures/bob")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed", "waiting": []}
+        assert resp.json() == {"status": "removed", "waiting": [], "copies": []}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert resp.status_code == 200
         assert {c["name"] for c in resp.json()} == {"alice"}

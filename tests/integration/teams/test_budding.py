@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import os
+import threading
 from contextlib import closing
 from pathlib import Path
 
@@ -12,7 +14,12 @@ from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.deletion import delete_saved
 from kohakuterrarium.studio.sessions.search.search import search_session_history
+from kohakuterrarium.terrarium.budding.asked import BudAsked
+from kohakuterrarium.terrarium.budding.bud import bud
+from kohakuterrarium.terrarium.budding.copies import sweep
+from kohakuterrarium.terrarium.budding.folder import birth_of, tidy
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 from tests.helpers.packages.git_tree import Tree
@@ -23,6 +30,10 @@ pytestmark = pytest.mark.timeout(60)
 
 def _config(name: str) -> AgentConfig:
     return AgentConfig(name=name, system_prompt=f"You are {name}.", tools=[])
+
+
+async def _refuse(*_args, **_kwargs) -> None:
+    raise RuntimeError("no room")
 
 
 def _folder(creature) -> Path:
@@ -134,6 +145,137 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
     with closing(SessionStore.open_readonly(saved)) as record:
         said = json.dumps([one.get("content") for one in record.get_events("bee")])
     assert "your half" in said
+
+
+async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(tmp_path):
+    """However a bud leaves, its copy goes unless it holds work; one that may come back
+    finds its copy, and what an earlier run left behind is found later."""
+    project = Tree(tmp_path / "project")
+    project.commit(**{"a.txt": "one\n"})
+    project.write("open.txt", "not committed\n")
+    remove = "group_remove_node"
+    llm = ScriptedLLM(
+        [
+            ScriptEntry("hello"),
+            ScriptEntry(calls=[(remove, {"creature_id": "read"})]),
+            ScriptEntry(calls=[(remove, {"creature_id": "work"})]),
+            *["fine"] * 9,
+        ]
+    )
+    sessions = tmp_path / "sessions"
+    where = {"session_dir": str(sessions), "pwd": str(project.root)}
+    config = _config("ann")
+    config.tools = [ToolConfigItem(name=remove)]
+
+    def branches() -> set[str]:
+        return set(project.git("branch", "--format=%(refname:short)").split())
+
+    async with Terrarium(**where) as engine:
+        ann = await engine.add_creature(config, llm=llm, io="none")
+        await ann.agent.run("hello")
+        buds = {
+            name: await engine.bud(ann, name=name) for name in ("idle", "rest", "late")
+        }
+        for name in ("read", "work", "lead"):
+            buds[name] = await bud(engine, ann, BudAsked(name=name), parent=ann)
+        copies = {name: _folder(one) for name, one in buds.items()}
+        assert branches() == {"main", *(f"kt/{name}" for name in buds)}
+
+        await engine.remove_creature(buds["idle"])
+        assert not copies["idle"].exists()
+
+        # A creature that still works in the copy of a bud keeps it.
+        helper = await engine.add_creature(
+            _config("helper"),
+            llm=ScriptedLLM(),
+            io="none",
+            graph=ann.graph_id,
+            parent_creature_id=buds["lead"].creature_id,
+            pwd=str(copies["lead"]),
+        )
+        await engine.remove_creature(buds["lead"])
+        assert copies["lead"].exists()
+        await engine.remove_creature(helper)
+        assert not copies["lead"].exists()
+
+        # A team that goes splits the graph; the session before that still names the buds.
+        other = await engine.add_creature(
+            _config("other"), llm=ScriptedLLM(), io="none", graph=ann.graph_id
+        )
+        below = await bud(engine, ann, BudAsked(name="below"), parent=other)
+        await engine.remove_creature(other, subtree=True)
+        assert not _folder(below).exists()
+
+        (copies["work"] / "a.txt").write_text("work\n")
+        await ann.agent.run("send them away")
+        told = json.dumps(llm.call_log[-1])
+        assert not copies["read"].exists() and copies["work"].exists()
+        assert told.count("copies_that_stay") == 1
+        assert "kt/work" in told and copies["work"].name in told
+        assert branches() == {"main", "kt/work", "kt/rest", "kt/late"}
+        store = ann.agent.session_store
+        await store.run(store.flush)
+        saved = Path(store.path)
+
+    # A bud that comes back with its session finds its copy as it was.
+    assert (copies["rest"] / "open.txt").read_text() == "not committed\n"
+    place = copies["rest"].parent.parent
+    for copy in (copies["rest"], copies["work"]):
+        os.utime(copy / ".git", (0, 0))
+    assert sweep(place, [sessions], pause=0) == 0
+    async with Terrarium(**where) as engine:
+        await engine.adopt_session(saved, llm=ScriptedLLM(["back"] * 3))
+        here = {one.name: one for one in engine.list_creatures()}
+        assert set(here) == {"ann", "rest", "late"}
+        assert _folder(here["rest"]) == copies["rest"]
+
+    # The user deletes the copies of a closed session: who comes back gets a new one.
+    project.write("since.txt", "later\n")
+    for name in ("rest", "late"):
+        assert tidy(birth_of(copies[name])[0])
+    async with Terrarium(**where) as engine:
+        # A start that fails leaves no copy that nobody was told of.
+        with pytest.MonkeyPatch.context() as broken:
+            broken.setattr(engine, "attach_session", _refuse)
+            with pytest.raises(RuntimeError, match="no room"):
+                await engine.adopt_session(saved, llm=ScriptedLLM(["back"]))
+        assert not copies["rest"].exists()
+    again = ScriptedLLM(["back"] * 3)
+    async with Terrarium(**where) as engine:
+        await engine.adopt_session(saved, llm=again)
+        rest = next(one for one in engine.list_creatures() if one.name == "rest")
+        assert _folder(rest) == copies["rest"]
+        assert (copies["rest"] / "since.txt").read_text() == "later\n"
+        assert Path(rest.agent.session_store.meta["pwd"]) == project.root
+        await rest.agent.run("go on")
+        assert "was deleted while this session was closed" in json.dumps(again.call_log)
+        assert rest.descent.own.branch in branches()
+
+    # With the session go the copies of its buds, but not the work of one.
+    delete_saved(saved.name.split(".")[0], sessions)
+    await wait_until(
+        lambda: all(one.name != "kt-bud-copies" for one in threading.enumerate()),
+        what="the copies being looked at",
+    )
+    assert branches() == {"main", "kt/work"}
+    assert [name for name, copy in copies.items() if copy.exists()] == ["work"]
+    # Merged later, by hand, it is found by the next start of KT.
+    git = object.__new__(Tree)
+    git.root = copies["work"]
+    git.git("commit", "-q", "-m", "work", "a.txt")
+    project.git("merge", "-q", "kt/work")
+    assert sweep(place, [sessions], pause=0) == 1
+    assert not copies["work"].exists() and branches() == {"main"}
+
+    # The last creature of a session works in the project again when that comes back.
+    async with Terrarium(**where) as engine:
+        ann = await engine.add_creature(_config("ann"), llm=ScriptedLLM(), io="none")
+        await ann.agent.run("hello")
+        last = await engine.bud(ann)
+        await engine.remove_creature(ann)
+        assert _folder(last).exists()
+        await engine.remove_creature(last)
+        assert not _folder(last).exists()
 
 
 async def test_each_knows_the_way_of_the_other_and_the_original_what_was_taken(

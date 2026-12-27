@@ -103,7 +103,8 @@ class ClusterChanges:
     async def remove(
         self, creature_id: str, *, subtree: bool = False, by_user: bool = False
     ) -> dict[str, Any]:
-        """Remove a creature; ``waiting`` are those that go when their machine is back."""
+        """Remove a creature; ``waiting`` are those that go when their machine is back,
+        ``copies`` the copies of projects that stay."""
         going = [creature_id]
         if subtree:
             graph = self._gctx.graph
@@ -114,6 +115,7 @@ class ClusterChanges:
                     await self.control(creature_id, "stop")
         changed: list[str] = []
         waiting: list[dict[str, str]] = []
+        copies: list[dict[str, str]] = []
         absent = self._absent_graphs(creature_id)
         try:
             if not subtree:
@@ -125,7 +127,9 @@ class ClusterChanges:
                     self._note(member, subtree=subtree, by_user=by_user)
                     waiting.append({"name": member.name, "machine": member.machine})
                     absent |= {member.graph_id}
-                changed += left or []
+                else:
+                    changed += left["graph_ids"]
+                    copies += left.get("copies", ())
                 self._service.forget_creature(one)
                 ids = (one, *member.former_ids)
                 self._group.kin.removed(ids, heir, absent)
@@ -134,14 +138,14 @@ class ClusterChanges:
             asked = {self._part_of(one)["machine"] for one in going}
             await list_now(self._service, team, needed=asked)
             await self._settle(changed)
-        return {"waiting": waiting}
+        return {"waiting": waiting, "copies": copies}
 
-    async def _remove_there(self, creature_id: str) -> list[str] | None:
-        """Have its machine remove a creature: the graphs left, None when it is away."""
+    async def _remove_there(self, creature_id: str) -> dict[str, Any] | None:
+        """Have its machine remove a creature: its answer, None when it is away."""
         if absence(self._part_of(creature_id)):
             return None
         try:
-            return (await self._on(creature_id, "remove"))["graph_ids"]
+            return await self._on(creature_id, "remove")
         except MachineLostError:
             return None
 

@@ -41,8 +41,10 @@ from kohakuterrarium.studio.sessions.parts import PartKeeper
 from kohakuterrarium.studio.sessions.registry import get_session_meta
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.budding.copies import PLACE, sweep_soon
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
@@ -91,7 +93,8 @@ def make_node(
     Its creatures run in this process or in one of their own, as the settings say.
     ``folders`` tells where sessions work that come back to their team by themselves.
     ``engine`` configures an engine in this process; another process reads the
-    settings for that itself.
+    settings for that itself. Copies of projects that buds left behind are tidied a while
+    afterwards.
     """
     if runs_separate():
         node: HostNode = ApartNode(
@@ -136,6 +139,7 @@ def make_node(
         projects_in(data_dir),
     )
     refuse_deleted(node.service)
+    sweep_soon(Path(data_dir or config_dir()) / PLACE, [Path(session_dir)])
     machines = KnownMachines(node.service, Path(session_dir))
     machines.expect()
     node.service.saved_teams = SavedTeams(node.service, machines)

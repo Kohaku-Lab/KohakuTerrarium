@@ -6,7 +6,6 @@ import time
 from collections.abc import Iterable
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -28,6 +27,7 @@ from kohakuterrarium.session.store.inherited.begin import (
     taken_after,
 )
 from kohakuterrarium.terrarium.budding.asked import OWN, SAME, BudAsked
+from kohakuterrarium.terrarium.budding.copies import sweep_soon
 from kohakuterrarium.terrarium.budding.descent import Descent, keep_descent
 from kohakuterrarium.terrarium.budding.folder import (
     OwnFolder,
@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.budding.folder import (
     tidy,
     why_not,
 )
+from kohakuterrarium.terrarium.budding.leaving import buds_place, session_folders
 from kohakuterrarium.terrarium.budding.words import SOURCE, became_two, beginning
 from kohakuterrarium.terrarium.child_model import caller_model
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -49,7 +50,6 @@ from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
     inherited_settings,
 )
-from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
@@ -81,11 +81,6 @@ def refusal(creature: Creature) -> str:
     if getattr(creature.agent, "session_store", None) is None:
         return "unsaved"
     return ""
-
-
-def buds_place(engine: "Terrarium") -> Path:
-    """Where the copies of projects are that buds work in."""
-    return Path(engine.data_dir or config_dir()) / "buds"
 
 
 def why_same_folder(engine: "Terrarium", creature: Creature) -> str:
@@ -140,7 +135,7 @@ async def _bud(
     graph_id = original.graph_id
     name = name_for(engine, original, asked.name.strip(), asked.taken)
     taken, store = await _taken(original, asked)
-    own = await _own_folder(engine, original, asked.folder, name)
+    own = await _own_folder(engine, original, asked.folder, name, str(store.path))
     try:
         # It is in the record of the graph only with its own record.
         with _checkpoint.suppress(engine):
@@ -234,7 +229,7 @@ async def _taken(original: Creature, asked: BudAsked) -> tuple[Taken, Any]:
 
 
 async def _own_folder(
-    engine: "Terrarium", original: Creature, wanted: str, name: str
+    engine: "Terrarium", original: Creature, wanted: str, name: str, session: str
 ) -> OwnFolder | None:
     if wanted == SAME:
         return None
@@ -247,7 +242,8 @@ async def _own_folder(
     if why:
         return None
     place = buds_place(engine)
-    return await asyncio.to_thread(make_own, folder_of(original), place, name)
+    sweep_soon(place, session_folders(engine))
+    return await asyncio.to_thread(make_own, folder_of(original), place, name, session)
 
 
 _WHY = {
@@ -395,4 +391,4 @@ def _say(engine: "Terrarium", creature: Creature, text: str) -> None:
     run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
 
 
-__all__ = ["bud", "buds_place", "folder_of", "name_for", "refusal", "why_same_folder"]
+__all__ = ["bud", "folder_of", "name_for", "refusal", "why_same_folder"]

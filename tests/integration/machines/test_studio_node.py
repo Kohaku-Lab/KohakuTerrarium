@@ -35,6 +35,7 @@ from kohakuterrarium.studio.setup.detect import logins
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from kohakuterrarium.terrarium.session.own_order import saved_order
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.file.text.change import text_change
 from tests.helpers.computer.fake_computer import FakePlace
@@ -400,6 +401,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.rename_creature", creature_id=bob, name="bobby")
     await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    # The user's order of the creatures stays when that of the channels changes, and is saved.
+    wanted = {"creatures": [bob, alice], "channels": ["plan"]}
+    for kind, names in wanted.items():
+        order = await ask("sessions.set_order", session_id=sid, changes={kind: names})
+    assert order == wanted == saved_order(engine, sid)
     given = await ask("sessions.set_look", creature_id=bob, look="kohaku")
     assert given["look"] == engine.get_creature(bob).look == "kohaku"
     joined = await ask(
@@ -754,6 +760,9 @@ async def _become_two(ask, engine: Terrarium, creature: str) -> None:
     await wait_until(lambda: not any(is_at_work(one) for one in two))
     await ask("sessions.give_back", creature_id=bud["creature_id"])
     await wait_until(lambda: bud["creature_id"] not in engine, timeout=20)
+    # It worked in the same folder: no copy of a project stays.
+    gone = [bud["creature_id"]]
+    assert await ask("sessions.copies_left", creature_ids=gone) == []
     await wait_until(lambda: not is_at_work(two[0]))
 
 

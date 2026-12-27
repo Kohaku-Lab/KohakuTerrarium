@@ -111,6 +111,13 @@ def _in_force(marker: Any, folder: Path) -> Any:
     return marker
 
 
+def has_gone_on(marker: Any, folder: Path) -> bool:
+    """Whether a session in ``folder`` with this successor ``marker`` goes on in others only,
+    since it was merged or split."""
+    now = _in_force(marker, folder)
+    return isinstance(now, Mapping) and now.get("state") == READY
+
+
 def _highest_file(path: Path) -> Path:
     """The file of the newest format this version reads, by the names alone."""
     known = [

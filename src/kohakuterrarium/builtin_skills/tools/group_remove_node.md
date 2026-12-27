@@ -25,6 +25,8 @@ Removes a creature and its edges from the graph.
 - A member on another machine is removed the same way. While that machine is
   away it is gone for your team at once, and `later` says that it stops when the
   machine is back. Children on such a machine are handed over then, too.
+- The copy of the Git project that a bud worked in goes with it, unless it holds
+  changes that are nowhere else: then `copies_that_stay` names its folder and branch.
 - Refused when it would cut the group in two, unless you are privileged. Each
   side then gets its own session.
 - A stopped member can be started again, a removed one cannot.

@@ -439,7 +439,8 @@ Creature CRUD:
   - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
   - `works_at`, `package_tools_here`: let its tools [work at another place](../guides/work-elsewhere.md), as the fields of the config do.
   - `name`: spawn-time display-name override.
-- `await engine.remove_creature(creature, *, split=True, subtree=False)`: stop + remove; may
+- `await engine.remove_creature(creature, *, split=True, subtree=False)`: stop + remove (the copies of
+  projects that stay of removed buds: `engine.copies_left(creature_ids)`); may
   auto-split the graph (`split=False` keeps it one). Its children and channels go to its
   creator; `subtree=True` removes everything below it too.
 - `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`:

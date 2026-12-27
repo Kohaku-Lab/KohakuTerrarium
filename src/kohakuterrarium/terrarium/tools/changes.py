@@ -87,13 +87,17 @@ class LocalChanges:
     async def remove(
         self, creature_id: str, *, subtree: bool = False
     ) -> dict[str, Any]:
-        """Remove a creature, with everything below it for ``subtree``."""
+        """Remove a creature, with everything below it for ``subtree``.
+
+        ``copies`` are the copies of projects that stay (``CopiesOfBuds.left_by``).
+        """
         members = self._engine.get_graph(
             self._engine.get_creature(creature_id).graph_id
         ).creature_ids
         before = list(members)
         await self._engine.remove_creature(creature_id, subtree=subtree)
-        return {"graph_ids": self._graphs_of(before)}
+        left = self._engine.bud_copies.left_by(before)
+        return {"graph_ids": self._graphs_of(before), "copies": left}
 
     async def adopt(self, creature_id: str, parent_id: str | None) -> dict[str, Any]:
         """Give a creature another creator, which may live on another machine.

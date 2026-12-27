@@ -81,9 +81,25 @@ The graph shows a dotted line from the first one to its bud. The layer **Who cam
 turn to write what the first one should know. The first one gets that text as a message, and the bud leaves. Its
 conversation stays in the session.
 
-Its copy and its branch go with it when nothing would be lost: everything it changed is merged, or it changed
-nothing. Otherwise they stay, and the message says where. A bud you remove yourself always leaves them; `git worktree list`
-shows the copies, `git worktree remove <folder>` removes one.
+## What becomes of its copy
+
+A copy is the whole project once more on the disk. It is deleted with its branch as soon as the bud is gone and
+nothing would be lost: the bud changed nothing, or all it changed is merged. A copy stays that has another Git
+repository inside, a merge or rebase half done, commits on no branch, or is locked. Python's compiled files and folders
+marked as a cache (`CACHEDIR.TAG`) do not count as work. Anything else that Git ignores does, such as `node_modules`.
+
+| The bud | Its copy |
+| --- | --- |
+| gives back, or is removed by you or a creature, alone or with its team | Goes. With work that is not merged it stays, and you or the creature read where it is and on which branch. |
+| is in a session that you close | Stays: the bud finds it as it was when the session comes back. If you deleted it meanwhile, the bud gets a new one, made of the project as it is then, and is told so. |
+| was in a session that you delete | Goes, in the background. With work that is not merged it stays. |
+| shares its copy with another creature | Goes when the last of them leaves. |
+
+What an earlier run left behind, KT looks for a minute after its server starts, or when a creature becomes two, by
+the same rule. It leaves alone what is not a day old and what a saved session goes on in.
+
+**Settings → Files → Copies of projects for creatures that became two** shows how much all of them take, and deletes
+those in which nothing is lost. By hand, `git worktree list` shows the copies and `git worktree remove <folder>` removes one.
 
 ## When it is not possible
 

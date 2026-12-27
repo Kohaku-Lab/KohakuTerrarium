@@ -1,6 +1,14 @@
 """Letting a creature become two, and taking the second one back."""
 
 WORDS = {
+    "What {name} changed is not all in the project. It stays in {folder}, on the "
+    "branch {branch}.": (
+        "{name} 改的東西還沒有全部進專案，留在 {folder}，分支 {branch}。",
+        "{name} 改的东西还没有全部进项目，留在 {folder}，分支 {branch}。",
+        "{name} の変更はまだ全部はプロジェクトに入っていません。{folder} のブランチ {branch} に残っています。",
+        "{name} 의 변경은 아직 모두 프로젝트에 들어가지 않았습니다. {folder} 의 브랜치 {branch} 에 남아 있습니다.",
+        "Was {name} geändert hat, ist noch nicht alles im Projekt. Es bleibt in {folder}, auf dem Branch {branch}.",
+    ),
     "{name} becomes two": (
         "{name} 分化成兩隻",
         "{name} 分化成两只",

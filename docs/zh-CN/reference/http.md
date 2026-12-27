@@ -390,6 +390,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 删掉 `{"ids": [...]}` 里各项的旧文件，对话本身保留。删之前先把每个新文件完整读一遍。返回新列表和 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`、`changed`（旧版 KT 写过旧文件）或 `damaged`（新文件坏了）。
 
+### `GET /api/sessions/bud-copies`
+
+服务器所在电脑上，[芽体](../guides/become-two.md)工作用的 Git 项目副本：`{"items", "count", "bytes"}`，从大到小。`count` 和 `bytes` 是全部副本的，`items` 只列没有被打开着的对话使用的。每项有 `id`、`path`、`name`、`project`、`branch`、`bytes`、`made`（1970 年以来的秒数）、`session`（有保存的对话在用）和 `title`（列表里怎么称呼那个对话）。
+
+### `POST /api/sessions/bud-copies/delete`
+
+删掉 `{"ids": [...]}` 里的副本和它们的分支。返回新列表，`kept` 是留下来的 id：里面有改动还没合并，或者有程序在用。
+
 ### `GET /api/app/old-copies`
 
 这台电脑上 KT 自己用不着了、可以删的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `kept`（更新后留下来供回退的 KT）、`release`（apt 或 dnf 装它之前的 KT）或 `libraries`（包用的、给另一个 Python 装的库；`version` 是那个 Python 的版本）。仅限管理员。
@@ -507,7 +515,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的帮手和频道交给创建它的生物；带 `?subtree=true` 时它下面的全部一起移除。响应里的 `waiting` 逐个列出（`name`、`machine`）要等机器回来才会移除的生物。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的帮手和频道交给创建它的生物；带 `?subtree=true` 时它下面的全部一起移除。响应里的 `waiting` 逐个列出（`name`、`machine`）要等机器回来才会移除的生物，`copies` 列出因为芽体留下成果而保留的项目副本（`name`、`folder`、`branch`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 改它的上限：请求体是 `limit`（这只生物；特权生物返回 400）、`first` 和/或 `ratio`（整支）。数量填 0 以上的数或 `"unlimited"`，`ratio` 在 0 到 1 之间，`"default"` 清掉某一项。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 改频道：请求体是 `description`、`closed` 和/或 `attention`。`attention` 只改写到的字段，成员里的也一样；`null` 去掉一项。返回频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发消息：请求体是 `content`、`sender`（默认 `"human"`）和 `reply_to`（被回复消息的 id）。带 `message_id`（指定消息的 id）时，重复发送只算一次。返回 `message_id`，没收到它的机器列在 `held_for` / `not_delivered_to` 里。 |

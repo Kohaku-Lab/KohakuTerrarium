@@ -84,7 +84,12 @@ _MODULES: tuple[ModuleType, ...] = (
 # another one imports stands before it.
 LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.sessions.changing.budding": (
-        ("sessions.bud", "sessions.bud_before", "sessions.give_back"),
+        (
+            "sessions.bud",
+            "sessions.bud_before",
+            "sessions.copies_left",
+            "sessions.give_back",
+        ),
         (),
     ),
     "kohakuterrarium.studio.manage.point.pages": ((), ("manage.page",)),

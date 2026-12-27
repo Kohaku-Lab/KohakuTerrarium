@@ -13,6 +13,11 @@ from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.permission import split_refusal
 
+COPIES_STAY = (
+    "What it changed there is not all in the project. Merge the branch, or give the "
+    "folder up with `git worktree remove --force <folder>`."
+)
+
 
 @register_builtin("group_remove_node")
 class GroupRemoveNodeTool(MemberTool):
@@ -71,6 +76,9 @@ class GroupRemoveNodeTool(MemberTool):
         result: dict[str, Any] = {"removed": going if subtree else cid}
         if later := later_text(done.get("waiting", ())):
             result["later"] = later
+        if copies := done.get("copies"):
+            result["copies_that_stay"] = copies
+            result["note"] = COPIES_STAY
         if handed:
             result["handed_over"] = handed
             result["to"] = heir.name if heir is not None else None
