@@ -22,6 +22,7 @@ import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { pearlTab } from "@/state/tabs/pearlTab"
 import { provideConversationFiles } from "@/features/session/model/canvas/conversationFiles"
 import { useTabsStore } from "@/state/tabs/tabs"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const RELOAD_DELAY_MS = 120
@@ -190,8 +191,19 @@ export function provideSessionCanvas(ctx, { phone }) {
     isShown: (key) => ctx.side.value?.kind === "canvas" && active.value?.key === key,
     show,
     open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
+    canReturn: (creature, pearlId) =>
+      canRestore({ creature }) &&
+      !canvas.awayFrom({ creature }) &&
+      pearls.isReturnable(creature, pearlId),
+    bringBack: (creature, pearlId) =>
+      pearls
+        .bringBack(creature, pearlId)
+        .catch((error) =>
+          ElMessage.error(t("pearl.restoreFailed", { error: apiErrorDetail(error) })),
+        ),
   })
   openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)
+  showNew(ctx, canvas, phone, creatureOf)
   showWanted(ctx, canvas)
   followDrafts(canvas, drafts, ctx.chat)
   watch(
@@ -313,6 +325,45 @@ function showWanted(ctx, canvas) {
       const found = canvas.pearls.pearls.filter((pearl) => pearl.pearl_id === wish.pearlId)
       const pearl = found.find((one) => one.creature === wish.creature) || found[0]
       if (pearl) canvas.show(pearl.key)
+    },
+    { immediate: true },
+  )
+}
+
+/**
+ * Show a pearl that a creature on view, or of a team whose channel is open, just made, but on a phone, over a side view that is
+ * neither the canvas nor a file, or while the user changes the open pearl.
+ */
+function showNew(ctx, { pearls, settled, show }, phone, creatureOf) {
+  // Creature name -> the keys of all pearls it had so far.
+  const known = new Map()
+  const mayCover = () => {
+    const kind = ctx.side.value?.kind
+    // What a creature is writing becomes its pearl by itself.
+    if (kind === "canvas")
+      return !pearls.drafts[pearls.activeKey] && !pearls.activeKey.startsWith("draft:")
+    return !kind || kind === "widget" || kind === "file"
+  }
+  watch(
+    () => [settled.value, Object.keys(pearls.lists), pearls.pearls],
+    ([isSettled, names, all]) => {
+      const fresh = all.filter(({ creature, key }) => {
+        const had = known.get(creature)
+        return had && !had.has(key)
+      })
+      for (const name of names) if (!known.has(name)) known.set(name, new Set())
+      for (const { creature, key } of all) known.get(creature)?.add(key)
+      const { secondTab, activeTab, _browsedBranchByTab: browsed } = ctx.chat
+      const onView = [creatureOf(), secondTab && creatureOf(secondTab)]
+      const inChannel = [activeTab, secondTab].some((tab) => tab?.startsWith("ch:"))
+      const made = fresh.findLast(
+        ({ creature, latest, surface }) =>
+          (inChannel || onView.includes(creature)) &&
+          latest.made_by !== "user" &&
+          surface !== "chat",
+      )
+      if (!isSettled || !made || phone.value || browsed?.[activeTab]) return
+      if (ctx.tab.value === "chat" && mayCover()) show(made.key)
     },
     { immediate: true },
   )

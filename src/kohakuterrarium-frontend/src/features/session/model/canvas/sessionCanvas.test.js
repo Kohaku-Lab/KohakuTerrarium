@@ -158,7 +158,7 @@ describe("session canvas", () => {
     expect(await fail()).toEqual([told, told])
   })
 
-  it("opens for the first pearl only, and only while the side is free", async () => {
+  it("shows each new pearl when it is made, but over nothing the user changes or answers", async () => {
     const { ctx, canvas, made } = await open()
     expect(ctx.side.value).toBe(null)
     listed.c1 = [pearl("w1")]
@@ -169,8 +169,28 @@ describe("session canvas", () => {
     ctx.closeSide()
     listed.c1 = [pearl("w1"), pearl("w2", 2)]
     await made()
-    expect(canvas.entries.value).toHaveLength(2)
-    expect(ctx.side.value).toBe(null)
+    expect(ctx.side.value.kind).toBe("canvas")
+    expect(canvas.active.value.key).toBe("pearl:lead:w2")
+
+    // A new version of an earlier one is not a new pearl.
+    listed.c1 = [pearl("w1", 2), pearl("w2", 2)]
+    await made()
+    expect(canvas.active.value.key).toBe("pearl:lead:w2")
+
+    ctx.openSide("file", { path: "a.py" })
+    listed.c1 = [...listed.c1, pearl("w3", 3)]
+    await made()
+    expect(canvas.active.value.key).toBe("pearl:lead:w3")
+    expect(ctx.side.value.kind).toBe("canvas")
+
+    canvas.pearls.setDraft("pearl:lead:w3", { basedOn: "w3-v3", content: "mine" })
+    listed.c1 = [...listed.c1, pearl("w4", 4)]
+    await made()
+    expect(canvas.active.value.key).toBe("pearl:lead:w3")
+    ctx.openSide("question", { id: "q" })
+    listed.c1 = [...listed.c1, pearl("w5", 5)]
+    await made()
+    expect(ctx.side.value.kind).toBe("question")
   })
 
   describe("while the first pearl is written", () => {
@@ -238,7 +258,7 @@ describe("session canvas", () => {
       expect(canvas.active.value.key).toBe("pearl:lead:w1")
     })
 
-    it("takes no place from what the user looks at", async () => {
+    it("takes no place from what the user looks at before it is a pearl", async () => {
       listed.c1 = [pearl("w1")]
       const { ctx, canvas, chat, made } = await open()
       canvas.show("pearl:lead:w1")
@@ -252,13 +272,13 @@ describe("session canvas", () => {
       chat.toolDraftByTab.root = draft({ finished: true, pearlId: "w2", versionId: "w2-v1" })
       listed.c1 = [pearl("w1"), pearl("w2")]
       await made()
-      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      expect(canvas.active.value.key).toBe("pearl:lead:w2")
       expect(ctx.side.value.kind).toBe("canvas")
       expect(chat.toolDraftByTab).toEqual({})
     })
   })
 
-  it("stays closed on a phone, over another side view, and for pearls made earlier", async () => {
+  it("stays closed on a phone, over a question, and for pearls made earlier", async () => {
     const phone = await open({ phone: true })
     listed.c1 = [pearl("w1")]
     await phone.made()
@@ -276,10 +296,10 @@ describe("session canvas", () => {
     localStorage.clear()
     listed = {}
     const busy = await open()
-    busy.ctx.openSide("file", { path: "a.py" })
+    busy.ctx.openSide("question", { id: "q" })
     listed.c1 = [pearl("w1")]
     await busy.made()
-    expect(busy.ctx.side.value.kind).toBe("file")
+    expect(busy.ctx.side.value.kind).toBe("question")
   })
 
   it.each([
