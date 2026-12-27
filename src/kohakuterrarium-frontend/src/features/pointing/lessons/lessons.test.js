@@ -12,6 +12,7 @@ import LessonQuestion from "./LessonQuestion.vue"
 import { useLesson } from "./useLesson"
 import { end, step } from "@/features/pointing/pointing"
 import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { setup } from "@/state/setup/state"
 
 const busy = ref(false)
@@ -116,4 +117,13 @@ it.each([
   busy.value = made
   await open({ ...known, on: Asking })
   expect(question().exists()).toBe(false)
+})
+
+it("begins with what the page shows already, and does not leave the page", async () => {
+  const Canvas = defineComponent(() => () => h("button", { "data-control": "canvas.point" }))
+  page = mount(Canvas, { attachTo: document.body })
+  const before = useTabsStore().activeTab
+  expect(await showLesson("canvas")).toBe("")
+  expect(step.value.control).toBe("canvas.point")
+  expect(useTabsStore().activeTab).toBe(before)
 })

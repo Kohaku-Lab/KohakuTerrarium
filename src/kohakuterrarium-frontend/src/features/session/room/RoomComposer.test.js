@@ -46,6 +46,16 @@ describe("the composer of a channel", () => {
     expect(wrapper.find("[role=listbox]").exists()).toBe(false)
   })
 
+  it("leads to a question that a member asked in its own chat and went on without", async () => {
+    const asked = { who: "ann", asked: { wait: false } }
+    const { wrapper, chat } = show({ leftBy: (name) => (name === "ann" ? [asked] : []) })
+    const line = wrapper.get("[data-test=room-waiting]")
+    expect(line.text()).toContain("ann")
+    await line.get("button").trigger("click")
+    expect(chat.activeTab).toBe("ann")
+    expect(show().wrapper.find("[data-test=room-waiting]").exists()).toBe(false)
+  })
+
   it("picks a name with the keys; Enter sends only when the list is closed", async () => {
     const { type, names, key, composer } = show()
     await type("hi @")

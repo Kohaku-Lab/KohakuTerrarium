@@ -5,11 +5,13 @@
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
         <section class="flex-1 min-w-0 min-h-0 flex flex-col" data-region @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
           <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" :members-shown="second.roomForMembers.value || pinnedWindow ? null : membersOver" @members="membersOver = !membersOver" />
+          <div v-if="membersHidden" class="shrink-0 flex justify-end px-4 pt-3 pb-1">
+            <button class="kt-v2-float kt-v2-edge h-8 px-2.5 rounded-lg border flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
+          </div>
           <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
             <ChatColumn ref="columnRef" :strip="false" :room-below="place.under.value">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
-            <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
             <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :style="dockFloor" :channel="activeChannel" @hide="membersOver = false" />
           </div>
         </section>

@@ -321,13 +321,13 @@ plugins:
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要核准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。`ask` 本身就是在問使用者，只有寫出名稱時才需要核准。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要核准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及隊伍裡誰聽得到誰（`group_channel`、`group_wire`）。加入生物仍會詢問。寫在 `gated_tools` 裡的工具照樣詢問。 `mcp_call` 以伺服器說的為準（`readOnlyHint`）。 |
+| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、確定只列出或讀取檔案的指令、筆記、訊息、只是給你看的內容（`canvas`），以及隊伍裡誰聽得到誰（`group_channel`、`group_wire`）。加入生物仍會詢問。寫在 `gated_tools` 裡的工具照樣詢問。 `mcp_call` 以伺服器說的為準（`readOnlyHint`）。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |
 | `surface` | `modal` / `chat` | `modal` | 核准提示出現的位置。 |
 
 ### 行為
 
-`pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出事件，然後等待回覆。內容寫明工具（`tool`）、提問的 sub-agent（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個參數：`detail` 是文字，`args` 是 `{name, value}` 的清單；值是物件清單時（例如 `multi_edit` 的 `edits`）另有 `items`，每個物件各一份同樣的清單。看不見的字元與控制字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的 `truncated` 也為 true。選項為 `allow_once`、`allow_session`（「這段對話都允許」）、`deny` 與 `never_ask`（「全部允許，之後不再問」）。`allow_session` 讓整個對話不再詢問該工具：其中每隻生物與 sub-agent 都算，恢復後也一樣，它們已經在問的也會放行。內容裡的 `always` 說明它涵蓋什麼：該工具本身，或工具的 `allowed_as` 樣式，例如每個瀏覽器工具都是 `browser_*`。`never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、`timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent 把它當成普通工具失敗處理。
+`pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出事件，然後等待回覆。內容寫明工具（`tool`）、提問的 sub-agent（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個參數：`detail` 是文字，`args` 是 `{name, value}` 的清單；值是物件清單時（例如 `multi_edit` 的 `edits`）另有 `items`，每個物件各一份同樣的清單。看不見的字元與控制字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的 `truncated` 也為 true。選項為 `allow_once`、`allow_session`（「這段對話都允許」）、`deny` 與 `never_ask`（「全部允許，之後不再問」）。`allow_session` 讓整個對話不再詢問該工具：其中每隻生物與 sub-agent 都算，恢復後也一樣，它們已經在問的也會放行。內容裡的 `always` 說明它涵蓋什麼：該工具本身、工具的 `allowed_as` 樣式（例如每個瀏覽器工具都是 `browser_*`），或代表 `write`、`edit`、`multi_edit`、`notebook_edit` 的 `change_files`。`never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、`timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent 把它當成普通工具失敗處理。
 
 例外只有一種：外掛沒有可以顯示提示的宿主 agent 時，受管的呼叫會不經詢問直接放行。這發生在它的 `on_load` 執行之前，以及不帶 agent 載入外掛的宿主（例如 MCP 工具伺服器）裡。
 

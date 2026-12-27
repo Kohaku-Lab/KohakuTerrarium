@@ -6,6 +6,9 @@
 /** Whether this event is the user deleting a pearl, which is no version of it. */
 export const isPearlDeletion = (evt) => evt.change?.kind === "deleted"
 
+/** Whether this event is the user taking back such a deletion. */
+export const isPearlReturn = (evt) => evt.change?.kind === "returned"
+
 /** Where a pearl's card shows its picture: "chat" when the message itself does. */
 export function cardSurface(evt) {
   const generated = /^generated_(images|videos)\//.test(evt.artifact || "")

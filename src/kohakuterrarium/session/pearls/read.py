@@ -6,13 +6,14 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.media.stored import (
+    is_returnable,
     resolve_artifact_file,
     was_deleted,
 )
 from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
-from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
+from kohakuterrarium.session.pearls.fold import fold_pearls, gone_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import (
     PICTURES,
     is_by_others,
@@ -50,6 +51,17 @@ def pearl_events(
 ) -> list[dict[str, Any]]:
     """The events that one conversation branch has of ``agent``'s pearls, oldest first."""
     return _events(store, agent, branch_view, every=False)
+
+
+def events_of(store: Any, agent: str) -> list[dict[str, Any]]:
+    """The events of ``agent``'s pearls on every branch, oldest first."""
+    return _events(store, agent, None, every=True)
+
+
+def can_return(store: Any, pearl: dict[str, Any]) -> bool:
+    """Whether the content of every version of a deleted ``pearl`` is kept."""
+    names = {version["artifact"] for version in pearl["versions"]}
+    return all(is_returnable(store.artifacts_dir, name) for name in names)
 
 
 def hidden_pearls(store: Any) -> list[dict[str, Any]]:
@@ -342,9 +354,23 @@ def version_content(store: Any, version: dict[str, Any]) -> bytes:
 def pearl_lists(
     store: Any, agent: str, branch_view: dict | None = None
 ) -> dict[str, Any]:
-    """The answer for a client: ``pearls`` and ``deleted`` of :func:`listed_pearls`."""
+    """The answer for a client: ``pearls`` and ``deleted`` of :func:`listed_pearls`.
+
+    ``returnable`` has the newest version id of each deleted one that can come back.
+    """
     pearls, deleted = listed_pearls(store, agent, branch_view)
-    return {"recorded": True, "pearls": pearls, "deleted": deleted}
+    gone = gone_pearls(events_of(store, agent)) if deleted else {}
+    returnable = {
+        pearl_id: pearl["versions"][-1]["version_id"]
+        for pearl_id, pearl in gone.items()
+        if pearl_id in deleted and can_return(store, pearl)
+    }
+    return {
+        "recorded": True,
+        "pearls": pearls,
+        "deleted": deleted,
+        "returnable": returnable,
+    }
 
 
 def read_version(

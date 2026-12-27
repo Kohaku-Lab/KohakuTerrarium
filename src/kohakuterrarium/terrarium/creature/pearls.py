@@ -21,6 +21,7 @@ from kohakuterrarium.session.pearls.deletion import (
     deletion_in,
     hidden_record,
     record_hidden,
+    return_in,
 )
 from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.own import (
@@ -43,7 +44,12 @@ from kohakuterrarium.session.pearls.record import (
     publish_version,
 )
 from kohakuterrarium.session.pearls.texts import TEXT_TYPES, write_text
-from kohakuterrarium.session.pearls.told import add_note, tell_change, tell_deletion
+from kohakuterrarium.session.pearls.told import (
+    add_note,
+    tell_change,
+    tell_deletion,
+    tell_return,
+)
 from kohakuterrarium.session.pearls.untold import leave_untold, untold
 from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -61,7 +67,7 @@ async def creature_pearls(
     ``deleted`` holds the artifacts of each one the user deleted, by its id.
     """
     if store is None:
-        return {"recorded": False, "pearls": [], "deleted": {}}
+        return {"recorded": False, "pearls": [], "deleted": {}, "returnable": {}}
     view = branch_view or selected_branch_view(creature.agent)
     return await store.run(pearl_lists, store, record_key(creature), view)
 
@@ -87,10 +93,15 @@ async def restore_pearl(
 ) -> dict[str, Any]:
     """Append an earlier version as the newest one and return the pearls.
 
-    A page also becomes the document of the running widget.
+    A page also becomes the document of the running widget. A deleted pearl comes back
+    with every version.
     """
     book, key = _own_book(creature), record_key(creature)
     async with _changing(book, store):
+        back = await store.run(return_in, store, key, pearl_id, version_id)
+        if back is not None:
+            await _record_return(creature.agent, back)
+            return await creature_pearls(creature, store)
         newest = await book.version(pearl_id)
         made = await store.run(
             restored_version, store, key, newest, pearl_id, version_id
@@ -202,6 +213,14 @@ async def _record_deletion(agent: Any, record: dict[str, Any]) -> None:
     if page is not None:
         await page.close()
     tell_deletion(agent, record)
+
+
+async def _record_return(agent: Any, record: dict[str, Any]) -> None:
+    await publish_version(agent, record)
+    page = agent.output_router.widgets.find(record["pearl_id"])
+    if page is not None:
+        page.closed = False
+    tell_return(agent, record)
 
 
 async def report_page_errors(

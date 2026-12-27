@@ -4,6 +4,10 @@ const ROUND = 12
 const HEAD = 7
 const START = 5
 
+/** Whether the columns of the stage `el` stand under each other, as design.css says. */
+export const isStacked = (el) =>
+  getComputedStyle(el).getPropertyValue("--st-stacked").trim() === "1"
+
 /** From `[x, y]` to `[u, v]`, leaving and arriving sideways, or from above when not `sideways`. */
 export function way([x, y], [u, v], sideways) {
   if (!sideways) {

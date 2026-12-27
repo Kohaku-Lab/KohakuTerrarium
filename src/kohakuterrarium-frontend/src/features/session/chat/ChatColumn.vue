@@ -192,7 +192,8 @@ const pictures = useGemSymbols({
 provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
-const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, asksBy: useSessionWaits(ctx).asksBy, lands: !props.tab })
+const { asksBy, leftBy } = useSessionWaits(ctx)
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, asksBy, leftBy, lands: !props.tab })
 // On a phone what the conversation has to say lies over its end, which keeps that room free.
 const { isCompact } = useDensity()
 const { columns } = useShellKind()

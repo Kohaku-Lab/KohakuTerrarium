@@ -29,7 +29,7 @@
 import { ref } from "vue"
 
 import StageLines from "@/features/studio/design/stage/StageLines.vue"
-import { throughLines } from "@/features/studio/design/stage/ways"
+import { isStacked, throughLines } from "@/features/studio/design/stage/ways"
 
 /** What goes into something, the thing itself, and what comes out of it, with the lines between. */
 defineProps({
@@ -42,13 +42,10 @@ defineProps({
   near: { type: Boolean, default: true },
 })
 
-/** As in design.css, where the columns come to stand under each other. */
-const STACKED = 700
-
 const stage = ref(null)
 
 function measure(boxOf, el) {
-  const stacked = el.clientWidth <= STACKED
+  const stacked = isStacked(el)
   const ports = (side) => [...el.querySelectorAll(`[data-side="${side}"] .st-port`)].map((port, at) => boxOf(port, { id: `${side}-${at}`, on: port.classList.contains("is-on") }))
   const it = el.querySelector(stacked ? ".st-it" : ".st-fig, .st-tile")
   return throughLines({ ins: ports("ins"), it: boxOf(it), outs: ports("outs"), stacked })

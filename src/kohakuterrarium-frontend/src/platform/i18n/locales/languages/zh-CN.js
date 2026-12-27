@@ -836,6 +836,7 @@ export default {
   "studio.picker.loading": "正在读取文件夹…",
   "studio.picker.noRoots": "没有可以开始的文件夹。",
   "studio.picker.noSubdirs": "这里面没有文件夹。",
+  "studio.picker.files": "这里有 {n} 个文件。",
   "studio.picker.typePath": "输入或粘贴路径",
   "studio.picker.newFolder": "新建文件夹",
   "studio.picker.folderName": "新文件夹的名称",

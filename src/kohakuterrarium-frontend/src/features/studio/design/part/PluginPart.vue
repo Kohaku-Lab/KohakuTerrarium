@@ -40,7 +40,7 @@ import WithWithout from "@/features/studio/design/part/WithWithout.vue"
 import WrittenText from "@/features/studio/design/part/written/WrittenText.vue"
 import PartTile from "@/features/studio/design/stage/PartTile.vue"
 import StageLines from "@/features/studio/design/stage/StageLines.vue"
-import { courseLines } from "@/features/studio/design/stage/ways"
+import { courseLines, isStacked } from "@/features/studio/design/stage/ways"
 import { useDesign } from "@/features/studio/design/useDesign"
 import { useI18n } from "@/platform/i18n/i18n"
 import { listText } from "@/platform/i18n/listText"
@@ -51,9 +51,6 @@ const props = defineProps({
   /** Of `usePart`. */
   at: { type: Object, required: true },
 })
-
-/** As in design.css, where the stops come to stand under each other. */
-const STACKED = 700
 
 const { t } = useI18n()
 const { find } = useDesign()
@@ -73,6 +70,6 @@ const more = computed(() => {
 
 function measure(boxOf, el) {
   const found = [...el.querySelectorAll("[data-stop]")].map((one) => boxOf(one, { id: one.dataset.stop, here: one.classList.contains("is-here") }))
-  return courseLines({ it: boxOf(el.querySelector(".st-it")), stops: found, stacked: el.clientWidth <= STACKED })
+  return courseLines({ it: boxOf(el.querySelector(".st-it")), stops: found, stacked: isStacked(el) })
 }
 </script>

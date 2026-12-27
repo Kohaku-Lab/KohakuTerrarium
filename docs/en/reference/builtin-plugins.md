@@ -583,7 +583,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. `ask`, which is a question to the user already, is only gated when it is named. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. For `mcp_call` the word of the server counts (`readOnlyHint`). |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, a shell command of which it is sure that it only lists or reads files, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. For `mcp_call` the word of the server counts (`readOnlyHint`). |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -601,8 +601,8 @@ at the end of that value, and the payload's own `truncated` is true. The choices
 ("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
 sub-agent of it, after a resume too, and lets through what they ask about it already.
-The payload's `always` says what it covers: the tool, or the pattern in the tool's
-`allowed_as`, as `browser_*` for each browser tool. `never_ask` ends all questions, in
+The payload's `always` says what it covers: the tool, the pattern in the tool's
+`allowed_as`, as `browser_*` for each browser tool, or `change_files` for `write`, `edit`, `multi_edit` and `notebook_edit`. `never_ask` ends all questions, in
 [the whole KT](../guides/asking-before-changes.md). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.

@@ -633,9 +633,10 @@ describe("CanvasSide", () => {
     expect(at("canvas-no-match").exists()).toBe(true)
   })
 
-  it("keeps what is open when a newer pearl arrives, and closes a menu with Esc", async () => {
+  it("keeps what is open when a pearl of the user arrives, and closes a menu with Esc", async () => {
     await open([page(version(1))])
-    const newer = { ...page(version(1, { kind: "made" }, { made_at: 900 })), pearl_id: "w2" }
+    const own = { made_at: 900, made_by: "user" }
+    const newer = { ...page(version(1, { kind: "made" }, own)), pearl_id: "w2" }
     canvas.pearls.lists = {
       alice: {
         session: "g1",

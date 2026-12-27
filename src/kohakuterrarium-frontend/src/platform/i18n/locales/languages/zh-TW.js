@@ -833,6 +833,7 @@ export default {
   "studio.picker.loading": "正在讀取資料夾…",
   "studio.picker.noRoots": "沒有可以開始的資料夾。",
   "studio.picker.noSubdirs": "這裡面沒有資料夾。",
+  "studio.picker.files": "這裡有 {n} 個檔案。",
   "studio.picker.typePath": "輸入或貼上路徑",
   "studio.picker.newFolder": "新增資料夾",
   "studio.picker.folderName": "新資料夾的名稱",

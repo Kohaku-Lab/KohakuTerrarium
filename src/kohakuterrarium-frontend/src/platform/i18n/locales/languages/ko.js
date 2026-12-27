@@ -989,6 +989,7 @@ export default {
   "studio.picker.loading": "폴더 불러오는 중…",
   "studio.picker.noRoots": "시작할 폴더가 없습니다.",
   "studio.picker.noSubdirs": "이 안에는 폴더가 없습니다.",
+  "studio.picker.files": "이 안의 파일: {n}개",
   "studio.picker.typePath": "경로를 입력하거나 붙여넣기",
   "studio.picker.newFolder": "새 폴더",
   "studio.picker.folderName": "새 폴더 이름",

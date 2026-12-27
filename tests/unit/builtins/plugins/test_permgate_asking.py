@@ -211,11 +211,13 @@ async def test_one_always_allow_is_listed_and_taken_back(tmp_path, saved):
         await turn
     host = creature.gate._context.host_agent
     source = host.session_store.state if saved else remembered.context_of(host)
-    assert remembered.allowed_tools(source) == ["bash", "write"]
+    assert remembered.allowed_tools(source) == ["bash", "change_files"]
     assert remembered.take_back(source, "bash")
     assert not remembered.take_back(source, "bash")
-    assert remembered.allowed_tools(remembered.context_of(host)) == ["write"]
-    await creature.call("write")
+    assert remembered.allowed_tools(remembered.context_of(host)) == ["change_files"]
+    # A yes to one way of changing files is one to all of them.
+    for tool in ("write", "edit", "multi_edit", "notebook_edit"):
+        await creature.call(tool)
     turn = await _asked(creature)
     creature.router.answer("allow_once")
     await turn
@@ -282,6 +284,23 @@ async def test_a_question_to_the_user_needs_no_yes_unless_it_is_named(
     await asyncio.wait({turn}, timeout=0.05)
     assert creature.router.asked == times
     if times:
+        creature.router.answer("allow_once")
+    await asyncio.wait_for(turn, 5)
+
+
+@pytest.mark.parametrize(
+    ("command", "asked"),
+    [("ls -l --time-style=long-iso", 0), ("ls > names.txt", 1)],
+)
+async def test_a_command_that_only_reads_is_not_asked_about(tmp_path, command, asked):
+    creature = await _creature(_engine(tmp_path / "s"), skip_unchanging=True)
+    call = creature.gate.pre_tool_execute(
+        {"command": command}, tool_name="bash", tool=BashTool()
+    )
+    turn = asyncio.create_task(call)
+    await asyncio.wait({turn}, timeout=0.05)
+    assert creature.router.asked == asked
+    if asked:
         creature.router.answer("allow_once")
     await asyncio.wait_for(turn, 5)
 

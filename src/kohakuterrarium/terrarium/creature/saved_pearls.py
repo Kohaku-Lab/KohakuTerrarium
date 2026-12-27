@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.tools.canvas.page import page_fallback, page_spec
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.widgets.service import state_fits
 from kohakuterrarium.session.pearls.book import KeptVersion, saved_version
+from kohakuterrarium.session.pearls.deletion import return_saved_pearl
 from kohakuterrarium.session.pearls.own import (
     OwnVersion,
     changed_version,
@@ -74,6 +75,8 @@ def change_saved_pearl(
             made = changed_version(store, agent, newest, **what)
             if made is not None:
                 _add(store, agent, newest, made)
+        case "restore" if return_saved_pearl(store, agent, pearl_id, **what):
+            pass
         case "restore":
             newest = saved_version(store, agent, pearl_id)
             made = restored_version(store, agent, newest, pearl_id, **what)

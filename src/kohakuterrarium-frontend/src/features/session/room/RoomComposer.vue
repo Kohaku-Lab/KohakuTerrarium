@@ -3,7 +3,7 @@
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
     <Teleport :to="over" :disabled="!over">
       <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-      <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="room-waiting">
+      <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption" :class="room.asks.value.length ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-600 dark:text-warm-400'" role="status" data-test="room-waiting">
         <span class="shrink-0" :class="ASKS_SIGN" />{{ t("room.waiting") }}
         <button v-for="name in waiters" :key="name" type="button" class="border-0 bg-transparent p-0 font-medium text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('room.openChat', { name })" @click="room.openCreature(name)">{{ name }}</button>
       </p>
@@ -102,7 +102,7 @@ const { columns } = useShellKind()
 const onPhone = computed(() => isCompact.value && columns.value === 1)
 const over = inject(OVER_CHAT, null)
 const touch = room.touch
-const waiters = computed(() => waitersOf(room.asks.value))
+const waiters = computed(() => waitersOf([...room.asks.value, ...room.left.value]))
 const { inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const box = () => composerEl.value?.textarea

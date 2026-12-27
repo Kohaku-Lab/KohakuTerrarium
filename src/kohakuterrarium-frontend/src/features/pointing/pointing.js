@@ -110,7 +110,12 @@ export function point(steps, id = "", lesson = "") {
   const whole = steps.map(complete)
   if (!whole.length || whole.includes(null)) return false
   state.steps = whole
-  enter(0)
+  enter(
+    Math.max(
+      0,
+      whole.findIndex((one) => !isPassed(one)),
+    ),
+  )
   Object.assign(guide, { id, lesson, ended: "" })
   go(null)
   return true

@@ -39,6 +39,7 @@ import { looksShown } from "@/features/looks/store/shown"
 import { CREATURE_ICON } from "@/features/studio/app/studioKinds"
 import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import StageLines from "@/features/studio/design/stage/StageLines.vue"
+import { isStacked } from "@/features/studio/design/stage/ways"
 import { columnsOf, waysOf } from "@/features/studio/design/team/stage/places"
 import { route } from "@/features/studio/design/team/stage/routes"
 import { useDesign } from "@/features/studio/design/useDesign"
@@ -47,8 +48,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** The team in its jar: the user beside it, its channels, its creatures, and the lines by which they talk. */
 defineEmits(["open"])
 
-/** As in design.css, where the columns come to stand under each other. */
-const STACKED = 700
 /** More than these in a column are drawn small. */
 const MANY = 3
 
@@ -66,7 +65,7 @@ const lines = computed(() => waysOf(names.value, facts.value || {}, new Set(team
 
 function measure(boxOf, el) {
   const boxes = new Map([...el.querySelectorAll("[data-box]")].map((one) => [one.dataset.box, boxOf(one)]))
-  const stacked = el.clientWidth <= STACKED
+  const stacked = isStacked(el)
   const middle = Math.round(el.clientWidth / 2)
   return lines.value.filter(({ from, to }) => boxes.has(from) && boxes.has(to)).map(({ id, on, from, to }) => route({ id, on, a: boxes.get(from), b: boxes.get(to), stacked, middle, back: to.startsWith("#") && from !== "you" }))
 }

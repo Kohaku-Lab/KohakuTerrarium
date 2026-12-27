@@ -201,7 +201,7 @@ class HostPolicyMixin:
         event = approval_card(
             name,
             shown_args(args),
-            always=name,
+            always=remembered.kind_of(name),
             ends_asking=choice_file is not None,
             cwd=str(source.working_dir),
             job_id=job_id,
@@ -218,8 +218,9 @@ class HostPolicyMixin:
         )
         with asking.on_screen(event.id, still_asks, creature.output_router):
             action = await self._answer_to(event, timeout_s)
-        if action == ALWAYS and not remembered.allow(source, name):
-            self._always_allowed.add(name)
+        kind = remembered.kind_of(name)
+        if action == ALWAYS and not remembered.allow(source, kind):
+            self._always_allowed.add(kind)
         if action == ALWAYS:
             asking.let_through()
         elif action == asking.NEVER_ASK and choice_file is not None:

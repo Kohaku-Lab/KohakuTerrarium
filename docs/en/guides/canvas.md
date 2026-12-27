@@ -52,7 +52,7 @@ Say what you want to keep or use:
 - "Write the travel plan as a document on the canvas."
 - "In the plan, move the museum to Tuesday."
 
-The canvas opens by itself for the first pearl of a session when the space beside the chat is free.
+A new pearl of the creature you chat with opens beside the chat by itself, also in place of a file or another pearl, but not while you change a pearl, over a question, a terminal or a screen, or on a phone.
 After that you open it, and each new version has a card in the chat.
 
 You need not wait until it is finished. While the creature writes, the canvas shows a document as it
@@ -176,11 +176,13 @@ kept as a bookmark or opened again. The session need not run and is not started:
 ## Delete one
 
 **More** → **Delete** on the canvas deletes the pearl you see. On the page **Pearls**
-it is the bin on the pearl's card, also for sessions that do not run. **Undo** in the notice brings it back for a
-few seconds. After that, or when you close the notice or KT, it is gone with all its versions and their files.
+it is the bin on the pearl's card, also for sessions that do not run. **Undo** in the notice brings it back, and
+later its card in the chat does, with all its versions. For that KT keeps the content in the folder of the
+session. To have nothing of it kept, delete the session.
 
-- The conversation stays as it is. The pearl's cards in the chat say **Deleted**.
-- The creature learns of it with your next message. It can no longer read the pearl or change it.
+- The conversation stays as it is. The pearl's cards in the chat say **Deleted** and have **Undo**. A fork, a copy
+  you give to somebody, and a pearl deleted with an older KT have no **Undo**.
+- The creature learns of it with your next message. It can no longer read the pearl or change it, until you bring it back.
 - A picture that a message shows stays in that message; it only leaves the canvas and the page **Pearls**.
 - Deleted on the canvas, a copy in a fork stays. The bin on the page **Pearls** deletes every unchanged copy the
   card stands for, and the notice says from how many sessions; a copy that was changed has a card of its own and stays.

@@ -25,6 +25,7 @@ Maker = Literal["creature", "user"]
 PICTURES = frozenset(("image", "video"))
 
 DELETED = "deleted"
+RETURNED = "returned"
 
 # Folders of a session's artifacts that hold nothing but pearls.
 _OWN_FOLDERS = ("apps/docs/", "pearls/", "canvas_images/")
@@ -120,14 +121,34 @@ def deletion_of(
     return {**record, "artifacts": sorted(artifacts)}
 
 
+def return_of(pearl_id: str, kind: Kind, title: str) -> dict[str, Any]:
+    """The record of the user taking back the deletion of a pearl, without content."""
+    change = {"kind": RETURNED}
+    return new_version(
+        pearl_id, kind, title, "", media_type="", made_by="user", change=change
+    )
+
+
 def is_deletion(event: dict[str, Any]) -> bool:
     """Whether a session event records that the user deleted a pearl."""
+    return _change_in(event) == DELETED
+
+
+def is_return(event: dict[str, Any]) -> bool:
+    """Whether a session event records that the user took back such a deletion."""
+    return _change_in(event) == RETURNED
+
+
+def counts_everywhere(event: dict[str, Any]) -> bool:
+    """Whether a pearl's record belongs to no turn, so that every branch has it."""
+    return _change_in(event) in (DELETED, RETURNED)
+
+
+def _change_in(event: dict[str, Any]) -> str:
     change = event.get("change")
-    return (
-        event.get("type", EVENT_TYPE) == EVENT_TYPE
-        and isinstance(change, dict)
-        and change.get("kind") == DELETED
-    )
+    if event.get("type", EVENT_TYPE) != EVENT_TYPE or not isinstance(change, dict):
+        return ""
+    return change.get("kind") or ""
 
 
 def is_by_others(event: dict[str, Any]) -> bool:

@@ -1354,6 +1354,13 @@ WORDS = {
         "모든 브라우저 도구",
         "Alle Browser-Werkzeuge",
     ),
+    "changing files": (
+        "改檔案",
+        "修改文件",
+        "ファイルの変更",
+        "파일 변경",
+        "Ändern von Dateien",
+    ),
     "adding creatures": (
         "加入生物",
         "添加生物",

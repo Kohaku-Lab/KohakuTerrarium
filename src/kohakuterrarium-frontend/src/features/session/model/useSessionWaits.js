@@ -1,7 +1,7 @@
 /**
  * What waits for the user in the session of `ctx`: `asks` are the questions somebody stands
  * still for, `asksBy(name)` those of one creature; `left` are the ones their creatures go on
- * without, and `openBy(name)` all of one creature, those it stands still for first.
+ * without, `leftBy(name)` those of one creature, and `openBy(name)` all of one creature, those it stands still for first.
  * `markBy(name, state)` is the mark of a creature in `state`.
  */
 
@@ -25,6 +25,7 @@ export function useSessionWaits(ctx) {
     asks,
     asksBy,
     left,
+    leftBy,
     openBy: (name) => [...asksBy(name), ...leftBy(name)],
     markBy: (name, state) =>
       markOf(state, { waits: asksBy(name).length > 0, asked: leftBy(name).length > 0 }),

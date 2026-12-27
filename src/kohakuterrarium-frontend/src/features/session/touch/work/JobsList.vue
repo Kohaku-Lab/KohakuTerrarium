@@ -30,7 +30,7 @@ import LeftRunning from "@/features/session/status/LeftRunning.vue"
 import JobMark from "@/features/session/touch/work/JobMark.vue"
 import { durationLabel, findJob, jobLine, jobList } from "@/features/session/touch/work/jobs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { waitingText } from "@/features/chat/tools/jobWaiting"
+import { waitingText, waitsForAnswer } from "@/features/chat/tools/jobWaiting"
 import { silenceOf, silenceText } from "@/features/chat/tools/silence"
 import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
@@ -53,7 +53,7 @@ const nameOf = (job) => (job.tab ? creatureNameFor(job.tab, chat._rootSourceName
 
 function noteOf(job) {
   if (job.cancelling) return t("touch.jobs.stopping")
-  if (job.waitingFor) return waitingText(job, t)
+  if (job.waitingFor) return waitingText(job, t, waitsForAnswer(chat, job))
   if (job.state === "running") return (void chat._jobTick, silenceText(silenceOf(chat, job.tab, job.id), t))
   return job.state === "error" || job.state === "stopped" ? t(`touch.jobs.${job.state}`) : ""
 }

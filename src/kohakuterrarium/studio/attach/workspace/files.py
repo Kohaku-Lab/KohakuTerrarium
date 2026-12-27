@@ -264,20 +264,25 @@ def _get_file_tree_sync(root: str, depth: int = 1):
 
 
 def _browse_directory(path: str) -> dict:
-    """Describe a directory, its parent and its visible child directories."""
+    """Describe a directory, its parent, its visible child directories and how many
+    visible files it has."""
     current = existing_folder(path)
-    directories = []
+    directories, files = [], 0
     try:
         for entry in sorted(current.iterdir(), key=lambda e: e.name.lower()):
-            if not entry.is_dir() or _should_skip(entry.name):
+            if _should_skip(entry.name):
                 continue
-            directories.append(_dir_entry(entry))
+            if entry.is_dir():
+                directories.append(_dir_entry(entry))
+            else:
+                files += 1
     except PermissionError:
-        directories = []
+        directories, files = [], 0
     return {
         "current": _dir_entry(current),
         "parent": _parent_directory(current),
         "directories": directories,
+        "files": files,
     }
 
 
@@ -408,7 +413,8 @@ async def get_file_tree(root: str, depth: int = 1):
 
 
 async def browse_directories(path: str | None = None):
-    """List visible child directories, with where to begin and the parent.
+    """List visible child directories, with where to begin and the parent, and count
+    the visible ``files``.
 
     Only a listing of the roots themselves looks at every drive; the roots next
     to a directory's children come from earlier looks.
@@ -420,6 +426,7 @@ async def browse_directories(path: str | None = None):
             "parent": None,
             "roots": _root_entries(roots),
             "directories": [],
+            "files": 0,
         }
 
     listing = await asyncio.to_thread(_browse_directory, path)
@@ -428,6 +435,7 @@ async def browse_directories(path: str | None = None):
         "parent": listing["parent"],
         "roots": _root_entries(_browse_roots.known()),
         "directories": listing["directories"],
+        "files": listing["files"],
     }
 
 
@@ -438,7 +446,7 @@ async def browse_open_folders(
 
     They are the roots, and there is no way above them.
     """
-    listing = {"current": None, "parent": None, "directories": []}
+    listing = {"current": None, "parent": None, "directories": [], "files": 0}
     if path:
         listing = await browse_directories(path)
 

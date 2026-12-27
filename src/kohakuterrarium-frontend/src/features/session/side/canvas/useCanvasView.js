@@ -20,9 +20,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { pearlFile } from "@/features/canvas/store/pearlFile"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { askLesson } from "@/features/pointing/lessons/lessons"
-import { useLesson } from "@/features/pointing/lessons/useLesson"
 import { did } from "@/features/pointing/pointing"
-import { isSessionBusy } from "@/state/sessions/members/creatures"
 import { filesAPI } from "@/platform/api/api"
 
 export function useCanvasView() {
@@ -77,7 +75,6 @@ export function useCanvasView() {
       !(comparing.value && older.value) &&
       canvas.isLive.value,
   )
-  useLesson("canvas", { busy: () => !canPoint.value || isSessionBusy(ctx.chat) })
   const pointing = ref(false)
   const pointsAt = computed(() =>
     source.value || active.value?.pearl?.kind === "code" ? "lines" : active.value?.pearl?.kind,

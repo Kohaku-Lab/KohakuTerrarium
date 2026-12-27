@@ -43,7 +43,7 @@ that you give to somebody, and a session that you import, begins without it.
 
 On a new install, a session that a person watches asks before a tool runs a command or changes
 something: the web page, the desktop app, the VS Code extension, ktui, and `kt run` with `--mode cli`,
-`tui` or `ktui`. Reading, searching, notes and messages inside the team need no answer.
+`tui` or `ktui`. Reading, searching, notes and messages inside the team need no answer, nor does a command that only lists or reads files, such as `ls -l` or `cat a.md | head`.
 
 `kt run --task`, a creature that uses its configured input and output, and the Python API never ask
 because of this: nobody is there to answer. A creature with `permgate` in its config asks wherever
@@ -57,7 +57,7 @@ you choose.
 | Answer | Holds for |
 |---|---|
 | **Allow once** | This call. |
-| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. A copy that you give to somebody or export, and a session that you import, begins without it. |
+| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers every tool that changes files, all browser tools, or all computer tools. Commands are apart from changing files. A copy that you give to somebody or export, and a session that you import, begins without it. |
 | **Deny** | This call. The creature is told and goes on. |
 | **Allow everything, never ask again** | The whole KT, see below. |
 

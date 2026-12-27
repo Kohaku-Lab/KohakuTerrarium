@@ -4,18 +4,31 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.slips.saved import leave_slip
+from kohakuterrarium.core.slips.saved import drop_slips, leave_slip, saved_rows
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
+from kohakuterrarium.session.pearls.fold import gone_pearls
 from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.pearls.read import (
+    can_return,
+    events_of,
     every_pearl,
     hidden_pearls,
     recorded_version,
     session_agents,
 )
-from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, own_file
-from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip
+from kohakuterrarium.session.pearls.record import (
+    EVENT_TYPE,
+    deletion_of,
+    own_file,
+    return_of,
+)
+from kohakuterrarium.session.pearls.told import (
+    NOTED_BY,
+    deletion_slip,
+    return_slip,
+    tells_deletion,
+)
 from kohakuterrarium.llm.media.stored import (
     FileState,
     deleted_state,
@@ -74,12 +87,13 @@ def delete_files(
 ) -> None:
     """Delete the content files of a deleted pearl (requires blocking).
 
+    Their content is kept aside for :func:`return_in`.
     ``known`` are the states they had on the machine that deleted them first.
     """
     for name in files:
         try:
             was = (known or {}).get(name)
-            store.delete_artifact(name, FileState(*was) if was else None)
+            store.delete_artifact(name, FileState(*was) if was else None, keep=True)
         except (OSError, ValueError) as exc:
             logger.warning("Pearl file not deleted", artifact=name, error=str(exc))
 
@@ -95,6 +109,44 @@ def delete_saved_pearl(
     _record(store, agent, found.record, recorded=found.recorded)
     write_out(store)
     delete_files(store, found.files)
+
+
+def return_in(
+    store: Any, agent: str, pearl_id: str, version_id: str
+) -> dict[str, Any] | None:
+    """Put the files of ``agent``'s deleted pearl back (requires blocking).
+
+    Returns the record that brings the pearl back, None when it is not deleted.
+    """
+    events = events_of(store, agent)
+    pearl = gone_pearls(events).get(pearl_id)
+    if pearl is None or not any(version_id in one["ids"] for one in pearl["versions"]):
+        return None
+    if not can_return(store, pearl):
+        raise NotFoundError("The content of this pearl is not kept any more.")
+    for name in {version["artifact"] for version in pearl["versions"]}:
+        store.return_artifact(name)
+    return return_of(pearl_id, pearl["kind"], pearl["title"])
+
+
+def return_saved_pearl(store: Any, agent: str, pearl_id: str, version_id: str) -> bool:
+    """:func:`return_in` for a creature that does not run; whether it was deleted.
+
+    The creature reads of it with its next message, unless it never read of the
+    deletion (requires blocking).
+    """
+    record = return_in(store, agent, pearl_id, version_id)
+    if record is None:
+        return False
+    store.append_event(agent, EVENT_TYPE, record)
+    if any(
+        row.get("key") == pearl_id and tells_deletion(row)
+        for row in saved_rows(store, agent)
+    ):
+        drop_slips(store, agent, pearl_id, NOTED_BY)
+    else:
+        leave_slip(store, agent, return_slip(record), instead_of=NOTED_BY)
+    return True
 
 
 def _record(
@@ -204,5 +256,7 @@ __all__ = [
     "hidden_record",
     "hide_pearl",
     "record_hidden",
+    "return_in",
+    "return_saved_pearl",
     "show_hidden",
 ]

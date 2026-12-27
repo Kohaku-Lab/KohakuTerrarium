@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import split_version_id
-from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
+from kohakuterrarium.session.pearls.record import EVENT_TYPE, counts_everywhere
 
 # Display-only legacy kinds were never part of the session history.
 UNRECORDED_RENDERERS = frozenset({"kt.progress", "kt.notification"})
@@ -123,8 +123,7 @@ class SessionWidgetsMixin:
             case "inline_ui_state":
                 self._record("inline_ui_state", dict(payload))
             case kind if kind == EVENT_TYPE:
-                # A deletion belongs to no turn, so that it counts in every branch.
-                in_turn = not is_deletion(payload)
+                in_turn = not counts_everywhere(payload)
                 self._record(EVENT_TYPE, dict(payload), in_turn=in_turn)
 
     def on_widget_close(self, event: OutputEvent) -> None:

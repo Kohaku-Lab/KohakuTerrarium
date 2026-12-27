@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { findJob, jobLine, jobList, jobText } from "./jobs"
-import { waitingText } from "@/features/chat/tools/jobWaiting"
+import { waitingText, waitsForAnswer } from "@/features/chat/tools/jobWaiting"
 
 const call = (name, id, extra = {}) => ({
   type: "tool",
@@ -76,6 +76,16 @@ describe("jobList", () => {
     // A machine does not end, as the job of the other sentence does.
     expect(said("send_1")).toBe("machine.silent desk")
     expect(said("read_1")).toBe("")
+  })
+
+  it("says that a call waits for the user while the one before it asks them", () => {
+    const question = { role: "ui_event", interactive: true, payload: { job_id: "edit_1" } }
+    const job = { tab: "lead", waitingFor: { id: "edit_1", name: "edit" } }
+    const asks = (row) => waitsForAnswer({ messagesByTab: { lead: [row] } }, job)
+    expect(asks(question)).toBe(true)
+    expect(asks({ ...question, replied: true })).toBe(false)
+    expect(asks({ ...question, payload: { job_id: "bash_1" } })).toBe(false)
+    expect(waitingText(job, (key) => key, true)).toBe("chat.call.waitingAnswer")
   })
 
   it("tells a call that never started from a failed one", () => {

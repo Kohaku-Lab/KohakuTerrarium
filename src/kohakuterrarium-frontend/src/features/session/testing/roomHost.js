@@ -30,7 +30,7 @@ const creature = (name, listens, sends) => ({
 /** `component` is a component or a function of the room; the column's viewport shows every row. */
 export function mountInRoom(
   component,
-  { props = {}, rows = [], touch = false, creatures, chat: extra = {}, stubs = {} } = {},
+  { props = {}, rows = [], touch = false, creatures, chat: extra = {}, stubs = {}, leftBy } = {},
 ) {
   const chat = reactive({
     _rootSourceName: "",
@@ -88,7 +88,7 @@ export function mountInRoom(
       )
       const { asksBy } = useSessionWaits(ctx)
       const tabKey = computed(() => chat.activeTab)
-      room = provideRoom({ ctx, tabKey, touch: ref(touch), asksBy })
+      room = provideRoom({ ctx, tabKey, touch: ref(touch), asksBy, leftBy })
       room.useViewport(viewport)
       return () =>
         component ? h(component, typeof props === "function" ? props(room) : props) : h("div")

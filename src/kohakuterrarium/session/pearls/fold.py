@@ -11,6 +11,7 @@ from kohakuterrarium.session.pearls.record import (
     PAGE_RENDERER,
     image_pearl_id,
     is_deletion,
+    is_return,
 )
 from kohakuterrarium.session.store.events.carried import INHERITED, is_carried
 
@@ -55,9 +56,25 @@ def read_pearls(
     }
 
 
+def gone_pearls(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The pearls the user deleted, by id, as :func:`fold_pearls` had them before."""
+    fold = _Fold()
+    for event in events:
+        if isinstance(event, dict):
+            fold.add(event)
+    present = {pearl["pearl_id"] for pearl in fold.result()}
+    return {
+        pearl_id: pearl
+        for pearl_id, pearl in fold.gone.items()
+        if pearl_id not in present and pearl["versions"]
+    }
+
+
 class _Fold:
     def __init__(self) -> None:
         self._pearls: dict[str, dict[str, Any]] = {}
+        # What each deleted pearl was.
+        self.gone: dict[str, dict[str, Any]] = {}
         # The content each deleted pearl had.
         self.deleted: dict[str, set[str]] = {}
         self._carried = self._inherited = False
@@ -68,9 +85,15 @@ class _Fold:
         match event.get("type"):
             case kind if kind == EVENT_TYPE and is_deletion(event):
                 pearl_id = str(event.get("pearl_id") or "")
-                self._pearls.pop(pearl_id, None)
+                if pearl_id in self._pearls:
+                    self.gone[pearl_id] = self._pearls.pop(pearl_id)
                 held = self.deleted.setdefault(pearl_id, set())
                 held.update(event.get("artifacts") or ())
+            case kind if kind == EVENT_TYPE and is_return(event):
+                pearl_id = str(event.get("pearl_id") or "")
+                if pearl_id in self.gone and pearl_id not in self._pearls:
+                    self._pearls[pearl_id] = self.gone.pop(pearl_id)
+                    self.deleted.pop(pearl_id, None)
             case kind if kind == EVENT_TYPE:
                 self._recorded(event)
             case "widget" if event.get("renderer") == PAGE_RENDERER:

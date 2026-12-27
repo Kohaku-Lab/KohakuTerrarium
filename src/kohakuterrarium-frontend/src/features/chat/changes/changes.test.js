@@ -76,6 +76,7 @@ describe("changes", () => {
       user(),
       says(
         call("bash", { command: "make" }, { result: "ok" }),
+        call("bash", { command: "ls" }, { result: "a", resultMeta: { only_reads: true } }),
         call("bash", { command: "rm x" }, { status: "error", result: denied }),
       ),
     ]

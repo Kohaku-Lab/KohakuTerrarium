@@ -24,6 +24,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.slips.saved import drop_slips, saved_rows
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
+from kohakuterrarium.llm.media.stored import KEPT_FOLDER
 from kohakuterrarium.session.artifact_sync import receive
 from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.session.pearls.record import new_version
@@ -270,6 +271,22 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
     read = _text(say("what now"))
     assert read.count(f"The user deleted image {chart['pearl_id']}") == 1
     assert read.count(DELETED_PICTURE) == 1 and read.count("data:image/png") == 1
+    # Its card in the chat brings it back, with its picture for the creature.
+    assert left.json()["returnable"] == {chart["pearl_id"]: version["version_id"]}
+    back = client.post(f"{chart_url}/versions/{version['version_id']}/restore")
+    assert back.status_code == 200, back.text
+    assert chart in back.json()["pearls"] and not back.json()["deleted"]
+    assert client.get(content).status_code == 200
+    read = _text(say("and now"))
+    assert read.count(f"brought back image {chart['pearl_id']}") == 1
+    assert read.count(DELETED_PICTURE) == 0 and read.count("data:image/png") == 2
+    # One that comes back before the creature read of its deletion is no news.
+    client.delete(chart_url)
+    client.post(f"{chart_url}/versions/{version['version_id']}/restore")
+    assert _text(say("and then")).count(chart["pearl_id"]) == read.count(
+        chart["pearl_id"]
+    )
+    assert client.delete(chart_url).status_code == 200
     # An answer that is written again on a new branch does not bring it back.
     assert client.post(f"{base}/regenerate", json={}).status_code == 200
     assert titles() == ["map.png", "Plan", "Clock"]
@@ -311,9 +328,11 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
 
 
 def texts(folder: Path) -> set[str]:
-    """What the documents below ``folder`` say."""
+    """What the documents of the session in ``folder`` say."""
     found = set()
     for file in folder.rglob("*.md"):
+        if KEPT_FOLDER in file.parts:
+            continue
         # Windows lends no file that is being put in its place.
         with suppress(OSError):
             found.add(file.read_text("utf-8"))
@@ -368,6 +387,17 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
         await wait_until(lambda: [texts(one) for one in folders] == [left, left])
         assert ids["First"] in far.agent.waiting_slip("canvas", ids["First"]).text
         assert await titles() == {"Second", "Third"}
+
+        # Brought back, it is in both places again, and deleted once more in both.
+        gone = await one.service.list_pearls(far.creature_id)
+        newest = gone["returnable"][ids["First"]]
+        await one.service.restore_pearl(
+            far.creature_id, pearl_id=ids["First"], version_id=newest
+        )
+        await wait_until(lambda: [texts(one) for one in folders] == [everything] * 2)
+        await wait_until_true(titles, {"First", "Second", "Third"})
+        assert (await http.delete(place("First"))).status_code == 200
+        await wait_until(lambda: [texts(one) for one in folders] == [left, left])
 
         # While its machine is away it goes from here at once, also for good.
         await one.leave()

@@ -1,7 +1,8 @@
 """The tools a user always allows in one session, for the gate and for an audit page.
 
 The list belongs to the session, so it counts for each of its creatures and
-their sub-agents, and is saved with it. An entry may be a pattern, as ``browser_*``. A yes
+their sub-agents, and is saved with it. An entry may be a pattern, as ``browser_*``, or a kind
+of work with the tools of :data:`KINDS`. A yes
 to a tool that runs on another computer holds there only: ``bash@dev@garden``.
 
 Beside it stands every decision the user made, so that the parts of a team on several
@@ -19,6 +20,11 @@ _vouch_allowed = deferred("kohakuterrarium.session.own.allowed:vouch_allowed")
 
 _ALLOWED = "allowed"
 _DECIDED = "decided"
+
+# What a yes to one of these tools holds for: all of them, under one name.
+KINDS = {
+    "change_files": frozenset({"edit", "multi_edit", "notebook_edit", "write"}),
+}
 
 Decisions = dict[str, list]
 
@@ -69,13 +75,19 @@ def at_place(tool: str, base: str) -> str:
     return f"{tool}@{base}" if base else tool
 
 
+def kind_of(tool: str) -> str:
+    """The entry that an "Always allow" about ``tool`` makes: its kind, or itself."""
+    return next((kind for kind, tools in KINDS.items() if tool in tools), tool)
+
+
 def covers(allowed: Iterable[str], tool: str, base: str = "") -> bool:
-    """Whether one of the ``allowed`` names, or ``family_*``, is about ``tool`` where it
-    runs, as in :func:`at_place`."""
+    """Whether one of the ``allowed`` names, kinds or ``family_*`` is about ``tool``
+    where it runs, as in :func:`at_place`."""
     for one in allowed:
         name, _, where = one.partition("@")
         family = name.endswith("_*") and tool.startswith(name[:-1])
-        if where == base and (tool == name or family):
+        kind = tool in KINDS.get(name, ())
+        if where == base and (tool == name or family or kind):
             return True
     return False
 
@@ -121,6 +133,7 @@ def _save(source: PluginContext | MutableMapping[str, Any], decided: Decisions) 
 
 
 __all__ = [
+    "KINDS",
     "allow",
     "allowed_tools",
     "at_place",
@@ -128,5 +141,6 @@ __all__ = [
     "covers",
     "decisions",
     "join",
+    "kind_of",
     "take_back",
 ]
