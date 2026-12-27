@@ -117,6 +117,28 @@ def deletion_slip(record: dict[str, Any]) -> Slip:
     )
 
 
+def tell_return(agent: Any, record: dict[str, Any]) -> None:
+    """Note that a deleted pearl is back; of a deletion it never read, nothing is said."""
+    waiting = agent.waiting_slip(SOURCE, record["pearl_id"])
+    if waiting is not None and waiting.meta.get("deleted"):
+        agent.withdraw_slip(waiting.id)
+    else:
+        add_note(agent, return_slip(record))
+
+
+def return_slip(record: dict[str, Any]) -> Slip:
+    """What the creature reads about a pearl that is back."""
+    pearl_id = record["pearl_id"]
+    named = f'{record["kind"]} {pearl_id} "{record["title"]}"'
+    return Slip(
+        text=f"[canvas] The user brought back {named}, which they had deleted",
+        source=SOURCE,
+        key=pearl_id,
+        in_summary=True,
+        lasting=True,
+    )
+
+
 def tells_deletion(slip: Mapping[str, Any]) -> bool:
     """Whether a kept slip, or the event of a read one, is about a deleted pearl."""
     return slip.get("source") == SOURCE and bool(
@@ -183,7 +205,9 @@ __all__ = [
     "deletion_slip",
     "is_same",
     "leave_change",
+    "return_slip",
     "tell_change",
     "tell_deletion",
+    "tell_return",
     "tells_deletion",
 ]

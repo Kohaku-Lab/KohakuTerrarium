@@ -14,6 +14,7 @@ import { computed, getCurrentInstance, ref } from "vue"
 import { disposeScopeStore, injectScope, registerScopeDisposer } from "@/platform/scope/useScope"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { usePearlTexts } from "@/features/canvas/store/pearlTexts"
+import { settleDeletions } from "@/state/attention/deleteWithUndo"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 export const pearlKey = (creature, pearlId) => `pearl:${creature}:${pearlId}`
@@ -31,7 +32,8 @@ function setupPearlStore(scope, alone = null) {
   return () => {
     const prefKey = `kt.v2.canvas.${scope || "default"}`
     const saved = (!alone && readLocalJsonPref(prefKey, null)) || {}
-    // Creature name -> {session, creature (id), saved, recorded, pearls, deleted: {pearl id: its artifacts}}.
+    // Creature name -> {session, creature (id), saved, recorded, pearls, deleted: {pearl id: its artifacts},
+    // returnable: {pearl id: its newest version}}.
     // Of a `saved` session, session and creature are the names it is saved under.
     const lists = ref({})
     const activeKey = ref(typeof saved.key === "string" ? saved.key : "")
@@ -106,6 +108,25 @@ function setupPearlStore(scope, alone = null) {
       )
     }
 
+    /** Whether a deleted pearl can be brought back. */
+    function isReturnable(creature, pearlId) {
+      return (
+        hidden.value.has(pearlKey(creature, pearlId)) ||
+        pearlId in (lists.value[creature]?.returnable || {})
+      )
+    }
+
+    /** Bring a deleted pearl back with every version; one that is still being deleted, too. */
+    async function bringBack(creature, pearlId) {
+      if (hidden.value.has(pearlKey(creature, pearlId))) await settleDeletions()
+      const { session, creature: id, returnable } = lists.value[creature]
+      if (!returnable[pearlId]) return
+      const scopeOf = { session, creature: id }
+      const current = begin(creature)
+      const data = await pearlsAPI.restore(scopeOf, pearlId, returnable[pearlId])
+      if (current()) setList(creature, scopeOf, data)
+    }
+
     /** The ids of all deleted pearls, and the contents they had. */
     const deleted = computed(() => {
       const all = Object.values(lists.value).map((list) => list.deleted || {})
@@ -129,6 +150,7 @@ function setupPearlStore(scope, alone = null) {
           recorded: data?.recorded === true,
           pearls: data?.pearls || [],
           deleted: data?.deleted || {},
+          returnable: data?.returnable || {},
         },
       }
     }
@@ -348,6 +370,8 @@ function setupPearlStore(scope, alone = null) {
       select,
       setOpen,
       isDeleted,
+      isReturnable,
+      bringBack,
       deleted,
       restore,
       hide,

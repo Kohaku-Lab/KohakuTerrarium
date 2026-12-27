@@ -12,6 +12,7 @@ from kohakuterrarium.llm.media.stored import (
     FileState,
     artifacts_dir_for,
     delete_artifact_file,
+    return_artifact_file,
     write_artifact_bytes,
 )
 from kohakuterrarium.session.store.events.counters import persist_event_counter
@@ -153,13 +154,26 @@ class StoreHandleMixin:
         self._tell_artifact(path)
         return path
 
-    def delete_artifact(self, filename: str, known: FileState | None = None) -> None:
+    def delete_artifact(
+        self,
+        filename: str,
+        known: FileState | None = None,
+        *,
+        keep: bool = False,
+    ) -> None:
         """Delete ``artifacts_dir/<filename>``; a mark says that it is gone.
 
-        ``known`` is the state it had on the machine that deleted it first.
+        ``known`` is the state it had on the machine that deleted it first. With
+        ``keep``, :meth:`return_artifact` can put it back.
         """
-        mark = delete_artifact_file(self.artifacts_dir, filename, known)
+        mark = delete_artifact_file(self.artifacts_dir, filename, known, keep=keep)
         self._tell_artifact(mark)
+
+    def return_artifact(self, filename: str) -> None:
+        """Put back an artifact that was deleted and kept."""
+        path = return_artifact_file(self.artifacts_dir, filename)
+        if path is not None:
+            self._tell_artifact(path)
 
     def _tell_artifact(self, path: Path) -> None:
         for told in tuple(self._artifact_subscribers):

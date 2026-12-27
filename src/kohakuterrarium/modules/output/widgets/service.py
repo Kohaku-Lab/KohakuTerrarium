@@ -29,6 +29,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
 )
 from kohakuterrarium.modules.output.widgets.page_notice import page_notice
 from kohakuterrarium.modules.output.widgets.question import summarize_question
+from kohakuterrarium.session.pearls.record import is_return
 from kohakuterrarium.session.store.events.carried import is_repeated
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.work_clock import waiting_for_person
@@ -173,6 +174,9 @@ class WidgetRegistry:
         """
         restored: dict[str, WidgetRecord] = {}
         for evt in events:
+            if is_return(evt) and evt.get("pearl_id") in restored:
+                restored[evt["pearl_id"]].closed = False
+                continue
             wid = evt.get("widget_id")
             if not isinstance(wid, str) or (wid in self._records):
                 continue

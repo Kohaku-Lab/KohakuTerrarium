@@ -6,6 +6,7 @@ Artifacts live in a folder beside the session file, see :func:`artifacts_folder`
 import hashlib
 import os
 import re
+import shutil
 import threading
 from contextlib import suppress
 from pathlib import Path
@@ -30,6 +31,8 @@ DELETED_SUFFIX = ".deleted"
 INCOMING_FOLDER = ".incoming"
 # Conversations of sub-agents on their way into the session, in the same place.
 INCOMING_RUNS = ".incoming-runs"
+# The content of deleted artifacts that the user may bring back, below their folder.
+KEPT_FOLDER = ".kept"
 
 _FIRST_RETRY_SECONDS = 0.05
 _LAST_RETRY_SECONDS = 10.0
@@ -52,8 +55,11 @@ def state(path: Path) -> FileState:
 
 
 def is_incoming(name: str) -> bool:
-    """Whether ``name``, in an artifact folder, is still on its way in."""
-    return name.partition("/")[0] in (INCOMING_FOLDER, INCOMING_RUNS)
+    """Whether ``name``, in an artifact folder, is none of the session's artifacts.
+
+    It is still on its way in, or what is kept of a deleted one.
+    """
+    return name.partition("/")[0] in (INCOMING_FOLDER, INCOMING_RUNS, KEPT_FOLDER)
 
 
 def carried_name(path: str, creature: str = "") -> str:
@@ -241,22 +247,60 @@ def deleted_state(artifacts_dir: Path, filename: str) -> FileState | None:
 
 
 def delete_artifact_file(
-    artifacts_dir: Path, filename: str, known: FileState | None = None
+    artifacts_dir: Path,
+    filename: str,
+    known: FileState | None = None,
+    *,
+    keep: bool = False,
 ) -> Path:
     """Delete an artifact; returns the small file that says so in its place.
 
-    ``known`` is the state it had on the machine that deleted it first.
+    ``known`` is the state it had on the machine that deleted it first. With ``keep``
+    its content stays aside for :func:`return_artifact_file`.
     """
     path = artifact_target(artifacts_dir, filename)
     mark = _mark_of(path)
     make_folder_in(mark.parent, artifacts_dir.parent)
     with _marking:
+        # One that was deleted before may still lie there, emptied.
+        holds = path.is_file() and (not mark.is_file() or state(path).size > 0)
         if known is None and not mark.is_file() and path.is_file():
             known = state(path)
         if known is not None or not mark.is_file():
             mark.write_text(" ".join(map(str, known or ())), "ascii")
+        if keep and holds:
+            _keep_aside(path, artifact_target(artifacts_dir / KEPT_FOLDER, filename))
     _remove_marked(path)
     return mark
+
+
+def _keep_aside(path: Path, kept: Path) -> None:
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.replace(kept)
+    except PermissionError:
+        # Windows moves no file that somebody reads.
+        shutil.copyfile(path, kept)
+
+
+def is_returnable(artifacts_dir: Path, filename: str) -> bool:
+    """Whether an artifact is there, or was deleted and its content is kept."""
+    if not was_deleted(artifacts_dir, filename):
+        return True
+    return artifact_target(artifacts_dir / KEPT_FOLDER, filename).is_file()
+
+
+def return_artifact_file(artifacts_dir: Path, filename: str) -> Path | None:
+    """Put a deleted artifact back; None when it is there already.
+
+    It counts as written now, so that every copy of the session takes it again.
+    """
+    if not was_deleted(artifacts_dir, filename):
+        return None
+    kept = artifact_target(artifacts_dir / KEPT_FOLDER, filename)
+    os.utime(kept)
+    put_artifact(artifacts_dir, filename, kept)
+    return artifact_target(artifacts_dir, filename)
 
 
 def _remove_marked(path: Path, pause: float = _FIRST_RETRY_SECONDS) -> None:

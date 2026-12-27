@@ -18,7 +18,7 @@ from kohakuterrarium.session.building import (
     place,
 )
 from kohakuterrarium.session.own.seals import goes_on_as
-from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
+from kohakuterrarium.session.pearls.record import counts_everywhere, is_by_others
 from kohakuterrarium.core.conversation.file_note import NOT_IN_BRANCH
 from kohakuterrarium.core.scratchpad import entries_until
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
@@ -326,7 +326,7 @@ def _collect_copy_range(
         eid = evt.get("event_id")
         if not isinstance(eid, int):
             continue
-        if eid > at_event_id and not whole and not is_deletion(evt):
+        if eid > at_event_id and not whole and not counts_everywhere(evt):
             continue
         in_range.append((key, dict(evt)))
         if eid == at_event_id:
@@ -613,7 +613,7 @@ def perform_fork(
     at = _place_of(source, events, at_event_id, moment)
     taken = at.split(events)
     keys = {key for key, _event in taken}
-    in_range = [one for one in events if one[0] in keys or is_deletion(one[1])]
+    in_range = [one for one in events if one[0] in keys or counts_everywhere(one[1])]
     if not in_range and not may_be_empty:
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"

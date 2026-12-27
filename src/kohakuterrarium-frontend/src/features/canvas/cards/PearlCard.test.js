@@ -94,6 +94,16 @@ describe("PearlCard", () => {
     expect(card({ ...gone, pearlId: "new" }).wrapper.text()).not.toContain("Deleted")
   })
 
+  it("brings a deleted pearl back while its content is kept", async () => {
+    const bringBack = vi.fn()
+    const gone = { pearlId: "gone", versionId: "v7", title: "Map" }
+    const { wrapper, open } = card(gone, { canReturn: (_, id) => id === "gone", bringBack })
+    expect(wrapper.text()).toBe("MapDeletedUndo")
+    await wrapper.find("[data-test='pearl-card']").trigger("click")
+    expect(bringBack).toHaveBeenCalledWith("lead", "gone")
+    expect(open).not.toHaveBeenCalled()
+  })
+
   it("is not drawn for the first version of an app shown in the chat, or without a canvas", () => {
     const shown = (props, host) => card(props, host).wrapper.find("button").exists()
     expect(shown({ versionId: "v1", surface: "chat" })).toBe(false)

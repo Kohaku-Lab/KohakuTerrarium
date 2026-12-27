@@ -6,20 +6,21 @@
       <b>{{ title }}</b>
       <small>{{ detail }}</small>
     </span>
-    <span v-if="!disabled" class="chat-card-open">{{ t("pearl.open") }}</span>
+    <span v-if="!disabled" class="chat-card-open">{{ action || t("pearl.open") }}</span>
   </button>
 </template>
 
 <script setup>
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** A card in the chat for something that opens beside it: a pearl, or a screen. Slot `picture`: what it shows. */
+/** A card in the chat for something that opens beside it: a pearl, or a screen. Slot `picture`: what it shows. `action` is what a click does when that is not opening. */
 defineProps({
   icon: { type: String, default: "" },
   title: { type: String, default: "" },
   detail: { type: String, default: "" },
   old: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
+  action: { type: String, default: "" },
 })
 
 const { t } = useI18n()

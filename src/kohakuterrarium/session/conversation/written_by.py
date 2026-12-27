@@ -11,7 +11,7 @@ from typing import Any
 from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.speaker import USER_NAMES
-from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
+from kohakuterrarium.session.pearls.record import EVENT_TYPE, counts_everywhere
 from kohakuterrarium.session.store.events.tally import event_failed
 from kohakuterrarium.session.vault.io import key_text, read_prefix, write_rows
 
@@ -54,7 +54,7 @@ def named_event(event: dict[str, Any], name: str) -> dict[str, Any]:
         case kind if kind in _CALL_ENDS and _failed(event):
             return {**event, WRITTEN_BY: event.get(WRITTEN_BY) or name}
         case kind if kind == EVENT_TYPE:
-            if event.get("made_by") != "user" or is_deletion(event):
+            if event.get("made_by") != "user" or counts_everywhere(event):
                 return event
             return {**event, "made_by": "creature", "by": event.get("by") or name}
         case "memory_changed" if event.get("by") == USER:

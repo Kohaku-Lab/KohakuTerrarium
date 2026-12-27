@@ -80,7 +80,7 @@ def _files_beside(path: Path) -> list[tuple[Path, str]]:
     return [
         (file, file.relative_to(folder.parent).as_posix())
         for file in found
-        if file.is_file() and not is_incoming(file.name)
+        if file.is_file() and not is_incoming(file.relative_to(folder).as_posix())
     ]
 
 
