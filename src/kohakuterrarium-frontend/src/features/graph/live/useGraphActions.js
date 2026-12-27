@@ -216,6 +216,13 @@ export function useGraphActions(view) {
       sessionAPI.removeCreature(c.sessionId, c.id, options),
     )
     sayWhatWaits(done?.waiting, "machine.removedLater")
+    for (const copy of done?.copies || []) {
+      notify.push({
+        level: "warn",
+        title: t("budding.copyStays", { name: copy.name }),
+        body: t("budding.copyWhere", { folder: copy.folder, branch: copy.branch }),
+      })
+    }
     return done
   }
 

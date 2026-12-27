@@ -9,6 +9,7 @@ from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
 from kohakuterrarium.studio.node.sessions.here import is_session_here
 from kohakuterrarium.studio.sessions import lifecycle, topology
+from kohakuterrarium.studio.sessions.creature import budding
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
@@ -56,13 +57,17 @@ async def add_creature(service: Any, subject: Subject, args: dict[str, Any]) -> 
 
 
 async def remove_creature(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    subtree = bool(args.get("with_its_team"))
+    going = await budding.going_with(service, subject.creature_id, subtree=subtree)
     waiting = await lifecycle.remove_creature(
-        service,
-        subject.session_id,
-        subject.creature_id,
-        subtree=bool(args.get("with_its_team")),
+        service, subject.session_id, subject.creature_id, subtree=subtree
     )
     said = f"{subject.creature} has left {subject.session}."
+    for copy in await budding.copies_left(service, going):
+        said += (
+            f" What {copy['name']} changed is not all in the project: it is on the "
+            f"branch {copy['branch']}, in {copy['folder']}."
+        )
     return f"{said} {later}" if (later := later_text(waiting or ())) else said
 
 

@@ -13,12 +13,16 @@ from kohakuterrarium.session.building import building_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.budding.folder import make_own
 from kohakuterrarium.terrarium.session.files import partial_path
+from kohakuterrarium.utils.config_dir import config_dir
+from tests.helpers.packages.git_tree import Tree
 from tests.helpers.sessions.session_formats import store_whole
 
 pytestmark = pytest.mark.timeout(60)
 
 LEFT = "/api/sessions/left-files"
+COPIES = "/api/sessions/bud-copies"
 
 
 @pytest.fixture
@@ -39,6 +43,35 @@ def save(path: Path, *pictures: str) -> SessionStore:
     for picture in pictures:
         store.write_artifact(picture, b"cat")
     return store
+
+
+def test_copies_of_buds_are_counted_and_go_when_nothing_is_lost(client, tmp_path):
+    """The user sees what the copies take; one with work, or of an open session, stays."""
+    project = Tree(tmp_path / "project")
+    project.commit(**{"a.txt": "one\n"})
+    place, copies = config_dir() / "buds", {}
+    for name in ("idle", "work", "live"):
+        session = tmp_path / f"{name}.kohakutr"
+        copies[name] = Path(make_own(str(project.root), place, name, str(session)).root)
+    (copies["work"] / "a.txt").write_text("work\n")
+    live = save(tmp_path / "live.kohakutr")
+    live.meta["pwd"] = str(copies["live"])
+    live.close()
+    live = SessionStore(str(tmp_path / "live.kohakutr"), writer_lock=True)
+
+    listed = client.get(COPIES).json()
+    rows = {row["name"]: row for row in listed["items"]}
+    assert set(rows) == {"idle", "work"} and listed["count"] == 3
+    assert rows["idle"]["project"] == "project" and rows["idle"]["bytes"] > 0
+    after = client.post(
+        f"{COPIES}/delete", json={"ids": [row["id"] for row in rows.values()]}
+    ).json()
+    assert after["kept"] == [rows["work"]["id"]] and after["count"] == 2
+    assert [one for one in copies if copies[one].exists()] == ["work", "live"]
+    live.close()
+    # A saved session goes on in it: the user may delete it, and is told so.
+    [saved] = [r for r in client.get(COPIES).json()["items"] if r["name"] == "live"]
+    assert saved["session"]
 
 
 def test_what_sessions_left_is_listed_and_only_that_is_deleted(client, tmp_path):

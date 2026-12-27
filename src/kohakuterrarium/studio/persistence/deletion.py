@@ -40,6 +40,7 @@ from kohakuterrarium.studio.persistence.store import (
     session_targets_of,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.budding.copies import births_in, tidy_left
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -243,7 +244,8 @@ def delete_saved(
     """Delete the files of a session, and note the copies on other machines.
 
     With ``artifacts`` its pictures, videos and other files go too, except when
-    another saved session may show them, which ``shared`` says when it is known.
+    another saved session may show them, which ``shared`` says when it is known. The
+    copies of projects its buds worked in are tidied afterwards, in the background.
     """
     session_dir = session_dir or default_session_dir()
     targets = session_targets_of(session_name, session_dir)
@@ -254,9 +256,11 @@ def delete_saved(
     if targets:
         note_deleted(session_dir, _every_id(targets, copies))
     folders = [folder for p in targets if has_files(folder := artifacts_folder(p))]
+    births = [own for path in targets for own in births_in(path)]
     files = delete_session_files(
         session_name, session_dir, artifacts=artifacts, shared=shared
     )
+    tidy_left(births, [session_dir])
     left = any(has_files(folder) for folder in folders)
     noted = [
         _noted(WorkerCopy(copy.node, copy.session_ids, also), session_dir)

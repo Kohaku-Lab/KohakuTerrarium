@@ -71,3 +71,11 @@ async def give_back_op(service: Any, *, creature_id: str) -> dict[str, str]:
     engine = service.engine
     original = await give_back(engine, engine.get_creature(creature_id))
     return {"creature_id": original.creature_id, "name": original.name}
+
+
+@node_op("sessions.copies_left")
+async def copies_left_op(
+    service: Any, *, creature_ids: Iterable[str]
+) -> list[dict[str, str]]:
+    """The copies of projects that stay of these creatures, which were removed."""
+    return service.engine.bud_copies.left_by(creature_ids)

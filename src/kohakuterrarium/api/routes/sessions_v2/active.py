@@ -52,6 +52,7 @@ from kohakuterrarium.studio.node.sessions.here import (
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
+from kohakuterrarium.studio.sessions.creature import budding
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.left_out import use_all_parts
 from kohakuterrarium.studio.sessions.owner import record_owner
@@ -738,6 +739,8 @@ async def remove_session_creature(
     """Remove a creature, with ``subtree`` also everything spawned below it.
 
     ``waiting`` names those on a machine that is away: they go when it is back.
+    ``copies`` has the ``name``, ``folder`` and ``branch`` of each copy of a project that
+    stays, because a bud changed something in it that is nowhere else.
     """
     cid = await resolve_creature_id(
         service, creature_id, session_id, by_id=True, or_absent=True
@@ -745,6 +748,7 @@ async def remove_session_creature(
     info = await service.get_creature_info(cid)
     if info is not None and info.guest is not None:
         await asyncio.to_thread(LinkKeys().forget, cid)
+    going = await budding.going_with(service, cid, subtree=subtree)
     try:
         waiting = await lifecycle.remove_creature(
             service, session_id, cid, subtree=subtree
@@ -753,7 +757,8 @@ async def remove_session_creature(
         raise HTTPException(404, error_text(e))
     if waiting is None:
         raise HTTPException(404, f"creature {creature_id!r} not found in session")
-    return {"status": "removed", "waiting": waiting}
+    copies = await budding.copies_left(service, going)
+    return {"status": "removed", "waiting": waiting, "copies": copies}
 
 
 @router.put("/{session_id}/creatures/{creature_id}/spawn")

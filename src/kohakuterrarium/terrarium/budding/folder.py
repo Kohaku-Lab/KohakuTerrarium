@@ -1,16 +1,24 @@
 """A bud's own copy of a Git project: a worktree on a branch of its own (blocking)."""
 
+import json
 import os
 import shutil
+import stat
+import sys
 import tempfile
-from dataclasses import asdict, dataclass
+import threading
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.creature_ids import _clean_creature_name, next_free
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.gitview.process import Deadline, GitViewError, run_git
-from kohakuterrarium.utils.gitview.repo import Repo, find_repo
+from kohakuterrarium.utils.gitview.repo import Repo, find_repo, read_small, repo_at
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.project_key import project_key
 
@@ -21,6 +29,17 @@ _TIME_S = 600
 _OUTPUT = 64 * 1024 * 1024
 # New files of the original that Git does not know yet are copied up to this size.
 _NEW_FILES = 200 * 1024 * 1024
+# What stood in a copy at its birth, kept by Git beside the copy and gone with it.
+_BIRTH, _BIRTH_MOST = "kt-bud.json", 64 * 1024
+# The folder of copies that are being deleted, beside those of the projects.
+GOING = ".going"
+# How often something in use is tried again, and how long it is waited in between.
+_TRIES, _PAUSE_S = 20, 0.1
+# What a folder says that holds only what a program can make again (bford.info/cachedir).
+_CACHE_TAG = "CACHEDIR.TAG"
+_CACHE_SIGN = b"Signature: 8a477f597d28d172789f06886806bc55"
+_COMPILED = "__pycache__"
+_changing = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -29,7 +48,8 @@ class OwnFolder:
 
     ``folder`` is its working folder inside the worktree ``root``; ``source`` is the
     working tree of the original. ``carried`` counts the files taken over that were not
-    committed, ``left`` those that were too large.
+    committed, ``left`` those that were too large. Without a ``tree`` it is not known
+    what stood there.
     """
 
     folder: str
@@ -117,14 +137,16 @@ def why_not(working_dir: str) -> str:
     return ""
 
 
-def make_own(working_dir: str, place: Path, name: str) -> OwnFolder:
+def make_own(working_dir: str, place: Path, name: str, session: str = "") -> OwnFolder:
     """Make the copy below ``place`` for the bud ``name``, with what is not committed.
 
+    ``session`` is the file of the session that the bud is in.
     Raises :class:`InvalidRequestError` with what Git said; nothing is left behind then.
     """
     repo = _repo_of(working_dir)
     if repo is None:
         raise InvalidRequestError(f"{working_dir} is not in a Git project")
+    inside = Path(working_dir).relative_to(repo.root)
     with _scratch() as scratch:
         git = _Git(Path(scratch))
         base = place / project_key(repo.root)
@@ -144,17 +166,18 @@ def make_own(working_dir: str, place: Path, name: str) -> OwnFolder:
             try:
                 carried, left = _carry(git, repo.root, root)
                 _, files = git.state(root)
+                folder = root / inside
+                folder.mkdir(parents=True, exist_ok=True)
+                there = (str(folder), str(root), str(repo.root))
+                own = OwnFolder(*there, branch, commit, files, carried, left)
+                birth = own.record() | {"session": session}
+                write_json(repo_at(root).git_dir / _BIRTH, birth)
             except BaseException:
-                _remove(git, repo.root, root, branch)
+                _remove(git, repo.common_dir, root, branch)
                 raise
         except (GitViewError, OSError) as exc:
             raise InvalidRequestError(f"Git could not make a copy: {exc}") from exc
-    inside = Path(working_dir).relative_to(repo.root)
-    folder = root / inside
-    folder.mkdir(parents=True, exist_ok=True)
-    return OwnFolder(
-        str(folder), str(root), str(repo.root), branch, commit, files, carried, left
-    )
+    return own
 
 
 def _carry(git: _Git, source: Path, root: Path) -> tuple[int, int]:
@@ -182,42 +205,214 @@ def _carry(git: _Git, source: Path, root: Path) -> tuple[int, int]:
     return carried, left
 
 
+def birth_of(root: Path) -> tuple[OwnFolder, str] | None:
+    """What stood in the copy ``root`` at its birth, and the session file of its bud.
+
+    None for one that has no record of it.
+    """
+    try:
+        repo = repo_at(root)
+        kept = repo and read_small(repo.git_dir / _BIRTH, _BIRTH_MOST)
+        said = json.loads(kept) if kept else None
+    except (GitViewError, OSError, ValueError):
+        return None
+    if not isinstance(said, dict):
+        return None
+    known = {one.name: said[one.name] for one in fields(OwnFolder) if one.name in said}
+    try:
+        # The copy may have moved with KT.
+        own = OwnFolder(**known | {"root": str(root)})
+    except TypeError:
+        return None
+    return own, str(said.get("session") or "")
+
+
+def guessed(root: Path) -> OwnFolder:
+    """A copy of whose birth nothing is known."""
+    try:
+        repo = repo_at(root)
+    except (GitViewError, OSError):
+        repo = None
+    source = repo.common_dir.parent if repo is not None else root
+    branch = f"{BRANCHES}{root.name}"
+    return OwnFolder(str(root), str(root), str(source), branch, "", "")
+
+
 def tidy(own: OwnFolder) -> bool:
     """Remove the copy when nothing in it would be lost; whether it is gone.
 
     That is when the bud changed nothing, or all it changed is committed and in the
-    branch of the original.
+    branch of the original. A copy that a program uses stays.
     """
-    source, root = Path(own.source), Path(own.root)
+    root = Path(own.root)
     if not root.exists():
         return True
     with _scratch() as scratch:
         git = _Git(Path(scratch))
         try:
-            commit, files = git.state(root)
-            if (commit, files) != (own.commit, own.tree):
-                diff = ("diff-tree", "-r", "--name-only", "-z")
-                open_here = git.names(root, *diff, "HEAD^{tree}", files)
-                if set(open_here) & set(git.names(root, *diff, own.tree, files)):
-                    return False
-                git(source, "merge-base", "--is-ancestor", commit, "HEAD")
-            if git.names(root, "ls-files", "-oi", "--exclude-standard", "-z"):
-                # Git ignores them, and nobody else has them.
+            repo = repo_at(root)
+            if repo is None or not repo.is_linked or not _is_safe(git, own, repo):
                 return False
-            return _remove(git, source, root, own.branch)
+            return _remove(git, repo.common_dir, root, own.branch)
         except (GitViewError, OSError) as exc:
             logger.debug("The copy of a bud stays", folder=own.root, reason=str(exc))
-            return False
+            # Somebody else may have removed it meanwhile.
+            return not root.exists()
 
 
-def _remove(git: _Git, source: Path, root: Path, branch: str) -> bool:
-    try:
-        git(source, "worktree", "remove", "--force", str(root))
-        git(source, "branch", "-D", branch)
-    except (GitViewError, OSError) as exc:
-        logger.warning("The copy of a bud was not removed", error=str(exc))
+def _is_safe(git: _Git, own: OwnFolder, repo: Repo) -> bool:
+    """Whether nothing is lost with the copy; an error of Git says no as well."""
+    root = repo.root
+    # The user locked it, or it has repositories of its own.
+    if (repo.git_dir / "locked").exists() or (repo.git_dir / "modules").exists():
         return False
+    source = Path(own.source)
+    if repo_at(source) is None:
+        source = repo.common_dir
+    commit, files = git.state(root)
+    if (commit, files) != (own.commit, own.tree):
+        diff = ("diff-tree", "-r", "--name-only", "-z")
+        if open_here := git.names(root, *diff, "HEAD^{tree}", files):
+            if not own.tree:
+                return False
+            if set(open_here) & set(git.names(root, *diff, own.tree, files)):
+                return False
+        git(source, "merge-base", "--is-ancestor", commit, "HEAD")
+    tip = _tip(git, root, own.branch)
+    if tip not in ("", commit, own.commit):
+        # It went on from its branch, whose commits only that branch has.
+        git(source, "merge-base", "--is-ancestor", tip, "HEAD")
+    # Git ignores them, and nobody else has them.
+    ignored = git.names(root, "ls-files", "-oi", "--exclude-standard", "-z")
+    return all(_can_be_made_again(root, ignored))
+
+
+def _tip(git: _Git, tree: Path, branch: str) -> str:
+    """The commit of ``branch``, or empty when there is none."""
+    ref = f"refs/heads/{branch}"
+    return git(tree, "for-each-ref", "--format=%(objectname)", ref).strip()
+
+
+def _can_be_made_again(root: Path, names: Iterable[str]) -> Iterable[bool]:
+    """For each file, whether it is compiled code or in a folder marked as a cache."""
+    marked: dict[Path, bool] = {}
+
+    def is_cache(folder: Path) -> bool:
+        if folder == root or not folder.is_relative_to(root):
+            return False
+        if folder not in marked:
+            tag = read_small(folder / _CACHE_TAG, _BIRTH_MOST)
+            is_marked = folder.name == _COMPILED or (tag or b"").startswith(_CACHE_SIGN)
+            marked[folder] = is_marked or is_cache(folder.parent)
+        return marked[folder]
+
+    return (is_cache((root / name).parent) for name in names)
+
+
+def _remove(git: _Git, common: Path, root: Path, branch: str) -> bool:
+    """Take the copy away from Git and delete it; False when a program uses it.
+
+    It gets another place first, which fails as a whole. One that is cut off after that
+    is finished by :func:`clear_going`.
+    """
+    away = root.parent.parent / GOING / uuid4().hex
+    away.parent.mkdir(exist_ok=True)
+    try:
+        _patiently(lambda: root.rename(away))
+    except FileNotFoundError:
+        return not root.exists()
+    except OSError as exc:
+        logger.info(
+            "A program uses the copy of a bud", folder=str(root), error=str(exc)
+        )
+        return False
+    try:
+        _forget(git, common, root, branch)
+    except (GitViewError, OSError) as exc:
+        logger.warning("Git kept the copy of a bud", folder=str(root), error=str(exc))
+        away.rename(root)
+        return False
+    _delete(away)
+    _leave_empty(root.parent)
     return True
 
 
-__all__ = ["OwnFolder", "make_own", "tidy", "why_not"]
+def _forget(git: _Git, common: Path, root: Path, branch: str) -> None:
+    """Have Git drop the worktree at ``root``, whose files are gone, and its branch."""
+    with _changing:
+        git(common, "worktree", "remove", "--force", str(root))
+        if _tip(git, common, branch):
+            try:
+                _patiently(lambda: git(common, "branch", "-D", branch))
+            except GitViewError as exc:
+                logger.warning(
+                    "The branch of a bud stays", branch=branch, error=str(exc)
+                )
+
+
+def _patiently(act: Callable[[], Any]) -> None:
+    """Do ``act``, waiting a while for who still uses a file or holds a lock of Git."""
+    for left in reversed(range(_TRIES)):
+        try:
+            act()
+            return
+        except FileNotFoundError:
+            raise
+        except (GitViewError, OSError):
+            if not left:
+                raise
+            time.sleep(_PAUSE_S)
+
+
+def _delete(folder: Path) -> None:
+    """Delete a folder that nothing needs; what cannot go now goes with the next one."""
+
+    def again(remove: Callable[[str], Any], path: str, _error: Any) -> None:
+        # Windows deletes no file that is only to be read.
+        try:
+            os.chmod(path, stat.S_IRWXU)
+            remove(path)
+        except (OSError, TypeError) as exc:
+            logger.debug("Not deleted yet", path=path, error=str(exc))
+
+    how = {"onexc" if sys.version_info >= (3, 12) else "onerror": again}
+    shutil.rmtree(folder, **how)
+
+
+def _leave_empty(folder: Path) -> None:
+    try:
+        folder.rmdir()
+    except OSError:
+        return
+
+
+def clear_going(place: Path) -> None:
+    """Finish the removals below ``place`` that were cut off."""
+    for away in place.glob(f"{GOING}/*"):
+        born = birth_of(away)
+        if born is not None:
+            with _scratch() as scratch:
+                repo = repo_at(away)
+                named = os.fsdecode(read_small(repo.git_dir / "gitdir", _BIRTH_MOST))
+                was_at = Path(os.path.normpath(repo.git_dir / named.strip())).parent
+                try:
+                    _forget(
+                        _Git(Path(scratch)), repo.common_dir, was_at, born[0].branch
+                    )
+                except (GitViewError, OSError) as exc:
+                    logger.debug("Git keeps a copy", folder=str(was_at), error=str(exc))
+                    continue
+        _delete(away)
+
+
+__all__ = [
+    "BRANCHES",
+    "GOING",
+    "OwnFolder",
+    "birth_of",
+    "clear_going",
+    "guessed",
+    "make_own",
+    "tidy",
+    "why_not",
+]

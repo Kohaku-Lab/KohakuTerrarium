@@ -37,6 +37,10 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.auth.nodes.scopes import (
+    user_data_dir,
+    user_id_for_session_dir,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
@@ -70,6 +74,10 @@ from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.deletion import Deletion, joined_into
+from kohakuterrarium.studio.persistence.files.bud_copies import (
+    delete_bud_copies,
+    list_bud_copies,
+)
 from kohakuterrarium.studio.persistence.files.leftovers import (
     delete_leftovers,
     find_leftovers,
@@ -117,10 +125,12 @@ from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
+from kohakuterrarium.terrarium.budding.copies import PLACE
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
 
@@ -221,6 +231,43 @@ def _old_files(folders: SessionFolders) -> dict:
     items = [one.describe() for one in find_old_files(_own_folders(folders))]
     items.sort(key=lambda item: item["bytes"], reverse=True)
     return {"items": items, "bytes": sum(item["bytes"] for item in items)}
+
+
+@router.get("/bud-copies")
+async def get_bud_copies(folders: SessionFolders = Depends(get_session_folders)):
+    """The copies of Git projects that buds work in, on this computer.
+
+    ``count`` and ``bytes`` are of all of them, ``items`` those in which no creature of
+    an open session works. With ``session`` a saved session goes on in it.
+    """
+    return await run_in_persistence_executor(list_bud_copies, _bud_places(folders))
+
+
+@router.post("/bud-copies/delete")
+async def delete_copies_of_buds(
+    req: LeftFilesRequest, folders: SessionFolders = Depends(get_session_folders)
+):
+    """Delete those of the copies ``ids`` in which nothing is lost, with their branches.
+
+    Returns the list, and the ids of those that stay as ``kept``: they have work that
+    is not merged, or a program uses them.
+    """
+
+    def delete() -> dict:
+        places = _bud_places(folders)
+        kept = delete_bud_copies(places, req.ids)
+        return {**list_bud_copies(places), "kept": kept}
+
+    return await run_in_persistence_executor(delete)
+
+
+def _bud_places(folders: SessionFolders) -> list[tuple[Path, Path]]:
+    """The folders of the caller's buds, each with the folder of their sessions."""
+    found = []
+    for session_dir in _own_folders(folders):
+        _is_known, user_id = user_id_for_session_dir(session_dir)
+        found.append(((user_data_dir(user_id) or config_dir()) / PLACE, session_dir))
+    return found
 
 
 @router.get("/stats")

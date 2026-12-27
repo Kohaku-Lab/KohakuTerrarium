@@ -1,13 +1,12 @@
 """Take a bud back: what it learned goes to its original as one message, and it leaves."""
 
-import asyncio
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.budding.descent import graph_original
-from kohakuterrarium.terrarium.budding.folder import OwnFolder, tidy
+from kohakuterrarium.terrarium.budding.folder import OwnFolder
 from kohakuterrarium.terrarium.budding.words import give_back as asks, given_back
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.kept_inputs import run_detached
@@ -62,7 +61,7 @@ async def _hand_over(
             logger.warning("A bud gave nothing back and stays", bud=creature.name)
             return
         await engine.stop(creature)
-        told = given_back(text, await _leave_folder(creature))
+        told = given_back(text, await _leave_folder(engine, creature))
         deliver_direct(creature, original, told, "group_send")
         await until_kept(original.agent)
         await engine.wake(original)
@@ -71,15 +70,14 @@ async def _hand_over(
         creature.giving_back = False
 
 
-async def _leave_folder(creature: Creature) -> OwnFolder | None:
-    """Remove the copy that the bud worked in, or return it when work is left in it."""
-    descent, store = creature.descent, creature.agent.session_store
-    if descent.own is None:
-        return None
-    is_its_own = descent.session == str(store.meta.get("session_id") or "")
-    if is_its_own and await asyncio.to_thread(tidy, descent.own):
-        return None
-    return descent.own
+async def _leave_folder(engine: "Terrarium", creature: Creature) -> OwnFolder | None:
+    """Remove the copy that the bud worked in, or return it when it stays."""
+    leaving = engine.bud_copies.of(creature)
+    if leaving is None:
+        return creature.descent.own
+    own, is_used = await engine.bud_copies.tidy(leaving)
+    # The copy that it shared with another bud is not its own to tell of.
+    return None if is_used and creature.descent.own is None else own
 
 
 async def _written(reply: ReplyCapture) -> str:

@@ -24,8 +24,10 @@ const listOf = (...items) => ({ items, files: items.length, bytes: 10 * items.le
 let server
 let old
 let copies
+let buds
 const oldList = () => ({ items: old, bytes: 10 * old.length })
 const copiesList = () => ({ items: copies, bytes: 10 * copies.length })
+const budsList = () => ({ items: buds, count: buds.length + 1, bytes: 10 * buds.length })
 const show = async () => {
   const wrapper = mount(LeftFilesGroup, { global: { components: { ElButton } } })
   await flushPromises()
@@ -42,13 +44,20 @@ beforeEach(() => {
   server = [row("0/one"), row("0/two"), row("0/three")]
   old = []
   copies = []
+  buds = null
   const lists = {
     "/sessions/old-files": oldList,
     "/sessions/left-files": () => listOf(...server),
     "/app/old-copies": copiesList,
+    "/sessions/bud-copies": budsList,
   }
   api.get.mockImplementation(async (url) => ({ data: lists[url]() }))
   api.post.mockImplementation(async (url, { ids }) => {
+    if (url.includes("bud-copies")) {
+      const kept = buds.filter((item) => ids.includes(item.id) && item.work)
+      buds = buds.filter((item) => !ids.includes(item.id) || item.work)
+      return { data: { ...budsList(), kept: kept.map((item) => item.id) } }
+    }
     if (url.includes("old-copies")) {
       const kept = copies.filter((item) => ids.includes(item.id) && item.used)
       copies = copies.filter((item) => !ids.includes(item.id) || item.used)
@@ -152,6 +161,35 @@ it("shows old files of upgraded sessions while there are any, and says which sta
   old = []
   await press(again, "stored-one", 1)
   expect(deletable(again)).toEqual([false, false])
+})
+
+it("counts every copy of a project, and tells which of them stay for their work", async () => {
+  server = []
+  const copy = (id, more = {}) => ({
+    id,
+    path: `/home/ann/buds/shop/${id}`,
+    name: id,
+    project: "shop",
+    branch: `kt/${id}`,
+    bytes: 10,
+    made: 1,
+    session: false,
+    title: "",
+    ...more,
+  })
+  // One more is worked in now: it is counted, and not in the list.
+  buds = [copy("bee", { session: true, title: "Fix the lamp" }), copy("cat", { work: true })]
+  const wrapper = await show()
+  expect(wrapper.text()).toContain("3 copies")
+  await press(wrapper, "stored-list")
+  expect(wrapper.findAll('[data-test="stored-item"]')[0].text()).toContain("Fix the lamp")
+  const warn = vi.spyOn(ElMessage, "warning").mockReturnValue({})
+  const question = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
+  await press(wrapper, "stored-all")
+  expect(question).toHaveBeenCalledTimes(1)
+  expect(buds.map((item) => item.id)).toEqual(["cat"])
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(wrapper.text()).toContain("2 copies")
 })
 
 it("shows what KT itself no longer uses, and says when a program still uses one", async () => {

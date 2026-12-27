@@ -48,7 +48,9 @@ A creature made with `bud_of` has the model, tools, settings, notes and conversa
 of the first one; running jobs, timers and Drives stay with that. It works in a copy
 of the Git project on a branch of its own; the result has its `pwd` and `branch`, and
 `git merge` brings its commits to you. Outside a Git project, or when `pwd` is the
-folder of the first one, both work in the same folder. It listens and sends on the
+folder of the first one, both work in the same folder: the choice for one that changes
+no files, since a copy is the whole project once more. The copy goes when the creature is
+removed, unless it holds changes that are nowhere else. It listens and sends on the
 same channels and has none of the output wires. `llm` does not go with it, and
 `machine` only when it is the one that creature runs on. A creature run by another
 program, such as Claude Code, cannot be copied.

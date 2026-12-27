@@ -387,6 +387,14 @@ Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error
 
 刪除 `{"ids": [...]}` 所列各項的舊檔案，對話本身保留。刪除前會先把每個新檔案完整讀過一遍。回傳新的清單與 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（使用中）、`changed`（舊版 KT 寫入過舊檔案）或 `damaged`（新檔案已損壞）。
 
+### `GET /api/sessions/bud-copies`
+
+伺服器所在的電腦上，[分化出來的生物](../guides/become-two.md)工作用的 Git 專案副本：`{"items", "count", "bytes"}`，最大的排在最前。`count` 與 `bytes` 是全部副本的，`items` 只列沒有被開著的對話使用的。每一項有 `id`、`path`、`name`、`project`、`branch`、`bytes`、`made`（1970 年起的秒數）、`session`（有存下的對話在用）與 `title`（清單怎麼稱呼那段對話）。
+
+### `POST /api/sessions/bud-copies/delete`
+
+刪除 `{"ids": [...]}` 所列的副本和它們的分支。回傳新的清單，`kept` 是留下的 id：裡面有改動還沒合併，或有程式正在使用。
+
 ### `GET /api/app/old-copies`
 
 這台電腦上 KT 自己可以不要的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `kept`（更新之後留著、可以回去的 KT）、`release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
@@ -502,7 +510,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它開出來的生物和頻道交給開它的那隻；加上 `?subtree=true` 會把它開出來的全部一起移除。回應中的 `waiting` 列出要等電腦回來才會移除的生物（`name`、`machine`）。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它開出來的生物和頻道交給開它的那隻；加上 `?subtree=true` 會把它開出來的全部一起移除。回應中的 `waiting` 列出要等電腦回來才會移除的生物（`name`、`machine`），`copies` 列出因為分化出來的那隻留下成果而保留的專案副本（`name`、`folder`、`branch`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description`、`closed` 與／或 `attention`。`attention` 只改寫到的欄位，成員也是；`null` 拿掉一個。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的電腦 `held_for` / `not_delivered_to`。 |

@@ -754,6 +754,9 @@ async def _become_two(ask, engine: Terrarium, creature: str) -> None:
     await wait_until(lambda: not any(is_at_work(one) for one in two))
     await ask("sessions.give_back", creature_id=bud["creature_id"])
     await wait_until(lambda: bud["creature_id"] not in engine, timeout=20)
+    # It worked in the same folder: no copy of a project stays.
+    gone = [bud["creature_id"]]
+    assert await ask("sessions.copies_left", creature_ids=gone) == []
     await wait_until(lambda: not is_at_work(two[0]))
 
 

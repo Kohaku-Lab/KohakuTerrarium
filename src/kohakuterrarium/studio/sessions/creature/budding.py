@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.here import ask_here, is_creature_here
 from kohakuterrarium.studio.sessions.lifecycle import once_back
 from kohakuterrarium.studio.sessions.naming import names_elsewhere
@@ -51,6 +52,35 @@ async def give_back(service: TerrariumService, creature_id: str) -> dict[str, st
         return await _changed(service, "sessions.give_back", creature_id)
 
 
+async def going_with(
+    service: TerrariumService, creature_id: str, *, subtree: bool
+) -> list[str]:
+    """The ids of the creatures that are removed with this one, its own first."""
+    going = [creature_id]
+    if subtree:
+        known = await service.list_creatures()
+        for one in going:
+            going += [
+                other.creature_id
+                for other in known
+                if other.parent_creature_id == one and other.creature_id not in going
+            ]
+    return going
+
+
+async def copies_left(
+    service: TerrariumService, creature_ids: list[str]
+) -> list[dict[str, str]]:
+    """``name``, ``folder`` and ``branch`` of the copies of projects that stay of these
+    creatures, which were removed; only those that are known by now."""
+    asked = {"creature_ids": creature_ids}
+    if local_service(service) is service:
+        return await ask_here(service, "sessions.copies_left", **asked)
+    # A machine with an older KohakuTerrarium does not answer.
+    told = await service.node_call_each("sessions.copies_left", asked)
+    return [row for rows in told.values() for row in rows]
+
+
 async def _changed(
     service: TerrariumService, operation: str, creature_id: str, /, **args: Any
 ) -> dict[str, Any]:
@@ -76,4 +106,4 @@ async def _ask(
     return await service.node_call(operation, asked, creature=creature_id)
 
 
-__all__ = ["bud", "bud_before", "give_back"]
+__all__ = ["bud", "bud_before", "copies_left", "give_back", "going_with"]
