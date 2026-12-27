@@ -31,7 +31,7 @@ curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-裝完會直接打開 `kt setup`，帶你接上模型、開始第一段對話。之後打 `kt` 在終端機用 KT，打 `kt web` 在瀏覽器用。如果找不到 `kt` 指令，開一個新的終端機就好。更新用 `kt self-update`，移除用 `kt self-uninstall`，細節見[終端機指令](terminal-commands.md)。
+裝完會直接打開 `kt setup`，帶你接上模型、開始第一段對話。之後打 `kt` 在終端機用 KT；想在瀏覽器用就打 `kt serve start`，它會印出網址。如果找不到 `kt` 指令，開一個新的終端機就好。更新用 `kt self-update`，移除用 `kt self-uninstall`，細節見[終端機指令](terminal-commands.md)。
 
 目前有 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不支援 Alpine）、Apple 晶片的 macOS、Windows x64 的版本。其他平台請用 pip。
 

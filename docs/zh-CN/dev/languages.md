@@ -23,6 +23,7 @@ tags:
 | 斜杠命令 | `src/kohakuterrarium/builtins/command_words/` |
 | 设置里的工具和插件 | `src/kohakuterrarium/builtins/module_words/` |
 | 工具调用失败时 KT 说的话（网页和终端） | `src/kohakuterrarium/builtins/tool_words/` |
+| 启动器、一行命令的安装程序 | `src/kohakuterrarium/launcher/trouble/words.py` |
 | `kt` 和它的帮助 | `src/kohakuterrarium/cli/words/`, `terminal/select/words.py`, `hosting/installs/words.py`, `studio/gems/words/`, `core/config/words/` |
 | 各个界面关于对话或包都要说的话 | `src/kohakuterrarium/session/occupancy/open_words.py`, `packages/installed/newer_words.py` |
 | VS Code 扩展 | `extensions/vscode/l10n/`, `extensions/vscode/package.nls*.json` |

@@ -62,6 +62,16 @@ UNPACKING = "Unpacking version {version}, only this once; the next start takes s
 TRYING = "Trying it out"
 INSTALLED = "KohakuTerrarium {version} is installed"
 FIRST_START = "Starting. The first time takes a little longer."
+START_WITH = "Start KT with {kt} in the terminal, or with {serve} for the browser."
+OPEN_ANOTHER = "If kt is not found, open a new terminal."
+PATH_ADDED = (
+    "{file} now puts {folder} on your PATH (KT_NO_MODIFY_PATH=1 leaves it alone)."
+)
+THIS_TERMINAL = "New terminals find the command kt. For this one, type:"
+PATH_LINE = "To type just kt, add this line to {file}:"
+PATH_FOLDER = "To type just kt, add {folder} to your PATH."
+KEEP_SETTINGS = "KT needs these settings of this terminal in new ones too: {names}"
+KEEP_LINES = "Put their export lines into {file}."
 
 WORDS: dict[str, tuple[str, ...]] = {
     NO_RELEASE: (
@@ -252,6 +262,65 @@ WORDS: dict[str, tuple[str, ...]] = {
         "起動しています。初回は少し時間がかかります。",
         "시작하는 중입니다. 처음에는 조금 더 걸립니다.",
         "Wird gestartet. Beim ersten Mal dauert es etwas länger.",
+    ),
+    START_WITH: (
+        "在終端機使用 KT：{kt}。在瀏覽器使用：{serve}。",
+        "在终端里使用 KT：{kt}。在浏览器里使用：{serve}。",
+        "ターミナルで使うには {kt}、ブラウザーで使うには {serve} を実行します。",
+        "터미널에서 쓰려면 {kt}, 브라우저에서 쓰려면 {serve} 명령을 실행하세요.",
+        "KT im Terminal: {kt}. Im Browser: {serve}.",
+    ),
+    OPEN_ANOTHER: (
+        "如果找不到 kt 指令，請開一個新的終端機。",
+        "如果找不到 kt 命令，请新开一个终端。",
+        "kt が見つからないときは、新しいターミナルを開いてください。",
+        "kt 명령을 찾을 수 없으면 새 터미널을 여세요.",
+        "Wird kt nicht gefunden, öffne ein neues Terminal.",
+    ),
+    PATH_ADDED: (
+        "已在 {file} 裡把 {folder} 加進 PATH（設定 KT_NO_MODIFY_PATH=1 就不會改它）。",
+        "已在 {file} 里把 {folder} 加入 PATH（设置 KT_NO_MODIFY_PATH=1 就不会改动它）。",
+        "{file} で {folder} を PATH に加えました（KT_NO_MODIFY_PATH=1 なら変更しません）。",
+        "{file}에서 {folder}을(를) PATH에 추가했습니다(KT_NO_MODIFY_PATH=1이면 바꾸지 "
+        "않습니다).",
+        "{file} nimmt {folder} jetzt in den PATH auf (mit KT_NO_MODIFY_PATH=1 bleibt "
+        "die Datei, wie sie ist).",
+    ),
+    THIS_TERMINAL: (
+        "新開的終端機就有 kt 指令。要在這個終端機使用，請輸入：",
+        "新开的终端就能用 kt 命令。要在这个终端里使用，请输入：",
+        "新しいターミナルでは kt コマンドが使えます。このターミナルで使うには、次を入力して"
+        "ください:",
+        "새 터미널에서는 kt 명령을 쓸 수 있습니다. 이 터미널에서 쓰려면 다음을 입력하세요:",
+        "Neue Terminals finden den Befehl kt. Für dieses hier gib ein:",
+    ),
+    PATH_LINE: (
+        "想直接輸入 kt 就能用，請把這一行加進 {file}：",
+        "想直接输入 kt 就能用，请把这一行加到 {file}：",
+        "kt とだけ入力して使うには、次の行を {file} に加えてください:",
+        "kt만 입력해서 쓰려면 다음 줄을 {file}에 추가하세요:",
+        "Damit kt allein genügt, füge diese Zeile in {file} ein:",
+    ),
+    PATH_FOLDER: (
+        "想直接輸入 kt 就能用，請把 {folder} 加進 PATH。",
+        "想直接输入 kt 就能用，请把 {folder} 加入 PATH。",
+        "kt とだけ入力して使うには、{folder} を PATH に加えてください。",
+        "kt만 입력해서 쓰려면 {folder}을(를) PATH에 추가하세요.",
+        "Damit kt allein genügt, nimm {folder} in deinen PATH auf.",
+    ),
+    KEEP_SETTINGS: (
+        "KT 在新的終端機裡也需要這個終端機的這些設定：{names}",
+        "KT 在新的终端里也需要这个终端的这些设置：{names}",
+        "KT は、このターミナルの次の設定を新しいターミナルでも必要とします: {names}",
+        "KT는 새 터미널에서도 이 터미널의 다음 설정이 필요합니다: {names}",
+        "KT braucht diese Einstellungen dieses Terminals auch in neuen: {names}",
+    ),
+    KEEP_LINES: (
+        "請把它們的 export 那幾行寫進 {file}。",
+        "请把它们的 export 那几行写进 {file}。",
+        "その export の行を {file} に書いてください。",
+        "해당 export 줄을 {file}에 넣으세요.",
+        "Schreibe ihre export-Zeilen in {file}.",
     ),
 }
 

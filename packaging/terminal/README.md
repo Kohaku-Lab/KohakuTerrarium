@@ -45,6 +45,10 @@ the only place asked.
    stdin is the script). `KT_NO_SETUP=1` turns that off. The exit code stays the
    installer's, whatever the user does in the setup.
 
+What the installers say on the way is in the language of the system: they have the launcher of
+the runtime say it (`launcher/trouble/installer.py`). Before that runtime is there they show
+only names of files and places. What stops them is said in English.
+
 Afterwards `kt self-update` installs newer trees (and refreshes the launcher copy in
 the current runtime); `kt self-uninstall` removes the wrappers, their PATH entry and the runtimes.
 
