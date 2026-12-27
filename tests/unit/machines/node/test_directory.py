@@ -208,10 +208,7 @@ async def test_a_place_that_is_gone_is_told_of_a_creature_at_rest(monkeypatch):
     """Whoever opens the session now does not read that the line still stands."""
     monkeypatch.setattr(directory, "LOOK_SECONDS", 3600)
     engine, link, liar = Terrarium(), _Link(), Liar({"gather": of_project({})})
-    reports = []
-    reporter = DirectoryReporter(
-        engine, link, describe, lambda: reports.append(1) or {}
-    )
+    reporter = DirectoryReporter(engine, link, describe)
 
     def told():
         (graph,) = link.told[-1]["graphs"].values() if link.told else (None,)
@@ -222,8 +219,7 @@ async def test_a_place_that_is_gone_is_told_of_a_creature_at_rest(monkeypatch):
         creature = await engine.add_creature(config, llm=ScriptedLLM([""]))
         await wait_until(lambda: creature.agent.hands.lead.state == CONNECTED)
         reporter.start()
-        await wait_until(lambda: reports, what="its start to be told")
-        assert told() == CONNECTED
+        await wait_until(lambda: told() == CONNECTED, what="its start to be told")
         assert not reporter.stirring.news.is_set()
         liar.line.end()
     try:
