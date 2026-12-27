@@ -106,6 +106,7 @@ describe("what an answer for the session covers", () => {
     [{}, "bash"],
     [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
     [{ tool: "group_add_node" }, "touch.ask.allAdding"],
+    [{ tool: "multi_edit", always: "change_files" }, "touch.ask.allFiles"],
     [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
     [{ at: "Shed" }, "bash (Shed)"],
     [{ at: "Sh\u202eed" }, "bash (Sh[U+202E]ed)"],

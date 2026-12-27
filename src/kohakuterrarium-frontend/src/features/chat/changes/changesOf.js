@@ -49,7 +49,7 @@ export function keptTurns() {
 /**
  * What the turn that ends at `index` changed: `files`, last changed first, each
  * `{path, items, counts}`, and `commands`, the first lines of the commands it ran,
- * whose changes are not known. The counts leave out what `isUndone(change, n)`.
+ * whose changes are not known; one that only read is left out. The counts leave out what `isUndone(change, n)`.
  */
 export function turnChanges(messages, index, isUndone) {
   const turn = turnAt(messages, index)
@@ -66,7 +66,7 @@ export function turnChanges(messages, index, isUndone) {
   }
   const commands = []
   eachCall(turn, (call) => {
-    if (!COMMANDS.has(call.name) || wasRefused(call.result)) return
+    if (!COMMANDS.has(call.name) || call.resultMeta?.only_reads || wasRefused(call.result)) return
     const said = toolCommand(call) || call.name
     if (!commands.includes(said)) commands.push(said)
   })

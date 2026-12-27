@@ -1,5 +1,6 @@
 """The words of a question to the user, for every terminal."""
 
+import re
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
@@ -15,10 +16,13 @@ _ANSWERS = {
     "deny": "Deny",
     "never_ask": "Allow everything, never ask again",
 }
+# a space that a sentence has for a name, where the name is Chinese words
+_BETWEEN_HAN = re.compile(r"(?<=[\u4e00-\u9fff]) (?=[\u4e00-\u9fff])")
 # what an answer for the session holds for when it is more than one tool
 _FAMILIES = {
     "browser_*": "all browser tools",
     "computer_*": "all computer tools",
+    "change_files": "changing files",
     "group_add_node": "adding creatures",
 }
 # what the arguments of a call are for the user, by the name the tool has for them
@@ -107,7 +111,9 @@ def _said_option(payload: dict[str, Any], option: dict[str, Any]) -> dict[str, A
             sentence = "Always allow {tool} in this run"
         if at := payload.get("at"):
             tool = f"{tool} ({signs_shown(at)})"
-    return {**option, "label": say(sentence, tool=tool)} if sentence else option
+    if not sentence:
+        return option
+    return {**option, "label": _BETWEEN_HAN.sub("", say(sentence, tool=tool))}
 
 
 __all__ = [

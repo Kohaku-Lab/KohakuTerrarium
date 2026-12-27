@@ -62,14 +62,21 @@ export function approvalOf(message) {
 const FAMILIES = {
   "browser_*": "touch.ask.allBrowser",
   "computer_*": "touch.ask.allComputer",
+  change_files: "touch.ask.allFiles",
   group_add_node: "touch.ask.allAdding",
 }
 
-/** What an "always allow" holds for, in words: a family such as `browser_*`, adding creatures, or a tool by its name; and the place `at` which alone it holds. */
+/** What an "always allow" holds for, in words: a family such as `browser_*`, changing files, adding creatures, or a tool by its name; and the place `at` which alone it holds. */
 export const allowedName = (covers, t, at = "") => {
   const name = FAMILIES[covers] ? t(FAMILIES[covers]) : covers
   return at ? `${name} (${at})` : name
 }
+
+const BETWEEN_HAN = /(\p{Script=Han}) (?=\p{Script=Han})/gu
+
+/** The answer that holds for more than one call, in words; `key` is its sentence. */
+export const alwaysText = (key, covers, t, at = "") =>
+  t(key, { tool: allowedName(covers, t, at) }).replace(BETWEEN_HAN, "$1")
 
 const value = (args, name) => args?.find((arg) => arg.name === name)?.value || ""
 // Where only the first words of a call are known, they are the path of a file tool.
@@ -120,9 +127,8 @@ export function confirmWords(payload, t) {
   if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
   const label = ({ id, label }) => {
-    const key = id === "allow_session" ? always : OPTIONS[id]
-    const named = id === "allow_session" ? allowedName(covers || tool, t, at) : tool
-    return key ? t(key, { tool: named }) : label
+    if (id === "allow_session") return alwaysText(always, covers || tool, t, at)
+    return OPTIONS[id] ? t(OPTIONS[id], { tool }) : label
   }
   const what = deedOf(payload, t)
   const question = `chat.widget.${what ? "allowThat" : "allowTool"}${subagent ? "Sub" : ""}`

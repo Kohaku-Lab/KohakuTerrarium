@@ -28,6 +28,7 @@ export default {
     "touch.ask.alwaysRun": "Always allow {tool} in this run",
     "touch.ask.allBrowser": "all browser tools",
     "touch.ask.allComputer": "all computer tools",
+    "touch.ask.allFiles": "changing files",
     "touch.ask.allAdding": "adding creatures",
     "touch.ask.never": "Allow everything, never ask again",
     "touch.ask.notSent": "Not sent: the session is not connected. Try again in a moment.",
@@ -302,6 +303,7 @@ export default {
     "touch.ask.alwaysRun": "這次執行都允許 {tool}",
     "touch.ask.allBrowser": "所有瀏覽器工具",
     "touch.ask.allComputer": "所有電腦工具",
+    "touch.ask.allFiles": "改檔案",
     "touch.ask.allAdding": "加入生物",
     "touch.ask.never": "全部允許，之後不再問",
     "touch.ask.notSent": "沒有送出：對話還沒連上，請稍後再試。",
@@ -566,6 +568,7 @@ export default {
     "touch.ask.alwaysRun": "这次运行里一律允许 {tool}",
     "touch.ask.allBrowser": "所有浏览器工具",
     "touch.ask.allComputer": "所有电脑工具",
+    "touch.ask.allFiles": "修改文件",
     "touch.ask.allAdding": "添加生物",
     "touch.ask.never": "全部允许，以后不再问",
     "touch.ask.notSent": "没发出去：对话还没连上，请稍后再试。",
@@ -830,6 +833,7 @@ export default {
     "touch.ask.alwaysRun": "今回の実行では {tool} を常に許可",
     "touch.ask.allBrowser": "すべてのブラウザーツール",
     "touch.ask.allComputer": "すべてのコンピューターツール",
+    "touch.ask.allFiles": "ファイルの変更",
     "touch.ask.allAdding": "クリーチャーの追加",
     "touch.ask.never": "すべて許可し、今後は確認しない",
     "touch.ask.notSent":
@@ -1101,6 +1105,7 @@ export default {
     "touch.ask.alwaysRun": "이번 실행에서 {tool} 항상 허용",
     "touch.ask.allBrowser": "모든 브라우저 도구",
     "touch.ask.allComputer": "모든 컴퓨터 도구",
+    "touch.ask.allFiles": "파일 변경",
     "touch.ask.allAdding": "크리처 추가",
     "touch.ask.never": "모두 허용하고 다시 묻지 않기",
     "touch.ask.notSent":
@@ -1371,6 +1376,7 @@ export default {
     "touch.ask.alwaysRun": "{tool} in diesem Lauf immer erlauben",
     "touch.ask.allBrowser": "Alle Browser-Werkzeuge",
     "touch.ask.allComputer": "Alle Computer-Werkzeuge",
+    "touch.ask.allFiles": "Ändern von Dateien",
     "touch.ask.allAdding": "Hinzufügen von Kreaturen",
     "touch.ask.never": "Alles erlauben, nie mehr fragen",
     "touch.ask.notSent":

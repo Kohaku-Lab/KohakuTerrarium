@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.bash.reading import only_reads
 from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candidates
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
@@ -387,6 +388,10 @@ class ShellTool(BaseTool):
             "required": ["command"],
         }
 
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
+        shell = str(args.get("type") or "bash").lower().strip()
+        return only_reads(args.get("command", ""), shell)
+
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         """Execute the command."""
         context = kwargs.get("context")
@@ -448,7 +453,10 @@ class ShellTool(BaseTool):
         began = time.monotonic()
 
         def metadata(path: Path | None = None) -> dict[str, Any]:
-            return _shell_metadata(path, shell_type, resolved_exe, env, timeout)
+            facts = _shell_metadata(path, shell_type, resolved_exe, env, timeout)
+            if only_reads(command, shell_type):
+                facts["session_metadata"] = {"only_reads": True}
+            return facts
 
         try:
             runner = _subprocess_runner(context)

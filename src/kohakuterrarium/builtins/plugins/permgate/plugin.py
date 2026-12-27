@@ -76,7 +76,9 @@ def _place_of_call(ctx: Any, tool: Any) -> str:
 def _allowed_as(tool: Any, name: str) -> str:
     """What an "Always allow" about ``name`` holds for when ``tool`` asks."""
     pattern = getattr(tool, "allowed_as", "")
-    return pattern if pattern and remembered.covers([pattern], name) else name
+    if pattern and remembered.covers([pattern], name):
+        return pattern
+    return remembered.kind_of(name)
 
 
 class PermGatePlugin(BasePlugin):
