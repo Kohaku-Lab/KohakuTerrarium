@@ -25,6 +25,9 @@ from kohakuterrarium.session.conversation.chosen import (
     encode_branch_view,
     selected_branch_view,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 MAX_CLIENT_RENDERERS = 256
 # Frames that have no place in the session log.
@@ -131,8 +134,15 @@ def _parse_detail(detail: str) -> tuple[str, str]:
     return "unknown", detail
 
 
-def _stream_metadata(metadata: dict) -> dict:
-    """Whitelist activity metadata for streaming; prefer the bounded preview."""
+def _stream_metadata(activity_type: str, metadata: dict) -> dict:
+    """The fields of an activity that clients get; the bounded preview stands for the
+    output. A field that neither list names is told in the log, once."""
+    for k in metadata.keys() - _KNOWN_FIELDS:
+        if (activity_type, k) not in _told_left_out:
+            _told_left_out.add((activity_type, k))
+            logger.warning(
+                "Clients do not get a field", activity=activity_type, field=k
+            )
     out = {}
     for k in _STREAM_METADATA_KEYS:
         if k in metadata:
@@ -433,7 +443,7 @@ class StreamOutput(OutputModule):
             "id": frame_id,
         }
         if metadata:
-            msg.update(_stream_metadata(metadata))
+            msg.update(_stream_metadata(activity_type, metadata))
         self._put(msg)
         self._emit_typed_mirror(activity_type, name, info, frame_id, metadata)
         self._n += 1
@@ -465,7 +475,7 @@ class StreamOutput(OutputModule):
             "id": frame_id,
         }
         if metadata:
-            mirror.update(_stream_metadata(metadata))
+            mirror.update(_stream_metadata(activity_type, metadata))
         self._put(mirror)
 
     async def emit(self, event: OutputEvent) -> None:
@@ -638,6 +648,16 @@ _STREAM_METADATA_KEYS = (
     "canvas_preview",
     # What is kept of a screen that a turn worked at.
     "screen",
+    # The place a creature works at, and its line.
+    "works_at",
+    # The background results that a turn begins with.
+    "labels",
+    "label",
+    # The message that opens the next turn by itself, of a turn stopped for it.
+    "goes_alone",
+    "job_name",
+    # The name under which a package draws a trigger that fired.
+    "ui_name",
     # The lines a tool changed in a file.
     "change",
     # When the model's service answers again, for a turn that it ended.
@@ -653,3 +673,60 @@ _STREAM_METADATA_KEYS = (
     "reasoning",
     "_kt_assistant_segments",
 )
+# Fields for the session log and for what listens in this process.
+_KEPT_HERE = (
+    "action",
+    "after_web",
+    "agent",
+    "audience",
+    "blocked",
+    "by",
+    "cache_hit_ratio",
+    "cache_read",
+    "cache_write",
+    "cancelled",
+    "change_id",
+    "count",
+    "creature_ended",
+    "data",
+    "detail",
+    "duration_ms",
+    "edited_by",
+    "exit_code",
+    "final_length",
+    "harness_builtin",
+    "hook",
+    "inherited_message_count",
+    "jobs",
+    "key",
+    "kind",
+    "limit_reached",
+    "logged",
+    "name",
+    "original_preview",
+    "output_preview",
+    "owed",
+    "passing",
+    "plugin",
+    "reasoning_tokens",
+    "response_outcome",
+    "run",
+    "secret",
+    "side_turn",
+    "size_bytes",
+    "source",
+    "success",
+    "text",
+    "title_at_turn",
+    "title_source",
+    "tool_call_arguments",
+    "tool_call_id",
+    "tool_name",
+    "trigger_channel",
+    "trigger_sender",
+    "wait_ms",
+    "where",
+)
+_KNOWN_FIELDS = frozenset(_STREAM_METADATA_KEYS + _KEPT_HERE)
+# The activities and fields the log has named.
+_told_left_out: set[tuple[str, str]] = set()

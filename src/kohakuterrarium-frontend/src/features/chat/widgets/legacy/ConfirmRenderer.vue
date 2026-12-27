@@ -3,7 +3,7 @@
     <div class="ui-event-header">
       <span class="kt-text-body" :class="ASKS_SIGN" />
       <span class="kt-text-body font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
-      <SiteChip v-if="widget.machine" :node-id="widget.machine" always-show data-test="confirm-machine" />
+      <SiteChip v-if="where" :node-id="where" always-show data-test="confirm-machine" />
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
     <div v-if="words.prompt" class="ui-event-prompt kt-text-body py-2 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
@@ -28,6 +28,7 @@ import { ASKS_SIGN } from "@/design/signs"
 import { answerLine, confirmButtonType, useResolution } from "./legacyShared.js"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { approvalOf, confirmWords } from "@/state/waiting/approval"
+import { placeNode } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -36,6 +37,8 @@ const props = defineProps({
 })
 
 const spec = computed(() => props.widget.spec || {})
+/** Where the call runs, when that is elsewhere: the place it is asked for, else the machine of the creature. */
+const where = computed(() => (spec.value.at ? placeNode("", spec.value.at) : props.widget.machine))
 const { isResolved, resolvedLabel, repliedActionId } = useResolution(props)
 const { t } = useI18n()
 const words = computed(() => confirmWords(spec.value, t))

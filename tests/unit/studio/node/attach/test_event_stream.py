@@ -123,6 +123,13 @@ WAITING = [{"id": "e1", "kind": "message", "from": "bob", "preview": "hi"}]
             {"job_id": "edit_1", **WAITS_FOR},
         ),
         ("event_queue", "", {"waiting": WAITING}, {"waiting": WAITING}),
+        ("trigger_fired", "timer", {"ui_name": "Tea"}, {"ui_name": "Tea"}),
+        (
+            "background_result",
+            "background results delivered: a, b",
+            {"labels": ["a", "b"], "job_id": "a_1"},
+            {"labels": ["a", "b"], "job_id": "a_1"},
+        ),
         (
             "session_info",
             "Model switched",

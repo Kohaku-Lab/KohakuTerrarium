@@ -15,6 +15,7 @@ from kohakuterrarium.llm.recovery.status import (
     observe_model_recovery,
     recovery_observer,
 )
+from kohakuterrarium.llm.stream.calls import AnswerCalls, calls_observer
 from kohakuterrarium.llm.stream.signs import Again, Sign, sign_observer
 from kohakuterrarium.llm.stream.tool_progress import progress_observer
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -37,12 +38,14 @@ async def chat_with_recovery(
     reports: CallReports | None = None,
     remake: Callable[[], Awaitable[list[dict]]] | None = None,
     asks: Callable[[], Request] | None = None,
+    calls: AnswerCalls | None = None,
     **kwargs: Any,
 ) -> AsyncIterator[str]:
     """Bind recovery observers, session media and limits to provider execution steps.
 
     ``remake`` makes the request anew once the model refused to hear or see a recording.
-    ``asks`` opens the request at the ``SilenceDesk`` of its creature.
+    ``asks`` opens the request at the ``SilenceDesk`` of its creature. ``calls`` tells the
+    provider whether a call of the answer has begun.
     """
 
     async def notify(payload: dict) -> None:
@@ -62,6 +65,7 @@ async def chat_with_recovery(
             request.begun()
 
     reports = reports or CallReports(output_router)
+    calls = calls or AnswerCalls()
     with session_media_scope(media_session_path), under(limits):
         stream = llm.chat(messages, **kwargs)
     request = asks() if asks is not None else None
@@ -75,6 +79,7 @@ async def chat_with_recovery(
                     recovery_observer(notify),
                     progress_observer(report, reports.wants_text),
                     sign_observer(hears),
+                    calls_observer(calls),
                     media_session(media_session_path),
                     *in_force(limits),
                 )

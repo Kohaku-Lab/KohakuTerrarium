@@ -81,6 +81,7 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
 )
 from kohakuterrarium.llm.senses import senses_of
+from kohakuterrarium.llm.stream.calls import AnswerCalls
 from kohakuterrarium.llm.stream.tool_progress import (
     ToolCallProgress,
     observe_tool_call_progress,
@@ -271,6 +272,8 @@ class Controller:
         self._pending_injections: list[dict] = []
         # The error that ended the last model request, if one did.
         self.model_fault: Exception | None = None
+        # Whether the turn has to repeat it at once, for its provider may not.
+        self.repeat_is_due = False
         # The length of the conversation when a request without any answer is sent
         # again as it was: its round has begun already.
         self.round_begun_at: int | None = None
@@ -466,10 +469,12 @@ class Controller:
             self.answer_stands.clear()
         await end_assistant(self)
 
-    async def _note_fault(self, content: str, exc: Exception) -> None:
-        """Keep what an answer said before the request failed with ``exc``."""
+    async def _note_fault(
+        self, content: str, exc: Exception, *, called: bool = False
+    ) -> None:
+        """Keep what an answer said, and that it ``called``, before it failed with ``exc``."""
         self.model_fault = exc
-        self.answer = incomplete_assistant(content, exc)
+        self.answer = incomplete_assistant(content, exc, called=called)
         await self._tell_answer()
 
     async def _run_native_completion(
@@ -599,6 +604,7 @@ class Controller:
         self._parser = self._get_parser()
         reports = CallReports(self.output_router, self.registry)
         progress, calls = ToolCallProgress(), 0
+        of_answer = AnswerCalls()
         assistant_content = ""
 
         self.sent_native = provider_native_tools = self._get_provider_native_tools()
@@ -611,6 +617,7 @@ class Controller:
                         stream=True,
                         provider_native_tools=provider_native_tools or None,
                         reports=reports,
+                        calls=of_answer,
                     )
                 ) as stream:
                     async for chunk in stream:
@@ -628,8 +635,10 @@ class Controller:
                             elif isinstance(event, ToolCallEvent):
                                 calls += 1
                                 reports.finish()
+                                of_answer.begun = True
                                 yield self._settled(event)
                             elif isinstance(event, SubAgentCallEvent):
+                                of_answer.begun = True
                                 yield self._settled(event)
                             else:
                                 yield event
@@ -638,7 +647,8 @@ class Controller:
                 for event in self._parser.flush():
                     if isinstance(event, TextEvent):
                         yield event
-                await self._note_fault(assistant_content, exc)
+                self.repeat_is_due = of_answer.repeat_is_due
+                await self._note_fault(assistant_content, exc, called=of_answer.begun)
                 raise
             # Flush remaining parser state
             for event in self._parser.flush():
@@ -742,6 +752,7 @@ class Controller:
             message then, which is not in the conversation yet.
         """
         self.model_fault = self.answer = self.rewritten_answer = None
+        self.repeat_is_due = False
         if self.before_llm_request is not None:
             await self.before_llm_request()
         await self.given.settle(self.conversation)

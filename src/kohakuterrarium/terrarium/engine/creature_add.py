@@ -177,6 +177,7 @@ async def add_creature(
     if (executor := getattr(creature.agent, "executor", None)) is not None:
         executor.left_running = engine.left_running
     creature.on_turn = partial(_tell_turn, engine)
+    creature.agent.on_place = partial(_tell_place, engine, creature)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
     _take_answers(engine, creature)
@@ -249,6 +250,17 @@ def _tell_turn(engine: "Terrarium", creature: Creature, is_processing: bool) -> 
             creature_id=creature.creature_id,
             graph_id=creature.graph_id,
             payload={"is_processing": is_processing, "turn": creature.turn_status()},
+        )
+    )
+
+
+def _tell_place(engine: "Terrarium", creature: Creature) -> None:
+    """Emit that ``creature`` works at another place or has another line there."""
+    engine._emit(
+        EngineEvent(
+            kind=EventKind.CREATURE_PLACE,
+            creature_id=creature.creature_id,
+            graph_id=creature.graph_id,
         )
     )
 

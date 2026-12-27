@@ -307,6 +307,63 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     assert "look around" in (calls if tool_format == "native" else told + calls)
 
 
+@pytest.mark.parametrize("end", ["breaks", "fails"])
+async def test_what_a_call_did_is_known_once_its_answer_broke_off(tmp_path, end):
+    """The call ran while the answer was written, and the rest of that never came."""
+    ran: list[str] = []
+
+    @kt_tool
+    async def note(text: str) -> str:
+        """Write a note."""
+        ran.append(text)
+        return f"noted {text}"
+
+    def known(messages: list[dict]) -> bool:
+        """Whether the call and what it did stand in ``messages``, in this order."""
+        said = [str(message["content"]) for message in messages]
+        [call] = [n for n, text in enumerate(said) if "@@text=A" in text]
+        [result] = [n for n, text in enumerate(said) if "noted A" in text]
+        return messages[call]["role"] == "assistant" and call < result
+
+    written = "Working.\n[/note]\n@@text=A\n[note/]\nThen\n[/note]\n@@text=B"
+    path = tmp_path / "saved.kohakutr"
+    with real_llm_providers(), fake_model_server() as server:
+        save_backend(
+            LLMBackend(name="relay", backend_type="openai", base_url=server.base_url)
+        )
+        save_api_key("relay", "any")
+        quick = {"max_retries": 3, "base_delay": 0}
+        save_profile(
+            LLMPreset(
+                name="one", provider="relay", model="one-model", retry_policy=quick
+            )
+        )
+        config = _write_config(tmp_path, llm="relay/one", tool_format="bracket")
+        async with Terrarium() as engine:
+            creature = await engine.add_creature(
+                config, pwd=str(tmp_path), session=str(path)
+            )
+            agent = creature.agent
+            agent.add_tool(note)
+            if end == "breaks":
+                # The model is asked again at once, and reads what has happened.
+                server.script += [Answer(written, cut=True), Answer("Done.")]
+                assert (await agent.run("go", timeout=20)).status == "ok"
+                assert len(server.chats) == 2 and known(server.chats[-1]["messages"])
+            else:
+                fault = {"code": 400, "message": "The provider cannot go on."}
+                server.script += [Answer(written, ends="error", error=fault)]
+                result = await agent.run("go", timeout=20, raise_on_error=False)
+                assert result.status == "error"
+            await agent.run("and now?", timeout=20)
+            assert known(server.chats[-1]["messages"])
+        async with await Terrarium.resume(str(path), pwd=str(tmp_path)) as engine:
+            [creature] = engine.list_creatures()
+            await creature.agent.run("still there?", timeout=20)
+            assert known(server.chats[-1]["messages"])
+    assert ran == ["A"]
+
+
 async def test_a_message_that_cannot_be_written_ends_its_turn_and_is_kept(
     tmp_path, monkeypatch
 ):

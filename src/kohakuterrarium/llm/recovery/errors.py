@@ -83,6 +83,13 @@ class RetryPolicy:
         )
     )
 
+    def repeats(self, exc: BaseException, attempt: int) -> bool:
+        """Whether a request that failed with ``exc`` goes out again after ``attempt`` repeats."""
+        return (
+            attempt < self.max_retries
+            and classify_openai_error(exc) in self.retry_classes
+        )
+
     @classmethod
     def from_value(cls, value: "RetryPolicy | dict[str, Any] | None") -> "RetryPolicy":
         """Build a policy from config data or return defaults."""
