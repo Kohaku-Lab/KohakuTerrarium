@@ -450,6 +450,16 @@ android_manifest_application_extra_content = """
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="The user has switched on that this phone works for their own computer: the computer gives it work at any time, for as long as the switch is on." />
 </service>
+<provider
+    android:name="org.kohaku.terrarium.Folders"
+    android:authorities="${applicationId}.folders"
+    android:exported="true"
+    android:grantUriPermissions="true"
+    android:permission="android.permission.MANAGE_DOCUMENTS">
+    <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+    </intent-filter>
+</provider>
 <service
     android:name="org.kohaku.terrarium.ChargeJob"
     android:exported="false"

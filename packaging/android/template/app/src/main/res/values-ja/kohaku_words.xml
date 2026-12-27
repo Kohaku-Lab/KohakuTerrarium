@@ -46,4 +46,10 @@
     <string name="member_of">このスマホは %1$s のマシンとして働いています</string>
     <string name="member_off">オフにする</string>
     <string name="tag_told">タグを読み取りました: %1$s</string>
+    <string name="folders_about">この端末で生き物が書いたファイル</string>
+    <string name="folders_own">自分で作った生き物</string>
+    <string name="folders_buds">分かれた生き物が使うプロジェクトのコピー</string>
+    <string name="folders_member">分かれた生き物が使うプロジェクトのコピー（パソコン用）</string>
+    <string name="folders_gems">Gems</string>
+    <string name="folders_ideas">%1$s 自身のアイデア</string>
 </resources>

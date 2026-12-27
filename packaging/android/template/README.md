@@ -49,6 +49,14 @@ Briefcase-generated tree between ``briefcase create android`` and
 
 - ``Words.java`` — looks up what the app says.
 
+- ``Folders.java``, ``Shown.java`` — the folders creatures write in,
+  as Android's Files app and the file choosers of other apps show
+  them: a ``DocumentsProvider``, which works while KohakuTerrarium
+  does not run.  ``Shown`` alone says which files these are and that no
+  link or name leads out of them; it uses nothing of Android, and
+  ``tests/unit/packaging/test_android_folders.py`` runs it on a
+  computer with a JDK.
+
 KohakuTerrarium outside of its page.  Each of these names a
 KohakuTerrarium ``phone`` or by the address of its computer:
 
