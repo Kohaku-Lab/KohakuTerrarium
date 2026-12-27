@@ -405,6 +405,52 @@ def test_fork_copies_the_whole_team_wherever_it_is_typed(tmp_path):
                     has = server.get(f"/api/sessions/{saved}/summary")["agents"]
                     assert sorted(has) == sorted(names), (fork.__name__, name)
 
+        _a_copy_of_a_team_runs_beside_it(server, host, bay, team)
+
+
+def _a_copy_of_a_team_runs_beside_it(server, host, bay, team) -> None:
+    """The team has two creatures here, so that its file has the name of its graph."""
+    cove = host.home / "cove"
+    cove.mkdir()
+    (cove / "config.yaml").write_text("name: cove\nsystem_prompt: You help.\n")
+    body = {"config_path": str(cove), "pwd": str(host.work)}
+    other = server.post("/api/sessions/active/creature", body)["session_id"]
+    topology = f"/api/sessions/topology/{bay.id}"
+    server.post(f"{topology}/merge/{other}?channel=team", {})
+    wait_until_sync(lambda: len(team()) == 3, what="the team of three", timeout=60)
+
+    def chat(name: str, text: str) -> None:
+        at = f"/api/sessions/{bay.id}/creatures/{team()[name]}/chat"
+        server.post(at, {"message": text})
+
+    def said(session: str) -> str:
+        agents = server.get(f"/api/sessions/{session}/summary")["agents"]
+        at = f"/api/sessions/{session}/history"
+        return json.dumps([server.get(f"{at}/{one}") for one in agents])
+
+    first = bay.id
+    chat("pup", "for the first team")
+    copied = _fork_as_the_page(server, bay.id, bay.creature).split("→ ")[1]
+    copied = Path(copied.splitlines()[0]).name.split(".kohakutr")[0]
+    bay.stop()
+    ids = []
+    for number in range(2):
+        bay.id = server.post(f"/api/sessions/{copied}/resume", {})["instance_id"]
+        ids.append(bay.id)
+        wait_until_sync(lambda: len(team()) == 3, what="the copy", timeout=60)
+        for name in team():
+            chat(name, f"for the copy {number}")
+        told = {"content": f"to all of the copy {number}"}
+        server.post(f"/api/sessions/topology/{bay.id}/channels/team/send", told)
+        assert "for the copy" not in said(first)
+        assert said(copied).count(f'"for the copy {number}"') >= 3
+        bay.stop()
+    assert ids[0] == ids[1] != first
+    bay.id = server.post(f"/api/sessions/{first}/resume", {})["instance_id"]
+    wait_until_sync(lambda: len(team()) == 3, what="the first team", timeout=60)
+    assert bay.id == first
+    assert "for the copy" not in said(first)
+
 
 def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):
     host, desk = (Kt(tmp_path / name, [*TIDY, "Done."]) for name in ("host", "desk"))
