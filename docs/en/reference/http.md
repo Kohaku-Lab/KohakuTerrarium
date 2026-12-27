@@ -814,7 +814,7 @@ Project object (`P`):
 ```
 
 `mcp_servers` says how many MCP servers every session of the project has; it is there
-only when there are some. `/api/projects/{id}/mcp` lists, adds and removes them.
+only when there are some, and not for a project on another machine. `/api/projects/{id}/mcp` lists, adds, switches and removes them.
 
 `node` is `null` for this host, else the worker node id. `name` defaults to
 the last folder segment. `exists` is whether the folder exists on this host

@@ -37,8 +37,9 @@ read when its session is opened.
 ## For whom a server is
 
 The settings of a session have a list of the servers of each creature. Every server says
-whence it is and has a switch. On a phone the list is under **Plugins** of the session.
-**Add an MCP server** takes what you would paste in Settings and asks for whom it is:
+whence it is and has a switch. On a phone the list is under **Tools & Plugins** of the
+session. **Add an MCP server** takes what you would paste in Settings and asks for whom
+it is:
 
 | For whom | Who has it |
 |---|---|
@@ -47,9 +48,9 @@ whence it is and has a switch. On a phone the list is under **Plugins** of the s
 | Every conversation of this project | Every session that works in the folder of the project or in one below it, new ones too |
 | Every creature | The same as **Settings** → **MCP Servers** |
 
-- **The narrower one counts.** When two servers have the same name, that of the creature
-  goes before that of the session, then the one in its config, then the project's, then
-  the one for every creature.
+- **One name, several places.** The first of these counts: the creature in this session,
+  the session, the project, the config of the creature, every creature. The same holds
+  when one of them turns the server off.
 - **To change for whom it is,** click the grey words beside its name. For a server from
   the config of the creature they lead to Studio.
 - **A switch** is for this creature only. Off, KT ends its connection and it can no
@@ -57,17 +58,19 @@ whence it is and has a switch. On a phone the list is under **Plugins** of the s
   works, that happens with the next message.
 
 Switches and the servers of a creature and of a session are kept with the session: after
-a restart, in a fork, and when the creature is started anew. When two sessions become one,
-its creatures share the servers of both; of two different servers with one name the newer
-is for the session, and the creatures that had the other keep it. A key in such a server
+a restart, in a fork, and when the creature is started anew. When a session takes
+another one in, its creatures share the servers of both. Of two different servers with one
+name its own stays, and the creatures of the other keep theirs for themselves. A key in such a server
 is kept beside your other keys and not in the session file, so whoever gets the file does
 not get the key.
 
-The servers of a project are kept in `projects.json` in the config folder of KT, never in
-the folder of the project. [Which project](sessions.md#projects) a session belongs to is
-decided as in the sidebar. For a creature on another machine these are the projects of
-that machine, and the servers start there. Removing the project from the list removes its
-servers as well.
+The list of a project also has the servers for every creature, with a switch that is for
+the whole project. It is kept in `projects.json` in the config folder of KT, never in the
+folder of the project. [Which project](sessions.md#projects) a session belongs to is
+decided as in the sidebar; one that moves to another project has the servers of that one
+from its next message on. For a project on another machine the list is kept there, and the
+servers start there. Removing a project from the sidebar removes its list as well, except
+one that another machine keeps.
 
 In a config, `enabled: false` says the same. An entry with only the name and `enabled`
 is about the server of that name in your settings or in the config it builds on:
