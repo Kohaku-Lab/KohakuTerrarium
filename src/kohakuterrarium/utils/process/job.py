@@ -165,8 +165,11 @@ class ProcessJob:
         self.let_leave(process)
         return True
 
-    def end_with_us(self, command: int) -> None:
-        """Have the job end with this process until the process ``command`` has ended."""
+    def end_with_us(self, command: int = 0) -> None:
+        """Have the job end with this process, until the process ``command`` has ended.
+
+        Without one that holds as long as this object lives.
+        """
         self._command = command
         # Only this process has a handle, and the system closes it.
         _set_limits(self._handle, _KILL_ON_CLOSE)
@@ -275,10 +278,13 @@ def _heed(kind: int, key: int, pid: int) -> None:
         _kernel32().CloseHandle(process)
 
 
-def resume_in_job(pid: int, *, ends_with_us: bool = False) -> ProcessJob | None:
+def resume_in_job(
+    pid: int, *, ends_with_us: bool = False, leaves_nothing: bool = False
+) -> ProcessJob | None:
     """Let the suspended process ``pid`` run, inside a job of its own.
 
-    ``ends_with_us``: see :meth:`ProcessJob.end_with_us`.
+    ``ends_with_us``: see :meth:`ProcessJob.end_with_us`; with ``leaves_nothing`` also
+    what the process leaves behind.
     ``None`` when Windows refuses the job; the process runs all the same.
 
     Raises:
@@ -294,7 +300,7 @@ def resume_in_job(pid: int, *, ends_with_us: bool = False) -> ProcessJob | None:
             if not job.take(process):
                 job = None
             elif ends_with_us:
-                job.end_with_us(pid)
+                job.end_with_us(0 if leaves_nothing else pid)
         except OSError:
             job = None
         if _ntdll().NtResumeProcess(process):
