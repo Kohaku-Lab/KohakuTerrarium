@@ -93,6 +93,8 @@ def machines_of(row: Row) -> list[str]:
 def _where(row: Row) -> str:
     if row.get("stop_reason") == STOP_ELSEWHERE:
         return say("open in another KT")
+    if row.get("former_ends"):
+        return say("comes back once the KT before this one has closed it")
     if port := row.get("of_port"):
         return say("ran in the KT on port {port}", port=port)
     machines = ", ".join(machines_of(row))

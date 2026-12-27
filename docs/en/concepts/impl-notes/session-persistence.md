@@ -99,6 +99,11 @@ the sessions all the same and notes `left_alone` beside the `stop_reason`. A cre
 that you open yourself leaves the cut-off turns to you, and `kt resume` also ends
 pauses and starts stopped creatures.
 
+A server that is started again while that process still closes a session waits for it: the list
+says so, and the session comes back once its file is free. One that is not let go within 45
+seconds is shown as not brought back, with **Retry**. A session that another program has opened
+since then is left to it.
+
 ### A turn that is answered again
 
 A retry opens a new branch of the turn, and a branch is read by itself. So the

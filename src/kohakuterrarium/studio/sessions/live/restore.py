@@ -13,6 +13,8 @@ folder is not there.
 
 import asyncio
 import os
+import time
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any, Callable
 
@@ -53,6 +55,10 @@ logger = get_logger(__name__)
 practice_stays_closed = deferred(
     "kohakuterrarium.studio.setup.tutorial.kept:stays_closed"
 )
+# How long the process that ran a session before is waited for. It closes what it has within
+# 30 s of the end of its server, or ends without that.
+FORMER_ENDS_SECONDS = 45.0
+_LOOK_SECONDS = 0.25
 ServiceForDir = Callable[[str], Any]
 # Why a session of this session dir may not come back from this file; empty when it may.
 RefusalFor = Callable[[str, Path], str]
@@ -261,9 +267,9 @@ async def restore_live_sessions(
 
     ``service_for_dir`` maps a row's session dir to its service; ``nudge`` is the one
     of :func:`restore_row`. Of several rows of one session, which may name files of
-    different formats, one is restored; a session that runs already is left alone.
+    different formats, one is restored; a session that runs already is left alone, here or
+    in another program.
     """
-    seen: set[str] = set()
     registry = live_sessions()
     left = [
         row
@@ -272,49 +278,81 @@ async def restore_live_sessions(
         and not hosted_by_another_server(row)
     ]
     left, outcomes = await asyncio.to_thread(drop_merged, left)
-    for row in left:
-        if registry.get(row["path"]) is None:
-            # Stopped or deleted while others came back.
-            outcomes.append({"path": row["path"], "status": "dismissed"})
-            continue
-        if await asyncio.to_thread(folder_is_away, row["path"]):
-            outcomes.append(await _without_file(row))
-            continue
-        if _held_elsewhere(row["path"]):
-            continue
-        if await _cleared_up(row):
-            outcomes.append({"path": row["path"], "status": "never_started"})
-            continue
-        try:
-            target = await _target_of(row["path"])
-        except FileNotFoundError:
-            outcomes.append(await _without_file(row))
-            continue
-        except Exception as exc:  # noqa: BLE001
-            registry.update(row["path"], failed=str(exc), claimed_by=run_state.BOOT_ID)
-            outcomes.append(
-                {"path": row["path"], "status": "failed", "error": str(exc)}
-            )
-            continue
-        if await asyncio.to_thread(practice_stays_closed, target):
-            live_sessions().remove(row["path"])
-            outcomes.append({"path": row["path"], "status": "practice_over"})
-            continue
-        key = session_key(target)
-        if key in seen or key in _running():
-            if path_key(row["path"]) != path_key(target):
-                _forget_unless_running(row["path"])
-            outcomes.append({"path": row["path"], "status": "merged"})
-            continue
-        seen.add(key)
-        service = service_for_dir(row.get("session_dir") or "")
-        if service is None:
-            outcomes.append({"path": row["path"], "status": "skipped"})
-            continue
-        release_stale_store(service, row["path"])
-        outcomes.append(
-            await restore_row(
-                service, row, target, refusal_for=refusal_for, nudge=nudge
-            )
-        )
+    seen: set[str] = set()
+    async for row in _let_go(left):
+        outcome = await _bring_back(row, seen, service_for_dir, refusal_for, nudge)
+        outcomes.append(outcome)
     return outcomes
+
+
+async def _let_go(rows: list[dict]) -> AsyncIterator[dict]:
+    """``rows`` without those that another program runs now.
+
+    Those that the KT before this one has not closed yet come last, each once it has. One
+    that it does not let go in time comes too, and opening it says why it cannot be.
+    """
+    held = []
+    for row in rows:
+        if not await asyncio.to_thread(_held_elsewhere, row["path"]):
+            yield row
+        elif await asyncio.to_thread(_ran_last_in, row):
+            logger.info("the KT before this one still closes it", path=row["path"])
+            held.append(row)
+    until = time.monotonic() + FORMER_ENDS_SECONDS
+    while held:
+        await asyncio.sleep(_LOOK_SECONDS)
+        waited = time.monotonic() > until
+        for row in list(held):
+            if waited or not await asyncio.to_thread(_held_elsewhere, row["path"]):
+                held.remove(row)
+                if await asyncio.to_thread(_ran_last_in, row):
+                    yield row
+
+
+def _ran_last_in(row: dict) -> bool:
+    """Whether nobody has opened the session since the process that ``row`` names."""
+    try:
+        meta = read_session_meta(row["path"], keys=(run_state.LIFECYCLE_KEY,))
+    except Exception as exc:  # noqa: BLE001 - restoring it tells what is wrong
+        logger.debug("live row not looked at", path=row["path"], error=str(exc))
+        return True
+    return run_state.read_lifecycle(meta).get("boot_id") == row.get("boot_id")
+
+
+async def _bring_back(
+    row: dict,
+    seen: set[str],
+    service_for_dir: ServiceForDir,
+    refusal_for: RefusalFor | None,
+    nudge: bool,
+) -> dict:
+    """What came of ``row``; ``seen`` has the sessions that came back before it."""
+    path = row["path"]
+    if live_sessions().get(path) is None:
+        # Stopped or deleted while others came back.
+        return {"path": path, "status": "dismissed"}
+    if await asyncio.to_thread(folder_is_away, path):
+        return await _without_file(row)
+    if await _cleared_up(row):
+        return {"path": path, "status": "never_started"}
+    try:
+        target = await _target_of(path)
+    except FileNotFoundError:
+        return await _without_file(row)
+    except Exception as exc:  # noqa: BLE001
+        live_sessions().update(path, failed=str(exc), claimed_by=run_state.BOOT_ID)
+        return {"path": path, "status": "failed", "error": str(exc)}
+    if await asyncio.to_thread(practice_stays_closed, target):
+        live_sessions().remove(path)
+        return {"path": path, "status": "practice_over"}
+    key = session_key(target)
+    if key in seen or key in _running():
+        if path_key(path) != path_key(target):
+            _forget_unless_running(path)
+        return {"path": path, "status": "merged"}
+    seen.add(key)
+    service = service_for_dir(row.get("session_dir") or "")
+    if service is None:
+        return {"path": path, "status": "skipped"}
+    release_stale_store(service, path)
+    return await restore_row(service, row, target, refusal_for=refusal_for, nudge=nudge)

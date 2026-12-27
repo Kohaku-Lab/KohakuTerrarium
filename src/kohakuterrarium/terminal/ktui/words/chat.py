@@ -892,6 +892,13 @@ WORDS = {
         "{machine}: 마지막으로 확인된 상태",
         "{machine}: zuletzt bekannt",
     ),
+    "comes back once the KT before this one has closed it": (
+        "等上一個 KT 關好它就會回來",
+        "等上一个 KT 关好它就会恢复",
+        "前の KT が閉じ終えると戻ります",
+        "이전 KT가 닫고 나면 돌아옵니다",
+        "kommt zurück, sobald das vorige KT sie geschlossen hat",
+    ),
     "open in another KT": (
         "另一個 KT 正開著它",
         "另一个 KT 正开着它",
