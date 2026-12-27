@@ -4,6 +4,7 @@ import {
   clockOf,
   comingsAfter,
   copyableOf,
+  dayWords,
   findRow,
   inLanguage,
   isMine,
@@ -216,6 +217,17 @@ describe("rows of a channel", () => {
     expect(say("2026-12-03T09:05:00")).toMatch(/^Dec 3, 09:05/)
     expect(say("2025-12-23T09:05:00")).toContain("2025")
     expect(momentOf({ timestamp: "" }, "en", now)).toBe("")
+  })
+
+  it.each([
+    ["the first of today", "2026-12-23T00:05:00", "2026-12-22T23:55:00", "Today"],
+    ["later on the same day", "2026-12-23T17:00:00", "2026-12-23T00:05:00", ""],
+    ["the first of all", "2026-12-22T09:00:00", "", "Yesterday"],
+    ["long ago", "2026-12-03T09:00:00", "2026-12-01T09:00:00", "Thu, Dec 3"],
+    ["another year", "2025-12-23T09:00:00", "", "Tue, Dec 23, 2025"],
+  ])("name the day over %s", (_, time, before, words) => {
+    const now = new Date("2026-12-23T18:00:00")
+    expect(dayWords(at(time), before ? at(before) : null, "en", now)).toBe(words)
   })
 
   it("write the time as the browser's region does, in the language of the page", () => {

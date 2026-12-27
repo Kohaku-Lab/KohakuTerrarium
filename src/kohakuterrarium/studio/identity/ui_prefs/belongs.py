@@ -15,7 +15,7 @@ OF_THE_DEVICE: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "The layout and what Enter does depend on the screen, a finger, a keyboard.",
-        ("kt.density.override", "kt.enter"),
+        ("kt.density.override", "kt.room.faces", "kt.enter"),
     ),
     (
         "Figures take room and power, which a phone has less of.",

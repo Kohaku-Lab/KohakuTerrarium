@@ -164,6 +164,25 @@
     padding-inline: 1rem;
   }
 }
+/* A channel on a phone or tablet: more room at its sides (`kt-phone-room`) and under its last message. */
+.kt-v2-transcript--phone-room :deep(.kt-transcript-viewport) {
+  padding-inline: 0;
+  padding-bottom: 1.5rem;
+  scroll-padding-bottom: 1.5rem;
+}
+.kt-v2-transcript--phone-room :deep(.kt-conversation-list) {
+  --slide-most: 0rem;
+  padding-inline: var(--kt-side, 1rem);
+}
+.kt-v2-transcript--phone-room :deep(.kt-transcript-processing) {
+  padding-top: 1.5rem;
+}
+/* At the end of the lines, where it covers the least of them. */
+.kt-v2-transcript--phone-room :deep(.jump-latest) {
+  left: auto;
+  right: calc(var(--kt-side, 1rem) - 1px);
+  transform: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .kt-v2-transcript :deep(.kt-conversation-list) {
     transition: none;

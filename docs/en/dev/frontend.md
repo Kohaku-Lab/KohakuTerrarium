@@ -273,7 +273,8 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
 ## Lines of a page
 
 Things stand on common lines by what is drawn, not by the invisible room of a button: the ink of an icon below the
-first letter of a text. On a phone every page has one line at 16 px on each side. `scripts/page_lines/measure.py`
+first letter of a text. On a phone every page has one line at 16 px on each side, a running channel one at 20 px:
+`kt-phone-room` sets `--kt-side`, by which its header, its messages and what lies over the message box stand. `scripts/page_lines/measure.py`
 opens a page in Chromium, lists edges that are 2 to 12 px apart and middles of one row that differ, and draws them on
 a picture; a hit is a place to look at, not always a fault.
 
