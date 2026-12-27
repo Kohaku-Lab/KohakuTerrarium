@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -68,7 +69,7 @@ class SkillTool(BaseTool):
                 return ToolResult(error=result.error)
             text, skill = result.content, registry.get(name)
             if skill is not None:
-                hands = getattr(context, "hands", None)
+                hands = hands_of(context)
                 text = await skill_at_place(hands, skill, text)
             return ToolResult(output=text, exit_code=0)
 

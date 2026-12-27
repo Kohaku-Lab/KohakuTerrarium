@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -29,13 +30,13 @@ async def set_folder(
         for cid in engine.get_graph(chosen.graph_id).creature_ids
     ]
     going = [chosen]
-    if with_unused and chosen.agent.hands is None:
+    if with_unused and hands_of(chosen.agent) is None:
         going += [
             other
             for other in members
             if other is not chosen
             and hasattr(other.agent, "workspace")
-            and other.agent.hands is None
+            and hands_of(other.agent) is None
             and other.agent.workspace.get() == before
             and not _has_worked(other)
         ]

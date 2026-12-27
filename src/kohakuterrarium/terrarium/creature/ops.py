@@ -32,6 +32,7 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_tool_inventory,
 )
 from kohakuterrarium.core.config.attention import without_time
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.session.conversation.chosen import (
     encode_branch_view,
     selected_branch_view,
@@ -75,7 +76,7 @@ logger = get_logger(__name__)
 def agent_env(agent: Any) -> dict[str, Any]:
     """The working folder and the environment of a creature that works here; of one that
     works elsewhere only the folder, for its environment has to be asked for there."""
-    if getattr(agent, "hands", None) is not None:
+    if hands_of(agent) is not None:
         return {"pwd": agent.told_folder, "env": {}}
     return {"pwd": agent_working_dir(agent) or os.getcwd(), "env": shown_env()}
 

@@ -6,6 +6,7 @@ from typing import Any
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.recovery.missing_folder import missing_folder
 from kohakuterrarium.errors import EndedMeanwhileError, KTError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
@@ -119,7 +120,7 @@ class GroupAddNodeTool(GroupTool):
         if asked.bud_of:
             return await bud_here(gctx, asked)
         link = host_link(gctx)
-        if hands := getattr(gctx.caller.agent, "hands", None):
+        if hands := hands_of(gctx.caller.agent):
             if refused := _away(asked, hands):
                 return err(refused)
         if not asked.machine or (link is not None and asked.machine == link.machine):
@@ -178,7 +179,7 @@ def _read_args(args: dict[str, Any]) -> SpawnAsked:
 
 async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
     """Start the creature on this machine."""
-    hands = getattr(gctx.caller.agent, "hands", None)
+    hands = hands_of(gctx.caller.agent)
     given = "" if hands is not None else asked.pwd
     pwd = child_working_dir(_caller_pwd(gctx), given) or _caller_pwd(gctx)
     async with place_for(gctx, asked) as place:

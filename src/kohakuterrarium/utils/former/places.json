@@ -248,7 +248,7 @@
     "builtins.ktui.attach": {
       "ComposerHelper": "terminal.ktui.shell.attach",
       "ImageGrab": "terminal.ktui.shell.attach",
-      "MAX_SUGGESTIONS": "terminal.ktui.shell.attach",
+      "MAX_SUGGESTIONS": "terminal.ktui.shell.named",
       "mentioned_files": "terminal.ktui.shell.attach",
       "path_suggestions": "terminal.ktui.shell.attach",
       "working_dir": "terminal.ktui.shell.attach"

@@ -14,6 +14,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import urlparse
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import GuardFailedError
 from kohakuterrarium.builtins.plugins.sandbox.confine import (
     ConfinedCommand,
@@ -354,7 +355,7 @@ class SandboxPlugin(BasePlugin):
         if current_tool_name(tool_name) in self._blocked_tools:
             self._violate("tool", tool_name, f"tool '{tool_name}' is blocked")
         tool = kwargs.get("tool") or self._lookup_tool(tool_name)
-        hands = getattr(context, "hands", None)
+        hands = hands_of(context)
         if hands is not None:
             # Files and commands of another computer are checked there.
             if hands.runs(tool) != "there":

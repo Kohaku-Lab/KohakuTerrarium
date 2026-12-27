@@ -11,6 +11,7 @@ from kohakuterrarium.core.conversation.file_note import (
     MCP_MISSING,
     file_note_text,
 )
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.tools.gate import visible_catalog, visible_tool_names
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.mcp.client import (
@@ -104,7 +105,7 @@ async def connect_servers(
     """
     entries = agent.config.mcp_servers or () if entries is None else entries
     entries = [one for one in entries if isinstance(one, dict)]
-    if (hands := getattr(agent, "hands", None)) is not None:
+    if (hands := hands_of(agent)) is not None:
         entries = _with_address(agent, entries, hands)
 
     async def connect(entry: dict[str, Any]) -> None:

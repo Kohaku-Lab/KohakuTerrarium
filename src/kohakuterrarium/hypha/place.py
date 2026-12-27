@@ -6,6 +6,8 @@ from dataclasses import dataclass, replace
 from kohakuterrarium.hypha.errors import PlaceTextError
 
 SSH, CONTAINER, CALLED = "ssh", "container", "called"
+# Of a new container: Debian with Python, pip, Git and compilers; an official image.
+IMAGE = "python:3.13-trixie"
 _CONTAINER_NAME = re.compile(r"[A-Za-z0-9][\w.-]*")
 # Without the signs of a shell: KT shows commands with it for the user to paste.
 _SIGN = r"[^\s@/'\"`$;&|<>(){}\\*?!#^]"
@@ -105,7 +107,7 @@ def parse_place(text: str, saved: dict[str, "Place"] | None = None) -> Place:
         if text.startswith(f"{kind}:"):
             target, _, folder = text[len(kind) + 1 :].partition(":")
             if not _CONTAINER_NAME.fullmatch(target):
-                raise PlaceTextError(f"{target!r} is no name of a {kind}. {FORMS}")
+                raise PlaceTextError(f"{target!r} is no name that can be used. {FORMS}")
             return Place(kind, target, _folder(folder))
     target, _, folder = text.partition(":")
     if port := _PORT_FIRST.fullmatch(folder):
@@ -130,4 +132,4 @@ def _folder(text: str) -> str:
     return text if text == "/" else text.rstrip("/")
 
 
-__all__ = ["CALLED", "CONTAINER", "SSH", "Place", "files_node", "parse_place"]
+__all__ = ["CALLED", "CONTAINER", "IMAGE", "SSH", "Place", "files_node", "parse_place"]

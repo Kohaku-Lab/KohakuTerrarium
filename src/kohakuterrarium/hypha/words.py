@@ -179,7 +179,7 @@ WORDS = {
         "{target}은(는) 로그인 대상이 아닙니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
         "{target} ist keine Anmeldung. Schreib user@host, einen Namen aus deiner SSH-Konfiguration, container:NAME oder einen gespeicherten Ort, auf Wunsch jeweils mit :/ordner dahinter",
     ),
-    "{target} is no name of a {kind}. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
+    "{target} is no name that can be used. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
         "{target} 不是可以用的名稱。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
         "{target} 不是有效的名称。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
         "{target} は使える名前ではありません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",

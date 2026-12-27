@@ -20,14 +20,14 @@ from kohakuterrarium.terrarium.creature import modules as cm
 from kohakuterrarium.terrarium.creature import ops as co
 from tests.helpers.loop_witness import LoopWitness
 
-# ── _redact_env / agent_env ───────────────────────────────────
+# ── agent_env ───────────────────────────────────
 
 
 class TestEnvHelpers:
-    def test_redact_env_strips_secrets(self, monkeypatch):
+    def test_the_environment_is_shown_without_secrets(self, monkeypatch):
         monkeypatch.setenv("MY_API_KEY", "x")
         monkeypatch.setenv("KEEP_THIS", "y")
-        out = co._redact_env()
+        out = co.agent_env(SimpleNamespace(executor=SimpleNamespace()))["env"]
         assert "KEEP_THIS" in out
         assert "MY_API_KEY" not in out
 

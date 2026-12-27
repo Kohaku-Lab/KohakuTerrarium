@@ -42,6 +42,7 @@ concerns stay at the top level.
 | `constants.py`        | Framework magic numbers (truncation limits, status preview lengths)                                      |
 | `loader.py`           | `ModuleLoader`: dynamic import of custom tools / inputs / outputs / subagents                            |
 | `registry.py`         | `Registry`: generic module registry for tools and sub-agents                                             |
+| `hands.py`            | `hands_of`: what works at another place for an agent, or None; the one way to ask                        |
 | `config/mcp_servers.py`     | Global MCP server registry shared by config assembly and the identity surface                            |
 
 ## Messages and lines

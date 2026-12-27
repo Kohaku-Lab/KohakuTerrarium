@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.builtins.tools.network import HOP_HOOKS, HopRefused, active_policy
 from kohakuterrarium.builtins.tools.web.page.markdown import PageText, page_text
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.outside.clients import async_client
@@ -67,14 +68,14 @@ async def ask(url: str, context: Any = None) -> Answer:
 
     For a creature that works on another computer that one asks.
     """
-    response = await _get(url, hands=getattr(context, "hands", None))
+    response = await _get(url, hands=hands_of(context))
     kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
     return Answer(response.text, kind)
 
 
 async def by_browser(url: str, context: Any) -> PageText:
     """The page as a browser shows it that is opened for this and has no logins."""
-    if getattr(context, "hands", None) is not None and is_private(url):
+    if hands_of(context) is not None and is_private(url):
         raise NotReadError("the browser here does not reach the other computer")
     if not await asyncio.to_thread(browser_program.PROGRAM.uses):
         raise NotReadError("there is no browser here")

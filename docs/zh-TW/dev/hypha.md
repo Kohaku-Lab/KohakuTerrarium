@@ -47,22 +47,22 @@ executor ── hands.run_of(tool) ──► 這裡 │ 這裡，帶檔案過來
 - **那邊的路徑永遠只是文字。** 這裡不會照著它開啟、寫入或刪除檔案。改動帶著它發生的地點（`change["at"]`），只有生物還在那裡工作時才能復原。
 - **要開啟路徑，先問它在哪一台電腦上。** 執行中的生物看 `agent.hands`；在這裡執行的工具呼叫 `context.resolve_path`，遇到那邊的路徑會拒絕；已儲存的對話由 `studio/persistence/resume/folders.require_here` 擋下。查不出在哪台電腦上的路徑一律拒絕，不會在這裡試著開啟。
 - **生物以前提到的檔案，還是算在當時那台電腦上。** 對話的 `worked_elsewhere` 記著哪些生物曾在別的地點工作。這樣的生物回到這裡工作後，只有它工作資料夾裡的檔案算是這裡的；已經離開對話的，一個都不算。
-- **專案只有給模型讀的文字會過來**：`there/project.py` 列出的檔名，以及技能和 sub-agent 的 `.md`（`project.is_readable`）。KT 會匯入或執行的檔案都不會。
+- **專案只有給模型讀的文字會過來**：`hypha/there/project.py` 列出的檔名，以及技能和 sub-agent 的 `.md`（`project.is_readable`）。KT 會匯入或執行的檔案都不會。
 - **沒有人會往代表那個地點的資料夾上面找。** `config_dir.stands_for_place` 判斷是不是這種資料夾；從工作資料夾往上走的程式碼（`project_root`、`project_folders`、kt-biome 的規則檔）到這裡就停。
-- **伺服器說的話不會進入要使用者貼上的指令。** `lines/ssh.py` 只用地點本身和這裡的 `ssh -G` 說的內容組成指令。金鑰先比對，才存下來（`known_host.py`）。
+- **伺服器說的話不會進入要使用者貼上的指令。** `hypha/lines/ssh.py` 只用地點本身和這裡的 `ssh -G` 說的內容組成指令。金鑰先比對，才存下來（`known_host.py`）。
 - **檔名和類型由這裡決定**：副本的檔名由 `safe_name` 產生，放在以雜湊命名的資料夾；網頁顯示的檔案類型依檔名判斷，不採用那邊說的類型。
 
 新的問題要在 `ANSWERS`、`FRAMES` 或 `TOLD` 加上形狀；忘了的話，第一次使用就會出現 `KeyError`。
 
 ## 連線
 
-`Line` 是兩條位元組串流。`lines/ssh.py` 啟動使用者自己的 `ssh`，不問問題，也不轉送 agent、連接埠或 X；`lines/docker.py` 啟動 `docker exec`；`lines/called.py` 接收連過來的電腦的 WebSocket。`lines/python.py` 在那邊找 Python 3.10 以上的版本，找不到就帶一份過去，用雜湊檢查，放在 `~/.cache/kohakuterrarium`。
+`Line` 是兩條位元組串流。`hypha/lines/ssh.py` 啟動使用者自己的 `ssh`，不問問題，也不轉送 agent、連接埠或 X；`hypha/lines/docker.py` 啟動 `docker exec`；`hypha/lines/called.py` 接收連過來的電腦的 WebSocket。`hypha/lines/python.py` 在那邊找 Python 3.10 以上的版本，找不到就帶一份過去，用雜湊檢查，放在 `~/.cache/kohakuterrarium`。
 
 每個 frame 是一段 JSON 開頭，後面接位元組（`frames.py`）。KT 可以要求那邊做任何事；那邊只能向 KT 要可以送過去的模組原始碼（`code.py`）。它送來的東西不會被當成請求，不能決定這裡寫到哪個路徑，大小也有限制。
 
 在同一個地點工作的生物共用一條連線，最後一隻離開後再保持一分鐘。任一邊太久沒有聲音，另一邊就放棄：KT 等 45 秒，那邊等 60 秒，並結束還在為呼叫執行的程式。之後只要還有生物在那裡工作，`pool.Lead` 就會自己重新連線（`WAITS_S`），除非原因在 `FOR_THE_USER` 裡，等再久也沒用。這段期間狀態是 `again`，不再嘗試時是 `lost`。已經結束的指令所留下的程式不會被動到。
 
-按停止後，這裡立刻返回，之後才通知那邊結束程式。會寫入那邊檔案的動作都經過 `there/state.alone`，同一個檔案一次只有一個在寫：工具、送過去的檔案、網頁和復原都一樣。
+按停止後，這裡立刻返回，之後才通知那邊結束程式。會寫入那邊檔案的動作都經過 `hypha/there/state.alone`，同一個檔案一次只有一個在寫：工具、送過去的檔案、網頁和復原都一樣。
 
 ## 生物不能藉此得到什麼
 
@@ -72,7 +72,7 @@ executor ── hands.run_of(tool) ──► 這裡 │ 這裡，帶檔案過來
 
 ## 自己連過來的電腦
 
-`/hand/<code>` 給出一個 shell 腳本，裡面有 `calling/caller.py`；腳本再對同一個入口開 WebSocket（`api/places/door.py`），這個入口在登入之前。這個碼五分鐘內能用一次；斷線的電腦用一把只存在兩邊記憶體裡的 token 回來，token 放在 header，不在網址裡。電腦只借給產生那一行的帳號，別的帳號用不到。它會報上自己 machine id 的雜湊，所以同名的第二台電腦會得到另一個名字（`callers.json`）。從外面使用 KT 的入口只放行這些路徑，不會因此開放 KT 的其他路徑。
+`/hand/<code>` 給出一個 shell 腳本，裡面有 `hypha/calling/caller.py`；腳本再對同一個入口開 WebSocket（`api/places/door.py`），這個入口在登入之前。這個碼五分鐘內能用一次；斷線的電腦用一把只存在兩邊記憶體裡的 token 回來，token 放在 header，不在網址裡。電腦只借給產生那一行的帳號，別的帳號用不到。它會報上自己 machine id 的雜湊，所以同名的第二台電腦會得到另一個名字（`callers.json`）。從外面使用 KT 的入口只放行這些路徑，不會因此開放 KT 的其他路徑。
 
 ## 改東西時要看什麼
 

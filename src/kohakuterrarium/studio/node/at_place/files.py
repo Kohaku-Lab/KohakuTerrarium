@@ -7,12 +7,15 @@ from uuid import uuid4
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.hypha.place import parse_place
-from kohakuterrarium.hypha.pool import lead_to, whose
 from kohakuterrarium.studio.attach.workspace.files import detect_language
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.media_types import media_type
+
+lead_to = deferred("kohakuterrarium.hypha.pool:lead_to")
+whose = deferred("kohakuterrarium.hypha.pool:whose")
 
 PAGE = "kohakuterrarium.studio.node.at_place.there.page"
 # What the page may ask of a place.

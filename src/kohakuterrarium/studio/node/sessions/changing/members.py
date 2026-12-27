@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.sessions.naming as _naming
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
@@ -58,7 +59,7 @@ def _place_of_all(engine: Any, session_id: str) -> dict[str, Any]:
     found = {
         (one.place.written, one.packages_too) if one else None
         for one in (
-            getattr(engine.get_creature(cid).agent, "hands", None)
+            hands_of(engine.get_creature(cid).agent)
             for cid in engine.get_graph(session_id).resident_ids
         )
     }

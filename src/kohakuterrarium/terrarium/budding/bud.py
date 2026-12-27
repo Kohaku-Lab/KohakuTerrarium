@@ -16,6 +16,7 @@ import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.session.autosession as _autosession
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.file_note import BEGAN_AS_BUD, FILE_NOTE
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.access import supports_becoming_two
@@ -94,7 +95,7 @@ def why_same_folder(engine: "Terrarium", creature: Creature) -> str:
     """
     if limits_of(creature) is not None:
         return "limited"
-    if getattr(creature.agent, "hands", None) is not None:
+    if hands_of(creature.agent) is not None:
         return "elsewhere"
     if child_workspace_refusal(creature.agent, str(buds_place(engine))):
         return "sandbox"

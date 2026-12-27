@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -184,6 +185,7 @@ async def test_a_kept_message_leaves_the_file_once_a_turn_had_it(
         spawn=asyncio.create_task,
         refresh=lambda: None,
     )
+    shell._inject = partial(ShellInput._inject, shell)
     try:
         target = SimpleNamespace(creature=creature, agent=agent)
         ShellInput.deliver(shell, target, "hi", "hi")

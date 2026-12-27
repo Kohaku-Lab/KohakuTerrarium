@@ -6,7 +6,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
-from kohakuterrarium.hypha.pool import end_unused
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
@@ -41,8 +40,11 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     may_return,
 )
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
+
+end_unused = deferred("kohakuterrarium.hypha.pool:end_unused")
 
 logger = get_logger(__name__)
 

@@ -27,6 +27,7 @@ from kohakuterrarium.core.given.share import (
 )
 from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError, KTError
 from kohakuterrarium.llm.media.played import kind_of
@@ -316,7 +317,7 @@ class GivenFiles:
 
     def _hands(self) -> Any:
         """What works at another place for the creature; None for one that works here."""
-        return getattr(self._controller.executor, "hands", None)
+        return hands_of(self._controller.executor)
 
     async def _shown_there(
         self, hands: Any, part: FilePart, label: str, most: int | None

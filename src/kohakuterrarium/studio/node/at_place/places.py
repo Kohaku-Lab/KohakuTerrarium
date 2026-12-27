@@ -8,10 +8,10 @@ from typing import Any
 from kohakuterrarium.bootstrap.tools import create_tool
 from kohakuterrarium.core.config.load import build_agent_config, load_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
 from kohakuterrarium.errors import ConfigError, KTError, NotFoundError
 from kohakuterrarium.hypha.errors import LineError
-from kohakuterrarium.hypha.lines import docker
 from kohakuterrarium.hypha.lines.called import CalledLine, callers_of, keep_known
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
 from kohakuterrarium.hypha.place import CALLED, CONTAINER, SSH, Place, parse_place
@@ -25,6 +25,9 @@ from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.session.observers import announce_change
+from kohakuterrarium.utils.deferred import deferred_module
+
+docker = deferred_module("kohakuterrarium.hypha.lines.docker")
 
 ANSWERS_S = 60.0
 CLEAN = "kohakuterrarium.hypha.there.files:remove_kept"
@@ -167,7 +170,7 @@ async def work_at(
 async def again(service: Any, *, creature_id: str) -> dict[str, Any]:
     """Try the line of a creature again; its facts, also when it does not open."""
     agent = service.engine.get_creature(creature_id).agent
-    if agent.hands is None:
+    if hands_of(agent) is None:
         raise ConfigError("This creature works on the computer it lives on")
     try:
         await agent.hands.connect()

@@ -4,6 +4,7 @@ not bring them back."""
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.listed.reach import left_at
 from kohakuterrarium.terminal.ktui.words import said_by_server, say
@@ -134,7 +135,7 @@ def machine_of(creature: Any) -> str:
 
 def place_of(agent: Any) -> dict[str, Any] | None:
     """Where the tools of a creature work when that is elsewhere, and how the line is."""
-    if (hands := getattr(agent, "hands", None)) is not None:
+    if (hands := hands_of(agent)) is not None:
         return hands.to_dict()
     return getattr(agent, "works_at", None)
 

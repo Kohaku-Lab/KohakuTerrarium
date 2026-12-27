@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.core.events import create_creature_output_event
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.core.known_files.handover import (
     message_note,
@@ -34,7 +35,7 @@ def explained(source: Any, message: Any, *, to: Any = None, machine: str = "") -
 
 def _place_of(creature: Any) -> str:
     """The name of the place a creature works at; empty for the computer it lives on."""
-    hands = getattr(getattr(creature, "agent", None), "hands", None)
+    hands = hands_of(getattr(creature, "agent", None))
     return hands.place.label if hands is not None else ""
 
 

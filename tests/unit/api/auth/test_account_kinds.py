@@ -61,6 +61,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.api.caller.typed_rights import rights_now
 from kohakuterrarium.api.caller.work_folders import WorkFolders
+from kohakuterrarium.hypha.saved import SavedPlaces
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.machines.answers.terrarium.files import _judge_sync
@@ -868,6 +869,8 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "watched": False,
         "with_unused": False,
         "unless_open": False,
+        "works_at": None,
+        "package_tools_here": False,
         "args": {},
     }
     open_, unused = [], set(NO_FOLDER)
@@ -902,6 +905,34 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
                     open_.append((method, template, name, answer.text[:200]))
     assert not open_, "\n".join(map(str, open_))
     assert unused == set(), "these are no parameters any more"
+
+
+def test_an_account_with_limits_looks_only_at_the_places_open_to_it(host):
+    """Else it had commands, elsewhere, that it has not here."""
+    SavedPlaces().save("called:shed", "Shed", for_accounts=True)
+    SavedPlaces().save("called:barn", "Barn")
+    app = _app()
+    changing = [
+        ("POST", "", {"text": "called:mine", "name": "Mine"}),
+        ("DELETE", "/Shed", None),
+        ("POST", "/know-host", {"text": "Shed", "key": "x"}),
+        ("GET", "/containers", None),
+        ("POST", "/containers", {}),
+        ("POST", "/calls", {}),
+        ("DELETE", "/callers/shed", None),
+        ("POST", "/check", {"text": "Barn"}),
+        ("POST", "/check", {"text": "root@garden.example"}),
+    ]
+    with TestClient(app):
+        ann = _as(app, ANN)
+        for method, path, body in changing:
+            answer = ann.request(method, f"/api/places{path}", json=body)
+            assert answer.status_code == 403, (method, path, answer.text)
+        told = ann.get("/api/places").json()
+        assert [one["name"] for one in told["places"]] == ["Shed"]
+        looked = ann.post("/api/places/check", json={"text": "Shed"}).json()
+        assert looked["reason"]["code"] == "not_calling"
+    assert {one.place.name for one in SavedPlaces().all()} == {"Shed", "Barn"}
 
 
 class _Machine:

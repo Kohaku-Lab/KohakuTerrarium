@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.utils.deferred import deferred
 
@@ -18,7 +19,7 @@ _POOL = ThreadPoolExecutor(max_workers=3, thread_name_prefix="kt-gitview")
 
 async def agent_workspace_changes(agent: Any, root: str | None = None) -> dict:
     """List the files that differ from the last commit of the agent's repository."""
-    if hands := getattr(agent, "hands", None):
+    if hands := hands_of(agent):
         return await hands.ask(
             f"{_THERE}:changes", folder=hands.place.folder, root=root
         )
@@ -35,7 +36,7 @@ async def agent_workspace_diff(
     context: int = 3,
 ) -> dict:
     """Return one changed file's hunks from the agent's repository."""
-    if hands := getattr(agent, "hands", None):
+    if hands := hands_of(agent):
         how = {"old_path": old_path, "root": root, "context": context}
         folder = hands.place.folder
         return await hands.ask(f"{_THERE}:file", folder=folder, path=path, **how)

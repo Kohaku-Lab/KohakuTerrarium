@@ -4,9 +4,12 @@ import asyncio
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.builtins.tools.subprocess.user_line import UserLine
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.node.stream import NodePort
+from kohakuterrarium.utils.deferred import deferred
+
+UserLine = deferred("kohakuterrarium.builtins.tools.subprocess.user_line:UserLine")
 
 LIVE = "kohakuterrarium.studio.node.at_place.there.live"
 
@@ -88,7 +91,7 @@ class LineThere:
 
 def user_line(agent: Any, line: str, folder: str, *, apart: bool = False) -> Any:
     """A ``!`` line for ``agent``, where its tools work."""
-    hands = getattr(agent, "hands", None)
+    hands = hands_of(agent)
     return UserLine(line, folder, apart) if hands is None else LineThere(line, hands)
 
 

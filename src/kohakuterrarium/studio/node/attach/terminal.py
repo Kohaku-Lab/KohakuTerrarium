@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from typing import Any
 
+from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.studio.node.at_place.streams import carry
 from kohakuterrarium.studio.node.attach.pty.router import pty_session, session_cwd
 from kohakuterrarium.studio.node.attach.running import terminals
@@ -40,7 +41,7 @@ async def attach_terminal(
     if current_limits() is not None:
         raise PermissionError("Your account is limited and has no terminal.")
     creature = service.engine.get_creature(creature_id)
-    hands = creature.agent.hands
+    hands = hands_of(creature.agent)
     cwd = session_cwd(creature) if hands is None else hands.folder
     port.ready({"cwd": cwd})
     counted = terminals.setdefault(service.engine, Counter())

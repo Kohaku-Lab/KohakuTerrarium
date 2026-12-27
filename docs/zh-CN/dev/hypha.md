@@ -47,22 +47,22 @@ executor ── hands.run_of(tool) ──► 这里 │ 这里，带文件过来
 - **那边的路径永远只是文字。** 这里不会照着它打开、写入或删除文件。改动带着它发生的地点（`change["at"]`），只有生物还在那里工作时才能撤销。
 - **要打开路径，先问它在哪台电脑上。** 运行中的生物看 `agent.hands`；在这里运行的工具调用 `context.resolve_path`，遇到那边的路径会拒绝；已保存的记录由 `studio/persistence/resume/folders.require_here` 拦下。查不出在哪台电脑上的路径一律拒绝，不会在这里试着打开。
 - **生物以前提到的文件，仍然算在当时那台电脑上。** 对话的 `worked_elsewhere` 记着哪些生物曾在别处工作。这样的生物回到这里工作后，只有它工作文件夹里的文件算是这里的；已经退出对话的生物，它提到过的文件一个都不算。
-- **项目只有给模型读的文字会过来**：`there/project.py` 列出的文件名，以及技能和 sub-agent 的 `.md`（`project.is_readable`）。KT 会导入或运行的文件都不会。
+- **项目只有给模型读的文字会过来**：`hypha/there/project.py` 列出的文件名，以及技能和 sub-agent 的 `.md`（`project.is_readable`）。KT 会导入或运行的文件都不会。
 - **没有人会往代表那个地点的文件夹上面找。** `config_dir.stands_for_place` 判断是不是这种文件夹；从工作文件夹往上走的代码（`project_root`、`project_folders`、kt-biome 的规则文件）到这里就停。
-- **服务器说的话不会进入要用户粘贴的命令。** `lines/ssh.py` 只用地点本身和这里的 `ssh -G` 说的内容组成命令。密钥先比对，才存下来（`known_host.py`）。
+- **服务器说的话不会进入要用户粘贴的命令。** `hypha/lines/ssh.py` 只用地点本身和这里的 `ssh -G` 说的内容组成命令。密钥先比对，才存下来（`known_host.py`）。
 - **文件名和类型由这里决定**：副本的文件名由 `safe_name` 生成，放在以哈希命名的文件夹；网页显示的文件类型看文件名，不听那边说的。
 
 新的问题要在 `ANSWERS`、`FRAMES` 或 `TOLD` 加上形状；忘了的话，第一次使用就会出现 `KeyError`。
 
 ## 连接
 
-`Line` 是两条字节流。`lines/ssh.py` 启动用户自己的 `ssh`，不问问题，也不转发 agent、端口或 X；`lines/docker.py` 启动 `docker exec`；`lines/called.py` 接收连过来的机器的 WebSocket。`lines/python.py` 在那边找 Python 3.10 以上的版本，找不到就带一份过去，用哈希检查，放在 `~/.cache/kohakuterrarium`。
+`Line` 是两条字节流。`hypha/lines/ssh.py` 启动用户自己的 `ssh`，不问问题，也不转发 agent、端口或 X；`hypha/lines/docker.py` 启动 `docker exec`；`hypha/lines/called.py` 接收连过来的机器的 WebSocket。`hypha/lines/python.py` 在那边找 Python 3.10 以上的版本，找不到就带一份过去，用哈希检查，放在 `~/.cache/kohakuterrarium`。
 
 每个 frame 是一段 JSON 开头，后面接字节（`frames.py`）。KT 可以要求那边做任何事；那边只能向 KT 要可以送过去的模块源代码（`code.py`）。它发来的东西不会被当成请求，不能决定这里写到哪个路径，大小也有限制。
 
 在同一个地点工作的生物共用一条连接，最后一只离开后再开一分钟。任一边太久没有动静，另一边就放弃：KT 等 45 秒，那边等 60 秒，并结束还在为调用运行的程序。之后只要还有生物在那里工作，`pool.Lead` 就会自己重新连接（`WAITS_S`），除非原因在 `FOR_THE_USER` 里，等再久也没用。这段时间状态是 `again`，不再尝试时是 `lost`。已经结束的命令留下的程序不会被动到。
 
-按停止后，这里立刻返回，之后才通知那边结束程序。会写入那边文件的操作都经过 `there/state.alone`，同一个文件一次只有一个在写：工具、送过去的文件、网页和撤销都一样。
+按停止后，这里立刻返回，之后才通知那边结束程序。会写入那边文件的操作都经过 `hypha/there/state.alone`，同一个文件一次只有一个在写：工具、送过去的文件、网页和撤销都一样。
 
 ## 生物不能借此得到什么
 
@@ -72,7 +72,7 @@ executor ── hands.run_of(tool) ──► 这里 │ 这里，带文件过来
 
 ## 自己连过来的机器
 
-`/hand/<code>` 给出一个 shell 脚本，里面有 `calling/caller.py`；脚本再对同一个入口开 WebSocket（`api/places/door.py`），这个入口在登录之前。这个码五分钟内能用一次；断线的机器用一把只存在两边内存里的 token 回来，token 放在 header，不在网址里。机器只借给生成那一行的账号，别的账号用不到。它会报上自己 machine id 的哈希，所以同名的第二台机器会得到另一个名字（`callers.json`）。从外面使用 KT 的入口只放行这些路径，不会因此开放 KT 的其他路径。
+`/hand/<code>` 给出一个 shell 脚本，里面有 `hypha/calling/caller.py`；脚本再对同一个入口开 WebSocket（`api/places/door.py`），这个入口在登录之前。这个码五分钟内能用一次；断线的机器用一把只存在两边内存里的 token 回来，token 放在 header，不在网址里。机器只借给生成那一行的账号，别的账号用不到。它会报上自己 machine id 的哈希，所以同名的第二台机器会得到另一个名字（`callers.json`）。从外面使用 KT 的入口只放行这些路径，不会因此开放 KT 的其他路径。
 
 ## 改东西时要看什么
 

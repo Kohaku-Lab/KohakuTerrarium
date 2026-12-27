@@ -9,14 +9,16 @@ from weakref import WeakKeyDictionary
 
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.lines.called import callers_of, open_called
-from kohakuterrarium.hypha.lines.docker import open_container
 from kohakuterrarium.hypha.lines.line import START, Line, NoPythonError
 from kohakuterrarium.hypha.lines.python import bring
 from kohakuterrarium.hypha.lines.ssh import open_ssh
 from kohakuterrarium.hypha.link import Link
 from kohakuterrarium.hypha.place import CALLED, CONTAINER, Place, SSH, parse_place
 from kohakuterrarium.hypha.saved import opened_by
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+open_container = deferred("kohakuterrarium.hypha.lines.docker:open_container")
 
 logger = get_logger(__name__)
 
