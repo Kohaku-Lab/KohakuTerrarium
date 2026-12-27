@@ -4,7 +4,9 @@ A server from Settings is for every creature. In the settings of a conversation 
 it off for this creature, and paste one with a key for it alone: first with a program that
 is not there, which says so, then the right one. A message later, on a page that is loaded
 again and on a phone, the creature has the one and not the other. A second session has the
-server for everyone. Needs what ``test_page.py`` needs.
+server for everyone; one that is added there for the whole project comes to the first,
+where it is made one of that conversation alone, and one more is added in the menu of the
+project and removed again. Needs what ``test_page.py`` needs.
 """
 
 import json
@@ -51,7 +53,9 @@ def test_a_creature_has_a_server_of_its_own_and_leaves_one_out(tmp_path, browser
     with kt.serve() as server:
         calendar = {"name": "calendar", "command": sys.executable, "args": PROGRAM}
         server.post("/api/settings/mcp", calendar)
-        body = {"config_path": str(folder), "name": "clerk"}
+        work = tmp_path / "harbour"
+        work.mkdir()
+        body = {"config_path": str(folder), "name": "clerk", "pwd": str(work)}
         session = server.post("/api/sessions/active/agents", body)
         at = f"{server.url}/?open=session/{session['session_id']}"
 
@@ -91,6 +95,16 @@ def test_a_creature_has_a_server_of_its_own_and_leaves_one_out(tmp_path, browser
         calendar = phone.locator("[data-server=calendar]:visible").get_by_role("switch")
         expect(calendar).not_to_be_checked()
         phone.close()
+        phone = new_page(390, 844, has_touch=True, is_mobile=True)
+        phone.goto(server.url)
+        phone.locator("[data-test=lab-projects]:visible").tap(timeout=SHOWN)
+        project = phone.locator("[data-test=project-row]:visible", has_text="harbour")
+        project.locator("[data-test=project-more]").tap(timeout=SHOWN)
+        phone.locator("[data-test=project-action-servers]").tap(timeout=SHOWN)
+        window = phone.locator("[data-test=project-servers]")
+        window.locator("[data-test=project-server-add]").tap(timeout=SHOWN)
+        window.locator("textarea").tap(timeout=SHOWN)
+        phone.close()
 
         other = server.post("/api/sessions/active/agents", body)
         page = new_page(1280, 860)
@@ -98,6 +112,33 @@ def test_a_creature_has_a_server_of_its_own_and_leaves_one_out(tmp_path, browser
         row = servers(page)
         expect(row("calendar")).to_contain_text("84 tools", timeout=SHOWN)
         expect(row("notes")).to_have_count(0)
+        page.locator("[data-test=add-for-one-open]").click()
+        plans = {"plans": {"command": sys.executable, "args": PROGRAM}}
+        page.locator("[data-test=add-for-one] textarea").fill(json.dumps(plans))
+        page.get_by_label("Every conversation of this project").check()
+        page.locator("[data-test=add-for-one]").get_by_role(
+            "button", name="Add"
+        ).click()
+        expect(row("plans")).to_contain_text("84 tools", timeout=SHOWN)
+        page.goto(at)
+        row = servers(page)
+        expect(row("plans")).to_contain_text("this project", timeout=SHOWN)
+        row("plans").locator("[data-test=server-whose]").click()
+        page.locator("[data-test=server-for-session]:visible").click()
+        expect(row("plans")).to_contain_text("this conversation", timeout=SHOWN)
+
+        project = page.locator("[data-test=project-row]", has_text="harbour")
+        project.hover()
+        project.locator("[data-test=project-more]").click()
+        page.locator("[data-test=project-action-servers]").click()
+        window = page.locator("[data-test=project-servers]")
+        expect(window).to_contain_text("no MCP server yet", timeout=SHOWN)
+        window.locator("[data-test=project-server-add]").click()
+        window.locator("textarea").fill(json.dumps(plans))
+        window.get_by_role("button", name="Add", exact=True).click()
+        window.locator("[data-server=plans]").wait_for(timeout=SHOWN)
+        window.locator("[data-test=project-server-remove]").click()
+        expect(window).to_contain_text("no MCP server yet", timeout=SHOWN)
         page.close()
     assert errors == []
     saved = [*kt.home.rglob("*.kohakutr")]

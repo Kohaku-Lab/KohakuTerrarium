@@ -1020,18 +1020,30 @@ const creatureServers = (sessionId, creatureId) =>
 
 /** MCP servers of one creature alone; which it has is among its modules (`mcp`). */
 export const creatureServersAPI = {
+  /** `{for_whom, project, studio}`: for whom one can be, and the name of its config in Studio. */
+  async choices(sessionId, creatureId) {
+    const { data } = await api.get(creatureServers(sessionId, creatureId))
+    return data
+  },
   /** The servers a pasted text describes, and the places it leaves open; saves nothing. */
   async read(sessionId, creatureId, text) {
     const { data } = await api.post(`${creatureServers(sessionId, creatureId)}/read`, { text })
     return data
   },
-  async add(sessionId, creatureId, servers) {
-    const { data } = await api.post(creatureServers(sessionId, creatureId), { servers })
+  /** `whose`: for whom they are, `creature`, `session`, `project` or `everyone`. */
+  async add(sessionId, creatureId, servers, whose = "creature") {
+    const at = creatureServers(sessionId, creatureId)
+    const { data } = await api.post(at, { servers, whose })
     return data
   },
-  async remove(sessionId, creatureId, name) {
+  async move(sessionId, creatureId, name, whose, to) {
     const at = `${creatureServers(sessionId, creatureId)}/${encodeURIComponent(name)}`
-    const { data } = await api.delete(at)
+    const { data } = await api.put(at, { whose, to })
+    return data
+  },
+  async remove(sessionId, creatureId, name, whose = "creature") {
+    const at = `${creatureServers(sessionId, creatureId)}/${encodeURIComponent(name)}`
+    const { data } = await api.delete(at, { params: { whose } })
     return data
   },
 }
@@ -2390,6 +2402,29 @@ export const projectsAPI = {
   /** PATCH /api/projects/{id} with any of `name` (null resets), `pinned`, `hidden`. */
   async update(id, patch) {
     const { data } = await api.patch(`/projects/${encodeURIComponent(id)}`, patch)
+    return data
+  },
+
+  /** GET /api/projects/{id}/mcp: its MCP servers, without their keys. */
+  async servers(id) {
+    const { data } = await api.get(`/projects/${encodeURIComponent(id)}/mcp`)
+    return data.servers
+  },
+
+  /** What servers a pasted text describes, and what it leaves open; saves nothing. */
+  async readServers(id, text) {
+    const { data } = await api.post(`/projects/${encodeURIComponent(id)}/mcp/read`, { text })
+    return data
+  },
+
+  async addServers(id, servers) {
+    const { data } = await api.post(`/projects/${encodeURIComponent(id)}/mcp`, { servers })
+    return data
+  },
+
+  async removeServer(id, name) {
+    const at = `/projects/${encodeURIComponent(id)}/mcp/${encodeURIComponent(name)}`
+    const { data } = await api.delete(at)
     return data
   },
 

@@ -1265,7 +1265,7 @@ export default {
   "settings.desc.providers": "どこのモデルを使うか。サブスクリプションと API キー、その使用量。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
   "settings.desc.mcp":
-    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。ここに追加したものは、次のメッセージからすべてのクリーチャーが使えます。1 体だけに渡す、または 1 体だけ外すには、会話の「設定 > ツールとプラグイン > MCP サーバー」で。",
+    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。ここに追加したものは、次のメッセージからすべてのクリーチャーが使えます。1 体だけ、ひとつの会話だけ、ひとつのプロジェクトだけに渡す、または 1 体だけ外すには、会話の「設定 > ツールとプラグイン > MCP サーバー」で。",
   "settings.desc.runtime":
     "クリーチャーがいつ確認するか、画面について何を知るか、チームがどこまで増えてよいか。",
   "settings.desc.account": "この KohakuTerrarium に誰がログインできるか。",
@@ -1578,6 +1578,8 @@ export default {
   "lab.rail.projects.hide": "隠す",
   "lab.rail.projects.unhide": "再表示",
   "lab.rail.projects.forget": "一覧から外す",
+  "lab.rail.projects.forgetWithServers": "MCP サーバーごと一覧から外す",
+  "lab.rail.projects.servers": ({ n }) => (n ? `MCP サーバー · ${n}` : "MCP サーバー"),
   "lab.rail.projects.more": "プロジェクトの操作",
   "lab.rail.projects.noSessions": "セッションはまだありません。",
   "lab.rail.projects.teamHere": "チーム「{name}」がここでも作業しています",
