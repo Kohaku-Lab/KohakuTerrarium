@@ -53,6 +53,8 @@
                   ExeCommand="-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$(var.KtKept); if (-not (Test-Path $t)) [\{] exit [\}]; $(var.KtAfter)&quot;" />
     <CustomAction Id="KtGoOnFailed" Property="KTSHELL" Execute="immediate" Return="ignore"
                   ExeCommand="-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$(var.KtKept); if (-not (Test-Path $t)) [\{] exit [\}]; $(var.KtAfter)&quot;" />
+    <!-- What Windows says of each of its own steps; without them it shows "Folder: [1]". -->
+    <UIRef Id="WixUI_ErrorProgressText" />
     <UI>
       <ProgressText Action="KtPause">KohakuTerrarium saves its sessions and closes. This can take half a minute.</ProgressText>
       <ProgressText Action="KtGoOn">Starting the KT server again</ProgressText>
