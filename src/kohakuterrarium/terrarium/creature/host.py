@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -66,12 +67,19 @@ from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
 from kohakuterrarium.terrarium.spawn.duty import Duty
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 bud_of = deferred("kohakuterrarium.terrarium.budding.descent:bud_of")
 
 logger = get_logger(__name__)
+
+
+def _id_in(store: Any) -> str:
+    """The id of the session that ``store`` holds."""
+    return str(store.meta["session_id"] or "") if "session_id" in store.meta else ""
+
 
 # Engine bookkeeping that prevents Drive delivery until startup has settled;
 # this state is not part of the agent's cognitive state.
@@ -979,11 +987,9 @@ class Creature:
         provider = _login_provider_for(profile_data)
 
         session_id = ""
-        if agent.session_store:
+        if store := agent.session_store:
             try:
-                store_meta = agent.session_store.meta
-                if "session_id" in store_meta:
-                    session_id = str(store_meta["session_id"] or "")
+                session_id = once(("session_id", id(store)), partial(_id_in, store))
             except Exception as e:
                 logger.warning(
                     "Failed to load session meta",
