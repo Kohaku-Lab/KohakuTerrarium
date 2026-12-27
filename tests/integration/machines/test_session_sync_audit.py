@@ -349,29 +349,8 @@ class TestApplyMergeDuplicatesKeptGraphEvents:
         )
 
 
-# ---------------------------------------------------------------------------
-# BUG candidate E: _op_history on the worker has a stale-event_id
-# filter.  The adapter accepts ``since: int`` and filters local events
-# by ``event_id > since``.  But ``since`` comes from the controller,
-# which read it from the MIRROR (where event_ids are re-stamped — see
-# bug A).  So a ``since`` value the controller derives from its
-# mirror's event_id never lines up with the worker's event_ids,
-# producing either silent under-fetch or over-fetch.
-# ---------------------------------------------------------------------------
-
-
-class TestHistorySinceFilterIsCrossNodeMeaningful:
-    async def test_since_filter_uses_consistent_event_id(self, tmp_path):
-        """If the mirror records a worker event with event_id=K_mirror,
-        then a follow-up ``terrarium.session/history`` request with
-        ``since=K_mirror`` from the controller MUST return only the
-        events the worker has with event_id > K_mirror as seen on the
-        controller side — i.e. the two views must agree on what
-        event_id labels each row.
-
-        Today they don't: the worker's event_id and the mirror's
-        event_id are independent monotonic counters.
-        """
+class TestAnEventHasOneIdOnBothMachines:
+    async def test_the_copy_keeps_the_ids_of_the_worker(self, tmp_path):
         # Worker side: append 3 events.
         worker_store = SessionStore(tmp_path / "worker.kohakutr")
         # Simulate the meta init the worker-session attacher would do.
@@ -405,16 +384,9 @@ class TestHistorySinceFilterIsCrossNodeMeaningful:
             mirror_events = mirror_store.get_events("alice")
             worker_events = worker_store.get_events("alice")
 
-            # Cross-node invariant: the two stores agree on event_id
-            # labeling so a since-filter works.  This is the
-            # foundational shape ``_op_history``'s ``since`` parameter
-            # depends on.
-            mirror_ids = [e["event_id"] for e in mirror_events]
-            worker_ids = [e["event_id"] for e in worker_events]
-            assert mirror_ids == worker_ids, (
-                f"mirror event_ids {mirror_ids} disagree with worker "
-                f"event_ids {worker_ids}; ``since=event_id`` from the "
-                "controller side cannot reach the right worker row"
-            )
+            assert len(worker_events) == 3
+            assert [e["event_id"] for e in mirror_events] == [
+                e["event_id"] for e in worker_events
+            ]
         finally:
             writer.close()

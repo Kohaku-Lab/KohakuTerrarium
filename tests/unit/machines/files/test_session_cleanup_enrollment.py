@@ -107,15 +107,15 @@ async def test_what_lies_beside_a_deleted_session_stays(tmp_path, monkeypatch, s
     assert beside.read_bytes() == b"session"
 
 
-def test_a_file_that_may_still_be_open_stays(tmp_path, monkeypatch, sent):
+async def test_a_file_that_may_still_be_open_stays(tmp_path, monkeypatch, sent):
     adapter, _engine = _adapter(monkeypatch, tmp_path)
     try_fast(sent, eligible=True).lease.finish(source_released=False)
     with pytest.raises(ResourceReleaseError):
-        adapter._op_delete_transfer({"session_path": str(sent)})
+        await adapter._dispatch_delete_transfer({"session_path": str(sent)})
     assert sent.exists()
 
 
-def test_a_locked_file_is_free_again_afterwards(tmp_path, monkeypatch, sent):
+async def test_a_locked_file_is_free_again_afterwards(tmp_path, monkeypatch, sent):
     adapter, _engine = _adapter(monkeypatch, tmp_path)
     real_unlink = Path.unlink
 
@@ -126,7 +126,7 @@ def test_a_locked_file_is_free_again_afterwards(tmp_path, monkeypatch, sent):
 
     monkeypatch.setattr(Path, "unlink", locked)
     with pytest.raises(PermissionError):
-        adapter._op_delete_transfer({"session_path": str(sent)})
+        await adapter._dispatch_delete_transfer({"session_path": str(sent)})
     assert sent.exists()
     assert_idle(sent)
 

@@ -1,7 +1,7 @@
 """Expose a worker's live session stores through ``terrarium.session``.
 
-The adapter supports history, store discovery, and adoption of a
-``.kohakutr`` file that the controller has already copied to the worker.
+The adapter supports store discovery and the adoption of a ``.kohakutr`` file
+that the controller has already copied to the worker.
 """
 
 import asyncio
@@ -141,17 +141,6 @@ def _remove_staging(engine: Terrarium, path: Path) -> None:
         shutil.rmtree(path.parent, ignore_errors=True)
 
 
-def _unlink_transfer_family(path: Path) -> None:
-    """Occupy the transfer family, then unlink every explicit member."""
-    family = _transfer_family(path)
-    lease = acquire_family(family, "delete_transfer")
-    try:
-        for candidate in family:
-            candidate.unlink(missing_ok=True)
-    finally:
-        lease.finish(source_released=True)
-
-
 class TerrariumSessionAdapter:
     """Worker-side ``terrarium.session`` APP extension.
 
@@ -216,8 +205,6 @@ class TerrariumSessionAdapter:
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:
-            case "history":
-                return self._op_history(msg.body)
             case "stores":
                 return self._op_stores(msg.body)
             case "workspace_preflight":
@@ -243,23 +230,6 @@ class TerrariumSessionAdapter:
                         "message": f"unsupported terrarium.session type: {msg.type!r}",
                     }
                 }
-
-    def _op_history(self, body: dict[str, Any]) -> dict[str, Any]:
-        session_id = body.get("session_id")
-        agent = body.get("agent")
-        if not isinstance(session_id, str) or not session_id:
-            raise ValueError("session_id is required")
-        if not isinstance(agent, str) or not agent:
-            raise ValueError("agent is required")
-        store = self._resolve_store(session_id)
-        events = store.get_events(agent)
-        since = body.get("since")
-        if isinstance(since, int):
-            events = [e for e in events if int(e.get("event_id", 0)) > since]
-        limit = body.get("limit")
-        if isinstance(limit, int) and limit > 0:
-            events = events[:limit]
-        return {"events": events}
 
     def _op_stores(self, body: dict[str, Any]) -> dict[str, Any]:
         # Only attached stores are authoritative for sessions owned by this worker.
@@ -412,13 +382,6 @@ class TerrariumSessionAdapter:
             session_key(store.path) == session_key(path) for store in stores.values()
         ):
             raise ValueError("delete_transfer refuses an active session store")
-
-    def _op_delete_transfer(self, body: dict[str, Any]) -> dict[str, Any]:
-        path = _transfer_path(self._engine, body.get("session_path"))
-        self._reject_active_transfer(path)
-        _unlink_transfer_family(path)
-        _remove_staging(self._engine, path)
-        return {"ok": True, "session_path": str(path)}
 
     async def _dispatch_delete_transfer(self, body: dict[str, Any]) -> dict[str, Any]:
         path = _transfer_path(self._engine, body.get("session_path"))
