@@ -133,7 +133,7 @@ class TestApiLocalRemoteAudit:
                     timeout=OP_TIMEOUT,
                 )
                 assert resp.status_code == 200, resp.text
-                assert resp.json() == {"status": "removed", "waiting": []}
+                assert resp.json() == {"status": "removed", "waiting": [], "copies": []}
                 with pytest.raises(KeyError):
                     worker.engine.get_creature(cid)
                 survivor = worker.engine.get_creature(foreign_cid)
