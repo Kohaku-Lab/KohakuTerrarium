@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.session.search.index`."""
 
 import sqlite3
+from contextlib import ExitStack
 
 import numpy as np
 import pytest
@@ -370,6 +371,38 @@ class TestSeveralWriters:
             assert len(memory.search("needle")) == 2
         finally:
             behind.close()
+
+    def test_what_is_indexed_can_be_read_in_the_file(self, open_memory, tmp_path):
+        """A forced end leaves no index of events that are lost."""
+        path = tmp_path / "slow.kohakutr"
+        with ExitStack() as stack:
+            store = SessionStore(path, flush_every_n_seconds=600.0)
+            stack.callback(store.close)
+            store.append_event("alice", "user_input", {"content": "needle"})
+            open_memory(store=store).update("alice")
+            other = SessionStore.open_readonly(path)
+            stack.callback(other.close)
+            assert other.event_count("alice") == 1
+
+    def test_events_that_cannot_be_written_yet_start_no_index_over(
+        self, open_memory, tmp_path
+    ):
+        path = tmp_path / "held.kohakutr"
+        with ExitStack() as stack:
+            store = SessionStore(path, writer_lock=True)
+            stack.callback(store.close)
+            store.append_event("alice", "user_input", {"content": "needle 0"})
+            store.flush()
+            with store.soon():
+                store.append_event("alice", "user_input", {"content": "needle 1"})
+                open_memory(Embedder(), store=store).update("alice")
+                other = SessionStore.open_readonly(path)
+                stack.callback(other.close)
+                assert other.event_count("alice") == 1
+                paid = Embedder()
+                memory = open_memory(paid, store=other)
+                memory.update("alice")
+                assert (paid.inputs, len(memory.search("needle", "fts"))) == ([], 2)
 
 
 class TestStoredHistory:
