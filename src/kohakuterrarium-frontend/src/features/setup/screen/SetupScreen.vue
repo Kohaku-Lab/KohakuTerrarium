@@ -26,7 +26,7 @@
         <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
         <p class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
         <p v-if="remote" class="m-0 mt-1 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
-        <button v-if="offersDemo" type="button" :class="LINK" class="-ml-1 text-left" :disabled="!!busy" data-test="setup-no-account" @click="tutorial({ demo: true })">{{ t("setup.noAccount") }}</button>
+        <button v-if="offersDemo" type="button" :class="LINK" class="-ml-1 !whitespace-normal text-left" :disabled="!!busy" data-test="setup-no-account" @click="tutorial({ demo: true })">{{ t("setup.noAccount") }}</button>
         <ShowMe />
       </header>
       <p v-else-if="remote" class="m-0 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>

@@ -11,7 +11,7 @@
     <slot />
     <div v-if="pages.length" class="flex flex-wrap items-center gap-x-3">
       <span :class="HINT">{{ t("connect.key.where") }}</span>
-      <button v-for="({ page, host, site }, i) in pages" :key="page" type="button" :class="LINK" :data-control="i ? null : `setup.key-page:${company.id}`" :data-test="`setup-key-page-${company.id}`" @click="openExternal(page)">{{ [site, host].filter(Boolean).join(" ") }}<span class="i-carbon-launch ml-1 inline-block align-[-0.125em]" aria-hidden="true" /></button>
+      <button v-for="({ page, host, site }, i) in pages" :key="page" type="button" :class="LINK" class="!whitespace-normal text-left [overflow-wrap:anywhere]" :data-control="i ? null : `setup.key-page:${company.id}`" :data-test="`setup-key-page-${company.id}`" @click="openExternal(page)">{{ [site, host].filter(Boolean).join(" ") }}<span class="i-carbon-launch ml-1 inline-block align-[-0.125em]" aria-hidden="true" /></button>
     </div>
   </div>
 </template>

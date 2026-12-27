@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 [grid-auto-flow:dense]" data-test="companies">
+  <div class="grid gap-2 [grid-auto-flow:dense] [grid-template-columns:repeat(auto-fill,minmax(min(8rem,calc(50%-0.25rem)),1fr))]" data-test="companies">
     <template v-for="company in companies" :key="company.id">
       <button type="button" class="kt-v2-card min-h-11 px-3 py-2 kt-text-body font-medium text-left text-warm-800 dark:text-warm-100 hover:bg-warm-200/60 dark:hover:bg-warm-800/60 [word-break:keep-all] [overflow-wrap:anywhere]" :class="open === company.id && '!border-iolite'" :aria-expanded="open === company.id" :data-place="places ? `provider:${company.id}` : null" :data-control="`setup.way:key:${company.id}`" :data-control-as="`key.edit:${company.id}`" :data-test="`company-${company.id}`" @click="$emit('update:open', open === company.id ? '' : company.id)">
         {{ company.name }}
