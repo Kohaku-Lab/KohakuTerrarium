@@ -34,6 +34,7 @@ from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.raising.record import WHOSE
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.session.joined_name import title_in_meta
 
 
 def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
@@ -85,7 +86,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 21 has the words of a session only in the table of what was said.
 # Version 23 has the creature that Studio raised in a session.
 # Version 24 has who gave a session, and the answer to a question by its option alone.
-SCHEMA_VERSION = 24
+# Version 25 tells the name that KT gave a session from its title.
+SCHEMA_VERSION = 25
 
 # The kind of a keeper that raises creatures (``studio/raising/``).
 STUDIO = "studio"
@@ -216,7 +218,9 @@ class SessionIndexEntry:
     team: dict[str, str] = field(default_factory=dict)
     migrated_from_version: int | None = None
     creatures: list[str] = field(default_factory=list)
+    # The name a person gave it (``title_in_meta``), and in place of that the one KT did.
     title: str = ""
+    kt_name: str = ""
     summary: str = ""
     summary_source: str = ""
     last_user: str = ""
@@ -335,7 +339,8 @@ class SessionIndexEntry:
                 (migration or {}).get("source_version") if migration else None
             ),
             creatures=_present(meta),
-            title=str(meta.get("name") or ""),
+            title=(title := title_in_meta(meta)),
+            kt_name="" if title else str(meta.get("name") or ""),
             summary=summary["text"],
             summary_source=summary["source"],
             last_user=str(exchange.get("last_user") or ""),
@@ -438,6 +443,7 @@ class SessionIndexEntry:
             "migrated_from_version",
             "creatures",
             "title",
+            "kt_name",
             "summary",
             "summary_source",
             "last_user",
@@ -475,7 +481,7 @@ class SessionIndexEntry:
             "pwd": self.pwd,
             "terrarium_name": self.terrarium_name,
             "config_type": self.config_type,
-            "title": self.title,
+            "title": self.title or self.kt_name,
             "summary": self.summary,
             "last_user": self.last_user,
             "last_reply": self.last_reply,

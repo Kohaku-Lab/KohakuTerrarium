@@ -31,6 +31,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
@@ -381,6 +382,7 @@ class TestOpenSessions:
         store.init_meta(session_id, "terrarium", "/cfg", str(tmp_path), ["alice"])
         store.meta["last_active"] = "2026-01-02T03:04:05+00:00"
         store.meta["summary"] = {"text": "Sorting the mail", "source": "llm"}
+        store.append_event("alice", "user_input", {"content": "Sort my mail"})
         engine._session_stores[session_id] = store
         lifecycle.stores_for(service)[session_id] = store
         lifecycle.meta_for(service)[session_id] = {
@@ -414,6 +416,16 @@ class TestOpenSessions:
             assert by_runtime[bob_session_id]["id"] == bob_session_id
             assert by_runtime[bob_session_id]["saved_name"] is None
             assert by_runtime[bob_session_id]["config_name"] == "Unsaved chat"
+
+            # Its file has another name than the graph, and tells what was said first.
+            assert by_runtime[session_id]["preview"] == "Sort my mail"
+            for title in ("Mail", ""):
+                write_name(store.meta, title, chosen=bool(title))
+                rows = open_sessions.build_open_session_rows(
+                    service, tmp_path, await live_facts(service)
+                )
+                shown = {row["runtime_id"]: row["title"] for row in rows}
+                assert shown[session_id] == title
         finally:
             close_session_index()
             engine._session_stores.pop(session_id, None)

@@ -81,7 +81,7 @@ def names_of(row: Row) -> tuple[str, ...]:
 
 def called(row: Row) -> str:
     """What the lists call the session."""
-    return one_line(shown_name(row), 60) or str(row["name"])
+    return one_line(shown_name(row) or row.get("kt_name") or row["name"], 60)
 
 
 def machines_of(row: Row) -> list[str]:

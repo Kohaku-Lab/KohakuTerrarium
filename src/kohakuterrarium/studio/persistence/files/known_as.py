@@ -11,11 +11,18 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     saved_summary,
 )
 from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
+from kohakuterrarium.terrarium.session.joined_name import NAME_KEYS, title_in_meta
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-NAMING_KEYS = ("name", "summary", "terrarium_name", "agents", "viewer_default_agent")
+NAMING_KEYS = (
+    *NAME_KEYS,
+    "summary",
+    "terrarium_name",
+    "agents",
+    "viewer_default_agent",
+)
 
 _RANDOM_END = re.compile(r"(?:[_-](?:fork-)?[0-9a-f]{6,})+\Z")
 _NOT_IN_FILE_NAMES = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]+')
@@ -30,7 +37,7 @@ def known_as(path: Path, meta: dict[str, Any] | None = None) -> dict[str, str]:
     try:
         if meta is None:
             meta = read_session_meta(path, keys=NAMING_KEYS)
-        title = str(meta.get("name") or "") or saved_summary(meta)["text"]
+        title = title_in_meta(meta) or saved_summary(meta)["text"]
         return {
             "title": title or _first_words(path, meta),
             "creature": str(meta.get("terrarium_name") or primary_agent(meta)),
@@ -49,7 +56,7 @@ def creature_in(session_id: str) -> str:
 def title_in(store: SessionStore) -> str:
     """The ``title`` of :func:`known_as` for an open session, or "" when it has none."""
     meta = store.load_meta()
-    title = str(meta.get("name") or "") or saved_summary(meta)["text"]
+    title = title_in_meta(meta) or saved_summary(meta)["text"]
     return " ".join((title or first_said_in(store, meta)).split())
 
 

@@ -139,7 +139,8 @@ def _say_titles(folders: SessionFolders, nodes: list[dict[str, Any]]) -> None:
         return
     for row in folders.index().matching(every_file=True):
         if node := wanted.get(row["name"]):
-            node["title"] = row.get("title") or row.get("summary") or row["preview"]
+            said = row.get("title") or row.get("summary") or row["preview"]
+            node["title"] = said or row.get("kt_name") or ""
     for name, node in wanted.items():
         # A fork made just now is in no index yet.
         if "title" not in node and (path := folders.find(name)) is not None:
