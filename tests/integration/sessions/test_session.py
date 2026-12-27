@@ -871,7 +871,6 @@ class TestSessionIntegration:
         # shared ``session.history_records`` pager returns bounded,
         # cursor-driven pages over those exact records (the same backend
         # the live/saved HTTP routes expose).
-        sid = session_path.stem
         page = history_page(store, "scribe", stream="events", limit=5)
         page_hp = page["history_page"]
         assert page_hp["version"] == 1

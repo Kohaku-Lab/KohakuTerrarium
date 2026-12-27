@@ -61,7 +61,7 @@ def _shell(mode="fullscreen"):
         mode=mode,
         config=KtuiConfig(),
         models=SimpleNamespace(listed=lambda entry: listed, called=str),
-        engine=SimpleNamespace(get_graph=lambda gid: graph),
+        engine=SimpleNamespace(get_graph=lambda gid: graph, _session_stores={}),
         entries=entries,
         focus_id="id-coder",
         multi=True,

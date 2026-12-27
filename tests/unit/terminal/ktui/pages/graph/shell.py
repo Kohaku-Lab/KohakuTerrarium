@@ -39,6 +39,9 @@ class Engine:
     def get_graph(self, graph_id):
         return self.graph
 
+    def copies_left(self, creature_ids):
+        return []
+
     def channel(self, graph_id, name):
         if name not in self.graph.channels:
             raise KeyError(name)

@@ -12,8 +12,6 @@ import uuid
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
-
 from kohakuterrarium.llm.codex.auth import (
     BorrowedLoginError,
     CodexTokens,
@@ -27,7 +25,6 @@ from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery.cache import invalidate_discovery
 from kohakuterrarium.llm.profiles.resolve import default_stays
-from kohakuterrarium.llm.sign_in.callback import code_of_address
 from kohakuterrarium.llm.sign_in.failure import CODE_WARNING, SignInFailed
 from kohakuterrarium.studio.identity.codex.account import (
     consume_reset_credit,
@@ -36,9 +33,11 @@ from kohakuterrarium.studio.identity.codex.account import (
 )
 from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.config_dir import to_run
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
+httpx = deferred_module("httpx")
+code_of_address = deferred("kohakuterrarium.llm.sign_in.callback:code_of_address")
 translated = deferred("kohakuterrarium.core.config.words:translated")
 
 logger = get_logger(__name__)

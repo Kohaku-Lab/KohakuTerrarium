@@ -59,9 +59,7 @@ def test_the_index_of_a_long_session_reads_the_beginning_of_one_conversation(
         assert index["targets"] == ["alice", "bob", "worker", "ch:ops"]
 
         def page(target):
-            return history_page_from_store(
-                store, session_id="s", session_name="s", target=target
-            )
+            return history_page_from_store(store, session_name="s", target=target)
 
         assert [one["content"] for one in page("ch:ops")["messages"]] == ["hello"]
         for unknown in (attached, "missing", "ch:missing"):

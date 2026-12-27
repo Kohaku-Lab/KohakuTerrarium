@@ -39,9 +39,11 @@ from kohakuterrarium.studio.persistence.session_index.folding import place_of_ro
 from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.raising.record import studio_folder
-from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
+
+practice_folder = deferred("kohakuterrarium.studio.setup.start:practice_folder")
 
 logger = get_logger(__name__)
 

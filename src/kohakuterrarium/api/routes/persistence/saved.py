@@ -74,10 +74,6 @@ from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.deletion import Deletion, joined_into
-from kohakuterrarium.studio.persistence.files.bud_copies import (
-    delete_bud_copies,
-    list_bud_copies,
-)
 from kohakuterrarium.studio.persistence.files.leftovers import (
     delete_leftovers,
     find_leftovers,
@@ -131,8 +127,13 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import forget_gra
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
+
+_BUD_COPIES = "kohakuterrarium.studio.persistence.files.bud_copies"
+delete_bud_copies = deferred(f"{_BUD_COPIES}:delete_bud_copies")
+list_bud_copies = deferred(f"{_BUD_COPIES}:list_bud_copies")
 
 logger = get_logger(__name__)
 

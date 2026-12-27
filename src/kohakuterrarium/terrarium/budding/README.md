@@ -46,7 +46,7 @@ Callers use `Terrarium.bud` and `Terrarium.give_back`. A bud that a creature ask
   to that; an undone add or resume (`split=False`, or without a session) does not.
 - It stays with a session that is closed. Making it again would take 3.5 s for a project of 13,000 files for each
   bud, and the files that were not committed are only loose objects, which `git gc` deletes after two weeks.
-- A removal first renames the copy to `buds/.going/`, which fails as a whole while a program on Windows uses it, then
+- A removal first moves the copy to the folder `.going` of `buds/`, which fails as a whole while a program on Windows uses it, then
   has Git forget it, then deletes the files. `clear_going()` finishes one that was cut off, an hour later.
 - `State` is taken in a copy of the index without the marks by which Git passes over a file (`assume-unchanged`,
   `skip-worktree`) and for the whole project, also in a sparse checkout. What Git shows nowhere, `lost.py` looks for
