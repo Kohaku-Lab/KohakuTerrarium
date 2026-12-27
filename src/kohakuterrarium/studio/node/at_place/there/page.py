@@ -130,13 +130,13 @@ async def take(
     path: str, at: int, last: bool, replace: bool, data: bytes, mark: str
 ) -> None:
     """Take in a piece of an upload; the file appears once it is whole."""
-    target = Path(path)
+    target = coerce_fs_path(path).resolve()
     if at == 0 and (target.is_dir() or (target.exists() and not replace)):
         raise WorkspaceFileError("exists", f"Already exists: {path}")
     try:
         part = await asyncio.to_thread(take_piece, target, mark, at, last, data)
         if last:
-            async with alone([path]):
+            async with alone([target]):
                 await asyncio.to_thread(take_place, part, target)
     except OSError as error:
         raise WorkspaceFileError("denied", f"Upload of {path}: {error}") from None

@@ -73,7 +73,8 @@ async def alone(paths: Iterable[str | Path]) -> AsyncIterator[None]:
     creatures, what they have sent, the page and what is taken back wait for each other.
     """
     async with AsyncExitStack() as held:
-        for name in sorted({os.path.realpath(one) for one in paths}):
+        named = {os.path.realpath(os.path.expanduser(one)) for one in paths}
+        for name in sorted(named):
             lock = _WRITING.get(name)
             if lock is None:
                 lock = _WRITING[name] = asyncio.Lock()

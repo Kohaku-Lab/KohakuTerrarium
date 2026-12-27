@@ -22,8 +22,9 @@ logger = get_logger(__name__)
 
 # A line that nobody uses stays open for so long.
 IDLE_S = 60.0
-# Calls that come right after a failed try get its reason instead of a new try.
-AGAIN_S = 2.0
+# Calls that come right after a failed try get its reason instead of a new try. Where the
+# user has to do something first it holds for longer: a server shuts out who fails often.
+AGAIN_S, AGAIN_FOR_THE_USER_S = 2.0, 15.0
 
 # How long KT waits before it tries a lost line again; the last one from then on.
 WAITS_S = (1.0, 2.0, 5.0, 15.0, 60.0)
@@ -122,8 +123,11 @@ class Lead:
         if self.link is not None and self.link.alive:
             return self.link
         if self._opening is None:
-            if self.reason and time.monotonic() - self._failed_at < AGAIN_S:
-                raise self.reason
+            if self.reason:
+                is_theirs = self.reason.code in FOR_THE_USER
+                holds = AGAIN_FOR_THE_USER_S if is_theirs else AGAIN_S
+                if time.monotonic() - self._failed_at < holds:
+                    raise self.reason
             self._begin()
         return await asyncio.shield(self._opening)
 
