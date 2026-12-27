@@ -151,11 +151,23 @@ your package.
 Leave a command out when there is not one that is right for everybody. In a `PKGBUILD` that takes our `.deb`:
 
 ```sh
+depends=(glibc ca-certificates)
+options=('!strip' '!debug')
+install=kt-bin.install
 package() {
   bsdtar -xf data.tar.* -C "$pkgdir"
+  bsdtar -xOf control.tar.* ./prerm > "$pkgdir/usr/lib/kt/before-removal"
   cat > "$pkgdir/usr/lib/kt/installed-by.json" <<'END'
 {"manager": "external", "package": "kt-bin", "name": "pacman (AUR)", "remove": "sudo pacman -R {package}"}
 END
+}
+```
+
+and `kt-bin.install` beside it:
+
+```sh
+pre_remove() {
+  sh /usr/lib/kt/before-removal remove
 }
 ```
 
@@ -163,10 +175,11 @@ Leave the rest as it is:
 
 - `installed-by.json`, `python`, `bootstrap` and `release` stay side by side in one folder. The commands in
   `/usr/bin` hold the path of that folder; the desktop app has to lie in `/usr/lib/KohakuTerrarium`.
+- Do not strip the programs (`!strip` above; `makepkg` does it by itself): the Python of KT does not start any more.
 - The Python files are compiled already, and Python does not look whether one changed since. After a patch, compile
   that file again and write its new size into the `RECORD` of its library, or `kt doctor` calls it damaged.
 - The `prerm` of our packages ends the KT server in the background, which saves its sessions. Run it with the
-  word `remove` before your package is removed, not when it is updated.
+  word `remove` before your package is removed, not when it is updated: `kt-bin.install` does that.
 
 ## See also
 

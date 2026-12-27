@@ -129,19 +129,32 @@ sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium-nightly.repo https://terrarium
 某項指令如果沒有人人都適用的寫法，那一欄就不要填。用我們的 `.deb` 做的 `PKGBUILD` 可以這樣寫：
 
 ```sh
+depends=(glibc ca-certificates)
+options=('!strip' '!debug')
+install=kt-bin.install
 package() {
   bsdtar -xf data.tar.* -C "$pkgdir"
+  bsdtar -xOf control.tar.* ./prerm > "$pkgdir/usr/lib/kt/before-removal"
   cat > "$pkgdir/usr/lib/kt/installed-by.json" <<'END'
 {"manager": "external", "package": "kt-bin", "name": "pacman (AUR)", "remove": "sudo pacman -R {package}"}
 END
 }
 ```
 
+旁邊再放一個 `kt-bin.install`：
+
+```sh
+pre_remove() {
+  sh /usr/lib/kt/before-removal remove
+}
+```
+
 其他部分請保持原樣：
 
 - `installed-by.json`、`python`、`bootstrap`、`release` 要放在同一個資料夾裡。`/usr/bin` 裡的指令寫著這個資料夾的路徑；桌面應用程式一定要放在 `/usr/lib/KohakuTerrarium`。
+- 不要對程式做 strip（上面的 `!strip`；`makepkg` 預設會做），否則 KT 的 Python 會無法啟動。
 - Python 檔案都已經編譯好，之後有沒有改過，Python 不會檢查。如果你修改了某個檔案，請重新編譯它，並把新的檔案大小寫進那個函式庫的 `RECORD`，不然 `kt doctor` 會說它損壞了。
-- 我們套件裡的 `prerm` 會結束背景的 KT 伺服器，讓它先存好對話紀錄。請在移除套件之前用參數 `remove` 執行它，更新時不要執行。
+- 我們套件裡的 `prerm` 會結束背景的 KT 伺服器，讓它先存好對話紀錄。請在移除套件之前用參數 `remove` 執行它，更新時不要執行；`kt-bin.install` 就是在做這件事。
 
 ## 延伸閱讀
 

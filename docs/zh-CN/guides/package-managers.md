@@ -133,19 +133,32 @@ sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium-nightly.repo https://terrarium
 如果没有一条命令适用于所有人，就不要写。用我们的 `.deb` 做的 `PKGBUILD` 可以这样写：
 
 ```sh
+depends=(glibc ca-certificates)
+options=('!strip' '!debug')
+install=kt-bin.install
 package() {
   bsdtar -xf data.tar.* -C "$pkgdir"
+  bsdtar -xOf control.tar.* ./prerm > "$pkgdir/usr/lib/kt/before-removal"
   cat > "$pkgdir/usr/lib/kt/installed-by.json" <<'END'
 {"manager": "external", "package": "kt-bin", "name": "pacman (AUR)", "remove": "sudo pacman -R {package}"}
 END
 }
 ```
 
+旁边再放一个 `kt-bin.install`：
+
+```sh
+pre_remove() {
+  sh /usr/lib/kt/before-removal remove
+}
+```
+
 其他部分请保持原样：
 
 - `installed-by.json`、`python`、`bootstrap`、`release` 要放在同一个文件夹里。`/usr/bin` 里的命令写着这个文件夹的路径；桌面应用必须放在 `/usr/lib/KohakuTerrarium`。
+- 不要对程序做 strip（上面的 `!strip`；`makepkg` 默认会做），否则 KT 的 Python 无法启动。
 - Python 文件都已经编译好，之后有没有改过，Python 不会检查。如果你修改了某个文件，请重新编译它，并把新的文件大小写进那个库的 `RECORD`，否则 `kt doctor` 会说它损坏了。
-- 我们包里的 `prerm` 会结束后台的 KT 服务器，让它先存好对话记录。请在卸载包之前用参数 `remove` 运行它，更新时不要运行。
+- 我们包里的 `prerm` 会结束后台的 KT 服务器，让它先存好对话记录。请在卸载包之前用参数 `remove` 运行它，更新时不要运行；`kt-bin.install` 做的就是这件事。
 
 ## 延伸阅读
 
