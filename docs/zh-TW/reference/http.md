@@ -232,8 +232,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `GET /api/setup` | 設定畫面要顯示的內容；第一段對話回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾，`lessons_over` 表示使用者已經上完課。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入就可以讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
-| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
-| `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
+| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。`problem` 的每個動作和 `models` 都用 `set` 帶著下一次請求的欄位：`signed_in` 沿用已有的登入，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服務的回覆。`done` 的 `model` 是回答的模型；原本就有能用的預設模型或起始生物時，兩者都保持原樣，`stays` 為 true；`creature` 是新的起始生物。關閉連線即取消。 |
+| `POST /api/setup/code` | 交出登入頁面顯示的代碼，或它最後停在的網址：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
 | `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 這時是它在 `/api/programs` 的 id；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |

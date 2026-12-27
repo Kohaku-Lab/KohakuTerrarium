@@ -4,14 +4,18 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.sign_in import browser, flow
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
+from kohakuterrarium.studio.setup import problems
 from kohakuterrarium.studio.setup.connect import attempt as attempt_mod
 from kohakuterrarium.studio.setup.connect import openrouter
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest, Target
 from kohakuterrarium.studio.setup.problems import SetupProblem, problem
 from tests.helpers.logins.fake_codex_issuer import fake_codex_issuer, query_of, visit
+from tests.helpers.network.ports import free_ports
 
 
 @pytest.fixture
@@ -27,9 +31,9 @@ def issuer(monkeypatch):
         yield fake
 
 
-async def _run(kind, *, same_computer, answer="code=the-code"):
+async def _run(kind, *, same_computer, answer="code=the-code", way=""):
     """The events of an attempt and what the browser got at its end."""
-    request = ConnectRequest(kind, kind, same_computer=same_computer)
+    request = ConnectRequest(kind, kind, same_computer=same_computer, way=way)
     events, page = [], None
     async for event in Attempt(request).events():
         events.append(event)
@@ -57,15 +61,73 @@ async def test_from_elsewhere_codex_signs_in_with_a_code(issuer):
     assert done["type"] == "done" and page is None
 
 
-async def test_a_refused_codex_sign_in_is_a_problem_with_its_reason(issuer):
+REGION = {"error": {"message": "Country, region, or territory not supported"}}
+SPENT = {"error": "invalid_grant", "error_description": "The code was used"}
+NO_CODEX = "error=access_denied&error_description=missing_codex_entitlement"
+
+
+@pytest.mark.parametrize(
+    ("answer", "token", "name", "said", "first"),
+    [
+        ("error=access_denied", None, "sign_in_failed", "did not allow", "retry"),
+        (NO_CODEX, None, "no_access", "entitlement", "new_code"),
+        ("", (403, REGION), "region", "territory not supported", "set_proxy"),
+        ("", (403, "<title>Moment</title>"), "kept_out", "Moment", "set_proxy"),
+        ("", (400, SPENT), "sign_in_failed", "The code was used", "retry"),
+        ("", (200, {"odd": 1}), "sign_in_failed", "incomplete", "retry"),
+        ("", (503, {}), "service_down", "HTTP 503", "retry"),
+    ],
+)
+async def test_a_sign_in_that_fails_says_why_and_what_leads_on(
+    issuer, monkeypatch, answer, token, name, said, first
+):
+    monkeypatch.setattr(problems, "known_proxy", lambda _url: "")
+    issuer.token = token or issuer.token
     (_, end), page = await _run(
-        "codex", same_computer=True, answer="error=access_denied"
+        "codex", same_computer=True, answer=answer or "code=the-code"
     )
     found = end["problem"]
-    assert found["id"] == "sign_in_failed"
-    assert "did not allow it. (access_denied)" in found["detail"]
-    assert [a["id"] for a in found["actions"]] == ["retry", "other_way"]
+    assert (found["id"], found["actions"][0]["id"]) == (name, first)
+    shown = [found["title"], found["cause"], found["said"] or {"text": ""}]
+    assert said in " ".join(one["text"] for one in shown)
     assert page[0] == 400
+
+
+async def test_a_browser_that_gets_through_where_kt_does_not_points_to_the_proxy(
+    issuer, monkeypatch
+):
+    monkeypatch.setattr(problems, "known_proxy", lambda _url: "")
+    monkeypatch.setattr(auth, "ISSUER", f"http://127.0.0.1:{free_ports(1)[0]}")
+    (_, end), _ = await _run("codex", same_computer=True)
+    found = end["problem"]
+    assert (found["id"], found["actions"][0]["id"]) == ("unreachable", "set_proxy")
+    assert "Your browser got through" in found["cause"]["text"]
+
+
+async def test_the_address_at_which_the_browser_ended_can_be_brought_back(issuer):
+    """A KT on another computer, for an account that may not sign in with a code."""
+    issuer.user_code = (404, {})
+    (end,), _ = await _run("codex", same_computer=False)
+    way = end["problem"]["actions"][0]
+    assert (way["id"], way["set"]) == ("by_browser", {"way": "paste"})
+
+    for same_computer in (False, True):
+        request = ConnectRequest(
+            "codex", same_computer=same_computer, **{} if same_computer else way["set"]
+        )
+        attempt, events = Attempt(request), []
+        async for event in attempt.events():
+            events.append(event)
+            if event["type"] != "sign_in":
+                continue
+            assert event["field"] == "address" and event["paste"] is not same_computer
+            query = query_of(event["url"])
+            back = f"{query['redirect_uri']}?code=the-code&state="
+            for wrong in ("the-code", event["url"].partition("?")[0], f"{back}other"):
+                with pytest.raises(InvalidRequestError, match="another page"):
+                    attempt.paste_code(wrong)
+            attempt.paste_code(f" {back}{query['state']}\n")
+        assert events[-1]["type"] == "done", events[-1]
 
 
 async def test_nobody_signing_in_says_so_for_each_way(issuer, monkeypatch):
@@ -73,7 +135,7 @@ async def test_nobody_signing_in_says_so_for_each_way(issuer, monkeypatch):
     request = ConnectRequest("codex", "codex", same_computer=True)
     events = [event async for event in Attempt(request).events()]
     assert events[-1]["problem"]["id"] == "sign_in_failed"
-    assert "Nobody finished" in events[-1]["problem"]["detail"]
+    assert "Nobody finished" in events[-1]["problem"]["cause"]["text"]
 
     async def late(**_):
         raise TimeoutError
@@ -85,6 +147,8 @@ async def test_nobody_signing_in_says_so_for_each_way(issuer, monkeypatch):
 
 
 async def test_openrouter_tells_the_browser_how_it_ended(issuer, monkeypatch):
+    openrouter.keep_waiting("")
+
     async def exchange(code, verifier):
         assert code == "the-code" and len(verifier) >= 43
         return "sk-or-new"

@@ -21,6 +21,7 @@ from kohakuterrarium.llm.profiles.backends import (
 from kohakuterrarium.llm.profiles.resolve import (
     PROVIDER_KEY_MAP,
     _is_available,
+    default_stays,
     get_api_key,
     load_backends,
     save_api_key,
@@ -127,7 +128,8 @@ def set_key(provider: str, key: str) -> None:
     check_profiles_readable()
     if provider not in _provider_credentials():
         raise LookupError(f"Provider not found: {provider}")
-    save_api_key(provider, key)
+    with default_stays():
+        save_api_key(provider, key)
     invalidate_discovery(provider)
 
 

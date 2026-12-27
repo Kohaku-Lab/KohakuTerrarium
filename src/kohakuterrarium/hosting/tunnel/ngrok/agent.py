@@ -8,6 +8,7 @@ from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.hosting.tunnel.running import Reader, TunnelError
 
 _ERROR = re.compile(r"ERR_NGROK_\d+")
+_REPEATED_KEY = re.compile(r"(authtoken: )[^\s\\\"]+")
 # The account refuses the key: not a key, revoked, or none sent.
 _KEY_ERRORS = frozenset({"ERR_NGROK_105", "ERR_NGROK_107", "ERR_NGROK_4018"})
 _SESSION = ("session established", "session started")
@@ -49,7 +50,8 @@ def save_config(path: Path, token: str) -> None:
 
 
 class NgrokReader(Reader):
-    """Learns the address and connections from ngrok's log, which can repeat ``key``."""
+    """Learns the address and connections from ngrok's log, which can repeat ``key``;
+    that is empty when KT does not know it."""
 
     def __init__(self, key: str) -> None:
         super().__init__()
@@ -57,7 +59,8 @@ class NgrokReader(Reader):
         self._error = ""
 
     def without_secrets(self, line: str) -> str:
-        return line.replace(self._key, "...") if self._key else line
+        line = line.replace(self._key, "...") if self._key else line
+        return _REPEATED_KEY.sub(r"\1...", line)
 
     def _connected(self, line: str) -> bool | None:
         found = _ERROR.search(line)

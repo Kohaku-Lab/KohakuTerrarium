@@ -68,7 +68,9 @@ class Dialog:
                     case "models":
                         models = event["models"]
                         picked = self._prompts.pick(event["title"]["text"], models)
-                        request = changed(request, "choose_model", models[picked])
+                        request = changed(
+                            request, "choose_model", models[picked], event.get("set")
+                        )
                     case _:
                         request = self._after_problem(request, event["problem"])
                         if request is DEMO:
@@ -231,9 +233,10 @@ class Dialog:
             labels = [action["label"] for action in actions]
             prompts.say()
             action = actions[prompts.pick(prompts.text("cli.or_choose"), labels)]
+            given = action.get("set")
             match action["id"]:
-                case "retry" | "new_code":
-                    return request
+                case "retry" | "new_code" | "by_browser":
+                    return changed(request, action["id"], given=given)
                 case "demo":
                     return DEMO
                 case "edit_key":
@@ -243,7 +246,8 @@ class Dialog:
                     address = prompts.line(prompts.text("cli.address"))
                     return changed(request, "edit_address", address)
                 case "choose_model":
-                    return changed(request, "choose_model", self._model(action))
+                    model = self._model(action)
+                    return changed(request, "choose_model", model, given)
                 case "choose_provider":
                     offered = action["providers"]
                     names = [provider["name"] for provider in offered]

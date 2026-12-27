@@ -4,6 +4,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.cli.setup.prompts import Prompts
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.sign_in.browser import has_browser, open_page
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -37,9 +38,7 @@ async def _run(
                     await open_page(event["url"])
                 if event.get("paste"):
                     prompts.say(event["paste_text"]["text"])
-                    question = prompts.text("cli.code")
-                    code = await asyncio.to_thread(prompts.line, question)
-                    attempt.paste_code(code)
+                    await _bring_code(attempt, prompts, event["field"])
                 else:
                     prompts.say(prompts.text("sign_in.waiting"))
             case "check" if not quiet:
@@ -50,13 +49,27 @@ async def _run(
     return event
 
 
+async def _bring_code(attempt: Any, prompts: Prompts, field: str) -> None:
+    """Ask for the ``code`` of the page, or its ``address``, until it is the right one."""
+    question = prompts.text("cli.address_back" if field == "address" else "cli.code")
+    while True:
+        code = await asyncio.to_thread(prompts.line, question)
+        try:
+            return attempt.paste_code(code)
+        except InvalidRequestError as wrong:
+            prompts.say(str(wrong))
+
+
 def print_problem(
     prompts: Prompts, problem: dict[str, Any], *, explained: bool = False
 ) -> None:
-    """Title, cause and the raw text of a problem; ``explained`` adds what helps."""
+    """Title, cause, the words of the service and the raw text of a problem;
+    ``explained`` adds what helps."""
     prompts.say()
     prompts.say(problem["title"]["text"])
     prompts.say(problem["cause"]["text"])
+    if said := problem.get("said"):
+        prompts.say(said["text"])
     for action in problem["actions"] if explained else ():
         if "text" in action:
             prompts.say(action["text"])

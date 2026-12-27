@@ -420,7 +420,8 @@ async def test_a_picked_login_is_connected_without_another_question(view, monkey
 async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, store):
     async def connect(self, source):
         creature = "@kt-claude-code/creatures/claude"
-        return {"creature": creature, "model": "", "text": {"text": "Connected"}}
+        text = {"text": "Connected"}
+        return {"creature": creature, "model": "", "stays": False, "text": text}
 
     monkeypatch.setattr(Steps, "connect", connect)
     shell = _Shell("start")
@@ -585,10 +586,12 @@ async def test_a_pasted_code_ends_the_sign_in_and_esc_stops_it(monkeypatch):
                 await asyncio.Event().wait()
             return await super().panel(spec, on_open)
 
-    shell, attempt = Shell(" code "), _Attempt()
+    # Enter alone does not end it: the address is copied once more.
+    shell, attempt = Shell("", " code "), _Attempt()
     event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
     assert event == {"type": "done", "code": "code"} and attempt.stopped
     assert "Open https://x" in shell.panels[0].question
+    assert shell.copied == "https://x"
 
     shell, attempt = Shell(None), _Attempt()
     assert await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5) is None
