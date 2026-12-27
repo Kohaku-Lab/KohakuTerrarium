@@ -2,8 +2,8 @@
   <SectionShell :title="t('settings.section.appearance')" :hint="`${t('settings.desc.appearance')} ${t('settings.thisDevice')}`" bare>
     <div class="flex flex-col gap-6" data-test="settings-appearance">
       <SettingsGroup data-place="look">
-        <SettingsRow :title="t('common.theme')" inline>
-          <el-switch :model-value="theme.dark" :active-text="t('common.dark')" :inactive-text="t('common.light')" @change="theme.toggle()" />
+        <SettingsRow data-test="settings-theme" :title="t('common.theme')">
+          <Segments :model-value="theme.choice" :options="themeOptions" :label="t('common.theme')" @update:model-value="theme.choose" />
         </SettingsRow>
         <SettingsRow :title="t('common.language')">
           <el-select :model-value="localeStore.locale" size="small" class="!w-40" @change="localeStore.setLocale">
@@ -81,7 +81,7 @@ import OverlaysSettings from "@/ext/overlay/OverlaysSettings.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
-import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/prefs/theme"
+import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, THEMES, useThemeStore } from "@/platform/prefs/theme"
 import { useI18n } from "@/platform/i18n/i18n"
 import { MOD_KEY } from "@/platform/keyboard/keyNames"
 import { ENTER_CHOICES } from "@/platform/keyboard/send/rule"
@@ -98,6 +98,8 @@ const { isCompact, columns, override, setOverride } = useDensity()
 const { choice: enter, setChoice: setEnter } = useSendKey()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
+const THEME_WORDS = { light: "common.light", dark: "common.dark", system: "settings.desktop.material.auto" }
+const themeOptions = computed(() => THEMES.map((value) => ({ id: value, label: t(THEME_WORDS[value]) })))
 const LAYOUTS = ["auto", "compact", "tablet", "desktop"]
 const layoutOptions = computed(() => LAYOUTS.map((value) => ({ id: value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
