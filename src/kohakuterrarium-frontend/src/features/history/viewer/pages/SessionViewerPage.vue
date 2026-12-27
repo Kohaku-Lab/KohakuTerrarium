@@ -43,7 +43,7 @@
       <div class="h-full min-h-0 grid grid-cols-[260px_minmax(0,1fr)] lt-lg:grid-cols-1 narrow:grid-cols-1 gap-3">
         <!-- Tree pane (collapses on small screens) -->
         <div class="lt-lg:hidden narrow:hidden min-h-0 overflow-hidden">
-          <SessionTreePane :display-name="detail.meta?.name || team || row.recipe || displayName" />
+          <SessionTreePane :display-name="detail.title || team || row.recipe || displayName" />
         </div>
         <!-- Tab content -->
         <div class="min-h-0 overflow-hidden">
@@ -115,13 +115,13 @@ const detail = useSessionDetailStore(sessionName.value)
 /** The session as History lists it. */
 const row = computed(() => {
   const meta = detail.meta || {}
-  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, preview: detail.firstSaid, terrarium_name: meta.terrarium_name || meta.config_name })
+  return historyRow({ ...meta, name: "", title: detail.title, kt_name: meta.name, summary: detail.summaryLine, preview: detail.firstSaid, terrarium_name: meta.terrarium_name || meta.config_name })
 })
 const displayName = useSavedSessionTitle(
   () => sessionName.value,
   () => row.value.label,
   (title) => {
-    if (detail.name === sessionName.value && detail.meta) detail.meta.name = title
+    if (detail.name === sessionName.value) detail.title = title
   },
 )
 

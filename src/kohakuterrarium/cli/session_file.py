@@ -32,6 +32,8 @@ row_in = deferred(f"{ROWS_OF}:row_in")
 saved_files = deferred(f"{ROWS_OF}:saved_files")
 files_here = deferred(f"{ROWS_OF}:files_here")
 said_open_in = deferred("kohakuterrarium.session.occupancy.open_elsewhere:said_open_in")
+called_by = deferred("kohakuterrarium.studio.persistence.session_index.folding:called")
+title_in_meta = deferred("kohakuterrarium.terrarium.session.joined_name:title_in_meta")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
@@ -52,6 +54,16 @@ find_said = deferred(
 )
 
 logger = get_logger(__name__)
+
+# What :func:`given_title` looks at, and the place a session was started from.
+_LABEL_KEYS = (
+    "name",
+    "name_by",
+    "split_name",
+    "agents",
+    "terrarium_name",
+    "config_path",
+)
 
 
 def session_dir() -> Path:
@@ -130,13 +142,21 @@ def called(row: "Row") -> str:
 
 
 def _title_of(row: "Row") -> str:
-    title = next(filter(None, map(shown_title, row.parts)), "")
+    entries = filter(None, map(read_entry_from_disk, row.parts))
+    said = called_by([entry.to_dict() for entry in entries])
+    title = said["title"] or said["summary"] or said["preview"]
+    title = " ".join(title.split())
     return title if len(title) <= 60 else title[:59] + "…"
+
+
+def given_title(file: Path) -> str:
+    """The title of a session, "" without one or when its file cannot be read."""
+    return title_in_meta(_meta(file)).strip()
 
 
 def shown_title(file: Path) -> str:
     """The title of a session, else what the lists show in its place; "" when new."""
-    if title := str(_meta(file).get("name") or "").strip():
+    if title := given_title(file):
         return title
     entry = read_entry_from_disk(file)
     return " ".join(entry.shown.split()) if entry else ""
@@ -155,7 +175,10 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
     sessions = list(entries.of_user(sessions))
     found = {file: entries.of(file) for file in sessions}
-    titles = {file: entry.title if entry else "" for file, entry in found.items()}
+    titles = {
+        file: (entry.title or entry.kt_name) if entry else ""
+        for file, entry in found.items()
+    }
     if called := [f for f in sessions if titles[f].strip().casefold() == wanted]:
         return called
     if part := [
@@ -235,7 +258,7 @@ def _described(row: "Row", marks: list[str]) -> str:
 
 def _meta(file: Path) -> dict[str, Any]:
     try:
-        return read_session_meta(file, keys=("name", "config_path")) or {}
+        return read_session_meta(file, keys=_LABEL_KEYS) or {}
     except Exception as e:
         logger.warning("Failed to read session label", error=str(e), exc_info=True)
         return {}

@@ -9,6 +9,7 @@ from kohakuterrarium.session import run_state
 from kohakuterrarium.session.history.records import history_detail
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index.folding import called
 from kohakuterrarium.studio.persistence.store import session_targets
 from kohakuterrarium.studio.persistence.teams.teams import Part
 from kohakuterrarium.terrarium.multi_node.channels.reading import join_histories
@@ -30,6 +31,10 @@ def join_indexes(
     """
     read = [(part, index) for part, index in parts if index is not None]
     lead = read[0][1]
+    said = called(
+        {**index, "node_id": part.node, "created_at": index["meta"].get("created_at")}
+        for part, index in read
+    )
     metas = [index["meta"] for _part, index in read]
     channels = {
         one.get("name"): one
@@ -45,7 +50,7 @@ def join_indexes(
             "terrarium_channels": list(channels.values()),
             "last_active": max(str(meta.get("last_active") or "") for meta in metas),
         },
-        "summary": next((i["summary"] for _part, i in read if i.get("summary")), ""),
+        **{key: said[key] for key in ("title", "summary", "preview")},
         "targets": _targets(read),
         "names": {
             own: name
