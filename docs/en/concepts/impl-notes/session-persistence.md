@@ -310,6 +310,14 @@ disk; none of them is load-bearing on its own:
    re-read of every file; use it after manually editing a
    `.kohakutr` on disk.
 
+   The copy of a session that runs on another machine has no finished
+   conversation, so what was said last in it is worked out from its whole
+   record. A list does not wait for that: its row has the new title and state
+   at once and keeps the last words it knew. One thread
+   (`session_index/late_talk.py`) reads the copies one after the other, and
+   each again only after 20 times as long as its last reading took, or when a
+   turn has ended or somebody opens the session.
+
 3. **Startup reconcile**. The `get_session_index_default` singleton
    runs reconcile on first open of a process. First-ever open does
    a full reconcile (bootstrap) and sets the `bootstrap_completed`

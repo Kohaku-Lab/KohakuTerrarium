@@ -50,7 +50,7 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
     """Not with one that failed, and who wants every file read gets that."""
     begun, go_on, seen = threading.Semaphore(0), threading.Event(), []
 
-    def look(_index, _folder, *, full=False, running=(), scan=None):
+    def look(_index, _folder, *, full=False, **_how):
         seen.append(full)
         begun.release()
         assert go_on.wait(5)

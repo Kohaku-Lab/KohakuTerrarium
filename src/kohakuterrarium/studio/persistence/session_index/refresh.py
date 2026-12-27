@@ -91,7 +91,12 @@ def _look(index: SessionIndex, session_dir: Path, **how: Any) -> ReconcileReport
 
 
 def reconcile_guarded(
-    session_dir, index, *, full_rescan: bool, running: Collection[str] = ()
+    session_dir,
+    index,
+    *,
+    full_rescan: bool,
+    running: Collection[str] = (),
+    leave_talk: bool = False,
 ) -> None:
     """Run one reconcile for a burst of concurrent refresh requests.
 
@@ -106,6 +111,7 @@ def reconcile_guarded(
     A pass that failed leaves no scan to go by; when the disk is full the lists show what
     the index has. One that left out the files of
     ``running`` sessions (see ``reconcile``) did not bring up the whole index.
+    With ``leave_talk`` rows may lack what was said last, see ``late_talk``.
     """
     if index.reads_behind and not full_rescan:
         found_at()
@@ -125,11 +131,12 @@ def reconcile_guarded(
         folder.scan = None
         if seen is None:
             folder.scans += 1
-        report = _look(index, session_dir, full=full_rescan, running=running, scan=seen)
+        how = {"running": running, "leave_talk": leave_talk}
+        report = _look(index, session_dir, full=full_rescan, scan=seen, **how)
         if any([_keep(path) for path in report.went_on]):
             # The new sessions are in the list this request gives.
             folder.scans += 1
-            report = _look(index, session_dir, running=running)
+            report = _look(index, session_dir, **how)
         folder.unread = [session_dir] if report.aborted else report.unread
         folder.tell()
         if report.aborted:

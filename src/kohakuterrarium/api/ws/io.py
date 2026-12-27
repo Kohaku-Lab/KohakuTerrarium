@@ -14,6 +14,8 @@ from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.studio.node.sessions.here import directory_of
+from kohakuterrarium.studio.persistence.session_index.late_talk import late_talk
+from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -86,6 +88,9 @@ async def session_creature_chat(
 
     ``groups``: the client takes the frames that are ready together in one message.
     """
+    if (mirror := getattr(service, "mirror", None)) is not None:
+        for part in cluster_groups(service).get(session_id, {session_id}):
+            late_talk.soon(mirror.path_of(part))
     door = _Door(websocket)
     late = asyncio.create_task(door.open_late(directory_of(service)))
     try:

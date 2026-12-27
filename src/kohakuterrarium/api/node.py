@@ -24,6 +24,10 @@ from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.manage.afar.host import ManagedAfar
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
+from kohakuterrarium.studio.persistence.session_index.late_talk import (
+    TURN_OVER,
+    late_talk,
+)
 from kohakuterrarium.studio.sessions.cluster.host_settings import SettingsForAll
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
@@ -136,7 +140,14 @@ def make_node(
     node.service.group.stop_session = partial(stop_returned, node.service)
     managed = ManagedAfar(node.service, open_saved, bring_for_manager)
     node.service.group.managers = managed
-    node.managers.answer, node.mirror.on_event = managed.answer, managed.happened
+    node.managers.answer = managed.answer
+
+    def heard(session_id: str, event_type: str) -> None:
+        managed.happened(session_id, event_type)
+        if event_type in TURN_OVER:
+            late_talk.soon(node.mirror.path_of(session_id))
+
+    node.mirror.on_event = heard
     # The metadata is found through the service, which the Terrarium cannot import.
     node.service.set_runtime_graph_meta_lookup(partial(get_session_meta, node.service))
     return node
