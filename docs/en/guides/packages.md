@@ -218,6 +218,11 @@ in place all the same: `kt install` says what is missing and ends with code 1, t
 shows it at the package, and **Install them** (or `kt update <name>`) tries again. In
 Python the error is `PackageLibrariesError`.
 
+`kt update` and **Update** also bring these libraries to the newest version that the package
+accepts, when the package itself is the newest already. The libraries KohakuTerrarium needs
+itself stay as they are, and so do those of a `requirements.txt` that gives options to pip, such
+as an index of its own. Without a network the update goes through all the same and says so.
+
 Some libraries KT can never have for a package: one that the package wants outside the range
 KT itself works with, and in the app on a phone every library in a version other than the
 app's, because nothing can be installed there. Then `kt install` and `kt update` change nothing:

@@ -43,6 +43,7 @@ from kohakuterrarium.packages.locations import (
 from kohakuterrarium.packages.manifest import (
     DEP_POLICIES,
     _install_python_deps,
+    renew_libraries,
     _load_manifest,
     _validate_package,
     named_libraries,
@@ -376,6 +377,7 @@ def update_package(
         moved = _update_from_marketplace(name, record, report, deps)
         if not moved and not lacking(target):
             _require_answer(record.get("source_alias"))
+            _renew(name, target, deps, report)
             return name
     # A detached HEAD cannot fast-forward. Git reports success and does
     # nothing, so refuse rather than claim an update that did not happen.
@@ -396,8 +398,26 @@ def update_package(
         except RuntimeError as error:
             raise PackageError(str(error)) from error
     complete_package(name, deps=deps, report=report)
+    _renew(name, target, deps, report)
     logger.info("Package updated", package=name)
     return name
+
+
+def _renew(name: str, root: Path, deps: str, report: Report) -> None:
+    """Bring the libraries of a package forward too; one that cannot is only told."""
+    if deps == "never":
+        return
+    try:
+        newer = renew_libraries(root)
+    except PackageError as error:
+        logger.warning("Libraries stay as they are", package=name, error=str(error))
+        report.notes.append(
+            f"No newer libraries for {name} could be fetched; those it has go on working."
+        )
+        return
+    if newer:
+        report.libraries += newer
+        report.notes.append(f"Newer libraries for {name}: {', '.join(newer)}")
 
 
 def _require_answer(alias: str | None) -> None:

@@ -259,11 +259,14 @@ def update_and_tell(name: str) -> tuple[int, str, Installed]:
     finally:
         # A new revision may change what the manifest offers.
         invalidate_scan_caches()
-    if follows and not lacked and was == _taken_at(root):
-        return 0, f"{NEWEST}{name}", Installed(name)
+    if follows and not (lacked or report.libraries) and was == _taken_at(root):
+        return 0, f"{NEWEST}{name}", Installed(name, list(report.notes))
     notes = [*missing, *report.notes, *package_notes(name)]
     done = Installed(
-        name, [hide_logins(note) for note in notes], not missing, bool(report.new_code)
+        name,
+        [hide_logins(note) for note in notes],
+        not missing,
+        bool(report.new_code or report.libraries),
     )
     return int(bool(missing)), f"Updated: {name}", done
 

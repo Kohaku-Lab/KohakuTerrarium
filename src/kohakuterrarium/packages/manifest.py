@@ -22,9 +22,14 @@ from kohakuterrarium.errors import ConfigError, PackageError
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.fitting import check_fitting, kept_ranges
-from kohakuterrarium.packages.libraries.missing import listed_in
+from kohakuterrarium.packages.libraries.missing import (
+    distribution_of,
+    listed_in,
+    wanted,
+)
+from kohakuterrarium.packages.libraries.newest import may_be_newer, own_limits
 from kohakuterrarium.packages.libraries.place import see_new_libraries
-from kohakuterrarium.packages.libraries.state import follow
+from kohakuterrarium.packages.libraries.state import follow, left_out
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
@@ -517,6 +522,32 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
 
     if redirected:
         see_new_libraries()
+
+
+def renew_libraries(pkg_dir: Path) -> list[str]:
+    """Bring the libraries a package names to the newest version it accepts (blocking).
+
+    Those that KohakuTerrarium needs itself stay as they are. Returns what changed, as
+    ``name old → new``. Raises PackageError when pip failed; what was there still works.
+    """
+    if is_mobile_profile() or str(pkg_dir.resolve()) in left_out():
+        return []
+    declared = _load_manifest(pkg_dir).get("python_dependencies") or []
+    before = may_be_newer(declared, pkg_dir / "requirements.txt")
+    if not before:
+        return []
+    with tempfile.TemporaryDirectory() as tmp:
+        limits = Path(tmp) / "limits.txt"
+        limits.write_text("\n".join(own_limits()) + "\n", encoding="utf-8")
+        _pip_install(
+            ["--upgrade", "-c", str(limits), *before], what="newer Python libraries"
+        )
+    see_new_libraries()
+    return [
+        f"{need.name} {was} → {now.version}"
+        for need, was in zip(wanted(before), before.values())
+        if (now := distribution_of(need.name)) and now.version != was
+    ]
 
 
 def get_package_framework_hints(pkg_root: Path | None) -> dict[str, str]:

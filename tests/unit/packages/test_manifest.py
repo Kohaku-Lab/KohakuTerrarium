@@ -23,6 +23,7 @@ from kohakuterrarium.packages.manifest import (
     _install_python_deps,
     _load_manifest,
     get_package_framework_hints,
+    renew_libraries,
 )
 from tests.helpers.system.programs import answer_programs
 
@@ -80,6 +81,19 @@ def test_the_commands_of_one_package(programs, package):
     declared, listed = programs.commands
     assert declared == [*PIP, "rich", "httpx"]
     assert listed == [*PIP, "-r", str(requirements)]
+
+
+def test_an_update_asks_for_newer_libraries_but_not_for_those_of_kt(programs, package):
+    """``httpx`` is KT's own, and ``black`` would come from another index."""
+    (package / "kohaku.yaml").write_text(
+        "name: p\npython_dependencies: ['pytest>=1,<99', httpx]", "utf-8"
+    )
+    (package / "requirements.txt").write_text("--index-url https://x.test\nblack\n")
+    assert renew_libraries(package) == []
+    [command] = programs.commands
+    assert command[:5] == [*PIP, "--upgrade"]
+    assert [one for one in command[7:]] == ["pytest<99,>=1"]
+    assert any(one.startswith("httpx") for one in programs.constraints[0])
 
 
 @pytest.mark.parametrize("uv", [None, "/bin/uv"])
