@@ -235,6 +235,10 @@ def test_due_takes_what_follows_closely_and_not_the_floor():
         (6 * 24 + 15, 7 * 24 + 9.5, [], {"morning", "end of the week"}),
         (6 * 24 + 15, 7 * 24 + 8, [], {"morning", "end of the week"}),
         (8, 23.99, [], {"evening"}),
+        # The day begins at 00:20: a time that comes now or a little late is itself.
+        (22.5, 23.4, ["00:20", "22:20", "23:20"], {"evening"}),
+        (21, 23.4, ["00:20", "22:20", "23:20"], {"evening"}),
+        (10, 23, ["00:20", "12:20", "20:20"], {"morning"}),
     ],
 )
 def test_of_the_times_it_missed_only_the_last_is_its_reason(last, now, slots, why):

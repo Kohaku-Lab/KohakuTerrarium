@@ -28,8 +28,8 @@ are on, a Gems sees the sessions of its account and the files that account may o
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
-wake that says how late it is. When that is within the two hours before its first time of the
-day, it plans the day at once and does not wake again for it.
+wake that says how late it is. When that is more than two hours late and within the two hours
+before its first time of the day, it plans the day at once and does not wake again for it.
 
 After a restart of the computer a Gems sleeps until KT runs again. To start KT whenever
 you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The

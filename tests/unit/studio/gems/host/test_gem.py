@@ -197,6 +197,26 @@ async def test_a_clock_that_was_ahead_neither_stops_nor_silences_it(life, ruby):
     assert [w for w in life.wakes(right + HOUR) if w["ended"] < right + 2 * DAY]
 
 
+@pytest.mark.parametrize("killed", [False, True])
+async def test_no_time_of_a_night_is_left_out(life, ruby, killed):
+    """Fault: times on the clock shortly before midnight took the first one after it along."""
+    slots = [f"{hour:02}:20" for hour in range(24)]
+    ruby.change(lambda: setattr(ruby.gem.settings, "slots", slots))
+    midnight = life.clock.now() + 14 * HOUR
+    midnight -= midnight % DAY
+    await life.pass_time(midnight + 60 - life.clock.now())
+    if killed:
+        await life.end()
+        life.clock.set(midnight + 180)
+        await life.begin()
+        await life.settled()
+    await life.pass_time(3 * HOUR)
+    night = life.wakes(midnight - 3 * HOUR)
+    at = [round((w["started"] - midnight) / 60) for w in night]
+    assert at == [-160, -100, -40, 20, 80, 140]
+    assert [n for n, w in enumerate(night) if "morning" in str(w["reasons"])] == [3]
+
+
 async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     await _hang(life, ruby)
     resting = asyncio.create_task(ruby.rest())

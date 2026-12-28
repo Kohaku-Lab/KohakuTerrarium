@@ -17,14 +17,14 @@ _WRITE_BATCH = 256
 
 
 class WaitingEvents:
-    """The events for one open ``store``, in their order.
+    """The events for one open store, in their order.
 
     Every event has a :meth:`write` of its own, which writes all that wait, up to a limit.
-    Once one was refused, the store writes none of them any more.
+    Once one was refused, the store writes none of them any more. The store itself is
+    not kept here: these events are filed weakly under it.
     """
 
-    def __init__(self, store: SessionStore) -> None:
-        self._store = store
+    def __init__(self) -> None:
         self._events: deque[Event] = deque()
         self._refused = False
 
@@ -34,26 +34,26 @@ class WaitingEvents:
     def add(self, event: Event) -> None:
         self._events.append(event)
 
-    def write(self, sender: str) -> None:
-        """Write what waits (requires blocking).
+    def write(self, store: SessionStore, sender: str) -> None:
+        """Write what waits into its ``store`` (requires blocking).
 
         The first ``sender`` that brought something is kept as the machine of the session.
         Raises :class:`SessionLockedError` when somebody else has the file open to write,
         or wrote there since this store counts its events.
         """
         if self._refused:
-            raise SessionLockedError(f"Not written to {self._store.path}")
+            raise SessionLockedError(f"Not written to {store.path}")
         if not self._events:
             return
         try:
-            write_alone(self._store, self._write, sender)
+            write_alone(store, self._write, store, sender)
         except SessionLockedError:
             self._refused = True
             raise
 
-    def _write(self, sender: str) -> None:
+    def _write(self, store: SessionStore, sender: str) -> None:
         events = [self._events[at] for at in range(min(len(self), _WRITE_BATCH))]
-        write_events(self._store, events, sender)
+        write_events(store, events, sender)
         for _ in events:
             self._events.popleft()
 

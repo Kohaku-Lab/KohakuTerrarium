@@ -61,8 +61,9 @@ gems/
   next wake says so.
 - The creature and the session follow a new name (`GemState.called`). `record/names.py` gives the present name for
   a former one, for the lists that say who started a session.
-- A missed time within `EARLY_S` before the first one of a day is that one: `GemState.early_at`
-  notes it, and the slot does not come again.
+- A time that comes more than `EARLY_S` late was missed. Within `EARLY_S` before the first one of a
+  day it is that one: `GemState.early_at` notes it, and the slot does not come again. One that
+  comes on time takes nothing along, however soon the first one of the next day follows.
 - Every time that a Gems is told is by the clock of its user (`timezone`): what is told in
   `studio/manage` goes through `manage/clock.py:minute`.
 - A wake at a time of its own (`OF_ITS_DAY`), or without news, is told what changed since the

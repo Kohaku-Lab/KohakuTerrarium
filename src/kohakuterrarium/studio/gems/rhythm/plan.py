@@ -45,8 +45,8 @@ HAPPENED = "it happened: "
 SHORTEST_PAUSE_S = 60
 # So long after the last change, several entries wake it once.
 GIVEN_AFTER_S = 60
-# A missed time that comes up so shortly before the first one of a day takes that along;
-# after midnight one that is later than this is none of its day any more.
+# A time of day that comes later than this was missed. So shortly before the first one of
+# a day it takes that along, and after midnight it is none of its day any more.
 EARLY_S = 2 * 3600
 
 
@@ -59,6 +59,8 @@ class Cause:
     item: str = ""
     # The time of day of the rhythm it is, if it is one.
     slot: str = ""
+    # Whether that time is still ahead and a missed one takes it along.
+    early: bool = False
 
 
 def slot_times(settings: GemSettings) -> tuple[str, ...]:
@@ -162,7 +164,7 @@ def next_morning(settings: GemSettings, now: float) -> float:
     return morning
 
 
-def is_early(settings: GemSettings, now: float) -> bool:
+def _is_early(settings: GemSettings, now: float) -> bool:
     """Whether the first time of a day comes soon, but not at once."""
     zone = zone_of(settings.timezone)
     ahead = next_clock_time(slot_times(settings)[0], now, zone) - now
@@ -170,7 +172,7 @@ def is_early(settings: GemSettings, now: float) -> bool:
 
 
 def _is_of_a_day_before(at: float, now: float, zone: tzinfo | None) -> bool:
-    return now - at > EARLY_S and local(at, zone).date() < local(now, zone).date()
+    return local(at, zone).date() < local(now, zone).date()
 
 
 def due(gem: Gem, items: Iterable[WorkItem], now: float) -> list[Cause]:
@@ -184,12 +186,14 @@ def due(gem: Gem, items: Iterable[WorkItem], now: float) -> list[Cause]:
     slots = {cause.slot for cause in found if cause.slot}
     last = max(slots, key=lambda slot: _last_time(slot, until, zone), default="")
     found = [c for c in found if c.slot in ("", last) or c.reason == WEEK]
-    if last and is_early(gem.settings, now):
+    came = _last_time(last, until, zone) if last else now
+    missed = now - came > EARLY_S
+    if missed and _is_early(gem.settings, now):
         first = slot_times(gem.settings)[0]
         since = min(c.at for c in found if c.slot)
         found = [c for c in found if not c.slot or c.reason == WEEK]
-        found.append(Cause(since, MORNING, slot=first))
-    elif last and _is_of_a_day_before(_last_time(last, until, zone), now, zone):
+        found.append(Cause(since, MORNING, slot=first, early=True))
+    elif missed and _is_of_a_day_before(came, now, zone):
         # No day of its own is to be closed or planned any more.
         found = [
             replace(c, reason=LOOK) if c.reason in (MORNING, EVENING) else c
@@ -232,7 +236,6 @@ __all__ = [
     "SLOTS",
     "causes",
     "due",
-    "is_early",
     "next_morning",
     "next_wake",
     "slot_times",
