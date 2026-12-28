@@ -43,6 +43,14 @@ A program that is still running when its command has finished goes on, such as a
 server started with `&`. A stop or a `timeout` ends the command and everything
 it started.
 
+### On Windows
+
+A program that a script starts with `creationflags=subprocess.CREATE_NO_WINDOW`
+opens no window and may outlive the script. With `DETACHED_PROCESS` some, such as
+the `python` of a venv, open a console window on the user's desktop. A server or
+a long command needs no script for it: use `run_in_background`.
+In PowerShell, `Start-Process` takes `-WindowStyle Hidden`.
+
 ### Missing shells
 
 If the requested shell is missing, the error names the shells that are

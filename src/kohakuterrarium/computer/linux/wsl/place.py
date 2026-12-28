@@ -16,6 +16,7 @@ from kohakuterrarium.computer.linux.wsl.command import (
     wsl,
     wsl_environment,
     wsl_program,
+    wsl_text,
 )
 from kohakuterrarium.computer.linux.wsl.distribution import Distribution
 from kohakuterrarium.computer.places.protocol import (
@@ -35,10 +36,17 @@ SYSTEM_MB = 2900
 SIZE_S = 120.0
 STOP_S = 30.0
 SAID_CHARS = 400
+SAID_BYTES = 4096
 RESTART = (
     "WSL is installed, but does not run yet. Restart Windows, then set this place up "
     "again"
 )
+NOT_INSTALLED = (
+    "WSL is not installed yet. Open a terminal as administrator, run wsl --install, "
+    "restart Windows, then set this place up again"
+)
+# Stands in what Windows says of a missing WSL, in every language.
+INSTALL_IT = "wsl.exe --install"
 
 
 class _Running:
@@ -46,7 +54,7 @@ class _Running:
 
     def __init__(self, process: asyncio.subprocess.Process) -> None:
         self._process = process
-        self.said = ""
+        self._written = b""
         self._reading = asyncio.create_task(self._read())
 
     @classmethod
@@ -66,9 +74,13 @@ class _Running:
     def alive(self) -> bool:
         return self._process.returncode is None
 
+    @property
+    def said(self) -> str:
+        return wsl_text(self._written)[-SAID_CHARS:]
+
     async def _read(self) -> None:
         while raw := await self._process.stderr.read(4096):
-            self.said = (self.said + raw.decode("utf-8", "replace"))[-SAID_CHARS:]
+            self._written = (self._written + raw)[-SAID_BYTES:]
         await self._process.wait()
 
 
@@ -111,12 +123,21 @@ class WslPlace:
     async def _set_up(self, report: Report) -> None:
         if await self.distribution.ready():
             return
-        if not await _wsl_works():
-            report("installing WSL")
-            await wsl("--install", "--no-distribution", timeout=None)
+        try:
             if not await _wsl_works():
-                raise PlaceUnavailableError(RESTART)
-        await self.distribution.make(report)
+                report("installing WSL")
+                told = await wsl("--install", "--no-distribution", timeout=None)
+                if INSTALL_IT in told:
+                    raise WslError(told)
+                if not await _wsl_works():
+                    raise PlaceUnavailableError(RESTART)
+            await self.distribution.make(report)
+        except WslError as exc:
+            if INSTALL_IT in str(exc):
+                raise PlaceUnavailableError(NOT_INSTALLED) from exc
+            if not await _wsl_works():
+                raise PlaceUnavailableError(f"{NOT_INSTALLED} ({exc})") from exc
+            raise
 
     async def open(self, desk: Desk) -> LinuxScreen:
         name = self.desk_id(desk)

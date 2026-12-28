@@ -7,6 +7,12 @@ from collections.abc import Callable, Mapping, Sequence
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 
 SHOWN_CHARS = 400
+# How much of a program's messages is kept for the reason of its failure.
+KEPT_BYTES = 65536
+
+
+def utf8_text(raw: bytes) -> str:
+    return raw.decode("utf-8", "replace")
 
 
 async def run_command(
@@ -18,11 +24,12 @@ async def run_command(
     timeout: float | None = None,
     on_line: Callable[[str], None] | None = None,
     env: Mapping[str, str] | None = None,
+    decode: Callable[[bytes], str] = utf8_text,
 ) -> str:
     """The output of ``argv``; ``on_line`` gets each line of its messages at once.
 
     An error code or no end within ``timeout`` raises ``failure``, which begins
-    with ``name`` and says what the program said last.
+    with ``name`` and says what the program said last. ``decode`` reads its output.
     """
     process = await asyncio.create_subprocess_exec(
         *argv,
@@ -32,16 +39,14 @@ async def run_command(
         env=env,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    said: list[str] = []
+    said = bytearray()
 
     async def read_messages() -> None:
         while raw := await process.stderr.readline():
-            line = raw.decode("utf-8", "replace").strip()
-            if line:
-                said.append(line)
-                del said[:-20]
-                if on_line is not None:
-                    on_line(line)
+            said.extend(raw)
+            del said[:-KEPT_BYTES]
+            if on_line is not None and (line := utf8_text(raw).strip()):
+                on_line(line)
 
     async def write_input() -> None:
         if input is None:
@@ -68,8 +73,12 @@ async def run_command(
         if isinstance(exc, asyncio.TimeoutError):
             raise failure(f"{name} gave no answer within {timeout:g} s") from exc
         raise
-    text = out.decode("utf-8", "replace")
+    text = decode(out)
     if code:
-        last = " ".join((said or text.split("\n"))[-3:]).strip()
+        last = " ".join((_lines(decode(bytes(said))) or _lines(text))[-3:])
         raise failure(f"{name}: {last[-SHOWN_CHARS:] or code}")
     return text
+
+
+def _lines(text: str) -> list[str]:
+    return [line for given in text.split("\n") if (line := given.strip())]

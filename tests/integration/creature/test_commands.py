@@ -430,6 +430,13 @@ class TestCommandsIntegration:
         assert found.output == "The runtime engine." and not found.error
         missing = await tool.execute({"name": "gloss:ghost"}, context)
         assert missing.error.startswith("No documentation for 'gloss:ghost'")
+        # What holds on Windows alone is told there alone; what follows it, everywhere.
+        for system in ("win32", "linux"):
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr("sys.platform", system)
+                manual = await tool.execute({"name": "bash"}, context)
+            assert ("CREATE_NO_WINDOW" in manual.output) is (system == "win32")
+            assert "### Missing shells" in manual.output
         # A disabled plugin no longer owns its prefix.
         agent.plugins.disable("glossary")
         gone = await tool.execute({"name": "gloss:terrarium"}, context)
