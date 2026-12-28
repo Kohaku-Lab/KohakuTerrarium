@@ -288,7 +288,7 @@ tmp_path_retention_count = 1
 [tool.ruff.lint]
 preview = true
 explicit-preview-rules = true
-select = ["F401", "F821", "F841", "PLW1514"]
+select = ["F401", "F821", "F823", "F841", "PLW1514"]
 
 [tool.briefcase]
 project_name = "KohakuTerrarium"
