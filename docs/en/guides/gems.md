@@ -8,10 +8,15 @@ tags:
 
 # Gems
 
-A Gems is a creature that looks after your whole KohakuTerrarium instead of one
-session. It wakes by itself, looks at what happened, starts sessions for bigger
-work, checks their results, and tells you what is worth knowing. When there is
-nothing to do it does nothing: two or three messages in a whole week are normal.
+A Gems is a creature that looks after your whole KohakuTerrarium. It wakes by itself every day, looks at your
+projects and sessions, starts sessions for bigger work, checks their results, and tells you what is worth
+knowing: in the page, on your phone, in Discord, Telegram or QQ. When there is nothing to do it does nothing; two
+or three messages in a week are normal.
+
+Give it what you would give somebody who keeps an eye on things: "tell me when a test in one of my projects
+breaks, and try to repair it on a branch", "every evening, what is unfinished", "look after the release", "write the
+weekly report from what was committed". You can also [ask it how KT works](#ask-it-about-kt), and it shows you
+the button.
 
 ```bash
 kt gems new Ruby --for "keep my projects tidy"
@@ -235,7 +240,7 @@ file that works, to replace the pictures in.
 KT keeps no file as you gave it: it draws the frames anew, smaller. The pictures belong to
 your account and lie in `looks` beside its sessions. In a terminal the id of a picture is
 its name with `own-` before it: `kt gems set Ruby look=own-kitty`. When you delete one,
-each Gems that had it gets one of KT's pictures. Live2D models cannot be used yet.
+each Gems that had it gets one of KT's pictures.
 
 ## How it tells you
 

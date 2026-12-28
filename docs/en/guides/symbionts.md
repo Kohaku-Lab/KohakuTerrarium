@@ -9,14 +9,12 @@ tags:
 
 # Symbionts
 
-A symbiont is an agent that keeps running in its own program (Claude Code, Codex, or anything
-that can run a shell command) and visits one of your sessions, or
-[manages the whole KT](#the-whole-kt). In the graph and in the chat it
-is a member with its own name: creatures write to it, it writes to them, and you can write to
-both. It needs no plugin and no protocol support, only the `kt-link` command.
+Paste one text into Claude Code, Codex or any other agent that can run a command, and it takes a seat in your
+session: creatures write to it, it writes to them, it hears the channels, asks you, and hands in finished work.
+It keeps running in its own window with its own tools. It can also [manage the whole KT](#the-whole-kt).
 
-An [external creature](external-creatures.md) is something else: there KT starts and drives
-the other harness. A symbiont was started by you or somebody else and belongs to them.
+All it needs is the `kt-link` command, no plugin and no protocol. When KT is to start and drive the
+other program itself, that is an [external creature](external-creatures.md).
 
 The one entry for all three ways, and which one when: [Connect Claude Code, Codex, agy and others](connect-agents.md).
 

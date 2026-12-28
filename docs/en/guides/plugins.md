@@ -1,6 +1,6 @@
 ---
 title: Plugins
-summary: Plugins hook runtime events and can contribute prompt prose. What they hook, how they compose, and when to use them.
+summary: Plugins change what a creature does without changing the creature. Ask before changes, limits, a sandbox, memory; the ones KT brings, and how to write your own.
 tags:
   - guides
   - plugin
@@ -9,9 +9,13 @@ tags:
 
 # Plugins
 
-For readers adding behaviour at the *seams* between modules without forking any module.
+A plugin changes what a creature does without touching the creature: it asks you before a command runs, holds it to a
+budget in dollars, keeps it inside a folder, remembers for it, or gives it a browser. You switch it on and off, and
+change its options, while the creature runs.
 
-Plugins modify the connections between controller, tools, sub-agents, and LLM, not the modules themselves. A plugin is one class, `BasePlugin`. It hooks runtime events (pre/post LLM, pre/post tool dispatch/execution, sub-agent runs, compaction, interrupts, and more) and may also contribute prose to the system prompt.
+You use the ones that come with KT and with packages, or write your own: one Python class that stands between the
+model, the tools and the sub-agents and may look at, change or refuse what passes, and may bring tools, commands
+and prompt text of its own.
 
 Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/patterns.md).
 
@@ -24,6 +28,71 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
 | Part of a creature | **Studio** → the creature → **Plugins** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
+
+## Built-in runtime plugins
+
+They use the same hooks your own plugins do. Every option is in the
+[reference](../reference/builtin-plugins.md).
+
+| Name | Kind | Hooks | Use |
+|---|---|---|---|
+| `sandbox` | plugin | `pre_tool_execute`, `runtime_services` | Hard capability gate: filesystem read / write scope, network allowlist, subprocess syscall level. Capability profile (`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`) plus per-axis overrides. Hot-reconfigurable. |
+| `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Limits in model calls, tool calls and time for the creature, and `cost_budget` in US dollars for it, its sub-agents and every creature it spawned. |
+| `repeat_guard` | plugin | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | On by default. Ends the turn after the same call was refused 10 times (option `repeat_refusals`). Blocks a tool call after it failed 3 times in a row (option `repeat_failures`) with the same arguments and the same error, until the arguments change or a new turn opens. |
+| `persistent` | plugin | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `on_turn_end` | On by default. `/persistent on` keeps the agent on its task until it is done: the model schedules its own wakes with `wake_later`, and the plugin wakes it when background work runs with nothing scheduled. See the [reference](../reference/builtin-plugins.md#persistent). |
+| `permgate` | plugin | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls; emits a confirmation prompt to the output bus and waits on the reply. |
+| `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
+| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | On by default. Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
+| `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | On by default. Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
+| `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
+| `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
+| `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
+| `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Goals](goal.md). |
+| `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
+| `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
+
+Use them in a creature:
+
+```yaml
+default_plugins: ["auto-compact"]
+plugins:
+  - name: sandbox
+    options:
+      profile: WORKSPACE
+      backend: auto                # or "audit" to log without blocking
+      network_allowlist: ["api.example.com"]
+  - name: budget
+    options:
+      turn_budget: [40, 60]
+      tool_call_budget: [75, 100]
+      # walltime_budget: [300, 600]
+```
+
+or per sub-agent:
+
+```yaml
+subagents:
+  - name: reviewer
+    type: custom
+    system_prompt: "Review the change."
+    tools: [read, grep]
+    default_plugins: ["auto-compact"]
+    plugins:
+      - name: budget
+        options:
+          turn_budget: [40, 60]
+          tool_call_budget: [75, 100]
+```
+
+The package `kt-biome` brings more: `context_files` (reads `AGENTS.md`, `CLAUDE.md` and `.cursorrules`),
+`agentic_memory` (a second agent remembers what happened and speaks up when it matters again), `project_commands` and
+`project_agents` (those of `.claude` and `.codex`), `todo` (a working plan with reminders), `family_guidance` (rules for one
+family of models), `injection_scanner`, `multimodal_guard`,
+`event_logger` and `otel_metrics`. Others are in the **Library**.
+
+The built-in sub-agents already have a `budget`. `explore`, `critic` and `fork`
+get reminders to finish; the others have the options above and `auto-compact`. See [Sub-agents](sub-agents.md) for the
+full guide.
 
 ## When to write a plugin vs a tool vs a module
 
@@ -439,67 +508,6 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 ## Example: seamless memory (agent inside plugin)
 
 A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant: make it with [`self.ctx.build_agent()`](../reference/plugin-hooks.md#an-agent-beside-the-creature), and the session keeps what it did. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
-
-## Built-in runtime plugins
-
-Cross-cutting concerns ship as ordinary plugins. None of them has a
-special status in the framework; they use the same hooks your own
-plugins do. Full reference:
-[reference/builtin-plugins](../reference/builtin-plugins.md).
-
-| Name | Kind | Hooks | Use |
-|---|---|---|---|
-| `sandbox` | plugin | `pre_tool_execute`, `runtime_services` | Hard capability gate: filesystem read / write scope, network allowlist, subprocess syscall level. Capability profile (`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`) plus per-axis overrides. Hot-reconfigurable. |
-| `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Multi-axis budget accounting and enforcement (turns, tool calls, walltime). Configure axes under `options`. |
-| `repeat_guard` | plugin | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | On by default. Ends the turn after the same call was refused 10 times (option `repeat_refusals`). Blocks a tool call after it failed 3 times in a row (option `repeat_failures`) with the same arguments and the same error, until the arguments change or a new turn opens. |
-| `persistent` | plugin | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `on_turn_end` | On by default. `/persistent on` keeps the agent on its task until it is done: the model schedules its own wakes with `wake_later`, and the plugin wakes it when background work runs with nothing scheduled. See the [reference](../reference/builtin-plugins.md#persistent). |
-| `permgate` | plugin | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls; emits a confirmation prompt to the output bus and waits on the reply. |
-| `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
-| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | On by default. Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
-| `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | On by default. Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
-| `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
-| `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
-| `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
-| `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
-| `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
-| `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
-
-Use them in a creature:
-
-```yaml
-default_plugins: ["auto-compact"]
-plugins:
-  - name: sandbox
-    options:
-      profile: WORKSPACE
-      backend: auto                # or "audit" to log without blocking
-      network_allowlist: ["api.example.com"]
-  - name: budget
-    options:
-      turn_budget: [40, 60]
-      tool_call_budget: [75, 100]
-      # walltime_budget: [300, 600]
-```
-
-or per sub-agent:
-
-```yaml
-subagents:
-  - name: reviewer
-    type: custom
-    system_prompt: "Review the change."
-    tools: [read, grep]
-    default_plugins: ["auto-compact"]
-    plugins:
-      - name: budget
-        options:
-          turn_budget: [40, 60]
-          tool_call_budget: [75, 100]
-```
-
-The built-in sub-agents already have a `budget`. `explore`, `critic` and `fork`
-get reminders to finish; the others have the options above and `auto-compact`. See [Sub-agents](sub-agents.md) for the
-full guide.
 
 ## Worked example: why `sandbox` is a plugin, not a framework feature
 
