@@ -21,6 +21,7 @@ from kohakuterrarium.hosting.at_login.entries import PREFIX, login_entries
 from kohakuterrarium.hosting.ending import END_SECONDS
 from kohakuterrarium.launcher.runtimes import is_replaced
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process.identity import Match, match
@@ -125,7 +126,7 @@ class LoginStart:
 
     def off(self) -> None:
         """Remove the entry of this folder; a running worker runs on."""
-        self.order_file.unlink(missing_ok=True)
+        remove_file(self.order_file)
         self.entries.remove(self.name)
 
     def is_on(self) -> bool:
@@ -216,7 +217,7 @@ class LoginStart:
                 subprocess.run(kill, capture_output=True, check=False)
         else:
             os.killpg(pid, signal.SIGTERM)
-        (self.files / keeper.PID).unlink(missing_ok=True)
+        remove_file(self.files / keeper.PID)
         return True
 
     def _ended_when_asked(self) -> bool:

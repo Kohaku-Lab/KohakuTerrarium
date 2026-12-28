@@ -237,7 +237,8 @@ class TestCalls:
         names = []
         for part in ast.parse(answer.text).body:
             names += [part.name] if hasattr(part, "name") else []
-            names += [name.id for name in getattr(part, "targets", ())]
+            bound = [n for one in getattr(part, "targets", ()) for n in ast.walk(one)]
+            names += [name.id for name in bound if isinstance(name, ast.Name)]
         assert len(names) == len(set(names)), "a part replaces a name of another"
         assert "kohakuterrarium.link" not in answer.text.replace("\\\\", "/")
 
