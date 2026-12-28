@@ -21,8 +21,11 @@ SECRET = "sk-proj-do-not-read-me"
 
 @pytest.fixture(autouse=True)
 def quiet_computer(monkeypatch, tmp_path):
-    """No model server and no program on PATH unless a test adds one."""
+    """No model server and no program on PATH unless a test adds one; a server that is
+    there is waited for, however slow the computer is."""
     monkeypatch.setattr(local_servers, "_ADDRESSES", {})
+    monkeypatch.setattr(local_servers, "_CONNECT_SECONDS", 30)
+    monkeypatch.setattr(local_servers, "_ANSWER_SECONDS", 30)
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.setenv("GROK_HOME", str(tmp_path / "grok"))
     monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "none.json"))
@@ -178,8 +181,6 @@ async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
     addresses = {f"http://127.0.0.1:{port}/v1": "" for port in ports}
     monkeypatch.setattr(local_servers, "_ADDRESSES", addresses)
     # No answer is given up before each of them was asked.
-    monkeypatch.setattr(local_servers, "_CONNECT_SECONDS", 30)
-    monkeypatch.setattr(local_servers, "_ANSWER_SECONDS", 30)
     search = asyncio.create_task(local_servers.find_servers())
     await asyncio.wait_for(all_asked.wait(), 20)
     search.cancel()
