@@ -101,7 +101,7 @@ async def spawn_elsewhere(
         return err(HOST_SILENT)
     if "refused" in done:
         return err(done["refused"])
-    told = {**done, **model_payload(choice)}
+    told = {**done, **model_payload(choice, done.get("llm", ""))}
     if model.live is not None and choice.source == "default_model":
         told["note"] = MODEL_STAYS
     return ok(told)

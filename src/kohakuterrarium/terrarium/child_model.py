@@ -224,11 +224,14 @@ def spawn_config(config_ref: str, loaded, choice: ChildModelChoice):
     return loaded
 
 
-def model_payload(choice: ChildModelChoice) -> dict[str, str]:
-    """Return the model provenance fields for a successful spawn."""
+def model_payload(choice: ChildModelChoice, runs_on: str = "") -> dict[str, str]:
+    """Return the model provenance fields for a successful spawn.
+
+    ``runs_on`` is the model of the started creature, with the options that hold.
+    """
     return {
         "requested_llm": choice.requested,
-        "llm": choice.selector,
+        "llm": runs_on or choice.selector,
         "llm_source": choice.source,
         "matched_key": choice.matched_key,
         "llm_fallback_from": choice.fallback_from,

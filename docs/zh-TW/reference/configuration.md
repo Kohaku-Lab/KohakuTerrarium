@@ -113,7 +113,7 @@ tags:
 2. 否則用 `controller.llm` (preset 名稱 + 可選的 `@group=option` selector)。
 3. 否則用 `controller.model`：依 model id 對內建與使用者 preset registry 做比對。`controller.provider` 用來消除跨後端的碰撞；`name@group=option` 形式的 selector 也會被拆出來。
 4. 如果 `llm` 跟 `model` 都沒設，fallback 到 `llm_profiles.yaml` 的 `default_model`。
-5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 由較特定的一方決定：先是使用者替這隻生物或這段對話選的選項 (`--llm`、`/model`、模型選單)，再來是控制器區塊寫的值，再來是 config 自己的 selector 或已儲存的預設模型帶來的值，最後是模型自己的預設。選模型時沒選某個值，就照 config 的；生物執行中切換模型時，只有 `temperature` 與 `reasoning_effort` 如此，其他值留給原本的模型。`extra_body` 是深層合併，其他都是取代。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 由較特定的一方決定：先是使用者替這隻生物或這段對話選的選項 (`--llm`、`/model`、模型選單)，再來是控制器區塊寫的值，再來是 config 自己的 selector 或已儲存的預設模型帶來的值，最後是模型自己的預設。控制器區塊的值如果只是某個沒人設定的變數的預設值（例如 `reasoning_effort: "${REASONING:medium}"`），就只在你什麼都沒選時才算數：排在 selector 和預設模型帶來的選項、以及你在設定裡替該模型調過的值之後；模型沒有那個強度時，也不會因此想得比它原本的預設還少。選模型時沒選某個值，就照 config 的；生物執行中切換模型時，只有 `temperature` 與 `reasoning_effort` 如此，其他值留給原本的模型。`extra_body` 是深層合併，其他都是取代。
 
 ### Variation selector
 
@@ -1065,7 +1065,7 @@ presets:
 
 `subagent_models` 讓使用者不用修改上游生物套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 
-`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`，空的不列。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、衍生的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在衍生時讀取，修改只影響之後的衍生。
+`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`，空的不列；`llm` 是新生物實際使用的模型，連同選項。沿用建立者的模型時，推理強度也一起沿用，除非它自己的 config 有設。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、衍生的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在衍生時讀取，修改只影響之後的衍生。
 
 ### 為單一生物覆寫模型設定
 

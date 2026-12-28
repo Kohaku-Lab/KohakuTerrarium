@@ -166,6 +166,17 @@ def _default_option(base: dict[str, Any], options: dict[str, dict]) -> str:
     return ""
 
 
+def usual_effort(preset: LLMPreset) -> str:
+    """The thinking level that ``preset`` begins with, empty when it names none."""
+    data = preset.to_dict()
+    for group in REASONING_GROUPS:
+        options = preset.variation_groups.get(group) or {}
+        if level := _default_option(data, options):
+            return level
+    levels = (_dotted(data, path) for path in _EFFORT_PATHS)
+    return next((one.lower() for one in levels if isinstance(one, str) and one), "")
+
+
 def _trim_reasoning(fields: dict[str, Any], levels: tuple[str, ...]) -> dict[str, Any]:
     """Keep reported levels in each reasoning group and keep its default valid."""
     groups = fields.get("variation_groups", {})

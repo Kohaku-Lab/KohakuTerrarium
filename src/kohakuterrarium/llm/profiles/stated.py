@@ -1,13 +1,19 @@
 """Lays what a creature's config writes, and what the user picked, over a model.
 
 The more special word wins: an option the user picked, then the config, then what
-the model's selector or preset brings along.
+the model's selector or preset brings along. A setting that the config has only as the
+default of a variable comes after everything the user chose, wherever that was.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
-from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, nearest_level
+from kohakuterrarium.llm.profiles.efforts import (
+    REASONING_GROUPS,
+    level_rank,
+    nearest_level,
+)
 from kohakuterrarium.llm.profiles.types import LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.variations import (
     CONTEXT_SELECTION_KEY,
@@ -95,6 +101,39 @@ def offered_effort(effort: str, preset: LLMPreset) -> tuple[str, str] | None:
     return None
 
 
+def without_said(
+    fallbacks: dict[str, Any],
+    preset: LLMPreset | None,
+    saved: LLMPreset | None,
+    shipped: LLMPreset | None,
+    usual: Callable[[LLMPreset], str],
+) -> dict[str, Any]:
+    """The ``fallbacks`` of a config that count for a model.
+
+    Not those that the user set for the model itself, which is ``saved`` then, against
+    ``shipped``. An effort that ``preset`` does not offer counts unless it would have the
+    model think less than it does by itself. ``usual`` tells that effort of a model.
+    """
+    left = dict(fallbacks)
+    if saved is not None:
+        before = shipped or LLMPreset(name="", model="")
+        for name in fallbacks:
+            read = usual if name == "reasoning_effort" else _reader(name)
+            if read(saved) != read(before):
+                del left[name]
+    effort = str(left.get("reasoning_effort") or "").strip().lower()
+    offered = offered_effort(effort, preset) if effort and preset else None
+    if offered is not None and offered[1] != effort:
+        own = usual(preset)
+        if own and level_rank(offered[1]) < level_rank(own):
+            del left["reasoning_effort"]
+    return left
+
+
+def _reader(name: str) -> Callable[[LLMPreset], Any]:
+    return lambda preset: getattr(preset, name)
+
+
 def lay_over(
     profile: LLMProfile,
     preset: LLMPreset | None,
@@ -168,4 +207,5 @@ __all__ = [
     "offered_effort",
     "offered_selections",
     "stated_fields",
+    "without_said",
 ]

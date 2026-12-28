@@ -61,6 +61,7 @@ from kohakuterrarium.llm.presets.drafts import (
     draft_kind,
     draft_with_matches,
     matching_presets,
+    usual_effort,
 )
 from kohakuterrarium.llm.presets.changes import changes_of
 from kohakuterrarium.llm.presets.store import (
@@ -91,6 +92,7 @@ from kohakuterrarium.llm.profiles.stated import (
     offered_effort,
     offered_selections,
     stated_fields,
+    without_said,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.validation import check_preset
@@ -882,7 +884,7 @@ def resolve_controller_llm(
 
     ``llm`` is the user's own pick: its options win over what the config writes,
     and that wins over the options of a selector in the config or of the default
-    model.
+    model. What the config names in ``fallbacks`` comes after all of these.
     """
     name = llm or controller_config.get("llm")
     raw_model = controller_config.get("model", "")
@@ -923,10 +925,38 @@ def resolve_controller_llm(
             logger.warning("LLM profile not found", profile_name=name or raw_model)
         return None
 
-    if stated := stated_fields(controller_config, profile.backend_type):
-        preset = _offering(profile)
-        profile = _at_stated_effort(profile, preset, stated, picked)
-        lay_over(profile, preset, stated, picked)
+    return _with_stated(profile, controller_config, picked)
+
+
+def _with_stated(
+    profile: LLMProfile, config: dict[str, Any], picked: dict[str, str]
+) -> LLMProfile:
+    """``profile`` with the settings that the config writes, those that are only the
+    default of a variable where the user chose nothing."""
+    names = set(config.get("fallbacks") or ())
+    own, fallbacks = (
+        stated_fields(
+            {key: value for key, value in config.items() if (key in names) is is_one},
+            profile.backend_type,
+        )
+        for is_one in (False, True)
+    )
+    if not own and not fallbacks:
+        return profile
+    preset, chosen = _offering(profile), dict(profile.selected_variations)
+    if fallbacks:
+        fallbacks = without_said(
+            fallbacks,
+            preset,
+            load_presets().get((profile.provider, profile.name)),
+            shipped_preset(profile.provider, profile.name),
+            usual_effort,
+        )
+    layers = [one for one in ((fallbacks, chosen), (own, picked)) if one[0]]
+    for stated, options in layers:
+        profile = _at_stated_effort(profile, preset, stated, options)
+    for stated, options in layers:
+        lay_over(profile, preset, stated, options)
     return profile
 
 

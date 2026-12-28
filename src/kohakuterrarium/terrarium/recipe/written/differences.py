@@ -19,6 +19,7 @@ from kohakuterrarium.terrarium.spawn.budget import in_line
 # Fields that say where a config comes from, or that are written another way.
 _NOT_COMPARED = frozenset(
     "name agent_path package_config_refs config_place notes llm_is_picked spawn"
+    " fallback_settings"
     " system_prompt system_prompt_file prompt_context_files".split()
 )
 _KEYS = {"llm_profile": "llm", "class_name": "class", "config_name": "config"}

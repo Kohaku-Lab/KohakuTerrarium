@@ -16,6 +16,7 @@ from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.child_model import (
     caller_model,
     model_payload,
+    own_selector,
     resolve_spawn_model,
     spawn_config,
     spawn_llm_args,
@@ -308,7 +309,7 @@ async def _start_here(
             "task_delivered": bool(asked.task),
             "channels": asked.channels,
             **({"folder": gone} if (gone := missing_folder(pwd)) else {}),
-            **model_payload(choice),
+            **model_payload(choice, own_selector(child.agent)),
         }
     )
 

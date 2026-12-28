@@ -269,6 +269,10 @@ class AgentConfig:
     # following them. None for one that has only its own.
     mcp_registry: list[dict[str, Any]] | None = field(default=None, kw_only=True)
 
+    # The settings of the model above that are only the default of a variable which
+    # nobody set. What the user chose with the model goes before them.
+    fallback_settings: list[str] = field(default_factory=list, kw_only=True)
+
     # The files, and in a recipe the creature, this was read from.
     config_place: str = field(default="", kw_only=True)
     # A sentence for each part of the config that has no effect.
