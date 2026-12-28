@@ -116,24 +116,31 @@ def test_the_offer_names_the_folder_of_the_worker(
     assert ("kt service install" in note) is (folder == "gpu")
 
 
-async def test_the_offer_comes_after_a_join_in_a_terminal(
+def test_the_offer_comes_after_a_join_in_a_terminal(
     system, tmp_path, monkeypatch, capsys
 ):
-    async with open_host(tmp_path / "sessions") as (address, _service, _tokens):
+    seen, on_ctrl_c = [], signal.getsignal(signal.SIGINT)
+
+    async def join(address: str, terminal: bool) -> None:
         words = ["client", "--host", address, "--token", "t", "--name", "gpu"]
         args = build_parser().parse_args(words)
-        seen, on_ctrl_c = [], signal.getsignal(signal.SIGINT)
-        for terminal in (False, True, True):
-            monkeypatch.setattr(sys.stdout, "isatty", lambda t=terminal: t)
-            running = asyncio.create_task(lab_client._run_worker(args))
-            shown = ""
-            while "connected to" not in shown:
-                assert not running.done(), await running
-                await asyncio.sleep(0.05)
-                shown += capsys.readouterr().out
-            running.cancel()
-            await running
-            seen.append("kt service install" in shown + capsys.readouterr().out)
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal)
+        running = asyncio.create_task(lab_client._run_worker(args))
+        shown = ""
+        while "connected to" not in shown:
+            assert not running.done(), await running
+            await asyncio.sleep(0.05)
+            shown += capsys.readouterr().out
+        running.cancel()
+        await running
+        seen.append("kt service install" in shown + capsys.readouterr().out)
+
+    async def joins() -> None:
+        async with open_host(tmp_path / "sessions") as (address, _service, _tokens):
+            for terminal in (False, True, True):
+                await join(address, terminal)
+
+    asyncio.run(joins())
     assert seen == [False, True, False]
     # Another Ctrl+C while the process ends does not go to the loop that is closed.
     assert signal.getsignal(signal.SIGINT) is on_ctrl_c
