@@ -37,8 +37,8 @@ class Cookies {
       .join('; ')
   }
 
-  /** Keep what the `Set-Cookie` lines of an answer say. */
-  async take(address, lines = []) {
+  /** Keep what the `Set-Cookie` lines of an answer say. The storage may wait for a keyring to be opened. */
+  take(address, lines = []) {
     if (!lines.length) return
     const now = this.now()
     const kept = { ...this.byAddress[address] }
@@ -47,7 +47,7 @@ class Cookies {
       else kept[name] = { value, until }
     }
     this.byAddress = { ...this.byAddress, [address]: kept }
-    await this.secrets.store(this.key, JSON.stringify(this.byAddress))
+    Promise.resolve(this.secrets.store(this.key, JSON.stringify(this.byAddress))).catch(() => {})
   }
 }
 

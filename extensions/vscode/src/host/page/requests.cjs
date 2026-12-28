@@ -127,7 +127,7 @@ class PageRequests {
       const request = start(target.url, { method, headers: target.headers })
       this.requests.set(id, request)
       request.on('response', async (answer) => {
-        if (again || !own?.pass || answer.headers['x-auth-required'] !== 'launch') return this.answer(id, answer, own).catch(fail)
+        if (again || !own?.pass || answer.headers['x-auth-required'] !== 'launch') return this.answer(id, answer, own)
         answer.resume()
         await this.lost(own)
         if (this.requests.has(id)) void this.fetch({ id, url, method, headers, body }, true)
@@ -142,10 +142,10 @@ class PageRequests {
     }
   }
 
-  async answer(id, answer, own) {
+  answer(id, answer, own) {
     const headers = []
     for (const [name, value] of Object.entries(answer.headers)) if (!NOT_PASSED_BACK.test(name)) headers.push([name, String(value)])
-    if (own) await this.cookies.take(own.endpoint, answer.headers['set-cookie'])
+    if (own) this.cookies.take(own.endpoint, answer.headers['set-cookie'])
     void this.post({ kt: 'head', id, status: answer.statusCode, statusText: answer.statusMessage, headers })
     answer.on('data', (chunk) => void this.pass({ kt: 'part', id, data: bytesOf(chunk) }, chunk.length, answer))
     answer.on('end', () => this.requests.delete(id) && void this.post({ kt: 'end', id }))

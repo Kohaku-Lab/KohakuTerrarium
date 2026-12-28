@@ -1,6 +1,6 @@
 # KohakuTerrarium for VS Code
 
-Work with the creatures of [KohakuTerrarium](https://github.com/Kohaku-Lab/KohakuTerrarium) beside your code. The extension shows the page of the KohakuTerrarium on your computer in the side bar or in an editor tab, and joins it with the editor.
+[KohakuTerrarium](https://github.com/Kohaku-Lab/KohakuTerrarium) runs AI agents on your computer, alone or in teams. It calls them creatures. This extension puts them beside your code: it shows the page of KohakuTerrarium in the side bar or in an editor tab, and joins it with the editor.
 
 ![A creature changed a file: the chat on the left, the marked lines with Undo in the editor](https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/extensions/vscode/media/store/changes.png)
 
@@ -29,7 +29,7 @@ Press the KohakuTerrarium icon in the activity bar.
 - **KohakuTerrarium is installed**: the extension runs `kt serve start` if none is running, and shows the page. It keeps running after VS Code is closed; `kt serve stop` ends it. The setting `kohakuterrarium.startAutomatically` turns this off.
 - **It is not installed**: the view offers a button. It downloads KohakuTerrarium and the Python it needs from [the releases on GitHub](https://github.com/Kohaku-Lab/KohakuTerrarium/releases) and installs them for your user, without administrator rights. The button shows the line it runs, and a terminal shows what happens. Nothing is installed before you press it. You can also install it yourself with `pip install kohakuterrarium`.
 
-The extension finds `kt` on `PATH` and where the installer puts it; `kohakuterrarium.command` names another one. It joins a KohakuTerrarium that runs on this computer already, also the one of the desktop app, which ends with the app. For one at another address use the command `KohakuTerrarium: Set the Address of KohakuTerrarium`.
+The extension finds `kt` on `PATH` and where the installer puts it; `kohakuterrarium.command` names another one. It joins a KohakuTerrarium that runs on this computer already, also the one of the desktop app, which ends with the app. For one at another port of this computer use the command `KohakuTerrarium: Set the Address of KohakuTerrarium`.
 
 In a remote window (SSH, WSL, a container, a VS Code in the browser) all of this happens on the remote computer, where your files are.
 

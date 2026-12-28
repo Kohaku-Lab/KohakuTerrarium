@@ -38,7 +38,8 @@ async function resolveLocalConnection({ discover, getStoredToken, promptToken, s
   if (!token) throw Error('Host token is required by the local service')
   const connection = { ...local, token }
   await verifyConnection(connection, verify, timeoutMs)
-  await storeToken(token)
+  // The storage may wait for a keyring to be opened.
+  Promise.resolve(storeToken(token)).catch(() => {})
   return connection
 }
 
