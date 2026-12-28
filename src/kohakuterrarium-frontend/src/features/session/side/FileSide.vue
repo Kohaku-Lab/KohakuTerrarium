@@ -212,8 +212,11 @@ async function readPage(path, options) {
   }
 }
 
-/** Read the file; with `again` a text that did not change stays as it stands, marks and all. */
-async function load({ again = false } = {}) {
+/**
+ * Read the file; with `again` a text that did not change stays as it stands, marks and all.
+ * With `again` or `playing` so does a film or a sound, at the place where it is.
+ */
+async function load({ again = false, playing = again } = {}) {
   request?.abort()
   const mine = new AbortController()
   request = mine
@@ -227,7 +230,7 @@ async function load({ again = false } = {}) {
     const read = async (path) => {
       if (asText && kind.value === "html" && !source.value) return readPage(path, options)
       if (asText) return readWorkspaceText(whose.value, path, options)
-      const played = isMedia && (await openMedia(whose.value, path, { ...options, before: again ? media.value : null }))
+      const played = isMedia && (await openMedia(whose.value, path, { ...options, before: playing ? media.value : null }))
       return played || readWorkspaceBlob(whose.value, path, options)
     }
     const found = await locate(async (path) => {
@@ -280,7 +283,7 @@ watch(
       loading.value = false
       dropUrl()
     }
-    void load()
+    void load({ playing: !!last && ["path", "from", "machine", "scope"].every((key) => JSON.stringify(last[key]) === JSON.stringify(next[key])) })
   },
   { immediate: true },
 )
