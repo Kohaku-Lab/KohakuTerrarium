@@ -377,7 +377,7 @@ test('the story of 3.0 has all its pictures and both views, and every other lang
     assert.equal(page.split('<div class="page"').length - 1, 2)
     assert.equal(page.includes('class="until"'), soon || candidate)
     const source = await fs.readFile(path.join(site, `src/story/${code}.html`), 'utf8')
-    for (const [, id] of source.matchAll(/<!--from-->.*? id="([\w-]+)"/gs)) assert.equal(page.includes(`id="${id}"`), !(soon || candidate), id)
+    for (const [, id] of source.matchAll(/<!--from-->(?:(?!<!--\/from-->).)*? id="([\w-]+)"/gs)) assert.equal(page.includes(`id="${id}"`), !(soon || candidate), id)
   }
 })
 

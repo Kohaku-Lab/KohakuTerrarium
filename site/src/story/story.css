@@ -460,20 +460,25 @@ html {
     letter-spacing: 0;
   }
 
-  /* Pictures: each on its ground, those of a row equally high, the words below. */
+  /* Pictures: those of a row equally high (layout.txt), the words below. */
   .grid {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 0 20px;
     margin: 20px 0 14px;
+
+    .row {
+      display: grid;
+      grid-template-columns: var(--c);
+      gap: 0 20px;
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
 
     figure {
       position: relative;
-      display: grid;
-      grid-row: span 2;
-      grid-template-rows: subgrid;
-      gap: 0;
-      margin: 0 0 26px;
+      margin: 0 0 30px;
     }
 
     figure > span {
@@ -482,32 +487,32 @@ html {
     }
 
     .shot {
-      display: grid;
-      padding: 18px;
-      border-radius: 12px;
-      background: var(--panel);
-      box-shadow: inset 0 0 0 1px var(--line);
-      place-items: center;
+      max-width: var(--w);
     }
 
     .shot :is(img, .play) {
-      width: min(100%, var(--w));
+      width: 100%;
     }
 
     .shot img {
       height: auto;
-      border-radius: 7px;
-    }
-
-    .s12 .shot {
-      padding: 0;
-      background: none;
-      box-shadow: none;
-    }
-
-    .s12 .shot img {
-      border-radius: 12px;
+      border-radius: 10px;
       box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .beside {
+      display: block;
+    }
+
+    .beside figure {
+      display: grid;
+      grid-template-columns: var(--c) minmax(0, 1fr);
+      align-items: center;
+      gap: 0 32px;
+    }
+
+    .beside figcaption {
+      font-size: 16.5px;
     }
 
     .drawing {
@@ -544,25 +549,15 @@ html {
       font-size: 13.5px;
     }
 
-    .words {
-      grid-template-rows: 1fr;
-      align-content: center;
+    .col:has(> .words) {
+      justify-content: center;
     }
 
     .words figcaption {
-      align-self: center;
       padding: 20px;
       border-radius: 12px;
       box-shadow: inset 0 0 0 1px var(--line);
     }
-
-    .s3 { grid-column: span 3; }
-    .s4 { grid-column: span 4; }
-    .s5 { grid-column: span 5; }
-    .s6 { grid-column: span 6; }
-    .s7 { grid-column: span 7; }
-    .s8 { grid-column: span 8; }
-    .s12 { grid-column: span 12; }
   }
 
   .later {
@@ -1236,39 +1231,37 @@ html {
       scrollbar-width: none;
     }
 
+    .grid :is(.row, .col) {
+      display: contents;
+    }
+
+    /* As wide as its picture is when no higher than 380 pixels. */
     .grid figure {
-      display: flex;
+      display: block;
       flex: none;
-      flex-direction: column;
-      width: min(84%, 360px);
+      width: 300px;
+      margin-bottom: 14px;
       scroll-snap-align: start;
     }
 
-    .grid :is(.s7, .s8, .s12) {
-      width: min(92%, 620px);
-    }
-
-    .grid figure:only-child {
-      width: 100%;
+    .grid figure:has(> .shot) {
+      width: max(min(100vw - 52px, 250px), min(100vw - 52px, 620px, var(--w), 380px * var(--a)));
     }
 
     .grid .shot {
-      flex: 1;
-      padding: 12px;
+      max-width: min(var(--w), calc(380px * var(--a)));
     }
 
-    .grid .shot :is(img, .play) {
-      width: auto;
-      max-width: min(100%, var(--w));
-      max-height: 440px;
+    .grid figure:has(.drawing) {
+      width: min(calc(100vw - 52px), 620px);
     }
 
-    .grid .words figcaption {
-      margin: auto 0;
+    .grid .beside figure {
+      display: block;
     }
 
-    .grid figcaption {
-      min-height: 7em;
+    .grid .beside figcaption {
+      font-size: 15px;
     }
 
     [data-view=all] {
