@@ -135,6 +135,14 @@ class _Watched:
         self.link = link
         self.node = ReportingNode(link, engine, self._described)
         self.reporter = self.node.reporter
+        # How many looks have begun.
+        self.looks = 0
+        self._look = self.reporter.stirring.look
+        monkeypatch.setattr(self.reporter.stirring, "look", self._counted)
+
+    async def _counted(self):
+        self.looks += 1
+        await self._look()
 
     def _described(self, engine, graph_id):
         self.read += 1
@@ -144,7 +152,8 @@ class _Watched:
         """Wait until everything is told and several looks have found nothing."""
         before = None
         while before != (before := (self.read, len(self.link.told))):
-            await asyncio.sleep(0.1)
+            enough = self.looks + 4
+            await wait_until(lambda: self.looks >= enough, what="several looks")
         return before
 
 
