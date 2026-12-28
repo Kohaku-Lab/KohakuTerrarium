@@ -226,17 +226,25 @@ import importlib.util, json, os, subprocess, sys
 sys.path.insert(0, {shell!r})
 import kohakuterrarium.launcher.paths
 sys.path.insert(0, {release!r})
-os.environ["PYTHONPATH"] = os.pathsep.join([{release!r}, {shell!r}])
+exported = [{release!r}, {shell!r}]
+if {reads_pth}:
+    sys.path.insert(1, {beside!r})
+if {exports_pth}:
+    exported.insert(1, {beside!r})
+os.environ["PYTHONPATH"] = os.pathsep.join(exported)
 {handoff}
 import kohakuterrarium
 import yaml
-probe = "import kt_old_shell_dep; print(kt_old_shell_dep.VALUE)"
-child = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
+def in_a_child(name):
+    probe = "import " + name + " as found; print(found.VALUE)"
+    command = [sys.executable, "-c", probe]
+    return subprocess.run(command, capture_output=True, text=True).stdout.strip()
 found = importlib.util.find_spec("kt_old_shell_dep")
 print(json.dumps({{
     "here": found is not None,
     "pth": importlib.util.find_spec("kt_old_shell_pth_dep") is not None,
-    "child": child.stdout.strip(),
+    "child": in_a_child("kt_old_shell_dep"),
+    "beside": in_a_child("kt_release_beside"),
     "yaml": yaml.__file__,
     "path": sys.path,
     "exported": os.environ["PYTHONPATH"].split(os.pathsep),
@@ -244,10 +252,15 @@ print(json.dumps({{
 """
 
 
-@pytest.mark.parametrize("installed", [True, False], ids=["installed", "none-yet"])
-def test_release_started_by_older_shell_imports_package_deps(
-    tmp_path, monkeypatch, installed
+@pytest.mark.parametrize(
+    ("installed", "reads_pth", "exports_pth"),
+    [(True, False, False), (False, False, False), (True, True, False), (True,) * 3],
+    ids=["shell-2.2.5", "no-packages-yet", "shell-2.2.7", "shell-of-today"],
+)
+def test_a_release_brings_its_libraries_whatever_shell_starts_it(
+    tmp_path, monkeypatch, installed, reads_pth, exports_pth
 ):
+    """Child processes too: they read no ``.pth`` file, and pywin32 needs its own."""
     config = tmp_path / "config"
     monkeypatch.setenv("KT_CONFIG_DIR", str(config))
     deps_dirs = scheme_site_dirs(package_deps_prefix())
@@ -266,13 +279,22 @@ def test_release_started_by_older_shell_imports_package_deps(
     )
     shutil.copy2(SRC / "kohakuterrarium" / "__init__.py", release / "kohakuterrarium")
     (release / "yaml.py").write_text("", encoding="utf-8")
+    beside = release / "beside"
+    beside.mkdir()
+    (release / "release.pth").write_text("beside\n", encoding="utf-8")
+    (beside / "kt_release_beside.py").write_text("VALUE = 'release'\n")
     for deps in deps_dirs if installed else ():
         (deps / "yaml.py").write_text("", encoding="utf-8")
     shell = _old_shell(tmp_path, None)
 
     report = _fresh_python(
         OLD_SHELL_RELEASE_RUN.format(
-            shell=str(shell), release=str(release), handoff=LEGACY_HANDOFF
+            shell=str(shell),
+            release=str(release),
+            beside=str(beside),
+            reads_pth=reads_pth,
+            exports_pth=exports_pth,
+            handoff=LEGACY_HANDOFF,
         ),
         {"KT_CONFIG_DIR": str(config)},
     )
@@ -280,11 +302,14 @@ def test_release_started_by_older_shell_imports_package_deps(
     assert report["here"] is installed
     assert report["pth"] is installed
     assert report["child"] == ("deps" if installed else "")
+    assert report["beside"] == "release"
     assert Path(report["yaml"]).parent == release
     deps_paths = [str(deps) for deps in deps_dirs]
-    assert report["exported"] == [str(release), *deps_paths, str(shell)]
+    of_release = [str(release), str(beside)]
+    assert report["exported"] == [*of_release, *deps_paths, str(shell)]
+    assert report["path"].count(str(beside)) == 1
     if installed:
-        order = [report["path"].index(p) for p in (str(release), *deps_paths)]
+        order = [report["path"].index(p) for p in (*of_release, *deps_paths)]
         assert order == sorted(order)
         assert order[-1] < report["path"].index(str(shell))
     else:

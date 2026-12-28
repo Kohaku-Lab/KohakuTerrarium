@@ -42,15 +42,7 @@ def activate_release(site_packages: str) -> None:
     if site_packages in sys.path:
         sys.path.remove(site_packages)
     sys.path.insert(0, site_packages)
-    previous = set(sys.path)
-    site.addsitedir(site_packages)
-    # CPython appends .pth paths; keep them ahead of the bootstrap interpreter.
-    release_paths = [entry for entry in sys.path if entry not in previous]
-    sys.path[1:] = release_paths + [
-        entry for entry in sys.path[1:] if entry in previous
-    ]
-    _export(release_paths, site_packages)
-    activate_package_deps(site_packages)
+    activate_libraries(site_packages)
     for name in list(sys.modules):
         if name == "kohakuterrarium" or (
             name.startswith("kohakuterrarium.")
@@ -63,6 +55,24 @@ def activate_release(site_packages: str) -> None:
         for finder in sys.meta_path
         if getattr(finder, "__module__", "") != "kohakuterrarium"
     ]
+
+
+def activate_libraries(release_site: str) -> None:
+    """Make the libraries of a release importable here and in child processes.
+
+    These are the folders its ``.pth`` files name, which rank right behind the release
+    itself, and the installed package dependencies. Done again it changes nothing.
+    """
+    known = set(sys.path)
+    site.addsitedir(release_site)
+    named = [
+        entry
+        for entry in sys.path
+        if entry not in known or _is_below(entry, release_site)
+    ]
+    sys.path[:] = _after_release(sys.path, named, release_site)
+    _export(named, release_site)
+    activate_package_deps(release_site)
 
 
 def activate_package_deps(release_site: str) -> None:
@@ -100,6 +110,10 @@ def _is_within(entry: str, directory: str) -> bool:
         os.path.normcase(os.path.realpath(item)) for item in (entry, directory)
     )
     return path == parent or path.startswith(parent + os.sep)
+
+
+def _is_below(entry: str, directory: str) -> bool:
+    return _is_within(entry, directory) and not _is_within(directory, entry)
 
 
 def _after_release(paths: list[str], block: list[str], release_site: str) -> list[str]:
