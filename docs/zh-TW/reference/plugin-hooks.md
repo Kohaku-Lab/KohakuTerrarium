@@ -9,7 +9,16 @@ tags:
 
 # 外掛 hooks
 
-這份文件整理所有提供給外掛的生命週期、LLM、工具、sub-agent 與 callback hook。這些 hook 由 `kohakuterrarium.modules.plugin` 裡的 `Plugin` protocol 定義；`BasePlugin` 提供預設的 no-op 實作。實際接線點在 `bootstrap/plugins.py`。
+外掛能掛的 hook、能帶來的東西、能向生物要的東西、能宣告的自己，全在這一頁。繼承 `kohakuterrarium.modules.plugin` 的 `BasePlugin`，只寫需要的 hook 就好；其他的什麼都不做。
+
+| 外掛能做到 | 看哪裡 |
+|---|---|
+| 改掉或拒絕送給模型的請求、工具呼叫、sub-agent 執行 | [LLM hooks](#llm-hooks)、[工具 hooks](#工具-hooks)、[sub-agent hooks](#sub-agent-hooks) |
+| 得知一輪、一個事件、一次停止、一次壓縮 | [Callback hooks](#callback-hooks) |
+| 帶來工具、sub-agent、指令、提示詞文字、說明頁 | [外掛帶來什麼](#外掛帶來什麼) |
+| 讀對話、筆記、花費和 Drive，問模型，在生物旁邊跑一個 agent | [外掛可以向生物要什麼](#外掛可以向生物要什麼) |
+| 把關呼叫，連 sub-agent 和開出來的生物也管 | [授權策略](#sub-agent-的授權策略) |
+| 說自己怎麼顯示、有哪些選項 | [外掛怎麼介紹自己](#外掛怎麼介紹自己) |
 
 先了解[外掛的概念](../concepts/modules/plugin.md)會更容易懂。怎麼寫，見[外掛](../guides/plugins.md)和[自訂模組](../guides/custom-modules.md)。
 
@@ -34,8 +43,9 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `on_unload` | `async on_unload() -> None` | 外掛被卸載，或 agent 停止時。 | 忽略 |
 | `on_disable` | `def on_disable() -> None` | 執行時 `PluginManager.disable()` 生效後（狀態確實改變、清單已刷新）；此時不會呼叫 `on_unload`。每次實際生效的停用只呼叫一次：未改變狀態的停用與卸載時都不會呼叫。同步執行（`async def` 的 hook 不會被執行，只記錄警告）且必須盡快返回。它只是生命週期通知，不是拆除屏障：管理器不會等待在此啟動的清理，已在進行中的 hook 呼叫也可能仍在執行。重新啟用會再次呼叫 `on_load`，此時清理可能尚未完成，因此持有資源的外掛需自行安排清理與之後 `on_load` 的先後順序，並在 `on_unload` 中等待清理完成。拋出的例外只記錄 log，不會撤銷停用。 | 忽略 |
 | `should_apply` | `def should_apply(ctx: PluginContext) -> bool` | 每次呼叫 hook 之前。 | `False` 表示在這個 context 略過此外掛。 |
-| `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 載入之後，接上控制器時。 | 控制器指令名稱的對應表。 |
-| `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上終止條件時。 | 檢查函式，或 `None`。 |
+| `refresh_options` | `def refresh_options() -> None` | 選項設定或改過之後，生物跑著時也一樣。 | 忽略 |
+| `turned_on_by_hand`、`turned_off_by_hand` | `def turned_on_by_hand() -> None` | 使用者在跑著的生物上打開或關掉這個外掛。 | 忽略 |
+| `keeps_awake` | `def keeps_awake() -> bool` | KT 要結束一個[閒置的生物 process](../guides/serving.md#讓生物在自己的-process-裡執行) 之前。 | 外掛有東西會因此錯過或弄丟時回 `True`：thread、程式、連線。它的 task 和觸發器本來就算在內。 |
 
 `context.working_dir`、`context.model` 與 `context.session_id` 是讀取當下的值，切換之後也一樣。`PluginContext` 讓外掛能存取所在的 agent、對話儲存、記憶（`context.scratchpad`）、registry、控制器、sub-agent 管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等輔助方法。`inject_event(...)` 在回傳前就把事件排進佇列：執行中的輪次在下一個輪次邊界取用，閒置的 agent 則開始一輪。`inject_message_before_llm(...)` 只在下一次請求中，把一則訊息放在最新一則旁邊；請用 `user` 角色，因為多數供應商把 `system` 當作系統提示詞的一部分，快取就認不出它。外掛也可以用 `applies_to = {agent_names, model_patterns}` 宣告固定的篩選條件。
 
@@ -61,8 +71,17 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `await sessions(ids)` | `dict[str, SessionInfo]`：外掛記著的那些對話後來怎麼樣了，每個 id 一項。見[下文](#外掛記著的對話)。 |
 | `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |
 | `data_dir()` | 外掛放檔案的資料夾，比對話活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
+| `await cost()` | 這隻生物和它的 sub-agent 在這段對話到目前花了多少，格式同 `kohakuterrarium.llm.cost`。在 sub-agent 裡是它這次執行花的。 |
+| `await team_cost()`、`await team_costs()` | 它開出來的生物和它們底下的生物花的：一個是合計，一個是帶名字的清單，已移除的也在內。 |
+| `counted_apart` | 這隻是[芽體](../guides/become-two.md)時，原本那隻，以及它自己的芽體：它們花的錢上面兩項都不含。 |
+| `uncounted` | 算不出費用的模型和原因；都算得出來時是兩段空字串。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
 | `await build_agent(config, role="child", ...)` | 外掛在生物旁邊跑的 `Agent`，還沒啟動。參數與 `Agent.build` 相同。對話會留下[它的紀錄](#生物旁邊的 agent)。 |
+| `spawn_child_agent(config, role="child")` | 一樣的東西，但不用 await，參數是路徑或 dict：回傳記在生物對話裡的 `Agent`。建議用 `build_agent`，它還能指定模型和工具。 |
+| `emit(event)`、`await emit_and_wait(event, timeout_s=None)` | 把輸出事件送給正在看的人；第二個會等卡片或問題的回答。 |
+| `widgets` | 畫生物的區塊和網頁的服務；沒有生物掛著時是 `None`。 |
+| `tell_user(note)` | 在對話裡顯示一行，例如某個檔案寫不進去。`note` 是 `kohakuterrarium.session.file_note` 裡的一種。 |
+| `history_index` | 這段對話的搜尋索引，沒有時是 `None`。 |
 | `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進對話總量，不算作生物的 context。`llm` 是所問的模型：給了它，這些 token 才有費用。 |
 
 `ConversationRecord` 的欄位：
@@ -182,10 +201,17 @@ class Diary(BasePlugin):
 
 得到的目錄還會與 renderer 的可用性取交集：宣告了 `requires_renderers` 的工具，在沒有任何已接上的輸出回報那些 renderer 時會隱藏。它同時決定原生 schema，以及每個會提到工具的提示詞區段：`## Available Functions`、`## Function Documentation`、`## Tool guidance`、呼叫範例與 `{{ tools }}` 範本變數。提示詞在建構時與刷新時組裝，所以每次請求都不同的貢獻，要等下一次刷新才會反映在提示詞裡。
 
-## 工具貢獻
+## 外掛帶來什麼
+
+<a id="工具貢獻"></a>
 
 | Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
+| `contribute_user_commands` | `def contribute_user_commands() -> dict[str, UserCommand]` | 外掛載入或啟用時。 | 依名稱給使用者的斜線指令，外掛走了它們也走。兩個指令同名是錯誤，除非其中剛好一個設了 `override = True`。 |
+| `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 載入之後，接上控制器時。 | 依名稱給文字格式模型用的指令。 |
+| `runtime_services` | `def runtime_services(context: ToolContext) -> dict[str, Any]` | 每次工具呼叫時。 | 工具從 `context.runtime_services` 依名稱拿到的服務。`sandbox` 用它給 process runner 和 `network_policy`。 |
+| `doc_topics`、`doc_topic` | `def doc_topics(context) -> list[str]`、`def doc_topic(topic, context) -> str \| None` | 模型呼叫 `info("<doc_prefix>:<topic>")` 時。 | 主題名稱，以及某一篇的內文；沒有的主題回 `None`。 |
+| `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上終止條件時。 | 檢查函式，或 `None`。 |
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每個外掛實例一次：建構 agent 時，或外掛被加入、啟用或載入時。 | 外掛啟用期間工具保持註冊，停用或取消註冊時移除。名稱已被使用時丟出 `PluginToolConflictError`。 |
 | `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 建構 agent 時、工作資料夾改變時，以及每次問模型之前（這時在執行緒裡）。 | 只要有回傳而且外掛啟用，這些 sub-agent 就存在。`folders` 是專案的資料夾，repository 根目錄在最前、工作資料夾在最後；`project_subagents: false` 時是空的。名稱相同時，設定裡和 `.kt/subagents` 的 sub-agent 優先；agent 沒有的工具會略過。 |
 
@@ -233,7 +259,16 @@ class Diary(BasePlugin):
 
 `copied_to_subagents = False`（預設 `True`）讓父 agent `default_plugins` 裡的外掛不在每個 sub-agent 中再建一份。`permgate` 設了它，因為只有父 agent 有可以提問的輸出。
 
-用 `group_add_node` 開出來的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的對話；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
+用 `group_add_node` 開出來的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的對話；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。`refuses_child_workspace(path)` 回傳在那個資料夾不能開生物的理由，可以的話回 `None`。
+
+把關用的其他成員：
+
+| 成員 | 回答什麼 |
+|---|---|
+| `lets_more_through(options) -> bool` | 換成這組選項後，會不會比現在放過更多呼叫。預設任何改動都算是。生物要放寬自己的把關時，先問使用者。 |
+| `gaps() -> list[dict]` | 把關範圍裡擋不住的部分。每項有 `what`（網頁有對應文字的 key）和 `names`；`first: True` 不用人問就顯示。 |
+| `refuses_disable() -> bool`、`pins_working_dir() -> bool` | 生物跑著時，能不能拒絕把它關掉，或改工作資料夾。 |
+| `is_kept_on_by_hand() -> bool` | 使用者打開了它時，這隻生物開出來的生物是否也開著它。 |
 
 這是針對檢查函式所理解的工具的授權約定，不是作業系統層級的沙盒，也不會自動限制任意的自訂工具程式碼。
 
@@ -281,6 +316,34 @@ class HouseRules(BasePlugin):
 - `priority`：外掛貢獻之間的排序鍵。
 
 框架自己的區段請看 [內建功能參考：提示詞區段](builtins.md#prompt-區段)。自訂外掛一樣透過生物 config 的 `plugins` 欄位註冊。
+
+---
+
+## 外掛怎麼介紹自己
+
+類別屬性，除了 `name` 都可以不寫：
+
+| 屬性 | 意思 |
+|---|---|
+| `name`、`description` | 設定和指令怎麼叫它，以及清單裡的一句說明。 |
+| `priority` | 在外掛之間的順序，數字小的先；不寫是 50。 |
+| `applies_to` | `{"agent_names": [...], "model_patterns": [...]}`：只套用在這些生物或模型上。 |
+| `listed`、`group_order`、`settings_at` | [清單裡怎麼顯示](../guides/plugins.md#清單裡怎麼顯示外掛)。 |
+| `doc_prefix` | 它在 `info` 裡說明頁的前綴。 |
+| `prompt_renderers` | 哪些 renderer 出現或離開時，它的提示詞文字會變。 |
+| `inherit_fork_policy`、`guards_calls`、`refuses_unchecked`、`copied_to_subagents` | 把關用的，見[上面](#sub-agent-的授權策略)。 |
+| `kept_by_creature` | 留在生物那邊的選項：sub-agent 裡那份外掛拿不到，因為生物那一個實例兩邊一起算。 |
+| `joins_services` | 在 sub-agent 裡，它的 `runtime_services` 優先於生物的。 |
+| `not_for_buds` | [芽體](../guides/become-two.md)開始時不帶的 state key。 |
+| `runs_code` | 它會不會啟動程式或執行程式碼，給安全檢查用。 |
+
+| 方法 | 回答什麼 |
+|---|---|
+| `option_schema()`（class method） | [選項](../guides/plugins.md#外掛的設定)，含型別、預設值、上下限和說明文字。 |
+| `current_options(values)`（class method） | 把改過名的選項，換成現在的名字。 |
+| `standing()` | 用一個字說它現在的狀態；網頁有對應文字時顯示在旁邊。 |
+
+外掛也能帶網頁上的元件和給它們用的函式，看[UI 擴充](../guides/ui-extensions.md)。
 
 ---
 

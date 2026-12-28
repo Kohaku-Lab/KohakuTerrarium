@@ -1,6 +1,6 @@
 ---
 title: MCP 伺服器
-summary: 用一個 MCP endpoint 註冊多個工作區、讓外部 client 連進來、管理工具任務，需要時再開本機生物或 sub-agent 委派。
+summary: "讓 ChatGPT 或其他 MCP client 在這台電腦的資料夾裡工作：讀寫檔案、跑指令，再把工作交給你的生物。"
 tags:
   - guides
   - mcp
@@ -9,9 +9,9 @@ tags:
 
 # MCP 伺服器
 
-MCP 伺服器讓外部 MCP client 使用這台電腦上已註冊工作區裡的 KT 能力。client 可以直接呼叫檔案和指令工具，需要時也能把任務委派給本機生物或一次性 sub-agent。只用直接工具時不會建生物，也不啟動本機模型。
+用 `kt mcp-serve`，網頁版 ChatGPT 或任何其他 MCP client 就能在你指定的這台電腦資料夾裡工作：讀寫檔案、執行指令和 Python，也能把任務交給你的某一隻生物。只讓 client 自己用工具時，KT 裡不需要任何模型或金鑰。
 
-`kt mcp-serve` 在每個 KT 設定環境裡管一個**統一 endpoint**：一個背景 process、一個有驗證的 Streamable HTTP endpoint，以及選用的託管 ngrok 或 Cloudflare tunnel。你在這個 endpoint 上註冊一個或多個工作區，client 用 `workspace_id` 選要操作哪個資料夾。這一頁講的是「讓外部 client 呼叫 KT」；要讓生物呼叫別的 MCP 伺服器，看 [MCP client 設定](mcp.md)。
+一個指令就開起來，用 Cloudflare 的臨時網址；每天要用的話，可以換成 ngrok 或 Cloudflare 的固定網址、OpenAI 自家的 tunnel，或你自己的入口。所有資料夾共用這一個網址，也就是 **endpoint**，client 用 `workspace_id` 說它指的是哪個資料夾。要讓你的生物用別的 MCP 伺服器的工具，看 [MCP](mcp.md)。
 
 > **開放前先確認權限範圍。** 預設工具包含寫檔和跑指令；工作區只是預設的執行資料夾，**不是沙盒**。完整的連線 URL 含存取密鑰，拿到的人能用這個 endpoint 上**全部已註冊的工作區**，請當密碼保管。詳情見[存取與隔離邊界](#存取與隔離邊界)。
 
@@ -99,7 +99,7 @@ OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https:/
 
 OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 讓 ChatGPT 連到這台電腦，不需要公開網址，也不需要 ngrok。它的程式 `tunnel-client` 在這台電腦上執行，向 OpenAI 取回請求。
 
-> **還沒有用真正的 OpenAI 帳號試過。** 這個模式是用 OpenAI 的程式搭配模擬的服務試的。
+這個連法是實驗性的。
 
 開始之前，OpenAI 那邊需要先具備以下全部：
 

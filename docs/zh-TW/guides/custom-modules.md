@@ -1,6 +1,6 @@
 ---
 title: 自訂模組
-summary: 自己寫輸入、觸發器、工具、輸出和 sub-agent，再在生物設定裡用它們。
+summary: 自己寫工具、輸入、輸出、觸發器、sub-agent、聊天應用程式和語音服務，不用模型就能測。
 tags:
   - guides
   - extending
@@ -9,9 +9,20 @@ tags:
 
 # 自訂模組
 
-這一頁給想自己寫工具、輸入、輸出、觸發器或 sub-agent 的人。
+組成生物的每一樣東西都可以自己做：查你資料庫的工具、讀你佇列的輸入、等你感測器的觸發器、送到你聊天室的輸出。寫一個小小的 Python 類別，在設定裡寫它的名字就好，KT 本身一行都不用改。
 
-這五種都是照一個 Python 介面寫的類別。寫好後在設定裡指到它，KT 就會用，不用改 KT 原始碼。
+| 想讓生物 | 就寫 |
+|---|---|
+| 在模型決定時做某件事 | 一個[工具](#工具)，最簡單就是一個函式 |
+| 收人或程式送來的東西 | 一個[輸入](#輸入) |
+| 有事發生就醒來 | 一個[觸發器](#觸發器) |
+| 把文字送到別的地方 | 一個[輸出](#輸出) |
+| 有個專做某一類事的幫手 | 一個 [sub-agent](#sub-agent)，常常一行程式都不用 |
+| 能從另一個聊天軟體找到 | 一個[聊天應用程式](#聊天應用程式) |
+| 用你自己的服務聽和講 | 一個[語音服務](#語音服務) |
+| 在每一步前後做點事 | 一個[外掛](plugins.md) |
+
+不想自己寫也行：在 [Studio](raising-creatures.md) 說出生物要做什麼，飼育員會寫好那個元件並試過。
 
 先看概念：[模組](../concepts/modules/README.md)，以及 `../concepts/modules/` 底下每種模組各一頁。
 
@@ -21,9 +32,32 @@ tags:
 
 一個模組就是一個 Python 檔，放哪都行，通常在生物資料夾或套件裡。設定裡用 `module: ./path/to/file.py` 加 `class: YourClass` 指它。（每種都寫 `class`。外掛另外也收舊寫法 `class_name`，見[外掛](plugins.md)。）
 
-五種接法一樣，差在要實作哪些方法。
+全部的接法都一樣，差在類別要有哪些方法。
 
 ## 工具
+
+最簡單的工具就是一個函式。模型讀它的 docstring，填它的參數：
+
+```python
+# tools/stock.py
+import kohakuterrarium as kt
+
+
+@kt.tool
+async def in_stock(article: str) -> str:
+    """How many pieces of an article are in the store. Use it before you promise a delivery."""
+    return f"{article}: 12"
+```
+
+```yaml
+tools:
+  - name: in_stock
+    type: custom
+    module: ./tools/stock.py
+    class: in_stock
+```
+
+寫成類別能做更多事：選項、工作資料夾、進度、圖片，還能影響要不要先問你。
 
 要寫的（`kohakuterrarium.modules.tool.base`）：
 
@@ -183,7 +217,7 @@ class ShowBoardTool(BaseTool):
     requires_renderers = frozenset({"mypkg.board"})
 ```
 
-沒有任何連著的輸出回報全部 renderer 時模型看不到這工具：原生工具 schema 和提示詞列工具的段落（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含。client 連上離開讓可見工具變時系統提示詞重建；一輪中等到下次 LLM 請求。工具一直保持註冊，所以離開時剛送出的呼叫仍會到；那時請回文字內容。
+沒有任何連著的輸出回報全部 renderer 時模型看不到這工具：原生工具 schema 和提示詞列工具的段落（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含。client 連上或離開讓可見工具改變時，模型在下一次請求時從最新訊息旁得知。工具一直保持註冊，所以離開時剛送出的呼叫仍會到；那時請回文字內容。
 
 沒介面也有用、只是 `prompt_contribution()` 講怎麼畫的工具，改宣告 `guidance_renderers`：工具一直看得到，列出的 renderer 都沒連時只省掉指引。
 
@@ -542,7 +576,7 @@ class MyChat(ChatApp):
 - `STREAM` 給能邊寫邊顯示的應用：KT 約每半秒用目前文字呼叫 `write(place, message, draft)`。回它的 id，下次呼叫當 `draft`；那地點做不到回 `""`。每次文字都以上次開頭。帶 `message.draft` 的 `send()` 表示回答完成；中斷時 KT 也呼叫。
 - `actions` 是你應用自己的動作。第二段用半句說何時用；參數等生物查閱動作時才讀。`optional` 列可省的參數。KT 先查名稱和參數再呼叫 `act()`，生物讀它回的值。
 
-`kohakuterrarium.testing.chat_app` 給一個記憶體聊天應用供測試。
+測試時用 `kohakuterrarium.testing.chat_app`：`FakeChatApp` 是一整個在記憶體裡的聊天應用程式，`FakeChat` 是裡面的人和地方。
 
 ## 語音服務
 
@@ -699,7 +733,7 @@ python_dependencies:
 
 建一隻真的 agent、模型換成腳本、把你的模組交給它，就像上面[工具的測試](#工具)。`Agent.build` 收 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}`、`input_module=`；觸發器單獨測，用 `await trigger.wait_for_trigger()`。
 
-`ScriptedLLM`、`OutputRecorder` 和其他工具看[測試](../dev/testing.md)。
+[測試用的工具](../reference/python.md#testing)裡有照腳本回答的模型、記下輸出和事件的記錄器、用手撥的時鐘、記憶體裡的聊天應用程式，還有照腳本行動的外部 agent。
 
 ## 讓別人也有機會跑
 

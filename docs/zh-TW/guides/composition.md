@@ -1,6 +1,6 @@
 ---
-title: 組合代數
-summary: 在 Python 裡用四個運算子把 agent 和函式串起來：接著做、同時做、失敗換一個、重試。
+title: 用 Python 寫流程
+summary: "像寫算式一樣把生物和函式接起來：接著做、同時做、失敗換一個、重做、每一項都做一次、做到滿意為止，答案可以是有型別的物件，還能限時，並記下每一步花了多少。"
 tags:
   - guides
   - python
@@ -9,9 +9,14 @@ tags:
 
 # 組合
 
-這一頁給想在 Python 裡讓幾隻 agent 一起工作、又不需要生態瓶的人。
+工作怎麼從一隻生物傳到下一隻，一行 Python 就寫完：
 
-agent 和 async 函式都能當積木。四個運算子 `>>`、`&`、`|`、`*` 分別是接著做、同時做、失敗換一個、重試。結果還是一塊積木（`BaseRunnable`），可以再接下去。
+```python
+report = find >> check.each(limit=8) >> summarise | short_answer
+print(await report("src/"))
+```
+
+`>>` 是接著做，`&` 是同時做，`|` 是失敗換一個，`*` 是再來一次。生物和你自己寫的函式都能當步驟，答案可以是有型別的物件，跑完還看得到每一步做了什麼、花了多少。結果還是一塊積木（`BaseRunnable`），可以再接下去。
 
 概念入門：[組合代數](../concepts/python-native/composition-algebra.md)、[agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
