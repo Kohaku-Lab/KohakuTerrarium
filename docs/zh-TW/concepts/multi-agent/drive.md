@@ -15,13 +15,7 @@ tags:
 
 Drive 是**由生態瓶管理的資源**，和[對話](../modules/session-and-environment.md)、[頻道](../modules/channel.md)屬於同一類。這套機制由引擎負責；每張圖像保有自己的對話紀錄一樣，保有自己的 Drive 紀錄。生物沒有任何 Drive 也照常運作，用 `DriveRuntimeConfig(enabled=False)` 建立的生態瓶完全沒有 Drive 機制。
 
-Drive 刻意**不是**下面這些東西：
-
-- 生物的第七個模組（控制器、輸入、觸發器、工具、輸出、sub-agent、外掛就是全部了）；
-- 生物或對話自己擁有的目標迴圈；
-- LLM、規劃器、評估器，或任何「動機」機制；
-- 觸發器、工具、外掛、對話或頻道的替代品；
-- 某個外部副作用*剛好執行一次*的保證。
+它自己不思考：規劃、判斷和做事都留在生物身上，而生物的各部分（控制器、輸入、觸發器、工具、輸出、sub-agent、外掛）有沒有 Drive 都一樣。送達是[至少一次](#送達至少一次邏輯上去重)，所以當機之後，對外的副作用可能發生兩次。
 
 ## 為什麼需要它
 
@@ -98,7 +92,7 @@ Drive 還需要一些單一生物的模組拿不到的資訊：生物啟動、�
 
 Drive 要變成工作時，會變成一個普通的 `TriggerEvent`（`drive_ready`、`drive_resume`、`drive_recovery`），從生物公開的入口送進去，走的路和任何觸發器一樣：排隊、順序、外掛、控制器、工具、輸出。分派器不呼叫任何私有的 agent 方法，也不開第二個推理迴圈；排一輪一輪順序的仍然是生物。
 
-我們如實說明保證到什麼程度：
+送達的保證是：
 
 > 實際的 Drive 事件送達是**至少一次**。處理時按 delivery ID、Drive revision、lifecycle epoch、assignment ID 和 readiness generation 在邏輯上去重。
 
@@ -108,7 +102,9 @@ Drive 要變成工作時，會變成一個普通的 `TriggerEvent`（`drive_read
 
 使用者中斷是引擎明確知道的事實，所以引擎會照著處理：被中斷的這次送達以 `user_interrupted` 為原因確認掉，Drive 以同樣的狀態原因改成 `paused`，任何就緒掃描都不會再啟動它。這個暫停一直持續到使用者回來：使用者在負責的生物上開下一輪（新訊息、編輯或重新產生），Drive 就改回 `active`，在那一輪之後以 `resume` 為原因重新送出。停止也會暫停那隻生物上其他會自己做下去的 Drive，不管被中斷的那一輪是誰開始的。明確的恢復或叫醒也會結束這個暫停。其他原因的暫停（例如明確按暫停）不受影響。
 
-### 恢復時老實講不確定
+<a id="恢復時老實講不確定"></a>
+
+### 被打斷的那一次嘗試
 
 如果生物在接受和確認之間停下（或 process 當掉），那一次嘗試的結果是**不確定的**：它的副作用可能做了，也可能沒做。生物重啟並通過下面的還原關卡之後，管理器會用 `drive_resume` 或 `drive_recovery` 事件把仍然有效的 Drive 重新交給它，生物看到的內容會寫：
 
@@ -184,6 +180,6 @@ Drive 能保存多久，看它的圖怎麼設定：
 
 - [對話與環境](../modules/session-and-environment.md)：Drive 保存在每張圖的狀態旁邊。
 - [頻道](../modules/channel.md)：另一種用廣播送達的執行期資源。
-- [從 Python 使用 Drive](../../guides/programmatic-drive.md)：直接用 Python 操作 Drive。
+- [在 Python 裡使用 Drive](../../guides/programmatic-drive.md)：直接用 Python 操作 Drive。
 - [目標，以及自己會繼續做的工作](../../guides/goal.md)：`/goal` 是建立在 Drive 上的選用組合。
 - [設定參考](../../reference/configuration.md#drive-設定-drive-settingsyaml)：`drive-settings.yaml` 的欄位和 manifest 的 `drive_registrations:`。

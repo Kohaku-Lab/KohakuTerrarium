@@ -61,8 +61,8 @@ KT 的畫面就是一個網頁。用瀏覽器開（`kt web`、`kt serve start`�
 
 打開 KT 看到的第一頁。每段執行中的對話是一張卡片，寫著名稱、有幾隻生物、最後說了什麼，還有一張會動的小關係圖。
 
-<img class="when-light" src="../../en/pictures/lab-light.webp#gh-light-mode-only" alt="實驗室裡有三段執行中的對話，第一張卡片是六隻生物和兩個頻道的團隊" width="800">
-<img class="when-dark" src="../../en/pictures/lab-dark.webp#gh-dark-mode-only" alt="實驗室裡有三段執行中的對話，第一張卡片是六隻生物和兩個頻道的團隊" width="800">
+<img class="when-light" src="../pictures/lab-light.webp#gh-light-mode-only" alt="實驗室裡有三段執行中的對話，第一張卡片是六隻生物和兩個頻道的團隊" width="800">
+<img class="when-dark" src="../pictures/lab-dark.webp#gh-dark-mode-only" alt="實驗室裡有三段執行中的對話，第一張卡片是六隻生物和兩個頻道的團隊" width="800">
 
 - 卡片上的**聊天**打開那段對話。選單（`···`）裡的**查看內部**把它的關係圖放大，其他對話排在旁邊。
 - **預覽**開關小圖；**關係圖**把所有執行中的對話畫在同一張圖上。
@@ -79,8 +79,8 @@ KT 的畫面就是一個網頁。用瀏覽器開（`kt web`、`kt serve start`�
 
 **並排。**把分頁拖到畫面邊緣，出現的色塊就是它會落下的位置，放開畫面就切開。切出來的每一半都能再切。每一區有自己的分頁列，所以一段對話旁邊可以放另一段對話、實驗室或設定。
 
-<img class="when-light" src="../../en/pictures/split-light.webp#gh-light-mode-only" alt="左邊是實驗室，右邊是一段對話的檢視器，兩區各有自己的分頁" width="800">
-<img class="when-dark" src="../../en/pictures/split-dark.webp#gh-dark-mode-only" alt="左邊是實驗室，右邊是一段對話的檢視器，兩區各有自己的分頁" width="800">
+<img class="when-light" src="../pictures/split-light.webp#gh-light-mode-only" alt="左邊是實驗室，右邊是一段對話的檢視器，兩區各有自己的分頁" width="800">
+<img class="when-dark" src="../pictures/split-dark.webp#gh-dark-mode-only" alt="左邊是實驗室，右邊是一段對話的檢視器，兩區各有自己的分頁" width="800">
 
 - 把分頁拖到另一區的中間或分頁列上，就搬過去。
 - 拖兩區之間的分隔線，調整各占多少。
@@ -105,8 +105,8 @@ KT 的畫面就是一個網頁。用瀏覽器開（`kt web`、`kt serve start`�
 
 按 `Ctrl+K`（Mac 是 `Cmd+K`）或放大鏡，出現一個框，整個 KT 都從這裡找。
 
-<img class="when-light" src="../../en/pictures/find-light.webp#gh-light-mode-only" alt="搜尋 board 這個字，找到兩段對話和一顆珍珠" width="700">
-<img class="when-dark" src="../../en/pictures/find-dark.webp#gh-dark-mode-only" alt="搜尋 board 這個字，找到兩段對話和一顆珍珠" width="700">
+<img class="when-light" src="../pictures/find-light.webp#gh-light-mode-only" alt="搜尋「看板」，找到兩段對話和一顆珍珠" width="700">
+<img class="when-dark" src="../pictures/find-dark.webp#gh-dark-mode-only" alt="搜尋「看板」，找到兩段對話和一顆珍珠" width="700">
 
 - **對話**：執行中和存著的都找，比對標題和裡面說過的話。最後一行打開[歷史](inspector.md#歷史)看全部結果。
 - **珍珠**（比對標題）、**Gems** 和它們的聊天軟體。

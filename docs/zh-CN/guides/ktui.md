@@ -242,5 +242,5 @@ ktui 启动时的主题是 `auto`：终端是深色它就用深色，终端是�
 ## 延伸阅读
 
 - [终端命令](terminal-commands.md)：安装、启动、连接，以及关掉终端也不停的对话。
-- [CLI 和 UI 对照](cli-and-ui-equivalents.md)：同样的操作在网页界面里怎么做。
+- [页面、ktui 和 kt 里的同一件事](cli-and-ui-equivalents.md)：同样的操作在网页界面里怎么做。
 - [`kt ui`](../reference/cli.md)：全部选项。

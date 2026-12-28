@@ -12,8 +12,8 @@ tags:
 
 一段對話的**關係圖**頁面（`Ctrl+2`）把生物、頻道和交接線畫出來，團隊一邊做事，圖一邊跟著變。改團隊也在這裡改。[實驗室](interface.md#實驗室)頁面上的**關係圖**按鈕，把所有執行中的對話畫在同一張。
 
-<img class="when-light" src="../../en/pictures/graph-network-light.webp#gh-light-mode-only" alt="「網路」檢視：六隻生物、兩個綠色的頻道，以及生物之間的藍色交接線" width="800">
-<img class="when-dark" src="../../en/pictures/graph-network-dark.webp#gh-dark-mode-only" alt="「網路」檢視：六隻生物、兩個綠色的頻道，以及生物之間的藍色交接線" width="800">
+<img class="when-light" src="../pictures/graph-network-light.webp#gh-light-mode-only" alt="「網路」檢視：六隻生物、兩個綠色的頻道，以及生物之間的藍色交接線" width="800">
+<img class="when-dark" src="../pictures/graph-network-dark.webp#gh-dark-mode-only" alt="「網路」檢視：六隻生物、兩個綠色的頻道，以及生物之間的藍色交接線" width="800">
 
 - **方框**是生物：寫著它正在做什麼、用什麼模型、有哪些 sub-agent 和工具。邊框變琥珀色代表它在等你。
 - **綠色膠囊**是頻道，上面的數字是你還沒讀的訊息數。
@@ -29,11 +29,11 @@ tags:
 | **誰開了誰** | 從你開始的一棵樹。每張卡片寫著這隻生物聽什麼、在哪裡說話、回答交給誰 |
 | **頻道表** | 一張表：頻道和交接線是列，生物是欄。點格子切換收聽、傳送、收發、無 |
 
-<img class="when-light" src="../../en/pictures/graph-tree-light.webp#gh-light-mode-only" alt="「誰開了誰」檢視：最上面是你，下面是 lead，再下面是它開出來的生物" width="800">
-<img class="when-dark" src="../../en/pictures/graph-tree-dark.webp#gh-dark-mode-only" alt="「誰開了誰」檢視：最上面是你，下面是 lead，再下面是它開出來的生物" width="800">
+<img class="when-light" src="../pictures/graph-tree-light.webp#gh-light-mode-only" alt="「誰開了誰」檢視：最上面是你，下面是組長，再下面是它開出來的生物" width="800">
+<img class="when-dark" src="../pictures/graph-tree-dark.webp#gh-dark-mode-only" alt="「誰開了誰」檢視：最上面是你，下面是組長，再下面是它開出來的生物" width="800">
 
-<img class="when-light" src="../../en/pictures/graph-bus-light.webp#gh-light-mode-only" alt="「頻道表」檢視：每個頻道一列，生物傳送或收聽的格子有記號" width="800">
-<img class="when-dark" src="../../en/pictures/graph-bus-dark.webp#gh-dark-mode-only" alt="「頻道表」檢視：每個頻道一列，生物傳送或收聽的格子有記號" width="800">
+<img class="when-light" src="../pictures/graph-bus-light.webp#gh-light-mode-only" alt="「頻道表」檢視：每個頻道一列，生物傳送或收聽的格子有記號" width="800">
+<img class="when-dark" src="../pictures/graph-bus-dark.webp#gh-dark-mode-only" alt="「頻道表」檢視：每個頻道一列，生物傳送或收聽的格子有記號" width="800">
 
 ## 在圖上直接聊
 

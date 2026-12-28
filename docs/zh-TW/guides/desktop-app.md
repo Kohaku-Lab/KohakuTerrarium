@@ -151,7 +151,7 @@ Windows 11 上，標題列和視窗邊框跟著頁面的顏色。
 ## 第一次啟動
 
 - **macOS：** 應用程式有簽章，也通過 Apple 公證（notarized），打開方式和其他 App 一樣。
-- **Windows：** 安裝檔還沒有簽章。SmartScreen 可能跳「Windows 已保護你的電腦」：選**其他資訊 → 仍要執行**。用 winget 裝（`winget install KohakuLab.KohakuTerrarium`）就不會問。
+- **Windows：** 安裝檔還沒有簽章。SmartScreen 可能跳「Windows 已保護你的電腦」：選**其他資訊 → 仍要執行**。
 
 發佈頁面附 SHA-256 校驗碼，可以核對下載的檔案。
 

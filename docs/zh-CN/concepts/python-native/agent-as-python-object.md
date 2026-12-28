@@ -11,7 +11,7 @@ tags:
 
 ## 它是什么
 
-在 KohakuTerrarium 里，Agent 不是一个配置文件，配置文件只是描述它。对外的主要句柄是一只正在运行的 `Creature`：一个由 `Terrarium` 引擎托管的异步 Python 对象。子代理是同一套 Agent 运行时，嵌套在父生物里面。`Studio` 是引擎之上的管理门面，管目录、身份、活动对话、持久化、连接（attach）和编辑器流程。更底层的 `kohakuterrarium.core.agent.Agent` 仍然保留，用于需要精细控制事件和输出的场合。
+在 KohakuTerrarium 里，Agent 是一个异步的 Python 对象，配置文件描述它。对外的主要句柄是一只正在运行的 `Creature`，由 `Terrarium` 引擎托管。子代理是同一套 Agent 运行时，嵌套在父生物里面。`Studio` 是引擎之上的管理门面，管目录、身份、活动对话、持久化、连接（attach）和编辑器流程。更底层的 `kohakuterrarium.core.agent.Agent` 仍然保留，用于需要精细控制事件和输出的场合。
 
 所有东西都能调用、能 `await`、能组合。
 
@@ -81,7 +81,7 @@ async with Studio() as studio:
 
 ## 所以你能做什么
 
-真正的好处不是“Agent 是 Python”，而是“Agent 是 Python，模块也是 Python，所以你可以把 Agent 放进任何模块里”。几种具体做法：
+因为 Agent 是 Python，模块也是 Python，所以你可以把 Agent 放进任何模块里。几种具体做法：
 
 ### 插件里放 Agent（智能守门员）
 
@@ -105,7 +105,7 @@ async with Studio() as studio:
 
 ## 这些用法在哪里展开
 
-[用法模式](../patterns.md)那一页用最小代码片段把上面每一种都写了出来。这篇概念文档只想说清一点：*它们没有一个是特殊机制*，都是“Agent 是一等 Python 值”的直接应用。
+[用法模式](../patterns.md)那一页用最小代码片段把上面每一种都写了出来。
 
 ## 不要被它框住
 

@@ -162,7 +162,7 @@ kt ui creatures/tutorial-creature
 
 預設是 `DIRECT`，所以範例也可以不寫 `execution_mode`。要跑好幾分鐘的工具請寫 `BACKGROUND`。套件如果還要能在 KT 2.x 上用，請在每個工具裡寫明模式：那裡的預設是 `BACKGROUND`。
 
-模型一寫完呼叫，工具就開始跑，不用等整段回答結束；好幾個 `DIRECT` 工具會同時跑。細節在[工具：怎麼實作的](../concepts/modules/tool.md#怎麼實作的)。
+一個回覆裡的呼叫，在回覆完整時一起開始、同時跑。用文字的 `tool_format` 時，每個呼叫在它那一段結束時就開始。細節在[工具：怎麼實作的](../concepts/modules/tool.md#怎麼實作的)。
 
 ## 步驟 6：用 ScriptedLLM 測試它（選用）
 

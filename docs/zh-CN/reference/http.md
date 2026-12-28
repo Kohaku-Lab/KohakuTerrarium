@@ -11,7 +11,7 @@ tags:
 
 这一页讲怎么从程序里用包内置的 FastAPI 服务器（`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`）：对话、回答和聊天协议。全部路由的清单在[单独一页](http-routes.md)。Vue SPA 用的就是这套 API，任何想在进程外面控制 Agent 和生态瓶的客户端也都能用。
 
-服务层的结构和对话记录怎么存，看[对话记录持久化](../concepts/impl-notes/session-persistence.md)。按任务上手，看[从 Python 使用](../guides/programmatic-usage.md)和[前端布局](../guides/frontend-layout.md)。
+服务层的结构和对话记录怎么存，看[对话记录持久化](../concepts/impl-notes/session-persistence.md)。按任务上手，看[从 Python 使用](../guides/programmatic-usage.md)和[认识界面](../guides/interface.md)。
 
 ## 服务器配置
 
@@ -19,9 +19,9 @@ tags:
 - 默认端口：`8001`（`kt web` 下如果被占用，会自动往后加）。
 - 要改的话：`python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 改默认的记录目录。
-- CORS 完全放开：`allow_origins=["*"]`，所有方法、所有请求头。
+- CORS 响应头允许所有来源、方法和请求头。服务器没有登录保护时，其他网站的网页发来的请求仍然会被拒绝，除非那个页面已经[放行](../guides/authentication.md#其他网站的网页)。
 - 默认不要求登录：能连到服务器的人都能在它那台电脑上执行命令。见[登录与 Token](../guides/authentication.md)。
-- 版本字符串是 `0.1.0`。URL 没有 `/v1/` 前缀。
+- schema 里的版本就是 KT 的版本。URL 没有 `/v1/` 前缀。
 - FastAPI 自动生成的文档：`/docs`（Swagger UI）、`/redoc`（ReDoc）。
 
 用 `create_app(static_dir=Path)` 并传入构建好的 SPA 目录时：
@@ -1599,6 +1599,6 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 ## 另见
 
 - 概念：[对话记录持久化](../concepts/impl-notes/session-persistence.md)、[适用范围](../concepts/boundaries.md)。
-- 指南：[从 Python 使用](../guides/programmatic-usage.md)、[前端布局](../guides/frontend-layout.md)、[对话与继续](../guides/sessions.md)。
+- 指南：[从 Python 使用](../guides/programmatic-usage.md)、[认识界面](../guides/interface.md)、[对话与继续](../guides/sessions.md)。
 - 参考：[命令行参考](cli.md)、[Python API](python.md)、[配置文件参考](configuration.md)。
 

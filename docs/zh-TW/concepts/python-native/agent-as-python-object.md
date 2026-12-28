@@ -11,7 +11,7 @@ tags:
 
 ## 它是什麼
 
-在 KohakuTerrarium 裡，agent 不是一份設定檔，設定檔只是描述它。你在程式裡主要拿到的是一隻執行中的 `Creature`：一個由 `Terrarium` 引擎管理的 async Python 物件。sub-agent 是同一套 agent runtime 在父生物裡面的巢狀實例。`Studio` 是引擎上面的管理層，管生物目錄、身分、進行中的對話、保存、attach 和編輯器。更底層的 `kohakuterrarium.core.agent.Agent` 仍然可以用，需要細部控制事件和輸出時用它。
+在 KohakuTerrarium 裡，agent 是一個 async 的 Python 物件，設定檔是在描述它。你在程式裡主要拿到的是一隻執行中的 `Creature`，由 `Terrarium` 引擎管理。sub-agent 是同一套 agent runtime 在父生物裡面的巢狀實例。`Studio` 是引擎上面的管理層，管生物目錄、身分、進行中的對話、保存、attach 和編輯器。更底層的 `kohakuterrarium.core.agent.Agent` 仍然可以用，需要細部控制事件和輸出時用它。
 
 所有東西都可以被呼叫、被 await、被組合。
 
@@ -101,9 +101,9 @@ await agent.stop()
 
 寫一個輸出模組，專門決定每一段文字送到哪裡。規則簡單用 switch 就好；判斷很細的話，放一隻 agent 讀串流來決定。
 
-## 這些都不是特技
+## 更多
 
-[用法模式](../patterns.md)用最小的範例把這些做法一個個寫出來。這一頁只是要講清楚：*它們都不是什麼特殊技巧*，只是「agent 就是一般的 Python 值」自然的結果。
+[用法模式](../patterns.md)用最小的範例把這些做法一個個寫出來。
 
 ## 不用硬用它
 

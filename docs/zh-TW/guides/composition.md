@@ -7,7 +7,7 @@ tags:
   - composition
 ---
 
-# 組合
+# 用 Python 寫流程
 
 工作怎麼從一隻生物傳到下一隻，一行 Python 就寫完：
 

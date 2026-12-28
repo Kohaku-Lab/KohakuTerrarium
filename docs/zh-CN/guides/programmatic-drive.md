@@ -1,6 +1,6 @@
 ---
 title: 从 Python 使用 Drive
-summary: 在 Python 里直接驱动 Drive 运行时：显式配置引擎、自助工具、提议并验证完成、旁挂的持久化文件，以及恢复，完全不依赖 Studio。
+summary: "给你自己程序里的生物定能跨轮次的目标：创建、看进展、让人检查是不是做完了、存到一个文件里。"
 tags:
   - guides
   - drive
@@ -9,9 +9,9 @@ tags:
 
 # 从 Python 使用 Drive
 
-适合直接从 Python 操作 [Drive 运行时](../concepts/multi-agent/drive.md)的人。这是底层路径，不经过 Studio：你用显式的 Drive 参数创建 `Terrarium`，再通过引擎的 `TerrariumService` 创建和管理 Drive。这里不会读 `~/.kohakuterrarium`，也不向 Studio 要任何东西。托管的几个界面（[`kt`](../reference/cli.md)、网页、TUI）都架在它*上面*，从 [Drive 设置](../reference/configuration.md#drive-设置-drive-settingsyaml)里解析出同样的显式参数。
+**Drive** 是一个带负责人、状态和历史的目标。引擎不断叫醒它的生物，直到目标达成、卡住或被暂停，跨越多轮、也跨越重启。在 Python 里你可以创建 Drive、指派、跟踪进展、决定什么算做完；聊天里的 [`/goal`](goal.md) 建出来的是同一种东西。
 
-只想了解概念，先读[概念 / Drive](../concepts/multi-agent/drive.md)。想要 `/goal`，它是在这一页全部内容之上组合出来的，见 [目标和自己往下干的活](goal.md)。
+一切都由 `Terrarium` 的参数给定，不从 `~/.kohakuterrarium` 读任何东西。页面、ktui 和 `kt` 传的也是这些参数，取自 [Drive 设置](../reference/configuration.md#drive-设置-drive-settingsyaml)。背后的思路见[概念 / Drive](../concepts/multi-agent/drive.md)。
 
 <a id="引擎的运行时"></a>
 

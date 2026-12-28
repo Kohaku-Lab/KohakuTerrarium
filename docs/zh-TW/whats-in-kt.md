@@ -188,7 +188,7 @@ VS Code 或手機連到同一個 KT。生物可以在你的電腦、別台電腦
 ### 資源庫和設定
 
 - **資源庫**：套件市集和已安裝的套件；可以全部更新，`新增` 也能用 zip 檔安裝。[套件](guides/packages.md)
-- **設定**：18 個部分，可以搜尋。[指南](guides/settings.md)
+- **設定**：從外觀到安全檢查，分區列好，可以搜尋。[指南](guides/settings.md)
   - 外觀、通知、`新增` 語音、桌面應用程式、`新增` 啟動、`新增` 手機與遠端、供應商、模型、MCP 伺服器。
   - 工具與外掛、行為、`新增` 電腦和瀏覽器、帳號、電腦、版本與更新、檔案、`新增` 安全檢查。
 
@@ -407,7 +407,7 @@ VS Code 或手機連到同一個 KT。生物可以在你的電腦、別台電腦
   - **`kt validate`** `新增` 指出每個錯在哪個檔案、哪一行。**`kt extension new`** 產生一個馬上能用的套件。
 - **套件可以在 KT 裡加自己的畫面**：有 18 個位置可以放，從一整個分頁、工具呼叫的畫法，到系統匣的項目。[UI 擴充](guides/ui-extensions.md)
 - **Python**：在你的程式裡跑一隻生物、一個團隊或整個 KT，回答和事件都有型別。[指南](guides/programmatic-usage.md)
-- **用 Python 串流程** `大改`：`a >> b`、`a & b`、`a | b`、`a * 3`；`新增` 重複到完成為止、時間上限、有型別的回答、每一步的花費紀錄。[組合代數](guides/composition.md)
+- **用 Python 串流程** `大改`：`a >> b`、`a & b`、`a | b`、`a * 3`；`新增` 重複到完成為止、時間上限、有型別的回答、每一步的花費紀錄。[用 Python 寫流程](guides/composition.md)
 - **不用模型就能測試**：預先寫好回覆的模型、記錄器、建構工具。[Python API](reference/python.md)
 - **[Karyo](https://github.com/Kohaku-Lab/Karyo)** `新增`：把 agent 的迴圈單獨做成函式庫，用 Rust 寫，Python、TypeScript、Rust 和 C 都能用。
 - **HTTP 和 WebSocket**：網頁做得到的事都能透過它做。[HTTP API](reference/http.md)

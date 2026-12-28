@@ -12,8 +12,8 @@ tags:
 
 **設定**在左側清單最下面。頁面最上面的搜尋框，打字就能找到某個設定。任何一隻 [Gems](gems.md#問它-kt-怎麼用) 也能告訴你某個設定在哪裡，你開口它就幫你改。
 
-<img class="when-light" src="../../en/pictures/settings-light.webp#gh-light-mode-only" alt="設定頁，左邊列出各個部分" width="800">
-<img class="when-dark" src="../../en/pictures/settings-dark.webp#gh-dark-mode-only" alt="設定頁，左邊列出各個部分" width="800">
+<img class="when-light" src="../pictures/settings-light.webp#gh-light-mode-only" alt="設定頁，左邊列出各個部分" width="800">
+<img class="when-dark" src="../pictures/settings-dark.webp#gh-dark-mode-only" alt="設定頁，左邊列出各個部分" width="800">
 
 | 部分 | 裡面有什麼 | 詳細說明 |
 |---|---|---|

@@ -35,7 +35,7 @@ kt.__version__    # the version of KT
 
 `compose`、`packages`、`browser` 與 `testing` 是子套件，要自己 import (`from kohakuterrarium import packages`、`from kohakuterrarium.compose import agent, factory, pure`、`from kohakuterrarium.testing.llm import ScriptedLLM`)。
 
-一步步的說明在：[從 Python 使用](../guides/programmatic-usage.md)、[組合](../guides/composition.md)、[對話](../guides/sessions.md)、[套件](../guides/packages.md)。`Studio` 的說明在 [Studio](../guides/studio.md) 與 [Studio](../concepts/studio.md)。
+一步步的說明在：[從 Python 使用](../guides/programmatic-usage.md)、[用 Python 寫流程](../guides/composition.md)、[對話](../guides/sessions.md)、[套件](../guides/packages.md)。`Studio` 的說明在 [Studio](../guides/studio.md) 與 [Studio](../concepts/studio.md)。
 
 ---
 
@@ -268,7 +268,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `Terrarium(*, pwd=None, session_dir=None, drive_config=None, drive_registrations=None, drive_store=None, host_resources=True, data_dir=None, limits=None, served=False)`：空的引擎。
   - `session_dir` 會開啟 **autosession**：每張新圖在那裡得到一個 `.kohakutr` 檔案。單獨加入的生物以自己的 id 命名 (`<creature_id>.kohakutr`)；配方的圖，以及合併或分割產生的圖，以圖命名 (`<graph_id>.kohakutr`)。
   - `data_dir`：其中生物的外掛存放檔案的地方，這些檔案比對話活得久；沒有時使用設定目錄。
-  - `drive_config`、`drive_registrations`、`drive_store`：見[從 Python 使用 Drive](../guides/programmatic-drive.md)。`from_recipe`、`resume` 與 `with_creature` 也接受它們。
+  - `drive_config`、`drive_registrations`、`drive_store`：見[在 Python 裡使用 Drive](../guides/programmatic-drive.md)。`from_recipe`、`resume` 與 `with_creature` 也接受它們。
   - `host_resources=False`：其中的生物不能使用屬於整台電腦的東西，例如已安裝的瀏覽器 (見 [UI 擴充](../guides/ui-extensions.md))。
   - `limits`：一個 `kohakuterrarium.utils.limits.Limits`，也就是帳號可以做什麼。`None` 表示沒有限制。
   - `served=True`：有人看得到生物的提問，所以問題會等人回答。
@@ -302,6 +302,8 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能觸發自動分割。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：跨圖連接會自動合併 (環境取聯集、對話儲存合併)。
+- `await engine.join_channel_graph(creature, graph_id, channel) -> str`：把一隻生物的圖併進某個頻道的圖，好在那裡接線；回傳那張圖的 id。
+- `await engine.enroll_members(graph) -> str`：讓圖裡現有的成員一直待在一起，沒有共用的頻道也一樣，直到有人被移除。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：接收方不再聽；沒有別的聽眾時，傳送方也離開頻道。可能觸發自動分割 (兩側各拿到一份 store 副本)。
 - `engine.environment(graph) -> Environment`：圖的即時環境公開 handle (不認識的圖會拋 `KeyError`)。
 - `engine.channel(graph, name)`：即時的廣播頻道 handle (或 `None`)：`await ch.send(ChannelMessage(...))` 可以替一張圖播種，`ch.history` 可以觀察流量。
@@ -324,7 +326,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
 - `engine.list_output_wiring(creature) -> list[dict]`
 - `engine.set_limits(limits)` / `engine.set_host_resources(allowed)`：變更建構時的設定。
-- `engine.drives`：它的 [從 Python 使用 Drive](../guides/programmatic-drive.md)；Drive 關閉時為 `None`。
+- `engine.drives`：它的 [在 Python 裡使用 Drive](../guides/programmatic-drive.md)；Drive 關閉時為 `None`。
 - `await engine.wire_output_sink(creature, sink) -> str` / `await engine.unwire_output_sink(creature, sink_id) -> bool`
 
 可觀測性：
@@ -616,7 +618,7 @@ await agent.stop()
 
 ## 延伸閱讀
 
-- 使用指南：[從 Python 使用](../guides/programmatic-usage.md)、[組合](../guides/composition.md)、[對話](../guides/sessions.md)、[套件](../guides/packages.md)、[Studio](../guides/studio.md)、[自訂模組](../guides/custom-modules.md)、[外掛](../guides/plugins.md)。
+- 使用指南：[從 Python 使用](../guides/programmatic-usage.md)、[用 Python 寫流程](../guides/composition.md)、[對話](../guides/sessions.md)、[套件](../guides/packages.md)、[Studio](../guides/studio.md)、[自訂模組](../guides/custom-modules.md)、[外掛](../guides/plugins.md)。
 - 教學：[第一次從 Python 使用](../tutorials/first-python-embedding.md)。
 - 參考：[命令列參考](cli.md)、[HTTP API](http.md)、[設定檔](configuration.md)、[內建模組](builtins.md)、[外掛 hook](plugin-hooks.md)。
 - 可執行腳本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)，`batch_grading.py` 是批次模式的標準範例。

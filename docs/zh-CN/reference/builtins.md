@@ -8,7 +8,20 @@ tags:
 
 # 内置功能
 
-这里列出 KohakuTerrarium 自带的全部内置工具、子代理、输入、输出、用户命令、框架命令、LLM 供应商和模型预设。
+不装任何东西就能给生物的一切：工具、子代理、输入、输出、斜杠命令、模型服务和预设，连同它们的参数。各种包带来的东西用 `kt extension list` 列出。
+
+| 做什么的工具 | 名称 |
+|---|---|
+| 文件和命令 | `bash`、`python`、`read`、`write`、`edit`、`multi_edit`、`glob`、`grep`、`tree`、`notebook_read`、`notebook_edit` |
+| 网络 | `web_search`、`web_fetch`、六个 `browser_*` |
+| 自己的屏幕 | `computer_look`、`computer_do` |
+| 图片、视频、网页 | `image_gen`、`video_gen`、`canvas`、`adjust_view` |
+| 找你 | `ask` |
+| 记东西 | `memory`、`search_history`、`info`、`skill` |
+| 定时和长期任务 | `add_timer`、`add_schedule`、`add_happening`、`watch_channel`、`delete_trigger`、`wake_later`、`stop_task`、`drive_*` |
+| 别的生物 | `send_channel`、`send_message`、`group_*` |
+| 别的程序的工具 | `mcp_*` |
+| 整个 KT（给 Gems） | `kt_*` |
 
 工具和子代理分别是什么样的东西，见[工具](../concepts/modules/tool.md)和[子代理](../concepts/modules/sub-agent.md)。想照着任务来做，见[做一只生物](../guides/creatures.md)和[自定义模块](../guides/custom-modules.md)。
 
@@ -107,6 +120,19 @@ tags:
 
 - 参数：`expression`、`ref`、`path`。
 
+### 屏幕、鼠标和键盘
+
+由 [`computer` 插件](builtin-plugins.md#computer)提供：在 **设置 → 电脑和浏览器** 里打开了某个位置之后，每只生物都有。见[电脑操作](../guides/computer-use.md)。
+
+**`computer_look`**：屏幕或其中一部分的画面、打开着的窗口，需要时还有上面的文字。直接执行。
+
+- 参数：`region`（`[x, y, width, height]`）、`window`、`text`（同时读出文字）、`place`（用它的哪一台电脑）。
+
+**`computer_do`**：依次做一串步骤，返回发生了什么，屏幕静下来后附一张新画面。直接执行。
+
+- 参数：`steps`（必填，列表，比如 `{"do": "click", "x": 400, "y": 300}`）、`on_new_window`（默认 `stop`，或 `go`）、`place`。
+- 步骤：`click`（点一个位置或某段文字）、`move`、`down`、`up`、`drag`、`scroll`、`key`、`type`、`menu`、`open`、`wait`、`check`、`picture`、`repeat`、`run`（跑一段脚本）、`listen`（把正在播放的声音录下来）。每种步骤的字段见 `info("computer_do")`。
+
 ### Provider-native 媒体
 
 **`image_gen`**：用[用户选的画图模型](../guides/models-and-keys.md#画图用的模型)生成或修改图片，可以是 ChatGPT、Grok、OpenAI、Gemini、OpenRouter，或任何供应商下添加的模型。用 ChatGPT 或 Grok 订阅的生物自带这个工具，想去掉就写 `disable_provider_tools: [image_gen]`；其他生物要在 `tools:` 下列出它。它是个普通工具：结果里带着图片，生成的文件由对话记录存进对话的 artifacts 目录。`grok_image_gen` 是它在 Grok 上的旧名，等于用 Grok 模型的 `image_gen`。
@@ -116,11 +142,20 @@ tags:
 - 模型没有的长宽比、分辨率或张数，会在开画之前就拒绝。ChatGPT 的尺寸和质量由它自己决定。
 - Codex 后端配了自己的 `base_url` / `api_key`（私有或企业部署）时，请求带着这个密钥发到 `{base_url}/images/generations` 和 `/images/edits`；它必须提供这两个 Codex Images 端点。
 
+**`video_gen`**：从文字或一张图片生成视频。用 Grok 订阅的生物自带，想去掉就写 `disable_provider_tools: [video_gen]`。
+
+- 参数：`prompt`（必填）、`title`、`input_image`（网址、文件、之前生成的图片，或 `latest`）、`duration`（1 到 15 秒）、`aspect_ratio`、`resolution`（`480p`、`720p` 或 `1080p`）、`model`。
+- 生成要几分钟。生成到一半时 KT 停了，这一个就没有了。
+
 ### Canvas
 
 **`canvas`**：制作、修改和读取珍珠：聊天旁边画布上的网页（能运行的 HTML）、Markdown 文档、代码和图片，版本保存在对话里。`show_app` 和 `canvas_image` 是它的旧名，在配置和调用里仍然能用。网页界面连着时由 `ui.apps` 插件提供；写在 `tools:` 下则所有客户端都有。如果已经有了更新的版本，改在别处文字上的修改会应用到新版本上；有冲突时什么都不改，把那个版本返回给你。见[聊天小组件](../guides/chat-widgets.md#画布canvas)。
 
 - 参数：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；网页还有 `data`、`surface`、`wait_for`、`timeout_s`。
+
+**`adjust_view`**：列出用户窗口里的视图，或提议改动其中一个，用户点一下才应用。属于插件 [`ui.view`](builtin-plugins.md#uiview)，默认关闭。
+
+- 参数：`view`、`action`、`args`、`revision`；不给 `view` 就列出全部。
 
 ### 互动与记忆
 
@@ -160,6 +195,14 @@ tags:
 
 <a id="可安装的-trigger以-type-trigger-形式暴露为工具"></a>
 
+**`delete_trigger`**：删掉这只生物的某个定时器、日程或别的触发器。直接执行。
+
+- 参数：`trigger_id`（必填，来自装它的那次调用，或它发来的消息）。
+
+**`wake_later`**：过一段时间叫醒自己一次，带一句留给自己的话。[`/persistent`](../guides/goal.md#persistent) 开着时才有。直接执行。
+
+参数是 `seconds` 和 `note`，两个都必填。
+
 ### 可以装上的触发器（用 `type: trigger` 变成工具）
 
 每个通用触发器类都由 `modules/trigger/callable.py:CallableTriggerTool` 包装成一个单独的工具。生物要用哪个，就在 `tools:` 下写上触发器的 `setup_tool_name`，并加 `type: trigger`。这三个工具都立即返回装好的触发器 id，触发器本身在后台运行。定时器或日程每触发一次，生物收到 `[Trigger <id> fired]` 这一行，下面是它的提示词；用这个 id 调 `delete_trigger` 就能结束它。
@@ -195,6 +238,29 @@ tags:
 - **`group_control_node`**：不移除生物，只改它干不干活。`pause` 让它做完当前这一轮，后面的先压着；`resume` 放行；`stop` 取消它的工作，`start` 让它回来；`kill` 结束一只卡住的生物，并标为已强制结束。参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、`start` 或 `kill`）。
 - **`group_channel`**：新建、修改、删除频道，加入或退出频道，读频道里更早的消息。参数：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、`channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、`direction`（`send`、`listen` 或 `both`）。
 - **`group_wire`**：添加或移除一条输出转发。参数：`action`（必填：`add` 或 `remove`）、`from`（默认是调用者）、`to`、`edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、`allow_self_trigger`。
+
+### Drive
+
+[Drive](../guides/goal.md) 是生物跨很多轮一直做下去的一个目标。生态瓶里的每只生物都有这些工具，用于它自己和团队的 Drive，除非 Drive 被关掉。
+
+- **`drive_create`**：新建一个。参数：`title`（必填）、`kind`、`spec`、`priority`、`idempotency_key`。
+- **`drive_status`**：列出全部，或看某一个。参数：`drive_id`。
+- **`drive_update`**：改标题、spec 或优先级。参数：`drive_id`、`expected_revision`（两个都必填）、`title`、`spec`、`priority`、`idempotency_key`。
+- **`drive_report`**：带着证据记下进展。参数：`drive_id`、`summary`（两个都必填）、`evidence`、`idempotency_key`。
+- **`drive_transition`**：改状态：达成、等待，或重新运行。参数：`drive_id`、`status`（两个都必填）、`reason`、`evidence`、`expected_revision`。
+- **`group_drive`**：管理整个团队的所有 Drive，特权生物用。参数：`action`（必填：`create`、`list`、`assign`、`unassign`、`transfer_owner`、`wake`、`retire` 或 `replay`）、`drive_id`、`assignee`、`new_owner`、`title`、`kind`、`spec`、`priority`、`expected_revision`、`delivery_id`、`idempotency_key`。
+
+### 整个 KT
+
+[Gems](../guides/gems.md) 有这些工具，外面来[管理 KT](../guides/symbionts.md#整个-kt) 的 Agent 也有：
+
+- **`kt_look`**：KT 里正在发生什么、它怎么运作、是怎么设置的。
+- **`kt_start`**：带着任务启动一只生物或一个团队的对话，或接着做一个保存过的。
+- **`kt_send`**：给任意对话里的生物或频道发消息，或发给用户。
+- **`kt_change`**：停止、重做、移动或修改某个对话和它的团队。
+- **`kt_set`**：改设置、装包或卸包、添加 MCP 服务器。
+- **`kt_point`**：在用户的页面上框出某个控件，或在那里开始一节教程。
+- **`kt_work`**：维护用户看得到的清单，决定自己下次什么时候醒。
 
 ---
 
@@ -301,6 +367,10 @@ tags:
 | `/give-back [name]` | `/give_back` | 从别的生物分出来的生物写下原来那只该知道的事，然后离开。 |
 | `/start [name]` | | 启动一只已停止的生物。 |
 | `/stop [name]` | | 停止这只生物，或指定名字的生物。 |
+| `/goal <objective>` | | 朝一个目标一直做到达成；`/goal show`、`list`、`pause`、`resume`、`cancel`、`complete`、`assign <id> <creature>`（[目标](../guides/goal.md)）。生态瓶里的每只生物都有。 |
+| `/persistent [on\|off\|status]` | | 一直盯着一件没有明确终点的任务，什么时候醒由生物自己定（[详见](../guides/goal.md#persistent)）。 |
+| `/more` | | 花费上限结束了这一轮之后，接着做。需要插件 [`budget`](builtin-plugins.md#budget)。 |
+| `/computer [list\|reset\|delete <id>]` | | 保留着的桌面、把这只生物的桌面重新开始、删掉某个（[详见](../guides/computer-use.md#桌面会保留)）。 |
 | `/exit` | `/quit`, `/q` | 退出。 |
 
 ---
@@ -317,7 +387,7 @@ LLM 可以不走工具调用，直接在文本里写的指令。它们直接和�
 - `[/wait]job_id[wait/]`：让当前这一轮停下来，等某个后台任务结束。
 - `[/skill]skill_name [args][skill/]`：显式调用时，把过程式技能的正文返回给模型。
 
-命令名和工具名共用一个命名空间；读任务输出的命令叫 `read_job`，就是为了不和读文件的 `read` 工具撞名。定义在 `src/kohakuterrarium/commands/`。
+命令名和工具名共用一个命名空间，所以读任务输出的那个叫 `read_job`。
 
 ---
 
@@ -325,7 +395,7 @@ LLM 可以不走工具调用，直接在文本里写的指令。它们直接和�
 
 ## LLM 供应商
 
-内置的供应商类型（后端）：
+KT 认得名字的模型服务。每个怎么连接，以及各种订阅，见[模型与密钥](../guides/models-and-keys.md)：
 
 | 供应商 | 后端类型 | 走什么接口 | 说明 |
 |---|---|---|---|
@@ -337,8 +407,12 @@ LLM 可以不走工具调用，直接在文本里写的指令。它们直接和�
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`. |
 | `kimi-code` | `anthropic` | Kimi Code 的 Anthropic 兼容端点 | API 密钥认证（`KIMI_CODE_API_KEY`）。 |
 | `glm-coding` | `anthropic` | GLM Coding Plan 的 Anthropic 兼容端点 | API 密钥认证（`GLM_CODING_API_KEY`），以 Bearer token 方式发送。 |
+| `grok-subscription` | `grok-subscription` | 用订阅的 Grok | `kt login grok-subscription`。带 `image_gen` 和 `video_gen`。 |
+| `deepseek`、`qwen`、`minimax`、`opencode-go`、`groq` | `openai` | 各家的 OpenAI 兼容端点 | API 密钥：`kt login <name>`。Groq 是给[语音](../guides/voice.md)用的。 |
 
-正式的后端类型是 `openai`、`anthropic` 和 `codex`。旧的 `codex-oauth` 类型值在读取时自动迁移，不用你管（见[配置文件参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml)）。
+自己电脑上的服务器（Ollama、LM Studio、vLLM、llama.cpp 等）会被自动找到，见[模型与密钥](../guides/models-and-keys.md)。
+
+自己添加的供应商，后端类型是 `openai`、`anthropic` 和 `codex`；包可以[带来别的类型](../guides/packages.md#自定义-llm-后端llm_backends)。旧的 `codex-oauth` 类型值在读取时自动迁移，不用你管（见[配置文件参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml)）。
 
 <a id="llm-presets"></a>
 
@@ -522,18 +596,20 @@ LLM 可以不走工具调用，直接在文本里写的指令。它们直接和�
 
 ## 组合代数
 
-运算符优先级：`* > >> > & > |`。
+运算符优先级和 Python 一样：先 `*`，然后 `>>`，再 `&`，最后 `|`。
 
 | 运算符 | 含义 |
 |---|---|
 | `a >> b` | Sequence（自动展平）。`>> {key: fn}` 构成一个 Router。 |
 | `a & b` | Product（`asyncio.gather`；输入广播给两边）。 |
 | `a \| b` | Fallback（捕获异常，换下一个试）。 |
-| `a * N` | Retry（额外再试 N 次）。 |
+| `a * N` | Retry（总共最多试 N 次）。 |
 
 工厂：`Pure`、`Sequence`、`Product`、`Fallback`、`Retry`、`Router`、`Iterator`。包装辅助函数：`agent(config_path)` 得到常驻的 Agent，`factory(config)` 得到每次调用新建、用完即弃的 Agent。
 
-Runnable 的方法：`.map(f)`（对输出做后处理）、`.contramap(f)`（对输入做预处理）、`.fails_when(pred)`（谓词成立时抛异常）。
+`step(creature)` 接受一只已经住在生态瓶里的生物；`first(a, b, …)` 同时问所有的，取第一个回答。
+
+Runnable 的方法：`.map(f)`（对输出做后处理）、`.contramap(f)`（对输入做预处理）、`.fails_when(pred)`（谓词成立时抛异常）、`.each(limit)`（对列表的每一项做）、`.until(done, limit)`（重复到做完）、`.within(seconds)`（时间上限）、`.returns(type)`（带类型的回答）、`.trace(x)` 和 `.stream(x)`（每一步做了什么）。见[用 Python 编排流程](../guides/composition.md)。
 
 ---
 
@@ -558,7 +634,7 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 
 ## 扩展
 
-包的 `kohaku.yaml` 可以提供 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets` 和 `python_dependencies`。`kt extension list` 把它们清点出来。Python 模块用 `module:class` 引用解析，配置用 `@pkg/path` 解析。见[配置文件里的包 manifest](configuration.md#包-manifest-kohakuyaml)。
+包的 `kohaku.yaml` 可以提供 `creatures`、`terrariums`、`tools`、`plugins`、`subagents`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`llm_backends`、`chat_apps`、`voice_services`、`stickers`、`drive_registrations`、`ui` 和 `python_dependencies`。`kt extension list` 把它们清点出来。Python 模块用 `module:class` 引用解析，配置用 `@pkg/path` 解析。见[配置文件里的包 manifest](configuration.md#包-manifest-kohakuyaml)。
 
 ---
 

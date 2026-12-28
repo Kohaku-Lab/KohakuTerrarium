@@ -1,6 +1,6 @@
 ---
 title: 生態瓶
-summary: 讓好幾隻生物一起工作：透過頻道講話、把每一輪的輸出接給下一隻、讓一隻帶團隊、執行中加人換人。
+summary: "好幾隻生物做同一件事：組一個團隊、讓成員在聊天室裡講話、把答案交下去、執行中改它，再存成配方。"
 tags:
   - guides
   - terrarium
@@ -9,15 +9,11 @@ tags:
 
 # 生態瓶
 
-這一頁給想讓幾隻生物一起工作的人。
+好幾隻生物做同一件事：一隻寫、另一隻檢查，一隻帶頭分配工作，或大家在你也能講話的聊天室裡聊。每一隻你都即時看得到，能單獨跟它說話，團隊工作時也能改。
 
-**生態瓶**是跑所有生物的引擎。只有一隻時它是只有一個點的圖；一個團隊則是用頻道接起來的圖。誰接誰、頻道的話送給誰、每輪的輸出送去哪、生物什麼時候開始和結束、對話存哪裡，都由引擎管。引擎自己沒有模型、不思考，思考的是裡面的生物。生物不需要知道自己在生態瓶裡：它只知道聽哪些頻道、能在哪些頻道講話。
+加一隻到另一隻旁邊，它們就在一起了；要反覆啟動的團隊才需要檔案。那個檔案 `terrarium.yaml` 是一份**配方**：有哪些生物、哪些頻道、誰聽得到誰、誰的回答交給誰。
 
-`terrarium.yaml` 是一份**配方**，寫要有哪些生物、哪些頻道、怎麼接。引擎照它把團隊建起來。
-
-先看概念：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權生物](../concepts/multi-agent/privileged-node.md)、[會變動的圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
-
-零件都有了：頻道、輸出接線、執行中加人、從旁觀察、向 root 回報，kt-biome 的三個生態瓶全部用到。還在摸索的是怎麼用最好，見下面的[現在到哪裡了](#現在到哪裡了)和 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+團隊住在**生態瓶**裡，也就是 KT 裡裝著所有跑著的生物、把它們接起來、幫它們傳訊息的部分。它自己不思考：模型在生物裡面，生物單獨跑或在團隊裡都是同一個資料夾。它怎麼做的看[生態瓶](../concepts/multi-agent/terrarium.md)、[特權生物](../concepts/multi-agent/privileged-node.md)、[會變動的圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
 
 ## 讓兩隻生物一起做
 
@@ -114,7 +110,7 @@ async with Terrarium(
     # ... 之後在這裡用 service 建 Drive ...
 ```
 
-`from_recipe`、`resume`、`with_creature` 也收同樣參數。同一份配方放進設定不同的兩個引擎，能用的 Drive 可能不同。網頁、TUI 和 `kt` 從 [`drive-settings.yaml`](../reference/configuration.md) 讀這些設定，直接用引擎時不會。見[從 Python 使用 Drive](programmatic-drive.md)。
+`from_recipe`、`resume`、`with_creature` 也收同樣參數。同一份配方放進設定不同的兩個引擎，能用的 Drive 可能不同。網頁、TUI 和 `kt` 從 [`drive-settings.yaml`](../reference/configuration.md) 讀這些設定，直接用引擎時不會。見[在 Python 裡使用 Drive](programmatic-drive.md)。
 
 <a id="自動建立的頻道"></a>
 
@@ -208,7 +204,7 @@ kt-biome 沒有通用 `root`。每個生態瓶有自己的 `root:` 和 `prompts/
 
 ## 執行中加人、換人
 
-root 能用工具做，你也能在程式裡直接對引擎做：
+網頁和 ktui 在關係圖上做，生物用它的工具，程式透過引擎：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -329,13 +325,12 @@ asyncio.run(main())
 
 <a id="如實定位"></a>
 
-## 現在到哪裡了
+## 用團隊，還是 sub-agent？
 
-頻道（生物決定說不說）和輸出接線（每次自動送）已經夠現在大部分團隊用。kt-biome 的生態瓶兩種都用：固定步驟接線，看情況和團隊聊天用頻道。
+- **[sub-agent](sub-agents.md)**：一隻生物自己能把工作切開、只需要答案時用。它是那隻生物私有的，從一個任務開始、以一個結果結束。
+- **團隊**：各部分是不同的工作、比一個任務長命、要看得到也能跟它說話，或要跑在不同的模型和電腦上。每個成員仍是能單獨做事的生物。
 
-還沒定的：畫面上接線事件沒有頻道清楚；接線不能分岔，要不要加一個小小的 `when:` 條件，看實際使用再決定；只送最後一輪回答（`last_round`）、連前面幾輪一起送（`all_rounds`），還是送摘要，也還沒定。都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
-
-一隻自己就能拆開工作的話，用 **sub-agent** 比較簡單，大部分「只是想把 context 分開」的情況都是。真的需要不同生物合作、每隻也要能單獨跑時才用生態瓶。
+在團隊裡，每次都走同一條路的東西用接線，要做決定的用頻道。接線不看條件：回答要交給好幾隻裡的某一隻時，讓生物傳到頻道。
 
 ## 疑難排解
 
@@ -350,6 +345,6 @@ asyncio.run(main())
 ## 延伸閱讀
 
 - [生物](creatures.md)：團隊每一員都是一隻生物。
-- [組合](composition.md)：只要小流程、不需整個生態瓶時用 Python 寫。
+- [用 Python 寫流程](composition.md)：只要小流程、不需整個生態瓶時用 Python 寫。
 - [從 Python 使用](programmatic-usage.md)：`Terrarium` 引擎。
 - [概念：生態瓶](../concepts/multi-agent/terrarium.md)：為什麼長這樣。

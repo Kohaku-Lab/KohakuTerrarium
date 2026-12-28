@@ -11,7 +11,7 @@ tags:
 
 套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有 route 的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從 process 外控制 agent 與生態瓶的 client 都可以用它。
 
-對話怎麼儲存，見[對話持久化](../concepts/impl-notes/session-persistence.md)。怎麼用，見[從 Python 使用](../guides/programmatic-usage.md)和[前端版面](../guides/frontend-layout.md)。
+對話怎麼儲存，見[對話持久化](../concepts/impl-notes/session-persistence.md)。怎麼用，見[從 Python 使用](../guides/programmatic-usage.md)和[認識介面](../guides/interface.md)。
 
 ## Server 設定
 
@@ -19,9 +19,9 @@ tags:
 - 預設 port：`8001` (`kt web` 底下被佔用會自動遞增)。
 - 覆寫：`python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆寫預設對話目錄。
-- CORS 全開：`allow_origins=["*"]`、所有方法、所有 header。
+- CORS header 允許任何來源、方法和 header。伺服器沒有登入保護時，別的網站的網頁發來的請求一樣會被拒絕，除非那個網頁[被放行](../guides/authentication.md#其他網站的網頁)。
 - 預設不需要登入：能連到這個 server 的人都可以在它的電腦上執行指令。請看 [登入與 token](../guides/authentication.md)。
-- 版本字串：`0.1.0`。沒有 `/v1/` URL prefix。
+- schema 裡的版本就是 KT 的版本。沒有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
 當 `create_app(static_dir=Path)` 收到有效的 SPA build 目錄時：
@@ -1596,5 +1596,5 @@ Request / response 用到的 Pydantic 模型。
 ## 延伸閱讀
 
 - 概念：[對話持久化](../concepts/impl-notes/session-persistence.md)、[邊界](../concepts/boundaries.md)。
-- 指南：[從 Python 使用](../guides/programmatic-usage.md)、[前端版面](../guides/frontend-layout.md)、[對話](../guides/sessions.md)。
+- 指南：[從 Python 使用](../guides/programmatic-usage.md)、[網頁介面](../guides/interface.md)、[對話](../guides/sessions.md)。
 - 參考：[CLI](cli.md)、[Python API](python.md)、[設定](configuration.md)。

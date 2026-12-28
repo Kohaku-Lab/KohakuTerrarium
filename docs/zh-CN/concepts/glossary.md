@@ -19,7 +19,7 @@ KohakuTerrarium 里这些词是什么意思。读文档时被某个词卡住了�
 
 ## Controller / 控制器
 
-生物内部的推理循环。它从队列里取事件，让 LLM 回答，派发回答里带的工具和子代理调用，把结果当新事件喂回去，再决定要不要接着转。它不是“大脑”，LLM 才是；控制器是让 LLM 能持续行动的那个循环。完整说明：[控制器](modules/controller.md)。
+生物内部的推理循环。它从队列里取事件，让 LLM 回答，派发回答里带的工具和子代理调用，把结果当新事件喂回去，再决定要不要接着转。大脑是 LLM；控制器是让它能持续行动的那个循环。完整说明：[控制器](modules/controller.md)。
 
 ## Input / 输入
 
@@ -106,7 +106,7 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## Studio
 
-[生态瓶](#terrarium--生态瓶)引擎之上的管理层。它是一个 Python 类（`kohakuterrarium.Studio`），分成六个命名空间（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`），管的是每个 UI 和自动化脚本原本都得自己再写一遍的事：查找包、LLM 配置档和 API 密钥、运行中对话的生命周期、已保存对话的继续 / 分支 / 导出、工作区里生物和模块的增删改查，以及公布可用的连接策略。网页界面、桌面应用、`kt` 命令行和你自己的 Python 代码都交给 Studio 去做，不各写一套。Studio **不是** UI；网页界面只是它上面的众多适配器之一。完整说明：[Studio](studio.md)。
+[生态瓶](#terrarium--生态瓶)引擎之上的管理层。它是一个 Python 类（`kohakuterrarium.Studio`），分成六个命名空间（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`），管的是每个 UI 和自动化脚本原本都得自己再写一遍的事：查找包、LLM 配置档和 API 密钥、运行中对话的生命周期、已保存对话的继续 / 分支 / 导出、工作区里生物和模块的增删改查，以及公布可用的连接策略。网页界面、桌面应用、`kt` 命令行和你自己的 Python 代码都交给 Studio 去做，各自只是它上面的一个适配器。完整说明：[Studio](studio.md)。页面上叫 **Studio** 的那一页，是你[培养和修改自己的生物](../guides/raising-creatures.md)的地方。
 
 ## Terrarium / 生态瓶
 
@@ -146,6 +146,26 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 在同一个[团队](#graph--团队)里从另一只生物分化出来的生物。它带着对方到那一刻为止的聊天记录、设置和笔记，之后自己往下走。完整说明：[一只生物分化成两只](../guides/become-two.md)。
 
+## Drive
+
+带负责人、状态和历史的一个目标，存在对话旁边。引擎不断叫醒它的生物，直到目标达成、卡住或被暂停。`/goal` 就能建一个。完整说明：[目标](../guides/goal.md)和 [Drive](multi-agent/drive.md)。
+
+## Gems
+
+照看你整个 KT 的生物：每天自己醒来，看得到每个项目和对话，会自己开工，记日记，在页面、手机或聊天软件里找到你。完整说明：[Gems](../guides/gems.md)。
+
+## Symbiont / 共生者
+
+KT 外面的 Agent（比如 Claude Code 或 Codex），人在自己的窗口里，却能在某个对话里占一个位子，或者管理整个 KT。完整说明：[共生者](../guides/symbionts.md)。
+
+## Pearl / 珍珠
+
+生物做出来、能留下来的东西：画布上一个能运行的网页、一份文档、代码或图片，带着各个版本。完整说明：[画布](../guides/canvas.md)。
+
+## Place / 干活的地方
+
+生物的工具不在它的 KT 上、而在别处干活时，那个别处：SSH 服务器、容器，或一台主动连进来的电脑。生物本身留在原地。完整说明：[在服务器或容器里工作](../guides/work-elsewhere.md)。
+
 <a id="auto-split--auto-merge--自动分裂--自动合并"></a>
 
 ## Auto-split / Auto-merge / 自动拆分 / 自动合并
@@ -160,7 +180,7 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## kt-biome
 
-官方的开箱即用包，带一批好用的生物、生态瓶和插件。它不属于核心框架，是拿来展示、也拿来起步的。见 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
+官方的开箱即用包，带一批好用的生物、生态瓶和插件。它和 KT 分开维护，以包的形式安装：可以直接用，也可以在它上面改。见 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
 
 <a id="compose-代数"></a>
 

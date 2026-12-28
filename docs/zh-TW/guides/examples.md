@@ -8,9 +8,12 @@ tags:
 
 # 範例
 
-`examples/` 裡的東西都能直接跑：單隻生物、生態瓶、外掛、可安裝的套件，還有用 KT 的 Python 程式。挑一個最像你要做的事的，複製下來改。
+跑一個，然後抄它：repository 的 [`examples/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples) 資料夾裡有生物、團隊、外掛、套件、shell 腳本和 Python 程式，每個都小小的，只示範一件事。
 
-有些範例故意做得跟一般 agent 很不一樣，原因見[適用範圍](../concepts/boundaries.md)。
+```bash
+git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
+cd KohakuTerrarium
+```
 
 <a id="examplesagent-apps獨立生物"></a>
 
@@ -76,6 +79,8 @@ kt ui examples/terrariums/<name>
 | `webhook_notifier` | `on_turn_end`、`on_interrupt`、`on_compact_start/end` | 中等 |
 | `turn_journal` | `on_turn_end`、`background_model`、`data_dir` | 進階 |
 
+旁邊的 `json_tools` 是一對自己寫的工具：工具怎麼找到自己的檔案、怎麼問沙盒、怎麼守先讀再寫的規矩。
+
 相關指南：[外掛](plugins.md)。每一類 hook 可以做什麼，寫在 `examples/plugins/README.md`。
 
 ## `examples/packages/`：可安裝的擴充
@@ -87,13 +92,15 @@ kt ui examples/terrariums/<name>
 | [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 有自己的設定頁，浮在整個介面上 | 每個使用者有自己的圖庫、可以匯入 Codex V1/V2 的寵物、知道你在看哪段對話、拖曳、滑過和點擊時會動 |
 | [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 有自己的設定，浮在整個介面上 | 跟著對話的進度動作的 Live2D 夥伴 |
 
+`examples/ui-extensions/poll-block` 是一個小套件，在聊天裡加一個自己的區塊：投票。
+
 相關指南：[套件](packages.md)、[UI 擴充](ui-extensions.md)。
 
 <a id="examplescodepython-嵌入"></a>
 
 ## `examples/code/`：在 Python 裡使用 KT
 
-在這些程式裡，由你的程式碼決定誰做什麼。每一個用到的部分都不同：有的用[組合](composition.md)的運算子，有的直接用 `Studio`、`Terrarium`、`Creature` 或 `Agent`。
+在這些程式裡，由你的程式碼決定誰做什麼。每一個用到的部分都不同：有的用[流程](composition.md)的運算子，有的直接用 `Studio`、`Terrarium`、`Creature` 或 `Agent`。
 
 | 程式 | 做法 | 用到的功能 |
 |---|---|---|
@@ -112,11 +119,15 @@ kt ui examples/terrariums/<name>
 | `pipeline_transforms.py` | 一步一步取出資料 | `.returns()`、`.each()`、`.trace()`、agent 和函式混用 |
 | `terrarium_flow.py` | 生態瓶裡的生物照固定順序輪流 | `step()`、`.until()`、`.stream()` |
 
-相關指南：[從 Python 使用](programmatic-usage.md)、[組合](composition.md)。
+相關指南：[從 Python 使用](programmatic-usage.md)、[用 Python 寫流程](composition.md)。
 
 ## `examples/scripts/`：在腳本裡用 `kt run`
 
 從變更寫出提交訊息、每晚一份報告、一整個資料夾的檔案、在 CI 裡審查，還有把回答當 JSON 讀的 Python。每個檔案做什麼，看[清單](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[腳本裡的 KT](scripts.md)。
+
+## `examples/deployment/`：伺服器
+
+[Docker](deployment-docker.md) 用的 compose 檔（單一容器，或一個主機加幾個 worker），以及[反向代理](deployment-reverse-proxy.md)用的 nginx 設定。
 
 <a id="新讀者建議閱讀順序"></a>
 

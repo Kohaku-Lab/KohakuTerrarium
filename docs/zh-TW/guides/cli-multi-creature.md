@@ -154,5 +154,5 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt`），一隻或好幾隻生物都
 
 - [終端機介面](ktui.md)：ktui 的頁面和按鍵。
 - [命令列參考](../reference/cli.md)：所有的 `kt` 指令。
-- [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。
+- [網頁、ktui 和 kt 做同一件事](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。
 - [設定檔](configuration.md)：生物的設定怎麼寫。

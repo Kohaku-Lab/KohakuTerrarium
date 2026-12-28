@@ -194,7 +194,7 @@ tools:
 
 預設值存 `~/.kohakuterrarium/module-defaults.json`（設了 `KT_CONFIG_DIR` 在那裡）。有管理員 token 時要有它才能改。ktui 裡 `/settings` → **工具**列生物的工具，按 `enter` 打開選項；`/module edit web_search` 用你的編輯器開。
 
-DeepSeek 搜尋能設 `max_results`（1–50）、`need_content`、`ori_question`（1–128 字）和 `localization`（IP 位址，不是地區代碼）。讀網頁能設 `max_length`（1–100000），預設 `auto` 依序試幾種方法。`fallback: auto` 時 DeepSeek 暫時失敗改用這些；拒絕提供或找不到頁面時不會。
+DeepSeek 搜尋能設 `max_results`（1–50）、`need_content`、`ori_question`（1–128 字）和 `localization`（IP 位址，不是地區代碼）。讀網頁能設 `max_length`（1–100000）。讀網頁的後端預設是 `auto`：KT 自己讀那一頁，拿到的文字太少就用空白瀏覽器打開，再不行才問閱讀服務 Jina。`fallback: auto` 時 DeepSeek 暫時失敗改用這些；拒絕提供或找不到頁面時不會。
 
 每次最多等 30 秒、最多試三次。搜尋和讀網頁成功且有結果才收費，見 [DeepSeek 說明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 

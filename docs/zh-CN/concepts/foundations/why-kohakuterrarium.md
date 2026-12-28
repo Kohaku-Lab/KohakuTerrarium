@@ -45,7 +45,7 @@ tags:
 
 如果每种新形态只要一份配置文件、几个自定义模块，加上一套清晰的思路，这个领域就不用反复造轮子了。底座（每个 Agent 都需要、而且几乎一模一样的那部分）留在一个地方维护，你只写真正新的部分。
 
-这套底座就是 KohakuTerrarium。它是一个**做 Agent 的框架**，不是又一个 Agent。
+这套底座就是 KohakuTerrarium：一个**做 Agent 的框架**。
 
 <a id="这里的基底是什么意思"></a>
 
@@ -65,11 +65,9 @@ tags:
 
 <a id="kohakuterrarium-不是"></a>
 
-## KohakuTerrarium 不是什么
+## 你运行的是什么
 
-- **它不是一个 Agent 产品。** 你不会去“运行 KohakuTerrarium”，你运行的是用它做出来的生物。想直接试现成的生物，看展示包 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)。
-- **它不是工作流引擎。** 这里没有任何东西假定你的 Agent 按固定的步骤走。
-- **它不是通用的 LLM 封装库。** 也没打算做成那样。
+你运行的是生物。现成的生物在 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 包里；你自己的生物是一个装着配置和提示词的文件夹。下一步做什么由生物自己决定；需要固定顺序的地方，用交接线接起来，或者写成一段[用 Python 编排的流程](../../guides/composition.md)。
 
 <a id="用一句话定位"></a>
 

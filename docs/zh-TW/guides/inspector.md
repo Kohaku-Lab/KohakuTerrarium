@@ -33,8 +33,8 @@ tags:
 
 ### 軌跡（Trace）
 
-<img class="when-light" src="../../en/pictures/trace-light.webp#gh-light-mode-only" alt="軌跡頁面：輸入、模型、工具、sub-agent 四條軌道，下面是某一輪的時間、token、費用和事件" width="800">
-<img class="when-dark" src="../../en/pictures/trace-dark.webp#gh-dark-mode-only" alt="軌跡頁面：輸入、模型、工具、sub-agent 四條軌道，下面是某一輪的時間、token、費用和事件" width="800">
+<img class="when-light" src="../pictures/trace-light.webp#gh-light-mode-only" alt="軌跡頁面：輸入、模型、工具、sub-agent 四條軌道，下面是某一輪的時間、token、費用和事件" width="800">
+<img class="when-dark" src="../pictures/trace-dark.webp#gh-dark-mode-only" alt="軌跡頁面：輸入、模型、工具、sub-agent 四條軌道，下面是某一輪的時間、token、費用和事件" width="800">
 
 一條時間軸，分輸入、模型、工具、sub-agent 四軌。刻度有四種：
 
@@ -51,8 +51,8 @@ tags:
 
 ### 費用
 
-<img class="when-light" src="../../en/pictures/cost-light.webp#gh-light-mode-only" alt="費用頁面：總計、每一輪一根長條，以及每輪 token 和金額的表格" width="800">
-<img class="when-dark" src="../../en/pictures/cost-dark.webp#gh-dark-mode-only" alt="費用頁面：總計、每一輪一根長條，以及每輪 token 和金額的表格" width="800">
+<img class="when-light" src="../pictures/cost-light.webp#gh-light-mode-only" alt="費用頁面：總計、每一輪一根長條，以及每輪 token 和金額的表格" width="800">
+<img class="when-dark" src="../pictures/cost-dark.webp#gh-dark-mode-only" alt="費用頁面：總計、每一輪一根長條，以及每輪 token 和金額的表格" width="800">
 
 每一輪的金額或 token 畫成長條，附表格和最貴的幾輪。可以看單一隻生物，或**合計所有生物**。想省錢看[費用](cost.md)。
 
@@ -74,8 +74,8 @@ tags:
 
 所有對話，最近用過的排前面。
 
-<img class="when-light" src="../../en/pictures/history-light.webp#gh-light-mode-only" alt="歷史頁面：六段對話，各有標題、最後說的話、生物、輪數、資料夾，以及檢視和繼續按鈕" width="800">
-<img class="when-dark" src="../../en/pictures/history-dark.webp#gh-dark-mode-only" alt="歷史頁面：六段對話，各有標題、最後說的話、生物、輪數、資料夾，以及檢視和繼續按鈕" width="800">
+<img class="when-light" src="../pictures/history-light.webp#gh-light-mode-only" alt="歷史頁面：六段對話，各有標題、最後說的話、生物、輪數、資料夾，以及檢視和繼續按鈕" width="800">
+<img class="when-dark" src="../pictures/history-dark.webp#gh-dark-mode-only" alt="歷史頁面：六段對話，各有標題、最後說的話、生物、輪數、資料夾，以及檢視和繼續按鈕" width="800">
 
 <img class="when-light" src="../pictures/history-search-light.webp#gh-light-mode-only" alt="在歷史裡搜尋 3 a.m.，用說過的話找到那段對話，旁邊有檢視和繼續" width="536">
 <img class="when-dark" src="../pictures/history-search-dark.webp#gh-dark-mode-only" alt="在歷史裡搜尋 3 a.m.，用說過的話找到那段對話，旁邊有檢視和繼續" width="536">
@@ -94,8 +94,8 @@ tags:
 
 對話的第三個頁面（`Ctrl+3`）。
 
-<img class="when-light" src="../../en/pictures/status-light.webp#gh-light-mode-only" alt="狀態頁面：對話資訊、token 和花費、每隻生物的 context 和它會壓縮的位置，以及生物表格" width="800">
-<img class="when-dark" src="../../en/pictures/status-dark.webp#gh-dark-mode-only" alt="狀態頁面：對話資訊、token 和花費、每隻生物的 context 和它會壓縮的位置，以及生物表格" width="800">
+<img class="when-light" src="../pictures/status-light.webp#gh-light-mode-only" alt="狀態頁面：對話資訊、token 和花費、每隻生物的 context 和它會壓縮的位置，以及生物表格" width="800">
+<img class="when-dark" src="../pictures/status-dark.webp#gh-dark-mode-only" alt="狀態頁面：對話資訊、token 和花費、每隻生物的 context 和它會壓縮的位置，以及生物表格" width="800">
 
 - **對話**：跑了多久、在哪台電腦、模型、供應商、ID。
 - **用量**：輸入、快取、輸出的 token、花費，以及每隻生物的 context。長條上的記號是會壓縮的位置。
@@ -107,8 +107,8 @@ tags:
 
 第五個頁面（`Ctrl+5`），生物做出你沒料到的事時來這裡查。
 
-<img class="when-light" src="../../en/pictures/debug-light.webp#gh-light-mode-only" alt="除錯頁面列出對話的事件，點開一列在右邊看它的 JSON" width="800">
-<img class="when-dark" src="../../en/pictures/debug-dark.webp#gh-dark-mode-only" alt="除錯頁面列出對話的事件，點開一列在右邊看它的 JSON" width="800">
+<img class="when-light" src="../pictures/debug-light.webp#gh-light-mode-only" alt="除錯頁面列出對話的事件，點開一列在右邊看它的 JSON" width="800">
+<img class="when-dark" src="../pictures/debug-dark.webp#gh-dark-mode-only" alt="除錯頁面列出對話的事件，點開一列在右邊看它的 JSON" width="800">
 
 - **事件**：每個對話的每一則訊息，可以用文字和類型篩選。點一列看 JSON。
 - **log**：KT 和跑生物的 process 即時寫出的內容，可以暫停或下載。

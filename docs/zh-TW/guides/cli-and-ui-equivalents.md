@@ -1,129 +1,119 @@
 ---
-title: CLI 與 UI 對照表
-summary: 每個 `kt` 子指令在網頁上的位置（或刻意只在命令列的原因）。
+title: 網頁、ktui 和 kt 做同一件事
+summary: "每件想做的事，在網頁、終端機介面和指令裡各在哪裡。"
 tags:
   - guides
   - cli
+  - ktui
   - desktop
   - reference
 ---
 
-# CLI 與 UI 對照表
+# 網頁、ktui 和 kt 做同一件事
 
-KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介面。本頁是**完整對照表**，讓你在兩邊切換時不用猜。
+在其中一邊會做的事，在這裡查另外兩邊在哪。**網頁**指網頁和桌面應用程式，**ktui** 是 `kt` 打開的[終端機介面](ktui.md)，最後一欄是給終端機或腳本用的指令。空格表示那一邊沒有這個功能。在 ktui 裡，按 `ctrl+k` 打一個字就找得到所有指令和設定；只有網頁有的項目標著 `↗`，選了就打開網頁。
 
-圖例：
+## 對話
 
-- ✅：網頁上有，不用離開桌面應用程式。
-- ⚠️：部分支援；網頁涵蓋常用的部分，少數情況還是要用命令列（見*備註*）。
-- 🔧：只有命令列有（部署、維運用），網頁不提供。
+| 要做的事 | 網頁 | ktui | `kt` |
+|---|---|---|---|
+| 開始一隻生物或一個團隊 | **新對話** | 啟動畫面；對話裡打 `/new` | `kt run <creature>`、`kt ui <creature>` |
+| 接著做存下的對話 | **歷史** → **繼續** | 啟動畫面、`/resume` | `kt resume`、`kt resume --last` |
+| 加入伺服器裡正在跑的對話 | 直接打開 | 啟動畫面 | `kt attach` |
+| 改名、釘選、隱藏、刪除 | 對話的 `···` | 啟動畫面裡按 `→`、`/sessions`、`/rename` | |
+| 搜尋講過的話 | **歷史**的搜尋、`Ctrl+K`；單一對話用 **檢視** → **搜尋** | 啟動畫面、`/resume` | `kt history search <session> <words>` |
+| 讓對話能照意思搜尋 | **歷史** → **檢視** → **搜尋** → **建立向量索引** | | `kt history index <session>` |
+| 重建全文索引 | | | `kt history rebuild <session>` |
+| 從較早的地方接著做 | 回答下面的分支按鈕 | `ctrl+↑` 移到那裡；`/fork` | |
+| 存成檔案 | `···` → **匯出** | `/export` | |
+| 把副本送給另一個帳號 | **把副本送給…** | `/give` | `kt admin users give` |
+| 交一個任務做完就結束 | | | `kt run --task`、`kt resume <session> --task` |
 
-## 身分和設定
+## 對話裡面
 
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt config provider list/add/edit/delete/outage` | 設定 → **供應商** | ✅ |
-| `kt config llm list/show/add/edit/delete` | 設定 → **模型** | ✅ |
-| `kt config llm default <name>` | 設定 → 模型 → **預設模型** | ✅ |
-| `kt model list/show/default` | 設定 → **模型**（`config llm *` 的別名） | ✅ |
-| `kt config key list/set` | 設定 → 供應商 → 那家公司，或 **···** → **更換金鑰** | ✅ |
-| `kt config key delete` | 設定 → 供應商 → 那個供應商的 **···** → **刪除 API 金鑰** | ✅ |
-| `kt login codex` | 設定 → 供應商 → **ChatGPT** → **登入** | ✅ |
-| `kt login <openai/anthropic/...>` | 設定 → 供應商 → 那家公司（這些供應商用 API 金鑰，沒有 OAuth） | ✅ |
-| `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
-| `kt config mcp edit` | 設定 → MCP 伺服器 → 那一列的**編輯** → 彈出視窗 | ✅ |
-| `kt config spawn show/set` | 設定 → **行為** → 生物能開多少幫手 | ✅ |
-| `kt config attention show/set` | 設定 → **行為** → 頻道裡的訊息 | ✅ |
-| `kt config node show/set` | 設定 → **行為** → **進階** → 生物在哪裡執行 | ✅ |
-| `kt config logs show/set` | 設定 → **檔案** → log 檔案 | ✅ |
-| `kt config downloads show/set` | 設定 → **版本與更新** → 下載來源 | ✅ |
-| `kt config compaction show/set` | 設定 → **模型** → 壓縮用的模型、閒置時壓縮 | ✅ |
-| `kt config pictures show/list/set/add/delete` | 設定 → **模型** → 畫圖用的模型 | ✅ |
-| `kt config voice show/list/set/add/words/download/delete` | 設定 → 語音、模型 | 只說在哪裡用 |
-| `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
-| `kt config show / path` | 設定 → **檔案** → 檔案表格 | ✅ |
-| `kt config edit <name>` | 設定 → 檔案 → 那一列的**編輯** | ✅ |
-| `kt setup` | 設定 → **供應商**；課程在設定 → **認識 KT** | ✅ |
-| `kt config drive` | 設定 → 行為 → **進階** → **Drive** | ✅ |
+| 要做的事 | 網頁 | ktui | `kt` |
+|---|---|---|---|
+| 換模型 | 輸入框旁的模型名稱 | `/model` | `--llm` |
+| 回答問題或請求 | 聊天裡的卡片、**等你決定** | `F2`，下一個按 `alt+j` | |
+| 停止 | **停止** | 按兩次 `esc` | `ctrl+c` |
+| 讓生物改東西前先問，或直接做 | 模型旁邊 | 關係圖頁按 `b` | |
+| 開關工具或外掛 | 對話的**設定** → **工具與外掛** | 設定頁（`alt+5`）、`/plugin`、`/module` | |
+| 加生物和頻道、接起來 | **關係圖** | 關係圖頁（`alt+2`） | `--add`、`--channel` |
+| 讓一隻生物分化成兩隻 | 它的選單 → **分化成兩隻…** | 關係圖頁按 `d`、`/bud` | |
+| 看什麼在跑、停掉某一個 | 聊天的**狀態** | 工作頁（`alt+3`） | |
+| 朝一個目標做 | `/goal`、**Drive** | `/goal`、工作頁 | `kt drive`（用在存下的對話） |
+| 在伺服器或容器裡工作 | **在哪裡工作** | `/at` | `kt run --at <place>` |
+| 看 log、事件、系統提示詞、工具呼叫 | **除錯** | 除錯頁（`alt+4`） | `kt serve logs` |
+| 終端機、檔案、Git 改動、螢幕、畫布 | 聊天旁邊 | `!` 跑一個指令；`/pearls` 看做出來的東西 | |
 
-## 對話（sessions）
+## 生物、agent 和套件
 
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt resume`（清單） | **歷史** | ✅ |
-| `kt resume <session>` | 歷史 → 那一列 → **繼續** | ✅ |
-| `kt search <session> <query> --mode --agent -k` | 對話檢視 → **搜尋** 分頁 | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | 歷史 → 那一列的選單 → **建立向量索引**（或搜尋分頁裡的提示） | ✅ |
-| `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
-| `kt history rebuild` | 沒有：對話要先在所有地方關掉 | 🔧 |
-| `kt drive ...` | 開著的對話裡的 **Drive**；存下的在 歷史 → **檢視** → **Drive** | ✅ |
-| `kt link add/invite/list/remove` | agent 清單旁的 **+** → **Claude Code、Codex、agy…**，見[連接 Claude Code、Codex、agy 等](connect-agents.md) | ✅ |
-| `kt gems ...` | 側邊欄的 **Gems**，見 [Gems](gems.md) | ✅ |
+| 要做的事 | 網頁 | ktui | `kt` |
+|---|---|---|---|
+| 養自己的生物或改它 | **Studio** | `/studio` | |
+| 設定 Gems、跟它說話 | 側邊欄的 **Gems** | `/gems` | `kt gems` |
+| 連接 Claude Code、Codex、agy 或其他 agent | agent 清單旁的 **+** → **連接 Claude Code、Codex、agy…** | `/invite`、關係圖頁按 `i` | `kt link add`、`kt link invite`、`kt link list`、`kt link remove` |
+| 找套件、安裝 | **資源庫** → **瀏覽**、**從來源安裝** | `/setup` 安裝推薦的 | `kt marketplace search`、`kt install` |
+| 看裝了什麼 | **資源庫** → **已安裝** | 設定 → **套件** | `kt list`、`kt info` |
+| 更新、解除安裝 | **資源庫** → **已安裝** | | `kt update`、`kt uninstall` |
+| 改套件的檔案 | **資源庫** → **已安裝** → **編輯檔案** | | `kt edit` |
+| 看套件帶來的工具、外掛和模型 | **資源庫** → **模組** | `ctrl+k` | `kt extension list`、`kt extension info` |
+| 選市集來源 | **資源庫** → **市集來源** | | `kt marketplace list`、`add`、`remove`、`reset`、`refresh` |
+| 開一個新套件、檢查套件 | **Studio** 把你做的東西打包成套件 | | `kt extension new`、`kt validate` |
 
-## 套件
+## 模型、金鑰和設定
 
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt list` | **資源庫** → **已安裝** | ✅ |
-| `kt info <agent_path>` | 資源庫 → 已安裝 → 該套件 | ✅ |
-| `kt install <git/local/pypi>` | 資源庫 → **瀏覽**，網址或資料夾用 **從來源安裝** | ✅ |
-| `kt uninstall <name>` | 資源庫 → 已安裝 → **解除安裝** | ✅ |
-| `kt update [target] [--all]` | 資源庫 → 已安裝 → **更新**，或 **全部更新** | ✅ |
-| `kt edit @pkg/...` | 資源庫 → 已安裝 → **編輯檔案**；連結安裝的套件用**在 Studio 開啟** | ✅ |
-| `kt extension list` | 資源庫 → **模組** | ✅ |
-| `kt extension info <name>` | 資源庫 → 模組 → 該模組 | ✅ |
-| `kt mcp list --agent <path>` | 設定 → MCP 伺服器 → 那一列的**編輯** → 使用中的生物 | ✅ |
-| `kt marketplace search/info/refresh` | 資源庫 → **瀏覽** | ✅ |
-| `kt marketplace list/add/remove/reset` | 資源庫 → **市集來源** | ✅ |
-| `kt mcp logout <name>` | 沒有 | 🔧 |
+| 要做的事 | 網頁 | ktui | `kt` |
+|---|---|---|---|
+| 接上第一個模型 | 第一次打開的頁面，或「設定」→ **供應商** | `/setup` | `kt setup` |
+| 用訂閱登入 | 「設定」→ **供應商** | `/login <provider>` | `kt login <provider>` |
+| 新增、修改、刪除供應商或金鑰 | 「設定」→ **供應商** | `ctrl+k` → **供應商** | `kt config provider`、`kt config key` |
+| 新增模型、選預設模型 | 「設定」→ **模型** | `ctrl+k` → **預設模型** | `kt model list`、`kt model default <name>`、`kt config llm` |
+| 壓縮和畫圖用的模型 | 「設定」→ **模型** | `ctrl+k` → **壓縮用的模型**、**畫圖用的預設模型** | `kt config compaction`、`kt config pictures` |
+| 把你講的話寫成文字的模型 | 「設定」→ **模型**、**語音** | | `kt config voice` |
+| 模型服務沒回應時，KT 要再問多久 | 「設定」→ **供應商** | `ctrl+k` → **等待並重試** | `kt config provider outage` |
+| MCP 伺服器 | 「設定」→ **MCP 伺服器** | `ctrl+k` → **MCP 伺服器** | `kt config mcp`、`kt mcp list`、`kt mcp logout` |
+| 整個 KT 改東西前先問 | 「設定」→ **行為** | `ctrl+k` → **改東西前先問我** | `kt setup --approvals ask` 或 `free` |
+| 一隻生物能開幾隻幫手 | 「設定」→ **行為** | `ctrl+k` → **開出來的幫手** | `kt config spawn` |
+| 頻道訊息什麼時候讀 | 「設定」→ **行為** | `ctrl+k` → **頻道訊息**；關係圖頁按 `e` | `kt config attention` |
+| 有哪幾種 Drive | 「設定」→ **行為** → **進階** → **Drive** | | `kt config drive` |
+| 讓生物跑在自己的 process 裡 | 「設定」→ **行為** → **進階** → **生物在哪裡執行** | `ctrl+k` → **生物獨立在自己的 process 裡跑** | `kt config node` |
+| log 檔、下載來源 | 「設定」→ **檔案**、**版本與更新** | `ctrl+k` → **log 檔**、**下載來源** | `kt config logs`、`kt config downloads` |
+| 主題、語言 | 「設定」→ **外觀** | `/theme`；`ctrl+k` → **外觀** | |
+| 看和改設定檔 | 「設定」→ **檔案** | | `kt config show`、`path`、`edit` |
+| 資料夾搬走後告訴 KT 新位置 | | | `kt config moved` |
 
-## 更新和自我更新
+## 費用、空間和健康檢查
 
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt self-update` | 設定 → **版本與更新** | ✅ |
-| `kt self-update --channel/--feed-url/--pin` | 設定 → 版本與更新 → 發佈來源 | ✅ |
-| `kt self-update --check-only / --dry-run` | 設定 → 版本與更新 → **檢查更新** | ⚠️（網頁沒有 dry-run；很少用到，只留在命令列） |
-| `kt self-uninstall` | 沒有：它會結束顯示頁面的伺服器 | 🔧 |
+| 要做的事 | 網頁 | ktui | `kt` |
+|---|---|---|---|
+| 這段對話花了多少 | 對話的**設定** → **費用** | 設定（`alt+5`）→ **費用** | |
+| 所有對話花了多少、訂閱還剩多少 | **實驗室** → **開啟統計**；「設定」→ **供應商** | `/usage` | `kt usage` |
+| 硬碟上放了什麼 | 「設定」→ **檔案** | `/space` | |
+| 更新 KT、退回舊版 | 「設定」→ **版本與更新** | | `kt self-update`、`--rollback` |
+| 檢查模型、網路和套件 | | | `kt doctor` |
+| 看有什麼對外開放 | 「設定」→ **安全檢查** | | `kt doctor` |
+| 移除 KT | 系統的應用程式清單 | | `kt self-uninstall` |
 
-## 關於和診斷
+## 伺服器、裝置和人
 
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt --version --verbose` | 設定 → **版本與更新** → 詳情 | ✅ |
-| `kt serve logs --follow --lines` | 設定 → 版本與更新 → **看 log** | ✅ |
-| `kt serve status` | 設定 → 版本與更新 → 詳情 | ✅ |
-| `kt serve start/stop/restart` | 應用程式**本身就是** daemon，自動處理 | ✅ |
-| `kt doctor` | 設定 → **安全檢查** 列出對外開放和不問就執行的事；模型和資料夾的檢查只有命令列有 | ⚠️ |
-| `kt serve at-login` | 設定 → **啟動** | ✅ |
-| `kt serve tunnel` | 設定 → **手機與遠端** | ✅ |
-| `kt mcp-serve` | 設定 → 手機與遠端 → **agent** | ✅ |
-| `kt shims` | 設定 → 桌面應用程式 → **終端機指令** | ✅ |
+| 要做的事 | 網頁 | ktui | `kt` |
+|---|---|---|---|
+| 啟動、停止、重啟伺服器 | 「設定」→ **版本與更新**可以重啟 | | `kt serve start`、`stop`、`restart`、`status` |
+| 登入電腦時自動啟動 | 「設定」→ **啟動** | | `kt serve at-login on` |
+| 打開網頁或應用程式 | | `ctrl+k`，標 `↗` 的項目 | `kt web`、`kt app`、`kt open` |
+| 用手機使用 | 「設定」→ **手機與遠端** | | `kt serve tunnel` |
+| 讓 ChatGPT 或別的 agent 在這裡工作 | 「設定」→ **手機與遠端** → **agent** | | `kt mcp-serve` |
+| 讓別台電腦加入 | 「設定」→ **電腦** | `/machines` | `kt host`、`kt client`、`kt service` |
+| 帳號和邀請 | **管理** → **帳號**、**邀請** | | `kt admin users`、`kt admin invitations` |
+| 主機 token 和管理員 token | **管理** → **安全** | | `kt admin set-host-token`、`set-admin-token` |
+| 把存下的對話搬給某個帳號 | | | `kt admin migrate` |
+| 把 `kt` 放進 PATH | 「設定」→ **桌面應用程式** → **終端機指令** | | `kt shims` |
 
-## 多台電腦（Lab）
-
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | 設定 → **電腦** → **讓別台電腦加入** | ✅ |
-| `kt client` / `kt lab-client` | 設定 → 電腦 → **複製指令** | ⚠️（要貼到 worker 那台的終端機） |
-| 中斷 worker | 設定 → 電腦 → 那一列的選單 → **中斷連線** | ✅ |
-| 封鎖 worker | 設定 → 電腦 → 那一列的選單 → **封鎖** | ✅ |
-| 重新連上已中斷連線的 worker | 設定 → 電腦 → 那一列 → **重新連線**；或在那台電腦執行 `kt service join` | ✅ |
-| 解除封鎖 worker | 設定 → 電腦 → 被封鎖的那一列 → **解除封鎖** | ✅ |
-| 換新的通行碼 | 設定 → 電腦 → 更多 → **換一個新的** | ✅ |
-
-## 部署和作業系統服務
-
-| `kt` 指令 | 網頁上在哪 | 狀態 |
-|---|---|---|
-| `kt admin users/invitations` | **管理** → **帳號**、**邀請** | ✅ |
-| `kt admin set-host-token/set-admin-token` | 管理 → **安全** | ✅ |
-| `kt admin migrate` | 沒有：期間 KT 不能執行 | 🔧 |
-| `kt service install/uninstall/status/join/edit` | 設定 → **電腦**，worker 的開關 | 🔧 其餘是刻意的：裝 systemd unit 要在伺服器上用 root。維運用命令列或 Ansible / Docker。 |
+有些事只放在一個地方：腳本用不到網頁，所以 `--task` 只有指令；看螢幕和在畫布上畫東西需要網頁；移除 KT，或在 KT 停著時搬對話，都在終端機做。
 
 ## 延伸閱讀
 
-- [前端版面](frontend-layout.md)：對話的各個頁面，以及能在聊天旁打開的內容。
-- [應用程式更新](app-update.md)：完整更新流程的內部細節。
-- [用伺服器提供 KT](serving.md)：daemon 怎麼串起來。
-- [`kt --help`](../reference/cli.md)：命令列端的參考。
+- [終端機介面](ktui.md)：每一頁和每一個按鍵。
+- [設定](settings.md)：「設定」頁的每一部分。
+- [`kt`](../reference/cli.md)：每個指令和選項。
