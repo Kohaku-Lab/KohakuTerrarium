@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.packages import bundled
+from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.studio.setup import offers
 
@@ -12,7 +12,7 @@ from kohakuterrarium.studio.setup import offers
 def computer(monkeypatch, tmp_path):
     """No program on PATH and nothing that came with KT."""
     monkeypatch.setenv("PATH", str(tmp_path))
-    monkeypatch.setattr(bundled, "BUNDLE", tmp_path / "bundle")
+    monkeypatch.setattr(locations, "BUNDLE", tmp_path / "bundle")
     return tmp_path
 
 

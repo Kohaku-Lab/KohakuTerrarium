@@ -800,9 +800,11 @@ def fits(entry: MarketplaceEntry, version: MarketplaceVersion) -> bool:
     return tried_with(version.framework or entry.framework)
 
 
-def tried_with(constraint: str) -> bool:
-    """Whether ``constraint``, a package's ``framework`` range, names the running version."""
-    return _framework_compatible(constraint, _current_framework_version())
+def tried_with(constraint: str, kt: str = "") -> bool:
+    """Whether ``constraint``, a package's ``framework`` range, names the running version,
+    or the version ``kt``."""
+    current = version_numbers.Version(kt) if kt else _current_framework_version()
+    return _framework_compatible(constraint, current)
 
 
 def untried_note(name: str, version: str, constraint: str) -> str:

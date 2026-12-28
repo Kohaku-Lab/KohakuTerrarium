@@ -21,7 +21,7 @@ from kohakuterrarium.hosting.on_phone.installed import start_up
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import LinkChange
 from kohakuterrarium.laboratory.machine_id import machine_id
-from kohakuterrarium.packages.bundled import ensure_bundled
+from kohakuterrarium.packages.bundled import ensure_bundled, renew_bundled
 from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.setup.start import STARTER_PACKAGE
@@ -54,6 +54,7 @@ def main() -> int:
         os.chdir(default_workdir())
         # A phone that was only the screen so far has no creature yet.
         ensure_bundled(STARTER_PACKAGE)
+        renew_bundled()
     except (OSError, PackageError) as exc:
         logger.warning("not all of the phone is there for a member", error=str(exc))
     # The service may have had a member in this process before.

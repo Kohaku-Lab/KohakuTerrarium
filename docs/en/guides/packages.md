@@ -36,6 +36,11 @@ kt run @kt-biome/creatures/swe
 
 The `@kt-biome` short form resolves via the marketplace (see below); `kt install https://github.com/Kohaku-Lab/kt-biome.git` still works if you'd rather bypass it.
 
+The packaged versions of KohakuTerrarium bring a `kt-biome` with them. As long as you change nothing in it, an
+update of KohakuTerrarium brings it to the version inside the new release at its first start, and going back
+brings one that the older version can read. A copy you changed, linked or cloned stays as it is; **Library →
+Installed** then says that a newer one is there, and `kt update kt-biome` fetches it.
+
 Study `kt-biome` as a reference when you build your own pack.
 
 ## Manifest: `kohaku.yaml`

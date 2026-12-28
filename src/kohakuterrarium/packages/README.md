@@ -14,7 +14,7 @@ gives what user code needs; `packages.ensure()` installs a package if it is not 
 | `words.py` | what a package calls its plugins, tools and sub-agents and their options in other languages (`module_words/`) |
 | `installed/` | KT's record in an installed package, what its user changed in it, which other packages it needs, and the sentence about code that was written for another KohakuTerrarium |
 | `fingerprint.py` | whether the files are still those the package came with |
-| `bundled.py`, `as_installed.py` | packages that ship inside a build; a folder that counts as installed for a while |
+| `bundled.py`, `as_installed.py` | packages that ship inside a build, and that follow KT to a newer version and back while nobody changes them; a folder that counts as installed for a while |
 | `in_use.py` | which packages and libraries this process still runs in a version that was replaced, and forgetting their modules |
 | `libraries/` | the Python libraries packages need, put back when the Python that runs KT changes; `fitting.py` says before anything is put in place whether this KT can have them; `left_behind.py` tells which ones an earlier KT brought and nothing needs any more; `place.py` lets a process find what another one installed; `replaced.py` removes what pip leaves of a former version |
 | `marketplace/` | the lists of the marketplace: fetch, cache, search |

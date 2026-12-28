@@ -204,6 +204,10 @@ but does not open there; its file stays untouched. Settings, keys and accounts s
 not know accounts that may only use some folders: there they can use all folders and run
 commands. Where there are such accounts, the page and `kt self-update --rollback` say how many.
 
+The `kt-biome` that came with KT goes back too, when the older KT cannot read the one that is there: KT puts
+the copy from before into its place, or takes it out until you return to the newer KT. One you changed stays.
+See [Packages](packages.md#the-official-pack-kt-biome).
+
 ```
 kt self-update --rollback
 ```

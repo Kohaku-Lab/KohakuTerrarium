@@ -15,6 +15,7 @@ from kohakuterrarium.packages.installed.newer_words import (
     NEWER_THAN_LINK,
 )
 from kohakuterrarium.packages.installed.record import can_update, read_record
+from kohakuterrarium.packages.locations import bundled_pins
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import MarketplaceEntry
 from kohakuterrarium.packages.walk import list_packages
@@ -74,7 +75,11 @@ def newer_packages(packages: list[dict] | None = None) -> dict[str, Newer]:
         return {}
     entries = marketplace.stored_entries()
     heads = _state().get("behind") or {}
-    found = {package["name"]: _beyond(package, entries, heads) for package in packages}
+    pins = bundled_pins()
+    found = {}
+    for package in packages:
+        name = package["name"]
+        found[name] = _beyond(package, entries, heads) or _in_build(package, pins)
     return {name: newer for name, newer in found.items() if newer is not None}
 
 
@@ -126,7 +131,7 @@ def _beyond(
     entry = _entry_of(package, record, entries)
     offered = marketplace.newest(entry) if entry is not None else None
     here = record.get("version") or package["version"]
-    if offered is None or not _is_later(offered.tag, str(here)):
+    if offered is None or not is_later(offered.tag, str(here)):
         return None
     if package["editable"]:
         return Newer(marketplace.plain(offered.tag), "")
@@ -137,6 +142,21 @@ def _beyond(
     spec = f"@{shadowed}{entry.name}"
     renamed = f" --name {name}" if name != entry.name else ""
     return Newer(marketplace.plain(offered.tag), f"kt install {spec}{renamed}")
+
+
+def _in_build(package: dict, pins: dict[str, dict[str, str]]) -> Newer | None:
+    """What this build brings beyond an installed package that KT leaves as it is; known
+    also where no marketplace answers."""
+    name, root = package["name"], Path(package["path"])
+    if package["local"] or name not in pins:
+        return None
+    record = {} if package["editable"] else read_record(root) or {}
+    here = record.get("version") or package["version"]
+    tag = pins[name].get("version", "")
+    if record.get("pinned") or not is_later(tag, str(here)):
+        return None
+    comes = not package["editable"] and can_update(root)
+    return Newer(marketplace.plain(tag), f"kt update {name}" if comes else "")
 
 
 def _entry_of(
@@ -163,7 +183,7 @@ def _follows_git(root: Path, record: dict, entries: list[MarketplaceEntry]) -> b
     return not by_name and can_update(root)
 
 
-def _is_later(tag: str, version: str) -> bool:
+def is_later(tag: str, version: str) -> bool:
     """Whether ``tag`` comes after ``version``; false when either is no number."""
     try:
         here = version_numbers.Version(marketplace.plain(version))
@@ -289,6 +309,7 @@ async def keep_looking(then: Callable[[], Awaitable[None]] | None = None) -> Non
 __all__ = [
     "UPDATE_ALL",
     "Newer",
+    "is_later",
     "keep_looking",
     "look",
     "newer_packages",
