@@ -132,7 +132,9 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   nobody connected and written nothing, stderr names it and the run ends with `0`, and
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
-  command that never ends, such as one that watches files, is always waited for.
+  command that never ends, such as one that watches files, is always waited for, and so
+  is one in which something else runs beside the server, such as a test with a server of
+  its own.
 - A `--task` that begins with `/` is a command or skill, as in a chat:
   `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
   `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path. The text of `--task-file` is
