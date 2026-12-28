@@ -460,7 +460,7 @@ class PluginManager(
             self.hook_failed(plugin, "on_load", e)
 
     def set_agent_name(self, name: str) -> None:
-        """Change the name loaded plugins keep their creature state under."""
+        """Change the name loaded plugins know their creature by."""
         for context in (self._load_context, *self._plugin_contexts.values()):
             if context is not None:
                 context.agent_name = name

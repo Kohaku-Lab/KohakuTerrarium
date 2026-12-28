@@ -49,6 +49,7 @@ from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
 )
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.llm.profiles.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.llm.room import room_of
@@ -146,7 +147,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
 
         # The Application layout depends on the composer's controls and bindings.
         self.composer = Composer(
-            creature_name=getattr(agent.config, "name", "creature"),
+            creature_name=created_name(agent) or "creature",
             on_submit=self._handle_submit,
             on_interrupt=self._on_interrupt,
             on_ctrl_c=self._on_ctrl_c,
@@ -965,7 +966,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         self.composer.paste_store.clear()
 
     def _print_banner(self) -> None:
-        name = getattr(self.agent.config, "name", "agent")
+        name = created_name(self.agent) or "agent"
         # The canonical profile name keeps model labels consistent across surfaces.
         model = (
             self.agent.llm_identifier() or getattr(self.agent.llm, "model", "") or ""

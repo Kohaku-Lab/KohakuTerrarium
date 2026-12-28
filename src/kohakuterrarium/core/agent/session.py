@@ -63,6 +63,8 @@ class AgentSessionMixin:
     """Persist the agent into a ``SessionStore`` and report its state."""
 
     def _init_session_state(self) -> None:
+        # Its creature's first name, set once ``config.name`` may be another.
+        self.created_name = ""
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None

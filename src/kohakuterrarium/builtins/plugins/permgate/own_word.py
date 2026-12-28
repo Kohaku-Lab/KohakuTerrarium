@@ -20,7 +20,7 @@ def keep(source: Any, word: str, decision: str) -> None:
     _write(source, [word, decision])
     if word == FREE and source.session_store is not None:
         limited = limits_of(source.host_agent) is not None
-        _vouch_free(source.session_store, source.agent_name, limited=limited)
+        _vouch_free(source.session_store, source.record_name, limited=limited)
 
 
 def forget(source: Any) -> None:
@@ -46,7 +46,7 @@ def _write(source: Any, value: list[str]) -> None:
 
 
 def _shared(source: Any) -> str:
-    return f"{_KEY}:{source.agent_name}"
+    return f"{_KEY}:{source.record_name}"
 
 
 __all__ = ["forget", "keep", "read"]

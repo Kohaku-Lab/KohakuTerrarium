@@ -24,12 +24,16 @@ def record_key(creature: Any) -> str:
 
 
 def set_record_key(creature: Any, key: str) -> None:
-    """Record everything the creature saves from now on under ``key``."""
+    """Record everything the creature saves from now on under ``key``.
+
+    Its agent goes on knowing the name it was created with, for what outlives the session.
+    """
     agent = getattr(creature, "agent", None)
     if getattr(creature, "config", None) is not None:
         creature.config.name = key
     if agent is None:
         return
+    agent.created_name = first_name(creature)
     if getattr(agent, "config", None) is not None:
         agent.config.name = key
     trigger_manager = getattr(agent, "trigger_manager", None)
@@ -45,7 +49,7 @@ def set_record_key(creature: Any, key: str) -> None:
         subagent_manager._parent_name = key
     plugins = getattr(agent, "plugins", None)
     if callable(getattr(plugins, "set_agent_name", None)):
-        plugins.set_agent_name(key)
+        plugins.set_agent_name(agent.created_name)
     # Attached-agent recorders use ``<host>:attached:...`` prefixes, which stay.
     session_output = getattr(agent, "_session_output", None)
     if session_output is not None:

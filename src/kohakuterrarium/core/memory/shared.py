@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.core.memory.ids import GONE, gone_id, new_id, split_id
 from kohakuterrarium.core.memory.model import CREATURE, OUTSIDE, USER, NoteChange
 from kohakuterrarium.core.memory.store import NoteConflict, Notes, replace_once
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.utils.secrets import find_secret, mask_secrets
 
 # From a note as it is now, what it becomes; None when there is nothing to do.
@@ -136,7 +137,7 @@ class SharedNotes:
 
     def _author(self) -> str:
         """What the others know the creature by."""
-        return self._agent.config.name
+        return created_name(self._agent)
 
     def _new(self, name: str, text: str, by: str, secret: str) -> NoteChange:
         text = text.replace("\r\n", "\n").rstrip("\n")

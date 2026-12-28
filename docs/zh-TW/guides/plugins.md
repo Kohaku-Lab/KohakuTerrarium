@@ -229,7 +229,7 @@ KT 自己的外掛裡 `computer` 和 `browser` 一項，`sandbox`、`budget` 各
 
 `context.get_session_state(key)` / `set_session_state(key, value)` 存對話裡所有生物共用的狀態。團隊分在幾台電腦時每台各存一份；使用者一律允許的工具（`permgate`）由 KT 保持一致。
 
-要在之後接著做時還在的狀態，用 `context.get_state(key)`、`context.set_state(key, value)`。寫入只屬於這個生物名稱加外掛名稱，就算好幾隻共用一段對話紀錄。沒接 store 時讀回 `None`、寫入沒作用。
+要在之後接著做時還在的狀態，用 `context.get_state(key)`、`context.set_state(key, value)`。寫入只屬於這隻生物的這個外掛，就算好幾隻共用一段對話紀錄，或以前有過同名的生物。沒接 store 時讀回 `None`、寫入沒作用。
 
 值要是單純資料：文字、數字、清單、字典，也可以是集合、日期、路徑、numpy 陣列。自己類別的物件讀不回來，請存欄位。
 

@@ -6,6 +6,7 @@ A veto is raised to the caller, which answers the call with the reason.
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.core.tools.dispatch import dispatch_tool_hooks
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
@@ -25,7 +26,7 @@ async def run_pre_tool_dispatch(
     Raises ``ToolDispatchBlocked`` when one of them vetoes it.
     """
     context = PluginContext(
-        agent_name=agent.config.name,
+        agent_name=created_name(agent),
         working_dir=Path(getattr(agent.executor, "_working_dir", ".")),
         model=getattr(getattr(agent, "llm", None), "model", ""),
         _host_agent=agent,

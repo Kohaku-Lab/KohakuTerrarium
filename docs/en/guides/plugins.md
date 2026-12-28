@@ -277,8 +277,9 @@ of the session share. In a team on several machines each machine keeps its own; 
 always allows (`permgate`) is brought together by KT.
 
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
-should survive session resume. New writes are private to the creature name and
-plugin name, even when several creatures share one session store. Without an
+should survive session resume. New writes are private to the creature and
+the plugin, even when several creatures share one session store or one of the same
+name was there before. Without an
 attached store, reads return `None` and writes are no-ops.
 
 A value is plain data: texts, numbers, lists, dicts, and also sets, dates, paths and arrays
