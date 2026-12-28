@@ -1,6 +1,6 @@
 ---
-title: 設定檔
-summary: 生物設定檔怎麼寫：換模型、加工具、sub-agent、觸發器、外掛，以及拿另一隻來改。
+title: 照要做的事找設定
+summary: 生物設定檔裡的「怎麼……？」：換模型、加工具、sub-agent 或觸發器、設上限、讓它在伺服器上工作、把生物串起來。
 tags:
   - guides
   - config
@@ -9,13 +9,18 @@ tags:
 
 # 設定檔
 
-這一頁按你想做的事，講生物的設定檔怎麼寫。
+找到你想改的那件事，把那幾行抄過去。全部寫在生物的 `config.yaml` 裡（JSON 和 TOML 也行）；生物資料夾裡有什麼看[做一隻生物](creatures.md)，每個欄位的型別和預設值看[設定檔參考](../reference/configuration.md)。
 
-設定檔用 YAML（JSON 和 TOML 也行）。這裡只講常用的，每個欄位的說明在[設定檔參考](../reference/configuration.md)。
+| | |
+|---|---|
+| **用什麼思考** | [模型](#怎麼換模型)、[壓縮](#怎麼設定壓縮)、[工具呼叫格式](#怎麼換工具呼叫的格式) |
+| **能做什麼** | [工具](#怎麼加工具)、[sub-agent](#怎麼加-sub-agent)、[MCP 伺服器](#怎麼加-mcp-伺服器)、[skill](#怎麼選擇從哪些資料夾找-skill)、[外掛](#怎麼用外掛擋下某些工具呼叫) |
+| **什麼時候跑** | [觸發器](#怎麼加觸發器)、[沒人講話也跑](#怎麼讓生物不用等人講話自己做事)、[輸入](#怎麼加自己的輸入)、[輸出](#怎麼把輸出送到別的地方) |
+| **做到什麼程度** | [輪數和時間](#怎麼讓它到某個時候就停)、[花費](#怎麼用美元設上限)、[先問你](#改東西前先問你) |
+| **在哪裡工作** | [伺服器或容器](#怎麼讓它在伺服器上工作)、[某個資料夾](#怎麼選工作資料夾) |
+| **跟別人一起** | [拿另一隻來改](#怎麼拿現成的生物改)、[把回答交下去](#怎麼讓一隻的結果一定送到另一隻) |
 
-先看過[做一隻生物](creatures.md)會比較好懂；想知道各部分怎麼湊在一起，看[組合 agent](../concepts/foundations/composing-an-agent.md)。
-
-任何地方都能用環境變數：`${VAR}` 或 `${VAR:default}`。
+任何地方都能用 `${VAR}` 或 `${VAR:default}` 從環境變數帶值。生物用的金鑰或密碼最好這樣給：你在 KT 裡替它輸入一次的值存在金鑰庫裡，紀錄檔裡永遠看不到。
 
 ## 怎麼換模型？
 
@@ -63,7 +68,7 @@ controller:
 
 ### 看供應商有哪些模型、加進來
 
-先在「設定」→ **供應商**設金鑰或登入。之後 KT 向供應商讀它有哪些模型：你自己加的相容 OpenAI 或 Anthropic 的供應商從你填的位址讀；Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen、OpenCode Go 從各自服務讀。MiniMax 是內建的、相容 OpenAI 的供應商；套件也能替自己的供應商提供清單。Qwen（阿里雲 Model Studio）要選發金鑰的區域並存下它的位址，預設維吉尼亞，其他區域還要填 Model Studio 的 workspace ID。OpenRouter 和 OpenCode Go 沒登入、沒金鑰也看得到公開清單；設了金鑰後看到的是你帳號或 workspace 的清單。
+先在「設定」→ **供應商**設金鑰或登入。之後 KT 用你的金鑰向那個服務讀模型清單。Qwen（阿里雲 Model Studio）要選發金鑰的區域並存下它的位址，預設維吉尼亞，其他區域還要填 Model Studio 的 workspace ID。OpenRouter 和 OpenCode Go 還沒有金鑰時也看得到公開清單。
 
 「設定」→ **模型**最上面是預設模型和壓縮用的模型，接著每個供應商的模型；還沒金鑰或登入的排下面。按**新增模型**（或供應商旁的 **+**）點一個模型就加入並打開；KT 裡已經有的只會打開。打開清單、換供應商或按**重新整理**，只會讀你選的那一家，清單分頁的一次抓一頁。供應商不肯列時會說，仍能用**自行填寫**加。加的模型存在這裡，供應商連不上時也在。
 
@@ -519,6 +524,25 @@ max_iterations: 30
 ```
 
 生物和寫 `budget_inherit: true` 的 sub-agent（預設）都從這份扣。
+
+## 怎麼用美元設上限？
+
+```yaml
+plugins:
+  - name: budget
+    options:
+      cost_budget: [4, 5]      # a reminder at $4, the end at $5
+```
+
+生物、它的 sub-agent、`/btw` 和它開出來的每一隻生物都算在內，別台電腦上的也算。到頂之後，你按一下或用 `/more` 就讓它繼續。同一個外掛也能限制模型呼叫次數（`turn_budget`）、工具呼叫次數和時間；看[內建外掛參考](../reference/builtin-plugins.md#budget)和[費用](cost.md)。
+
+## 怎麼讓它在伺服器上工作？
+
+```yaml
+works_at: dev@vps.example:/srv/bot      # or container:my-box:/work
+```
+
+生物、它的對話和你的金鑰都留在這台，指令和檔案在那一台。看[在伺服器或容器裡工作](work-elsewhere.md)。
 
 <a id="怎麼接一條確定性的-pipeline-邊"></a>
 

@@ -1,6 +1,6 @@
 ---
 title: 外掛
-summary: 外掛掛在執行期事件上，也能加提示詞文字：各掛在哪、怎麼組合、什麼時候該用。
+summary: 不改生物就能改它的行為：改東西前先問、設上限、沙盒、記憶；KT 附了哪些，以及怎麼自己寫。
 tags:
   - guides
   - plugin
@@ -9,9 +9,9 @@ tags:
 
 # 外掛
 
-這一頁給想在模組*之間*加行為、又不想改任何模組的人。
+外掛改變生物做事的方式，生物本身不用動：指令執行前先問你、把花費限在幾美元內、把它關在一個資料夾裡、替它記事，或給它一個瀏覽器。生物跑著的時候就能開關外掛、改它的選項。
 
-外掛改的是控制器、工具、sub-agent 和模型之間怎麼接，不是模組本身。外掛是一個 `BasePlugin` 類別：掛在執行期事件上（模型呼叫前後、工具分派和執行前後、sub-agent 執行、壓縮、中斷等），也能往系統提示詞加文字。
+你可以用 KT 和套件附的外掛，也可以自己寫：一個 Python 類別，站在模型、工具和 sub-agent 中間，能看、能改、能擋掉經過的東西，也能帶自己的工具、指令和提示詞文字。
 
 先看概念：[外掛](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)。
 
@@ -24,6 +24,64 @@ tags:
 | 對執行中的某隻生物關掉某個工具 | 對話的**設定** → **工具與外掛** | `/module` | |
 | 寫進生物本身 | **Studio** → 該生物 → **外掛** | | 生物設定的 `plugins:` |
 | 裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
+
+## 內建執行期外掛
+
+它們用的 hook 跟你自己寫的外掛一樣。每個選項看[內建外掛參考](../reference/builtin-plugins.md)。
+
+| 名稱 | 類型 | Hook | 用途 |
+|---|---|---|---|
+| `sandbox` | 外掛 | `pre_tool_execute`、`runtime_services` | 硬性能力限制：檔案讀寫範圍、網路允許清單、子程序 syscall 等級。能力設定檔（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加各軸覆寫。執行中能重新設定。 |
+| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 限制生物的模型呼叫次數、工具呼叫次數和時間；`cost_budget` 用美元限制它、它的 sub-agent 和它開出來的每一隻生物。 |
+| `repeat_guard` | 外掛 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 預設開。同一呼叫被拒 10 次後結束這輪（`repeat_refusals`）。同一工具呼叫同參數同錯誤連失敗 3 次後（`repeat_failures`）擋它，直到參數改或新一輪。 |
+| `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開。`/persistent on` 讓 agent 做到完成為止：模型用 `wake_later` 安排自己何時醒；背景工作在跑又沒安排時由外掛叫醒。見[參考](../reference/builtin-plugins.md#persistent)。 |
+| `permgate` | 外掛 | `pre_tool_execute`、`on_load` | 工具呼叫由使用者核准：把確認送輸出匯流排等回覆。 |
+| `compact.auto` | 外掛 | `post_llm_call`、`on_load` | 模型呼叫 token 用量高時觸發 context 壓縮。 |
+| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 預設開。加 `canvas`：聊天旁的網頁、文件、程式碼和圖片。見[聊天小工具](chat-widgets.md)。 |
+| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 預設開。行內 UI：agent 在回答裡寫表格、圖表、示意圖和控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
+| `ui.view` | 外掛 | `contribute_tools` | agent 提出對網頁某檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
+| `computer` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 預設開；在設定開一個位置前什麼都不顯示。給生物工作用的桌面。見[電腦操作](computer-use.md)。 |
+| `browser` | 外掛 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 給生物用的瀏覽器。見[瀏覽器](browser.md)。 |
+| `goal` | 外掛 | `contribute_user_commands` | `/goal`：跨很多輪的任務。KT 自己會加。見[目標](goal.md)。 |
+| `gems` | 外掛 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 讓生物成為 [Gems](gems.md) 的部分。KT 自己會加。 |
+| `auto-compact` | 外掛包 |（無）| 展開成 `compact.auto`。唯一內建執行期外掛包。 |
+
+在生物裡使用：
+
+```yaml
+default_plugins: ["auto-compact"]
+plugins:
+  - name: sandbox
+    options:
+      profile: WORKSPACE
+      backend: auto                # 或 "audit"：只記錄，不阻擋
+      network_allowlist: ["api.example.com"]
+  - name: budget
+    options:
+      turn_budget: [40, 60]
+      tool_call_budget: [75, 100]
+      # walltime_budget: [300, 600]
+```
+
+或在每個 sub-agent 上使用：
+
+```yaml
+subagents:
+  - name: reviewer
+    type: custom
+    system_prompt: "Review the change."
+    tools: [read, grep]
+    default_plugins: ["auto-compact"]
+    plugins:
+      - name: budget
+        options:
+          turn_budget: [40, 60]
+          tool_call_budget: [75, 100]
+```
+
+套件 `kt-biome` 帶了更多：`context_files`（讀 `AGENTS.md`、`CLAUDE.md` 和 `.cursorrules`）、`agentic_memory`（第二個 agent 記住發生過的事，用得上的時候開口提醒）、`project_commands` 和 `project_agents`（`.claude` 和 `.codex` 裡的那些）、`todo`（工作計畫加提醒）、`family_guidance`（某一系列模型的規則）、`injection_scanner`、`multimodal_guard`、`event_logger` 和 `otel_metrics`。其他的在**資源庫**裡。
+
+內建 sub-agent 已有 `budget`：`explore`、`critic`、`fork` 收到收尾提醒，其他用上面的選項和 `auto-compact`。完整說明看 [sub-agent 指南](sub-agents.md)。
 
 <a id="什麼時候該寫-plugintool-或-module"></a>
 
@@ -349,62 +407,6 @@ class TokenAccountant(BasePlugin):
 ## 範例：seamless memory（外掛裡用 agent）
 
 做一個 `pre_llm_call` 外掛，先取回相關歷史事件，再加在最新訊息後面：要模型留住的用 `self.ctx.add_slip(text)`，只給這次請求的就附一則 `user` 訊息。放在 messages 開頭會讓供應商整段快取失效。甚至能呼叫小型巢狀 agent 判斷哪些相關：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁邊的 agent) 做出來，對話會留下它做了什麼。見 [agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
-
-## 內建執行期外掛
-
-跨各模組的事都做成一般外掛。它們在框架裡沒有特殊地位，用的 hook 跟你的外掛一樣。完整參考：[內建外掛](../reference/builtin-plugins.md)。
-
-| 名稱 | 類型 | Hook | 用途 |
-|---|---|---|---|
-| `sandbox` | 外掛 | `pre_tool_execute`、`runtime_services` | 硬性能力限制：檔案讀寫範圍、網路允許清單、子程序 syscall 等級。能力設定檔（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加各軸覆寫。執行中能重新設定。 |
-| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多軸預算計數和執行（輪次、工具呼叫、時間）。各軸寫在 `options`。 |
-| `repeat_guard` | 外掛 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 預設開。同一呼叫被拒 10 次後結束這輪（`repeat_refusals`）。同一工具呼叫同參數同錯誤連失敗 3 次後（`repeat_failures`）擋它，直到參數改或新一輪。 |
-| `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開。`/persistent on` 讓 agent 做到完成為止：模型用 `wake_later` 安排自己何時醒；背景工作在跑又沒安排時由外掛叫醒。見[參考](../reference/builtin-plugins.md#persistent)。 |
-| `permgate` | 外掛 | `pre_tool_execute`、`on_load` | 工具呼叫由使用者核准：把確認送輸出匯流排等回覆。 |
-| `compact.auto` | 外掛 | `post_llm_call`、`on_load` | 模型呼叫 token 用量高時觸發 context 壓縮。 |
-| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 預設開。加 `canvas`：聊天旁的網頁、文件、程式碼和圖片。見[聊天小工具](chat-widgets.md)。 |
-| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 預設開。行內 UI：agent 在回答裡寫表格、圖表、示意圖和控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
-| `ui.view` | 外掛 | `contribute_tools` | agent 提出對網頁某檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
-| `computer` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 預設開；在設定開一個位置前什麼都不顯示。給生物工作用的桌面。見[電腦操作](computer-use.md)。 |
-| `browser` | 外掛 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 給生物用的瀏覽器。見[瀏覽器](browser.md)。 |
-| `goal` | 外掛 | `contribute_user_commands` | `/goal`：跨很多輪的任務。KT 自己會加。見 [Drive 與 /goal](goal.md)。 |
-| `gems` | 外掛 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 讓生物成為 [Gems](gems.md) 的部分。KT 自己會加。 |
-| `auto-compact` | 外掛包 |（無）| 展開成 `compact.auto`。唯一內建執行期外掛包。 |
-
-在生物裡使用：
-
-```yaml
-default_plugins: ["auto-compact"]
-plugins:
-  - name: sandbox
-    options:
-      profile: WORKSPACE
-      backend: auto                # 或 "audit"：只記錄，不阻擋
-      network_allowlist: ["api.example.com"]
-  - name: budget
-    options:
-      turn_budget: [40, 60]
-      tool_call_budget: [75, 100]
-      # walltime_budget: [300, 600]
-```
-
-或在每個 sub-agent 上使用：
-
-```yaml
-subagents:
-  - name: reviewer
-    type: custom
-    system_prompt: "Review the change."
-    tools: [read, grep]
-    default_plugins: ["auto-compact"]
-    plugins:
-      - name: budget
-        options:
-          turn_budget: [40, 60]
-          tool_call_budget: [75, 100]
-```
-
-內建 sub-agent 已有 `budget`：`explore`、`critic`、`fork` 收到收尾提醒，其他用上面的選項和 `auto-compact`。完整說明看 [sub-agent 指南](sub-agents.md)。
 
 ## 實例：為什麼 `sandbox` 是外掛、不是框架功能
 

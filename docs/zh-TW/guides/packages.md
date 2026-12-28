@@ -1,6 +1,6 @@
 ---
 title: 套件
-summary: 用 kt install 裝套件、kohaku.yaml manifest、@pkg/ 參照，以及發佈自己的套件。
+summary: "安裝別人做的生物、工具和外掛，讓它們保持最新，也能做、檢查、分享自己的套件。"
 tags:
   - guides
   - package
@@ -9,11 +9,9 @@ tags:
 
 # 套件
 
-這一頁講怎麼裝別人做的生物、工具和外掛，以及怎麼做自己的套件。
+別人做的生物、團隊、工具、外掛和網頁上的元件，在**資源庫**按一下或下一個指令就裝好；自己的也用同樣的方式分享出去。
 
-一個 KohakuTerrarium 套件就是帶 `kohaku.yaml` manifest 的資料夾。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、process 性 skill、控制器指令、使用者斜線指令、提示詞片段、framework-hint 覆寫和 LLM preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，之後就能用 `@<name>/path` 指到裡面的東西。
-
-概念入門：[適用範圍](../concepts/boundaries.md)，套件是框架讓「分享可重用元件」變便宜的方式。
+一個 KohakuTerrarium 套件就是帶 `kohaku.yaml` manifest 的資料夾。裡面可以放生物、生態瓶、自訂工具、外掛、sub-agent、觸發器、I/O 模組、skill、控制器指令、使用者斜線指令、提示詞片段、framework-hint 覆寫、LLM preset 和服務、語音服務、聊天軟體、貼圖、各種長期工作，以及網頁上的元件。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，之後就能用 `@<name>/path` 指到裡面的東西。
 
 ## 在哪裡設定
 
@@ -230,6 +228,10 @@ manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/
 - `voice_services:`：聽使用者講話，或把文字唸出來的服務（[自訂模組](custom-modules.md#語音服務)）
 - `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾 `path`
 - `triggers:`：套件解析的觸發器類別
+- `subagents:`：現成的 sub-agent，每個是模組裡的一個 `SubAgentConfig`
+- `drive_registrations:`：你自己定義的一種長期工作，寫 `name`、`kind`、`module` 和 `class`（[從 Python 使用 Drive](programmatic-drive.md)）。`kt validate` 會檢查它；自己建引擎的程式傳這個類別的實例進去
+- `llm_backends:`：[跟模型溝通的另一種方式](#自訂-llm-後端llm_backends)
+- `ui:`：[網頁上的元件](#網頁介面的-uiui)
 - `skills:`：生物能發現的 process 性 skill（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 指令
 - `user_commands:`：人能打的斜線指令
