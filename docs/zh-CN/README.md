@@ -128,7 +128,7 @@ src/kohakuterrarium/
 
   入口
   api/              服务器：HTTP、WebSocket、账号、其他设备
-  cli/              `kt` 的命令
+  cli/              终端里的命令 kt
   terminal/         终端里的几套界面
   serving/          Web 服务器和桌面应用这两个程序
   hosting/          这台电脑上的 KT：安装、开机启动、隧道
