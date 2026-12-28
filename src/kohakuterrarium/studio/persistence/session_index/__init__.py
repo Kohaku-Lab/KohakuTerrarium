@@ -215,6 +215,9 @@ def close_session_index() -> None:
     """Idempotently release every cached index's SQLite handles."""
     with _singleton_lock:
         cached = list(_singletons.items())
+        # Closing one waits for the file it reads; the others begin none meanwhile.
+        for _key, instance in cached:
+            instance.end_reading()
         _singletons.clear()
         for cache_key, instance in cached:
             try:
