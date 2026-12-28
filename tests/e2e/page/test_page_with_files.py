@@ -206,7 +206,6 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
               const wound = new Promise((go) => { one.onseeked = go })
               one.currentTime = to
               await wound
-              // WebKit tells the new place a moment later.
               return [one.duration, Math.round(one.currentTime)]
             }"""
         assert frame.locator("#voice").evaluate(wind, 25) == [SECONDS, 25]
