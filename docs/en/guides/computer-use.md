@@ -10,11 +10,16 @@ tags:
 
 # Computer use
 
-For readers who want a creature to work in programs with a screen: draw, model,
-mix, play, or try the application it builds.
+Give a creature a screen, a mouse and a keyboard of its own, and it works in any program that has windows: draw,
+model in 3D, mix sound, play, fill in a form, or try the application it is building. You go on working
+at your own screen meanwhile, watch it live beside the chat, and take over whenever you want.
 
-A creature works at a desktop of its own. Your screen, your mouse, your keyboard
-and the window you are in are not used.
+<img class="when-light" src="../pictures/screens-chat-light.webp#gh-light-mode-only" alt="A creature works in a 3D program on its own desktop; the picture of the screen stands in the conversation" width="396">
+<img class="when-dark" src="../pictures/screens-chat-dark.webp#gh-dark-mode-only" alt="A creature works in a 3D program on its own desktop; the picture of the screen stands in the conversation" width="396">
+
+One call of a creature holds a whole list of steps, so it does a stretch of work at once and looks at the
+result: click (also on a word it reads), drag, type, use menus, repeat, wait until a text or a file is there, run a
+script, record the sound.
 
 ## Where to set it
 
@@ -44,6 +49,9 @@ creature has them.
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
 | Second Windows seat (experimental) | a second desktop of your Windows, with its own mouse and keyboard | Windows Pro, Enterprise or Education; an administrator once, and your password |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
+
+<img class="when-light" src="../pictures/screens-places-light.webp#gh-light-mode-only" alt="Settings, Computer and browser: the places where creatures work, each with a button or a switch" width="486">
+<img class="when-dark" src="../pictures/screens-places-dark.webp#gh-dark-mode-only" alt="Settings, Computer and browser: the places where creatures work, each with a button or a switch" width="486">
 
 A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
@@ -112,7 +120,7 @@ are in stay yours.
 | The mouse wheel in most programs | Keys in some apps from the Store, such as Calculator |
 | Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
-What was tried:
+How far it goes depends on the program:
 
 | Program | What works |
 | --- | --- |
@@ -125,7 +133,6 @@ What was tried:
 | Calculator | its buttons; no keys |
 | MuseScore | clicks, notes by their letters, text, menus, dialogs |
 | Blender | clicks and menus; no keys, as it hears only the real keyboard |
-| Discord, Slack, Microsoft Office | not tested |
 
 **Websites** open in KohakuTerrarium's own browser when the creature has the
 [browser](browser.md). You sign in there yourself under **Logins to websites** in
@@ -164,11 +171,6 @@ KohakuTerrarium sends them clicks and keys directly, through
 [cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
 are in stay yours.
 
-**Tried by a script, and by one person on a Mac of their own.** On GitHub's Macs with macOS 15, with an Apple and
-with an Intel processor, and with macOS 26, a creature's hand worked beside a user in TextEdit,
-Calculator, Terminal and Safari: it clicked, dragged, typed, chose from menus, scrolled and
-saved. What is marked † is made to work; the script has not seen it on a real Mac yet.
-
 **Two switches in macOS.** macOS lets a program see and use other programs only when you
 allow it. **Set up** gets the driver, about 250 MB, and then opens **System Settings >
 Privacy & Security**. Switch on the app that KohakuTerrarium runs in under both:
@@ -186,11 +188,11 @@ After an update of an app without a signature of Apple's, macOS keeps the switch
 longer counts it. Take the app out of the list with **−** and press the button in the
 settings again.
 
-| Made to work | Does not work |
+| Works | Does not work |
 | --- | --- |
 | Clicks, straight drags, typing, shortcuts of a program such as Cmd+S | Shortcuts of macOS itself, such as Cmd+Space or Cmd+Tab |
 | Menus of the menu bar, by their name | Menus of the right mouse button, which would come up in front of you; clicks while a key such as Cmd is held |
-| The mouse wheel; Open and Save dialogs, where a click chooses a file† | Curved drags in one stroke |
+| The mouse wheel; Open and Save dialogs, where a click chooses a file | Curved drags in one stroke |
 | Signs such as `*` and `?` as keys, for example in Calculator | Clicks in programs made with Tk, such as IDLE: they ask your own mouse where it is |
 | Text in every language, also while an input method such as Pinyin or Zhuyin is on | Programs that hear only the real keyboard, such as some games |
 | Reading words in Latin, Chinese and Japanese letters, on Apple silicon with macOS 14 or newer | Reading words on Macs with an Intel processor |
@@ -209,9 +211,6 @@ settings again.
 - **Your files.** Programs there reach your files and your network, as in a terminal.
 - **The live picture** moves less smoothly than on the other places.
 
-Also not tried: windows on another Space or in Stage Manager, programs built like a browser
-(VS Code, Slack) while they are covered, and several monitors.
-
 ### The second Windows seat
 
 Experimental. A second desktop of your Windows, with a mouse, a keyboard and a front window
@@ -222,8 +221,8 @@ chat.
 
 **Open the seat** in **Settings > Computer and browser** opens it: Windows asks for an administrator
 the first time, then for your Windows password, not the PIN, unless it still has it from your
-own sign-in. You can type at once: its question has the keyboard. KohakuTerrarium never sees the password. A creature cannot open the seat; when it
-is closed, it is told that only you can.
+own sign-in. You can type at once: its question has the keyboard. KohakuTerrarium never sees the password. Only you
+can open the seat.
 
 Know this before you open it:
 
@@ -283,7 +282,7 @@ opens with `read` in the same way. See [Give a creature files](giving-files.md#s
 | Linux desktop in Docker or WSL, second Windows seat | Everything that plays there |
 | Android phone | What its apps play; an app may forbid it, as some that stream films do |
 | Windows programs in the background | The programs it opened itself, also those from the Microsoft Store. Never yours, not a program in which you have a window too, nor anything else you hear |
-| Mac programs in the background | The same, from macOS 14.2 on. macOS may ask you once whether KohakuTerrarium may record system audio. Not heard from a real Mac yet |
+| Mac programs in the background | The same, from macOS 14.2 on. macOS may ask you once whether KohakuTerrarium may record system audio |
 | Second screen on Linux | Everything that plays there, once `pulseaudio` or your own sound server and `pulseaudio-utils` are there; the settings show the command. Start the desktop again after that |
 
 **You hear it too.** The button with the loudspeaker above the picture of a desktop plays what

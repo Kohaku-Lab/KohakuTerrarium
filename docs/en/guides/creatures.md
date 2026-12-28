@@ -1,6 +1,6 @@
 ---
 title: Authoring creatures
-summary: Prompt design, tool and sub-agent selection, LLM profile choice, and publishing creatures for reuse.
+summary: A creature is a folder with a config and a prompt. What goes into it, from the model and the tools to what wakes it and where it works, and how to build on one that is there.
 tags:
   - guides
   - creature
@@ -9,9 +9,11 @@ tags:
 
 # Creatures
 
-For readers who want to author, customize, or package a standalone agent.
+A **creature** is an agent of your own: a folder with a `config.yaml` that says which model it uses, what it can do,
+what wakes it and where its answers go, and a prompt that says who it is. The same folder runs in the page, in a
+terminal, in a script or as a member of a team, and another creature can build on it and change one line.
 
-A **creature** is a self-contained agent: its own controller, tools, sub-agents, triggers, prompts, and I/O. A creature runs standalone (`kt run path/to/creature`), inherits from another creature, or ships inside a package. It never knows whether it's in a terrarium.
+You can write it by hand, as this page shows, or [say what it is to do](raising-creatures.md) and have it built.
 
 Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md), [composing an agent](../concepts/foundations/composing-an-agent.md), [module index](../concepts/modules/README.md).
 
@@ -19,7 +21,7 @@ Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md),
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Make a new creature | **Studio** → say what it shall do → **Raise it** | | `kt setup --start own`, or a folder with a `config.yaml` |
+| Make a new creature | **Studio** → say what it is to do → **Raise it** | | `kt setup --start own`, or a folder with a `config.yaml` |
 | Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
 | Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt ui <folder>` |
 | Change a running one only | The session's **Settings** | In full screen (`ctrl+t`): Settings (`alt+5`), the part **This session** | |
@@ -54,7 +56,24 @@ tools:
   - bash
 ```
 
-Each field matches an `AgentConfig` dataclass. See [Configuration](configuration.md) for the task-oriented index and [reference/configuration](../reference/configuration.md) for every field.
+### What a config can say
+
+| It decides | Fields |
+|---|---|
+| Who it builds on | [`base_config`, `no_inherit`, `prompt_mode`](#inheritance) |
+| What thinks | `controller` (model, effort), `subagent_models`, `child_models`, [`outage`](../reference/configuration.md#while-a-service-does-not-answer) for a service that is silent |
+| What it can do | [`tools`, `subagents`](#tools-and-sub-agents), [`mcp_servers`](#mcp-servers-per-creature), [`plugins`](#plugins), `skills` |
+| What wakes it | [`triggers`](#triggers), [`startup_trigger`](#startup-trigger), [`input`](#input-and-output) |
+| Where its text goes | [`output`, `named_outputs`](#input-and-output), `output_wiring` in a team |
+| Where it works | the folder it is started in; `works_at` for [a server or a container](work-elsewhere.md); `pwd_guard` for files outside of the folder |
+| What it remembers | `memory`, `history`, [`compact`](#compaction) |
+| How far it goes | [`termination`](#termination-conditions), `max_iterations`, the plugin [`budget`](../reference/builtin-plugins.md#budget) |
+| How it behaves in a team | `attention` (which channel messages it reads at once), `spawn` (how many helpers) |
+| How it looks | `look` |
+
+Every field, with its type and default: [Configuration reference](../reference/configuration.md). By task:
+[Configuration](configuration.md). A mistake is told with file and line when the creature starts, and by
+`kt doctor <folder>` before.
 
 ## Inheritance
 
@@ -300,7 +319,8 @@ triggers:
 ```
 
 Built-in types: `timer`, `schedule` (by the clock, for example
-`daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `context`, `channel`, `custom`, `package`. A creature that shall
+`daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `happening`
+([on your phone](#what-happens-on-your-phone)), `context`, `channel`, `custom`, `package`. A creature that is to
 set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). A creature that
 runs already gets its times from you ([below](#timed-checks)), a [Gems](gems.md) or an [agent that manages KT](symbionts.md#the-whole-kt):
 "every morning at nine, tell me what is new" (`kt_change`, action `times`). Module docs:

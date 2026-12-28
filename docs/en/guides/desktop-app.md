@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-summary: The installed app (Windows, macOS and Linux) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
+summary: "KT as an app of Windows, macOS and Linux: tray, notifications you can answer, a key that calls it, a small window that stays on top, windows of their own for sessions, and your files by drag and drop."
 tags:
   - guides
   - desktop
@@ -9,9 +9,14 @@ tags:
 
 # Desktop app
 
-There are two ways to get the desktop window. They show the same interface and share
+The app has the whole page of KT in a window of its own, and what only an app can do: creatures go on
+working from the tray, a notification can be answered where it appears, one key brings KT to the front from
+anywhere, and a small window that stays on top shows who is at work.
+
+There are two ways to get the window. They show the same interface and share
 `~/.kohakuterrarium` (settings, sessions, installed packages), so you can switch
-between them.
+between them. Everything on this page is in the installed app; what `kt app` has is in
+[its own section](#kt-app-and-a-gems).
 
 | | Installed app | `kt app` |
 |---|---|---|
@@ -32,6 +37,10 @@ What only the desktop app has is set in its window, under Settings → **Desktop
 |---|---|
 | Keep it running when the window is closed, start it at login | **Keep running in the tray**, **Start at login**, **Start in the tray** |
 | Bring it to the front with a key | **Summon shortcut** |
+| Allow or deny a call from the notification (Windows) | **Answer approvals from notifications** |
+| Keep the computer awake while creatures work | **Keep the computer awake** |
+| Open a folder from Explorer (Windows) | **Open folders from Explorer** |
+| See the desktop through the side bar (Windows 11) | **Window material** |
 | Use `kt` in a terminal | **Terminal command** |
 | Store API keys in the system keychain | **Keep API keys in the system keychain** |
 | Update the window, look at the backend | **App updates**, **Backend process**, **Diagnostics** |
@@ -90,6 +99,21 @@ while agents work, or only on mains power). Settings are stored in
 `shell-settings.json` in the app's config folder. A **Desktop** button beside
 **Settings** in the left rail lists the current values and opens this section; a card on the first start
 offers the most useful switches.
+
+## Answer from the notification
+
+On Windows, **Settings → Desktop → Answer approvals from notifications** (off until you turn it on) puts
+the buttons for allowing and denying onto the notification of the system. A creature that waits for your
+permission goes on without your opening the window. Which events notify you at all is in **Settings →
+Notifications**.
+
+## A small window that stays on top
+
+**Show or hide the creatures window** in the tray menu, or **Running creatures: show or hide the
+overlay** in the search (Ctrl+K), opens a small window above all other programs. It lists the running
+sessions with their creatures, who is at work and how many tokens each has used. Click a session and the
+main window comes to the front with it. Drag it where you want it. In a browser the same list
+floats in the page. [Packages](ui-extensions.md#overlays) can bring such windows too.
 
 ## The backend and the runtime
 
@@ -152,16 +176,16 @@ right-click there goes to that screen. A picture of another website that does no
 KT read it opens in your browser and cannot be copied or saved here. In a browser and
 on a phone, the menu of the browser is used.
 
+<img class="when-light" src="../pictures/desktop-picture-light.webp#gh-light-mode-only" alt="The menu of a picture: copy, save, open in a new window" width="395">
+<img class="when-dark" src="../pictures/desktop-picture-dark.webp#gh-dark-mode-only" alt="The menu of a picture: copy, save, open in a new window" width="395">
+
 ## Dragging generated images out
 
 In the installed desktop app, drag a tool's session-artifact image from the chat
 onto your desktop or another application to hand it the existing image file.
 This works in the main window and popped-out session windows, including collapsed
-tool previews. It is available only with the app's local backend selected; remote
-hosts, ordinary browser windows, and images that are not session artifacts keep
-the browser's normal drag behavior. Clicking a preview does not start a file drag.
-A pending path lookup is discarded if you release the pointer, leave the window,
-or start another gesture.
+tool previews, for the KT of this computer. With a KT elsewhere, and for other
+images, dragging does what it does in a browser.
 
 ## Application menu (macOS)
 
@@ -195,11 +219,8 @@ box to insert their full paths at the selected text or caret, one quoted path pe
 line. This works in the main window and popped-out session windows. Paths refer to
 this computer; pasting them does not upload the files to a remote host.
 
-Plain text keeps its normal paste behavior. Screenshots and other file pastes with
-no native file paths use the existing attachment flow, as do browser, pywebview,
-and non-Windows shells. If the draft changes while the native path lookup is
-pending, that paste is discarded rather than inserted into another draft; paste
-again in the intended message box.
+Text is pasted as text, and a screenshot becomes an attachment. In a browser, in `kt app` and on
+macOS and Linux, pasted files become attachments too.
 
 ## Summon shortcut
 
@@ -212,11 +233,9 @@ already owns the combination, the setting says so and keeps the previous one.
 ## Dropping files
 
 Drag files from your desktop onto a chat and their full paths are added to the message
-box, one backtick-quoted path per line, ready for the agent to read. The paths replace the current selection or are inserted at the caret; without a valid
-selection they are appended on a new line. Focus returns to the composer after insertion.
-The chat highlights while the files are over it; split views drop into whichever chat
-is under the pointer. This inserts paths, not uploaded attachments. Browser drops keep
-the existing attachment behavior.
+box, one backtick-quoted path per line, ready for the agent to read. They replace the marked text or
+go in at the caret. The chat highlights while the files are over it; in a split view they go to
+the chat under the pointer. In a browser, dropped files become attachments.
 
 ## Links
 
@@ -260,14 +279,13 @@ before. When you open a window again it makes a new one-time token for it, in a 
 the KT folder that only your account may read; the token is removed from there at once
 and works once.
 
-## First run on an unsigned build
+<a id="first-run-on-an-unsigned-build"></a>
 
-Release builds are not signed with a paid developer certificate.
+## The first start
 
-- **Windows:** SmartScreen may say "Windows protected your PC". Choose **More
+- **macOS:** the app is signed and checked by Apple (notarized). It opens like any other.
+- **Windows:** the installers are not signed yet. SmartScreen may say "Windows protected your PC": choose **More
   info → Run anyway**.
-- **macOS:** the app is ad-hoc signed. If macOS blocks it, open **System Settings →
-  Privacy & Security** and choose **Open Anyway** once.
 
 Release assets list SHA-256 sums so you can verify the download.
 

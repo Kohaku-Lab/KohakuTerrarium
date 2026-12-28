@@ -114,9 +114,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
    A single TCP/443 hop carries the entire protocol. No firewall
    rules, no separate signalling channel.
 2. **The browser can speak it.** Studio's web UI and the worker
-   client use the same wire format and the same envelope codec, so the
-   browser dashboard could itself appear as a Lab client in a future
-   release without re-implementing anything.
+   client use the same wire format and the same envelope codec.
 3. **It's bidirectional and message-framed.** The L2 envelope sits
    one-to-one inside a WebSocket binary frame; we never have to
    reinvent message boundaries on top of a byte stream.
@@ -295,8 +293,6 @@ The host also tells a plugin on any node what became of a session it remembers
 
 ## Sessions: mirrored by syncing events
 
-The most unique design choice in the Lab is how persistence works.
-
 ### Authoritative writer + read-side mirror
 
 Every running creature has exactly one **authoritative** `SessionStore`
@@ -474,7 +470,7 @@ another machine needs the config file or its own copy of the key. Only a session
 without a manifest uses `config_path` when the folder exists, and the
 snapshot otherwise (`session/resume/resume.py::_rebuild_agent`).
 
-### Single-creature resume (CF-6 baseline)
+### Single-creature resume
 
 For one creature on one worker:
 
@@ -493,7 +489,7 @@ worker: WorkerSessionAttacher.attach(creature_id)
 host: register session in _meta; respond with the synthesized Session handle
 ```
 
-### Multi-creature graph resume (CF-6 cluster)
+### Multi-creature graph resume
 
 For a cluster spanning multiple workers (each worker hosts part of
 the cluster's connected component), the user passes a `members`
@@ -527,12 +523,7 @@ each member's mirror meta, so a cluster can be auto-discovered from
 any member's saved file (the route does this when `members` is
 omitted).
 
-**This is tested end-to-end** by `tests/e2e/machines/test_journey.py`
-step *32g CF-6 cluster resume*: it spawns alpha on w1 + bravo on w2,
-forms a cross-node channel between them, drives chat traffic across
-the bridge, deletes both active sessions, then resumes via the
-members API and verifies `_cluster_links` is repopulated and chat
-still routes correctly.
+`tests/e2e/machines/test_journey.py` drives this from end to end.
 
 ### Runtime topology changes
 
@@ -541,18 +532,157 @@ applied is written, with the rest of the graph, into the graph manifest of the
 session after every change, and a resume rebuilds from it. See
 [the live graph manifest](impl-notes/graph-and-sessions.md).
 
-### Known limits today
+### What a resume does in each case
 
-| Scenario | Status |
+| Case | What happens |
 |----------|--------|
-| 1 creature on 1 worker | ✅ tested (journey 32d) |
-| Recipe-spawned multi-creature graph on the host | ✅ uses standard `_resume_terrarium_into_engine` |
-| Cluster of N=2 workers, 1 creature each, cross-node bridged | ✅ tested (journey 32g / CF-6) |
-| Cluster of 3+ workers | ⚠ untested (same mechanism, just more members) |
-| Cluster with multiple creatures per worker | ⚠ untested but should work; each worker's resume rebuilds its own graph independently |
-| Per-creature `on_node` inside a recipe file | ❌ not supported: recipe schema has no node field. Compose manually via individual `add_creature(on_node=…)` + `service.connect` |
-| Resume a team while a machine of it is away | ✅ the others resume, its creatures join once it is back |
-| Resume on a worker that is named in the request and is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
+| One creature on one worker | The flow above |
+| A recipe on one node, with any number of creatures | That node rebuilds its graph with `_resume_terrarium_into_engine` |
+| A team over several workers | Each worker rebuilds its own graph; the host connects them |
+| A team, one machine of which is away | The others resume, its creatures join once it is back |
+| A worker that the request names and that is offline | 404 with the name of the worker; reconnect it or name another one |
+
+A recipe file has no field for the node of a single creature: it runs whole on the node one picks. A team over
+several nodes is made with `add_creature(on_node=…)` and `service.connect`, or on the page.
+
+## While a node is away
+
+A worker that loses its connection keeps running its creatures and joins
+again by itself. Until then the host remembers what it runs. The
+[guide](../guides/laboratory.md#when-a-worker-is-away) says what a user sees; this is what the nodes do:
+
+- Its creatures, their ids and its sessions stay its own. Another worker
+  that names one of them is ignored, and new creatures get other ids.
+- A team that spans it is a team again as soon as it is back. When its process
+  was started again, or the host too, the host resumes there what the running team misses.
+- What was recorded meanwhile is sent to the host's mirror.
+- `group_status` still lists its creatures, as they were known last and with
+  the time it left. The other group tools change nothing that needs it, and say
+  so, except for the next point.
+- Its creatures and channels can be removed, and its creatures stopped, by you or by a
+  creature, which can also pause and kill them. For the team that counts at once; the
+  worker does it when it is back, also after a restart of the host. A creature that
+  you made privileged meanwhile is left alone when another creature had asked for it,
+  and one whose session was resumed since is not stopped. Starting takes back a stop
+  that waits for the machine, and resuming a pause; otherwise both need the machine.
+- Its sessions can be stopped or ended as a whole. What a session has on other machines
+  stops at once; the part on this one does when it is back, also after a restart of the
+  host. Until then the session shows `stops once it is back` or `ends once it is back`;
+  **Keep it running**, starting one of its creatures or resuming it on another machine
+  takes that back.
+- In a team that goes on without it, and in the graph, its creatures stay visible in
+  grey with `away since` and what waits for them. Stop, start and remove are there as
+  for any other creature. The graph does not show which outputs they are wired to.
+- That team keeps its id, its name and its place in the lists, also when the machine of
+  its first part is the one that is away. Its chat, its channels and the graph show the
+  rest of it, and it can be renamed and stopped as before. `going_on` in
+  `GET /api/lab/status` has the ids of such teams. A new name, notes and what you mark as
+  a decision in a channel meanwhile reach the machine when it is back.
+- The channels of the team go on, also when the team was started on the machine that is
+  away: the others read and write there, and you can add, change and remove channels.
+- Creatures that you parted from each other stay parted when their machine or the host is
+  back.
+- The chat of such a creature, in the browser and in ktui, shows what the host's mirror
+  has of it, with the time up to which that reaches. What the mirror does not have
+  shows once the worker is back.
+- Its [pearls](../guides/canvas.md) and the memory notes of the session can be read from the mirror
+  too, also after a reload. A text you change is kept in your browser and saved once the
+  worker is back. Notes can be changed only then; drives, plugins and notes for later
+  sessions are on the worker alone.
+- The conversation of a sub-agent can be read from the mirror as well. It is sent once,
+  when the sub-agent has ended, after everything else, so over a slow line it can take
+  a while; what had not arrived shows once the worker is back. A worker with an older
+  KohakuTerrarium sends none.
+- Channel messages, `group_send` messages and wired outputs for its creatures
+  wait on the sender's machine and arrive in order, each once, when it is back.
+  They wait as long as it takes, on disk, so that they also outlive a restart of
+  the sender's machine; a direct message or a wired output then goes on once the
+  sender's session is resumed. What a creature says on a channel right after a
+  restart, before the other machines listen again, waits in the same way. The
+  sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
+  wait, and for whom.
+- The list of saved sessions marks what ran there as `machine away`. Once the
+  worker is back they are running again, also when its process was started again
+  meanwhile. Until each one runs, the page says that it is being resumed, and `returning`
+  in `GET /api/lab/status` names it. A creature whose turn was cut off then waits for
+  **Continue**, with what it had answered so far. If the
+  host was started again too, such a creature goes on by itself like those of the
+  host, unless the worker had crashed or lost its power: then it waits for
+  **Continue** all the same. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
+- A session that does not come back says why: on the first page, in History, and for a
+  creature of a team also on the graph and in its chat (`did not come back`). After a
+  failure that may pass, such as a lost connection or a file that is still open, it is
+  tried again after 5 and 15 seconds and 1, 3 and 10 minutes, and the page says when. A
+  missing folder or a damaged file waits for you, as does what failed every time. `Retry`
+  brings it back at once; a turn that was cut off goes on or waits for **Continue** as
+  above. `Dismiss` leaves it as
+  it is; you can still resume it from History. What you write to such a creature
+  meanwhile waits for it.
+
+A worker can also hang, or its network can go silent without closing the
+connection. After about one and a half heartbeats without a sign of life
+(7.5 seconds), reading its creatures ends with "machine 'worker-1' does not
+answer". Anything the worker sends counts as a sign of life, so a large answer
+over a slow line is waited for.
+
+A worker that only answers late holds up nobody else. The lists, the graph, the channels
+and the chat of a team open at once with what it said last, and what is new follows when
+its answer is there. When it has said nothing for 20 seconds, `last known` stands at its
+name. Only what needs that very worker waits for it.
+
+What you send to a creature or channel on a worker that hangs or is away is not
+lost. A note says that the message waits, and it arrives once, in order, when the
+worker answers again or is back, also when you have closed the page. While the
+worker is away the chat shows its creatures as `away`, and your message above
+the text box, where you can take it back. An answer you gave to a question before the
+worker was known to be away waits in the same way and counts before what you wrote after it. A question
+that is still open can be answered at once, in the browser and in a terminal: the host keeps the answer, the
+question says that it waits, and you can take it back until the worker is there. Such a question also stays in
+**For you to decide** and in every number and notification, with the name of the machine that is away. When the session goes on on another
+worker, the message arrives there. It waits at the host for as long as it takes,
+also over a restart of the host, and the chat shows since when. It is sent with
+the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older
+KohakuTerrarium, what had not arrived when it hung is lost.
+
+You need not wait for it: resume its session on another connected worker.
+The session belongs to that worker, or to the host, from then on. When the first one
+comes back, it stops its copy and says so in its log. What it did alone becomes a branch
+of the same conversation, also when its process was ended meanwhile, and also when the
+session is stopped by then:
+
+- If the worker was in the middle of an answer, a line under your question says so (`bay was
+  answering this when it went out of reach.`) until an answer is there or something else is
+  said. **Answer again here** in the browser, or `/regen` in a terminal, does not wait for it.
+- When the conversation went on elsewhere, that branch stays the shown one. A line at the
+  place where the two parted says what happened (`bay went on by itself from 14:02 to
+  14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**
+  in the browser, the `/branch` command it names in a terminal.
+- `kt resume` in a terminal of the host lists the sessions of the workers too, each with its
+  machine, and resumes one on its worker. While that worker is away it says so. `kt resume
+  NAME --here` goes on with it on the host instead, and a line says on which worker it was
+  running.
+- When nothing was said since, the conversation simply goes on with what the worker did,
+  with the same line before it.
+- Every absence gets its own line and branch, each creature its own. A worker that has a
+  part of a team brings back the conversations of its creatures only.
+- Pictures and pearls come along, and the conversations its sub-agents had follow a little
+  later. The files the creature changed stay in the folder on that worker, and a note at
+  the end of the branch tells the creature so. Its drives and its memory from that time
+  stay in the file on that worker.
+
+If the session was joined with another or divided meanwhile, there is no one conversation
+to add a branch to. Then it becomes a saved session with the name of the worker
+(`Meeting notes (worker-1)`), as it does from a worker with an older KohakuTerrarium. For
+a session that you deleted, nothing is kept.
+
+A restart of the host changes little. It keeps in its session folder which sessions
+ran on which machine and when each machine was last there, so a worker that is away
+then is shown as before: its creatures in their teams, away since the same time. After
+a host that ended without warning, that time is up to five minutes early. Each worker
+that connects is asked which sessions it runs and which channels they share with other
+machines. A session of the host itself joins its team again when it is resumed. The
+saved session still says which worker it belongs to, so of two running copies the
+other one stops, and what it did alone becomes a branch in the same way.
 
 ## Identity: local-first
 
@@ -666,7 +796,7 @@ fold happens in two places:
 | Term | Meaning |
 |------|---------|
 | **Lab / Laboratory** | the `kohakuterrarium.laboratory` package; the network layer. |
-| **Host** | the process running `kt serve start --mode lab-host`. Owns Studio + `HostEngine`, and runs creatures itself as node `_host`. |
+| **Host** | the server that others join. Owns Studio + `HostEngine`, and runs creatures itself as node `_host`. |
 | **Worker** | a process running `kt lab-client`. Hosts creatures, exposes them over Lab adapters. |
 | **Node** | a host or a worker; anyone speaking the Lab protocol. Addressed by `node_id` (`_host` or the client's `--name`). |
 | **Adapter** | a class implementing one or more APP namespaces (e.g. `TerrariumRuntimeAdapter` serves the `terrarium.runtime` namespace). |

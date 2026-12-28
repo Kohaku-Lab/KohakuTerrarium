@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import ExifTags, Image
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.answers.errors import kt_error_handler
@@ -21,13 +21,34 @@ def _app() -> FastAPI:
     return app
 
 
-def test_a_card_gets_a_large_picture_small_and_the_rest_as_it_is(monkeypatch, tmp_path):
+def _photo(path):
+    """A photo as a phone held upright writes it: lying, with a word on how to turn it,
+    and a second picture that holds the light of the first."""
+    lying = Image.effect_noise((1600, 1200), 90).convert("RGB")
+    lying.paste("red", (0, 0, 400, 1200))
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = 6
+    light = [lying.resize((400, 300))]
+    lying.save(path, "MPO", save_all=True, append_images=light, exif=exif)
+
+
+@pytest.mark.parametrize("writes_webp", [True, False], ids=["computer", "android"])
+def test_a_card_gets_a_large_picture_small_and_the_rest_as_it_is(
+    monkeypatch, tmp_path, writes_webp
+):
+    Image.init()
+    if not writes_webp:
+        monkeypatch.delitem(Image.SAVE, "WEBP")
     folder = tmp_path / "s.artifacts"
     folder.mkdir()
     large = Image.effect_noise((1600, 800), 90)
     large.save(folder / "large.png")
     Image.new("RGB", (900, 900), "red").save(folder / "light.png")
     large.save(folder / "moves.gif", save_all=True, append_images=[large.rotate(180)])
+    _photo(folder / "photo.jpg")
+    clear = Image.effect_noise((1600, 800), 90).convert("RGBA")
+    clear.putalpha(120)
+    clear.save(folder / "clear.png")
     (folder / "broken.png").write_bytes(b"x" * 400_000)
     (folder / "clip.mp4").write_bytes(b"x" * 400_000)
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
@@ -38,8 +59,19 @@ def test_a_card_gets_a_large_picture_small_and_the_rest_as_it_is(monkeypatch, tm
         assert answer.status_code == 200
         return answer.content
 
-    with Image.open(io.BytesIO(small("large.png"))) as shown:
-        assert (shown.format, shown.size) == ("WEBP", (720, 360))
+    def drawn(name):
+        with Image.open(io.BytesIO(small(name))) as shown:
+            return shown.format, shown.size, shown.convert("RGBA")
+
+    opaque, seen_through = ("WEBP", "WEBP") if writes_webp else ("JPEG", "PNG")
+    assert drawn("large.png")[:2] == (opaque, (720, 360))
+    kind, size, photo = drawn("photo.jpg")
+    assert (kind, size) == (opaque, (540, 720))
+    red, green, blue, _ = photo.getpixel((270, 60))
+    assert red > 200 and green < 60 and blue < 60
+    kind, size, clear = drawn("clear.png")
+    assert (kind, size) == (seen_through, (720, 360))
+    assert clear.getpixel((9, 9))[3] == pytest.approx(120, abs=3)
     for name in ("light.png", "moves.gif", "broken.png", "clip.mp4"):
         assert small(name) == (folder / name).read_bytes(), name
 

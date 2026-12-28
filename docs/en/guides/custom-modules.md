@@ -1,6 +1,6 @@
 ---
 title: Custom modules
-summary: Write and register custom inputs, triggers, tools, outputs, and sub-agents against the module protocols.
+summary: Write your own tools, inputs, outputs, triggers, sub-agents, chat apps and voice services, and test them without a model.
 tags:
   - guides
   - extending
@@ -9,9 +9,23 @@ tags:
 
 # Custom Modules
 
-For readers writing their own tools, inputs, outputs, triggers, or sub-agents.
+Everything a creature is made of can be your own: a tool that asks your database, an input that reads your queue,
+a trigger that waits for your sensor, an output into your chat. You write a small Python class and name it in the
+config; KT is not changed for it.
 
-Every extensible surface in KohakuTerrarium is a Python protocol. You implement the protocol, point config at your module, the framework does the rest. No framework source edits required.
+| You want the creature to | Write |
+|---|---|
+| do something when the model decides so | a [tool](#tools), in the simplest case one function |
+| take in what people or programs send | an [input](#inputs) |
+| wake when something happens | a [trigger](#triggers) |
+| send its text somewhere else | an [output](#outputs) |
+| have a helper for one kind of task | a [sub-agent](#sub-agents), often without any code |
+| be reached from another chat app | a [chat app](#chat-apps) |
+| hear or speak with your own service | a [voice service](#voice-services) |
+| do something before or after every step | a [plugin](plugins.md) |
+
+You need not write it by hand: say in [Studio](raising-creatures.md) what the creature is to do, and its keeper writes and
+tries the part.
 
 Concept primer: [modules](../concepts/modules/README.md), and the per-module pages under `../concepts/modules/`.
 
@@ -19,9 +33,32 @@ Concept primer: [modules](../concepts/modules/README.md), and the per-module pag
 
 Each module lives in a Python file (anywhere you like; usually under your creature folder or inside a package). The config points at `module: ./path/to/file.py` + `class: YourClass`. (The YAML key is `class` for every module kind. Plugins also accept `class_name` for back-compat; see [Plugins](plugins.md).)
 
-All five module kinds use the same wiring pattern. They differ only in the protocol their class implements.
+All of them are wired in the same way. They differ only in the methods their class has.
 
 ## Tools
+
+The simplest tool is a function. Its docstring is what the model reads, its arguments are what the model fills in:
+
+```python
+# tools/stock.py
+import kohakuterrarium as kt
+
+
+@kt.tool
+async def in_stock(article: str) -> str:
+    """How many pieces of an article are in the store. Use it before you promise a delivery."""
+    return f"{article}: 12"
+```
+
+```yaml
+tools:
+  - name: in_stock
+    type: custom
+    module: ./tools/stock.py
+    class: in_stock
+```
+
+A class can do more: options, the working folder, progress, pictures, a say in approvals.
 
 Contract (`kohakuterrarium.modules.tool.base`):
 
@@ -238,8 +275,8 @@ While no attached output reports every listed renderer, the tool is hidden
 from the model: it is left out of the native tool schemas and of every
 prompt section that names tools (`## Available Functions`, `## Function
 Documentation`, `## Tool guidance`, `{{ tools }}`). When a client attaches
-or detaches and the visible tool set changes, the system prompt is rebuilt;
-during a turn the rebuild waits for the next LLM request. The tool stays
+or detaches and the visible tool set changes, the model hears of it beside its newest
+message, with the next request. The tool stays
 registered, so a call that races a detach still reaches it; return a text
 fallback in that case.
 
@@ -688,7 +725,8 @@ class MyChat(ChatApp):
   that may be left out. KT checks names and arguments before it calls `act()`, whose
   answer the creature reads.
 
-`kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
+For tests, `kohakuterrarium.testing.chat_app` has `FakeChatApp`, a whole chat app in memory, and `FakeChat`, the
+people and places in it.
 
 ## Voice services
 
@@ -850,7 +888,8 @@ See [Packages](packages.md).
 
 Build a real agent whose model is a script, and hand your module in, as in the [test of the tool](#tools) above. `Agent.build` takes `tools=[...]`, `plugins=[...]`, `subagents=[...]`, `outputs={"name": ...}` and `input_module=`; a trigger you test alone, with `await trigger.wait_for_trigger()`.
 
-[Testing](../dev/testing.md) describes `ScriptedLLM`, `OutputRecorder` and the other helpers.
+The [testing helpers](../reference/python.md#testing) have a model that answers from a script, a recorder of outputs and
+of events, a clock you move by hand, a chat app in memory and an outside agent that follows a script.
 
 ## Leave the others their turn
 

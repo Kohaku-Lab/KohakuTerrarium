@@ -1,6 +1,6 @@
 ---
 title: 做一隻生物
-summary: 一隻生物由哪些檔案組成：提示詞、工具、sub-agent、模型，怎麼拿現成的改，以及怎麼給別人用。
+summary: 生物就是一個放著設定檔和提示詞的資料夾。裡面寫什麼：從模型、工具到什麼會叫醒它、它在哪裡工作，以及怎麼拿現成的來改。
 tags:
   - guides
   - creature
@@ -9,9 +9,9 @@ tags:
 
 # 做一隻生物
 
-這一頁講怎麼做一隻自己的生物，或改現成的，再分享給別人。
+**生物**是一隻你自己的 agent：一個資料夾，裡面的 `config.yaml` 寫它用哪個模型、能做什麼、什麼會叫醒它、回答送去哪裡，再加一份說明它是誰的提示詞。同一個資料夾能在網頁上跑、在終端機跑、在腳本裡跑，或當團隊裡的一員；另一隻生物也能拿它當底，改一行就好。
 
-**生物**是一隻獨立的 agent，有自己的模型、工具、sub-agent、觸發器、提示詞和輸入輸出。它可以單獨跑（`kt run path/to/creature`）、可以拿另一隻來改、也可以放進套件給別人。同一隻放進生態瓶也不用改。
+你可以照這一頁自己寫，也可以[說出它要做什麼](raising-creatures.md)，讓 KT 幫你做出來。
 
 相關概念：[什麼是 agent](../concepts/foundations/what-is-an-agent.md)、[組合 agent](../concepts/foundations/composing-an-agent.md)、[模組索引](../concepts/modules/README.md)。
 
@@ -58,7 +58,22 @@ tools:
   - bash
 ```
 
-想做什麼就照著找，看[設定檔](configuration.md)；每個欄位的說明在[設定檔參考](../reference/configuration.md)。
+### 設定檔能寫什麼
+
+| 它決定 | 欄位 |
+|---|---|
+| 拿誰當底 | [`base_config`、`no_inherit`、`prompt_mode`](#拿另一隻來改) |
+| 誰來思考 | `controller`（模型、推理強度）、`subagent_models`、`child_models`，服務沒出聲時用 [`outage`](../reference/configuration.md#服務沒有回應時) |
+| 能做什麼 | [`tools`、`subagents`](#工具與-sub-agent)、[`mcp_servers`](#mcp-伺服器)、[`plugins`](#外掛)、`skills` |
+| 什麼會叫醒它 | [`triggers`](#觸發器)、[`startup_trigger`](#啟動觸發器)、[`input`](#輸入與輸出) |
+| 文字送去哪裡 | [`output`、`named_outputs`](#輸入與輸出)，團隊裡的 `output_wiring` |
+| 在哪裡工作 | 啟動它的那個資料夾；[伺服器或容器](work-elsewhere.md)用 `works_at`；資料夾外的檔案看 `pwd_guard` |
+| 記得什麼 | `memory`、`history`、[`compact`](#壓縮) |
+| 做到什麼程度 | [`termination`](#什麼時候停止)、`max_iterations`、外掛 [`budget`](../reference/builtin-plugins.md#budget) |
+| 在團隊裡怎麼表現 | `attention`（哪些頻道訊息立刻讀）、`spawn`（能開幾個幫手） |
+| 長什麼樣子 | `look` |
+
+每個欄位的型別和預設值看[設定檔參考](../reference/configuration.md)，想照要做的事找看[設定檔](configuration.md)。寫錯的話，生物啟動時會告訴你是哪個檔案第幾行，事先用 `kt doctor <資料夾>` 也查得到。
 
 <a id="繼承"></a>
 
@@ -274,7 +289,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-可用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己定時間，給它 `add_schedule` 工具（看[工具與 sub-agent](#工具與-sub-agent)）。已經在跑的生物，可以由你（看[下面](#定時提醒)）、[Gems](gems.md) 或[管理 KT 的 agent](symbionts.md#整個-kt) 定時間：「每天早上九點告訴我有什麼新的」（`kt_change` 的 `times`）。觸發器怎麼運作看[概念：觸發器](../concepts/modules/trigger.md)。
+可用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加 `days: [mon, thu]` 或 `days: [5, last]`）、`happening`（[手機上的事](#由充電貼紙或地點叫醒)）、`context`、`channel`、`custom`、`package`。要讓生物自己定時間，給它 `add_schedule` 工具（看[工具與 sub-agent](#工具與-sub-agent)）。已經在跑的生物，可以由你（看[下面](#定時提醒)）、[Gems](gems.md) 或[管理 KT 的 agent](symbionts.md#整個-kt) 定時間：「每天早上九點告訴我有什麼新的」（`kt_change` 的 `times`）。觸發器怎麼運作看[概念：觸發器](../concepts/modules/trigger.md)。
 
 間隔一分鐘以上的 `timer`，KT 重新啟動後會接著原本的時間算：每四小時一次的，如果只剩一小時，就在一小時後觸發。時間在 KT 沒開的時候到了，啟動幾秒後補觸發一次，只補一次。
 

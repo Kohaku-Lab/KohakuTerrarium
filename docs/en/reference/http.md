@@ -19,7 +19,7 @@ For the shape of the serving layer and session storage, read
 [concepts/impl-notes/session-persistence](../concepts/impl-notes/session-persistence.md).
 For task-oriented use, see
 [guides/programmatic-usage](../guides/programmatic-usage.md) and
-[guides/frontend-layout](../guides/frontend-layout.md).
+[guides/interface](../guides/interface.md).
 
 ## Server configuration
 
@@ -28,10 +28,12 @@ For task-oriented use, see
 - Default port: `8001` (auto-increments if busy under `kt web`).
 - Override via `python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`.
 - `KT_SESSION_DIR` overrides the default session directory.
-- CORS is wide open: `allow_origins=["*"]`, all methods, all headers.
+- CORS headers allow every origin, method and header. While no login protects the server, requests of pages
+  of other websites are refused all the same, unless that page was
+  [let in](../guides/authentication.md#pages-of-other-websites).
 - No login by default: anyone who can reach the server can run commands on its
   computer. See [Authentication](../guides/authentication.md).
-- Version string: `0.1.0`. No `/v1/` URL prefix.
+- The version in the schema is that of KT. No `/v1/` URL prefix.
 - FastAPI auto-docs: `/docs` (Swagger UI), `/redoc` (ReDoc).
 
 When `create_app(static_dir=Path)` is called with a valid built SPA
@@ -635,8 +637,9 @@ Stop a running job. Returns its last state.
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling
-`<session>.artifacts/` directory. With `small=true` a still picture comes as WebP of at
-most 720 px a side; what is small already or cannot be made small comes as it is.
+`<session>.artifacts/` directory. With `small=true` a still picture comes upright and
+at most 720 px a side, as WebP, or as JPEG or PNG from a KT on a phone; what is small
+already or cannot be made small comes as it is.
 
 - `filepath` is relative to that artifacts root (for example
   `generated_images/cat.png`).
@@ -1649,7 +1652,7 @@ deliberately separate operations. See the
 Studio, looking into saved sessions, accounts, use from other devices, machines,
 updates, health. The guides explain what they are for:
 [Studio](../guides/studio.md), [Packages](../guides/packages.md),
-[Authentication](../guides/authentication.md), [Laboratory](../guides/laboratory.md),
+[Authentication](../guides/authentication.md), [Several computers](../guides/laboratory.md),
 [UI extensions](../guides/ui-extensions.md).
 
 - A request that belongs to another machine names it with `on_node` or `node`.
@@ -2209,7 +2212,7 @@ for the table layout and resume path.
   [boundaries](../concepts/boundaries.md).
 - Guides:
   [programmatic usage](../guides/programmatic-usage.md),
-  [frontend layout](../guides/frontend-layout.md),
+  [the page](../guides/interface.md),
   [sessions](../guides/sessions.md).
 - Reference: [cli](cli.md), [python](python.md),
   [configuration](configuration.md).

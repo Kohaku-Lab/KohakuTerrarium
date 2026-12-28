@@ -18,6 +18,7 @@ export default {
     "chat.media.save": "Save",
     "chat.media.videoUnavailable": "This video could not be played",
     "chat.media.unavailable": "Media unavailable",
+    "chat.media.pictureNotShown": "This picture could not be shown.",
   },
   "zh-CN": {
     "chat.media.notReady": "对话还没准备好，稍等一下再加载媒体。",
@@ -27,6 +28,7 @@ export default {
     "chat.media.save": "保存",
     "chat.media.videoUnavailable": "此视频无法播放",
     "chat.media.unavailable": "媒体不可用",
+    "chat.media.pictureNotShown": "这张图片显示不出来。",
   },
   "zh-TW": {
     "chat.media.notReady": "對話還沒準備好，稍等一下再載入媒體。",
@@ -36,6 +38,7 @@ export default {
     "chat.media.save": "儲存",
     "chat.media.videoUnavailable": "此影片無法播放",
     "chat.media.unavailable": "媒體無法使用",
+    "chat.media.pictureNotShown": "這張圖片顯示不出來。",
   },
   ja: {
     "chat.media.notReady": "メディアの読み込みは、セッションの準備ができてからにしてください",
@@ -45,6 +48,7 @@ export default {
     "chat.media.save": "保存",
     "chat.media.videoUnavailable": "この動画を再生できませんでした",
     "chat.media.unavailable": "メディアを表示できません",
+    "chat.media.pictureNotShown": "この画像を表示できませんでした",
   },
   ko: {
     "chat.media.notReady": "세션이 준비된 뒤 미디어를 불러오세요",
@@ -54,6 +58,7 @@ export default {
     "chat.media.save": "저장",
     "chat.media.videoUnavailable": "이 동영상을 재생하지 못했습니다",
     "chat.media.unavailable": "미디어를 표시할 수 없습니다",
+    "chat.media.pictureNotShown": "이 이미지를 표시하지 못했습니다",
   },
   de: {
     "chat.media.notReady": "Warte mit dem Laden von Medien, bis die Sitzung bereit ist",
@@ -63,5 +68,6 @@ export default {
     "chat.media.save": "Speichern",
     "chat.media.videoUnavailable": "Dieses Video konnte nicht abgespielt werden",
     "chat.media.unavailable": "Medien nicht verfügbar",
+    "chat.media.pictureNotShown": "Dieses Bild konnte nicht angezeigt werden",
   },
 }

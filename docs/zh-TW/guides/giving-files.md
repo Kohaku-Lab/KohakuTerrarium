@@ -3,6 +3,7 @@ title: 把檔案交給生物
 summary: 在網頁、手機、ktui 和 kt run 裡怎麼附圖片和檔案、模型各收到什麼、什麼會留在對話裡。
 tags:
   - guides
+  - interface
   - chat
 ---
 

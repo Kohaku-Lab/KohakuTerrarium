@@ -11,6 +11,9 @@ tags:
 
 生物可以在另一台電腦上工作：指令、檔案和網路請求都在那邊，生物本身、對話和你的金鑰留在這個 KT。那台電腦上什麼都不用安裝。這一頁適合要照顧伺服器、要在容器裡做事，或有一台只想借出工具的電腦時看。
 
+<img class="when-light" src="../pictures/works-chat-light.webp#gh-light-mode-only" alt="跟一隻在伺服器上工作的生物對話，旁邊開著那台伺服器的終端機" width="720">
+<img class="when-dark" src="../pictures/works-chat-dark.webp#gh-dark-mode-only" alt="跟一隻在伺服器上工作的生物對話，旁邊開著那台伺服器的終端機" width="720">
+
 ## 在哪裡設定
 
 | 要做的事 | 網頁、桌面應用程式、手機 | ktui | 命令列 |
@@ -31,6 +34,9 @@ KT 用這台電腦的 `ssh` 登入，所以在你的終端機連得上的，在�
 **這台電腦第一次連的伺服器**會先顯示它的指紋。和主機商或管理者給你的核對後，按**確認是這台**，每台伺服器只要一次；`kt run` 和 ktui 也會這樣問。沒有終端機的腳本會停在這裡：把它寫出的 `ssh` 指令執行一次就好。**金鑰和以前不一樣的伺服器**不能按一下就放行：它可能重灌過，也可能有人從中攔截，攔截的人看得到所有內容。請先問管理它的人；KT 會顯示 `ssh-keygen -R` 指令，用來刪掉舊的金鑰。
 
 在網頁上選**新增伺服器或容器**，填 `dev@vps.example`，按**測試連線**，再按**使用這裡**。之後這台伺服器就在清單裡。
+
+<img class="when-light" src="../pictures/works-where-light.webp#gh-light-mode-only" alt="在哪裡工作：這台電腦、伺服器、容器，或另一台裝了 KT 的電腦" width="544">
+<img class="when-dark" src="../pictures/works-where-dark.webp#gh-dark-mode-only" alt="在哪裡工作：這台電腦、伺服器、容器，或另一台裝了 KT 的電腦" width="544">
 
 ## 地點怎麼寫
 

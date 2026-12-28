@@ -1,133 +1,123 @@
 ---
-title: CLI and UI equivalents
-summary: Every `kt` subcommand and its frontend surface (or the documented reason it stays CLI-only).
+title: The same in the page, ktui and kt
+summary: "For each thing to do: where it is in the page, in the terminal interface, and as a command."
 tags:
   - guides
   - cli
+  - ktui
   - desktop
   - reference
 ---
 
-# CLI and UI equivalents
+# The same in the page, ktui and kt
 
-KohakuTerrarium's `kt` CLI and web interface are two faces of the
-same engine. This page is the **complete cross-reference** so you can
-move between them without guessing.
-
-Legend:
-
-- ✅: Shipped in the UI; no need to leave the desktop app.
-- ⚠️: Partial; the UI covers the common path, the CLI is still needed
-  for edge cases (listed in *Notes*).
-- 🔧: CLI-only by design (deployment / ops). The UI deliberately
-  does not expose it.
-
-## Identity / configuration
-
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt config provider list/add/edit/delete/outage` | Settings → **Providers** | ✅ |
-| `kt config llm list/show/add/edit/delete` | Settings → **Models** | ✅ |
-| `kt config llm default <name>` | Settings → Models → **Default model** | ✅ |
-| `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
-| `kt config key list/set` | Settings → Providers → the company, or **···** → **Change key** | ✅ |
-| `kt config key delete` | Settings → Providers → **···** of the provider → **Delete API key** | ✅ |
-| `kt login codex` | Settings → Providers → **ChatGPT** → **Log in** | ✅ |
-| `kt login <openai/anthropic/...>` | Settings → Providers → the company (those providers use API keys, not OAuth) | ✅ |
-| `kt config mcp list/add/delete` | Settings → **MCP Servers** | ✅ |
-| `kt config mcp edit` | Settings → MCP Servers → row **Edit** button → modal | ✅ |
-| `kt config spawn show/set` | Settings → **Behaviour** → How many creatures a creature may add | ✅ |
-| `kt config attention show/set` | Settings → **Behaviour** → Messages in a channel | ✅ |
-| `kt config node show/set` | Settings → **Behaviour** → **Advanced** → Where creatures run | ✅ |
-| `kt config logs show/set` | Settings → **Files** → Log files | ✅ |
-| `kt config downloads show/set` | Settings → **Version and updates** → Download sources | ✅ |
-| `kt config compaction show/set` | Settings → **Models** → Model for compaction, Compact while idle | ✅ |
-| `kt config pictures show/list/set/add/delete` | Settings → **Models** → Model for pictures | ✅ |
-| `kt config voice show/list/set/add/words/download/delete` | Settings → Voice, and Models | Says where |
-| `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
-| `kt config show / path` | Settings → **Files** → file table | ✅ |
-| `kt config edit <name>` | Settings → Files → **Edit** on a file row | ✅ |
-| `kt setup` | Settings → **Providers**; the lessons under Settings → **Learn KT** | ✅ |
-| `kt config drive` | Settings → Behaviour → **Advanced** → **Drives** | ✅ |
+Whatever you know from one of them, find it here in the others. **Page** is the web page and the desktop app, **ktui**
+the [terminal interface](ktui.md) that `kt` opens, and the last column a command for a terminal or a script. An empty
+field means that this way does not have it. In ktui, `ctrl+k` and a word finds every command and setting; what only the
+page has is marked `↗` there and opens it.
 
 ## Sessions
 
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt resume` (the list) | **History** | ✅ |
-| `kt resume <session>` | History → row → **Resume** | ✅ |
-| `kt search <session> <query> --mode --agent -k` | Session viewer → **Find** tab | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | History → row menu → **Build embeddings** (or Find tab empty-state banner) | ✅ |
-| `kt history search/index` | The same as `kt search` and `kt embedding` | ✅ |
-| `kt history rebuild` | None: nothing may have the session open | 🔧 |
-| `kt drive ...` | **Drives** of an open session; History → **View** → **Drives** for a saved one | ✅ |
-| `kt link add/invite/list/remove` | **+** in the list of agents → **Claude Code, Codex, agy …**, see [Connect Claude Code, Codex, agy and others](connect-agents.md) | ✅ |
-| `kt gems ...` | The **Gems** row of the sidebar, see [Gems](gems.md) | ✅ |
+| To do | Page | ktui | `kt` |
+|---|---|---|---|
+| Start a creature or a team | **New session** | the launcher; `/new` in a session | `kt run <creature>`, `kt ui <creature>` |
+| Go on with a saved one | **History** → **Resume** | the launcher, `/resume` | `kt resume`, `kt resume --last` |
+| Join one that runs in a server | open it | the launcher | `kt attach` |
+| Rename, pin, hide, delete | the `···` of a session | `→` in the launcher, `/sessions`, `/rename` | |
+| Search what was said | the search of **History**, `Ctrl+K`; **View** → **Find** in one | the launcher, `/resume` | `kt history search <session> <words>` |
+| Prepare a session for search by meaning | **History** → **View** → **Find** → **Build embeddings** | | `kt history index <session>` |
+| Rebuild its full-text index | | | `kt history rebuild <session>` |
+| Go on from an earlier point | the branch button under an answer | `ctrl+↑` to it; `/fork` | |
+| Save it as a file | `···` → **Export** | `/export` | |
+| Give a copy to another account | **Give a copy to…** | `/give` | `kt admin users give` |
+| Give it one task and end | | | `kt run --task`, `kt resume <session> --task` |
 
-## Packages
+## In a session
 
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt list` | **Library** → **Installed** | ✅ |
-| `kt info <agent_path>` | Library → Installed → the package | ✅ |
-| `kt install <git/local/pypi>` | Library → **Browse**, or **Install from source** for a URL or folder | ✅ |
-| `kt uninstall <name>` | Library → Installed → **Uninstall** | ✅ |
-| `kt update [target] [--all]` | Library → Installed → **Update**, or **Update all** | ✅ |
-| `kt edit @pkg/...` | Library → Installed → **Edit files**, or **Open in Studio** for a linked package | ✅ |
-| `kt extension list` | Library → **Modules** | ✅ |
-| `kt extension info <name>` | Library → Modules → the module | ✅ |
-| `kt mcp list --agent <path>` | Settings → MCP Servers → row **Edit** → the creatures that use it | ✅ |
-| `kt marketplace search/info/refresh` | Library → **Browse** | ✅ |
-| `kt marketplace list/add/remove/reset` | Library → **Marketplace sources** | ✅ |
-| `kt mcp logout <name>` | None | 🔧 |
+| To do | Page | ktui | `kt` |
+|---|---|---|---|
+| Change the model | the name of the model at the message box | `/model` | `--llm` |
+| Answer a question or a request | the card in the chat, **For you to decide** | `F2`, `alt+j` for the next | |
+| Stop | **Stop** | `esc` twice | `ctrl+c` |
+| Let a creature ask before changes, or go ahead | beside the model | `b` on the Graph page | |
+| Turn a tool or plugin on or off | the session's **Settings** → **Tools & Plugins** | the Settings page (`alt+5`), `/plugin`, `/module` | |
+| Add creatures and channels, connect them | the **Graph** | the Graph page (`alt+2`) | `--add`, `--channel` |
+| Have a creature become two | its menu → **Become two…** | `d` on the Graph page, `/bud` | |
+| See what runs, and stop one thing | the chat, **Status** | the Work page (`alt+3`) | |
+| Work toward a goal | `/goal`, **Drives** | `/goal`, the Work page | `kt drive` for a saved session |
+| Work on a server or in a container | **Where it works** | `/at` | `kt run --at <place>` |
+| See logs, events, the system prompt, tool calls | **Debug** | the Debug page (`alt+4`) | `kt serve logs` |
+| Terminal, files, Git changes, screens, canvas | beside the chat | `!` runs a command; `/pearls` reads what was made | |
 
-## Update / self-update
+## Creatures, agents and packages
 
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt self-update` | Settings → **Version and updates** | ✅ |
-| `kt self-update --channel/--feed-url/--pin` | Settings → Version and updates → release source | ✅ |
-| `kt self-update --check-only / --dry-run` | Settings → Version and updates → **Check for updates** | ⚠️ (no dry-run UI; rare enough to keep CLI-only) |
-| `kt self-uninstall` | None: it ends the server that shows the page | 🔧 |
+| To do | Page | ktui | `kt` |
+|---|---|---|---|
+| Raise or change a creature of your own | **Studio** | `/studio` | |
+| Set up and talk to a Gems | **Gems** in the sidebar | `/gems` | `kt gems` |
+| Connect Claude Code, Codex, agy or another agent | **+** in the list of agents → **Claude Code, Codex, agy …** | `/invite`, `i` on the Graph page | `kt link add`, `kt link invite`, `kt link list`, `kt link remove` |
+| Find and install a package | **Library** → **Browse**, **Install from source** | `/setup` installs the recommended ones | `kt marketplace search`, `kt install` |
+| See what is installed | **Library** → **Installed** | Settings → **Packages** | `kt list`, `kt info` |
+| Update, uninstall | **Library** → **Installed** | | `kt update`, `kt uninstall` |
+| Change the files of a package | **Library** → **Installed** → **Edit files** | | `kt edit` |
+| See the tools, plugins and models that packages bring | **Library** → **Modules** | `ctrl+k` | `kt extension list`, `kt extension info` |
+| Choose marketplaces | **Library** → **Marketplace sources** | | `kt marketplace list`, `add`, `remove`, `reset`, `refresh` |
+| Begin a package, check one | **Studio** makes one of what you built | | `kt extension new`, `kt validate` |
 
-## About / diagnostics
+## Models, keys and settings
 
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt --version --verbose` | Settings → **Version and updates** → details | ✅ |
-| `kt serve logs --follow --lines` | Settings → Version and updates → **Show the log** | ✅ |
-| `kt serve status` | Settings → Version and updates → details | ✅ |
-| `kt serve start/stop/restart` | The app **is** the daemon; runs implicitly | ✅ |
-| `kt doctor` | Settings → **Security check** shows what is open to others or runs without asking; the test of models and folders is CLI-only | ⚠️ |
-| `kt serve at-login` | Settings → **Startup** | ✅ |
-| `kt serve tunnel` | Settings → **Phone and remote** | ✅ |
-| `kt mcp-serve` | Settings → Phone and remote → **Agents** | ✅ |
-| `kt shims` | Settings → Desktop → **Terminal command** | ✅ |
+| To do | Page | ktui | `kt` |
+|---|---|---|---|
+| Connect the first model | the first page, or Settings → **Providers** | `/setup` | `kt setup` |
+| Sign in to a subscription | Settings → **Providers** | `/login <provider>` | `kt login <provider>` |
+| Add, change or delete a provider or a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider`, `kt config key` |
+| Add a model, choose the default | Settings → **Models** | `ctrl+k` → **Default model** | `kt model list`, `kt model default <name>`, `kt config llm` |
+| The models for compaction and pictures | Settings → **Models** | `ctrl+k` → **Model for compaction**, **Default model for pictures** | `kt config compaction`, `kt config pictures` |
+| The model that writes down what you say | Settings → **Models**, **Voice** | | `kt config voice` |
+| How long KT asks a silent service again | Settings → **Providers** | `ctrl+k` → **Wait and ask again** | `kt config provider outage` |
+| MCP servers | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp`, `kt mcp list`, `kt mcp logout` |
+| Ask before changes, in the whole KT | Settings → **Behaviour** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
+| How many creatures a creature may add | Settings → **Behaviour** | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
+| When messages of a channel are read | Settings → **Behaviour** | `ctrl+k` → **Channel messages**; `e` on the Graph page | `kt config attention` |
+| Which kinds of Drives there are | Settings → **Behaviour** → **Advanced** → **Drives** | | `kt config drive` |
+| A process of their own for creatures | Settings → **Behaviour** → **Advanced** → **Where creatures run** | `ctrl+k` → **Creatures in a process of their own** | `kt config node` |
+| Log files, download sources | Settings → **Files**, **Version and updates** | `ctrl+k` → **Log files**, **Download sources** | `kt config logs`, `kt config downloads` |
+| Theme, language | Settings → **Appearance** | `/theme`; `ctrl+k` → **Appearance** | |
+| See and edit the settings files | Settings → **Files** | | `kt config show`, `path`, `edit` |
+| Say where a folder went after a move | | | `kt config moved` |
 
-## Lab / multi-node
+## Cost, space and health
 
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | Settings → **Machines** → **Let other machines join** | ✅ |
-| `kt client` / `kt lab-client` | Settings → Machines → **Copy command** | ⚠️ (you paste it on the worker host's terminal) |
-| Disconnect a worker | Settings → Machines → row menu → **Disconnect** | ✅ |
-| Block a worker | Settings → Machines → row menu → **Block** | ✅ |
-| Connect a disconnected worker again | Settings → Machines → its row → **Connect again**; or `kt service join` on that computer | ✅ |
-| Unblock a worker | Settings → Machines → the row of the blocked worker → **Unblock** | ✅ |
-| Make a new pass code | Settings → Machines → More → **Make a new one** | ✅ |
+| To do | Page | ktui | `kt` |
+|---|---|---|---|
+| What this session cost | the session's **Settings** → **Cost** | Settings (`alt+5`) → **Cost** | |
+| What all sessions cost, and what is left of a subscription | **Lab** → **Open stats**; Settings → **Providers** | `/usage` | `kt usage` |
+| What lies on the disk | Settings → **Files** | `/space` | |
+| Update KT, go back a version | Settings → **Version and updates** | | `kt self-update`, `--rollback` |
+| Check model, network and packages | | | `kt doctor` |
+| See what is open to others | Settings → **Security check** | | `kt doctor` |
+| Remove KT | the list of apps of your system | | `kt self-uninstall` |
 
-## Deployment / OS service
+## Server, devices and people
 
-| `kt` verb | UI surface | Status |
-|---|---|---|
-| `kt admin users/invitations` | **Admin** → **Accounts**, **Invitations** | ✅ |
-| `kt admin set-host-token/set-admin-token` | Admin → **Security** | ✅ |
-| `kt admin migrate` | None: KT must not run meanwhile | 🔧 |
-| `kt service install/uninstall/status/join/edit` | Settings → **Machines**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
+| To do | Page | ktui | `kt` |
+|---|---|---|---|
+| Start, stop and restart the server | Settings → **Version and updates** restarts it | | `kt serve start`, `stop`, `restart`, `status` |
+| Start it at login | Settings → **Startup** | | `kt serve at-login on` |
+| Open the page or the app | | `ctrl+k`, an entry with `↗` | `kt web`, `kt app`, `kt open` |
+| Use it from the phone | Settings → **Phone and remote** | | `kt serve tunnel` |
+| Let ChatGPT or another agent work here | Settings → **Phone and remote** → **Agents** | | `kt mcp-serve` |
+| Join other computers | Settings → **Machines** | `/machines` | `kt host`, `kt client`, `kt service` |
+| Accounts and invitations | **Admin** → **Accounts**, **Invitations** | | `kt admin users`, `kt admin invitations` |
+| Host token and admin token | **Admin** → **Security** | | `kt admin set-host-token`, `set-admin-token` |
+| Move saved sessions to an account | | | `kt admin migrate` |
+| `kt` on the PATH | Settings → **Desktop** → **Terminal command** | | `kt shims` |
+
+Some things exist in one place for a reason: a script needs no page, so `--task` is only a command; watching a
+screen and drawing on a canvas need a page; and removing KT, or moving sessions while KT stands still, is done from a terminal.
 
 ## See also
 
-- [Frontend layout](frontend-layout.md): the pages of a session and what opens beside the chat.
-- [App update](app-update.md): full update flow internals.
-- [Serving guide](serving.md): how the daemon is wired.
-- [`kt --help`](../reference/cli.md): terminal-side reference.
+- [The terminal interface](ktui.md): every page and key.
+- [Settings](settings.md): the page Settings, part by part.
+- [`kt`](../reference/cli.md): every command with its options.

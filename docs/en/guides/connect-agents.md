@@ -9,10 +9,11 @@ tags:
 
 # Connect Claude Code, Codex, agy and others
 
-There is one place for it, **Connect Claude Code, Codex, agy …**, and one question: what shall it
-do? The answer decides how it comes in.
+The agent you already use can be a member of your team: it talks with your creatures in their channels, hands in
+work for your yes, or manages the whole KT from its own window, with its own subscription. One place does it,
+**Connect Claude Code, Codex, agy …**, and what the agent is to do decides how it comes in:
 
-| What it shall do | Who starts it | Where it works | In the rest of the docs |
+| What it is to do | Who starts it | Where it works | In the rest of the docs |
 |---|---|---|---|
 | **Work in a team** | KT | In KT, like every creature | a creature; agy is an [external creature](external-creatures.md) |
 | **Come into a session** | You, in its own window | In its own window; it writes and reads in the session | a [Symbiont](symbionts.md) |
@@ -20,11 +21,11 @@ do? The answer decides how it comes in.
 
 ## Which one when
 
-- **Work in a team** when it shall do a part of the work with others and be there whenever the
+- **Work in a team** when it is to do a part of the work with others and be there whenever the
   session is: KT starts it, resumes it with the session, and shows all it does.
 - **Come into a session** when you already work with it in its own window and want it to talk with
   your creatures, or yours with it. It keeps its own conversation, settings and tools.
-- **Manage the whole KT** when you want to tell one agent what shall be done and have it start
+- **Manage the whole KT** when you want to tell one agent what to do and have it start
   sessions, give out work and report to you, as a [Gems](gems.md) does.
 
 ## What each program can do

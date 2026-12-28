@@ -59,7 +59,7 @@ You need to write Python (3.12 or later) and know `async` and `await`. You do no
 
 Read these when you need them:
 
-- To chain several creatures: [Composition](../guides/composition.md).
+- To chain several creatures: [Flows in Python](../guides/composition.md).
 - To let it use a Python function of yours: step 4 of [First Python Embedding](first-python-embedding.md).
 - To learn how a creature's configuration file is written: "Build your own" above.
 

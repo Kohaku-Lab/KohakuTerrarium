@@ -11,13 +11,13 @@ tags:
 
 # 在外面使用
 
-這一頁講怎麼在手機、平板或另一台電腦上用你的 KT，以及怎麼[讓 ChatGPT 這類 agent 使用這台電腦](#讓-agent-使用這台電腦)。生物還是在這台電腦上跑；想讓生物也在第二台電腦上跑，看[使用多台電腦](laboratory.md)。
+掃一個 code，手機就進到同一個 KT：看得到每段對話、回答生物問的事、看它改了什麼、交代新工作，在家裡或在路上都行。生物、檔案和金鑰都留在電腦上。
 
-在家裡走自己的網路，出門在外走 Cloudflare 或 ngrok，見[連線方式](#連線方式)。
+- **手機、平板或另一台電腦**：在電腦上打開一個網址，掃它的 QR code、核對數字、允許那台裝置。在家裡走自己的網路，在外面走 Cloudflare 或 ngrok，見[連線方式](#連線方式)。
+- **[Android App](#android-app)** 多了可以直接回答的通知、分享到 KT、桌面小工具，還能讓 KT 直接跑在手機上，不需要電腦。
+- **ChatGPT 或 Claude 這類 agent** 可以[在你的資料夾裡工作](#讓-agent-使用這台電腦)。
 
-電腦上的開關替其他裝置開一個網址。用手機掃 QR code、核對數字、允許手機就好，整個過程不用密碼。
-
-這個開關預設是關的。KT 重新啟動後，只有原本開著的[固定網址](#連線方式)會自己再打開。
+你打開網址之後，外面才連得進來。KT 重新啟動後，原本開著的[固定網址](#連線方式)會自己再打開。想讓生物也在第二台電腦上跑，看[使用多台電腦](laboratory.md)。
 
 ## 在哪裡設定
 
@@ -34,6 +34,9 @@ tags:
 1. 在電腦上打開「設定」→ **手機與遠端**，按**家中網路**旁的**開啟**。KT 會顯示 QR code。
 2. 用手機相機掃 QR code，手機會顯示一組數字。
 3. 電腦問要不要允許這支手機。核對數字後按允許。已配對的裝置和登入的管理員網頁也會問，所以人在外面也能加新裝置。問題被關掉的話，手機最多再等五分鐘；可以到設定的同一個地方回答。
+
+<img class="when-light" src="../pictures/pair-3-allow-light.webp#gh-light-mode-only" alt="電腦上詢問要不要允許一支手機，附兩邊都要顯示的那組數字" width="416">
+<img class="when-dark" src="../pictures/pair-3-allow-dark.webp#gh-dark-mode-only" alt="電腦上詢問要不要允許一支手機，附兩邊都要顯示的那組數字" width="416">
 
 在終端機裡做（例如透過 SSH）：
 
@@ -181,12 +184,12 @@ ChatGPT、Claude、Claude Code 和其他支援 MCP 的 agent，都能在這台�
 
 你的帳號要能加自訂伺服器：
 
-- ChatGPT：[商務、企業和教育方案](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)確定能用；商務方案要由管理員或擁有者加。其他方案 OpenAI 沒寫：到 `chatgpt.com/plugins` 按 **+**，沒有 **Add custom MCP server** 就代表你的帳號還不能用。不用去設定裡找開發者模式，這裡用不到。
+- ChatGPT：[商務、企業和教育方案](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)確定能用；商務方案要由管理員或擁有者加。其他方案 OpenAI 沒寫：到 `chatgpt.com/plugins` 按 **+**，沒有 **Add custom MCP server** 就代表你的帳號還不能用。
 - Claude：[每個方案都行，免費方案限一個](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)。Team 和 Enterprise 要擁有者先加。
 
 **臨時網址**每次都不同。KT 結束或連線斷掉後，要到 ChatGPT 或 Claude 裡移除 KT、用新網址重新加，再允許一次。用自己的網域或 ngrok 的話，重啟後自己再打開，不會再問。
 
-**OpenAI 的 tunnel**只給 ChatGPT 用，沒有公開網址。這是實驗功能：用 OpenAI 的程式和替身服務試過，還沒用真的帳號試。
+**OpenAI 的 tunnel**（實驗性）只給 ChatGPT 用，沒有公開網址。
 
 1. 在 OpenAI 平台建一條 [tunnel](https://platform.openai.com/settings/organization/tunnels)，和一把有 tunnel **Read**、**Use** 權限的[金鑰](https://platform.openai.com/settings/organization/api-keys)。
 2. 下載 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 解壓縮。KT 不會替你下載。Mac 上先在終端機跑一次：macOS 可能要你先允許它。
@@ -234,7 +237,7 @@ ChatGPT、Claude、Claude Code 和其他支援 MCP 的 agent，都能在這台�
 
 ## 前面再加一道 Cloudflare 登入
 
-用自己網域時，可以讓 Cloudflare 先要求登入才看得到 KT（Cloudflare Access，屬於 Zero Trust）。這不是必要的：KT 自己就會檢查每個請求。
+KT 自己會檢查每個請求。用自己網域時，還可以讓 Cloudflare 先要求登入才看得到 KT（Cloudflare Access，屬於 Zero Trust）。
 
 1. 先在 KT 打開這個網址。
 2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打開 **Zero Trust**。第一次要取團隊名稱並選方案；免費方案也會要你填付款資料，但不收費。

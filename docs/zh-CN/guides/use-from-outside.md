@@ -11,13 +11,13 @@ tags:
 
 # 在外面使用
 
-这一页讲怎么在手机、平板或另一台电脑上用你的 KT，以及怎么[让 ChatGPT 这类 Agent 使用这台电脑](#让-agent-使用这台电脑)。生物还是在这台电脑上运行；想让它们也在第二台电脑上运行，见[使用多台机器](laboratory.md)。
+扫一下二维码，手机就进了同一个 KT：每个对话都看得到，生物问什么可以回答，它改了什么可以查看，还能给它派新活，在家在外都行。生物、文件和密钥留在电脑上。
 
-在家走你自己的网络，出门走 Cloudflare 或 ngrok，见[连接方式](#连接方式)。
+- **手机、平板或另一台电脑**：在电脑上打开一个网址，扫它的二维码，核对数字，允许这台设备。在家走你自己的网络，在别处走 Cloudflare 或 ngrok，见[连接方式](#连接方式)。
+- **[Android 应用](#android-应用)** 多出这些：能直接回复的通知、分享内容给 KT、桌面小组件，以及让 KT 直接跑在手机上，不需要电脑。
+- **ChatGPT 或 Claude 这类 Agent** 可以[在你的文件夹里干活](#让-agent-使用这台电脑)。
 
-在电脑上打开一个开关，就给其他设备开了一个网址。你用手机扫二维码、核对数字，再允许这部手机。全程不用密码。
-
-开关默认是关的。KT 重启后，只有之前开着的[固定网址](#连接方式)会自己重新打开。
+网址在你打开之前是关着的。KT 重启后，之前开着的[固定网址](#连接方式)会自己重新打开。想让生物也在第二台电脑上运行，见[使用多台机器](laboratory.md)。
 
 ## 在哪里设置
 
@@ -34,6 +34,9 @@ tags:
 1. 在电脑上打开 **设置 → 手机与远程**，点 **家庭网络** 旁边的 **打开**。KT 会显示二维码。
 2. 用手机相机扫码。手机上会出现一个数字。
 3. 电脑会问要不要允许这部手机。核对数字后允许。已配对的设备，以及登录了的管理员的页面，也会弹出同样的询问，所以人在外面也能添加设备。把询问关掉的话，手机最多再等五分钟；可以到设置的同一个地方回答。
+
+<img class="when-light" src="../pictures/pair-3-allow-light.webp#gh-light-mode-only" alt="电脑上询问是否允许一部手机，上面是两边应当一致的数字" width="416">
+<img class="when-dark" src="../pictures/pair-3-allow-dark.webp#gh-dark-mode-only" alt="电脑上询问是否允许一部手机，上面是两边应当一致的数字" width="416">
 
 在终端里（比如通过 SSH）：
 
@@ -188,7 +191,7 @@ ChatGPT、Claude、Claude Code 和其他支持 MCP 的 Agent，可以在这台�
 
 **临时网址** 每次都换。KT 停了或连接断了之后，在 ChatGPT 或 Claude 里删掉 KT，用新网址重新添加，再允许一次。用你自己的域名或 ngrok，网址重启后自己重新打开，也不会再问任何人。
 
-**OpenAI 的隧道** 是只给 ChatGPT 用的方式，不需要公开网址。这是实验功能：用 OpenAI 的程序加一个模拟它服务的替身试过，没用真实账号试过。
+**OpenAI 的隧道**（实验功能）是只给 ChatGPT 用的方式，不需要公开网址。
 
 1. 在 OpenAI Platform 上创建一条[隧道](https://platform.openai.com/settings/organization/tunnels)，和一个带隧道 **Read**、**Use** 权限的[密钥](https://platform.openai.com/settings/organization/api-keys)。
 2. 下载 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 并解压，KT 不会帮你下载。Mac 上先在终端里启动它一次：macOS 可能会先问能不能让它运行。
@@ -236,7 +239,7 @@ ChatGPT、Claude、Claude Code 和其他支持 MCP 的 Agent，可以在这台�
 
 ## 前面再加一层 Cloudflare 登录
 
-用你自己的域名时，可以让 Cloudflare 在任何人看到 KT 之前先要求登录（Cloudflare Access，Zero Trust 的一部分）。不是必须的：KT 自己就会检查每个请求。
+KT 自己检查每个请求。用你自己的域名时，还可以让 Cloudflare 在任何人看到 KT 之前先要求登录（Cloudflare Access，Zero Trust 的一部分）。
 
 1. 先在 KT 里打开网址。
 2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打开 **Zero Trust**。第一次会让你起团队名、选套餐；免费套餐也要填付款信息，但不收费。

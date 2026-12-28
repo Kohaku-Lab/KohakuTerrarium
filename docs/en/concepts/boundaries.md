@@ -8,10 +8,8 @@ tags:
 
 # Boundaries
 
-The creature abstraction is the default shape of an agent in
-KohakuTerrarium. It is *not* a law. This page collects the cases where
-ignoring the default is the right move, and the cases where the
-framework is not a good fit at all.
+The creature is the default shape of an agent in KohakuTerrarium, and every part of it can be left out. This page
+collects the cases where another shape is the right one, and those for which another tool fits better.
 
 ## The abstraction is a default, not a corset
 
@@ -38,8 +36,6 @@ The framework does not privilege the full six-module shape. It just
 makes it cheap when you want it.
 
 ## The framework bends its own abstractions
-
-This is not a leak, it is the point.
 
 **Case: channels.** A channel did not appear in the chat-bot → agent
 derivation. It is a communication substrate introduced for multi-

@@ -1,6 +1,6 @@
 ---
 title: MCP
-summary: Connect Model Context Protocol servers (stdio / SSE / streamable HTTP) and surface their tools to your creatures.
+summary: "Give your creatures the tools of any MCP server: paste what its README says, choose for whom it is, test it."
 tags:
   - guides
   - mcp
@@ -9,13 +9,13 @@ tags:
 
 # MCP
 
-To expose KT's own tools and local delegation to external clients, see the [MCP server guide](mcp-server.md).
+An MCP server gives an agent tools: a browser, an issue tracker, a database, a game engine. Paste into KT what the
+README of a server gives, for Claude, Cursor, Codex or another program, press **Test**, and your creatures can use its
+tools. A server can be for every creature, for one project, for one conversation or for one creature in it.
 
-For readers connecting MCP (Model Context Protocol) servers to a creature.
-
-MCP is a client-server protocol that exposes tools (and other primitives) over stdio or HTTP. KohakuTerrarium is the client: you register a server in config, the framework spawns the subprocess or opens the HTTP session, and the server's tools become callable from the agent through a small set of meta-tools.
-
-Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools," surfaced dynamically.
+KT starts a server that is a program on this computer, or connects to one by its address, with a sign-in in the browser
+where the server asks for one. The other direction, KT's own tools for ChatGPT or another agent, is the
+[MCP server](mcp-server.md) of KT.
 
 ## Where to set it
 
@@ -403,4 +403,4 @@ appear in messages or logs.
 
 - [Configuration](configuration.md): `mcp_servers:` field.
 - [Reference / CLI](../reference/cli.md): `kt config mcp`, `kt mcp list`.
-- [Concepts / tool](../concepts/modules/tool.md): why MCP tools aren't treated specially.
+- [Concepts / tool](../concepts/modules/tool.md): what a tool is to a creature.

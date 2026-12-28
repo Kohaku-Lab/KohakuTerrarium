@@ -185,5 +185,5 @@ Drive 能保存多久，看它的圖怎麼設定：
 - [對話與環境](../modules/session-and-environment.md)：Drive 保存在每張圖的狀態旁邊。
 - [頻道](../modules/channel.md)：另一種用廣播送達的執行期資源。
 - [從 Python 使用 Drive](../../guides/programmatic-drive.md)：直接用 Python 操作 Drive。
-- [Drive 與 /goal](../../guides/goal.md)：`/goal` 是建立在 Drive 上的選用組合。
+- [目標，以及自己會繼續做的工作](../../guides/goal.md)：`/goal` 是建立在 Drive 上的選用組合。
 - [設定參考](../../reference/configuration.md#drive-設定-drive-settingsyaml)：`drive-settings.yaml` 的欄位和 manifest 的 `drive_registrations:`。

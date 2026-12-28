@@ -9,11 +9,9 @@ tags:
 
 # Programmatic Usage
 
-For readers embedding agents inside their own Python code.
-
-A creature isn't a config file; the config describes one. A running
-agent is an async Python object, and the programmatic surface is built
-around three promises:
+Put a creature, or a team that grows while it runs, into your own program: a script, a web service, a bot, a batch
+over a thousand files. A running agent is an async Python object that you ask, stream, watch, stop and give your own
+functions as tools.
 
 1. **Typed turns.** `run()` returns a `TurnResult` (status, text, tool
    calls, usage, duration); `run_stream()` yields typed events live.
@@ -33,7 +31,7 @@ Exact signatures: [reference/python](../reference/python.md).
 | `Terrarium` | The runtime engine. Per-creature working dirs, session files, channels, hot-plug, events. Use it as soon as you run more than one agent, or one agent you want persisted. |
 | `Creature` | A running agent inside the engine: `run`, `run_stream`, `attach`, `get_status`. Returned by `add_creature` / `with_creature`. |
 | `Studio` | The management facade above the engine (catalog, saved sessions, editors). See [the Studio guide](studio.md). |
-| `compose` | Request-scoped pipelines (`>>`, `&`, `\|`, `*`); see [Composition](composition.md). |
+| `compose` | Request-scoped pipelines (`>>`, `&`, `\|`, `*`); see [Flows in Python](composition.md). |
 
 Top-level imports: `from kohakuterrarium import Agent, Terrarium,
 Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader,
@@ -504,7 +502,7 @@ await agent.stop()
 
 ## See also
 
-- [Composition](composition.md): request-scoped pipelines.
+- [Flows in Python](composition.md): request-scoped pipelines.
 - [Sessions](sessions.md): persistence, resume, `SessionReader`.
 - [Packages](packages.md): `@pkg/...` refs and `packages.ensure`.
 - [Reference / Python API](../reference/python.md): exact signatures.

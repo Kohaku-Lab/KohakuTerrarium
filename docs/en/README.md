@@ -1,6 +1,6 @@
 ---
 title: KohakuTerrarium Documentation
-summary: Home for the concept model, guides, reference, tutorials, and development notes.
+summary: Everything about KohakuTerrarium, by what you want to do.
 tags:
   - overview
   - docs
@@ -8,176 +8,147 @@ tags:
 
 # KohakuTerrarium Documentation
 
-KohakuTerrarium is a framework for building real agents, not just LLM wrappers.
+KohakuTerrarium runs agents: one that works in your folder, a team that talks in a shared room, or one that looks after things while you are away. You
+use them in the page, in an app, in the terminal, in your editor and from your phone.
 
-It is layered. The first-class abstraction is the **creature**: a standalone agent with its own controller, tools, sub-agents, triggers, prompts, and I/O. A creature runs by itself, inherits from another creature, or ships inside a package. A **terrarium** is the runtime engine that hosts creatures: a solo creature is a one-creature graph, a team is a connected graph wired by channels, and the engine owns the topology, session, and hot-plug bookkeeping that follows graph changes. **Studio** is the management framework above the engine: package catalog, identity (LLM profiles, API keys, MCP), active session lifecycle, saved-session persistence, attach streams, and workspace editors. The web dashboard, desktop app, and `kt` CLI are all adapters over Studio. Everything is Python; you can embed any layer in your own code.
+<img class="when-light" src="pictures/chat-window-light.webp#gh-light-mode-only" alt="A session of KT: the list at the left, a conversation in the middle" width="800">
+<img class="when-dark" src="pictures/chat-window-dark.webp#gh-dark-mode-only" alt="A session of KT: the list at the left, a conversation in the middle" width="800">
 
-These docs are split into four stacks: tutorials (guided), guides (task-oriented), concepts (mental models), and reference (exhaustive lookup). Pick whichever matches where you are.
+**[What is in KT](whats-in-kt.md)** lists everything there is on one page, with what is new in 3.0.
 
-## Pick a path
+## What do you want to do?
 
-| You are... | Start here |
+| You want to | Start here |
 |---|---|
-| **Evaluating the project** | [Getting Started](guides/getting-started.md) · [What is an agent](concepts/foundations/what-is-an-agent.md) · [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) |
-| **Operating the CLI / dashboard** | [Getting Started](guides/getting-started.md) · [Serving](guides/serving.md) · [CLI Reference](reference/cli.md) |
-| **Building a creature** | [Creatures](guides/creatures.md) · [Configuration](guides/configuration.md) · [Custom Modules](guides/custom-modules.md) |
-| **Embedding in Python** | [Programmatic Usage](guides/programmatic-usage.md) · [Composition](guides/composition.md) · [Python API](reference/python.md) |
-| **Contributing to the framework** | [Development](dev/README.md) · [Framework Internals](dev/internals.md) · [Testing](dev/testing.md) |
+| Install it and see a first result | [Getting started](guides/getting-started.md) |
+| Find your way in the page and the app | [Find your way around](guides/interface.md) · [A conversation](guides/conversation.md) · [What waits for you](guides/proposals.md) |
+| Have several creatures work together | [Terrariums](guides/terrariums.md) · [The graph](guides/graph.md) · [Channel rooms](guides/channel-rooms.md) |
+| Bring Claude Code, Codex or agy in | [Connect agents](guides/connect-agents.md) |
+| Have something looked after without you | [Gems](guides/gems.md) · [Drives and /goal](guides/goal.md) |
+| Make a creature of your own | [Studio](guides/raising-creatures.md) · [First creature by hand](tutorials/first-creature.md) |
+| Use it from your phone, or put it on a server | [Use from outside](guides/use-from-outside.md) · [Serving](guides/serving.md) |
+| Work in the terminal | [The terminal interface](guides/ktui.md) · [Every command](reference/cli.md) |
+| Use it in a Python program | [Programmatic usage](guides/programmatic-usage.md) · [Python API](reference/python.md) |
+| Work on KT itself | [Development](dev/README.md) · [Internals](dev/internals.md) · [Testing](dev/testing.md) |
 
-## Documentation structure
+## The words
 
-### Tutorials
+| Word | What it is |
+|---|---|
+| **Creature** | One agent: a model with instructions, tools, sub-agents and what wakes it |
+| **Terrarium** | Where creatures live. Those that are connected are a team, drawn as a graph |
+| **Channel** | A room in which every listener reads what is sent |
+| **Session** | What one creature or team said, did and spent, in one file |
+| **Pearl** | A page, document, picture or video a creature made |
+| **Gems** | A creature that looks after your KT and wakes by itself |
+| **Studio** | Where you make creatures |
 
-Step-by-step learning paths.
+More in the [glossary](concepts/glossary.md).
+
+## Guides
+
+How to do one thing. With a line about each: [Guides](guides/README.md).
+
+- **First steps**: [Getting started](guides/getting-started.md) · [Install and set up, every way](guides/setting-up.md) · [Where KT runs](guides/where-it-runs.md) · [Models and keys](guides/models-and-keys.md) · [Asking before changes](guides/asking-before-changes.md) · [From 2.2 to 3.0](guides/from-2-to-3.md)
+- **The page and the app**: [Find your way around](guides/interface.md) · [A conversation](guides/conversation.md) · [Give a creature files](guides/giving-files.md) · [Voice](guides/voice.md) · [Stickers](guides/stickers.md) · [Channel rooms](guides/channel-rooms.md) · [The graph](guides/graph.md) · [The workspace](guides/workspace.md) · [The terminal in the page](guides/terminal-in-the-page.md) · [What waits for you](guides/proposals.md) · [Canvas and Pearls](guides/canvas.md) · [Studio: raise a creature](guides/raising-creatures.md) · [Inspector and saved sessions](guides/inspector.md) · [KT on a phone or tablet](guides/phone-and-tablet.md) · [Settings](guides/settings.md) · [Keys and screen reader](guides/keyboard.md)
+- **Work that goes on by itself**: [Gems](guides/gems.md) · [Drives and /goal](guides/goal.md) · [Computer use](guides/computer-use.md) · [Browser](guides/browser.md) · [Work on a server or in a container](guides/work-elsewhere.md)
+- **Teams**: [Terrariums](guides/terrariums.md) · [One creature becomes two](guides/become-two.md) · [Connect Claude Code, Codex, agy and others](guides/connect-agents.md) · [Symbionts](guides/symbionts.md) · [External creatures](guides/external-creatures.md)
+- **Sessions, cost and upkeep**: [Sessions](guides/sessions.md) · [History search](guides/history-search.md) · [Cost](guides/cost.md) · [Give somebody a copy](guides/give-a-copy.md) · [Back up and move](guides/back-up-and-move.md) · [Updates](guides/app-update.md)
+- **Terminal, app and editor**: [The terminal interface](guides/ktui.md) · [Terminal commands](guides/terminal-commands.md) · [KT in scripts](guides/scripts.md) · [The same in the page, ktui and kt](guides/cli-and-ui-equivalents.md) · [Rich CLI](guides/cli-multi-creature.md) · [Desktop app](guides/desktop-app.md) · [VS Code](guides/vscode.md)
+- **Other devices and servers**: [Use from outside](guides/use-from-outside.md) · [Several computers](guides/laboratory.md) · [Serving](guides/serving.md) · [Authentication](guides/authentication.md) · [Docker](guides/deployment-docker.md) · [systemd](guides/deployment-systemd.md) · [Reverse proxy](guides/deployment-reverse-proxy.md) · [Package managers](guides/package-managers.md) · [Company and school networks](guides/company-networks.md) · [Downloads that do not arrive](guides/downloads.md)
+- **Build by hand**: [Creatures](guides/creatures.md) · [Configuration](guides/configuration.md) · [Custom modules](guides/custom-modules.md) · [Plugins](guides/plugins.md) · [Sub-agents](guides/sub-agents.md) · [MCP](guides/mcp.md) · [MCP server](guides/mcp-server.md) · [Packages](guides/packages.md) · [Chat widgets](guides/chat-widgets.md) · [UI extensions](guides/ui-extensions.md)
+- **From Python**: [Programmatic usage](guides/programmatic-usage.md) · [Flows in Python](guides/composition.md) · [Studio from Python](guides/studio.md) · [Session files for programs](guides/session-files.md) · [Drives in Python](guides/programmatic-drive.md) · [Give a Drive back to its creature](guides/drive-identity-recovery.md) · [Examples](guides/examples.md)
+
+## Tutorials
+
+Step by step, from nothing to something that works.
 
 - [Start here](tutorials/start-here.md)
-- [A creature from scratch](tutorials/creature-from-scratch.md)
-- [Where a behaviour belongs](tutorials/thinking-in-modules.md)
-- [First trigger](tutorials/first-trigger.md)
-- [First Creature](tutorials/first-creature.md)
-- [First Terrarium](tutorials/first-terrarium.md)
-- [First Python Embedding](tutorials/first-python-embedding.md)
-- [First Custom Tool](tutorials/first-custom-tool.md)
-- [First Plugin](tutorials/first-plugin.md)
-- [First Package](tutorials/first-package.md)
-- [First Package in Studio](tutorials/first-package-in-studio.md)
-- [Share a package](tutorials/sharing-a-package.md)
-- [Locking down your host](tutorials/locking-down-your-host.md)
+- **A creature**: [From scratch](tutorials/creature-from-scratch.md) · [First creature](tutorials/first-creature.md) · [Where a behaviour belongs](tutorials/thinking-in-modules.md) · [First trigger](tutorials/first-trigger.md)
+- **A team**: [First terrarium](tutorials/first-terrarium.md)
+- **Extend it**: [First custom tool](tutorials/first-custom-tool.md) · [First plugin](tutorials/first-plugin.md)
+- **A package**: [In Studio](tutorials/first-package-in-studio.md) · [By hand](tutorials/first-package.md) · [Share it](tutorials/sharing-a-package.md)
+- **More**: [From Python](tutorials/first-python-embedding.md) · [Locking down your host](tutorials/locking-down-your-host.md)
 
-### Guides
+## Concepts
 
-Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.md).
+Why things work as they do: [Overview](concepts/README.md) · [Foundations](concepts/foundations/README.md) · [Modules](concepts/modules/README.md) ·
+[Several agents](concepts/multi-agent/README.md) · [Python-native](concepts/python-native/README.md) · [Patterns](concepts/patterns.md) ·
+[Boundaries](concepts/boundaries.md) · [Implementation notes](concepts/impl-notes/README.md)
 
-**First steps**
+## Reference
 
-- [Getting Started](guides/getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
-- [Models and keys](guides/models-and-keys.md): connect a provider, store a key or sign in, choose the model.
-- [Asking before changes](guides/asking-before-changes.md): whether creatures ask before they run a command or change a file.
-- [Working on a server or in a container](guides/work-elsewhere.md): a creature here, its commands and files over SSH, in a container, or on a machine that connects to KT.
-- [Settings of the app](guides/settings.md): theme, language, notifications, log files, folders, and what is open to others.
-- [Back up and move](guides/back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
-- [Cost](guides/cost.md): what a session spends, and how to spend less.
-- [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
-- [Terminal commands](guides/terminal-commands.md): install with one line, `kt` and its launcher, sessions that outlive the terminal.
-- [KT in scripts](guides/scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
-- [Desktop app](guides/desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
-- [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
-- [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
-- [Proposals](guides/proposals.md): answer what creatures ask, look at what they hand in and say what to change.
-- [Stickers](guides/stickers.md): send them, let a Gems answer with one, and make a pack of your own.
-- [Voice](guides/voice.md): speak into the message box, with a model of your own computer if you like, and have answers read aloud.
-- [Sessions](guides/sessions.md): `.kohakutr` files, resume, compaction.
-- [History search](guides/history-search.md): embedding providers, FTS and vector search, `search_history` tool.
+Every field, flag and signature.
 
-**Creatures that work on their own**
+- [`kt` commands](reference/cli.md)
+- [Configuration](reference/configuration.md)
+- [Built-in tools, sub-agents, inputs and outputs](reference/builtins.md)
+- [Built-in plugins](reference/builtin-plugins.md) and [plugin hooks](reference/plugin-hooks.md)
+- [Python API](reference/python.md)
+- [HTTP API](reference/http.md)
 
-- [Gems](guides/gems.md): creatures that look after your whole KT and wake by themselves.
-- [Drives and /goal](guides/goal.md): a piece of work a creature keeps at over many turns until its goal is reached.
-- [Computer use](guides/computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
-- [Browser](guides/browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
-- [Connect Claude Code, Codex, agy and others](guides/connect-agents.md): have KT start one in a team, let it come into a session, or let it manage KT; which one when.
-- [Symbionts](guides/symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
-- [External creatures](guides/external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
+## Map of the source
 
-**From other devices and on servers**
-
-- [Use from outside](guides/use-from-outside.md): your KT on your phone, paired with a QR code.
-- [Serving](guides/serving.md): `kt web`, `kt app`, the `kt serve` daemon.
-- [Authentication](guides/authentication.md): host token, admin token, and user accounts.
-- [Laboratory](guides/laboratory.md): multi-node deployments: `kt serve start --mode lab-host` + `kt lab-client`, per-worker credentials, multi-node terrariums, cluster resume.
-- [Docker deployment](guides/deployment-docker.md): three compose recipes (AIO, host + workers, distributed) using the official GHCR images.
-- [systemd deployment](guides/deployment-systemd.md): install as a hardened systemd service via `kt service install`.
-- [Reverse-proxy deployment](guides/deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
-
-**Build your own**
-
-- [Raise a creature](guides/raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
-- [Creatures](guides/creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
-- [Terrariums](guides/terrariums.md): the runtime engine for solo and multi-creature graphs.
-- [Configuration](guides/configuration.md): task-oriented "how do I configure X" recipes.
-- [Custom Modules](guides/custom-modules.md): writing tools, inputs, outputs, triggers, sub-agents.
-- [Plugins](guides/plugins.md): lifecycle hooks and prompt contributions.
-- [Sub-agents](guides/sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
-- [MCP](guides/mcp.md): registering MCP servers per-agent or globally.
-- [Packages](guides/packages.md): `kohaku.yaml` manifests, install modes, publishing.
-- [UI extensions](guides/ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
-
-**From Python**
-
-- [Programmatic Usage](guides/programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
-- [Composition](guides/composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
-- [Studio](guides/studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
-- [Programmatic Drive](guides/programmatic-drive.md): the runtime behind long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
-- [Examples](guides/examples.md): what every folder under `examples/` demonstrates.
-
-### Concepts
-
-Mental models: why things are the way they are. The concept docs teach the model, not the field list; they assume you want to understand, not just configure.
-
-- [Overview](concepts/README.md)
-- [Foundations](concepts/foundations/README.md)
-- [Modules](concepts/modules/README.md): controller, input, trigger, tool, sub-agent, output, channel, plugin, memory, session.
-- [Multi-agent](concepts/multi-agent/README.md): terrariums, privileged nodes, channel topology, dynamic graph.
-- [Python-native](concepts/python-native/README.md): agents as Python values, composition algebra.
-- [Patterns](concepts/patterns.md): agent-inside-plugin, agent-inside-tool, and related uses.
-- [Boundaries](concepts/boundaries.md): when to ignore the abstraction, when the framework doesn't fit.
-- [Implementation notes](concepts/impl-notes/README.md): stream parsing, prompt aggregation, and other internals.
-
-### Reference
-
-Exhaustive lookup.
-
-- [CLI Reference](reference/cli.md): every `kt` command and flag.
-- [Configuration Reference](reference/configuration.md): every config field, type, and default.
-- [HTTP API](reference/http.md): REST and WebSocket endpoints.
-- [Python API](reference/python.md): classes, methods, and protocols.
-- [Built-ins Catalog](reference/builtins.md): every shipped tool, sub-agent, I/O module.
-- [Built-in Plugins](reference/builtin-plugins.md): sandbox, budget, permgate, compact.auto reference.
-- [Plugin Hooks](reference/plugin-hooks.md): every hook signature.
-
-### Development
-
-For contributors to the framework itself.
-
-- [Development home](dev/README.md)
-- [Testing](dev/testing.md)
-- [Framework Internals](dev/internals.md)
-- [Frontend Architecture](dev/frontend.md)
-
-## Codebase map
-
-The source is organized by runtime subsystem, not by reader intent. Package-local `README.md` files in each subpackage explain internal responsibilities and dependency direction.
+Each folder has a `README.md` of its own.
 
 ```
 src/kohakuterrarium/
-  core/             Agent runtime, controller, executor, events, environment
-  bootstrap/        Initialization factories for LLM, tools, I/O, triggers
-  cli/              CLI command handlers (UI tier over Studio services)
-  packages/         Low-tier package install, manifest, @pkg resolution helpers
-  terrarium/        Runtime engine: creatures, graph topology, channels, hot-plug
-  studio/           Management layer: catalog, identity, sessions, persistence, attach, editors
-  builtins/         Built-in tools, sub-agents, I/O modules, TUI, user commands
-  builtin_skills/   Markdown skill manifests for on-demand tool and sub-agent docs
-  session/          Session store, migrations, history search, embeddings
-  serving/          Web / desktop launch helpers
-  api/              FastAPI HTTP and WebSocket adapters over Studio + Terrarium
-  modules/          Protocols for tools, inputs, outputs, triggers, sub-agents
-  llm/              LLM providers, profiles, API key management
-  parsing/          Tool-call parsing and streaming
-  prompt/           Prompt assembly, aggregation, plugins, skill loading
-  testing/          Test infrastructure
 
-src/kohakuterrarium-frontend/   Vue web frontend
-kt-biome (separate repo)     Showcase package: creatures, terrariums, plugins
-examples/                       Runnable examples
-docs/                           This tree
+  One creature
+  core/             the agent: events, controller, turns, conversation, tools, jobs, compaction
+  bootstrap/        builds the parts of an agent from its config
+  modules/          what an extension implements: input, output, tool, trigger, sub-agent, command, plugin, chat app
+  builtins/         built-in tools, sub-agents, inputs, outputs, plugins, commands
+  builtin_skills/   texts about built-in tools that a model reads on demand
+  skills/           skills of the user, the project and packages
+  llm/              model services: providers, presets, prices, keys, retries
+  parsing/          tool calls in the text of models without native ones
+  prompt/           the system prompt, from sections
+  commands/         framework commands of creatures with a text format
+  mcp/              MCP servers a creature uses
+
+  Screens and places
+  browser/          the browser of a creature
+  computer/         desktops a creature works at: Linux, Windows, macOS, Android
+  screen/           a desktop or browser shown to the user live
+  hypha/            a creature here, its tools at another place: SSH, a container, a machine that calls
+
+  Several creatures and machines
+  terrarium/        the engine: graphs, channels, wires, recipes, Drives
+  laboratory/       the line between a host and its workers
+  machines/         what runs at both ends of that line
+  session/          saved sessions: store, history, resume, search
+
+  Managing KT
+  studio/           catalog, identity, sessions, editors, Gems, symbionts, chat apps
+  packages/         install, find and read packages; the marketplace
+  package_check/    whether a package, creature or recipe can be used
+  looks/            which figure stands for a creature
+  stickers/         sticker packs
+
+  Ways in
+  api/              the server: HTTP, WebSocket, accounts, other devices
+  cli/              the command kt
+  terminal/         the interfaces in a terminal
+  serving/          the web server and the desktop app as programs
+  hosting/          KT on this computer: installs, start at login, tunnels
+  launcher/         the start of the packaged app, its releases and updates
+  mcp_server/       KT as an MCP server
+  external/         agents outside KT that take part in a session
+  link/             kt-link, the command those agents use
+  compose/          >>, &, |, * for your own code
+
+  Below everything
+  utils/            logging, files, processes, paths
+  testing/          a scripted model, recorders and builders for tests
+  app_icons/        the icon of the app
+
+src/kohakuterrarium-frontend/   the page (Vue)
+packaging/desktop/              the desktop app (Tauri)
+extensions/vscode/              the VS Code extension
+examples/                       creatures, teams, plugins and programs to copy from
+docs/                           these texts
+site/                           the website
 ```
 
-## What the docs promise
-
-- **Guides** tell you how to do X.
-- **Concepts** tell you why X works that way.
-- **Reference** tells you every X exists.
-- **Tutorials** walk you from zero to a first working X.
-
-If a page says "comprehensive", "powerful", or "seamless", it's probably out of date. File a PR.
+The ready-made creatures and teams are a package of their own: [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome).

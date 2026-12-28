@@ -313,7 +313,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 应用配方、把对话接进来继续：
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：`io` 取 `"config"`（每只生物声明的输入都运行，读终端的除外）、`"none"`、`"hosted"` 或 `"headless"`，含义同 `add_creature`。`session` 遵循 `add_creature` 的约定，但为整个团队建一个 terrarium 类型的 store；`session_name` 非空时，从第一条记录起就用这个名字。
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：在这个运行中的引擎里继续一个保存好的对话；返回 `graph_id`。保存的 id 只要没被运行中的生物或团队占用，就沿用；见[继续后的 id](../guides/sessions.md#继续之后的-id)。
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：在这个运行中的引擎里继续一个保存好的对话；返回 `graph_id`。保存的 id 只要没被运行中的生物或团队占用，就沿用；见[继续后的 id](../guides/session-files.md#继续之后的-id)。
 - `await engine.attach_session(graph, store)`：给团队挂上 `SessionStore`（传路径则在那里新建）。
 - `engine.successor_of(graph_id) -> str | None`：被合并掉的团队现在并入了哪个运行中的团队。
 - `await engine.checkpoint_graph(graph) -> bool`：把团队现在的状态保存下来。
@@ -599,7 +599,11 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 - `OutputRecorder`（`testing.output`）：记录 `writes`（整段文字）、`streams`（流式片段）和 `activities`；`all_text` 和 `stream_text` 把它们拼起来。`reset()` / `clear_all()`、`assert_text_contains(...)`、`assert_no_text()`、`assert_activity_count(...)`。
 - `EventRecorder`（`testing.events`）：`record`、`events`、`of_type`、`of_source`、`types_in_order`、`sources_in_order`、`count`、`clear`、`assert_order`、`assert_before`。
 - `TestAgentBuilder`（`testing.agent`）：链式写法的测试 harness，给单元测试式的 Agent 测试用（`with_llm_script`、`with_llm`、`with_builtin_tools`、`with_tool`、`with_system_prompt`、`with_session`、`with_output`、`with_named_output`、`with_ephemeral`、`build()`）。`TestTerrariumBuilder` 对引擎做同样的事。
-- `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`：在一次测试运行里，把所有供应商都换成 `ScriptedLLM`。
+- `ScriptedExternalCreature`（`testing.external`）：按脚本走轮次、不驱动真实程序的[外部生物](../guides/external-creatures.md)：`queue(...)`、`release()`、`is_parked`。
+- `FakeChatApp` 和 `FakeChat`（`testing.chat_app`）：内存版[聊天应用](../guides/custom-modules.md#聊天应用)。`FakeChat` 是人这一侧：`bot`、`place`、`write`、`react`、`edit`、`cut`（连接断开）、`texts(place)`。
+- `FakeClock(start)`（`testing.clock`）：只有测试能拨动的时钟，测定时器和时间用：`await advance(seconds, settled)`、`set(now)`、`sleep(seconds)`（模拟电脑睡眠）、`waiters`。
+- `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`（`testing.llm_seam`）：在一次测试运行里，把所有供应商都换成 `ScriptedLLM`。`install_llm_seam` 返回 `LLMSeam`，它的 `built` 列出发出去过的模型；`real_llm_providers` 是一个上下文，里面允许创建真实的供应商。
+- `FakeLLMProvider`（`testing.fake_llm_provider`）：给要走 profile 和密钥的测试用：照 `script_path` 指的文件回答，每一轮重新读一次，并记下拿到的 `api_key`。
 
 `bootstrap.llm.create_llm_provider` + `bootstrap.agent_init.create_llm_provider` 这处 monkeypatch 接缝，只留给框架在内部自己构造 Agent 的路径（配置文件、继续对话、配方）。
 

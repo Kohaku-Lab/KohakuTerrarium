@@ -1,6 +1,6 @@
 ---
 title: Serving
-summary: kt serve for the HTTP API + WebSocket + web dashboard, plus native desktop via kt app.
+summary: "Run KT as a server that outlives your terminal, in the foreground or in a window: start, stop, log, start at login, and what happens when a creature blocks."
 tags:
   - guides
   - serving
@@ -9,11 +9,9 @@ tags:
 
 # Serving
 
-For readers running KohakuTerrarium's web UI, the desktop app, or a long-lived daemon.
-
-Three commands: `kt web` (foreground web server), `kt app` (desktop window via pywebview), `kt serve` (detached daemon). They share the same FastAPI backend and Vue frontend; they differ in lifecycle and transport.
-
-Concept primer: [agent as a Python object](../concepts/python-native/agent-as-python-object.md). The serving layer is just another consumer of the core runtime.
+Start KT once and use it from every window: the browser, your phone, VS Code, a terminal, a script. `kt serve start`
+runs it in the background, so your creatures go on working when the terminal is closed; `kt web` runs it in this
+terminal, and `kt app` in a window.
 
 ## Where to set it
 
@@ -36,7 +34,7 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | `kt app` | A window of its own; ends when you close it, unless a [Gems](gems.md) lives in it | You want KT as an app instead of a browser tab. |
 | `kt serve` | Detached daemon; outlives the terminal | Long-running agents, SSH sessions, remote boxes, persistent workflows. |
 
-All three use the same API and frontend. Pick based on lifecycle.
+All three have the same page and the same [API](../reference/http.md).
 
 ## `kt web`
 
@@ -188,7 +186,7 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 
 ## See also
 
-- [Frontend Layout](frontend-layout.md): the pages of a session and what opens beside the chat.
+- [Find your way around](interface.md): the pages and what opens beside the chat.
 - [Reference / HTTP API](../reference/http.md): REST + WebSocket endpoints.
 - [Reference / CLI](../reference/cli.md): `kt web`, `kt app`, `kt serve` flags.
-- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md): planned daemon-backed workflows.
+- [Where KT runs](where-it-runs.md): on which computers, and from where you reach it.

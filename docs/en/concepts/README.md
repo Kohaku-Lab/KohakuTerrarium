@@ -8,14 +8,12 @@ tags:
 
 # Concepts
 
-Concept docs teach mental models. They are not a reference: field names,
-signatures, and commands live in [reference/](../reference/README.md).
-They are not a guide: task-by-task instructions live in
-[guides/](../guides/README.md). They exist to make the rest of the
-docs *feel obvious* by the time you touch them.
+How KT is thought out: what a creature is made of, how several of them form a graph that changes while it
+runs, how a session is kept, and how all of it is ordinary Python. Read here when you build something of your own or
+want to know why a thing behaves as it does.
 
-If a concept doc ever reads like "here is a list of classes," something
-has gone wrong. Tell us in an issue.
+How to do a task is in the [guides](../guides/README.md); names, fields and signatures are in the
+[reference](../reference/README.md).
 
 ## Reading paths
 
@@ -105,14 +103,8 @@ concepts/
 If a term stops you mid-read, the [glossary](glossary.md) is the
 fastest lookup.
 
-## Promises the concept docs try to keep
-
-- **Derivations, not lists.** Every module earns its seat.
-- **No module is mandatory.** Each doc closes with *don't be bounded*.
-- **Honest about rough parts.** Where the framework is experimental,
-  docs say so and link the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
-- **Teaching, not cataloguing.** For the catalogue, see
-  [reference/](../reference/README.md).
+Each page derives its part from a need, and closes with *don't be bounded*: no module is mandatory. What comes next is
+in the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
 ## See also
 

@@ -8,7 +8,7 @@ tags:
 
 # Development
 
-For contributors working on the framework itself. Not for users.
+For everybody who changes KohakuTerrarium itself: how it is built, tested and kept in order.
 
 ## Contributing workflow
 

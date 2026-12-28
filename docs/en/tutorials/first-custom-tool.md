@@ -190,8 +190,8 @@ default: a package that still supports it writes the mode down in every tool.
 
 The execution pipeline is in
 [How we implement it in the tool concept](../concepts/modules/tool.md#how-we-implement-it).
-Streams start tools as soon as the closing block is parsed; multiple
-`DIRECT` tools run in parallel via `asyncio.gather`.
+The calls of one answer start together when it is complete, and run in parallel. With a text
+`tool_format` each starts as soon as its block closes.
 
 ## Step 6: Test it with ScriptedLLM (optional)
 

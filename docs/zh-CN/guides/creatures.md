@@ -1,6 +1,6 @@
 ---
 title: 做一只生物
-summary: 怎么写提示词、挑工具和子代理、选模型，以及把生物发布出去给别人复用。
+summary: 一只生物就是一个装着配置和提示词的文件夹。里面能写什么（模型、工具、什么叫醒它、在哪里干活），以及怎么在现成的生物上改。
 tags:
   - guides
   - creature
@@ -9,9 +9,9 @@ tags:
 
 # 做一只生物
 
-想自己写一个独立的 Agent，改现成的，或者打包给别人用，看这一页。
+**生物**（creature）就是你自己的一个 Agent：一个文件夹，里面的 `config.yaml` 写着它用哪个模型、能做什么、什么叫醒它、回答送到哪里，另有一份提示词写着它是谁。同一个文件夹能在网页上、终端里、脚本里运行，也能当团队的一员；另一只生物还能在它上面改，哪怕只改一行。
 
-**生物**（creature）是一个自成一体的 Agent：有自己的控制器、工具、子代理、触发器、提示词和输入输出。它可以单独运行（`kt run path/to/creature`），可以继承另一只生物，也可以放在包里发给别人。它自己并不知道有没有被放进生态瓶。
+你可以照这一页自己手写，也可以[说一句想让它做什么](raising-creatures.md)，让它帮你做出来。
 
 概念入门：[什么是 Agent](../concepts/foundations/what-is-an-agent.md)、[组合 Agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
 
@@ -58,7 +58,22 @@ tools:
   - bash
 ```
 
-每个字段都对应 `AgentConfig` 数据类里的一项。按任务查，看[配置文件](configuration.md)；查全部字段，看[配置文件参考](../reference/configuration.md)。
+### 配置里能写什么
+
+| 决定什么 | 字段 |
+|---|---|
+| 在谁的基础上改 | [`base_config`、`no_inherit`、`prompt_mode`](#从另一只生物改起) |
+| 用什么思考 | `controller`（模型、推理强度）、`subagent_models`、`child_models`；服务没响应时看 [`outage`](../reference/configuration.md#服务没有响应时) |
+| 能做什么 | [`tools`、`subagents`](#工具与子代理)、[`mcp_servers`](#mcp-服务器)、[`plugins`](#插件)、`skills` |
+| 什么叫醒它 | [`triggers`](#触发器)、[`startup_trigger`](#启动触发器)、[`input`](#输入与输出) |
+| 它的文字送到哪里 | [`output`、`named_outputs`](#输入与输出)；在团队里是 `output_wiring` |
+| 在哪里干活 | 启动它时所在的文件夹；[服务器或容器](work-elsewhere.md)用 `works_at`；文件夹以外的文件由 `pwd_guard` 管 |
+| 记住什么 | `memory`、`history`、[`compact`](#压缩) |
+| 走多远 | [`termination`](#什么时候停止)、`max_iterations`、插件 [`budget`](../reference/builtin-plugins.md#budget) |
+| 在团队里怎么表现 | `attention`（哪些频道消息它马上看）、`spawn`（能有几个帮手） |
+| 长什么样 | `look` |
+
+每个字段的类型和默认值见[配置文件参考](../reference/configuration.md)；想按要做的事来找，看[按任务查配置](configuration.md)。写错的地方，生物启动时会指出文件和行号；启动前用 `kt doctor <folder>` 也能查出来。
 
 <a id="继承"></a>
 
@@ -274,7 +289,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-内置类型有 `timer`、`schedule`（按钟点触发，例如 `daily_at: "09:00"`；只想在某些日子触发，用 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。想让生物自己定时间，给它 `add_schedule` 工具（见[工具与子代理](#工具与子代理)）。已经在运行的生物，时间可以由你定（见[下面](#定时提醒)），也可以由 [Gems](gems.md) 或[管理 KT 的 Agent](symbionts.md#整个-kt) 定：“每天早上九点告诉我有什么新东西”（`kt_change`，操作 `times`）。模块文档见[概念：触发器](../concepts/modules/trigger.md)。
+内置类型有 `timer`、`schedule`（按钟点触发，例如 `daily_at: "09:00"`；只想在某些日子触发，用 `days: [mon, thu]` 或 `days: [5, last]`）、`happening`（[手机上发生的事](#手机上发生的事)）、`context`、`channel`、`custom`、`package`。想让生物自己定时间，给它 `add_schedule` 工具（见[工具与子代理](#工具与子代理)）。已经在运行的生物，时间可以由你定（见[下面](#定时提醒)），也可以由 [Gems](gems.md) 或[管理 KT 的 Agent](symbionts.md#整个-kt) 定：“每天早上九点告诉我有什么新东西”（`kt_change`，操作 `times`）。模块文档见[概念：触发器](../concepts/modules/trigger.md)。
 
 间隔一分钟以上的 `timer`，KT 重启后会接着原来的进度计时：每四小时一次的，如果还剩一小时，就在一小时后触发。KT 没开的时候到了点，启动几秒后补触发一次，只补这一次。
 
@@ -486,7 +501,7 @@ kt run @my-creatures/creatures/my-agent
 
 ## 延伸阅读
 
-- [配置文件](configuration.md)：按任务整理的写法。
+- [按任务查配置](configuration.md)：按你要做的事整理的写法。
 - [自定义模块](custom-modules.md)：写自己的工具、输入、输出、触发器和子代理。
 - [插件](plugins.md)：不 fork 模块就能改行为。
 - [包](packages.md)：打包生物给别人复用。

@@ -11,7 +11,7 @@ tags:
 
 這一頁給想在 Python 裡直接用 [Drive](../concepts/multi-agent/drive.md) 的人。你自己建 `Terrarium`、把 Drive 設定當參數傳進去，再透過引擎的 `TerrariumService` 建立和管理。這裡不讀 `~/.kohakuterrarium`，也用不到 Studio。[`kt`](../reference/cli.md)、網頁和 TUI 底下用同一套，只是參數從[設定檔](../reference/configuration.md)來。
 
-只想知道 Drive 是什麼，先看[概念：Drive](../concepts/multi-agent/drive.md)。想用 `/goal` 看 [Drive 與 /goal](goal.md)，它就是用這一頁的東西做的。
+只想知道 Drive 是什麼，先看[概念：Drive](../concepts/multi-agent/drive.md)。想用 `/goal` 看 [目標，以及自己會繼續做的工作](goal.md)，它就是用這一頁的東西做的。
 
 <a id="引擎的執行期"></a>
 
@@ -255,7 +255,7 @@ engine = await Terrarium.resume(
 ## 延伸閱讀
 
 - [概念：Drive](../concepts/multi-agent/drive.md)：背後的想法。
-- [Drive 與 /goal](goal.md)：用 Drive 做的 `/goal`。
+- [目標，以及自己會繼續做的工作](goal.md)：用 Drive 做的 `/goal`。
 - [設定檔](../reference/configuration.md)：`DriveRuntimeConfig` 欄位、`drive-settings.yaml`，以及套件 manifest 的 `drive_registrations:`。
 - [生態瓶](terrariums.md)：跑這一切的引擎。
 - `kohakuterrarium.terrarium.drive.goal` 和 `kohakuterrarium.terrarium.drive.goal_plugin`：`/goal` 的程式碼，完全用這一頁的介面寫，可當參考。

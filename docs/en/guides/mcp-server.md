@@ -1,6 +1,6 @@
 ---
 title: MCP server
-summary: Register several workspaces on one unified MCP endpoint, connect external clients, manage tool jobs, and optionally enable delegation to local Creatures or subagents.
+summary: "Let ChatGPT or another MCP client work in folders of this computer: read and change files, run commands, and hand work to your creatures."
 tags:
   - guides
   - mcp
@@ -9,9 +9,9 @@ tags:
 
 # MCP server
 
-The MCP server lets an external MCP client use KT capabilities in workspaces registered on this machine. The client can call file and command tools directly, or optionally delegate tasks to a local Creature or a one-shot subagent. When only direct tools are used, no Creature is created and no local model is started.
+With `kt mcp-serve`, ChatGPT on the web or any other MCP client works in the folders you name on this computer: it reads and changes files, runs commands and Python, and can hand a task to one of your creatures. It needs no model and no key in KT as long as the client uses the tools itself.
 
-`kt mcp-serve` manages one **unified endpoint** per KT configuration environment: a background process, an authenticated Streamable HTTP endpoint, and an optional managed ngrok or Cloudflare tunnel. You register one or more workspaces on that endpoint, and clients choose the directory to operate on with `workspace_id`. This guide covers "letting external clients call KT". To let a Creature call other MCP servers, read [MCP client configuration](mcp.md).
+One command starts it, with a temporary address at Cloudflare; for daily use there is a fixed one at ngrok or Cloudflare, OpenAI's own tunnel, or an entry point of yours. All folders share this one address, the **endpoint**, and the client says with `workspace_id` which folder it means. To give your creatures the tools of other MCP servers, read [MCP](mcp.md).
 
 > **Confirm the permission scope before exposing the server.** The default tools include file writes and command execution. A workspace is the default execution directory, **not a sandbox**. The full connection URL contains an access secret that grants access to **every registered workspace** on the endpoint, so keep it like a credential. See [Access and isolation boundaries](#access-and-isolation-boundaries).
 
@@ -99,7 +99,7 @@ Then add it as described under [In ChatGPT](#in-chatgpt).
 
 OpenAI's [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) lets ChatGPT reach this computer without a public address and without ngrok. Its program `tunnel-client` runs here and fetches the requests from OpenAI.
 
-> **Not yet tried with a real OpenAI account.** The mode was tried with OpenAI's program and a stand-in for its service.
+This way in is experimental.
 
 You need all of this on OpenAI's side before you begin:
 

@@ -9,7 +9,11 @@ tags:
 
 # 終端機介面
 
-ktui 是終端機裡的 KT：一隻生物、一個生態瓶，或跑在 KT 伺服器上的對話，用的是同一個介面。用 `kt` 打開，所有啟動方式見[終端機指令](terminal-commands.md)；用 `pip` 安裝時加上 `ktui` 這個 extra：`pip install "kohakuterrarium[ktui]"`。
+在終端機裡就能用到整個 KT：跟一隻生物或一個團隊對話、趁它們工作時改關係圖、回答等你的事、看正在跑什麼、調任何一項設定，透過 SSH 也一樣。用 `kt` 打開 ktui。
+<img class="when-light" src="../pictures/ktui-chat-light.webp#gh-light-mode-only" alt="全螢幕的 ktui：左邊是生物和頻道，中間是其中一隻的對話，還有它等你回答的問題" width="750">
+<img class="when-dark" src="../pictures/ktui-chat-dark.webp#gh-dark-mode-only" alt="全螢幕的 ktui：左邊是生物和頻道，中間是其中一隻的對話，還有它等你回答的問題" width="750">
+
+所有啟動和安裝方式見[終端機指令](terminal-commands.md)（用 `pip` 時加上 `ktui` 這個 extra：`pip install "kohakuterrarium[ktui]"`）。
 
 ```sh
 kt                                     # 啟動畫面
@@ -57,7 +61,18 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 
 `alt+r` 和 `alt+s` 收起或打開這兩個面板，`F6` 把按鍵焦點移到下一區。拖分隔線可以改寬度，ktui 會記住。
 
-對話裡連續的工具呼叫會收成一行，寫出改了哪些檔案，例如 `5 次工具呼叫  app.py +12 -3，還有 2 個檔案`；按 `ctrl+o` 展開。一輪超過 30 秒，結束時會寫花了多久。當天第一則訊息，或停了超過 15 分鐘後的訊息，會標時間。
+<img class="when-light" src="../pictures/ktui-graph-light.webp#gh-light-mode-only" alt="關係圖頁：生物和頻道的表格，看得出誰傳送、誰收聽" width="614">
+<img class="when-dark" src="../pictures/ktui-graph-dark.webp#gh-dark-mode-only" alt="關係圖頁：生物和頻道的表格，看得出誰傳送、誰收聽" width="614">
+
+<img class="when-light" src="../pictures/ktui-work-light.webp#gh-light-mode-only" alt="工作頁：等你處理的事、正在跑的工作和 Drive" width="432">
+<img class="when-dark" src="../pictures/ktui-work-dark.webp#gh-dark-mode-only" alt="工作頁：等你處理的事、正在跑的工作和 Drive" width="432">
+
+## 對話內容
+
+- **工具呼叫**：連續的幾個會收成一行，寫出改了哪些檔案，例如 `5 次工具呼叫  app.py +12 -3，還有 2 個檔案`；按 `ctrl+o` 展開。改過的檔案會帶行號列出舊的和新的。
+- **生物畫出來的東西**在終端機裡一樣畫得出來：表格、上色的程式碼、公式、Mermaid 流程圖、圖片，以及回答裡的[圖表、表單、小測驗和計時器](chat-widgets.md)，各有自己的按鍵。
+- **之前的訊息**：`ctrl+↑` 挑一則，可以複製、引用回覆、改一改再送、請它重寫回答，或在一輪的幾個版本之間切換。
+- **時間**：一輪超過 30 秒，結束時會寫花了多久。當天第一則訊息，或停了超過 15 分鐘後的訊息，會標時間。
 
 ## 輸入與停止
 
@@ -96,6 +111,9 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 
 等你處理的事排在最上面。選它只會打開問題，不會幫你回答。
 
+<img class="when-light" src="../pictures/ktui-find-light.webp#gh-light-mode-only" alt="在 ctrl+k 打 model：列出符合的指令、設定和模型" width="530">
+<img class="when-dark" src="../pictures/ktui-find-dark.webp#gh-dark-mode-only" alt="在 ctrl+k 打 model：列出符合的指令、設定和模型" width="530">
+
 ## 你的整個 KT
 
 這些在每段對話裡都能用，直接跑在 ktui 裡的對話也一樣：
@@ -115,7 +133,7 @@ KT 外面的 agent 和其他電腦上的生物，需要對話跑在 KT 伺服器
 
 ## 核准與問題
 
-生物改東西前先問你、或有問題要問時，輸入框上面會出現通知。不管是哪隻生物的，按 `F2`，或在空的輸入框按 `enter` 就打開，`alt+j` 看下一個。第一列是拒絕，按 `esc` 讓問題繼續等。改檔案時會列出要刪的行（`-`）和要加的行（`+`）。工作頁會顯示完整的問題，例如很長的指令或 diff；沒有生物停著等的[提案](proposals.md)也在那裡等你。選項按數字選，你自己打的話也一律算回答。
+生物改東西前先問你、或有問題要問時，輸入框上面會出現通知。不管是哪隻生物的，按 `F2`，或在空的輸入框按 `enter` 就打開，`alt+j` 看下一個。第一列是拒絕，按 `esc` 讓問題繼續等。改檔案時會列出要刪的行（`-`）和要加的行（`+`）。工作頁會顯示完整的問題，例如很長的指令或 diff；沒有生物停著等的[等你決定的事](proposals.md)也在那裡等你。選項按數字選，你自己打的話也一律算回答。
 
 連到伺服器時，最後一行也會寫其他對話有幾件事在等你，終端機標題是全部的數字。工作頁把它們列在**其他對話在等你**下面。這裡沒有要回答的時按 `F2`，或在那裡對某一項按 `enter`，就會跳到那段對話並打開問題。在那裡按 `ctrl+k` 選**回到 …** 回原本的對話。Studio 裡正在做的生物有問題時，用那隻生物的名字列在這裡，按 `F2` 就在這裡回答，選資料夾也行；其他的製作在 `/studio`。
 
@@ -144,6 +162,7 @@ KT 外面的 agent 和其他電腦上的生物，需要對話跑在 KT 伺服器
 | `e` | 改頻道和它的訊息什麼時候讀；在交會處是這隻生物什麼時候讀那裡；在生物上是它能開多少生物。 |
 | `x` | 移除生物或頻道。 |
 | `i` | 連接 [Claude Code、Codex、agy 等](connect-agents.md)：當這個團隊的生物、進這段對話，或管理 KT。 |
+| `p` | 幫生物換一張圖。 |
 | `u` | 復原上一次對頻道、或對誰傳誰聽的修改。 |
 
 ### 有好幾台電腦時
@@ -168,11 +187,16 @@ KT 伺服器上的對話，生物可以跑在[好幾台電腦](laboratory.md)上
 | 按鍵 | 做什麼 |
 | --- | --- |
 | `s` | 停掉這個呼叫或 sub-agent。 |
+| `w` | 停掉這個呼叫正在等的東西。 |
 | `b` | 讓呼叫轉到背景繼續。 |
 | `p` | 暫停或繼續 Drive。 |
 | `n` | 新增 Drive。 |
 | `e` | 編輯 Drive 或筆記。 |
 | `o` | 打開這隻生物的對話。 |
+
+## 看背後發生什麼
+
+除錯頁左邊是清單，右邊是選到那一筆的完整內容：log、每一個記下的事件、照標題分段的系統提示詞，以及每次工具呼叫的輸入和輸出。`←→` 在這四類之間切換，`/` 找字，`w` 換看另一隻生物，或外掛在某隻生物旁邊跑的 agent。停在最新一筆時，新的進來會自己跟上。
 
 ## 指令
 
@@ -195,6 +219,8 @@ KT 伺服器上的對話，生物可以跑在[好幾台電腦](laboratory.md)上
 | `/older`、`/copy` | 載入對話或正在看的頻道裡更早的內容（`/older all` 載入整段，`ctrl+f` 才找得到）；複製最後一則回答。 |
 | `/find` | 在頻道裡：列出決定了什麼；打字就找訊息。 |
 | `/logs` | 最新的 log。 |
+| `/keys` | 列出全部按鍵，同 `F1`。 |
+| `/logout` | 連到伺服器時：忘掉這台電腦上記住的登入。 |
 | `/sticker` | 打字挑一張[貼圖](stickers.md)；後面有打字的話，直接送最合的那張。 |
 | `/exit` | 離開。跑在 KT 伺服器上的對話會繼續；要在那裡停掉用 `/stop`。 |
 

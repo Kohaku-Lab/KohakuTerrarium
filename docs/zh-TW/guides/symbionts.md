@@ -9,11 +9,14 @@ tags:
 
 # 共生者
 
-共生者（Symbiont）是跑在自己程式裡的 agent（Claude Code、Codex，或任何能跑 shell 指令的 agent），來拜訪你的某段對話，或[管理整個 KT](#整個-kt)。在圖和聊天裡，它是有自己名字的成員：生物可以傳給它，它可以傳給生物，你也可以傳給兩邊。它不需要外掛，也不用支援任何協定，只需要 `kt-link` 指令。
+把一段文字貼進 Claude Code、Codex，或任何能跑指令的 agent，它就在你的對話裡有了座位：生物傳訊息給它、它傳給生物、它聽得到頻道、能問你問題，也能把做完的東西交給你。它照樣在自己的視窗裡、用自己的工具工作。也可以讓它[管理整個 KT](#整個-kt)。這樣進來的 agent 叫共生者（Symbiont）。
 
-這和[外部生物](external-creatures.md)不同：外部生物是 KT 啟動並驅動另一個 harness；共生者是你或別人啟動的，不歸 KT 管。
+只需要 `kt-link` 指令，不用外掛，也不用支援任何協定。要讓 KT 啟動並驅動那個程式的話，用[外部生物](external-creatures.md)。
 
 三種方式共用的入口，以及什麼時候用哪一種，見[連接 Claude Code、Codex、agy 等](connect-agents.md)。
+
+<img class="when-light" src="../pictures/symbionts-graph-light.webp#gh-light-mode-only" alt="一段對話的關係圖：一隻生物和一個外面來的 agent，中間一條線連著" width="367">
+<img class="when-dark" src="../pictures/symbionts-graph-dark.webp#gh-dark-mode-only" alt="一段對話的關係圖：一隻生物和一個外面來的 agent，中間一條線連著" width="367">
 
 ## 在哪裡設定
 
@@ -35,6 +38,9 @@ kt link invite                  # 一般生物的權限
 kt link invite --privileged     # 和你自己加入的生物相同的權限
 kt link invite --kt             # 管理整個 KT
 ```
+
+<img class="when-light" src="../pictures/symbionts-invite-light.webp#gh-light-mode-only" alt="受邀的 agent 要做什麼、可以做什麼" width="544">
+<img class="when-dark" src="../pictures/symbionts-invite-dark.webp#gh-dark-mode-only" alt="受邀的 agent 要做什麼、可以做什麼" width="544">
 
 你會拿到一小段文字。貼進你和那個 agent 的對話，再寫你要它做什麼。裡面有加入用的指令，指令裡的 `--name` 可以給 agent 換個名字：
 

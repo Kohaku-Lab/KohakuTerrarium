@@ -1,20 +1,20 @@
 # Packages for apt, dnf, winget and Homebrew
 
-Two packages: `kt` (terminal and server) and `kohakuterrarium` (desktop app); winget has the desktop app
-alone, because it deletes the files of a KT that runs. What a user does with
+Two packages everywhere: `kt` (terminal and server) and `kohakuterrarium` (desktop app). What a user does with
 them is in `docs/en/guides/package-managers.md`; this page is about making and publishing them.
 
 | | Package | Holds | Made by |
 |---|---|---|---|
 | apt, dnf | `kt`, `kohakuterrarium` | Python, launcher, the release unpacked and compiled | `linux/build_packages.py` |
-| winget | `KohakuLab.KohakuTerrarium` | the setup `.exe` of the release | Tauri |
+| winget | `KohakuLab.kt` | the terminal commands, a setup `.exe` | `terminal/build_setup.py` |
+| winget | `KohakuLab.KohakuTerrarium` | the setup `.exe` of the desktop app | Tauri |
 | Homebrew | formula `kt` | Python, launcher, the release packed | `terminal/build_portable.py` |
 | Homebrew | cask `kohakuterrarium` | the `.dmg` of the release | Tauri |
 
-The package manager alone updates `kt`, and on Linux the desktop app: `installed-by.json` tells the
+apt, dnf and Homebrew alone update `kt`, and on Linux the desktop app: `installed-by.json` tells the
 launcher (`src/kohakuterrarium/launcher/package_install.py`). What somebody who packs KT for another
-package manager writes into it is in `docs/en/guides/package-managers.md`. The desktop app from winget and from the
-cask is the file of the release and updates itself: the cask says `auto_updates`, and winget reads the
+package manager writes into it is in `docs/en/guides/package-managers.md`. Both from winget, and the desktop app from the
+cask, are files of the release and update themselves: the cask says `auto_updates`, and winget reads the
 version the setup writes. When only the release in the home folder is newer, winget still offers the
 newer app around it. No package touches `~/.kohakuterrarium`, and none has a script of ours that runs at
 install. On Linux `before-removal.sh` runs when the package is removed, not on an update: it ends the
@@ -90,6 +90,7 @@ Download the artifact `package-indexes` of the release run, then:
 
 ```powershell
 winget install Microsoft.WingetCreate
+wingetcreate submit winget\KohakuLab.kt\<version>
 wingetcreate submit winget\KohakuLab.KohakuTerrarium\<version>
 ```
 

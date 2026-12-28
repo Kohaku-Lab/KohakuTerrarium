@@ -1,17 +1,24 @@
 ---
-title: Compose algebra
-summary: Stitch agents and async callables together in plain Python with sequence / parallel / fallback / retry operators.
+title: Flows in Python
+summary: "Put creatures and functions together like a formula: one after the other, at once, else, again, for every item, until it is good, with typed answers, time limits and a record of what each step cost."
 tags:
   - guides
   - python
   - composition
 ---
 
-# Composition
+# Flows in Python
 
-For readers who want multi-agent choreography from plain Python without building a terrarium.
+Write the way work goes from creature to creature as one line of Python:
 
-The compose algebra treats agents and async callables as composable units. Four operators (`>>`, `&`, `|`, `*`) cover sequence, parallel, fallback, and retry. Everything returns a `BaseRunnable` you can keep composing.
+```python
+report = find >> check.each(limit=8) >> summarise | short_answer
+print(await report("src/"))
+```
+
+`>>` is then, `&` at once, `|` else, `*` again. Creatures and your own functions are steps alike, an answer can be a
+typed object, and a run tells what each step did and cost. Everything returns a `BaseRunnable` you can keep
+composing.
 
 Concept primer: [composition algebra](../concepts/python-native/composition-algebra.md), [agent as a Python object](../concepts/python-native/agent-as-python-object.md).
 

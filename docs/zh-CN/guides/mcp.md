@@ -1,6 +1,6 @@
 ---
 title: MCP
-summary: 连接 Model Context Protocol 服务器（stdio / SSE / streamable HTTP），让你的生物用上它们的工具。
+summary: 让你的生物用上任何 MCP 服务器的工具：把它 README 里给的内容粘贴进来，选好给谁用，测试一下。
 tags:
   - guides
   - mcp
@@ -9,13 +9,9 @@ tags:
 
 # MCP
 
-反过来，想把 KT 自己的工具和本地委派开放给外部客户端，看 [MCP 服务器指南](mcp-server.md)。
+MCP 服务器给 Agent 提供工具：浏览器、Issue 跟踪器、数据库、游戏引擎。把某个服务器 README 里给 Claude、Cursor、Codex 或别的程序用的内容粘贴进 KT，按**测试**，你的生物就能用它的工具了。一个服务器可以给所有生物用，也可以只给某个项目、某个对话，或对话里的某一只生物。
 
-这一页讲怎么把 MCP（Model Context Protocol）服务器接到生物上。
-
-MCP 是一个客户端—服务器协议，通过 stdio 或 HTTP 提供工具（以及其他原语）。KohakuTerrarium 是客户端：你在配置里登记一个服务器，框架负责启动子进程或建立 HTTP 连接，之后生物就能通过几个元工具调用这个服务器的工具。
-
-概念入门：[工具](../concepts/modules/tool.md)。MCP 工具就是“普通的工具”，只是动态接进来的。
+服务器是本机程序时，KT 把它启动起来；是一个网址时，KT 连过去，服务器要求登录的话就在浏览器里登录。反过来，把 KT 自己的工具交给 ChatGPT 或别的 Agent，用的是 KT 的 [MCP 服务器](mcp-server.md)。
 
 ## 在哪里设置
 
@@ -305,4 +301,4 @@ Agent 运行时底层用的就是它。
 
 - [配置文件](configuration.md)：`mcp_servers:` 字段。
 - [命令行参考](../reference/cli.md)：`kt config mcp`、`kt mcp list`。
-- [概念：工具](../concepts/modules/tool.md)：为什么 MCP 工具不做特殊处理。
+- [概念：工具](../concepts/modules/tool.md)：工具对一只生物来说是什么。

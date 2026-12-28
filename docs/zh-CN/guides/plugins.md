@@ -1,6 +1,6 @@
 ---
 title: 插件
-summary: 插件挂在运行时事件上，也能往提示词里加文字。它们挂在哪里、怎么组合、什么时候该用。
+summary: 不改生物本身，用插件改变它做事的方式。改东西前先问、额度、沙箱、记忆；KT 自带哪些插件，怎么自己写。
 tags:
   - guides
   - plugin
@@ -9,9 +9,9 @@ tags:
 
 # 插件
 
-想在模块*之间的衔接处*加行为、又不想 fork 任何模块，看这一页。
+插件改变生物做事的方式，生物本身一个字都不用动：命令执行前先问你，给它定一个美元额度，把它关在一个文件夹里，替它记东西，或者给它一个浏览器。生物运行中就能开关插件、改插件的选项。
 
-插件改的是控制器、工具、子代理和 LLM 之间怎么连接，不改模块本身。一个插件就是一个类 `BasePlugin`。它挂在运行时事件上（LLM 调用前后、工具分派和执行前后、子代理运行、压缩、中断等），也可以往系统提示词里加文字。
+你可以用 KT 和各种包自带的插件，也可以自己写：一个 Python 类，站在模型、工具和子代理中间，经过的东西它可以看、改、拒绝，还可以带上自己的工具、命令和提示词文字。
 
 概念入门：[插件](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)。
 
@@ -24,6 +24,64 @@ tags:
 | 给运行中的生物关掉某个工具 | 对话的**设置** → **工具与插件** | `/module` | |
 | 写进生物本身 | **Studio** → 该生物 → **插件** | | 生物配置里的 `plugins:` |
 | 装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
+
+## 内置运行时插件
+
+它们用的 hook 和你自己的插件一样。每个选项见[参考](../reference/builtin-plugins.md)。
+
+| 名称 | 类型 | Hook | 用途 |
+|---|---|---|---|
+| `sandbox` | 插件 | `pre_tool_execute`、`runtime_services` | 硬性能力限制：文件读写范围、网络白名单、子进程 syscall 级别。能力档位（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`），每个维度还能单独覆盖。可热改配置。 |
+| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 按多个维度记账并执行预算限制（轮次、工具调用、耗时）。各维度写在 `options` 下。 |
+| `repeat_guard` | 插件 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 默认开启。同一个调用被拒绝 10 次后结束这一轮（选项 `repeat_refusals`）。同一个工具调用以相同参数、相同错误连续失败 3 次后拦下（选项 `repeat_failures`），直到参数改变或开始新一轮。 |
+| `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认开启。`/persistent on` 让 Agent 一直做到任务完成：模型用 `wake_later` 安排自己下次醒来；有后台工作在跑而没安排任何唤醒时，插件会唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
+| `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用前让用户当场确认：把确认请求发到输出总线，等回复。 |
+| `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 Token 用量偏高后触发上下文压缩。 |
+| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 默认开启。提供 `canvas`：在聊天旁边放网页、文档、代码和图片。见[聊天小组件](chat-widgets.md)。 |
+| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 默认开启。行内 UI：Agent 在回答里直接写表格、图表、示意图和控件。见[聊天小组件](chat-widgets.md#行内-ui)。 |
+| `ui.view` | 插件 | `contribute_tools` | Agent 提议改动网页的某个视图，由你决定是否应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
+| `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认开启；在设置里开启某个位置之前什么都不显示。给生物一个可以干活的桌面。见[电脑操作](computer-use.md)。 |
+| `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
+| `goal` | 插件 | `contribute_user_commands` | `/goal`：跨很多轮持续进行的任务。KT 自动添加。见[目标](goal.md)。 |
+| `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让一只生物成为 [Gems](gems.md) 的那部分功能。KT 自动添加。 |
+| `auto-compact` | 插件包 |（无）| 展开成 `compact.auto`。唯一的内置运行时插件包。 |
+
+在生物里使用：
+
+```yaml
+default_plugins: ["auto-compact"]
+plugins:
+  - name: sandbox
+    options:
+      profile: WORKSPACE
+      backend: auto                # or "audit" to log without blocking
+      network_allowlist: ["api.example.com"]
+  - name: budget
+    options:
+      turn_budget: [40, 60]
+      tool_call_budget: [75, 100]
+      # walltime_budget: [300, 600]
+```
+
+也可以按子代理配置：
+
+```yaml
+subagents:
+  - name: reviewer
+    type: custom
+    system_prompt: "Review the change."
+    tools: [read, grep]
+    default_plugins: ["auto-compact"]
+    plugins:
+      - name: budget
+        options:
+          turn_budget: [40, 60]
+          tool_call_budget: [75, 100]
+```
+
+`kt-biome` 包里还有更多：`context_files`（读取 `AGENTS.md`、`CLAUDE.md` 和 `.cursorrules`）、`agentic_memory`（另一个 Agent 记住发生过的事，用得上的时候开口提醒）、`project_commands` 和 `project_agents`（`.claude`、`.codex` 里的命令和代理）、`todo`（带提醒的工作计划）、`family_guidance`（针对某一系列模型的规则）、`injection_scanner`、`multimodal_guard`、`event_logger` 和 `otel_metrics`。其他的在**资源库**里。
+
+内置子代理已经带了 `budget`。`explore`、`critic` 和 `fork` 会收到提醒让它们收尾；其他的用上面这套选项加 `auto-compact`。完整说明见[子代理指南](sub-agents.md)。
 
 <a id="什么时候该写-plugintool-或-module"></a>
 
@@ -349,62 +407,6 @@ class TokenAccountant(BasePlugin):
 ## 示例：无感记忆（插件里跑一个 Agent）
 
 写一个 `pre_llm_call` 插件，检索相关的历史事件，加在最新一条消息后面：想让模型一直留着的，用 `self.ctx.add_slip(text)`；只给这次请求的，追加一条 `user` 消息。加在消息开头会让供应商对整段对话的缓存失效。你可以调一个小型嵌套 Agent 来判断哪些内容相关：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁边的-agent) 建，它做过什么会记录在对话里。见 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
-
-## 内置运行时插件
-
-横跨多个模块的事情都做成普通插件。它们在框架里没有任何特殊地位，用的 hook 和你自己的插件一样。完整参考：[内置插件](../reference/builtin-plugins.md)。
-
-| 名称 | 类型 | Hook | 用途 |
-|---|---|---|---|
-| `sandbox` | 插件 | `pre_tool_execute`、`runtime_services` | 硬性能力限制：文件读写范围、网络白名单、子进程 syscall 级别。能力档位（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`），每个维度还能单独覆盖。可热改配置。 |
-| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 按多个维度记账并执行预算限制（轮次、工具调用、耗时）。各维度写在 `options` 下。 |
-| `repeat_guard` | 插件 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 默认开启。同一个调用被拒绝 10 次后结束这一轮（选项 `repeat_refusals`）。同一个工具调用以相同参数、相同错误连续失败 3 次后拦下（选项 `repeat_failures`），直到参数改变或开始新一轮。 |
-| `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认开启。`/persistent on` 让 Agent 一直做到任务完成：模型用 `wake_later` 安排自己下次醒来；有后台工作在跑而没安排任何唤醒时，插件会唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
-| `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用前让用户当场确认：把确认请求发到输出总线，等回复。 |
-| `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 Token 用量偏高后触发上下文压缩。 |
-| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 默认开启。提供 `canvas`：在聊天旁边放网页、文档、代码和图片。见[聊天小组件](chat-widgets.md)。 |
-| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 默认开启。行内 UI：Agent 在回答里直接写表格、图表、示意图和控件。见[聊天小组件](chat-widgets.md#行内-ui)。 |
-| `ui.view` | 插件 | `contribute_tools` | Agent 提议改动网页的某个视图，由你决定是否应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
-| `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认开启；在设置里开启某个位置之前什么都不显示。给生物一个可以干活的桌面。见[电脑操作](computer-use.md)。 |
-| `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
-| `goal` | 插件 | `contribute_user_commands` | `/goal`：跨很多轮持续进行的任务。KT 自动添加。见 [Drive 与 /goal](goal.md)。 |
-| `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让一只生物成为 [Gems](gems.md) 的那部分功能。KT 自动添加。 |
-| `auto-compact` | 插件包 |（无）| 展开成 `compact.auto`。唯一的内置运行时插件包。 |
-
-在生物里使用：
-
-```yaml
-default_plugins: ["auto-compact"]
-plugins:
-  - name: sandbox
-    options:
-      profile: WORKSPACE
-      backend: auto                # or "audit" to log without blocking
-      network_allowlist: ["api.example.com"]
-  - name: budget
-    options:
-      turn_budget: [40, 60]
-      tool_call_budget: [75, 100]
-      # walltime_budget: [300, 600]
-```
-
-也可以按子代理配置：
-
-```yaml
-subagents:
-  - name: reviewer
-    type: custom
-    system_prompt: "Review the change."
-    tools: [read, grep]
-    default_plugins: ["auto-compact"]
-    plugins:
-      - name: budget
-        options:
-          turn_budget: [40, 60]
-          tool_call_budget: [75, 100]
-```
-
-内置子代理已经带了 `budget`。`explore`、`critic` 和 `fork` 会收到提醒让它们收尾；其他的用上面这套选项加 `auto-compact`。完整说明见[子代理指南](sub-agents.md)。
 
 ## 实例：为什么 `sandbox` 是插件，不是框架功能
 

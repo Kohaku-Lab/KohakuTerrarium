@@ -9,9 +9,9 @@ tags:
 
 # Models and keys
 
-A creature needs a model, and most models need a key or a sign-in. This page is for connecting
-a provider, choosing the model that new creatures use, and changing the model of a creature that
-is already there.
+KT works with the models you already have: a ChatGPT, Grok, Claude, Antigravity, Kimi or GLM subscription, a
+key of one of some twenty companies, or a model server of your own. Connect one here, choose the model that
+new creatures use, and change the model of a running creature in the middle of a conversation.
 
 ## Where to set it
 
@@ -44,11 +44,15 @@ first default model.
 
 ### A subscription
 
-ChatGPT and Grok: press **Log in**, or `kt login codex` for ChatGPT; for Grok, KT also uses the sign-in of
-the Grok CLI. Kimi Code, GLM Coding Plan and OpenCode Go give you a key on their page; enter it at their
-name. Claude and Antigravity work through the packages `kt-claude-code` and `kt-agy`, which KT installs when
-you choose them; [connecting them](connect-agents.md) makes them creatures of a team. When a sign-in has
-expired, its row says so and has **Log in again**.
+| Subscription | How it is connected |
+|---|---|
+| ChatGPT | **Log in**, or `kt login codex`; KT can also use the sign-in of the Codex CLI |
+| Grok | **Log in**; KT can also use the sign-in of the Grok CLI |
+| Claude, Google Antigravity | your own signed-in `claude` or `agy`, through the packages `kt-claude-code` and `kt-agy`, which KT installs when you choose them |
+| Kimi Code, GLM Coding Plan, OpenCode Go | a key from their page, entered at their name |
+
+Claude Code, Codex and Antigravity can also be [creatures of a team](connect-agents.md) with their own loop
+and tools. When a sign-in has expired, its row says so and has **Log in again**.
 
 ### A key of a company
 
@@ -86,8 +90,11 @@ Services differ in what they accept. KT learns it from the first refusal, and go
 
 ### A model on your own computer
 
-Start the server first; Settings → **Providers** finds Ollama, LM Studio, vLLM and llama.cpp on this
-computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
+Start the server first; Settings → **Providers** finds it on this computer by itself. KT knows Ollama,
+LM Studio, vLLM, llama.cpp, SGLang, MLX LM, Rapid-MLX, oMLX, KoboldCpp and TabbyAPI by name, and takes any
+other server that lists its models. It looks at the ports 11434, 1234, 8000, 8080 and 9931; for another port or
+another computer enter the address there, such as `http://192.168.1.5:8000/v1`. When Ollama runs and
+has no model yet, KT names one that fits the memory of the computer.
 
 - **Room.** KT works best with a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
   llama.cpp: `-c 32768`. LM Studio: the context length when the model is loaded. vLLM: `--max-model-len`.
@@ -112,8 +119,6 @@ computer by itself. For another computer enter its address there, such as `http:
   [Sound and video](giving-files.md#sound-and-video).
 - **Loading.** While the server still loads the model, the creature waits and the chat says so. It also
   waits up to an hour for the first word of an answer.
-- **What was tried.** Ollama and llama.cpp were tried with real small models, LM Studio only for a few turns.
-  For vLLM KT follows its documentation; it has not been run with KT yet.
 
 ## Which model a creature uses
 
@@ -132,8 +137,9 @@ succeeded stays usable and names the newer one. Variations such as the reasoning
 
 ## The model that draws
 
-A creature with the tool `image_gen` makes and changes pictures. The model that draws is another one
-than the model it talks with, and you choose it in the same place:
+A creature with the tool `image_gen` makes and changes pictures: in the proportions and size you ask for, up to
+8K where the model can, several variants at once, a transparent ground, a set that belongs together, a looping
+GIF. The model that draws is another one than the model it talks with, and you choose it in the same place:
 
 - **For every creature:** Settings → **Models** → **Model for pictures**.
 - **For one conversation:** the model's name in the chat → **Pictures**. The row is there when the
@@ -142,13 +148,13 @@ than the model it talks with, and you choose it in the same place:
 What was chosen in the chat counts first, then what the creature's config says, then the setting.
 While nobody chose anything, a service draws that you are signed in to or have a key of.
 
-| Service | Needs | Pictures it can work from |
-|---|---|---|
-| ChatGPT | the sign-in | 5 |
-| Grok | the sign-in | 5 |
-| OpenAI | a key | 16 |
-| Gemini | a key | 14 |
-| OpenRouter | a key | as the model |
+| Service | Needs | Models | Pictures it can work from |
+|---|---|---|---|
+| ChatGPT | the sign-in | GPT Image 2.6 and 2.5, each as Sunburst and Flare | 5 |
+| OpenAI | a key | the same | 16 |
+| Gemini | a key | Nano Banana 3, 2.1, 2, 2 Lite, Pro | 14 |
+| Grok, xAI | the sign-in, or a key | Grok Imagine Image 2.0, Grok Imagine Image | 5 |
+| OpenRouter | a key | those of OpenAI, Google and xAI | as the model |
 
 **Last pictures that go along** says how many of the newest pictures of the conversation the model sees
 with every request. At first the creature decides that for each picture. More of them keep a series
@@ -161,11 +167,11 @@ with its provider and its id. A provider of the type `openai` is asked in one of
 meanwhile. What is drawn is counted under the costs of the conversation; for a model whose price KT
 does not know, the picture is counted without one.
 
-**What was tried.** KT follows the documentation of each service and was tested against stand-ins for them. No
-picture has been drawn by a real OpenAI, Gemini, OpenRouter or xAI key with it yet.
-
 A creature on a ChatGPT or Grok subscription has the tool by itself. For any other, write
 `image_gen` under `tools:` [in its config](configuration.md).
+
+**Videos.** A creature on a Grok subscription also has `video_gen`: a clip of 1 to 15 seconds, up to 1080p, from words
+or from a picture it made or you gave it.
 
 ## Where keys are kept
 
@@ -220,11 +226,11 @@ what is in the way, what the service answered, and has a button that leads on:
 - **No model set.** Choose a default model, or start with `--llm`.
 - **The provider says no.** The message in the chat says to what, what helps, and the provider's own
   words, with a button that leads there: a key, a sign-in or an address in Settings, the page of the
-  account when the credit is used up, another model, or compaction when the conversation is too long.
+  account when the credit is used up, another model, or `/compact` when the conversation is too long.
   Your message is kept. After the repair, **Continue** goes on with it (write anything in a terminal);
   the creature uses the new key or address at once.
-- **Another service says no.** A web search, an MCP server, a picture tool or the model that writes
-  the compactions has its own keys and limits. The line of the call says what is wrong; open it for
+- **Another service says no.** A web search, an MCP server, a picture tool or the model that
+  summarizes has its own keys and limits. The line of the call says what is wrong; open it for
   what helps, with a button to the right place in Settings. The creature goes on without it: a line in the chat names
   an MCP server that could not be used, or a picture that the provider refused to it or to a sub-agent.
   A tool without its key does not stop a start, with `kt run --task` neither: KT names it and goes on.

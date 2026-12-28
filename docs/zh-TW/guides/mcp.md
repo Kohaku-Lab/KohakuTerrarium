@@ -1,6 +1,6 @@
 ---
 title: MCP
-summary: 把 MCP 伺服器（stdio、SSE、streamable HTTP）接到生物上，讓它們用伺服器的工具。
+summary: "讓生物用任何 MCP 伺服器的工具：貼上它 README 寫的內容，決定給誰用，測一下。"
 tags:
   - guides
   - mcp
@@ -9,13 +9,9 @@ tags:
 
 # MCP
 
-想反過來讓別的程式用 KT 的工具或把工作交給 KT，看 [KT 作為 MCP 伺服器](mcp-server.md)。
+MCP 伺服器給 agent 更多工具：瀏覽器、issue tracker、資料庫、遊戲引擎。伺服器的 README 給 Claude、Cursor、Codex 或其他程式的那段內容，貼進 KT，按**測試**，你的生物就能用它的工具。一個伺服器可以給每隻生物、一個專案、一段對話，或對話裡的某一隻用。
 
-這一頁講怎麼把 MCP（Model Context Protocol）伺服器接到生物上。
-
-MCP 是讓程式提供工具給 AI 用的通用協定。你把伺服器寫進設定，KT 啟動它或連過去，生物再用幾個固定工具找到並使用它提供的東西。
-
-先看[工具](../concepts/modules/tool.md)會更好懂：MCP 的工具也是工具，只是來自 KT 外面。
+伺服器是這台電腦上的程式時，KT 會幫你啟動；有網址的就連過去，伺服器要求時用瀏覽器登入。反過來，把 KT 自己的工具交給 ChatGPT 或別的 agent 用，是 KT 的 [MCP 伺服器](mcp-server.md)。
 
 ## 在哪裡設定
 
@@ -309,4 +305,4 @@ await manager.disconnect("git")
 
 - [設定檔](configuration.md)：`mcp_servers:`。
 - [命令列參考](../reference/cli.md)：`kt config mcp`、`kt mcp list` 的完整用法。
-- [概念：工具](../concepts/modules/tool.md)：MCP 工具和其他工具的關係。
+- [概念：工具](../concepts/modules/tool.md)：工具對生物來說是什麼。

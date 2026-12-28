@@ -26,7 +26,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 | [`computer`](#computer) | 50 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands` | `/goal`：生物會跨越許多輪持續進行的事。見 [Drive 與 /goal](../guides/goal.md)。 |
+| `goal` | 50 | `contribute_user_commands` | `/goal`：生物會跨越許多輪持續進行的事。見 [目標，以及自己會繼續做的工作](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gems 開啟；在其他生物裡不增加任何東西。 |
 
 priority 低的先執行，`pre_*` 和 `post_*` hook 都一樣。一個工具呼叫依序經過 `browser`、`budget`、`repeat_guard`、你自己的外掛（沒寫就是 50）、`sandbox`，最後是 `permgate`。因此 `sandbox` 判斷的是工具真正收到的參數，前面的外掛改寫過也一樣；而只有其他外掛都沒拒絕的呼叫才會來問你。會改寫參數的外掛請用低於 90 的 priority，只觀察的外掛用高的，例如 1000。
@@ -282,7 +282,7 @@ Persistent 模式：agent 會跨輪持續處理任務直到完成，而不是每
 - **執行期提示**：每次喚醒訊息都會寫出現在時間、模式已開啟多久、距離上一輪結束多久、所有待觸發的喚醒，以及每個執行中的背景工作與其已執行時間。context 壓縮之後，同樣的狀態會被釘選在 context 開頭。
 - **保底喚醒**：一輪結束時若還有背景工作在跑，且沒有排任何喚醒，外掛會在 30 分鐘後喚醒 agent，請它確認工作仍有進展。間隔固定。不會自動停掉任何東西，由 agent 判斷。
 - **完成確認**：一輪結束時若沒有排喚醒，也沒有背景工作，會問 agent 一次任務是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一輪。它繼續做事的話，那段工作結束時會再問一次。
-- **中斷**：中斷 agent 會暫停模式，外掛結束的輪次也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息之前不會觸發；下一則訊息會恢復模式。這與 [Drive 與 /goal](../guides/goal.md) 的規則相同。
+- **中斷**：中斷 agent 會暫停模式，外掛結束的輪次也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息之前不會觸發；下一則訊息會恢復模式。這與 [目標，以及自己會繼續做的工作](../guides/goal.md) 的規則相同。
 - **恢復**：恢復之後模式維持原狀。對話關閉期間到期的喚醒，會在 agent 開始執行後觸發，訊息中會寫明逾期多久。
 
 ### 範例
