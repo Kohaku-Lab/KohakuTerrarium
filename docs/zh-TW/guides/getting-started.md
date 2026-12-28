@@ -78,4 +78,4 @@ apt、dnf、Homebrew、winget、pip、Docker、Android：見[安裝和設定的�
 | 用手機用它 | [在外面使用](use-from-outside.md) |
 | 從腳本交一件事給它 | [在腳本裡使用 KT](scripts.md) |
 | 看看所有功能 | [KT 裡有什麼](../whats-in-kt.md) |
-| 打不開 | [出問題的時候](setting-up.md#when-something-does-not-work) |
+| 打不開 | [出問題的時候](setting-up.md#出問題的時候) |

@@ -43,7 +43,7 @@ tags:
 | **所有生物** | 每一則訊息，每個成員都算 |
 | **只有被點名的** | 只有點到它名字；其他訊息等它下一輪再順便讀 |
 
-整個 KT 的預設在設定 → **行為** → **頻道裡的訊息**；配方裡用 [`attention`](../reference/configuration.md#when-a-channel-message-is-read) 寫。
+整個 KT 的預設在設定 → **行為** → **頻道裡的訊息**；配方裡用 [`attention`](../reference/configuration.md#頻道訊息什麼時候讀) 寫。
 
 ## 成員
 
@@ -65,7 +65,7 @@ tags:
 
 ## 頻道放在聊天旁邊
 
-按住 `Ctrl`（`Cmd`）點頻道，它會[開在目前對話旁邊](conversation.md#two-conversations-at-once)。在[關係圖](graph.md)上，頻道可以直接在圖裡打開。在 ktui 裡，它是其中一個[對話](ktui.md#several-creatures)。
+按住 `Ctrl`（`Cmd`）點頻道，它會[開在目前對話旁邊](conversation.md#兩個對話並排)。在[關係圖](graph.md)上，頻道可以直接在圖裡打開。在 ktui 裡，它是其中一個[對話](ktui.md#多隻生物)。
 
 ## 延伸閱讀
 

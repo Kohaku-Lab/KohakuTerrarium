@@ -10,7 +10,7 @@ tags:
 
 # 關係圖
 
-一段對話的**關係圖**頁面（`Ctrl+2`）把生物、頻道和交接線畫出來，團隊一邊做事，圖一邊跟著變。改團隊也在這裡改。[實驗室](interface.md#lab)頁面上的**關係圖**按鈕，把所有執行中的對話畫在同一張。
+一段對話的**關係圖**頁面（`Ctrl+2`）把生物、頻道和交接線畫出來，團隊一邊做事，圖一邊跟著變。改團隊也在這裡改。[實驗室](interface.md#實驗室)頁面上的**關係圖**按鈕，把所有執行中的對話畫在同一張。
 
 <img class="when-light" src="../../en/pictures/graph-network-light.webp#gh-light-mode-only" alt="「網路」檢視：六隻生物、兩個綠色的頻道，以及生物之間的藍色交接線" width="800">
 <img class="when-dark" src="../../en/pictures/graph-network-dark.webp#gh-dark-mode-only" alt="「網路」檢視：六隻生物、兩個綠色的頻道，以及生物之間的藍色交接線" width="800">
@@ -81,7 +81,7 @@ tags:
 - **顯示**選單決定畫哪些線、線的形狀、要不要小地圖，以及頻道畫成節點或寫在線上。
 - 圓形箭頭重新排版，旁邊的框框按鈕縮放到整張看得到。
 
-按鍵：方向鍵在節點間移動、`Enter` 打開、`Delete` 移除、`F` 符合畫面、`/` 搜尋。[全部按鍵](keyboard.md#on-the-graph)。
+按鍵：方向鍵在節點間移動、`Enter` 打開、`Delete` 移除、`F` 符合畫面、`/` 搜尋。[全部按鍵](keyboard.md#在關係圖上)。
 
 ## 延伸閱讀
 

@@ -129,13 +129,13 @@ kt resume ~/backup/run.kohakutr
 
 ## 壓縮
 
-模型一次只裝得下這麼多。生物的 context 用到八成時，KT 把比較舊的部分寫成摘要換上去，生物照樣繼續做。最近幾輪、你自己講過的話、精確的數值，以及生物的[筆記](../concepts/modules/history-and-compaction.md#the-creatures-memory)都會留著。紀錄檔保留每一則訊息，聊天裡那一行點開就是摘要。打 `/compact` 馬上壓縮。
+模型一次只裝得下這麼多。生物的 context 用到八成時，KT 把比較舊的部分寫成摘要換上去，生物照樣繼續做。最近幾輪、你自己講過的話、精確的數值，以及生物的[筆記](../concepts/modules/history-and-compaction.md#生物的記憶)都會留著。紀錄檔保留每一則訊息，聊天裡那一行點開就是摘要。打 `/compact` 馬上壓縮。
 
 | 要做的事 | 在哪裡 |
 |---|---|
 | 改成用到別的比例、或某個 token 數時開始 | **Studio** → 該生物 → **更多設定**，或它設定裡的 `compact:` |
 | 所有摘要改由便宜的模型寫 | 「設定」→ **模型** → **壓縮用的模型** |
-| 在長時間停下、要多花錢之前先摘要 | [閒置時壓縮](#compact-while-idle) |
+| 在長時間停下、要多花錢之前先摘要 | [閒置時壓縮](#閒置時壓縮) |
 
 ```yaml
 compact:

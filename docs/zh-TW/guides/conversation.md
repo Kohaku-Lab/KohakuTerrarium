@@ -50,7 +50,7 @@ tags:
 - 生物會在你的下一則訊息知道這件事。
 - `bash` 之類的指令改的檔案列在卡片上，保持改過的樣子。
 
-同樣的位置在[工作區的編輯器](workspace.md#lines-a-creature-changed)裡也有標記。
+同樣的位置在[工作區的編輯器](workspace.md#生物改過的行)裡也有標記。
 
 ## 輸入框
 
@@ -61,7 +61,7 @@ tags:
 | 笑臉 | [貼圖](stickers.md) |
 | 模型名稱 | 從這裡開始換模型，也能調思考強度、速度和 context 長度 |
 | **先問我**、**直接做** | 這隻生物[改東西前要不要先問](asking-before-changes.md) |
-| 圓環 | context 用了多少，並寫到幾成時 KT 會[壓縮](sessions.md#compaction) |
+| 圓環 | context 用了多少，並寫到幾成時 KT 會[壓縮](sessions.md#壓縮) |
 | 傳送旁的兩個按鈕 | 現在就壓縮；清除 context（紀錄全部留著） |
 
 打到一半的字會留成草稿，每個對話各留各的。
@@ -78,7 +78,7 @@ tags:
 
 ### 指名檔案或生物
 
-打 `@` 加上部分名稱。生物剛改過的和你開著的排最前面，後面是工作資料夾裡的任何檔案。從[檔案樹](workspace.md)把檔案拖進來也一樣。生物拿到的是位置，檔案由它自己讀。在頻道裡，清單還有[成員](channel-rooms.md#name-somebody)。
+打 `@` 加上部分名稱。生物剛改過的和你開著的排最前面，後面是工作資料夾裡的任何檔案。從[檔案樹](workspace.md)把檔案拖進來也一樣。生物拿到的是位置，檔案由它自己讀。在頻道裡，清單還有[成員](channel-rooms.md#點名)。
 
 ### 指令
 
@@ -86,9 +86,9 @@ tags:
 
 - 指令在 KT 裡執行，結果顯示在聊天裡，只有你看得到。skill 則是打 `/skill 名稱` 再接你要說的話，生物照它的說明開始一輪。
 - 用 `/` 開頭、但兩者都對不上的文字（例如一個路徑）會照原樣送給生物。
-- 常用的幾個：`/compact`、`/goal`、`/bud`、`/triggers`、`/memory`、`/more`。[完整清單](../reference/builtins.md#user-commands)。
+- 常用的幾個：`/compact`、`/goal`、`/bud`、`/triggers`、`/memory`、`/more`。[完整清單](../reference/builtins.md#使用者命令)。
 
-**`/btw 問題`** 是順便問。跳出一個小視窗，知道目前聊到的一切，問答另外放，原本的對話照舊。可以在視窗裡繼續追問，按**重新開啟**叫回來。遇到金額上限時用 `/btw --more` 繼續。更多見 [sub-agent](sub-agents.md#context-forks-and-btw)。
+**`/btw 問題`** 是順便問。跳出一個小視窗，知道目前聊到的一切，問答另外放，原本的對話照舊。可以在視窗裡繼續追問，按**重新開啟**叫回來。遇到金額上限時用 `/btw --more` 繼續。更多見 [sub-agent](sub-agents.md#fork-和-btw)。
 
 ### 回覆某一則訊息
 
@@ -105,7 +105,7 @@ tags:
 - `Esc` 停的是你最後用的那一邊的生物。
 - 視窗寬度要有 1100 像素。
 
-兩段對話、或對話配其他頁面要並排，用[分頁](interface.md#tabs)。
+兩段對話、或對話配其他頁面要並排，用[分頁](interface.md#分頁)。
 
 清單裡的生物和頻道可以拖著換順序，或選到它之後按 `Alt+Up`、`Alt+Down`。順序跟著這段對話存起來。
 
@@ -121,7 +121,7 @@ tags:
 | **用量** | 每隻生物的 context；主對話、sub-agent、順便問各用了多少 token 和錢 |
 | **工作** | 正在跑的東西，附**停止**；指令留下還在跑的程式（例如測試伺服器）也在這裡 |
 | **Drive** | 生物一直做下去的[目標和任務](goal.md)：新增、暫停、看它為什麼停住 |
-| **記憶** | 生物的[筆記](../concepts/modules/history-and-compaction.md#the-creatures-memory)：讀、寫、改、復原 |
+| **記憶** | 生物的[筆記](../concepts/modules/history-and-compaction.md#生物的記憶)：讀、寫、改、復原 |
 | **生物**、**頻道** | 每隻的狀態和模型、啟動和停止；瞄一眼別的對話 |
 | **工具與外掛**、**額度** | 生物有哪些東西，各有開關；它的[上限](cost.md) |
 | **搜尋** | 這段對話說過、做過的一切，[照關鍵字或照語意](history-search.md)找；點結果跳到原處 |
@@ -137,7 +137,7 @@ tags:
 - [終端機](terminal-in-the-page.md)、生物正在操作的[畫面](computer-use.md)
 - [關係圖](graph.md)、某個 Drive
 
-**檔案**從聊天裡的檔名打開：程式碼（含行號）、Markdown、網頁、圖片、PDF、影片和聲音。在這裡選幾行可以[直接問](workspace.md#ask-about-lines)。按**在工作區開啟**就到編輯器裡改。
+**檔案**從聊天裡的檔名打開：程式碼（含行號）、Markdown、網頁、圖片、PDF、影片和聲音。在這裡選幾行可以[直接問](workspace.md#針對幾行發問)。按**在工作區開啟**就到編輯器裡改。
 
 ## 停下來的時候
 
@@ -148,11 +148,11 @@ tags:
 - **服務沒回應**：寫著 KT 什麼時候再試，可以按**現在就試**、**不要再試**、**換模型**。
 - **被中斷**：按**繼續**。
 
-所有原因見[生物為什麼停了](sessions.md#when-a-creature-stops)。
+所有原因見[生物為什麼停了](sessions.md#生物為什麼停了)。
 
 ## 這段對話的設定
 
-[六個頁面](interface.md#the-six-pages-of-a-session)的最後一個。這裡改的只影響這段對話。
+[六個頁面](interface.md#一段對話的六個頁面)的最後一個。這裡改的只影響這段對話。
 
 <img class="when-light" src="../../en/pictures/session-settings-light.webp#gh-light-mode-only" alt="一段對話的設定：每隻生物的模型列在同一張表" width="800">
 <img class="when-dark" src="../../en/pictures/session-settings-dark.webp#gh-dark-mode-only" alt="一段對話的設定：每隻生物的模型列在同一張表" width="800">

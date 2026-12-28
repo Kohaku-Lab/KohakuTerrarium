@@ -16,7 +16,7 @@ tags:
 
 ## 怎麼打開
 
-按[浮動面板](conversation.md#the-dock)的 `···` → **終端機**，或按 `Ctrl+K` 打 *terminal*。團隊的話，用上面的選單挑要開誰的資料夾。
+按[浮動面板](conversation.md#浮動面板)的 `···` → **終端機**，或按 `Ctrl+K` 打 *terminal*。團隊的話，用上面的選單挑要開誰的資料夾。
 
 用的是你帳號的 shell，Windows 上是 PowerShell。顏色、寬字元、連結，以及 `vim`、`htop` 這類全螢幕程式都能用。
 

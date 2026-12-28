@@ -54,5 +54,5 @@ tags:
 
 ## 延伸閱讀
 
-- [KT 關著時的通知](use-from-outside.md#notifications-while-kt-is-closed)
+- [KT 關著時的通知](use-from-outside.md#kt-關著時的通知)
 - [語音](voice.md)：用講的代替打字。

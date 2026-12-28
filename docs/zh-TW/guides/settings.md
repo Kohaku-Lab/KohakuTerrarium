@@ -10,15 +10,15 @@ tags:
 
 # 設定
 
-**設定**在左側清單最下面。頁面最上面的搜尋框，打字就能找到某個設定。任何一隻 [Gems](gems.md#ask-it-about-kt) 也能告訴你某個設定在哪裡，你開口它就幫你改。
+**設定**在左側清單最下面。頁面最上面的搜尋框，打字就能找到某個設定。任何一隻 [Gems](gems.md#問它-kt-怎麼用) 也能告訴你某個設定在哪裡，你開口它就幫你改。
 
 <img class="when-light" src="../../en/pictures/settings-light.webp#gh-light-mode-only" alt="設定頁，左邊列出各個部分" width="800">
 <img class="when-dark" src="../../en/pictures/settings-dark.webp#gh-dark-mode-only" alt="設定頁，左邊列出各個部分" width="800">
 
 | 部分 | 裡面有什麼 | 詳細說明 |
 |---|---|---|
-| **外觀** | 主題、語言、縮放、各處的文字大小、這台裝置的版面、生物的圖片 | [下面](#what-belongs-to-a-device-and-what-to-kt) |
-| **通知** | 收哪些通知、用什麼聲音，以及手機上 KT 沒開著時的通知 | [在外面使用](use-from-outside.md#notifications-while-kt-is-closed) |
+| **外觀** | 主題、語言、縮放、各處的文字大小、這台裝置的版面、生物的圖片 | [下面](#哪些跟著裝置哪些跟著-kt) |
+| **通知** | 收哪些通知、用什麼聲音，以及手機上 KT 沒開著時的通知 | [在外面使用](use-from-outside.md#kt-關著時的通知) |
 | **語音** | 在輸入框用講的、把回答唸出來 | [語音](voice.md) |
 | **桌面應用程式**、**啟動** | 系統匣、隨電腦啟動、保持喚醒、快速鍵 | [桌面應用程式](desktop-app.md) |
 | **手機與遠端** | QR code、從外面連進來的方式、已配對的裝置、在這台電腦上做事的 agent | [在外面使用](use-from-outside.md) |
@@ -31,9 +31,9 @@ tags:
 | **行為** | 改東西前要不要先問、最多能開幾隻生物、頻道訊息什麼時候讀、Drive | [改東西前先問你](asking-before-changes.md) |
 | **電腦和瀏覽器** | 生物的瀏覽器和它的登入、生物工作用的桌面 | [電腦操作](computer-use.md) |
 | **版本與更新** | 更新、退回舊版、從哪裡下載 | [應用程式更新](app-update.md) |
-| **檔案** | 東西都放在哪、什麼占空間、log 檔案、設定檔 | [下面](#files-and-log-files) |
-| **安全檢查** | 什麼對外開放、開放給誰 | [下面](#the-security-check-page) |
-| **認識 KT** | 再上一次短課 | [安裝和設定的各種方法](setting-up.md#the-lessons-and-the-demo) |
+| **檔案** | 東西都放在哪、什麼占空間、log 檔案、設定檔 | [下面](#檔案) |
+| **安全檢查** | 什麼對外開放、開放給誰 | [下面](#安全檢查頁) |
+| **認識 KT** | 再上一次短課 | [安裝和設定的各種方法](setting-up.md#短課和示範) |
 | **Claude Code、Codex、agy…** | 讓外面的 agent 在 KT 裡做事，或讓某一個管理 KT | [連接 Claude Code、Codex、agy 等](connect-agents.md) |
 
 ## 在哪裡設定

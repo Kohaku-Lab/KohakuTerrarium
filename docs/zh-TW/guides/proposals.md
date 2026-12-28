@@ -80,7 +80,7 @@ KT 外面來的 agent（[共生者](symbionts.md)）是在它自己的程式裡�
 ## 誰還能回答
 
 [Gems](gems.md) 或管理 KT 的外部 agent 可以替你回答一般問題。做好的成果一律由你決定：它們的意見署名寫在卡片上，卡片繼續開著。KT 外面的 agent 透過
-[`kt-link ask user`](symbionts.md#what-it-puts-to-you) 問你時，用的也是這張卡片。
+[`kt-link ask user`](symbionts.md#它交給你決定的事) 問你時，用的也是這張卡片。
 
 生物所在的電腦離線時照樣可以回答，電腦回來後答案就會送到。
 
@@ -93,9 +93,9 @@ tools:
   - { name: ask, type: builtin }
 ```
 
-設定裡的 `ask_user` 就是這個工具；`show_card` 會直接略過，不會出錯。參數見[參考](../reference/builtins.md#interactive-and-memory)。
+設定裡的 `ask_user` 就是這個工具；`show_card` 會直接略過，不會出錯。參數見[參考](../reference/builtins.md#互動與記憶)。
 
 ## 延伸閱讀
 
-- [KT 關著時的通知](use-from-outside.md#notifications-while-kt-is-closed)
+- [KT 關著時的通知](use-from-outside.md#kt-關著時的通知)
 - [改東西前先問你](asking-before-changes.md)

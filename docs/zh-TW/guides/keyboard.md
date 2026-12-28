@@ -16,8 +16,8 @@ tags:
 
 | 按鍵 | 作用 |
 |---|---|
-| `Ctrl+K` | [搜尋 KT、下指令](interface.md#search-and-commands-ctrlk) |
-| `Ctrl+1` … `Ctrl+6` | 一段對話的[六個頁面](interface.md#the-six-pages-of-a-session) |
+| `Ctrl+K` | [搜尋 KT、下指令](interface.md#搜尋與指令ctrlk) |
+| `Ctrl+1` … `Ctrl+6` | 一段對話的[六個頁面](interface.md#一段對話的六個頁面) |
 | `F6`、`Shift+F6` | 跳到視窗的下一塊或上一塊：清單、分頁、對話、旁邊的東西 |
 | 方向鍵 | 在分頁、選單、檔案樹和關係圖裡移動 |
 | 分頁上按 `F2`、`Delete` | 重新命名、關閉 |
@@ -25,7 +25,7 @@ tags:
 | `Ctrl` 加 `+`、`-`、`0` 或滾輪 | 游標所在區塊的字級：聊天、檔案樹、檔案、文件 |
 | 按一下 `Ctrl+Alt` 再放開 | 從[終端機](terminal-in-the-page.md)或即時[畫面](computer-use.md)拿回按鍵 |
 
-並排分頁的按鍵見[分頁](interface.md#tabs)。停在兩區中間的分隔線上時，方向鍵調寬窄，`Home` 和 `End` 調到最窄和最寬，`Enter` 回到一般寬度。
+並排分頁的按鍵見[分頁](interface.md#分頁)。停在兩區中間的分隔線上時，方向鍵調寬窄，`Home` 和 `End` 調到最窄和最寬，`Enter` 回到一般寬度。
 
 ## 打字
 
@@ -36,7 +36,7 @@ tags:
 | `Shift+Enter` | 一律換行 |
 | `Esc` | 停下生物 |
 | `Ctrl+Shift+Space` | 對著輸入框[用講的](voice.md) |
-| `/`、`@` | [指令和 skill](conversation.md#commands)、[檔案和生物](conversation.md#name-a-file-or-a-creature) |
+| `/`、`@` | [指令和 skill](conversation.md#指令)、[檔案和生物](conversation.md#指名檔案或生物) |
 
 單按 `Enter` 要做什麼，每台裝置分開選：設定 → **外觀** → **這台裝置的 Enter 鍵**。在任何對生物打字的地方都照這個設定。
 
@@ -45,7 +45,7 @@ tags:
 | 按鍵 | 作用 |
 |---|---|
 | `Ctrl+S` | 儲存檔案 |
-| `Ctrl+I` | [針對選取的行發問](workspace.md#ask-about-lines)，沒選就是游標那一行 |
+| `Ctrl+I` | [針對選取的行發問](workspace.md#針對幾行發問)，沒選就是游標那一行 |
 
 尋找、取代、搬移行這些，用的是 VS Code 的按鍵。
 
