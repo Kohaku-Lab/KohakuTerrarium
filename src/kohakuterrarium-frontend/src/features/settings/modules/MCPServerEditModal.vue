@@ -51,7 +51,7 @@
 
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.connectTimeout") }}</label>
-        <el-input-number :aria-label="t('settings.mcp.connectTimeout')" v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
+        <NumberInput :aria-label="t('settings.mcp.connectTimeout')" v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
         <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.connectTimeoutHint") }}</p>
       </div>
 
@@ -106,6 +106,7 @@ import { computed, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
+import NumberInput from "@/design/form/NumberInput.vue"
 import McpTry from "@/features/settings/mcp/McpTry.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

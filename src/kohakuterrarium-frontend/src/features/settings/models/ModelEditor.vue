@@ -32,10 +32,10 @@
           <Segments :model-value="chosen" :options="[...(silent ? [] : [{ id: '', label: t('settings.models.usual.none') }]), ...group.options.map((option) => ({ id: option.name, label: option.name }))]" :label="groupTitle(group.name)" @update:model-value="pickUsual(group, $event)" />
         </SettingsRow>
         <SettingsRow wraps :title="t('settings.models.field.context')" :hint="contextWindow ? t('settings.models.contextWindow', { size: formatContext(contextWindow) }) : ''" :status="contextOver ? t('settings.models.contextOver', { size: formatContext(contextWindow) }) : ''" tone="warn">
-          <el-input-number v-model="form.max_context" size="small" :min="1024" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.context')" data-field="max_context" @change="(value) => keepNumber('max_context', value)" />
+          <NumberInput v-model="form.max_context" size="small" :min="1024" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.context')" data-field="max_context" @change="(value) => keepNumber('max_context', value)" />
         </SettingsRow>
         <SettingsRow v-if="sends('max_output')" wraps :title="t('settings.models.field.output')">
-          <el-input-number v-model="form.max_output" size="small" :min="1" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.output')" data-field="max_output" @change="(value) => keepNumber('max_output', value)" />
+          <NumberInput v-model="form.max_output" size="small" :min="1" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.output')" data-field="max_output" @change="(value) => keepNumber('max_output', value)" />
         </SettingsRow>
       </SettingsGroup>
 
@@ -51,7 +51,7 @@
           <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] tight:grid-cols-1">
             <label v-if="sends('temperature')" class="flex flex-col gap-1" data-field="temperature">
               <span :class="LABEL">{{ t("settings.models.field.temperature") }}</span>
-              <el-input-number v-model="form.temperature" size="small" :min="0" :max="2" :step="0.1" :precision="2" controls-position="right" class="!w-full" :placeholder="t('settings.models.field.apiDefault')" />
+              <NumberInput v-model="form.temperature" size="small" :min="0" :max="2" :step="0.1" :precision="2" controls-position="right" class="!w-full" :placeholder="t('settings.models.field.apiDefault')" />
             </label>
             <label v-if="sends('reasoning_effort')" class="flex flex-col gap-1" data-field="reasoning_effort">
               <span :class="LABEL">{{ t("settings.models.field.effort") }}</span>
@@ -95,6 +95,7 @@ import { computed, nextTick, reactive, ref, shallowRef, watch } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import KButton from "@/design/ActionButton.vue"
+import NumberInput from "@/design/form/NumberInput.vue"
 import ApiDialectField from "@/features/settings/providers/ApiDialectField.vue"
 import ModelMenu from "@/features/settings/models/list/ModelMenu.vue"
 import ModelIdentity from "@/features/settings/models/ModelIdentity.vue"

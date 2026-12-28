@@ -1,6 +1,6 @@
 <template>
   <SecretInput v-if="secret" :model-value="String(modelValue ?? '')" :placeholder="placeholder" :disabled="disabled" :class="look" @update:model-value="$emit('update:modelValue', $event)" />
-  <input v-else :value="modelValue" :type="type" :placeholder="placeholder" :disabled="disabled" :class="look" @input="$emit('update:modelValue', $event.target.value)" />
+  <input v-else :value="modelValue" :type="type" :step="type === 'number' ? 'any' : undefined" :placeholder="placeholder" :disabled="disabled" :class="look" @input="$emit('update:modelValue', $event.target.value)" />
 </template>
 
 <script setup>

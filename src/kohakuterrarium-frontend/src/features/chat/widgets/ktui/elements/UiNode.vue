@@ -81,7 +81,7 @@
 
     <label v-else-if="isInput" class="ktui-field" :class="`ktui-field-${type}`">
       <span v-if="shown.label" class="ktui-label">{{ text(shown.label) }}</span>
-      <el-input-number v-if="type === 'number'" :model-value="numberValue" :min="num(shown.min, -Infinity)" :max="num(shown.max, Infinity)" :step="num(shown.step, 1)" :disabled="ctx.disabled" size="small" controls-position="right" @update:model-value="(v) => set(v ?? null)" />
+      <NumberInput v-if="type === 'number'" :model-value="numberValue" :min="num(shown.min, -Infinity)" :max="num(shown.max, Infinity)" :step="num(shown.step, 1)" :disabled="ctx.disabled" size="small" controls-position="right" @update:model-value="(v) => set(v ?? null)" />
       <div v-else-if="type === 'slider'" class="ktui-slider">
         <el-slider :aria-label="text(shown.label || '') || undefined" :model-value="numberValue ?? num(shown.min, 0)" :min="num(shown.min, 0)" :max="num(shown.max, 100)" :step="num(shown.step, 1)" :disabled="ctx.disabled" @update:model-value="set" />
         <span class="ktui-slider-value">{{ display(bound) }}</span>
@@ -123,6 +123,7 @@
 import { computed, onErrorCaptured, ref, watch } from "vue"
 import { ElButton, ElCheckbox, ElDatePicker, ElInput, ElInputNumber, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSlider, ElSwitch, ElTabPane, ElTabs } from "element-plus"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { useChartLocale } from "@/features/chat/widgets/ktui/chart/useChartLocale.js"
 import { useKtUi } from "@/features/chat/widgets/ktui/live/context.js"

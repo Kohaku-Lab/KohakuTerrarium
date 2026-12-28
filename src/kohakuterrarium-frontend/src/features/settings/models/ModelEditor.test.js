@@ -144,7 +144,10 @@ describe("ModelEditor", () => {
   it("saves what the user pays, and nothing for empty fields", async () => {
     const preset = { ...USER, price: { input: 0.4, output: 1.2 } }
     const wrapper = await mountEditor({ preset, mode: "edit" }, true)
-    const field = (part) => wrapper.findComponent(`[data-field="price.${part}"]`)
+    const field = (part) =>
+      wrapper
+        .findAllComponents({ name: "ElInputNumber" })
+        .find((one) => one.attributes("data-field") === `price.${part}`)
     expect(field("input").props("modelValue")).toBe(0.4)
     field("cached").vm.$emit("update:modelValue", 0)
     await wrapper.vm.$nextTick()

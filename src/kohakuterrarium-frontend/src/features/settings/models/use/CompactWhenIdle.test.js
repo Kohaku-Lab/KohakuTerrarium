@@ -17,7 +17,7 @@ import CompactWhenIdle from "./CompactWhenIdle.vue"
 
 const field = { props: ["modelValue"], emits: ["update:modelValue", "change"], template: "<i />" }
 async function open() {
-  const stubs = { ElInputNumber: { ...field }, ElSwitch: { ...field } }
+  const stubs = { NumberInput: { ...field }, ElSwitch: { ...field } }
   const row = mount(CompactWhenIdle, { global: { stubs } })
   await flushPromises()
   const part = (name) => row.findComponent(`[data-test="${name}"]`)

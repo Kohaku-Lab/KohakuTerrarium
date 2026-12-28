@@ -1,7 +1,7 @@
 <template>
   <SettingsGroup data-place="logs" v-if="known" :title="t('settings.logs.title')">
     <SettingsRow :title="t('settings.logs.keep')" :hint="t('settings.logs.hint')" :status="days ? '' : t('settings.logs.all')">
-      <el-input-number v-model="days" :min="0" :max="100000" :precision="0" :disabled="busy" :aria-label="t('settings.logs.keep')" data-test="log-days" @change="save" />
+      <NumberInput v-model="days" :min="0" :max="100000" :precision="0" :disabled="busy" :aria-label="t('settings.logs.keep')" data-test="log-days" @change="save" />
     </SettingsRow>
   </SettingsGroup>
 </template>
@@ -10,6 +10,7 @@
 import { onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { settingsAPI } from "@/platform/api/api"
