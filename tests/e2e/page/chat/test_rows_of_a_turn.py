@@ -111,7 +111,8 @@ def test_a_stop_ends_what_it_stood_beside(session):
     expect(rows).to_have_count(3, timeout=SHOWN)
     names = rows.evaluate_all("(all) => all.map((one) => one.dataset.test)")
     newest, middle, oldest = (page.locator(f"[data-test={name}]") for name in names)
-    stop = middle.get_by_role("button", name="Stop").bounding_box()
+    # Beside it may stand one for the command that it waits for.
+    stop = middle.get_by_role("button", name="Stop", exact=True).bounding_box()
     page.mouse.move(stop["x"] + stop["width"] / 2, stop["y"] + stop["height"] / 2)
 
     (work / "c").touch()
@@ -121,7 +122,7 @@ def test_a_stop_ends_what_it_stood_beside(session):
     page.mouse.down()
     page.mouse.up()
     expect(middle).to_contain_text("Finished", timeout=SHOWN)
-    expect(oldest.get_by_role("button", name="Stop")).to_be_visible()
+    expect(oldest.get_by_role("button", name="Stop", exact=True)).to_be_visible()
 
     page.mouse.move(5, 5)
     expect(rows).to_have_count(2)
@@ -134,5 +135,5 @@ def test_a_stop_ends_what_it_stood_beside(session):
     expect(rows.first).to_contain_text("Finished", timeout=SHOWN)
     expect(first).to_be_focused()
     page.keyboard.press("Enter")
-    expect(oldest.get_by_role("button", name="Stop")).to_be_visible()
+    expect(oldest.get_by_role("button", name="Stop", exact=True)).to_be_visible()
     (work / "a").touch()

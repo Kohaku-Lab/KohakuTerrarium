@@ -34,6 +34,18 @@ LATE = {"match": "Friday", "response": "  ", "chunk_size": 2, "delay_per_chunk":
 # What stands in each picture: how far the last line ends above the message box, whether the
 # figure is there, and where the line at the top is. It is read when the page has answered to
 # new sizes, right before the picture is drawn: a task after it may come behind the next key.
+# What lies at a point of the page from the top down, and what the figure shows.
+THERE = """([x, y]) => {
+  const said = (one) => one.dataset.test || one.className || one.tagName
+  const acting = document.querySelector("[data-test=edge-figure] .acting")
+  return JSON.stringify({
+    under: document.elementsFromPoint(x, y).slice(0, 4).map(said),
+    up: acting.closest("[data-up]").dataset.up,
+    plays: [acting.dataset.playing, acting.dataset.move],
+    focus: [document.hasFocus(), document.visibilityState],
+  })
+}"""
+
 WATCH = """() => {
   const shown = (what) => [...document.querySelectorAll(what)].filter((e) => e.checkVisibility()).at(-1)
   window.now = () => {
@@ -248,6 +260,10 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
                 if taken.count():
                     break
                 page.mouse.up()
+            else:
+                pytest.fail(
+                    f"She is not taken at {x}, {y}: {page.evaluate(THERE, [x, y])}"
+                )
             page.mouse.move(to, y - 20, steps=5)
 
         home, line = place()
