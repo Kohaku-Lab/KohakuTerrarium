@@ -62,4 +62,4 @@ tags:
 
 - [網頁裡的終端機](terminal-in-the-page.md)
 - [VS Code](vscode.md)：在你自己的編輯器裡看同樣的標記、復原和發問。
-- [提案](proposals.md)：生物把成果交給你看過，才放進你的檔案。
+- [等你決定的事](proposals.md)：生物把成果交給你看過，才放進你的檔案。
