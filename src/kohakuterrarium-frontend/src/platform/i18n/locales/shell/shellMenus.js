@@ -24,7 +24,7 @@ export default {
     "newTab.admin": "Open Admin",
     "stopDialog.title": "End session",
     "stopDialog.question":
-      "End {name}? Its creatures stop. You can continue it later from History.",
+      'End "{name}"? Its creatures stop. You can continue it later from History.',
     "stopDialog.stopping": "Stopping…",
     "stopDialog.failed": "Could not stop {name}: {error}",
     "site.select": "Select a machine",
@@ -72,7 +72,7 @@ export default {
     "newTab.settings": "開啟設定",
     "newTab.admin": "開啟管理頁面",
     "stopDialog.title": "結束對話",
-    "stopDialog.question": "要結束 {name} 嗎？裡面的生物都會停止，之後可以從歷史繼續。",
+    "stopDialog.question": "要結束「{name}」嗎？裡面的生物都會停止，之後可以從歷史繼續。",
     "stopDialog.stopping": "正在停止…",
     "stopDialog.failed": "無法停止 {name}：{error}",
     "site.select": "選擇電腦",
@@ -120,7 +120,7 @@ export default {
     "newTab.settings": "打开设置",
     "newTab.admin": "打开管理页面",
     "stopDialog.title": "结束对话",
-    "stopDialog.question": "要结束 {name} 吗？里面的生物都会停止，之后可以从历史继续。",
+    "stopDialog.question": "要结束“{name}”吗？里面的生物都会停止，之后可以从历史继续。",
     "stopDialog.stopping": "正在停止…",
     "stopDialog.failed": "无法停止 {name}：{error}",
     "site.select": "选择机器",
@@ -170,7 +170,7 @@ export default {
     "newTab.admin": "管理を開く",
     "stopDialog.title": "セッションを終了",
     "stopDialog.question":
-      "{name} を終了しますか？クリーチャーはすべて停止します。あとで履歴から続けられます。",
+      "「{name}」を終了しますか？クリーチャーはすべて停止します。あとで履歴から続けられます。",
     "stopDialog.stopping": "停止しています…",
     "stopDialog.failed": "{name} を停止できませんでした：{error}",
     "site.select": "マシンを選択",
@@ -221,7 +221,7 @@ export default {
     "newTab.admin": "관리 열기",
     "stopDialog.title": "세션 종료",
     "stopDialog.question":
-      "{name}을(를) 종료할까요? 크리처가 모두 중지됩니다. 나중에 기록에서 이어서 할 수 있습니다.",
+      '"{name}"을(를) 종료할까요? 크리처가 모두 중지됩니다. 나중에 기록에서 이어서 할 수 있습니다.',
     "stopDialog.stopping": "중지하는 중…",
     "stopDialog.failed": "{name}을(를) 중지하지 못했습니다: {error}",
     "site.select": "컴퓨터 선택",
@@ -272,7 +272,7 @@ export default {
     "newTab.admin": "Verwaltung öffnen",
     "stopDialog.title": "Sitzung beenden",
     "stopDialog.question":
-      "{name} beenden? Die Kreaturen darin werden angehalten. Du kannst die Sitzung später im Verlauf fortsetzen.",
+      "„{name}“ beenden? Die Kreaturen darin werden angehalten. Du kannst die Sitzung später im Verlauf fortsetzen.",
     "stopDialog.stopping": "Wird beendet…",
     "stopDialog.failed": "{name} ließ sich nicht beenden: {error}",
     "site.select": "Maschine wählen",
