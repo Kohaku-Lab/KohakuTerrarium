@@ -77,6 +77,8 @@ Mutation 是純函式：`add_creature`、`remove_creature`、`add_channel`、`re
 
 每隻生物有固定的*記錄鍵*（`agent.config.name`）與顯示用的 `name`。對話資料列、頻道訂閱者 id 與觸發器 id 使用記錄鍵；以名稱建立的輸出接線會解析到生物本身。為執行中的生物改名只改變顯示名稱，圖 manifest 將它存為 `display_name`。在圖中另一隻生物取用該名稱之前，記錄鍵與先前的名稱仍然指向原來的生物。
 
+新加入的生物，如果名字在這段對話紀錄裡已經用過，就用它的 id 當記錄鍵。比這段對話活得更久、或指生物本身的東西，用的是建立時的名字（`core/shown_name.py` 的 `created_name`）：`memory: {folder: creature}` 的資料夾、外掛的 `context.agent_name`、提示詞裡的 `{{ agent_name }}`。改名對兩者都沒有影響。
+
 ### 分裂記帳（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 
 當一次移除或斷開呼叫回傳帶 `kind="split"` 的 delta 時，引擎：

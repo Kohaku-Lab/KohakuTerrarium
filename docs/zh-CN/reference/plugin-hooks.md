@@ -65,6 +65,7 @@ hook 抛了异常，或者返回的类型和表里写的不一样，都算失败
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`：生物当前分支上发生过的事，从旧到新。对话没保存时为空。 |
 | `creature` | `CreatureInfo`，含 `name`（创建时的名字，改名不会变）、`config_ref`（构建它时用的引用；路径会写成完整路径，文件夹搬过而且告诉过 KT 的话，它也保持不变；没有引用时是配置名）、`project_key`、`working_dir` 和 `called`（现在的名字）。 |
+| `agent_name`、`record_name` | 前者是生物创建时的名字，用来比较或显示；后者是它在这份记录里存数据用的名字，从 `session_store` 读它的数据时用。同一份记录里以前有过同名生物时，两者不同。 |
 | `await memory()` | `list[MemoryNote]`：生物现在有的记忆笔记，包括本对话的、团队的和长期保留的，每条有 `name`、`text`、`where`、`changed` 和 `whole`。`whole` 为 `False` 表示在对话开始时和压缩之后，生物只拿到这条笔记的名字或开头。 |
 | `await sessions(ids)` | `dict[str, SessionInfo]`：插件记下 id 的那些对话后来怎样了，每个 id 一项。见[下文](#插件记着的对话)。 |
 | `await drives()` | `list[DriveInfo]`：生物在做的目标和其他 Drive，从旧到新，结束了的也在内。每个有 `drive_id`、`kind`（目标是 `goal`）、`title`、`status`、`objective`（目标要求做到什么）、`stopped`（处于 active 或 blocked 却没有下一轮的原因，否则为空）、`created` 和 `changed`。 |

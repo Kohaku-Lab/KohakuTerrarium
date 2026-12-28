@@ -229,7 +229,7 @@ class Forecast(BasePlugin):
 
 `context.get_session_state(key)` / `set_session_state(key, value)` 保存同一对话里所有生物共享的状态。团队分布在多台机器上时，每台机器各存一份；用户设为始终允许的内容（`permgate`）由 KT 汇总到一起。
 
-需要在继续对话后还在的状态，用 `context.get_state(key)` 和 `context.set_state(key, value)`。新写入的数据只属于这个生物名加这个插件名，即使多只生物共用一份记录。没有挂上记录时，读取返回 `None`，写入什么都不做。
+需要在继续对话后还在的状态，用 `context.get_state(key)` 和 `context.set_state(key, value)`。新写入的数据只属于这只生物的这个插件，即使多只生物共用一份记录，或者以前有过同名的生物。没有挂上记录时，读取返回 `None`，写入什么都不做。
 
 值只能是纯数据：文本、数字、列表、字典，也可以是集合、日期、路径和 numpy 数组。你自己定义的类的对象读不回来，请保存它的字段。
 

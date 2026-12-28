@@ -67,6 +67,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。對話沒有儲存時為空。 |
 | `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用；路徑會寫成完整的，KT 知道資料夾搬過家時也不變；沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
+| `agent_name`、`record_name` | 前者是生物建立時的名字，用來比較或顯示；後者是它在這段對話紀錄裡存資料用的名字，從 `session_store` 讀它的資料時用。同一段對話以前有過同名的生物時，兩者不同。 |
 | `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括對話的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在對話開始和壓縮之後，生物只拿到筆記的名字或開頭。 |
 | `await sessions(ids)` | `dict[str, SessionInfo]`：外掛記著的那些對話後來怎麼樣了，每個 id 一項。見[下文](#外掛記著的對話)。 |
 | `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |

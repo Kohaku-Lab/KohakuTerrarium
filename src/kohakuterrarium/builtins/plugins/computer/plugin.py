@@ -268,7 +268,7 @@ class ComputerPlugin(BasePlugin):
 
     def _creature_key(self) -> str:
         """The name the creature's records have, which no rename changes."""
-        return self._context.agent_name if self._context is not None else ""
+        return self._context.record_name if self._context is not None else ""
 
     def _rules(self) -> Any:
         """The sandbox of the creature, which holds the programs that it starts."""

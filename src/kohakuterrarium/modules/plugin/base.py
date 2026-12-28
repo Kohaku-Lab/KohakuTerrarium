@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.errors import PluginBlockError as PluginBlockError
 from kohakuterrarium.llm.cost import add_cost, no_cost, selector_of, uncounted_for
 from kohakuterrarium.llm.profiles.background import BackgroundModel
@@ -94,7 +95,8 @@ _SHARED_STATE = "plugin_session_state"
 class PluginContext:
     """Expose host runtime state and safe helper operations to a loaded plugin.
 
-    ``working_dir``, ``model`` and ``session_id`` are those the creature has now.
+    ``agent_name`` is the name the creature was created with. ``working_dir``, ``model``
+    and ``session_id`` are those it has now.
     """
 
     def __init__(
@@ -136,6 +138,15 @@ class PluginContext:
             _plugin_name=plugin_name,
             _spawn_child_agent_helper=self._spawn_child_agent_helper,
         )
+
+    @property
+    def record_name(self) -> str:
+        """The name the creature's records in its session are kept under. It differs from
+        ``agent_name`` when the session had a creature of that name before."""
+        host = self._host_agent
+        if self.agent_name and self.agent_name == created_name(host):
+            return host.config.name
+        return self.agent_name
 
     @property
     def working_dir(self) -> Path:
@@ -350,7 +361,7 @@ class PluginContext:
         if not self.agent_name:
             return f"plugin:{self._plugin_name}:{key}"
         identity = json.dumps(
-            [self.agent_name, self._plugin_name, key], separators=(",", ":")
+            [self.record_name, self._plugin_name, key], separators=(",", ":")
         )
         return f"{PLUGIN_STATE_PREFIX}{identity}"
 

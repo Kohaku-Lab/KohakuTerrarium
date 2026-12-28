@@ -356,6 +356,8 @@ async def _resume_reserved_manifest(
 
         for creature in created:
             item = saved[creature.creature_id]
+            creature.created_name = saved_first_name(item)
+            apply_creature_name(creature, item.name)
             await inject_saved_state_async(
                 creature.agent,
                 store,
@@ -365,8 +367,6 @@ async def _resume_reserved_manifest(
             )
             creature.agent.left_out.tell_model(creature.agent)
             creature.descent = await store.run(read_descent, store, item.name)
-            apply_creature_name(creature, item.name)
-            creature.created_name = saved_first_name(item)
             if item.display_name is not None:
                 show_name(creature, item.display_name)
             hold_turns = getattr(creature.agent, "hold_turns", None)

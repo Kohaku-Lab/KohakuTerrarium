@@ -183,6 +183,12 @@ creature changes only the displayed name, which the graph manifest saves as
 `display_name`. The record key and earlier names keep addressing the creature
 until another creature of the graph is called that.
 
+A creature that is added under a name the session already has records of gets a record
+key made from its id. What outlives the session or means the creature itself uses the name
+it was created with (`created_name` in `core/shown_name.py`): the folder of
+`memory: {folder: creature}`, `context.agent_name` of plugins and `{{ agent_name }}` in a
+prompt. A rename changes neither.
+
 ### Split bookkeeping (`channel_lifecycle.apply_split_bookkeeping`, `session_coord.apply_split`)
 
 When a remove or disconnect call returns a delta with `kind="split"`,

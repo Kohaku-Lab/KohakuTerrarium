@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.memory.model import CREATURE
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.history import history_index_payload
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -12,6 +14,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
 )
 from kohakuterrarium.studio.studio import Studio
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -23,6 +26,27 @@ system_prompt: You work in a team.
 input: {{type: none}}
 output: {{type: none}}
 """
+HELPER = MEMBER.replace("You work", "You are {{{{ agent_name }}}}. You work")
+HELPER += "memory: {{folder: creature}}\n"
+
+
+class ForHelpers(BasePlugin):
+    """Meets creatures called helper, and counts in its state how often it met one."""
+
+    name = "for_helpers"
+    applies_to = {"agent_names": ["helper"]}
+
+    def __init__(self):
+        super().__init__()
+        self.met = []
+
+    async def on_load(self, context):
+        self.context = context
+
+    async def pre_llm_call(self, messages, **kwargs):
+        count = (self.context.get_state("count") or 0) + 1
+        self.context.set_state("count", count)
+        self.met.append((self.context.creature.name, count))
 
 
 async def test_a_team_is_listed_by_what_its_user_said(tmp_path, monkeypatch):
@@ -110,31 +134,50 @@ async def test_a_team_is_listed_by_what_its_user_said(tmp_path, monkeypatch):
 
 
 async def test_who_left_a_team_keeps_its_name_in_the_history(tmp_path, monkeypatch):
-    """Two helpers of one name come and go, on no channel, and the team is joined with
-    another; its history still calls them by their name."""
+    """Three helpers of one name come and go, on no channel: each has the kept notes of
+    the one before and the plugins for that name, and nothing of what was said to it. The
+    team is joined with another; its history still calls them by their name. The last one
+    stays, renamed, through a restart."""
     folder = tmp_path / "sessions"
     monkeypatch.setenv("KT_SESSION_DIR", str(folder))
 
     def member(name: str) -> str:
         home = tmp_path / name
         home.mkdir(exist_ok=True)
-        (home / "config.yaml").write_text(MEMBER.format(name=name), encoding="utf-8")
+        config = HELPER if name == "helper" else MEMBER
+        (home / "config.yaml").write_text(config.format(name=name), encoding="utf-8")
         return str(home)
 
-    helpers = ("helper_9b4f82e2", "helper_1c803bef")
+    async def kept(creature) -> list[tuple[str, str]]:
+        notes = await creature.agent.memory_notes()
+        return [(note.name, note.text) for note in notes if note.where == "kept"]
+
+    helpers = ("helper_9b4f82e2", "helper_1c803bef", "helper_77d01c55")
     async with Terrarium(session_dir=folder) as engine:
         lead = await engine.add_creature(
             member("lead"), creature_id="lead_1a2b3c4d", llm=ScriptedLLM(["Noted."])
         )
-        for own in helpers:
+        for number, own in enumerate(helpers):
+            llm, plugin = ScriptedLLM(["Done."]), ForHelpers()
             helper = await engine.add_creature(
                 member("helper"),
                 graph=lead.graph_id,
                 creature_id=own,
-                llm=ScriptedLLM(["Done."]),
+                llm=llm,
+                plugins=[plugin],
             )
-            await helper.agent.run("Help")
-            await engine.remove_creature(helper)
+            assert await kept(helper) == [(f"job {n}", "done") for n in range(number)]
+            await helper.agent.run(f"Help with {number}")
+            sent = str(llm.call_log)
+            assert "You are helper." in sent
+            assert [n for n in range(3) if f"Help with {n}" in sent] == [number]
+            assert plugin.met == [("helper", 1)]
+            note = await helper.agent.kept_notes.write(
+                f"job {number}", "done", CREATURE
+            )
+            assert note.by == "creature:helper"
+            if own != helpers[-1]:
+                await engine.remove_creature(helper)
         other = await engine.add_creature(
             member("other"), creature_id="other_5e6f7a8b", llm=ScriptedLLM(["Hello."])
         )
@@ -143,13 +186,26 @@ async def test_who_left_a_team_keeps_its_name_in_the_history(tmp_path, monkeypat
 
     index = history_index_payload(path)
     names = index["names"]
-    assert [names.get(own) for own in helpers] == ["helper", "helper"]
+    assert [names.get(own) for own in helpers] == ["helper"] * 3
     assert names["lead_1a2b3c4d"] == "lead"
     assert {names.get(target, target) for target in index["viewer_agents"]} == {
         "lead",
         "helper",
         "other",
     }
+
+    for name in ("scribe", ""):
+        llm = ScriptedLLM(["Still here."])
+        async with Terrarium(session_dir=folder) as engine:
+            await engine.adopt_session(str(path), llm=llm)
+            helper = engine.get_creature(helpers[-1])
+            assert len(await kept(helper)) == 3
+            if name:
+                rename_creature(engine, helper, name)
+            await helper.agent.run("Go on")
+            assert "You are helper." in str(llm.call_log)
+            assert helper.agent.creature_info().name == "helper"
+            assert len(await kept(helper)) == 3
 
 
 @pytest.fixture(autouse=True)

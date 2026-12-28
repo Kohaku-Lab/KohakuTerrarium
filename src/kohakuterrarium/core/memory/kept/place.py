@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
@@ -50,12 +51,13 @@ def place_of(agent: Any, working_dir: Path) -> Place:
     wanted = str((config.memory or {}).get("folder") or PROJECT)
     base = getattr(config, "agent_path", None)
     if wanted == CREATURE_FOLDER:
-        key = _UNSAFE_RE.sub("-", config.name).strip("-.")[:40] or "creature"
+        name = created_name(agent)
+        key = _UNSAFE_RE.sub("-", name).strip("-.")[:40] or "creature"
         if base:
             where = spelled(first_at(os.path.realpath(base)))
             key += f"-{hashlib.sha256(where.encode()).hexdigest()[:10]}"
-        about = f"{config.name} {base or ''}".strip()
-        return Place(root / "creatures" / key, CREATURE_FOLDER, config.name, about)
+        about = f"{name} {base or ''}".strip()
+        return Place(root / "creatures" / key, CREATURE_FOLDER, name, about)
     if wanted != PROJECT:
         path = found_at(Path(base or working_dir) / Path(wanted).expanduser())
         limits = limits_of(agent)

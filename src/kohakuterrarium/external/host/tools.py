@@ -15,6 +15,7 @@ from kohakuterrarium.core.given.reader import GivenFiles
 from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.loop.calls import ModelCall
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked, dispatch_tool_hooks
 from kohakuterrarium.core.tools.gate import (
     tool_turned_off_message,
@@ -130,7 +131,7 @@ class HostToolsMixin:
     def _plugin_context(self) -> PluginContext:
         creature = self.creature
         return PluginContext(
-            agent_name=creature.config.name,
+            agent_name=created_name(creature),
             working_dir=Path(getattr(creature.executor, "_working_dir", ".")),
             model=getattr(creature.llm, "model", ""),
             _host_agent=creature,

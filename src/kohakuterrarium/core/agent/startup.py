@@ -23,6 +23,7 @@ from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.core.recovery.budget import tell_note
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
@@ -239,7 +240,7 @@ class AgentStartupMixin:
             return
         wd = Path(self.executor._working_dir) if self.executor else default_workdir()
         ctx = PluginContext(
-            agent_name=self.config.name,
+            agent_name=created_name(self),
             working_dir=wd,
             model=getattr(self.llm, "model", ""),
             _host_agent=self,

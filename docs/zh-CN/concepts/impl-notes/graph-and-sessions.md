@@ -89,6 +89,8 @@ tags:
 
 每只生物有一个固定的*记录键*（`agent.config.name`）和一个显示用的 `name`。记录里的行、频道订阅者 id 和触发器 id 用记录键；按名字建的输出转发会解析到这只生物。给运行中的生物改名只改显示名，团队清单把它存成 `display_name`。在团队里别的生物起了同样的名字之前，记录键和以前的名字仍然指向原来那只。
 
+新加入的生物，如果名字在这份记录里已经用过，就用它的 id 做记录键。比这份记录活得更久、或者指生物本身的东西，用的是创建时的名字（`core/shown_name.py` 的 `created_name`）：`memory: {folder: creature}` 的目录、插件的 `context.agent_name`、提示词里的 `{{ agent_name }}`。改名对两者都没有影响。
+
 <a id="分裂记账channel_lifecycleapply_split_bookkeepingsession_coordapply_split"></a>
 
 ### 拆分时做什么（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）

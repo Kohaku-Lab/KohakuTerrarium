@@ -16,6 +16,7 @@ documentation, calling syntax, output-format or execution-model sections.
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.prompt.presentation import build_presentation_section
 from kohakuterrarium.prompt.sections import BASE, MANAGED, WHOLE, Section
@@ -50,8 +51,8 @@ class HostPromptMixin:
         else:
             base = render_template_safe(
                 creature.config.system_prompt or "",
-                agent_name=creature.config.name,
-                creature_name=creature.config.name,
+                agent_name=created_name(creature),
+                creature_name=created_name(creature),
                 pwd=working_dir,
                 model=model,
             )
@@ -60,7 +61,7 @@ class HostPromptMixin:
             presentation = build_presentation_section(
                 creature.plugins,
                 PluginContext(
-                    agent_name=creature.config.name,
+                    agent_name=created_name(creature),
                     working_dir=Path(working_dir or "."),
                     model=model,
                     _host_agent=creature,

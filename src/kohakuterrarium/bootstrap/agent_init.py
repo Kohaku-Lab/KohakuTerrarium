@@ -36,6 +36,7 @@ from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader, make_instance
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
+from kohakuterrarium.core.shown_name import created_name
 from kohakuterrarium.core.termination import TerminationChecker, termination_config
 from kohakuterrarium.core.tools.gate import (
     is_subagent_visible,
@@ -455,8 +456,8 @@ class AgentInitMixin:
         self._prompt_folder = self.told_folder
         # Supply standard runtime variables expected by prompt templates.
         prompt_extra_context: dict = {
-            "agent_name": self.config.name,
-            "creature_name": self.config.name,
+            "agent_name": created_name(self),
+            "creature_name": created_name(self),
             "pwd": self._prompt_folder,
             "model": getattr(self.llm, "model", ""),
         }
@@ -485,7 +486,7 @@ class AgentInitMixin:
     def _prompt_plugin_context(self) -> PluginContext:
         """What a plugin sees when it is asked for its part of the prompt."""
         return PluginContext(
-            agent_name=self.config.name,
+            agent_name=created_name(self),
             working_dir=(
                 Path(self.executor._working_dir) if self.executor else Path.cwd()
             ),
