@@ -653,6 +653,7 @@ class TestApiStudioJourney:
             "repeat_guard",
             "ui.apps",
             "ui.declarative",
+            "ui.view",
         }
         assert {p["name"] for p in resp.json() if p["enabled"]} == terrarium_defaults
         # The HTTP toggle takes an explicit ``enabled`` — turn it on,

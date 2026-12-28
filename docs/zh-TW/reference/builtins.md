@@ -154,7 +154,7 @@ tags:
 
 - 參數：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；網頁另有 `data`、`surface`、`wait_for`、`timeout_s`。
 
-**`adjust_view`**：列出使用者視窗裡的檢視，或提議改其中一個，由使用者按一下套用。屬於外掛 [`ui.view`](builtin-plugins.md#uiview)，預設關著。
+**`adjust_view`**：在使用者正在用的視窗裡打開他想看的東西：分頁、聊天旁邊的關係圖、只看錯誤。參數：`change`、`to`、`window`。屬於外掛 [`ui.view`](builtin-plugins.md#uiview)。
 
 - 參數：`view`、`action`、`args`、`revision`；沒寫 `view` 就列出全部。
 

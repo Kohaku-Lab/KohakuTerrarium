@@ -23,6 +23,7 @@ _OWN_SETTINGS = (
     ":plugin_options",
     ":plugin_selection",
     ":plugins_by_default",
+    ":plugins_default_on",
     ":plugins_known",
     ":tool_options",
 )

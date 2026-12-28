@@ -39,7 +39,7 @@ tags:
 | `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 Token 用量偏高后触发上下文压缩。 |
 | `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 默认开启。提供 `canvas`：在聊天旁边放网页、文档、代码和图片。见[聊天小组件](chat-widgets.md)。 |
 | `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 默认开启。行内 UI：Agent 在回答里直接写表格、图表、示意图和控件。见[聊天小组件](chat-widgets.md#行内-ui)。 |
-| `ui.view` | 插件 | `contribute_tools` | Agent 提议改动网页的某个视图，由你决定是否应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
+| `ui.view` | 插件 | `contribute_tools` | 默认打开。你说想看什么，生物就在你的窗口里打开标签页、聊天旁边的关系图或只看错误，可以撤销。见[参考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认开启；在设置里开启某个位置之前什么都不显示。给生物一个可以干活的桌面。见[电脑操作](computer-use.md)。 |
 | `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
 | `goal` | 插件 | `contribute_user_commands` | `/goal`：跨很多轮持续进行的任务。KT 自动添加。见[目标](goal.md)。 |

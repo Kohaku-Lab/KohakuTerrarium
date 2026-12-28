@@ -98,6 +98,8 @@ class _Consumer:
     names: frozenset[str] | None
     queue: asyncio.Queue
     once: bool
+    # Whether a person has to answer, not the page by itself.
+    of_person: bool = True
 
     def accepts(self, name: str) -> bool:
         return self.names is None or name in self.names
@@ -154,11 +156,12 @@ class WidgetRegistry:
                     del self._records[wid]
 
     def waiting(self) -> list[WidgetRecord]:
-        """The open widgets whose sender waits for one message, oldest first."""
+        """The open widgets whose sender waits for a person's message, oldest first."""
         return [
             record
             for record in self._records.copy().values()
-            if not record.closed and any(c.once for c in record.consumers)
+            if not record.closed
+            and any(c.once and c.of_person for c in record.consumers)
         ]
 
     def __contains__(self, widget_id: object) -> bool:
@@ -396,6 +399,7 @@ class WidgetService(LegacyWidgetsMixin):
         *,
         names: set[str] | None,
         timeout_s: float | None,
+        of_person: bool = True,
         **open_options: Any,
     ) -> WidgetMessage | None:
         """Open a widget, return its first message named in ``names``, and close it.
@@ -403,18 +407,20 @@ class WidgetService(LegacyWidgetsMixin):
         The waiter exists before the widget is emitted, so an immediate answer
         is kept. ``None`` on timeout or when the widget closes. The widget is
         closed on every exit; the close runs to its end in a held task, which
-        this call waits for up to ``ASK_CLOSE_BOUND_S``. Takes the options of
-        :meth:`open` and raises what it raises.
+        this call waits for up to ``ASK_CLOSE_BOUND_S``. Without ``of_person`` the
+        page answers by itself, and nobody is told that something waits for them. Takes
+        the options of :meth:`open` and raises what it raises.
         """
         record, event = self._new_widget(renderer, spec, **open_options)
-        event.payload["asks"] = True
+        if of_person:
+            event.payload["asks"] = True
         widget_id = record.widget_id
-        consumer = self._add_consumer(widget_id, names, once=True)
+        consumer = self._add_consumer(widget_id, names, once=True, of_person=of_person)
         try:
             await self._router.emit_widget(event)
-            if consumer.queue.empty():
+            if of_person and consumer.queue.empty():
                 await self._set_awaiting(widget_id, True)
-            with waiting_for_person(self.attended):
+            with waiting_for_person(of_person and self.attended):
                 return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
             return consumer.take_ready()
@@ -705,13 +711,19 @@ class WidgetService(LegacyWidgetsMixin):
         )
 
     def _add_consumer(
-        self, widget_id: str, names: set[str] | None, *, once: bool
+        self,
+        widget_id: str,
+        names: set[str] | None,
+        *,
+        once: bool,
+        of_person: bool = True,
     ) -> _Consumer:
         record = self._require(widget_id)
         consumer = _Consumer(
             names=frozenset(names) if names else None,
             queue=asyncio.Queue(),
             once=once,
+            of_person=of_person,
         )
         record.consumers.append(consumer)
         return consumer

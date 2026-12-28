@@ -1,7 +1,8 @@
 <template>
-  <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" @stop="$emit('stop')" />
-  <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
+  <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" :view="view" @stop="$emit('stop')" />
+  <div v-else ref="rootEl" class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
     <div class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
+    <ViewChangeLine v-if="view" :view="view" />
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
     <StandingNotes />
@@ -15,7 +16,7 @@
 </template>
 
 <script setup>
-import { computed, provide, toRef, watch } from "vue"
+import { computed, provide, ref, toRef, watch } from "vue"
 
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import { useClusterStore } from "@/state/machines/cluster"
@@ -31,9 +32,11 @@ import { provideSessionQuestions } from "@/features/session/model/questions"
 import { TABS } from "@/features/session/model/registry"
 import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { useSessionView } from "@/features/session/model/sessionView"
 import { awayInstance } from "@/state/sessions/members/creatures"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useRoomCounts } from "@/features/chat/room/useRoomCounts"
+import ViewChangeLine from "@/features/chat/widgets/view/ViewChangeLine.vue"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { firstMessageOf } from "@/state/newSession/firstMessage"
@@ -92,6 +95,8 @@ provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useRoomCounts(ctx)
 useEditorLink(ctx)
+const rootEl = ref(null)
+const view = useSessionView(ctx, { width: () => rootEl.value?.clientWidth || 0 })
 useSessionCommands(ctx, { phone: computed(() => isCompact.value && columns.value === 1), touch: isCompact, keys: () => !byFinger.value && (!isCompact.value || columns.value === 2) })
 
 // "Open chat" leads to the chat, whatever page of the session is open.

@@ -23,7 +23,7 @@ from kohakuterrarium.core.slips.model import (
     slip_from_info,
 )
 from kohakuterrarium.core.slips.saved import save_rows, slip_row, unread_rows
-from kohakuterrarium.core.incoming.viewing import VIEWING
+from kohakuterrarium.core.incoming.viewing import VIEWING, WINDOW
 from kohakuterrarium.core.incoming.ways import WAY
 from kohakuterrarium.modules.plugin.repeats import Repeats
 
@@ -120,7 +120,7 @@ class AgentSlipsMixin:
     def repeat_notes(self) -> None:
         """Give everything again with the next message; the context lost it."""
         self.renew_system_prompt()
-        self.context_lost = {VIEWING, WAY}
+        self.context_lost = {VIEWING, WINDOW, WAY}
         if block := block_slip(self):
             self.add_slip(
                 block.text, source=block.source, key=block.key, meta=block.meta

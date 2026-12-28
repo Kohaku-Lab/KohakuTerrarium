@@ -39,7 +39,7 @@ tags:
 | `compact.auto` | 外掛 | `post_llm_call`、`on_load` | 模型呼叫 token 用量高時觸發 context 壓縮。 |
 | `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 預設開。加 `canvas`：聊天旁的網頁、文件、程式碼和圖片。見[聊天小工具](chat-widgets.md)。 |
 | `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 預設開。行內 UI：agent 在回答裡寫表格、圖表、示意圖和控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
-| `ui.view` | 外掛 | `contribute_tools` | agent 提出對網頁某檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
+| `ui.view` | 外掛 | `contribute_tools` | 預設開啟。你說想看什麼，生物就在你的視窗裡打開分頁、聊天旁邊的關係圖或只看錯誤，可以復原。見[參考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 預設開；在設定開一個位置前什麼都不顯示。給生物工作用的桌面。見[電腦操作](computer-use.md)。 |
 | `browser` | 外掛 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 給生物用的瀏覽器。見[瀏覽器](browser.md)。 |
 | `goal` | 外掛 | `contribute_user_commands` | `/goal`：跨很多輪的任務。KT 自己會加。見[目標](goal.md)。 |

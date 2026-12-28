@@ -71,6 +71,12 @@ class AgentToolGateMixin:
             aside=aside,
         )
 
+    def offers_tool(self, name: str) -> bool:
+        """Whether the model may see and call the tool ``name`` now."""
+        return self.registry.get_tool(name) is not None and is_tool_visible(
+            name, self._visible_catalog()
+        )
+
     def _call_refusal(self, name: str) -> str | None:
         """Why the model may not call the tool or sub-agent ``name`` now; None if it may."""
         name = self.registry.current_name(name)

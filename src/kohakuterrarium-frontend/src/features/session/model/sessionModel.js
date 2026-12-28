@@ -64,6 +64,22 @@ export const MORE_ITEMS = [
 
 const DRIVES_ITEM = { id: "drives", icon: "i-carbon-task", target: "widget" }
 
+/** Every tool of a session, also what its dock shows a button for. */
+export const SESSION_TOOLS = [
+  ...MORE_ITEMS,
+  DRIVES_ITEM,
+  { id: "jobs", icon: "i-carbon-play-outline", target: "widget" },
+  { id: "canvas", icon: "i-carbon-paint-brush", target: "side" },
+]
+
+/** The views of the Debug tab, in display order. */
+export const DEBUG_VIEWS = [
+  { id: "events", icon: "i-carbon-event" },
+  { id: "logs", icon: "i-carbon-catalog" },
+  { id: "prompt", icon: "i-carbon-document" },
+  { id: "trace", icon: "i-carbon-flow-connection" },
+]
+
 /** The "More" menu now: what the dock shows no button for, such as Drives before there is one. */
 export function moreItems(facts = {}) {
   const items = facts.screens ? MORE_ITEMS.filter((item) => item.id !== "screen") : MORE_ITEMS

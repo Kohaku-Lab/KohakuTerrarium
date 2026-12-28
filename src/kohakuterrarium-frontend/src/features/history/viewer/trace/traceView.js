@@ -1,60 +1,43 @@
 /**
- * The Trace tab as an adjustable ``kt.view``: ``session.trace:<owner>``.
- *
- * State is ``{errors_only, agent}`` and the view targets the agent its
- * picker shows; the one action is ``set_errors_only {value}``, applied
- * through the tab's filter model. The revision takes a new window-wide
- * value whenever a Trace filter changes or the tab binds to another
- * session, and only then.
+ * The Trace tab of a live record as a view a creature may change: its filter
+ * "Errors only", by the name ``trace_errors_only``.
  */
 
-import { onUnmounted, ref, watch } from "vue"
+import { onUnmounted } from "vue"
 
-import { nextViewRevision, registerView } from "@/features/chat/widgets/view/views"
+import { registerView } from "@/features/chat/widgets/view/views"
+
+export const ERRORS_ONLY = "trace_errors_only"
 
 /** Register the Trace tab for ``owner`` while the calling component is mounted; ``null`` without an owner. */
-export function useTraceView({ owner, filters, filterModel, detail, t }) {
+export function useTraceView({ owner, filters, filterModel }) {
   if (!owner) return null
-  const revision = ref(nextViewRevision())
-  watch(
-    () => {
-      const f = filters.value
-      return JSON.stringify([
-        detail.name,
-        detail.bindingGeneration,
-        f.agent,
-        f.errorsOnly,
-        f.typeChips,
-        f.live,
-        f.search,
-      ])
-    },
-    () => (revision.value = nextViewRevision()),
-    { flush: "sync" },
-  )
-  const onOff = (value) => t(value ? "viewProposal.on" : "viewProposal.off")
+  const isOn = () => filters.value.errorsOnly === true
+  const show = (on) => (filterModel.value = { ...filters.value, errorsOnly: on })
   const registration = registerView({
     id: `session.trace:${owner}`,
-    kind: "session.trace",
     owner,
-    title: t("sessionViewer.tabs.trace"),
-    state: () => ({ errors_only: filters.value.errorsOnly === true, agent: filters.value.agent }),
-    revision: () => revision.value,
-    target: () => filters.value.agent,
-    actions: {
-      set_errors_only: {
-        title: t("sessionViewer.trace.filters.errorsOnly"),
-        args: { value: "boolean" },
-        describe: ({ value }) => ({
-          from: onOff(filters.value.errorsOnly === true),
-          to: onOff(value),
-        }),
-        apply: ({ value }) => {
-          const before = filters.value.errorsOnly === true
-          filterModel.value = { ...filters.value, errorsOnly: value }
-          return { value: before }
+    settings() {
+      // Until it knows whose turns it shows, it shows none.
+      if (!filters.value.agent) return {}
+      return {
+        [ERRORS_ONLY]: {
+          values: ["on", "off"],
+          now: isOn() ? "on" : "off",
+          set: (value) => show(value === "on"),
+          said: (value) => ({
+            key: value === "on" ? "viewChange.errorsOn" : "viewChange.errorsOff",
+          }),
         },
-      },
+      }
+    },
+    mark() {
+      const { agent, typeChips, search } = filters.value
+      return JSON.stringify([agent, isOn(), typeChips, search])
+    },
+    keep() {
+      const before = isOn()
+      return () => show(before)
     },
   })
   onUnmounted(() => registration.unregister())

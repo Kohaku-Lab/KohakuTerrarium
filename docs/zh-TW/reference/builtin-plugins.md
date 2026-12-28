@@ -23,7 +23,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者核准工具呼叫。 |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
-| [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
+| [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：生物在使用者正在用的視窗裡直接打開他想看的東西，可以復原（渲染器 `kt.view`）。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 | [`computer`](#computer) | 50 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
 | `goal` | 50 | `contribute_user_commands` | `/goal`：生物會跨越許多輪持續進行的事。見 [目標，以及自己會繼續做的工作](../guides/goal.md)。 |
@@ -35,7 +35,7 @@ sub-agent 有 `repeat_guard`、它自己那一項裡的外掛，以及父 agent 
 
 外掛沒有的選項不會有任何作用，啟動時會說出來，並指出你可能想寫的名稱。
 
-`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`browser` 和 `computer` 在設定裡開啟瀏覽器或一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的 client 畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
+`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps`、`ui.declarative` 與 `ui.view` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`browser` 和 `computer` 在設定裡開啟瀏覽器或一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；三個 `ui.*` 在連著的 client 畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
 
 ```yaml
 plugins:
@@ -393,40 +393,38 @@ plugins:
 
 ## `ui.view`
 
-提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的 client 會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
+提供 `adjust_view` 工具：跟生物說「這裡只看錯誤」或「把關係圖放到旁邊」，它就改你送出訊息的那個視窗。改動立刻生效，那個視窗會用一行字寫出改了什麼，附**復原**。使用說明見[叫生物打開給你看](../guides/conversation.md#叫生物打開給你看)。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此外掛**預設關閉**。在 `plugins:` 中加一項，或在聊天輸入 `/plugin enable ui.view`。
+此外掛**預設開啟**，沒有選項。有連著的 client 畫得出 `kt.view` 時，模型才看得到這個工具。
 
-### Options
+### 可以改什麼
 
-| Option | 類型 | 預設 | 用途 |
-|---|---|---|---|
-| `timeout_s` | float | 120 | 一個提議等待使用者的秒數，限制在 5-600 秒之間。不是數字的值會讓載入失敗。 |
+| 名稱 | 值 |
+|---|---|
+| `tab` | `chat`、`graph`、`status`、`workspace`、`events`、`logs`、`prompt`、`trace`、`settings` |
+| `beside_chat` | `none`、`canvas`、`graph`、`screen` |
+| `panel` | `none`、`usage`、`agents`、`channels`、`memory`、`plugins`、`search`、`drives`、`jobs` |
+| `record` | `closed`、`overview`、`trace`、`cost`：放在聊天旁邊的完整紀錄 |
+| `trace_errors_only` | `on`、`off`：完整紀錄裡「軌跡」的篩選，打開時才有 |
+
+每則訊息會帶上那個視窗現在有哪些：手機沒有 `beside_chat`、`record` 和 `workspace`；`record` 要視窗放得下兩個頁面。生物在訊息旁讀到這份清單一次，內容變了才再讀一次。
 
 ### 行為
 
-- 工具先列出視窗顯示的檢視（最多等 5 秒回答），再針對列出的 revision 提出一項絕對值修改。
-- 只有在目前這一輪送出過訊息的視窗會在對應檢視旁顯示提議，附「套用」與「取消」。連線到同一隻生物的其他視窗什麼都不顯示。
-- 模型得到一個結果：`applied`（附檢視現在的狀態）、`unchanged`、`cancelled`、`stale`（列出之後檢視已改變）、`unavailable`、`invalid`，或無人及時回答時的 `expired`。
-- 文字輸出（Rich CLI、TUI）對一個提議印出一行，對列出檢視不印任何內容。
-
-### 已知限制
-
-- 第一版只支援一個檢視：Trace 分頁的「只顯示錯誤」篩選。Trace 檢視只有在分割版面、或使用者切到 inspector 之後才會與聊天並排；沒有開啟 Trace 檢視時清單為空。
-- 兩個視窗的輸入併入同一輪時，兩個視窗都擁有該提議；先回答的生效。
-- 重新生成與編輯開啟的輪次沒有新訊息，工具在那裡回答 `unavailable`。
-- 生物不會得知使用者的「復原」；它的下一個提議會以 `stale` 回答並附上目前狀態。
-- 連線到同一隻生物的視窗彼此信任。發起請求的視窗由 client 辨識，伺服器並不強制，所以其他已連線的 client 也可能回答列出或提議。
-- 只要有任何已連線的 client 會繪製 `kt.view`，工具就會提供。從不繪製它的 client（終端機）送出的訊息，會在 5 秒的列出等待後得到 "no window answered"。
-- 列出、提議與回覆像其他 widget 一樣記錄在對話中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
+- 只改送出訊息的那個視窗，開著同一段對話的其他視窗維持原樣。
+- 不會啟動、儲存或刪除任何東西，頁面也不會把它記成使用者的選擇。
+- 同一次回答裡的幾項改動共用一行字和一個復原。使用者自己換了畫面、關掉那行字，或送出下一則訊息時，它就消失。
+- 送出訊息之後視窗已經換成別的畫面時，第一次呼叫不改，只告訴生物現在顯示什麼；同樣的呼叫再來一次就照做。
+- 同一輪裡有好幾個視窗的訊息時，會問生物指的是哪一個。
+- 視窗已關閉、使用者在 ktui 或聊天 App 裡寫、或這一輪不是由新訊息開始（例如**重新產生**）時，畫面不變，結果會寫明原因。
+- 使用者按了復原，生物不會收到通知。
 
 ### 範例
 
 ```yaml
 plugins:
   - name: ui.view
-    options:
-      timeout_s: 60
+    enabled: false
 ```
 
 ## `computer`

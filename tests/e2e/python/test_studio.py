@@ -462,6 +462,7 @@ class TestProgStudioJourney:
                 "repeat_guard",
                 "ui.apps",
                 "ui.declarative",
+                "ui.view",
             }
             assert {p["name"] for p in plugins if p["enabled"]} == terrarium_defaults
             toggled_on = await studio.sessions.plugins.toggle(

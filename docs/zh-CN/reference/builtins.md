@@ -153,7 +153,7 @@ tags:
 
 - 参数：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；网页还有 `data`、`surface`、`wait_for`、`timeout_s`。
 
-**`adjust_view`**：列出用户窗口里的视图，或提议改动其中一个，用户点一下才应用。属于插件 [`ui.view`](builtin-plugins.md#uiview)，默认关闭。
+**`adjust_view`**：在用户正在用的窗口里打开他想看的东西：标签页、聊天旁边的关系图、只看错误。参数：`change`、`to`、`window`。属于插件 [`ui.view`](builtin-plugins.md#uiview)。
 
 - 参数：`view`、`action`、`args`、`revision`；不给 `view` 就列出全部。
 
