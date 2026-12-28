@@ -201,15 +201,19 @@ class SessionMirrorWriter(
 
         A worker whose session another machine has now is told which part to send.
         """
-        if self.owner_of(session_id) in ("", sender):
-            await self._until_brought(session_id)
-        if not self._is_from(session_id, sender):
-            return {"ends": None, **self._parting(session_id, sender)}
-        store = self._store_for_message(session_id)
-        marks = {}
-        if channels:
-            marks[ASK_KEY] = await store.run(channel_marks, store)
-        return {"ends": await store.run(event_ends, store), **marks}
+        while True:
+            if self.owner_of(session_id) in ("", sender):
+                await self._until_brought(session_id)
+            if not self._is_from(session_id, sender):
+                return {"ends": None, **self._parting(session_id, sender)}
+            store = self._store_for_message(session_id)
+            marks = {}
+            if channels:
+                marks[ASK_KEY] = await store.run(channel_marks, store)
+            ends = await store.run(event_ends, store)
+            # What came before the question may have been turned away meanwhile.
+            if session_id not in self._late:
+                return {"ends": ends, **marks}
 
     async def _keep_channel(
         self, session_id: str, body: Mapping[str, Any], sender: str

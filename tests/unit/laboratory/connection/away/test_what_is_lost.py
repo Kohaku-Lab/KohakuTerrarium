@@ -31,6 +31,7 @@ from kohakuterrarium.session.state_sync.shelves import DRIVES, SHELVES
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.session.sync.ask import mirror_ends
+from kohakuterrarium.session.sync.wire import NAMESPACE
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium import Terrarium
@@ -372,6 +373,20 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                 lambda: heard() == [one for one in told if one.startswith("the")],
                 timeout=20,
             )
+            # Asked while an event before it is turned away, the host counts that one too:
+            # what the answer lacks is sent again.
+            key, data = f"alice:e{len(told):06d}", {"type": "text", "content": "last"}
+            with closing(SessionStore(copy, writer_lock=True)):
+                await worker.notify(
+                    to_node="_host",
+                    namespace=NAMESPACE,
+                    type="event",
+                    body={"session_id": "s1", "key": key, "data": data},
+                )
+                asking = asyncio.create_task(mirror_ends(worker, "s1"))
+                await asyncio.wait({asking}, timeout=0.3)
+            assert (await asking)["alice"][0] == len(told) + 1
+            assert said() == [*told, "last"]
         finally:
             attacher.close_all()
             await worker.stop()
