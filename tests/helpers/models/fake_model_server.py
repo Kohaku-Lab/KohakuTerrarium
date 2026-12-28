@@ -148,7 +148,8 @@ class FakeModelServer:
         self.refused: list[str] = []
         # Whether an unknown path is answered with 200, as LM Studio does.
         self.odd = False
-        # What a greeting of TLS gets: a refusal in HTTP, or "end", "reset", "silence".
+        # What a greeting of TLS gets: a refusal in HTTP, or "end", "reset", "silence",
+        # "alert" (a refusal in TLS).
         self.tls_gets = ""
         # How many more requests hear that the model is still loading.
         self.loads = 0
@@ -228,6 +229,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if gets == "end":
             self.connection.recv(65536)
+        elif gets == "alert":
+            self.connection.recv(65536)
+            self.connection.sendall(b"\x15\x03\x03\x00\x02\x02\x28")
         elif gets == "silence":
             self.rfile.read()
         else:

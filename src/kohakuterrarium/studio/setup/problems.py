@@ -95,7 +95,10 @@ _IN_THE_WAY = {
 
 @dataclass(frozen=True)
 class Problem:
-    """One failure as every screen shows it; ``said`` is what the service wrote."""
+    """One failure as every screen shows it; ``said`` is what the service wrote.
+
+    ``by_http``: https was asked and no certificate came, so the server may speak http.
+    """
 
     id: str
     values: dict[str, Any] = field(default_factory=dict)
@@ -103,6 +106,7 @@ class Problem:
     detail: str = ""
     cause: str = "cause"
     said: str = ""
+    by_http: bool = False
 
     def view(self, lang: str) -> dict[str, Any]:
         """Title, cause, the words of the service, actions and the raw text, in ``lang``.
@@ -281,7 +285,8 @@ def explain(
         case _:
             actions = ["retry", "other_way"]
     ready = tuple(action(a) if isinstance(a, str) else a for a in actions)
-    return Problem(found, values, ready, detail, cause, said)
+    by_http = found == "no_https" or (found == "tls" and not _is_untrusted(chain, raw))
+    return Problem(found, values, ready, detail, cause, said, by_http)
 
 
 def _name(
@@ -343,13 +348,13 @@ def _transport(
     if way is not None and (known := _IN_THE_WAY.get(way.kind)):
         return known
     names = " ".join(type(e).__name__ for e in chain)
-    unanswered = any(isinstance(e, _NO_TLS_ANSWER) for e in chain)
+    unanswered = any(map(_is_no_tls_answer, chain))
     connecting = "ConnectError" in names or "ConnectTimeout" in names
     if unanswered and connecting and base_url.startswith("https:"):
         if is_near(base_url):
             return "no_https"
-    faults = (e for e in chain if not isinstance(e, _NO_TLS_ANSWER))
-    if any(isinstance(e, ssl.SSLError) for e in faults) or "certificate" in raw:
+    faults = (e for e in chain if not _is_no_tls_answer(e))
+    if any(isinstance(e, ssl.SSLError) for e in faults) or _is_untrusted(chain, raw):
         return "tls"
     refused = (
         any(isinstance(e, (ConnectionError, socket.gaierror)) for e in chain)
@@ -362,6 +367,27 @@ def _transport(
     if "APIConnectionError" in names or "NetworkError" in names:
         return "server_down" if is_local_endpoint(base_url) else "unreachable"
     return "unknown"
+
+
+def _is_no_tls_answer(error: BaseException) -> bool:
+    """Whether ``error`` of a greeting of TLS blames nothing that the other side said.
+
+    Python loses the reason of an ``SSLError`` when its garbage collector runs between
+    the greeting and the look at the reason.
+    """
+    if isinstance(error, ssl.SSLError) and not getattr(error, "reason", None):
+        return not isinstance(error, ssl.SSLCertVerificationError)
+    return isinstance(error, _NO_TLS_ANSWER)
+
+
+def _is_untrusted(chain: list[BaseException], raw: str) -> bool:
+    """Whether a certificate came, and is what the connection failed for."""
+    way = next(filter(None, map(way_of, chain)), None)
+    return (
+        (way is not None and way.kind == UNTRUSTED)
+        or any(isinstance(e, ssl.SSLCertVerificationError) for e in chain)
+        or "certificate" in raw.lower()
+    )
 
 
 def cannot_call_tools(error: BaseException) -> bool:

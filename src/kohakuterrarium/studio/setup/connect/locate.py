@@ -20,8 +20,11 @@ httpx = deferred_module("httpx")
 _ASK_SECONDS = 20
 # Where the requests of a provider type go, below its base URL.
 _PATHS = {"openai": "chat/completions", "codex": "responses"}
-# What a server says to a request that came without TLS to its TLS port.
-_WANTS_TLS = "http request was sent to https port"
+# What a server says to a request that came without TLS to its TLS port: nginx, and Go.
+_WANTS_TLS = (
+    "http request was sent to https port",
+    "http request to an https server",
+)
 
 
 class _OnlyByHttps(Exception):
@@ -52,7 +55,9 @@ async def locate(
     except _OnlyByHttps as moved:
         first, other = moved, _at(target, moved.base_url)
     except SetupProblem as failed:
-        if failed.problem.id != "no_https" or not is_near(target.base_url):
+        if not failed.problem.by_http or not is_near(target.base_url):
+            raise
+        if failed.problem.id != "no_https" and not await _speaks_http(target):
             raise
         first = failed
         other = replace(
@@ -108,6 +113,21 @@ async def _look(
     return silent, None
 
 
+async def _speaks_http(target: Target) -> bool:
+    """Whether something answers without TLS at the address of ``target``."""
+    try:
+        async with async_client(timeout=_ASK_SECONDS) as client:
+            response = await client.get(_with("http", target.base_url))
+    except httpx.HTTPError:
+        return False
+    return not _wants_tls(response.text)
+
+
+def _wants_tls(said: str) -> bool:
+    said = said[:2000].lower()
+    return any(mark in said for mark in _WANTS_TLS)
+
+
 def _is_apart(place: Target | None, other: Target) -> bool:
     if place is None:
         return False
@@ -147,7 +167,7 @@ async def _takes_requests(place: Target) -> bool:
         return True
     said = response.text[:2000].lower()
     if place.base_url.startswith("http:"):
-        if _WANTS_TLS in said:
+        if _wants_tls(said):
             raise _OnlyByHttps(_with("https", place.base_url))
         moved = response.headers.get("location", "").removesuffix(f"/{path}")
         here = urlsplit(place.base_url).hostname
