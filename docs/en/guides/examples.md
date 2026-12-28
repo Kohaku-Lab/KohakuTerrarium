@@ -1,6 +1,6 @@
 ---
 title: Examples
-summary: Tour of the bundled example creatures, terrariums, packages, and code. What to read first and why.
+summary: "Creatures, teams, plugins, packages, scripts and Python programs to run and to copy from, with what each one shows."
 tags:
   - guides
   - examples
@@ -8,11 +8,13 @@ tags:
 
 # Examples
 
-For readers looking for runnable code and config to learn from.
+Run one, then copy it: the folder [`examples/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples) of the
+repository has creatures, teams, plugins, packages, shell scripts and Python programs, each small and showing one thing.
 
-The `examples/` tree groups runnable material by kind: standalone agent configs, terrarium configs, plugin implementations, installable packages, and Python scripts that embed the framework. Each folder illustrates a pattern you can copy or inherit from.
-
-Concept primer: [boundaries](../concepts/boundaries.md). Examples intentionally cover the edges.
+```bash
+git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
+cd KohakuTerrarium
+```
 
 ## `examples/agent-apps/`: standalone creatures
 
@@ -72,6 +74,9 @@ One example per hook category. Use these as a reference when writing your own.
 | `webhook_notifier` | `on_turn_end`, `on_interrupt`, `on_compact_start/end` | intermediate |
 | `turn_journal` | `on_turn_end`, `background_model`, `data_dir` | advanced |
 
+`json_tools`, beside them, is a pair of tools of its own: how a tool finds its files, asks the sandbox and
+keeps to the read-before-write rule.
+
 Related guide: [Plugins](plugins.md). See `examples/plugins/README.md` for what each kind of hook may do.
 
 ## `examples/packages/`: installable extensions
@@ -84,6 +89,8 @@ package's README for setup and multi-user enablement details.
 |---|---|---|
 | [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | Package-owned settings + application overlay | User-scoped sprite library, Codex V1/V2 import, active session awareness, interactive drag/hover/click animations |
 | [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | Overlay with its own settings | A Live2D companion that follows the work of a session |
+
+`examples/ui-extensions/poll-block` is a small package with one block of its own in the chat, a poll.
 
 Related guides: [Packages](packages.md), [UI extensions](ui-extensions.md).
 
@@ -115,6 +122,11 @@ Related guides: [Programmatic Usage](programmatic-usage.md), [Composition](compo
 A commit message from a change, a report every night, a folder of files, a review in CI, and
 Python that reads the answer as JSON. The [list](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md) says what
 each file does; the guide is [KT in scripts](scripts.md).
+
+## `examples/deployment/`: servers
+
+Compose files for [Docker](deployment-docker.md), one container or a host with workers, and an nginx
+configuration for a [reverse proxy](deployment-reverse-proxy.md).
 
 ## Reading order for new readers
 

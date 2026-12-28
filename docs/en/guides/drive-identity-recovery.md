@@ -9,7 +9,10 @@ tags:
 
 # Recovering Drive identity after a session stop
 
-Stopping a Studio session unloads its complete graph. It preserves the saved
+This page is for whoever runs a KT with [Drives](goal.md) and finds one that no creature works on: what a stop keeps, and
+how such a Drive is given back to its creature.
+
+Stopping a session unloads its complete graph. It preserves the saved
 creature IDs, graph ID, channels, Drive owner, scope, assignment, and lifecycle
 state. Explicitly removing a creature means deletion and follows the
 normal orphan/unassignment rules. Studio and laboratory worker session attachment

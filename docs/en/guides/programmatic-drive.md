@@ -1,6 +1,6 @@
 ---
-title: Programmatic Drive
-summary: Drive the durable-commitment runtime from Python — explicit engine config, the self-service tools, propose/verify completion, the sidecar persistence file, and resume, with no Studio dependency.
+title: Drives in Python
+summary: "Give creatures of your own program goals that outlast a turn: create them, see how they go, let somebody check that they are done, and keep them in a file."
 tags:
   - guides
   - drive
@@ -9,19 +9,14 @@ tags:
 
 # Programmatic Drive
 
-For readers driving the [Drive runtime](../concepts/multi-agent/drive.md)
-directly from Python. This is the low-level, no-Studio path: you build
-a `Terrarium` with explicit Drive arguments, and you create and
-administer Drives through the engine's `TerrariumService`. Nothing here
-reads `~/.kohakuterrarium` or asks Studio for anything — the managed
-surfaces ([`kt`](../reference/cli.md), web, TUI) sit *above* this and
-resolve the same explicit arguments from
-[Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml).
+A **Drive** is a goal with an owner, a state and a history. The engine wakes its creature until the goal is reached,
+blocked or paused, across turns and restarts. From Python you create Drives, assign them, follow their progress and
+decide what counts as done; [`/goal`](goal.md) in a chat makes the same thing.
 
-If you only want the concept, read
-[concepts / Drive](../concepts/multi-agent/drive.md) first. If you want
-`/goal`, that is a composition on top of everything here — see
-[Drives and /goal](goal.md).
+Everything is given in the arguments of the `Terrarium`; nothing is read from `~/.kohakuterrarium`. The page, ktui and
+`kt` pass the same arguments, taken from the
+[Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml). The idea behind it is in
+[concepts / Drive](../concepts/multi-agent/drive.md).
 
 ## The runtime of an engine
 
