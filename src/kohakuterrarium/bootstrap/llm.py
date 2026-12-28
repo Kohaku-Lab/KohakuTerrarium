@@ -5,6 +5,7 @@ Resolve LLM profiles and legacy inline settings into provider instances.
 from dataclasses import MISSING, fields
 from typing import Any
 
+from kohakuterrarium.bootstrap.problems import config_note
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.llm.base import LLMProvider
@@ -22,6 +23,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     unresolved_model,
 )
 from kohakuterrarium.llm.profiles.stated import STATED_KEYS, body_with_tier
+from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
@@ -73,7 +75,7 @@ def create_llm_provider(
     profile = resolve_controller_llm(controller_data, llm)
 
     if profile:
-        return _create_from_profile(profile)
+        return _telling_unsent(_create_from_profile(profile), config)
 
     named = llm or controller_data.get("llm")
     if not named and "model" not in controller_data:
@@ -83,7 +85,18 @@ def create_llm_provider(
         raise unresolved_model(named, provider)
 
     # Inline controller fields remain a compatibility fallback.
-    return _create_from_inline(config)
+    return _telling_unsent(_create_from_inline(config), config)
+
+
+def _telling_unsent(provider: LLMProvider, config: AgentConfig) -> LLMProvider:
+    """``provider``, with a note when it sends no output limit although one is set."""
+    if (number := getattr(provider, "unsent_output_limit", None)) is not None:
+        key = "max_tokens" if config.max_tokens else "max_output"
+        config_note(
+            f"`{key}: {number}` has no effect on {model_identity_for(provider).model}: "
+            "the ChatGPT login takes no output limit"
+        )
+    return provider
 
 
 def coerce_llm_provider(
@@ -186,6 +199,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
             service_tier=config.service_tier,
             retry_policy=config.retry_policy,
             extra_body=config.extra_body or None,
+            output_limit=config.max_tokens,
         )
         logger.info(
             "Using Codex OAuth provider (ChatGPT subscription)",

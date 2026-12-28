@@ -113,6 +113,9 @@ logger = get_logger(__name__)
 # How alike two names of models are when one may be meant by the other.
 _NEAR_NAME = 0.75
 
+# The ``max_output`` that KT gives a model when nobody names one.
+_FILLED_IN = frozenset({16384, LLMPreset.max_output})
+
 # Stands for the user's default model, unless a preset has this name.
 DEFAULT_SELECTOR = "default"
 
@@ -198,6 +201,27 @@ def _resolve_preset(
     )
 
 
+def _output_limit(
+    preset: LLMPreset, resolved: LLMPreset, chosen: dict[str, str], backend: LLMBackend
+) -> int | None:
+    """The ``max_output`` that a person set, for a backend that sends no other.
+
+    An option that was ``chosen`` sets one, and so does the preset, unless its number is
+    one that KT fills in by itself.
+    """
+    if "max_output" in model_fields(backend.backend_type):
+        return None
+    number, groups = resolved.max_output, preset.variation_groups or {}
+    if any("max_output" in (groups.get(g, {}).get(o) or {}) for g, o in chosen.items()):
+        return number
+    if number in _FILLED_IN or any(
+        data.get("model") == preset.model and data.get("max_output") == number
+        for data in get_all_presets().values()
+    ):
+        return None
+    return number
+
+
 def _profile_with_backend(
     preset: LLMPreset,
     provider: LLMBackend | None,
@@ -231,6 +255,11 @@ def _profile_with_backend(
         selected_variations=normalized,
         context_window=preset.context_window,
         takes=resolved_preset.takes,
+        output_limit=(
+            _output_limit(preset, resolved_preset, normalized, provider)
+            if provider
+            else None
+        ),
         backend_provider_name=provider.provider_name if provider else "",
         backend_native_tools=(
             effective_native_tools(provider)
@@ -356,7 +385,16 @@ def _draft_discovered(
 ) -> tuple[LLMPreset, list[str]]:
     kind = draft_kind(load_backends().get(provider))
     draft, matches = draft_with_matches(provider, model, kind, catalog, saved)
-    return LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft}), matches
+    preset = LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft})
+    return _without_listed_output(preset), matches
+
+
+def _without_listed_output(preset: LLMPreset) -> LLMPreset:
+    """``preset`` of a listed model; what the list says is no limit that a person set."""
+    backend = load_backends().get(preset.provider)
+    if backend is None or "max_output" in model_fields(backend.backend_type):
+        return preset
+    return replace(preset, max_output=LLMPreset.max_output)
 
 
 def preset_for_model(provider: str, model: DiscoveredModel) -> tuple[LLMPreset, bool]:
@@ -467,6 +505,7 @@ def create_preset(
             if key in saved:
                 return saved[key], False
             return _preset_from_data(matches[0], catalog[key], provider), False
+        preset = _without_listed_output(preset)
     if _get_preset_definition(preset.name, preset.provider):
         raise PresetAlreadyExists(
             "A preset with this name already exists. Choose another name or open the existing preset."

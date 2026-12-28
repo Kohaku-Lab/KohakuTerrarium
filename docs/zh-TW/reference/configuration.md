@@ -99,7 +99,7 @@ tags:
 | `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `retry_policy` | dict | 模型的值 | 失敗的請求怎麼[重試](#openai-相容的重試)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
-| `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。`codex` 後端的模型收不到它：服務接受的話，請改寫 `extra_body: {max_output_tokens: N}`。 |
+| `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。`codex` 後端[只有在你自己設定時才會收到](#codex-後端的輸出上限)。 |
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
@@ -201,6 +201,23 @@ Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_m
 從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把系統提示詞當作輸入的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
 
 重新啟動、換到另一個 process、匯入檔案或 fork 之後繼續的對話，從開頭起送出和之前相同的位元組，並使用同一個 `prompt_cache_key`；生物加入或離開圖時也保留自己的 key。快取還在不在由供應商決定：過一段時間就會失效，它的另一台電腦上也可能沒有。
+
+### `codex` 後端的輸出上限
+
+有自己的位址與金鑰的 `codex` 後端，只有在有人設定上限時才會收到它（`max_output_tokens`）：生物設定裡的 `max_tokens`、模型選項裡的 `max_output`，或你自己寫的模型裡的 `max_output`。寫在模型裡的 16384、65536 與內建模型的數值不算，因為那是 KT 自己填的；要送出這些數值，請寫在生物設定裡。`extra_body` 裡的 `max_output_tokens` 優先於以上所有寫法。服務拒絕這個上限時，KT 會拿掉它再送，並寫進日誌。ChatGPT 登入不接受上限：生物啟動時，KT 會說明你設的上限沒有作用。
+
+替自己寫的模型加一個選項，就能只對一次執行設定上限：`kt run --llm my-gateway/gpt@output=short`：
+
+```yaml
+# llm_profiles.yaml
+presets:
+  my-gateway:                  # codex 類型的供應商
+    gpt:
+      model: gpt-6.3-astra
+      variation_groups:
+        output:
+          short: {max_output: 8000}
+```
 
 ### Responses WebSocket 傳輸
 

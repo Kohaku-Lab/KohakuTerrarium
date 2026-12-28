@@ -114,6 +114,8 @@ def lay_over(
             values = apply_patch_map(values, own)
     for name, value in values.items():
         setattr(profile, name, value)
+    if "max_output" in stated:
+        profile.output_limit = profile.max_output
     if preset is not None:
         _name_options(profile, preset, stated, values, chosen)
 

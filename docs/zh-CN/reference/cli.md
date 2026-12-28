@@ -59,7 +59,7 @@ kt run <agent_path> [flags]
 | `--log-stderr` | `auto\|on\|off` | `auto` | 让日志也显示在终端（stderr）；不管怎样，日志都会写进 `~/.kohakuterrarium/logs/` 下的文件。`auto` = 给了 `--log-level` 且 `--mode` 不是 `cli`、`tui`、`ktui` 时显示；没给 `--log-level` 就只显示错误，而跑任务、手动输入或用管道送入文字时，连错误日志也不显示，因为运行本身会把错误打印出来。`on` = 总是显示；`off` = 从不显示。需要在 stderr 拿到完整日志的服务，用 `--log-stderr on` 启动。 |
 | `--session` | path | 自动 | 要写入的记录文件；相对路径从当前文件夹算起。不给路径时，在记录文件夹里新建一个。 |
 | `--no-session` | flag | （无） | 什么都不保存。 |
-| `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#变体选择器)。 |
+| `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#变体选择器)。模型的其他设置也这样只对一次运行生效，例如[回答的最大长度](configuration.md#codex-后端的输出上限)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置里的 I/O | `cli`：直接在终端滚动区里的 rich CLI。`tui`：全屏 TUI，配方里的每只生物、每个频道各占一个标签页。`ktui`：`kt ui` 用的前端。`plain`：一行行输入文字，输出纯文本，不管配置里写的是什么输入输出；工具调用前的询问，或队友提出的问题，用你输入的下一行回答；运行配方时，由 root（或第一只生物）和你对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入和输出驱动，机器人和监听程序需要这样。配方里的生物同样用各自配置的输入，读终端的那种除外。不给这个选项、又是在终端里运行，而且没有哪个成员带触发器、启动提示词或这类输入时，你输入的文字交给 root（或第一只生物），除非它自己的 `input` 不是终端类的；想看到整个团队就指定一种模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | path or package ref | （无） | 往同一个团队里再加一只生物；和你自己添加的生物一样，它是特权生物。可重复使用。 |
 | `--at` | 地点 | （无） | 让生物[在服务器或容器里工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或你保存过的地点。用在团队时，没有自己指定地点的成员都按这个来。 |
