@@ -5,6 +5,7 @@ import math
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -193,6 +194,8 @@ def test_a_saved_file_is_never_missing(tmp_path):
         while not saved.is_set():
             if not os.path.lexists(path):
                 missing.append(1)
+            # On some drives a look opens the file, and nothing is saved over an open one.
+            time.sleep(0.0001)
 
     looking = threading.Thread(target=look)
     looking.start()
