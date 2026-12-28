@@ -99,8 +99,10 @@ async def test_what_waits_goes_on_in_the_next_process(tmp_path):
         assert messages.waiting() == []
 
 
-async def test_what_waited_arrives_in_the_order_it_was_typed(tmp_path):
-    """Whoever it is for; only what its worker does not take is passed."""
+@pytest.mark.parametrize("ticks", [True, False])
+async def test_what_waited_arrives_in_the_order_it_was_typed(tmp_path, ticks):
+    """Whoever it is for; only what its worker does not take is passed. Also when the
+    clock stands still meanwhile, as that of Windows does for up to 15 ms."""
     workers = {}
     async with _process(tmp_path, workers) as messages:
         for text, target in (
@@ -111,10 +113,15 @@ async def test_what_waited_arrives_in_the_order_it_was_typed(tmp_path):
             ("two", "alice"),
             ("to bob", "bob"),
         ):
-            await messages.put(_note(text, target))
+            message = _note(text, target)
+            if not ticks:
+                message.typed_at = 1_000.0
+            await messages.put(message)
         worker = workers["w1"] = _Worker("alice", "bob", ("s1", "news"))
         await wait_until(lambda: len(worker.got) == 5)
         assert worker.texts() == ["to all", "one", "to all again", "two", "to bob"]
+        # The machine has the last one a moment before this one hears so.
+        await wait_until(lambda: not messages.has_waiting("bob"))
         assert await messages.put(_note("three")) is Delivery.ARRIVED
 
 

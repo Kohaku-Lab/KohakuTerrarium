@@ -1,5 +1,7 @@
 """Move a live agent from one session store to the copy of its session."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.core.agent.history.compact import stage_live_compact_state
@@ -29,15 +31,31 @@ def hand_off_agent(
     if None not in (store, previous) and previous is not store:
         old_name = previous_key or name
         ids = event_ids.get(old_name) or EventIdMap()
-        _remap_live_references(agent, ids)
-        output = getattr(agent, "_session_output", None)
-        if output is not None:
-            output.rebind(store, ids.exact)
-            output.line_renumbered()
+        with _unrecorded(agent):
+            _remap_live_references(agent, ids)
+            output = getattr(agent, "_session_output", None)
+            if output is not None:
+                output.rebind(store, ids.exact)
+                output.line_renumbered()
         rebind_attached_agents(previous, store, old_name, name, event_ids)
     if store is not None and previous is not None:
         stage_live_compact_state(agent, store, name)
     agent.attach_session_store(store)
+
+
+@contextmanager
+def _unrecorded(agent: Any) -> Iterator[None]:
+    """No row tells what becomes of the conversation inside: those of the copy have it."""
+    conversation = getattr(getattr(agent, "controller", None), "conversation", None)
+    if conversation is None:
+        yield
+        return
+    watcher = conversation.watcher
+    conversation.watch(None)
+    try:
+        yield
+    finally:
+        conversation.watch(watcher)
 
 
 def _remap_live_references(agent: Any, ids: EventIdMap) -> None:
@@ -48,13 +66,9 @@ def _remap_live_references(agent: Any, ids: EventIdMap) -> None:
     if conversation is not None:
         messages = conversation.get_messages()
         known = [remap_references(one.metadata, ids) for one in messages]
-        # The rows of the copy have it already.
-        watcher = conversation.watcher
-        conversation.watch(None)
         conversation.replace(
             {at: changed(messages[at], metadata=new) for at, new in enumerate(known)}
         )
-        conversation.watch(watcher)
     manager = getattr(agent, "compact_manager", None)
     if manager is not None:
         manager.renumber(lambda metadata: remap_references(metadata, ids))

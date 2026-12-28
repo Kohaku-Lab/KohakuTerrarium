@@ -1,6 +1,7 @@
 """An OpenAI-compatible model server on a loopback port, scripted per test."""
 
 import json
+import socket
 import threading
 from collections import deque
 from contextlib import contextmanager
@@ -147,6 +148,8 @@ class FakeModelServer:
         self.refused: list[str] = []
         # Whether an unknown path is answered with 200, as LM Studio does.
         self.odd = False
+        # What a greeting of TLS gets: a refusal in HTTP, or "end", "reset", "silence".
+        self.tls_gets = ""
         # How many more requests hear that the model is still loading.
         self.loads = 0
 
@@ -215,6 +218,20 @@ def _whole(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def handle(self) -> None:
+        fake: FakeModelServer = self.server.fake
+        first = self.connection.recv(1, socket.MSG_PEEK)
+        gets = fake.tls_gets if first == b"\x16" else ""
+        if gets == "reset":
+            # What was not read makes the system reset the connection.
+            return
+        if gets == "end":
+            self.connection.recv(65536)
+        elif gets == "silence":
+            self.rfile.read()
+        else:
+            super().handle()
 
     def do_GET(self) -> None:
         self._respond(None)

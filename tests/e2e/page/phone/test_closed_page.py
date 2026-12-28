@@ -94,7 +94,7 @@ PUSHED = """async (text) => {
   event.waitUntil = (work) => { done = work }
   self.dispatchEvent(event)
   await done
-  return self.shown.map(({ title, body, data }) => ({ title, body, data }))
+  return self.shown.map(({ title, body, silent, data }) => ({ title, body, silent, data }))
 }"""
 
 
@@ -223,6 +223,10 @@ def test_a_closed_phone_hears_what_waits(tmp_path, browser):
             assert "Which colour?" in to_phone["body"]
             shown = worker.evaluate(PUSHED, json.dumps(to_phone))
             (notice,) = [one for one in shown if one["data"]["id"] == to_phone["id"]]
+            assert not notice["silent"]
+            # Told once more, as after a KT that was ended, it is one and makes no sound.
+            again = worker.evaluate(PUSHED, json.dumps(to_phone))
+            assert len(again) == len(shown) and again[-1]["silent"]
             page.goto(notice["data"]["page"])
             part(page, "question-words").wait_for(timeout=SHOWN)
             page.goto("about:blank")
@@ -533,6 +537,8 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
         name: Subscription(name) for name in ("ann", "bob")
     }
     accounts = {name: {"username": name, "password": f"of-{name}"} for name in phones}
+    # Whose each message is, and what was told before the restart.
+    who, before = {}, set()
 
     def switch_on(http: httpx.Client, name: str) -> str:
         phone = phones[name]
@@ -545,10 +551,17 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
         return answer.json()["id"]
 
     def heard() -> tuple[str, dict]:
-        """Who was sent the next message, and what it says."""
-        message = service.next()
-        name = message.path.removeprefix("/")
-        return name, json.loads(phones[name].read(message.body))
+        """Who was sent the next message, and what it says.
+
+        One that the server before told already may come once more, to the same one.
+        """
+        while True:
+            message = service.next()
+            name = message.path.removeprefix("/")
+            said = json.loads(phones[name].read(message.body))
+            assert who.setdefault(said.get("id"), name) == name
+            if (name, said.get("do"), said.get("id")) not in before:
+                return name, said
 
     with serving(service) as push_url:
         kt.env["KT_TEST_PUSH_SERVICE"] = push_url
@@ -571,12 +584,17 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
             # Nothing of Bob's has run yet.
             (row,) = server.get("/api/sessions/open")
             to_bob = f"/api/sessions/{row['saved_name']}/give"
+            service.answers = [503] * 100
             server.post(to_bob, {"to": "bob"})
             name, gift = heard()
             assert (name, gift["title"]) == ("bob", "ann gave you a copy")
             logins = dict(server.http.cookies), dict(bob.cookies)
+        while not service.none_came():
+            assert heard() == ("bob", gift)
+        service.answers = []
+        before.add(("ann", asked.get("do"), asked["id"]))
 
-        # The question still waits; it is not told again, but what comes then is.
+        # What the service had not accepted is told now, and the question is not news.
         with kt.serve(port=port) as server, httpx.Client(base_url=server.url) as bob:
             server.http.cookies.update(logins[0])
             bob.cookies.update(logins[1])
@@ -585,6 +603,8 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
                 rows = server.get("/api/sessions/open")
                 return rows[0] if rows and rows[0]["is_live"] else None
 
+            assert heard() == ("bob", gift)
+            before.add(("bob", gift.get("do"), gift["id"]))
             row = wait_until_sync(session, what="the session", timeout=60)
             running = f"/api/sessions/active/{row['runtime_id']}/creatures"
             one = server.get(running)[0]["creature_id"]
@@ -593,7 +613,7 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
             name, ended = heard()
             assert (name, ended["asks"]) == ("ann", "")
 
-            # The gift is not told again, and goes once Bob has seen it on another device.
+            # The gift goes once Bob has seen it on another device.
             (told,) = bob.get("/api/given").json()["given"]
             assert bob.post("/api/given/seen", json={"ids": [told["id"]]}).is_success
             name, over = heard()

@@ -50,17 +50,22 @@ async def locate(
     try:
         return await _look(target, loading)
     except _OnlyByHttps as moved:
-        return await _look(_at(target, moved.base_url), loading)
+        first, other = moved, _at(target, moved.base_url)
     except SetupProblem as failed:
         if failed.problem.id != "no_https" or not is_near(target.base_url):
             raise
-        plain = replace(
+        first = failed
+        other = replace(
             _at(target, _with("http", target.base_url)),
             elsewhere=tuple(
-                _at(other, _with("http", other.base_url)) for other in target.elsewhere
+                _at(place, _with("http", place.base_url)) for place in target.elsewhere
             ),
         )
-        return await _look(plain, loading)
+    # Behind the handlers, so that a failure here does not carry the first one along.
+    try:
+        return await _look(other, loading)
+    except _OnlyByHttps:
+        raise first from None
 
 
 def _at(target: Target, base_url: str) -> Target:

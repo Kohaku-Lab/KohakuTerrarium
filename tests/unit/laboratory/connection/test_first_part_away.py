@@ -284,9 +284,21 @@ async def test_a_list_does_not_wait_for_the_record_of_another_machine(
                         return row
                     await asyncio.sleep(0.05)
 
+        ended, tell = [], one.node.mirror.on_event
+
+        def told(session_id, event_type):
+            tell(session_id, event_type)
+            if event_type in late_talk.TURN_OVER:
+                ended.append(event_type)
+
+        one.node.mirror.on_event = told
+
         async def hears(words):
+            """A turn that is over here too: its end has the copy read once more."""
             [creature] = one.engine.list_creatures()
+            before = len(ended)
             assert (await creature.run(words, timeout=10)).ok
+            await wait_until(lambda: len(ended) > before, what="the end of the turn")
 
         await hears("Red sails")
         await shown(last_user="Red sails")
