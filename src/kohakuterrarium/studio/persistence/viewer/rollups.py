@@ -566,7 +566,7 @@ def subagent_total_usage(events: list[dict]) -> dict[str, Any]:
     """
     latest: dict[str, dict] = {}
     anonymous: list[dict] = []
-    for evt in filter(_is_subagent_token_event, events):
+    for evt in filter(_is_subagent_token_event, without_carried(events)):
         usage = _usage_from_event(evt)
         job_id = str(evt.get("job_id") or "")
         if not job_id:
@@ -614,12 +614,13 @@ def creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, A
     must remain in a turn-less bucket. ``turn_token_usage`` takes precedence
     over per-call usage within each bucket. Sub-agent snapshots collapse once
     by ``job_id`` across all buckets, using the highest cumulative total.
-    A turn whose events have no known cost takes the one of its rollup.
+    A turn whose events have no known cost takes the one of its rollup. What a bud
+    has from its original counts there.
     """
     turn_usage: dict[int, dict] = {}
     call_usage: dict[int, dict] = {}
 
-    for evt in events:
+    for evt in without_carried(events):
         etype = evt.get("type")
         if etype == "turn_token_usage":
             _add_usage_bucket(turn_usage, event_turn(evt) or 0, _usage_from_event(evt))

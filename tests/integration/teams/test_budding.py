@@ -15,6 +15,7 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import delete_saved
+from kohakuterrarium.studio.persistence.viewer.summary import build_summary_payload
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.budding.bud import bud
@@ -333,8 +334,16 @@ async def test_a_bud_whose_original_left_keeps_the_whole_past(tmp_path):
     """Search, a copy of the session and its resume still reach the shared part, once."""
     work = tmp_path / "work"
     work.mkdir()
-    writes = ScriptEntry("", calls=[("write", {"path": "b.txt", "content": "b"})])
-    llm = ScriptedLLM(["answer", writes, *["answer"] * 9])
+    used = {"prompt_tokens": 100, "completion_tokens": 1}
+    call = ("write", {"path": "b.txt", "content": "b"})
+    writes = ScriptEntry("", calls=[call], usage=used)
+    llm = ScriptedLLM(
+        [
+            ScriptEntry("answer", usage=used),
+            writes,
+            *[ScriptEntry("answer", usage=used)] * 9,
+        ]
+    )
     config = _config("ann")
     config.tools = [ToolConfigItem(name="write")]
     async with Terrarium(session_dir=str(tmp_path / "s"), pwd=str(work)) as engine:
@@ -356,6 +365,10 @@ async def test_a_bud_whose_original_left_keeps_the_whole_past(tmp_path):
         store = bud.agent.session_store
         await store.run(store.flush)
         saved = Path(store.path)
+        # What the original paid for is no use of its buds.
+        told = build_summary_payload(store, "s", None)["totals"]["tokens"]
+        calls = len(llm.call_log)
+        assert (told["prompt"], told["completion"]) == (100 * calls, calls)
         last = max(one["event_id"] for one in store.get_events("bee"))
         copied = tmp_path / "copy.kohakutr"
         store.fork(str(copied), at_event_id=last).close()
