@@ -30,6 +30,8 @@ logger = get_logger(__name__)
 open_drafts = deferred("kohakuterrarium.looks.made.draft:Drafts")
 
 LOOK = "look.json"
+# A look made where Pillow has no WebP lies there as PNG.
+_ENDINGS = (".webp", ".png")
 SLEEP = "sleep"
 # What the page needs to draw one.
 _WHOLE = {"name", "color", "loops", "pictures", "version"}
@@ -99,8 +101,9 @@ class MadeLooks:
             folder = self.drafts.path(look)
         else:
             folder = self._get(look)
-        path = folder / f"{name}.webp"
-        if not path.is_file():
+        paths = (folder / f"{name}{ending}" for ending in _ENDINGS)
+        path = next((path for path in paths if path.is_file()), None)
+        if path is None:
             raise NotFoundError(f"{look} has no picture {name!r}")
         return path
 
@@ -119,8 +122,8 @@ class MadeLooks:
         folder = self._folders[0] / made
         folder.mkdir()
         for picture in look["pictures"]:
-            source = self.drafts.path(draft) / f"{picture}.webp"
-            shutil.copyfile(source, folder / f"{picture}.webp")
+            source = self.picture(draft, picture)
+            shutil.copyfile(source, folder / source.name)
         kept = {**look, "name": name, "version": time.time_ns() // 1_000_000}
         # A folder counts as a look from this file on.
         write_json(folder / LOOK, kept)

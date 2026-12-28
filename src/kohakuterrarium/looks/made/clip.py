@@ -12,6 +12,7 @@ from PIL import Image, ImageChops, UnidentifiedImageError
 from kohakuterrarium.looks.made.faults import LookFault
 from kohakuterrarium.looks.made.limits import FRAMES, PICTURE_BYTES, PIXELS, SIDE
 from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.platform.webp import has_webp
 
 FORMATS = ("PNG", "WEBP", "GIF")
 # The longest side of a frame that is kept.
@@ -56,7 +57,9 @@ def read_clip(content: bytes, *, moves: bool = True) -> Clip:
         with Image.open(io.BytesIO(content), formats=FORMATS) as image:
             return _frames_of(image, moves)
     except UnidentifiedImageError as exc:
-        raise LookFault("not_picture") from exc
+        is_webp = content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+        lacks = is_webp and not has_webp()
+        raise LookFault("no_webp" if lacks else "not_picture") from exc
     except Image.DecompressionBombError as exc:
         raise LookFault("wide") from exc
     except LookFault:

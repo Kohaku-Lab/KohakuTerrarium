@@ -132,9 +132,9 @@ class Drafts:
                 part: load_frames(path / f"{part}.frames", one["clip"])
                 for part, one in good.items()
             }
-            pictures, look = build(clips)
-            for name, content in pictures.items():
-                write_atomic(path / f"{name}.webp", content)
+            files, look = build(clips)
+            for name, content in files.items():
+                write_atomic(path / name, content)
             version = time.time_ns() // 1_000_000
             acts = {
                 part: {
@@ -147,7 +147,6 @@ class Drafts:
             facts["look"] = {
                 **look,
                 "acts": acts,
-                "pictures": list(pictures),
                 "version": version,
             }
         write_json(path / FACTS, facts)

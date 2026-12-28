@@ -30,6 +30,10 @@ FAULTS: dict[str, tuple[str, dict[str, int]]] = {
         "This picture is larger than {most} MB.",
         {"most": PICTURE_BYTES // _MEGA},
     ),
+    "no_webp": (
+        "KT on a phone cannot read WebP. Save the picture as PNG, APNG or GIF.",
+        {},
+    ),
     "not_picture": ("This is not a PNG, WebP or GIF picture.", {}),
     "broken": ("This picture is damaged and cannot be read to its end.", {}),
     "wide": (

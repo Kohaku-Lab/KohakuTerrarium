@@ -13,6 +13,7 @@ from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
 from kohakuterrarium.errors import KTError
 from tests.helpers.network.local_server import serving
+from tests.helpers.packages.look_files import without_webp
 
 
 def _app() -> FastAPI:
@@ -36,9 +37,8 @@ def _photo(path):
 def test_a_card_gets_a_large_picture_small_and_the_rest_as_it_is(
     monkeypatch, tmp_path, writes_webp
 ):
-    Image.init()
     if not writes_webp:
-        monkeypatch.delitem(Image.SAVE, "WEBP")
+        without_webp(monkeypatch)
     folder = tmp_path / "s.artifacts"
     folder.mkdir()
     large = Image.effect_noise((1600, 800), 90)

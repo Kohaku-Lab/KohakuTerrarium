@@ -240,8 +240,9 @@ html.dark :where(input, textarea, select) {
   color-scheme: dark;
 }
 
-/* Reset browser default button styling */
+/* Reset browser default button styling. Safari and older Chromium do not stretch what is in one. */
 button {
+  align-items: normal;
   background: transparent;
   border: 0 solid;
   color: inherit;

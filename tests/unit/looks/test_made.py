@@ -12,7 +12,7 @@ from kohakuterrarium.looks.made.clip import read_clip
 from kohakuterrarium.looks.made.faults import LookFault
 from kohakuterrarium.looks.made.limits import PICTURE_BYTES
 from kohakuterrarium.looks.made.package import read_package
-from tests.helpers.packages.look_files import drawing, package
+from tests.helpers.packages.look_files import EXAMPLE, drawing, package, without_webp
 
 STILL = drawing()
 
@@ -184,6 +184,29 @@ def test_a_figure_keeps_its_size_and_place_from_one_picture_to_the_next(tmp_path
     loops = shown["look"]["loops"]
     assert (loops["work"]["width"], loops["work"]["height"]) == (1.5, 1.25)
     assert (loops["wait"]["width"], loops["wait"]["height"]) == (1, 1)
+
+
+@pytest.mark.parametrize("on_a_phone", [False, True])
+def test_the_example_becomes_a_look_that_moves(monkeypatch, tmp_path, on_a_phone):
+    webp = drawing("WEBP", 3)
+    if on_a_phone:
+        without_webp(monkeypatch)
+    looks = MadeLooks([tmp_path])
+    draft = looks.drafts.begin(EXAMPLE.read_bytes())
+    assert not any("fault" in one for one in draft["parts"].values())
+    act = looks.drafts.put(draft["id"], "act", "Glad.webp", webp)["parts"]["act-1"]
+    assert act.get("fault", {}).get("code") == ("no_webp" if on_a_phone else None)
+    look = looks.keep(draft["id"], "Cat")
+    kind = "PNG" if on_a_phone else "WEBP"
+    for name in ("still", "face", "work", "wait", "idle", "sleep"):
+        with Image.open(looks.picture("own-cat", name)) as image:
+            assert image.format == kind
+            if name in look["loops"]:
+                loop = look["loops"][name]
+                frame = image.width / loop["columns"]
+                assert len(loop["ms"]) > 1 and frame.is_integer()
+    looks.remove("own-cat")
+    assert looks.all() == []
 
 
 def test_what_is_served_is_drawn_anew_and_a_name_is_never_a_path(tmp_path):
