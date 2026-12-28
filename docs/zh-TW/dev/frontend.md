@@ -189,7 +189,7 @@ src/kohakuterrarium-frontend/src/
 - Vue Flow 把螢幕的一個像素當成畫布的一個像素，所以它的元素不跟著頁面放大，改由它自己的縮放一起處理。`useOwnFlow`（`design/dom/ownFlow.js`）給的是頁面的像素：要讀取或設定畫布的位置時用它，不要用 `useVueFlow`。
 - `useShellKind` 依頁面實際有的空間決定版面。手機和電腦各存一個頁面大小；用哪一個（`phoneSized`）只看螢幕本身，否則套用大小之後，又會反過來改變該用哪一個。
 - 用觸控版面不代表在用手指。使用者在任何裝置上都能選它（`tablet`：640 px 起兩欄，各 320；`compact`：一律一欄）。版面空間看 `columns`，可點的東西要多大看 `pointer: coarse`。手指長按或下拉能做的事，滑鼠也要能做到：按右鍵，或給一個按鈕。
-- 寫給生物的輸入框，按鍵一律交給 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判斷 Enter。按鍵來自實體鍵盤還是螢幕鍵盤由 `realKeyboard.js` 判斷：Android 看事件有沒有 `code`，其他系統看螢幕鍵盤佔了多少高度，以及按鍵按住多久。版面和這件事無關。
+- 寫給生物的輸入框，按鍵一律交給 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判斷 Enter。按鍵來自實體鍵盤還是螢幕鍵盤由 `realKeyboard.js` 判斷：看字母或數字鍵有沒有像真的手指那樣按住一小段時間，Android 以外的系統也看螢幕鍵盤佔了多少高度。只憑 Enter 本身判斷不出來：有些螢幕鍵盤送出的 Enter 也帶 `code`。無法確定時一律換行。版面和這件事無關。
 - 手機放大到 2 倍時，頁面只剩大約 190 px 寬。這時排成一列的東西會換行，底部那排按鈕不顯示名稱，才能全部看得到（`useWordsFit`）。
 - 輸入框下面那一排，模型名稱最後才截斷：放不下時依序拿掉模型的選項、其他按鈕的文字、供應商（`useGiveWay`）。欄位窄的時候，這一排會移到其他按鈕上面，按鈕越多就越早移。名稱還是放不下，就只留完整的詞，例如「…sonnet-5.6」（`features/models/named/shortName.js`）。
 
