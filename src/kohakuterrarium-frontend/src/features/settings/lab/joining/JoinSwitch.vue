@@ -21,7 +21,7 @@
         <button type="button" class="w-full px-4 py-3 flex items-center gap-2 text-left bg-transparent border-none cursor-pointer kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :aria-expanded="more" data-test="join-more" @click="more = !more"><span class="-ml-1 kt-text-caption" :class="more ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" aria-hidden="true" />{{ t("joining.more") }}</button>
         <div v-if="more" class="border-t border-[var(--v2-line)] divide-y divide-[var(--v2-line)]">
           <SettingsRow :title="t('joining.port')" :hint="t('joining.port.hint')">
-            <el-input-number :model-value="status.port" :min="1" :max="65535" :precision="0" :controls="false" :disabled="joining.busy" :aria-label="t('joining.port')" class="!w-28" data-test="join-port" @change="setPort" />
+            <NumberInput :model-value="status.port" :min="1" :max="65535" :precision="0" :controls="false" :disabled="joining.busy" :aria-label="t('joining.port')" class="!w-28" data-test="join-port" @change="setPort" />
           </SettingsRow>
           <SettingsRow :title="t('joining.address')" :hint="t('joining.address.hint')">
             <el-input v-model="address" class="md:!w-64" spellcheck="false" :disabled="joining.busy" :placeholder="t('joining.address.placeholder')" :aria-label="t('joining.address')" data-test="join-address" @change="setAddress" />
@@ -43,6 +43,7 @@ import { computed, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { joinEncryption } from "@/features/cluster/joinAddress"

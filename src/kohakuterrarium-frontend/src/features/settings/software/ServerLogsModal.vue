@@ -11,7 +11,7 @@
           <el-option value="ERROR" label="ERROR" />
         </el-select>
         <span>{{ t("serverLogs.lines") }}</span>
-        <el-input-number :aria-label="t('serverLogs.lines')" v-model="lines" :min="50" :max="5000" size="small" :controls="false" style="width: 100px" @change="reconnect" />
+        <NumberInput :aria-label="t('serverLogs.lines')" v-model="lines" :min="50" :max="5000" size="small" :controls="false" style="width: 100px" @change="reconnect" />
         <span class="ml-auto kt-text-caption" :class="connected ? 'text-iolite' : 'text-amber-shadow dark:text-amber-light'">
           {{ connected ? t("serverLogs.connected") : t("serverLogs.disconnected") }}
         </span>
@@ -39,6 +39,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { openSocket } from "@/platform/ws/wsUrl"
 

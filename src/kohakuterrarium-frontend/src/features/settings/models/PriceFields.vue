@@ -3,7 +3,7 @@
     <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] tight:grid-cols-2">
       <label v-for="part in PRICE_PARTS" :key="part" class="flex flex-col gap-1">
         <span class="kt-text-caption text-warm-500">{{ t(`settings.models.ownPrice.${part}`) }}</span>
-        <el-input-number :model-value="modelValue[part]" size="small" :min="0" :controls="false" :value-on-clear="null" class="!w-full" :placeholder="usual(part)" :data-field="`price.${part}`" @update:model-value="emit('update:modelValue', { ...modelValue, [part]: $event ?? null })" />
+        <NumberInput :model-value="modelValue[part]" size="small" :min="0" :controls="false" :value-on-clear="null" class="!w-full" :placeholder="usual(part)" :data-field="`price.${part}`" @update:model-value="emit('update:modelValue', { ...modelValue, [part]: $event ?? null })" />
       </label>
     </div>
   </SettingsGroup>
@@ -12,6 +12,7 @@
 <script setup>
 import { computed } from "vue"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import { PRICE_PARTS } from "@/features/settings/models/ownPrice"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -12,7 +12,7 @@
 
       <div class="flex gap-2">
         <el-input v-model="form.model" :placeholder="t('indexBuild.modelPlaceholder')" size="small" :disabled="running" />
-        <el-input-number v-model="form.dimensions" :placeholder="t('indexBuild.dimensionsPlaceholder')" size="small" :disabled="running" :min="1" :controls="false" />
+        <NumberInput v-model="form.dimensions" :placeholder="t('indexBuild.dimensionsPlaceholder')" size="small" :disabled="running" :min="1" :controls="false" />
       </div>
 
       <div v-if="rebuild" class="rounded border border-amber/40 bg-amber/10 dark:bg-amber/15 p-2 kt-text-caption">
@@ -47,6 +47,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

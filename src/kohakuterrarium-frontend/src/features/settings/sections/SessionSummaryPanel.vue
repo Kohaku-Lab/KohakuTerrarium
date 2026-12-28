@@ -7,7 +7,7 @@
       </el-select>
     </SettingsRow>
     <SettingsRow v-if="form.source === 'llm'" :title="t('settings.sessionSummary.every')">
-      <el-input-number v-model="form.every_n_turns" :min="1" :max="100" :aria-label="t('settings.sessionSummary.every')" data-test="session-summary-every" @change="save" />
+      <NumberInput v-model="form.every_n_turns" :min="1" :max="100" :aria-label="t('settings.sessionSummary.every')" data-test="session-summary-every" @change="save" />
     </SettingsRow>
     <SettingsRow v-if="form.source === 'llm'" :title="t('settings.sessionSummary.model')">
       <ModelPick :value="form.model" :save="saveModel" :none="t('compactModel.own')" />
@@ -21,6 +21,7 @@ import { onMounted, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import ModelPick from "@/features/models/choice/ModelPick.vue"

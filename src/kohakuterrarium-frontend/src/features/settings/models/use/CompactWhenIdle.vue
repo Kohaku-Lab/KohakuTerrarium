@@ -3,7 +3,7 @@
     <div class="flex items-center gap-3">
       <template v-if="tokens">
         <span class="kt-text-caption text-warm-500">{{ t("compactIdle.from") }}</span>
-        <el-input-number v-model="tokens" :min="1" :step="10000" :precision="0" :disabled="busy" :aria-label="t('compactIdle.from')" data-test="compact-idle-tokens" @change="save" />
+        <NumberInput v-model="tokens" :min="1" :step="10000" :precision="0" :disabled="busy" :aria-label="t('compactIdle.from')" data-test="compact-idle-tokens" @change="save" />
       </template>
       <el-switch :model-value="stored > 0" :disabled="busy" :aria-label="t('compactIdle.title')" data-test="compact-idle" @change="save($event ? standard : 0)" />
     </div>
@@ -14,6 +14,7 @@
 import { onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"

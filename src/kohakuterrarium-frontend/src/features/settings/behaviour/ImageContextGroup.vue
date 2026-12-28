@@ -1,7 +1,7 @@
 <template>
   <SettingsGroup data-place="image-context">
     <SettingsRow :title="t('settings.imageContext.title')">
-      <el-input-number v-if="ready" v-model="count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="busy" :aria-label="t('settings.imageContext.title')" data-test="image-context-count" @change="save" />
+      <NumberInput v-if="ready" v-model="count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="busy" :aria-label="t('settings.imageContext.title')" data-test="image-context-count" @change="save" />
     </SettingsRow>
   </SettingsGroup>
 </template>
@@ -10,6 +10,7 @@
 import { onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"

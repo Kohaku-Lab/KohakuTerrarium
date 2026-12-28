@@ -11,7 +11,7 @@
       <el-select v-else-if="field.type === 'enum'" :model-value="valueOf(field)" size="small" class="!w-56" :aria-label="field.key" @change="$emit('update-option', field.key, $event)">
         <el-option v-for="option in field.enum" :key="option" :value="option" :label="String(option)" />
       </el-select>
-      <el-input-number v-else-if="['number', 'integer'].includes(field.type)" :model-value="valueOf(field)" size="small" controls-position="right" :aria-label="field.key" @change="$emit('update-option', field.key, $event)" />
+      <NumberInput v-else-if="['number', 'integer'].includes(field.type)" :model-value="valueOf(field)" size="small" controls-position="right" :aria-label="field.key" @change="$emit('update-option', field.key, $event)" />
       <input v-else :value="valueOf(field)" type="text" class="input-field !w-56 !max-w-full" :aria-label="field.key" @change="$emit('update-option', field.key, $event.target.value)" />
     </SettingsRow>
   </template>
@@ -20,6 +20,7 @@
 <script setup>
 import { computed } from "vue"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"

@@ -23,7 +23,7 @@
           <el-switch :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'bool'" v-model="draft[entry.key]" />
 
           <!-- int / float -->
-          <el-input-number :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
+          <NumberInput :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
 
           <!-- list of words (newline-separated textarea) -->
           <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'list' && !isJson(entry.spec)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
@@ -70,6 +70,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import FoldSummary from "@/design/FoldSummary.vue"
+import NumberInput from "@/design/form/NumberInput.vue"
 
 /**
  * Auto-sync schema-driven options form for a single module.

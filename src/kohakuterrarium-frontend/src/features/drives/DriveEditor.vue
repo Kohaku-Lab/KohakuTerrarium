@@ -50,15 +50,15 @@
         <div class="grid grid-cols-3 gap-3">
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.maxTurns") }}</label>
-            <el-input-number :aria-label="t('edit.maxTurns')" v-model="goal.max_turns" size="small" :min="1" controls-position="right" class="!w-full" data-testid="goal-max-turns" />
+            <NumberInput :aria-label="t('edit.maxTurns')" v-model="goal.max_turns" size="small" :min="1" controls-position="right" class="!w-full" data-testid="goal-max-turns" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.maxToolCalls") }}</label>
-            <el-input-number :aria-label="t('edit.maxToolCalls')" v-model="goal.max_tool_calls" size="small" :min="1" controls-position="right" class="!w-full" />
+            <NumberInput :aria-label="t('edit.maxToolCalls')" v-model="goal.max_tool_calls" size="small" :min="1" controls-position="right" class="!w-full" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.maxWalltime") }}</label>
-            <el-input-number :aria-label="t('edit.maxWalltime')" v-model="goal.max_walltime_s" size="small" :min="1" controls-position="right" class="!w-full" />
+            <NumberInput :aria-label="t('edit.maxWalltime')" v-model="goal.max_walltime_s" size="small" :min="1" controls-position="right" class="!w-full" />
           </div>
         </div>
         <p class="kt-text-caption text-warm-500">{{ t("edit.budgetHint") }}</p>
@@ -72,7 +72,7 @@
       <div class="grid grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("field.priority") }}</label>
-          <el-input-number :aria-label="t('field.priority')" v-model="form.priority" size="small" controls-position="right" class="!w-full" />
+          <NumberInput :aria-label="t('field.priority')" v-model="form.priority" size="small" controls-position="right" class="!w-full" />
         </div>
         <div v-if="mode === 'create'" class="flex flex-col gap-1">
           <label class="kt-text-body text-warm-500">{{ t("field.scope") }}</label>
@@ -114,6 +114,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue"
 
+import NumberInput from "@/design/form/NumberInput.vue"
 import DriveJsonField from "@/features/drives/DriveJsonField.vue"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 
