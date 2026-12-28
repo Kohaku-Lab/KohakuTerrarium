@@ -7,7 +7,7 @@ With ``place`` they are those of another place where creatures of that machine w
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -269,12 +269,29 @@ async def open_page_folder(
     return {"key": folders.open(request.scope, req.folder, reader)}
 
 
+def _reads_here(reader: Mapping[str, str]) -> bool:
+    """Whether ``reader`` of a page's folder reads this computer, for no creature."""
+    is_other = reader.get("place") or reader.get("node", HOST_NODE) != HOST_NODE
+    return "session" not in reader and not is_other
+
+
 @router.post("/page-folder/{key}")
-async def reach_from_page(key: str, req: PageFolderReach, request: Request):
+async def reach_from_page(
+    key: str,
+    req: PageFolderReach,
+    request: Request,
+    paths: HostPaths = Depends(get_host_paths),
+):
     """Let the page with ``key`` also read ``paths``, files elsewhere that it names: their
     ``names`` below the key, in the same order. ``known`` is as in :func:`missed_beside`.
+
+    A path that is closed to the caller is refused. For a page of a creature or of another
+    machine a path names a file there; its read is judged for them.
     """
     folder = request.app.state.page_folders.find(key)
+    if folder is None or _reads_here(folder.reader):
+        for path in req.paths:
+            await asyncio.to_thread(paths.check, path)
     if folder is None:
         return {"known": False, "names": []}
     folder.views += req.views
