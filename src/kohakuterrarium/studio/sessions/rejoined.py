@@ -26,7 +26,7 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import forget_gra
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
-from kohakuterrarium.terrarium.multi_node.soon import list_soon
+from kohakuterrarium.terrarium.multi_node.soon import list_soon, tell_shown
 from kohakuterrarium.terrarium.session.own_order import ORDER_KEY, order_in
 from kohakuterrarium.utils.logging import get_logger
 
@@ -96,8 +96,9 @@ async def follow_sessions(
 
     Sessions that ended leave the registry, those that a merge or a split began come
     in, and the others get their present creatures and status. What a worker that
-    does not answer ran last stays, as that of one that answers late does until then.
-    With ``wait`` the ``nodes`` are waited for.
+    does not answer ran last stays. So does that of one that answers late, but for a
+    session or a first creature that it had no more: such a session goes once the
+    machine says so. With ``wait`` the ``nodes`` are waited for.
     """
     late: set[str] = set()
     try:
@@ -117,11 +118,22 @@ async def follow_sessions(
         sessions.setdefault(creature.graph_id, {})[creature.creature_id] = creature
     changed: dict[str, list[str]] = {}
     unknown: dict[str, list[str]] = {}
+    unlisted: list[tuple[str, dict[str, Any]]] = []
     for session_id, meta in list(meta_for(service).items()):
         node = meta.get("on_node")
-        if node not in answered or is_being_resumed(service, session_id):
+        if is_being_resumed(service, session_id):
             continue
         members = sessions.get(session_id)
+        if node in late:
+            if members is None:
+                if not record_of(service).is_expected((node, session_id)):
+                    unlisted.append((session_id, meta))
+            elif meta.get("creature_id") not in members:
+                # Its other creatures and its name are read when it answers in time.
+                _take_lead(meta, members)
+            continue
+        if node not in answered:
+            continue
         if members is None:
             # One that its worker is about to bring back stays known.
             if not record_of(service).is_expected((node, session_id)):
@@ -136,6 +148,7 @@ async def follow_sessions(
         await _read_changed(service, node, others, unknown.get(node, []))
     for node in answered - record_of(service).joining:
         await _enter(service, node, creatures)
+    await asyncio.gather(*(_drop_ended_late(service, *one) for one in unlisted))
 
 
 async def _drop_ended(
@@ -146,14 +159,56 @@ async def _drop_ended(
         graph = await service.service_for(meta["on_node"]).get_graph(session_id)
     except Exception:  # noqa: BLE001 - no answer is no end
         return
+    if graph is None:
+        _forget(service, session_id, meta)
+
+
+async def _drop_ended_late(
+    service: "MultiNodeTerrariumService", session_id: str, meta: dict[str, Any]
+) -> None:
+    """:func:`_drop_ended` for a machine that answers late: when its answer comes, who
+    shows the session is told."""
+    node = meta["on_node"]
+
+    async def is_ended() -> bool:
+        return await service.service_for(node).get_graph(session_id) is None
+
+    def came_late(answer: Any, _is_news: bool) -> None:
+        if answer is True and _forget(service, session_id, meta):
+            tell_shown(service)
+
+    late = record_of(service).late
+    try:
+        said = await late.soon(node, ("ended", session_id), is_ended, came_late)
+    except Exception:  # noqa: BLE001 - no answer is no end
+        return
+    if said.value and not said.is_kept:
+        _forget(service, session_id, meta)
+
+
+def _forget(
+    service: "MultiNodeTerrariumService", session_id: str, meta: dict[str, Any]
+) -> bool:
+    """Forget a session that ended; False when it was begun again since, or is about to."""
     known = meta_for(service)
-    if graph is None and known.get(session_id) is meta:
-        del known[session_id]
+    if known.get(session_id) is not meta or is_being_resumed(service, session_id):
+        return False
+    if record_of(service).is_expected((meta["on_node"], session_id)):
+        return False
+    del known[session_id]
+    return True
 
 
 def _take_members(meta: dict[str, Any], members: Mapping[str, "CreatureInfo"]) -> bool:
     """Update a session with the creatures it has now; whether they are others."""
     before = set(meta.get("creature_ids") or [meta.get("creature_id")])
+    _take_lead(meta, members)
+    meta["creature_ids"] = list(members)
+    return before != set(members)
+
+
+def _take_lead(meta: dict[str, Any], members: Mapping[str, "CreatureInfo"]) -> None:
+    """Show a session with the status of its first creature, another one if that left."""
     lead = members.get(meta.get("creature_id") or "")
     if lead is None:
         lead = _lead(members.values())
@@ -161,9 +216,7 @@ def _take_members(meta: dict[str, Any], members: Mapping[str, "CreatureInfo"]) -
         # The model that is known is that of the one before.
         meta["model"] = meta["llm_name"] = ""
         meta.pop("token_usage", None)
-    meta["creature_ids"] = list(members)
     take_status(meta, lead)
-    return before != set(members)
 
 
 async def _read_changed(

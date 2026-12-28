@@ -358,6 +358,30 @@ async def test_what_is_ordered_while_a_machine_is_late_holds(home, monkeypatch):
         assert set(slow.engine._creatures) == {cat}
         assert (await ask(http, "GET", whole))["name"] == "Lighthouse"
 
+        # What is removed there is shown no more, although it never answers in time: not
+        # the first creature of a session, and not the session after its last one.
+        alone, fox = await start("fox", "slow")
+        there = f"/sessions/active/{alone}/creatures"
+        more = {"name": "owl", "config_path": a_creature(home, "owl")}
+        owl = (await ask(http, "POST", there, **more))["creature_id"]
+
+        async def is_left(*names: str) -> bool:
+            rows = await ask(http, "GET", "/sessions/active")
+            if alone not in {row["session_id"] for row in rows}:
+                return not names
+            session = await ask(http, "GET", f"/sessions/active/{alone}")
+            return [one["name"] for one in session["creatures"]] == [*names]
+
+        await in_time(partial(is_left, "fox", "owl"))
+        await ask(http, "DELETE", f"{there}/{fox}")
+        await in_time(partial(is_left, "owl"))
+        await ask(http, "DELETE", f"{there}/{owl}")
+        await in_time(is_left)
+        listed = await ask(http, "GET", "/sessions/open")
+        assert alone not in {
+            one["runtime_id"] for one in listed if one["status"] == "running"
+        }
+
 
 @pytest.fixture
 def workspace(home):
