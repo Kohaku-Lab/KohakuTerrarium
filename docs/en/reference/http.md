@@ -1311,12 +1311,24 @@ Response: `{"undone": ["<change id>:<number>"]}`, the places that are taken back
 
 Return `{"providers": [{"provider", "backend_type", "env_var", "has_key", "masked_key", "available", "built_in"}]}`.
 
+Each row also has `keys`: `[{"id", "name", "masked", "source", "used", "state"}]` in the order of use, with
+`source` `stored` or `env` and `state` null or `{"kind": "limited" | "spent" | "wrong", "left_s", "told"}`; and
+`rotate`, whether KT goes on with the next key when one is refused.
+
 #### `POST /api/settings/keys`
 
-- Body: `ApiKeyRequest` (`provider`, `key`).
+- Body: `ApiKeyRequest` (`provider`, `key`, optional `name`). Without `name` it is the first key, in place of
+  the one before; with it, one more behind the others.
+- Response: `{"status": "saved", "provider"}`, for an added key also its `id`.
+
+#### `PATCH /api/settings/keys/{provider}`
+
+- Body: `id` with a new `key` or `name`, `order` (a list of ids; those left out come behind), `rotate`.
 - Response: `{"status": "saved", "provider"}`.
 
 #### `DELETE /api/settings/keys/{provider}`
+
+`?id=` removes that key; without it the first one goes, and the next takes its place.
 
 Response: `{"status": "removed", "provider"}`.
 

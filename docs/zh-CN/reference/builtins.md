@@ -335,6 +335,7 @@ tags:
 | `/status` | `/info` | 模型、消息数、工具、任务、压缩状态。 |
 | `/model [name]` | `/llm` | 查看当前模型，或切换模型。可以写 `provider/name[@variations]`。 |
 | `/model pictures [name \| default]` | | 查看或切换画图用的模型；`last 0-16`、`last creature` 或 `last default` 设置把最近几张图一起带上。 |
+| `/model key [name \| default]` | | 列出这个模型的供应商有哪些密钥，或选这段对话优先使用的那个；`default` 按设置中的顺序。 |
 | `/settings` | `/config` | 打开设置：密钥、供应商、模型、MCP 服务器。 |
 | `/clear` | | 清空上下文。历史仍留在对话记录里。 |
 | `/compact` | | 马上压缩上下文。 |

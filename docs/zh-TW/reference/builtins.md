@@ -336,6 +336,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/status` | `/info` | 模型、訊息數、工具、作業、壓縮狀態。 |
 | `/model [name]` | `/llm` | 顯示目前的模型或切換。可以寫 `provider/name[@variations]`。 |
 | `/model pictures [name \| default]` | | 顯示或更換畫圖用的模型；`last 0-16`、`last creature`、`last default` 決定最近的圖片一起送幾張。 |
+| `/model key [name \| default]` | | 列出這個模型的供應商有哪些金鑰，或選這段對話優先使用的那把；`default` 照設定裡的順序。 |
 | `/settings` | `/config` | 打開設定：金鑰、供應商、模型、MCP 伺服器。 |
 | `/clear` | | 清除對話。對話的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮 context。 |

@@ -97,6 +97,7 @@ tags:
 | `variation` | str | `""` | 只选一个选项时的简写；KT 按预设里的组去匹配。 |
 | `auth_mode` | str | `""` | 用于没有任何预设描述的内联 `model`：`codex-oauth` 用 ChatGPT 订阅登录，`anthropic` 用原生 Anthropic 客户端，留空用 OpenAI 兼容客户端。 |
 | `api_key_env` | str | `""` | 存密钥的环境变量，用于没有预设描述的内联 `model`。profile 有自己的。 |
+| `key_name` | str | `""` | 供应商有[多个密钥](../guides/models-and-keys.md#一家供应商用多个密钥)时，优先使用的那个的名称。 |
 | `base_url` | str | `""` | 接口地址，用于没有预设描述的内联 `model`。profile 有自己的。 |
 | `temperature` | float | 模型的值 | 采样温度。这里写的值一定生效，`0` 也算。 |
 | `outage` | bool \| dict | 供应商的设置 | [服务没有响应时](#服务没有响应时)怎么办：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
@@ -1343,6 +1344,8 @@ anthropic: sk-ant-...
 ```
 
 查找顺序：存下的文件 → 环境变量（`api_key_env`）→ 空。
+
+有[多个密钥](../guides/models-and-keys.md#一家供应商用多个密钥)时，第一个放在供应商的名称下，旧版 KT 也找得到；其他每个放在 `<provider>/keys/<id>`。名称和顺序写在旁边的 `key-lists.json`；哪些在休息、额度用完或不被接受，写在 `key-states.json`。这两个文件里都没有密钥。
 
 Linux 和 macOS 上，存敏感信息的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml`、`auth.db`）写成只有所有者可读写（权限 `0600`）；已有文件权限更宽的话，KT 下次读它时会收紧。Windows 上沿用用户目录的访问规则。
 

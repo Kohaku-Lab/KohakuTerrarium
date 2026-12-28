@@ -929,12 +929,21 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 返回 `{"providers": [{"provider", "backend_type", "env_var", "has_key", "masked_key", "available", "built_in"}]}`。
 
+每一行还有 `keys`：按使用顺序排列的 `[{"id", "name", "masked", "source", "used", "state"}]`。`source` 是 `stored` 或 `env`；`state` 是 null 或 `{"kind": "limited" | "spent" | "wrong", "left_s", "told"}`。`rotate` 表示密钥被拒绝时 KT 会不会改用下一个。
+
 #### `POST /api/settings/keys`
 
-- 请求体：`ApiKeyRequest`（`provider`、`key`）。
+- 请求体：`ApiKeyRequest`（`provider`、`key`，可加 `name`）。没有 `name` 时是第一个密钥，替换原来那个；有的话，加在其他密钥后面。
+- 响应：`{"status": "saved", "provider"}`，新加的密钥还有 `id`。
+
+#### `PATCH /api/settings/keys/{provider}`
+
+- 请求体：`id` 加上新的 `key` 或 `name`、`order`（id 的列表，没列到的排在后面）、`rotate`。
 - 响应：`{"status": "saved", "provider"}`。
 
 #### `DELETE /api/settings/keys/{provider}`
+
+`?id=` 删除那一个；没有的话删除第一个，由下一个递补。
 
 响应：`{"status": "removed", "provider"}`。
 

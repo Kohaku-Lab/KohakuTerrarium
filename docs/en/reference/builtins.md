@@ -582,6 +582,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/status` | `/info` | Model, message count, tools, jobs, compact state. |
 | `/model [name]` | `/llm` | Show the current model or switch. Accepts `provider/name[@variations]`. |
 | `/model pictures [name \| default]` | | Show or switch the model that draws; `last 0-16`, `last creature` or `last default` sets how many of the last pictures go along. |
+| `/model key [name \| default]` | | Show the keys of the model's provider, or choose the one this conversation uses first; `default` follows the order in Settings. |
 | `/settings` | `/config` | Open the settings: keys, providers, models, MCP servers. |
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |

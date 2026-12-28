@@ -113,6 +113,7 @@ All fields may also be set at the top level for backward compatibility.
 | `variation` | str | `""` | Shorthand for a single-option selection; resolved against the preset's groups. |
 | `auth_mode` | str | `""` | For an inline `model` that no preset describes: `codex-oauth` signs in with the ChatGPT subscription, `anthropic` uses the native Anthropic client, blank an OpenAI-compatible one. |
 | `api_key_env` | str | `""` | Env var holding the key, for an inline `model` that no preset describes. A profile has its own. |
+| `key_name` | str | `""` | The name of the key to use first, of [several keys](../guides/models-and-keys.md#several-keys-for-one-provider) of its provider. |
 | `base_url` | str | `""` | Endpoint URL, for an inline `model` that no preset describes. A profile has its own. |
 | `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
@@ -1816,6 +1817,12 @@ anthropic: sk-ant-...
 ```
 
 Resolution order: stored file → env var (`api_key_env`) → empty.
+
+Of [several keys](../guides/models-and-keys.md#several-keys-for-one-provider), the first one stands
+under the name of the provider, where an older KT finds it, and each other one under
+`<provider>/keys/<id>`. Their names and order are in `key-lists.json` beside it, and
+`key-states.json` holds which of them rest, have nothing left or are not accepted. Neither of
+the two holds a key.
 
 On Linux and macOS the files that hold secrets (`api_keys.yaml`,
 `codex-auth.json`, `mcp_servers.yaml`, `config.toml` and `auth.db`) are written
