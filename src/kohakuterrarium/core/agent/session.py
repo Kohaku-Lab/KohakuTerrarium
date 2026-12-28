@@ -19,7 +19,10 @@ from kohakuterrarium.core.agent.observability import (
     wire_scratchpad_observer,
 )
 from kohakuterrarium.core.config.history import history_embedding
-from kohakuterrarium.core.config.settings import keep_setting
+from kohakuterrarium.core.config.settings import (
+    STARTED_WITH_STATE_KEY,
+    keep_setting,
+)
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
@@ -114,7 +117,7 @@ class AgentSessionMixin:
         # Save selected preset/profile name to session state for resume
         selected_llm_name = self._llm_selector or self.config.llm_profile or ""
         if self.session_store and selected_llm_name:
-            key = f"{self.config.name}:llm_profile"
+            key = f"{self.config.name}:{STARTED_WITH_STATE_KEY}"
             keep_setting(self.session_store, key, selected_llm_name)
 
         # Save embedding config to session state for search_history tool and resume

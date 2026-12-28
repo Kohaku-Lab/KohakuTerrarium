@@ -130,6 +130,11 @@ The first of these that is set:
 
 A choice in a session changes that one creature. The others in the session, and new sessions, keep theirs.
 
+A session you open again goes on with the models chosen in it. A creature for which nobody chose one follows
+the default model, but it stays what it is: one that KT runs is not given to another program when the default
+model belongs to that program (such as `claude-code/...`), nor the other way round. It then keeps the model it
+had. When a chosen model cannot be used any more, the chat says so and names the one it goes on with.
+
 A model is written `provider/name`, for example `codex/gpt-6.2-sol`. `kt model list` shows the
 few that KT recommends at the providers you have a key for, `kt model list --all` every one. The lists in the
 app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been

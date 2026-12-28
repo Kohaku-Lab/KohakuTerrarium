@@ -12,7 +12,7 @@ from kohakuterrarium.core.config.files import CONFIG_NAMES
 from kohakuterrarium.core.config.foreign.parts import parts_of
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
-from kohakuterrarium.core.config.settings import SETTINGS
+from kohakuterrarium.core.config.settings import SETTINGS, STARTED_WITH_STATE_KEY
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.session.own.parts import vouch
@@ -189,8 +189,10 @@ def write_into(
             given = fresh if choices else fresh | now.reread
             manifest = replace(manifest, creatures=_unchosen(store, manifest, given))
             for item in manifest.creatures:
-                if item.config_snapshot != had.get(item.creature_id):
+                before_it = had.get(item.creature_id)
+                if item.config_snapshot != before_it:
                     vouch(store, parts_of(item.config_snapshot))
+                    _forget_named(store, item, before_it or {})
             if choices:
                 manifest = _with_added_servers(manifest, had)
         manifest = replace(manifest, revision=before.revision + 1)
@@ -206,6 +208,14 @@ def write_into(
             else:
                 store.meta[key] = value
         return Described(before, said)
+
+
+def _forget_named(store: Any, item: ManifestCreature, had: Mapping[str, Any]) -> None:
+    """Drop from ``store`` the model that only the former config of ``item`` named."""
+    key, named = f"{item.name}:{STARTED_WITH_STATE_KEY}", had.get("llm_profile")
+    if named != item.config_snapshot.get("llm_profile"):
+        if named and store.state.get(key) == named:
+            store.state.pop(key, None)
 
 
 def _with_added_servers(
