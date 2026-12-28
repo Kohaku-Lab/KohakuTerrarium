@@ -12,9 +12,9 @@
 <script setup>
 import { computed } from "vue"
 
+import { bareModelName } from "@/features/models/inventory/modelName"
 import ModelName from "@/features/models/named/ModelName.vue"
 import { creatureOfTab, modelOfCreature } from "@/features/session/model/phone/phoneModel"
-import { bareModelName } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 

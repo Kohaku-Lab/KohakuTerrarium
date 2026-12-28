@@ -13,7 +13,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.context import GroupContext, model_of_caller
 from kohakuterrarium.terrarium.tools.permission import sendable_channels
 from kohakuterrarium.utils.logging import get_logger
 
@@ -205,6 +205,7 @@ class SendMessageTool(BaseTool):
             content=message,
             metadata=metadata,
             reply_to=reply_to,
+            model=model_of_caller(context),
         )
         await channel.send(msg)
 

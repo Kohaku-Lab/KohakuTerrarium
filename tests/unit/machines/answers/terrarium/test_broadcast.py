@@ -438,6 +438,7 @@ class TestInjectTargets:
                         "sender": "p",
                         "content": content,
                         "message_id": content,
+                        "model": "openai/a",
                     },
                 },
                 sender="w-peer",
@@ -455,6 +456,8 @@ class TestInjectTargets:
             assert "error" in await self._inject(adapter, "other", graph_id="g-other")
             assert "error" not in await self._inject(adapter, "hello")
             assert self._heard(engine, member) == ["hello"]
+            channel = engine._environments[member].shared_channels.get("chat")
+            assert channel.history[-1].model == "openai/a"
             assert self._heard(engine, stranger) == []
 
             await adapter.unsubscribe_remote("w-peer", "g-peer", "chat", member)

@@ -2,6 +2,7 @@
 
 import { rowText } from "@/features/chat/message/answers"
 import { splitMentions } from "@/features/markdown/mentions"
+import { bareModelName } from "@/features/models/inventory/modelName"
 import { extractTextPreview } from "@/state/message/multimodal"
 import { plainLine } from "@/state/message/plainText"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
@@ -98,10 +99,11 @@ export function opensTime(row, before) {
   return !last || now - last > PAUSE_MS || dayOf(now) !== dayOf(last)
 }
 
-/** Whether `row` names its sender: another one wrote before it, or the time stands between. */
+/** Whether `row` names its sender: another one or another model wrote before it, or the time stands between. */
 export function opensRun(row, before) {
   if (before?.role !== "channel") return true
   if (before.sender !== row.sender || (before.senderId || "") !== (row.senderId || "")) return true
+  if (bareModelName(before.model) !== bareModelName(row.model)) return true
   return opensTime(row, before)
 }
 

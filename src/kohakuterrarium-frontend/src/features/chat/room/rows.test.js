@@ -207,6 +207,9 @@ describe("rows of a channel", () => {
     expect(opensRun(at("2026-12-23T12:01:00", { sender: "bob" }), first)).toBe(true)
     expect(opensRun(at("2026-12-23T12:01:00", { senderId: "ann_2" }), first)).toBe(true)
     expect(opensRun(at("2026-12-23T13:00:00"), first)).toBe(true)
+    const by = (model) => at("2026-12-23T12:01:00", { model })
+    expect(opensRun(by("openai/a@reasoning=low"), by("openai/a"))).toBe(false)
+    expect(opensRun(by("openai/b"), by("openai/a"))).toBe(true)
   })
 
   it("say the day in words for today and yesterday, else as a date", () => {

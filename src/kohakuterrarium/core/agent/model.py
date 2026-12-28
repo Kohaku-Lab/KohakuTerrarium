@@ -377,6 +377,20 @@ class AgentModelMixin:
             return ""
         return self.name_model(find_model_name(request))
 
+    def answering_model(self) -> str:
+        """The canonical name of the model that wrote the last answer, "" when unknown.
+
+        :meth:`llm_identifier` names the next one, once the model was switched meanwhile.
+        """
+        asked = self.controller.asked_llm
+        if asked is self.llm:
+            return self.llm_identifier()
+        return (
+            getattr(asked, "_llm_identifier", "")
+            or model_identity_for(asked).model
+            or ""
+        )
+
     def model_request(self) -> dict[str, Any] | None:
         """What the model's name is looked up by; None once the name is known.
 

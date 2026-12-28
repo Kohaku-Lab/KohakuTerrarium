@@ -523,7 +523,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成員。它們在那之前互相說的話，會等到下一則不是隊友寫的訊息才讀。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 決定了事情的訊息，新的在前。對 `…/decisions/{message_id}` 用 `PUT` 加上標記，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
-| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。已知是哪個模型寫的，就帶有 `model`（`provider/name[@options]`）。 |
 
 ### 一隻生物分化成兩隻
 
@@ -1222,7 +1222,7 @@ client 送出：
 - `processing_start`、`text`（回答的一段：最先的幾個字立刻送來，之後是模型在大約 50 毫秒內寫的）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、token 等；見[事件型別](#事件型別)。
 - `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`（要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的全部，給較晚連上的 client。這些訊框不會保存。
-- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
+- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`model`、`timestamp`。
 - `widget`、`widget_state`、`widget_close`、`widget_ack`、`ui_supersede`、`pearl_version`：介面與[珍珠](#珍珠生物做出來的東西帶版本)。
 - `error`：`content` 說明哪裡不對。
 
@@ -1580,7 +1580,7 @@ Request / response 用到的 Pydantic 模型。
   - 模型的服務拒絕時有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服務的原話）、`page`（帳號儲值的頁面）與 `own`（網址是使用者自己填的）。空的欄位不會出現。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
-- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
+- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`model`、`timestamp`。
 
 ## 對話儲存
 

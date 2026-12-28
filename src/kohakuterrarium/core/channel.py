@@ -118,7 +118,8 @@ class ChannelMessage:
     ``attention`` says who reads it at once: ``named``, the ids of those it is for, and
     ``now``, further ones; ``"*"`` is everybody. Without it all do. ``open``: who receives
     it on another machine is to see whom it names. ``unread``: the ids of those whose
-    messages in the channel its sender had still to read.
+    messages in the channel its sender had still to read. ``model``: which model wrote it,
+    ``provider/name[@variations]``, when that is known.
     """
 
     sender: str
@@ -131,6 +132,7 @@ class ChannelMessage:
     sender_id: str | None = None
     quote: dict[str, Any] | None = None
     attention: dict[str, Any] | None = None
+    model: str | None = None
 
     def fields(self) -> dict[str, Any]:
         """The JSON fields that every view of a message shares, without its time."""
@@ -142,6 +144,7 @@ class ChannelMessage:
             "reply_to": self.reply_to,
             "quote": self.quote,
             "attention": self.attention,
+            "model": self.model,
         }
 
 

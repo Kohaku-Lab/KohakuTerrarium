@@ -746,7 +746,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members at once. What they told each other until then waits for the next message that is not a teammate's. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages that settled something, newest first. `PUT` or `DELETE` on `…/decisions/{message_id}` sets or takes the mark. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
-| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). `model` is the one that wrote it (`provider/name[@options]`), where that is known. |
 
 ### One creature becomes two
 
@@ -1743,7 +1743,7 @@ From the server:
   `text`, the part numbered `part` to add to the parts before; part 0 begins the
   text again. With `whole: true`, `text` is all of it, for a client that came later.
   These frames are not kept.
-- `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `timestamp`.
+- `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `model`, `timestamp`.
 - `widget`, `widget_state`, `widget_close`, `widget_ack`, `ui_supersede`,
   `pearl_version`: interfaces and [pearls](#pearls-what-a-creature-made-with-versions).
 - `error`: `content` says what is wrong.
@@ -2187,7 +2187,7 @@ and `ts` (Unix seconds).
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,
-  `reply_to`, `quote`, `timestamp`.
+  `reply_to`, `quote`, `model`, `timestamp`.
 
 ## Session storage
 
