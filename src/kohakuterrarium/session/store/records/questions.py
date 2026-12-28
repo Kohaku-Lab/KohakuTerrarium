@@ -62,7 +62,7 @@ class QuestionRecordsMixin:
         return next(
             (
                 event
-                for event in self.iter_events_reversed(agent)
+                for event in self.iter_events_reversed(agent, jobs=False)
                 if event.get("type") == "widget"
                 and str(event.get("widget_id") or "").startswith(prefix)
             ),

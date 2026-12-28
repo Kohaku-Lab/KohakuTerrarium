@@ -7,6 +7,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.session.readonly.logged import logged_among
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.waiting import wait_until
@@ -34,7 +35,7 @@ async def test_a_message_is_unread_or_in_the_log_at_every_moment(tmp_path, monke
     def watched(store, name, waiting):
         keep(store, name, waiting)
         ids = {one["id"] for one in waiting}
-        lost.extend(seen - ids - unread_mail.logged_ids(store, name))
+        lost.extend(seen - ids - logged_among(store, name, seen))
         seen.update(ids)
 
     async def send():

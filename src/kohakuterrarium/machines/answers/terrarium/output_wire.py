@@ -490,7 +490,7 @@ def _has_output(store: Any, agent: str, event: TriggerEvent, source_id: str) -> 
     told = str(event.prompt_override or text)
     if any(one["text"] == told for one in left_unread(store, agent)):
         return True
-    for row in store.iter_events_reversed(agent):
+    for row in store.iter_events_reversed(agent, jobs=False):
         notice = row.get("notice") or {}
         if row.get("type") != INBOUND_EVENT or notice.get("from") != source:
             continue

@@ -40,12 +40,8 @@ from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     left_in_order,
-    read_killed_jobs,
-    read_last_words,
+    read_left_open,
     read_restart,
-    read_run_classes,
-    read_unread_mail,
-    read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
@@ -109,16 +105,9 @@ def _last_run(
     try:
         if cut:
             leave_open_turns(copy)
-        found = {
-            "classes": read_run_classes(copy),
-            "inputs": read_waiting_inputs(copy),
-            "mail": read_unread_mail(copy),
-            "words": read_last_words(copy),
-        }
-        if ran_in is not None and ended_with(copy, ran_in):
-            found["jobs"] = read_killed_jobs(copy)
-            found["restart"] = read_restart(copy)
-        return found
+        ended_here = ran_in is not None and ended_with(copy, ran_in)
+        found = read_left_open(copy, jobs=ended_here)
+        return {**found, "restart": read_restart(copy)} if ended_here else found
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
         return {"classes": {}}

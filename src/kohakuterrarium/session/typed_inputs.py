@@ -15,6 +15,7 @@ from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.given_answers import left_answers
+from kohakuterrarium.session.readonly.logged import logged_inputs
 
 TYPED_PREFIX = "typed:"
 REMEMBERED = 256
@@ -123,22 +124,12 @@ def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
         or one["boot_id"] == lifecycle.get("boot_id")
         or one["ts"] > hosted_at
     ]
-    logged = logged_ids(store, agent) if waiting else set()
+    sent = {one["id"]: float(one["ts"]) for one in waiting}
+    logged = logged_inputs(store, agent, sent)
     answers, heard = left_answers(store, agent, float(hosted_at))
     known = logged | heard | {one["id"] for one in answers}
     left = [*(one for one in waiting if one["id"] not in known), *answers]
     return sorted(left, key=itemgetter("ts"))
-
-
-def logged_ids(store: Any, agent: str) -> set[Any]:
-    """The ids of the queued events whose text the model has from the log of ``agent``.
-
-    ``user_input`` only shows a message to the user; the ``user_message`` behind it may be
-    missing in a copy that another machine did not send to its end.
-    """
-    fields = store.get_event_fields(agent, frozenset({"type", "pending_id"}))
-    read = (event for event in fields if event.get("type") != "user_input")
-    return {event.get("pending_id") for event in read}
 
 
 __all__ = [
@@ -146,7 +137,6 @@ __all__ = [
     "change",
     "leave_unsent",
     "left_waiting",
-    "logged_ids",
     "settle",
     "take",
 ]

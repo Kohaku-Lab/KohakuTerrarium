@@ -114,6 +114,13 @@ def _waits(kt: Kt, name: str) -> bool:
         return "HELLO all" in str(unread_mail.left_unread(store, name))
 
 
+def _listed(kt: Kt) -> list[str]:
+    """Whom the file still names as having messages to read."""
+    (path,) = kt.sessions(".kohakutr")
+    with closing(SessionStore.open_readonly(path)) as store:
+        return [name for name in NAMES if store.state.get(f"mail:{name}")]
+
+
 def _half_written(kt: Kt) -> list[str]:
     """Whose answer is on disk as far as it got."""
     (path,) = kt.sessions(".kohakutr")
@@ -181,6 +188,14 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
         _until(lambda: _said(server, "napper").count("Noted.") > 1, "the napper")
         _type(server, "napper", "And now?")
         _until(lambda: "And now?" in str(_history(server, "napper")), "the answer")
+        kt.power_off()
+
+    # What was read long ago is not told again, and not looked for once more.
+    with kt.serve(port=port) as server:
+        _until(lambda: _team(server)[1].keys() == set(NAMES), "the team at last")
+        _until(lambda: not _listed(kt), "what was read to be forgotten")
+        _type(server, "napper", "Anything new?")
+        _until(lambda: "Anything new?" in str(_history(server, "napper")), "a turn")
         kt.power_off()
 
     read = _read(kt)

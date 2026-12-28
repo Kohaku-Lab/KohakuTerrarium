@@ -8,6 +8,8 @@ from typing import Any
 from kohakuterrarium.session.store.events.digest import (
     CHILD_TYPES,
     CHUNK_ROWS,
+    JOINED_TYPE,
+    USER_TYPES,
     VERSION,
     EventDigest,
 )
@@ -470,9 +472,31 @@ class EventDigestMixin:
         """``agent``'s events with ``start <= seq < stop`` by their sequence."""
         return dict(self._seq_events(agent, start, stop))
 
-    def iter_events_reversed(self, agent: str) -> Iterator[dict]:
-        """``agent``'s events newest first, read in chunks so an early stop reads little."""
+    def job_rows(self, agent: str) -> list[tuple[int, bool, str]]:
+        """``(seq, is_result, job)`` of every call of ``agent`` and every result, in order."""
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            return [(seq, is_result, job) for seq, is_result, job, *_ in digest.jobs]
+
+    def input_seqs(self, agent: str) -> list[int]:
+        """Sequences of the messages of the user that ``agent`` was given, ascending."""
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            found = {row[0] for row in digest.users if row[2] == USER_TYPES[0]}
+            found.update(row[0] for row in digest.joined)
+            loose = (USER_TYPES[0], JOINED_TYPE)
+            found.update(seq for seq, kind in digest.loose if kind in loose)
+        return sorted(found)
+
+    def iter_events_reversed(self, agent: str, *, jobs: bool = True) -> Iterator[dict]:
+        """``agent``'s events newest first, read in chunks so an early stop reads little.
+
+        Without ``jobs``, calls and their results are left out and not read.
+        """
         rows = self._seq_index.rows(self.events, agent)
+        if not jobs:
+            left_out = {seq for seq, *_ in self.job_rows(agent)}
+            rows = [row for row in rows if row[0] not in left_out]
         stop = len(rows)
         size = 16
         while stop > 0:
