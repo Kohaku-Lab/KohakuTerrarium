@@ -16,7 +16,7 @@ A creature's history has three consumers with different needs:
 1. **Resume.** After a crash (or `kt resume --last`), we need to
    reconstruct the agent's state fast. We want the minimum we can
    serialise.
-2. **Human search.** A user runs `kt search <session> <query>` and
+2. **Human search.** A user runs `kt history search <session> <query>` and
    expects keyword + semantic search over every detail.
 3. **Agent-side RAG.** A running agent calls `search_history` during
    a turn and expects the same.
@@ -372,4 +372,4 @@ all that is in it.
 - [Graph and sessions](graph-and-sessions.md): how a session store
   is rebuilt across terrarium merges and splits, and why the saved manifest,
   not the recipe, is the source of truth on resume.
-- [kt resume, kt search, kt embedding in reference/cli.md](../../reference/cli.md): user surfaces.
+- [kt resume and kt history in reference/cli.md](../../reference/cli.md): user surfaces.

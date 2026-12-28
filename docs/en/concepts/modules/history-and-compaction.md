@@ -36,7 +36,7 @@ disappears. That throws away a lot of signal. The *same* logged events
 can power:
 
 - `kt resume` (rebuild the agent mid-work),
-- `kt search` (a human looks at what happened),
+- `kt history search` (a human looks at what happened),
 - an agent-side RAG over its own history (`search_history`).
 
 A single store, three consumers.
@@ -209,7 +209,7 @@ with their creature. A creature alone in its graph is not offered this.
 - `core/compact/manager.py`: `CompactManager` with the atomic-splice trick.
   See [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md).
 
-Embedding providers (`kt embedding`):
+Embedding providers (`kt history index`):
 
 - **model2vec** (default, no torch needed; presets include `@tiny`,
   `@best`, `@multilingual-best`, …)
@@ -220,7 +220,7 @@ Embedding providers (`kt embedding`):
 
 - **Resume anywhere.** `kt resume` / `kt resume --last` picks up a
   session that was interrupted hours ago.
-- **Search sessions.** `kt search <session> <query>` with FTS, semantic,
+- **Search sessions.** `kt history search <session> <query>` with FTS, semantic,
   hybrid, or auto-detect mode.
 - **Agent-side RAG.** An agent calls `search_history` during a turn,
   gets relevant prior events, and continues with context.
@@ -240,5 +240,5 @@ these; the history search is a convenience, not a requirement.
 
 - [impl-notes/session-persistence](../impl-notes/session-persistence.md): dual-store details.
 - [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md): atomic-splice algorithm.
-- [kt embedding, kt search, kt resume in reference/cli.md](../../reference/cli.md): command surfaces.
+- [kt history and kt resume in reference/cli.md](../../reference/cli.md): command surfaces.
 - [guides/history-search.md](../../guides/history-search.md): how-to guide.
