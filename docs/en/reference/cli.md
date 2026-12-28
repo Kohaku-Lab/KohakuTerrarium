@@ -1148,7 +1148,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ## Several machines
 
-See [Laboratory](../guides/laboratory.md).
+See [Several computers](../guides/laboratory.md).
 
 ### `kt host`
 

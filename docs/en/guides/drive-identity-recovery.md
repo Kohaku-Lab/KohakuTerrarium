@@ -1,5 +1,5 @@
 ---
-title: Recovering Drive identity after a session stop
+title: Give a Drive back to its creature
 summary: What Drives keep when a session is stopped, and how to give an orphaned Drive back to its creature.
 tags:
   - guides
@@ -7,7 +7,7 @@ tags:
   - sessions
 ---
 
-# Recovering Drive identity after a session stop
+# Give a Drive back to its creature
 
 This page is for whoever runs a KT with [Drives](goal.md) and finds one that no creature works on: what a stop keeps, and
 how such a Drive is given back to its creature.

@@ -1651,7 +1651,7 @@ deliberately separate operations. See the
 Studio, looking into saved sessions, accounts, use from other devices, machines,
 updates, health. The guides explain what they are for:
 [Studio](../guides/studio.md), [Packages](../guides/packages.md),
-[Authentication](../guides/authentication.md), [Laboratory](../guides/laboratory.md),
+[Authentication](../guides/authentication.md), [Several computers](../guides/laboratory.md),
 [UI extensions](../guides/ui-extensions.md).
 
 - A request that belongs to another machine names it with `on_node` or `node`.

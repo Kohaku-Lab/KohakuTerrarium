@@ -20,7 +20,7 @@ default in the [reference](../reference/configuration.md).
 | **When it runs** | [Triggers](#how-do-i-add-a-trigger), [without a user](#how-do-i-keep-a-creature-alive-without-user-input), [input](#how-do-i-add-a-custom-input), [output](#how-do-i-add-a-named-output-sink) |
 | **How far it goes** | [Turns and time](#how-do-i-bound-a-run), [money](#how-do-i-set-a-limit-in-dollars), [asking first](#asking-before-changes) |
 | **Where it works** | [A server or a container](#how-do-i-let-it-work-on-a-server), [a folder](#how-do-i-pin-a-creature-to-a-specific-working-directory) |
-| **With others** | [Build on another creature](#how-do-i-inherit-from-an-ootb-creature), [hand its answer on](#how-do-i-wire-a-deterministic-pipeline-edge) |
+| **With others** | [Build on another creature](#how-do-i-build-on-a-ready-creature), [hand its answer on](#how-do-i-wire-a-deterministic-pipeline-edge) |
 
 `${VAR}` or `${VAR:default}` takes a value from the environment, in any place. A key or password of a creature is
 best given that way: what you once enter for it in KT stays in the key store and never stands in a session file.

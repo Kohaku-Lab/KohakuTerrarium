@@ -7,7 +7,7 @@ tags:
   - composition
 ---
 
-# Composition
+# Flows in Python
 
 Write the way work goes from creature to creature as one line of Python:
 

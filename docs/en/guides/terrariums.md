@@ -139,7 +139,7 @@ Applying one recipe to two differently-configured engines can therefore
 produce different Drive capabilities. Managed products (web, TUI, `kt`)
 resolve these arguments from [`drive-settings.yaml`](../reference/configuration.md#drive-settings-drive-settingsyaml)
 through Studio; the low-level engine never reads that file. See
-[Programmatic Drive](programmatic-drive.md).
+[Drives in Python](programmatic-drive.md).
 
 ## Auto-created channels
 
@@ -395,6 +395,6 @@ condition: where an answer goes to one of several, let the creature send it to a
 ## See also
 
 - [Creatures](creatures.md): each terrarium entry is a creature.
-- [Composition](composition.md): Python-side alternative when you need a small loop, not a full terrarium.
+- [Flows in Python](composition.md): Python-side alternative when you need a small loop, not a full terrarium.
 - [Programmatic Usage](programmatic-usage.md): the `Terrarium` engine.
 - [Concepts / terrarium](../concepts/multi-agent/terrarium.md): why terrariums look the way they do.

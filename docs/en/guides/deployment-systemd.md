@@ -292,5 +292,5 @@ model + every ``kt admin`` verb.
   equivalent of these three shapes.
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): TLS
   termination in front of `8001` / `8100`.
-- [Laboratory](laboratory.md): what the lab-host / lab-client roles
+- [Several computers](laboratory.md): what the lab-host / lab-client roles
   do once the units are running.

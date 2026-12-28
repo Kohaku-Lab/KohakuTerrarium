@@ -7,7 +7,7 @@ tags:
   - programmatic
 ---
 
-# Programmatic Drive
+# Drives in Python
 
 A **Drive** is a goal with an owner, a state and a history. The engine wakes its creature until the goal is reached,
 blocked or paused, across turns and restarts. From Python you create Drives, assign them, follow their progress and

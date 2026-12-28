@@ -283,10 +283,10 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 ## See also
 
-- [Drive identity recovery](drive-identity-recovery.md): session-stop guarantees
+- [Give a Drive back to its creature](drive-identity-recovery.md): what a Drive keeps
   and conservative repair of existing orphaned Drives.
 - [Drive concept](../concepts/multi-agent/drive.md): what a Drive is, in every kind.
-- [Programmatic Drive](programmatic-drive.md): Drives from Python, and the tools creatures have for them.
+- [Drives in Python](programmatic-drive.md): Drives from Python, and the tools creatures have for them.
 - In the code: `GoalDriveRegistration` in `kohakuterrarium.terrarium.drive.goal`, `GoalPlugin` in
   `kohakuterrarium.terrarium.drive.goal_plugin`.
 - [Configuration reference](../reference/configuration.md#drive-settings-drive-settingsyaml):

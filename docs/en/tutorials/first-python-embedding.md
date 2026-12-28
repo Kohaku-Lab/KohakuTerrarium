@@ -268,7 +268,7 @@ already running other graphs.
 - [Programmatic usage guide](../guides/programmatic-usage.md): the
   task-oriented reference for the Python surface, including engine
   events, hot-plug, and validation.
-- [Composition algebra](../guides/composition.md): `>>`, `&`, `|`,
+- [Flows in Python](../guides/composition.md): `>>`, `&`, `|`,
   `*` operators for request-scoped pipelines.
 - [Sessions guide](../guides/sessions.md): everything about
   `.kohakutr` files.

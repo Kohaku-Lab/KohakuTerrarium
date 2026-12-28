@@ -1,5 +1,5 @@
 ---
-title: "Page, ktui and kt: the same three ways"
+title: The same in the page, ktui and kt
 summary: "For each thing to do: where it is in the page, in the terminal interface, and as a command."
 tags:
   - guides
@@ -9,7 +9,7 @@ tags:
   - reference
 ---
 
-# Page, ktui and kt: the same three ways
+# The same in the page, ktui and kt
 
 Whatever you know from one of them, find it here in the others. **Page** is the web page and the desktop app, **ktui**
 the [terminal interface](ktui.md) that `kt` opens, and the last column a command for a terminal or a script. An empty

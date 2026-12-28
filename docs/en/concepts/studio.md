@@ -110,7 +110,7 @@ web / CLI / TUI adapter
 Consequences that follow from this direction:
 
 - A programmatic caller can bypass Studio entirely and pass explicit
-  objects (see [Programmatic Drive](../guides/programmatic-drive.md)).
+  objects (see [Drives in Python](../guides/programmatic-drive.md)).
   Passing an existing engine to `Studio(engine=...)` never overwrites
   that engine's explicit configuration with the settings file.
 - Saving settings and applying them to a live engine are **separate**

@@ -115,7 +115,7 @@ Scripts that embed the framework with your code as the orchestrator. Each uses a
 | `pipeline_transforms.py` | Data-extraction pipeline | `.returns()`, `.each()`, `.trace()`, agents + functions |
 | `terrarium_flow.py` | Creatures of a terrarium in a fixed order | `step()`, `.until()`, `.stream()` |
 
-Related guides: [Programmatic Usage](programmatic-usage.md), [Composition](composition.md).
+Related guides: [Programmatic Usage](programmatic-usage.md), [Flows in Python](composition.md).
 
 ## `examples/scripts/`: `kt run` in scripts
 

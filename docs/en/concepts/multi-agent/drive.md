@@ -346,7 +346,7 @@ objective is a Drive.
   per-graph state a durable Drive persists beside.
 - [Channel](../modules/channel.md): the other broadcast-delivery
   runtime resource.
-- [Programmatic Drive](../../guides/programmatic-drive.md): driving the
+- [Drives in Python](../../guides/programmatic-drive.md): driving the
   Drive runtime directly from Python.
 - [Drives and /goal](../../guides/goal.md): `/goal` as an optional composition over
   Drive.

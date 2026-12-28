@@ -359,7 +359,7 @@ Direct.
 **`wake_later`**: Wake once after a while, with a note to itself. It is there while
 [`/persistent`](../guides/goal.md#persistent) is on. Direct.
 
-- Args: `seconds` (required), `note` (required).
+It takes `seconds` and `note`, both required.
 
 ### Setup-able triggers (exposed as tools via `type: trigger`)
 
@@ -457,8 +457,8 @@ for its own Drives and those of its team, unless Drives are off.
 - **`drive_transition`**: Set its status: reached, waiting, or running again. Args: `drive_id`, `status` (both required),
   `reason`, `evidence`, `expected_revision`.
 - **`group_drive`**: Look after all Drives of the group, for privileged creatures. Args: `action` (required: `create`,
-  `list`, `assign`, `unassign`, `transfer_owner`, `wake`, `retire` or `replay`), `drive_id`, `assignee`, `new_owner` and the
-  fields of `drive_create`.
+  `list`, `assign`, `unassign`, `transfer_owner`, `wake`, `retire` or `replay`), `drive_id`, `assignee`, `new_owner`,
+  `title`, `kind`, `spec`, `priority`, `expected_revision`, `delivery_id`, `idempotency_key`.
 
 ### The whole KT
 
