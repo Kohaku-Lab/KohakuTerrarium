@@ -6,11 +6,10 @@ import { plain } from '../../words/index.mjs'
 const DOCS = (name) => (theme, code) => `../../docs/${code}/pictures/${name}-${theme}.webp`
 const README = (name, form) => (theme, code) => `../../images/readme/page/${name}-${form}-${theme}-${code === 'zh-TW' ? 'zh' : code}.webp`
 const STORY = (name) => (theme, code) => `./assets/story/${code === 'zh-TW' ? '' : `${code}/`}${name}-${theme}.webp`
-const FRONT = (name) => (theme, code) => `./assets/front/${name}-${theme}-${code}.webp`
 
 /** Each picture, and for a phone a closer one. */
 const PICTURES = {
-  window: [DOCS('chat-window'), FRONT('window-tall')],
+  window: [STORY('wide-30'), STORY('wide-30-phone')],
   card: [DOCS('graph-chat')],
   ...Object.fromEntries(['graph', 'workspace', 'inspector', 'terminal', 'ktui'].map((name) => [name, [README(name, 'wide'), README(name, 'tall')]])),
   agents: [STORY('symbionts-work')],

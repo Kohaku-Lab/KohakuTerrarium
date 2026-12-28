@@ -427,6 +427,7 @@ html {
 
   .chapters > section {
     padding-top: 76px;
+    scroll-margin-top: -64px;
 
     > h2 {
       margin: 0 0 8px;
@@ -638,9 +639,11 @@ html {
     }
   }
 
-  /* 2.2.7 and 3.0 in one place. */
+  /* 2.2.7 and 3.0 in one place: wider than the text, and no higher than the window shows below the title. */
   .slide {
-    margin: 22px 0 12px;
+    --w: min(100vw - 3rem, 1360px, (100svh - 12.5rem) * 16 / 9);
+    width: var(--w);
+    margin: 14px 0 16px calc(50% - var(--w) / 2);
 
     > div {
       --at: 50%;
@@ -648,7 +651,7 @@ html {
       overflow: hidden;
       border-radius: 12px;
       box-shadow: 0 0 0 1px var(--line);
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 16 / 9;
     }
 
     img {
@@ -673,19 +676,28 @@ html {
       pointer-events: none;
     }
 
+    /* The name of each version goes along with the handle, on its own side. */
     b {
       position: absolute;
-      bottom: 14px;
-      padding: 3px 11px;
-      border-radius: 99px;
+      top: 0;
+      padding: 2px 12px;
       background: #d39a35;
       color: #241a06;
-      font-size: 13px;
+      font-size: 15px;
+      line-height: 24px;
+      white-space: nowrap;
       pointer-events: none;
     }
 
-    .was { left: 14px; }
-    .now { right: 14px; }
+    .was {
+      right: calc(100% - var(--at) + 1px);
+      border-radius: 0 0 0 9px;
+    }
+
+    .now {
+      left: calc(var(--at) + 1px);
+      border-radius: 0 0 9px 0;
+    }
 
     input {
       position: absolute;
@@ -1200,6 +1212,13 @@ html {
     }
   }
 
+  /* No picture is higher than the window shows below the bars. */
+  @media (min-width: 961px) {
+    .grid .shot {
+      max-width: min(var(--w), calc((100svh - 9rem) * var(--a)));
+    }
+  }
+
   @media (max-width: 960px) {
     .page {
       padding: 26px 18px 72px;
@@ -1327,6 +1346,7 @@ html {
 
     .chapters > section {
       padding-top: 54px;
+      scroll-margin-top: -42px;
     }
 
     .chapters > section > h3 {
@@ -1363,6 +1383,32 @@ html {
 
     img.wide {
       display: none !important;
+    }
+
+    .slide {
+      width: auto;
+      margin-inline: 0;
+    }
+
+    .slide > div {
+      aspect-ratio: 4 / 5;
+    }
+
+    /* On the line of the message box, which is empty there. */
+    .slide b {
+      top: auto;
+      bottom: 0;
+      padding: 0 8px;
+      font-size: 13px;
+      line-height: 21px;
+    }
+
+    .slide .was {
+      border-radius: 9px 0 0;
+    }
+
+    .slide .now {
+      border-radius: 0 9px 0 0;
     }
 
     .drawing :is(.two, .chats),
