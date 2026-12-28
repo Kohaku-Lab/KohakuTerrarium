@@ -113,11 +113,20 @@ class ProgramConverter:
             raise NotPlayable(f"{path.name}: {last or done.returncode}")
         return done.stdout, said
 
+    def _told(self, path: Path, *shown: str) -> dict:
+        """What ``ffprobe`` tells of the file; an answer without its end is asked again."""
+        arguments = ["-print_format", "json", *shown, *_input(path)]
+        for _ in range(2):
+            out, _said = self._run(path, *arguments, probe=True)
+            try:
+                return json.loads(out)
+            except ValueError as error:
+                fault = error
+        raise NotPlayable(f"{path.name}: {fault}") from fault
+
     def _asked(self, path: Path) -> tuple[dict, dict | None, dict | None]:
         """What it says of the file, of its moving picture and of its sound."""
-        shown = ["-print_format", "json", "-show_format", "-show_streams"]
-        out, _ = self._run(path, *shown, *_input(path), probe=True)
-        told = json.loads(out)
+        told = self._told(path, "-show_format", "-show_streams")
         tracks = told.get("streams") or []
         picture = next(
             (
@@ -152,12 +161,11 @@ class ProgramConverter:
         )
 
     def _counted(self, path: Path, track: int) -> float:
-        shown = ["-select_streams", str(track), "-print_format", "json"]
+        shown = ["-select_streams", str(track)]
         shown += ["-show_entries", "packet=pts_time,duration_time"]
-        out, _ = self._run(path, *shown, *_input(path), probe=True)
         ends = (
             _seconds(one.get("pts_time")) + _seconds(one.get("duration_time"))
-            for one in json.loads(out).get("packets") or ()
+            for one in self._told(path, *shown).get("packets") or ()
         )
         return max(ends, default=0.0)
 
