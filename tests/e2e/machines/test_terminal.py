@@ -346,8 +346,12 @@ def test_a_task_waits_for_the_machine_that_works_on_it(tmp_path):
             comes(True)
 
             def rests() -> bool:
-                [row] = server.get("/api/sessions/open", running=True)
-                return not row.get("questions") and row["turn"]["state"] != "running"
+                # It is listed again a moment after its machine is back.
+                rows = server.get("/api/sessions/open", running=True)
+                return bool(rows) and not any(
+                    row.get("questions") or row["turn"]["state"] == "running"
+                    for row in rows
+                )
 
             wait_until_sync(rests, what="the end of the work", timeout=60)
 
