@@ -25,6 +25,7 @@ concerns stay at the top level.
 | `incoming/inbox.py`      | What waits for a turn: `EventEnvelope`, and `EventInbox`, the view of it that the loop keeps |
 | `incoming/pending.py`    | Stable identities and edit/cancel helpers for queued input                                               |
 | `recovery/outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
+| `recovery/cut_call.py`          | `CutCalls`: has a model go on whose tool call was cut at the output limit |
 | `recovery/silence.py`          | `SilenceDesk`: the requests of a creature and its sub-agents that a service has taken and not begun to answer |
 | `incoming/pointing.py`, `incoming/viewing.py` | What the user points at, and what they have open beside the chat, as the model reads it |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |

@@ -117,7 +117,7 @@ All fields may also be set at the top level for backward compatibility.
 | `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `retry_policy` | dict | the model's | How a failed request is [tried again](#openai-compatible-retries): `max_retries`, `base_delay`, `max_delay`, `jitter`, `retry_classes`. |
-| `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
+| `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). A model of a `codex` backend does not get it: write `extra_body: {max_output_tokens: N}` where its service takes that. |
 | `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
