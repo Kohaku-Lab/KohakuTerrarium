@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
 from kohakuterrarium.terminal.ktui.ui import content
 from kohakuterrarium.terminal.ktui.ui.reply import ReplyStream
 from kohakuterrarium.terminal.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.terminal.ktui.view.view import CreatureView
 
 REPLY = """Here is the plan.
 
@@ -44,13 +45,16 @@ def _reply(app: App) -> ReplyStream:
 
 
 def _played(text: str, chunk: int) -> list[str]:
+    """What stays in the terminal of a creature that says ``text``, with a picture drawn
+    after each chunk: what is finished goes to scrollback, and the reply on in a new cell.
+    """
     app = App(backend="test", size=(70, 40), interrupt="event").start()
     try:
-        reply = _reply(app)
+        view = CreatureView(app, "c", "coder")
         for i in range(0, len(text), chunk):
-            reply.feed(text[i : i + chunk])
-        reply.close()
-        reply.cell.seal()
+            view.render("text", text[i : i + chunk])
+            app.sync()
+        view.render("status_off")
         app.sync()
         return app.history()
     finally:
