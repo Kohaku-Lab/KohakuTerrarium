@@ -78,6 +78,7 @@ pub fn capabilities() -> Value {
         "backendControl": true,
         "runtimeRepair": !crate::development::active(),
         "shellUpdateInstall": crate::updater::installs_in_place() && !crate::development::active(),
+        "shellUpdateAhead": crate::updater::ahead::supported(),
         "diagnostics": true,
         "keepAwake": true,
         "contextMenus": true,

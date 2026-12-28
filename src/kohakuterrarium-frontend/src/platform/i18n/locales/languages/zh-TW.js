@@ -246,6 +246,7 @@ export default {
     `${version} 不認識限定資料夾的帳號：屆時會有 ${count} 個帳號可以使用所有資料夾並執行指令。`,
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
+  "software.mode.app": "桌面版本身也照這個設定更新。",
   "software.mode.manual": "不自動檢查",
   "software.mode.notify-on-launch": "啟動時提醒我",
   "software.mode.auto-on-launch": "啟動時自動安裝",
@@ -350,6 +351,7 @@ export default {
   "settings.desktop.updateAvailableManual":
     "有可用的新版本 {version}。此安裝需要下載新的安裝包來更新。",
   "settings.desktop.updateDownload": "開啟發佈頁面",
+  "settings.desktop.updateAhead": "{version} 已經下載好，下次開啟桌面版時就會換上。",
   "settings.desktop.updateFailed": "檢查或安裝更新失敗。",
   "settings.prefs.readingSize": "文字大小",
   "settings.prefs.readingSize.default": "預設",

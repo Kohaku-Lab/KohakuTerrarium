@@ -156,6 +156,8 @@ kt self-update --feed-url https://internal.mirror/kt --channel stable
 
 到「設定」→ **版本與更新** → **自動更新**設。
 
+桌面版的視窗是[另外一部分](desktop-app.md#更新)，也照這個選擇更新。
+
 ## 回復舊版
 
 舊版本並排留在磁碟上。回復就是把指標改回最近用過的另一版，不用重新下載。

@@ -23,6 +23,7 @@
     "allow-smoke-ack",
     "allow-check-shell-update",
     "allow-install-shell-update",
+    "allow-keep-shell-update",
     "allow-open-overlay-window",
     "allow-show-overlay-window",
     "allow-reset-overlay-window",

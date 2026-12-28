@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.app import update as app_update
+from kohakuterrarium.launcher import newer
+from kohakuterrarium.launcher import settings as launcher_settings
 from kohakuterrarium.launcher.update_runner import UpdateResult
 from tests.helpers.waiting import wait_until
 
@@ -37,6 +39,7 @@ def test_an_app_that_does_not_own_its_install_offers_nothing(client, state, code
         ("PUT", "settings"),
         ("GET", "state"),
         ("GET", "runtime"),
+        ("GET", "newer"),
         ("POST", "feeds/probe"),
         ("POST", "update"),
         ("POST", "rollback"),
@@ -86,6 +89,42 @@ def test_only_a_newer_or_a_pinned_release_is_offered(
     client.put("/api/app/settings", json={"pinned_version": pinned})
     probed = client.post("/api/app/feeds/probe").json()
     assert (probed["latest_version"], probed["update_available"]) == (latest, offered)
+
+
+def _kt_with(monkeypatch, tmp_path, *, runs, app, newest, mode):
+    """A desktop app that brought ``app`` and runs ``runs``, while ``newest`` is out."""
+    (tmp_path / f"kohakuterrarium-{app}-any.tar.gz").touch()
+    monkeypatch.setenv("KT_BUNDLED_RELEASE_DIR", str(tmp_path))
+    monkeypatch.setenv("KT_DESKTOP_SHELL", "tauri")
+    monkeypatch.setattr(newer, "running_release", lambda: runs)
+    monkeypatch.setattr(newer, "is_launcher_install", lambda: True)
+    monkeypatch.setattr(newer, "newest_version", lambda _settings: newest)
+    active = SimpleNamespace(version=runs)
+    monkeypatch.setattr(newer, "read_active_pointer", lambda: active)
+    chosen = launcher_settings.load()
+    chosen.update.mode = mode
+    launcher_settings.save(chosen)
+
+
+OLD_APP = {"version": "2.2.7", "release": "3.0.0"}
+
+
+@pytest.mark.parametrize(
+    "mode, app, newest, release, shell",
+    [
+        ("notify-on-launch", "2.2.7", "3.0.1", "3.0.1", OLD_APP),
+        ("notify-on-launch", "3.0.0", "3.0.0", None, None),
+        ("notify-on-launch", "3.0.1", "3.0.0", None, None),
+        ("auto-on-launch", "2.2.7", "3.0.1", None, OLD_APP),
+        ("manual", "2.2.7", "3.0.1", None, OLD_APP),
+    ],
+)
+def test_the_page_is_told_of_a_newer_release_and_of_an_app_that_is_older(
+    client, monkeypatch, tmp_path, mode, app, newest, release, shell
+):
+    _kt_with(monkeypatch, tmp_path, runs="3.0.0", app=app, newest=newest, mode=mode)
+    told = client.get("/api/app/newer").json()
+    assert told == {"mode": mode, "release": release, "shell": shell}
 
 
 class _Page:

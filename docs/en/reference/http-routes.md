@@ -737,6 +737,7 @@ server shows the types.
 | `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
 | `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first; for a package those for every Python, as it brings its own. |  |
+| `GET /api/app/newer` | What the page tells unasked, by the `mode` of updates: a newer `release`, unless the next start installs it, and the desktop app, `shell`, that is older than the release it runs. |  |
 | `GET /api/app/old-copies` | Older releases of KT and libraries for another Python that this KT can do without. |  |
 | `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |

@@ -17,6 +17,7 @@
     <div class="relative flex-1 min-h-0 flex">
       <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden" :class="{ 'kt-lab-under': covered }" data-test="lab-under">
         <LabRestoreBanner @restored="live.refresh()" />
+        <NewerAppLine />
         <NewerPackagesLine />
         <InstallsLine />
         <LabOffers />
@@ -58,6 +59,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
+import NewerAppLine from "@/features/update/NewerAppLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { LabCostLine } from "@/features/lab/cost/lazyCostLine"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"

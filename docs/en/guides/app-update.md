@@ -186,6 +186,8 @@ Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 
 Set it in **Settings → Version and updates → Automatic updates**.
 
+The same choice holds for the window of the desktop app, which is [a part of its own](desktop-app.md#updates).
+
 ## Rollback
 
 Side-by-side installs keep prior versions on disk. Rollback rewrites

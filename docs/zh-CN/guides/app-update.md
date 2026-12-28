@@ -158,6 +158,8 @@ kt self-update --feed-url https://internal.mirror/kt --channel stable
 
 在 **设置 → 版本与更新 → 自动更新** 里设置。
 
+桌面版的窗口是[单独的一部分](desktop-app.md#更新)，也按这个选择更新。
+
 ## 回滚
 
 版本是并存安装的，旧版本还在磁盘上。回滚就是把指针改回最近的那个非当前版本，不用重新下载。

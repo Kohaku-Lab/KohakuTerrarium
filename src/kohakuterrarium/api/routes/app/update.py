@@ -50,6 +50,8 @@ describe_old_copies = deferred(
 )
 find_old_copies = deferred("kohakuterrarium.launcher.old_copies:find_old_copies")
 remove_old_copies = deferred("kohakuterrarium.launcher.old_copies:remove_old_copies")
+newer_release = deferred("kohakuterrarium.launcher.newer:newer_release")
+older_shell = deferred("kohakuterrarium.launcher.newer:older_shell")
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
 package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 runnable_versions = deferred("kohakuterrarium.launcher.tree_ops:runnable_versions")
@@ -181,6 +183,19 @@ async def get_runtime(request: Request) -> dict[str, Any]:
     """Return the active release, the installed ones and the shipped one."""
     _wrapper_mode_only(request)
     return await asyncio.to_thread(describe_runtime)
+
+
+@router.get("/newer", dependencies=[Depends(require_operator)])
+async def get_newer(request: Request) -> dict[str, Any]:
+    """What the page tells unasked, by the ``mode`` of updates: a newer ``release``, unless
+    the next start installs it, and the desktop app, ``shell``, that is older than the
+    release it runs."""
+    _wrapper_mode_only(request)
+    mode = _launcher_settings.load().update.mode
+    comes_alone = mode == "auto-on-launch" and package_install() is None
+    release = None if comes_alone else await asyncio.to_thread(newer_release)
+    shell = await asyncio.to_thread(older_shell)
+    return {"mode": mode, "release": release, "shell": shell}
 
 
 class ChosenCopies(BaseModel):

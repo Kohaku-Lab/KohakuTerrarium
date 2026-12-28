@@ -61,6 +61,11 @@ export const appUpdateAPI = {
     const { data } = await api.get("/runtime")
     return data
   },
+  /** What is newer, unasked: `{ mode, release, shell: { version, release } | null }`. */
+  async getNewer() {
+    const { data } = await api.get("/newer", FEED_FETCH)
+    return data
+  },
   /** Force-fetch the channel manifest; returns releases filtered for this machine. */
   async probeFeed() {
     const { data } = await api.post("/feeds/probe", undefined, FEED_FETCH)
