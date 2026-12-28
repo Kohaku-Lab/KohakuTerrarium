@@ -14,7 +14,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.events import LATER
 from kohakuterrarium.core.slips.saved import told_in_slips
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.session.typed_inputs import logged_ids
+from kohakuterrarium.session.readonly.logged import logged_among
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
 MAIL_PREFIX = "mail:"
@@ -65,13 +65,39 @@ async def until_kept(agent: Any) -> None:
         await store.run(store.secure)
 
 
-def left_unread(store: Any, agent: str) -> list[dict[str, Any]]:
-    """What waited when the last process ended and no turn has taken."""
-    waiting = _read(store, agent)
+def left_unread(store: Any, agent: str, *, later: bool = False) -> list[dict[str, Any]]:
+    """What waited when the last process ended and no turn has taken; with ``later``
+    only what was to be read later."""
+    waiting = [one for one in _read(store, agent) if one.get(LATER) or not later]
     if not waiting:
         return []
-    told = logged_ids(store, agent) | told_in_slips(store, agent, TOLD_MAIL)
-    return [one for one in waiting if one["id"] not in told]
+    told = told_in_slips(store, agent, TOLD_MAIL)
+    waiting = [one for one in waiting if one["id"] not in told]
+    since = _listed_since(store, agent, waiting)
+    logged = logged_among(store, agent, {one["id"] for one in waiting}, since=since)
+    return [one for one in waiting if one["id"] not in logged]
+
+
+def _listed_since(
+    store: Any, agent: str, waiting: list[dict[str, Any]]
+) -> float | None:
+    """When the process began that ran the last turn of ``agent``, if it listed all of
+    ``waiting``; None when an earlier one did, of which nothing is known."""
+    ran = run_state.read_run(store, agent) or {}
+    listed_all = all(one["boot_id"] == ran.get("boot_id") for one in waiting)
+    return ran.get("boot_at") if listed_all else None
+
+
+def forget_read(store: Any, agent: str, unread: Collection[str]) -> None:
+    """Forget what earlier processes listed and the creature has read: all but ``unread``."""
+    listed = _read(store, agent)
+    left = [
+        one
+        for one in listed
+        if one["boot_id"] == run_state.BOOT_ID or one["id"] in unread
+    ]
+    if len(left) < len(listed):
+        store.state[f"{MAIL_PREFIX}{agent}"] = left
 
 
 def settle(store: Any, agent: str, ids: Collection[str]) -> None:
@@ -111,6 +137,7 @@ def carry_later(
 __all__ = [
     "MAIL_PREFIX",
     "carry_later",
+    "forget_read",
     "keep",
     "left_unread",
     "settle",

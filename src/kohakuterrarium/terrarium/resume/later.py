@@ -19,10 +19,7 @@ def left_for_later(path: Path) -> dict[str, list[dict[str, Any]]]:
     store = SessionStore.open_readonly(path)
     try:
         agents = store.meta.get("agents") or []
-        found = {
-            agent: [row for row in left_unread(store, agent) if row.get(LATER)]
-            for agent in agents
-        }
+        found = {agent: left_unread(store, agent, later=True) for agent in agents}
     finally:
         store.close(update_status=False)
     return {agent: rows for agent, rows in found.items() if rows}

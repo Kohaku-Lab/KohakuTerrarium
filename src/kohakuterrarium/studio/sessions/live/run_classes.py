@@ -1,15 +1,15 @@
 """Bring a resumed session back to what each creature was doing.
 
-:func:`read_run_classes` reads the run records, :func:`read_killed_jobs`
-the jobs the restart killed, :func:`read_waiting_inputs` what was typed and
-:func:`read_unread_mail` what others sent and waited for a turn, before resume starts
+:func:`read_left_open` reads the run records, the jobs the restart killed, what was
+typed and what others sent and waited for a turn, before resume starts
 anything; :func:`apply_run_classes` then stops the creatures that were stopped and
 tells the others what happened to their turn, jobs and messages: at once when
 asked (boot restore), else with whatever their model reads next.
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -75,14 +75,28 @@ def read_run_classes(path: str | Path, *, of_boot: str = "") -> dict[str, str]:
 
     With ``of_boot`` only the turns of that boot count.
     """
+    with _reading(path) as store:
+        return _classes(store, of_boot)
+
+
+@contextmanager
+def _reading(path: str | Path) -> Iterator[SessionStore]:
     store = SessionStore.open_readonly(Path(path))
     try:
-        agents = list(store.meta.get("agents") or [])
-        runs = run_state.read_runs(store, agents)
-        shut = run_state.read_lifecycle(store).get("stop_reason")
-        opened = {name for name in agents if _is_unnoted(store, name, runs[name])}
+        yield store
     finally:
         store.close(update_status=False)
+
+
+def _agents(store: SessionStore) -> list[str]:
+    return list(store.meta.get("agents") or [])
+
+
+def _classes(store: SessionStore, of_boot: str = "") -> dict[str, str]:
+    agents = _agents(store)
+    runs = run_state.read_runs(store, agents)
+    shut = run_state.read_lifecycle(store).get("stop_reason")
+    opened = {name for name in agents if _is_unnoted(store, name, runs[name])}
     return {
         name: _class_of(record, shut == run_state.STOP_SHUTDOWN, name in opened)
         for name, record in runs.items()
@@ -135,15 +149,35 @@ def read_whole_run(path: str | Path) -> dict[str, Any]:
     row = live_sessions().get(path) if restart else None
     crashed = bool(row and row.get("crashed") == restart)
     return {
-        "classes": read_run_classes(path),
-        "jobs": read_killed_jobs(path),
-        "inputs": read_waiting_inputs(path),
-        "mail": read_unread_mail(path),
-        "words": read_last_words(path),
+        **read_left_open(path),
         "restart": restart,
         "crashed": crashed,
         "unexpected": bool(restart) and not crashed and not left_in_order(path),
     }
+
+
+def read_left_open(path: str | Path, *, jobs: bool = True) -> dict[str, dict]:
+    """What the creatures of a session file were at when it last ran: ``classes``,
+    ``inputs``, ``mail``, ``words`` and, with ``jobs``, those it killed.
+
+    The words are those of the turns cut off, whose creatures alone need them. Reads the
+    file once, from its end (requires blocking).
+    """
+    with _reading(path) as store:
+        classes = _classes(store)
+        mail = _of_each_agent(store, unread_mail.left_unread)
+        cut_off = {
+            name
+            for name, found in classes.items()
+            if found in (INTERRUPTED, LEFT_TO_USER)
+        }
+        found = {
+            "classes": classes,
+            "inputs": _of_each_agent(store, typed_inputs.left_waiting),
+            "mail": mail,
+            "words": _words(store, mail, cut_off),
+        }
+        return {**found, "jobs": _of_each_agent(store, _killed)} if jobs else found
 
 
 def read_restart(path: str | Path) -> str:
@@ -170,20 +204,15 @@ def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
     Only jobs started after a server began hosting the session count, or, when a
     terminal had it last, after that one began.
     """
-    store = SessionStore.open_readonly(Path(path))
-    try:
-        agents = list(store.meta.get("agents") or [])
-        out: dict[str, list[dict]] = {}
-        for agent in agents:
-            since, shutdown_at = _last_hosted(store, agent)
-            if since is None:
-                continue
-            jobs = job_reaper.killed_jobs(store, agent, float(since), shutdown_at)
-            if jobs:
-                out[agent] = jobs
-    finally:
-        store.close(update_status=False)
-    return out
+    with _reading(path) as store:
+        return _of_each_agent(store, _killed)
+
+
+def _killed(store: SessionStore, agent: str) -> list[dict]:
+    since, shutdown_at = _last_hosted(store, agent)
+    if since is None:
+        return []
+    return job_reaper.killed_jobs(store, agent, float(since), shutdown_at)
 
 
 def _last_hosted(store: SessionStore, agent: str) -> tuple[float | None, float | None]:
@@ -205,23 +234,25 @@ def _last_hosted(store: SessionStore, agent: str) -> tuple[float | None, float |
 
 def read_waiting_inputs(path: str | Path) -> dict[str, list[dict]]:
     """``agent → inputs the last boot took and gave to no turn`` (requires blocking)."""
-    return _of_each_agent(path, typed_inputs.left_waiting)
+    with _reading(path) as store:
+        return _of_each_agent(store, typed_inputs.left_waiting)
 
 
-def read_unread_mail(path: str | Path) -> dict[str, list[dict]]:
-    """``agent → what others sent and no turn has taken`` (requires blocking)."""
-    return _of_each_agent(path, unread_mail.left_unread)
+def _words(
+    store: SessionStore, mail: Mapping[str, list[dict]], agents: set[str]
+) -> dict[str, dict[str, Any]]:
+    """``agent → {said, received}`` of those of ``agents`` whose turn was cut off after its
+    last whole answer.
 
-
-def read_last_words(path: str | Path) -> dict[str, dict[str, Any]]:
-    """``agent → {said, received}`` of the turns cut off after their last whole answer.
-
-    ``received`` tells whether another creature was given it (requires blocking).
+    ``received`` tells whether another creature was given it; ``mail`` is what waits.
     """
-    return _of_each_agent(path, _last_words)
+    found = {name: _last_words(store, mail, name) for name in sorted(agents)}
+    return {name: said for name, said in found.items() if said}
 
 
-def _last_words(store: SessionStore, agent: str) -> dict[str, Any] | None:
+def _last_words(
+    store: SessionStore, mail: Mapping[str, list[dict]], agent: str
+) -> dict[str, Any] | None:
     said, at = None, 0.0
     for event in store.iter_events_reversed(agent):
         kind = event.get("type")
@@ -233,23 +264,30 @@ def _last_words(store: SessionStore, agent: str) -> dict[str, Any] | None:
             said = render_content_text(normalize_content_parts(content) or "").strip()
             at = float(event.get("ts") or 0)
         elif said is not None and kind == "assistant_round_start":
-            return {"said": said, "received": _is_received(store, agent, said, at)}
+            received = _is_received(store, mail, agent, said, at)
+            return {"said": said, "received": received}
         elif kind in (_CALLS if said is not None else _GOES_ON):
             return None
     return None
 
 
-def _is_received(store: SessionStore, agent: str, said: str, at: float) -> bool:
+def _is_received(
+    store: SessionStore,
+    mail: Mapping[str, list[dict]],
+    agent: str,
+    said: str,
+    at: float,
+) -> bool:
     """Whether another creature has got what ``agent`` said ``at`` that time."""
-    for other in store.meta.get("agents") or []:
+    for other in _agents(store):
         if other == agent:
             continue
-        waiting = [one["text"] for one in unread_mail.left_unread(store, other)]
+        waiting = [one["text"] for one in mail.get(other, ())]
         # Its mail went into a slip if KT ended once more before it read that.
         waiting += [str(row.get("slip_text")) for row in saved_rows(store, other)]
         if any(said in text for text in waiting):
             return True
-        for event in store.iter_events_reversed(other):
+        for event in store.iter_events_reversed(other, jobs=False):
             if float(event.get("ts") or 0) < at:
                 break
             text = event.get(_READ_IN.get(event.get("type"), ""))
@@ -258,12 +296,10 @@ def _is_received(store: SessionStore, agent: str, said: str, at: float) -> bool:
     return False
 
 
-def _of_each_agent(path: str | Path, read: Callable[[Any, str], Any]) -> dict[str, Any]:
-    store = SessionStore.open_readonly(Path(path))
-    try:
-        found = {agent: read(store, agent) for agent in store.meta.get("agents") or []}
-    finally:
-        store.close(update_status=False)
+def _of_each_agent(
+    store: SessionStore, read: Callable[[Any, str], Any]
+) -> dict[str, Any]:
+    found = {agent: read(store, agent) for agent in _agents(store)}
     return {agent: rows for agent, rows in found.items() if rows}
 
 
@@ -310,7 +346,7 @@ def _is_of_a_drive(store: Any, agent: str) -> bool:
     """Whether a Drive opened the last turn of ``agent``, alone or with what was read
     beside it: it is delivered again by itself."""
     began = False
-    for event in store.iter_events_reversed(agent):
+    for event in store.iter_events_reversed(agent, jobs=False):
         kind = event.get("type")
         if began and kind in ("processing_start", "processing_end"):
             return False
@@ -412,8 +448,12 @@ async def apply_run_classes(
         verdict = classes.get(key, run_state.IDLE)
         waiting = (inputs or {}).get(key, [])
         lost = jobs.get(key, [])
+        unread = (mail or {}).get(key, [])
+        if store is not None and mail is not None:
+            ids = {one["id"] for one in unread}
+            await store.run(unread_mail.forget_read, store, key, ids)
         # What is for later waits again since the session was opened.
-        unread = [one for one in (mail or {}).get(key, []) if not one.get(LATER)]
+        unread = [one for one in unread if not one.get(LATER)]
         if verdict == run_state.STOPPED:
             await _tell(creature, store, lost_text(False, lost, unread), lost, unread)
             await engine.stop(creature_id)

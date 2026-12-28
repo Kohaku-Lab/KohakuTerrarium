@@ -16,7 +16,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, conversations, identity, token views; see `store/README.md` |
 | `vault/`            | `handles` (release a file or a table), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files, and files on a network share), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (one commit for all tables: when it is made, and what happens while the file cannot be written), `aside` (what the file did not take before the closing, or a whole session whose file was exchanged, kept in a file elsewhere), `states` (what an earlier state of a session lacks), `apart/` (Python's own SQLite on these files, see below) |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores, and files that are being replaced), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
-| `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
+| `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store), `logged` (whether the log holds a message that is still listed as waiting, read from its end) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `files` (a channel message too large for a page gets addresses for the bytes it carries), `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (rebuild and restore stages), `looking` (what a session would go without), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `images` (pictures that are gone), `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
 | `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `async_search`, `blocks`, `resources`, `legacy`; `tables/` (the native tables of the index); `models/` (the models for search by meaning: `embedding` makes the vectors, `presets` names the models KT offers, `loaded` shares one of each in a process and lets it go, `torch_openmp`) |
@@ -90,6 +90,22 @@ such as the mark that a conversation has ended, may be written without the lock.
 The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook
 `on_agent_stop` after it, so a `plugin_hook_timing` can follow; that row is no part of the
 conversation, and nothing that asks how a session ended counts it.
+
+A start reads the log of each creature from its end (`studio/sessions/live/run_classes.py`,
+`read_left_open`), and of calls and their results only those that matter: the digest of the
+log names the place of every one of them, so that a job that was started long ago and has no
+result is found without what lies between.
+
+| What was left open | Read of the log |
+| ------------------ | --------------- |
+| jobs | the calls without a result, and the results from the last one back to the shutdown |
+| an input that is listed | messages of the user, back to 64 that are older than it |
+| a message that is listed | all but calls and results, back to 64 turns before the process began that listed it; to the start of the log when an earlier process did |
+| an answer to a question | all but calls and results, back to when the session began to run, 64 turns at most |
+
+Each stops at once when it has found what it looks for. The list of messages can name some
+that were read, as a kill leaves it so; the next process that brings the creature back takes
+them out (`forget_read`), so that no later start looks for them.
 
 A row about one file (event counters, digests, text without
 an event, the former search index) goes into no copy; `is_of_one_file` in

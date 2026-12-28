@@ -15,10 +15,12 @@ from kohakuterrarium.modules.output.questions.model import (
     read_answer,
     split_version_id,
 )
+from kohakuterrarium.session.readonly.logged import begins_turn
 from kohakuterrarium.session.store.events.carried import is_carried
-from kohakuterrarium.session.store.events.digest import job_of
 
 _JOB_ENDS = frozenset({"tool_result", "background_result"})
+# An answer waits in the queue behind what came before it. After so many turns it was read.
+READ_WITHIN = 64
 
 
 def left_answers(
@@ -32,17 +34,16 @@ def left_answers(
     """
     given: list[dict[str, Any]] = []
     heard: set[str] = set()
-    ended: set[str] = set()
     told: set[Any] = {row.get("key") for row in _of_ask(saved_rows(store, agent))}
-    for event in store.iter_events_reversed(agent):
-        if float(event.get("ts") or 0) < since:
+    begun = 0
+    for event in store.iter_events_reversed(agent, jobs=False):
+        if float(event.get("ts") or 0) < since or begun == READ_WITHIN:
             break
+        begun += begins_turn(event)
         if event.get("type") != "user_input":
             # That row is for the user; the model reads the one behind it.
             told |= {event.get("pending_id")}
-        if event.get("type") in _JOB_ENDS:
-            ended.add(job_of(event))
-        elif event.get("type") == "slip":
+        if event.get("type") == "slip":
             told |= {row.get("key") for row in _of_ask([event])}
         elif _is_answer(event):
             heard.add(event.get("input_id") or "")
@@ -56,7 +57,7 @@ def left_answers(
         asked = store.last_question_row(agent, version)
         spec = (asked or {}).get("spec") or {}
         job = spec.get("job_id") if spec.get("wait") else None
-        if asked is None or job in ended:
+        if asked is None or (job and _has_ended(store, agent, job, since)):
             continue
         reply = UIReply(version, event.get("action_id") or "", event.get("values"))
         answer = read_answer(spec, reply.action_id, reply.values)
@@ -69,6 +70,15 @@ def left_answers(
             }
         )
     return found, heard - {""}
+
+
+def _has_ended(store: Any, agent: str, job: str, since: float) -> bool:
+    """Whether the call ``job`` was given a result at or after ``since``."""
+    seqs = [seq for seq, ends, of in store.job_rows(agent) if ends and of == job]
+    return any(
+        event.get("type") in _JOB_ENDS and float(event.get("ts") or 0) >= since
+        for event in store.get_events_at_seqs(agent, seqs).values()
+    )
 
 
 def _is_answer(event: dict[str, Any]) -> bool:
