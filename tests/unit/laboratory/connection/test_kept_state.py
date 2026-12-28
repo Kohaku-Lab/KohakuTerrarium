@@ -1,12 +1,14 @@
 """What a worker's creatures and their plugins keep reaches the controller's copy."""
 
 import asyncio
+import gc
 import os
 import sqlite3
 import subprocess
 import sys
 from contextlib import closing
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import psutil
@@ -332,7 +334,8 @@ def _fill(path, on: bool) -> None:
 
 
 async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
-    """Else a server holds the files and a thread of every session a worker ever had.
+    """Else a server holds the files and a thread of every session a worker ever had, and
+    the memory of each time that a copy was open.
 
     Nothing is lost when the disk is full: not of a copy that cannot be opened again or
     made then, and not of one that opens and cannot be written.
@@ -350,6 +353,12 @@ async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
         with closing(SessionStore.open_readonly(path)) as copy:
             events = copy.get_events("alice")
             return [one["content"] for one in events if one["type"] == "text"]
+
+    def kept() -> list[SessionStore]:
+        """What memory still holds of the times that the copy was open."""
+        gc.collect()
+        found = [one for one in gc.get_objects() if type(one) is SessionStore]
+        return [one for one in found if Path(one.path) == path]
 
     async def arrives(*words: str) -> None:
         await wait_until(lambda: said() == [*words], timeout=20)
@@ -378,6 +387,7 @@ async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
                 assert said() == ["first", "second"]
                 full.undo()
                 await arrives("first", "second", "third", "fourth")
+                await wait_until(lambda: not kept(), timeout=5)
 
                 _fill(path, True)
                 store.append_event("alice", "text", {"content": "fifth"})

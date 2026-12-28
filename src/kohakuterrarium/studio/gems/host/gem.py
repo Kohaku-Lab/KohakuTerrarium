@@ -23,7 +23,6 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
     WEEK,
     Cause,
     due,
-    is_early,
     next_morning,
     next_wake,
     waits_for,
@@ -445,7 +444,7 @@ class LivingGem:
         reasons = list(dict.fromkeys(reasons)) or [cause.reason]
         state.rest_until = state.rest_from = None
         state.figure = ""
-        if any(c.slot for c in found) and is_early(self.gem.settings, now):
+        if any(c.early for c in found):
             state.early_at = now
         state.last_wake, state.used_until = now, now + merge
         state.news_tried, state.happened = self.folder.news.last_seq, []
