@@ -9,7 +9,6 @@ from pathlib import Path
 _OPENED = (0x00110000, 7, None, 3, 0x02200000, None)
 # FileRenameInfoEx, and FILE_RENAME_FLAG_REPLACE_IF_EXISTS | _POSIX_SEMANTICS
 _RENAME, _OVER_OPEN = 22, 3
-_ACCESS_DENIED = 5
 
 
 class _RenameInfo(ctypes.Structure):
@@ -21,22 +20,12 @@ class _RenameInfo(ctypes.Structure):
     ]
 
 
-def replace(source: str | Path, target: str | Path) -> None:
-    """``os.replace``, on Windows also over a file that somebody has open.
+def rename_over_open(source: str | Path, target: str | Path) -> bool:
+    """Rename ``source`` to ``target``, which somebody may have open; whether it was done.
 
-    ``os.replace`` is refused there while anybody has the file open, a scanner or who only
-    looks whether it exists. This is refused only by those who share it with nobody, and
-    by a file system that cannot do it.
+    It is not where they share it with nobody, or on a file system that cannot do it.
     """
-    try:
-        os.replace(source, target)
-    except PermissionError as error:
-        denied = os.name == "nt" and error.winerror == _ACCESS_DENIED
-        if not denied or not _renamed(os.path.abspath(source), os.path.abspath(target)):
-            raise
-
-
-def _renamed(source: str, target: str) -> bool:
+    source, target = os.path.abspath(source), os.path.abspath(target)
     if os.path.isdir(source) or os.path.isdir(target):
         return False
     system = ctypes.WinDLL("kernel32")
@@ -61,4 +50,4 @@ def _renamed(source: str, target: str) -> bool:
         system.CloseHandle(handle)
 
 
-__all__ = ["replace"]
+__all__ = ["rename_over_open"]

@@ -12,9 +12,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, TypeVar
 
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.platform.over_open import replace
 from kohakuterrarium.utils.timing.found_at import refused
+
+rename_over_open = deferred("kohakuterrarium.utils.platform.over_open:rename_over_open")
 
 logger = get_logger(__name__)
 
@@ -27,6 +29,8 @@ DAMAGED = ".damaged-"
 PATIENCE_SECONDS = 2.0
 # One that opens it again and again leaves only short gaps.
 _PAUSE_SECONDS = 0.02
+# What Windows says while anybody has the target open, a scanner too.
+_ACCESS_DENIED = 5
 # A folder that takes no new file, or a file that is mounted by itself.
 _ONLY_IN_PLACE = {errno.EACCES, errno.EPERM, errno.EBUSY}
 # DACL_SECURITY_INFORMATION
@@ -60,6 +64,16 @@ def _lasting(error: PermissionError) -> bool:
         if found and found.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
             return not opened
     return False
+
+
+def _replace(source: str | Path, target: str | Path) -> None:
+    """``os.replace``, on Windows also over a file that somebody has open."""
+    try:
+        os.replace(source, target)
+    except PermissionError as error:
+        denied = os.name == "nt" and error.winerror == _ACCESS_DENIED
+        if not denied or not rename_over_open(source, target):
+            raise
 
 
 def wait_until_free(path: str | Path) -> None:
@@ -130,7 +144,7 @@ def replace_file(source: str | Path, target: str | Path) -> None:
 
     Requires blocking.
     """
-    patiently(lambda: replace(source, target))
+    patiently(lambda: _replace(source, target))
 
 
 def move_to(source: Path, target: Path) -> None:

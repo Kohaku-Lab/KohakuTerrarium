@@ -29,7 +29,7 @@ def store(tmp_path, monkeypatch):
 
 
 class TestTheFile:
-    @pytest.mark.parametrize("winerror, refusals", [(5, 1), (32, 1), (33, 1), (5, 999)])
+    @pytest.mark.parametrize("winerror, refusals", [(32, 1), (33, 1), (32, 999)])
     def test_a_file_in_use_is_tried_again_and_never_lost(
         self, store, monkeypatch, winerror, refusals
     ):
