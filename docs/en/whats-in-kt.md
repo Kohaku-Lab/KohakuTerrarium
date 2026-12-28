@@ -190,7 +190,7 @@ One page, the same in the browser and in the [desktop app](guides/desktop-app.md
 ### Library and settings
 
 - **Library**: the marketplace and what is installed; update all at once, `new` install a zip file. [Packages](guides/packages.md)
-- **Settings**: 17 sections with a search. [Guide](guides/settings.md)
+- **Settings**: 18 sections with a search. [Guide](guides/settings.md)
   - Appearance, notifications, `new` voice, desktop, `new` startup, `new` phone and remote, providers, models, MCP servers.
   - Tools and plugins, behaviour, `new` computer and browser, account, machines, version and updates, files, `new` security check.
 
