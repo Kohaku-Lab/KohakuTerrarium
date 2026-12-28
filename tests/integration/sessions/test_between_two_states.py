@@ -5,18 +5,22 @@ that a kill can leave. Every copy is brought back as a server does it, goes on t
 end, and is held against what the user and the senders knew when it was made.
 """
 
+import asyncio
 from collections import Counter
 from functools import partial
 
 import pytest
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.duplicates import (
     dedupe_adjacent_duplicate_events,
 )
+from kohakuterrarium.studio.node.sessions.changing.rereading import reread_session
 from kohakuterrarium.terminal.ktui.history.turns import part_of, read_part
+from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 from tests.helpers.sessions.any_moment import Moments
 from tests.helpers.waiting import wait_until
@@ -345,3 +349,35 @@ async def test_a_message_with_only_the_row_for_the_user_is_read_once(
         said = world.ada.agent.controller.conversation.to_messages()
         assert text_of(said, "user").count(token) == 1
         await world.end()
+
+
+async def test_a_session_is_not_loaded_again_while_an_answer_is_written_down(
+    tmp_path, monkeypatch
+):
+    """The question is closed then and nobody has read the answer yet."""
+    home, work = tmp_path / "kt", tmp_path / "work"
+    home.mkdir()
+    work.mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
+    install_llm_seam(monkeypatch, partial(TeamModel, "echo ~B1~", "native"))
+    world = World(home)
+    await world.start(write_team(tmp_path / "recipe", "native"), work)
+    await world.type("Do it ~U1~")
+    await world.asked("~Q1~")
+    assert world.answer("~A1~")
+    await world.asked("~Q2~")
+    await world.rest()
+    written, take = asyncio.Event(), KeptInput.take
+
+    async def slowly(kept):
+        await written.wait()
+        return await take(kept)
+
+    monkeypatch.setattr(KeptInput, "take", slowly)
+    assert world.answer("~A2~")
+    with pytest.raises(ConflictError):
+        await reread_session(world.service, session_id=world.ada.graph_id)
+    written.set()
+    await world.rest()
+    assert "~A2~" in text_of(world.heard(world.ada), "assistant")
+    await world.end()

@@ -126,10 +126,14 @@ function measure(loop, image) {
 let shown = -1
 let frame = null
 let pose = ""
-/** Whether `at` lies on what is drawn of her now. */
+/** Whether `at` lies on what is drawn of her now, or on her where she stands: a wide act may be drawn beside that. */
 function meets(at) {
+  return isDrawnAt(at) || touches(root.value, at, still.value, wholeStill())
+}
+const wholeStill = () => ({ x: 0, y: 0, width: still.value.naturalWidth, height: still.value.naturalHeight })
+function isDrawnAt(at) {
   if (cut) return touches(sheet.value, at, cut, whole(cut))
-  if (!playing.value) return touches(still.value, at, still.value, { x: 0, y: 0, width: still.value.naturalWidth, height: still.value.naturalHeight })
+  if (!playing.value) return touches(still.value, at, still.value, wholeStill())
   const image = here.get(playing.value)
   return !!image && touches(sheet.value, at, image, partOf(shown))
 }
@@ -285,7 +289,7 @@ onBeforeUnmount(() => {
 defineExpose({
   /** Whether a point of the page lies in the box of a figure that looks where the pointer is. */
   holds: (at) => acts.value && inBox(root.value, at),
-  /** Whether a point of the page lies on what is drawn of her. */
+  /** Whether a point of the page lies on her. */
   meets,
 })
 </script>

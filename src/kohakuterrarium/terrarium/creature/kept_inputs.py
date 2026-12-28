@@ -24,8 +24,8 @@ KEPT_FIELDS = ("content", "branch_view", "viewing", "way", "listening")
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running: set[asyncio.Task] = set()
-# Those of each creature, by its identity, with the id of the message each brings.
-_running_of: dict[int, dict[asyncio.Task, str]] = {}
+# Those of each creature, by its identity, with the ids of the messages each brings.
+_running_of: dict[int, dict[asyncio.Task, tuple[str, ...]]] = {}
 _LOOK_SECONDS = 0.02
 
 
@@ -38,11 +38,11 @@ def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
 
 
 def run_input(
-    creature: Any, work: Coroutine[Any, Any, Any], input_id: str = ""
-) -> None:
+    creature: Any, work: Coroutine[Any, Any, Any], *input_ids: str
+) -> asyncio.Task:
     """Run the input ``work`` of ``creature``, which :func:`has_input` knows at once."""
     key, task = id(creature), run_detached(work)
-    _running_of.setdefault(key, {})[task] = input_id
+    _running_of.setdefault(key, {})[task] = input_ids
 
     def over(_: asyncio.Task) -> None:
         # Holds the creature, so that its identity is no other's meanwhile.
@@ -52,16 +52,17 @@ def run_input(
             del _running_of[id(creature)]
 
     task.add_done_callback(over)
+    return task
 
 
 def has_input(creature: Any) -> bool:
-    """Whether an input of a client is on its way to ``creature`` or runs."""
+    """Whether an input or an answer is on its way to ``creature`` or runs."""
     return id(creature) in _running_of
 
 
 def is_on_its_way(creature: Any, input_id: str) -> bool:
     """Whether an input was received that neither waits for a turn nor is in one yet."""
-    if input_id not in _running_of.get(id(creature), {}).values():
+    if not any(input_id in ids for ids in _running_of.get(id(creature), {}).values()):
         return False
     agent = creature.agent
     waiting = (pending_id_of(one.event) for one in agent._event_inbox.envelopes())
@@ -201,6 +202,14 @@ async def run_kept(
     await give_kept(creature, await keep_inputs(creature, entries), wake)
 
 
+def send_kept(
+    creature: Any, entries: list[dict[str, Any]], wake: Callable[[], Awaitable[Any]]
+) -> None:
+    """Have :func:`run_kept` give the inputs, which :func:`has_input` knows at once."""
+    ids = [entry["id"] for entry in entries]
+    run_input(creature, run_kept(creature, entries, wake), *ids)
+
+
 async def keep_inputs(
     creature: Any, entries: list[dict[str, Any]]
 ) -> list[tuple[KeptInput, dict[str, Any]]]:
@@ -274,7 +283,7 @@ def send_unsent(engine: Any, creature: Any, input_ids: list[str]) -> list[str]:
     taken = [creature.agent.take_unsent(one) for one in input_ids]
     entries = [entry for entry in taken if entry is not None]
     if entries:
-        run_detached(run_kept(creature, entries, partial(engine.wake, creature)))
+        send_kept(creature, entries, partial(engine.wake, creature))
     return [entry["id"] for entry in entries]
 
 
@@ -300,5 +309,6 @@ __all__ = [
     "run_input",
     "until_arrived",
     "run_kept",
+    "send_kept",
     "send_unsent",
 ]

@@ -40,7 +40,7 @@ export function inBox(element, { x, y }) {
 }
 
 /**
- * Whether `at` lies on what `element` shows, `from` of `picture`, and nothing lies over it there.
+ * Whether `at` lies on `from` of `picture`, as large as `element`, and nothing lies over that there.
  */
 export function touches(element, at, picture, from) {
   if (!inBox(element, at)) return false
@@ -51,5 +51,5 @@ export function touches(element, at, picture, from) {
   element.style.pointerEvents = "auto"
   const top = document.elementFromPoint(at.x, at.y)
   element.style.pointerEvents = ""
-  return top === element
+  return element.contains(top)
 }

@@ -245,31 +245,36 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
             return seat.bounding_box()["x"], text.bounding_box()["y"]
 
         def carry(to: float) -> None:
-            """Take her at the chest and carry the middle of her to ``to``.
-
-            She answers the pointer with a movement, and a hand that misses her in it
-            takes her again.
-            """
-            for _ in range(20):
-                box = seat.bounding_box()
-                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
-                page.mouse.move(x, y)
-                page.mouse.down()
-                page.mouse.move((x + to) / 2, y - 20, steps=5)
-                page.wait_for_timeout(100)
-                if taken.count():
-                    break
-                page.mouse.up()
-            else:
-                pytest.fail(
-                    f"She is not taken at {x}, {y}: {page.evaluate(THERE, [x, y])}"
-                )
+            """Take her at the chest and carry the middle of her to ``to``."""
+            box = seat.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
+            page.mouse.move(x, y)
+            there = page.evaluate(THERE, [x, y])
+            page.mouse.down()
+            page.mouse.move((x + to) / 2, y - 20, steps=5)
+            page.wait_for_timeout(100)
+            assert taken.count(), f"She is not taken at {x}, {y}: {there}"
             page.mouse.move(to, y - 20, steps=5)
+
+        def greet_until_she_serves() -> None:
+            """Until she answers the pointer with the act that is drawn beside where she
+            stands; she takes another one than the last each time."""
+            page.evaluate("() => void (Math.random = () => 0.99)")
+            box = seat.bounding_box()
+            for _ in range(20):
+                page.mouse.move(box["x"] - 200, 200)
+                page.wait_for_timeout(200)
+                page.mouse.move(box["x"] + wide / 2, box["y"] + wide / 2)
+                page.wait_for_timeout(1000)
+                if figure.locator("[data-playing=serve]").count():
+                    return
+            pytest.fail("She never serves")
 
         home, line = place()
         wide = seat.bounding_box()["width"]
         field = composer.bounding_box()
 
+        greet_until_she_serves()
         carry(field["x"] + 200)
         assert abs(place()[0] + wide / 2 - field["x"] - 200) < 3
         assert not page.evaluate("getSelection().toString()")

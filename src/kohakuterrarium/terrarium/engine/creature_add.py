@@ -25,7 +25,7 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
     build_creature,
 )
-from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
+from kohakuterrarium.terrarium.creature.kept_inputs import send_kept
 from kohakuterrarium.terrarium.creature.looks import first_look
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -305,7 +305,7 @@ def _take_answers(engine: "Terrarium", creature: Creature) -> None:
 
     def deliver(message: str, input_id: str) -> None:
         entry = {"id": input_id, "content": message}
-        run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
+        send_kept(creature, [entry], partial(engine.wake, creature))
 
     router.widgets.questions.deliver = deliver
     router.widgets.questions.on_answer = partial(tell_original, creature)
