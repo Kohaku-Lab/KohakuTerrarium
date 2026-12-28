@@ -57,6 +57,14 @@ const DESK = { agent: WINDOWS, coarse: false, fingers: 0 }
 // The codes and the times of Android are those of Chrome 124 and of its WebView.
 it.each([
   ["Android, a key of the screen", PHONE, { code: "", held: 0, covers: 300 }, false],
+  [
+    "Android, its Enter has a code",
+    PHONE,
+    { code: "", enter: "Enter", held: 0, covers: 300 },
+    false,
+  ],
+  ["Android, only Enter so far", PHONE, { enter: "Enter", covers: 300 }, false],
+  ["Android, its Enter held long", PHONE, { code: "Enter", held: 90, covers: 300 }, false],
   ["Android, Bluetooth, the screen's still open", PHONE, { held: 67, covers: 300 }, true],
   ["iPad, a key of the screen", TABLET, { held: 0, covers: 380 }, false],
   ["iPad, a keyboard that floats", TABLET, { held: 0, covers: 0 }, false],
@@ -72,7 +80,7 @@ it.each([
   view.height = 800 - keys.covers
   view.dispatchEvent(new Event("resize"))
   if (keys.held !== undefined) type(keys.code ?? "KeyA", keys.held)
-  expect(isSendKey(enter({ code: keys.code ?? "Enter" }))).toBe(sends)
+  expect(isSendKey(enter({ code: keys.enter ?? keys.code ?? "Enter" }))).toBe(sends)
 })
 
 it.each([

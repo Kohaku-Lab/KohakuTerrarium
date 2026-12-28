@@ -260,9 +260,10 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
   each; `compact`: always one). Ask `columns` for the room and `pointer: coarse` for the size of what is pressed. What a
   finger does by holding or pulling, a mouse needs too: a right-click, a button.
 - A box where one writes to a creature gives its keys to `isSendKey(event)` of `platform/keyboard/send/useSendKey.js` and
-  never judges Enter itself. `realKeyboard.js` there tells a real keyboard from one on the screen: on Android by the
-  `code` of the event, elsewhere by the height a keyboard on the screen takes and by how long a key stays down. The
-  layout has no part in it.
+  never judges Enter itself. `realKeyboard.js` there tells a real keyboard from one on the screen: by a
+  letter or digit that was held down as a finger holds a real key, and off Android also by the height a keyboard on the
+  screen takes. Enter itself says nothing: some keyboards of the screen send it with a `code`. In doubt it begins a
+  line. The layout has no part in it.
 - A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
   without their names (`useWordsFit`).
 - In the row below the message the name of the model is cut last: the options of the model, the words of the other
