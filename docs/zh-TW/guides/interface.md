@@ -79,8 +79,8 @@ KT 的畫面就是一個網頁。用瀏覽器開（`kt web`、`kt serve start`�
 
 **並排。**把分頁拖到畫面邊緣，出現的色塊就是它會落下的位置，放開畫面就切開。切出來的每一半都能再切。每一區有自己的分頁列，所以一段對話旁邊可以放另一段對話、實驗室或設定。
 
-<img class="when-light" src="../pictures/split-light.webp#gh-light-mode-only" alt="左邊是實驗室，右邊是一段對話的檢視器，兩區各有自己的分頁" width="800">
-<img class="when-dark" src="../pictures/split-dark.webp#gh-dark-mode-only" alt="左邊是實驗室，右邊是一段對話的檢視器，兩區各有自己的分頁" width="800">
+<img class="when-light" src="../pictures/split-light.webp#gh-light-mode-only" alt="左邊是一段對話的關係圖，右邊是它的檢視器，兩區各有自己的分頁" width="800">
+<img class="when-dark" src="../pictures/split-dark.webp#gh-dark-mode-only" alt="左邊是一段對話的關係圖，右邊是它的檢視器，兩區各有自己的分頁" width="800">
 
 - 把分頁拖到另一區的中間或分頁列上，就搬過去。
 - 拖兩區之間的分隔線，調整各占多少。

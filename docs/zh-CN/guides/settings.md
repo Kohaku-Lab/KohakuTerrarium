@@ -12,8 +12,8 @@ tags:
 
 **设置**在左侧列表的最下面。页面顶部的搜索按说法找到某个设置。任何一只 [Gems](gems.md#问它-kt-怎么用) 也能告诉你某个设置在哪，你开口它还能帮你改。
 
-<img class="when-light" src="../../en/pictures/settings-light.webp#gh-light-mode-only" alt="设置页面，左边是各个分区" width="800">
-<img class="when-dark" src="../../en/pictures/settings-dark.webp#gh-dark-mode-only" alt="设置页面，左边是各个分区" width="800">
+<img class="when-light" src="../pictures/settings-light.webp#gh-light-mode-only" alt="设置页面，左边是各个分区" width="800">
+<img class="when-dark" src="../pictures/settings-dark.webp#gh-dark-mode-only" alt="设置页面，左边是各个分区" width="800">
 
 | 分区 | 里面有什么 | 更多 |
 |---|---|---|

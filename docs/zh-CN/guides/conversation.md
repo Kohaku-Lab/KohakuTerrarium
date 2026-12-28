@@ -119,8 +119,8 @@ tags:
 
 输入框上方的那个小胶囊条。上面显示上下文用量，有了 Drive、任务、画布或画面时也会出现在上面；`···` 里是全部内容。
 
-<img class="when-light" src="../../en/pictures/dock-light.webp#gh-light-mode-only" alt="浮动面板的菜单：用量、生物、频道、记忆、工具与插件、搜索、终端、画面、关系图、额度" width="800">
-<img class="when-dark" src="../../en/pictures/dock-dark.webp#gh-dark-mode-only" alt="浮动面板的菜单：用量、生物、频道、记忆、工具与插件、搜索、终端、画面、关系图、额度" width="800">
+<img class="when-light" src="../pictures/dock-light.webp#gh-light-mode-only" alt="浮动面板的菜单：用量、生物、频道、记忆、工具与插件、搜索、终端、画面、关系图、额度" width="800">
+<img class="when-dark" src="../pictures/dock-dark.webp#gh-dark-mode-only" alt="浮动面板的菜单：用量、生物、频道、记忆、工具与插件、搜索、终端、画面、关系图、额度" width="800">
 
 | 窗口 | 内容 |
 |---|---|
@@ -161,8 +161,8 @@ tags:
 
 [六个页面](interface.md#对话的六个页面)里的最后一个，只对当前对话生效。
 
-<img class="when-light" src="../../en/pictures/session-settings-light.webp#gh-light-mode-only" alt="对话设置：一张表列出每只生物的模型" width="800">
-<img class="when-dark" src="../../en/pictures/session-settings-dark.webp#gh-dark-mode-only" alt="对话设置：一张表列出每只生物的模型" width="800">
+<img class="when-light" src="../pictures/session-settings-light.webp#gh-light-mode-only" alt="对话设置：一张表列出每只生物的模型" width="800">
+<img class="when-dark" src="../pictures/session-settings-dark.webp#gh-dark-mode-only" alt="对话设置：一张表列出每只生物的模型" width="800">
 
 | 分区 | 设什么 |
 |---|---|

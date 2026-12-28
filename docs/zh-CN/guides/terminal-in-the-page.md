@@ -11,8 +11,8 @@ tags:
 
 聊天旁边给你自己用的 shell，开在生物干活的文件夹里：跑一下它写的测试、看看 `git log`、启动它搭好的服务。
 
-<img class="when-light" src="../../en/pictures/terminal-light.webp#gh-light-mode-only" alt="左边是团队的聊天，右边是开在生物 Lead 工作目录里的终端" width="800">
-<img class="when-dark" src="../../en/pictures/terminal-dark.webp#gh-dark-mode-only" alt="左边是团队的聊天，右边是开在生物 Lead 工作目录里的终端" width="800">
+<img class="when-light" src="../pictures/terminal-light.webp#gh-light-mode-only" alt="左边是团队的聊天，右边是开在生物“组长”工作目录里的终端" width="800">
+<img class="when-dark" src="../pictures/terminal-dark.webp#gh-dark-mode-only" alt="左边是团队的聊天，右边是开在生物“组长”工作目录里的终端" width="800">
 
 ## 打开
 
