@@ -82,8 +82,8 @@ test('a page works with its KT: login, a long answer, a request given up, socket
     looks++
     return { endpoint: place.endpoint, token: 'host-token', version: '3.0.0' }
   })
-  const secrets = new Map()
-  const kept = { get: async (key) => secrets.get(key), store: async (key, value) => void secrets.set(key, value) }
+  // Storing waits, as for a keyring that nobody opens.
+  const kept = { get: async () => undefined, store: () => new Promise(() => {}) }
   const page = new Page()
   const requests = new PageRequests({
     connect: () => connection.current(),
@@ -172,7 +172,7 @@ test('another KT answers the page, and what any other service says never reaches
   const requests = new PageRequests({
     connect: async () => ({ endpoint: other.endpoint, token: '', version: '3.0.0' }),
     lost: () => {},
-    cookies: { load: async () => {}, header: () => '', take: async () => {} },
+    cookies: { load: async () => {}, header: () => '', take: () => {} },
     post: page.post,
   })
   t.after(() => requests.dispose())
