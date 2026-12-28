@@ -11,8 +11,8 @@ tags:
 
 聊天旁邊給你自己用的 shell，開在生物工作的資料夾：跑它寫的測試、看 `git log`、把它做好的伺服器啟動起來。
 
-<img class="when-light" src="../../en/pictures/terminal-light.webp#gh-light-mode-only" alt="左邊是團隊的聊天，右邊是開在生物 Lead 資料夾裡的終端機" width="800">
-<img class="when-dark" src="../../en/pictures/terminal-dark.webp#gh-dark-mode-only" alt="左邊是團隊的聊天，右邊是開在生物 Lead 資料夾裡的終端機" width="800">
+<img class="when-light" src="../pictures/terminal-light.webp#gh-light-mode-only" alt="左邊是團隊的聊天，右邊是開在生物「組長」資料夾裡的終端機" width="800">
+<img class="when-dark" src="../pictures/terminal-dark.webp#gh-dark-mode-only" alt="左邊是團隊的聊天，右邊是開在生物「組長」資料夾裡的終端機" width="800">
 
 ## 怎麼打開
 

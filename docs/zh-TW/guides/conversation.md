@@ -113,8 +113,8 @@ tags:
 
 輸入框上面的小膠囊。上面顯示 context 用量，有 Drive、工作、畫布、畫面時也會冒出來；`···` 裡是全部。
 
-<img class="when-light" src="../../en/pictures/dock-light.webp#gh-light-mode-only" alt="浮動面板的選單：用量、生物、頻道、記憶、工具與外掛、搜尋、終端機、畫面、關係圖、額度" width="800">
-<img class="when-dark" src="../../en/pictures/dock-dark.webp#gh-dark-mode-only" alt="浮動面板的選單：用量、生物、頻道、記憶、工具與外掛、搜尋、終端機、畫面、關係圖、額度" width="800">
+<img class="when-light" src="../pictures/dock-light.webp#gh-light-mode-only" alt="浮動面板的選單：用量、生物、頻道、記憶、工具與外掛、搜尋、終端機、畫面、關係圖、額度" width="800">
+<img class="when-dark" src="../pictures/dock-dark.webp#gh-dark-mode-only" alt="浮動面板的選單：用量、生物、頻道、記憶、工具與外掛、搜尋、終端機、畫面、關係圖、額度" width="800">
 
 | 視窗 | 裡面有什麼 |
 |---|---|
@@ -154,8 +154,8 @@ tags:
 
 [六個頁面](interface.md#一段對話的六個頁面)的最後一個。這裡改的只影響這段對話。
 
-<img class="when-light" src="../../en/pictures/session-settings-light.webp#gh-light-mode-only" alt="一段對話的設定：每隻生物的模型列在同一張表" width="800">
-<img class="when-dark" src="../../en/pictures/session-settings-dark.webp#gh-dark-mode-only" alt="一段對話的設定：每隻生物的模型列在同一張表" width="800">
+<img class="when-light" src="../pictures/session-settings-light.webp#gh-light-mode-only" alt="一段對話的設定：每隻生物的模型列在同一張表" width="800">
+<img class="when-dark" src="../pictures/session-settings-dark.webp#gh-dark-mode-only" alt="一段對話的設定：每隻生物的模型列在同一張表" width="800">
 
 | 區塊 | 可以設什麼 |
 |---|---|

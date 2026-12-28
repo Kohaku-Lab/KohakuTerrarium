@@ -17,8 +17,8 @@ tags:
 
 **飼育員**是 KT 的一隻生物，它照你說的把生物做出來、試做看看。你自己也試用，再跟它說哪裡不對。生物的頁面兩邊都看得到：
 
-<img class="when-light" src="../../en/pictures/studio-light.webp#gh-light-mode-only" alt="Studio 裡一隻生物的頁面：什麼叫醒它、它是誰、由什麼組成；右邊是和飼育員的對話，以及試用分頁" width="800">
-<img class="when-dark" src="../../en/pictures/studio-dark.webp#gh-dark-mode-only" alt="Studio 裡一隻生物的頁面：什麼叫醒它、它是誰、由什麼組成；右邊是和飼育員的對話，以及試用分頁" width="800">
+<img class="when-light" src="../pictures/studio-light.webp#gh-light-mode-only" alt="Studio 裡一隻生物的頁面：什麼叫醒它、它是誰、由什麼組成；右邊是和飼育員的對話，以及試用分頁" width="800">
+<img class="when-dark" src="../pictures/studio-dark.webp#gh-dark-mode-only" alt="Studio 裡一隻生物的頁面：什麼叫醒它、它是誰、由什麼組成；右邊是和飼育員的對話，以及試用分頁" width="800">
 
 | | |
 |---|---|
