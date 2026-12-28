@@ -21,6 +21,7 @@ from kohakuterrarium.session.conversation.continuation import require_no_running
 from kohakuterrarium.llm.media.reference import file_reference_path, session_media_path
 from kohakuterrarium.session.history.replay import select_live_event_ids
 from kohakuterrarium.llm.message import saved_message
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     snapshot_tag,
@@ -255,12 +256,17 @@ def _repair_token(
     found: list[MissingHistoryImage],
 ) -> str:
     """The confirmation that names one scanned history and its missing images."""
-    encoded = json.dumps(
-        [path, agent_name, tag, messages, [vars(item) for item in found]],
-        sort_keys=True,
-        ensure_ascii=True,
-    ).encode()
-    return hashlib.sha256(encoded).hexdigest()[:24]
+    about = [path, agent_name, tag, len(messages)]
+    digest = hashlib.sha256()
+    # One message at a time: to encode them all at once holds the interpreter lock.
+    for part in (about, *messages, *map(vars, found)):
+        digest.update(json.dumps(part, sort_keys=True, ensure_ascii=True).encode())
+        digest.update(b"\n")
+    return digest.hexdigest()[:24]
+
+
+def _selection_events(reader: Any, agent_name: str) -> list[dict]:
+    return reader.get_event_fields(agent_name, _SELECTION_FIELDS)
 
 
 async def repair_history_images(
@@ -277,16 +283,16 @@ async def repair_history_images(
         output = getattr(agent, "_session_output", None)
         if output is not None:
             await output.drain()
-        events = await store.run(
-            store.get_event_fields, agent.config.name, _SELECTION_FIELDS
-        )
-        agent._ensure_history_mutation_idle()
-        require_no_running_jobs(agent)
         conversation = agent.controller.conversation
         messages = conversation.snapshot_messages(preserve_pending_tail=True)
         branch = live_branch_path(agent)
         turn = agent._turn_index
         tag = snapshot_tag(agent)
+        events: list[dict] = []
+        if await asyncio.to_thread(
+            unavailable_images, messages, session_path=store.path
+        ):
+            events = await read_beside(store, _selection_events, agent.config.name)
 
         def scan() -> tuple[list[MissingHistoryImage], str]:
             missing = missing_history_images(

@@ -1,5 +1,6 @@
 """One slip, and the session event it becomes once it is placed."""
 
+import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,7 +22,8 @@ class Slip:
     compaction may use it. ``meta`` is kept with it and never shown to the model.
     ``pair`` is the turn and branch it was written for. ``back`` binds it to a
     message of the user, counted back from the newest one recorded before it.
-    ``lasting`` says whether it still waits after the session was closed.
+    ``lasting`` says whether it still waits after the session was closed. ``made`` is
+    when it was written, 0 when that is not known.
     """
 
     text: str
@@ -33,6 +35,7 @@ class Slip:
     back: int | None = None
     lasting: bool = False
     id: str = field(default_factory=_new_id)
+    made: float = field(default_factory=time.time, compare=False)
 
     def info(self) -> dict[str, Any]:
         """What a message keeps about the slip beside its text."""
@@ -62,4 +65,5 @@ def slip_from_info(text: str, info: dict[str, Any]) -> Slip:
         meta=dict(meta) if isinstance(meta, dict) else {},
         back=back if isinstance(back, int) else None,
         id=str(info.get("id") or info.get("slip_id") or _new_id()),
+        made=float(info.get("made") or 0),
     )

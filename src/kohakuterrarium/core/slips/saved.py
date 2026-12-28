@@ -8,6 +8,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How far the clock may have been set back between a slip and the event that tells it.
+CLOCK_SET_BACK = 60.0
+
 
 def slips_key(agent: str) -> str:
     """Where a session keeps the waiting slips of ``agent``."""
@@ -16,7 +19,8 @@ def slips_key(agent: str) -> str:
 
 def slip_row(slip: Slip) -> dict[str, Any]:
     """What a session keeps of a waiting slip."""
-    return {**slip.payload(), "pair": list(slip.pair) if slip.pair else None}
+    pair = list(slip.pair) if slip.pair else None
+    return {**slip.payload(), "pair": pair, "made": slip.made}
 
 
 def saved_rows(store: Any, agent: str) -> list[dict[str, Any]]:
@@ -29,11 +33,18 @@ def saved_rows(store: Any, agent: str) -> list[dict[str, Any]]:
 
 
 def unread_rows(store: Any, agent: str) -> list[dict[str, Any]]:
-    """The waiting slips of ``agent`` that its event log does not hold (requires blocking)."""
+    """The waiting slips of ``agent`` that its event log does not hold (requires blocking).
+
+    The log is read back to when the oldest of them was written.
+    """
     rows = saved_rows(store, agent)
-    fields = store.get_event_fields(agent, frozenset({"slip_id"})) if rows else ()
-    read = {event.get("slip_id") for event in fields}
-    return [row for row in rows if row.get("slip_id") not in read]
+    waiting = {row.get("slip_id") for row in rows}
+    since = min((row.get("made") or 0 for row in rows), default=0) - CLOCK_SET_BACK
+    for event in store.iter_events_reversed(agent) if rows else ():
+        waiting.discard(event.get("slip_id"))
+        if not waiting or (event.get("ts") or since) < since:
+            break
+    return [row for row in rows if row.get("slip_id") in waiting]
 
 
 def save_rows(store: Any, agent: str, rows: list[dict[str, Any]]) -> None:
