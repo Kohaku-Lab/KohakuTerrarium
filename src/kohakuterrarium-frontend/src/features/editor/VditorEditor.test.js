@@ -12,7 +12,13 @@ const native = vi.hoisted(() => ({ editor: null, edit: null, finish: null }))
 vi.mock("@/platform/prefs/theme", () => ({ useThemeStore: () => ({ dark: false }) }))
 vi.mock("@/platform/api/api", () => ({ filesAPI: { readFile: vi.fn(), writeFile: vi.fn() } }))
 vi.mock("@/features/session/model/sessionContext", () => ({
-  useSessionV2: () => ({ viewing: { show: vi.fn() }, chat: {}, undo: {} }),
+  useSessionV2: () => ({
+    viewing: { show: vi.fn() },
+    chat: {},
+    undo: {},
+    sessionId: { value: "s" },
+    instance: { value: { creatures: [] } },
+  }),
 }))
 vi.mock("./MonacoEditor.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("vditor", () => ({
