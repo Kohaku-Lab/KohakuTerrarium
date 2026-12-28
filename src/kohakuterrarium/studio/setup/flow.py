@@ -40,6 +40,8 @@ class SetupFlow:
         self._sources: Sources | None = None
         self._beginning = asyncio.Lock()
         self._attempt: KeptAttempt | None = None
+        # Held while one attempt takes the place of another, here and in ``setup.json``.
+        self._changing = asyncio.Lock()
 
     def needed(self) -> bool:
         """Whether setup should open by itself."""
@@ -104,28 +106,34 @@ class SetupFlow:
         self, request: ConnectRequest, lang: str = "en"
     ) -> KeptAttempt:
         """Run an attempt that goes on without a screen, in place of the one before."""
-        request = kept_attempts.with_key(request, self._attempt)
-        attempt = KeptAttempt(request, self.connect(request, lang))
-        await self.end_attempt()
-        trying = kept_attempts.remembered(request)
-        await asyncio.to_thread(state.update, trying=trying)
-        self._attempt = attempt
-        attempt.begin()
-        return attempt
+        async with self._changing:
+            request = kept_attempts.with_key(request, self._attempt)
+            attempt = KeptAttempt(request, self.connect(request, lang))
+            await self._put_away()
+            trying = kept_attempts.remembered(request)
+            await asyncio.to_thread(state.update, trying=trying)
+            self._attempt = attempt
+            attempt.begin()
+            return attempt
 
     async def attempt(self, lang: str = "en") -> KeptAttempt | None:
         """The attempt a screen can come back to: one that runs, or whose end the user
         has not answered. One that ended with KT is told as broken off."""
-        if self._attempt is None:
-            if trying := (await asyncio.to_thread(state.load)).trying:
-                self._attempt = kept_attempts.broken_off(trying, lang)
-        elif self._attempt.connected and not self._attempt.running:
-            self._attempt = None
-            await asyncio.to_thread(kept_attempts.forget)
-        return self._attempt
+        async with self._changing:
+            if self._attempt is None:
+                if trying := (await asyncio.to_thread(state.load)).trying:
+                    self._attempt = kept_attempts.broken_off(trying, lang)
+            elif self._attempt.connected and not self._attempt.running:
+                self._attempt = None
+                await asyncio.to_thread(kept_attempts.forget)
+            return self._attempt
 
     async def end_attempt(self) -> None:
         """Stop the attempt; there is nothing to come back to."""
+        async with self._changing:
+            await self._put_away()
+
+    async def _put_away(self) -> None:
         attempt, self._attempt = self._attempt, None
         if attempt is not None:
             await attempt.cancel()
