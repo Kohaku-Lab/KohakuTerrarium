@@ -144,8 +144,18 @@ class Push:
         account = await run_in_io_executor(_account, user)
         return [] if user and account is None else await keeper.ask(account, "list")
 
-    async def send(self, device: PushDevice, text: bytes, **how: Any) -> "Sent":
-        """Send to a device that is still switched on and would still get in."""
+    async def send(
+        self,
+        device: PushDevice,
+        text: bytes,
+        *,
+        accepted: Callable[[], None] = lambda: None,
+        **how: Any,
+    ) -> "Sent":
+        """Send to a device that is still switched on and would still get in.
+
+        ``accepted`` is called the moment the message was taken, before anything else.
+        """
         known = await run_in_io_executor(self.devices.get, device.id)
         if known is None or known.user != device.user:
             return Sent(gone=True)
@@ -157,6 +167,8 @@ class Push:
         else:
             self._sender = self._sender or PushSender(self.keys)
             sent = await self._sender.send(known, text, **how)
+        if sent.ok:
+            accepted()
         if sent.gone:
             await run_in_io_executor(self.devices.remove, known.id)
         else:

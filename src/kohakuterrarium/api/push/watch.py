@@ -476,16 +476,17 @@ class AccountWatch:
     async def _deliver(
         self, id: str, device: PushDevice, text: bytes, urgent: bool
     ) -> None:
-        for wait in (*AGAIN_SECONDS, None):
-            sent = await self._push.send(
-                device, text, topic=topic_of(id), urgent=urgent
-            )
-            if sent.ok and (id, device.id) in self._unsent:
+        def accepted() -> None:
+            if (id, device.id) in self._unsent:
                 self._unsent.discard((id, device.id))
                 # A task of its own: this one may be cancelled by the next message.
                 written = asyncio.create_task(self._write_down())
                 self._writing.add(written)
                 written.add_done_callback(self._writing.discard)
+
+        how = {"topic": topic_of(id), "urgent": urgent, "accepted": accepted}
+        for wait in (*AGAIN_SECONDS, None):
+            sent = await self._push.send(device, text, **how)
             if sent.again is None or wait is None:
                 return
             await asyncio.sleep(max(wait, sent.again))
