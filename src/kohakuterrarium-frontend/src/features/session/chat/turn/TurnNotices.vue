@@ -31,7 +31,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Over the composer: that the session is not saved for now, why the creature does not answer, up to when its messages
+ * Over the composer: that the session is not saved for now, why a creature that is at work or was written to does not answer, up to when its messages
  * reach while its machine is away, why it did not come back, or that its last turn was
  * cut off, with a button that has it go on. Writing to it does too. The question itself
  * leads to where the turn broke off (`showBreak`).
@@ -62,7 +62,11 @@ const creature = computed(() => {
   const name = creatureOfTab(props.instance, props.tabKey, props.rootName)
   return (props.instance?.creatures || []).find((one) => one.name === name && name) || null
 })
-const holdUp = computed(() => (creature.value?.home_node === "_host" ? node.holdUp : ""))
+/** One long step of any creature holds up all; it is told where somebody waits for it. */
+const holdUp = computed(() => {
+  if (creature.value?.home_node !== "_host") return ""
+  return node.holdUp === "busy" && !props.processing ? "" : node.holdUp
+})
 const keptLine = computed(() => {
   const { status, home_node: machine, awaySince } = creature.value || {}
   if (!props.kept || status !== "away") return ""

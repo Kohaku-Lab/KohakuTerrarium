@@ -64,13 +64,19 @@ it("keeps the offer when the creature could not be asked", async () => {
 })
 
 it("says why creatures of this computer do not answer, not those of other machines", async () => {
-  const here = show(alice())
-  const elsewhere = show(alice({ home_node: "worker-1" }))
+  const here = show(alice(), { processing: true })
+  const elsewhere = show(alice({ home_node: "worker-1" }), { processing: true })
+  // Nobody waits for one that rests: the long step is that of another conversation.
+  const rests = show(alice())
   const node = useNodeProcessStore()
   node.status = { separate: true, state: "busy" }
   await flushPromises()
   expect(holdUp(here)).toBe(true)
   expect(holdUp(elsewhere)).toBe(false)
+  expect(holdUp(rests)).toBe(false)
+  node.status = { separate: true, state: "restarting" }
+  await flushPromises()
+  expect(holdUp(rests)).toBe(true)
   node.status = { separate: true, state: "ready" }
   await flushPromises()
   expect(holdUp(here)).toBe(false)
