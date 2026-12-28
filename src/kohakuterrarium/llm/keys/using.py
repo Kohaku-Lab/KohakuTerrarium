@@ -144,10 +144,7 @@ class ProviderKeys:
         if not self.matters or key_fault(exc) is None:
             return False
         found = self.listed()
-        key = _with(found, secret)
-        others = [one for one in found.keys if one is not key]
-        usable = any(state_of(self.provider, one) is None for one in others)
-        return found.rotate and (usable or returns_at(found) is not None)
+        return found.rotate and any(key.secret != secret for key in found.keys)
 
     def returns_at(self, exc: BaseException) -> float | None:
         """After ``exc``, which is about a key: when the first of several keys that rest

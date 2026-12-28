@@ -18,6 +18,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.recovery.outage import GO_ON_TEXT, wait_only_if_set
 from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
 from kohakuterrarium.llm.keys import editing
+from kohakuterrarium.llm.keys.states import forget
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.outage import save_outage
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
@@ -430,6 +431,53 @@ async def test_with_every_key_at_rest_it_waits_for_the_first_that_comes_back(tmp
             await world.pass_time(rests + 5)
             assert (await turn).text == "ok"
             assert server.keys_asked == [*keys, "sk-short"]
+
+
+async def test_an_answer_that_its_key_breaks_off_goes_on_with_the_next_key(tmp_path):
+    """Of the creature and of its sub-agent: the half that came stays, nothing is waited
+    for, and the next request goes with the other key."""
+    quota = {"message": "No credit.", "code": "insufficient_quota"}
+    with real_llm_providers(), fake_model_server() as server:
+        async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+            config = _write_config(server, tmp_path)
+            save_api_key("relay", "sk-one")
+            second = editing.add("relay", "sk-two", "Two")
+            creature = await engine.add_creature(config, pwd=str(tmp_path))
+            world = _World(server, engine, creature)
+
+            half = Answer("The first half", ends="error", error=quota)
+            server.script.extend([half, Answer(" and the rest.")])
+            result = await world.say("work")
+            assert (result.status, result.text) == (
+                "ok",
+                "The first half and the rest.",
+            )
+            assert server.keys_asked == ["sk-one", "sk-two"]
+            assert world.waits() is None
+
+            # Now the second key, whose sub-agent's answer breaks off; the first is paid.
+            forget("relay")
+            editing.put_in_order("relay", [second])
+            task = {"task": "Look around", "run_in_background": False}
+            server.script.extend(
+                [
+                    Answer(call=("explore", task)),
+                    half,
+                    Answer(" was seen."),
+                    Answer("Yes"),
+                ]
+            )
+            before = len(server.keys_asked)
+            result = await world.say("have a look")
+            assert (result.status, result.text) == ("ok", "Yes")
+            asked = server.keys_asked[before:]
+            assert asked == ["sk-two", "sk-two", "sk-one", "sk-one"]
+            [read] = [
+                message["content"]
+                for message in server.chats[-1]["messages"]
+                if message["role"] == "tool"
+            ]
+            assert read.split() == "The first half was seen.".split()
 
 
 @pytest.mark.parametrize(
