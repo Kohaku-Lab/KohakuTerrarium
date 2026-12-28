@@ -49,7 +49,7 @@ from kohakuterrarium.terrarium.drive.registration.options import (
 )
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import keep_damaged
+from kohakuterrarium.utils.file.atomic import keep_damaged, read_all
 from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
@@ -305,7 +305,7 @@ def load_settings() -> DriveSettings:
             if not refused and disk_full(exc) is None:
                 raise
             return default_settings()
-    return _parsed(path.read_bytes())
+    return _parsed(read_all(path))
 
 
 def _parsed(data: bytes) -> DriveSettings:
@@ -323,7 +323,7 @@ def _keep_unusable(path: Path) -> None:
     """Keep beside ``path`` what it holds, when that cannot be used."""
     if not path.exists():
         return
-    data = path.read_bytes()
+    data = read_all(path)
     try:
         _parsed(data)
     except DriveValidationError:
@@ -335,7 +335,7 @@ def current_revision() -> str | None:
     path = drive_settings_path()
     if not path.exists():
         return None
-    return _revision_of(path.read_bytes())
+    return _revision_of(read_all(path))
 
 
 def save_settings(

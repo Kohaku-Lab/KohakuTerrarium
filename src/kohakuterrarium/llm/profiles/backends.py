@@ -41,7 +41,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.written import profile_text
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
@@ -264,7 +264,7 @@ def write_profile_bytes(path: Path, content: bytes) -> None:
 
 def write_yaml_locked(data: dict[str, Any]) -> None:
     path = _profiles_path()
-    written = path.read_bytes() if path.exists() else b""
+    written = read_all(path) if path.exists() else b""
     write_profile_bytes(path, profile_text(data, written))
 
 

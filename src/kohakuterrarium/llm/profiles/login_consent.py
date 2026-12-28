@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.utils.config_dir import config_path, to_run
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.saved_sessions import any_saved_session
@@ -155,7 +155,7 @@ def _file() -> Path:
 
 def _load() -> dict[str, str]:
     try:
-        data = json.loads(_file().read_text(encoding="utf-8"))
+        data = json.loads(read_all(_file(), encoding="utf-8"))
         answers = data["allowed"]
         return {str(k): str(v) for k, v in answers.items() if k in SOURCES}
     except FileNotFoundError:
@@ -191,7 +191,7 @@ def _in_use_before() -> list[str]:
         return list(SOURCES)
     try:
         stored = yaml.safe_load(
-            (config_path() / "llm_profiles.yaml").read_text(encoding="utf-8")
+            read_all(config_path() / "llm_profiles.yaml", encoding="utf-8")
         )
     except (OSError, yaml.YAMLError):
         return []

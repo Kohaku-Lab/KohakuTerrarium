@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from kohakuterrarium.hosting.records import lifecycle_command, write_json
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class _Request(BaseModel):
 
 def _read(path):
     try:
-        data = json.loads(path.read_bytes())
+        data = json.loads(read_all(path))
     except FileNotFoundError:
         return {}
     if not isinstance(data, dict):

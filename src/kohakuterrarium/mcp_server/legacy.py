@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kohakuterrarium.hosting.records import https_origin, workspace_identity
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.lock import FileLock
 
 
@@ -45,7 +46,7 @@ class LegacyConnectionSource:
 
     def load(self) -> LegacyConnection:
         try:
-            raw = self.record_path.read_bytes()
+            raw = read_all(self.record_path)
         except FileNotFoundError:
             raise ValueError("No saved legacy connection to migrate") from None
         try:

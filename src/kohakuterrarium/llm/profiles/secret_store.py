@@ -10,7 +10,7 @@ from pathlib import Path
 from types import ModuleType
 
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import SECRET_STORE
@@ -118,7 +118,7 @@ def active() -> bool:
 def stored_providers() -> list[str]:
     """Providers whose keys live in the keychain, as recorded by this app."""
     try:
-        data = json.loads(_index_path().read_text(encoding="utf-8"))
+        data = json.loads(read_all(_index_path(), encoding="utf-8"))
     except (OSError, ValueError):
         return []
     return (

@@ -22,6 +22,7 @@ from kohakuterrarium.hosting.tunnel.openai.client import TUNNEL_ID, check_key_fi
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, load_global_config
 from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.lock import FileLock
 
 # The settings each managed tunnel has of its own.
@@ -157,7 +158,7 @@ class EndpointStore:
 
     def read_configuration(self):
         try:
-            raw = self.record_path.read_bytes()
+            raw = read_all(self.record_path)
         except FileNotFoundError:
             return None, None
         try:

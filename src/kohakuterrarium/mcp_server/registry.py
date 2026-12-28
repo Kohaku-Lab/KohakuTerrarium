@@ -7,6 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from kohakuterrarium.hosting.records import workspace_identity, write_json
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.moved import now_at
 
@@ -35,7 +36,7 @@ class WorkspaceRegistry:
 
     def read(self) -> dict[str, WorkspaceRegistration]:
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            raw = json.loads(read_all(self.path, encoding="utf-8"))
         except FileNotFoundError:
             return {}
         if (
