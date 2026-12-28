@@ -30,6 +30,7 @@ async def engine(place, tmp_path):
         SimpleNamespace(
             session_store=None,
             agent_name="alice",
+            record_name="alice",
             get_state={}.get,
             set_state=lambda key, value: None,
             creature=SimpleNamespace(called="alice", working_dir=tmp_path),

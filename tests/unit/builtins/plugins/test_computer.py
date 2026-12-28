@@ -32,6 +32,7 @@ def context(tmp_path, session_id="saved-1", model="", engine=None):
     saved: dict = {}
     return SimpleNamespace(
         agent_name="alice",
+        record_name="alice",
         get_state=saved.get,
         set_state=saved.__setitem__,
         session_store=store,
