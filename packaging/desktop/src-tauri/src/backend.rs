@@ -156,18 +156,22 @@ impl Backend {
         let Some(mut child) = self.child.lock().unwrap().take() else {
             return;
         };
-        if let Some(path) = self.state_path.lock().unwrap().as_ref() {
+        let state_path = self.state_path.lock().unwrap().take();
+        if let Some(path) = &state_path {
             let _ = std::fs::write(path, r#"{"status":"shutdown"}"#);
         }
         let deadline = Instant::now() + END_TIMEOUT;
-        while Instant::now() < deadline {
-            if matches!(child.try_wait(), Ok(Some(_))) {
-                return;
+        while !matches!(child.try_wait(), Ok(Some(_))) {
+            if Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
             }
             thread::sleep(POLL);
         }
-        let _ = child.kill();
-        let _ = child.wait();
+        if let Some(path) = state_path {
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     /// Whether the caller is the first to ask to reopen the last run's session windows.
@@ -559,8 +563,14 @@ fn start_child(app: &AppHandle, token: &str, port: u16) -> Result<u16, String> {
         std::process::id(),
         &token[..8]
     ));
-    let _ = std::fs::remove_file(&state_path);
-    *backend.state_path.lock().unwrap() = Some(state_path.clone());
+    let before = backend
+        .state_path
+        .lock()
+        .unwrap()
+        .replace(state_path.clone());
+    if let Some(path) = before {
+        let _ = std::fs::remove_file(path);
+    }
 
     let clock = Instant::now();
     let activity = Arc::new(AtomicU64::new(0));

@@ -19,7 +19,11 @@ from pathlib import Path
 from kohakuterrarium.cli.install.told import described
 from kohakuterrarium.cli.serve.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.uninstall.commands import leave_path, own_commands
-from kohakuterrarium.cli.uninstall.desktop import window_files
+from kohakuterrarium.cli.uninstall.desktop import (
+    window_cache,
+    window_files,
+    window_remembers,
+)
 from kohakuterrarium.cli.uninstall.fetched import Fetched, fetched, size_of
 from kohakuterrarium.cli.uninstall.later import remove_later
 from kohakuterrarium.cli.uninstall.logins import forget_logins
@@ -60,6 +64,8 @@ class Plan:
     commands: list[Path]
     runtime: list[Path]
     window: list[Path]
+    cache: list[Path]
+    remembers: bool
     downloads: list[Fetched]
     # the config folder with everything in it
     data: Path | None
@@ -68,7 +74,7 @@ class Plan:
     def files(self) -> list[Path]:
         """All that is deleted beside the commands and the downloads."""
         if self.data is None:
-            return [*self.runtime, *self.window]
+            return [*self.runtime, *self.window, *self.cache]
         apart = [one for one in self.runtime if not is_inside(one, [self.data])]
         return [self.data, *apart, *self.window]
 
@@ -98,9 +104,11 @@ async def _find(purge: bool) -> tuple[Plan, list[Fetched]]:
         commands=own_commands(),
         runtime=runtime_parts(),
         window=[
-            *(window_files() if window else []),
+            *(window_files(purge) if window else []),
             *([link_home()] if purge and link_home().exists() else []),
         ],
+        cache=window_cache(purge) if window else [],
+        remembers=window and not purge and window_remembers(),
         downloads=[one for one in downloads if one not in keeps],
         data=data if purge and data.exists() else None,
     )
@@ -134,6 +142,10 @@ def _going(plan: Plan) -> list[str]:
     elif plan.runtime:
         size = sum(map(size_of, plan.runtime)) // _MB
         lines.append(f"{runtime_dir()}  ({size} MB)")
+    if plan.cache:
+        size = sum(map(size_of, plan.cache)) // _MB
+        title = say("what the window of the app has cached")
+        lines.append(f"{title}  ({size} MB)" if size else title)
     return [*lines, *map(str, plan.window)]
 
 
@@ -143,6 +155,8 @@ def _staying(plan: Plan, keeps: list[Fetched]) -> list[str]:
     if plan.data is None and config_home().exists():
         text = "sessions, settings, keys and packages: {folder}"
         lines.append(say(text, folder=config_home()))
+    if plan.remembers:
+        lines.append(say("what the window of the app remembers, such as unsent text"))
     sessions = Path(here().sessions)
     if not sessions.is_relative_to(config_home()) and sessions.exists():
         lines.append(say("saved sessions: {folder}", folder=sessions))

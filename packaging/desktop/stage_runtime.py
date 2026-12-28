@@ -7,6 +7,8 @@ The installed app ships three resource directories next to the executable:
                        enough to install and activate a versioned release tree
 * ``bundled-release/`` the release-tree archive the launcher installs on first run
 
+For Windows it also writes ``unpacked-size.nsh``, which setup.exe is built with.
+
 Usage::
 
     python packaging/desktop/stage_runtime.py --platform win-x64 \\
@@ -259,6 +261,14 @@ def stage_release(release_dir: Path, destination: Path, python: str) -> list[Pat
     return copied
 
 
+def write_unpacked_size(bundled: Path, target: Path) -> int:
+    """Tell setup.exe how many KB the first start unpacks: setup says what KT needs, not only what it copies."""
+    (manifest,) = bundled.glob("*.manifest.json")
+    size = json.loads(manifest.read_text(encoding="utf-8"))["unpacked_bytes"]
+    target.write_text(f"!define KT_UNPACKED_KB {size // 1024}\n", encoding="utf-8")
+    return size // 1024
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--platform", required=True, choices=sorted(_triples()))
@@ -286,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
         compile_bytecode(shipped, library, args.stage / "bootstrap")
     bundled = args.stage / "bundled-release"
     stage_release(args.release_dir, bundled, python_minor(pin))
+    if args.platform.startswith("win"):
+        write_unpacked_size(bundled, args.stage / "unpacked-size.nsh")
     if args.stamp_version:
         print("installer version", stamp_version(TAURI_CONF, project_version()))
     if args.update_feed:

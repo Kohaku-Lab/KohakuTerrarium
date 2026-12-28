@@ -7,10 +7,10 @@ use std::sync::Mutex;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use tauri::http::{header, Response, StatusCode};
-use tauri::window::Color;
 use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Url;
 
+use crate::chrome::{ground, DARK, LIGHT};
 use crate::commands::Args;
 use crate::dialogs;
 use crate::overlay::is_label;
@@ -22,8 +22,6 @@ const LABEL_PREFIX: &str = "picture-";
 const PAGE: &str = include_str!("pictures.html");
 const PAGE_POLICY: &str =
     "default-src 'none'; img-src 'self' kt-picture:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
-const LIGHT: (u8, u8, u8) = (0xe3, 0xdd, 0xd5);
-const DARK: (u8, u8, u8) = (0x2a, 0x27, 0x24);
 const MAX_TITLE: usize = 200;
 
 /// A picture as its window shows it.
@@ -87,7 +85,7 @@ fn escaped(text: &str) -> String {
 }
 
 fn page_of(label: &str, picture: &Picture) -> String {
-    let (r, g, b) = if picture.dark { DARK } else { LIGHT };
+    let [r, g, b] = if picture.dark { DARK } else { LIGHT };
     PAGE.replace("{background}", &format!("#{r:02x}{g:02x}{b:02x}"))
         .replace("{address}", &format!("/{label}/file"))
         .replace("{title}", &escaped(&picture.title))
@@ -159,17 +157,13 @@ pub async fn open_picture_window(app: AppHandle, args: Args) -> bool {
     let Ok(url) = Url::parse(&format!("{SCHEME}://localhost/{label}")) else {
         return false;
     };
-    let (theme, (r, g, b)) = if picture.dark {
-        (Theme::Dark, DARK)
-    } else {
-        (Theme::Light, LIGHT)
-    };
+    let dark = picture.dark;
     let title = picture.title.clone();
     pictures.open.lock().unwrap().insert(label.clone(), picture);
     let built = WebviewWindowBuilder::new(&app, &label, WebviewUrl::CustomProtocol(url))
         .title(title)
-        .theme(Some(theme))
-        .background_color(Color(r, g, b, 0xff))
+        .theme(Some(if dark { Theme::Dark } else { Theme::Light }))
+        .background_color(ground(dark))
         .inner_size(
             side_of(spec, "width", 900.0),
             side_of(spec, "height", 700.0),

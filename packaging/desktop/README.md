@@ -135,10 +135,34 @@ the launcher.
 
 ### The template of setup.exe
 
-`nsis-hooks.nsh` and `nsis-english.nsh` are parts of the template in `@tauri-apps/cli`, whose version
+`nsis-hooks.nsh` and the files in `setup/words/` are parts of the template in `@tauri-apps/cli`, whose version
 `package.json` of the page names; build with that one, not with the newest. Another version can have other hooks,
 functions and variables. `tests/unit/packaging/nsis/` holds the template in use, and a test compares the
 names. For a new version put its `installer.nsi` there and try both installers over each other again.
+
+### Words, pictures and size of the installers
+
+`setup.exe` speaks the languages of the page and takes that of Windows; for any other it speaks English. Each language has
+one file in `setup/words/`: the bundler's own words of that language, changed where they say how an installed KT is
+named and what is kept, then ours, `kt...`, and the font of its windows. A test compares the files. The
+uninstaller speaks the language KT was installed in (`Installer Language` in the registry).
+
+The `.msi` is English. Windows Installer has one language in a file, so Tauri writes a file of full size for each language
+in `bundle.windows.wix.language`.
+
+`packaging/icons/make_icons.py` writes the pictures in `setup/pictures/` from the figure of the icon: the tall one of
+the first and last page (`side.bmp`), the one in the head of the others (`head.bmp`) and the two of the `.msi`.
+They are made for a screen at 250 %, and `KT_FIT` draws them in the size a window has; NSIS alone would leave out
+lines of them.
+
+At the end the uninstaller says above its bar where the sessions and settings still are (`KtDone`); the `.msi` says it
+in a message after the removal, which closes itself after a minute (`KtSayStays`). What the browser in the window has cached goes with the app, what a person typed and
+did not send stays (`cli/uninstall/desktop.py`); the box on the first page of the uninstaller deletes that too.
+
+The size on the page for the folder and in the list of apps is what is installed and what the first start unpacks into
+`.kohakuterrarium` together. `build_release_tree.py` writes the second into the manifest of the release
+(`unpacked_bytes`), and `stage_runtime.py` hands it on as `stage/unpacked-size.nsh`. While setup unpacks the
+release, one file with most of the size, its bar has no end (`KT_BAR`).
 
 ### Where Windows installs to
 
@@ -177,7 +201,8 @@ program of 64 bits, which `setup.exe` is not, and the notice for one file (`SHCN
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
 next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
-before that sign-in is not touched. The uninstaller of `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. Where setup
+before that sign-in is not touched. The uninstaller of `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`, and ends an
+open KT when the person goes on; with `/S` and `/P` it ends it at once. Where setup
 replaces files without it, the message of NSIS about a file in use names the KT that is open (`KtOpen`). With `/S`
 setup closes that KT, as Windows does for a silent `.msi`. What `/S` and `/P` have to say is in the Application log of
 Windows, under the source `Application`, for they have no last window. The `.msi` leaves

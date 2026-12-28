@@ -162,6 +162,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{what}(크리처의 데스크톱 {count}개 포함)",
         "{what}, Desktops von Kreaturen darin: {count}",
     ),
+    "what the window of the app has cached": (
+        "應用程式視窗的快取",
+        "应用窗口的缓存",
+        "アプリのウィンドウのキャッシュ",
+        "앱 창의 캐시",
+        "der Zwischenspeicher des App-Fensters",
+    ),
+    "what the window of the app remembers, such as unsent text": (
+        "應用程式視窗記著的東西，例如還沒送出的文字",
+        "应用窗口记着的东西，比如还没发送的文字",
+        "アプリのウィンドウが覚えているもの（未送信の文章など）",
+        "앱 창이 기억하는 것(보내지 않은 글 등)",
+        "was sich das App-Fenster merkt, etwa nicht gesendeter Text",
+    ),
     "all sessions, settings, keys and packages: {folder}": (
         "所有紀錄、設定、金鑰和套件：{folder}",
         "所有对话记录、设置、密钥和包：{folder}",

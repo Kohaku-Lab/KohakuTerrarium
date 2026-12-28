@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -250,3 +251,34 @@ def test_the_app_leaves_the_one_line_install_beside_it(
     assert _kt("self-uninstall", "--yes") == 0
     assert kt.exists() and (runtime / "versions/3.0.0/manifest.json").is_file()
     assert _there(home, DOWNLOADED) == set(DOWNLOADED)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the browser of Windows")
+def test_the_app_takes_its_cache_and_leaves_what_was_not_sent(
+    home, runtime, tmp_path, monkeypatch
+):
+    """Both uninstallers of Windows run this command."""
+    shutil.rmtree(runtime / "terminal")
+    app = tmp_path / "app"
+    _lay(app, {"python/python.exe": "", "bootstrap/x": ""})
+    monkeypatch.setenv("KT_PYTHON", str(app / "python/python.exe"))
+    monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(app / "bootstrap"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    unsent = {
+        "Default/Local Storage/leveldb/1.log": "a letter that was not sent",
+        "Default/IndexedDB/kt.leveldb/1.log": "a recording",
+    }
+    cached = {"Local State": "{}", "ShaderCache/1": "x", "Default/Cache/1": "x"}
+    window = tmp_path / "local/com.kohaku.terrarium/EBWebView"
+    places = {"com.kohaku.terrarium/.window-state.json": "{}"}
+    _lay(home, MINE)
+    _lay(window, unsent | cached)
+    _lay(tmp_path / "roaming", places)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))
+    _lay(tmp_path / "temp", {"kt-desktop-1-a-2.json": "{}", "of-others.json": "{}"})
+    assert _kt("self-uninstall", "--yes") == 0
+    assert _there(window, unsent | cached) == set(unsent)
+    assert [path.name for path in (tmp_path / "temp").iterdir()] == ["of-others.json"]
+    assert _there(tmp_path / "roaming", places) == set(places)
+    assert _kt("self-uninstall", "--purge", "--yes") == 0
+    assert not window.parent.exists() and _there(tmp_path / "roaming", places) == set()

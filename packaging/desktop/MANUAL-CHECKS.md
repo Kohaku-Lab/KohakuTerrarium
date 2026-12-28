@@ -14,7 +14,7 @@ Windows:
 - Library -> install a package: it installs although there is no git.
 - Give a session a PDF and ask what is in it: the creature reads it. In a terminal, `kt doctor` names no package that does not load.
 - Close the window and open the app again: the session is there.
-- Uninstall while the app runs: the app folder, the `kt` commands and `%USERPROFILE%\.kohakuterrarium\runtime\versions` are gone; sessions and settings in `.kohakuterrarium` stay, and a new installation finds them.
+- Uninstall while the app runs and `kt` is open in a terminal: both end, the last window names the folder of the sessions, and the app folder, the `kt` commands and `%USERPROFILE%\.kohakuterrarium\runtime\versions` are gone; sessions and settings in `.kohakuterrarium` stay, and a new installation finds them.
 
 macOS (Apple silicon):
 - Download the `.dmg` with Safari, so that Gatekeeper checks it, open it and drag the app to Applications.
