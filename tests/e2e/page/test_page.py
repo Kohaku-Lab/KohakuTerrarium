@@ -1247,6 +1247,7 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
 
     Beside the last commit stand that file and one the creature writes; a line that was
     there before is marked, and the creature is told which one. Without Git there is no list.
+    Where the editor is narrow, the buttons at marked lines are still all in it.
     """
     script = [
         {"match": "Save the plan", "response": _writes("plan.txt")},
@@ -1325,6 +1326,14 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
         look_at("two")
         part("v2-file-tree").get_by_text("notes.txt").wait_for(timeout=SHOWN)
         assert part("ws-view-changes").count() == 0
+
+        page.set_viewport_size({"width": 1150, "height": 800})
+        editor.get_by_text("of two").click(click_count=3, timeout=SHOWN)
+        last = part("ask-explain")
+        last.wait_for(timeout=SHOWN)
+        ends = [one.bounding_box() for one in (last, editor)]
+        button, whole = (box["x"] + box["width"] for box in ends)
+        assert button <= whole
         page.close()
 
 

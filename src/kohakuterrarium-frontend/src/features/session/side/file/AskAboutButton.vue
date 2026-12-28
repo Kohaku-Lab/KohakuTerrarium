@@ -1,6 +1,6 @@
 <template>
   <span class="kt-ask-about" @mousedown.prevent>
-    <button type="button" class="kt-ask-about__one" :title="keys" data-test="ask-about" @click="$emit('ask')"><span class="i-carbon-chat" aria-hidden="true" />{{ t("reference.askThis") }}</button>
+    <button type="button" class="kt-ask-about__one" :title="keys" data-test="ask-about" @click="$emit('ask')"><span class="i-carbon-chat shrink-0" aria-hidden="true" />{{ t("reference.askThis") }}</button>
     <template v-if="!inRoom">
       <button v-for="what in SAYS" :key="what" type="button" class="kt-ask-about__one" :title="t('reference.sendsNow')" :data-test="`ask-${what}`" @click="$emit('say', t(`reference.${what}Said`))">{{ t(`reference.${what}`) }}</button>
     </template>
@@ -44,28 +44,28 @@ const inRoom = computed(() => {
 }
 .kt-ask-about__one {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
-  height: 1.75rem;
+  min-width: 0;
+  min-height: 1.75rem;
   gap: 0.375rem;
   padding: 0 0.625rem;
   border: 0;
   background: none;
+  box-shadow: -1px -1px 0 var(--kg-edge-iolite);
   color: var(--kg-ink-iolite);
   font-family: var(--font-sans, system-ui, sans-serif);
   font-size: var(--kt-fs-caption);
   font-weight: 500;
-  white-space: nowrap;
+  text-align: start;
   cursor: pointer;
-}
-.kt-ask-about__one + .kt-ask-about__one {
-  border-inline-start: 1px solid var(--kg-edge-iolite);
 }
 .kt-ask-about__one:hover {
   background: var(--kg-wash-iolite);
 }
 @media (pointer: coarse) {
   .kt-ask-about__one {
-    height: 2.75rem;
+    min-height: 2.75rem;
     padding: 0 0.875rem;
   }
 }
