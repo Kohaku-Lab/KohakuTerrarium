@@ -599,7 +599,11 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 - `OutputRecorder`（`testing.output`）：记录 `writes`（整段文字）、`streams`（流式片段）和 `activities`；`all_text` 和 `stream_text` 把它们拼起来。`reset()` / `clear_all()`、`assert_text_contains(...)`、`assert_no_text()`、`assert_activity_count(...)`。
 - `EventRecorder`（`testing.events`）：`record`、`events`、`of_type`、`of_source`、`types_in_order`、`sources_in_order`、`count`、`clear`、`assert_order`、`assert_before`。
 - `TestAgentBuilder`（`testing.agent`）：链式写法的测试 harness，给单元测试式的 Agent 测试用（`with_llm_script`、`with_llm`、`with_builtin_tools`、`with_tool`、`with_system_prompt`、`with_session`、`with_output`、`with_named_output`、`with_ephemeral`、`build()`）。`TestTerrariumBuilder` 对引擎做同样的事。
-- `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`：在一次测试运行里，把所有供应商都换成 `ScriptedLLM`。
+- `ScriptedExternalCreature`（`testing.external`）：按脚本走轮次、不驱动真实程序的[外部生物](../guides/external-creatures.md)：`queue(...)`、`release()`、`is_parked`。
+- `FakeChatApp` 和 `FakeChat`（`testing.chat_app`）：内存版[聊天应用](../guides/custom-modules.md#聊天应用)。`FakeChat` 是人这一侧：`bot`、`place`、`write`、`react`、`edit`、`cut`（连接断开）、`texts(place)`。
+- `FakeClock(start)`（`testing.clock`）：只有测试能拨动的时钟，测定时器和时间用：`await advance(seconds, settled)`、`set(now)`、`sleep(seconds)`（模拟电脑睡眠）、`waiters`。
+- `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`（`testing.llm_seam`）：在一次测试运行里，把所有供应商都换成 `ScriptedLLM`。`install_llm_seam` 返回 `LLMSeam`，它的 `built` 列出发出去过的模型；`real_llm_providers` 是一个上下文，里面允许创建真实的供应商。
+- `FakeLLMProvider`（`testing.fake_llm_provider`）：给要走 profile 和密钥的测试用：照 `script_path` 指的文件回答，每一轮重新读一次，并记下拿到的 `api_key`。
 
 `bootstrap.llm.create_llm_provider` + `bootstrap.agent_init.create_llm_provider` 这处 monkeypatch 接缝，只留给框架在内部自己构造 Agent 的路径（配置文件、继续对话、配方）。
 
