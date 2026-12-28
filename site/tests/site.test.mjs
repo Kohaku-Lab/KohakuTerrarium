@@ -114,6 +114,26 @@ test('the front page begins with both ways to install, apart, and everything on 
   }
 })
 
+test('the front page shows KT in the language of the page, light and dark, and fetches no such picture before it is near', async () => {
+  const counts = []
+  for (const code of LANGUAGES) {
+    const page = await read(`${code}.html`)
+    const shots = [...page.matchAll(/<picture class="when-(light|dark)">(.*?)<\/picture>/gs)]
+    counts.push(shots.length)
+    const seen = new Set()
+    for (const [, theme, html] of shots) {
+      assert.match(html, /<img [^>]*width="\d+" height="\d+" alt="[^"]+" loading="lazy"/)
+      for (const [, name] of html.matchAll(/ (?:src|srcset)="\/([^"]+)"/g)) {
+        assert.ok(files.has(name) && name.includes(`-${theme}`), name)
+        seen.add(name)
+      }
+    }
+    for (const other of LANGUAGES.filter((one) => one !== code)) for (const name of seen) assert.ok(!(await read(`${other}.html`)).includes(name), `${other} shows a picture of ${code}: ${name}`)
+    assert.equal(page.slice(page.indexOf('<section class="inside"')).split('</section>')[0].split(`href="/${code}/docs/whats-in-kt#`).length - 1, 17)
+  }
+  assert.deepEqual(counts, [20, 20, 20])
+})
+
 test('a package manager shows below its own product and system, folded, and not before it has the package', async () => {
   const code = 'en'
   const list = [

@@ -19,6 +19,7 @@ the same pages without their dates and says so.
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
 | `src/coming.mjs` | the time before 3.0: the line above every page, the words beside what works only then, and what stands beside a candidate |
 | `src/story/`, `src/assets/story/` | the page about what is new, one file for each language, with its styles and pictures; written by a script from sources outside of this folder |
+| `src/assets/front/` | pictures of KT that only the front page has; its others are those of `docs/<language>/pictures`, `images/readme/page` and `src/assets/story` (`src/pages/home/pictures.mjs`) |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
 | `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
@@ -66,9 +67,10 @@ package needs a deploy. It hands on only what `src/get/places.mjs` and the marke
 
 ## Pages
 
-- `/{lang}` is the front page: the two ways to install, the living graph, the examples in
-  short with what keeps them going, how one installs, learns, makes and looks after them, the first piece of code for a
-  developer, the family tree and a creature that writes a creature.
+- `/{lang}` is the front page: the two ways to install, the living graph, KT in large pictures, its areas by name
+  (each leads to its heading in `docs/<language>/whats-in-kt.md`), the examples in short, what KT works with, how one
+  installs, learns, makes and looks after creatures, and one section for developers with the first piece of code and the
+  family tree.
 - `/{lang}/examples` has the eight examples, with a table of contents: a large picture of each, who is in it, how to start it.
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
@@ -100,7 +102,8 @@ phone both show. Both are in `src/pages/home/views.mjs`.
 
 ## Words first, and the place where it happens
 
-On the front page and the session page the words lead. `src/pages/screens/spot.mjs` shows beside or below
+Below "What it looks like" the front page shows whole windows (`src/pages/home/looks.mjs`), and a phone gets a closer
+picture of each. Everywhere else on it, and on the session page, the words lead. `src/pages/screens/spot.mjs` shows beside or below
 them only the part of KT where the thing happens, never a whole window: one pixel of KT is one pixel here,
 so its letters are read. A graph is shown whole, because it is the thing itself. The question that shows
 on every device has the switch between devices.

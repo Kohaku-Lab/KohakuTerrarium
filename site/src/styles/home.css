@@ -380,13 +380,6 @@
   margin-top: 8px;
 }
 
-.birth .stage > .playing {
-  position: absolute;
-  z-index: 3;
-  right: 14px;
-  bottom: 14px;
-}
-
 #scenes:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -492,6 +485,134 @@
   background: linear-gradient(transparent 40%, color-mix(in oklab, var(--kg-mark-aquamarine) 22%, transparent) 40%) var(--kg-card);
 }
 
+/* KT itself. A sentence stands beside its picture, which is as large as the page allows. */
+.front > .looks {
+  padding-top: var(--row);
+}
+
+.looks ul {
+  display: grid;
+  gap: clamp(36px, 4.4vw, 64px);
+  margin-top: 28px;
+}
+
+.looks li {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 12px clamp(24px, 2.6vw, 40px);
+}
+
+.looks li p {
+  color: var(--kg-text-2);
+}
+
+.looks li b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--kg-text);
+  font-size: var(--site-h3);
+  line-height: 1.4;
+}
+
+.shot {
+  overflow: hidden;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: var(--kg-radius-card);
+  background: var(--kg-canvas);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.shot .when-dark,
+:root[data-theme="dark"] .shot .when-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .shot .when-dark {
+  display: block;
+}
+
+/* The graph, and one of its cards open: of one height. */
+.looks .graph .shots {
+  display: grid;
+  grid-template-columns: minmax(0, 1.59fr) minmax(0, 0.786fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* The areas of KT by name. */
+.inside ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 32px;
+  margin-top: 24px;
+}
+
+.inside li {
+  position: relative;
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--kg-line);
+}
+
+.inside h3 {
+  font-size: var(--kg-fs-emphasis);
+}
+
+.inside h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.inside li p {
+  color: var(--kg-muted);
+}
+
+/* What KT works with: the picture shows the top of its place. */
+.with ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px clamp(20px, 2.4vw, 32px);
+  margin-top: 24px;
+}
+
+.with .shot img {
+  aspect-ratio: 1088 / 736;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* A list that goes on below its picture. */
+.with :is([data-shot="agents"], [data-shot="models"]) {
+  position: relative;
+}
+
+.with :is([data-shot="agents"], [data-shot="models"])::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 48px;
+  background: linear-gradient(transparent, var(--kg-canvas));
+}
+
+.with h3 {
+  margin-top: 16px;
+}
+
+.with li p {
+  margin-top: 4px;
+  color: var(--kg-text-2);
+}
+
+.with .to a {
+  display: inline-block;
+  margin-inline-end: 14px;
+}
+
 /* What you can build. */
 .front > .shelf {
   padding-top: var(--row);
@@ -562,15 +683,20 @@
   display: none;
 }
 
+.also {
+  max-width: 52em;
+  margin-top: 24px;
+}
+
 /* The first piece of code. */
-.dev {
+.dev .first {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   align-items: center;
   gap: 28px clamp(24px, 5vw, 80px);
 }
 
-.dev > div:first-child > h3 {
+.dev .first > div:first-child > h3 {
   margin-top: 24px;
   color: var(--kg-muted);
   font-size: var(--kg-fs-body);
@@ -583,6 +709,16 @@
 }
 
 /* The family tree. */
+.family {
+  margin-top: clamp(36px, 4.4vw, 64px);
+}
+
+.family > p {
+  max-width: 42em;
+  margin-top: 4px;
+  color: var(--kg-text-2);
+}
+
 .kin.live {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
@@ -685,125 +821,8 @@
   font-weight: 600;
 }
 
-.sheets pre,
-.birth .file pre {
-  padding: 12px 14px;
-  overflow-x: auto;
-  border-radius: var(--kg-radius-control);
-  background: var(--kg-code);
-  color: var(--kg-text-2);
-  font-size: var(--kg-fs-body);
-  line-height: 1.6;
-}
-
-:is(.sheets, .birth) pre b {
-  color: var(--kg-ink-iolite);
-  font-weight: 600;
-}
-
-/* A creature writes a creature. */
-#birth {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px 40px;
-  margin-top: 28px;
-}
-
-.birth .stage {
-  min-height: 420px;
-  border-radius: var(--kg-radius-card);
-}
-
-.strands {
-  display: grid;
-  grid-template-columns: 7.5em minmax(0, 1fr);
-  align-items: center;
-  gap: 14px 12px;
-}
-
-.strand {
-  display: flex;
-  gap: 2px;
-  height: 56px;
-  padding: 3px;
-  overflow: hidden;
-  border: 1.5px solid var(--kg-line-strong);
-  border-radius: 28px;
-  background: var(--kg-card);
-}
-
-.strand i {
-  border-radius: 3px;
-  background: color-mix(in oklab, var(--kg-muted) 42%, var(--kg-card));
-}
-
-.strand .b1 {
-  background: color-mix(in oklab, var(--kg-muted) 62%, var(--kg-card));
-}
-
-.strand .b2 {
-  background: color-mix(in oklab, var(--kg-muted) 26%, var(--kg-card));
-}
-
-.strand i:first-child {
-  border-radius: 24px 3px 3px 24px;
-}
-
-.strand i:last-child {
-  border-radius: 3px 24px 24px 3px;
-}
-
-.strand .own {
-  background: var(--kg-mark-iolite);
-}
-
-.strand.child i {
-  opacity: 0;
-  transform: translateY(-74px);
-}
-
-.strand.child .own {
-  transform: translateY(60px);
-}
-
-.strand.child .in {
-  opacity: 1;
-  transform: none;
-}
-
-.birth .file p {
-  margin: 20px 0 6px;
-  color: var(--kg-muted);
-  font: var(--kg-fs-caption) var(--kg-font-mono);
-}
-
-.birth .file pre {
-  height: 14.6em;
-}
-
-.birth .file u {
-  display: inline-block;
-  width: 8px;
-  height: 1.1em;
-  background: var(--kg-text);
-  vertical-align: -2px;
-}
-
-.birth ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-top: 16px;
-  color: var(--kg-muted);
-}
-
-.birth li.on {
-  color: var(--kg-text);
-  font-weight: 600;
-}
-
 /* Lists of words. */
-:is(.more, .why, .next) {
+:is(.more, .next) {
   display: grid;
   gap: 24px clamp(24px, 5vw, 80px);
 }
@@ -830,12 +849,11 @@
   font-weight: 500;
 }
 
-.why {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-}
-
-.why h2 {
-  grid-column: 1 / -1;
+.why ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(24px, 5vw, 80px);
+  margin-top: 12px;
 }
 
 .why li {
@@ -847,10 +865,6 @@
 
 .why li b {
   color: var(--kg-text);
-}
-
-.why p {
-  margin-top: 14px;
 }
 
 .next ul {
@@ -866,14 +880,6 @@
 
 .next p {
   color: var(--kg-muted);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .strand.child i {
-    transition:
-      transform 0.5s cubic-bezier(0.3, 0.8, 0.4, 1),
-      opacity 0.3s;
-  }
 }
 
 @media (max-width: 1099px) {
@@ -893,15 +899,21 @@
 }
 
 @media (max-width: 899px) {
+  .inside ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
   .teams {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dev,
+  .looks li,
+  .with ul,
+  .dev .first,
   .kin.live,
-  #birth,
   .more,
-  .why,
+  .why ul,
   .next {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -911,7 +923,34 @@
   }
 }
 
+/* The picture beside its text. */
+@media (min-width: 640px) and (max-width: 899px) {
+  .with li {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 24px;
+  }
+
+  .with .shot {
+    grid-row: 1 / 4;
+    align-self: start;
+  }
+
+  .with li > :not(.shot) {
+    grid-column: 2;
+  }
+
+  .with h3 {
+    margin-top: 0;
+  }
+}
+
 @media (max-width: 639px) {
+  .looks .graph .shots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .hero .stage {
     width: 100%;
   }
@@ -949,11 +988,6 @@
   #scenes:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px 12px;
-  }
-
-  .birth .stage > .playing {
-    right: auto;
-    left: 14px;
   }
 
   .teams {
@@ -998,14 +1032,9 @@
     height: auto;
   }
 
-  .strands,
   .more dl > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
-  }
-
-  .strand {
-    height: 46px;
   }
 }
 
