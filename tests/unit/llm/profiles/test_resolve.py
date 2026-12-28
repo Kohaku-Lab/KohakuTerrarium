@@ -42,7 +42,13 @@ MERE_MEDIUM = {"reasoning_effort": "medium", "fallbacks": ["reasoning_effort"]}
         ),
         (
             "glm-coding/glm-5.3",
-            {"backend_type": "anthropic", "extra_body": {"auth_as_bearer": True}},
+            {
+                "backend_type": "anthropic",
+                "extra_body": {
+                    "auth_as_bearer": True,
+                    "output_config": {"effort": "max"},
+                },
+            },
         ),
     ],
 )
@@ -284,7 +290,7 @@ class TestTheSettingsOfACreature:
         "model, usual, effort",
         [
             # It has no medium, and by itself thinks more than the next lower level.
-            ("kimi-code/k3.1-pro", None, "high"),
+            ("glm-coding/glm-5.4", None, "max"),
             ("codex/gpt-6-sol", "high", "high"),
         ],
     )

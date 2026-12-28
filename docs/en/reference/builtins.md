@@ -778,8 +778,8 @@ uses all of it on a plan that has it.
 
 | Preset (short names) | Context | Thinking (**start**) | Other groups |
 |---|---|---|---|
-| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
-| `glm-5.3-flash` | 262k | - | - |
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 262k | `low`, `high`, **`max`** | - |
 
 The window is 1M; the presets work with 262k, `context=1m` uses all of it.
 
