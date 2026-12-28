@@ -170,6 +170,9 @@ does not know, the picture is counted without one.
 A creature on a ChatGPT or Grok subscription has the tool by itself. For any other, write
 `image_gen` under `tools:` [in its config](configuration.md).
 
+**Videos.** A creature on a Grok subscription also has `video_gen`: a clip of 1 to 15 seconds, up to 1080p, from words
+or from a picture it made or you gave it.
+
 ## Where keys are kept
 
 | What | Where |
