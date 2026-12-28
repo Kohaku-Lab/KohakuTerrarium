@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import signal
 import sys
 from pathlib import Path
 
@@ -121,7 +122,7 @@ async def test_the_offer_comes_after_a_join_in_a_terminal(
     async with open_host(tmp_path / "sessions") as (address, _service, _tokens):
         words = ["client", "--host", address, "--token", "t", "--name", "gpu"]
         args = build_parser().parse_args(words)
-        seen = []
+        seen, on_ctrl_c = [], signal.getsignal(signal.SIGINT)
         for terminal in (False, True, True):
             monkeypatch.setattr(sys.stdout, "isatty", lambda t=terminal: t)
             running = asyncio.create_task(lab_client._run_worker(args))
@@ -134,6 +135,8 @@ async def test_the_offer_comes_after_a_join_in_a_terminal(
             await running
             seen.append("kt service install" in shown + capsys.readouterr().out)
     assert seen == [False, True, False]
+    # Another Ctrl+C while the process ends does not go to the loop that is closed.
+    assert signal.getsignal(signal.SIGINT) is on_ctrl_c
 
 
 async def test_an_installed_worker_joins_and_an_uninstalled_one_leaves(

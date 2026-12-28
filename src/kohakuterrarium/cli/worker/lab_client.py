@@ -435,7 +435,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             """Schedule worker shutdown from the Windows signal handler."""
             loop.call_soon_threadsafe(stop_event.set)
 
-        signal.signal(signal.SIGINT, _on_sigint_win)
+        on_sigint_before = signal.signal(signal.SIGINT, _on_sigint_win)
         ends_when_asked(lambda: loop.call_soon_threadsafe(stop_event.set))
     else:
 
@@ -472,6 +472,9 @@ async def _run_worker(args: argparse.Namespace) -> None:
         work.cancel()
         await asyncio.wait({work})
         watchdog.stop()
+        if sys.platform == "win32":
+            # The loop closes soon, and could take no further Ctrl+C.
+            signal.signal(signal.SIGINT, on_sigint_before)
     if not work.cancelled():
         work.result()
 
