@@ -196,7 +196,8 @@ class Shell:
             await self.tasks.pop(0)
 
     async def panel(self, picker, on_open=None):
-        self.menus.append([item["value"] for item in picker.items])
+        items = getattr(picker, "items", ())  # A prompt has none.
+        self.menus.append([item["value"] for item in items])
         return self.choices.pop(0)
 
     async def command(self, text):

@@ -86,8 +86,23 @@ def add_config_subparser(subparsers):
     k_set = key_sub.add_parser("set", help="Set the API key for a provider")
     k_set.add_argument("provider")
     k_set.add_argument("value", nargs="?", default=None)
+    k_set.add_argument(
+        "--name",
+        help="Its name among several keys: add it, or change the one of the name",
+    )
     k_del = key_sub.add_parser("delete", help="Delete the stored key")
     k_del.add_argument("provider")
+    k_del.add_argument("--name", help="Which of several keys")
+    k_first = key_sub.add_parser(
+        "first", help="Use one of several keys before the others"
+    )
+    k_first.add_argument("provider")
+    k_first.add_argument("name", help="Which of several keys")
+    k_rotate = key_sub.add_parser(
+        "rotate", help="Whether KT goes on with the next key when one is refused"
+    )
+    k_rotate.add_argument("provider")
+    k_rotate.add_argument("switch", choices=["on", "off"])
 
     login_parser = sub.add_parser("login", help="Authenticate with a provider")
     login_parser.add_argument("provider", nargs="?", default="")

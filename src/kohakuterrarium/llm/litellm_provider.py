@@ -71,12 +71,14 @@ class LiteLLMProvider(BaseLLMProvider):
             extra=self.config.extra,
             retry_policy=self.config.retry_policy,
         )
-        return LiteLLMProvider(
+        sibling = LiteLLMProvider(
             model=name,
             api_key=self._api_key,
             config=new_config,
             **self._extra_kwargs,
         )
+        sibling.keys = self.keys
+        return sibling
 
     async def _stream_chat(
         self,
@@ -86,6 +88,7 @@ class LiteLLMProvider(BaseLLMProvider):
         provider_native_tools: list[Any] | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[str]:
+        await self._key_ready()
         params = await asyncio.to_thread(
             self._build_params, messages, tools=tools, stream=True, **kwargs
         )
@@ -202,6 +205,7 @@ class LiteLLMProvider(BaseLLMProvider):
         messages: list[dict[str, Any]],
         **kwargs: Any,
     ) -> ChatResponse:
+        await self._key_ready()
         params = await asyncio.to_thread(
             self._build_params, messages, stream=False, **kwargs
         )

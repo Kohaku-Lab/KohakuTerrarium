@@ -1,5 +1,7 @@
 """
 Store provider API keys and resolve them from worker or standalone sources.
+
+A provider has one key, or several in the order they are used; ``secret_store`` keeps them.
 """
 
 import os
@@ -7,35 +9,41 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
+from typing import Any
 
-import yaml
-
-from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles import secret_store
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.llm.profiles.secret_store import (
+    ENVIRONMENT,
+    FIRST,
+    ApiKey,
+    KeyList,
+    file_keys_to_change,
+    keys_path,
+    lists_path,
+    place_of,
+    store_places,
+    stored_keys,
+    unlisted_id,
+    write_file_keys,
+    written_lists,
+)
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
-from kohakuterrarium.utils.file.computer import why_unreadable
-from kohakuterrarium.utils.file.parsed import ParsedFile
-from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
+_first_usable = deferred("kohakuterrarium.llm.keys.choosing:first_usable")
+_put_first = deferred("kohakuterrarium.llm.keys.editing:put_first")
+_drop_first = deferred("kohakuterrarium.llm.keys.editing:drop_first")
+_drop_all = deferred("kohakuterrarium.llm.keys.editing:drop_all")
+
 logger = get_logger(__name__)
-
-# Preserve display constants while live I/O resolves the current config root.
-
-
-_keys_file = ParsedFile(yaml.safe_load)
-
-
-def _keys_path() -> Path:
-    """Resolve the API key store against the current configuration root."""
-    return config_path() / "api_keys.yaml"
 
 
 def keys_stamp() -> tuple:
     """A value that differs after a key stored on this computer was changed."""
-    return tuple(_file_stamp(p) for p in (_keys_path(), *secret_store.record_paths()))
+    paths = (keys_path(), lists_path(), *secret_store.record_paths())
+    return tuple(_file_stamp(p) for p in paths)
 
 
 def _file_stamp(path: Path) -> tuple[int, int] | None:
@@ -63,6 +71,7 @@ PROVIDER_KEY_MAP: dict[str, str] = {
 
 # Workers install one synchronous resolver for local and host identity caches.
 _resolver: Callable[[str], str] | None = None
+_list_resolver: Callable[[str], KeyList | None] | None = None
 
 _trial: ContextVar[tuple[str, str]] = ContextVar("api_key_trial", default=("", ""))
 
@@ -82,43 +91,40 @@ def _tried(provider: str) -> str:
     return key if name and name == provider else ""
 
 
-def register_api_key_resolver(resolver: Callable[[str], str]) -> None:
-    """Install the authoritative synchronous credential resolver used by workers."""
-    global _resolver
-    _resolver = resolver
+def register_api_key_resolver(
+    resolver: Callable[[str], str],
+    lists: Callable[[str], KeyList | None] | None = None,
+) -> None:
+    """Install the authoritative synchronous credential resolver used by workers.
+
+    ``lists`` gives all keys of a provider that has several.
+    """
+    global _resolver, _list_resolver
+    _resolver, _list_resolver = resolver, lists
 
 
 def clear_api_key_resolver() -> None:
     """Remove the installed credential resolver if present."""
-    global _resolver
-    _resolver = None
+    global _resolver, _list_resolver
+    _resolver = _list_resolver = None
 
 
 def save_api_key(provider: str, key: str) -> None:
-    """Save an API key for a provider; an empty key removes it.
+    """Save the first API key of a provider; an empty key removes that one.
 
     With the keychain active the key goes there and never into the key file.
     """
-    if secret_store.active():
-        if key:
-            secret_store.put(provider, key)
-        else:
-            secret_store.drop(provider)
-        file_keys = _file_keys_to_change()
-        if provider in file_keys:
-            del file_keys[provider]
-            _write_file_keys(file_keys)
-        logger.info(
-            "API key saved", provider=provider, store=secret_store.MODE_KEYCHAIN
-        )
+    if provider in written_lists():
+        _put_first(provider, key) if key else _drop_first(provider)
+        logger.info("API key saved", provider=provider)
         return
-    keys = _file_keys_to_change()
-    if key:
-        keys[provider] = key
-    else:
-        keys.pop(provider, None)
-    _write_file_keys(keys)
+    store_places({provider: key})
     logger.info("API key saved", provider=provider)
+
+
+def drop_api_keys(provider: str) -> None:
+    """Remove every key of a provider, and what is known of them."""
+    _drop_all(provider)
 
 
 def switch_secret_store(mode: str) -> int:
@@ -130,7 +136,7 @@ def switch_secret_store(mode: str) -> int:
     if mode == secret_store.MODE_KEYCHAIN:
         if not secret_store.keychain_available():
             raise secret_store.SecretStoreError("no system keychain is available")
-        file_keys = _file_keys_to_change()
+        file_keys = file_keys_to_change()
         moving = {name: key for name, key in file_keys.items() if key}
         for name, key in moving.items():
             secret_store.put(name, key)
@@ -139,12 +145,12 @@ def switch_secret_store(mode: str) -> int:
                     f"the {name} key did not store correctly"
                 )
         secret_store.set_configured_mode(mode)
-        _write_file_keys({name: key for name, key in file_keys.items() if not key})
+        write_file_keys({name: key for name, key in file_keys.items() if not key})
         return len(moving)
     if mode != secret_store.MODE_FILE:
         raise secret_store.SecretStoreError(f"unknown secret store {mode!r}")
     stored = secret_store.all_keys() if secret_store.keychain_available() else {}
-    _write_file_keys({**_file_keys_to_change(), **stored})
+    write_file_keys({**file_keys_to_change(), **stored})
     secret_store.set_configured_mode(mode)
     for name in stored:
         secret_store.drop(name)
@@ -176,8 +182,11 @@ def get_api_key(provider_or_env: str) -> str:
         logger.debug("no key on this worker, none lent by the host", provider=provider)
         return ""
 
+    if provider in written_lists():
+        return pick_key(provider, PROVIDER_KEY_MAP.get(provider, "")).secret
+
     # Standalone resolution prefers the persisted key over environment fallbacks.
-    keys = _load_api_keys()
+    keys = stored_keys()
     if provider in keys and keys[provider]:
         return keys[provider]
     env_var = PROVIDER_KEY_MAP.get(provider, provider_or_env)
@@ -201,7 +210,9 @@ def has_api_key(provider_or_env: str) -> bool:
             return bool(_resolver(provider))
         except Exception:  # pragma: no cover - resolver failures are external
             return False
-    keys = _load_api_keys()
+    if provider in written_lists():
+        return bool(local_key_list(provider, PROVIDER_KEY_MAP.get(provider, "")).keys)
+    keys = stored_keys()
     if keys.get(provider):
         return True
     env_var = PROVIDER_KEY_MAP.get(provider, provider_or_env)
@@ -210,18 +221,98 @@ def has_api_key(provider_or_env: str) -> bool:
 
 def local_backend_key(name: str, env_var: str) -> str:
     """Resolve a key stored under the provider or its env-var name, then that setting."""
-    keys = _load_api_keys()
+    keys = stored_keys()
     stored = keys.get(name) or (keys.get(env_var) if env_var else "")
     return interpolate_env_vars(stored or os.environ.get(env_var, ""))
 
 
+def local_key_list(provider: str, env_var: str = "") -> KeyList:
+    """Every key that this computer has for ``provider`` (requires blocking).
+
+    The one of the environment counts while no other is stored, or where the user has
+    put it among the others.
+    """
+    stored = stored_keys()
+    written = written_lists().get(provider) or {}
+    keys: list[ApiKey] = []
+    for entry, secret in entries_of(provider, env_var, stored, written):
+        secret = interpolate_env_vars(secret)
+        # One text is one key, also when the environment holds a stored one.
+        if secret and all(secret != key.secret for key in keys):
+            keys.append(ApiKey(secret, entry["id"], entry.get("name") or ""))
+    return KeyList(provider, tuple(keys), written.get("rotate") is not False)
+
+
+def entries_of(
+    provider: str, env_var: str, stored: dict[str, str], written: dict[str, Any]
+) -> list[tuple[dict[str, str], str]]:
+    """Each key of a provider as its list has it, with the secret as it is stored."""
+    listed = [
+        one
+        for one in written.get("keys") or ()
+        if isinstance(one, dict) and isinstance(one.get("id"), str)
+    ] or [{"id": FIRST}]
+    main = str(stored.get(provider) or "")
+    if main and listed[0]["id"] == ENVIRONMENT:
+        listed.insert(0, {"id": unlisted_id(listed)})
+    given = env_var and str(stored.get(env_var) or os.environ.get(env_var, ""))
+    found = []
+    for at, one in enumerate(listed):
+        if one["id"] == ENVIRONMENT:
+            one, secret = {"id": ENVIRONMENT, "name": env_var}, given
+        else:
+            secret = str(stored.get(place_of(provider, one["id"])) or "")
+            secret = main if at == 0 else secret
+        if secret:
+            found.append((one, secret))
+    if not found and given:
+        found = [({"id": ENVIRONMENT, "name": env_var}, given)]
+    return found
+
+
+def key_list(provider: str, env_var: str = "") -> KeyList:
+    """The keys of ``provider`` as creatures here use them (requires blocking)."""
+    if tried := _tried(provider):
+        return KeyList(provider, (ApiKey(tried),))
+    if _resolver is None:
+        return local_key_list(provider, env_var)
+    lent = _list_resolver(provider) if _list_resolver is not None else None
+    if lent is not None:
+        return lent
+    key = get_api_key(provider) or (get_api_key(env_var) if env_var else "")
+    return KeyList(provider, (ApiKey(key, FIRST),) if key else ())
+
+
+def has_several(provider: str) -> bool:
+    """Whether ``provider`` has more than one key, without reading them."""
+    if _tried(provider):
+        return False
+    if _resolver is not None:
+        lent = _list_resolver(provider) if _list_resolver is not None else None
+        return lent is not None and len(lent.keys) > 1
+    return len((written_lists().get(provider) or {}).get("keys") or ()) > 1
+
+
+def pick_key(provider: str, env_var: str = "", wanted: str = "") -> ApiKey:
+    """The key to use now; its ``secret`` is empty when there is none.
+
+    ``wanted`` is the id or the name of one that comes before the others.
+    """
+    found = key_list(provider, env_var)
+    if len(found.keys) > 1:
+        return _first_usable(found, wanted)
+    return found.keys[0] if found.keys else ApiKey("")
+
+
 def stored_key(name: str) -> str:
     """The key saved under ``name``, not one from the environment."""
-    return str(_load_api_keys().get(name) or "")
+    return str(stored_keys().get(name) or "")
 
 
 def backend_api_key(name: str, env_var: str) -> str:
     """Use the same scoped credential for discovery, chat and credential rotation."""
+    if has_several(name):
+        return pick_key(name, env_var).secret
     if tried := _tried(name):
         return tried
     if _resolver is not None:
@@ -241,14 +332,9 @@ def usable_key(name: str, env_var: str, base_url: str) -> str:
     return NO_KEY
 
 
-def stored_keys() -> dict[str, str]:
-    """Every key saved on this computer by its name, not those from the environment."""
-    return _load_api_keys()
-
-
 def list_api_keys() -> dict[str, str]:
     """List stored API keys (masked)."""
-    keys = _load_api_keys()
+    keys = stored_keys()
     masked = {}
     for provider, key in keys.items():
         if key and len(key) > 8:
@@ -256,48 +342,3 @@ def list_api_keys() -> dict[str, str]:
         elif key:
             masked[provider] = "****"
     return masked
-
-
-def _load_api_keys() -> dict[str, str]:
-    """Every stored key: the key file's, plus the keychain's when it is active."""
-    keys = _load_file_keys()
-    if secret_store.active():
-        keys.update(secret_store.all_keys())
-    return keys
-
-
-def _write_file_keys(keys: dict[str, str]) -> None:
-    path = _keys_path()
-    write_private_text(path, yaml.dump(keys, default_flow_style=False))
-
-
-def check_keys_readable() -> None:
-    """Raise ``ConfigError`` when there is a key file that cannot be read."""
-    _file_keys_to_change()
-
-
-def _load_file_keys() -> dict[str, str]:
-    """Load API keys from file; none when it cannot be read."""
-    try:
-        return _file_keys_to_change()
-    except ConfigError as e:
-        logger.warning("Failed to load API keys file", error=str(e), exc_info=True)
-        return {}
-
-
-def _file_keys_to_change() -> dict[str, str]:
-    """The keys in the file, for who writes them back.
-
-    Raises ``ConfigError`` when it cannot be read, so that it is not written over.
-    """
-    path = _keys_path()
-    try:
-        restrict_to_owner(path)
-        data = _keys_file.read(path)
-    except FileNotFoundError:
-        return {}
-    except (OSError, yaml.YAMLError, ValueError) as exc:
-        raise ConfigError(why_unreadable(path, exc)) from exc
-    if data is not None and not isinstance(data, dict):
-        raise ConfigError(f"Cannot read {path.name}: it is not a list of keys by name.")
-    return data or {}

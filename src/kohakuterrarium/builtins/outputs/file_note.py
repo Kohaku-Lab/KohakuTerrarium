@@ -10,14 +10,17 @@ from kohakuterrarium.core.conversation.file_note import (
     ANSWER_AGAIN,
     CUT_OFF,
     FACTS,
+    FIRST_KEY,
+    KEY_CHANGED,
     PICTURE_LEFT_OUT,
     away_times,
+    key_change_parts,
     other_branch,
     part_named,
 )
 from kohakuterrarium.utils.wording.language import system_language
 
-_QUIET = (CUT_OFF, PICTURE_LEFT_OUT)
+_QUIET = (CUT_OFF, KEY_CHANGED, PICTURE_LEFT_OUT)
 ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
 
@@ -307,6 +310,13 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "picture_left_out":
             said = [" ".join(_left_out(note))]
+        case "key_changed":
+            said = [
+                " ".join(
+                    say(line, **values)
+                    for line, values in key_change_parts(note, say(FIRST_KEY))
+                )
+            ]
         case "needs_converter":
             said = [" ".join(_not_opened(note))]
         case "mcp_missing":

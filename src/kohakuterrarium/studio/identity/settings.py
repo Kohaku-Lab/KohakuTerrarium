@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from kohakuterrarium.llm.profiles.api_keys import _keys_path
+from kohakuterrarium.llm.profiles.secret_store import keys_path
 from kohakuterrarium.llm.profiles.backends import _profiles_path
 from kohakuterrarium.studio.identity.mcp.servers import mcp_config_path
 from kohakuterrarium.studio.identity.ui_prefs import ui_prefs_path
@@ -14,7 +14,7 @@ def config_paths() -> dict[str, Path]:
     return {
         "home": config_dir(),
         "llm_profiles": _profiles_path(),
-        "api_keys": _keys_path(),
+        "api_keys": keys_path(),
         "mcp_servers": mcp_config_path(),
         "ui_prefs": ui_prefs_path(),
     }

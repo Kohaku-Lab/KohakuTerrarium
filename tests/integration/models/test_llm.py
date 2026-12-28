@@ -3213,12 +3213,12 @@ class TestLlmIntegration:
 
         # 8. A corrupt api_keys file -> load degrades to ``{}`` (no
         #    crash); ``get_api_key`` then falls straight through to env.
-        ak._keys_path().write_text("{not: valid: yaml: [", encoding="utf-8")
-        assert ak._load_api_keys() == {}
+        ak.keys_path().write_text("{not: valid: yaml: [", encoding="utf-8")
+        assert ak.stored_keys() == {}
         assert get_api_key("openai") == ""  # nothing stored, no env var
         # A file whose YAML is valid but NOT a dict also degrades to {}.
-        ak._keys_path().write_text("- just\n- a\n- list\n", encoding="utf-8")
-        assert ak._load_api_keys() == {}
+        ak.keys_path().write_text("- just\n- a\n- list\n", encoding="utf-8")
+        assert ak.stored_keys() == {}
 
 
 # ---------------------------------------------------------------------------

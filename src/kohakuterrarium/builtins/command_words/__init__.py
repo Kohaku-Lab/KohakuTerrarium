@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.command_words import (
     de,
     editing,
     ja,
+    keys,
     ko,
     origins,
     pictures,
@@ -28,7 +29,7 @@ cell_len = deferred("rich.cells:cell_len")
 
 def _of_all(nth: int) -> dict[str, str]:
     """The tables that hold every language, in the ``nth`` one."""
-    tables = refused, stopped, editing, origins, budding, away, pictures
+    tables = refused, stopped, editing, origins, budding, away, pictures, keys
     return {e: said for table in tables for e, said in table.words(nth).items()}
 
 

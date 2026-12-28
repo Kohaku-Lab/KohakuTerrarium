@@ -17,6 +17,7 @@ from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.recovery.outage import GO_ON_TEXT, wait_only_if_set
 from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
+from kohakuterrarium.llm.keys import editing
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.outage import save_outage
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
@@ -401,6 +402,34 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             assert runs == ["one", "two", "three"]
             asked = json.dumps(server.chats[-1]["messages"])
             assert asked.count("noted three") == asked.count("Once more.") == 1
+
+
+async def test_with_every_key_at_rest_it_waits_for_the_first_that_comes_back(tmp_path):
+    """A spent key and two limited ones: no wait before all of them were asked, then one
+    for the shortest rest."""
+    keys = ("sk-spent", "sk-long", "sk-short")
+    limits = {"sk-long": "2400", "sk-short": "900"}
+    with real_llm_providers(), fake_model_server() as server:
+        async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+            config = _write_config(server, tmp_path)
+            save_api_key("relay", keys[0])
+            for key in keys[1:]:
+                editing.add("relay", key, key.removeprefix("sk-"))
+            creature = await engine.add_creature(config, pwd=str(tmp_path))
+            world = _World(server, engine, creature)
+            quota = {"message": "No credit.", "code": "insufficient_quota"}
+            server.refuses[keys[0]] = Answer(status=429, error=quota)
+            for key, rest in limits.items():
+                server.refuses[key] = Answer(status=429, headers={"Retry-After": rest})
+            turn = world.say("work")
+            told = await world.waiting(1)
+            assert server.keys_asked == list(keys)
+            rests = datetime.fromisoformat(told["at"]).timestamp() - START
+            assert 890 < rests < 1000
+            del server.refuses["sk-short"]
+            await world.pass_time(rests + 5)
+            assert (await turn).text == "ok"
+            assert server.keys_asked == [*keys, "sk-short"]
 
 
 @pytest.mark.parametrize(

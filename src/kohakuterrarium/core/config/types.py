@@ -147,6 +147,8 @@ class AgentConfig:
     variation: str = ""  # optional shorthand; normalized into variation_selections
     auth_mode: str = ""  # empty = resolve via profile; "codex-oauth" for ChatGPT sub
     api_key_env: str = ""  # empty = resolve via profile
+    # The name of the key to use of those its provider has; empty = the first one.
+    key_name: str = ""
     base_url: str = ""  # empty = resolve via profile
     temperature: float | None = None  # None = that of the model
     max_tokens: int | None = None  # None = let the API decide

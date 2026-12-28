@@ -33,11 +33,22 @@ def calls_begun(*, repeats: bool = False) -> bool:
 
     ``repeats``: the provider would do that now; the turn does it in its place.
     """
-    task, calls = _answer.get() or (None, None)
-    if calls is None or task is not asyncio.current_task() or not calls.begun:
+    calls = _calls_here()
+    if calls is None or not calls.begun:
         return False
     calls.repeat_is_due = repeats
     return True
 
 
-__all__ = ["AnswerCalls", "calls_begun", "calls_observer"]
+def has_begun_calls() -> bool:
+    """Whether a call of the answer under way has begun; decides nothing."""
+    calls = _calls_here()
+    return calls is not None and calls.begun
+
+
+def _calls_here() -> AnswerCalls | None:
+    task, calls = _answer.get() or (None, None)
+    return calls if task is asyncio.current_task() else None
+
+
+__all__ = ["AnswerCalls", "calls_begun", "calls_observer", "has_begun_calls"]

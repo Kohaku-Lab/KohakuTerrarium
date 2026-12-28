@@ -81,6 +81,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
         "studio.identity": dict.fromkeys(
             (
                 "get_api_key",
+                "note_key",
                 "get_profile",
                 "get_codex_token",
                 "get_compact_model",

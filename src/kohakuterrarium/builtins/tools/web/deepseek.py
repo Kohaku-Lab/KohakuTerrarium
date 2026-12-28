@@ -4,22 +4,29 @@ import asyncio
 import ipaddress
 import threading
 import time
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
 from kohakuterrarium.builtins.tools.web.search_types import SearchResponse
-from kohakuterrarium.llm.profiles.api_keys import get_api_key
+from kohakuterrarium.llm.profiles.api_keys import (
+    PROVIDER_KEY_MAP,
+    get_api_key,
+    has_several,
+)
 from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.recovery.service import (
     ServiceAnswer,
+    answer_of,
     service_refusal,
     told_of,
 )
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.refusal import Refusal
 
+ask_with_keys = deferred("kohakuterrarium.llm.keys.using:ask_with_keys")
 httpx = deferred_module("httpx")
 
 DEEPSEEK_HOST = "api.deepseek.com"
@@ -190,22 +197,27 @@ class DeepSeekWebClient:
         key = get_api_key("deepseek")
         if not key:
             raise DeepSeekWebError(no_key())
+        # With other keys to go on with, one that is limited is not waited for.
+        attempts = partial(
+            self._attempts, endpoint, payload, waits=not has_several(PROVIDER)
+        )
         try:
             return await asyncio.wait_for(
-                self._attempts(endpoint, payload, key), REQUEST_TIMEOUT
+                ask_with_keys(attempts, key, PROVIDER, PROVIDER_KEY_MAP[PROVIDER]),
+                REQUEST_TIMEOUT,
             )
         except asyncio.TimeoutError:
             raise DeepSeekWebTransientError(said_no(None)) from None
 
     async def _attempts(
-        self, endpoint: str, payload: dict[str, Any], key: str
+        self, endpoint: str, payload: dict[str, Any], key: str, *, waits: bool = True
     ) -> dict[str, Any]:
         async with async_client(
             timeout=REQUEST_TIMEOUT, follow_redirects=False
         ) as client:
             for attempt in range(MAX_ATTEMPTS):
                 await _pace(endpoint)
-                retry_after = 0.0
+                retry_after, refused = 0.0, None
                 try:
                     response = await client.post(
                         f"{BASE_URL}/{endpoint}",
@@ -219,6 +231,7 @@ class DeepSeekWebClient:
                     error = told_of(service_refusal(exc, NAME, PROVIDER), exc)
                 else:
                     status = response.status_code
+                    refused = answer_of(response)
                     if status == 200:
                         try:
                             data = response.json()
@@ -235,7 +248,8 @@ class DeepSeekWebClient:
                         if status == 404 and endpoint == "fetch":
                             host = urlsplit(payload["url"]).hostname or NAME
                             raise DeepSeekWebError(Refusal("empty", host).plain())
-                        raise DeepSeekWebError(said_no(status, _MEANS.get(status, "")))
+                        said = said_no(status, _MEANS.get(status, ""))
+                        raise DeepSeekWebError(said) from refused
                     error = said_no(status)
                     try:
                         retry_after = max(
@@ -247,8 +261,9 @@ class DeepSeekWebClient:
                         )
                     except ValueError:
                         pass
-                if attempt + 1 == MAX_ATTEMPTS:
-                    raise DeepSeekWebTransientError(error)
+                limited = refused is not None and refused.status_code == 429
+                if attempt + 1 == MAX_ATTEMPTS or limited and not waits:
+                    raise DeepSeekWebTransientError(error) from refused
                 await asyncio.sleep(max(0.5 * 2**attempt, retry_after))
         raise DeepSeekWebTransientError(said_no(None))
 

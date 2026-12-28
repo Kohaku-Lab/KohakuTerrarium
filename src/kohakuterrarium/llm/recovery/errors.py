@@ -22,7 +22,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# A request waits no longer than this for a time that a service names.
+LONGEST_RETRY_S = 60.0
 _SAID_CHARS = 300
+# A shorter key may be a word of the sentence; such ones are made up.
+_SHORTEST_SECRET = 8
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _HIDDEN = re.compile(r"<(script|style)\b.*?</\1>", re.IGNORECASE | re.DOTALL)
 _TAG = re.compile(r"</?[A-Za-z!][^<>]*>")
@@ -466,6 +470,37 @@ def _field_faults(body: dict[str, Any]) -> str:
     )
 
 
+def hide_secret(exc: BaseException, secret: str) -> None:
+    """Take ``secret`` out of what an error and its causes say: a service may repeat the
+    key that it refuses."""
+    if len(secret) < _SHORTEST_SECRET:
+        return
+    seen: list[BaseException] = []
+    current: BaseException | None = exc
+    while current is not None and current not in seen:
+        seen.append(current)
+        current.args = tuple(_without(one, secret) for one in current.args)
+        for name in ("message", "body"):
+            said = getattr(current, name, None)
+            if isinstance(said, (str, dict, list)):
+                try:
+                    setattr(current, name, _without(said, secret))
+                except AttributeError:
+                    continue
+        current = current.__cause__
+
+
+def _without(said: Any, secret: str) -> Any:
+    match said:
+        case str():
+            return said.replace(secret, "…")
+        case dict():
+            return {key: _without(one, secret) for key, one in said.items()}
+        case list():
+            return [_without(one, secret) for one in said]
+    return said
+
+
 def complaint_of(exc: BaseException) -> str:
     """What a refusal says is wrong with the request, without what it repeats of it."""
     body = error_payload(exc)
@@ -535,9 +570,9 @@ def duration(text: str) -> float | None:
 
 
 def retry_delay(exc: BaseException, attempt: int, policy: RetryPolicy) -> float:
-    """Honor OpenAI-compatible retry headers up to 60 seconds, else use backoff."""
+    """Honor OpenAI-compatible retry headers up to LONGEST_RETRY_S, else use backoff."""
     delay = retry_after(exc)
-    if delay is not None and 0 < delay <= 60:
+    if delay is not None and 0 < delay <= LONGEST_RETRY_S:
         return delay
     return backoff_delay(attempt, policy)
 

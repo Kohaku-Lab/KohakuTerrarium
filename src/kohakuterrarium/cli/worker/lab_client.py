@@ -43,6 +43,8 @@ from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.llm.keys.states import follow as follow_keys
+from kohakuterrarium.llm.keys.states import unfollow as unfollow_keys
 from kohakuterrarium.llm.presets.store import set_remote_default
 from kohakuterrarium.llm.pictures import choice as pictures
 from kohakuterrarium.llm.profiles.compaction import idle as compact_idle
@@ -222,7 +224,8 @@ async def running_worker(
     # Pre-warmed synchronous resolvers let LLM construction use controller-held
     # credentials without performing network I/O from the synchronous lookup.
     identity_cache = IdentityCache(client)
-    register_api_key_resolver(identity_cache.sync_api_key)
+    register_api_key_resolver(identity_cache.sync_api_key, identity_cache.sync_key_list)
+    follow_keys(identity_cache.tell_host)
     # Codex uses the same cache path to avoid falling back to the worker-local,
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
@@ -268,6 +271,7 @@ async def running_worker(
             pass
         # Resolver registration is process-global and must not leak into later runs.
         try:
+            unfollow_keys(identity_cache.tell_host)
             clear_api_key_resolver()
         except Exception:  # pragma: no cover - defensive
             pass

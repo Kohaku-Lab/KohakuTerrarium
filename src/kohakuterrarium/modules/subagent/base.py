@@ -30,9 +30,15 @@ from kohakuterrarium.core.loop.host import Heard, Loop, Request, Written
 from kohakuterrarium.core.recovery.budget import (
     apply_context_repair,
     apply_emergency_drop,
+    key_note,
     picture_note,
 )
-from kohakuterrarium.core.recovery.outage import GO_ON_TEXT, OutageDesk, Tries
+from kohakuterrarium.core.recovery.outage import (
+    GO_ON_TEXT,
+    OutageDesk,
+    Tries,
+    may_go_on,
+)
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.gate import router_renderers
@@ -47,7 +53,6 @@ from kohakuterrarium.llm.cost import (
 )
 from kohakuterrarium.llm.message import Message, create_message
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
-from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.calls import StopTurn
@@ -644,7 +649,7 @@ class SubAgent:
             if exc is not controller.model_fault:
                 raise
             waits = self._tries is not None or self._called
-            if not waits or passing_fault(exc) is None:
+            if not waits or not await may_go_on(self.llm, exc):
                 raise
             request.failed(controller.answer, may_pass=True)
             return
@@ -738,6 +743,8 @@ class SubAgent:
         """Keep the conversation in step with what the provider changes in a refused request."""
         if hasattr(self.llm, "on_context_repair"):
             self.llm.on_context_repair(self._repair_content)
+        if hasattr(self.llm, "on_key_change"):
+            self.llm.on_key_change(self._tell_key)
         # A provider shared with another host already reports to that host.
         if getattr(self.llm, "_emergency_drop_callbacks", None) != []:
             return
@@ -746,6 +753,10 @@ class SubAgent:
         )
         if self.compact_manager is not None:
             self.llm._overflow_rescue = self.compact_manager.rescue_overflow
+
+    def _tell_key(self, news: dict[str, Any]) -> None:
+        if self.on_note is not None:
+            self.on_note({**key_note(self.llm, news), "subagent": self.config.name})
 
     def _repair_content(self, repair: ContextRepair) -> None:
         changed = apply_context_repair(self.conversation, repair)
