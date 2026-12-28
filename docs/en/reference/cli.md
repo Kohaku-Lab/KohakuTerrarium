@@ -326,7 +326,7 @@ Check the setup: config folder, installed packages, the libraries of KT itself, 
 commands, desktop window support, and the default model. Exit code `0` only when no check
 failed: what is only not set up yet, such as the model of a new installation, is marked with `–` and
 fails nothing. After the checks it lists what is open: the same list as **Settings →
-Check**, read from the servers that run on this computer, or from the computer
+Security check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
 
 A library of KT that is missing, does not fit or lacks files is named, with the one command
@@ -1148,7 +1148,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ## Several machines
 
-See [Laboratory](../guides/laboratory.md).
+See [Several computers](../guides/laboratory.md).
 
 ### `kt host`
 

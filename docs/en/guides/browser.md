@@ -1,6 +1,6 @@
 ---
 title: Browser
-summary: Give a creature a real Chromium with the built-in browser plugin. Install, enable, the six browser tools, network policy, sandbox and permgate, secrets, limits.
+summary: Give your creatures a real browser. Turn it on, sign in to websites, watch and take over, and set what it may reach; then the six tools, options and limits in detail.
 tags:
   - guides
   - browser
@@ -10,19 +10,13 @@ tags:
 
 # Browser
 
-For readers who want a creature to drive a real web browser: log in to a test
-site, fill a form, click through a flow, or check a web UI it just built.
+One switch gives every creature a real browser: it signs in with the logins you keep there, fills in forms, clicks
+through a flow, uploads and downloads, and tries the web page it has just built. You watch it live beside the chat
+and take over the mouse whenever you want.
 
-The built-in `browser` plugin gives a creature one long-lived Chromium and six
-`browser_*` tools to drive it. The browser keeps its state between calls
-(cookies, logins, open tabs), the model reads pages as text with element refs
-and acts on those refs, and every request the page makes goes through a
-filtering proxy that keeps it away from your private network.
-
-It is different from `web_fetch`, which returns the text of one address with no
-session and no interaction. That tool needs no switch: it reads the page plainly, and
-in an empty browser that closes again when the page shows its text only there. Use `web_fetch` to read; use the browser
-plugin when the creature has to do something on a site.
+It is a Chromium of KT's own, apart from the tabs you have open. A creature reads a page as text with a mark on
+each control, and does a whole list of steps in one call. To read a single page a creature needs no switch: the tool
+`web_fetch` does that.
 
 Concept primer: [plugins](../concepts/modules/plugin.md) and
 [tools](../concepts/modules/tool.md). The plugin owns the browser and
@@ -97,6 +91,49 @@ A creature has a browser to itself, empty at every start, when it asks for that 
 `fresh: true`, and also when one shared browser cannot keep its rules: with options
 about the browser itself or about hosts, while its sandbox limits the network, and
 when it may not use the resources of the host (see [Multi-user hosts](#multi-user-hosts)).
+
+## Watch it and work in it
+
+As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
+right, and a phone has it in the folder beside the Send button. It shows the browser
+live beside the chat, with its tabs and address, and starts it if it does not run. With
+several screens, the one used last in the conversation is shown.
+
+While the creature works there, the conversation shows a card with the screen as it is
+and what the creature does; a click opens the view. When the turn is over, the last picture
+stays on the card, unless a password field had the keyboard or a value of `secrets` could be
+read on the page: then the card has words only.
+
+- **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
+  once. Until five seconds after your last input the creature leaves the browser to you,
+  and it is told that you worked there. A list of actions it wrote without having seen what
+  you did is not done: the creature gets the page as you left it and decides anew. On a touch screen,
+  tap to click and move the finger to scroll. Hold it still for a moment and lift it for a
+  right click, or move it then to drag.
+- **Take over.** From the moment the creature works in the browser until its turn ends, the
+  picture says what it does now. The button **Take over** is always above the picture, also
+  while the creature rests. It ends a list of actions before
+  its next action; the next call waits until you press **Give back**. After three minutes without input the
+  panel offers the return, after five it happens by itself, and ten seconds after you
+  close the panel. When the creature ended its turn while you had the browser, **Give back**
+  wakes it with one line on what you did.
+- **What a picture does not show** stands beside it: a dialog of the page, and the choices
+  of a list you clicked. When the page wants a file, you choose it from the device you sit
+  at, also when the browser runs on another machine. The copy the browser gets is deleted
+  when it closes.
+- **Downloads.** A file you or the creature download is saved in
+  `browser-downloads/` of the creature's working directory; a line under the address says where.
+- **Search.** Words in the address line open DuckDuckGo, the engine `web_search` starts
+  with. An address is opened as it is.
+- **What it did** is one line below the picture. It names the field that was typed into,
+  never the text, and never a secret.
+
+It works the same from a phone, and for a creature on another machine. When you click a
+password field and the connection to KohakuTerrarium is not encrypted, the view says so.
+
+A download of yours goes where those of the creature go. The
+[network policy](#network-policy) holds for you as for the creature. A limited account has
+no such view.
 
 ## For one creature
 
@@ -376,49 +413,6 @@ new one behind your back.
 
 The creature's sub-agents share its browser. Calls from the creature and its
 sub-agents queue on the browser one at a time.
-
-## Watch it and work in it
-
-As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
-right, and a phone has it in the folder beside the Send button. It shows the browser
-live beside the chat, with its tabs and address, and starts it if it does not run. With
-several screens, the one used last in the conversation is shown.
-
-While the creature works there, the conversation shows a card with the screen as it is
-and what the creature does; a click opens the view. When the turn is over, the last picture
-stays on the card, unless a password field had the keyboard or a value of `secrets` could be
-read on the page: then the card has words only.
-
-- **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
-  once. Until five seconds after your last input the creature leaves the browser to you,
-  and it is told that you worked there. A list of actions it wrote without having seen what
-  you did is not done: the creature gets the page as you left it and decides anew. On a touch screen,
-  tap to click and move the finger to scroll. Hold it still for a moment and lift it for a
-  right click, or move it then to drag.
-- **Take over.** From the moment the creature works in the browser until its turn ends, the
-  picture says what it does now. The button **Take over** is always above the picture, also
-  while the creature rests. It ends a list of actions before
-  its next action; the next call waits until you press **Give back**. After three minutes without input the
-  panel offers the return, after five it happens by itself, and ten seconds after you
-  close the panel. When the creature ended its turn while you had the browser, **Give back**
-  wakes it with one line on what you did.
-- **What a picture does not show** stands beside it: a dialog of the page, and the choices
-  of a list you clicked. When the page wants a file, you choose it from the device you sit
-  at, also when the browser runs on another machine. The copy the browser gets is deleted
-  when it closes.
-- **Downloads.** A file you or the creature download is saved in
-  `browser-downloads/` of the creature's working directory; a line under the address says where.
-- **Search.** Words in the address line open DuckDuckGo, the engine `web_search` starts
-  with. An address is opened as it is.
-- **What it did** is one line below the picture. It names the field that was typed into,
-  never the text, and never a secret.
-
-It works the same from a phone, and for a creature on another machine. When you click a
-password field and the connection to KohakuTerrarium is not encrypted, the view says so.
-
-A download of yours goes where those of the creature go. The
-[network policy](#network-policy) holds for you as for the creature. A limited account has
-no such view.
 
 ## Options
 
@@ -805,7 +799,7 @@ Chrome, loopback) for a creature without host resources. See
 [the Python reference](../reference/python.md#browser) for every name and
 signature.
 
-## Limits and known gaps
+## Limits
 
 - A `browser_act` runs for at most 10 minutes, with any number of actions.
 - At most 20 open tabs; `browser_tabs` refuses to open another, and tabs a
@@ -831,7 +825,7 @@ signature.
   into `input` and `textarea` fields, never into a rich-text editor.
 - The calls of one creature and its sub-agents run one at a time. Creatures that share the
   browser work side by side, each in its own tabs.
-- Chromium only, through Playwright.
+- Chromium, Chrome and Edge, through Playwright.
 - The download caps bound the files a session keeps. A download is fetched in
   full before a file over the cap is deleted, so they do not bound disk use or
   traffic while a download runs, and Chromium's own temporary download files,
@@ -850,8 +844,6 @@ signature.
   stealth, anti-bot evasion or CAPTCHA solving (a CAPTCHA or a two-factor
   prompt should be handed to the user); controlling the desktop or other
   applications (see [Computer use](computer-use.md)).
-- Not yet built: a dedicated browsing sub-agent, a prompt-injection classifier,
-  provider-native computer-use tools, and memory of past browsing workflows.
 
 ## Example
 

@@ -8,9 +8,7 @@ tags:
 
 # Reference
 
-Reference pages are for exact lookup. Use them when you already know
-what you are trying to do and need the precise command, endpoint,
-class, field, or hook.
+Look up the exact command, option, field, endpoint, class or hook here, with its type and default.
 
 For mental models, read [Concepts](../concepts/README.md). For
 task-oriented paths, read [Guides](../guides/README.md).
@@ -31,25 +29,8 @@ task-oriented paths, read [Guides](../guides/README.md).
   permgate, compact.auto: hooks, options, behaviour.
 - [Plugin hooks](plugin-hooks.md): every lifecycle, LLM, tool,
   sub-agent, callback, and prompt hook, with signatures and timing.
-- [Module layout in 3.0](module-layout-3.0.md): the same for 3.0, with what
-  stays and what behaves differently.
-- [Module layout in 2.2](module-layout-2.2.md): where modules moved and how
-  to update imports in plugins, tools, and packages.
+- [Module layout in 3.0](module-layout-3.0.md): where modules are now, what stays and
+  what behaves differently.
+- [Module layout in 2.2](module-layout-2.2.md): the same for packages written before 2.2.
 - [v1.3.0 release notes](release-notes-1.3.0.md): final changelog,
   compatibility notes, packaging flow, and validation summary.
-
-## What belongs here
-
-Reference docs stay narrow and exact:
-
-- command syntax
-- API endpoints
-- Python classes and entry points
-- config fields and interface contracts
-
-In contrast:
-
-- tutorials teach a path
-- guides show how to accomplish a task
-- concepts explain why the system is shaped the way it is
-- development docs explain how to work on the framework itself

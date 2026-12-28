@@ -1,6 +1,6 @@
 ---
-title: Authoring configuration
-summary: Creature config shape, inheritance, prompt chains, and the fields that matter most in day-to-day authoring.
+title: Configuration by task
+summary: "How do I …" for the config of a creature: change the model, add a tool, a sub-agent or a trigger, set limits, let it work on a server, wire creatures together.
 tags:
   - guides
   - config
@@ -9,13 +9,21 @@ tags:
 
 # Configuration
 
-For readers who want to tweak an existing creature or wire a new one without reading every field in the reference.
+Find what you want to change and copy the lines. Each goes into the `config.yaml` of a creature (JSON and TOML
+work too); how such a folder is made up is in [Creatures](creatures.md), and every field with its type and
+default in the [reference](../reference/configuration.md).
 
-Creature configs are YAML (JSON/TOML also supported). Each top-level key maps to an `AgentConfig` field; sub-blocks like `controller`, `input`, `output` are dataclasses with their own fields. This guide is task-oriented; for the full field list see [reference/configuration](../reference/configuration.md).
+| | |
+|---|---|
+| **What it thinks with** | [Model](#how-do-i-switch-the-model), [compaction](#how-do-i-set-up-compaction), [tool format](#how-do-i-change-the-tool-call-format) |
+| **What it can do** | [Tools](#how-do-i-add-a-tool), [sub-agents](#how-do-i-add-a-sub-agent), [MCP servers](#how-do-i-register-mcp-servers), [skills](#how-do-i-choose-which-skill-directories-a-creature-scans), [plugins](#how-do-i-gate-a-tool-with-a-plugin) |
+| **When it runs** | [Triggers](#how-do-i-add-a-trigger), [without a user](#how-do-i-keep-a-creature-alive-without-user-input), [input](#how-do-i-add-a-custom-input), [output](#how-do-i-add-a-named-output-sink) |
+| **How far it goes** | [Turns and time](#how-do-i-bound-a-run), [money](#how-do-i-set-a-limit-in-dollars), [asking first](#asking-before-changes) |
+| **Where it works** | [A server or a container](#how-do-i-let-it-work-on-a-server), [a folder](#how-do-i-pin-a-creature-to-a-specific-working-directory) |
+| **With others** | [Build on another creature](#how-do-i-build-on-a-ready-creature), [hand its answer on](#how-do-i-wire-a-deterministic-pipeline-edge) |
 
-Concept primer: [creatures](creatures.md), [composing an agent](../concepts/foundations/composing-an-agent.md).
-
-Env-var interpolation works anywhere: `${VAR}` or `${VAR:default}`.
+`${VAR}` or `${VAR:default}` takes a value from the environment, in any place. A key or password of a creature is
+best given that way: what you once enter for it in KT stays in the key store and never stands in a session file.
 
 ## How do I switch the model?
 
@@ -67,15 +75,9 @@ controller:
 ### Browse a provider’s models and add one
 
 In **Settings → Providers**, configure the key or login for the service you use.
-OpenAI- and Anthropic-compatible backends read from their configured endpoint.
-Gemini, Codex, Grok, OpenRouter, DeepSeek, MiMo, Qwen, and OpenCode Go use
-the catalog and credentials for their own service. MiniMax is available as a
-built-in OpenAI-compatible provider. Packages can supply their own catalog hook.
-For Qwen (Alibaba Cloud Model Studio), select the region that issued your key
-and save its endpoint. Virginia is the default. The other regions also need
-the workspace ID from Model Studio. OpenCode Go offers a public catalog before
-sign-in and a workspace catalog when a Go key is configured. OpenRouter
-uses its public catalog before sign-in and its user-filtered catalog with a key.
+KT reads the list of models from that service, with your key. For Qwen (Alibaba Cloud Model Studio), select the
+region that issued your key and save its endpoint. Virginia is the default; the other regions also need the
+workspace ID from Model Studio. OpenRouter and OpenCode Go show a public list before you have a key.
 
 **Settings → Models** starts with the default model and the model for compaction,
 then lists the models of every provider that can be used. Providers without a key
@@ -201,7 +203,9 @@ Daybreak access is scoped to the approved identity, workspace, model, and produc
 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety). Provider responses may
 report the name of the model behind it.
 
-## How do I inherit from an OOTB creature?
+<a id="how-do-i-inherit-from-an-ootb-creature"></a>
+
+## How do I build on a ready creature?
 
 ```yaml
 name: my-swe
@@ -288,7 +292,8 @@ options. `/module edit web_search` opens them in your editor.
 Search accepts `max_results` (1–50), `need_content`, and
 optional `ori_question` (1–128 characters). Its optional `localization` setting
 is an IP address, not a region code. Fetch accepts `max_length` (1–100000).
-The default Fetch backend is `auto` (a chain of extractors).
+The default Fetch backend is `auto`: KT reads the page itself, opens it in an empty browser when too little text comes, and
+asks the reading service Jina after that.
 `fallback: auto` explicitly enables that chain after transient DeepSeek failures;
 policy refusals and missing-page errors do not trigger it.
 
@@ -467,8 +472,8 @@ fires only on some days: weekdays (`mon` to `sun`), days of the month (`1` to `3
 `last`, the last day of the month. A month that does not have the day you name has it on its
 last day, so `31` is 30 April and the end of February. `happening` waits for something on
 your phone: `what: charging`, `unplugged`, `tag`, `arrived` or `left`; see
-[creatures](creatures.md#what-happens-on-your-phone). A creature that
-shall set its own times gets the `add_schedule` tool; see [How do I add a tool?](#how-do-i-add-a-tool) and
+[creatures](creatures.md#what-happens-on-your-phone). A creature that is to
+set its own times gets the `add_schedule` tool; see [How do I add a tool?](#how-do-i-add-a-tool) and
 [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
 
 ## How do I set up compaction?
@@ -663,6 +668,28 @@ max_iterations: 30
 
 That budget is consumed by the parent controller and, by default, by any
 sub-agent with `budget_inherit: true`.
+
+## How do I set a limit in dollars?
+
+```yaml
+plugins:
+  - name: budget
+    options:
+      cost_budget: [4, 5]      # a reminder at $4, the end at $5
+```
+
+It counts the creature, its sub-agents, `/btw` and every creature it spawned, on other machines too. At the end you let
+it go on with one press, or `/more`. The same plugin limits model calls (`turn_budget`), tool calls and time; see the
+[reference](../reference/builtin-plugins.md#budget) and [Cost](cost.md).
+
+## How do I let it work on a server?
+
+```yaml
+works_at: dev@vps.example:/srv/bot      # or container:my-box:/work
+```
+
+The creature, its conversation and your keys stay here; its commands and files are there. See
+[Working on a server or in a container](work-elsewhere.md).
 
 ## How do I wire a deterministic pipeline edge?
 

@@ -16,6 +16,7 @@ Step by step from the beginning: [Tutorials](../tutorials/README.md). Why it wor
 
 - [Getting started](getting-started.md): install, connect a model, give the first task.
 - [Install and set up, every way](setting-up.md): all ways to install, what the setup asks, and what to do when KT does not start.
+- [Where KT runs](where-it-runs.md): on which computers, where creatures work, from where you reach it.
 - [Models and keys](models-and-keys.md): subscriptions, keys, models on your own computer, and which model by default.
 - [Asking before changes](asking-before-changes.md): whether creatures ask before they run a command or change a file.
 - [From 2.2 to 3.0](from-2-to-3.md): what an author changes in a package, creature or program written for 2.2.
@@ -69,7 +70,7 @@ Step by step from the beginning: [Tutorials](../tutorials/README.md). Why it wor
 - [The terminal interface](ktui.md): pages, keys and commands of ktui.
 - [Terminal commands](terminal-commands.md): `kt`, its launcher, sessions that outlive the terminal.
 - [KT in scripts](scripts.md): one task from a shell script, CI or cron.
-- [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the page.
+- [The same in the page, ktui and kt](cli-and-ui-equivalents.md): for each thing to do, its place in each of the three.
 - [Rich CLI](cli-multi-creature.md): the older inline front end.
 - [Desktop app](desktop-app.md): tray, shortcut, windows, the terminal command.
 - [VS Code](vscode.md): your creatures beside your code.
@@ -77,7 +78,7 @@ Step by step from the beginning: [Tutorials](../tutorials/README.md). Why it wor
 ## Other devices and servers
 
 - [Use from outside](use-from-outside.md): your KT on your phone, paired with a QR code.
-- [Laboratory](laboratory.md): several computers as one KT.
+- [Several computers](laboratory.md): several computers as one KT.
 - [Serving](serving.md): `kt web`, `kt app`, the `kt serve` daemon.
 - [Authentication](authentication.md): host token, admin token, user accounts.
 - [Docker](deployment-docker.md): compose recipes with the official images.
@@ -103,9 +104,9 @@ Step by step from the beginning: [Tutorials](../tutorials/README.md). Why it wor
 ## From Python
 
 - [Programmatic usage](programmatic-usage.md): `Terrarium`, `Studio`, `Creature` and `Agent` in your own program.
-- [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines.
+- [Flows in Python](composition.md): one creature after the other, at once, else, again, for every item.
 - [Studio from Python](studio.md): catalog, sessions, settings and editors as one class.
 - [Session files for programs](session-files.md): what is in a `.kohakutr`, `SessionReader`, history over HTTP.
-- [Programmatic Drive](programmatic-drive.md): create and watch long-lasting work.
-- [Drive identity recovery](drive-identity-recovery.md): what Drives keep when a session is stopped.
+- [Drives in Python](programmatic-drive.md): create and watch long-lasting work.
+- [Give a Drive back to its creature](drive-identity-recovery.md): what Drives keep when a session is stopped.
 - [Examples](examples.md): what every folder under `examples/` shows.

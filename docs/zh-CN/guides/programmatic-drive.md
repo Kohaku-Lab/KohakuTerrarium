@@ -11,7 +11,7 @@ tags:
 
 适合直接从 Python 操作 [Drive 运行时](../concepts/multi-agent/drive.md)的人。这是底层路径，不经过 Studio：你用显式的 Drive 参数创建 `Terrarium`，再通过引擎的 `TerrariumService` 创建和管理 Drive。这里不会读 `~/.kohakuterrarium`，也不向 Studio 要任何东西。托管的几个界面（[`kt`](../reference/cli.md)、网页、TUI）都架在它*上面*，从 [Drive 设置](../reference/configuration.md#drive-设置-drive-settingsyaml)里解析出同样的显式参数。
 
-只想了解概念，先读[概念 / Drive](../concepts/multi-agent/drive.md)。想要 `/goal`，它是在这一页全部内容之上组合出来的，见 [Drive 与 /goal](goal.md)。
+只想了解概念，先读[概念 / Drive](../concepts/multi-agent/drive.md)。想要 `/goal`，它是在这一页全部内容之上组合出来的，见 [目标和自己往下干的活](goal.md)。
 
 <a id="引擎的运行时"></a>
 
@@ -257,7 +257,7 @@ engine = await Terrarium.resume(
 ## 另见
 
 - [Drive 概念](../concepts/multi-agent/drive.md)：这套 API 背后的模型。
-- [Drive 与 /goal](goal.md)：`/goal` 作为 Drive 之上的可选组合。
+- [目标和自己往下干的活](goal.md)：`/goal` 作为 Drive 之上的可选组合。
 - [配置参考](../reference/configuration.md#drive-设置-drive-settingsyaml)：`DriveRuntimeConfig` 字段、`drive-settings.yaml`，以及 manifest 里的 `drive_registrations:` 位置。
 - [生态瓶](terrariums.md)：承载 Drive 运行时的引擎。
 - 内置的 Goal 组合（`kohakuterrarium.terrarium.drive.goal` + `kohakuterrarium.terrarium.drive.goal_plugin`）：一套完整的 Goal 注册项加插件，只用这一页的公开接口搭成。

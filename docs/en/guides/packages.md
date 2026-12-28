@@ -1,6 +1,6 @@
 ---
 title: Packages
-summary: Installing packs via kt install, the kohaku.yaml manifest, @pkg/ references, and publishing your own pack.
+summary: "Install creatures, tools and plugins that others made, keep them up to date, and make, check and share a package of your own."
 tags:
   - guides
   - package
@@ -9,11 +9,9 @@ tags:
 
 # Packages
 
-This page is for installing creatures, tools and plugins that others made, and for making a package of your own.
+Install creatures, teams, tools, plugins and parts of the page that others made, with one click in the **Library** or one command, and share your own the same way.
 
-A KohakuTerrarium package is a directory with a `kohaku.yaml` manifest. It can contain creatures, terrariums, custom tools, plugins, triggers, I/O modules, procedural skills, controller commands, user slash commands, prompt fragments, framework-hint overrides, and LLM presets. `kt install` puts it under `~/.kohakuterrarium/packages/<name>/` and the `@<name>/path` syntax references anything inside it.
-
-Concept primer: [boundaries](../concepts/boundaries.md). Packages are how the framework makes "share reusable pieces" cheap.
+A KohakuTerrarium package is a directory with a `kohaku.yaml` manifest. It can contain creatures, terrariums, custom tools, plugins, sub-agents, triggers, I/O modules, procedural skills, controller commands, user slash commands, prompt fragments, framework-hint overrides, LLM presets and services, voice services, chat apps, stickers, kinds of lasting work and parts of the page. `kt install` puts it under `~/.kohakuterrarium/packages/<name>/` and the `@<name>/path` syntax references anything inside it.
 
 ## Where to set it
 
@@ -281,6 +279,10 @@ Beyond `tools`, `plugins`, and `llm_presets`, a package can contribute:
 - `voice_services:`: services that hear what the user says or read aloud ([Custom modules](custom-modules.md#voice-services))
 - `stickers:`: [sticker packs](stickers.md#a-pack-of-your-own), as `name` and the `path` of the folder
 - `triggers:`: package-resolved trigger classes
+- `subagents:`: ready sub-agents, each a `SubAgentConfig` in a module
+- `drive_registrations:`: a kind of lasting work of your own, as `name`, `kind`, `module` and `class` ([Drives in Python](programmatic-drive.md)). `kt validate` checks it; a program that builds its engine passes an instance of the class
+- `llm_backends:`: [a way to talk to a model](#custom-llm-backends-llm_backends)
+- `ui:`: [parts of the page](#dashboard-ui-ui)
 - `skills:`: procedural skill bundles (`SKILL.md`) discoverable by creatures
 - `commands:`: controller `##name##` commands
 - `user_commands:`: slash commands the human can type

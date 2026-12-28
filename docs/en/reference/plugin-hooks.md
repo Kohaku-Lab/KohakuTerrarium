@@ -9,10 +9,18 @@ tags:
 
 # Plugin hooks
 
-Every lifecycle, LLM, tool, sub-agent, and callback hook exposed to
-plugins. Hooks are defined by the `Plugin` protocol in
-`kohakuterrarium.modules.plugin`; `BasePlugin` gives you default
-no-op implementations. Wired in `bootstrap/plugins.py`.
+Everything a plugin can hook into, bring along, ask of its creature and declare about itself. Subclass
+`BasePlugin` from `kohakuterrarium.modules.plugin` and write only the hooks you need; every
+other one does nothing.
+
+| A plugin can | Where |
+|---|---|
+| Change or refuse a request to the model, a tool call, a sub-agent run | [LLM hooks](#llm-hooks), [Tool hooks](#tool-hooks), [Sub-agent hooks](#sub-agent-hooks) |
+| Hear of a turn, an event, a stop, a compaction | [Callback hooks](#callback-hooks) |
+| Bring tools, sub-agents, commands, prompt text, manual pages | [What a plugin brings](#what-a-plugin-brings) |
+| Read the conversation, notes, costs and Drives, ask a model, run an agent beside the creature | [What a plugin can ask of its creature](#what-a-plugin-can-ask-of-its-creature) |
+| Guard calls, for sub-agents and spawned creatures too | [Authorization policies](#authorization-policies-for-sub-agents) |
+| Say how it is shown and what its options are | [What a plugin says of itself](#what-a-plugin-says-of-itself) |
 
 For the mental model, read [concepts/modules/plugin](../concepts/modules/plugin.md).
 For task-oriented walkthroughs, see
@@ -50,8 +58,9 @@ hooks cannot block.
 | `on_unload` | `async on_unload() -> None` | Plugin is unloaded or agent stops. | ignored |
 | `on_disable` | `def on_disable() -> None` | After `PluginManager.disable()` took effect at runtime (state changed, inventories refreshed); `on_unload` is not called then. Called once per effective disable: not for a disable that changed nothing, not on unload. Synchronous (an `async def` hook is not run; a warning is logged) and must return promptly. It is a lifecycle notification, not a teardown barrier: the manager does not wait for cleanup started here, and a hook call already in progress may still be running. Re-enabling calls `on_load` again, possibly before that cleanup has finished, so a plugin that owns resources orders its own cleanup against a later `on_load` and awaits it in `on_unload`. An exception is logged and does not undo the disable. | ignored |
 | `should_apply` | `def should_apply(ctx: PluginContext) -> bool` | Evaluated before each hook call. | `False` skips this plugin for that context. |
-| `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | After load, during controller wiring. | Mapping of controller command names. |
-| `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | During termination wiring. | Checker function or `None`. |
+| `refresh_options` | `def refresh_options() -> None` | After options were set or changed, also while the creature runs. | ignored |
+| `turned_on_by_hand`, `turned_off_by_hand` | `def turned_on_by_hand() -> None` | The user switched the plugin on or off in a running creature. | ignored |
+| `keeps_awake` | `def keeps_awake() -> bool` | Before KT ends an [idle process](../guides/serving.md#creatures-in-a-process-of-their-own) of creatures. | `True` when something of the plugin would be missed or lost: a thread, a program, a connection. Its tasks and triggers count by themselves. |
 
 `context.working_dir`, `context.model` and `context.session_id` are those of this moment,
 also after a switch.
@@ -103,8 +112,17 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | `await sessions(ids)` | `dict[str, SessionInfo]`: what became of the sessions whose ids the plugin kept, one for each id. See [below](#sessions-that-a-plugin-remembers). |
 | `await drives()` | `list[DriveInfo]`: the goals and other Drives the creature works on, oldest first, ended ones too. Each has `drive_id`, `kind` (`goal` for a goal), `title`, `status`, `objective` (what a goal asks for), `stopped` (why an active or blocked one has no next turn, else empty), `created` and `changed`. |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
+| `await cost()` | What the creature and its sub-agents cost in this session so far, in the shape of `kohakuterrarium.llm.cost`. In a sub-agent, what this run of it cost. |
+| `await team_cost()`, `await team_costs()` | The same for the creatures it spawned and those below them, together or as a list with the name of each, removed ones too. |
+| `counted_apart` | The creature this one is a [bud](../guides/become-two.md) of, and its own buds: their money is in neither of the two above. |
+| `uncounted` | The model whose money cannot be counted, and why; two empty texts when it can. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
 | `await build_agent(config, role="child", ...)` | An `Agent` that the plugin runs beside the creature, not started yet. It takes what `Agent.build` takes. The session keeps [a record of it](#an-agent-beside-the-creature). |
+| `spawn_child_agent(config, role="child")` | The same without waiting, from a path or a dict: an `Agent` that is recorded in the session of the creature. Prefer `build_agent`, which also takes a model and tools. |
+| `emit(event)`, `await emit_and_wait(event, timeout_s=None)` | Sends an output event to whoever watches; the second waits for the answer of a card or a question. |
+| `widgets` | The service that draws blocks and pages of the creature; `None` while no creature has it. |
+| `tell_user(note)` | Shows a line in the conversation, such as that a file could not be written. `note` is one of the kinds in `kohakuterrarium.session.file_note`. |
+| `history_index` | The search index of the session, or `None`. |
 | `record_usage(role, usage, llm=None)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. `llm` is the model that was asked: with it the tokens get their cost. |
 
 A `ConversationRecord` has these fields:
@@ -264,10 +282,17 @@ The prompt is assembled at construction and on refresh, so a contribution
 that changes from request to request only reaches the prompt on the next
 refresh.
 
-## Tool contributions
+## What a plugin brings
+
+<a id="tool-contributions"></a>
 
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
+| `contribute_user_commands` | `def contribute_user_commands() -> dict[str, UserCommand]` | When the plugin is loaded or enabled. | Slash commands for the user, by name. They leave with the plugin. Two commands of one name are an error, unless exactly one of them sets `override = True`. |
+| `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | After load, during controller wiring. | Commands for the model in the text formats, by name. |
+| `runtime_services` | `def runtime_services(context: ToolContext) -> dict[str, Any]` | At each tool call. | Services the tool finds in `context.runtime_services`, by name. `sandbox` gives its process runner and its `network_policy` in this way. |
+| `doc_topics`, `doc_topic` | `def doc_topics(context) -> list[str]`, `def doc_topic(topic, context) -> str \| None` | When the model asks `info("<doc_prefix>:<topic>")`. | The names, and the text of one; `None` for a topic that is not there. |
+| `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | During termination wiring. | Checker function or `None`. |
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | Once per plugin instance, when the agent is built or the plugin is added, enabled or loaded. | The tools are registered while the plugin is enabled and removed when it is disabled or unregistered. A name already taken raises `PluginToolConflictError`. |
 | `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | When the agent is built, when its working folder changes, and before every model request, then in a thread. | The sub-agents exist as long as they are returned and the plugin is enabled. `folders` are those of the project, the root of the repository first and the working folder last; none with `project_subagents: false`. A sub-agent of the config or of `.kt/subagents` with the same name goes first; tools the agent lacks are left out. |
 
@@ -342,7 +367,17 @@ its own. `options_for_child(configured, working_dir, *, active) -> dict | None`
 returns the options it must run this plugin with, applied before it starts and
 saved in its session; `configured` is what the child's config sets, `active`
 whether that config runs the plugin. The default `None` passes nothing on.
-`sandbox` and `permgate` implement it.
+`sandbox` and `permgate` implement it. `refuses_child_workspace(path)` returns a reason when a creature may not be
+spawned in that folder, else `None`.
+
+More for a guard:
+
+| Member | Answers |
+|---|---|
+| `lets_more_through(options) -> bool` | Whether more calls would pass with these options than now. By default yes for every change. The user is asked before a creature loosens its own guard. |
+| `gaps() -> list[dict]` | What the guard covers and yet cannot hold back. Each has `what`, a key the page has a text for, and `names`; `first: True` shows it without being asked. |
+| `refuses_disable() -> bool`, `pins_working_dir() -> bool` | Whether switching it off, or changing the working folder, is refused while the creature runs. |
+| `is_kept_on_by_hand() -> bool` | Whether a creature spawned by this one has the plugin on too, because the user switched it on. |
 
 This is an authorization contract for tools the guards understand, not an
 OS-level sandbox or automatic containment of arbitrary custom tool code.
@@ -411,6 +446,35 @@ The framework's own sections are listed in
 [Prompt sections in builtins.md](builtins.md#prompt-sections). Custom
 plugins register via the `plugins` field of a creature config, the same as
 any other plugin.
+
+---
+
+## What a plugin says of itself
+
+Attributes of the class, all optional but `name`:
+
+| Attribute | Meaning |
+|---|---|
+| `name`, `description` | How configs and commands call it, and one sentence for lists. |
+| `priority` | Order among plugins, lowest first; 50 unless you say otherwise. |
+| `applies_to` | `{"agent_names": [...], "model_patterns": [...]}`: only for these creatures or models. |
+| `listed`, `group_order`, `settings_at` | [How lists show it](../guides/plugins.md#how-lists-show-a-plugin). |
+| `doc_prefix` | The prefix of its manual pages in `info`. |
+| `prompt_renderers` | Renderers whose coming and going changes its prompt text. |
+| `inherit_fork_policy`, `guards_calls`, `refuses_unchecked`, `copied_to_subagents` | For a guard, see [above](#authorization-policies-for-sub-agents). |
+| `kept_by_creature` | Options that stay with the creature: the copy of the plugin in a sub-agent does not get them, because the instance of the creature counts for both. |
+| `joins_services` | In a sub-agent, its `runtime_services` go before those of the creature. |
+| `not_for_buds` | Keys of its state that a [bud](../guides/become-two.md) begins without. |
+| `runs_code` | Whether it starts programs or runs code, for the security check. |
+
+| Method | Answers |
+|---|---|
+| `option_schema()` (class method) | The [options](../guides/plugins.md#settings-of-a-plugin) with type, default, limits and text. |
+| `current_options(values)` (class method) | The same values in the names of today, for an option that was renamed. |
+| `standing()` | One word for its state now, which the page shows beside it where it has a text for it. |
+
+A plugin can also bring parts of the web page and functions for them; see
+[UI extensions](../guides/ui-extensions.md).
 
 ---
 

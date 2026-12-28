@@ -180,5 +180,5 @@ in view and your draft for it stay as they are.
 
 - [Terminal interface](ktui.md): ktui, its pages and keys
 - [`kt --help`](../reference/cli.md): full CLI reference
-- [CLI ↔ UI equivalents](cli-and-ui-equivalents.md): every `kt` verb's UI surface
+- [The same in the page, ktui and kt](cli-and-ui-equivalents.md): every `kt` verb's UI surface
 - [Configuration guide](configuration.md): what a terrarium recipe looks like

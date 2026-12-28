@@ -10,10 +10,21 @@ tags:
 
 # 终端命令
 
-终端里就一个命令：`kt`。
+KT 的所有功能都在一个命令里：`kt`。单独敲它，打开终端界面 [ktui](ktui.md)；后面跟别的词，就做某一件事：
 
-- 单独敲 **`kt`**，或者 `kt ui <生物>`：在 ktui（KohakuTerrarium 的[终端界面](ktui.md)）里和生物一起干活。
-- **`kt`** 后面跟别的词：做管理，比如配置、登录、包、`kt serve`、更新。
+| 要做什么 | 命令 |
+|---|---|
+| 和一只生物或一个团队一起干活 | `kt`、`kt ui <生物>`、`kt resume` |
+| 连上跑在服务器里的对话（本机或远程） | `kt attach` |
+| 交一个任务、读回答，[用在脚本或 CI 里](scripts.md) | `kt run <生物> --task "..."` |
+| 连接模型，查看和修改设置 | `kt setup`、`kt login`、`kt model`、`kt config` |
+| 找以前说过的话，看花了多少 | `kt history search`、`kt usage` |
+| 安装生物和其他[包](packages.md) | `kt install`、`kt update`、`kt marketplace` |
+| 照看 [Gems](gems.md)、[目标](goal.md)或[外部 Agent](symbionts.md) | `kt gems`、`kt drive`、`kt link` |
+| 运行[服务器](serving.md)、[用手机](use-from-outside.md)连它、添加[另一台电脑](laboratory.md) | `kt serve`、`kt client`、`kt service`、`kt admin` |
+| 查哪里出了问题 | `kt doctor` |
+
+这一页讲安装、启动和卸载；全部命令和选项见[命令参考](../reference/cli.md)。
 
 ## 用一行命令安装
 
@@ -68,6 +79,8 @@ kt self-uninstall --purge  # remove those too
 ```sh
 pipx install "kohakuterrarium[ktui]"     # or: uv tool install "kohakuterrarium[ktui]"
 ```
+
+apt、dnf、Homebrew 和 winget 里也有 KT：见[包管理器](package-managers.md)。
 
 `ktui` 这个可选依赖会带上 `kt ui` 需要的 kohakutui；没装它时，`kt cli` 和 `kt tui` 运行的是旧版前端。`kt self-update` 只管由启动器管理的安装；pip 装的请用 pip 更新。
 

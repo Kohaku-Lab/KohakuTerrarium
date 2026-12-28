@@ -1,6 +1,6 @@
 ---
 title: 包
-summary: 用 kt install 装包、kohaku.yaml 清单怎么写、@pkg/ 引用，以及发布你自己的包。
+summary: "安装别人做的生物、工具和插件并保持最新；做一个自己的包，检查好，分享出去。"
 tags:
   - guides
   - package
@@ -9,11 +9,9 @@ tags:
 
 # 包
 
-想装别人做好的生物、工具和插件，或者自己做一个包，看这一页。
+别人做好的生物、团队、工具、插件和页面部件，在**资源库**里点一下或敲一条命令就能装上；你自己的也可以用同样的办法分享出去。
 
-KohakuTerrarium 的包就是一个带 `kohaku.yaml` 清单的目录。里面可以放生物、生态瓶、自定义工具、插件、触发器、I/O 模块、过程性技能、控制器命令、用户斜杠命令、提示词片段、framework hint 覆盖和 LLM 预设。`kt install` 把它装到 `~/.kohakuterrarium/packages/<name>/`，之后用 `@<name>/path` 引用包里的任何东西。
-
-概念介绍见[适用范围](../concepts/boundaries.md)。有了包，分享可复用的部件就很省事。
+KohakuTerrarium 的包就是一个带 `kohaku.yaml` 清单的目录。里面可以放生物、生态瓶、自定义工具、插件、子代理、触发器、I/O 模块、过程性技能、控制器命令、用户斜杠命令、提示词片段、framework hint 覆盖、LLM 预设和服务、语音服务、聊天应用、贴纸、长期任务的种类，以及页面部件。`kt install` 把它装到 `~/.kohakuterrarium/packages/<name>/`，之后用 `@<name>/path` 引用包里的任何东西。
 
 ## 在哪里设置
 
@@ -230,6 +228,10 @@ plugins:
 - `voice_services:`：听写用户语音或朗读文字的服务（[自定义模块](custom-modules.md#语音服务)）
 - `stickers:`：[贴纸包](stickers.md#自己的贴纸包)，写 `name` 和文件夹的 `path`
 - `triggers:`：从包里加载的触发器类
+- `subagents:`：现成的子代理，每个是某个模块里的一个 `SubAgentConfig`
+- `drive_registrations:`：你自己的一种长期任务，写 `name`、`kind`、`module` 和 `class`（[从 Python 使用 Drive](programmatic-drive.md)）。`kt validate` 会检查它；自己创建引擎的程序要传入这个类的实例
+- `llm_backends:`：[和模型对话的另一种方式](#自定义-llm-后端llm_backends)
+- `ui:`：[页面部件](#网页界面的-uiui)
 - `skills:`：生物能发现的过程性技能包（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 命令
 - `user_commands:`：给人输入的斜杠命令

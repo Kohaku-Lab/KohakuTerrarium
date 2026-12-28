@@ -16,6 +16,7 @@ tags:
 
 - [快速開始](getting-started.md)：安裝、接上模型、交出第一件事。
 - [安裝和設定的各種方法](setting-up.md)：所有安裝方式、設定會問什麼，以及 KT 打不開時怎麼辦。
+- [KT 在哪裡跑](where-it-runs.md)：能跑在哪些電腦上、生物在哪裡工作、你從哪裡連它。
 - [模型與金鑰](models-and-keys.md)：訂閱、金鑰、自己電腦上的模型，以及預設用哪一個。
 - [改東西前先問你](asking-before-changes.md)：生物跑指令或改檔案前要不要先問你。
 - [從 2.2 到 3.0](from-2-to-3.md)：為 2.2 寫的套件、生物或程式，作者要改什麼。
@@ -42,7 +43,7 @@ tags:
 ## 自己做下去的工作
 
 - [Gems](gems.md)：照看整個 KT、自己醒來的生物。
-- [Drive 與 /goal](goal.md)：生物做很多輪、做到目標達成的工作。
+- [目標，以及自己會繼續做的工作](goal.md)：生物做很多輪、做到目標達成的工作。
 - [電腦操作](computer-use.md)：讓生物有畫面可以用：Linux、Windows、macOS、Android。
 - [瀏覽器](browser.md)：讓生物用真的瀏覽器，用你給它的登入。
 - [在伺服器或容器裡工作](work-elsewhere.md)：生物留在這裡，指令和檔案在那邊。

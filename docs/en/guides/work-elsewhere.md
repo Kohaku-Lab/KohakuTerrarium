@@ -14,6 +14,9 @@ creature, its conversation and your keys stay in this KT. Nothing is installed o
 computer. This page is for looking after a server, for work in a container, and for a machine that
 only lends its tools.
 
+<img class="when-light" src="../pictures/works-chat-light.webp#gh-light-mode-only" alt="A conversation with a creature that works on a server, and a terminal of that server beside it" width="720">
+<img class="when-dark" src="../pictures/works-chat-dark.webp#gh-dark-mode-only" alt="A conversation with a creature that works on a server, and a terminal of that server beside it" width="720">
+
 ## Where to set it
 
 | To do | Web page, desktop app, phone | ktui | Command line |
@@ -41,6 +44,9 @@ everything. Ask whoever runs it; KT shows the `ssh-keygen -R` line that forgets 
 
 On the page choose **Add a server or container**, write `dev@vps.example`, press **Test the
 connection** and **Use it**. The server is in the list from then on.
+
+<img class="when-light" src="../pictures/works-where-light.webp#gh-light-mode-only" alt="Where it works: this computer, a server, a container, or another computer with KT" width="544">
+<img class="when-dark" src="../pictures/works-where-dark.webp#gh-dark-mode-only" alt="Where it works: this computer, a server, a container, or another computer with KT" width="544">
 
 ## How to write a place
 

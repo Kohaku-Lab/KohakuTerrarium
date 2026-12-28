@@ -191,5 +191,5 @@ Drive 能活多久，看团队图是怎么搭的：
 - [Session 与 Environment](../modules/session-and-environment.md)：持久 Drive 旁边那份每张图的状态。
 - [频道](../modules/channel.md)：另一种广播投递的运行时资源。
 - [从 Python 使用 Drive](../../guides/programmatic-drive.md)：直接用 Python 操作 Drive 运行时。
-- [Drive 与 /goal](../../guides/goal.md)：`/goal` 作为 Drive 上的可选组合。
+- [目标和自己往下干的活](../../guides/goal.md)：`/goal` 作为 Drive 上的可选组合。
 - [配置参考](../../reference/configuration.md#drive-设置-drive-settingsyaml)：`drive-settings.yaml` 的 schema 和 `drive_registrations:` 清单槽位。

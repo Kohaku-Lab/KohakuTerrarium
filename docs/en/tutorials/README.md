@@ -8,13 +8,11 @@ tags:
 
 # Tutorials
 
-Tutorials are the guided path through KohakuTerrarium. Each one takes a
-single capability and walks it end-to-end. Read one per sitting; run the
+Build something and learn by it: each tutorial takes one thing from nothing to running, in one sitting. Run the
 commands as you go.
 
-Guides answer focused "how do I do X" questions. Reference pages are
-lookup. Concept docs explain why things are shaped the way they are.
-Tutorials are the bridge: a concrete build that makes one idea click.
+For one question at a time there are the [guides](../guides/README.md), and for looking something up the
+[reference](../reference/README.md).
 
 ## Order
 
@@ -35,9 +33,9 @@ Or go through one capability at a time:
 1. [First Creature](first-creature.md): install, log in, run, resume,
    customise, add a tool. The single-agent loop end-to-end.
 2. [First Terrarium](first-terrarium.md): wire two creatures together
-   with channels, watch the messages flow, meet the honest limits.
+   with channels, watch the messages flow, and hand answers on without fail.
 3. [First Python Embedding](first-python-embedding.md): drive a creature
-   from a Python script. Agents are values, not just CLIs.
+   from a Python script: turns, tools of your own, sessions.
 4. [First Custom Tool](first-custom-tool.md): write a `BaseTool`
    subclass, register it via config, have the LLM call it.
 5. [First Plugin](first-plugin.md): add behaviour at the seams:

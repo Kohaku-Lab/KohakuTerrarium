@@ -9,7 +9,16 @@ tags:
 
 # 插件 hook
 
-开放给插件的全部 hook 都在这里：生命周期、LLM、工具、子代理和回调。它们由 `kohakuterrarium.modules.plugin` 里的 `Plugin` 协议定义；`BasePlugin` 为它们提供什么也不做的默认实现。接入点在 `bootstrap/plugins.py`。
+插件能挂在哪里、能带来什么、能向生物要什么、怎么说明自己，全在这里。继承 `kohakuterrarium.modules.plugin` 里的 `BasePlugin`，只写用得上的 hook，其余的什么都不做。
+
+| 插件能做的事 | 看哪里 |
+|---|---|
+| 改写或拒绝一次模型请求、工具调用、子代理运行 | [LLM hooks](#llm-hooks)、[工具 hooks](#工具-hooks)、[子代理 hooks](#子代理-hooks) |
+| 得知一轮、一个事件、一次停止、一次压缩 | [Callback hooks](#callback-hooks) |
+| 带来工具、子代理、命令、提示词文字、手册页 | [插件能带来什么](#插件能带来什么) |
+| 读聊天记录、笔记、花费和 Drive，问模型，在生物旁边运行一个 Agent | [插件可以向生物要什么](#插件可以向生物要什么) |
+| 把关调用，包括子代理和帮手的 | [授权策略](#子代理的授权策略) |
+| 说明自己怎么显示、有哪些选项 | [插件的自我说明](#插件的自我说明) |
 
 想先弄明白插件是怎么回事，看[插件的概念](../concepts/modules/plugin.md)。想照着做，看[插件](../guides/plugins.md)和[自定义模块](../guides/custom-modules.md)。
 
@@ -34,8 +43,9 @@ hook 抛了异常，或者返回的类型和表里写的不一样，都算失败
 | `on_unload` | `async on_unload() -> None` | 插件被卸载，或 Agent 停止时。 | 忽略 |
 | `on_disable` | `def on_disable() -> None` | 运行中调用 `PluginManager.disable()` 并生效之后（状态已经改了，各种清单也刷新了）；这时不会调用 `on_unload`。每次真正生效的停用调用一次：停用没改变任何状态时不调用，卸载时也不调用。它是同步的（写成 `async def` 不会执行，只记一条警告），而且必须尽快返回。它只是一个生命周期通知，不会拦着等清理做完：管理器不等你在这里发起的清理，正在执行的 hook 调用也可能还没结束。重新启用时会再调用 `on_load`，那时清理可能还没做完，所以持有资源的插件要自己排好清理和后续 `on_load` 的先后，并在 `on_unload` 里 await 清理完成。抛出的异常只记日志，停用照样生效。 | 忽略 |
 | `should_apply` | `def should_apply(ctx: PluginContext) -> bool` | 每次调用 hook 之前。 | 返回 `False`，就在这个上下文里跳过本插件。 |
-| `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 加载之后，装配控制器时。 | 控制器命令名的映射。 |
-| `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 装配终止条件时。 | 检查函数，或 `None`。 |
+| `refresh_options` | `def refresh_options() -> None` | 选项设好或改了之后，生物运行中也一样。 | 忽略 |
+| `turned_on_by_hand`、`turned_off_by_hand` | `def turned_on_by_hand() -> None` | 用户在运行中的生物上开启或关掉了插件。 | 忽略 |
+| `keeps_awake` | `def keeps_awake() -> bool` | KT 结束生物的[空闲进程](../guides/serving.md#让生物在自己的进程里运行)之前。 | 插件有东西会因此错过或丢失（线程、程序、连接）时返回 `True`。它的任务和触发器本来就算在内。 |
 
 `context.working_dir`、`context.model` 和 `context.session_id` 读到的都是当前值，切换之后也一样。通过 `PluginContext`，插件可以访问宿主 Agent、session store、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，还有 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 返回前就已经把事件排进队列：有轮次在跑，它会在下一个 round 边界取走事件；Agent 空闲，就开一轮。`inject_message_before_llm(...)` 只在下一次请求里，把一条消息放到最新那条旁边；角色请用 `user`，因为多数供应商把 `system` 当成系统提示词的一部分，缓存就认不出它了。插件还可以用 `applies_to = {agent_names, model_patterns}` 声明静态过滤条件。
 
@@ -61,6 +71,15 @@ hook 抛了异常，或者返回的类型和表里写的不一样，都算失败
 | `data_dir()` | 给插件放文件的文件夹，比对话活得久：`<account data>/plugins/<plugin name>`，不存在就创建。没开账号时在配置目录里。提供界面的一方（UI owner）在 `context.data_dir` 能拿到同一个文件夹。 |
 | `background_model(selector="")` | `BackgroundModel`，含 `llm`、`name`、`is_own` 和 `parallel`；生物没有可用模型时返回 `None`。`llm` 由调用方关闭。 |
 | `await build_agent(config, role="child", ...)` | 一个由插件在生物旁边运行的 `Agent`，还没启动。参数和 `Agent.build` 一样。对话里会留下[它的记录](#生物旁边的-agent)。 |
+| `await cost()` | 生物和它的子代理在这个对话里到现在花了多少，格式同 `kohakuterrarium.llm.cost`。在子代理里，是它这次运行花的。 |
+| `await team_cost()`、`await team_costs()` | 它创建的帮手以及帮手之下的那些，同样的花费，合计或按每只列出名字，移除掉的也算。 |
+| `counted_apart` | 这只生物是哪只的[芽体](../guides/become-two.md)，以及它自己的芽体：这些花的钱不在上面两项里。 |
+| `uncounted` | 花费没法计的那个模型和原因；能计时是两个空字符串。 |
+| `spawn_child_agent(config, role="child")` | 同上，但不用等待，接受路径或 dict：得到一个记录在生物对话里的 `Agent`。优先用 `build_agent`，它还能传模型和工具。 |
+| `emit(event)`、`await emit_and_wait(event, timeout_s=None)` | 向旁观者发一个输出事件；后者会等卡片或提问的回答。 |
+| `widgets` | 画生物的内容块和页面的服务；没有哪只生物有它时是 `None`。 |
+| `tell_user(note)` | 在聊天里显示一行，比如某个文件写不进去。`note` 是 `kohakuterrarium.session.file_note` 里的某一种。 |
+| `history_index` | 这个对话的搜索索引，或 `None`。 |
 | `record_usage(role, usage, llm=None)` | 把一次请求的 `prompt_tokens`、`completion_tokens`、`cached_tokens` 和 `total_tokens` 记到对话总量的 `role` 名下。它们不算生物的上下文。`llm` 是实际问的模型：传了它，这些 Token 才能算出费用。 |
 
 `ConversationRecord` 有这些字段：
@@ -184,10 +203,17 @@ class Diary(BasePlugin):
 
 最终的目录还要和 renderer 的可用情况取交集：声明了 `requires_renderers` 的工具，如果接着的输出里没有一个报告支持这些 renderer，就会隐藏。这份目录同时决定原生 schema 和提示词里所有点名工具的部分：`## Available Functions`、`## Function Documentation`、`## Tool guidance`、调用示例和 `{{ tools }}` 模板变量。提示词只在构建和刷新时组装，所以每次请求都在变的限制，要到下一次刷新才体现在提示词里。
 
-## 提供工具和子代理
+## 插件能带来什么
+
+<a id="tool-contributions"></a>
 
 | Hook | 签名 | 什么时候触发 | 返回值怎么处理 |
 |---|---|---|---|
+| `contribute_user_commands` | `def contribute_user_commands() -> dict[str, UserCommand]` | 插件被加载或启用时。 | 给用户的斜杠命令，按名称。随插件一起去掉。两个命令重名会报错，除非其中恰好一个设了 `override = True`。 |
+| `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 加载之后，装配控制器时。 | 文本格式下给模型用的命令，按名称。 |
+| `runtime_services` | `def runtime_services(context: ToolContext) -> dict[str, Any]` | 每次工具调用时。 | 工具在 `context.runtime_services` 里按名称找到的服务。`sandbox` 就这样给出它的进程运行器和 `network_policy`。 |
+| `doc_topics`、`doc_topic` | `def doc_topics(context) -> list[str]`、`def doc_topic(topic, context) -> str \| None` | 模型请求 `info("<doc_prefix>:<topic>")` 时。 | 主题名列表，和某一篇的文字；没有这个主题时返回 `None`。 |
+| `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 装配终止条件时。 | 检查函数，或 `None`。 |
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每个插件实例一次：构建 Agent 时，或插件被添加、启用、加载时。 | 插件启用期间工具保持注册，插件停用或注销时移除。名字已经被占用时抛 `PluginToolConflictError`。 |
 | `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 构建 Agent 时、它的工作目录改变时，以及每次请求模型之前（这时在线程里调用）。 | 只要插件还启用、还在返回它们，这些子代理就存在。`folders` 是项目的文件夹，仓库根目录在最前，工作目录在最后；`project_subagents: false` 时为空。配置里或 `.kt/subagents` 里的同名子代理优先；Agent 没有的工具会略掉。 |
 
@@ -226,7 +252,16 @@ class Diary(BasePlugin):
 
 `copied_to_subagents = False`（默认 `True`）让写在父级 `default_plugins` 里的插件不在每个子代理里再实例化一份。`permgate` 设了它，因为只有父级有能向人提问的输出。
 
-用 `group_add_node` 创建的帮手有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行本插件时必须用的选项，在它启动前应用，并存进它的对话；`configured` 是帮手配置里写的内容，`active` 表示那份配置是否启用本插件。默认返回 `None`，什么都不传下去。`sandbox` 和 `permgate` 实现了它。
+用 `group_add_node` 创建的帮手有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行本插件时必须用的选项，在它启动前应用，并存进它的对话；`configured` 是帮手配置里写的内容，`active` 表示那份配置是否启用本插件。默认返回 `None`，什么都不传下去。`sandbox` 和 `permgate` 实现了它。`refuses_child_workspace(path)` 在不允许把帮手创建到那个文件夹时返回原因，否则返回 `None`。
+
+做把关的插件还有这些：
+
+| 成员 | 回答什么 |
+|---|---|
+| `lets_more_through(options) -> bool` | 换成这些选项后，能通过的调用会不会比现在多。默认任何改动都算会。生物要放松自己的关卡之前，会先问用户。 |
+| `gaps() -> list[dict]` | 关卡管着、却拦不住的东西。每项有 `what`（页面有对应文字的键）和 `names`；`first: True` 表示不用问就显示。 |
+| `refuses_disable() -> bool`、`pins_working_dir() -> bool` | 生物运行中是否拒绝关掉它，或拒绝改工作目录。 |
+| `is_kept_on_by_hand() -> bool` | 因为是用户开启的，这只生物创建的帮手是否也带着开启的插件。 |
 
 这个授权约定只管得到检查函数看得懂的工具，它不是操作系统级的沙箱，也不会自动约束任意自定义工具的代码。
 
@@ -283,6 +318,34 @@ class HouseRules(BasePlugin):
 - `priority`：各插件内容之间的排序键。
 
 框架自带的部分见[内置功能里的“提示词的组成部分”](builtins.md#提示词的组成部分)。自定义插件和其他插件一样，写在生物配置的 `plugins` 字段里注册。
+
+---
+
+## 插件的自我说明
+
+类属性，除 `name` 外都可以不写：
+
+| 属性 | 含义 |
+|---|---|
+| `name`、`description` | 配置和命令里怎么叫它，以及列表里用的一句话。 |
+| `priority` | 插件之间的顺序，小的在前；不写是 50。 |
+| `applies_to` | `{"agent_names": [...], "model_patterns": [...]}`：只对这些生物或模型生效。 |
+| `listed`、`group_order`、`settings_at` | [列表里怎么显示它](../guides/plugins.md#插件在列表里怎么显示)。 |
+| `doc_prefix` | 它在 `info` 里的手册页前缀。 |
+| `prompt_renderers` | 这些 renderer 接上或断开时，它的提示词文字会变。 |
+| `inherit_fork_policy`、`guards_calls`、`refuses_unchecked`、`copied_to_subagents` | 给把关插件用，见[上文](#子代理的授权策略)。 |
+| `kept_by_creature` | 留在生物上的选项：子代理里那份插件拿不到，因为生物的那个实例同时算两边。 |
+| `joins_services` | 在子代理里，它的 `runtime_services` 排在生物的前面。 |
+| `not_for_buds` | 它的状态里，[芽体](../guides/become-two.md)开始时不带的键。 |
+| `runs_code` | 它是否启动程序或运行代码，供安全检查用。 |
+
+| 方法 | 回答什么 |
+|---|---|
+| `option_schema()`（类方法） | [选项](../guides/plugins.md#插件的设置)，含类型、默认值、范围和说明文字。 |
+| `current_options(values)`（类方法） | 把同样的值换成现在的名字，用于改过名的选项。 |
+| `standing()` | 一个词说明它现在的状态，页面有对应文字时显示在它旁边。 |
+
+插件还能带来网页的部件和给这些部件用的函数；见 [UI 扩展](../guides/ui-extensions.md)。
 
 ---
 

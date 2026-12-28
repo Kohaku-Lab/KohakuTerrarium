@@ -238,4 +238,4 @@ curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websock
   proxy.
 - [systemd deployment](deployment-systemd.md): the native install
   alternative.
-- [Laboratory](laboratory.md): what the Lab WebSocket carries.
+- [Several computers](laboratory.md): what the Lab WebSocket carries.

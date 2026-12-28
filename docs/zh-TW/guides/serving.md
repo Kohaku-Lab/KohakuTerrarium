@@ -1,6 +1,6 @@
 ---
 title: 用伺服器提供 KT
-summary: 用 `kt web`、`kt app` 或 `kt serve` 打開網頁和 API，以及伺服器停住、結束時怎麼辦。
+summary: 讓 KT 當伺服器跑，關掉終端機也還在，或在終端機、視窗裡跑：啟動、停止、log、登入時啟動，以及生物卡住時會怎樣。
 tags:
   - guides
   - serving
@@ -9,11 +9,7 @@ tags:
 
 # 用伺服器提供 KT
 
-這一頁講怎麼打開網頁、桌面視窗，或讓 KT 一直在背景跑。
-
-三個指令：`kt web` 在終端機裡跑伺服器，`kt app` 開桌面視窗，`kt serve` 讓伺服器在背景跑。頁面和功能一樣，差在什麼時候結束。
-
-想在自己的程式裡用生物的話不需要伺服器，見 [agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
+KT 啟動一次，每個入口都能用它：瀏覽器、手機、VS Code、終端機、script。`kt serve start` 讓它在背景跑，關掉終端機生物照樣工作；`kt web` 在這個終端機裡跑，`kt app` 開成視窗。
 
 ## 在哪裡設定
 
@@ -36,7 +32,7 @@ tags:
 | `kt app` | 關掉視窗時（裡面住著 [Gems](gems.md) 除外） | 想把 KT 當應用程式而不是瀏覽器分頁。 |
 | `kt serve` | 跑 `kt serve stop` 時；關終端機不影響 | 要一直跑的生物、用 SSH 連的電腦、伺服器。 |
 
-三者功能完全一樣。
+三者是同一個網頁、同一套 [API](../reference/http.md)。
 
 ## `kt web`
 
@@ -192,4 +188,4 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - [前端版面](frontend-layout.md)：每個頁面有什麼，以及可以在聊天旁打開的內容。
 - [HTTP API 參考](../reference/http.md)：REST 和 WebSocket 的所有位址。
 - [命令列參考](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的選項。
-- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：接下來的計畫。
+- [KT 在哪裡跑](where-it-runs.md)：能跑在哪些電腦上，以及從哪裡連它。

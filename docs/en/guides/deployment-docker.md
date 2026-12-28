@@ -344,5 +344,5 @@ frontend's connection state machine discovers what's enabled.
   containers.
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): TLS
   termination for the distributed shape.
-- [Laboratory](laboratory.md): what the lab-host / lab-client roles
+- [Several computers](laboratory.md): what the lab-host / lab-client roles
   actually are, conceptually.

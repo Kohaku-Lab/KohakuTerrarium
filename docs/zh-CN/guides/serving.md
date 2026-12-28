@@ -1,6 +1,6 @@
 ---
 title: 用服务器提供 KT
-summary: 用 `kt web`、`kt app` 或 `kt serve` 提供网页界面和 API，以及服务器卡住、进程退出时会怎样。
+summary: 把 KT 作为服务器运行，关掉终端也不停；也可以在前台或窗口里运行。启动、停止、日志、登录时启动，以及生物卡住时会怎样。
 tags:
  - guides
  - serving
@@ -9,11 +9,7 @@ tags:
 
 # 用服务器提供 KT
 
-这一页写给要跑 KT 网页界面、桌面应用，或者让它长期在后台运行的人。
-
-三个命令：`kt web`（在前台跑的网页服务器）、`kt app`（用 pywebview 打开的桌面窗口）、`kt serve`（脱离终端的后台进程）。它们用的是同一个 FastAPI 后端和 Vue 前端，区别只在什么时候结束、怎么跑起来。
-
-相关概念：[Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。服务器这一层也只是核心运行时的又一个调用方。
+KT 启动一次，各种窗口都能用它：浏览器、手机、VS Code、终端、脚本。`kt serve start` 让它在后台运行，终端关了生物照常干活；`kt web` 让它在当前终端里运行，`kt app` 让它在一个窗口里运行。
 
 ## 在哪里设置
 
@@ -36,7 +32,7 @@ tags:
 | `kt app` | 自带一个窗口，关掉窗口就结束，里面住着 [Gems](gems.md) 时除外 | 想把 KT 当应用用，而不是开一个浏览器标签页。 |
 | `kt serve` | 在后台运行，关掉终端也不停 | 长时间运行的 Agent、通过 SSH 操作、远程机器、要一直跑的工作流。 |
 
-三者的 API 和前端完全一样，按你想让它活多久来选。
+三者的页面和 [API](../reference/http.md) 都一样。
 
 ## `kt web`
 
@@ -192,4 +188,4 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - [前端布局](frontend-layout.md)：一个对话有哪些页面，聊天旁边能打开什么。
 - [HTTP API 参考](../reference/http.md)：REST 和 WebSocket 接口。
 - [命令行参考](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的参数。
-- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：计划中的、基于后台服务的工作流。
+- [KT 能在哪里运行](where-it-runs.md)：装在哪些电脑上，从哪里访问。

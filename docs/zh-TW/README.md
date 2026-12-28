@@ -24,7 +24,7 @@ KohakuTerrarium 是讓 agent 做事的地方：一隻在你的資料夾裡工作
 | 認識網頁和應用程式 | [認識介面](guides/interface.md) · [和生物對話](guides/conversation.md) · [等你決定的事](guides/proposals.md) |
 | 讓幾隻生物一起做事 | [生態瓶](guides/terrariums.md) · [關係圖](guides/graph.md) · [頻道聊天室](guides/channel-rooms.md) |
 | 把 Claude Code、Codex 或 agy 帶進來 | [連接 agent](guides/connect-agents.md) |
-| 你不在時有人幫你顧著 | [Gems](guides/gems.md) · [Drive 與 /goal](guides/goal.md) |
+| 你不在時有人幫你顧著 | [Gems](guides/gems.md) · [目標，以及自己會繼續做的工作](guides/goal.md) |
 | 做一隻自己的生物 | [Studio](guides/raising-creatures.md) · [第一隻生物（自己寫）](tutorials/first-creature.md) |
 | 用手機用它，或放到伺服器上 | [在外面使用](guides/use-from-outside.md) · [用伺服器提供 KT](guides/serving.md) |
 | 在終端機裡工作 | [終端機介面](guides/ktui.md) · [所有指令](reference/cli.md) |
@@ -49,9 +49,9 @@ KohakuTerrarium 是讓 agent 做事的地方：一隻在你的資料夾裡工作
 
 一份講一件事。每份各有一行說明：[使用指南](guides/README.md)。
 
-- **第一步**：[快速開始](guides/getting-started.md) · [安裝和設定的各種方法](guides/setting-up.md) · [模型與金鑰](guides/models-and-keys.md) · [改東西前先問你](guides/asking-before-changes.md) · [從 2.2 到 3.0](guides/from-2-to-3.md)
+- **第一步**：[快速開始](guides/getting-started.md) · [安裝和設定的各種方法](guides/setting-up.md) · [KT 在哪裡跑](guides/where-it-runs.md) · [模型與金鑰](guides/models-and-keys.md) · [改東西前先問你](guides/asking-before-changes.md) · [從 2.2 到 3.0](guides/from-2-to-3.md)
 - **網頁和應用程式**：[認識介面](guides/interface.md) · [和生物對話](guides/conversation.md) · [把檔案交給生物](guides/giving-files.md) · [語音](guides/voice.md) · [貼圖](guides/stickers.md) · [頻道聊天室](guides/channel-rooms.md) · [關係圖](guides/graph.md) · [工作區](guides/workspace.md) · [網頁裡的終端機](guides/terminal-in-the-page.md) · [等你決定的事](guides/proposals.md) · [畫布和珍珠](guides/canvas.md) · [Studio：養一隻生物](guides/raising-creatures.md) · [檢視器與歷史](guides/inspector.md) · [手機和平板](guides/phone-and-tablet.md) · [設定](guides/settings.md) · [按鍵與螢幕報讀](guides/keyboard.md)
-- **自己做下去的工作**：[Gems](guides/gems.md) · [Drive 與 /goal](guides/goal.md) · [電腦操作](guides/computer-use.md) · [瀏覽器](guides/browser.md) · [在伺服器或容器裡工作](guides/work-elsewhere.md)
+- **自己做下去的工作**：[Gems](guides/gems.md) · [目標，以及自己會繼續做的工作](guides/goal.md) · [電腦操作](guides/computer-use.md) · [瀏覽器](guides/browser.md) · [在伺服器或容器裡工作](guides/work-elsewhere.md)
 - **團隊**：[生態瓶](guides/terrariums.md) · [一隻生物分化成兩隻](guides/become-two.md) · [連接 Claude Code、Codex、agy 等](guides/connect-agents.md) · [共生者](guides/symbionts.md) · [外部生物](guides/external-creatures.md)
 - **對話、費用和維護**：[對話紀錄](guides/sessions.md) · [歷史搜尋](guides/history-search.md) · [費用](guides/cost.md) · [把副本送給別人](guides/give-a-copy.md) · [備份與搬家](guides/back-up-and-move.md) · [應用程式更新](guides/app-update.md)
 - **終端機、應用程式和編輯器**：[終端機介面](guides/ktui.md) · [終端機指令](guides/terminal-commands.md) · [在腳本裡使用 KT](guides/scripts.md) · [CLI 與 UI 對照表](guides/cli-and-ui-equivalents.md) · [較早的命令列介面](guides/cli-multi-creature.md) · [桌面應用程式](guides/desktop-app.md) · [VS Code](guides/vscode.md)

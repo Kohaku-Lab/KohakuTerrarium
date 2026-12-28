@@ -9,16 +9,17 @@ tags:
 
 # Symbionts
 
-A symbiont is an agent that keeps running in its own program (Claude Code, Codex, or anything
-that can run a shell command) and visits one of your sessions, or
-[manages the whole KT](#the-whole-kt). In the graph and in the chat it
-is a member with its own name: creatures write to it, it writes to them, and you can write to
-both. It needs no plugin and no protocol support, only the `kt-link` command.
+Paste one text into Claude Code, Codex or any other agent that can run a command, and it takes a seat in your
+session: creatures write to it, it writes to them, it hears the channels, asks you, and hands in finished work.
+It keeps running in its own window with its own tools. It can also [manage the whole KT](#the-whole-kt).
 
-An [external creature](external-creatures.md) is something else: there KT starts and drives
-the other harness. A symbiont was started by you or somebody else and belongs to them.
+All it needs is the `kt-link` command, no plugin and no protocol. When KT is to start and drive the
+other program itself, that is an [external creature](external-creatures.md).
 
 The one entry for all three ways, and which one when: [Connect Claude Code, Codex, agy and others](connect-agents.md).
+
+<img class="when-light" src="../pictures/symbionts-graph-light.webp#gh-light-mode-only" alt="The graph of a session with a creature and an agent from outside, joined by a line" width="367">
+<img class="when-dark" src="../pictures/symbionts-graph-dark.webp#gh-dark-mode-only" alt="The graph of a session with a creature and an agent from outside, joined by a line" width="367">
 
 ## Where to set it
 
@@ -40,6 +41,9 @@ kt link invite                  # rights of a normal creature
 kt link invite --privileged     # rights of a creature you add yourself
 kt link invite --kt             # manages the whole KT
 ```
+
+<img class="when-light" src="../pictures/symbionts-invite-light.webp#gh-light-mode-only" alt="What an invited agent shall do, and what it may do" width="544">
+<img class="when-dark" src="../pictures/symbionts-invite-dark.webp#gh-dark-mode-only" alt="What an invited agent shall do, and what it may do" width="544">
 
 You get a short text. Paste it into your chat with the agent and add what you want from it. It
 holds the command that joins; `--name` in it gives the agent another name:

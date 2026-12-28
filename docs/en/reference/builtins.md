@@ -8,8 +8,22 @@ tags:
 
 # Built-ins
 
-Every built-in tool, sub-agent, input, output, user command, framework
-command, LLM provider, and LLM preset shipped with KohakuTerrarium.
+Everything a creature can be given without installing anything: tools, sub-agents, inputs, outputs, slash
+commands, model services and presets, with their arguments. What packages bring is listed by
+`kt extension list`.
+
+| Tools for | Names |
+|---|---|
+| Files and commands | `bash`, `python`, `read`, `write`, `edit`, `multi_edit`, `glob`, `grep`, `tree`, `notebook_read`, `notebook_edit` |
+| The web | `web_search`, `web_fetch`, six `browser_*` |
+| A screen of its own | `computer_look`, `computer_do` |
+| Pictures, videos, pages | `image_gen`, `video_gen`, `canvas`, `adjust_view` |
+| You | `ask` |
+| Remembering | `memory`, `search_history`, `info`, `skill` |
+| Times and long work | `add_timer`, `add_schedule`, `add_happening`, `watch_channel`, `delete_trigger`, `wake_later`, `stop_task`, `drive_*` |
+| Other creatures | `send_channel`, `send_message`, `group_*` |
+| Tools of other programs | `mcp_*` |
+| The whole KT, for a Gems | `kt_*` |
 
 For the shape of tools vs sub-agents, read
 [concepts/modules/tool](../concepts/modules/tool.md) and
@@ -210,6 +224,21 @@ through the browser's proxy. To run the plugin without it, turn the tool off
 
 - Args: `expression`, `ref`, `path`.
 
+### Screen, mouse and keyboard
+
+Contributed by the [`computer` plugin](builtin-plugins.md#computer): every creature has them once a place is on in
+Settings → **Computer and browser**. See [guides/computer-use](../guides/computer-use.md).
+
+**`computer_look`**: A picture of the screen or a part of it, the open windows, and on request the words on it. Direct.
+
+- Args: `region` (`[x, y, width, height]`), `window`, `text` (also read the words), `place` (which of its computers).
+
+**`computer_do`**: Do a list of steps and return what happened, with a new picture once the screen is still. Direct.
+
+- Args: `steps` (required, a list such as `{"do": "click", "x": 400, "y": 300}`), `on_new_window` (`stop` default, or
+  `go`), `place`.
+- Steps: `click` (at a point or on words), `move`, `down`, `up`, `drag`, `scroll`, `key`, `type`, `menu`, `open`, `wait`,
+  `check`, `picture`, `repeat`, `run` (a script), `listen` (record what plays). `info("computer_do")` has their fields.
 
 ### Provider-native media
 
@@ -233,6 +262,13 @@ the image and the session store persists the generated file into the session art
   deployment) receives the requests at `{base_url}/images/generations` and
   `/images/edits` with that key; it must serve those Codex Images endpoints.
 
+**`video_gen`**: Generate a video from words, or from a picture. Creatures on a Grok subscription have it unless
+they opt out with `disable_provider_tools: [video_gen]`.
+
+- Args: `prompt` (required), `title`, `input_image` (an address, a file, an image made before, or `latest`),
+  `duration` (1 to 15 seconds), `aspect_ratio`, `resolution` (`480p`, `720p` or `1080p`), `model`.
+- It takes minutes. One that is being made when KT stops is lost.
+
 ### Canvas
 
 **`canvas`**: Make, change and read pearls: pages (HTML that runs), Markdown
@@ -246,6 +282,11 @@ returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-ca
 - Args: `action` (make, edit, read); `kind`, `title`, `content` or `path`;
   `pearl`, `version`, `edits`; for a page `data`, `surface`, `wait_for`,
   `timeout_s`.
+
+**`adjust_view`**: List the views in the user's window, or propose a change to one that the user applies with a click.
+Of the plugin [`ui.view`](builtin-plugins.md#uiview), which is off by default.
+
+- Args: `view`, `action`, `args`, `revision`; without `view` it lists them.
 
 ### Interactive and memory
 
@@ -310,6 +351,15 @@ ended, and nothing more comes from that job. `delete_trigger` removes a trigger.
 Direct.
 
 - Args: `job_id` (required, from the call that started it).
+
+**`delete_trigger`**: Remove a timer, a schedule or another trigger of this creature. Direct.
+
+- Args: `trigger_id` (required, from the call that made it, or from its message).
+
+**`wake_later`**: Wake once after a while, with a note to itself. It is there while
+[`/persistent`](../guides/goal.md#persistent) is on. Direct.
+
+It takes `seconds` and `note`, both required.
 
 ### Setup-able triggers (exposed as tools via `type: trigger`)
 
@@ -393,6 +443,34 @@ changed there.
   Args: `action` (required: `add` or `remove`), `from` (default: the caller),
   `to`, `edge_id` (for `remove`), `with_content`, `prompt`, `prompt_format`,
   `allow_self_trigger`.
+
+### Drives
+
+A [Drive](../guides/goal.md) is a goal that a creature keeps at over many turns. Every creature of a terrarium has these tools
+for its own Drives and those of its team, unless Drives are off.
+
+- **`drive_create`**: Begin one. Args: `title` (required), `kind`, `spec`, `priority`, `idempotency_key`.
+- **`drive_status`**: List them, or one. Args: `drive_id`.
+- **`drive_update`**: Change title, spec or priority. Args: `drive_id`, `expected_revision` (both required), `title`,
+  `spec`, `priority`, `idempotency_key`.
+- **`drive_report`**: Record progress with evidence. Args: `drive_id`, `summary` (both required), `evidence`, `idempotency_key`.
+- **`drive_transition`**: Set its status: reached, waiting, or running again. Args: `drive_id`, `status` (both required),
+  `reason`, `evidence`, `expected_revision`.
+- **`group_drive`**: Look after all Drives of the group, for privileged creatures. Args: `action` (required: `create`,
+  `list`, `assign`, `unassign`, `transfer_owner`, `wake`, `retire` or `replay`), `drive_id`, `assignee`, `new_owner`,
+  `title`, `kind`, `spec`, `priority`, `expected_revision`, `delivery_id`, `idempotency_key`.
+
+### The whole KT
+
+A [Gems](../guides/gems.md) has these, and so has an agent from outside that [manages KT](../guides/symbionts.md#the-whole-kt):
+
+- **`kt_look`**: what goes on in KT, how it works and how it is set.
+- **`kt_start`**: start a session of a creature or a team with a task, or go on with a saved one.
+- **`kt_send`**: write to a creature or a channel in any session, or to the user.
+- **`kt_change`**: stop, repeat, move or change a session and its graph.
+- **`kt_set`**: change a setting, install or remove a package, add an MCP server.
+- **`kt_point`**: frame a control on the user's page, or begin a lesson there.
+- **`kt_work`**: keep the list the user sees, and choose when it wakes next.
 
 ---
 
@@ -532,6 +610,10 @@ and if that is none of the six, the language of the region; else it is English.
 | `/give-back [name]` | `/give_back` | A creature that came out of another writes down what that one should know, and leaves. |
 | `/start [name]` | | Start a stopped creature. |
 | `/stop [name]` | | Stop the creature, or the named one. |
+| `/goal <objective>` | | Work toward a goal until it is reached; `/goal show`, `list`, `pause`, `resume`, `cancel`, `complete`, `assign <id> <creature>` ([goals](../guides/goal.md)). In every creature of a terrarium. |
+| `/persistent [on\|off\|status]` | | Keep at a task without a clear end, with wakes the creature sets itself ([more](../guides/goal.md#persistent)). |
+| `/more` | | Go on after the money limit ended the turn. With the plugin [`budget`](builtin-plugins.md#budget). |
+| `/computer [list\|reset\|delete <id>]` | | The desktops that are kept, start this creature's one over, delete one ([more](../guides/computer-use.md#desktops-are-kept)). |
 | `/exit` | `/quit`, `/q` | Leave. |
 
 ---
@@ -550,13 +632,13 @@ Framework commands use the **same syntax family** as tool calls: they exist with
 - `[/wait]job_id[wait/]`: Block the current turn until a background job finishes.
 - `[/skill]skill_name [args][skill/]`: Return a procedural skill body to the model for explicit invocation.
 
-Command names share a namespace with tool names; the command for reading job output is called `read_job` to avoid colliding with the `read` file-reader tool. Defined under `src/kohakuterrarium/commands/`.
+Command names share a namespace with tool names, so the one that reads the output of a job is called `read_job`.
 
 ---
 
 ## LLM providers
 
-Built-in provider types (backends):
+The services KT knows by name. How to connect each, and the subscriptions, is in [Models and keys](../guides/models-and-keys.md):
 
 | Provider | Backend type | Transport | Notes |
 |---|---|---|---|
@@ -568,8 +650,14 @@ Built-in provider types (backends):
 | `mimo` | `openai` | Xiaomi MiMo | `kt login mimo`. |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key auth (`KIMI_CODE_API_KEY`). |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key auth (`GLM_CODING_API_KEY`) with Bearer-token wiring. |
+| `grok-subscription` | `grok-subscription` | Grok with a subscription | `kt login grok-subscription`. Brings `image_gen` and `video_gen`. |
+| `deepseek`, `qwen`, `minimax`, `opencode-go`, `groq` | `openai` | The OpenAI-compatible endpoint of each | An API key: `kt login <name>`. Groq is there for [voice](../guides/voice.md). |
 
-Canonical backend types are `openai`, `anthropic`, and `codex`. Legacy
+Servers on your own computer (Ollama, LM Studio, vLLM, llama.cpp and others) are found by themselves; see
+[Models and keys](../guides/models-and-keys.md).
+
+Backend types for a provider of your own are `openai`, `anthropic` and `codex`; a package can
+[bring another](../guides/packages.md#custom-llm-backends-llm_backends). Legacy
 `codex-oauth` backend type values are silently migrated on read (see
 [configuration reference](configuration.md#llm-profiles-kohakuterrariumllm_profilesyaml)).
 
@@ -783,22 +871,29 @@ contribute one-line or short paragraph guidance into the aggregated
 
 ## Compose algebra
 
-Operator precedence: `* > | > & > >>`.
+Operator precedence, as in Python: `*`, then `>>`, then `&`, then `|`.
 
 | Operator | Meaning |
 |---|---|
 | `a >> b` | Sequence (auto-flatten). `>> {key: fn}` forms a Router. |
 | `a & b` | Product (`asyncio.gather`; broadcast input). |
 | `a \| b` | Fallback (catch exception, try next). |
-| `a * N` | Retry (N additional attempts). |
+| `a * N` | Retry (up to N attempts in all). |
 
 Factories: `Pure`, `Sequence`, `Product`, `Fallback`, `Retry`,
 `Router`, `Iterator`. Wrapping helpers: `agent(config_path)` for
 persistent agents, `factory(config)` for ephemeral per-call agents.
 
+`step(creature)` takes a creature that already lives in a terrarium, `first(a, b, …)` asks all and takes
+the first answer.
+
 Runnable methods: `.map(f)` (post-transform output),
 `.contramap(f)` (pre-transform input),
-`.fails_when(pred)` (raise on a predicate).
+`.fails_when(pred)` (raise on a predicate),
+`.each(limit)` (every item of a list), `.until(done, limit)` (repeat),
+`.within(seconds)` (time limit), `.returns(type)` (a typed answer),
+`.trace(x)` and `.stream(x)` (what each step did).
+See [Flows in Python](../guides/composition.md).
 
 ---
 
@@ -827,8 +922,9 @@ Python surface: `MCPServerConfig`, `MCPClientManager` in
 ## Extensions
 
 A package's `kohaku.yaml` may contribute `creatures`, `terrariums`,
-`tools`, `plugins`, `io`, `triggers`, `skills`, `commands`,
-`user_commands`, `prompts`, `framework_hints`, `llm_presets`, and
+`tools`, `plugins`, `subagents`, `io`, `triggers`, `skills`, `commands`,
+`user_commands`, `prompts`, `framework_hints`, `llm_presets`, `llm_backends`,
+`chat_apps`, `voice_services`, `stickers`, `drive_registrations`, `ui`, and
 `python_dependencies`. `kt extension list` inventories them. Python modules
 resolve by `module:class` refs; configs resolve via `@pkg/path`. See
 [Package manifest in configuration.md](configuration.md#package-manifest-kohakuyaml).

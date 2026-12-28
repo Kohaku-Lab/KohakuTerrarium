@@ -9,7 +9,7 @@ tags:
 
 # 模型与密钥
 
-生物要有模型才能干活，而大多数模型要密钥或登录。这一页讲怎么连接供应商、怎么选新生物用的模型，以及怎么给已经有的生物换模型。
+手上已经有的模型，KT 都能用：ChatGPT、Grok、Claude、Antigravity、Kimi 或 GLM 的订阅，二十来家公司的密钥，还有你自己的模型服务器。在这里接上一个，选好新生物用的模型，正在运行的生物也能在对话中途换模型。
 
 ## 在哪里设置
 
@@ -37,7 +37,14 @@ tags:
 
 ### 订阅
 
-ChatGPT 和 Grok 点**登录**；ChatGPT 也可以运行 `kt login codex`，Grok 也可以直接用 Grok CLI 的登录。Kimi Code、智谱 GLM Coding Plan 和 OpenCode Go 会在自己的网站上给你密钥，粘贴到它的名字那里。Claude 和 Antigravity 要靠 `kt-claude-code`、`kt-agy` 这两个包，选了它们 KT 就会帮你装；按[连接外部 Agent](connect-agents.md) 里的办法，则是让它们在团队里当生物。登录过期时，那一行会说明，旁边就是**重新登录**。
+| 订阅 | 怎么接上 |
+|---|---|
+| ChatGPT | 点**登录**，或运行 `kt login codex`；KT 也能直接用 Codex CLI 的登录 |
+| Grok | 点**登录**；KT 也能直接用 Grok CLI 的登录 |
+| Claude、Google Antigravity | 用你自己登录好的 `claude` 或 `agy`，通过 `kt-claude-code`、`kt-agy` 这两个包，选了它们 KT 就会帮你装 |
+| Kimi Code、智谱 GLM Coding Plan、OpenCode Go | 在它们的网页上拿密钥，填到它的名字那里 |
+
+Claude Code、Codex 和 Antigravity 还可以带着自己的主循环和工具，作为[团队里的生物](connect-agents.md)。登录过期时，那一行会说明，旁边就是**重新登录**。
 
 ### 某家公司的密钥
 
@@ -67,7 +74,7 @@ ChatGPT 和 Grok 点**登录**；ChatGPT 也可以运行 `kt login codex`，Grok
 
 ### 自己电脑上的模型
 
-先把服务器启动起来；设置 → **供应商** 会自己找到这台电脑上的 Ollama、LM Studio、vLLM 和 llama.cpp。服务器在别的电脑上，就在那里填它的地址，比如 `http://192.168.1.5:8000/v1`。
+先把服务器启动起来；设置 → **供应商** 会自己在这台电脑上找到它。Ollama、LM Studio、vLLM、llama.cpp、SGLang、MLX LM、Rapid-MLX、oMLX、KoboldCpp 和 TabbyAPI，KT 认得名字；其他能列出模型的服务器它也接受。它查看的端口是 11434、1234、8000、8080 和 9931；端口不一样，或者服务器在别的电脑上，就在那里填它的地址，比如 `http://192.168.1.5:8000/v1`。Ollama 在运行但还一个模型都没有时，KT 会推荐一个这台电脑内存装得下的。
 
 - **上下文大小。** 上下文有 32,000 Token 以上，KT 用起来最好。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：加载模型时设的上下文长度；vLLM：`--max-model-len`。KT 会问服务器实际给了多少（Ollama 给的经常远小于模型能用的），聊天里也会提示。不到 100,000 Token 时，生物拿到的工具结果和指令会更短；空间很小时，只带它最需要的工具，其余工具它知道名字，用 `info` 就能取到。这些都不用你设置。
 - **消息太长，上下文放不下。** 发送之前聊天里就会提示。生物拿到开头、结尾，以及存着全文的文件的位置，再分段读。如果请求还是太长（比如系统提示词特别长），Ollama 会丢掉一部分而不报错，这一点聊天里也会提示。
@@ -75,7 +82,6 @@ ChatGPT 和 Grok 点**登录**；ChatGPT 也可以运行 `kt login codex`，Grok
 - **工具。** 服务器不支持某个模型用工具时，KT 让模型把调用写成文字，效果差一些，聊天里会提示。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，再给模型配 `--tool-call-parser`；Ollama：选标着 *tools* 的模型。
 - **图片、声音、视频。** llama.cpp 会说明模型能收什么。其他的要你自己选：设置 → **模型** → 那个模型 → **所有设置** → **除了文字还收**，见[声音与视频](giving-files.md#声音与视频)。
 - **加载模型。** 服务器还在加载模型时，生物会等着，聊天里会提示。回答的第一个字，它最多也会等一小时。
-- **实测情况。** Ollama 和 llama.cpp 用真实的小模型试过，LM Studio 只试了几轮对话。vLLM 是照它的文档做的，还没实际连 KT 跑过。
 
 ## 生物用哪个模型
 
@@ -93,28 +99,26 @@ ChatGPT 和 Grok 点**登录**；ChatGPT 也可以运行 `kt login codex`，Grok
 
 ## 画图用的模型
 
-带 `image_gen` 工具的生物能画图、改图。画图用的模型和它对话用的模型不是同一个，但在同一个地方选：
+带 `image_gen` 工具的生物能画图、改图：按你要的比例和尺寸出图（模型支持的话最高 8K），一次出几个变体，做透明背景、风格统一的一组图、循环播放的 GIF。画图用的模型和它对话用的模型不是同一个，但在同一个地方选：
 
 - **所有生物：** 设置 → **模型** → **画图用的模型**。
 - **单个对话：** 点聊天里的模型名 → **图片**。生物有这个工具时才有这一项。
 
 聊天里选的优先，其次是生物配置里写的，最后才是这个设置。谁都没选时，由一个你已经登录或填过密钥的服务来画。
 
-| 服务 | 需要什么 | 最多能参考几张图 |
-|---|---|---|
-| ChatGPT | 登录 | 5 |
-| Grok | 登录 | 5 |
-| OpenAI | 密钥 | 16 |
-| Gemini | 密钥 | 14 |
-| OpenRouter | 密钥 | 看具体模型 |
+| 服务 | 需要什么 | 模型 | 最多能参考几张图 |
+|---|---|---|---|
+| ChatGPT | 登录 | GPT Image 2.6 和 2.5，各有 Sunburst 和 Flare 两种 | 5 |
+| OpenAI | 密钥 | 同上 | 16 |
+| Gemini | 密钥 | Nano Banana 3、2.1、2、2 Lite、Pro | 14 |
+| Grok、xAI | 登录或密钥 | Grok Imagine Image 2.0、Grok Imagine Image | 5 |
+| OpenRouter | 密钥 | OpenAI、Google 和 xAI 的那些 | 看具体模型 |
 
 **最近的图片一起发几张** 决定每次请求时，模型能看到对话里最新的几张图。默认由生物逐张决定。带得越多，一组图的风格越一致；多数服务会把每一张都按输入计费。
 
 **列表里没有的模型**，或你自己的服务：点列表下面的**添加其他模型**，填它的供应商和模型 id。`openai` 类型的供应商按两种格式之一来调用：*OpenAI 图片*（`/images/generations` 和 `/images/edits`），或 *Gemini*（Google 自家的 `generateContent`），地址用这个供应商的 base URL。一张图 KT 最多等十分钟，等的时候你可以停掉。画图的花费记在对话的费用里；KT 不知道价格的模型，图照样记，只是没有价格。
 
 用 ChatGPT 或 Grok 订阅的生物自带这个工具。其他生物要[在它的配置里](configuration.md)把 `image_gen` 写到 `tools:` 下面。
-
-**试过什么。** 每个服务都是照它的文档做的，并用模拟服务测过。还没有用真的 OpenAI、Gemini、OpenRouter 或 xAI 密钥画过图。
 
 ## 密钥存在哪里
 
