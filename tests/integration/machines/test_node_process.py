@@ -32,6 +32,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.laboratory._internal.door import Door
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
 from kohakuterrarium.machines.node.apart import keeper as keeper_module
@@ -347,18 +348,36 @@ def _held_up(keeper):
         _until(lambda: keeper.status.state == keeper_module.READY)
 
 
+def _is_awake(keeper):
+    """Whether its process goes on; one that is slow to say something counts as busy."""
+    return keeper.status.state in (keeper_module.READY, keeper_module.BUSY)
+
+
 def _state_of(client, gem):
     return client.get(f"/api/gems/{gem}").json().get("state")
 
 
+def _waits_for(client):
+    """What the server has asked of the process and has no answer to yet."""
+    laboratory = deps.shared_node().laboratory
+    waits = client.portal.call(laboratory.open_requests, HOST_NODE_ID)
+    return {(one.body or {}).get("name") or one.type for one in waits}
+
+
 def _asked_as_it_ends(client, keeper, posts):
-    """The answers to ``posts``, all sent to a process that ends before it reads them."""
+    """The answers to the ``posts``, by the operation that each asks of the process, which
+    ends before it reads them."""
     process = psutil.Process(keeper.status.pid)
     process.suspend()
     with ThreadPoolExecutor(len(posts)) as pool:
-        waiting = [pool.submit(client.post, url, json=posts[url]) for url in posts]
-        time.sleep(1)
-        process.kill()
+        waiting = [
+            pool.submit(client.post, url, json=body) for url, body in posts.values()
+        ]
+        try:
+            # What comes after its end is for the next process, which does it.
+            _until(lambda: posts.keys() <= _waits_for(client))
+        finally:
+            process.kill()
         return [one.result(30) for one in waiting]
 
 
@@ -823,16 +842,17 @@ class TestNodeProcessIntegration:
                 with client.websocket_connect(chat):
                     assert time.monotonic() - began < 10
             # What was asked for as the process ended is told in words, not as a failure.
+            bob = {"config_path": str(tmp_path / "bob")}
             asked = {
-                "/api/sessions/active/creature": {
-                    "config_path": str(tmp_path / "bob"),
-                    "pwd": str(tmp_path),
-                },
-                f"/api/sessions/active/{sid}/creatures": {
-                    "name": "bob",
-                    "config_path": str(tmp_path / "bob"),
-                },
-                f"{creature}/interrupt": {},
+                "sessions.start_creature": (
+                    "/api/sessions/active/creature",
+                    {**bob, "pwd": str(tmp_path)},
+                ),
+                "sessions.add_creature": (
+                    f"/api/sessions/active/{sid}/creatures",
+                    {**bob, "name": "bob"},
+                ),
+                "interrupt": (f"{creature}/interrupt", {}),
             }
             answers = _asked_as_it_ends(client, keeper, asked)
             told = [answer.json() for answer in answers]
@@ -1017,18 +1037,18 @@ class TestNodeProcessIntegration:
             with ann.websocket_connect(chat) as ws:
                 ws.send_json({"type": "input", "content": "hello"})
                 _read_until(ws, "idle")
-                # A page that is open and says nothing keeps it.
-                time.sleep(2.5)
                 pid = hers.keeper.status.pid
                 ended = _ended(pid)
-                assert hers.keeper.status.state == "ready"
+                # A page that is open and says nothing keeps it.
+                time.sleep(2.5)
+                assert hers.keeper.status.pid == pid and _is_awake(hers.keeper)
             _until(lambda: hers.keeper.status.state == "asleep")
             _until(ended)
             # It is no work, and nobody else wakes it.
             assert not ann.portal.call(sessions_at_work, app.state)
             assert hers.keeper.status.state == "asleep"
             # A creature that is to wake up by itself keeps the other one.
-            assert his.keeper.status.state == "ready"
+            assert _is_awake(his.keeper)
 
             # The next page finds everything, and the creature goes on.
             rows = ann.get("/api/sessions/active").json()
@@ -1037,10 +1057,11 @@ class TestNodeProcessIntegration:
             with ann.websocket_connect(chat) as ws:
                 ws.send_json({"type": "input", "content": "again"})
                 _read_until(ws, "idle")
+                # It may be asleep again soon after the page is closed.
+                assert hers.keeper.status.pid not in (None, pid)
             history = ann.get(f"/api/sessions/{sid}/creatures/{cid}/history").text
             assert "hello" in history and "welcome back" in history
-            assert hers.keeper.status.pid not in (None, pid)
-            assert his.keeper.status.state == "ready"
+            assert _is_awake(his.keeper)
 
             # With a Gem it stays, whether the Gem works or not. The page it is made in is
             # open: making it may take longer than the short time it may be idle here.
@@ -1049,8 +1070,7 @@ class TestNodeProcessIntegration:
                 assert made.status_code == 200
             gem = hers.keeper.status.pid
             time.sleep(2.5)
-            assert hers.keeper.status.pid == gem
-            assert hers.keeper.status.state == "ready"
+            assert hers.keeper.status.pid == gem and _is_awake(hers.keeper)
 
             # It ends three times in a short time, the last time in a wake of the Gem.
             assert ben.post("/api/gems", json={"name": "Opal"}).status_code == 200
