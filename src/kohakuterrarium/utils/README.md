@@ -31,6 +31,7 @@ tasks and blocking calls.
 | `wording/signs.py` | `signs_shown`: a path or a command with each sign that nobody sees as `[U+202E]` |
 | `wording/sentences.py` | `speaker`: says the sentences of a table in the language of the user |
 | `install/` | This KT as something installed: how it got here and its commands (`kind`), what is wrong with its libraries (`health`), whether a checkout asks for others since it was installed (`checkout`), what a command says then (`trouble`) |
+| `platform/over_open.py` | `replace`: a rename over a file that another program has open, on Windows |
 | `platform/webp.py` | `has_webp`: whether Pillow reads and writes WebP here; on Android it does neither |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
 | `former/` | Where a module or name of an older KohakuTerrarium is now: the one table `places.json`, asked only for a part that is not found; what is there works under its former path, with one line in the log, and a message about what is gone names what took its place |
@@ -47,7 +48,6 @@ tasks and blocking calls.
 | `network/staying.py` | `stay`: the local address of a sign-in that ended answers for a while longer, so that its page can be loaded again; `end_stays` before the next one, which may need the port |
 | `platform/disk_room.py` | `is_full`, `has_no_room`, `connect_still`: whether a disk has room, and reading a database without any |
 | `file/outlast.py` | `force_commits_to_disk`, `force_to_disk`: wait until the drive has what was written, so that a power cut does not take it |
-| `file/over_open.py` | `replace`: a rename over a file that another program has open, on Windows |
 | `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer; `beside_program`: whether a file is on the drive the program runs from |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `file/parsed.py` | `ParsedFile`: the content of a small settings file, parsed again only once it changed; `parse_known`, `read_known_to_change`: a small settings file in which a value that means nothing costs only itself; the log names it |

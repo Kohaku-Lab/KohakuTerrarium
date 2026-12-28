@@ -12,8 +12,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, TypeVar
 
-from kohakuterrarium.utils.file.over_open import replace
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.over_open import replace
 from kohakuterrarium.utils.timing.found_at import refused
 
 logger = get_logger(__name__)
