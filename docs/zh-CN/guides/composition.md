@@ -12,8 +12,14 @@ tags:
 活儿怎么从一只生物传到另一只，写成一行 Python 就行：
 
 ```python
-report = find >> check.each(limit=8) >> summarise | short_answer
-print(await report("src/"))
+from kohakuterrarium.compose import factory
+
+creature = factory("@kt-biome/creatures/general", io="headless")
+find = creature.returns(list[str])
+check = (lambda file: f"Find the mistakes in {file}.") >> creature
+
+report = find >> check.each(limit=8) >> "\n\n".join | (lambda task: "Nothing was checked.")
+print(await report("List the Python files in src/."))
 ```
 
 `>>` 是然后，`&` 是同时，`|` 是不行就换，`*` 是再来一次。生物和你自己的函数都能当其中一步，回答可以是带类型的对象，跑完能看到每一步做了什么、花了多少。结果仍是一个 `BaseRunnable`，可以接着拼。
