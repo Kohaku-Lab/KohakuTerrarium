@@ -37,7 +37,9 @@ def left_answers(
     for event in store.iter_events_reversed(agent):
         if float(event.get("ts") or 0) < since:
             break
-        told |= {event.get("pending_id")}
+        if event.get("type") != "user_input":
+            # That row is for the user; the model reads the one behind it.
+            told |= {event.get("pending_id")}
         if event.get("type") in _JOB_ENDS:
             ended.add(job_of(event))
         elif event.get("type") == "slip":

@@ -12,6 +12,7 @@ import pytest
 
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.duplicates import (
     dedupe_adjacent_duplicate_events,
 )
@@ -290,3 +291,57 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
         found += [f"{name}: {one}" for one in wrong]
     assert not found, "\n".join(found)
     assert len(killed) > 15
+
+
+def _cut_between_its_rows(copies, token) -> int:
+    """Take the row that the model reads from the first of ``copies`` that has ``token``
+    in one, as a KT left it that wrote the two rows one after the other."""
+    for n, copy in enumerate(copies):
+        for path in copy.rglob("*.kohakutr"):
+            store = SessionStore(str(path))
+            try:
+                for seq, row in store.get_events_with_seqs("ada", 0, 999).items():
+                    if row["type"] == "user_message" and token in str(row["content"]):
+                        del store.events[f"ada:e{seq:06}"]
+                        return n
+            finally:
+                store.close(update_status=False)
+    raise AssertionError(f"nobody read {token}")
+
+
+@pytest.mark.parametrize("token", ["~U1~", "~A2~"])
+async def test_a_message_with_only_the_row_for_the_user_is_read_once(
+    token, tmp_path, monkeypatch
+):
+    """The file is of an older KT that was killed as a message, or an answer, opened
+    its turn; it is started twice."""
+    home, work = tmp_path / "kt", tmp_path / "work"
+    home.mkdir()
+    work.mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
+    install_llm_seam(monkeypatch, partial(TeamModel, "echo ~B1~", "native"))
+    moments = Moments(home, monkeypatch)
+    world = World(home)
+    await world.start(write_team(tmp_path / "recipe", "native"), work)
+    moments.begin(tmp_path / "copies")
+    await world.type("Do it ~U1~")
+    await world.asked("~Q1~")
+    if token == "~A2~":
+        assert world.answer("~A1~")
+        await world.asked("~Q2~")
+        await world.rest()
+        assert world.answer(token)
+        await world.rest()
+    moments.end()
+    await world.end()
+
+    moments.go_back(moments.copies[_cut_between_its_rows(moments.copies, token)])
+    for _ in range(2):
+        world = World(home)
+        await world.restore()
+        await world.rest()
+        await world.go_on()
+        await world.rest()
+        said = world.ada.agent.controller.conversation.to_messages()
+        assert text_of(said, "user").count(token) == 1
+        await world.end()
