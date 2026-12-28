@@ -451,6 +451,13 @@ def _fresh_model_registry():
 
 
 @pytest.fixture(autouse=True)
+def _nothing_asked_for(protection):
+    """No test finds what another installed, nor what a program told it of its login."""
+    if installs := sys.modules.get("kohakuterrarium.studio.setup.installs"):
+        protection.setattr(installs, "_works", {})
+
+
+@pytest.fixture(autouse=True)
 def _default_isolated_config_dir(request, tmp_path, protection):
     """Belt-and-braces: every test gets a tmp ``KT_CONFIG_DIR``.
 

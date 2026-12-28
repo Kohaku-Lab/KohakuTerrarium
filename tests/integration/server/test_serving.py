@@ -71,6 +71,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.process.identity import match
+from tests.helpers.waiting import wait_until_sync
 
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.
@@ -788,7 +789,19 @@ class TestServingIntegration:
                 return False
 
         try:
-            assert kt_serve("start", "--dev", "--port", port)[0] == 0
+            # The server listens before the command has recorded it.
+            with monkeypatch.context() as slow_git:
+                about = serve.get_git_info
+
+                def late():
+                    wait_until_sync(
+                        lambda: answers(f"http://127.0.0.1:{port}"), timeout=60
+                    )
+                    return about()
+
+                slow_git.setattr(serve, "get_git_info", late)
+                code, out = kt_serve("start", "--dev", "--port", port)
+            assert code == 0 and "runs in the background now" in out, out
             first = serve._load_state()
             assert answers(first["url"])
             assert "KT server is running" in kt_serve("status")[1]

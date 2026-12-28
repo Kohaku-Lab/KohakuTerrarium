@@ -299,6 +299,7 @@ def _write_started_state(
     log_level: str,
     log: str | None = None,
     given: dict | None = None,
+    **more: Any,
 ) -> None:
     """Persist the initial state of a server; one in a terminal has an empty ``log``."""
     git = get_git_info()
@@ -319,6 +320,7 @@ def _write_started_state(
             "log_path": str(log_path()) if log is None else log,
             "version": get_package_version(),
             "git_commit": git.get("short_commit", ""),
+            **more,
         }
     )
     server_run_dir().mkdir(parents=True, exist_ok=True)
@@ -347,8 +349,12 @@ def _spawn_server_process(
     lab_token: str = "",
     idle_exit: float | None = None,
 ) -> int:
-    """Spawn a detached web-server subprocess and return its PID."""
+    """Spawn a detached web-server subprocess and return its PID.
+
+    It says where it listens once there is a record, which the caller writes then.
+    """
     server_run_dir().mkdir(parents=True, exist_ok=True)
+    _remove_runtime_files()
     log_file = open(log_path(), "a", encoding="utf-8")  # noqa: SIM115
     cmd = [
         *python_command(),

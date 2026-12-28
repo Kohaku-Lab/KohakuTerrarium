@@ -63,6 +63,7 @@ tell_of_nodes = deferred("kohakuterrarium.api.node_watch:tell_of_nodes")
 
 # At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
+RECORDED_WITHIN_SECONDS = 60.0
 # Leaves uvicorn's loggers to KT, whose log file gets no line for every request.
 _LOG_TO_FILE = {"log_config": None, "access_log": False}
 
@@ -244,6 +245,19 @@ def _publish_actual_port(
     """Publish the verified server address to an existing daemon state file."""
     url = _probe_url(host, port)
     _update_state(state_path, port=port, url=url, notes=notes or [], bound=True, **more)
+
+
+async def _publish_once_recorded(
+    state_path: str | None, *about: Any, **more: Any
+) -> None:
+    """:func:`_publish_actual_port` once the command that started this server has recorded it.
+
+    That may take it longer than the server needs to listen.
+    """
+    until = time.monotonic() + RECORDED_WITHIN_SECONDS
+    while state_path and not Path(state_path).exists() and time.monotonic() < until:
+        await asyncio.sleep(0.05)
+    _publish_actual_port(state_path, *about, **more)
 
 
 class Terminal(Protocol):
@@ -469,7 +483,7 @@ def run_web_server(
     _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
 
-    watching: asyncio.Task | None = None
+    beside: list[asyncio.Task] = []
 
     def creatures(news: str, status: Any, whose: str) -> None:
         told = logger.warning if status.hangs else logger.info
@@ -478,17 +492,18 @@ def run_web_server(
             terminal.creatures(news, status, whose)
 
     def listening() -> None:
-        nonlocal watching
-        watching = asyncio.create_task(tell_of_nodes(app.state, creatures))
-        _publish_actual_port(
-            state_path, host, port, notes + join_lines, stop_event=stop_event
+        lines = notes + join_lines
+        publishing = _publish_once_recorded(
+            state_path, host, port, lines, stop_event=stop_event
         )
+        watching = tell_of_nodes(app.state, creatures)
+        beside.extend(map(asyncio.create_task, (publishing, watching)))
         if terminal is not None:
             terminal.listening(url, shown)
 
     async def ending() -> None:
-        if watching is not None:
-            watching.cancel()
+        for task in beside:
+            task.cancel()
         if terminal is not None:
             terminal.ending()
         await _tell_who_works(app, state_path)

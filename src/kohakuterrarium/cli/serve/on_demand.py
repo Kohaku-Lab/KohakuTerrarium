@@ -14,7 +14,6 @@ from kohakuterrarium.cli.serve.serve import (
     _is_recorded,
     _load_state,
     _remove_runtime_files,
-    _save_state,
     _spawn_server_process,
     _wait_until_bound,
     explain_mismatch,
@@ -76,15 +75,19 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         pid = _spawn_server_process(
             args.host, args.port, False, "INFO", idle_exit=idle_exit
         )
+        # marked as started on demand (``kt serve start`` / ``status`` say it stops itself)
         recorded = _is_recorded(
-            pid, host=args.host, port=args.port, dev=False, log_level="INFO"
+            pid,
+            host=args.host,
+            port=args.port,
+            dev=False,
+            log_level="INFO",
+            idle_exit=idle_exit,
         )
         if not recorded:
             url = address_without_record(pid, args.host, args.port)
             if url:
                 return {**_running({"url": url}), "started": True}
-        # marked as started on demand (``kt serve start`` / ``status`` say it stops itself)
-        _save_state({**_load_state(), "idle_exit": idle_exit})
         status = _wait_until_bound(pid, timeout=60.0)
         if status == "dead":
             _remove_runtime_files()
