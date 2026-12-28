@@ -1,6 +1,6 @@
 ---
-title: 组合代数
-summary: 用普通的 Python，靠顺序、并行、回退、重试几个运算符，把 Agent 和 async 函数串起来。
+title: 用 Python 编排流程
+summary: "像写公式一样把生物和函数拼起来：依次做、同时做、不行换一个、再来一次、对每一项做、做到合格为止；回答可以是带类型的对象，能限时，每一步花了多少都有记录。"
 tags:
   - guides
   - python
@@ -9,9 +9,14 @@ tags:
 
 # 组合
 
-适合想直接用 Python 编排多个 Agent、又不想搭一个生态瓶的人。
+活儿怎么从一只生物传到另一只，写成一行 Python 就行：
 
-组合代数把 Agent 和 async 函数都当成可以拼接的单元。四个运算符 `>>`、`&`、`|`、`*` 分别是顺序、并行、回退、重试。结果仍是一个 `BaseRunnable`，可以接着拼。
+```python
+report = find >> check.each(limit=8) >> summarise | short_answer
+print(await report("src/"))
+```
+
+`>>` 是然后，`&` 是同时，`|` 是不行就换，`*` 是再来一次。生物和你自己的函数都能当其中一步，回答可以是带类型的对象，跑完能看到每一步做了什么、花了多少。结果仍是一个 `BaseRunnable`，可以接着拼。
 
 概念入门：[组合代数](../concepts/python-native/composition-algebra.md)、[Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。
 

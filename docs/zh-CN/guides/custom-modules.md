@@ -1,6 +1,6 @@
 ---
 title: 自定义模块
-summary: 按模块协议自己写输入、触发器、工具、输出和子代理，并注册给生物用。
+summary: 自己写工具、输入、输出、触发器、子代理、聊天应用和语音服务，不接模型就能测试。
 tags:
   - guides
   - extending
@@ -9,9 +9,20 @@ tags:
 
 # 自定义模块
 
-想自己写工具、输入、输出、触发器或子代理，看这一页。
+组成一只生物的每一样东西都可以是你自己的：查你数据库的工具、读你队列的输入、等你传感器的触发器、发进你聊天软件的输出。写一个小小的 Python 类，在配置里指到它就行，KT 本身不用动。
 
-KohakuTerrarium 里能扩展的地方，每一处都是一个 Python 协议。你实现协议，在配置里指到你的模块，剩下的框架来做，不用改框架源码。
+| 你想让生物 | 要写的是 |
+|---|---|
+| 在模型决定时做一件事 | [工具](#工具)，最简单时就是一个函数 |
+| 接收人或程序发来的东西 | [输入](#输入) |
+| 有事发生时醒过来 | [触发器](#触发器) |
+| 把文字发到别处 | [输出](#输出) |
+| 有个专做某类活的帮手 | [子代理](#子代理)，很多时候一行代码都不用写 |
+| 在另一个聊天应用里能找到它 | [聊天应用](#聊天应用) |
+| 用你自己的服务听和说 | [语音服务](#语音服务) |
+| 在每一步之前或之后做点事 | [插件](plugins.md) |
+
+也可以不自己动手：在 [Studio](raising-creatures.md) 里说出生物要做什么，饲育员会把这个部件写出来并试一试。
 
 概念先看[模块](../concepts/modules/README.md)，以及 `../concepts/modules/` 下面各种模块单独的页面。
 
@@ -21,9 +32,32 @@ KohakuTerrarium 里能扩展的地方，每一处都是一个 Python 协议。�
 
 每个模块写在一个 Python 文件里（放哪都行，一般放在生物的文件夹下面，或者某个包里）。配置里用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（不管哪种模块，YAML 的键都是 `class`。插件为了兼容旧写法还接受 `class_name`，见[插件](plugins.md)。）
 
-五种模块接入的方式都一样，区别只是类要实现哪个协议。
+所有模块接入的方式都一样，区别只是类里有哪些方法。
 
 ## 工具
+
+最简单的工具就是一个函数。它的 docstring 是模型读到的说明，它的参数由模型来填：
+
+```python
+# tools/stock.py
+import kohakuterrarium as kt
+
+
+@kt.tool
+async def in_stock(article: str) -> str:
+    """How many pieces of an article are in the store. Use it before you promise a delivery."""
+    return f"{article}: 12"
+```
+
+```yaml
+tools:
+  - name: in_stock
+    type: custom
+    module: ./tools/stock.py
+    class: in_stock
+```
+
+用类能做得更多：选项、工作目录、进度、图片，还能参与审批。
 
 接口约定（`kohakuterrarium.modules.tool.base`）：
 
@@ -183,7 +217,7 @@ class ShowBoardTool(BaseTool):
     requires_renderers = frozenset({"mypkg.board"})
 ```
 
-只要没有一个连着的输出能报告出列表里的全部渲染器，模型就看不到这个工具：原生工具 schema 里没有它，所有列工具名的提示词小节（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）里也没有。客户端连上或断开、可见工具有变化时，系统提示词会重建；正在一轮当中的话，等到下一次 LLM 请求再重建。工具始终是注册着的，所以和断开撞在一起的调用仍然会到达它，这种情况下返回一段文字兜底。
+只要没有一个连着的输出能报告出列表里的全部渲染器，模型就看不到这个工具：原生工具 schema 里没有它，所有列工具名的提示词小节（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）里也没有。客户端连上或断开、可见工具有变化时，模型会在下一次请求时，从最新那条消息旁边得知。工具始终是注册着的，所以和断开撞在一起的调用仍然会到达它，这种情况下返回一段文字兜底。
 
 如果工具没有界面也有用，只是 `prompt_contribution()` 讲的是怎么画，就让工具一直可见，改为声明 `guidance_renderers`：列出的渲染器一个都没连着时，只省掉那段指引。
 
@@ -543,7 +577,7 @@ class MyChat(ChatApp):
 - `STREAM` 给能边写边显示回答的应用：KT 大约每半秒用目前写出的文字调用一次 `write(place, message, draft)`。返回一个 id，下次调用时它就是 `draft`；那个地方做不到就返回 `""`。每次的文字都以前一次的开头。带 `message.draft` 的 `send()` 把回答写完整；回答中途断掉时 KT 也会调用它。
 - `actions` 是你的应用独有的动作。第二段文字用半句话说什么时候用它；参数等生物查这个动作时才读到。`optional` 列出可以省略的参数。KT 先检查名称和参数再调用 `act()`，生物读到它的返回值。
 
-`kohakuterrarium.testing.chat_app` 里有一个内存版聊天应用，测试用。
+测试时可以用 `kohakuterrarium.testing.chat_app`：`FakeChatApp` 是一个完整的内存版聊天应用，`FakeChat` 是里面的人和地方。
 
 ## 语音服务
 
@@ -700,7 +734,7 @@ python_dependencies:
 
 构建一个真的 Agent，模型换成脚本，把你的模块传进去，就像上面[工具的测试](#工具)那样。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 和 `input_module=`；触发器单独测，直接 `await trigger.wait_for_trigger()`。
 
-`ScriptedLLM`、`OutputRecorder` 和其他辅助工具见[测试](../dev/testing.md)。
+[测试辅助工具](../reference/python.md#testing)里有按脚本回答的模型、输出和事件的记录器、手动拨动的时钟、内存版聊天应用，以及照脚本行事的外部 Agent。
 
 ## 别让别的生物干等
 
