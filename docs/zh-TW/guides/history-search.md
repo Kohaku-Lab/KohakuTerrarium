@@ -1,6 +1,6 @@
 ---
 title: 歷史搜尋
-summary: 用關鍵字或意思搜尋以前的對話：在網頁、命令列、Python，或讓生物自己找。
+summary: "用關鍵字或意思找出任何一段對話裡說過的話：在網頁、命令列，或讓生物自己找。"
 tags:
   - guides
   - history
@@ -9,11 +9,16 @@ tags:
 
 # 歷史搜尋
 
-這一頁講怎麼搜以前的對話：網頁、命令列、Python，或讓生物自己找。
+「上禮拜那個檔案叫什麼？」一段對話裡說過和做過的，全都搜得到。
 
-對話裡說過和做過的都搜得到。用關鍵字搜不用設定，快又免費；用意思搜要先建嵌入向量；也可以兩種一起用。生物用內建工具 `search_history` 搜自己目前這段對話。
+- **所有對話**：**歷史**頁上的搜尋，或 `Ctrl+K`。搜標題、摘要，以及你和生物說過的話。
+- **一段對話**：**歷史** → **檢視** → [**搜尋**](inspector.md#搜尋)。還會搜工具回傳的內容，也能依意思搜。
+- **讓生物找**：直接請它找。它的工具 `search_history` 找得到壓縮之前它自己或隊友講過的話。
 
-相關概念：[歷史與壓縮](../concepts/modules/history-and-compaction.md)、[對話](sessions.md)。
+<img class="when-light" src="../pictures/history-search-light.webp#gh-light-mode-only" alt="在歷史裡搜「3 a.m.」：用說過的話找到那段對話，旁邊有檢視和繼續" width="536">
+<img class="when-dark" src="../pictures/history-search-dark.webp#gh-dark-mode-only" alt="在歷史裡搜「3 a.m.」：用說過的話找到那段對話，旁邊有檢視和繼續" width="536">
+
+用關鍵字搜馬上就能用。依意思搜要用一個小模型建索引，KT 已經附了。
 
 ## 在哪裡設定
 
@@ -23,82 +28,6 @@ tags:
 | 建依意思搜尋用的索引 | **歷史** → **檢視** → **搜尋** → **建立向量索引** | | `kt history index <session>` |
 | 選生物用的嵌入模型 | **Studio** → 該生物 → **更多設定** → **找以前說過的話** | | 生物設定的 `history.embedding` |
 | 讓生物自己搜 | 直接請它找；它的工具是 `search_history` | 相同 | |
-
-<a id="哪些內容可搜尋"></a>
-
-## 搜得到什麼
-
-目前這個分支裡的（跟接著做時看到的分支一樣）：你講的話、AI 的回答、工具呼叫和結果、觸發器的內容、sub-agent 的任務和輸出、頻道裡的話。背景工作晚到的結果也會收進去。每一項是一個「區塊」，按輪分組。
-
-每個結果（`SearchResult`）有：
-
-- `content`：找到的文字
-- `agent`：哪隻生物的
-- `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
-- `round_num`、`block_num`：大致在對話的哪裡（只是分組編號，不是精確的位置）
-- `score`：有多符合
-- `ts`：時間
-
-<a id="embedding-供應商"></a>
-
-## 嵌入向量從哪裡來
-
-有三種，選合適的：
-
-| 供應商 | 需要什麼 | 說明 |
-|---|---|---|
-| `model2vec` | 只要 NumPy | 很快、最好裝。適合用詞相近的搜尋，長文比較弱。 |
-| `sentence-transformer` | `torch` | 比較慢，但更懂意思，能用 GPU。 |
-| `api` | 網路和金鑰 | 用相容 OpenAI 的線上服務。最準，但每次要錢。 |
-| `auto`（預設） |（無）| 用隨 KT 裝的 `model2vec`；沒有就用 `sentence-transformer`，都沒有就只用關鍵字。不會用付費服務。 |
-
-可用的簡短模型名稱如下。供應商沒有的名稱會出錯：
-
-- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、`@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
-- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、`@multilingual`（70 多種語言）。
-- `api`：服務自己的模型名稱；沒有選擇時用 `text-embedding-3-small`。
-
-也可以寫 Hugging Face 上的模型路徑。
-
-## 建立索引
-
-```bash
-kt history index "fix the login"
-```
-
-自己選：
-
-```bash
-kt history index "fix the login" \
-  --provider sentence-transformer \
-  --model @nomic \
-  --dimensions 384
-```
-
-有些模型可以用 `--dimensions` 把向量縮短，索引就會比較小。
-
-再跑一次 `kt history index` 只處理新內容。
-
-建向量和搜尋都不寫進紀錄檔，執行中也一樣：索引是對話旁 `.kt-search` 裡的獨立檔案。舊格式的對話不會因此轉換，在新檔裡繼續後也沿用同一個索引。舊版寫在紀錄檔裡的向量會沿用。
-
-## 重建對話的搜尋索引
-
-先關掉所有在用這段對話的程式。重建的是整段對話，不能只重建一隻生物：
-
-```bash
-kt history rebuild SESSION
-kt history rebuild SESSION --dry-run
-kt history rebuild SESSION --vectors drop
-kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @base
-```
-
-已經有向量時，它會問你（或用參數指定）：重算（可能要下載模型或花錢），或丟掉舊的（重建前不能依意思搜尋）。沒有向量時只重建關鍵字索引，嵌入設定保留。
-
-重建後結果位置會正確，以前漏掉的也找得到。只包含目前分支，所以可能比舊索引小。對話、分支和檔案都不變。對話讀不出來或格式不支援時，在動索引前就停。
-
-它先備份並檢查，再重建；備份裡有原本的索引，對話旁的索引另外複製成旁邊的 `.search` 檔。舊格式對話會先轉換：舊檔原樣當備份，之後用新檔，指令會講它的名稱。中途失敗的話，**在重建成功或還原備份前不要打開這段對話**：索引可能只做一半，打開和搜尋時不一定看得出來。程式中途被關掉也一樣。請留著備份，不要自己刪 WAL 和 SHM 檔。
-
-平常不用重建。第一次搜尋會自動在對話旁建索引。舊版寫在紀錄檔裡的索引留著，也佔空間；重建才收回。切分支不用動索引。
 
 <a id="從-cli-搜尋"></a>
 
@@ -170,6 +99,48 @@ history:
 
 要搜對話以外的資料，自己寫工具，或寫會查資料庫的[外掛](plugins.md)。
 
+<a id="embedding-供應商"></a>
+
+## 嵌入向量從哪裡來
+
+有三種，選合適的：
+
+| 供應商 | 需要什麼 | 說明 |
+|---|---|---|
+| `model2vec` | 只要 NumPy | 很快、最好裝。適合用詞相近的搜尋，長文比較弱。 |
+| `sentence-transformer` | `torch` | 比較慢，但更懂意思，能用 GPU。 |
+| `api` | 網路和金鑰 | 用相容 OpenAI 的線上服務。最準，但每次要錢。 |
+| `auto`（預設） |（無）| 用隨 KT 裝的 `model2vec`；沒有就用 `sentence-transformer`，都沒有就只用關鍵字。不會用付費服務。 |
+
+可用的簡短模型名稱如下。供應商沒有的名稱會出錯：
+
+- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、`@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
+- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、`@multilingual`（70 多種語言）。
+- `api`：服務自己的模型名稱；沒有選擇時用 `text-embedding-3-small`。
+
+也可以寫 Hugging Face 上的模型路徑。
+
+## 建立索引
+
+```bash
+kt history index "fix the login"
+```
+
+自己選：
+
+```bash
+kt history index "fix the login" \
+  --provider sentence-transformer \
+  --model @nomic \
+  --dimensions 384
+```
+
+有些模型可以用 `--dimensions` 把向量縮短，索引就會比較小。
+
+再跑一次 `kt history index` 只處理新內容。
+
+建向量和搜尋都不寫進紀錄檔，執行中也一樣：索引是對話旁 `.kt-search` 裡的獨立檔案。舊格式的對話不會因此轉換，在新檔裡繼續後也沿用同一個索引。舊版寫在紀錄檔裡的向量會沿用。
+
 ## 在生物裡設定歷史搜尋
 
 ```yaml
@@ -182,6 +153,40 @@ history:
 以前寫在 `memory:` 底下的 `embedding` 也還能用。
 
 搜尋時順便更新這隻生物的索引；關鍵字搜尋不需要嵌入模型。
+
+<a id="哪些內容可搜尋"></a>
+
+## 搜得到什麼
+
+目前這個分支裡的（跟接著做時看到的分支一樣）：你講的話、AI 的回答、工具呼叫和結果、觸發器的內容、sub-agent 的任務和輸出、頻道裡的話。背景工作晚到的結果也會收進去。每一項是一個「區塊」，按輪分組。
+
+每個結果（`SearchResult`）有：
+
+- `content`：找到的文字
+- `agent`：哪隻生物的
+- `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
+- `round_num`、`block_num`：大致在對話的哪裡（只是分組編號，不是精確的位置）
+- `score`：有多符合
+- `ts`：時間
+
+## 重建對話的搜尋索引
+
+先關掉所有在用這段對話的程式。重建的是整段對話，不能只重建一隻生物：
+
+```bash
+kt history rebuild SESSION
+kt history rebuild SESSION --dry-run
+kt history rebuild SESSION --vectors drop
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @base
+```
+
+已經有向量時，它會問你（或用參數指定）：重算（可能要下載模型或花錢），或丟掉舊的（重建前不能依意思搜尋）。沒有向量時只重建關鍵字索引，嵌入設定保留。
+
+重建後結果位置會正確，以前漏掉的也找得到。只包含目前分支，所以可能比舊索引小。對話、分支和檔案都不變。對話讀不出來或格式不支援時，在動索引前就停。
+
+它先備份並檢查，再重建；備份裡有原本的索引，對話旁的索引另外複製成旁邊的 `.search` 檔。舊格式對話會先轉換：舊檔原樣當備份，之後用新檔，指令會講它的名稱。中途失敗的話，**在重建成功或還原備份前不要打開這段對話**：索引可能只做一半，打開和搜尋時不一定看得出來。程式中途被關掉也一樣。請留著備份，不要自己刪 WAL 和 SHM 檔。
+
+平常不用重建。第一次搜尋會自動在對話旁建索引。舊版寫在紀錄檔裡的索引留著，也佔空間；重建才收回。切分支不用動索引。
 
 <a id="用程式檢查"></a>
 
