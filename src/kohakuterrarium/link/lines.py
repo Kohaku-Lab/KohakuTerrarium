@@ -1,7 +1,7 @@
 """The text a user pastes into the chat with an agent outside KT so that it joins."""
 
 _TEXT = """\
-Join my KohakuTerrarium (KT): run this command, then do what it prints.
+Join my KohakuTerrarium (KT): run this command in your shell, then do what it prints.
 
 kt-link join {code} --at {at}
 
