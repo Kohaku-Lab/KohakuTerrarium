@@ -1,17 +1,33 @@
 ---
-title: Raise a creature
-summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and start a conversation with it.
+title: "Studio: raise a creature"
+summary: "Say what a creature shall do, try it on your own files, say what was wrong, change every part by hand, and start a conversation with it."
 tags:
   - guides
+  - interface
   - studio
   - creature
 ---
 
-# Raise a Creature
+# Studio: raise a creature
 
-In Studio you make a creature by talking. The keeper, a creature of KT, builds what you ask
-for and tries it; you try it too and say what was wrong. For a first one step by step, with a
-tool of your own and a package, see [First package in Studio](../tutorials/first-package-in-studio.md).
+**Studio** is where you make creatures, by talking or by hand. One sentence is enough to begin.
+
+<img class="when-light" src="../pictures/studio-say-light.webp#gh-light-mode-only" alt="The first page of Studio: What shall it do? with a sentence written in it and the button Raise it" width="320">
+<img class="when-dark" src="../pictures/studio-say-dark.webp#gh-dark-mode-only" alt="The first page of Studio: What shall it do? with a sentence written in it and the button Raise it" width="320">
+
+The **keeper**, a creature of KT, builds what you ask for and tries it. You try it too and say what was wrong. The page of a creature
+shows both:
+
+<img class="when-light" src="../pictures/studio-light.webp#gh-light-mode-only" alt="The page of a creature in Studio: what wakes it, who it is and what it is made of; at the right the conversation with the keeper, and a tab to try it" width="800">
+<img class="when-dark" src="../pictures/studio-dark.webp#gh-dark-mode-only" alt="The page of a creature in Studio: what wakes it, who it is and what it is made of; at the right the conversation with the keeper, and a tab to try it" width="800">
+
+| | |
+|---|---|
+| **The design** | What wakes it, the creature with its model, where its result goes; who it is; its tools, sub-agents, skills, plugins and MCP servers. You change each where it stands |
+| **Keeper** | Say what should be different |
+| **Try** | Talk with it as it is now |
+
+A first one step by step, with a tool of your own and a package: [First package in Studio](../tutorials/first-package-in-studio.md).
 
 ## Where it is
 
@@ -65,6 +81,9 @@ administrator fills in these fields.
 
 ## Try it
 
+<img class="when-light" src="../pictures/studio-try-light.webp#gh-light-mode-only" alt="A trial: a message asked by the keeper, and the answer of the creature" width="320">
+<img class="when-dark" src="../pictures/studio-try-dark.webp#gh-dark-mode-only" alt="A trial: a message asked by the keeper, and the answer of the creature" width="320">
+
 **Try** is a trial: a conversation with the creature as its files are now, which is not among your
 conversations in **History**. For one that is, see [Start a conversation](#start-a-conversation). A message above which stands
 **Asked by your keeper** came from the keeper while it was testing. Above each answer stands who
@@ -76,6 +95,9 @@ the folder button at the top of **Try** and choose yours. There it asks before i
 something, if your KT asks.
 
 ## Say what was wrong
+
+<img class="when-light" src="../pictures/studio-changed-light.webp#gh-light-mode-only" alt="The text Who it is, marked with: the keeper just changed this, and Take back" width="320">
+<img class="when-dark" src="../pictures/studio-changed-dark.webp#gh-dark-mode-only" alt="The text Who it is, marked with: the keeper just changed this, and Take back" width="320">
 
 Go to **Keeper** and say it in your words: *The table is too long, I only need what went up.*
 The keeper has read what you tried. It changes the part the fault came from and sends the same
@@ -103,6 +125,9 @@ and how much each adds to what the creature reads every time. **Add** puts it in
 **Let the keeper make one**, or **Write it myself**.
 
 A click on a part opens its page:
+
+<img class="when-light" src="../pictures/studio-tool-light.webp#gh-light-mode-only" alt="The page of a tool: what it is given, what comes back, and Try it alone" width="390">
+<img class="when-dark" src="../pictures/studio-tool-dark.webp#gh-dark-mode-only" alt="The page of a tool: what it is given, what comes back, and Try it alone" width="390">
 
 - **A tool**: what it is given and what comes back, when to use it, and beside that **Try it alone**,
   which calls it once with what you fill in, in the folder of the trial. Below stands its code,
@@ -192,10 +217,16 @@ conversation** begins another.
 ## Where these conversations are
 
 The talk with the keeper, the trials and the comparisons belong to the creature: you find them on
-its page in Studio, and the search does while Studio is open. They are no sessions of yours, so
-**History**, the projects, **Stats**, the terminal and a [Gems](gems.md) leave them out. In
+its page in Studio, and the search does while Studio is open. **History**, the projects, **Stats**, the terminal and a [Gems](gems.md) leave them out. In
 **History** the eye beside the search shows them, marked **Studio** with the name of the creature.
 What they cost is counted, as one line **Studio** (see [Cost](cost.md)).
+
+## Parts, projects and packages
+
+- **Triggers, inputs, outputs, tools, sub-agents and plugins** of a workspace each have an editor: a form or the whole file, parameters, hooks,
+  documentation, options, **Check**, and which creatures use it.
+- **Open any folder** as a workspace, or an installed package. From a package you copy a part to change it.
+- **Make a package…** puts what you made into one for another computer. [Packages](packages.md)
 
 ## Its files
 

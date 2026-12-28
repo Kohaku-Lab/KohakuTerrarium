@@ -19,8 +19,8 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 搜尋存下的對話 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <query>` |
-| 建依意思搜尋用的索引 | **歷史** → **檢視** → **搜尋** → **建立向量索引** | | `kt embedding <session>` |
+| 搜尋存下的對話 | **歷史** → **檢視** → **搜尋** | | `kt history search <session> <query>` |
+| 建依意思搜尋用的索引 | **歷史** → **檢視** → **搜尋** → **建立向量索引** | | `kt history index <session>` |
 | 選生物用的嵌入模型 | **Studio** → 該生物 → **更多設定** → **找以前說過的話** | | 生物設定的 `history.embedding` |
 | 讓生物自己搜 | 直接請它找；它的工具是 `search_history` | 相同 | |
 
@@ -63,13 +63,13 @@ tags:
 ## 建立索引
 
 ```bash
-kt embedding "fix the login"
+kt history index "fix the login"
 ```
 
 自己選：
 
 ```bash
-kt embedding "fix the login" \
+kt history index "fix the login" \
   --provider sentence-transformer \
   --model @nomic \
   --dimensions 384
@@ -77,7 +77,7 @@ kt embedding "fix the login" \
 
 有些模型可以用 `--dimensions` 把向量縮短，索引就會比較小。
 
-再跑一次 `kt embedding` 只處理新內容。
+再跑一次 `kt history index` 只處理新內容。
 
 建向量和搜尋都不寫進紀錄檔，執行中也一樣：索引是對話旁 `.kt-search` 裡的獨立檔案。舊格式的對話不會因此轉換，在新檔裡繼續後也沿用同一個索引。舊版寫在紀錄檔裡的向量會沿用。
 
@@ -105,12 +105,12 @@ kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --m
 ## 在命令列搜尋
 
 ```bash
-kt search "fix the login" "auth bug"                # 自動選擇（有向量時兩種一起用，否則用關鍵字）
-kt search "fix the login" "auth bug" --mode fts     # 只用關鍵字
-kt search "fix the login" "auth bug" --mode semantic
-kt search "fix the login" "auth bug" --mode hybrid
-kt search "fix the login" "auth bug" --agent swe -k 5
-kt search "fix the login" "auth bug" --type tool_result --tool bash
+kt history search "fix the login" "auth bug"                # 自動選擇（有向量時兩種一起用，否則用關鍵字）
+kt history search "fix the login" "auth bug" --mode fts     # 只用關鍵字
+kt history search "fix the login" "auth bug" --mode semantic
+kt history search "fix the login" "auth bug" --mode hybrid
+kt history search "fix the login" "auth bug" --agent swe -k 5
+kt history search "fix the login" "auth bug" --type tool_result --tool bash
 ```
 
 搜尋方式：
@@ -206,8 +206,8 @@ store.close()
 
 ## 疑難排解
 
-- **`No vectors in index`。** 你用了 `--mode semantic` 但還沒建向量。先跑 `kt embedding`，或改用 `--mode fts`。
-- **`kt embedding` 很慢。** `sentence-transformer` 預設用 CPU。裝支援 CUDA 的 torch，或改用 `model2vec`。
+- **`No vectors in index`。** 你用了 `--mode semantic` 但還沒建向量。先跑 `kt history index`，或改用 `--mode fts`。
+- **`kt history index` 很慢。** `sentence-transformer` 預設用 CPU。裝支援 CUDA 的 torch，或改用 `model2vec`。
 - **裝不起來。** `model2vec` 哪裡都能用。`sentence-transformer` 需要 `torch`；`api` 只要服務位址和金鑰（`base_url`、`api_key_env`）。
 - **`hybrid` 結果太雜。** 把 `-k` 調小；找換過說法的用 `semantic`，找一字不差的用 `fts`。
 - **該有的找不到。** 看有沒有提示索引沒做完，也看是不是在別的分支：只搜目前分支。工具結果只搜前 50,000 字。
@@ -217,5 +217,5 @@ store.close()
 - [生物的記憶](../concepts/modules/history-and-compaction.md#生物的記憶)：生物自己記下的東西，不用搜尋。
 - [對話](sessions.md)：對話存在哪、怎麼接著做。
 - [外掛](plugins.md)：每次叫模型前自動查資料（`pre_llm_call`）。
-- [命令列參考](../reference/cli.md)：`kt embedding`、`kt search`、`kt history rebuild` 的選項。
+- [命令列參考](../reference/cli.md)：`kt history index`、`kt history search`、`kt history rebuild` 的選項。
 - [概念：歷史與壓縮](../concepts/modules/history-and-compaction.md)：為什麼這樣設計。

@@ -1,17 +1,19 @@
 ---
-title: Canvas
-summary: See, compare and keep the pages, documents, code and images your creatures make.
+title: Canvas and Pearls
+summary: "See, change, compare and keep the pages, documents, code, pictures and videos your creatures make."
 tags:
   - guides
+  - interface
   - canvas
-  - frontend
 ---
 
-# Canvas
+# Canvas and Pearls
 
-The canvas is the space beside the chat for what your creatures make. One thing a creature made is
-called a **pearl**: a page that runs, a document, a piece of code, an image or a video. Every change to it is a
-version, and you can go back to any of them.
+Ask a creature for a page, a document or a picture, and it stands beside the chat. That space is the **canvas**. One thing on it is
+a **pearl**. Every change is a version you can go back to, and the page **Pearls** has all of them, from every session.
+
+<img class="when-light" src="../pictures/canvas-page-light.webp#gh-light-mode-only" alt="A page a creature made on the canvas: what got more expensive in November, with buttons to try" width="485">
+<img class="when-dark" src="../pictures/canvas-page-dark.webp#gh-dark-mode-only" alt="A page a creature made on the canvas: what got more expensive in November, with buttons to try" width="485">
 
 ## Where to set it
 
@@ -97,7 +99,7 @@ creature reads them with your next message.
 ## A page in the working folder
 
 A creature can also write a page into its folder, with sounds, films, pictures, styles and scripts beside
-it, and name it in the chat. That is no pearl: click its name, and it opens beside the chat (on a phone on
+it, and name it in the chat. Click its name, and it opens beside the chat (on a phone on
 a page of its own) with everything that lies in the folder of the page and below:
 
 - Pictures, sounds and films of any size; you can wind through them while they load.
@@ -122,6 +124,9 @@ can then receive what the page read. A link whose address the page puts together
 the same line. In VS Code such a page has its pictures only; the browser shows it whole.
 
 ## Versions
+
+<img class="when-light" src="../pictures/canvas-versions-light.webp#gh-light-mode-only" alt="The list of versions of a page, each with who made it and when" width="485">
+<img class="when-dark" src="../pictures/canvas-versions-dark.webp#gh-dark-mode-only" alt="The list of versions of a page, each with who made it and when" width="485">
 
 An earlier version shows **Viewing version 1** above it, with three choices:
 
@@ -148,6 +153,9 @@ its change there.
 
 ## Point at a place
 
+<img class="when-light" src="../pictures/canvas-point-light.webp#gh-light-mode-only" alt="A place of the page stands above the message box: The bill of November, Streaming" width="476">
+<img class="when-dark" src="../pictures/canvas-point-dark.webp#gh-dark-mode-only" alt="A place of the page stands above the message box: The bill of November, Streaming" width="476">
+
 With the hand on the canvas you show the creature what you mean. Click an element of a page, or a
 paragraph, heading or cell of a document; drag for an area of a page or a picture, or for lines of the
 source. The place stands above your draft to the creature that made the pearl and goes out with your
@@ -161,7 +169,7 @@ creature: an HTML block becomes a page, a Markdown block a document, any other b
 it has versions, and the creature can read and change it like its own.
 
 An interactive chart, card or form in the chat has **Open in canvas** as well. It is listed under **Also on the
-canvas**: it is shown there, but is not a pearl and has no versions. **Remove from the list** takes it away.
+canvas** and has no versions. **Remove from the list** takes it away.
 
 ## Where pearls are kept
 
@@ -169,6 +177,11 @@ Pearls are kept in the [session](sessions.md), each creature's with that creatur
 session can read them. You can change every one, a creature its own and those of the creatures it spawned, and a
 privileged creature those of the whole team; the maker then reads what was changed. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
+
+## All pearls
+
+<img class="when-light" src="../pictures/pearls-list-light.webp#gh-light-mode-only" alt="The page Pearls with a logo, a game, a travel plan and a bill as small pictures" width="520">
+<img class="when-dark" src="../pictures/pearls-list-dark.webp#gh-dark-mode-only" alt="The page Pearls with a logo, a game, a travel plan and a bill as small pictures" width="520">
 
 The page **Pearls** shows the pearls of every session, running or not and on every machine, each as a small
 picture of what it looks like now: pages with their data and what is kept in them, documents, code and pictures. Pictures
@@ -226,4 +239,4 @@ shows it without the session. Pearls cannot be edited there.
 
 - [Chat widgets](chat-widgets.md): inline UI, and how a creature makes and changes pearls.
 - [`canvas` in the tool reference](../reference/builtins.md#canvas).
-- [Pages of a session](frontend-layout.md).
+- [What waits for you](proposals.md): work handed in for your yes.

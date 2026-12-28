@@ -313,7 +313,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 应用配方、把对话接进来继续：
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：`io` 取 `"config"`（每只生物声明的输入都运行，读终端的除外）、`"none"`、`"hosted"` 或 `"headless"`，含义同 `add_creature`。`session` 遵循 `add_creature` 的约定，但为整个团队建一个 terrarium 类型的 store；`session_name` 非空时，从第一条记录起就用这个名字。
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：在这个运行中的引擎里继续一个保存好的对话；返回 `graph_id`。保存的 id 只要没被运行中的生物或团队占用，就沿用；见[继续后的 id](../guides/sessions.md#继续之后的-id)。
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：在这个运行中的引擎里继续一个保存好的对话；返回 `graph_id`。保存的 id 只要没被运行中的生物或团队占用，就沿用；见[继续后的 id](../guides/session-files.md#继续之后的-id)。
 - `await engine.attach_session(graph, store)`：给团队挂上 `SessionStore`（传路径则在那里新建）。
 - `engine.successor_of(graph_id) -> str | None`：被合并掉的团队现在并入了哪个运行中的团队。
 - `await engine.checkpoint_graph(graph) -> bool`：把团队现在的状态保存下来。
