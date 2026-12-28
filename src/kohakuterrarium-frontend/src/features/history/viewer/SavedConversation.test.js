@@ -56,6 +56,7 @@ afterEach(() => {
   compact.value = true
   wrapper?.unmount()
   delete Element.prototype.scrollIntoView
+  delete Element.prototype.animate
   delete Range.prototype.getBoundingClientRect
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -235,6 +236,29 @@ it("shows below each answer what its turn changed, also when a turn comes above 
   await flushPromises()
   expect(cards()).toHaveLength(2)
   expect(cards()[1]).toBe(second)
+  // Its calls stand in the row before the approval that lay between them, and so does the card.
+  const call = (id) => ({ ...turn(id)[1].parts[0], kind: "tool" })
+  const allowed = { role: "ui_event", eventId: "q", replied: true, payload: { job_id: "t4" } }
+  chat.messagesByTab.lead = [
+    { id: "u4", role: "user", content: "two more" },
+    { id: "a4", role: "assistant", parts: [call(4)] },
+    { id: "ui_q", ...allowed },
+    { id: "a5", role: "assistant", parts: [call(5)] },
+  ]
+  await flushPromises()
+  expect(cards()).toHaveLength(1)
+  expect(cards()[0]).toContain("part_4.py")
+  expect(cards()[0]).toContain("part_5.py")
+  // Find leads to the second of them there.
+  const lit = []
+  vi.stubGlobal("CSS", { escape: (text) => text })
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
+  Element.prototype.scrollIntoView = () => {}
+  Element.prototype.animate = function () {
+    lit.push(this.dataset.calls)
+  }
+  chat.landing = { tab: "lead", said: { turn: null, tool: "write", text: "part_5.py" } }
+  await vi.waitFor(() => expect(lit).toEqual(["t5"]))
 })
 
 it.each([true, false])("shows the face each creature had (phone: %s)", async (phone) => {

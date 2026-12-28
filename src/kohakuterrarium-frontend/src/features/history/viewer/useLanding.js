@@ -55,10 +55,11 @@ export function useLanding({ chat, tabKey, openAt, viewportEl, hasOlder }) {
         ElMessage.info(v2t("room.otherVersion"))
       const view = viewportEl.value
       const drawn = view?.querySelector(`[data-message-key="${CSS.escape(String(row.id))}"]`)
-      if (!drawn) return
       const callId = said.tool ? callOf(row, said).call?.id : ""
-      const place = placeInRow(drawn, { ...said, callId })
-      if (place) showPlace(view, place)
+      const place = drawn && placeInRow(drawn, { ...said, callId })
+      // Calls in a row stand together where the first of them is.
+      const other = !place && callId && view && placeInRow(view, { ...said, callId })
+      if (place || other) showPlace(view, place || other)
     },
     { flush: "post", immediate: true },
   )

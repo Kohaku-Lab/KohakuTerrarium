@@ -279,7 +279,7 @@
 </template>
 
 <script setup>
-import { computed, h, inject, provide, reactive, ref, toRef } from "vue"
+import { computed, h, inject, provide, ref, toRef } from "vue"
 import { ElMessage } from "element-plus"
 
 import { askerOf } from "./asker.js"
@@ -297,6 +297,7 @@ import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import { isBatchOpen } from "@/features/chat/tools/chatToolGrouping"
+import { useJoinedCalls } from "@/features/chat/tools/joinedCalls"
 import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
@@ -383,7 +384,7 @@ const props = defineProps({
 const stickers = useStickers()
 const sticker = computed(() => !editing.value && isSticker(stickers, own.value))
 
-const expandedTools = reactive({})
+const { rows: callRows, opened: expandedTools } = useJoinedCalls(() => props.message)
 const inbound = computed(() => (props.message.role === "inbound_group" ? props.message.messages : [props.message]).map(inboundOf).filter(Boolean))
 const triggerText = computed(() => around(t, "chat.row.triggeredBy"))
 
@@ -488,10 +489,12 @@ provide("messageTab", messageTab)
 const screenLink = useScreenLink()
 const screensHere = computed(() =>
   screenLink && props.message.parts
-    ? screenCards(chat.messagesByTab?.[messageTab.value] || [], props.message, {
-        running: !!chat.processingByTab?.[messageTab.value],
-        named: screenLink.named,
-      })
+    ? callRows.value.flatMap((row) =>
+        screenCards(chat.messagesByTab?.[messageTab.value] || [], row, {
+          running: !!chat.processingByTab?.[messageTab.value],
+          named: screenLink.named,
+        }),
+      )
     : [],
 )
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature

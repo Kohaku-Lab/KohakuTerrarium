@@ -345,11 +345,11 @@ const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
 
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
-function draw(drawn, message) {
+function draw(drawn, message, { lastMessage }) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
-  const turn = turnEndedBy(message)
+  const turn = turnEndedBy(lastMessage)
   if (!turn) return row
   return [row, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
 }
