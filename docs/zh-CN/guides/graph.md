@@ -10,7 +10,7 @@ tags:
 
 # 关系图
 
-对话的**关系图**页面（`Ctrl+2`）实时画出团队里的生物、频道和连线，团队结构也在这里改。[实验室](interface.md#lab)页的**关系图**按钮把所有运行中的对话画在一张图里。
+对话的**关系图**页面（`Ctrl+2`）实时画出团队里的生物、频道和连线，团队结构也在这里改。[实验室](interface.md#实验室)页的**关系图**按钮把所有运行中的对话画在一张图里。
 
 <img class="when-light" src="../../en/pictures/graph-network-light.webp#gh-light-mode-only" alt="网络视图：六只生物、两个绿色的频道，生物之间有蓝色连线" width="800">
 <img class="when-dark" src="../../en/pictures/graph-network-dark.webp#gh-dark-mode-only" alt="网络视图：六只生物、两个绿色的频道，生物之间有蓝色连线" width="800">
@@ -81,7 +81,7 @@ tags:
 - **显示**选择画哪几种线、线的样式、要不要小地图，以及频道画成节点还是写在线上。
 - 圆箭头按钮重新布局，它旁边的方框按钮让整张图适配视图。
 
-键盘操作：方向键在节点间移动，`Enter` 打开，`Delete` 移除，`F` 适配视图，`/` 查找。[全部按键](keyboard.md#on-the-graph)。
+键盘操作：方向键在节点间移动，`Enter` 打开，`Delete` 移除，`F` 适配视图，`/` 查找。[全部按键](keyboard.md#关系图)。
 
 ## 相关页面
 

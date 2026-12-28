@@ -10,15 +10,15 @@ tags:
 
 # 设置
 
-**设置**在左侧列表的最下面。页面顶部的搜索按说法找到某个设置。任何一只 [Gems](gems.md#ask-it-about-kt) 也能告诉你某个设置在哪，你开口它还能帮你改。
+**设置**在左侧列表的最下面。页面顶部的搜索按说法找到某个设置。任何一只 [Gems](gems.md#问它-kt-怎么用) 也能告诉你某个设置在哪，你开口它还能帮你改。
 
 <img class="when-light" src="../../en/pictures/settings-light.webp#gh-light-mode-only" alt="设置页面，左边是各个分区" width="800">
 <img class="when-dark" src="../../en/pictures/settings-dark.webp#gh-dark-mode-only" alt="设置页面，左边是各个分区" width="800">
 
 | 分区 | 里面有什么 | 更多 |
 |---|---|---|
-| **外观** | 主题、语言、缩放、各处的文字大小、这台设备的布局、生物的图片 | [见下文](#what-belongs-to-a-device-and-what-to-kt) |
-| **通知** | 发哪些通知、用什么声音，还有手机上 KT 关着时的通知 | [在外面使用](use-from-outside.md#notifications-while-kt-is-closed) |
+| **外观** | 主题、语言、缩放、各处的文字大小、这台设备的布局、生物的图片 | [见下文](#哪些归设备哪些归-kt) |
+| **通知** | 发哪些通知、用什么声音，还有手机上 KT 关着时的通知 | [在外面使用](use-from-outside.md#kt-关着时的通知) |
 | **语音** | 对着输入框说话，让回答读出来 | [语音](voice.md) |
 | **桌面应用**、**启动** | 托盘、随电脑启动、保持唤醒、快捷键 | [桌面应用](desktop-app.md) |
 | **手机与远程** | 二维码、从外面进来的几种方式、已配对的设备、在这台电脑上干活的 Agent | [在外面使用](use-from-outside.md) |
@@ -31,9 +31,9 @@ tags:
 | **行为** | 改东西前先问、最多能启动几只生物、频道消息什么时候读、Drive | [改东西前先询问](asking-before-changes.md) |
 | **电脑和浏览器** | 生物的浏览器和登录状态，它们干活的桌面 | [电脑操作](computer-use.md) |
 | **版本与更新** | 更新、退回旧版本、从哪里下载 | [应用更新](app-update.md) |
-| **文件** | 东西都在哪、什么占空间、日志文件、配置文件 | [见下文](#files-and-log-files) |
-| **安全检查** | 什么是开放的、对谁开放 | [见下文](#the-security-check-page) |
-| **认识 KT** | 再上一遍入门课 | [安装和设置](setting-up.md#the-lessons-and-the-demo) |
+| **文件** | 东西都在哪、什么占空间、日志文件、配置文件 | [见下文](#文件和日志文件) |
+| **安全检查** | 什么是开放的、对谁开放 | [见下文](#安全检查页) |
+| **认识 KT** | 再上一遍入门课 | [安装和设置](setting-up.md#入门课和演示) |
 | **Claude Code、Codex、agy…** | 让外面的 Agent 在 KT 里干活，或让它来管理 KT | [连接 Agent](connect-agents.md) |
 
 ## 在哪里设置

@@ -16,8 +16,8 @@ tags:
 
 | 按键 | 作用 |
 |---|---|
-| `Ctrl+K` | [搜索 KT、执行命令](interface.md#search-and-commands-ctrlk) |
-| `Ctrl+1` … `Ctrl+6` | [对话的各个页面](interface.md#the-six-pages-of-a-session) |
+| `Ctrl+K` | [搜索 KT、执行命令](interface.md#搜索和命令ctrlk) |
+| `Ctrl+1` … `Ctrl+6` | [对话的各个页面](interface.md#对话的六个页面) |
 | `F6`、`Shift+F6` | 窗口里的下一个、上一个区域：列表、标签页、聊天、旁边打开的内容 |
 | 方向键 | 在标签页、菜单、文件树和关系图里移动 |
 | 在标签页上按 `F2`、`Delete` | 重命名、关闭 |
@@ -25,7 +25,7 @@ tags:
 | `Ctrl` 加 `+`、`-`、`0` 或滚轮 | 指针所在区域的文字大小：聊天、文件树、文件、文档 |
 | `Ctrl+Alt` 按下再松开 | 从[终端](terminal-in-the-page.md)或实时[画面](computer-use.md)里把按键拿回来 |
 
-分屏的按键见[标签页](interface.md#tabs)。焦点在两块之间的分隔线上时，方向键让一块变宽或变窄，`Home` 和 `End` 调到最窄和最宽，`Enter` 恢复默认宽度。
+分屏的按键见[标签页](interface.md#标签页)。焦点在两块之间的分隔线上时，方向键让一块变宽或变窄，`Home` 和 `End` 调到最窄和最宽，`Enter` 恢复默认宽度。
 
 ## 输入
 
@@ -36,7 +36,7 @@ tags:
 | `Shift+Enter` | 一定换行 |
 | `Esc` | 停止生物 |
 | `Ctrl+Shift+Space` | 对输入框[语音输入](voice.md) |
-| `/`、`@` | [命令和技能](conversation.md#commands)、[文件和生物](conversation.md#name-a-file-or-a-creature) |
+| `/`、`@` | [命令和技能](conversation.md#命令)、[文件和生物](conversation.md#指定文件或生物) |
 
 单按 `Enter` 做什么，每台设备单独设：设置 → **外观** → **这台设备的 Enter 键**。所有给生物发消息的地方都按这个来。
 
@@ -45,7 +45,7 @@ tags:
 | 按键 | 作用 |
 |---|---|
 | `Ctrl+S` | 保存文件 |
-| `Ctrl+I` | [就选中的行提问](workspace.md#ask-about-lines)，没选中时是光标所在行 |
+| `Ctrl+I` | [就选中的行提问](workspace.md#选中几行直接问)，没选中时是光标所在行 |
 
 编辑器里的查找、替换、移动行沿用 VS Code 的按键。
 

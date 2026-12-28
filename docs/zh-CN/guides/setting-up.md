@@ -16,11 +16,11 @@ tags:
 | 你想要 | 用这个 |
 |---|---|
 | 带窗口、图标和自动更新 | 从[下载页](https://terrarium.kohaku-lab.org/download)下载桌面应用。见[桌面应用](desktop-app.md) |
-| 终端，加浏览器里的网页 | [一行命令](terminal-commands.md#install-with-one-line) |
+| 终端，加浏览器里的网页 | [一行命令](terminal-commands.md#用一行命令安装) |
 | 跟系统一起更新 | apt、dnf、Homebrew、winget。见[包管理器](package-managers.md) |
-| 在自己的 Python 代码里用 KT | [pip](#with-pip) |
+| 在自己的 Python 代码里用 KT | [pip](#用-pip-安装) |
 | 装在服务器上 | [用服务器提供 KT](serving.md)、[Docker](deployment-docker.md) |
-| 让 KT 直接跑在手机上 | [Android 应用](use-from-outside.md#the-android-app) |
+| 让 KT 直接跑在手机上 | [Android 应用](use-from-outside.md#android-应用) |
 
 一行命令的装法不需要管理员权限，也不用自己先装 Python。下载约 150 MB，装好约占 600 MB 磁盘。有现成版本的平台：Linux x64 和 arm64
 （glibc 2.28 及以上，即 Debian 10、Ubuntu 20.04、RHEL 8 或更新版本）、Apple 芯片的 macOS、Windows x64。其他平台（包括 Alpine）请用 pip。
@@ -82,7 +82,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 **一步一步带我做** 一次带你走通一种接法：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。开了账号的服务器只有管理员能做设置，其他人会看到提示：主机还没设置好。
 
-如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#in-the-android-app-without-a-computer)。Grok 只能在电脑上运行：点 **连接电脑上的 KT** 就能连过去。
+如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑上的 KT** 就能连过去。
 
 以后想改这些回答：
 
@@ -111,7 +111,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 - **Claude Code 或 Antigravity 要你登录。** KT 不能替你登录它们。在生物干活的那台电脑上开个终端，运行提示里给出的命令（`claude auth login`、`agy acp --login`），再回聊天里继续。在手机应用里：设置 → **Claude Code、Codex、agy…** → **在团队里工作**，展开对应那一行，点 **登录**。
 - **订阅套餐的额度用完了。** 如果 6 小时内能恢复，生物会等着，到时自己接着做。否则提示里会写什么时候恢复，在那之前先换个模型。
 - **不确定模型到底能不能用。** `kt doctor` 检查凭据在不在；`kt doctor --ping` 拿这些凭据实际请求一次。
-- **`kt app` 说需要 pywebview。** 运行它给出的命令。Linux 上开窗口还需要[系统的 webview](desktop-app.md#kt-app-on-linux)，没有的话 `kt app` 会改用浏览器打开。`kt web` 两样都不需要。
+- **`kt app` 说需要 pywebview。** 运行它给出的命令。Linux 上开窗口还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有的话 `kt app` 会改用浏览器打开。`kt web` 两样都不需要。
 
 ## 延伸阅读
 

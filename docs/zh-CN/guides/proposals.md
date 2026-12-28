@@ -102,5 +102,5 @@ tools:
 
 ## 另请参阅
 
-- [没开着 KT 时的通知](use-from-outside.md#notifications-while-kt-is-closed)
+- [没开着 KT 时的通知](use-from-outside.md#kt-关着时的通知)
 - [改东西前先询问](asking-before-changes.md)

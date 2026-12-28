@@ -30,14 +30,14 @@ tags:
 - [频道聊天室](channel-rooms.md)：在一个聊天室里和整个团队说话。
 - [关系图](graph.md)：把团队画成图，边干活边改接线。
 - [工作区](workspace.md)：文件、编辑器、生物改过的地方、就某几行提问。
-- [网页里的终端](terminal-in-the-page.md)：开在生物工作目录里的 shell，在它所在的机器上。
+- [页面里的终端](terminal-in-the-page.md)：开在生物工作目录里的 shell，在它所在的机器上。
 - [等你决定](proposals.md)：批准、提问、选择和做完的活，汇在一张清单里。
 - [画布和珍珠](canvas.md)：生物做出的网页、文档、图片和视频。
 - [Studio：养一只生物](raising-creatures.md)：靠聊天做出一只生物，试一试，改它的组成部分。
 - [检查器和保存的对话](inspector.md)：时间线上的每一轮、费用、搜索、比较；状态和调试。
-- [手机和平板上的 KT](phone-and-tablet.md)：拇指就能操作的同一个 KT。
+- [在手机和平板上用 KT](phone-and-tablet.md)：拇指就能操作的同一个 KT。
 - [设置](settings.md)：每一个分区，以及哪些只跟着某台设备。
-- [快捷键和读屏软件](keyboard.md)：页面上的全部快捷键。
+- [按键和读屏软件](keyboard.md)：页面上的全部快捷键。
 
 ## 不用盯着的活
 

@@ -5,4 +5,4 @@ summary: 这一页换了地址。
 
 这一页现在是[聊天](conversation.md)。
 
-命令列表：[用户命令](../reference/builtins.md#user-commands)。
+命令列表：[用户命令](../reference/builtins.md#用户命令)。

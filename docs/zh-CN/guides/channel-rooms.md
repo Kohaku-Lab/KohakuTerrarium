@@ -44,7 +44,7 @@ tags:
 | **所有生物** | 每条消息，每个成员 |
 | **只有被点名的** | 只有点到它名字时；其余的等它下一轮顺带看 |
 
-对整个 KT 生效的设置在设置 → **行为** → **频道里的消息**；写配方时用 [`attention`](../reference/configuration.md#when-a-channel-message-is-read)。
+对整个 KT 生效的设置在设置 → **行为** → **频道里的消息**；写配方时用 [`attention`](../reference/configuration.md#频道消息什么时候读)。
 
 ## 成员
 
@@ -66,8 +66,8 @@ tags:
 
 ## 频道和聊天并排
 
-按住 `Ctrl`（`Cmd`）点频道，它就在[聊天旁边](conversation.md#two-conversations-at-once)打开。在[关系图](graph.md)上，频道可以直接在图里点开。
-ktui 里它是[聊天列表](ktui.md#several-creatures)中的一项。
+按住 `Ctrl`（`Cmd`）点频道，它就在[聊天旁边](conversation.md#两个聊天并排)打开。在[关系图](graph.md)上，频道可以直接在图里点开。
+ktui 里它是[聊天列表](ktui.md#同时用多只生物)中的一项。
 
 ## 相关页面
 

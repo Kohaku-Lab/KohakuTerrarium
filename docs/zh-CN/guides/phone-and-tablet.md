@@ -56,5 +56,5 @@ tags:
 
 ## 相关页面
 
-- [KT 关着时也能收到通知](use-from-outside.md#notifications-while-kt-is-closed)
+- [KT 关着时也能收到通知](use-from-outside.md#kt-关着时的通知)
 - [语音](voice.md)：用说话代替打字。

@@ -52,7 +52,7 @@ tags:
 - 生物在收到你下一条消息时会知道这件事。
 - `bash` 这类命令改过的文件，卡片上会点名列出，内容保持原样。
 
-同样的位置在[工作区的编辑器](workspace.md#lines-a-creature-changed)里也有标记。
+同样的位置在[工作区的编辑器](workspace.md#生物改过的行)里也有标记。
 
 ## 输入框
 
@@ -63,7 +63,7 @@ tags:
 | 笑脸 | [贴纸](stickers.md) |
 | 模型名 | 从这里起换一个模型，连同强度、速度和上下文长度 |
 | **先问我**、**直接做** | [这只生物改东西之前要不要问你](asking-before-changes.md) |
-| 圆环 | 上下文用了多少；上面写着到百分之几时 KT 会[压缩](sessions.md#compaction) |
+| 圆环 | 上下文用了多少；上面写着到百分之几时 KT 会[压缩](sessions.md#压缩) |
 | 发送旁的两个按钮 | 立即压缩上下文；清除上下文（记录里全部保留） |
 
 打到一半的内容会存成草稿，每个聊天各存各的。
@@ -81,7 +81,7 @@ tags:
 ### 指定文件或生物
 
 输入 `@` 再打名字的一部分。生物刚改过的和当前打开的排在前面，后面是工作目录下的任意文件。从[文件树](workspace.md)把文件拖进来效果一样。
-生物拿到的是文件位置，内容由它自己读。在频道里，列表里还有[成员](channel-rooms.md#name-somebody)。
+生物拿到的是文件位置，内容由它自己读。在频道里，列表里还有[成员](channel-rooms.md#点名)。
 
 ### 命令
 
@@ -90,11 +90,11 @@ tags:
 
 - 命令在 KT 里执行，结果显示在聊天里，只给你看。技能用 `/技能名` 加上你要说的话，会带着技能的说明开始一轮。
 - 以 `/` 开头、但既不是命令也不是技能的文字（比如路径）会照常发给生物。
-- 常用的几个：`/compact`、`/goal`、`/bud`、`/triggers`、`/memory`、`/more`。[全部命令](../reference/builtins.md#user-commands)。
+- 常用的几个：`/compact`、`/goal`、`/bud`、`/triggers`、`/memory`、`/more`。[全部命令](../reference/builtins.md#用户命令)。
 
 **`/btw 问题`** 顺便问一句。弹出的小窗口带着这次聊天的全部内容来回答，问和答都留在小窗口里，原来的聊天记录保持原样。
 在小窗口里可以继续问；**重新打开**能把它叫回来。碰到花费上限时，`/btw --more` 可以接着问。
-详见[子代理](sub-agents.md#context-forks-and-btw)。
+详见[子代理](sub-agents.md#fork-与-btw)。
 
 ### 回复某一条消息
 
@@ -111,7 +111,7 @@ tags:
 - `Esc` 停的是你最后操作的那一边的生物。
 - 窗口宽度要有 1100 像素。
 
-两个对话并排，或者对话和别的页面并排，用[标签页](interface.md#tabs)。
+两个对话并排，或者对话和别的页面并排，用[标签页](interface.md#标签页)。
 
 列表里的生物和频道可以拖到你想要的位置，也可以选中后按 `Alt+Up`、`Alt+Down`。顺序跟着对话保存。
 
@@ -127,7 +127,7 @@ tags:
 | **用量** | 每只生物的上下文，聊天、子代理和顺便问的 Token 和花费 |
 | **任务** | 正在运行的任务，带**停止**；命令结束后还在运行的程序（比如测试服务器）也在这里 |
 | **Drive** | 生物一直盯着做的[目标和任务](goal.md)：新建、暂停、看它为什么停了 |
-| **记忆** | 生物的[笔记](../concepts/modules/history-and-compaction.md#the-creatures-memory)：读、写、改、撤销 |
+| **记忆** | 生物的[笔记](../concepts/modules/history-and-compaction.md#生物的记忆)：读、写、改、撤销 |
 | **生物**、**频道** | 每只生物的状态和模型，启动、停止；查看别的聊天记录 |
 | **工具与插件**、**额度** | 生物带了什么，每项有开关；它的[上限](cost.md) |
 | **搜索** | 这个对话里说过、做过的一切，[按关键词或语义](history-search.md)搜；点结果跳到原处 |
@@ -143,7 +143,7 @@ tags:
 - [终端](terminal-in-the-page.md)、生物正在操作的[画面](computer-use.md)
 - [关系图](graph.md)、某个 Drive
 
-**文件**点聊天里的文件名打开：代码带行号，还支持 Markdown、网页、图片、PDF、视频和音频。在里面选中几行可以[直接问](workspace.md#ask-about-lines)。
+**文件**点聊天里的文件名打开：代码带行号，还支持 Markdown、网页、图片、PDF、视频和音频。在里面选中几行可以[直接问](workspace.md#选中几行直接问)。
 **在工作区打开**把它放进编辑器。
 
 ## 停下来的时候
@@ -155,11 +155,11 @@ tags:
 - **模型服务没响应**：显示 KT 下次什么时候再试，可以点**现在就试**、**停止重试**、**切换模型**。
 - **中断了**：点**继续**。
 
-全部原因见[生物停下来的时候](sessions.md#when-a-creature-stops)。
+全部原因见[生物停下来的时候](sessions.md#生物为什么停了)。
 
 ## 对话设置
 
-[六个页面](interface.md#the-six-pages-of-a-session)里的最后一个，只对当前对话生效。
+[六个页面](interface.md#对话的六个页面)里的最后一个，只对当前对话生效。
 
 <img class="when-light" src="../../en/pictures/session-settings-light.webp#gh-light-mode-only" alt="对话设置：一张表列出每只生物的模型" width="800">
 <img class="when-dark" src="../../en/pictures/session-settings-dark.webp#gh-dark-mode-only" alt="对话设置：一张表列出每只生物的模型" width="800">
