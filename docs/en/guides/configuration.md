@@ -203,7 +203,9 @@ Daybreak access is scoped to the approved identity, workspace, model, and produc
 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety). Provider responses may
 report the name of the model behind it.
 
-## How do I inherit from an OOTB creature?
+<a id="how-do-i-inherit-from-an-ootb-creature"></a>
+
+## How do I build on a ready creature?
 
 ```yaml
 name: my-swe
@@ -290,7 +292,8 @@ options. `/module edit web_search` opens them in your editor.
 Search accepts `max_results` (1–50), `need_content`, and
 optional `ori_question` (1–128 characters). Its optional `localization` setting
 is an IP address, not a region code. Fetch accepts `max_length` (1–100000).
-The default Fetch backend is `auto` (a chain of extractors).
+The default Fetch backend is `auto`: KT reads the page itself, opens it in an empty browser when too little text comes, and
+asks the reading service Jina after that.
 `fallback: auto` explicitly enables that chain after transient DeepSeek failures;
 policy refusals and missing-page errors do not trigger it.
 

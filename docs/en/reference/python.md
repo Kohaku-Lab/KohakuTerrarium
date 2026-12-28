@@ -470,6 +470,10 @@ listener receives every send):
 - `await engine.remove_channel(graph, name) -> TopologyDelta`: may auto-split.
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`:
   cross-graph connect auto-merges (environments union, session stores merge).
+- `await engine.join_channel_graph(creature, graph_id, channel) -> str`: bring the graph of a creature into that of a
+  channel, so that it can be wired there; returns the graph's id.
+- `await engine.enroll_members(graph) -> str`: keep all present members of a graph together, also without a common
+  channel, until one is removed.
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`:
   the receiver stops listening; the sender leaves the channel when nobody else
   listens to it. May auto-split (each side gets its own store copy).
