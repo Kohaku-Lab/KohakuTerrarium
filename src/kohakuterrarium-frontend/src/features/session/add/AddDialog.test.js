@@ -1,18 +1,22 @@
+import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, expect, it } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
+import { reactive } from "vue"
 
 import AddDialog from "./AddDialog.vue"
 import ChipToggles from "./ChipToggles.vue"
-import { mountInSession } from "@/features/session/testing/phoneHost"
+import { PHONE_INSTANCE, mountInSession } from "@/features/session/testing/phoneHost"
+import { addApi } from "@/state/sessions/adding/runAddPlan"
 
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
 })
 
-const open = (props) =>
+const open = (props, instance = PHONE_INSTANCE) =>
   mountInSession(AddDialog, {
     props,
+    instance,
     stubs: { ConfigPicker: true, LocalPathField: true, "el-select": true, "el-option": true },
   }).wrapper
 const chosen = (wrapper) => wrapper.findAllComponents(ChipToggles).map((c) => c.props("modelValue"))
@@ -58,4 +62,32 @@ it("folds the wiring into a line that offers the channels there are, and stays o
   await wrapper.find('[data-test="add-wiring-toggle"]').trigger("click")
   expect(chosen(wrapper)).toEqual([])
   expect(wrapper.find('[data-test="add-wiring-told"]').text()).toContain("#tasks")
+})
+
+it("does not take what it just added itself for a name that is taken, also when a later step fails", async () => {
+  const session = reactive({ ...PHONE_INSTANCE, creatures: [{ name: "lead" }], channels: [] })
+  const wrapper = open({ kind: "inline" }, session)
+  await wrapper.find('[data-test="add-name"]').setValue("reviewer")
+  await wrapper.find('[data-test="add-yaml"]').setValue("system_prompt: hi")
+  const steps = () => wrapper.findAll('[data-test="add-step"]').map((s) => s.text())
+  const errors = () => wrapper.findAll(".text-coral").map((one) => one.text())
+  const before = steps()
+  vi.spyOn(addApi, "addCreature").mockImplementation(async (_sid, { name }) => {
+    session.creatures.push({ name })
+    return { creature_id: name }
+  })
+  vi.spyOn(addApi, "addChannel").mockImplementation(async (_sid, name) => {
+    session.channels.push({ name, direct: false })
+  })
+  let refuse
+  vi.spyOn(addApi, "wire").mockReturnValue(new Promise((_, no) => (refuse = no)))
+  await wrapper.find('[data-test="add-submit"]').trigger("click")
+  await flushPromises()
+  expect(session.channels).toHaveLength(1)
+  expect([errors(), steps(), chosen(wrapper)]).toEqual([[], before, []])
+  refuse(new Error("the line is gone"))
+  await flushPromises()
+  expect(errors()).toEqual([expect.stringContaining("the line is gone")])
+  expect(wrapper.find('[data-test="add-submit"]').attributes("disabled")).toBeUndefined()
+  expect(steps().length).toBeLessThan(before.length)
 })

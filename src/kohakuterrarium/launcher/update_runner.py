@@ -55,6 +55,7 @@ from kohakuterrarium.launcher.tree_ops import (
     read_active_pointer,
     read_manifest,
     remove_partial,
+    remove_tree,
     revert_active_pointer,
     runs_here,
     smoke_test_tree,
@@ -308,7 +309,7 @@ def _fetch_release(
             files = fetch_wheels(target.wheels, folder, downloading)
             put_together(files, target.about, partial, unpacking)
         except DownloadError as e:
-            log.warning("runner: the wheels of %s did not come: %s", target.version, e)
+            log.info("runner: the wheels of %s did not come: %s", target.version, e)
             return False
         shutil.rmtree(folder, ignore_errors=True)
         remember(_ARCHIVES, _WHEELS)
@@ -335,7 +336,7 @@ def _fetch_release(
             instead=instead,
         )
     except DownloadError as e:
-        log.warning("runner: the archive of %s did not come: %s", target.version, e)
+        log.info("runner: the archive of %s did not come: %s", target.version, e)
         if offered and by_wheels():
             return True
         raise
@@ -636,15 +637,19 @@ def rollback() -> UpdateResult:
 
 
 def reset(progress: ProgressCallback | None = None) -> UpdateResult:
-    """Remove all managed releases and perform a locked initial install."""
+    """Remove the managed releases and perform a locked initial install. One whose files
+    another program holds stays whole, and active where the install then fails."""
     progress = progress or _noop_progress
     try:
         with UpdateLock(lock_path()):
+            active, root = read_active_pointer(), versions_dir()
             clear_active_pointer()
-            root = versions_dir()
-            if root.exists():
-                shutil.rmtree(root, ignore_errors=True)
-            return _first_install_locked(progress)
+            for tree in list(root.iterdir()) if root.is_dir() else ():
+                remove_tree(tree)
+            result = _first_install_locked(progress)
+            if not result.ok and active and version_dir(active.version).is_dir():
+                write_active_pointer(active.version, active.build_id)
+            return result
     except LockBusy as e:
         return _failed(e, f"another update is in progress: {e}")
     except OSError as e:

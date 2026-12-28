@@ -70,6 +70,10 @@ NOT_WRITABLE = (
     "KohakuTerrarium may not write to {folder}. Give your account the right to write "
     "there, then try again."
 )
+HELD = (
+    "Another program has files of KohakuTerrarium open: a KT that still runs, or a virus "
+    "scanner. Close KT, end its server with kt serve stop, then try again."
+)
 BUSY = (
     "KohakuTerrarium is already being started or updated. Wait until that is done, then "
     "try again."
@@ -278,6 +282,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다시 시도하세요.",
         "KohakuTerrarium darf nicht in {folder} schreiben. Gib deinem Konto dort das "
         "Recht zum Schreiben und versuche es noch einmal.",
+    ),
+    HELD: (
+        "有別的程式開著 KohakuTerrarium 的檔案：可能是還在跑的 KT，或是防毒軟體。請關掉 KT，用 "
+        "kt serve stop 結束它的伺服器，再試一次。",
+        "有别的程序正开着 KohakuTerrarium 的文件：可能是还在运行的 KT，或者是杀毒软件。请关掉 KT，用 "
+        "kt serve stop 结束它的服务器，再试一次。",
+        "別のプログラムが KohakuTerrarium のファイルを開いています。動いている KT か、ウイルス"
+        "対策ソフトです。KT を閉じ、kt serve stop でサーバーを終わらせてから、もう一度試して"
+        "ください。",
+        "다른 프로그램이 KohakuTerrarium 파일을 열고 있습니다. 아직 실행 중인 KT이거나 백신 "
+        "프로그램입니다. KT를 닫고 kt serve stop으로 서버를 끝낸 뒤 다시 시도하세요.",
+        "Ein anderes Programm hat Dateien von KohakuTerrarium geöffnet: ein KT, das noch "
+        "läuft, oder ein Virenscanner. Schließe KT, beende seinen Server mit kt serve stop "
+        "und versuche es noch einmal.",
     ),
     BUSY: (
         "KohakuTerrarium 已經在啟動或更新。請等它完成，再試一次。",

@@ -161,7 +161,7 @@ did not send stays (`cli/uninstall/desktop.py`); the box on the first page of th
 
 The size on the page for the folder and in the list of apps is what is installed and what the first start unpacks into
 `.kohakuterrarium` together. `build_release_tree.py` writes the second into the manifest of the release
-(`unpacked_bytes`), and `stage_runtime.py` hands it on as `stage/unpacked-size.nsh`. While setup unpacks the
+(`unpacked_bytes`), and `stage_runtime.py` hands it on as `unpacked-size.nsh` in the stage folder. While setup unpacks the
 release, one file with most of the size, its bar has no end (`KT_BAR`).
 
 ### Where Windows installs to

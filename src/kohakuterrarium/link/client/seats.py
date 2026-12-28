@@ -15,8 +15,9 @@ from kohakuterrarium.link.client.hooks import unhook
 from kohakuterrarium.link.client.program import agent_session, runs
 from kohakuterrarium.link.client.server import LinkError, POLL_SECONDS, post
 
-# Longer than one request, so a waiting command renews its mark in time.
-_MARK_HOLDS = 2.0 * POLL_SECONDS
+# Longer than a request that fails and the pause after it: a waiting command renews its
+# mark in time.
+_MARK_HOLDS = 3.0 * POLL_SECONDS
 
 
 def no_seat(exc: OSError) -> str:

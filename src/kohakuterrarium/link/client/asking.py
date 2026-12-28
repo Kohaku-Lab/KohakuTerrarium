@@ -70,7 +70,7 @@ def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
     )
     print(json.dumps(sent) if args.json else as_typed(told), flush=True)
     if not args.seconds:
-        warn_if_deaf(place)
+        warn_if_deaf(place, args.json)
     elif not _print_answer(args, place, data, asked, time.time() + args.seconds):
         remark("No answer yet; the card stays open.")
         raise SystemExit(3)

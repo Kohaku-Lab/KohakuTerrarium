@@ -68,19 +68,22 @@ The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a
 `Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
 And only a version with `codex queue` (0.149.0 or newer) can be woken; joining says when yours
-has none. The Codex session has to stay open: `codex exec` ends with its answer, so
-nothing can wake it.
+has none, or when the sandbox holds the command. The agent is in the session all the same, and
+looks for messages itself with `kt-link wait --for 0`. The Codex session has to stay open:
+`codex exec` ends with its answer, so nothing can wake it.
 
 ## Whether it hears you
 
 An agent outside KT hears you only while something of it listens, so `kt-link join` sets that up:
 
-- **Claude Code**: a hook in `.claude/settings.local.json` of the folder it works in. It hands
+- **Claude Code**: a hook in `.claude/settings.local.json` of the folder in which its
+  conversation was started, from whatever folder it runs `join`. It hands
   over each message, also after the turn has ended, and also when you open the conversation again
   with `claude --resume`.
 - **Codex**: a small program that runs beside it and gives it a prompt, until Codex ends.
 - **Any other agent** keeps `kt-link wait` running in the background, or looks now and then with
-  `kt-link wait --for 0`. So does an older Claude Code.
+  `kt-link wait --for 0`. So does an older Claude Code. While nothing listens for it, `kt-link send`
+  says so and names the command to start.
 
 `kt-link leave`, or taking the agent out, removes it again and leaves your other settings as they
 are. `kt-link join ... --no-wake` sets nothing up. A `claude -p` run that joined stays open until
@@ -148,6 +151,7 @@ command run through a session. On a
 | `kt-link ask user "text"` | [put a question or finished work to you](#what-it-puts-to-you), as a card |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
+| `kt-link read '#channel'`, `read NAME` | only what was said in one channel, or what it and that creature (or `user`) wrote to each other |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
 | `kt-link tools`, `call TOOL "NAME=VALUE"` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |

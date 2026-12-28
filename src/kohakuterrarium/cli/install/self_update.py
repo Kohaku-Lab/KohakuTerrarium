@@ -33,6 +33,7 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
 from kohakuterrarium.launcher.runtimes import BOOTSTRAP, current_runtime
+from kohakuterrarium.launcher.terminal import TerminalProgress
 from kohakuterrarium.launcher.tree_ops import (
     knows_limited_accounts,
     read_active_pointer,
@@ -213,7 +214,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         _print(say(would, version=target.version, current=active, **values))
         return 0
 
-    result = run_update(ahead=True)
+    result = run_update(progress=TerminalProgress(), ahead=True)
     if not result.ok:
         _tell_failed("The update did not work: {reason}", result)
         return 1

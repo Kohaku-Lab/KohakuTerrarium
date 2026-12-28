@@ -104,6 +104,8 @@ the program is gone already, install it again and run `kt self-uninstall`, or de
 `~/.kohakuterrarium/remote-access/programs` yourself.
 
 - `apt remove` and `dnf remove` also end the server and the workers in the background. Updates do not.
+- On Windows the files go in the background once the command has ended, which may take a minute. You can install
+  KT again at once.
 - A KT that is open in a terminal goes on until you close it; the command names its process.
 - pip leaves the libraries it installed for KT. In a virtual environment of its own, delete that folder.
 - With another KT on the same computer, what both use stays.

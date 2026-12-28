@@ -61,9 +61,9 @@ import { ERROR, HINT, INPUT, LINK, PRIMARY } from "@/features/accounts/hosts/fie
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { programsAPI } from "@/state/connect/programsApi"
 import LocalPathField from "@/features/newSession/LocalPathField.vue"
+import { useHeldNames } from "@/state/sessions/adding/heldNames"
 import { buildAddPlan, emptyAddForm, joinedChannels, suggestName, validateAddForm } from "@/state/sessions/adding/addPlan"
 import { errorText, runAddPlan } from "@/state/sessions/adding/runAddPlan"
-import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
 import AttemptCard from "@/features/setup/screen/attempt/AttemptCard.vue"
@@ -124,8 +124,7 @@ const rest = ref(null)
 const form = reactive({ name: "", llm: "", pwd: "" })
 
 const home = computed(() => instance.value?.home_node || HOST)
-const creatures = computed(() => (instance.value?.creatures || []).map((one) => one.name))
-const channels = computed(() => visibleChannels(instance.value).map((one) => one.name))
+const { creatures, channels, hold, release } = useHeldNames(instance)
 const elsewhere = computed(() => Boolean(props.sessionId) && node.value !== home.value)
 const needsFolder = computed(() => !props.sessionId || elsewhere.value)
 const wanted = computed(() => {
@@ -194,6 +193,7 @@ function forget() {
   problem.value = null
   prepared.value = null
   rest.value = null
+  release()
   error.value = ""
 }
 
@@ -270,11 +270,13 @@ async function submit() {
 
 async function join() {
   const steps = rest.value?.steps || buildAddPlan(wanted.value, creatures.value)
+  hold()
   try {
     await runAddPlan(props.sessionId, steps, undefined, rest.value || {})
   } catch (failed) {
     const { index = 0, createdId, startedIn } = failed
     if (index || rest.value) rest.value = { steps: steps.slice(index), createdId, startedIn }
+    else release()
     throw failed.error || failed
   }
   emit("added", { name: form.name.trim() })

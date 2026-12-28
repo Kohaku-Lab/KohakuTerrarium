@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
@@ -32,10 +33,16 @@ from kohakuterrarium.launcher.tags import current_py_abi_tag
 from kohakuterrarium.launcher.versions import version_key
 
 COMPILE_SECONDS = 300
+# How long Windows may refuse to move a folder: virus scanners read what is new in it.
+HELD_SECONDS = 5.0
 
 
 class TreeOpError(RuntimeError):
     """Report a release-tree lifecycle failure suitable for user display."""
+
+
+class HeldError(TreeOpError):
+    """A program has files of a release open, and Windows lets nobody move them."""
 
 
 # The first format of accounts, as a release's manifest names it, with limits to folders.
@@ -44,6 +51,20 @@ LIMITED_ACCOUNTS = 3
 
 def partial_dir_for(version: str) -> Path:
     return version_dir(f"{version}.partial")
+
+
+def _move(tree: Path, target: Path) -> None:
+    """Give ``tree`` the name ``target``. A folder of libraries that run can be moved on
+    Windows too, one with a file that is open cannot."""
+    until = time.monotonic() + HELD_SECONDS
+    while True:
+        try:
+            tree.replace(target)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or time.monotonic() >= until:
+                raise
+            time.sleep(0.1)
 
 
 def promote_partial(version: str) -> Path:
@@ -57,12 +78,15 @@ def promote_partial(version: str) -> Path:
     shutil.rmtree(before, ignore_errors=True)
     try:
         if final.exists():
-            final.replace(before)
-        partial.replace(final)
+            _move(final, before)
+        _move(partial, final)
     except OSError as e:
         if before.exists() and not final.exists():
             before.replace(final)
-        raise TreeOpError(f"promote_partial failed: {e}") from e
+        # the folder they are in was written to just now, so no right is missing
+        held = sys.platform == "win32" and isinstance(e, PermissionError)
+        kind = HeldError if held else TreeOpError
+        raise kind(f"promote_partial failed: {e}") from e
     shutil.rmtree(before, ignore_errors=True)
     return final
 
@@ -72,6 +96,20 @@ def remove_partial(version: str) -> None:
     p = partial_dir_for(version)
     if p.exists():
         shutil.rmtree(p, ignore_errors=True)
+
+
+def remove_tree(tree: Path) -> None:
+    """Remove a release as a whole; one with a file that is open stays as it is. What
+    runs from it keeps its libraries, whose files go with the next sweep."""
+    aside = tree.with_name(f"{tree.name.removesuffix('.partial')}.removed.partial")
+    try:
+        if tree != aside:
+            shutil.rmtree(aside, ignore_errors=True)
+            _move(tree, aside)
+    except OSError as e:
+        get_logger().info("tree_ops: %s stays: %s", tree, e)
+        return
+    shutil.rmtree(aside, ignore_errors=True)
 
 
 def sweep_stale_partials() -> list[str]:
@@ -264,6 +302,7 @@ def python_for_active() -> Path:
 
 
 __all__ = [
+    "HeldError",
     "TreeOpError",
     "ActivePointer",
     "read_active_pointer",
@@ -273,6 +312,7 @@ __all__ = [
     "partial_dir_for",
     "promote_partial",
     "remove_partial",
+    "remove_tree",
     "sweep_stale_partials",
     "list_installed_versions",
     "runnable_versions",

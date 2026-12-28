@@ -45,6 +45,15 @@ def remark(text: str, program: str = "") -> None:
     print(as_typed(text, program), file=sys.stderr, flush=True)
 
 
+def add_note(text: str, as_json: bool = False) -> None:
+    """Say more about a result, below it; JSON for a program stays alone on its stream."""
+    # An agent may get two streams in any order, so both stand on one.
+    if as_json:
+        remark(text)
+    else:
+        print(as_typed(text), flush=True)
+
+
 def text_of(args: argparse.Namespace, missing: str = "") -> str:
     """The text of a command; without one it is refused with the words ``missing``."""
     text = args.text or ""

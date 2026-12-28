@@ -56,15 +56,15 @@ agent 用下載的程式時 pattern 寫 `["python", "kt-link.py"]`。
 
 這條規則只對單純的 `kt-link` 指令有效。Windows 上指令裡有管線、`$`、`Start-Process`，或文字裡有彎引號、長破折號（`’`、`“`、`—`）時，Codex 會擋下。
 
-另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，加入時就會說。Codex 的對話要一直開著：`codex exec` 答完就結束，叫不醒。
+另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有，或指令被關在沙盒裡時，加入時就會說。這時它一樣在對話裡，只是要自己用 `kt-link wait --for 0` 看訊息。Codex 的對話要一直開著：`codex exec` 答完就結束，叫不醒。
 
 ## 它聽不聽得到你
 
 KT 外面的 agent 只有自己有東西在聽時才聽得到你，所以 `kt-link join` 會先替它準備好：
 
-- **Claude Code**：在它工作資料夾的 `.claude/settings.local.json` 放一個 hook。每則訊息由它交給 agent，一輪結束後也是，用 `claude --resume` 再打開對話時也是。
+- **Claude Code**：在它的對話開始時所在的資料夾，把一個 hook 放進 `.claude/settings.local.json`；它在哪個資料夾執行 `join` 都一樣。每則訊息由它交給 agent，一輪結束後也是，用 `claude --resume` 再打開對話時也是。
 - **Codex**：旁邊跑一個小程式，有訊息就給它提示，直到 Codex 結束。
-- **其他 agent**：在背景放一個 `kt-link wait`，或不時用 `kt-link wait --for 0` 看一下。比較舊的 Claude Code 也這樣。
+- **其他 agent**：在背景放一個 `kt-link wait`，或不時用 `kt-link wait --for 0` 看一下。比較舊的 Claude Code 也這樣。沒有東西替它聽時，`kt-link send` 會提醒它，並寫出該執行的指令。
 
 `kt-link leave` 或把它移除時這些一起拿掉，你其他設定不變。`kt-link join ... --no-wake` 什麼都不設。用 `claude -p` 加入的話，因為它一直在聽，要離開才會結束；工作途中它下次用 `kt-link` 時讀到你寫的話。
 
@@ -111,6 +111,7 @@ KT 外面的 agent 只有自己有東西在聽時才聽得到你，所以 `kt-li
 | `kt-link ask user "text"` | [問你一件事，或交出做好的東西](#它交給你決定的事)，以卡片出現 |
 | `kt-link wait` | 有人傳給它時結束並印出訊息 |
 | `kt-link read --last 20`、`--after 14:30` | 讀講過的話，不在時的也讀得到 |
+| `kt-link read '#channel'`、`read NAME` | 只讀一個頻道，或它和那隻生物（或 `user`）互傳的話 |
 | `kt-link listen '#name'`、`mute '#name'` | 聽或不聽某頻道 |
 | `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群組工具 |
 | `kt-link spawn CONFIG "task"` | 加一隻自己的生物 |

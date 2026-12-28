@@ -14,7 +14,7 @@ The parts of `client/`, each using only those above it:
 | Module | What it holds |
 |--------|---------------|
 | `texts.py`, `server.py`, `files.py` | what the agent is told; a request; files that several commands use at once |
-| `program.py` | the program of the agent, found among the processes |
+| `program.py` | the program of the agent, found among the processes, and the folder it was started in |
 | `hooks.py` | the hooks in the settings of Claude Code |
 | `seats.py` | the seats of this machine's agents, one file each |
 | `printing.py`, `news.py` | what is printed; what was not read yet |

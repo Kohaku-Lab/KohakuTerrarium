@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from kohakuterrarium.link.client.printing import show_messages, text_of
-from kohakuterrarium.link.client.seats import Place, my_place
+from kohakuterrarium.link.client.seats import my_place
 from kohakuterrarium.link.client.server import LinkError
 from kohakuterrarium.link.client.texts import (
     CALL,
@@ -68,30 +68,29 @@ def send_cmd(args: argparse.Namespace) -> None:
     if sent.get("quoted") is False and reply:
         said += f" It quotes nothing: there is no message {args.reply}."
     print(json.dumps(sent) if args.json else said)
-    warn_if_deaf(place)
-
-
-def _manager_place(args: argparse.Namespace) -> Place:
-    place = my_place(args.as_name)
-    if not place.load().get("whole_kt"):
-        raise LinkError("This works only when you were invited to the whole KT.")
-    return place
+    warn_if_deaf(place, args.json)
 
 
 def decide_cmd(args: argparse.Namespace) -> None:
-    place, allow = _manager_place(args), args.command == "allow"
+    place, allow = my_place(args.as_name), args.command == "allow"
+    if not place.load().get("whole_kt"):
+        raise LinkError(
+            "You were not invited to the whole KT, so the user decides that. Tell them "
+            'what waits: kt-link send user "text"'
+        )
     done = place.ask("decide", to=args.to, allow=allow)
     print(json.dumps(done) if args.json else done["text"])
 
 
 def read_cmd(args: argparse.Namespace) -> None:
-    if args.session:
-        found = _manager_place(args).ask("read", at=args.session, last=args.last)
+    place = my_place(args.as_name)
+    at = {"at": args.where} if args.where else {}
+    if at and place.load().get("whole_kt"):
+        found = place.ask("read", **at, last=args.last)
         print(json.dumps(found) if args.json else found["text"])
         return
-    place = my_place(args.as_name)
     last = args.last if args.last or args.after else 20
-    found = place.ask("read", after=args.after, last=last)
+    found = place.ask("read", after=args.after, last=last, **at)
     show_messages(found["messages"], place.load()["name"], args.json)
     if not found["messages"] and not args.json:
         print("Nothing was said.")
@@ -123,7 +122,7 @@ def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
     if result["failed"]:
         raise SystemExit(1)
     if tool in _ENDS_LATER:
-        warn_if_deaf(place)
+        warn_if_deaf(place, args.json)
 
 
 def call_cmd(args: argparse.Namespace) -> None:

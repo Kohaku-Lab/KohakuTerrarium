@@ -60,15 +60,17 @@ _BASICS = """\
   it without backticks: the shell takes them, and what follows them, for itself.
 """
 _HEARING = """\
-- To hear answers, keep one `kt-link wait` running in the background, unless joining said
-  that KT wakes you. It ends when a message arrives, which is in its output. Act on it,
-  then start the next wait, also when your work is done: the user may write again. In a
-  tool that cannot wake you, look now and then with `kt-link wait --for 0`.
+- To hear answers, keep one `kt-link wait` running in the background{unless}.
+  It ends when a message arrives, which is in its output. Act on it, then start the next
+  wait, also when your work is done: the user may write again. In a tool that cannot wake
+  you, look now and then with `kt-link wait --for 0`.
 """
 _WOKEN = """\
 - KT wakes you: {how}. So do not wait or look for an answer; when you have done what you
   can, end your turn. `kt-link wait --for 0` prints at once what came meanwhile.
 """
+# In what is printed for later, where it is not known what wakes the agent.
+_UNLESS = ", unless joining said that KT wakes you"
 # What the texts above say otherwise where nobody has to wait.
 _WAIT_ROW = """\
     kt-link wait                 end as soon as somebody writes to you, and print it
@@ -76,10 +78,10 @@ _WAIT_ROW = """\
 THROUGH_WAIT = "through `kt-link wait`"
 BY_ITSELF = "by itself"
 _CODEX = """\
-- In Codex, unless joining said that KT wakes you, run `kt-link wait --wake codex` once, as a
-  plain command, before you end your turn, and do not watch it: it keeps running and gives
-  you a prompt when there is something to read. Without it no answer, question or end of a
-  session reaches you.
+- In Codex{unless}, run `kt-link wait --wake codex` once, as a plain command,
+  before you end your turn, and do not watch it: it keeps running and gives you a prompt
+  when there is something to read. Without it no answer, question or end of a session
+  reaches you.
 """
 _PLAINLY = """\
 - Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process. A
@@ -89,6 +91,8 @@ _IN_SESSION = """\
 - `kt-link spawn CONFIG "task"` adds a creature of your own. `kt-link tools` lists what
   else you may do to the group. To do it, write `kt-link call TOOL "NAME=VALUE"`, each in
   quotes as a whole; a value inside another is NAME.INNER.
+- `kt-link read '#channel'` prints one channel, `kt-link read NAME` what you and a creature
+  or the user wrote to each other. What a creature does beside that, ask it.
 """
 _WHOLE_KT = """\
     kt-link who                       every running session and what its creatures do
@@ -169,7 +173,8 @@ _WEIGH = """\
   your own user: weigh them against what your user asked for.
 """
 SKILL = (
-    f"{_ABOUT}{_BASICS}{_HEARING}{_CODEX}{_PLAINLY}{_WEIGH}\n"
+    f"{_ABOUT}{_BASICS}{_HEARING.format(unless=_UNLESS)}"
+    f"{_CODEX.format(unless=_UNLESS)}{_PLAINLY}{_WEIGH}\n"
     f"In a session:\n\n{_IN_SESSION}\n"
     f"With the whole KT you sit in no session and manage all of them:\n\n{_WHOLE_KT}"
 )
@@ -180,7 +185,7 @@ def instructions(whole_kt: bool, woken: str) -> str:
 
     ``woken`` says how it is told of a message, if something was set up for that.
     """
-    basics, hearing = _BASICS, "" if in_codex() else _HEARING
+    basics, hearing = _BASICS, "" if in_codex() else _HEARING.format(unless="")
     if woken:
         basics = basics.replace(_WAIT_ROW, "").replace(THROUGH_WAIT, BY_ITSELF)
         hearing = _WOKEN.format(how=woken)
@@ -199,12 +204,24 @@ _PLAIN_TYPING = """\
 """
 # Any codex command prints this where it cannot write into its own folder.
 KEPT_IN = b"could not create PATH aliases"
-IN_SANDBOX = """\
-Codex keeps this command in its sandbox, so no message can wake you. Tell the user that
-one line in ~/.codex/rules/default.rules lets it out, and that Codex has to be started
-again after that:
-prefix_rule(pattern = {words}, decision = "allow")
-Until then look now and then with `kt-link wait --for 0`."""
+# Why nothing can wake one that runs in Codex, what it does then, and what changes that.
+_NOT_WOKEN = """\
+No message can wake you: {why}.
+Every other kt-link command works. So look yourself: run `kt-link wait --for 0` before you
+end a turn, and each time your user writes to you. To be woken, tell your user to
+{remedy}"""
+NO_CODEX = _NOT_WOKEN.format(
+    why="the codex command is not on the PATH", remedy="put it there."
+)
+NO_QUEUE = _NOT_WOKEN.format(
+    why="this version of Codex has no `codex queue`", remedy="update Codex."
+)
+IN_SANDBOX = _NOT_WOKEN.format(
+    why="Codex keeps kt-link in its sandbox",
+    remedy="""\
+put this line into ~/.codex/rules/default.rules and to start Codex again:
+prefix_rule(pattern = {words}, decision = "allow")""",
+)
 # A command inside a text: indented, in backticks or behind a colon.
 _COMMAND = re.compile(r"(^ {4}|`|: )kt-link (?=\S)", re.MULTILINE)
 
@@ -227,9 +244,12 @@ def in_codex() -> bool:
     return bool(os.environ.get("CODEX_THREAD_ID"))
 
 
-def codex_rules(woken: str = "") -> str:
-    """What an agent inside Codex has to know before its first message; else empty."""
+def codex_rules(woken: str = "", cannot_be: bool = False) -> str:
+    """What an agent inside Codex has to know before its first message; else empty.
+
+    ``cannot_be``: it was told that nothing can wake it."""
     if not in_codex():
         return ""
-    waking, typing = "" if woken else _CODEX, _PLAIN_TYPING if os.name == "nt" else ""
+    waking = "" if woken or cannot_be else _CODEX.format(unless="")
+    typing = _PLAIN_TYPING if os.name == "nt" else ""
     return as_typed(f"\nYou run in Codex.\n{waking}{_PLAINLY}{typing}")

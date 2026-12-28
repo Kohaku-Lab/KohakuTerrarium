@@ -111,6 +111,17 @@ def test_a_dry_run_changes_nothing(kt, monkeypatch):
     assert code == 0 and "9.1" in said
 
 
+def test_an_update_of_minutes_shows_how_far_it_is(kt, monkeypatch, capsys):
+    def update(progress, ahead):
+        progress("download", 40.0, "58 / 145 MB")
+        return UpdateResult(ok=True, version="9.1")
+
+    monkeypatch.setattr(self_update, "run_update", update)
+    monkeypatch.setattr("sys.argv", ["kt", "self-update"])
+    assert main() == 0
+    assert "58 / 145 MB" in capsys.readouterr().err
+
+
 def test_a_channel_and_a_feed_are_remembered(kt, monkeypatch):
     monkeypatch.setattr(self_update, "run_update", lambda **_: UpdateResult(ok=True))
     assert kt("--channel", "nightly")[0] == 0

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.link.client.files import home, replace_file
-from kohakuterrarium.link.client.program import itself
+from kohakuterrarium.link.client.program import claude_folder, itself
 from kohakuterrarium.link.client.texts import own_command
 
 # A hook that ends with this has news for the agent.
@@ -29,15 +29,27 @@ except SystemExit as end:
 
 
 def _settings_file() -> Path | None:
-    """The settings for this folder that Claude Code keeps out of a repository."""
+    """The settings of the agent's Claude Code that are for its folder only and stay out of
+    a repository."""
+    if started := claude_folder():
+        return None if _is_for_every_folder(started) else _local_settings(started)
+    # Without that folder: the nearest one above that has settings, else this one.
     here = Path.cwd()
     for folder in (here, *here.parents):
-        # Where Claude Code keeps what is for every folder is no place for this.
-        if folder == Path.home() or (folder / ".claude" / "projects").is_dir():
+        if _is_for_every_folder(folder):
             break
         if (folder / ".claude").is_dir():
-            return folder / ".claude" / "settings.local.json"
-    return None if folder == here else here / ".claude" / "settings.local.json"
+            return _local_settings(folder)
+    return None if folder == here else _local_settings(here)
+
+
+def _is_for_every_folder(folder: Path) -> bool:
+    """Whether Claude Code keeps there what is for every folder."""
+    return folder == Path.home() or (folder / ".claude" / "projects").is_dir()
+
+
+def _local_settings(folder: Path) -> Path:
+    return folder / ".claude" / "settings.local.json"
 
 
 def _claude_can_be_woken() -> bool:
@@ -53,7 +65,7 @@ def _claude_can_be_woken() -> bool:
 
 
 def hook_in(label: str) -> Path | None:
-    """Put the hooks of the seat ``label`` into the settings of the folder; the file, or ``None``
+    """Put the hooks of the seat ``label`` into the settings of its folder; the file, or ``None``
     where that cannot be."""
     file = _settings_file()
     if file is None or not _claude_can_be_woken():

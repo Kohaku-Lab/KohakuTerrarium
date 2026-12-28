@@ -121,12 +121,12 @@ import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import ConfigPicker from "@/features/newSession/ConfigPicker.vue"
 import LocalPathField from "@/features/newSession/LocalPathField.vue"
 import WiringPart from "@/features/session/add/WiringPart.vue"
+import { useHeldNames } from "@/state/sessions/adding/heldNames"
 import { ADD_KINDS, NEW, buildAddPlan, emptyAddForm, joinedChannels, suggestName, toldSteps, validateAddForm } from "@/state/sessions/adding/addPlan"
 import { lastWorkdir, rememberWorkdir } from "@/state/newSession/lastWorkdir"
 import { configAPI } from "@/platform/api/api"
 import { errorText, runAddPlan } from "@/state/sessions/adding/runAddPlan"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { unansweredFrom } from "@/platform/api/refusals"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -156,7 +156,7 @@ const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
 
-const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
+const { creatures, channels: existingChannels, hold, release } = useHeldNames(ctx.instance)
 // Everybody in the session talks in a new channel, and a creature in the channel it is added from.
 // Added from anywhere else it talks with the others at once.
 const joining = (kind) => ({
@@ -173,7 +173,6 @@ const failure = ref("")
 const resume = ref(null)
 
 const home = computed(() => ctx.instance.value?.home_node || "_host")
-const existingChannels = computed(() => visibleChannels(ctx.instance.value).map((c) => c.name))
 const form = reactive({ ...emptyAddForm(props.kind), ...joining(props.kind) })
 const errors = computed(() => validateAddForm(form, { creatures: creatures.value, channels: existingChannels.value }))
 const valid = computed(() => Object.keys(errors.value).length === 0)
@@ -304,6 +303,7 @@ async function submit() {
   const total = resume.value ? resume.value.total : steps.length
   const before = resume.value ? total - steps.length : 0
   busy.value = true
+  hold()
   try {
     await runAddPlan(ctx.sessionId.value, steps, undefined, { createdId: resume.value?.createdId, startedIn: resume.value?.startedIn })
   } catch (err) {
@@ -315,6 +315,7 @@ async function submit() {
     const said = unansweredFrom(cause) || !done ? errorText(cause) : t("add.failed", { n: done + 1, error: errorText(cause) })
     failure.value = done > 0 ? `${said} ${t("add.applied", { done, total })}` : said
     busy.value = false
+    if (!done) release()
     if (done > 0) await ctx.refresh()
     return
   }

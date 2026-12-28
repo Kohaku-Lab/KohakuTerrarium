@@ -150,7 +150,7 @@ async def _to_channel(
 async def _to_creature(
     engine: "Terrarium", guest: "Creature", name: str, text: str, *, ask: bool
 ) -> dict[str, Any]:
-    target = _find(engine, guest, name)
+    target = find_creature(engine, guest, name)
     if not target.is_running:
         raise InvalidRequestError(f"{target.name} is stopped.")
     message_id = _record(guest, target.name, text)
@@ -168,7 +168,7 @@ async def _to_creature(
     return {"id": message_id, "to": target.name}
 
 
-def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
+def find_creature(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
     """By its name or id, or by that of its config when only one here has it."""
     try:
         found = resolve_local_graph_target(

@@ -65,6 +65,11 @@ in `runtime/terminal/`; it is treated as an older one.
 On Windows a `kt` that is open reads on in `kt.cmd` when it ends, so everything that comes
 after the start of Python stands on that same line.
 
+`kt self-uninstall` runs from what it removes, so on Windows a PowerShell without a window finishes it
+(`cli/uninstall/later.py`): it gives the folders another name as soon as `kt` has ended and then
+deletes them. Until they have it, `%LOCALAPPDATA%\KohakuTerrarium\removing` is there, and
+`install.ps1` waits for its end, at most ten seconds.
+
 ## The setup program for winget
 
 `setup.nsi` does what `install.ps1` does, with the runtime and the release inside instead of
