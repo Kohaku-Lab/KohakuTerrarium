@@ -8,9 +8,13 @@ import pytest
 from fastapi import FastAPI, Request
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.tables.state import IndexState
-from kohakuterrarium.studio.sessions.search.build import build_index
-from kohakuterrarium.studio.sessions.search.search import search_session_history
+from kohakuterrarium.studio.sessions.search.build import build_index, index_status
+from kohakuterrarium.studio.sessions.search.search import (
+    prepare_search,
+    search_session_history,
+)
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.network.local_server import serving
@@ -74,6 +78,19 @@ def _make_index_first(monkeypatch, path) -> None:
     monkeypatch.setattr(IndexState, "begin", after_another)
 
 
+def _begin_index_first(monkeypatch, path) -> None:
+    """Have the page, which has no model, begin the index of ``path`` right after the next
+    search has named its own."""
+    name_model, waiting = HistoryIndex.remember_model, [path]
+
+    def before_another(history, settings) -> None:
+        name_model(history, settings)
+        while waiting:
+            asyncio.run(prepare_search(waiting.pop(), wait=5))
+
+    monkeypatch.setattr(HistoryIndex, "remember_model", before_another)
+
+
 def _forget_index(folder: Path) -> None:
     for file in (folder / ".kt-search").iterdir():
         file.unlink()
@@ -111,5 +128,14 @@ async def test_two_who_search_at_once_pay_once(tmp_path, asked, config, monkeypa
     asked.clear()
     _make_index_first(monkeypatch, path)
     await _find(path)
+    assert {f"question {n}" for n in range(6)} <= asked.keys()
+    assert not _paid_again(asked)
+
+    # And when one without a model begins the index in between.
+    _forget_index(folder)
+    asked.clear()
+    _begin_index_first(monkeypatch, path)
+    await _find(path)
+    assert index_status(path)["embedder"] == "api"
     assert {f"question {n}" for n in range(6)} <= asked.keys()
     assert not _paid_again(asked)

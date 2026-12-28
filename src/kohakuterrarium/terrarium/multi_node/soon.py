@@ -53,7 +53,7 @@ async def say_soon(
 
     def came_late(_answer: Any, is_news: bool) -> None:
         if is_news:
-            _tell(service)
+            tell_shown(service)
 
     answers = await ask_each(
         (node, late.soon(node, what, request, came_late))
@@ -107,7 +107,7 @@ async def list_soon(
     def came_late(node: str, answer: Any, is_news: bool) -> None:
         take_in(service, [answer_of(node, answer)])
         if is_news:
-            _tell(service)
+            tell_shown(service)
 
     answers = await ask_each(
         (
@@ -205,7 +205,8 @@ def known_last(service: Any) -> set[str]:
     }
 
 
-def _tell(service: Any) -> None:
+def tell_shown(service: Any) -> None:
+    """Have whoever shows the machines read again."""
     for tell in tuple(getattr(service, "on_machines", ())):
         tell()
 
@@ -218,4 +219,5 @@ __all__ = [
     "list_soon",
     "list_until",
     "say_soon",
+    "tell_shown",
 ]

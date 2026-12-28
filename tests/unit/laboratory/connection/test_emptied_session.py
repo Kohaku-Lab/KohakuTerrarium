@@ -61,9 +61,11 @@ async def test_it_is_stopped_everywhere_and_opens_again(tmp_path, monkeypatch, w
             await one.come_back()
 
         async with asyncio.timeout(10):
-            while list((await _rows(http)).values()) != [("paused", "user")]:
+            # A busy machine says later than the copy that it runs it no more.
+            while (await http.get("/active")).json() or [
+                *(await _rows(http)).values()
+            ] != [("paused", "user")]:
                 await asyncio.sleep(0.05)
-        assert (await http.get("/active")).json() == []
         opened = (await http.get("/sessions/open")).json()
         assert [row["status"] for row in opened] == ["paused"]
         [name] = await _rows(http)
