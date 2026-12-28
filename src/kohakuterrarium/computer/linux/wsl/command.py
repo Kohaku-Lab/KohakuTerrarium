@@ -2,7 +2,7 @@
 
 import os
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 from kohakuterrarium.computer.commands import run_command
@@ -27,6 +27,24 @@ def wsl_environment(temp: Path | None = None) -> dict[str, str]:
     return given if temp is None else {**given, "TMP": str(temp), "TEMP": str(temp)}
 
 
+def wsl_text(raw: bytes) -> str:
+    """What came out of ``wsl.exe``: UTF-8, or UTF-16 where it ignores ``WSL_UTF8``.
+
+    The one that Windows brings does so while WSL is not installed. Lines that a program
+    inside wrote before such a message are UTF-8 all the same.
+    """
+    first = raw.find(b"\0")
+    if first < 0:
+        return raw.decode("utf-8", "replace")
+    # Latin letters, spaces and line ends have their zero in the second byte.
+    odd = raw[0::2].count(0) > raw[1::2].count(0)
+    lines = [i + 1 for i in range(first) if raw[i] == 0x0A and (i + 1) % 2 == odd]
+    start = lines[-1] if lines else int(odd)
+    return raw[:start].decode("utf-8", "replace") + raw[start:].decode(
+        "utf-16-le", "replace"
+    )
+
+
 def inside(distribution: str, *command: str, **variables: str) -> list[str]:
     """The arguments that run ``command`` as root in ``distribution``.
 
@@ -46,7 +64,6 @@ def inside(distribution: str, *command: str, **variables: str) -> list[str]:
 async def wsl(
     *arguments: str,
     timeout: float | None = ASK_S,
-    on_line: Callable[[str], None] | None = None,
     temp: Path | None = None,
 ) -> str:
     """Run ``wsl.exe`` with ``arguments`` and return its output."""
@@ -58,8 +75,8 @@ async def wsl(
         name=f"wsl {arguments[0]}",
         failure=WslError,
         timeout=timeout,
-        on_line=on_line,
         env=wsl_environment(temp),
+        decode=wsl_text,
     )
 
 
@@ -78,4 +95,5 @@ async def run_inside(
         input=input,
         timeout=timeout,
         env=wsl_environment(),
+        decode=wsl_text,
     )

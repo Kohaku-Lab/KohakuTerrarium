@@ -8,10 +8,12 @@ creature chat endpoint shapes.
 import asyncio
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
 
 from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.studio.attach.bridge import refuse_client
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.persistence.session_index.late_talk import late_talk
@@ -74,6 +76,19 @@ class _Door:
         if not await self.open():
             await self._websocket.send_json({"type": "attached"})
 
+    async def refuse(self, content: str) -> None:
+        """Say why the chat ends, and close the connection."""
+        try:
+            await self.open()
+        except WebSocketDisconnect:
+            return
+        await refuse_client(self._websocket, content=content)
+
+    def is_shut(self) -> bool:
+        """Whether nothing can be sent any more: the client left, or was told to go."""
+        left = self._websocket.client_state, self._websocket.application_state
+        return self._is_open and WebSocketState.DISCONNECTED in left
+
 
 @router.websocket("/ws/sessions/{session_id}/creatures/{creature_id}/chat")
 async def session_creature_chat(
@@ -104,23 +119,15 @@ async def session_creature_chat(
             groups=groups,
         )
     except KeyError:
-        try:
-            await door.open()
-            await websocket.send_json(
-                {"type": "error", "content": f"creature {creature_id!r} not found"}
-            )
-        except Exception:
-            pass
-        await websocket.close()
+        await door.refuse(f"creature {creature_id!r} not found")
     except WebSocketDisconnect:
         pass
     except Exception as e:
+        if isinstance(e, RuntimeError) and door.is_shut():
+            # One task still used the connection when another saw the client leave.
+            logger.debug("the client left its chat", error=str(e))
+            return
         logger.warning("IO WS error", error=str(e), exc_info=True)
-        try:
-            await door.open()
-            await websocket.send_json({"type": "error", "content": error_text(e)})
-        except Exception:
-            pass
-        await websocket.close()
+        await door.refuse(error_text(e))
     finally:
         await end_tasks(late)

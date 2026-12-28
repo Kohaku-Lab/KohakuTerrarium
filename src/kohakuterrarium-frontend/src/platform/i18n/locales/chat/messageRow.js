@@ -136,6 +136,10 @@ export default {
       "Not in this branch: {names}. They left the team, and the first session does not know when.",
     "chat.fileNote.notInBranchMachines":
       "Not in this branch: what the team had on {machines}. The files of that are gone.",
+    "chat.fileNote.modelGone":
+      "{model}, the model of this creature, cannot be used. {error} It goes on with {now}.",
+    "chat.fileNote.noModelLeft":
+      "{model}, the model of this creature, cannot be used. {error} Choose another one for it.",
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
@@ -347,6 +351,8 @@ export default {
       "這個分支裡沒有 {names}。它們已經離開團隊，但原本的對話沒記下是什麼時候。",
     "chat.fileNote.notInBranchMachines":
       "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
+    "chat.fileNote.modelGone": "這隻生物的模型 {model} 現在不能用。{error} 它先改用 {now}。",
+    "chat.fileNote.noModelLeft": "這隻生物的模型 {model} 現在不能用。{error} 請幫它選另一個模型。",
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
@@ -549,6 +555,8 @@ export default {
       "这个分支里没有 {names}。它们已经离开团队，原来的对话没记下是什么时候。",
     "chat.fileNote.notInBranchMachines":
       "这个分支里没有团队在 {machines} 上的部分，那些文件已经不在了。",
+    "chat.fileNote.modelGone": "这只生物的模型 {model} 现在不能用。{error} 它先改用 {now}。",
+    "chat.fileNote.noModelLeft": "这只生物的模型 {model} 现在不能用。{error} 请给它选另一个模型。",
     "chat.fileNote.folderGone":
       "工作目录 {folder} 不见了。恢复它或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
@@ -755,6 +763,10 @@ export default {
       "この分岐に {names} はいません。チームを離れていますが、いつ離れたかは元のセッションに残っていません。",
     "chat.fileNote.notInBranchMachines":
       "この分岐には、チームが {machines} に持っていた部分がありません。そのファイルはもうありません。",
+    "chat.fileNote.modelGone":
+      "このクリーチャーのモデル {model} は使えません。{error} 代わりに {now} で続けます。",
+    "chat.fileNote.noModelLeft":
+      "このクリーチャーのモデル {model} は使えません。{error} 別のモデルを選んでください。",
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。フォルダーが元に戻るか、別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
@@ -968,6 +980,10 @@ export default {
       "이 분기에 없음: {names}. 팀을 떠났지만 언제 떠났는지 원래 세션에 남아 있지 않습니다.",
     "chat.fileNote.notInBranchMachines":
       "이 분기에는 팀이 {machines}에 두었던 부분이 없습니다. 그 파일은 이제 없습니다.",
+    "chat.fileNote.modelGone":
+      "이 크리처의 모델 {model}을(를) 쓸 수 없습니다. {error} 대신 {now}(으)로 계속합니다.",
+    "chat.fileNote.noModelLeft":
+      "이 크리처의 모델 {model}을(를) 쓸 수 없습니다. {error} 다른 모델을 골라 주세요.",
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
@@ -1187,6 +1203,10 @@ export default {
       "Nicht in diesem Zweig: {names}. Sie haben das Team verlassen, und die erste Sitzung weiß nicht, wann.",
     "chat.fileNote.notInBranchMachines":
       "Nicht in diesem Zweig: was das Team auf {machines} hatte. Die Dateien davon sind weg.",
+    "chat.fileNote.modelGone":
+      "{model}, das Modell dieser Kreatur, ist nicht nutzbar. {error} Sie macht mit {now} weiter.",
+    "chat.fileNote.noModelLeft":
+      "{model}, das Modell dieser Kreatur, ist nicht nutzbar. {error} Wähle ein anderes für sie.",
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",

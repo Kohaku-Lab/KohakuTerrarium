@@ -374,6 +374,7 @@ def agent_background_job_ids(agent: Any) -> set[str]:
 def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
     creature = engine.get_creature(creature_id)
     agent = creature.agent
+    work = agent.work_told()
     live_jobs = agent_live_job_ids(agent)
     # Agent-attached store is primary; the engine's lifecycle-attached
     # store (``_session_stores[graph_id]``) is the fallback for agents
@@ -389,7 +390,8 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
         "session_id": creature.graph_id,
         "messages": list(getattr(agent, "conversation_history", []) or []),
         "events": events,
-        "is_processing": bool(agent.is_processing),
+        "is_processing": work["processing"],
+        "work_at": work["work_at"],
         "branch_view": encode_branch_view(selected_branch_view(agent)),
     }
 

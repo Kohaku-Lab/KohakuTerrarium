@@ -9,9 +9,12 @@ session. The workflow runs once with every interface on and once with only
 """
 
 import asyncio
+import shutil
+from contextlib import closing
 from pathlib import Path
 
 import pytest
+import yaml
 
 from kohakuterrarium.core.channel import ChannelMessage, short_id
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
@@ -21,8 +24,14 @@ from kohakuterrarium.errors import (
     ExternalCreatureUnsupportedError,
     ModelSelectionRestrictedError,
 )
+from kohakuterrarium.external import ExternalCreature
+from kohakuterrarium.llm.profiles.resolve import set_default_model
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
+from kohakuterrarium.terrarium.budding.asked import SAME
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.resume.workspace_eligibility import saved_reason
+from kohakuterrarium.testing.llm_seam import real_llm_providers
 
 from tests.unit._fakes.package_backend import (
     HARNESS_SOURCE,
@@ -226,6 +235,122 @@ class TestExternalIntegration:
             history = [m["content"] for m in again.conversation_history]
             assert "long job" in history and "after resume" in history
         assert agent.calls[-1] == "close"
+
+
+async def _teams_of_yesterday(tmp_path, sessions) -> dict[str, Path]:
+    """Sessions with creatures of KT and of a program, for most of which nobody chose a
+    model: they follow the default one of that day."""
+    paths = {}
+    async with Terrarium(pwd=str(tmp_path), session_dir=str(sessions)) as engine:
+        for name, default in (("kt", "echo/e"), ("program", "fakeh/h-1")):
+            set_default_model(default)
+            first = await engine.add_creature(_config("follows", tmp_path))
+            await first.agent.run("hello")
+            paths[name] = Path(engine._session_stores[first.graph_id].path)
+            if name == "program":
+                continue
+            graph = first.graph_id
+            chose = await engine.add_creature(_config("chose", tmp_path), graph=graph)
+            chose.agent.switch_model("echo/e2")
+            lost = await engine.add_creature(_config("lost", tmp_path), graph=graph)
+            lost.agent.switch_model("brief/b")
+            # Its default model of now belongs to a program, that of its original not.
+            set_default_model("fakeh/h-1")
+            bud = await engine.bud(chose, name="bud", folder=SAME)
+            assert not isinstance(bud.agent, ExternalCreature)
+            assert bud.agent.llm_identifier() == "echo/e2"
+    return paths
+
+
+async def test_a_creature_stays_what_it_is_when_the_default_model_changes(
+    kt_home, tmp_path
+):
+    """Faults: an ordinary creature comes back as one of a program, which nobody can switch
+    back, or one of a program as an ordinary one, since the default model of today says so;
+    a chosen model that is gone is left without a word."""
+    install_harness_package(kt_home, exclusive_models=True, locked_creature=True)
+    for package, presets in (("echo", ("e", "e2")), ("brief", ("b",))):
+        install_backend_package(
+            kt_home,
+            f"{package}-pkg",
+            [echo_backend(package)],
+            presets=[{"name": n, "provider": package, "model": n} for n in presets],
+        )
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    paths = await _teams_of_yesterday(tmp_path, sessions)
+    shutil.rmtree(kt_home / "packages" / "brief-pkg")
+
+    set_default_model("fakeh/h-1")
+    with closing(SessionStore.open_readonly(paths["kt"])) as store:
+        assert saved_reason(store.load_meta(), store.state) is None
+    for _ in range(2):
+        async with await Terrarium.resume(paths["kt"]) as engine:
+            team = {one.name: one.agent for one in engine.list_creatures()}
+            assert not any(isinstance(one, ExternalCreature) for one in team.values())
+            assert team["follows"].llm_identifier() == "echo/e"
+            assert team["chose"].llm_identifier() == "echo/e2"
+            assert team["bud"].llm_identifier() == "echo/e2"
+            assert team["chose"].switch_model("echo/e") == "echo/e"
+            team["chose"].switch_model("echo/e2")
+            # The model it had before takes the place of one that is gone.
+            events = team["lost"].session_store.get_events("lost")
+            told = [one for one in events if one.get("kind") == "model_gone"]
+            assert (told[-1]["model"], told[-1]["now"]) == ("brief/b", "echo/e")
+            assert (await team["lost"].run("anybody there?")).text
+
+    set_default_model("echo/e")
+    with closing(SessionStore.open_readonly(paths["program"])) as store:
+        reason = saved_reason(store.load_meta(), store.state)
+        assert reason == "external_creature_unsupported"
+    async with await Terrarium.resume(paths["program"]) as engine:
+        [again] = engine.list_creatures()
+        assert isinstance(again.agent, ExternalCreature)
+        await again.agent.run("go on")
+        assert again.agent.restored == {"counter": 1}
+
+    # Its package is gone too: no model of KT takes over the conversation by itself.
+    shutil.rmtree(kt_home / "packages" / "harness-pkg")
+    with real_llm_providers():
+        async with await Terrarium.resume(paths["program"]) as engine:
+            [left] = engine.list_creatures()
+            result = await left.agent.run("go on", raise_on_error=False)
+            assert result.status == "error" and "fakeh/h-1" in result.error
+            left.agent.switch_model("echo/e")
+            assert (await left.agent.run("then you")).text
+
+
+@pytest.mark.parametrize("kind", ["agent", "terrarium"])
+async def test_a_session_without_a_manifest_keeps_the_kind_of_its_creatures(
+    kt_home, tmp_path, kind
+):
+    """Faults: a session of an older KT, built from its config file, takes the default model
+    of today for the one it was on."""
+    install_harness_package(kt_home, exclusive_models=True, locked_creature=True)
+    install_backend_package(
+        kt_home,
+        "echo-pkg",
+        [echo_backend()],
+        presets=[{"name": "e", "provider": "echo", "model": "m"}],
+    )
+    creature = {"name": "ann", "input": {"type": "none"}, "output": {"type": "none"}}
+    recipe = {"terrarium": {"name": "team", "creatures": [creature]}}
+    folder = tmp_path / "made"
+    folder.mkdir()
+    file = "config.yaml" if kind == "agent" else "terrarium.yaml"
+    written = creature if kind == "agent" else recipe
+    (folder / file).write_text(yaml.safe_dump(written), encoding="utf-8")
+    path = tmp_path / "old.kohakutr"
+    with closing(SessionStore(path)) as store:
+        store.init_meta("old", kind, str(folder), str(tmp_path), ["ann"])
+        info = {"llm_name": "echo/e", "model": "m"}
+        store.append_event("ann", "activity:session_info", info)
+        store.append_event("ann", "user_message", {"content": "hello"}, turn_index=1)
+    set_default_model("fakeh/h-1")
+    async with await Terrarium.resume(path) as engine:
+        [ann] = engine.list_creatures()
+        assert not isinstance(ann.agent, ExternalCreature)
+        assert ann.agent.llm_identifier() == "echo/e"
 
 
 COPIES = HARNESS_SOURCE + """

@@ -276,6 +276,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
         "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     ),
+    "{model}, the model of this creature, cannot be used.": (
+        "這隻生物的模型 {model} 現在不能用。",
+        "这只生物的模型 {model} 现在不能用。",
+        "このクリーチャーのモデル {model} は使えません。",
+        "이 크리처의 모델 {model}을(를) 쓸 수 없습니다.",
+        "{model}, das Modell dieser Kreatur, ist nicht nutzbar.",
+    ),
+    "It goes on with {model}.": (
+        "它先改用 {model}。",
+        "它先改用 {model}。",
+        "代わりに {model} で続けます。",
+        "대신 {model}(으)로 계속합니다.",
+        "Sie macht mit {model} weiter.",
+    ),
+    "Choose another one for it.": (
+        "請幫它選另一個模型。",
+        "请给它选另一个模型。",
+        "別のモデルを選んでください。",
+        "다른 모델을 골라 주세요.",
+        "Wähle ein anderes für sie.",
+    ),
     "This creature works without the MCP server “{server}”.": (
         "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
         "这只生物现在没有 MCP 服务器“{server}”可用。",

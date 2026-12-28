@@ -30,16 +30,25 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 MAX_CLIENT_RENDERERS = 256
+# Tells that a creature began or stopped to work.
+WORK_FRAME = "work"
 # Frames that have no place in the session log.
 TRANSIENT_FRAMES = frozenset(
     {
         "model_recovery",
         "tool_args_progress",
+        WORK_FRAME,
         OUTAGE_ACTIVITY,
         OUTPUT_WAITS_ACTIVITY,
         SILENCE_ACTIVITY,
     },
 )
+
+
+def work_of(agent: Any) -> dict[str, Any]:
+    """Whether a creature works, and the number of that (``Agent.work_told``)."""
+    read = getattr(agent, "work_told", None)
+    return read() if callable(read) else {}
 
 
 def model_recovery_snapshot(agent: Any) -> dict | None:
@@ -115,6 +124,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "branch_view": encode_branch_view(selected_branch_view(agent)),
         "waiting": list(getattr(agent, "waiting_events", None) or []),
         "processing": bool(getattr(agent, "is_processing", False)),
+        **work_of(agent),
         "ts": time.time(),
     }
 
@@ -305,7 +315,8 @@ class StreamOutput(OutputModule):
         # Explicit frame metadata wins; otherwise snapshot the live branch so delayed
         # rendering cannot attach output to the branch currently being viewed.
         activity, ti, bi = msg.get("activity_type") or "", None, None
-        if is_of_a_turn(activity, msg.get("note")):
+        # Whether the creature works is said of itself, not of a version of a turn.
+        if msg["type"] != WORK_FRAME and is_of_a_turn(activity, msg.get("note")):
             ti, bi = self._current_turn_branch(activity, msg.get("job_id") or "")
         if ti is not None and "turn_index" not in msg:
             msg["turn_index"] = ti
@@ -370,10 +381,13 @@ class StreamOutput(OutputModule):
             self._put_text(chunk)
 
     async def on_processing_start(self) -> None:
-        self._put({"type": "processing_start"})
+        self._put({"type": "processing_start", **work_of(self._agent)})
+
+    def on_work(self, told: dict[str, Any]) -> None:
+        self._put({"type": WORK_FRAME, **told})
 
     async def on_processing_end(self) -> None:
-        frame = {"type": "processing_end"}
+        frame = {"type": "processing_end", **work_of(self._agent)}
         # A turn that ended only to wait for deliverable background jobs is not
         # a completion for attention purposes; tell the client so it does not
         # raise a user-attention edge. Mirrors the agent-private reads in
@@ -498,7 +512,7 @@ class StreamOutput(OutputModule):
                 if isinstance(content, str) and content:
                     self._put_text(content)
             case "processing_start":
-                frame = {"type": "processing_start"}
+                frame = {"type": "processing_start", **work_of(self._agent)}
                 if event.payload.get("request_id") is not None:
                     frame["request_id"] = event.payload["request_id"]
                 self._put(frame)

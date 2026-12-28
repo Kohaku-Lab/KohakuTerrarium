@@ -240,6 +240,13 @@ class OutputRouter(
             )
         )
 
+    def tell_work(self, told: dict[str, Any]) -> None:
+        """Tell the outputs that follow it whether the creature works
+        (``Agent.work_told``)."""
+        for target in self._outputs():
+            if hasattr(target, "on_work"):
+                self.show(target, "on_work", told)
+
     async def start(self) -> None:
         """Start the router and output modules."""
         await self.default_output.start()

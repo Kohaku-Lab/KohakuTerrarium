@@ -7,6 +7,7 @@ with the error bodies the providers document, or is no model service at all.
 import asyncio
 import json
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -202,6 +203,18 @@ CASES = {
     "a page for anthropic": ("claude", Answer(status=200, body=PAGE), "address"),
     "a page that is missing": ("relay", Answer(status=404, body=PAGE), "address"),
     "nothing": ("relay", Answer(status=200, body=""), "address"),
+    # Events that are no JSON, one of them with the key that was sent.
+    "an empty event": ("relay", Answer(status=200, body="data: \n\n"), "unreadable"),
+    "words": (
+        "relay",
+        Answer(status=200, body="data: upstream broke, key wrong-key-1\n\n"),
+        "unreadable",
+    ),
+    "words for anthropic": (
+        "claude",
+        Answer(status=200, body="event: message_start\ndata: upstream broke\n\n"),
+        "unreadable",
+    ),
 }
 
 
@@ -213,8 +226,9 @@ def _write_configs(server, root: Path) -> None:
         ("claude", "anthropic", root_url),
     ):
         save_backend(LLMBackend(name=name, backend_type=kind, base_url=url))
-        save_api_key(name, "wrong")
-        save_profile(LLMPreset(name="m", provider=name, model="m", max_context=100_000))
+        save_api_key(name, "wrong-key-1")
+        preset = LLMPreset(name="m", provider=name, model="m", max_context=100_000)
+        save_profile(replace(preset, retry_policy={"base_delay": 0.01}))
     for creature, model in (("alice", "relay"), ("bob", "relay"), ("clara", "claude")):
         config = {
             "name": creature,
@@ -248,7 +262,8 @@ async def test_every_refusal_is_told_by_what_it_means(tmp_path):
                 creature = by_provider[provider]
                 asked = len(server.chats)
                 # A summary that would make room is refused in the same way.
-                server.script += [answer] * (9 if kind == "context" else 1)
+                asks_again = kind in ("context", "unreadable")
+                server.script += [answer] * (9 if asks_again else 1)
                 result = await creature.agent.run(name, raise_on_error=False)
                 server.script.clear()
                 told = result.error_details.get("refusal") or {}
@@ -256,8 +271,10 @@ async def test_every_refusal_is_told_by_what_it_means(tmp_path):
                 assert (told["provider"], told["own"]) == (provider, True), name
                 assert "<" not in told["said"] and "{" not in told["said"], name
                 # Asking again would only be refused again, but for a shorter one.
-                if kind != "context":
+                if not asks_again:
                     assert len(server.chats) == asked + 1, name
+                if kind == "unreadable":
+                    assert told["said"] and "wrong-key-1" not in told["said"], name
                 for moment in until:
                     returns_at = result.error_details["returns_at"]
                     assert datetime.fromisoformat(returns_at) == moment, name

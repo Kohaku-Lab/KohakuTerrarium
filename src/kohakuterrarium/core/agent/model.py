@@ -23,7 +23,11 @@ from kohakuterrarium.core.config.settings import keep_setting
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.agent.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
+from kohakuterrarium.errors import (
+    ExternalBackendBindingError,
+    LLMNotConfiguredError,
+    ProviderMissingError,
+)
 from kohakuterrarium.llm.profiles.access import check_model_selection
 from kohakuterrarium.llm.base import BaseLLMProvider, fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
@@ -46,6 +50,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.session.store.identity import CACHE_KEY
+from kohakuterrarium.session.store.records.harness import HARNESS_STATE_SUFFIX
 from kohakuterrarium.core.host_resources import host_resources_allowed
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
@@ -197,8 +202,12 @@ class AgentModelMixin:
                 logger.debug(
                     "Chosen model still unusable", selector=chosen, error=str(exc)
                 )
+        if self._is_of_a_program():
+            return
         try:
             new_llm = self._resolve_configured_llm()
+        except ExternalBackendBindingError:
+            return
         except Exception as exc:
             self.llm.reason = str(exc)
             return
@@ -206,6 +215,14 @@ class AgentModelMixin:
         identifier = self.llm_identifier()
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
+
+    def _is_of_a_program(self) -> bool:
+        """Whether a program outside KT has the conversation, whose package is gone.
+
+        Only the user gives such a creature a model of KT.
+        """
+        store, key = self.session_store, f"{self.config.name}:{HARNESS_STATE_SUFFIX}"
+        return store is not None and store.state.get(key) is not None
 
     def reload_credentials(self) -> bool:
         """Have the models of this creature read their key again; whether one changed.

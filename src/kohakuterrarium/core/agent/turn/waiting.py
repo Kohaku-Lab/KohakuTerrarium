@@ -19,6 +19,7 @@ from kohakuterrarium.core.incoming.pending import pending_id_of, stamp_pending_i
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.session.history.inbound import (
+    CALL_CUT,
     CRASHED,
     MORE_ALLOWED,
     RESTARTED,
@@ -33,7 +34,7 @@ WAITING_ACTIVITY = "event_queue"
 PREVIEW_CHARS = 240
 MAX_WAITING_SHOWN = 100
 # What a creature is told by itself when it goes on; it is made anew each time.
-_GO_ON = frozenset({RESTARTED, CRASHED, SERVICE_BACK, MORE_ALLOWED})
+_GO_ON = frozenset({RESTARTED, CRASHED, SERVICE_BACK, MORE_ALLOWED, CALL_CUT})
 
 
 def _kind(event: TriggerEvent) -> str:
@@ -251,7 +252,8 @@ class AgentWaitingMixin:
         )
 
     def _schedule_waiting(self) -> None:
-        """Publish once after the current step, however often the inbox changes."""
+        """Publish what waits, and whether the creature works, once after the current
+        step, however often that changes."""
         if self._waiting_scheduled:
             return
         try:
@@ -263,6 +265,7 @@ class AgentWaitingMixin:
 
     def _publish_waiting(self) -> None:
         self._waiting_scheduled = False
+        self._tell_work()
         self._keep_mail()
         waiting = self.waiting_events
         if waiting == self._waiting_shown:

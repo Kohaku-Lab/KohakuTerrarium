@@ -118,7 +118,7 @@ All fields may also be set at the top level for backward compatibility.
 | `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `retry_policy` | dict | the model's | How a failed request is [tried again](#openai-compatible-retries): `max_retries`, `base_delay`, `max_delay`, `jitter`, `retry_classes`. |
-| `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
+| `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). A `codex` backend gets it [only when you set it](#the-output-limit-of-a-codex-backend). |
 | `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
@@ -132,7 +132,7 @@ Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`)
 2. Otherwise `controller.llm` (preset name + optional `@group=option` selector).
 3. Otherwise `controller.model`: matched against the built-in and user preset registry by model id. `controller.provider` disambiguates cross-backend collisions; a `name@group=option` selector is also parsed out.
 4. If neither `llm` nor `model` was set, fall back to `default_model` from `llm_profiles.yaml`.
-5. The more special word wins for `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`) and `extra_body`: an option the user picked for this creature or session (`--llm`, `/model`, the model picker), then what the controller block writes, then what the config's own selector or the saved default model brings along, then the model's own default. A pick without an option for a value leaves the config's in force; when the model is switched while the creature runs, that holds for `temperature` and `reasoning_effort`, and the other values stay with the model they were written for. `extra_body` is deep-merged, every other value is replaced.
+5. The more special word wins for `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`) and `extra_body`: an option the user picked for this creature or session (`--llm`, `/model`, the model picker), then what the controller block writes, then what the config's own selector or the saved default model brings along, then the model's own default. What the controller block has only as the default of a variable that nobody set (`reasoning_effort: "${REASONING:medium}"`) counts where you chose nothing: it comes after the options of the selector and of the default model, and after what you set for the model in Settings, and a level that the model does not have never makes it think less than it does by itself. A pick without an option for a value leaves the config's in force; when the model is switched while the creature runs, that holds for `temperature` and `reasoning_effort`, and the other values stay with the model they were written for. `extra_body` is deep-merged, every other value is replaced.
 
 ### Variation selector
 
@@ -250,6 +250,11 @@ the message or switch to another model. Except with the native Anthropic provide
 text that arrived before the decision stays in the conversation. With a text
 `tool_format`, a call that was complete by then has already started.
 
+When the output limit of a Responses API model cuts an answer inside a tool call,
+the model is told so and asked again, and a sub-agent's model too. After a second cut
+answer in a row the turn ends with `CutCallError`. The session and the log name the
+tool, the length of its arguments, and how they begin and end.
+
 A request counts as declined only on a documented value: `finish_reason:
 content_filter`, a `refusal` message or part, a Responses status `incomplete` with
 reason `content_filter`, or a policy error code of OpenAI, Azure OpenAI or
@@ -301,6 +306,30 @@ fork sends the same bytes from the beginning as before, under the same
 provider still has them cached is up to the provider: it forgets them after a time, and
 another of its machines may not have them.
 
+### The output limit of a `codex` backend
+
+A `codex` backend with an address and key of its own is sent an output limit
+(`max_output_tokens`) only when somebody set one: `max_tokens` in the creature's config, an
+option of the model that sets `max_output`, or `max_output` in a model you wrote yourself.
+There, 16384, 65536 and the number of the built-in model do not count, because KT fills
+these in by itself; to send one of them, write it in the config. `max_output_tokens` in
+`extra_body` goes before all of these. A service that refuses the limit is asked without
+it, and the log says so. The ChatGPT login takes no limit: when the creature starts, KT says
+that yours has no effect.
+
+An option of a model of your own sets it for one run, `kt run --llm my-gateway/gpt@output=short`:
+
+```yaml
+# llm_profiles.yaml
+presets:
+  my-gateway:                  # a provider of the type codex
+    gpt:
+      model: gpt-6.3-astra
+      variation_groups:
+        output:
+          short: {max_output: 8000}
+```
+
 ### Responses WebSocket transport
 
 The `openai` and `codex` providers enable Responses WebSocket transport with
@@ -323,7 +352,10 @@ for each socket connection. They remain fixed for that provider instance,
 including credential reloads and programmatic `with_model()` clones.
 Per-call `extra_body` overrides do not change them. Both framework keys are
 removed from outgoing HTTP and WebSocket request bodies, including HTTP
-fallback. Invalid values or unknown options fail during construction.
+fallback. A server of the type `codex` at an address of its own that has no
+WebSocket, or takes the connection and never answers on it, is asked over HTTP
+for the rest of the conversation. A model that you add from such a server gets
+`websocket_mode: true` when the built-in model of that name has it. Invalid values or unknown options fail during construction.
 
 | Option | Default | Accepted values and behavior |
 |---|---|---|
@@ -1493,7 +1525,9 @@ recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result
 reports `requested_llm`, `llm`, `llm_source`, `matched_key`, `llm_fallback_from`,
-and `fallback_reason`, without those that are empty. The table matches normalized
+and `fallback_reason`, without those that are empty; `llm` names the model with the
+options that the new creature runs with. One that takes over its creator's model takes
+over its effort too, unless its own config sets one. The table matches normalized
 `@pkg/...` refs from the creature through its `base_config` ancestors, nearest
 first. It does not match `config.name`, the spawn `name`, or a local filesystem
 path. The table key `default` is the global child fallback. An unavailable table

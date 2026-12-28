@@ -10,6 +10,8 @@ JOBS_LOST = "restart"
 SERVICE_BACK = "service_back"
 # The trigger whose notice tells that a tool the model wanted is in its list now.
 NOW_LISTED = "tool_listed"
+# The trigger whose notice tells that the output limit cut a tool call.
+CALL_CUT = "call_cut"
 # The trigger whose notice tells that the user gave the creature its screen back.
 SCREEN_RETURNED = "screen_returned"
 # The trigger whose notice tells that the user lets it go on beyond a limit.

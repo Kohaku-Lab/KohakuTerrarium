@@ -132,6 +132,14 @@ export function fileNoteText(t, note, machine = "") {
     return said.join("\n")
   }
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
+  if (note.kind === "model_gone") {
+    const error = inPageLanguage(note, "error").split("\n")[0]
+    return t(note.now ? "chat.fileNote.modelGone" : "chat.fileNote.noModelLeft", {
+      model: note.model,
+      now: note.now,
+      error,
+    })
+  }
   if (note.kind === "not_saved") {
     const error = inPageLanguage(note, "error")
     return t(machine ? "chat.fileNote.notSavedOn" : "chat.fileNote.notSaved", { error, machine })

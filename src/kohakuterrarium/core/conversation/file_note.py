@@ -76,6 +76,10 @@ CALL_UNCHECKED = "call_unchecked"
 # The guard ``plugin`` failed with ``error``, and calls are refused until it works.
 GUARD_FAILED = "guard_failed"
 
+# The model ``model`` chosen for the creature cannot be used: ``error`` says why. It goes
+# on with ``now``, empty where it has none.
+MODEL_GONE = "model_gone"
+
 # What stands over a creature until the user acts: a guard that fails, parts left out of a
 # session from elsewhere.
 GUARD = "guard"
@@ -134,6 +138,7 @@ AT_EACH_START = frozenset(
     {
         MCP_MISSING,
         KEY_MISSING,
+        MODEL_GONE,
         PLUGIN_FAILED,
         GUARD_FAILED,
         LITTLE_ROOM,
@@ -429,6 +434,11 @@ def file_note_text(note: dict) -> str:
                 f"This creature works without {note['key']}, which is not on the "
                 f"computer it runs on: {_where_to_give(note)}."
             )
+        case "model_gone":
+            why = str(note["error"]).partition("\n")[0].rstrip(".")
+            now = note.get("now")
+            on = f"It goes on with {now}." if now else "Choose another one for it."
+            return f"{note['model']}, the model of this creature, cannot be used: {why}. {on}"
         case "limit_above":
             return (
                 f"The money limit of ${note['limit']} that {note['name']} and the "

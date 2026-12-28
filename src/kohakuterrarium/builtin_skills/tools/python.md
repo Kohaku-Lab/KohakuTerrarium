@@ -31,6 +31,13 @@ Executes a Python snippet in a process of its own and returns whatever it prints
 
 ## Reference
 
+### On Windows
+
+A program that a script starts with `creationflags=subprocess.CREATE_NO_WINDOW`
+opens no window and may outlive the script. With `DETACHED_PROCESS` some, such as
+the `python` of a venv, open a console window on the user's desktop. A server or
+a long command needs no script for it: use `run_in_background`.
+
 ### In the app on a phone
 
 - A call is a process of its own there too; code that crashes or never ends leaves KT and

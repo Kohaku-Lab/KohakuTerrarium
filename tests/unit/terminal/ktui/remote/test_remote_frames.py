@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from kohakuterrarium.terminal.ktui.remote.frames import FrameDispatch
+from kohakuterrarium.terminal.ktui.remote.proxies import RemoteCreature
 from kohakuterrarium.testing.output import OutputRecorder
 
 
@@ -74,3 +75,21 @@ async def test_what_the_history_has_drawn_is_not_drawn_again():
     await session.dispatch({**waits, "source": "alice", "log_position": 18})
     told = [(one.activity_type, one.detail) for one in out.activities]
     assert told == [*((kind, "new") for kind in kinds), ("tool_waiting", "waits")]
+
+
+async def test_a_creature_with_only_a_job_is_in_no_turn():
+    session = FrameDispatch()
+    row = {"creature_id": "c_1", "name": "alice", "graph_id": "g_1"}
+    only_a_job = {"turn": {"state": "running"}, "is_processing": False}
+    creature = RemoteCreature(session, {**row, **only_a_job})
+    assert not creature.agent.processing
+
+    # A turn was opened, and what opened it was taken back.
+    out = _Screen()
+    creature.agent.output_router = SimpleNamespace(default_output=out)
+    creature.agent.processing = True
+    session.creatures = {"c_1": creature}
+    for processing, ends in ((True, 0), (False, 1)):
+        told = {"type": "work", "source": "alice", "processing": processing}
+        await session.dispatch({**told, "work_at": 7})
+        assert (creature.agent.processing, out.processing_ends) == (processing, ends)

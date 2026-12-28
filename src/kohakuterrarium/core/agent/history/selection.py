@@ -260,7 +260,7 @@ def _load_name_list(
 
 def restore_selections(
     agent: Any, store: Any | None = None, *, keep_model: bool = False
-) -> None:
+) -> tuple[str, str] | None:
     """Re-apply persisted model / tool / plugin selections on resume.
 
     Called after the conversation, scratchpad, and native-tool-option
@@ -271,7 +271,10 @@ def restore_selections(
     tolerate names that no longer exist, and turned-off tool names stay off
     even before their tool is registered. ``keep_model`` leaves the model as it
     is: whoever resumes the session chose it.
+
+    Returns a chosen model that cannot be used, and why.
     """
+    unusable = None
     selector = "" if keep_model else load_model_selection(agent, store)
     if selector:
         switch = getattr(agent, "switch_model", None)
@@ -282,15 +285,17 @@ def restore_selections(
                 logger.warning(
                     "model of the session unusable", selector=selector, error=str(exc)
                 )
+                unusable = selector, str(exc)
                 wait = getattr(agent, "wait_for_model", None)
                 if callable(wait):
                     wait(selector, str(exc))
-            except Exception:
+            except Exception as exc:
                 logger.warning(
                     "stale model selection ignored",
                     selector=selector,
                     exc_info=True,
                 )
+                unusable = selector, str(exc)
 
     restore_key_choice(agent, store)
     disabled_tools, tools_ok = load_tool_selection(agent, store)
@@ -301,6 +306,7 @@ def restore_selections(
     restore_mcp_switches(agent, store)
     restore_plugin_selection(agent, store)
     check_lost_limits(agent)
+    return unusable
 
 
 def restore_plugin_selection(agent: Any, store: Any | None = None) -> None:

@@ -102,7 +102,7 @@ tags:
 | `temperature` | float | 模型的值 | 采样温度。这里写的值一定生效，`0` 也算。 |
 | `outage` | bool \| dict | 供应商的设置 | [服务没有响应时](#服务没有响应时)怎么办：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
 | `retry_policy` | dict | 模型的值 | 请求失败后怎么[重试](#openai-兼容的重试)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
-| `max_tokens` | int \| null | `null` | 对应解析出的 profile 的 `max_output`（单次回复的输出上限），不是 `max_context`（整个窗口）。 |
+| `max_tokens` | int \| null | `null` | 对应解析出的 profile 的 `max_output`（单次回复的输出上限），不是 `max_context`（整个窗口）。`codex` 后端[只有在你自己设了的时候才会收到](#codex-后端的输出上限)。 |
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等于选模型里同名的那个选项（`@reasoning=`），所以对每个提供这个选项的模型都生效。模型没有某一档时，改用它下面最接近的一档；下面也没有，就用它最低的一档。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。会发给 Codex、Anthropic 和 OpenAI 的接口。 |
 | `extra_body` | dict | `{}` | 深度合并到解析出的预设的 `extra_body` 上（那里面可能已经带着变体的补丁）。 |
@@ -116,7 +116,7 @@ tags:
 2. 否则用 `controller.llm`（预设名 + 可选的 `@group=option` 选择器）。
 3. 否则用 `controller.model`：按模型 id 在内置和用户的预设注册表里匹配。多个后端撞名时用 `controller.provider` 区分；`name@group=option` 选择器也会拆出来。
 4. `llm` 和 `model` 都没设时，用 `llm_profiles.yaml` 的 `default_model`。
-5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens`（换算成 `max_output`）和 `extra_body` 取说得更具体的那一方：先看用户给这只生物或这个对话选的选项（`--llm`、`/model`、模型选择器），然后是 controller 块里写的值，再是配置自带的选择器或保存的默认模型带来的值，最后是模型自己的默认。你选模型时没指定某个值，就沿用配置里的；生物运行中切换模型时，只有 `temperature` 和 `reasoning_effort` 这样沿用，其他值仍跟着原来写给的那个模型。`extra_body` 深度合并，其他值直接替换。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens`（换算成 `max_output`）和 `extra_body` 取说得更具体的那一方：先看用户给这只生物或这个对话选的选项（`--llm`、`/model`、模型选择器），然后是 controller 块里写的值，再是配置自带的选择器或保存的默认模型带来的值，最后是模型自己的默认。controller 块里的值如果只是某个没人设置的变量的默认值（例如 `reasoning_effort: "${REASONING:medium}"`），就只在你什么都没选时才算数：排在选择器和默认模型带来的选项、以及你在设置里给该模型调过的值之后；模型没有那个强度时，也不会因此想得比它原本的默认还少。你选模型时没指定某个值，就沿用配置里的；生物运行中切换模型时，只有 `temperature` 和 `reasoning_effort` 这样沿用，其他值仍跟着原来写给的那个模型。`extra_body` 深度合并，其他值直接替换。
 
 <a id="variation-selector"></a>
 
@@ -191,6 +191,8 @@ Anthropic 兼容接口还会自动给 system 消息和最后三条非工具的�
 
 不管用哪个供应商，模型或内容过滤器拒绝请求，或者整个输出上限都花在思考上时，这一轮以 `UnusableResponseError` 结束。用 Claude 时，输出始终不符合通过 `extra_body` 设的 schema 也一样。这类回复里的原生工具调用一个都不执行，请求也不重发。被拒过的请求再发通常还是被拒：改一下消息，或换个模型。除了原生 Anthropic 供应商，拒绝之前已经收到的文字会留在对话里。`tool_format` 是文本格式时，到那时已经写完整的调用已经开始运行了。
 
+用 Responses API 的模型在写工具调用时碰到输出上限、回答被截断的话，KT 会告诉模型并再问一次，子代理的模型也一样。连续第二次被截断，这一轮就以 `CutCallError` 结束。会话和日志里会写明是哪个工具、参数有多长，以及参数的开头和结尾。
+
 只有文档里写明的值才算拒绝：`finish_reason: content_filter`、一条 `refusal` 消息或内容段、Responses 状态 `incomplete` 且原因是 `content_filter`，或者 OpenAI、Azure OpenAI、OpenRouter 的政策类错误码。`finish_reason` 不认识的回答照常使用。
 
 发送聊天记录时，找不到的本地图片和取不到的对话产物图片会跳过，Responses 的 HTTP 和 WebSocket 请求也一样。存下来的聊天记录保留原来的引用。
@@ -207,6 +209,23 @@ Responses 传输（`codex` 走 HTTP 或 WebSocket，以及设了 `websocket_mode
 
 重启后、换进程、从导入的文件或 fork 继续的对话，从头发出的字节和之前一样，`prompt_cache_key` 也不变；生物加入或离开团队时 key 同样保留。供应商那边缓存还在不在由它决定：过一段时间会忘掉，它的另一台机器上也可能没有。
 
+### `codex` 后端的输出上限
+
+有自己地址和密钥的 `codex` 后端，只有在有人设了上限时才会收到它（`max_output_tokens`）：生物配置里的 `max_tokens`、模型选项里的 `max_output`，或你自己写的模型里的 `max_output`。写在模型里的 16384、65536 和内置模型的数值不算，因为那是 KT 自己填的；要发送这些数值，请写在生物配置里。`extra_body` 里的 `max_output_tokens` 优先于以上所有写法。服务拒绝这个上限时，KT 会去掉它再发，并写进日志。ChatGPT 登录不接受上限：生物启动时，KT 会说明你设的上限没有作用。
+
+给自己写的模型加一个选项，就能只对一次运行设上限：`kt run --llm my-gateway/gpt@output=short`：
+
+```yaml
+# llm_profiles.yaml
+presets:
+  my-gateway:                  # codex 类型的供应商
+    gpt:
+      model: gpt-6.3-astra
+      variation_groups:
+        output:
+          short: {max_output: 8000}
+```
+
 ### Responses WebSocket 传输
 
 `openai` 和 `codex` 供应商用 `extra_body.websocket_mode: true` 打开 Responses WebSocket 传输。连接资源和保活用 `extra_body.websocket_connection_options` 配置，值是字典或 `null`：
@@ -222,7 +241,7 @@ controller:
       ping_timeout: 120
 ```
 
-这些设置在创建供应商时校验，每条连接复制一份。对这个供应商实例一直固定不变，包括重新加载凭据和代码里用 `with_model()` 复制出来的实例；单次调用的 `extra_body` 覆盖不了它们。两个框架 key 都会从发出的 HTTP 和 WebSocket 请求体里删掉，回退到 HTTP 时也一样。无效的值或不认识的选项会让构造直接失败。
+这些设置在创建供应商时校验，每条连接复制一份。对这个供应商实例一直固定不变，包括重新加载凭据和代码里用 `with_model()` 复制出来的实例；单次调用的 `extra_body` 覆盖不了它们。两个框架 key 都会从发出的 HTTP 和 WebSocket 请求体里删掉，回退到 HTTP 时也一样。自定义地址的 `codex` 类型服务器如果没有 WebSocket，或者接了连接却从不回应，那个对话之后就改用 HTTP。从这种服务器加入的模型，如果内置的同名模型带 `websocket_mode: true`，也会带上它。无效的值或不认识的选项会让构造直接失败。
 
 | 选项 | 默认 | 可取的值和行为 |
 |---|---|---|
@@ -1091,7 +1110,7 @@ presets:
 
 `subagent_models` 让你不改打包好的生物配置就能给子代理设默认模型。key 要和最终的 `SubAgentConfig.name` 完全一致。匹配到的条目会覆盖“没写模型”以及配置里的占位值 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在那个子代理配置上的具体选择器仍然优先；表里没有的条目继承父 LLM。这个映射在创建子代理时读取，所以修改只影响之后的任务。聊天记录和轨迹（Trace）里的条目会记下每个新任务实际绑定的模型，优先记标准 profile 选择器，没有就记原始模型 id。
 
-`child_models` 给用 `group_add_node` 创建的帮手提供同样的用户默认值。它不影响 `kt run`、Studio、配方和直接调用 Python API。显式给的 `llm` 参数优先。有名字的 `@pkg/...` 条目覆盖配置里写的具体模型，表里的 `default` 不会；后者只在没写模型，或写的是 `parent`、`inherit`、`default` 时生效。结果里报告 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from`、`fallback_reason`，空的不带。查表时用归一化的 `@pkg/...` 引用，从生物本身沿 `base_config` 祖先由近到远匹配。它不匹配 `config.name`、创建时给的 `name` 或本地文件路径。表里的 key `default` 是所有帮手的兜底。表里的选择器用不了时，退回调用方的模型，再退回 `default_model`，工具结果里写明 `llm`、`llm_source`、`llm_fallback_from`。文件在创建帮手时读取，修改只影响之后创建的。
+`child_models` 给用 `group_add_node` 创建的帮手提供同样的用户默认值。它不影响 `kt run`、Studio、配方和直接调用 Python API。显式给的 `llm` 参数优先。有名字的 `@pkg/...` 条目覆盖配置里写的具体模型，表里的 `default` 不会；后者只在没写模型，或写的是 `parent`、`inherit`、`default` 时生效。结果里报告 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from`、`fallback_reason`，空的不带；`llm` 是新生物实际使用的模型，连同选项。沿用创建者的模型时，推理强度也一起沿用，除非它自己的配置里设了。查表时用归一化的 `@pkg/...` 引用，从生物本身沿 `base_config` 祖先由近到远匹配。它不匹配 `config.name`、创建时给的 `name` 或本地文件路径。表里的 key `default` 是所有帮手的兜底。表里的选择器用不了时，退回调用方的模型，再退回 `default_model`，工具结果里写明 `llm`、`llm_source`、`llm_fallback_from`。文件在创建帮手时读取，修改只影响之后创建的。
 
 ### 为单一生物覆盖模型设置
 

@@ -8,8 +8,11 @@ Every reference file is split at the ``## Reference`` heading into two tiers:
   worked failures. Reachable only through the ``info`` tool.
 
 Files without the heading are all usage; the split is opt-in per file.
+A section ``### On Windows`` is left out on every other system.
 """
 
+import re
+import sys
 from pathlib import Path
 
 from kohakuterrarium.skill_docs import load_skill_doc
@@ -22,6 +25,10 @@ logger = get_logger(__name__)
 BUILTIN_SKILLS_DIR = Path(__file__).parent
 
 REFERENCE_HEADING = "## Reference"
+
+_ON_WINDOWS = re.compile(
+    r"^### On Windows\n.*?(?=^#{1,3} |\Z)", re.MULTILINE | re.DOTALL
+)
 
 _TIERS = ("all", "usage", "reference")
 
@@ -46,6 +53,8 @@ def _select_tier(body: str | None, tier: str) -> str | None:
     if tier not in _TIERS:
         logger.warning("Unknown documentation tier requested", tier=tier)
         tier = "all"
+    if sys.platform != "win32":
+        body = _ON_WINDOWS.sub("", body).rstrip()
     if tier == "all":
         return body
     usage, reference = split_doc_tiers(body)

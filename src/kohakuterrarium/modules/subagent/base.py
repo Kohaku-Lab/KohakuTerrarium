@@ -33,6 +33,7 @@ from kohakuterrarium.core.recovery.budget import (
     key_note,
     picture_note,
 )
+from kohakuterrarium.core.recovery.cut_call import CutCalls
 from kohakuterrarium.core.recovery.outage import (
     GO_ON_TEXT,
     OutageDesk,
@@ -204,6 +205,7 @@ class SubAgent:
         self._wire_recovery()
 
         self._tries: Tries | None = None
+        self._cut_calls = CutCalls()
         self._new_model: Callable[[], LLMProvider | None] = lambda: None
         self._told_folder = ""
         self._said = SpokenText()
@@ -649,7 +651,8 @@ class SubAgent:
             if exc is not controller.model_fault:
                 raise
             waits = self._tries is not None or self._called
-            if not waits or not await may_go_on(self.llm, exc):
+            passes = waits and await may_go_on(self.llm, exc)
+            if not (passes or self._cut_calls.may_go_on(exc)):
                 raise
             request.failed(controller.answer, may_pass=True)
             return
@@ -660,6 +663,7 @@ class SubAgent:
                 self._said.part() if piece is None else self._said.add(piece)
         if self._tries is not None:
             self._tries.answered()
+        self._cut_calls.answered()
         if to_read := self._command_answers.take():
             event = TriggerEvent(FEEDBACK, content=to_read)
             self._inbox.put(EventEnvelope(event, internal=True))
@@ -669,9 +673,13 @@ class SubAgent:
     async def wait_for_service(self) -> str:
         """Wait until the service may be asked again.
 
-        With results of calls to read the model is asked at once.
+        With results of calls to read the model is asked at once, and so it is when it
+        reads that its call was cut.
         """
         fault = self.controller.model_fault
+        if self._cut_calls.may_go_on(fault):
+            self._append(BY_KT, self._cut_calls.tell(fault))
+            return "time"
         if self._called:
             return "time"
         if self._tries is None or not await self._tries.again(fault, self.llm):

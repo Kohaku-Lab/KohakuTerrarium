@@ -16,6 +16,8 @@ This module is the dependency root and must not import from
 ``kohakuterrarium``.
 """
 
+from typing import Any
+
 
 class KTError(Exception):
     """Base class for every KohakuTerrarium error."""
@@ -272,6 +274,21 @@ class ForeignAnswerError(LLMError):
         self.status_code = status_code
 
 
+class UnreadableAnswerError(LLMError):
+    """A model's service sent something in its answer that is not in its format.
+
+    ``body`` is the beginning of what it sent, without keys.
+    """
+
+    def __init__(self, address: str, body: str) -> None:
+        super().__init__(
+            f"The model service at {address} sent an answer that cannot be read. "
+            f"It sent: {body or 'nothing'}"
+        )
+        self.address = address
+        self.body = body
+
+
 class UnusableResponseError(LLMError):
     """The provider answered with nothing the turn may use, or declined to answer.
 
@@ -307,6 +324,33 @@ class UnusableResponseError(LLMError):
             "reason": self.reason,
             "retry_safety": "no_retry",
         }
+
+
+class CutCallError(UnusableResponseError):
+    """The output limit cut an answer while the model wrote a tool call.
+
+    No call of that answer has run. ``tool`` is the name of the call, ``size`` the number
+    of characters of its arguments; ``start`` and ``end`` are pieces of them.
+    """
+
+    _PIECE = 500
+
+    def __init__(self, model: str, reason: str, tool: str, arguments: str) -> None:
+        self.tool = tool
+        self.size = len(arguments)
+        self.start = arguments[: self._PIECE]
+        self.end = arguments[self._PIECE :][-self._PIECE :]
+        super().__init__(
+            f"{model} reached its output limit inside a call of {tool or 'a tool'}, "
+            f"after {self.size} characters of arguments.",
+            reason=reason,
+            keep_text=True,
+        )
+
+    @property
+    def response_outcome(self) -> dict[str, Any]:
+        cut = {name: getattr(self, name) for name in ("tool", "size", "start", "end")}
+        return {**super().response_outcome, "cut_call": cut}
 
 
 class MediaReferenceError(LLMError):

@@ -82,6 +82,7 @@ class AgentClosingMixin:
         self._detach_captures(turn)
         turn.over.set_result(None)
         self._resolve_run(turn)
+        self._tell_work()
 
     def _resolve_run(self, turn: RunningTurn) -> None:
         """Resolve the future of every event of the turn; the first one opened it."""
@@ -188,8 +189,17 @@ class AgentClosingMixin:
             )
 
     async def _tell_end(self, event: TriggerEvent, ending: TurnEnding) -> None:
-        """Tell the outputs that the turn is over."""
-        await self.output_router.emit(OutputEvent(type="processing_end"))
+        """Tell the outputs that the turn is over, and with it whether another follows."""
+        if self.running_turn is not None:
+            self.running_turn.told = True
+        self._tells_end = True
+        told = self.work_told()
+        try:
+            await self.output_router.emit(OutputEvent(type="processing_end"))
+            self._work_shown = told["work_at"]
+        finally:
+            self._tells_end = False
+            self._tell_work()
 
     async def _clear_up(self, event: TriggerEvent, ending: TurnEnding) -> None:
         """Clear up behind the turn."""

@@ -22,6 +22,8 @@ class CodexWSMixin:
     _ws_session_options: dict[str, Any]
     _borrowed_client: bool
     keys: Any
+    _address: str
+    _api_key: str | None
 
     def _ws_session_for_turn(
         self, session_headers: dict[str, str]
@@ -41,6 +43,7 @@ class CodexWSMixin:
                 )
 
             self._ws_session = ResponsesWSSession(_factory, **self._ws_session_options)
+            self._ws_session.asks = self._address, self._api_key
         if self._ws_session.busy or self._ws_session.disabled:
             return None
         return self._ws_session

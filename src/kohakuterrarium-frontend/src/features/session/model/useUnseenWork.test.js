@@ -23,7 +23,7 @@ const row = (worker, lead = running) => [
   {
     runtime_id: "g1",
     creatures: [
-      { name: "worker", creature_id: "w1", turn: worker },
+      { name: "worker", creature_id: "w1", turn: worker, is_processing: false },
       { name: "lead", creature_id: "l1", turn: lead },
     ],
   },
@@ -50,13 +50,14 @@ beforeEach(() => {
 })
 
 describe("useUnseenWork", () => {
-  it("asks once for the creature at work nobody was told of, not for the open one", async () => {
+  it("asks once for the jobs of one at work nobody was told of, not of the open one", async () => {
     const chat = chatWith()
     await start(chat)
     expect(terrariumAPI.listCreatureJobs.mock.calls).toEqual([["g1", "w1"]])
-    expect(chat.noteWork).toHaveBeenCalledWith("worker", {
-      python_1: expect.objectContaining({ name: "python", type: "tool", promotable: false }),
-    })
+    // Only its job runs: the turn that began it is over.
+    const job = { name: "python", type: "tool", promotable: false }
+    const jobs = { python_1: expect.objectContaining(job) }
+    expect(chat.noteWork).toHaveBeenCalledWith("worker", jobs, false)
     conversations.liveRows = row(running)
     await flushPromises()
     expect(terrariumAPI.listCreatureJobs).toHaveBeenCalledTimes(1)
@@ -68,7 +69,7 @@ describe("useUnseenWork", () => {
     conversations.liveRows[0].creatures[0].is_processing = true
     const chat = chatWith()
     await start(chat)
-    expect(chat.noteWork).toHaveBeenCalledWith("worker", expect.anything())
+    expect(chat.noteWork).toHaveBeenCalledWith("worker", expect.anything(), true)
 
     conversations.liveRows = row(waiting)
     const other = chatWith()

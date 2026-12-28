@@ -1370,7 +1370,7 @@ Codex usage and what is left of its limits. Without a login `status` is `not_log
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`. `site` is `international` or `china` for a company with a site for each, and empty for any other. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries.
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`. `site` is `international` or `china` for a company with a site for each, and empty for any other. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries; `codex` leaves out `max_output`, which it sends [only when somebody set it](configuration.md#the-output-limit-of-a-codex-backend).
 
 #### `GET /api/settings/native-tools`
 
@@ -1749,6 +1749,12 @@ From the server:
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer: the first words at once, then what
   the model wrote in about 50 ms), `processing_end`, `idle`.
+- `work`: the creature began or stopped to work. `processing` says which: true while a turn
+  runs, opens, or follows at once; false when it only waits for background jobs or is
+  paused. `work_at` is a number that grows with every change, also over a restart: of two
+  answers the one with the greater number holds. Both fields are on `session_info`,
+  `processing_start`, `processing_end`, `idle` and `input_queued` too, and the history of
+  the creature has them as `is_processing` and `work_at`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
 - `tool_args_progress`: a tool call the model still writes: `index`, `name`, `chars`.
   For `canvas` it has a `draft`: `kind`, `title`, `pearl` (the one it changes) and

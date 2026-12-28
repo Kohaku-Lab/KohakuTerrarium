@@ -36,7 +36,7 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
     agent = SimpleNamespace(
         session_store=store,
         config=None,
-        is_processing=False,
+        work_told=lambda: {"processing": False, "work_at": 1},
         conversation_history=[],
         executor=None,
         output_router=OutputRouter(OutputRecorder()),

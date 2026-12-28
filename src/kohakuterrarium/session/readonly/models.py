@@ -5,7 +5,10 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.config.settings import MODEL_SELECTION_STATE_KEY
+from kohakuterrarium.core.config.settings import (
+    MODEL_SELECTION_STATE_KEY,
+    STARTED_WITH_STATE_KEY,
+)
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
@@ -79,9 +82,8 @@ def _chosen(path: str | Path, agents: Iterable[str]) -> list[str]:
         state = open_read_table_or_absent(Path(path), "state", snapshot=True)
         try:
             agents = list(agents)
-            found = [
-                state.get(f"{name}:{MODEL_SELECTION_STATE_KEY}") for name in agents
-            ]
+            rows = (MODEL_SELECTION_STATE_KEY, STARTED_WITH_STATE_KEY)
+            found = [state.get(f"{name}:{row}") for name in agents for row in rows]
             for name in agents:
                 options = state.get(f"{name}:tool_options")
                 options = json.loads(options) if isinstance(options, str) else options

@@ -147,6 +147,10 @@ export default {
     "computer.stage.android": "Android starts for the first time.",
     "computer.stage.debian": "Getting Debian.",
     "computer.stage.wsl": "Installing WSL.",
+    "computer.stage.wslMissing":
+      "WSL is not installed yet. Open a terminal as administrator, run wsl --install, restart Windows, then set it up here again.{why}",
+    "computer.stage.wslRestart":
+      "WSL is installed, but does not run yet. Restart Windows, then set it up here again.",
     "computer.stage.programs": "Installing programs.",
     "computer.failed": "Setting it up did not work: {detail}",
     "computer.clear": "Delete everything",
@@ -340,6 +344,9 @@ export default {
     "computer.stage.android": "正在第一次啟動 Android。",
     "computer.stage.debian": "正在取得 Debian。",
     "computer.stage.wsl": "正在安裝 WSL。",
+    "computer.stage.wslMissing":
+      "還沒有安裝 WSL。請用系統管理員身分開啟終端機，執行 wsl --install，重新開機後再回來按一次安裝。{why}",
+    "computer.stage.wslRestart": "WSL 裝好了，但還不能用。請重新開機，再回來按一次安裝。",
     "computer.stage.programs": "正在安裝程式。",
     "computer.failed": "安裝沒成功：{detail}",
     "computer.clear": "全部刪除",
@@ -532,6 +539,9 @@ export default {
     "computer.stage.android": "正在第一次启动 Android。",
     "computer.stage.debian": "正在获取 Debian。",
     "computer.stage.wsl": "正在安装 WSL。",
+    "computer.stage.wslMissing":
+      "还没有安装 WSL。请以管理员身份打开终端，运行 wsl --install，重启电脑后再回来点一次安装。{why}",
+    "computer.stage.wslRestart": "WSL 装好了，但还不能用。请重启电脑，再回来点一次安装。",
     "computer.stage.programs": "正在安装程序。",
     "computer.failed": "安装没成功：{detail}",
     "computer.clear": "全部删除",
@@ -742,6 +752,10 @@ export default {
     "computer.stage.android": "Android を初めて起動しています。",
     "computer.stage.debian": "Debian を取得しています。",
     "computer.stage.wsl": "WSL をインストールしています。",
+    "computer.stage.wslMissing":
+      "WSL がまだインストールされていません。ターミナルを管理者として開いて wsl --install を実行し、Windows を再起動してから、ここでもう一度準備してください。{why}",
+    "computer.stage.wslRestart":
+      "WSL はインストールされましたが、まだ動きません。Windows を再起動してから、ここでもう一度準備してください。",
     "computer.stage.programs": "プログラムをインストールしています。",
     "computer.failed": "準備できませんでした：{detail}",
     "computer.clear": "すべて削除",
@@ -950,6 +964,10 @@ export default {
     "computer.stage.android": "Android를 처음 시작하는 중입니다.",
     "computer.stage.debian": "Debian을 가져오는 중입니다.",
     "computer.stage.wsl": "WSL을 설치하는 중입니다.",
+    "computer.stage.wslMissing":
+      "WSL이 아직 설치되지 않았습니다. 터미널을 관리자 권한으로 열어 wsl --install을 실행하고 Windows를 다시 시작한 뒤, 여기에서 다시 설치하세요.{why}",
+    "computer.stage.wslRestart":
+      "WSL은 설치되었지만 아직 실행되지 않습니다. Windows를 다시 시작한 뒤, 여기에서 다시 설치하세요.",
     "computer.stage.programs": "프로그램을 설치하는 중입니다.",
     "computer.failed": "설치하지 못했습니다: {detail}",
     "computer.clear": "모두 삭제",
@@ -1162,6 +1180,10 @@ export default {
     "computer.stage.android": "Android startet zum ersten Mal.",
     "computer.stage.debian": "Debian wird geholt.",
     "computer.stage.wsl": "WSL wird installiert.",
+    "computer.stage.wslMissing":
+      "WSL ist noch nicht installiert. Öffne ein Terminal als Administrator, führe wsl --install aus, starte Windows neu und richte es dann hier erneut ein.{why}",
+    "computer.stage.wslRestart":
+      "WSL ist installiert, läuft aber noch nicht. Starte Windows neu und richte es dann hier erneut ein.",
     "computer.stage.programs": "Programme werden installiert.",
     "computer.failed": "Das Einrichten hat nicht geklappt: {detail}",
     "computer.clear": "Alles löschen",

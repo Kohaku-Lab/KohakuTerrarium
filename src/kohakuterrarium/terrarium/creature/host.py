@@ -1287,8 +1287,13 @@ def _build_creature_from_config(
     if placed:
         agent_config = replace(agent_config, **placed)
     if llm is None and fallback_llm and not names_own_model(agent_config):
-        # Not picked for it: what its config writes about the model still counts.
-        agent_config = replace(agent_config, llm_profile=fallback_llm, model="")
+        # Not picked for it: what its config writes about the model still counts, but
+        # not what is there only in case nobody chose a model.
+        unset = dict.fromkeys(agent_config.fallback_settings)
+        agent_config = replace(
+            agent_config, llm_profile=fallback_llm, model="", fallback_settings=[]
+        )
+        agent_config = replace(agent_config, **unset)
     # One terminal cannot serve a whole team.
     no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES
