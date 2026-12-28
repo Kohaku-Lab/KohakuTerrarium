@@ -91,10 +91,12 @@ export function jobList(chat) {
     }
   }
   return {
+    // Calls of one answer begin in the same moment: the later one is the newer.
     running: Object.entries(running)
+      .reverse()
       .map(([id, job]) => runningJob(id, job, parts[id]))
       .sort(newestFirst),
-    finished: finished.sort(newestFirst).slice(0, MAX_FINISHED),
+    finished: finished.reverse().sort(newestFirst).slice(0, MAX_FINISHED),
   }
 }
 

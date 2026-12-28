@@ -22,7 +22,7 @@ TITLES = {
 }
 
 _SIGN_IN = (
-    *("407", "proxy authentication"),
+    "proxy authentication",
     # Of a SOCKS proxy.
     *("no acceptable methods", "no authentication method was acceptable"),
     *("authentication methods were rejected", "socks5 authentication failed"),
@@ -51,6 +51,13 @@ _REASON_LIMIT = 300
 _OBJECT = re.compile(r"<[\w.]+ object at 0x\w+>:? *")
 
 
+def says_status(said: str, code: int) -> bool:
+    """Whether ``said`` names the HTTP status ``code``; a port, a path, a commit or a
+    time may have the same digits."""
+    before, behind = r"(?<![\w.:/\\-])(?<!line )", r"(?![\w/\\-]|\.\d| ?m?s\b| bytes)"
+    return re.search(f"{before}{code}{behind}", said) is not None
+
+
 def shown(proxy: str) -> str:
     """Host and port of ``proxy``, without the sign-in."""
     return proxy.rpartition("://")[2].rpartition("@")[2].strip("/")
@@ -74,7 +81,7 @@ class Way:
     def stays(self) -> bool:
         """Whether trying again meets the same."""
         if self.kind == PROXY:
-            return "403" in self.said
+            return says_status(self.said, 403)
         return self.kind in (UNTRUSTED, PROXY_SIGN_IN, NOT_ALLOWED)
 
     def plain(self) -> str:
@@ -127,7 +134,8 @@ def why(error: BaseException | str, url: str, proxy: str = "") -> Way:
     words, reason = words.lower(), _OBJECT.sub("", reason)
     if len(reason) > _REASON_LIMIT:
         reason = f"…{reason[-_REASON_LIMIT:]}"
-    if through and any(mark in words for mark in _SIGN_IN):
+    signs_in = says_status(words, 407) or any(mark in words for mark in _SIGN_IN)
+    if through and signs_in:
         return Way(PROXY_SIGN_IN, host, through)
     if any(mark in words for mark in _CERTIFICATE):
         return Way(UNTRUSTED, host, through, unusable_file() or reason)
@@ -145,6 +153,7 @@ __all__ = [
     "UNTRUSTED",
     "Way",
     "causes",
+    "says_status",
     "way_of",
     "why",
 ]

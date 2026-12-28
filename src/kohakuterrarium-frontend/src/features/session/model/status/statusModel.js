@@ -162,7 +162,9 @@ export function jobOwnerTab(job, tabs = [], creatures = []) {
 
 /** Running jobs, newest first: {id, name, type, tab, startedAt, cancelling}. */
 export function jobRows(runningJobs = {}) {
+  // Calls of one answer begin in the same moment: the later one is the newer.
   return Object.entries(runningJobs)
+    .reverse()
     .map(([id, job]) => ({
       id,
       name: job?.name || id,

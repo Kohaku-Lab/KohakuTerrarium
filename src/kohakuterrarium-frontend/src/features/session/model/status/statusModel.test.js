@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { V2_STRINGS } from "@/platform/i18n/sessionTexts"
 
-import { agentRows, contextRows, jobOwnerTab, STATE_TONE } from "./statusModel"
+import { agentRows, contextRows, jobOwnerTab, jobRows, STATE_TONE } from "./statusModel"
 import { formatTokens, formatUptime } from "@/platform/cost/usage"
 
 describe("what a creature does", () => {
@@ -43,6 +43,11 @@ describe("status figures", () => {
     expect(formatUptime("2026-10-06T08:00:00Z", now)).toBe("2d 4h")
     expect(formatUptime(null, now)).toBe("—")
   })
+})
+
+it("lists calls that began in the same moment newest first, as all others", () => {
+  const jobs = { a: { startedAt: 1 }, b: { startedAt: 2 }, c: { startedAt: 2 } }
+  expect(jobRows(jobs).map((row) => row.id)).toEqual(["c", "b", "a"])
 })
 
 describe("status rows", () => {
