@@ -165,10 +165,10 @@ class MirrorFilesMixin:
     async def _write_event(self, session_id: str, event: Any, sender: str) -> None:
         """Write an event of ``sender`` with what waits before it, or have it wait."""
         store = self._store_for_message(session_id)
-        waiting = self._waiting.setdefault(store, WaitingEvents(store))
+        waiting = self._waiting.setdefault(store, WaitingEvents())
         waiting.add(event)
         try:
-            await store.run(waiting.write, sender)
+            await store.run(waiting.write, store, sender)
             return
         except SessionLockedError as error:
             logger.info(
