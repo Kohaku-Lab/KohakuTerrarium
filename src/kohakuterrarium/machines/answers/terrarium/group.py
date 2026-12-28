@@ -24,7 +24,6 @@ from kohakuterrarium.laboratory.bundle import in_requests
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
-from kohakuterrarium.llm.presets.usable import UsableModel
 from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import GROUP_NAMESPACE
@@ -39,12 +38,15 @@ from kohakuterrarium.terrarium.tools.across import (
     DrivesElsewhere,
     SentDirect,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
+    from kohakuterrarium.llm.presets.usable import UsableModel
     from kohakuterrarium.terrarium.engine.engine import Terrarium
     from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 
+model_of = deferred("kohakuterrarium.llm.presets.usable:UsableModel.from_dict")
 logger = get_logger(__name__)
 
 NAMESPACE = GROUP_NAMESPACE
@@ -382,7 +384,7 @@ class TerrariumGroupAdapter:
         answer = await self._look_up(_MACHINES, {}) or {}
         return answer.get("machines", [])
 
-    async def models(self, caller: Any) -> dict[str, list[UsableModel] | str]:
+    async def models(self, caller: Any) -> "dict[str, list[UsableModel] | str]":
         if not self._has_host():
             return {"other machines": _HOST_AWAY}
         try:
@@ -393,7 +395,7 @@ class TerrariumGroupAdapter:
             logger.info("models of other machines not told", reason=str(exc))
             return {"other machines": _HOST_AWAY}
         return {
-            name: one if isinstance(one, str) else [*map(UsableModel.from_dict, one)]
+            name: one if isinstance(one, str) else [*map(model_of, one)]
             for name, one in answer["models"].items()
         }
 

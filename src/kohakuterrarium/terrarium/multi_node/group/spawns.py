@@ -17,7 +17,6 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError, WireFiles, push_bundle
-from kohakuterrarium.llm.presets.usable import UsableModel
 from kohakuterrarium.terrarium.child_model import spawn_model_refusal
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.identity import (
@@ -31,7 +30,6 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     lost,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import Member
-from kohakuterrarium.terrarium.multi_node.group.models import models_on
 from kohakuterrarium.terrarium.multi_node.looks import look_for
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
@@ -47,9 +45,13 @@ from kohakuterrarium.terrarium.spawn.budget import (
 from kohakuterrarium.terrarium.tools.common import missing_channel_error
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.permission import join_refusal
+from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
+    from kohakuterrarium.llm.presets.usable import UsableModel
     from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
+
+models_on = deferred("kohakuterrarium.terrarium.multi_node.group.models:models_on")
 
 # A place that nobody gives back, its machine being gone, is free after this.
 HELD_SECONDS = 300.0
@@ -103,7 +105,7 @@ class HostSpawns:
             return names
         return [name for name in names if rights.on(name).open_here.named]
 
-    async def models(self, machine: str) -> dict[str, list[UsableModel] | str]:
+    async def models(self, machine: str) -> "dict[str, list[UsableModel] | str]":
         """What a creature of ``machine`` may name for a child on each other worker, or
         why that is not known."""
         others = [name for name in await self.machines() if name != machine]

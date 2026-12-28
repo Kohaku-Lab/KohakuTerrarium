@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.external.handle import ExternalModelHandle
@@ -10,13 +10,14 @@ from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.presets.store import get_child_models
 from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
-from kohakuterrarium.llm.presets.usable import (
-    UsableModel,
-    model_refusal,
-    usable_models,
-)
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+if TYPE_CHECKING:
+    from kohakuterrarium.llm.presets.usable import UsableModel
+
+model_refusal = deferred("kohakuterrarium.llm.presets.usable:model_refusal")
+usable_models = deferred("kohakuterrarium.llm.presets.usable:usable_models")
 logger = get_logger(__name__)
 
 _INHERIT_CALLER = frozenset({"default", "inherit", "parent"})
@@ -133,7 +134,7 @@ def selector_resolves(selector: str) -> bool:
 
 
 def spawn_model_refusal(
-    selector: str, usable: Iterable[UsableModel] | None = None, *, machine: str = ""
+    selector: str, usable: "Iterable[UsableModel] | None" = None, *, machine: str = ""
 ) -> str:
     """Why no child can start with the model ``selector``, or empty (blocking).
 

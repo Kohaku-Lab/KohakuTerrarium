@@ -2,12 +2,14 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from kohakuterrarium.llm.presets.usable import UsableModel
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.part import graph_part
 from kohakuterrarium.terrarium.tools.context import GroupContext, machine_links
+
+if TYPE_CHECKING:
+    from kohakuterrarium.llm.presets.usable import UsableModel
 
 HOST_MACHINE = "_host"
 HOST_SILENT = "The host cannot be asked now, so no creature was started."
@@ -93,7 +95,7 @@ class GroupLink(Protocol):
     async def machines(self, caller: Any) -> list[str]:
         """The connected machines ``caller`` may start creatures on."""
 
-    async def models(self, caller: Any) -> dict[str, list[UsableModel] | str]:
+    async def models(self, caller: Any) -> "dict[str, list[UsableModel] | str]":
         """What ``caller`` may name for a child on each other machine, or why that is not
         known; the host stands for all of them when it cannot be asked."""
 

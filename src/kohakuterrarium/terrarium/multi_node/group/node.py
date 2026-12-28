@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
-from kohakuterrarium.llm.presets.usable import usable_models
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.attention.hearers import tell_listeners
@@ -19,6 +18,9 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.changes import ChangeRefused, LocalChanges
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+from kohakuterrarium.utils.deferred import deferred
+
+usable_models = deferred("kohakuterrarium.llm.presets.usable:usable_models")
 
 PART = "group.part"
 DELIVER = "group.deliver"

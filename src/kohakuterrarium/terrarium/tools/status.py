@@ -5,7 +5,6 @@ from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.llm.presets.usable import usable_models
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import own_selector
 from kohakuterrarium.terrarium.graph.part import join_parts
@@ -23,9 +22,14 @@ from kohakuterrarium.terrarium.tools.context import (
     engine_is_in_cluster,
     waiting_messages,
 )
-from kohakuterrarium.terrarium.tools.models_text import ALL, models_sections
 from kohakuterrarium.terrarium.tools.permission import readable_channels
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
+from kohakuterrarium.utils.deferred import deferred
+
+usable_models = deferred("kohakuterrarium.llm.presets.usable:usable_models")
+models_sections = deferred(
+    "kohakuterrarium.terrarium.tools.models_text:models_sections"
+)
 
 
 @register_builtin("group_status")
@@ -127,7 +131,7 @@ async def _models_for(gctx: GroupContext, words: str) -> list[str]:
         asyncio.to_thread(usable_models),
         link.models(gctx.caller) if link else _nowhere(),
     )
-    words = ALL if words.lower() == "true" else words
+    words = "all" if words.lower() == "true" else words
     own = own_selector(gctx.caller.agent)
     return models_sections(here, elsewhere, words, own)
 
