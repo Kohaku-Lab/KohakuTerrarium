@@ -16,6 +16,7 @@ import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/markdown/media/MediaPreview"
 import api from "@/platform/api/api"
+import { useShellKind } from "@/platform/device/useShellKind"
 
 import { closeImageLightbox } from "@/platform/links/imageLightbox"
 import { provideFileMedia } from "./workspaceMedia"
@@ -351,6 +352,33 @@ describe("media whose machine is away", () => {
     cluster.connected = ["w2", "w1"]
     await vi.waitFor(() => expect(wrapper.find(tag).attributes("src")).toBe(FILE))
     expect(wrapper.text()).not.toContain("not connected right now")
+  })
+})
+
+describe("a picture that the screen does not draw", () => {
+  const FILE = "/api/sessions/s1/artifacts/given_images/a/photo.jpg"
+  const img = () => wrapper.find("img")
+
+  it("comes whole where the small one fails, then says so and gives its file", async () => {
+    useShellKind().setOverride("compact")
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      calls.push({ saved: this.getAttribute("href"), as: this.download })
+    })
+    files["/sessions/s1/artifacts/given_images/a/photo.jpg"] = png()
+    await show(MediaImage, { src: FILE, name: "photo.jpg" })
+    expect(img().attributes("src")).toBe(`${FILE}?small=true`)
+    await img().trigger("error")
+    expect(img().attributes("src")).toBe(FILE)
+    await img().trigger("error")
+    await flushPromises()
+    expect(img().exists()).toBe(false)
+    expect(wrapper.find("[role=status]").text()).toContain("photo.jpg")
+    const [again, save] = wrapper.findAll("button")
+    await save.trigger("click")
+    expect(calls.at(-1)).toEqual({ saved: FILE, as: "photo.jpg" })
+    await again.trigger("click")
+    expect(img().attributes("src")).toBe(`${FILE}?small=true`)
+    useShellKind().setOverride("auto")
   })
 })
 
