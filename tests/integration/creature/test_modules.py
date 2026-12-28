@@ -617,6 +617,7 @@ class TestModulesIntegration:
                     "[/recorder]@@msg=forbidden\n[recorder/]", match="run forbidden"
                 ),
                 ScriptEntry("forbidden turn done", match="guardrail blocked"),
+                ScriptEntry("queued turn done", match="queued-by-plugin"),
             ]
         )
         tool = RecordingTool()
@@ -753,6 +754,9 @@ class TestModulesIntegration:
             assert [env.event.content for env in agent._event_inbox.envelopes()] == [
                 "queued-by-plugin"
             ]
+            # It opens a turn by itself; what follows needs a creature that is idle.
+            await agent.wait_until_settled()
+            assert agent.conversation_history[-1]["content"] == "queued turn done"
 
             # ── Manager introspection + enable/disable surface ──
             # All three plugins are registered; list_plugins reports them

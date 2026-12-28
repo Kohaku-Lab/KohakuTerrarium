@@ -333,13 +333,38 @@ async def test_an_own_address_speaks_the_kind_of_api_it_has(server, api, typed, 
     assert "canary" not in json.dumps(events)
 
 
-@pytest.mark.parametrize("tls_gets", ["", "end", "reset", "silence"])
+def _lose_the_reason(monkeypatch) -> None:
+    """As when the garbage collector runs between a greeting of TLS and its reason."""
+    greet = ssl.SSLObject.do_handshake
+
+    def greeted(tls):
+        try:
+            return greet(tls)
+        except ssl.SSLWantReadError:
+            raise
+        except ssl.SSLError:
+            pass
+        raise _reason_lost()
+
+    monkeypatch.setattr(ssl.SSLObject, "do_handshake", greeted)
+
+
+def _reason_lost() -> ssl.SSLError:
+    return ssl.SSLError(1, "A failure in the SSL library occurred (_ssl.c:1011)")
+
+
+@pytest.mark.parametrize(
+    "tls_gets", ["", "end", "reset", "silence", "alert", "reason lost"]
+)
 async def test_an_address_with_the_wrong_one_of_http_and_https_is_corrected(
     server, monkeypatch, tls_gets
 ):
     server.tls_gets = tls_gets
     if tls_gets == "silence":
         monkeypatch.setattr(transports, "CONNECT_S", 0.5)
+    if tls_gets == "reason lost":
+        server.tls_gets = ""
+        _lose_the_reason(monkeypatch)
     typed = server.base_url.replace("http:", "https:")
     events = await _run("server", base_url=typed)
     assert events[-1]["type"] == "done", events[-1]
@@ -355,7 +380,7 @@ async def test_an_address_with_the_wrong_one_of_http_and_https_is_corrected(
     assert (problem["id"], problem["title"]["values"]["host"]) == ("server_down", at)
 
 
-@pytest.mark.parametrize("fault", [ssl.SSLEOFError, ssl.SSLWantReadError])
+@pytest.mark.parametrize("fault", [ssl.SSLEOFError, ssl.SSLWantReadError, _reason_lost])
 def test_a_far_service_that_ends_the_greeting_is_not_reached(fault):
     """A filter on the way does that; no certificate was seen."""
     error = httpx.ConnectError("")

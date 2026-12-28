@@ -30,9 +30,15 @@ def test_an_input_waits_until_the_log_has_it_or_it_ended(store):
         assert ti.take(store, "a", _typed(name), queued={"p1", "p2", "p3"})
     ti.change(store, "a", "p2", "edited")
     ti.settle(store, "a", "p3")
-    event = {"content": "hello", "pending_id": "p1"}
-    store.append_event("a", "user_input", event, turn_index=1, branch_id=1)
-    assert _waiting(store) == [("p2", "edited"), ("p4", "hello")]
+    left = [("p2", "edited"), ("p4", "hello")]
+    # The model reads the second of the two rows.
+    for kind, waiting in (
+        ("user_input", [("p1", "hello"), *left]),
+        ("user_message", left),
+    ):
+        event = {"content": "hello", "pending_id": "p1"}
+        store.append_event("a", kind, event, turn_index=1, branch_id=1)
+        assert _waiting(store) == waiting
 
 
 def test_one_that_is_sent_again_is_known_to_the_next_process(store, monkeypatch):

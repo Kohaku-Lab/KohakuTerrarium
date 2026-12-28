@@ -233,6 +233,9 @@ def append_user_event_pair(
 ) -> tuple[str, int]:
     """Append the input pair and return the canonical user-message key and ID.
 
+    Both are in one commit: the first says that the message was taken into a turn, and
+    the model reads the second.
+
     ``replaces`` names the turn and branch whose message this one stands in
     for; the pair keeps that message's ``source``, and who wrote it when the words are
     the same.
@@ -245,19 +248,20 @@ def append_user_event_pair(
             if replaced.get("content") == payload.get("content"):
                 kept.append(WRITTEN_BY)
             payload = {k: replaced[k] for k in kept if replaced.get(k)} | payload
-    store.append_event(
-        agent_name,
-        "user_input",
-        dict(payload),
-        turn_index=turn_index,
-        branch_id=branch_id,
-        parent_branch_path=parent_branch_path,
-    )
-    return store.append_event(
-        agent_name,
-        "user_message",
-        dict(payload),
-        turn_index=turn_index,
-        branch_id=branch_id,
-        parent_branch_path=parent_branch_path,
-    )
+    with store.as_one():
+        store.append_event(
+            agent_name,
+            "user_input",
+            dict(payload),
+            turn_index=turn_index,
+            branch_id=branch_id,
+            parent_branch_path=parent_branch_path,
+        )
+        return store.append_event(
+            agent_name,
+            "user_message",
+            dict(payload),
+            turn_index=turn_index,
+            branch_id=branch_id,
+            parent_branch_path=parent_branch_path,
+        )
