@@ -227,9 +227,12 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 })();`
 }
 
+/** The text of a function that writes scripts, as it can stand in one. */
+const inScript = (fn) => String(fn).replace(/<(\/?)s(?=cript)/g, "<$1\\x73")
+
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder){(${closeWays})(window);inside.go=(${besidePage})(window,inside,inside.folder,(${onDisk})(window,inside.folder))}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder){(${inScript(closeWays)})(window);inside.go=(${besidePage})(window,inside,inside.folder,(${onDisk})(window,inside.folder))}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
