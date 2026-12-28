@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import kohakuterrarium.studio.sessions.live.registry as registry
+from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.vault.held import HeldWrites
 
 from tests.helpers.sessions.live_copy import copy_of_live
@@ -34,6 +35,8 @@ class Moments:
         self._one_at_a_time = threading.Lock()
         # Whether rows are committed as they are written, not some of them together.
         self.one_by_one = False
+        # The same for events: a commit that another row asks for may come between any two.
+        self.each_event = False
         opened = HeldWrites.open
 
         def watched(writes, vault) -> None:
@@ -48,6 +51,12 @@ class Moments:
             return (at_once if now else soon)(writes)
 
         monkeypatch.setattr(HeldWrites, "soon", soon_or_now)
+        appended = EventFlushPipeline.appended
+
+        def appended_now(gate, count=1, *, now=False) -> None:
+            appended(gate, count, now=now or self.each_event)
+
+        monkeypatch.setattr(EventFlushPipeline, "appended", appended_now)
         for name in ("add", "update", "remove"):
             monkeypatch.setattr(registry.LiveSessions, name, self._after(name))
 

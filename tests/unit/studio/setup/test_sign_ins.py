@@ -1,6 +1,7 @@
 """Connecting by a sign-in: which way it takes, and what the browser and KT say."""
 
 import asyncio
+import threading
 
 import pytest
 
@@ -8,11 +9,12 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.sign_in import browser, flow
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
-from kohakuterrarium.studio.setup import problems
+from kohakuterrarium.studio.setup import problems, state
 from kohakuterrarium.studio.setup.connect import attempt as attempt_mod
 from kohakuterrarium.studio.setup.connect import openrouter
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest, Target
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.problems import SetupProblem, problem
 from tests.helpers.logins.fake_codex_issuer import fake_codex_issuer, query_of, visit
 from tests.helpers.network.ports import free_ports
@@ -177,3 +179,51 @@ async def test_a_denied_openrouter_sign_in_is_a_problem():
     with pytest.raises(SetupProblem) as failed:
         await openrouter.sign_in(show, None, same_computer=True)
     assert failed.value.problem.id == "sign_in_failed"
+
+
+@pytest.mark.parametrize("held", ["begins", "is looked for"])
+async def test_a_sign_in_that_begins_is_the_one_every_page_finds(held, monkeypatch):
+    """A page looks what is being connected while another one begins a sign-in."""
+    flow, reached, go_on = SetupFlow(), threading.Event(), threading.Event()
+    write, read = state.update, state.load
+
+    def hold():
+        reached.set()
+        assert go_on.wait(30)
+
+    def update(**changes):
+        write(**changes)
+        if held == "begins" and changes.get("trying"):
+            hold()
+
+    def load():
+        if held == "is looked for" and not reached.is_set():
+            hold()
+        return read()
+
+    async def begin():
+        return await flow.begin_attempt(ConnectRequest("openrouter"))
+
+    async def waits(self):
+        self._code = asyncio.get_running_loop().create_future()
+        await self._code
+
+    monkeypatch.setattr(Attempt, "_connect", waits)
+    monkeypatch.setattr(state, "update", update)
+    monkeypatch.setattr(state, "load", load)
+    first, second = begin, flow.attempt
+    if held == "is looked for":
+        first, second = second, first
+    one = asyncio.create_task(first())
+    await asyncio.to_thread(reached.wait)
+    other = asyncio.create_task(second())
+    # The second one gets as far as it can before the first goes on.
+    await asyncio.wait({other}, timeout=0.2)
+    go_on.set()
+    found = await asyncio.gather(one, other)
+    begun = found[held == "is looked for"]
+    assert begun.running and await flow.attempt() is begun
+    if held == "begins":
+        assert found[1] is begun
+    (await flow.attempt()).paste_code("the-code")
+    await flow.end_attempt()
