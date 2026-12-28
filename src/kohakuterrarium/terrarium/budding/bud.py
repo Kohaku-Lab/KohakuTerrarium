@@ -39,7 +39,7 @@ from kohakuterrarium.terrarium.budding.leaving import buds_place, session_folder
 from kohakuterrarium.terrarium.budding.words import SOURCE, became_two, beginning
 from kohakuterrarium.terrarium.child_model import caller_model
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
+from kohakuterrarium.terrarium.creature.kept_inputs import send_kept
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.identity import (
     creature_name_aliases,
@@ -388,7 +388,7 @@ def _say(engine: "Terrarium", creature: Creature, text: str) -> None:
     if not text.strip():
         return
     entry = {"id": uuid4().hex, "content": text.strip()}
-    run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
+    send_kept(creature, [entry], partial(engine.wake, creature))
 
 
 __all__ = ["bud", "folder_of", "name_for", "refusal", "why_same_folder"]

@@ -14,6 +14,7 @@ from kohakuterrarium.studio.sessions.lifecycle import start_terrarium
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.kept_inputs import has_input
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
@@ -205,7 +206,8 @@ class World:
         if any(one["wait"] for one in self.questions.listed):
             return True
         return all(
-            not one.agent.is_processing
+            not has_input(one)
+            and not one.agent.is_processing
             and not one.agent._event_inbox
             and not one.agent.executor.get_running_jobs()
             and not one.agent.subagent_manager.get_running_jobs()

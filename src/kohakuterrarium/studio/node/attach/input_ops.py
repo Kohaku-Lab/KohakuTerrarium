@@ -17,6 +17,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import (
     is_on_its_way,
     keep_inputs,
     run_detached,
+    run_input,
     until_arrived,
 )
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
@@ -285,14 +286,17 @@ def put_back(
             continue
         creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
         left.append(run_detached(KeptInput.of(creature, entry).leave_unsent()))
-    return run_detached(_put_back(creature, run, left))
+    ids = [entry["id"] for entry in run]
+    return run_input(creature, _put_back(creature, run, left), *ids)
 
 
 async def _put_back(creature: Any, run: list[dict], left: list[asyncio.Task]) -> None:
     await asyncio.gather(*left)
     if run:
         kept = await keep_inputs(creature, run)
-        run_detached(give_kept(creature, kept, creature.wait_restoration_ready))
+        ids = [entry["id"] for entry in run]
+        given = give_kept(creature, kept, creature.wait_restoration_ready)
+        run_input(creature, given, *ids)
 
 
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:
