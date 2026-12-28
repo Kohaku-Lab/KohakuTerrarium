@@ -107,7 +107,7 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/page/channel-tall-dark-zh-CN.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/page/channel-tall-light-zh-CN.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/page/channel-wide-dark-zh-CN.webp">
-  <img src="images/readme/page/channel-wide-light-zh-CN.webp" width="410" alt="聊天室样式的频道：用户、审查和组长敲定一处改动，其中一条消息标着“决定”">
+  <img src="images/readme/page/channel-wide-light-zh-CN.webp" width="410" alt="聊天室样式的频道：用户、reviewer 和 lead 敲定一处改动，其中一条消息标着“决定”">
 </picture>
 </p>
 
