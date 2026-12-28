@@ -1,14 +1,40 @@
 ---
-title: 应用的设置
-summary: 主题、语言、文字大小、通知和声音、日志文件、文件夹和配置文件，以及列出哪些东西对外开放的页面。
+title: 设置
+summary: "设置页面的每一个分区，还有主题、语言、文字大小、通知和声音、日志文件、文件夹、配置文件和安全检查。"
 tags:
   - guides
+  - interface
   - settings
+  - log files
 ---
 
-# 应用的设置
+# 设置
 
-KT 在你的设备上长什么样、怎么提醒你、文件放在哪里，以及怎么一眼看清哪些东西是开放的。模型、生物和访问方式各有单独的指南，列在本页末尾。
+**设置**在左侧列表的最下面。页面顶部的搜索按说法找到某个设置。任何一只 [Gems](gems.md#问它-kt-怎么用) 也能告诉你某个设置在哪，你开口它还能帮你改。
+
+<img class="when-light" src="../../en/pictures/settings-light.webp#gh-light-mode-only" alt="设置页面，左边是各个分区" width="800">
+<img class="when-dark" src="../../en/pictures/settings-dark.webp#gh-dark-mode-only" alt="设置页面，左边是各个分区" width="800">
+
+| 分区 | 里面有什么 | 更多 |
+|---|---|---|
+| **外观** | 主题、语言、缩放、各处的文字大小、这台设备的布局、生物的图片 | [见下文](#哪些归设备哪些归-kt) |
+| **通知** | 发哪些通知、用什么声音，还有手机上 KT 关着时的通知 | [在外面使用](use-from-outside.md#kt-关着时的通知) |
+| **语音** | 对着输入框说话，让回答读出来 | [语音](voice.md) |
+| **桌面应用**、**启动** | 托盘、随电脑启动、保持唤醒、快捷键 | [桌面应用](desktop-app.md) |
+| **手机与远程** | 二维码、从外面进来的几种方式、已配对的设备、在这台电脑上干活的 Agent | [在外面使用](use-from-outside.md) |
+| **账号** | 账号、邀请、哪些地方登录着、API Token | [身份认证](authentication.md) |
+| **机器** | 让别的电脑加入，复制一行命令就行 | [实验室](laboratory.md) |
+| **供应商** | 密钥、订阅、模型服务器 | [模型与密钥](models-and-keys.md) |
+| **模型** | 默认模型、压缩用的模型、画图和语音的模型；价格 | [模型与密钥](models-and-keys.md) |
+| **MCP 服务器** | 其他程序提供的工具，给所有对话用 | [MCP](mcp.md) |
+| **工具与插件** | 新对话一开始带哪些 | [插件](plugins.md) |
+| **行为** | 改东西前先问、最多能启动几只生物、频道消息什么时候读、Drive | [改东西前先询问](asking-before-changes.md) |
+| **电脑和浏览器** | 生物的浏览器和登录状态，它们干活的桌面 | [电脑操作](computer-use.md) |
+| **版本与更新** | 更新、退回旧版本、从哪里下载 | [应用更新](app-update.md) |
+| **文件** | 东西都在哪、什么占空间、日志文件、配置文件 | [见下文](#文件和日志文件) |
+| **安全检查** | 什么是开放的、对谁开放 | [见下文](#安全检查页) |
+| **认识 KT** | 再上一遍入门课 | [安装和设置](setting-up.md#入门课和演示) |
+| **Claude Code、Codex、agy…** | 让外面的 Agent 在 KT 里干活，或让它来管理 KT | [连接 Agent](connect-agents.md) |
 
 ## 在哪里设置
 
@@ -55,6 +81,9 @@ KT 在你的设备上长什么样、怎么提醒你、文件放在哪里，以�
 
 ## 生物的图片
 
+<img class="when-light" src="../pictures/faces-choose-light.webp#gh-light-mode-only" alt="可以给生物挑选形象的一群小龙娘" width="536">
+<img class="when-dark" src="../pictures/faces-choose-dark.webp#gh-dark-mode-only" alt="可以给生物挑选形象的一群小龙娘" width="536">
+
 KT 把每只生物画成一个小龙娘，演出它正在做什么：干活、等你、闲着、睡觉。她身边的六角恐龙是子代理，鱼是在后台运行的命令。设置 → **外观** → **生物和 Gems 的图** 可以把它们全部藏起来，或只藏一部分：**聊天里的桌宠** 是输入框上的那个，也可以选**不显示**；**列表里的脸** 是列表、标签页和消息旁边的脸。在桌宠上也能直接选：右键点它，或用手指按住，选**不在聊天里显示**。
 
 桌宠挡到你时，用鼠标或手指把她拖开：可以放在输入框上的任何位置，或旁边的空白处，那里不会遮住文字。这台设备的每个聊天里她都会待在那里。右键菜单里也有**往左移**、**往右移**和**回到原位**。有窗口打开时她会先让开，之后再回来。
@@ -72,6 +101,9 @@ KT 自带的图 © Kohaku-Lab，按 [CC BY 4.0](https://creativecommons.org/lice
 设置是 `~/.kohakuterrarium/` 里的一些文件，或放在 `KT_CONFIG_DIR` 指定的文件夹里。[配置文件参考](../reference/configuration.md)逐个说明。对话记录在它下面的 `sessions/`，日志在 `logs/`。日志文件保留 30 天，或按你设的时长。删旧日志文件不会碰任何对话记录。
 
 ## 安全检查页
+
+<img class="when-light" src="../pictures/settings-audit-light.webp#gh-light-mode-only" alt="安全检查页面，每一行写着含义，带一个跳到设置的按钮" width="399">
+<img class="when-dark" src="../pictures/settings-audit-dark.webp#gh-dark-mode-only" alt="安全检查页面，每一行写着含义，带一个跳到设置的按钮" width="399">
 
 这一页列出别人或别的设备能访问到什么，以及哪些事不问你就会发生：没有登录保护就向网络开放的服务器、你设成一律允许的工具、没有加密就连上的机器。每一行都说明它意味着什么，多数带一个跳到对应设置的按钮。它只负责告诉你，不拦任何东西。
 

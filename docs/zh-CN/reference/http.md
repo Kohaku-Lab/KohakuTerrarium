@@ -460,7 +460,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
-返回存在对话旁边 `<session>.artifacts/` 目录里的二进制文件。带 `small=true` 时，静态图片给成每边不超过 720 px 的 WebP；本来就小或没法缩小的原样给。
+返回存在对话旁边 `<session>.artifacts/` 目录里的二进制文件。带 `small=true` 时，静态图片会转正，并给成每边不超过 720 px 的 WebP（在手机上运行的 KT 给 JPEG 或 PNG）；本来就小或没法缩小的原样给。
 
 - `filepath` 相对于那个 artifacts 根目录（例如 `generated_images/cat.png`）。
 - 绝对路径和目录穿越（`..`）返回 `400`。

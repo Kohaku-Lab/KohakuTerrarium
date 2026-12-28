@@ -12,6 +12,6 @@
     "test:snippets": "node --test tests/snippets.test.mjs"
   },
   "devDependencies": {
-    "kohaku-docs": "^0.4.1"
+    "kohaku-docs": "^0.4.2"
   }
 }

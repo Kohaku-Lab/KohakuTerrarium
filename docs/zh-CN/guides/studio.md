@@ -1,6 +1,6 @@
 ---
-title: Studio
-summary: 用 Studio 类管理目录、身份、运行中的对话、存下的对话、连接策略和编辑流程。
+title: 用 Python 操作 Studio
+summary: "Studio 类：目录、设置、运行中和保存的对话、连接策略和编辑器，给你自己的服务或脚本用。"
 tags:
   - guides
   - studio
@@ -8,9 +8,9 @@ tags:
   - embedding
 ---
 
-# Studio 使用指南
+# 用 Python 操作 Studio
 
-这一页写给要把 KohakuTerrarium 嵌进 Python 服务、自动化脚本或自定义面板的人。
+写给 Python 服务、脚本或你自己的页面。在页面上养生物的 Studio，见 [Studio：养一只生物](raising-creatures.md)。
 
 `Studio` 是架在 `Terrarium` 运行引擎之上的管理层。它包住一个引擎，把命令行和 HTTP 路由也在用的操作分成几组：目录、身份、对话、持久化、连接策略和编辑器。
 

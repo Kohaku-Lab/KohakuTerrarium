@@ -54,7 +54,7 @@ kt                # in the terminal
 kt serve start    # in the browser: prints the address
 ```
 
-Prefer an app with a window of its own? Take the [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) for Windows, macOS and Linux. There are also packages for [apt, dnf and Homebrew](https://terrarium.kohaku-lab.org/en/docs/guides/package-managers), [Docker images](https://terrarium.kohaku-lab.org/en/docs/guides/deployment-docker) and an [Android app](https://terrarium.kohaku-lab.org/en/docs/guides/use-from-outside#the-android-app).
+Prefer an app with a window of its own? Take the [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) for Windows, macOS and Linux. There are also [Docker images](https://terrarium.kohaku-lab.org/en/docs/guides/deployment-docker) and an [Android app](https://terrarium.kohaku-lab.org/en/docs/guides/use-from-outside#the-android-app).
 
 In your own Python environment, 3.10 or newer (tested on 3.12 to 3.15):
 
@@ -130,13 +130,15 @@ kt install @kt-biome      # ready-made creatures and teams, used below
 
 ## What is in it
 
+The short list. [Everything, line by line](https://terrarium.kohaku-lab.org/en/docs/whats-in-kt)
+
 ### The page
 
-- **[Workspace](https://terrarium.kohaku-lab.org/en/docs/guides/frontend-layout#workspace)**: a file tree, Monaco (the editor of VS Code), differences side by side. Mark lines and press `Ctrl+I` to ask about them, fix or explain them.
-- **[Graph](https://terrarium.kohaku-lab.org/en/docs/concepts/multi-agent/dynamic-graph)** in four views: network, flow, spawn tree, and a table of who hears whom. All are live and can be edited.
-- **Terminal** in the creature's folder, also when that folder is on a server or in a container.
-- **Inspector** for running and saved sessions: timeline, conversation, cost per turn, search, comparison of two sessions, export as Markdown, HTML or JSONL.
-- **Debug**: every event as JSON, live logs, and the system prompt exactly as the model gets it.
+- **[Workspace](https://terrarium.kohaku-lab.org/en/docs/guides/workspace)**: a file tree, Monaco (the editor of VS Code), differences side by side. Mark lines and press `Ctrl+I` to ask about them, fix or explain them.
+- **[Graph](https://terrarium.kohaku-lab.org/en/docs/guides/graph)** in four views: network, flow, spawn tree, and a table of who hears whom. All are live and can be edited.
+- **[Terminal](https://terrarium.kohaku-lab.org/en/docs/guides/terminal-in-the-page)** in the creature's folder, also when that folder is on a server or in a container.
+- **[Inspector](https://terrarium.kohaku-lab.org/en/docs/guides/inspector)** for running and saved sessions: timeline, conversation, cost per turn, search, comparison of two sessions, export as Markdown, HTML or JSONL.
+- **[Debug](https://terrarium.kohaku-lab.org/en/docs/guides/inspector#debug)**: every event as JSON, live logs, and the system prompt exactly as the model gets it.
 - **[Canvas](https://terrarium.kohaku-lab.org/en/docs/guides/canvas)**: pages, documents, code, pictures and videos that creatures make, with versions. Click a place on it and say what should change.
 - **[Waiting for you](https://terrarium.kohaku-lab.org/en/docs/guides/proposals)**: every question, approval and finished piece of work of all sessions in one list. Write a remark on a line or leave a part out before you say yes.
 
@@ -144,9 +146,9 @@ kt install @kt-biome      # ready-made creatures and teams, used below
 <summary><b>More of the page</b>: charts in answers, search in everything, voice, split tabs</summary>
 
 - [46 components in answers](https://terrarium.kohaku-lab.org/en/docs/guides/chat-widgets): sortable tables, nine kinds of charts, diagrams, forms, quizzes, timers, galleries. What you choose goes back to the creature.
-- [Channels as chat rooms](https://terrarium.kohaku-lab.org/en/docs/guides/terrariums#talk-in-a-channel) with quotes, `@name`, search and a list of decisions.
-- [Two conversations](https://terrarium.kohaku-lab.org/en/docs/guides/multi-chat) beside each other, [tabs split](https://terrarium.kohaku-lab.org/en/docs/guides/split-tabs) as often as you like, sessions in windows of their own.
-- `Ctrl+K` finds sessions by what was said in them, settings, commands and everything creatures made.
+- [Channels as chat rooms](https://terrarium.kohaku-lab.org/en/docs/guides/channel-rooms) with quotes, `@name`, search and a list of decisions.
+- [Two conversations](https://terrarium.kohaku-lab.org/en/docs/guides/conversation#two-conversations-at-once) beside each other, [tabs split](https://terrarium.kohaku-lab.org/en/docs/guides/interface#tabs) as often as you like, sessions in windows of their own.
+- [`Ctrl+K`](https://terrarium.kohaku-lab.org/en/docs/guides/interface#search-and-commands-ctrlk) finds sessions by what was said in them, settings, commands and everything creatures made.
 - A side question with `/btw`, which knows the conversation and leaves it undisturbed.
 - [Voice](https://terrarium.kohaku-lab.org/en/docs/guides/voice): speak into any message box, with a model on your own computer (Qwen3-ASR, Breeze ASR 25, Whisper) or a service, and have answers read aloud.
 - Tokens and [money](https://terrarium.kohaku-lab.org/en/docs/guides/cost) by answer, creature, session, model and day.
