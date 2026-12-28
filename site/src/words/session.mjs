@@ -69,17 +69,17 @@ export default {
     '`reviewer` 自己再跑一次測試才放行，然後由 `root` 告訴你，不管你在看哪個螢幕。',
     '`reviewer` 自己再跑一次测试才放行，然后由 `root` 告诉你，不管你在看哪个屏幕。',
   ],
-  'ses.6': ['After the server was stopped', '伺服器關掉之後', '服务器关掉之后'],
+  'ses.6': ['Open it again, in the terminal', '在終端機再打開它', '在终端再打开它'],
   'ses.6.p': [
-    'The session is a file. One command brings back the three creatures and everything they said.',
-    '整段對話存成一個紀錄檔。一行指令，三隻生物和它們說過的話都回來了。',
-    '对话记录是一个文件。一行命令，三只生物和它们说过的话都回来了。',
+    'The session is a file. One command opens it, with the three creatures and all they said.',
+    '整段對話存成一個紀錄檔。一行指令打開它，三隻生物和它們說過的話都在裡面。',
+    '对话记录是一个文件。一行命令打开它，三只生物和它们说过的话都在里面。',
   ],
   'ses.7': ['You want to try it yourself', '你想自己試試看', '你想自己试试看'],
   'ses.7.p': [
-    'The session goes on where it stopped. `root` puts a small page on the canvas beside the chat, and you type into it right there. Every change of the page is a version you can go back to.',
-    '對話從停下的地方接著做。`root` 在對話旁邊的畫布放上一個小網頁，你可以直接在裡面輸入。網頁每改一次就是一個版本，隨時能回到之前的。',
-    '对话从停下的地方继续。`root` 在聊天旁边的画布放上一个小网页，你可以直接在里面输入。网页每改一次就是一个版本，随时能回到之前的。',
+    '`root` puts a small page on the canvas beside the chat, and you type into it right there. Every change of the page is a version you can go back to.',
+    '`root` 在對話旁邊的畫布放上一個小網頁，你可以直接在裡面輸入。網頁每改一次就是一個版本，隨時能回到之前的。',
+    '`root` 在聊天旁边的画布放上一个小网页，你可以直接在里面输入。网页每改一次就是一个版本，随时能回到之前的。',
   ],
   'ses.later': ['later', '後來', '后来'],
   'ses.note': [
@@ -97,7 +97,7 @@ export default {
     '聊天旁边的画布上有一个网页：输入客户名称，看修改前后导出的那一行',
   ],
   'alt.tty.ask': ['The terminal, with the question just sent', '終端機，剛把問題送出', '终端，刚把问题送出'],
-  'alt.tty.back': ['The terminal, with the session resumed', '終端機，對話已經接回來', '终端，对话已经接回来'],
+  'alt.tty.back': ['The terminal, with the same session open', '終端機，打開的是同一段對話', '终端，打开的是同一个对话'],
   'alt.gate': [
     'The creatures of the session on a computer: a question mark beside swe, and below it the command it wants to run',
     '電腦上這段對話的生物：swe 旁邊有問號，下面是它要執行的指令',

@@ -3,7 +3,7 @@ import { spotsOf } from '../screens/spot.mjs'
 /** What carries creatures while nobody looks, with the pages of the docs about it. */
 const ALIVE = {
   wakes: { pages: ['guides/gems', 'guides/goal'] },
-  lasts: { pages: ['guides/models-and-keys', 'guides/laboratory'] },
+  waits: { pages: ['guides/models-and-keys'] },
   keeps: { pages: ['concepts/modules/history-and-compaction', 'guides/cost'] },
   place: { pages: ['guides/browser', 'guides/computer-use'] },
 }
