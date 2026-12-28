@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -71,3 +72,31 @@ def test_a_program_that_got_the_servers_id_survives(kt):
     finally:
         child.kill()
         child.wait()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="elsewhere the files go at once")
+def test_what_is_in_use_goes_once_the_command_has_ended(tmp_path):
+    """Nobody sees what a script without a window says when it fails."""
+    home = tmp_path / "a home of O'Hara"
+    release, sessions = home / "runtime/versions", home / "sessions"
+    (release / "3.0.0").mkdir(parents=True)
+    (release / "3.0.0/manifest.json").write_text("{}")
+    (home / "runtime/active").write_text("3.0.0")
+    sessions.mkdir()
+    command = f"""
+from pathlib import Path
+from kohakuterrarium.cli.uninstall.later import remove_later
+home = Path({str(home)!r})
+remove_later([home / "runtime/versions", home / "runtime/active", home / "gone"],
+             [home / "runtime", home / "sessions", home])
+held = open(home / "runtime/versions/3.0.0/manifest.json")
+"""
+    # the command waits for the process that started it, too, which is the launcher
+    launcher = "import subprocess, sys; subprocess.run([sys.executable, '-c', sys.argv[1]], check=True)"
+    local = tmp_path / "local"
+    env = {**os.environ, "KT_CONFIG_DIR": str(home), "LOCALAPPDATA": str(local)}
+    subprocess.run([sys.executable, "-c", launcher, command], env=env, check=True)
+    until = time.monotonic() + 30
+    while home.exists() and time.monotonic() < until:
+        time.sleep(0.05)
+    assert not home.exists() and not list(local.rglob("removing"))

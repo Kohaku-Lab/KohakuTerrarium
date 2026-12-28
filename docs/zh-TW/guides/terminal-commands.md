@@ -90,6 +90,7 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 
 - `apt remove` 和 `dnf remove` 也會結束背景伺服器和 worker，更新時不會。
 - 開在終端機裡的 KT 會繼續跑到你關掉它；指令會寫出它的 PID。
+- Windows 會在指令結束後才在背景刪掉檔案，可能要一分鐘左右。這時就可以馬上再裝 KT。
 - pip 會留下它替 KT 裝的函式庫。KT 有自己的虛擬環境時，刪掉那個資料夾就好。
 - 同一台電腦上還有別的 KT 時，兩邊共用的東西會留下。
 - `sudo kt service install` 建的服務只列出來，附給管理員的指令。

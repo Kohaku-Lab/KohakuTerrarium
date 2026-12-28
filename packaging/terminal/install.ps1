@@ -48,6 +48,11 @@ function Install-KohakuTerrarium {
     $KtWait = 10  # seconds for an answer where another place can be asked; the last one gets more
     $KtRecord = "archive.sha256"  # in the runtime: the checksum of the archive it came from
 
+    # `kt self-uninstall` has ended, but not yet freed the places of the KT before
+    $removing = Join-Path $env:LOCALAPPDATA "KohakuTerrarium\removing"
+    $until = (Get-Date).AddSeconds($KtWait)
+    while ((Test-Path $removing) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 200 }
+
     $home_dir = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else {
         Join-Path $env:USERPROFILE ".kohakuterrarium"
     }

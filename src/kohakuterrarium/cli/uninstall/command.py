@@ -288,6 +288,8 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
     _listed(say("Last step, which removes KohakuTerrarium itself:"), last)
     if not last:
         print(say("KohakuTerrarium is removed."))
+    if os.name == "nt" and plan.files:
+        print(say("Its files are deleted in the background; this may take a minute."))
     return 0
 
 
