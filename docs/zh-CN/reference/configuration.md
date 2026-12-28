@@ -101,7 +101,7 @@ tags:
 | `temperature` | float | 模型的值 | 采样温度。这里写的值一定生效，`0` 也算。 |
 | `outage` | bool \| dict | 供应商的设置 | [服务没有响应时](#服务没有响应时)怎么办：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
 | `retry_policy` | dict | 模型的值 | 请求失败后怎么[重试](#openai-兼容的重试)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
-| `max_tokens` | int \| null | `null` | 对应解析出的 profile 的 `max_output`（单次回复的输出上限），不是 `max_context`（整个窗口）。`codex` 后端的模型收不到它：服务接受的话，改写 `extra_body: {max_output_tokens: N}`。 |
+| `max_tokens` | int \| null | `null` | 对应解析出的 profile 的 `max_output`（单次回复的输出上限），不是 `max_context`（整个窗口）。`codex` 后端[只有在你自己设了的时候才会收到](#codex-后端的输出上限)。 |
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等于选模型里同名的那个选项（`@reasoning=`），所以对每个提供这个选项的模型都生效。模型没有某一档时，改用它下面最接近的一档；下面也没有，就用它最低的一档。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。会发给 Codex、Anthropic 和 OpenAI 的接口。 |
 | `extra_body` | dict | `{}` | 深度合并到解析出的预设的 `extra_body` 上（那里面可能已经带着变体的补丁）。 |
@@ -207,6 +207,23 @@ Responses 传输（`codex` 走 HTTP 或 WebSocket，以及设了 `websocket_mode
 从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把系统提示词作为输入里的第一条 `developer` 消息发送，这样它和其他内容一样被缓存。用 ChatGPT 订阅（`codex` 且没有 API 密钥）时，它仍放在 `instructions` 里。
 
 重启后、换进程、从导入的文件或 fork 继续的对话，从头发出的字节和之前一样，`prompt_cache_key` 也不变；生物加入或离开团队时 key 同样保留。供应商那边缓存还在不在由它决定：过一段时间会忘掉，它的另一台机器上也可能没有。
+
+### `codex` 后端的输出上限
+
+有自己地址和密钥的 `codex` 后端，只有在有人设了上限时才会收到它（`max_output_tokens`）：生物配置里的 `max_tokens`、模型选项里的 `max_output`，或你自己写的模型里的 `max_output`。写在模型里的 16384、65536 和内置模型的数值不算，因为那是 KT 自己填的；要发送这些数值，请写在生物配置里。`extra_body` 里的 `max_output_tokens` 优先于以上所有写法。服务拒绝这个上限时，KT 会去掉它再发，并写进日志。ChatGPT 登录不接受上限：生物启动时，KT 会说明你设的上限没有作用。
+
+给自己写的模型加一个选项，就能只对一次运行设上限：`kt run --llm my-gateway/gpt@output=short`：
+
+```yaml
+# llm_profiles.yaml
+presets:
+  my-gateway:                  # codex 类型的供应商
+    gpt:
+      model: gpt-6.3-astra
+      variation_groups:
+        output:
+          short: {max_output: 8000}
+```
 
 ### Responses WebSocket 传输
 

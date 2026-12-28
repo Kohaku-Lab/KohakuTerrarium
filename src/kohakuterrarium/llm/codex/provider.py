@@ -65,6 +65,7 @@ from kohakuterrarium.llm.recovery.errors import (
     RetryPolicy,
     backoff_delay,
     classify_openai_error,
+    complaint_of,
 )
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
@@ -117,6 +118,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         base_url: str | None = None,
         extra_body: dict[str, Any] | None = None,
         websocket_mode: bool | None = None,
+        output_limit: int | None = None,
     ):
         super().__init__(LLMConfig(model=model, retry_policy=retry_policy))
         self.model = model
@@ -128,6 +130,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                 sent=self.reasoning_effort or "model default",
             )
         self.service_tier = service_tier  # Optional Responses API service tier.
+        # The most tokens of an answer that a person set; the ChatGPT login takes none.
+        self.output_limit = output_limit
         self.timeout = timeout
         self.max_retries = max_retries
         self._retry_policy = RetryPolicy.from_value(retry_policy)
@@ -161,6 +165,11 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     def image_endpoint(self) -> tuple[str | None, str | None]:
         """``(base_url, api_key)`` for image requests; both ``None`` on the ChatGPT login."""
         return self._base_url, self._api_key
+
+    @property
+    def unsent_output_limit(self) -> int | None:
+        """The ``output_limit`` that has no effect, as no key is used; None without one."""
+        return None if self._api_key else self.output_limit
 
     def stop_retrying(self) -> None:
         super().stop_retrying()
@@ -337,6 +346,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                 "websocket_connection_options": self._ws_connection_options,
             },
             websocket_mode=self._websocket_mode,
+            output_limit=self.output_limit,
         )
         clone._tokens = self._tokens
         clone._request_image_limit = self._request_image_limit
@@ -403,12 +413,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                         and self._retry_policy.repeats(exc, attempt)
                     ):
                         raise
-                    if not (emitted or self.sealed_refused) and refuses_sealed(exc):
-                        self.sealed_refused = True
-                        logger.warning(
-                            "Reasoning of earlier answers refused; going on without it",
-                            error=str(exc),
-                        )
+                    if not emitted and self._leaves_out_refused(exc):
                         recovery = fresh_recovery(recovery, self._retry_policy)
                         if recovery is not None:
                             kwargs["_ws_recovery"] = recovery
@@ -487,6 +492,23 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             if recovery is not None:
                 await recovery.status(None)
 
+    def _leaves_out_refused(self, exc: Exception) -> bool:
+        """Leave out of all requests what the service refuses in ``exc``, if KT can."""
+        if not self.sealed_refused and refuses_sealed(exc):
+            self.sealed_refused = True
+            what = "Reasoning of earlier answers"
+        elif (
+            self._sent_output_limit()
+            and server_rejected(exc)
+            and "max_output_tokens" in complaint_of(exc)
+        ):
+            self.output_limit = None
+            what = "The output limit"
+        else:
+            return False
+        logger.warning(f"{what} refused; going on without it", error=str(exc))
+        return True
+
     async def _raw_stream_chat(
         self,
         messages: list[dict[str, Any]],
@@ -561,6 +583,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             extra_params["reasoning"] = reasoning
         if self.service_tier:
             extra_params["service_tier"] = self.service_tier
+        if limit := self._sent_output_limit():
+            extra_params["max_output_tokens"] = limit
         wire_extra = self._wire_extra_body()
 
         # Stable routing improves prompt-cache reuse; the prompt hash is the fallback.
@@ -713,6 +737,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         if isinstance(override, dict):
             reasoning.update(override)
         return reasoning
+
+    def _sent_output_limit(self) -> int | None:
+        """The ``output_limit`` of a request; one in ``extra_body`` goes before it."""
+        if not self._api_key or "max_output_tokens" in self.extra_body:
+            return None
+        return self.output_limit
 
     def cache_lifetime(self) -> float:
         return openai_lifetime(self.model, self.extra_body)

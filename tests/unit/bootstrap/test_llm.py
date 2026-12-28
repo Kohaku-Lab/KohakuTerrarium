@@ -14,12 +14,20 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     config_names_llm,
 )
+from kohakuterrarium.bootstrap.problems import noting
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm import create
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.grok.auth import GrokToken
-from kohakuterrarium.llm.profiles.types import LLMProfile
+from kohakuterrarium.llm.profiles.resolve import (
+    create_preset,
+    save_backend,
+    save_profile,
+)
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 
 from tests.unit._fakes.package_backend import (
     echo_backend,
@@ -115,6 +123,60 @@ def test_a_profile_becomes_the_provider_of_its_backend(
     assert (type(provider).__name__, provider.config.model) == (made, "m-1")
     # The compaction goes by it.
     assert provider._profile_max_context == 4321
+
+
+ASTRA = {"model": "gpt-6.3-astra", "provider": "gate"}
+SHORT = {"output": {"short": {"max_output": 700}}}
+
+
+@pytest.mark.parametrize(
+    ("preset", "config", "selector", "limit"),
+    [
+        ({}, {}, None, None),
+        # What KT fills in by itself, and what it knows of the built-in model.
+        ({"max_output": 16384}, {}, None, None),
+        ({"max_output": 128000}, {}, None, None),
+        ({"max_output": 9000}, {}, None, 9000),
+        ({"max_output": 9000}, {"max_tokens": 16384}, None, 16384),
+        ({"variation_groups": SHORT}, {}, None, None),
+        ({"variation_groups": SHORT}, {"max_tokens": 5}, "gate/mine@output=short", 700),
+    ],
+)
+def test_a_responses_service_gets_the_output_limit_that_a_person_set(
+    kt_home, monkeypatch, preset, config, selector, limit  # noqa: F811
+):
+    monkeypatch.setenv("GATE_KEY", "k")
+    save_backend(LLMBackend("gate", "codex", "https://gate/v1", "GATE_KEY"))
+    save_profile(LLMPreset(name="mine", **ASTRA, **preset))
+    config = AgentConfig(name="a", llm_profile="gate/mine", **config)
+    provider = coerce_llm_provider(selector, config)
+    assert (provider.output_limit, provider.unsent_output_limit) == (limit, None)
+
+
+def test_the_size_of_a_listed_model_is_no_limit_that_a_person_set(
+    kt_home, monkeypatch  # noqa: F811
+):
+    monkeypatch.setenv("GATE_KEY", "k")
+    save_backend(LLMBackend("gate", "codex", "https://gate/v1", "GATE_KEY"))
+    create_preset(DiscoveredModel("own-1", max_output=4096), provider="gate")
+    config = AgentConfig(name="a", llm_profile="gate/own-1")
+    assert coerce_llm_provider(None, config).output_limit is None
+
+
+@pytest.mark.parametrize("auth_mode", ["", "codex-oauth"])
+def test_an_output_limit_that_the_chatgpt_login_does_not_take_is_told(
+    kt_home, auth_mode  # noqa: F811
+):
+    model = {"llm_profile": "codex/gpt-6-sol"}
+    if auth_mode:
+        model = {"model": "gpt-of-tomorrow", "auth_mode": auth_mode}
+    notes = []
+    with noting(notes):
+        coerce_llm_provider(None, AgentConfig(name="a", **model))
+        assert notes == []
+        coerce_llm_provider(None, AgentConfig(name="a", max_tokens=900, **model))
+    [note] = notes
+    assert "`max_tokens: 900`" in note and len(in_all_languages(note)) == 5
 
 
 def test_a_model_that_is_named_goes_before_that_of_the_config(kt_home):  # noqa: F811

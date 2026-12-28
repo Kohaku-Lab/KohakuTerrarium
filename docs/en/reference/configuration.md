@@ -117,7 +117,7 @@ All fields may also be set at the top level for backward compatibility.
 | `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `retry_policy` | dict | the model's | How a failed request is [tried again](#openai-compatible-retries): `max_retries`, `base_delay`, `max_delay`, `jitter`, `retry_classes`. |
-| `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). A model of a `codex` backend does not get it: write `extra_body: {max_output_tokens: N}` where its service takes that. |
+| `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). A `codex` backend gets it [only when you set it](#the-output-limit-of-a-codex-backend). |
 | `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
@@ -304,6 +304,30 @@ fork sends the same bytes from the beginning as before, under the same
 `prompt_cache_key`; a creature that joins or leaves a graph keeps its key too. Whether the
 provider still has them cached is up to the provider: it forgets them after a time, and
 another of its machines may not have them.
+
+### The output limit of a `codex` backend
+
+A `codex` backend with an address and key of its own is sent an output limit
+(`max_output_tokens`) only when somebody set one: `max_tokens` in the creature's config, an
+option of the model that sets `max_output`, or `max_output` in a model you wrote yourself.
+There, 16384, 65536 and the number of the built-in model do not count, because KT fills
+these in by itself; to send one of them, write it in the config. `max_output_tokens` in
+`extra_body` goes before all of these. A service that refuses the limit is asked without
+it, and the log says so. The ChatGPT login takes no limit: when the creature starts, KT says
+that yours has no effect.
+
+An option of a model of your own sets it for one run, `kt run --llm my-gateway/gpt@output=short`:
+
+```yaml
+# llm_profiles.yaml
+presets:
+  my-gateway:                  # a provider of the type codex
+    gpt:
+      model: gpt-6.3-astra
+      variation_groups:
+        output:
+          short: {max_output: 8000}
+```
 
 ### Responses WebSocket transport
 

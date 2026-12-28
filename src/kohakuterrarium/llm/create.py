@@ -133,6 +133,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             api_key=codex_key,
             base_url=codex_base_url,
             extra_body=getattr(profile, "extra_body", None) or None,
+            output_limit=profile.output_limit,
         )
         provider._profile_max_context = profile.max_context
         _apply_backend_native_identity(provider, profile)

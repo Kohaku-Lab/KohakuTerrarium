@@ -1358,7 +1358,7 @@ Codex usage and what is left of its limits. Without a login `status` is `not_log
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`. `site` is `international` or `china` for a company with a site for each, and empty for any other. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries.
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields", "site"}]}`. `site` is `international` or `china` for a company with a site for each, and empty for any other. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries; `codex` leaves out `max_output`, which it sends [only when somebody set it](configuration.md#the-output-limit-of-a-codex-backend).
 
 #### `GET /api/settings/native-tools`
 

@@ -43,6 +43,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{where}`은(는) KT가 모르는 키입니다. `{meant}`을(를) 쓰려던 것인가요?",
         "Den Schlüssel `{where}` kennt KT nicht; meintest du `{meant}`?",
     ),
+    "`{key}: {number}` has no effect on {model}: the ChatGPT login takes no output limit": (
+        "`{key}: {number}` 對 {model} 沒有作用：用 ChatGPT 登入時不能設定輸出上限",
+        "`{key}: {number}` 对 {model} 没有作用：用 ChatGPT 登录时不能设置输出上限",
+        "`{key}: {number}` は {model} には効きません。ChatGPT のログインでは出力の上限を指定できません",
+        "`{key}: {number}`은(는) {model}에 효과가 없습니다. ChatGPT 로그인으로는 출력 한도를 정할 수 없습니다",
+        "`{key}: {number}` hat bei {model} keine Wirkung: die ChatGPT-Anmeldung nimmt keine Ausgabegrenze an",
+    ),
     "`{key}` has no effect any more: every call in a request has its answer by itself": (
         "`{key}` 已經沒有作用：送出的每個呼叫本來就都有回答",
         "`{key}` 已经没有作用：发出的每个调用本来就都有回答",

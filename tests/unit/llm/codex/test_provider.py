@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from openai import AsyncOpenAI, AuthenticationError
+from openai import AsyncOpenAI, AuthenticationError, BadRequestError
 
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.base import ToolSchema
@@ -175,6 +175,43 @@ async def test_a_login_the_server_refuses_is_replaced_once(
     assert backend.renewed == (["old"] if on_disk == "old" else [])
 
 
+async def test_the_chatgpt_login_is_sent_no_output_limit(backend):
+    login("mine")
+    provider = CodexOAuthProvider(model="m", output_limit=900)
+    await turn(provider, ASK)
+    assert "max_output_tokens" not in json.loads(backend.requests[0].content)
+    assert provider.unsent_output_limit == 900
+
+
+@pytest.mark.parametrize("own", [True, False])
+async def test_an_output_limit_that_a_service_refuses_is_left_out(own):
+    """Not one of the user's own request body, which they are told of."""
+    asked = []
+
+    def respond(request):
+        asked.append(json.loads(request.content).get("max_output_tokens"))
+        if asked[-1]:
+            said = "Unsupported parameter: max_output_tokens"
+            return httpx.Response(400, json={"error": {"message": said}})
+        return sse(DONE)
+
+    limit = {"extra_body": {"max_output_tokens": 9}} if own else {"output_limit": 9}
+    provider = CodexOAuthProvider(
+        model="m", api_key="sk", base_url="https://h/v1", **limit
+    )
+    await provider.ensure_authenticated()
+    await attach_transport(provider, respond)
+    if own:
+        with pytest.raises(BadRequestError):
+            await turn(provider, ASK)
+        assert asked == [9]
+    else:
+        await turn(provider, ASK)
+        await turn(provider, ASK)
+        assert asked == [9, None, None]
+    await provider.close()
+
+
 async def test_a_new_login_gets_a_new_socket(monkeypatch, later):
     clients = []
 
@@ -254,6 +291,15 @@ class TestHttpRequest:
     async def test_an_effort_is_sent_as_the_server_knows_it(self, configured, sent):
         body, _ = await _http_turn(reasoning_effort=configured)
         assert body.get("reasoning") == sent
+
+    @pytest.mark.parametrize(
+        ("body", "sent"), [(None, 900), ({"max_output_tokens": 7}, 7)]
+    )
+    async def test_an_output_limit_is_sent_unless_the_body_has_its_own(
+        self, body, sent
+    ):
+        request, _ = await _http_turn(output_limit=900, extra_body=body)
+        assert request["max_output_tokens"] == sent
 
     async def test_function_tools_are_sent_non_strict(self):
         schema = {"type": "object", "properties": {"city": {"type": "string"}}}

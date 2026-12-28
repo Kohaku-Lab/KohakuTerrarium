@@ -47,6 +47,19 @@ def on_socket(*scripts, **settings):
     return provider, client, socket
 
 
+async def test_an_answer_that_reaches_the_output_limit_is_not_a_limit_refused():
+    details = Ev(reason="max_output_tokens")
+    cut = Ev(id="r1", status="incomplete", incomplete_details=details, output=[])
+    provider, client, socket = on_socket(
+        [called("t"), Ev(type="response.incomplete", response=cut)],
+        [said("asked again"), completed()],
+        output_limit=900,
+    )
+    with pytest.raises(ResponsesWSError):
+        await turn(provider)
+    assert len(socket.sent) == 1 and provider.output_limit == 900
+
+
 async def test_what_is_sent_and_what_is_kept_of_the_answer():
     usage = ResponseUsage.model_validate(
         {
@@ -66,11 +79,13 @@ async def test_what_is_sent_and_what_is_kept_of_the_answer():
             completed(usage=usage),
         ],
         extra_body={"websocket_mode": True, "reasoning": {"mode": "pro"}},
+        output_limit=900,
     )
     tool = ToolSchema(name="book", description="Book.", parameters={"type": "object"})
     assert await turn(provider, tools=[tool]) == ["hello"]
     [sent] = socket.sent
     assert (sent["model"], sent["instructions"]) == ("m", "SYS")
+    assert sent["max_output_tokens"] == 900
     assert sent["store"] is False and "websocket_mode" not in sent
     assert sent["reasoning"] == {"effort": "low", "mode": "pro"}
     assert sent["tools"] == [
