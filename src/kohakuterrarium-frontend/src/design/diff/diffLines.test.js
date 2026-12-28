@@ -1,7 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
 
-import { changedPart, gapBefore, movePick, parsePatch, partOf, replacementHunk } from "./diffLines"
+import {
+  changedPart,
+  gapBefore,
+  movePick,
+  parsePatch,
+  partOf,
+  replacementHunk,
+  textBefore,
+} from "./diffLines"
 
 const PATCH = `--- a/x.py
 +++ b/x.py
@@ -42,6 +50,12 @@ describe("diffLines", () => {
       ["r", 1, null, "@@ -9 +9 @@"],
       ["c", 2, 1, "keep"],
     ])
+  })
+
+  it("finds the text before the changes, and none for a file that is another by now", () => {
+    const hunks = parsePatch("@@ -3 +3,2 @@\n-c\n+C\n+c2\n@@ -6 +6,0 @@\n-f\n@@ -8,0 +8 @@\n+new")
+    expect(textBefore("a\nb\nC\nc2\nd\ne\ng\nnew\nh\n", hunks)).toBe("a\nb\nc\nd\ne\nf\ng\nh\n")
+    expect(textBefore("a\nb\nc\n", hunks)).toBe(null)
   })
 
   it("counts what is left out before each part, also when a part only removes", () => {

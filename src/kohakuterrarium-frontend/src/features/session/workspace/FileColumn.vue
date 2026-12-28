@@ -3,9 +3,9 @@
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
       <span class="i-carbon-folder text-warm-500" />
       <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="signsShown(root)">{{ signsShown(rootName) }}</span>
-      <button v-if="root" class="i-carbon-add kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
+      <button v-if="root && !showsChanges" class="i-carbon-add kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
       <TextSizeButton place="files" class="kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
-      <button class="i-carbon-renew kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
+      <button class="i-carbon-renew kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAsked" />
       <button class="i-carbon-side-panel-close kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />
     </header>
     <button v-if="folders.length > 1" class="shrink-0 min-h-8 flex items-center gap-2 px-3 py-1 border-b kt-v2-line text-left text-warm-600 hover:text-warm-800 dark:text-warm-300 dark:hover:text-warm-100" :title="signsShown(root)" :aria-label="t('ws.folders', { name: signsShown(rootName) })" aria-haspopup="menu" data-test="v2-file-folders" @click="menu = buttonMenuAnchor($event, { align: 'start' })">
@@ -14,8 +14,12 @@
       <span class="i-carbon-chevron-down text-warm-400 shrink-0" />
     </button>
 
+    <div v-if="hasGit" class="shrink-0 px-2 py-1 border-b kt-v2-line">
+      <Segments :model-value="view" :options="views" :label="t('ws.view')" test-id="ws-view" @update:model-value="setView" />
+    </div>
     <div class="flex-1 min-h-0">
-      <FileTreeView ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="(path) => fileMarks.changed(path, node)" @select="$emit('open-file', $event, node)" />
+      <ChangedFiles v-if="showsChanges" :style="textZoom('files')" :state="state" :rows="rows" :current="current" :node="node" @open="$emit('open-change', $event, node)" @retry="load" />
+      <FileTreeView v-show="!showsChanges" ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="(path) => fileMarks.changed(path, node)" @select="$emit('open-file', $event, node)" @edited="fileMarks.refresh" />
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
@@ -49,17 +53,20 @@ import { signsShown } from "@/design/format/signs"
 import { computed, ref, shallowRef, toRaw } from "vue"
 
 import PathText from "@/design/PathText.vue"
+import Segments from "@/design/choice/Segments.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { buttonMenuAnchor } from "@/design/menu/useFloatingMenu"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { machineName } from "@/state/machines/machineName"
 import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
+import { useCommitChanges } from "@/features/session/model/changes/commitChanges"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { useSettled } from "@/features/session/model/changes/useSettled"
 import { TOUCHED_ACTIONS, collectTouched, shortPath } from "@/features/chat/changes/touchedFiles"
 import { baseName } from "@/features/files/languageOf"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
+import ChangedFiles from "@/features/session/workspace/ChangedFiles.vue"
 import FileTreeView from "@/features/session/workspace/FileTreeView.vue"
 import { useEditorStore } from "@/features/editor/editor"
 import { THIS_SERVER } from "@/features/files/filesAt"
@@ -73,10 +80,13 @@ import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * Workspace files: the lazy tree of a folder that creatures of the session work
- * in, on whatever machine, and the files they touched. Touched is rescanned when a
+ * in, on whatever machine, or what differs there from the last commit, and the
+ * files they touched. Touched is rescanned when a
  * turn or a job ends (not per streamed token), and only while its section is open.
  */
-const emit = defineEmits(["collapse", "open-file", "open-diff"])
+// `current` is the key of the changed file whose difference is shown.
+defineProps({ current: { type: String, default: "" } })
+const emit = defineEmits(["collapse", "open-file", "open-diff", "open-change"])
 
 const ACTION_STYLE = {
   wrote: { glyph: "✎", cls: "text-iolite" },
@@ -116,6 +126,24 @@ function pickFolder(id) {
 }
 const rootName = computed(() => baseName(root.value) || t("ws.files"))
 
+const folder = computed(() => folders.value.find((one) => keyOf(one) === keyOf(shown.value)) || null)
+const { state, rows, load } = useCommitChanges(session, () => folder.value)
+const viewKey = () => `kt.v2.ws.${session.instanceId.value}.view`
+const view = ref(readLocalPref(viewKey()) === "changes" ? "changes" : "files")
+const views = computed(() => [
+  { id: "files", label: t("ws.files") },
+  { id: "changes", label: t("ws.changes"), count: state.value.data ? rows.value.length : null },
+])
+const hasGit = computed(() => !!folder.value && !!state.value.repo)
+// Until the first answer the list says that it loads; the tree tells of a machine that never gave one.
+const showsChanges = computed(() => view.value === "changes" && !!folder.value && (hasGit.value || (state.value.repo === undefined && !state.value.error)))
+
+function setView(id) {
+  view.value = id
+  writeLocalPref(viewKey(), id)
+  if (id === "changes") void load()
+}
+
 const openKey = () => `kt.v2.ws.${session.instanceId.value}.touched`
 const touchedOpen = ref(readLocalPref(openKey()) === "1")
 const touched = shallowRef(collectTouched({}))
@@ -135,6 +163,11 @@ function refreshAll() {
   treeEl.value?.refresh()
   rescanTouched()
   for (const path of editor.openFilePaths) editor.syncFromDisk(path)
+}
+
+function refreshAsked() {
+  refreshAll()
+  void fileMarks.refresh()
 }
 
 function onTouched(entry) {

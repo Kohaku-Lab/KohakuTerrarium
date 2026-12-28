@@ -27,6 +27,17 @@ Files and chat fold away, and their edges are dragged. A narrow window shows one
 
 **Touched by the creature**, below the tree, lists what it wrote, read, ran and failed on. A written file opens as its difference.
 
+## Changes since the last commit
+
+In a folder with Git, **Changes** above the tree lists every file that differs from the last commit, whoever changed it: a letter for modified (M), new (A), renamed (R),
+deleted (D) or in conflict (!), and the lines added and removed. The number beside the word is how many there are.
+
+- A click opens the file beside what it was, in a tab. Long unchanged parts are folded; a click opens them.
+- **File** above the difference leads to the file, **diff** above a changed file leads back.
+- Mark lines on either side to [ask about them](#ask-about-lines). The creature is told the file, the line numbers, and for lines at the left that they were there before.
+
+The list and an open difference follow when a creature finishes, when you save and when you press Refresh. Staging and committing are done elsewhere.
+
 ## The editor
 
 It is Monaco, the editor of VS Code: tabs, colours for more than 20 languages, find and replace, several cursors.

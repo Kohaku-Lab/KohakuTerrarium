@@ -1,7 +1,7 @@
 <template>
   <div ref="hostEl" class="kt-v2-canvas h-full flex min-h-0" data-test="v2-workspace">
     <div v-if="shows.files" class="relative min-w-40 flex min-h-0" :class="roomy ? '' : 'flex-1'" :style="roomy ? { width: `${files.width.value}px` } : null" data-region data-test="v2-ws-files">
-      <FileColumn class="kt-v2-panel kt-v2-edge flex-1 min-w-0 border-r" @collapse="setFiles(false)" @open-file="onOpenFile" @open-diff="onOpenDiff" />
+      <FileColumn class="kt-v2-panel kt-v2-edge flex-1 min-w-0 border-r" :current="shownChange" @collapse="setFiles(false)" @open-file="onOpenFile" @open-diff="onOpenDiff" @open-change="onOpenChange" />
       <div v-if="roomy" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': files.dragging.value }" :title="t('ws.resize')" :aria-label="it('grip.width', { name: t('ws.files') })" :aria-description="it('grip.hint')" data-test="v2-ws-files-grip" v-bind="files.grip.value" />
     </div>
     <button v-else class="kt-v2-panel kt-v2-edge w-8 shrink-0 flex flex-col items-center gap-2 pt-2 border-r text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.showFiles')" data-test="v2-files-expand" @click="setFiles(true)">
@@ -9,7 +9,7 @@
       <span class="i-carbon-folder" />
     </button>
 
-    <EditorColumn v-show="shows.editor" ref="editorEl" class="kt-v2-canvas flex-1 !min-w-72" data-region @ask="setChat(true)" />
+    <EditorColumn v-show="shows.editor" ref="editorEl" class="kt-v2-canvas flex-1 !min-w-72" data-region @ask="setChat(true)" @change-shown="shownChange = $event" />
 
     <section v-if="shows.chat" class="kt-v2-canvas kt-v2-edge relative min-w-80 min-h-0 flex flex-col border-l" :class="roomy ? '' : 'flex-1'" :style="roomy ? { width: `${chat.width.value}px` } : null" data-region data-test="v2-ws-chat">
       <header class="kt-v2-panel kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
@@ -90,6 +90,13 @@ function onOpenFile(path, node) {
 function onOpenDiff(diff) {
   only.value = "editor"
   editorEl.value?.showDiff(diff)
+}
+
+// The key of the changed file whose difference the editor shows.
+const shownChange = ref("")
+function onOpenChange(row, node) {
+  only.value = "editor"
+  editorEl.value?.showChange({ path: row.path, node, creature: row.creature })
 }
 
 async function openHere(payload) {

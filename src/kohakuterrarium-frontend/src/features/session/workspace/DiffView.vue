@@ -29,8 +29,12 @@ const props = defineProps({
   wrap: { type: Boolean, default: false },
   // Long unchanged parts show as one line that opens on a click.
   fold: { type: Boolean, default: false },
+  // From this width on the texts are side by side; below it old lines cannot be marked.
+  besideFrom: { type: Number, default: 900 },
   // The bar at the edge that marks the changes of the whole text.
   overview: { type: Boolean, default: true },
+  // New texts are those of the same file, which stays where the user reads.
+  keepPlace: { type: Boolean, default: false },
   // How much larger than usual the text is.
   textSize: { type: Number, default: 1 },
 })
@@ -51,7 +55,9 @@ let disposed = false
 function setModels() {
   if (!monacoApi || !diffEditor) return
   const next = [monacoApi.editor.createModel(props.original, props.language), monacoApi.editor.createModel(props.modified, props.language)]
+  const place = props.keepPlace && models.length ? diffEditor.saveViewState() : null
   diffEditor.setModel({ original: next[0], modified: next[1] })
+  if (place) diffEditor.restoreViewState(place)
   for (const model of models) model.dispose()
   models = next
 }
@@ -64,6 +70,7 @@ onMounted(async () => {
     readOnly: true,
     automaticLayout: true,
     renderSideBySide: true,
+    renderSideBySideInlineBreakpoint: props.besideFrom,
     wordWrap: props.wrap ? "on" : "off",
     minimap: { enabled: false },
     renderOverviewRuler: props.overview,

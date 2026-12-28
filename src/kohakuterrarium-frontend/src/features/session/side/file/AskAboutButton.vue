@@ -34,7 +34,7 @@ const inRoom = computed(() => {
 <style scoped>
 .kt-ask-about {
   display: inline-flex;
-  height: 1.75rem;
+  flex-wrap: wrap;
   margin-block: 0.25rem;
   border: 1px solid var(--kg-edge-iolite);
   border-radius: 0.5rem;
@@ -45,6 +45,7 @@ const inRoom = computed(() => {
 .kt-ask-about__one {
   display: inline-flex;
   align-items: center;
+  height: 1.75rem;
   gap: 0.375rem;
   padding: 0 0.625rem;
   border: 0;
@@ -63,10 +64,8 @@ const inRoom = computed(() => {
   background: var(--kg-wash-iolite);
 }
 @media (pointer: coarse) {
-  .kt-ask-about {
-    height: 2.75rem;
-  }
   .kt-ask-about__one {
+    height: 2.75rem;
     padding: 0 0.875rem;
   }
 }
