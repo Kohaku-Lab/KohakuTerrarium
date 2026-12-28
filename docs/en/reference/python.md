@@ -976,8 +976,17 @@ Module: `kohakuterrarium.testing`.
   agent tests (`with_llm_script`, `with_llm`, `with_builtin_tools`, `with_tool`,
   `with_system_prompt`, `with_session`, `with_output`, `with_named_output`,
   `with_ephemeral`, `build()`). `TestTerrariumBuilder` does the same for an engine.
-- `install_llm_seam`, `real_llm_providers`, `LLM_FACTORY_TARGETS`, `RealProviderBlocked`:
-  put `ScriptedLLM` in place of every provider of a test run.
+- `ScriptedExternalCreature` (`testing.external`): an [external creature](../guides/external-creatures.md) that plays
+  turns from a script instead of driving a program: `queue(...)`, `release()`, `is_parked`.
+- `FakeChatApp` and `FakeChat` (`testing.chat_app`): a [chat app](../guides/custom-modules.md#chat-apps) in memory. `FakeChat`
+  is the side of the people: `bot`, `place`, `write`, `react`, `edit`, `cut` (the connection breaks), `texts(place)`.
+- `FakeClock(start)` (`testing.clock`): a clock that only the test moves, for timers and times:
+  `await advance(seconds, settled)`, `set(now)`, `sleep(seconds)` for a computer that slept, `waiters`.
+- `install_llm_seam`, `real_llm_providers`, `LLM_FACTORY_TARGETS`, `RealProviderBlocked` (`testing.llm_seam`):
+  put `ScriptedLLM` in place of every provider of a test run. `install_llm_seam` returns an `LLMSeam`, whose `built`
+  lists the models it handed out; `real_llm_providers` is a context in which real ones may be built.
+- `FakeLLMProvider` (`testing.fake_llm_provider`): for tests that go through profiles and keys: it answers from the file
+  `script_path` names, read anew for each turn, and keeps the `api_key` it was given.
 
 The monkeypatch seam at `bootstrap.llm.create_llm_provider` +
 `bootstrap.agent_init.create_llm_provider` remains only for paths where

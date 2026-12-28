@@ -9,11 +9,9 @@ tags:
 
 # Programmatic Usage
 
-For readers embedding agents inside their own Python code.
-
-A creature isn't a config file; the config describes one. A running
-agent is an async Python object, and the programmatic surface is built
-around three promises:
+Put a creature, or a team that grows while it runs, into your own program: a script, a web service, a bot, a batch
+over a thousand files. A running agent is an async Python object that you ask, stream, watch, stop and give your own
+functions as tools.
 
 1. **Typed turns.** `run()` returns a `TurnResult` (status, text, tool
    calls, usage, duration); `run_stream()` yields typed events live.

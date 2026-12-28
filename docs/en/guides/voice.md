@@ -62,9 +62,17 @@ runs on the phone itself takes a service, and a phone that opens the KT of a com
 model there. `KT_VOICE_BACKEND=cpu` keeps them off the graphics card, should its driver make
 trouble.
 
-**A service.** OpenAI and OpenRouter hear with the key you have there. For Groq, which has a free
-tier, paste a key in the same place. Another provider, or a server of your own that answers at
-`/audio/transcriptions`, takes its model under **Add another model**.
+**A service.** With the key you have there:
+
+| Service | Models |
+| --- | --- |
+| OpenAI | GPT Transcribe |
+| Mistral | Voxtral Mini Transcribe 3, Voxtral Small Transcribe 3 |
+| OpenRouter | GPT Transcribe, Whisper large v3 turbo, Voxtral Mini Transcribe 3.1 |
+| Groq | Whisper large v3 turbo, Whisper large v3 |
+
+For Groq, which has a free tier, paste a key in the same place. Another provider, or a server of your own
+that answers at `/audio/transcriptions`, takes its model under **Add another model**.
 
 An unpaid account at Groq has 100 recordings a day for each model and 10 a minute (December 2026):
 plenty for the microphone button, little for long talks. When the minute is used up, KT waits and goes on by

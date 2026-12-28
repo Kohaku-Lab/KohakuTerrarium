@@ -1,6 +1,6 @@
 ---
 title: Authentication
-summary: Four optional auth layers (host token, admin password, user accounts) stack at the API server boundary.  Configure per deployment shape; defaults are everything off.
+summary: "A login for a KT that others can reach: one token for everybody, or accounts with sessions, settings and rights of their own."
 tags:
   - guides
   - deployment
@@ -9,12 +9,17 @@ tags:
 
 # Authentication
 
-KohakuTerrarium runs unauthenticated by default, which is perfect for the
-desktop app on loopback, where the OS user is your trust boundary.
-For everything else (LAN host, family server, internet-exposed
-deployment) four optional auth layers stack at the API server.
-Each is opt-in via the ``[auth]`` config section; defaults preserve
-single-user open-host behaviour.
+On your own computer KT needs no login. As soon as others can reach it, give it one: a single token for
+everybody who may use it, or accounts, where each person has sessions, settings, folders and rights of their own.
+
+| You want | Set |
+|---|---|
+| KT on a computer of yours, used from your phone or laptop | nothing here: [pair the device](use-from-outside.md) |
+| One server for you alone, in a network or behind a proxy | a **host token** |
+| A server that several people share | **accounts**: Settings → **Account** → **Several people use this KT** ([more](#switching-accounts-on-in-the-page)) |
+| Some may chat and not change keys, models and packages | accounts, or an **admin token** beside the host token |
+
+Everything is off by default, and each can be turned on alone.
 
 ## Where to set it
 
@@ -46,7 +51,9 @@ The layers compose.  A multi-user family server with locked-down config
 turns L2 + L3 + L4 on; a single-user LAN host turns just L2 on; the
 default desktop turns nothing on.
 
-## Architectural invariant
+<a id="architectural-invariant"></a>
+
+## Where the login applies
 
 Auth lives entirely at the API server boundary (``api/auth/``).  The
 engine, Studio, terrarium runtime, and session store have **zero**
