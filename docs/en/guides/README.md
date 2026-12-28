@@ -1,6 +1,6 @@
 ---
 title: Guides
-summary: Task-oriented how-tos for authoring creatures, composing them, and shipping agents.
+summary: "How to do things with KohakuTerrarium: the page and the app, creatures and teams, sessions, the terminal, servers, and building your own."
 tags:
   - guides
   - overview
@@ -8,99 +8,104 @@ tags:
 
 # Guides
 
-Task-oriented docs for people running, building with, and extending KohakuTerrarium.
+How to do one thing at a time. Everything there is, on one page: [What is in KT](../whats-in-kt.md).
+Step by step from the beginning: [Tutorials](../tutorials/README.md). Why it works as it does: [Concepts](../concepts/README.md). Every field and flag:
+[Reference](../reference/README.md).
 
-If you want the mental model, go to [Concepts](../concepts/README.md).
-If you want exact fields, flags, or signatures, go to [Reference](../reference/README.md).
-If you want a guided first walk-through, go to [Tutorials](../tutorials/README.md).
+## First steps
 
-## Start here
-
-- [Getting Started](getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
-- [Models and keys](models-and-keys.md): connect a provider, store a key or sign in, choose the model.
+- [Getting started](getting-started.md): install, connect a model, give the first task.
+- [Install and set up, every way](setting-up.md): all ways to install, what the setup asks, and what to do when KT does not start.
+- [Models and keys](models-and-keys.md): subscriptions, keys, models on your own computer, and which model by default.
 - [Asking before changes](asking-before-changes.md): whether creatures ask before they run a command or change a file.
-- [Working on a server or in a container](work-elsewhere.md): a creature here, its commands and files over SSH, in a container, or on a machine that connects to KT.
-- [Settings of the app](settings.md): theme, language, notifications, log files, folders, and what is open to others.
-- [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
-- [Cost](cost.md): what a session spends, and how to spend less.
-- [Terminal commands](terminal-commands.md): install with one line, `kt` and its launcher, sessions that outlive the terminal.
-- [KT in scripts](scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
-- [Terminal interface](ktui.md): the pages, keys and commands of ktui.
-- [Raise a creature](raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
-- [Creatures](creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
-- [Terrariums](terrariums.md): the runtime engine for solo and multi-creature graphs.
-- [Studio](studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
-- [Sessions](sessions.md): `.kohakutr` files, resume, compaction.
-
-## Build and configure
-
-- [Configuration](configuration.md): task-oriented "how do I configure X" recipes.
-- [Plugins](plugins.md): lifecycle hooks and prompt contributions.
-- [Sub-agents](sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
-- [Connect Claude Code, Codex, agy and others](connect-agents.md): have KT start one in a team, let it come into a session, or let it manage KT; which one when.
-- [External creatures](external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
-- [Symbionts](symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
-- [Custom Modules](custom-modules.md): writing tools, inputs, outputs, triggers, sub-agents.
-- [MCP](mcp.md): registering MCP servers per-agent or globally.
-- [MCP server](mcp-server.md): expose KT tools and local delegation to external MCP clients.
-- [Browser](browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
-- [Computer use](computer-use.md): screens for creatures: one of their own in Docker, in WSL or beside yours on Linux, Windows programs in the background, or an Android phone.
-- [Packages](packages.md): `kohaku.yaml` manifests, install modes, publishing.
 - [From 2.2 to 3.0](from-2-to-3.md): what an author changes in a package, creature or program written for 2.2.
-- [UI extensions](ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
 
-## Multi-agent and composition
+## The page and the app
 
-- [Terrariums](terrariums.md): channels, privileged nodes, hot-plug, observers, and the `Terrarium` runtime class.
-- [One creature becomes two](become-two.md): a second creature that knows what the first one knows, with a copy of the project of its own.
-- [Studio](studio.md): manage running sessions and saved state through the `Studio` class.
-- [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
-- [Programmatic Usage](programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
-- [Programmatic Drive](programmatic-drive.md): the runtime behind long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
-- [Drive identity recovery](drive-identity-recovery.md): what Drives keep when a session is stopped, and stopping it again after a timeout.
-- [Drives and /goal](goal.md): a piece of work a creature keeps at over many turns until its goal is reached.
+- [Find your way around](interface.md): the list at the left, tabs, search with `Ctrl+K`, the first page Lab.
+- [A conversation](conversation.md): write, steer while it works, undo a turn, branch, two side by side, commands.
+- [Give a creature files](giving-files.md): what the model gets of pictures, documents, sound and video.
+- [Voice](voice.md): speak into the message box, and have answers read aloud.
+- [Stickers](stickers.md): send them, let a Gems answer with one, make a pack.
+- [Channel rooms](channel-rooms.md): talk with a whole team in one room.
+- [The graph](graph.md): see a team as a drawing, and rewire it while it works.
+- [The workspace](workspace.md): files, the editor, what creatures changed, asking about lines.
+- [The terminal in the page](terminal-in-the-page.md): a shell in the folder of a creature, on its machine.
+- [What waits for you](proposals.md): approvals, questions, choices and finished work in one list.
+- [Canvas and Pearls](canvas.md): the pages, documents, pictures and videos your creatures make.
+- [Studio: raise a creature](raising-creatures.md): make a creature by talking, try it, change its parts.
+- [Inspector and saved sessions](inspector.md): every turn on a timeline, cost, search, comparison; Status and Debug.
+- [KT on a phone or tablet](phone-and-tablet.md): the same KT under a thumb.
+- [Settings](settings.md): every section, and what belongs to one device.
+- [Keys and screen reader](keyboard.md): all shortcuts of the page.
+
+## Work that goes on by itself
+
 - [Gems](gems.md): creatures that look after your whole KT and wake by themselves.
+- [Drives and /goal](goal.md): work a creature keeps at over many turns until its goal is reached.
+- [Computer use](computer-use.md): a screen for a creature: Linux, Windows, macOS, Android.
+- [Browser](browser.md): a real browser for a creature, with logins you give it.
+- [Work on a server or in a container](work-elsewhere.md): a creature here, its commands and files there.
 
-## Persist and search
+## Teams
 
-- [Sessions](sessions.md): persistence model and resume.
-- [History search](history-search.md): embedding providers, FTS and vector search, `search_history` tool.
+- [Terrariums](terrariums.md): several creatures in one team: channels, wires, recipes.
+- [One creature becomes two](become-two.md): a second one that knows what the first knows.
+- [Connect Claude Code, Codex, agy and others](connect-agents.md): in a team, in a session, or managing KT.
+- [Symbionts](symbionts.md): invite an agent from outside KT, with `kt-link`.
+- [External creatures](external-creatures.md): run another agent program as a creature.
 
-## Run it somewhere
+## Sessions, cost and upkeep
 
-- [Serving](serving.md): `kt web`, `kt app`, the `kt serve` daemon.
-- [Use from outside](use-from-outside.md): your KT on your phone, paired with a QR code.
-- [Authentication](authentication.md): host token, admin token, and user accounts.
-- [Laboratory](laboratory.md): multi-node deployments: `kt serve start --mode lab-host` + `kt lab-client`, per-worker credentials, multi-node terrariums, cluster resume.
-- [Docker deployment](deployment-docker.md): three compose recipes (AIO, host + workers, distributed) using the official GHCR images.
-- [systemd deployment](deployment-systemd.md): install as a hardened systemd service via `kt service install`.
-- [Reverse-proxy deployment](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
-- [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
-- [VS Code](vscode.md): your creatures beside your code, installed and started from the editor.
-- [Package managers](package-managers.md): install and update with apt, dnf, winget or Homebrew.
-- [Company and school networks](company-networks.md): proxies, certificates of the network, mirrors, a home folder on a share.
-- [Downloads that do not arrive](downloads.md): when GitHub or PyPI does not answer or crawls, and how to choose where files come from.
-- [App update](app-update.md): how the desktop app and the one-line install update themselves.
-- [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
-- [Two conversations at once](multi-chat.md): a second conversation beside the first.
-- [Give a creature files](giving-files.md): what the model gets of pictures, documents and other files.
-- [Give somebody a copy](give-a-copy.md): a session or a Pearl for another account of the same server.
-- [Splitting tabs](split-tabs.md): several tabs side by side.
-- [Slash commands in the web chat](web-chat-slash-commands.md)
-- [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.
+- [Sessions](sessions.md): why a creature stops, resume, projects, compaction, moving a session.
+- [History search](history-search.md): find what was said, by words or by meaning.
+- [Cost](cost.md): what a session spends, and how to spend less.
+- [Give somebody a copy](give-a-copy.md): a session or a Pearl for another account.
+- [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are elsewhere now.
+- [Updates](app-update.md): how the app and the one-line install update themselves.
+
+## Terminal, app and editor
+
+- [The terminal interface](ktui.md): pages, keys and commands of ktui.
+- [Terminal commands](terminal-commands.md): `kt`, its launcher, sessions that outlive the terminal.
+- [KT in scripts](scripts.md): one task from a shell script, CI or cron.
+- [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the page.
 - [Rich CLI](cli-multi-creature.md): the older inline front end.
-- [Canvas](canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
-- [Proposals](proposals.md): answer what creatures ask, look at what they hand in and say what to change.
-- [Stickers](stickers.md): send them, let a Gems answer with one, and make a pack of your own.
-- [Voice](voice.md): speak into the message box, with a model of your own computer if you like, and have answers read aloud.
-- [Chat widgets](chat-widgets.md): inline UI, how a creature uses `canvas`, and widget renderers for packages.
+- [Desktop app](desktop-app.md): tray, shortcut, windows, the terminal command.
+- [VS Code](vscode.md): your creatures beside your code.
 
-## Learn from code
+## Other devices and servers
 
-- [Examples](examples.md): what every folder under `examples/` demonstrates.
+- [Use from outside](use-from-outside.md): your KT on your phone, paired with a QR code.
+- [Laboratory](laboratory.md): several computers as one KT.
+- [Serving](serving.md): `kt web`, `kt app`, the `kt serve` daemon.
+- [Authentication](authentication.md): host token, admin token, user accounts.
+- [Docker](deployment-docker.md): compose recipes with the official images.
+- [systemd](deployment-systemd.md): KT as a service of Linux.
+- [Reverse proxy](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel in front.
+- [Package managers](package-managers.md): apt, dnf, winget, Homebrew.
+- [Company and school networks](company-networks.md): proxies, certificates, mirrors.
+- [Downloads that do not arrive](downloads.md): choose where files come from.
 
-## See also
+## Build by hand
 
-- [Concepts](../concepts/README.md): why things work the way they do.
-- [Reference](../reference/README.md): exhaustive lookup.
-- [Development](../dev/README.md): contributing to the framework itself.
+- [Creatures](creatures.md): the folder of a creature: config, prompt, tools, inheritance.
+- [Configuration](configuration.md): "how do I set X" recipes.
+- [Custom modules](custom-modules.md): tools, triggers, inputs, outputs and sub-agents of your own.
+- [Plugins](plugins.md): step into a turn: hooks and prompt contributions.
+- [Sub-agents](sub-agents.md): specialists inside a creature.
+- [MCP](mcp.md): tools of other programs.
+- [MCP server](mcp-server.md): KT's tools for other programs.
+- [Packages](packages.md): install, make and share them.
+- [Chat widgets](chat-widgets.md): interactive UI in answers, and renderers of your own.
+- [UI extensions](ui-extensions.md): settings and overlays a package brings.
+
+## From Python
+
+- [Programmatic usage](programmatic-usage.md): `Terrarium`, `Studio`, `Creature` and `Agent` in your own program.
+- [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines.
+- [Studio from Python](studio.md): catalog, sessions, settings and editors as one class.
+- [Session files for programs](session-files.md): what is in a `.kohakutr`, `SessionReader`, history over HTTP.
+- [Programmatic Drive](programmatic-drive.md): create and watch long-lasting work.
+- [Drive identity recovery](drive-identity-recovery.md): what Drives keep when a session is stopped.
+- [Examples](examples.md): what every folder under `examples/` shows.

@@ -1,6 +1,6 @@
 ---
-title: Studio
-summary: Use the Studio class to manage catalog, identity, active sessions, saved sessions, attach policies, and editor workflows.
+title: Studio from Python
+summary: "The Studio class: catalog, settings, active and saved sessions, attach policies and editors, for a service or a script of your own."
 tags:
   - guides
   - studio
@@ -8,10 +8,9 @@ tags:
   - embedding
 ---
 
-# Studio Guide
+# Studio from Python
 
-For readers embedding KohakuTerrarium in a Python service, automation
-script, or custom dashboard.
+For a Python service, a script or a page of your own. The page Studio, where creatures are made, is in [Studio: raise a creature](raising-creatures.md).
 
 `Studio` is the management facade above the `Terrarium` runtime engine.
 It wraps an engine and groups the shared operations that CLI commands
