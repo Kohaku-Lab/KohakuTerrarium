@@ -16,6 +16,7 @@ from kohakuterrarium.launcher.outside.told import (
 )
 from kohakuterrarium.launcher.package_install import SITE, PackageInstall
 from kohakuterrarium.launcher.paths import runtime_dir
+from kohakuterrarium.launcher.tree_ops import HeldError
 from kohakuterrarium.launcher.trouble import words
 from kohakuterrarium.launcher.trouble.managed import repair_there
 
@@ -32,7 +33,7 @@ _IN_THE_WAY = {
 }
 
 # troubles of the computer: another way to get a release meets them as well
-OF_THE_COMPUTER = (words.DISK_FULL, words.NOT_WRITABLE)
+OF_THE_COMPUTER = (words.DISK_FULL, words.NOT_WRITABLE, words.HELD)
 # troubles of the list of versions, which say nothing about what is installed here
 OF_THE_LIST = (words.NO_LIST, words.NOT_OFFERED)
 
@@ -48,6 +49,8 @@ def trouble_of(error: BaseException) -> str:
     for cause in _causes(error):
         if isinstance(cause, LockBusy):
             return words.BUSY
+        if isinstance(cause, HeldError):
+            return words.HELD
         if isinstance(cause, urllib.error.URLError):
             way = way_of(cause)
             return _IN_THE_WAY.get(way.kind if way else "", words.NO_DOWNLOAD)

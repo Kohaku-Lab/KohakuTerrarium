@@ -445,6 +445,17 @@ class TestInstallPs1:
             result = self._run(tmp_path, body, shell, NO_PROXY="127.0.0.1")
         assert result.stdout.strip() == "here", result.stderr
 
+    def test_a_place_that_is_passed_over_leaves_nothing_on_the_screen(self, tmp_path):
+        """The runtime then comes from elsewhere; only when nothing does, this is said."""
+        with socket.create_server(("127.0.0.1", 0)) as closed:
+            place = f"http://127.0.0.1:{closed.getsockname()[1]}/a.zip"
+        body = f"""try {{ Get-KtHurried "{place}" "{tmp_path / "a.zip"}" }} catch {{ $said = "$_" }}
+"[screen ends]"
+$said"""
+        ran = self._run(tmp_path, body, HTTPS_PROXY="")
+        assert ran.stderr == "" and ran.stdout.startswith("[screen ends]")
+        assert place in ran.stdout and "HTTPS_PROXY" in ran.stdout
+
     @pytest.mark.parametrize("with_tar", [True, False], ids=["tar", "zipfile"])
     def test_the_archive_is_unpacked_with_and_without_tar(self, tmp_path, with_tar):
         archive = tmp_path / "runtime.zip"

@@ -1,6 +1,11 @@
 """update_runner: which release becomes the active one, from the shell and from the feed."""
 
 import hashlib
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +17,7 @@ from kohakuterrarium.launcher import (
     tree_ops,
     update_runner,
 )
+from kohakuterrarium.launcher.trouble import words
 from tests.unit.launcher.conftest import release_members, write_archive
 
 LISTS = (
@@ -75,6 +81,30 @@ def test_the_newest_shipped_archive_counts_and_its_manifest_file_does_not(ship):
     ship("2.2.5")
     ship("2.2.5rc1")
     assert update_runner.bundled_version() == "2.2.5"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows keeps what is in use")
+@pytest.mark.parametrize("use", ["runs", "open"])
+def test_a_repair_replaces_what_runs_and_leaves_what_is_held_open(
+    feed, monkeypatch, use
+):
+    """What the person then does is ``kt serve stop``, which needs a release to start."""
+    monkeypatch.setattr(tree_ops, "HELD_SECONDS", 0)
+    _activate("2.0.0")
+    program = paths.version_dir("2.0.0") / "used.exe"
+    shutil.copy(Path(os.environ["SystemRoot"]) / "System32/more.com", program)
+    feed("2.0.0")
+    with subprocess.Popen([program], stdin=subprocess.PIPE) as running:
+        held = program.with_name("held.txt").open("w") if use == "open" else None
+        result = update_runner.reset()
+        assert running.poll() is None and _active() == "2.0.0"
+        assert program.exists() is bool(held)
+        if held:
+            held.close()
+            assert result.trouble == words.HELD
+            result = update_runner.reset()
+        assert result.ok and not program.exists()
+        running.kill()
 
 
 @pytest.mark.parametrize(

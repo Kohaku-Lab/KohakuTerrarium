@@ -51,7 +51,8 @@ def test_promoting_replaces_an_earlier_tree_of_the_same_version():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows keeps what is in use")
-def test_a_release_in_use_is_not_taken_apart_for_its_successor():
+def test_a_release_in_use_is_not_taken_apart_for_its_successor(monkeypatch):
+    monkeypatch.setattr(tree_ops, "HELD_SECONDS", 0)
     _install("1.5.1")
     final = paths.version_dir("1.5.1")
     for name in ("a", "used", "z"):

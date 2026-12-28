@@ -90,6 +90,7 @@ pipx install "kohakuterrarium[ktui]"     # or: uv tool install "kohakuterrarium[
 
 - `apt remove` 和 `dnf remove` 还会结束后台运行的服务器和 worker；更新不会。
 - 终端里开着的 KT 会一直运行到你关掉它；命令会告诉你是哪个进程。
+- 在 Windows 上，命令结束后文件会在后台删除，可能需要一分钟左右。这时就可以马上再装 KT。
 - pip 不会删掉它给 KT 装的依赖库。如果 KT 单独用了一个虚拟环境，直接删那个目录。
 - 同一台电脑上还有别的 KT 时，两边共用的东西会保留。
 - `sudo kt service install` 装的服务只会列出来，并给出要让管理员执行的命令。

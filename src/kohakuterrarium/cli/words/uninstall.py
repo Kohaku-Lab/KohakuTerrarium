@@ -232,6 +232,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium을 제거했습니다.",
         "KohakuTerrarium ist entfernt.",
     ),
+    "Its files are deleted in the background; this may take a minute.": (
+        "檔案會在背景刪除，可能要一分鐘左右。",
+        "文件会在后台删除，可能需要一分钟左右。",
+        "ファイルはバックグラウンドで削除されます。1 分ほどかかることがあります。",
+        "파일은 백그라운드에서 삭제되며 1분 정도 걸릴 수 있습니다.",
+        "Die Dateien werden im Hintergrund gelöscht; das kann eine Minute dauern.",
+    ),
     "KT is still open (process {pids}). It goes on until it is closed.": (
         "KT 還開著（process {pids}）。關掉它之前會一直跑。",
         "还有开着的 KT（进程 {pids}），它会继续运行，直到你关掉它。",
