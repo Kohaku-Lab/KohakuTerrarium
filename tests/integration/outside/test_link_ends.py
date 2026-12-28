@@ -241,6 +241,9 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         await kt.ask("DELETE", f"/active/{row['runtime_id']}")
         code, said = await agent.run("who")
         assert code == 1 and "not open now" in said
+        code, said = await agent.run(*line.split())
+        assert code == 0 and said.count("not open now") == 1
+        assert said.index("You are claude in") < said.index("not open now")
         waiting = asyncio.create_task(agent.run("wait"))
         links = Path(agent.env["KT_LINK_HOME"])
         await wait_until(lambda: any(links.glob("claude.*.wait")), timeout=30)

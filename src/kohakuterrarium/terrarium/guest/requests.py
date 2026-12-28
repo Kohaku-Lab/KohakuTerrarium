@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.guest.seat import give_up, hear_channels, record_
 from kohakuterrarium.terrarium.guest.talk import (
     ask_user,
     find_channel,
+    find_creature,
     may_join,
     send,
 )
@@ -121,12 +122,29 @@ async def _hang_up(engine: "Terrarium", guest: "Creature", body: dict) -> dict:
 
 
 async def _read(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    """What the guest heard and said; ``at`` is one ``#channel``, or whom it wrote with."""
     after, last = body.get("after"), body.get("last")
-    messages = await record_of(guest).history(
-        after=None if after is None else float(after),
-        last=None if last is None else max(1, int(last)),
-    )
-    return {"messages": messages}
+    part = {
+        "after": None if after is None else float(after),
+        "last": None if last is None else max(1, int(last)),
+    }
+    at, record = str(body.get("at") or "").removeprefix("@"), record_of(guest)
+    if at.startswith("#"):
+        channel = at[1:]
+        find_channel(engine, guest, channel)
+        if channel not in {*guest.listen_channels, *guest.send_channels}:
+            may_join(engine, guest, channel)
+        return {"messages": await record.history(**part, channel=channel)}
+    if at in ("", USER):
+        return {"messages": await record.history(**part, other=at)}
+    try:
+        name = find_creature(engine, guest, at).name
+    except NotFoundError:
+        # One that is gone; what it wrote is still there.
+        if messages := await record.history(**part, other=at):
+            return {"messages": messages}
+        raise
+    return {"messages": await record.history(**part, other=name)}
 
 
 async def _again(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:

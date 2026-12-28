@@ -132,7 +132,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("--wake", choices=["codex"], help="stay, and prompt this agent")
     sub = add("read", read_cmd, "Read what was said before.")
-    sub.add_argument("session", nargs="?", help="in the whole KT: one to read")
+    sub.add_argument(
+        "where",
+        nargs="?",
+        type=_name,
+        metavar="WHERE",
+        help="one '#channel', or NAME: what you and they wrote to each other; "
+        "in the whole KT a session",
+    )
     sub.add_argument("--after", type=_time, metavar="TIME", help="14:30 or a date too")
     sub.add_argument("--last", type=int, metavar="N", help="default 20")
     for name, about in (

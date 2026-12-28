@@ -1,6 +1,7 @@
 """The program of the agent that runs the command, and the one that runs this."""
 
 import ctypes
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -16,6 +17,23 @@ BESIDE = "KT_LINK_BESIDE"
 
 def agent_session() -> str:
     return next((os.environ[n] for n in _AGENT_SESSIONS if os.environ.get(n)), "")
+
+
+def claude_folder() -> Path | None:
+    """The folder in which the Claude Code around this command was started, where it says so.
+
+    From there it takes its settings, whatever folder its commands run in.
+    """
+    kept = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    file = kept / "sessions" / f"{os.environ.get('CLAUDE_PID', '')}.json"
+    try:
+        session = json.loads(file.read_text(encoding="utf-8"))
+        # An earlier program had the same number.
+        if session["sessionId"] != os.environ.get("CLAUDE_CODE_SESSION_ID"):
+            return None
+        return Path(session["cwd"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 class _ProcessEntry(ctypes.Structure):

@@ -15,6 +15,7 @@ import pytest
 
 from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.link.one_file import one_file
+from tests.helpers.managers.outside_agent import stand_in_codex
 
 # The program as a machine without KT has it.
 client = ModuleType("kt_link")
@@ -302,26 +303,7 @@ class TestCodex:
     def codex(self, kt, tmp_path, monkeypatch):
         """A stand-in ``codex`` program that writes down its arguments."""
         log, folder = tmp_path / "codex.log", tmp_path / "bin"
-        folder.mkdir()
-        script = folder / "note.py"
-        script.write_text(
-            "import json, os, sys\n"
-            "if '--help' in sys.argv:\n"
-            "    print(os.environ.get('CODEX_HELP', 'Usage: codex queue --thread ID'))\n"
-            "    print(os.environ.get('CODEX_WARNS', ''), file=sys.stderr)\n"
-            f"else:\n    open({str(log)!r}, 'a').write("
-            "json.dumps(sys.argv[1:]) + '\\n')\n"
-            f"    busy = {str(folder / 'busy')!r}\n"
-            "    if os.path.exists(busy):\n        os.remove(busy)\n        sys.exit(1)\n",
-            encoding="utf-8",
-        )
-        if os.name == "nt":
-            line = f'@"{sys.executable}" "{script}" %*\n'
-            (folder / "codex.cmd").write_text(line, encoding="utf-8")
-        else:
-            program = folder / "codex"
-            program.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
-            program.chmod(0o755)
+        stand_in_codex(folder, log)
         monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv("CODEX_THREAD_ID", "thread-1")
 
@@ -483,7 +465,21 @@ class TestCodex:
         assert said.code == 1 and told in said.err
         assert joined.asked == []
 
-    @pytest.mark.parametrize("command", [["join", "a"], ["skill"]])
+    def test_in_its_sandbox_it_reads_first_that_it_is_in(
+        self, codex, kt, link, monkeypatch
+    ):
+        """Codex may show the two streams in any order, and took the note for a refusal."""
+        monkeypatch.setenv("CODEX_WARNS", KEPT_IN)
+        said = link("join", "a")
+        assert said.code == 0 and said.err == ""
+        assert said.out.startswith("You are claude in the session demo (normal).")
+        # It is told what it can do instead, never what fails here.
+        assert "`kt-link wait --for 0`" in said.out and "--wake codex" not in said.out
+        kt.answers["send"] = [{"to": "bob"}]
+        sent = link("send", "bob", "hi").out
+        assert "`kt-link wait --for 0`" in sent and "--wake codex" not in sent
+
+    @pytest.mark.parametrize("command", [["join", "a", "--no-wake"], ["skill"]])
     def test_it_gets_its_rules_at_the_end(self, link, command, monkeypatch):
         assert "You run in Codex" not in link(*command).out
         monkeypatch.setenv("CODEX_THREAD_ID", "t")
@@ -603,26 +599,30 @@ class TestHook:
         main(["join", "a"])
         kt.answers["send"] = [{"to": "bob"}] * 2
         main(["send", "bob", "hi"])
-        assert capsys.readouterr().err == ""
+        assert capsys.readouterr().out.endswith("Sent to bob.\n")
         clock[0] += 60
         main(["send", "bob", "hi"])
-        assert "Nothing wakes you yet" in capsys.readouterr().err
+        said = capsys.readouterr().out
+        assert "settings.local.json does not run, so nothing wakes you" in said
 
 
 class TestWhoCanBeWoken:
     DEAF = "Nothing wakes you yet"
 
     def test_a_message_says_so_while_nothing_waits(self, joined, link, tmp_path):
-        joined.answers["send"] = [{"to": "bob"}] * 3
+        joined.answers["send"] = [{"to": "bob"}] * 4
         said = link("send", "bob", "hi")
-        assert said.out == "Sent to bob.\n"
-        assert f"{self.DEAF}: start `kt-link wait` in the background" in said.err
+        told = f"Sent to bob.\n{self.DEAF}: start `kt-link wait` in the background"
+        assert said.out.startswith(told)
+        # For a program the result stays alone.
+        said = link("send", "bob", "hi", "--json")
+        assert json.loads(said.out) == {"to": "bob"} and self.DEAF in said.err
         with client.places()[0].listening():
-            assert link("send", "bob", "hi").err == ""
+            assert link("send", "bob", "hi")[1:] == ("Sent to bob.\n", "")
             # A command that was killed leaves its mark, which runs out.
             [mark] = (tmp_path / "links").glob("*.wait")
-            os.utime(mark, (time.time() - 60, time.time() - 60))
-            assert self.DEAF in link("send", "bob", "hi").err
+            os.utime(mark, (time.time() - 600, time.time() - 600))
+            assert self.DEAF in link("send", "bob", "hi").out
         # Or the program that made it runs no more.
         with subprocess.Popen([sys.executable, "-c", ""]) as ended:
             ended.wait()
@@ -654,10 +654,10 @@ class TestWhoCanBeWoken:
             {"text": "What runs.", "failed": False},
         ]
         said = link("call", "kt_start", "{}")
-        assert "run `kt-link wait --wake codex` before" in said.err
+        assert "run `kt-link wait --wake codex` before" in said.out
         for tool, code in (("kt_start", 1), ("kt_look", 0)):
             said = link("call", tool, "{}")
-            assert said.code == code and said.err == ""
+            assert said.code == code and "wake" not in said.out + said.err
 
 
 class TestChannels:
@@ -686,7 +686,7 @@ class TestChannels:
         joined.answers["send"] = [
             {"to": "#plans", "quoted": quoted} for quoted in (True, False)
         ]
-        assert link("send", *words).out == "Sent to #plans.\n"
+        assert link("send", *words).out.startswith("Sent to #plans.\n")
         asked = {"to": "#plans", "text": text, "reply_to": "#1a2b3c"}
         assert joined.asked == [("send", asked)]
         assert "there is no message #1a2b3c" in link("send", *words).out
@@ -697,6 +697,8 @@ class TestReading:
         "words, asked",
         [
             ([], {"after": None, "last": 20}),
+            # cmd.exe leaves the quotes in the word.
+            (["'#plans'"], {"after": None, "last": 20, "at": "#plans"}),
             (["--after", "12.5"], {"after": 12.5, "last": None}),
             (["--last", "3", "--after", "5"], {"after": 5.0, "last": 3}),
             (
@@ -707,7 +709,7 @@ class TestReading:
                 },
             ),
         ],
-        ids=["the last ones", "a stamp", "both", "a date"],
+        ids=["the last ones", "a channel", "a stamp", "both", "a date"],
     )
     def test_read_asks_for_a_part(self, joined, link, words, asked):
         joined.answers["read"] = [{"messages": []}]
@@ -924,8 +926,7 @@ class TestTheWholeKt:
         assert git("status", "--porcelain") == before
         assert link(*asked, "git diff nothing").code == 1
 
-    @pytest.mark.parametrize("words", [["allow", "bob"], ["read", "fox"]])
-    def test_a_guest_of_one_session_is_told_so(self, joined, link, words):
-        said = link(*words)
+    def test_a_guest_of_one_session_is_told_so(self, joined, link):
+        said = link("allow", "bob")
         assert said.code == 1 and "invited to the whole KT" in said.err
         assert joined.asked == []

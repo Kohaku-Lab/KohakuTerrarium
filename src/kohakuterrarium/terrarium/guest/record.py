@@ -130,11 +130,24 @@ class GuestRecord:
         return self._messages(rows), end
 
     async def history(
-        self, *, after: float | None = None, last: int | None = None
+        self,
+        *,
+        after: float | None = None,
+        last: int | None = None,
+        channel: str = "",
+        other: str = "",
     ) -> list[dict[str, Any]]:
-        """Messages later than the time ``after``, or the ``last`` ones, or all."""
+        """Messages later than the time ``after``, or the ``last`` ones, or all.
+
+        ``channel`` keeps those of one channel, ``other`` those that the guest and the one of
+        this name wrote to each other.
+        """
         ends = self._readable(self.end()["ends"])
-        messages = self._messages(await self._run(_rows_back, ends, after, last))
+        only = channel or (self.direct if other else "")
+        if only:
+            ends = {name: end for name, end in ends.items() if name == only}
+        rows = await self._run(_rows_back, ends, after, last, other)
+        messages = self._messages(rows)
         return messages[-last:] if last else messages
 
     def _readable(self, ends: Ends) -> Ends:
@@ -182,10 +195,16 @@ def _rows_between(store: Any, start: Ends, ends: Ends) -> list[tuple[str, dict]]
     ]
 
 
+def _with(row: dict, other: str) -> bool:
+    """Whether a direct message was written by or to ``other``."""
+    return other in (row.get("sender"), (row.get("metadata") or {}).get("to"))
+
+
 def _rows_back(
-    store: Any, ends: Ends, after: float | None, last: int | None
+    store: Any, ends: Ends, after: float | None, last: int | None, other: str = ""
 ) -> list[tuple[str, dict]]:
-    """Rows from the end of every channel back to a time or a count."""
+    """Rows from the end of every channel back to a time or a count; with ``other`` the
+    direct messages with that one."""
     found: list[tuple[str, dict]] = []
     for name, end in ends.items():
         mine: list[tuple[str, dict]] = []
@@ -195,7 +214,7 @@ def _rows_back(
             wanted = [
                 r for r in rows if after is None or float(r.get("ts") or 0) > after
             ]
-            mine[:0] = [(name, row) for row in wanted]
+            mine[:0] = [(name, row) for row in wanted if not other or _with(row, other)]
             if after is not None and len(wanted) < len(rows):
                 break
             end = start
