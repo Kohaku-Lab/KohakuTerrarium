@@ -485,33 +485,39 @@
   background: linear-gradient(transparent 40%, color-mix(in oklab, var(--kg-mark-aquamarine) 22%, transparent) 40%) var(--kg-card);
 }
 
-/* KT itself. A sentence stands beside its picture, which is as large as the page allows. */
+/* KT itself. What one can do there stands beside each picture. */
 .front > .looks {
   padding-top: var(--row);
 }
 
-.looks ul {
+.places {
   display: grid;
   gap: clamp(36px, 4.4vw, 64px);
   margin-top: 28px;
 }
 
-.looks li {
+.looks article {
   display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
-  gap: 12px clamp(24px, 2.6vw, 40px);
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: 14px clamp(24px, 2.6vw, 40px);
 }
 
-.looks li p {
+.looks h3 {
+  line-height: 1.4;
+}
+
+.looks li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--kg-line);
   color: var(--kg-text-2);
 }
 
+.looks li:last-child {
+  border-bottom: 0;
+}
+
 .looks li b {
-  display: block;
-  margin-bottom: 4px;
   color: var(--kg-text);
-  font-size: var(--site-h3);
-  line-height: 1.4;
 }
 
 .shot {
@@ -908,7 +914,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .looks li,
+  .looks article,
   .with ul,
   .dev .first,
   .kin.live,
