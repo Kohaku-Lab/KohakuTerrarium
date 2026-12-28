@@ -1042,8 +1042,11 @@ class TestNodeProcessIntegration:
             assert hers.keeper.status.pid not in (None, pid)
             assert his.keeper.status.state == "ready"
 
-            # With a Gem it stays, whether the Gem works or not.
-            assert ann.post("/api/gems", json={"name": "Ruby"}).status_code == 200
+            # With a Gem it stays, whether the Gem works or not. The page it is made in is
+            # open: making it may take longer than the short time it may be idle here.
+            with ann.websocket_connect(chat):
+                made = ann.post("/api/gems", json={"name": "Ruby"})
+                assert made.status_code == 200
             gem = hers.keeper.status.pid
             time.sleep(2.5)
             assert hers.keeper.status.pid == gem
