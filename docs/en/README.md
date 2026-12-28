@@ -26,7 +26,7 @@ use them in the page, in an app, in the terminal, in your editor and from your p
 | Bring Claude Code, Codex or agy in | [Connect agents](guides/connect-agents.md) |
 | Have something looked after without you | [Gems](guides/gems.md) · [Drives and /goal](guides/goal.md) |
 | Make a creature of your own | [Studio](guides/raising-creatures.md) · [First creature by hand](tutorials/first-creature.md) |
-| Use it from your phone, or put it on a server | [Use from outside](guides/use-from-outside.md) · [Serving](guides/serving.md) |
+| Use it from your phone, or put it on a server | [Use from outside](guides/use-from-outside.md) · [Serving](guides/serving.md) · [Where KT runs](guides/where-it-runs.md) |
 | Work in the terminal | [The terminal interface](guides/ktui.md) · [Every command](reference/cli.md) |
 | Use it in a Python program | [Programmatic usage](guides/programmatic-usage.md) · [Python API](reference/python.md) |
 | Work on KT itself | [Development](dev/README.md) · [Internals](dev/internals.md) · [Testing](dev/testing.md) |
