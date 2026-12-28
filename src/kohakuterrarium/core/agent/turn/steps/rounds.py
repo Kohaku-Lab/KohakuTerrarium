@@ -177,6 +177,8 @@ class AgentRoundsMixin:
         """
         turn, controller = self.running_turn, self.controller
         if turn.cut_calls.may_go_on(turn.fault):
+            # What the model says next is a message of its own.
+            turn.half_answer = []
             self._have_read(turn.cut_calls.event(turn.fault))
             return "time"
         with turn.waits.inside():

@@ -101,7 +101,7 @@ tags:
 | `temperature` | float | 模型的值 | 采样温度。这里写的值一定生效，`0` 也算。 |
 | `outage` | bool \| dict | 供应商的设置 | [服务没有响应时](#服务没有响应时)怎么办：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
 | `retry_policy` | dict | 模型的值 | 请求失败后怎么[重试](#openai-兼容的重试)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
-| `max_tokens` | int \| null | `null` | 对应解析出的 profile 的 `max_output`（单次回复的输出上限），不是 `max_context`（整个窗口）。 |
+| `max_tokens` | int \| null | `null` | 对应解析出的 profile 的 `max_output`（单次回复的输出上限），不是 `max_context`（整个窗口）。`codex` 后端的模型收不到它：服务接受的话，改写 `extra_body: {max_output_tokens: N}`。 |
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等于选模型里同名的那个选项（`@reasoning=`），所以对每个提供这个选项的模型都生效。模型没有某一档时，改用它下面最接近的一档；下面也没有，就用它最低的一档。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。会发给 Codex、Anthropic 和 OpenAI 的接口。 |
 | `extra_body` | dict | `{}` | 深度合并到解析出的预设的 `extra_body` 上（那里面可能已经带着变体的补丁）。 |
@@ -189,6 +189,8 @@ Anthropic 兼容接口还会自动给 system 消息和最后三条非工具的�
 - 模型不接受的 `thinking.type` 会改成 `adaptive` 发出。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 关不掉思考（`disabled`、`between_tools`）；没设 `output_config.effort` 时 effort 变成 `low`。预设本身会设它，所以要同时选 `@reasoning=low`。
 
 不管用哪个供应商，模型或内容过滤器拒绝请求，或者整个输出上限都花在思考上时，这一轮以 `UnusableResponseError` 结束。用 Claude 时，输出始终不符合通过 `extra_body` 设的 schema 也一样。这类回复里的原生工具调用一个都不执行，请求也不重发。被拒过的请求再发通常还是被拒：改一下消息，或换个模型。除了原生 Anthropic 供应商，拒绝之前已经收到的文字会留在对话里。`tool_format` 是文本格式时，到那时已经写完整的调用已经开始运行了。
+
+用 Responses API 的模型在写工具调用时碰到输出上限、回答被截断的话，KT 会告诉模型并再问一次，子代理的模型也一样。连续第二次被截断，这一轮就以 `CutCallError` 结束。会话和日志里会写明是哪个工具、参数有多长，以及参数的开头和结尾。
 
 只有文档里写明的值才算拒绝：`finish_reason: content_filter`、一条 `refusal` 消息或内容段、Responses 状态 `incomplete` 且原因是 `content_filter`，或者 OpenAI、Azure OpenAI、OpenRouter 的政策类错误码。`finish_reason` 不认识的回答照常使用。
 

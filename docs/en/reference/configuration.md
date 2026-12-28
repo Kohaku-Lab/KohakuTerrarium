@@ -249,6 +249,11 @@ the message or switch to another model. Except with the native Anthropic provide
 text that arrived before the decision stays in the conversation. With a text
 `tool_format`, a call that was complete by then has already started.
 
+When the output limit of a Responses API model cuts an answer inside a tool call,
+the model is told so and asked again, and a sub-agent's model too. After a second cut
+answer in a row the turn ends with `CutCallError`. The session and the log name the
+tool, the length of its arguments, and how they begin and end.
+
 A request counts as declined only on a documented value: `finish_reason:
 content_filter`, a `refusal` message or part, a Responses status `incomplete` with
 reason `content_filter`, or a policy error code of OpenAI, Azure OpenAI or

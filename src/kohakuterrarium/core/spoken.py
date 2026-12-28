@@ -26,7 +26,8 @@ class SpokenText:
     """What a creature says in a turn, with a paragraph between its messages.
 
     A message ends where a tool or a sub-agent is called, where somebody else speaks,
-    and where the model answers again, unless it goes on with an answer that broke off.
+    and where the model answers again, unless it goes on with an answer that broke off
+    otherwise than in a call that the output limit cut.
     """
 
     def __init__(self) -> None:
@@ -65,7 +66,8 @@ class SpokenText:
             self._replies.append(len(self.parts))
         elif kind == "assistant_message":
             metadata = ((data or {}).get("message") or {}).get("metadata") or {}
-            self._broke_off = "response_outcome" in metadata
+            outcome = metadata.get("response_outcome")
+            self._broke_off = outcome is not None and "cut_call" not in outcome
         elif kind == "assistant_round_start":
             self._parted = self._parted or not self._broke_off
             self._broke_off = False
