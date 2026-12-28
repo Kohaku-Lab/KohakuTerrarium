@@ -263,13 +263,8 @@ class HistoryIndex:
     def _prepare_tables(self) -> None:
         if not self._read_index():
             with self._as_one():
-                self._empty_tables()
-
-    def _empty_tables(self) -> None:
-        self._keywords.clear()
-        self._vectors.clear()
-        if self.embeds:
-            self.attach_embedder(self._embedder)
+                self._keywords.clear()
+                self._vectors.start_over()
 
     def index_step(self, agent: str) -> bool:
         """Index the next events of an agent from the Store; True while more remain."""
@@ -652,7 +647,10 @@ class HistoryIndex:
             with self._as_one():
                 self._index.begin()
                 self._index.commit()
-                self._empty_tables()
+                self._keywords.clear()
+                self._vectors.clear()
+                if self.embeds:
+                    self.attach_embedder(self._embedder)
 
     # -- search ------------------------------------------------------------
 

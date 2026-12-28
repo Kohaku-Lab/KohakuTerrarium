@@ -259,6 +259,22 @@ class VectorTable:
                 total += len(allowed.rows(_facts(pack))) if pack else 0
             self._vault[space_row(space["key"])] = {**space, "vectors": total}
 
+    def start_over(self) -> None:
+        """Delete every vector; the models that are in use stay known.
+
+        Another handle may have named its own just before, and makes vectors for it next.
+        """
+        kept = [
+            (key, self._vault.get(key)) for key in (ACTIVE_KEY, MODEL_KEY, SEALS_KEY)
+        ]
+        rows = [(key, value) for key, value in kept if value is not None]
+        for space in self.spaces():
+            empty = {**space, "rows_end": 0, "vectors": 0, "packs": 0}
+            rows.append((space_row(space["key"]), empty))
+        self._vault.clear()
+        if rows:
+            self._vault.put_many(rows)
+
     def clear(self) -> None:
-        """Delete the vectors of every model."""
+        """Delete the vectors of every model, and which these were."""
         self._vault.clear()
