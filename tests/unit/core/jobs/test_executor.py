@@ -505,12 +505,17 @@ class TestCallOrder:
         ex, tools = calls
         long = _LongTool(ToolConfig(background_after=0.02), gate=asyncio.Event())
         ex.register_tool(long)
-        ex.background_mover = lambda job_id: lambda: True
+        started_before = []
+
+        def move() -> bool:
+            started_before.append(bool(tools["b"].starts))
+            return True
+
+        ex.background_mover = lambda job_id: move
         await ex.submit("bash", {})
         await ex.submit("b", {})
-        await _settled()
-        assert not tools["b"].starts
         await wait_until(lambda: tools["b"].starts, what="the next one")
+        assert started_before == [False]
         assert tools["b"].active == 1 and long.active == 1
 
     async def test_a_stop_of_one_call_keeps_the_order_of_the_others(self, calls):

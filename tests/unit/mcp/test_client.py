@@ -250,12 +250,16 @@ class TestConnect:
         ],
         ids=["program", "address"],
     )
-    async def test_a_silent_server_ends_at_the_time_limit(self, sdk, config, said):
-        transport = sdk(_Session(silent=True))
+    async def test_a_silent_server_ends_at_the_time_limit(
+        self, sdk, config, said, monkeypatch
+    ):
+        session = _Session(silent=True)
+        transport = sdk(session)
         manager = MCPClientManager()
-        config = MCPServerConfig(
-            name="slow", command="c", connect_timeout=0.05, **config
-        )
+        config = MCPServerConfig(name="slow", command="c", connect_timeout=30, **config)
+        loop, ahead = asyncio.get_running_loop(), 0
+        now = loop.time
+        monkeypatch.setattr(loop, "time", lambda: now() + ahead)
         seen = set()
 
         async def look():
@@ -264,12 +268,16 @@ class TestConnect:
                 await asyncio.sleep(0)
 
         looking = asyncio.create_task(look())
+        connecting = asyncio.create_task(manager.connect(config))
+        # The time runs out once the server has been asked.
+        await session.asked.wait()
+        ahead = 30
         with pytest.raises(MCPTimeoutError) as caught:
-            await manager.connect(config)
+            await connecting
         looking.cancel()
         # Fault: the page says that it failed before it can say why.
         assert ("error", "") not in seen
-        message = f"MCP server slow: timed out after 0.05s{said}"
+        message = f"MCP server slow: timed out after 30s{said}"
         assert str(caught.value) == message
         assert [(s["status"], s["error"]) for s in manager.list_servers()] == [
             ("error", message)
