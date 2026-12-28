@@ -11,10 +11,9 @@ tags:
 
 ## What it is
 
-**Studio** is the management layer above the `Terrarium` runtime engine.
-It is not a UI and it is not another agent. It is the shared Python
-surface for things that every UI and automation script otherwise has to
-re-implement:
+**Studio** is the management layer above the `Terrarium` runtime engine: one Python
+surface for what every interface and every script needs, so that the page, the app, the command `kt` and
+your own program do the same thing in the same way:
 
 - package and built-in **catalog** lookup;
 - LLM profile, API key, MCP, and UI-preference **identity** state;
@@ -56,18 +55,9 @@ UI adapters.
 
 ## Why Studio exists
 
-Before Studio, the same responsibilities lived in multiple places:
-
-- package listing in both `kt list` and web routes;
-- profile/key/MCP logic in `kt config`, `kt model`, `kt login`, and
-  `/api/settings`;
-- active agent vs terrarium routes with duplicated lifecycle logic;
-- saved-session viewer/export/diff/resume code separate from runtime
-  session creation;
-- WebSocket chat/log/file/terminal endpoints each with their own attach
-  policy.
-
-Studio turns those into one implementation per concern. The CLI prints
+`kt list` and the Library page show the same packages; `kt config` and Settings change the same keys and models; a
+session is started, resumed, exported and watched from a terminal, a browser and a phone. Studio has one
+implementation of each. The CLI prints
 terminal-shaped output. The HTTP API serialises JSON. The frontend
 renders panels. But all of them ask Studio to do the work.
 
@@ -120,7 +110,7 @@ web / CLI / TUI adapter
 Consequences that follow from this direction:
 
 - A programmatic caller can bypass Studio entirely and pass explicit
-  objects (see [Programmatic Drive](../guides/programmatic-drive.md)).
+  objects (see [Drives in Python](../guides/programmatic-drive.md)).
   Passing an existing engine to `Studio(engine=...)` never overwrites
   that engine's explicit configuration with the settings file.
 - Saving settings and applying them to a live engine are **separate**
@@ -153,10 +143,12 @@ The web dashboard exposes these through HTTP/WebSocket adapters. The
 programmatic streaming helpers can live there without changing the
 runtime engine.
 
-## Don't confuse Studio with the web dashboard
+<a id="dont-confuse-studio-with-the-web-dashboard"></a>
 
-The web dashboard is a UI. Studio is the Python management layer the
-dashboard calls. You can use Studio with no web server:
+## Studio without a page
+
+The web dashboard calls Studio, and so can you, with no web server. (The page **Studio** in the
+dashboard is where you build creatures; it is one part of this.)
 
 ```python
 from kohakuterrarium import Studio

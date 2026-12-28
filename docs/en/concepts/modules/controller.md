@@ -16,8 +16,7 @@ off a queue, asks the LLM to respond, dispatches the tool and
 sub-agent calls that come back, collects the results, and decides
 whether to loop.
 
-It is *not* "the brain." The brain is the LLM. The controller is the
-thin code that makes the LLM actually do work over time.
+The brain is the LLM; the controller is the thin code that makes it do work over time.
 
 ## Why it exists
 

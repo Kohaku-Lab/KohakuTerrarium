@@ -1770,7 +1770,9 @@ python_dependencies:
 | `version` | str | Semver. |
 | `description` | str | What the package is for. |
 | `description_i18n` | dict[str,str] | `description` in other languages, by the language of the interface: `zh-TW`, `zh-CN`, `ja`, `ko`, `de`. Each entry of a list below may have one beside its own `description`. The page and ktui show it; a missing one shows `description`. |
-| `framework` | str | The KT version the author tried the package with. |
+| `framework` | str | The KT versions the author tried the package with, such as `>=3.0,<4.0`. |
+| `author`, `authors`, `license`, `homepage`, `repository`, `tags` | | What is told about the package. |
+| `packages` | list | [Other packages it needs](../guides/packages.md#other-packages-it-needs): what `kt install` takes, or `{name, from}`. |
 | `creatures` | list | `[{name, path?, description?}]`: creature configs, under `creatures/<name>/` unless `path` says otherwise. |
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |
 | `tools` | list | `[{name, module, class}]`: contributed tool classes. |

@@ -298,5 +298,5 @@ Layout, theme, language, panel widths and notifications are in `~/.kohakuterrari
 ## See also
 
 - [Terminal commands](terminal-commands.md): install, start, attach, and sessions that outlive the terminal.
-- [CLI and UI equivalents](cli-and-ui-equivalents.md): the same tasks in the web interface.
+- [The same in the page, ktui and kt](cli-and-ui-equivalents.md): the same tasks in the web interface.
 - [`kt ui`](../reference/cli.md): every option.

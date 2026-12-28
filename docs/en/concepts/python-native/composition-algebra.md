@@ -37,8 +37,7 @@ approval, parallel ensemble picking the best answer, retry-with-
 fallback across providers. Doing this with bare `asyncio.gather` and
 `try/except` works but clutters your call sites.
 
-The operators are ergonomic sugar over asyncio. They do not introduce
-a new execution model. They just make "compose two agents" read like
+The operators are sugar over asyncio: "compose two agents" reads like
 "add two numbers."
 
 ## How we define it
@@ -149,10 +148,6 @@ Composition algebra is optional. Creature configs plus `Studio`,
 embedding use cases. The operators exist for when you *do* want
 multi-agent choreography from plain Python without managing a runtime
 graph.
-
-Status note: the algebra is useful but still evolving; the exact set
-of operators may grow or simplify based on feedback. Prefer it for
-internal pipelines, treat production uses as early-stable.
 
 ## See also
 

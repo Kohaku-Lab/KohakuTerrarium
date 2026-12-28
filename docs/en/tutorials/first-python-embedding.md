@@ -21,8 +21,7 @@ it.
 
 **Prerequisites:** Python 3.12 or newer, and you can read `async` / `await`.
 
-An agent in this framework is not a config; it is a Python object. A
-config describes one; `Agent.build(...)` constructs one you own. See
+An agent is a Python object. A config describes one; `Agent.build(...)` constructs one you own. See
 [agent-as-python-object](../concepts/python-native/agent-as-python-object.md)
 for the mental model.
 
@@ -269,7 +268,7 @@ already running other graphs.
 - [Programmatic usage guide](../guides/programmatic-usage.md): the
   task-oriented reference for the Python surface, including engine
   events, hot-plug, and validation.
-- [Composition algebra](../guides/composition.md): `>>`, `&`, `|`,
+- [Flows in Python](../guides/composition.md): `>>`, `&`, `|`,
   `*` operators for request-scoped pipelines.
 - [Sessions guide](../guides/sessions.md): everything about
   `.kohakutr` files.

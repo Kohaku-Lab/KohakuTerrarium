@@ -1,6 +1,6 @@
 ---
 title: Sub-agents
-summary: Configure bounded inspection helpers, service presets, custom sub-agents, and budgets.
+summary: "Helpers of one creature: what ships with KT, a side question with /btw, sub-agents of your own or of a project, their models and limits."
 tags:
   - guides
   - sub-agent
@@ -9,11 +9,13 @@ tags:
 
 # Sub-agents
 
-Sub-agents are private vertical delegation inside a creature. `explore` and
-`critic` start with their own prompt and the supplied task, not the parent's
-conversation. The default-on `fork` helper instead inherits a detached snapshot
-of the parent's effective context. Lightweight helpers inspect; graph creatures
-own substantial delegated work. The parent retains planning and decisions.
+A creature sends a helper to look something up or to check its work, several at once if it likes, and gets back only the
+answer; its own conversation stays short. You can use one yourself: `/btw` asks a side question that knows the
+conversation and leaves no trace in it.
+
+`explore` looks for things and `critic` checks; both begin with the task alone. `fork` knows all that
+its parent knows. A helper reads and reports, and the creature decides. For work that is larger than an answer, add a
+creature to the [team](terrariums.md).
 
 ## Where to set it
 
@@ -219,12 +221,10 @@ calls and 75/100 tool calls, with the `auto-compact` plugin pack selected.
 
 ## Migration from older configurations
 
-`worker`, `plan`, `research`, `coordinator`, and `response` are no longer builtin
-sub-agents.
+`worker`, `plan`, `research`, `coordinator`, and `response` are names of sub-agents that KT had before 3.0.
 Unknown or removed builtin entries produce a warning naming the entry and are
 skipped, including in strict startup. Valid entries still register and the
-creature remains runnable. Updating KT before kt-biome therefore does not brick
-an older creature configuration.
+creature remains runnable.
 
 Update kt-biome or remove stale entries. Keep planning with the parent, assign
 substantial work to graph creatures, or declare a custom sub-agent if an

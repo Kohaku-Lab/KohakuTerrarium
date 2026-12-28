@@ -31,7 +31,7 @@ Exact signatures: [reference/python](../reference/python.md).
 | `Terrarium` | The runtime engine. Per-creature working dirs, session files, channels, hot-plug, events. Use it as soon as you run more than one agent, or one agent you want persisted. |
 | `Creature` | A running agent inside the engine: `run`, `run_stream`, `attach`, `get_status`. Returned by `add_creature` / `with_creature`. |
 | `Studio` | The management facade above the engine (catalog, saved sessions, editors). See [the Studio guide](studio.md). |
-| `compose` | Request-scoped pipelines (`>>`, `&`, `\|`, `*`); see [Composition](composition.md). |
+| `compose` | Request-scoped pipelines (`>>`, `&`, `\|`, `*`); see [Flows in Python](composition.md). |
 
 Top-level imports: `from kohakuterrarium import Agent, Terrarium,
 Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader,
@@ -502,7 +502,7 @@ await agent.stop()
 
 ## See also
 
-- [Composition](composition.md): request-scoped pipelines.
+- [Flows in Python](composition.md): request-scoped pipelines.
 - [Sessions](sessions.md): persistence, resume, `SessionReader`.
 - [Packages](packages.md): `@pkg/...` refs and `packages.ensure`.
 - [Reference / Python API](../reference/python.md): exact signatures.

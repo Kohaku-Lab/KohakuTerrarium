@@ -1,6 +1,6 @@
 ---
 title: Terrariums
-summary: Horizontal multi-agent with channels, output wiring, privileged nodes, hot-plug, and observation.
+summary: "Several creatures on one thing: put a team together, let its members talk in rooms, hand answers on, change it while it runs, and save it as a recipe."
 tags:
   - guides
   - terrarium
@@ -9,15 +9,18 @@ tags:
 
 # Terrariums
 
-For readers composing several creatures that need to cooperate.
+Several creatures work on one thing: one writes and another checks, one leads and gives work out, or all talk in a
+room where you can write too. You see each of them live, can speak to each, and can change the team while it works.
 
-A **terrarium** is the runtime engine that hosts every running creature in the process. A standalone agent is a 1-creature graph; a multi-creature team is a connected graph wired by channels. The engine owns lifecycles, shared channels, hot-plug, output wiring, and the topology + session bookkeeping that follows graph changes. It runs no LLM and has no reasoning loop; the LLMs live in the creatures inside it. What the engine *does* decide is structural: which creatures share a connected component, which channel triggers fire on which agents, where each turn-end output gets delivered, which session store backs which graph. Creatures do not know they are in a terrarium; they listen on channel names, send on channel names, and the engine makes those names real.
+Two creatures are together as soon as one is added beside the other; a file is only needed for a team that you
+start again and again. That file, `terrarium.yaml`, is a **recipe**: these creatures, these channels, who hears whom,
+whose answer goes to whom.
 
-A `terrarium.yaml` config is a **recipe**: a sequence of "add these creatures, declare these channels, wire these edges" applied to the engine.
-
-Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged node](../concepts/multi-agent/privileged-node.md), [dynamic graph](../concepts/multi-agent/dynamic-graph.md), [channel](../concepts/modules/channel.md).
-
-We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's three terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
+A team lives in a **terrarium**, the part of KT that holds all running creatures, joins them and carries their messages. It
+thinks nothing itself: the models are in the creatures, and a creature is the same folder alone or in a team.
+How it is built: [terrarium](../concepts/multi-agent/terrarium.md),
+[privileged node](../concepts/multi-agent/privileged-node.md),
+[dynamic graph](../concepts/multi-agent/dynamic-graph.md), [channel](../concepts/modules/channel.md).
 
 ## Two creatures together
 
@@ -136,7 +139,7 @@ Applying one recipe to two differently-configured engines can therefore
 produce different Drive capabilities. Managed products (web, TUI, `kt`)
 resolve these arguments from [`drive-settings.yaml`](../reference/configuration.md#drive-settings-drive-settingsyaml)
 through Studio; the low-level engine never reads that file. See
-[Programmatic Drive](programmatic-drive.md).
+[Drives in Python](programmatic-drive.md).
 
 ## Auto-created channels
 
@@ -250,7 +253,7 @@ See [concepts/multi-agent/privileged-node](../concepts/multi-agent/privileged-no
 
 ## Hot-plug at runtime
 
-From the root (via tools) or programmatically through the engine:
+In the page and in ktui you do it on the graph, a creature with its tools, and a program through the engine:
 
 ```python
 from kohakuterrarium import Terrarium
@@ -366,13 +369,17 @@ event tells the receiver, and you, that this is a circle and which round it is. 
 left to do ends its turn without a written answer: it is not passed on, and the circle ends. So does one that
 repeats its last answer without having done anything. Your next message starts the count anew.
 
-## Position, honestly
+<a id="position-honestly"></a>
 
-Two cooperation mechanisms are enough to cover most teams today: channels (tool + trigger, voluntary) and output wiring (framework-level, automatic). The kt-biome terrariums exercise both: wiring for the deterministic pipeline edges, channels for the conditional branches and group-chat traffic.
+## A team, or sub-agents?
 
-What we're still learning is the idiom. The observer panel and TUI rendering of wiring events is thinner than channel-traffic rendering. Conditional edges still need channels because wiring can't branch; a small `when:` filter is something we want to understand through use rather than design up front. Content modes (`last_round` vs. `all_rounds` vs. summary) may become useful for pipelines that want scratch reasoning included; not clear yet. See the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md) for the full set of open questions.
+- **[Sub-agents](sub-agents.md)** when one creature can cut the work up itself and only needs the answers: they are private to
+  it, start with a task and end with a result.
+- **A team** when the parts are different trades, last longer than one task, should be seen and spoken to, or run on
+  different models or machines. Each member stays a creature that also works alone.
 
-Prefer **sub-agents** (vertical delegation inside one creature) when a single parent can do the decomposition itself; it's the simpler answer for most "I need context isolation" instincts. Reach for a terrarium when you genuinely want different creatures cooperating and want the individual creatures to stay portable as standalone configs.
+Within a team, wiring carries what always goes the same way, and channels what depends on a decision. A wire has no
+condition: where an answer goes to one of several, let the creature send it to a channel.
 
 ## Troubleshooting
 
@@ -388,6 +395,6 @@ Prefer **sub-agents** (vertical delegation inside one creature) when a single pa
 ## See also
 
 - [Creatures](creatures.md): each terrarium entry is a creature.
-- [Composition](composition.md): Python-side alternative when you need a small loop, not a full terrarium.
+- [Flows in Python](composition.md): Python-side alternative when you need a small loop, not a full terrarium.
 - [Programmatic Usage](programmatic-usage.md): the `Terrarium` engine.
 - [Concepts / terrarium](../concepts/multi-agent/terrarium.md): why terrariums look the way they do.

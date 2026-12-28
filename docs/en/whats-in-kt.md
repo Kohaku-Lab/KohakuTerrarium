@@ -373,7 +373,7 @@ Switched on and off while a creature runs. [Guide](guides/plugins.md) · [Refere
 
 ## Where creatures work
 
-- **Other computers with KT** `changed`: one team over several machines; a switch lets others join with one line. [Laboratory](guides/laboratory.md)
+- **Other computers with KT** `changed`: one team over several machines; a switch lets others join with one line. [Several computers](guides/laboratory.md)
   - A machine that is away keeps its place, and messages wait for it `new`.
 - **A server over SSH or a container** `new`: the creature, its keys and the conversation stay here, commands and files are there. Nothing is installed there. [Guide](guides/work-elsewhere.md)
 - **A screen of its own** `new` [Guide](guides/computer-use.md)
@@ -409,7 +409,7 @@ Switched on and off while a creature runs. [Guide](guides/plugins.md) · [Refere
   - **`kt validate`** `new` names each fault with file and line. **`kt extension new`** makes one that works at once.
 - **Pages of a package inside KT**: 18 places, from a tab to a tool's drawing or a tray entry. [UI extensions](guides/ui-extensions.md)
 - **Python**: run a creature, a team or all of KT from your program, with typed answers and events. [Guide](guides/programmatic-usage.md)
-- **Flows in Python** `changed`: `a >> b`, `a & b`, `a | b`, `a * 3`; `new` loops until done, time limits, typed answers, a record of what each step cost. [Composition](guides/composition.md)
+- **Flows in Python** `changed`: `a >> b`, `a & b`, `a | b`, `a * 3`; `new` loops until done, time limits, typed answers, a record of what each step cost. [Flows in Python](guides/composition.md)
 - **Tests without a model**: scripted models, recorders, builders. [Python API](reference/python.md)
 - **[Karyo](https://github.com/Kohaku-Lab/Karyo)** `new`: the loop of an agent as a library of its own, in Rust, for Python, TypeScript, Rust and C.
 - **HTTP and WebSocket**: everything the page does. [HTTP API](reference/http.md)

@@ -9,9 +9,8 @@ tags:
 
 # Multi-agent
 
-There are two distinct axes of multi-agent in KohakuTerrarium, and
-they solve different problems. Know which one you actually need
-before you reach for a terrarium.
+Agents work together in two ways in KohakuTerrarium. One creature sends out **sub-agents** and gets
+answers back; or several **creatures** stand side by side as equals and talk. Both can be mixed.
 
 ## Vertical (monolithic)
 
@@ -67,27 +66,17 @@ Reach for a terrarium when you genuinely want *different creatures*
 cooperating, and when the workflow is stable enough to be expressed as
 a topology.
 
-## Position, honestly
+<a id="position-honestly"></a>
 
-We treat terrarium as a **proposed architecture** for horizontal
-multi-agent. The pieces work together today: channels for optional /
-conditional traffic, **output wiring** for deterministic pipeline
-edges (a framework-level config that auto-delivers a creature's
-turn-end text into a target's event queue, no `send_channel` needed),
-plus hot-plug, observation, and lifecycle pings to root. kt-biome's
-`swe_team`, `deep_research` and `adaptive_team` terrariums exercise these
-end-to-end.
+## How creatures of a team pass work on
 
-What we're still learning is the idiom: when to prefer wiring vs.
-channels, how to express conditional branches without hand-rolled
-channel plumbing, how to surface wiring activity in the UI on par
-with channel traffic. Those open questions live in the
-[ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
+- **Channels** for what depends on a decision, and for talk that several should hear: a creature sends when and where it
+  sees fit.
+- **Output wiring** for what always goes the same way: the end of a turn is handed to the next creature, without
+  the model having to remember it.
+- **A direct message** (`group_send`) from one creature to another.
 
-Use terrarium where you genuinely want different creatures
-cooperating. Use sub-agents when the task decomposes naturally inside
-one creature; vertical stays simpler for most "I need context
-isolation" instincts. The framework doesn't pick between them.
+kt-biome's teams `swe_team`, `deep_research` and `adaptive_team` show them together.
 
 ## Runtime resources: session, channel, drive
 

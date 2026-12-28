@@ -25,8 +25,8 @@ inside a terrarium. Full: [what is an agent](foundations/what-is-an-agent.md).
 The reasoning loop inside a creature. Pulls events off a queue, asks
 the LLM to respond, dispatches tool and sub-agent calls that come
 back, feeds their results in as new events, decides whether to loop.
-Not "the brain": the LLM is the brain; the controller is the loop
-that makes the LLM act over time. Full: [controller](modules/controller.md).
+The LLM is the brain; the controller is the loop
+that makes it act over time. Full: [controller](modules/controller.md).
 
 ## Input
 
@@ -180,9 +180,9 @@ package discovery, LLM profiles and API keys, active session
 lifecycle, saved-session resume / fork / export, workspace
 creature / module CRUD, and attach-policy advertisement. The web
 dashboard, desktop app, `kt` CLI, and your own Python code all
-delegate to Studio instead of duplicating logic. Studio is *not* a UI;
-the dashboard is one of several adapters over it. Full:
-[studio](studio.md).
+delegate to Studio, each as an adapter over it. Full:
+[studio](studio.md). The page called **Studio** is where you
+[raise and change creatures of your own](../guides/raising-creatures.md).
 
 ## Terrarium
 
@@ -272,6 +272,33 @@ A creature that came out of another one in the same [graph](#graph). It has the
 other's conversation up to that moment, its settings and its notes, and goes on
 by itself. Full: [One creature becomes two](../guides/become-two.md).
 
+## Drive
+
+A goal with an owner, a state and a history, kept beside the session. The engine wakes its creature until it is
+reached, blocked or paused. `/goal` makes one. Full: [goals](../guides/goal.md) and
+[Drive](multi-agent/drive.md).
+
+## Gems
+
+A creature that looks after your whole KT: it wakes by itself every day, sees every project and session, starts work,
+keeps a diary, and reaches you on the page, the phone or in a chat app. Full: [Gems](../guides/gems.md).
+
+## Symbiont
+
+An agent from outside KT, such as Claude Code or Codex, that takes a seat in a session or manages KT, from its own
+window. Full: [Symbionts](../guides/symbionts.md).
+
+## Pearl
+
+Something a creature made that lasts: a page that runs, a document, code or a picture on the canvas, with its
+versions. Full: [Canvas](../guides/canvas.md).
+
+## Place
+
+Where the tools of a creature work when that is somewhere else than its KT: a server over SSH, a container, or a
+computer that calls in. The creature itself stays. Full:
+[Working on a server or in a container](../guides/work-elsewhere.md).
+
 ## Auto-split / auto-merge
 
 The engine's response to topology changes that affect connectivity.
@@ -296,8 +323,8 @@ via `kt install`. Referenced in configs and on the CLI with
 ## kt-biome
 
 The official out-of-the-box pack of useful creatures, terrariums, and
-plugins, shipped as a package. Not part of the core framework; it's a
-showcase + starting point. See
+plugins, kept apart from KT and installed as a package:
+to use as it is, or to build on. See
 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome).
 
 ## Compose algebra

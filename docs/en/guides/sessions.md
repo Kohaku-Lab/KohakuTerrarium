@@ -6,6 +6,8 @@ tags:
   - session
   - resume
   - history
+  - stop
+  - compaction
 ---
 
 # Sessions

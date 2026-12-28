@@ -285,7 +285,7 @@ and works once.
 
 - **macOS:** the app is signed and checked by Apple (notarized). It opens like any other.
 - **Windows:** the installers are not signed yet. SmartScreen may say "Windows protected your PC": choose **More
-  info → Run anyway**. From winget (`winget install KohakuLab.KohakuTerrarium`) it does not ask.
+  info → Run anyway**.
 
 Release assets list SHA-256 sums so you can verify the download.
 

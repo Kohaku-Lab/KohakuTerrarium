@@ -16,9 +16,8 @@ task. It has its own LLM conversation, its own tools (usually a subset
 of the parent's), and its own (small) context. When it finishes, it
 returns a condensed result and disappears.
 
-The slides summary: *actually also a tool*. From the parent
-controller's point of view, calling a sub-agent looks exactly like
-calling any other tool.
+To its parent a sub-agent is a tool: it is called by name with a task, and its result comes back like that of any
+other tool.
 
 ## Why it exists
 

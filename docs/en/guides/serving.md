@@ -186,7 +186,7 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 
 ## See also
 
-- [Frontend Layout](frontend-layout.md): the pages of a session and what opens beside the chat.
+- [Find your way around](interface.md): the pages and what opens beside the chat.
 - [Reference / HTTP API](../reference/http.md): REST + WebSocket endpoints.
 - [Reference / CLI](../reference/cli.md): `kt web`, `kt app`, `kt serve` flags.
 - [Where KT runs](where-it-runs.md): on which computers, and from where you reach it.

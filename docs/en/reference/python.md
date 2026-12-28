@@ -41,7 +41,7 @@ kt.__version__    # the version of KT
 `from kohakuterrarium.testing.llm import ScriptedLLM`).
 
 Narrative walkthroughs: [programmatic usage](../guides/programmatic-usage.md),
-[composition](../guides/composition.md), [sessions](../guides/sessions.md),
+[Flows in Python](../guides/composition.md), [sessions](../guides/sessions.md),
 [packages](../guides/packages.md). `Studio` is covered in
 [guides/studio](../guides/studio.md) and [concepts/studio](../concepts/studio.md).
 
@@ -393,7 +393,7 @@ Construction:
   - `data_dir`: where plugins of its creatures keep files that outlive a
     session; without it they use the config directory.
   - `drive_config`, `drive_registrations`, `drive_store`: see
-    [Programmatic Drives](../guides/programmatic-drive.md). `from_recipe`, `resume` and
+    [Drives in Python](../guides/programmatic-drive.md). `from_recipe`, `resume` and
     `with_creature` take them too.
   - `host_resources=False`: its creatures may not use what belongs to the whole computer,
     such as the installed browser ([Host-wide resources](../guides/ui-extensions.md#host-wide-resources)).
@@ -470,6 +470,10 @@ listener receives every send):
 - `await engine.remove_channel(graph, name) -> TopologyDelta`: may auto-split.
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`:
   cross-graph connect auto-merges (environments union, session stores merge).
+- `await engine.join_channel_graph(creature, graph_id, channel) -> str`: bring the graph of a creature into that of a
+  channel, so that it can be wired there; returns the graph's id.
+- `await engine.enroll_members(graph) -> str`: keep all present members of a graph together, also without a common
+  channel, until one is removed.
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`:
   the receiver stops listening; the sender leaves the channel when nobody else
   listens to it. May auto-split (each side gets its own store copy).
@@ -1011,7 +1015,7 @@ await agent.stop()
 ## See also
 
 - Guides: [programmatic usage](../guides/programmatic-usage.md),
-  [composition](../guides/composition.md),
+  [Flows in Python](../guides/composition.md),
   [sessions](../guides/sessions.md), [packages](../guides/packages.md),
   [studio](../guides/studio.md), [custom modules](../guides/custom-modules.md),
   [plugins](../guides/plugins.md).

@@ -24,7 +24,7 @@ you where one is, and changes it when you ask.
 | **Desktop**, **Startup** | Tray, start with the computer, keep awake, shortcut | [Desktop app](desktop-app.md) |
 | **Phone and remote** | QR code, ways in from outside, paired devices, agents that work on this computer | [Use from outside](use-from-outside.md) |
 | **Account** | Accounts, invitations, where you are logged in, API tokens | [Authentication](authentication.md) |
-| **Machines** | Let other computers join, one line to copy | [Laboratory](laboratory.md) |
+| **Machines** | Let other computers join, one line to copy | [Several computers](laboratory.md) |
 | **Providers** | Keys, subscriptions, model servers | [Models and keys](models-and-keys.md) |
 | **Models** | Which model by default, for compaction, pictures and voice; prices | [Models and keys](models-and-keys.md) |
 | **MCP Servers** | Tools of other programs, for every session | [MCP](mcp.md) |

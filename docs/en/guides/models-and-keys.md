@@ -170,6 +170,9 @@ does not know, the picture is counted without one.
 A creature on a ChatGPT or Grok subscription has the tool by itself. For any other, write
 `image_gen` under `tools:` [in its config](configuration.md).
 
+**Videos.** A creature on a Grok subscription also has `video_gen`: a clip of 1 to 15 seconds, up to 1080p, from words
+or from a picture it made or you gave it.
+
 ## Where keys are kept
 
 | What | Where |
@@ -223,11 +226,11 @@ what is in the way, what the service answered, and has a button that leads on:
 - **No model set.** Choose a default model, or start with `--llm`.
 - **The provider says no.** The message in the chat says to what, what helps, and the provider's own
   words, with a button that leads there: a key, a sign-in or an address in Settings, the page of the
-  account when the credit is used up, another model, or compaction when the conversation is too long.
+  account when the credit is used up, another model, or `/compact` when the conversation is too long.
   Your message is kept. After the repair, **Continue** goes on with it (write anything in a terminal);
   the creature uses the new key or address at once.
-- **Another service says no.** A web search, an MCP server, a picture tool or the model that writes
-  the compactions has its own keys and limits. The line of the call says what is wrong; open it for
+- **Another service says no.** A web search, an MCP server, a picture tool or the model that
+  summarizes has its own keys and limits. The line of the call says what is wrong; open it for
   what helps, with a button to the right place in Settings. The creature goes on without it: a line in the chat names
   an MCP server that could not be used, or a picture that the provider refused to it or to a sub-agent.
   A tool without its key does not stop a start, with `kt run --task` neither: KT names it and goes on.
