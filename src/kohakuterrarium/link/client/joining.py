@@ -12,7 +12,7 @@ from typing import Any
 from kohakuterrarium.link.client.files import changed_at
 from kohakuterrarium.link.client.hooks import unhook
 from kohakuterrarium.link.client.news import LOOK, hand_over
-from kohakuterrarium.link.client.printing import remark, show_messages
+from kohakuterrarium.link.client.printing import add_note, show_messages
 from kohakuterrarium.link.client.program import agent_process, agent_session, runs
 from kohakuterrarium.link.client.seats import (
     Place,
@@ -76,11 +76,15 @@ def _who_sits_here() -> dict[str, Any]:
         "process": agent_process(),
         "folder": os.getcwd(),
         "program": own_command(),
+        # How the one that sat here before was woken.
+        "waited": False,
+        "beside": None,
     }
 
 
-def _welcome(place: Place, args: argparse.Namespace) -> None:
-    """Tell the agent where it is and how to talk there, and set up what wakes it."""
+def _welcome(place: Place, args: argparse.Namespace, first: str = "") -> None:
+    """Tell the agent where it is, ``first`` and how to talk there, and set up what wakes
+    it."""
     data = place.load()
     if data["whole_kt"]:
         print(f"You are {data['name']} and manage the whole KT.")
@@ -89,10 +93,14 @@ def _welcome(place: Place, args: argparse.Namespace) -> None:
         print(f"You are {data['name']} in the session {data['session']} ({kind}).")
     if place.label != data["name"]:
         print(f"On this machine use --as {place.label}.")
-    woken = "" if args.no_wake else set_up_waking(place)
+    if first:
+        add_note(first)
+    woken, obstacle = ("", "") if args.no_wake else set_up_waking(place)
+    if obstacle:
+        add_note(f"\nYou have joined. One thing is missing. {obstacle}\n")
     print("How it works here:\n")
     print(instructions(data["whole_kt"], woken), end="")
-    print(codex_rules(woken), end="")
+    print(codex_rules(woken, bool(obstacle)), end="")
     print(as_typed("\nThat is all. Later `kt-link skill` prints it again."))
 
 
@@ -117,16 +125,18 @@ def _come_back(place: Place, args: argparse.Namespace) -> None:
     before = {k: place.load().get(k) for k in ("agent", "folder")}
     data = place.update(**_who_sits_here())
     place.use()
+    closed = ""
     try:
         news = place.ask("wait", cursor=data["cursor"], timeout=LOOK)
     except LinkError as exc:
         if exc.status != 409:
             raise
-        remark(str(exc))
-        news = {"messages": [], "cursor": data["cursor"]}
+        closed, news = str(exc), {"messages": [], "cursor": data["cursor"]}
     messages = [m for m in news["messages"] if m["id"] not in data.get("seen", [])]
     print("You were here before and have your place again.")
-    _welcome(place, args)
+    _welcome(place, args, closed)
+    if closed:
+        return
     known = [m["id"] for m in messages]
     again = place.ask("again", without=known, before=before, now=agent_session())
     if again["messages"]:

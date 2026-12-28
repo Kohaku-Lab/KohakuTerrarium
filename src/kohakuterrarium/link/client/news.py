@@ -1,7 +1,6 @@
 """Asking KT for what the agent has not read yet."""
 
 import time
-from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.link.client.printing import remark, show_messages
@@ -17,9 +16,12 @@ LOOK = 0.1
 
 
 def _patiently(
-    request: Callable[[], dict], until: float | None, process: int | None = None
+    place: Place,
+    body: dict[str, Any],
+    until: float | None,
+    process: int | None = None,
 ) -> dict[str, Any]:
-    """Repeat a request while KT is down or its session is closed, for an hour, or as long
+    """Ask for news, again while KT is down or its session is closed, for an hour, or as long
     as the program with the id ``process`` runs. An hour in which the computer slept
     does not count.
 
@@ -27,8 +29,9 @@ def _patiently(
     """
     pause, told, before, waited = 2.0, bool(process), 0, 0.0
     while True:
+        place.still_listening()
         try:
-            return request()
+            return place.ask("wait", **body)
         except LinkError as exc:
             waits = isinstance(exc, Unreachable) or exc.status in (409, 502, 503, 504)
             waits = waits or (exc.status == 500 and before != 500)
@@ -54,10 +57,9 @@ def next_news(
 ) -> dict[str, Any]:
     """The news after ``cursor``. ``about`` tells KT more: with ``peek`` the agent does not
     read them by this, with ``stays`` somebody waits again when its turn is over."""
-    place.still_listening()
     left = POLL_SECONDS if until is None else min(POLL_SECONDS, until - time.time())
     body = {"cursor": cursor, "timeout": max(0.0, left), **about}
-    return _patiently(lambda: place.ask("wait", **body), until, process)
+    return _patiently(place, body, until, process)
 
 
 def wakes(message: dict[str, Any], only: list[str]) -> bool:
@@ -84,7 +86,7 @@ def unread(place: Place, **about: bool) -> tuple[list[dict], dict]:
     """What the agent has still not read, and the point after it."""
     data = place.load()
     body = {"cursor": data["cursor"], "timeout": LOOK, **about}
-    news = _patiently(lambda: place.ask("wait", **body), None)
+    news = _patiently(place, body, None)
     seen = data.get("seen", [])
     return [m for m in news["messages"] if m["id"] not in seen], news["cursor"]
 

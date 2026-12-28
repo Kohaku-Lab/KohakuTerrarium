@@ -6,6 +6,7 @@ separate process an agent's shell tool would start. Only the models are scripted
 
 import asyncio
 import json
+import os
 import re
 import shlex
 import sys
@@ -189,6 +190,30 @@ class TestLink:
             assert "claude, an agent outside KT" in model.call_log[0][-1]["content"]
             assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
 
+            # A wait that starts beside a message hears its answer; one that ended does not.
+            _script(bob, "ok")
+            waiting = asyncio.create_task(agent.run("wait"))
+            assert (await agent.run("send", "#plans", "hello"))[
+                1
+            ] == "Sent to #plans.\n"
+            await post(f"/{graph_id}/creatures/{guest_id}/chat", json={"message": "go"})
+            assert "user -> you: go" in (await waiting)[1]
+            said = (await agent.run("send", "user", "gone"))[1]
+            assert said.startswith("Sent to user.\nYour last `") and "start the" in said
+
+            # It reads one channel, or what it wrote with one of them.
+            for where, lines in {
+                "#plans": ["#plans claude: hello"],
+                "user": ["user -> you: go", "claude -> user: gone"],
+                "@bob": ["claude -> bob: how much?", "bob -> you: It is 42."],
+            }.items():
+                said = (await agent.run("read", where))[1]
+                said = [re.sub(r" #\w{6}:", ":", one[22:]) for one in said.splitlines()]
+                assert said == lines
+            for where, here in (("#plan", "#plans"), ("bop", "ada, bob")):
+                code, said = await agent.run("read", where)
+                assert code == 1 and here in said
+
             # It hands in work, with a copy of its file, and hears what to change.
             diff = agent.folder / "fix.diff"
             diff.write_text("+ one\n")
@@ -256,7 +281,7 @@ class TestLink:
             assert guest_id not in engine._creatures
             assert (await agent.run("who"))[0] == 1
 
-            # In Claude Code it is woken by a hook that joining puts there.
+            # In Claude Code it is woken by a hook that joining puts there, from any folder.
             settings = agent.is_claude("talk-1")
             settings.parent.mkdir()
             settings.write_text('{"permissions": {"allow": ["Read"]}}')
@@ -266,8 +291,12 @@ class TestLink:
                 f"/topology/{graph_id}/channels/plans/send",
                 json={"content": "said while it was away", "sender": "human"},
             )
+            agent.where = tmp_path / "other"
+            agent.where.mkdir()
             code, said = await agent.run(*line.split(), "--name", "claude")
+            agent.where = agent.folder
             assert "You are claude in" in said and "(privileged)" in said
+            assert str(settings) in said and not list((tmp_path / "other").iterdir())
             assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
             code, said = await agent.run("read", "--after", str(since))
             [said_id] = re.findall(
@@ -277,7 +306,7 @@ class TestLink:
             # It answers just that message; the creatures and it read the quote.
             code, sent = await agent.run("send", "#plans", "seen", "--reply", said_id)
             assert (code, sent.splitlines()[0]) == (0, "Sent to #plans.")
-            assert "Nothing wakes you yet" not in sent
+            assert "wakes you" not in sent
             quote = '(in reply to human\'s message: "said while it was away")'
             await wait_until(
                 lambda: any(quote in str(m["content"]) for m in bob_model.call_log[-1]),
@@ -329,6 +358,29 @@ class TestLink:
             assert (await guest.run("leave"))[0] == 0
             _, said = await asyncio.wait_for(hook.communicate(), 60)
             assert (hook.returncode, said) == (0, b"")
+
+            # In Codex a program beside it prompts it, which joining starts.
+            codex = Machine(tmp_path / "codex")
+            prompts = codex.is_codex("talk-4")
+            invited = (await user("invite"))[1]
+            [line] = re.findall(r"^  kt-link (join .*)$", invited, re.MULTILINE)
+            code, said = await codex.run(*line.split())
+            assert code == 0 and "KT wakes you: a small program" in said
+            [seat] = [c for c in engine.list_creatures() if c.name == "codex"]
+            await wait_until(lambda: seat.agent.presence()["waiting"], interval=0.05)
+            # Its last command was long ago, so that it is not waited for to go on.
+            os.utime(tmp_path / "codex" / "links" / "codex.used", (1, 1))
+            chat = f"/{graph_id}/creatures/{seat.creature_id}/chat"
+            await post(chat, json={"message": "to codex"})
+            await wait_until(
+                lambda: prompts.exists() and prompts.read_text().endswith("\n"),
+                interval=0.05,
+                timeout=30,
+            )
+            [asked] = prompts.read_text().splitlines()
+            assert json.loads(asked)[:3] == ["queue", "--thread", "talk-4"]
+            assert "to codex" in (await codex.run("wait", "--for", "0"))[1]
+            assert (await codex.run("leave"))[0] == 0
 
             # KT restarts: the same key seats it again, with the same chat.
             await engine.shutdown()
