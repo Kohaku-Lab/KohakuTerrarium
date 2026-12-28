@@ -57,7 +57,7 @@ const props = defineProps({
   // Whether the file at a path has lines of a creature that are not committed.
   changed: { type: Function, default: () => false },
 })
-const emit = defineEmits(["select"])
+const emit = defineEmits(["select", "edited"])
 
 const ROW = 26
 const t = useV2T()
@@ -125,6 +125,7 @@ const files = useFileActions({
   node: () => props.node,
   pickFiles,
   changed: (folder) => {
+    emit("edited")
     if (folder !== props.root) setOpen(folder, true)
     return refresh()
   },

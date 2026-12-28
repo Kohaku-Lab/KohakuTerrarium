@@ -37,6 +37,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.wording.answered import part_of_quote, quote_of
 from tests.e2e._kt import Kt
 from tests.helpers.browser.site import FixtureSite
+from tests.helpers.packages.git_tree import Tree
 from tests.helpers.packages.stickers import packed
 from tests.helpers.waiting import wait_until_sync
 
@@ -1241,13 +1242,23 @@ def test_an_open_chat_follows_a_replacement_with_the_same_name(tmp_path, browser
         page.close()
 
 
-def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
-    """Of two sessions with an open file, the keys save the one the user looks at."""
-    kt = Kt(tmp_path / "home", ["Noted."] * 4)
+def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
+    """Of two sessions with an open file, the keys save the one the user looks at.
+
+    Beside the last commit stand that file and one the creature writes; a line that was
+    there before is marked, and the creature is told which one. Without Git there is no list.
+    """
+    script = [
+        {"match": "Save the plan", "response": _writes("plan.txt")},
+        {"match": "a change in line 1 of notes.txt", "response": "It said less."},
+        {"response": "Noted."},
+    ]
+    kt = Kt(tmp_path / "home", script)
     config = tmp_path / "clerk"
     config.mkdir()
     (config / "config.yaml").write_text(
-        "name: clerk\nsystem_prompt: You help.\ninput: {type: none}\n",
+        "name: clerk\nsystem_prompt: You help.\ninput: {type: none}\n"
+        "tool_format: bracket\ntools: [{name: write, type: builtin}]\n",
         encoding="utf-8",
     )
     files, sessions = {}, {}
@@ -1256,6 +1267,8 @@ def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
             files[name] = tmp_path / name / "notes.txt"
             files[name].parent.mkdir()
             files[name].write_text(f"of {name}")
+            if name == "one":
+                Tree(files[name].parent).commit()
             body = {"config_path": str(config), "pwd": str(files[name].parent)}
             made = server.post("/api/sessions/active/creature", {**body, "name": name})
             sessions[name] = made["session_id"]
@@ -1287,6 +1300,31 @@ def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
 
         wait_until_sync(saved, what="the saved file")
         assert files["two"].read_text() == "of two"
+
+        def part(name):
+            return page.locator(f"[data-test='{name}']:visible")
+
+        part("ws-view-changes").click(timeout=SHOWN)
+        part("ws-change-notes.txt").wait_for(timeout=SHOWN)
+        composer = page.locator(".kt-chat-composer textarea:visible")
+        composer.fill("Save the plan")
+        page.keyboard.press("Enter")
+        part("ws-change-plan.txt").wait_for(timeout=SHOWN)
+        part("ws-change-notes.txt").click()
+        diff = part("v2-diff-view")
+        diff.locator(".editor.modified").get_by_text("and more").wait_for(timeout=SHOWN)
+        part("ws-to-file").click()
+        part("ws-to-diff").click(timeout=SHOWN)
+        before = diff.locator(".editor.original .view-line", has_text="of one")
+        before.click(click_count=3, timeout=SHOWN)
+        part("ask-about").wait_for(timeout=SHOWN)
+        page.keyboard.press("ControlOrMeta+i")
+        page.keyboard.type("What was here?")
+        page.keyboard.press("Enter")
+        part("v2-ws-chat").get_by_text("It said less.").wait_for(timeout=SHOWN)
+        look_at("two")
+        part("v2-file-tree").get_by_text("notes.txt").wait_for(timeout=SHOWN)
+        assert part("ws-view-changes").count() == 0
         page.close()
 
 

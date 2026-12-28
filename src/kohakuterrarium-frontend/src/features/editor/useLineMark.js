@@ -74,6 +74,8 @@ export function useLineMark({ onMark = () => {}, onAsk, label }) {
   function attach(monaco, target) {
     editor = target
     el.value = document.createElement("div")
+    // The editor limits the width to its own; what does not fit beside goes below.
+    el.value.style.width = "max-content"
     editor.addContentWidget(widget)
     editor.onDidChangeCursorSelection(({ selection }) => read(selection))
     if (!onAsk) return

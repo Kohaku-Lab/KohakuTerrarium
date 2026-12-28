@@ -44,6 +44,7 @@ import { placeName, quoteLines } from "@/features/files/reference/fileReference"
 import { creatureNameFor, tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName } from "@/features/files/languageOf"
+import { diffNotes } from "@/features/session/model/changes/diffNotes"
 import SayAbout from "@/features/session/touch/files/SayAbout.vue"
 import { callHunks, writtenFiles } from "@/features/chat/changes/turnPaths"
 import { fileKey, fullPath, pathBelow, pathKey } from "@/features/files/paths"
@@ -111,8 +112,7 @@ const sub = computed(() =>
 const notes = computed(() => {
   if (loading.value || error.value) return []
   if (rebuilt.value) return [{ key: hunks.value.length ? "rebuilt" : "noDiff" }]
-  const { status, old_path: was, binary, reason, truncated } = diff.value
-  return [status === "renamed" && { key: "was", params: { path: was || entry.value?.old_path } }, status === "conflicted" && { key: "conflict" }, reason === "too_large" ? { key: "tooLarge" } : binary && { key: "binary" }, entry.value?.mode_changed && { key: "mode" }, truncated && { key: "diffCut" }, !hunks.value.length && !binary && !reason && ["added", "deleted"].includes(status) && { key: "noLines" }].filter(Boolean)
+  return diffNotes(diff.value, entry.value)
 })
 
 // The creature whose chat gets the question: one that wrote the file, else the shown one.

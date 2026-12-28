@@ -1,8 +1,9 @@
 /**
  * Which lines of files the creatures of a session changed and nobody has committed
  * or taken back since. One for a session: `refresh()` reads the conversations and
- * asks git, `changed(path, node)` marks a file in a list, `paths` are those on this server and
- * `marksIn(file)` gives the places in a text.
+ * asks git, `changed(path, node)` marks a file in a list, `paths` are those on this server,
+ * `marksIn(file)` gives the places in a text, and `follow(creature)` has the changes where a
+ * creature works read each time as well, until what it returns is called.
  */
 
 import { computed, shallowReactive, shallowRef, toRaw } from "vue"
@@ -30,7 +31,13 @@ function create(ctx) {
   // By `fileKey`: the lines git calls changed, as `[from, to]`; null when git knows nothing of the file.
   const uncommitted = shallowReactive(new Map())
   const git = useChanges(ctx)
+  const followed = new Set()
   let asked = 0
+
+  function follow(creature) {
+    followed.add(creature)
+    return () => followed.delete(creature)
+  }
 
   function read() {
     const found = new Map()
@@ -52,10 +59,11 @@ function create(ctx) {
   async function refresh() {
     const mine = (asked += 1)
     read()
-    const creatures = [...files.value.values()].flatMap((f) => f.items.map((i) => i.creature))
+    const changers = [...files.value.values()].flatMap((f) => f.items.map((i) => i.creature))
+    for (const creature of new Set(changers)) void ctx.undo.follow(creature)
+    const others = [...followed].map((creature) => creature()).filter(Boolean)
     await Promise.all(
-      [...new Set(creatures)].map(async (creature) => {
-        void ctx.undo.follow(creature)
+      [...new Set([...changers, ...others])].map(async (creature) => {
         const answer = await git.load(creature)
         if (mine === asked) await compare(creature, answer, () => mine === asked)
       }),
@@ -134,5 +142,5 @@ function create(ctx) {
       .map(({ path }) => fullPath("", path)),
   )
 
-  return { refresh, read, changed, paths, marksIn }
+  return { refresh, read, follow, changed, paths, marksIn }
 }

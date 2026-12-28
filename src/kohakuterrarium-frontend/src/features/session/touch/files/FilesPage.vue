@@ -51,6 +51,7 @@ import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useAskAbout } from "@/features/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { reasonKey } from "@/features/session/model/changes/diffNotes"
 import FileRow from "@/features/session/touch/files/FileRow.vue"
 import FolderBrowser from "@/features/session/touch/files/FolderBrowser.vue"
 import { folderRows, writtenFiles } from "@/features/chat/changes/turnPaths"
@@ -72,8 +73,6 @@ import { vTextPlace } from "@/platform/textSize/textPlace"
  */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 defineEmits(["back"])
-
-const REASONS = { not_a_repository: "noRepo", no_working_dir: "noFolder", timeout: "tooSlow" }
 
 const ctx = useSessionV2()
 const chat = ctx.chat
@@ -102,7 +101,7 @@ const parts = computed(() =>
       { id: "here", rows: mine },
       { id: "other", rows: who.value ? [] : other },
     ].filter((group) => group.rows.length)
-    const reason = data && !data.base && data.reason ? `touch.files.${REASONS[data.reason] || "unreadable"}` : ""
+    const reason = data && !data.base && data.reason ? `touch.files.${reasonKey(data.reason)}` : ""
     return { key: `${folder.node}:${folder.pwd}`, pwd: folder.pwd, node: folder.node, groups, loading, error, reason, base: data?.base, truncated: !!data?.truncated, creature: folder.creature, repos: who.value ? [] : otherRepos(data) }
   }),
 )

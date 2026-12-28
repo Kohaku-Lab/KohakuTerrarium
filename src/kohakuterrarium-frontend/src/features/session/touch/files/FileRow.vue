@@ -21,6 +21,7 @@
 import { signsShown } from "@/design/format/signs"
 import { computed } from "vue"
 
+import { statusMark } from "@/features/session/model/changes/statusMarks"
 import { ROW } from "@/features/session/touch/files/look"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -31,19 +32,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 
-const SAGE = "bg-sage/18 text-sage-ink"
-const AMBER = "bg-amber/16 text-amber-shadow dark:text-amber-light"
-const CORAL = "bg-coral/18 text-coral-shadow dark:text-coral-light"
-const MARKS = {
-  added: { letter: "A", tone: SAGE },
-  modified: { letter: "M", tone: AMBER },
-  renamed: { letter: "R", tone: AMBER },
-  deleted: { letter: "D", tone: CORAL },
-  conflicted: { letter: "!", tone: CORAL },
-  written: { icon: "i-carbon-edit", tone: "bg-warm-200/70 dark:bg-warm-800 text-warm-600 dark:text-warm-300" },
-}
-
 const { t } = useI18n()
-const mark = computed(() => MARKS[props.row.status] || MARKS.modified)
+const mark = computed(() => statusMark(props.row.status))
 const who = computed(() => (props.showWho ? props.row.who.join(", ") : ""))
 </script>
