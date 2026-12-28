@@ -74,8 +74,11 @@ export function useLineMark({ onMark = () => {}, onAsk, label }) {
   function attach(monaco, target) {
     editor = target
     el.value = document.createElement("div")
-    // The editor limits the width to its own; what does not fit beside goes below.
+    // The editor keeps it inside by its width, here with the scroll bar left free; what has
+    // no room beside the rest goes below.
     el.value.style.width = "max-content"
+    el.value.style.boxSizing = "border-box"
+    el.value.style.paddingRight = `${target.getLayoutInfo().verticalScrollbarWidth}px`
     editor.addContentWidget(widget)
     editor.onDidChangeCursorSelection(({ selection }) => read(selection))
     if (!onAsk) return
