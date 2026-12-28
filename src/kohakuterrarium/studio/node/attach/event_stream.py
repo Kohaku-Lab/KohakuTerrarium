@@ -315,7 +315,8 @@ class StreamOutput(OutputModule):
         # Explicit frame metadata wins; otherwise snapshot the live branch so delayed
         # rendering cannot attach output to the branch currently being viewed.
         activity, ti, bi = msg.get("activity_type") or "", None, None
-        if is_of_a_turn(activity, msg.get("note")):
+        # Whether the creature works is said of itself, not of a version of a turn.
+        if msg["type"] != WORK_FRAME and is_of_a_turn(activity, msg.get("note")):
             ti, bi = self._current_turn_branch(activity, msg.get("job_id") or "")
         if ti is not None and "turn_index" not in msg:
             msg["turn_index"] = ti

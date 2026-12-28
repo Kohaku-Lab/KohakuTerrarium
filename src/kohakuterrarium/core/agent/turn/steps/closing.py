@@ -82,7 +82,7 @@ class AgentClosingMixin:
         self._detach_captures(turn)
         turn.over.set_result(None)
         self._resolve_run(turn)
-        self._schedule_waiting()
+        self._tell_work()
 
     def _resolve_run(self, turn: RunningTurn) -> None:
         """Resolve the future of every event of the turn; the first one opened it."""
@@ -199,7 +199,7 @@ class AgentClosingMixin:
             self._work_shown = told["work_at"]
         finally:
             self._tells_end = False
-            self._schedule_waiting()
+            self._tell_work()
 
     async def _clear_up(self, event: TriggerEvent, ending: TurnEnding) -> None:
         """Clear up behind the turn."""
