@@ -7,6 +7,8 @@ import pytest
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.studio.persistence.viewer.summary import build_subagent_usage
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
@@ -249,6 +251,53 @@ async def test_a_lead_hears_of_every_member_and_lets_them_go(models, tmp_path):
         assert set(left) == {"below", *DIRECT}
         assert left["writes"] == {"prompt": 200, "completion": 20, "cached": 0}
         assert left["below"] == {"prompt": 100, "completion": 10, "cached": 0}
+
+
+async def test_a_lead_names_the_model_of_a_member_from_the_list(models, tmp_path):
+    """Faults: it cannot find out what llm takes; a name that means nothing, or a model
+    nobody is signed in to, starts a member that never answers."""
+    save_backend(LLMBackend("mine", "openai", "http://127.0.0.1:9/v1"))
+    levels = {level: {"reasoning_effort": level} for level in ("low", "high")}
+    for name in ("quick", "deep"):
+        groups = {"reasoning": levels} if name == "deep" else {}
+        save_profile(LLMPreset(name, name, "mine", variation_groups=groups))
+
+    def spawn_with(llm):
+        tool, args = spawn(tmp_path, "writes")
+        return ScriptEntry(calls=[(tool, args | {"llm": llm})])
+
+    asked = ("mine/deap", "mine/deep@reasoning=lots", "deepseek/deepseek-flash")
+    listed = "mine/deep@reasoning=high"
+    model = ScriptedLLM(
+        [
+            call("group_status", models="all"),
+            *[spawn_with(llm) for llm in asked],
+            spawn_with(listed),
+            *[ScriptEntry("I wait")] * 3,
+        ]
+    )
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True, io="headless"
+        )
+        await lead.run("which models are there?")
+        told = [str(m["content"]) for m in model.call_log[-1] if m["role"] == "tool"]
+        rows = [line for line in told[0].splitlines() if line.startswith("- mine/")]
+        assert rows == ["- mine/quick", "- mine/deep [@reasoning=low|high]"]
+        assert "deepseek" not in told[0] and "127.0.0.1" not in told[0]
+        for said, words in zip(
+            told[1:4],
+            (
+                "Closest: mine/deep.",
+                "mine/deep takes reasoning=low|high.",
+                "deepseek has no key or sign-in",
+            ),
+            strict=True,
+        ):
+            assert words in said and "Nothing was started" in said
+        members = team(engine)
+        assert set(members) == {"lead", "writes"}
+        assert members["writes"].agent.llm_identifier() == listed
 
 
 async def test_a_goal_waits_for_the_members_that_work(models, tmp_path):

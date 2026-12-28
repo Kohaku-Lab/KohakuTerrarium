@@ -107,6 +107,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "allow_more",
                 "call_off",
                 "is_awaited",
+                "models",
                 "money",
             ),
             always,

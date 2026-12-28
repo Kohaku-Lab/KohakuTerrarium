@@ -16,6 +16,7 @@ recommends the model, how it thinks, its cache, speed or smaller working context
 | `aliases.py` | short names and names with a route (`-or`, `-api`, `-direct`) |
 | `catalog.py` | the shipped presets with those of installed packages; which ones a list shows first |
 | `names.py` | `renewed()`: a saved selector with the name its model has now |
+| `usable.py` | `usable_models()`: what can be named now, with its options; `model_refusal()`: what is wrong with another name, and what comes closest |
 | `store.py`, `changes.py` | the user's presets in `llm_profiles.yaml` |
 | `prices.py` | what tokens cost, with the page beside each maker |
 | `own_prices.py` | `known_price()`: the price that the user gave a preset, else that of `prices.py` |

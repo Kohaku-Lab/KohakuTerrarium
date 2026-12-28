@@ -1,10 +1,13 @@
 """``group_status`` — read snapshot of caller's group."""
 
+import asyncio
 from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.llm.presets.usable import usable_models
 from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.child_model import own_selector
 from kohakuterrarium.terrarium.graph.part import join_parts
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.spawn.budget import (
@@ -20,6 +23,7 @@ from kohakuterrarium.terrarium.tools.context import (
     engine_is_in_cluster,
     waiting_messages,
 )
+from kohakuterrarium.terrarium.tools.models_text import ALL, models_sections
 from kohakuterrarium.terrarium.tools.permission import readable_channels
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
@@ -51,6 +55,11 @@ class GroupStatusTool(GroupTool):
                 "include_spawnable": {
                     "type": "boolean",
                     "description": "What group_add_node can spawn; default true",
+                },
+                "models": {
+                    "type": "string",
+                    "description": "List what llm of group_add_node takes: all, or "
+                    "words of a name",
                 },
             },
         }
@@ -98,6 +107,8 @@ class GroupStatusTool(GroupTool):
             result["spawnable"] = _list_spawnable_for_caller(gctx)
             link = host_link(gctx)
             result["spawn_on"] = await link.machines(gctx.caller) if link else []
+        if words := str(args.get("models") or "").strip():
+            result["models"] = await _models_for(gctx, words)
 
         return ToolResult(output=render_group_status(result), exit_code=0)
 
@@ -107,6 +118,22 @@ def _room_of_whole(gctx: GroupContext, parts: list[dict[str, Any]]) -> Room:
     whole = joined_context(parts, gctx.caller.creature_id) if len(parts) > 1 else None
     whole = whole or gctx
     return room_below(whole.engine, whole.caller)
+
+
+async def _models_for(gctx: GroupContext, words: str) -> list[str]:
+    """The sections on the models that the caller may name for a child."""
+    link = host_link(gctx) if engine_is_in_cluster(gctx.engine) else None
+    here, elsewhere = await asyncio.gather(
+        asyncio.to_thread(usable_models),
+        link.models(gctx.caller) if link else _nowhere(),
+    )
+    words = ALL if words.lower() == "true" else words
+    own = own_selector(gctx.caller.agent)
+    return models_sections(here, elsewhere, words, own)
+
+
+async def _nowhere() -> dict[str, Any]:
+    return {}
 
 
 def _list_spawnable_for_caller(gctx: GroupContext) -> list[dict[str, Any]]:

@@ -17,6 +17,8 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError, WireFiles, push_bundle
+from kohakuterrarium.llm.presets.usable import UsableModel
+from kohakuterrarium.terrarium.child_model import spawn_model_refusal
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.identity import (
     GraphIdentityError,
@@ -29,6 +31,7 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     lost,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import Member
+from kohakuterrarium.terrarium.multi_node.group.models import models_on
 from kohakuterrarium.terrarium.multi_node.looks import look_for
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
@@ -99,6 +102,12 @@ class HostSpawns:
         if rights.folders is None:
             return names
         return [name for name in names if rights.on(name).open_here.named]
+
+    async def models(self, machine: str) -> dict[str, list[UsableModel] | str]:
+        """What a creature of ``machine`` may name for a child on each other worker, or
+        why that is not known."""
+        others = [name for name in await self.machines() if name != machine]
+        return await models_on(self._group.service, others)
 
     async def reserve(
         self, machine: str, *, creature_id: str, name: str, channels: list[str]
@@ -175,6 +184,7 @@ class HostSpawns:
         channels = list(order["channels"])
         try:
             await self._require_machine(to)
+            await self._require_model(to, order["llm"])
         except SpawnRefused as exc:
             return {"refused": str(exc)}
         held = await self.reserve(
@@ -241,6 +251,19 @@ class HostSpawns:
             away = " It is away." if to in self._group.service._record.left else ""
             text = f"{to!r} is not a connected machine you can use.{away}"
         raise SpawnRefused(f"{text} Machines: {there}.")
+
+    async def _require_model(self, to: str, selector: str | None) -> None:
+        """A machine that does not tell its models says itself what is wrong."""
+        if not selector:
+            return
+        usable = (await models_on(self._group.service, [to]))[to]
+        if isinstance(usable, str):
+            return
+        refused = await asyncio.to_thread(
+            spawn_model_refusal, selector, usable, machine=to
+        )
+        if refused:
+            raise SpawnRefused(refused)
 
     async def _start(
         self,
