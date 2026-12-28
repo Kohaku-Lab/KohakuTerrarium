@@ -7,7 +7,7 @@ buffered events flushed first so the view observes them. Occupancy is
 enrolled before any handle opens.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -18,11 +18,13 @@ from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
 from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.store.events.discovery import (
+    ATTACHED,
     discover_agents as find_agents,
+    discover_attached_agents,
     discover_namespaces,
 )
 from kohakuterrarium.session.store.events.path_codec import coded_events
-from kohakuterrarium.session.store.events.seq_index import event_seq
+from kohakuterrarium.session.store.events.seq_index import event_seq, rows_from
 from kohakuterrarium.session.store.inherited.begun import (
     BUDS_KEY,
     InheritedEvents,
@@ -201,13 +203,27 @@ class SessionReadView:
         return found is not None and next(iter(found.keys()), None) is not None
 
     def events_from(self, agent: str, start: int) -> Iterator[tuple[int, Any]]:
-        """``(seq, event)`` of ``agent`` from ``start`` on, in key order."""
-
-        def later(key: str) -> bool:
-            return (seq := event_seq(key, agent)) is not None and seq >= start
-
-        for key, event in self.items("events", prefix=f"{agent}:e", wanted=later):
+        """``(seq, event)`` of ``agent`` from ``start`` on, in order."""
+        for key, event in self.event_rows(agent, start):
             yield event_seq(key, agent), event
+
+    def event_rows(self, agent: str, start: int) -> Iterator[tuple[str, Any]]:
+        """``(key, event)`` of ``agent`` from the sequence number ``start`` on, in order."""
+        events = self._table("events")
+        keys = [] if events is None else rows_from(events, agent, start)
+        yield from self._values("events", [key for _, key in keys])
+
+    def attached_to(self, agents: Iterable[str]) -> list[dict[str, Any]]:
+        """The agents attached to these, as ``discover_attached_agents`` tells them."""
+        events = self._table("events")
+        if events is None:
+            return []
+        keys = (
+            key_text(key)
+            for agent in agents
+            for key in scan_keys(events, f"{agent}{ATTACHED}")
+        )
+        return discover_attached_agents(discover_namespaces(keys))
 
     def items(
         self,
@@ -224,6 +240,14 @@ class SessionReadView:
         vault = self._table(table)
         if vault is None:
             return
+        keys = scan_keys(vault, prefix or None)
+        if wanted is not None:
+            keys = [key for key in keys if wanted(key_text(key))]
+        yield from self._values(table, keys)
+
+    def _values(self, table: str, keys: list[Any]) -> Iterator[tuple[str, Any]]:
+        """The decoded rows of ``keys``, those there are and can be read."""
+        vault = self._table(table)
 
         def unreadable(key: Any, exc: Exception) -> None:
             logger.warning(
@@ -233,9 +257,6 @@ class SessionReadView:
                 error=str(exc),
             )
 
-        keys = scan_keys(vault, prefix or None)
-        if wanted is not None:
-            keys = [key for key in keys if wanted(key_text(key))]
         rows = read_values(vault, keys, on_unreadable=unreadable)
         while not self._closed:
             try:

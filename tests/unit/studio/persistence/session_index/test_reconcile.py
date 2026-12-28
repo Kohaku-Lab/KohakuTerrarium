@@ -4,11 +4,14 @@ import errno
 import os
 import shutil
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from contextlib import closing
+from itertools import count
 from pathlib import Path
 
 import pytest
+from kohakuvault import KVault
 
 import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_mod
 from kohakuterrarium.session.files import session_key
@@ -178,6 +181,54 @@ class TestReconcile:
         os.utime(paths[1], (later, later))
         report = reconcile(idx, session_dir)
         assert (report.read, report.total) == (1, 3)
+
+    def test_a_running_session_costs_what_was_added(self, session_dir, monkeypatch):
+        """However long it is; also one whose beginning a compaction took out."""
+        listed = []
+        every = KVault.keys
+
+        def counted(table, *args, **kwargs):
+            for key in every(table, *args, **kwargs):
+                listed.append(key)
+                yield key
+
+        monkeypatch.setattr(KVault, "keys", counted)
+        costs = []
+        for length in (100, 2000):
+            path = session_dir / f"long{length}.kohakutr"
+            work = [{"type": "tool_result", "output": str(n)} for n in range(length)]
+            with closing(SessionStore(str(path))) as store:
+                store.init_meta("sid", "agent", "/p/cfg.yaml", "/w", ["alice"])
+                store.append_events("alice", work)
+                store.save_conversation("alice", [SUMMED_UP])
+            first = read_entry_from_disk(path)
+            with closing(SessionStore(str(path))) as store:
+                store.append_event("alice", "tool_result", {"output": "new"})
+                store.save_conversation("alice", [SUMMED_UP, _said("and now?")])
+                store.meta["agents"] = ["alice", "bob"]
+            listed.clear()
+            again = read_entry_from_disk(path, first.to_dict())
+            costs.append(len(listed))
+            assert (again.last_user, again.agents) == ("and now?", ["alice", "bob"])
+            assert again.to_dict() == read_entry_from_disk(path).to_dict()
+        assert costs[0] == costs[1]
+
+    def test_a_running_session_that_takes_long_to_read_is_read_now_and_then(
+        self, idx, session_dir, monkeypatch
+    ):
+        # Each reading takes ten seconds of the processor.
+        monkeypatch.setattr(time, "thread_time", count(0, 10).__next__)
+        path = _make_session(session_dir, "alice")
+        reconcile(idx, session_dir)
+        with closing(SessionStore(str(path))) as store:
+            for title in ("Moss", "Fern"):
+                store.meta["name"] = title
+                store.flush()
+                assert reconcile(idx, session_dir).read == 0
+            assert reconcile(idx, session_dir, full=True).read == 1
+        # Nobody writes it any more.
+        assert reconcile(idx, session_dir).read == 1
+        assert idx.get(path.name)["title"] == "Fern"
 
     def test_the_file_of_a_running_session_is_left_to_it(self, idx, session_dir):
         """In whichever format it is, and it counts as there."""

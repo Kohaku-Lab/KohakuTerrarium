@@ -6,6 +6,9 @@ from typing import Any
 
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
+# Digits of a sequence number in a key, below a million.
+_DIGITS = 6
+
 
 def event_seq(key: Any, agent: str) -> int | None:
     """The sequence number of ``agent``'s event key, or None for a foreign key."""
@@ -13,6 +16,29 @@ def event_seq(key: Any, agent: str) -> int | None:
     prefix = f"{agent}:e"
     suffix = text[len(prefix) :] if text.startswith(prefix) else ""
     return int(suffix) if suffix and suffix.isascii() and suffix.isdigit() else None
+
+
+def rows_from(table: Any, agent: str, start: int) -> list[tuple[int, Any]]:
+    """``(seq, key)`` of ``agent`` with ``start <= seq``, in sequence order.
+
+    The earlier keys are not listed, unless there are more of them than the usual digits
+    tell apart.
+    """
+    number = f"{start:0{_DIGITS}d}"
+    wanted = {number} | {
+        f"{number[:at]}{digit}"
+        for at, own in enumerate(number)
+        for digit in range(int(own) + 1, 10)
+    }
+    if not start or len(number) > _DIGITS or f"{agent}:e{10**_DIGITS}" in table:
+        wanted = {""}
+    found = {
+        seq: key
+        for digits in wanted
+        for key in scan_keys(table, f"{agent}:e{digits}")
+        if (seq := event_seq(key, agent)) is not None and seq >= start
+    }
+    return sorted(found.items())
 
 
 class EventSeqIndex:

@@ -18,6 +18,7 @@ from kohakuterrarium.studio.persistence.session_index.first_said import (
     heard_before,
 )
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    REST,
     _has_vector_index,
     _listing_exchange,
 )
@@ -67,7 +68,8 @@ class SessionIndexHook:
     A snapshot runs on the store's affinity thread, then the index's shared
     writer persists it. At most one refresh is outstanding per hook. Events that
     are not due yet are written once the time is up, also when none follows; a new version
-    of a pearl is due at once.
+    of a pearl is due at once. The snapshots of a long conversation come less often, so
+    that they take a small part of the store's time.
     Periodic refreshes are asynchronous; ``flush`` forces a current snapshot and waits,
     while ``detach`` stops accepting events and drains outstanding work.
     These lifecycle barriers must be called outside the store worker.
@@ -99,6 +101,8 @@ class SessionIndexHook:
         )
         self._unflushed_events = 0
         self._last_push = time.monotonic()
+        # How long the last snapshot kept the processor.
+        self._cost = 0.0
         self._attached = False
         self._listener: Callable[[str, dict], None] | None = None
         # Future callbacks may run inline while a refresh is being scheduled.
@@ -127,11 +131,18 @@ class SessionIndexHook:
         """Queue one immutable snapshot; the caller owns ``_lock``."""
         self._stop_timer_locked()
         known = self._index.stored_row(Path(self._store.path).name)
-        snapshot = self._store.submit(_snapshot_entry, self._store, known)
+        snapshot = self._store.submit(self._snapshot, known)
         self._unflushed_events = 0
         pending = self._pending = Future()
         snapshot.add_done_callback(lambda result: self._push(result, pending))
         return pending
+
+    def _snapshot(self, known: dict | None) -> SessionIndexEntry:
+        began = time.thread_time()
+        try:
+            return _snapshot_entry(self._store, known)
+        finally:
+            self._cost = time.thread_time() - began
 
     def _push(self, snapshot: Future, pending: Future) -> None:
         # Called only when the snapshot is ready. Waiting for a store inside
@@ -172,7 +183,8 @@ class SessionIndexHook:
         """Write what is left when its time is up; the caller owns ``_lock``."""
         if self._timer is not None:
             return
-        left = max(0.0, self._last_push + self._s - time.monotonic())
+        waits = max(self._s, REST * self._cost)
+        left = max(0.0, self._last_push + waits - time.monotonic())
         self._timer = threading.Timer(left, self._on_time_up)
         self._timer.daemon = True
         self._timer.start()
@@ -201,11 +213,9 @@ class SessionIndexHook:
             self._unflushed_events += 1
             if self._pending is not None and not self._pending.done():
                 return
-            if (
-                at_once
-                or self._unflushed_events >= self._n
-                or time.monotonic() - self._last_push >= self._s
-            ):
+            since = time.monotonic() - self._last_push
+            is_due = self._unflushed_events >= self._n or since >= self._s
+            if at_once or (is_due and since >= REST * self._cost):
                 self._schedule_locked()
             else:
                 self._start_timer_locked()
