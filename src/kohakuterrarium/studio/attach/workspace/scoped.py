@@ -88,16 +88,19 @@ async def open_file(
     path: str,
     *,
     limit: int | None = None,
+    within: str | None = None,
     private_closed: bool = True,
     here: "CallerPlaces | None" = None,
 ) -> FileSource:
-    """A file's bytes for a creature; larger than ``limit`` is refused."""
+    """A file's bytes for a creature; larger than ``limit`` is refused, and one that does
+    not lie ``within`` a folder, when that is given (empty: the working directory)."""
     service, found, is_here = await _addressed(service, session_id, creature_id)
     args = {
         "creature_id": found,
         "path": path,
         "limit": limit,
         "private_closed": private_closed,
+        **({} if within is None else {"within": within}),
     }
     if is_here:
         named = await service.node_call(

@@ -799,6 +799,9 @@ export default {
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
   "app.errorAtLine": "Zeile {line}: {message}",
   "app.notLoaded": "Von {host} wird nichts geladen: Nur https-Adressen lassen sich erlauben.",
+  "app.fileOutside": "{name} fehlt hier: Eine Seite lädt nur, was in ihrem eigenen Ordner liegt.",
+  "app.fileFramed": "{name} ist eine eigene Seite und wird nicht in dieser angezeigt.",
+  "app.fileUnplayable": "Dieser Browser kann {name} nicht abspielen.",
   "app.errorTold": "Die Kreatur erfährt davon.",
   "app.notAllowed":
     "Von {hosts} wurde nichts geladen; wenn du es erlaubst, kann die Seite von dort laden und dorthin senden.",

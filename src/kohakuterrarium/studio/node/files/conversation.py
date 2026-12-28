@@ -16,6 +16,7 @@ from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.llm.media.stored import resolve_artifact_file
 from kohakuterrarium.studio.attach.workspace.files import (
     detect_language,
+    require_within,
     upload_file,
 )
 from kohakuterrarium.utils.file.path import real_path
@@ -135,10 +136,21 @@ def _resolve(creature: Any, raw: str, check: PathCheck) -> Path:
 
 
 def find(
-    creature: Any, raw: str, limit: int | None, check: PathCheck
+    creature: Any,
+    raw: str,
+    limit: int | None,
+    check: PathCheck,
+    within: str | None = None,
 ) -> tuple[Path, str]:
-    """The file ``raw`` names and the type to send it as; HTML is sent as text."""
+    """The file ``raw`` names and the type to send it as; HTML is sent as text.
+
+    One that does not lie ``within`` a folder is refused.
+    """
     path = _resolve(creature, raw, check)
+    # A name below the folder of an artifact leads nowhere else.
+    if within is not None and not (is_artifact(raw) and raw.startswith(within or " ")):
+        folder = resolve_from(_working_dir(creature.agent), within or ".")
+        require_within(path, folder)
     try:
         size = path.stat().st_size
     except OSError:

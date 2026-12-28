@@ -22,6 +22,9 @@ creature reads it.
 
 Text you paste stays text, however long it is.
 
+The other way round, a click on the name of a file in the chat shows it. A web page the creature wrote shows and plays
+[what lies beside it](canvas.md#a-page-in-the-working-folder).
+
 ## What the model gets
 
 | You give | The model gets |

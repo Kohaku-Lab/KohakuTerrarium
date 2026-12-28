@@ -43,7 +43,7 @@
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
-      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" :sandbox="inPhone ? PHONE_SANDBOX : SANDBOX" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
+      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" :sandbox="inPhone || folder ? NO_SAVING_SANDBOX : SANDBOX" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
     </div>
     <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94%)" append-to-body data-test="app-frame-source-dialog">
       <pre class="app-frame-source">{{ sourceHtml }}</pre>
@@ -64,10 +64,11 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useMediaResolver } from "@/features/markdown/media/mediaResolver"
 
 import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
-import { PHONE_SANDBOX, SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
+import { NO_SAVING_SANDBOX, SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
 import { gemsReady } from "./page/gems/gems.js"
 import { usePageHostsStore } from "./page/pageHosts.js"
 import { createPagePictures, readable } from "./page/pagePictures.js"
+import { usePageFiles } from "./page/pageFiles.js"
 
 const CHAT_MAX_VH = 70
 const MAX_FAILURES = 50
@@ -89,9 +90,13 @@ const props = defineProps({
   // The user can point at a place in a `pointable` document, and does while `pointing`.
   pointable: { type: Boolean, default: false },
   pointing: { type: Boolean, default: false },
+  // For the page of a file: what it loads from the folder it lies in (see `openPageFolder`).
+  folder: { type: Object, default: null },
 })
 // `pointed`: what the page reports of the place, or null when the user gave up.
-const emit = defineEmits(["pointed"])
+// `openFile`: `{path, hash}`, a file below the `folder` that the page leads to; `folderGone`: the
+// server gives nothing from that folder any more.
+const emit = defineEmits(["pointed", "openFile", "folderGone"])
 
 const { t } = useI18n()
 
@@ -147,13 +152,14 @@ function initPayload() {
     theme: theme.value,
     viewport: viewport.value,
     locale: globalThis.navigator?.language || "en",
+    ...(props.folder ? { folder: { base: props.folder.base, own: props.folder.own, hash: props.folder.hash || "", saves: !inPhone } } : {}),
   }
 }
 
 function srcdocFor(html, init, pointable = false) {
   const hosts = props.allowedHosts || (props.host ? spec.value.allowed_hosts : [])
   const openHosts = [...pageHosts.of(props.widget?.id), ...allowedHere]
-  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone })
+  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone, folder: props.folder })
 }
 
 // The hosts allowed for a page that has no id to keep them by.
@@ -187,7 +193,10 @@ function setDocument(html) {
 
 // What the page may ask for: pictures it names itself, in its text or its data.
 const said = computed(() => readable(`${sourceHtml.value}${JSON.stringify(spec.value.data ?? "")}`))
+const isInText = (address) => said.value.replaceAll("&amp;", "&").includes(address)
 const pictures = createPagePictures(useMediaResolver(), (name) => said.value.includes(name))
+
+const files = usePageFiles(() => props.folder, { showFailure, openFile: (file) => emit("openFile", file), comeBack: () => reload(), renew: () => emit("folderGone") })
 
 const bridge = createAppBridge({
   getFrame: () => frame.value,
@@ -212,10 +221,16 @@ const bridge = createAppBridge({
     if (props.pointing) emit("pointed", place)
   },
   openLink,
+  onFile: files.heard,
 })
 
 // In the app of a phone an address of KT itself opens in this very page, or is saved: only the user does that.
 function openLink(url) {
+  if (props.folder && !isInText(url)) {
+    // It could carry what the page read of its folder, so its host has to be allowed first.
+    const { host } = new URL(url)
+    if (![...pageHosts.of(props.widget?.id), ...allowedHere].includes(host)) return showFailure({ message: host, line: 0, from: { host, closed: false } })
+  }
   if (inPhone && !isExternalUrl(url)) {
     if (!bridge.recentlyUsed()) return
     if (isBackendResourceUrl(url)) return openBackendResource(url)
@@ -231,8 +246,12 @@ function showFailure(failure) {
 // The creature is told of a picture that it named wrongly; the user also of one that cannot be read now.
 async function getPicture(path) {
   try {
-    return await pictures.get(path)
+    const found = await pictures.get(path)
+    files.isShown(path)
+    return found
   } catch (error) {
+    // The server says it of one in the folder.
+    if (files.isBeside(path)) throw error
     const gone = ["missing", "outside", "unnamed"].includes(error.code)
     const message = gone ? `${path}: ${error.message}` : error.userText
     if (gone) props.host?.pageErrors?.failed({ message, line: 0, sent: false })
@@ -241,7 +260,8 @@ async function getPicture(path) {
   }
 }
 
-function failureText({ message, line, from }) {
+function failureText({ message, line, from, file }) {
+  if (file) return files.why(file)
   if (from) return t("app.notLoaded", { host: from.host })
   const text = message.replace(/^Uncaught (?:\(in promise\) )?/, "")
   return line ? t("app.errorAtLine", { line, message: text }) : text
@@ -296,6 +316,7 @@ function forgetFailures() {
 function reload() {
   if (sourceHtml.value === null) return
   forgetFailures()
+  files.forget()
   setDocument(sourceHtml.value)
   frameKey.value += 1
 }
@@ -337,7 +358,7 @@ function onKeydown(event) {
 function openInTab() {
   if (sourceHtml.value === null) return
   const init = { ...initPayload(), viewport: { width: 0, height: 0, mode: "tab" }, files: pictures.loaded }
-  const page = buildTabPage({ srcdoc: srcdocFor(sourceHtml.value, init), title: appTitle.value, init })
+  const page = buildTabPage({ srcdoc: srcdocFor(sourceHtml.value, init), title: appTitle.value, init, folder: init.folder, html: sourceHtml.value })
   if (inEditor()) return tellEditor("show-html", { title: appTitle.value, html: page })
   const url = URL.createObjectURL(new Blob([page], { type: "text/html" }))
   globalThis.open?.(url, "_blank", "noopener")

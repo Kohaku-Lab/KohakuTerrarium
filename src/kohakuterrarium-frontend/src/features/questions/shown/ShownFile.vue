@@ -28,7 +28,7 @@
           <UnifiedDiff :hunks="file.hunks" :askable="!closed" :picked="picked?.file === f ? picked : null" @pick="pickLines(f, $event)" />
         </section>
       </div>
-      <AppFrame v-else-if="kind === 'html'" :html="text" :title="fileName" fill />
+      <AppFrame v-else-if="kind === 'html'" :html="text" :title="fileName" :folder="folder" bridge fill @open-file="$emit('openFile', { ...$event, folder })" @folder-gone="load" />
       <ShownText v-else-if="kind === 'markdown'" :text="text" :markable="!closed" :picked="!!picking" @pick="pickWords" />
       <CodeFileView v-else class="h-full" :text="text" :language="languageOf(item.name)" wrap :asks="closed ? '' : 'tap'" :chosen="picked?.lines || null" @tap="pickCode" />
     </div>
@@ -37,7 +37,7 @@
 
 <script setup>
 import { signsShown } from "@/design/format/signs"
-import { computed, ref, watch } from "vue"
+import { computed, ref, shallowRef, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
 import { partOf } from "@/design/diff/diffLines"
@@ -50,6 +50,7 @@ import ShownText from "@/features/questions/shown/ShownText.vue"
 import { baseName, languageOf } from "@/features/files/languageOf"
 import CodeFileView from "@/features/files/CodeFileView.vue"
 import api from "@/platform/api/api"
+import { openPageFolder } from "@/platform/api/workspaceFiles"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -57,7 +58,9 @@ import { useI18n } from "@/platform/i18n/i18n"
  * had: what is new since then can be shown alone. While the question is not `closed`, a
  * line, a changed part or an area of a picture emits `pick` with `{place, at}`; `marks`
  * are the areas that have a remark. `number` is that of the version; with its id `version`
- * a part can be left out of a yes.
+ * a part can be left out of a yes. `scope` names the creature that asks: a page loads what
+ * lies beside it now, and `openFile` is emitted with `{path, hash, folder}` when it leads to
+ * another file there.
  */
 const props = defineProps({
   item: { type: Object, required: true },
@@ -67,8 +70,9 @@ const props = defineProps({
   version: { type: String, default: "" },
   closed: { type: Boolean, default: false },
   picking: { type: Object, default: null },
+  scope: { type: Object, default: null },
 })
-const emit = defineEmits(["pick"])
+const emit = defineEmits(["pick", "openFile"])
 
 const TEXTS = ["diff", "markdown", "html", "text"]
 // A file of more is only offered to download.
@@ -81,6 +85,7 @@ const comparable = computed(() => ["image", ...TEXTS].includes(kind.value))
 const since = ref(false)
 const text = ref(null)
 const before = ref(null)
+const folder = shallowRef(null)
 const failed = ref(false)
 const error = computed(() => (props.item.url ? failed.value && t("question.fileGone") : t("question.notCopied", { path: props.item.path || props.item.name })))
 const picked = computed(() => props.picking?.view || null)
@@ -93,8 +98,12 @@ async function load() {
   const { url } = props.item
   if (!url || !TEXTS.includes(kind.value)) return
   try {
-    const found = await read(url)
-    if (props.item.url === url) text.value = found
+    const { path } = props.item
+    const beside = kind.value === "html" && props.scope && path ? openPageFolder(props.scope, path) : null
+    const [found, its] = await Promise.all([read(url), beside])
+    if (props.item.url !== url) return
+    folder.value = its
+    text.value = found
   } catch {
     failed.value = props.item.url === url
   }

@@ -30,6 +30,10 @@ from kohakuterrarium.api.auth.gates.launch_token import (
 )
 from kohakuterrarium.api.auth.gates.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.gates.host_token import HostTokenMiddleware
+from kohakuterrarium.api.auth.gates.page_folder import (
+    PageFolderMiddleware,
+    PageFolders,
+)
 from kohakuterrarium.api.auth.gates.program_pass import ProgramPasses
 from kohakuterrarium.api.auth.contact_routes import router as contact_router
 from kohakuterrarium.api.auth.login_routes import router as login_router
@@ -423,6 +427,10 @@ def create_app(
     app.state.asked = Asked()
     app.add_middleware(AskedMiddleware, asked=app.state.asked)
     app.add_middleware(CutRequestMiddleware)
+
+    # The files beside a page that runs in a closed frame: read as whoever opened it.
+    app.state.page_folders = PageFolders()
+    app.add_middleware(PageFolderMiddleware)
 
     # Machines that call to lend their hands; a code in the address lets them in.
     app.state.call_desk = CallDesk()

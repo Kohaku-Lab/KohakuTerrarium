@@ -8,6 +8,9 @@
 
 import api from "@/platform/api/api"
 import { nodeParams } from "@/platform/api/placeNode"
+import { inEditor } from "@/platform/desktop/vscode/editor"
+import { useHostsStore } from "@/platform/hosts/hosts"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 
 const IMAGE_TYPES = /^image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon|svg\+xml)$/
 
@@ -56,6 +59,36 @@ async function readBlob(params, { signal, type = "" } = {}) {
     return type ? new Blob([data], { type }) : data
   } catch (error) {
     throw await toFileError(error)
+  }
+}
+
+/**
+ * Let the page in the file `path` load what lies in its folder and below: `{root, base, own,
+ * missed}`. `base` is the address of the folder `root`, for this page alone, `own` the name of
+ * the file below it, and `missed()` gives `{name, code}` of what could not be read, or null when
+ * the server was started again and gives nothing at this address. A page that
+ * another one led to keeps the `root` of that one. Null where a page cannot load from the server.
+ */
+export async function openPageFolder(scope, path, root = path.replace(/[^\\/]*$/, "")) {
+  // In VS Code only the extension reaches the server.
+  if (inEditor() || !path.startsWith(root)) return null
+  const { path: folder, session, creature, ...params } = query(scope, root)
+  try {
+    const { data } = await api.post("/files/page-folder", { folder, session, creature }, { params })
+    const at = `/files/page-folder/${data.key}`
+    const hosts = useHostsStore()
+    return {
+      root,
+      base: `${hosts.activeHost?.url || pageOrigin()}/api/files/beside/${data.key}/`,
+      own: path.slice(root.length).replace(/\\/g, "/"),
+      missed: async () => {
+        const { known, missed } = (await api.get(at)).data
+        return known ? missed : null
+      },
+    }
+  } catch {
+    // An older server.
+    return null
   }
 }
 

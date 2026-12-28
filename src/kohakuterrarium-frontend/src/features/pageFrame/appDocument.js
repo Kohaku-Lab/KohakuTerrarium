@@ -7,6 +7,7 @@
  * bare HTTPS hosts; ``connect-src`` holds the hosts that the user allowed.
  */
 
+import { besidePage } from "./page/besidePage.js"
 import { fitPage } from "./page/fitPage.js"
 import { fitWords } from "./page/fitWords.js"
 import { withGems } from "./page/gems/gems.js"
@@ -18,8 +19,11 @@ const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{
 
 /** What the frame of an app may do. */
 export const SANDBOX = "allow-scripts allow-forms allow-downloads"
-/** The same in the KT app of a phone, which saves the files of a frame itself. */
-export const PHONE_SANDBOX = "allow-scripts allow-forms"
+/**
+ * The same without saving: in the KT app of a phone, which saves the files of a frame itself, and
+ * for the page of a file, whose host saves them.
+ */
+export const NO_SAVING_SANDBOX = "allow-scripts allow-forms"
 
 /** Keep only bare host names; anything else could widen the policy. */
 export function cleanHosts(hosts) {
@@ -33,26 +37,32 @@ export function cleanHosts(hosts) {
 
 /**
  * What a page may load: scripts, styles, fonts and pictures from `hosts`, and from `openHosts`,
- * which the user allowed, those and what it requests or sends itself.
+ * which the user allowed, those and what it requests or sends itself. All that lies below the
+ * address `beside`, for the page of a file.
  */
-export function buildCsp(hosts, openHosts = []) {
+export function buildCsp(hosts, openHosts = [], beside = "") {
   const open = cleanHosts(openHosts)
-  const extra = cleanHosts([...cleanHosts(hosts), ...open])
-    .map((host) => ` https://${host}`)
-    .join("")
-  const requests = open.map((host) => ` https://${host} wss://${host}`).join("")
+  const files = beside && ` ${beside}`
+  const extra =
+    files +
+    cleanHosts([...cleanHosts(hosts), ...open])
+      .map((host) => ` https://${host}`)
+      .join("")
+  const requests =
+    (beside && ` data: blob:${files}`) +
+    open.map((host) => ` https://${host} wss://${host}`).join("")
   return [
     "default-src 'none'",
     `script-src 'unsafe-inline'${extra}`,
     `style-src 'unsafe-inline'${extra}`,
     `font-src data:${extra}`,
     `img-src data: blob:${extra}`,
-    "media-src data: blob:",
+    `media-src data: blob:${files}`,
     `connect-src${requests || " 'none'"}`,
     "frame-src 'none'",
     "worker-src blob:",
     "form-action 'none'",
-    "base-uri 'none'",
+    `base-uri${files || " 'none'"}`,
   ].join("; ")
 }
 
@@ -193,7 +203,7 @@ state:{get:function(){return JSON.parse(JSON.stringify(state))},set:function(pat
 send:function(name,data){return call("kt/send",{name:String(name),data:data===undefined?{}:data})},
 openLink:function(url){note("kt/openLink",{url:String(url)})},
 on:function(name,fn){(listeners[name]=listeners[name]||[]).push(fn)}};
-window.kt=kt;window.__ktInside={call:call,note:note,files:init.files||{},alone:!!tx};
+window.kt=kt;window.__ktInside={call:call,note:note,files:init.files||{},folder:init.folder,alone:!!tx};
 window.addEventListener("message",function(e){if(tx?!tx.accept(e):e.source!==parent)return;var m=e.data;if(!m||m.jsonrpc!=="2.0")return;
 if(m.id&&pending[m.id]){var p=pending[m.id];delete pending[m.id];if(m.error)p.fail(new Error(m.error.message||"failed"));else p.ok(m.result);return}
 if(m.method==="kt/theme"){kt.theme=m.params;applyTheme(m.params);emit("theme",m.params)}
@@ -216,7 +226,7 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder)inside.go=(${besidePage})(window,inside,inside.folder);(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -232,7 +242,9 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
 /**
  * The full srcdoc: CSP meta first, then the bridge, theme and the app document.
  * In a `pointable` one the user can point at a place; one `inPhone` saves its files
- * through the KT app of the phone.
+ * through the KT app of the phone. `folder` is that of the page of a file,
+ * `{base, own}`: `base` the address of what it may load, `own` its name below it, and
+ * with `hash` the place in it to begin at.
  */
 export function buildSrcdoc({
   html,
@@ -244,10 +256,12 @@ export function buildSrcdoc({
   pointable = false,
   resting = false,
   inPhone = false,
+  folder = null,
 }) {
   const head = (linesBefore) => [
-    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts))}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts, folder?.base))}">`,
     `<meta charset="utf-8">`,
+    ...(folder ? [`<base href="${escapeAttr(folderAddress(folder))}">`] : []),
     `<style>${themeCss(theme)}</style>`,
     ...(resting ? [`<script>(function(){${OWN_NAMES}(${restPage})(window)})();</script>`] : []),
     ...(inPhone
@@ -262,7 +276,46 @@ export function buildSrcdoc({
       : []),
   ]
   const linesBefore = head(0).join("").split("\n").length - 1
-  return head(linesBefore).join("") + withGems(String(html ?? ""))
+  const page = head(linesBefore).join("") + withGems(String(html ?? ""))
+  return folder ? shutIn(page, folder.base) : page
+}
+
+const FRAME_OPENS = 'referrerpolicy="no-referrer" srcdoc="'
+const FRAME_ENDS = '"></iframe>'
+
+/** What stands around `html` in a document of `shutIn`: `{before, head, after}`. */
+function partsAround(srcdoc, html) {
+  const begins = srcdoc.indexOf(FRAME_OPENS) + FRAME_OPENS.length
+  const page = srcdoc.slice(begins, -FRAME_ENDS.length)
+  const head = page.slice(0, page.length - escapeAttr(withGems(html)).length)
+  const read = head
+    .replace(/&lt;/g, "<")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+  return { before: srcdoc.slice(0, begins), head: read, after: FRAME_ENDS }
+}
+
+/** The address of the folder in which the page of a file lies. */
+const folderAddress = ({ base, own }) =>
+  base +
+  own
+    .split("/")
+    .slice(0, -1)
+    .map((part) => `${encodeURIComponent(part)}/`)
+    .join("")
+
+/**
+ * A document that shows `page` and hands its messages on. A frame can lead itself to any
+ * address, with what it read in it; only the policy of the document around it forbids that. Pages
+ * of its own folder it may go to: the server has KT open those.
+ */
+function shutIn(page, base) {
+  return [
+    `<!doctype html><meta http-equiv="Content-Security-Policy" content="frame-src ${escapeAttr(base)}">`,
+    '<meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>',
+    '<script>addEventListener("message",function(e){if(e.source===parent)frames[0].postMessage(e.data,"*");else if(e.source===frames[0])parent.postMessage(e.data,"*")})</script>',
+    `<iframe sandbox="${NO_SAVING_SANDBOX}" ${FRAME_OPENS}${escapeAttr(page)}${FRAME_ENDS}`,
+  ].join("")
 }
 
 /**
@@ -271,22 +324,46 @@ export function buildSrcdoc({
  * ``init``, ``post`` and ``viewport``.
  */
 function answerScript(refusal) {
-  return `function answer(m){if(!m||m.jsonrpc!=="2.0")return;
+  return `var mayOpen=function(){return true};function answer(m){if(!m||m.jsonrpc!=="2.0")return;
 if(m.method==="ui/initialize"){var r=JSON.parse(JSON.stringify(init));r.viewport=viewport();post({jsonrpc:"2.0",id:m.id,result:r})}
 else if(m.method==="kt/send"){post({jsonrpc:"2.0",id:m.id,error:{message:${scriptJson(refusal)}}})}
-else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url)))window.open(m.params.url,"_blank","noopener,noreferrer")
+else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url))&&mayOpen(String(m.params.url)))window.open(m.params.url,"_blank","noopener,noreferrer")
 else if(m.id!=null&&m.method){post({jsonrpc:"2.0",id:m.id,error:{message:"unknown method "+m.method}})}}`
 }
 
+/**
+ * Lets a tab with the page of a file save what the page gives, and show other pages of its
+ * folder, with the way back of the browser. `parts` are the document in the frame around the
+ * page `html`, `{before, head, after}`. An address that does not stand in the page could carry
+ * what it read, so the user sees it before it opens.
+ */
+function tabFolderScript({ base, own, hash }, parts, html) {
+  return `
+var base=${scriptJson(base)},parts=${scriptJson(parts)},text=${scriptJson(html)},first=${scriptJson({ path: own, hash })};
+function address(path){return base+path.split("/").map(encodeURIComponent).join("/")}
+function quoted(text){return text.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function folder(at){return JSON.stringify({base:base,own:at.path,hash:at.hash}).slice(0,-1).replace(/</g,"\\\\u003c").replace(/>/g,"\\\\u003e")}
+function show(at){var path=at.path;fetch(address(path)).then(function(r){if(!r.ok)throw new Error(path);return r.text()}).then(function(html){
+var head=parts.head.replace(/(<base href=")[^"]*/,function(m,a){return a+address(path).replace(/[^/]*$/,"")}).replace(folder(first),function(){return folder(at)});
+var next=frame.cloneNode();next.srcdoc=parts.before+quoted(head+html)+parts.after;frame.replaceWith(next);frame=next;text=html}).catch(function(){alert(path)})}
+function save(m){var a=document.createElement("a"),url=m.blob?URL.createObjectURL(m.blob):address(m.path);a.href=url;a.download=m.name||(m.path||"").split("/").pop();a.click()}
+mayOpen=function(url){return text.replace(/&amp;/g,"&").indexOf(url)>=0||confirm(url)};
+history.replaceState(first,"");
+window.addEventListener("popstate",function(e){if(e.state&&e.state.path)show(e.state)});
+window.addEventListener("message",function(e){var m=e.data;if(e.source!==frame.contentWindow||!m||!m.params)return;
+if(m.method==="kt/save")save(m.params);
+if(m.method==="kt/openFile"){var at={path:String(m.params.path),hash:String(m.params.hash||"")};if(/\\.html?$/i.test(at.path)){history.pushState(at,"");show(at)}else window.open(address(at.path),"_blank","noopener")}});`
+}
+
 /** Host script of the "open in tab" page: the app is in a frame, whose size it follows. */
-function tabHostScript(init) {
+function tabHostScript(init, folderScript) {
   return `(function(){
 var init=${scriptJson(init)},frame=document.getElementById("app");
 function post(m){frame.contentWindow&&frame.contentWindow.postMessage(m,"*")}
 function viewport(){return{width:frame.clientWidth,height:frame.clientHeight,mode:"tab"}}
 ${answerScript("this tab is read-only; use the app in the chat to send")}
 window.addEventListener("message",function(e){if(e.source===frame.contentWindow)answer(e.data)});
-window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewport",params:viewport()})});
+window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewport",params:viewport()})});${folderScript}
 })();`
 }
 
@@ -294,17 +371,19 @@ window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewp
  * A stand-alone page that runs ``srcdoc`` in the same sandboxed frame, for
  * "open in tab". The page itself carries no CSP: a srcdoc frame inherits its
  * embedder's policy, and the app's own CSP meta is already first in ``srcdoc``.
+ * ``folder`` and the ``html`` in ``srcdoc`` are given for the page of a file.
  */
-export function buildTabPage({ srcdoc, title, init }) {
+export function buildTabPage({ srcdoc, title, init, folder = null, html = "" }) {
   const name = escapeAttr(title || "App")
+  const script = folder ? tabFolderScript(folder, partsAround(srcdoc, html), html) : ""
   return [
     '<!doctype html><html><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${name}</title>`,
     "<style>html,body{margin:0;height:100%;background:#fff}iframe{border:0;width:100%;height:100%;display:block}</style>",
     "</head><body>",
-    `<iframe id="app" title="${name}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeAttr(srcdoc)}"></iframe>`,
-    `<script>${tabHostScript(init)}</script>`,
+    `<iframe id="app" title="${name}" sandbox="${folder ? NO_SAVING_SANDBOX : SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeAttr(srcdoc)}"></iframe>`,
+    `<script>${tabHostScript(init, script)}</script>`,
     "</body></html>",
   ].join("")
 }

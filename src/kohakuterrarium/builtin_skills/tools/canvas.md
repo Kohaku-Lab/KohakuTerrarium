@@ -53,9 +53,11 @@ the same file again is its next version. `content` is an SVG with `xmlns` and
 ### A page
 
 The result names what will not load.
-`fetch` and `WebSocket` reach the hosts the user has allowed; until then a request
-fails, so say in the page what is missing. `alert`, `confirm` and `prompt` show nothing.
+`fetch` and `WebSocket` reach the hosts the user has allowed; until then say in
+the page what is missing. `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
+One with sounds, films or more pages: `write` it with them into the working folder and
+name it: it loads what lies there.
 
 ### How much is enough
 
@@ -99,20 +101,19 @@ to do now; for a game the board, the score and the start.
 
 | Call | Meaning |
 | --- | --- |
-| `kt.data` | the `data` passed by the tool |
-| `kt.state.get()` / `kt.state.set(patch)` | state kept with the page across reloads |
+| `kt.data` | your `data` |
+| `kt.state.get()` / `kt.state.set(patch)` | kept with the page |
 | `kt.send(name, data)` | a message to you; needs a recent user click in the page |
 | `kt.openLink(url)` | open a link in a new tab |
 | `kt.viewport` | `{width, height, mode}`; mode is `chat`, `canvas`, `fullscreen` or `tab` |
-| `kt.on(name, fn)` | `theme`, `data`, `state` and `viewport` changes from the host |
+| `kt.on(name, fn)` | changes of `theme`, `data`, `state`, `viewport` |
 
 Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent` (a button
 with white words), `--kt-accent-text` (words in the accent colour),
 `--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`; `--kt-done`, `--kt-waiting`,
 `--kt-failed` for a dot, bar or line, with `-text` behind the name for words.
 
-Messages from a page reach you as `widget_event` input marked untrusted when no
-call is waiting for them.
+Without a waiting call, messages from a page reach you as untrusted `widget_event` input.
 
 ### Script errors
 

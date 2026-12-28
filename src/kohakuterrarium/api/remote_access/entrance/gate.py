@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.gates.entrance_mark import (
     ENTRANCE_SCOPE_KEY,
     PairedDevice,
 )
+from kohakuterrarium.api.auth.gates.page_folder import asked_beside
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.places.door import DOOR
@@ -86,11 +87,14 @@ class EntranceGate:
             return
         known = self.for_devices and self.is_for_here(headers)
         device = self._device_of(headers) if known else None
+        by_key = None
+        if known and device is None:
+            device = by_key = self._device_of_key(scope)
         if device is None:
             await self._answer_stranger(scope, receive, send, headers)
             return
         refusal = self._refusal_for_device(scope, headers)
-        if refusal is not None:
+        if refusal is not None and by_key is None:
             await refusal(scope, receive, send)
             return
         if self._devices.needs_touch(device):
@@ -119,6 +123,13 @@ class EntranceGate:
             if device is not None:
                 return device
         return None
+
+    def _device_of_key(self, scope: Scope) -> Device | None:
+        """The device whose page asks for a file beside it, with the key it was given."""
+        folder, _ = asked_beside(self._app, scope) or (None, "")
+        if folder is None:
+            return None
+        return self._devices.known(folder.device, self.address.place)
 
     # ── callers without a device ──────────────────────────────────────
 

@@ -32,7 +32,12 @@ from kohakuterrarium.utils.file.computer import (
     UNSEEN,
     computer_refusal,
 )
-from kohakuterrarium.utils.file.path import coerce_fs_path, is_link, named_entry
+from kohakuterrarium.utils.file.path import (
+    coerce_fs_path,
+    is_link,
+    named_entry,
+    real_path,
+)
 from kohakuterrarium.utils.file.text.form import CRLF, LF, TextForm, newline_of
 
 # The code of an error of this module for that of what the computer refused.
@@ -137,6 +142,14 @@ def _existing_file(path: str) -> Path:
     if not found.is_file():
         raise WorkspaceFileError("directory", f"Not a file: {path}")
     return found
+
+
+def require_within(path: str | Path, folder: str | Path) -> None:
+    """Refuse a ``path`` that leads out of ``folder``, by a link too."""
+    if not real_path(path).is_relative_to(real_path(folder)):
+        raise WorkspaceFileError(
+            "outside", f"{path} is outside the folder of the page."
+        )
 
 
 def existing_folder(path: str) -> Path:
@@ -459,9 +472,12 @@ async def browse_open_folders(
     return await asyncio.to_thread(keep_open)
 
 
-async def find_file(path: str) -> Path:
-    """The existing file that ``path`` names."""
-    return await asyncio.to_thread(_existing_file, path)
+async def find_file(path: str, within: str | None = None) -> Path:
+    """The existing file that ``path`` names; it has to lie ``within`` a folder, if named."""
+    found = await asyncio.to_thread(_existing_file, path)
+    if within is not None:
+        await asyncio.to_thread(require_within, found, within)
+    return found
 
 
 async def read_file(path: str):

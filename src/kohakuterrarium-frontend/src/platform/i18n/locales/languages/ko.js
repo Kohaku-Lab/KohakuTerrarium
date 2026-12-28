@@ -450,6 +450,9 @@ export default {
   "app.scriptError": "앱 오류: {error}",
   "app.errorAtLine": "{line}번째 줄: {message}",
   "app.notLoaded": "{host}에서 불러올 수 없습니다. https 주소만 허용할 수 있습니다.",
+  "app.fileOutside": "{name}을(를) 불러오지 않았습니다. 페이지는 자기 폴더 안의 파일만 불러옵니다.",
+  "app.fileFramed": "{name}은(는) 별도의 페이지라서 이 페이지 안에는 표시되지 않습니다.",
+  "app.fileUnplayable": "이 브라우저에서는 {name}을(를) 재생할 수 없습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.notAllowed":
     "{hosts}을(를) 불러오지 않았습니다. 허용하면 페이지가 그곳에서 불러오고 데이터를 보낼 수도 있습니다.",

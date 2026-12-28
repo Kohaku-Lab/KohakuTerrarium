@@ -62,6 +62,13 @@ file, for this port and once, gets a pass that ends with the server. It stands i
 launch cookie alone; L2 to L4 are checked after it. The extension's side is
 `extensions/vscode/src/host/connect/app.cjs`.
 
+`gates/page_folder.py` lets the page of a file, which runs in a closed frame without a login, load what lies
+beside it. Whoever opens the page asks for a key to its folder (`POST /api/files/page-folder`); the key stands in
+the address of each file. A request with it becomes a `GET /api/files/raw` with the login headers of
+whoever asked, before every other gate, so that each of them judges it anew: a logout, a removed device or
+another host token ends the key. The entrance finds the paired device by it. A key reads one folder and
+below, also not through a link that leads out, and lives in memory for a day without use.
+
 `gates/socket_ticket.py` logs in the WebSockets of a page on another address, for all
 layers at once: a single-use ticket carries the rights of the request that got it.
 A check that needs the admin token uses `dependencies.holds_admin_token`, which
