@@ -12,8 +12,8 @@ tags:
 
 对话的**工作区**页面（`Ctrl+4`）左边是生物的工作目录，中间是编辑器，右边是聊天。生物写了什么可以直接看、直接改，对某一行有话说也能当场告诉它，不用另开别的软件。
 
-<img class="when-light" src="../../en/pictures/workspace-light.webp#gh-light-mode-only" alt="工作区：文件树里有一个改过的文件，编辑器里改过的行标成绿色，右边是和团队的聊天" width="800">
-<img class="when-dark" src="../../en/pictures/workspace-dark.webp#gh-dark-mode-only" alt="工作区：文件树里有一个改过的文件，编辑器里改过的行标成绿色，右边是和团队的聊天" width="800">
+<img class="when-light" src="../pictures/workspace-light.webp#gh-light-mode-only" alt="工作区：文件树里有一个改过的文件，编辑器里改过的行标成绿色，右边是和团队的聊天" width="800">
+<img class="when-dark" src="../pictures/workspace-dark.webp#gh-dark-mode-only" alt="工作区：文件树里有一个改过的文件，编辑器里改过的行标成绿色，右边是和团队的聊天" width="800">
 
 文件栏和聊天栏可以收起，边缘可以拖动。窗口较窄时，三块一次只显示一块。
 
@@ -48,8 +48,8 @@ KT 3 之前的对话留下的改动只能看，没有**撤销**。
 
 选中几行，出现三个按钮：
 
-<img class="when-light" src="../../en/pictures/workspace-ask-light.webp#gh-light-mode-only" alt="编辑器里选中了几行，下面有问这段、修一下、解释三个按钮；输入框里带着这几行的标签和一个问题" width="800">
-<img class="when-dark" src="../../en/pictures/workspace-ask-dark.webp#gh-dark-mode-only" alt="编辑器里选中了几行，下面有问这段、修一下、解释三个按钮；输入框里带着这几行的标签和一个问题" width="800">
+<img class="when-light" src="../pictures/workspace-ask-light.webp#gh-light-mode-only" alt="编辑器里选中了几行，下面有问这段、修一下、解释三个按钮；输入框里带着这几行的标签和一个问题" width="800">
+<img class="when-dark" src="../pictures/workspace-ask-dark.webp#gh-dark-mode-only" alt="编辑器里选中了几行，下面有问这段、修一下、解释三个按钮；输入框里带着这几行的标签和一个问题" width="800">
 
 - **问这段**（`Ctrl+I`）：把 `cart.py:9-10` 这样的标签放进草稿，写上问题再发送。
 - **修一下**和**解释**直接发出去，你的草稿保持原样。

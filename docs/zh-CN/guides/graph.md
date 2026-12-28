@@ -12,8 +12,8 @@ tags:
 
 对话的**关系图**页面（`Ctrl+2`）实时画出团队里的生物、频道和连线，团队结构也在这里改。[实验室](interface.md#实验室)页的**关系图**按钮把所有运行中的对话画在一张图里。
 
-<img class="when-light" src="../../en/pictures/graph-network-light.webp#gh-light-mode-only" alt="网络视图：六只生物、两个绿色的频道，生物之间有蓝色连线" width="800">
-<img class="when-dark" src="../../en/pictures/graph-network-dark.webp#gh-dark-mode-only" alt="网络视图：六只生物、两个绿色的频道，生物之间有蓝色连线" width="800">
+<img class="when-light" src="../pictures/graph-network-light.webp#gh-light-mode-only" alt="网络视图：六只生物、两个绿色的频道，生物之间有蓝色连线" width="800">
+<img class="when-dark" src="../pictures/graph-network-dark.webp#gh-dark-mode-only" alt="网络视图：六只生物、两个绿色的频道，生物之间有蓝色连线" width="800">
 
 - **方框**是一只生物：现在在做什么、用什么模型、有哪些子代理和工具。琥珀色边框表示它在等你。
 - **绿色胶囊**是一个频道，上面的数字是你的未读消息数。
@@ -29,11 +29,11 @@ tags:
 | **谁创建了谁** | 从你开始的创建关系。每张卡片列出这只生物收听什么、往哪里发言、回答交给谁 |
 | **频道表** | 一张表：行是频道和交接线，列是生物。点交叉处在收听、发言、两者、无之间切换 |
 
-<img class="when-light" src="../../en/pictures/graph-tree-light.webp#gh-light-mode-only" alt="谁创建了谁视图：最上面是你，下面是 lead，再下面是它创建的生物" width="800">
-<img class="when-dark" src="../../en/pictures/graph-tree-dark.webp#gh-dark-mode-only" alt="谁创建了谁视图：最上面是你，下面是 lead，再下面是它创建的生物" width="800">
+<img class="when-light" src="../pictures/graph-tree-light.webp#gh-light-mode-only" alt="谁创建了谁视图：最上面是你，下面是组长，再下面是它创建的生物" width="800">
+<img class="when-dark" src="../pictures/graph-tree-dark.webp#gh-dark-mode-only" alt="谁创建了谁视图：最上面是你，下面是组长，再下面是它创建的生物" width="800">
 
-<img class="when-light" src="../../en/pictures/graph-bus-light.webp#gh-light-mode-only" alt="频道表视图：每个频道一行，生物发言或收听的位置有标记" width="800">
-<img class="when-dark" src="../../en/pictures/graph-bus-dark.webp#gh-dark-mode-only" alt="频道表视图：每个频道一行，生物发言或收听的位置有标记" width="800">
+<img class="when-light" src="../pictures/graph-bus-light.webp#gh-light-mode-only" alt="频道表视图：每个频道一行，生物发言或收听的位置有标记" width="800">
+<img class="when-dark" src="../pictures/graph-bus-dark.webp#gh-dark-mode-only" alt="频道表视图：每个频道一行，生物发言或收听的位置有标记" width="800">
 
 ## 在图里聊天
 

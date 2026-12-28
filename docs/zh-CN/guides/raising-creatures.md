@@ -17,8 +17,8 @@ tags:
 
 **饲育员**是 KT 自带的一只生物，它照你的要求把生物做出来并试一试；你自己也试，再说哪里不对。生物的页面上两样都看得到：
 
-<img class="when-light" src="../../en/pictures/studio-light.webp#gh-light-mode-only" alt="Studio 里一只生物的页面：什么叫醒它、它是谁、由什么组成；右边是和饲育员的对话，还有试用标签页" width="800">
-<img class="when-dark" src="../../en/pictures/studio-dark.webp#gh-dark-mode-only" alt="Studio 里一只生物的页面：什么叫醒它、它是谁、由什么组成；右边是和饲育员的对话，还有试用标签页" width="800">
+<img class="when-light" src="../pictures/studio-light.webp#gh-light-mode-only" alt="Studio 里一只生物的页面：什么叫醒它、它是谁、由什么组成；右边是和饲育员的对话，还有试用标签页" width="800">
+<img class="when-dark" src="../pictures/studio-dark.webp#gh-dark-mode-only" alt="Studio 里一只生物的页面：什么叫醒它、它是谁、由什么组成；右边是和饲育员的对话，还有试用标签页" width="800">
 
 | | |
 |---|---|

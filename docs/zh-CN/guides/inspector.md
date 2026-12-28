@@ -35,8 +35,8 @@ tags:
 
 ### 轨迹
 
-<img class="when-light" src="../../en/pictures/trace-light.webp#gh-light-mode-only" alt="轨迹页：输入、模型、工具、子代理四条泳道，下面是某一轮的耗时、Token、费用和事件" width="800">
-<img class="when-dark" src="../../en/pictures/trace-dark.webp#gh-dark-mode-only" alt="轨迹页：输入、模型、工具、子代理四条泳道，下面是某一轮的耗时、Token、费用和事件" width="800">
+<img class="when-light" src="../pictures/trace-light.webp#gh-light-mode-only" alt="轨迹页：输入、模型、工具、子代理四条泳道，下面是某一轮的耗时、Token、费用和事件" width="800">
+<img class="when-dark" src="../pictures/trace-dark.webp#gh-dark-mode-only" alt="轨迹页：输入、模型、工具、子代理四条泳道，下面是某一轮的耗时、Token、费用和事件" width="800">
 
 一条时间线，分输入、模型、工具、子代理四条泳道。刻度可以选：
 
@@ -54,8 +54,8 @@ tags:
 
 ### 费用
 
-<img class="when-light" src="../../en/pictures/cost-light.webp#gh-light-mode-only" alt="费用页：总计、每轮一根柱子，以及列出各轮 Token 和费用的表格" width="800">
-<img class="when-dark" src="../../en/pictures/cost-dark.webp#gh-dark-mode-only" alt="费用页：总计、每轮一根柱子，以及列出各轮 Token 和费用的表格" width="800">
+<img class="when-light" src="../pictures/cost-light.webp#gh-light-mode-only" alt="费用页：总计、每轮一根柱子，以及列出各轮 Token 和费用的表格" width="800">
+<img class="when-dark" src="../pictures/cost-dark.webp#gh-dark-mode-only" alt="费用页：总计、每轮一根柱子，以及列出各轮 Token 和费用的表格" width="800">
 
 每一轮的费用或 Token 画成柱状图，配一张表，并列出最贵的几轮。可以看某一只生物，也可以看**合计所有生物**。怎么省钱见[费用](cost.md)。
 
@@ -78,8 +78,8 @@ tags:
 
 所有对话，最近用过的排在前面。
 
-<img class="when-light" src="../../en/pictures/history-light.webp#gh-light-mode-only" alt="历史页：六个对话，各有标题、最后一句话、生物、轮数和文件夹，以及查看和继续按钮" width="800">
-<img class="when-dark" src="../../en/pictures/history-dark.webp#gh-dark-mode-only" alt="历史页：六个对话，各有标题、最后一句话、生物、轮数和文件夹，以及查看和继续按钮" width="800">
+<img class="when-light" src="../pictures/history-light.webp#gh-light-mode-only" alt="历史页：六个对话，各有标题、最后一句话、生物、轮数和文件夹，以及查看和继续按钮" width="800">
+<img class="when-dark" src="../pictures/history-dark.webp#gh-dark-mode-only" alt="历史页：六个对话，各有标题、最后一句话、生物、轮数和文件夹，以及查看和继续按钮" width="800">
 
 <img class="when-light" src="../pictures/history-search-light.webp#gh-light-mode-only" alt="在历史里搜 3 a.m.：按聊过的内容找到了对话，带查看和继续" width="536">
 <img class="when-dark" src="../pictures/history-search-dark.webp#gh-dark-mode-only" alt="在历史里搜 3 a.m.：按聊过的内容找到了对话，带查看和继续" width="536">
@@ -98,8 +98,8 @@ tags:
 
 对话的第三个页面（`Ctrl+3`）。
 
-<img class="when-light" src="../../en/pictures/status-light.webp#gh-light-mode-only" alt="状态页：对话信息、Token 和费用、每只生物的上下文（标着压缩位置），以及生物表格" width="800">
-<img class="when-dark" src="../../en/pictures/status-dark.webp#gh-dark-mode-only" alt="状态页：对话信息、Token 和费用、每只生物的上下文（标着压缩位置），以及生物表格" width="800">
+<img class="when-light" src="../pictures/status-light.webp#gh-light-mode-only" alt="状态页：对话信息、Token 和费用、每只生物的上下文（标着压缩位置），以及生物表格" width="800">
+<img class="when-dark" src="../pictures/status-dark.webp#gh-dark-mode-only" alt="状态页：对话信息、Token 和费用、每只生物的上下文（标着压缩位置），以及生物表格" width="800">
 
 - **对话**：运行了多久、在哪台机器、模型、供应商、Session ID。
 - **用量**：输入、缓存、输出的 Token，费用，以及每只生物的上下文。条上的刻度是触发压缩的位置。
@@ -111,8 +111,8 @@ tags:
 
 第五个页面（`Ctrl+5`），生物做出你没料到的事时用。
 
-<img class="when-light" src="../../en/pictures/debug-light.webp#gh-light-mode-only" alt="调试页列出一段聊天的事件，点开一行，右侧显示它的 JSON" width="800">
-<img class="when-dark" src="../../en/pictures/debug-dark.webp#gh-dark-mode-only" alt="调试页列出一段聊天的事件，点开一行，右侧显示它的 JSON" width="800">
+<img class="when-light" src="../pictures/debug-light.webp#gh-light-mode-only" alt="调试页列出一段聊天的事件，点开一行，右侧显示它的 JSON" width="800">
+<img class="when-dark" src="../pictures/debug-dark.webp#gh-dark-mode-only" alt="调试页列出一段聊天的事件，点开一行，右侧显示它的 JSON" width="800">
 
 - **事件**：所有聊天的每条消息，可按文字和类型过滤。点开一行看 JSON。
 - **日志**：KT 和运行生物的进程实时写出的日志，可以暂停、下载。

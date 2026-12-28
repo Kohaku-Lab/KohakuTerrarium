@@ -62,8 +62,8 @@ KT 只有一个页面。用浏览器打开（`kt web`、`kt serve start`）能�
 
 打开 KT 看到的第一页。每个运行中的对话是一张卡片，上面有名字、生物数量、最后说的话，还有一张实时的小关系图。
 
-<img class="when-light" src="../../en/pictures/lab-light.webp#gh-light-mode-only" alt="实验室里有三个运行中的对话，第一张卡片上是一个六只生物、两个频道的团队" width="800">
-<img class="when-dark" src="../../en/pictures/lab-dark.webp#gh-dark-mode-only" alt="实验室里有三个运行中的对话，第一张卡片上是一个六只生物、两个频道的团队" width="800">
+<img class="when-light" src="../pictures/lab-light.webp#gh-light-mode-only" alt="实验室里有三个运行中的对话，第一张卡片上是一个六只生物、两个频道的团队" width="800">
+<img class="when-dark" src="../pictures/lab-dark.webp#gh-dark-mode-only" alt="实验室里有三个运行中的对话，第一张卡片上是一个六只生物、两个频道的团队" width="800">
 
 - 卡片上的**聊天**打开这个对话。菜单（`···`）里的**查看内部**把它的关系图放大显示，其他对话缩成一条。
 - **预览**用来开关卡片上的小图，**关系图**把所有运行中的对话画在一张图里。
@@ -81,8 +81,8 @@ KT 只有一个页面。用浏览器打开（`kt web`、`kt serve start`）能�
 **分屏。** 把标签页拖到页面边缘，出现的色块表示它会落在哪里，松手页面就分开了。分出来的任意一半还能继续分。
 每一块都有自己的标签页，两个对话可以并排，对话也可以和实验室或设置并排。
 
-<img class="when-light" src="../../en/pictures/split-light.webp#gh-light-mode-only" alt="左边是实验室，右边是一个对话的检查器，两块各有自己的标签页" width="800">
-<img class="when-dark" src="../../en/pictures/split-dark.webp#gh-dark-mode-only" alt="左边是实验室，右边是一个对话的检查器，两块各有自己的标签页" width="800">
+<img class="when-light" src="../pictures/split-light.webp#gh-light-mode-only" alt="左边是一个对话的关系图，右边是它的检查器，两块各有自己的标签页" width="800">
+<img class="when-dark" src="../pictures/split-dark.webp#gh-dark-mode-only" alt="左边是一个对话的关系图，右边是它的检查器，两块各有自己的标签页" width="800">
 
 - 把标签页拖到另一块的中间或标签栏上，就移过去了。
 - 拖动两块之间的分隔线来分配空间。
@@ -107,8 +107,8 @@ KT 只有一个页面。用浏览器打开（`kt web`、`kt serve start`）能�
 
 按 `Ctrl+K`（Mac 上是 `Cmd+K`）或点放大镜，出来一个搜整个 KT 的输入框。
 
-<img class="when-light" src="../../en/pictures/find-light.webp#gh-light-mode-only" alt="搜索框里输入 board，找到两个对话和一颗珍珠" width="700">
-<img class="when-dark" src="../../en/pictures/find-dark.webp#gh-dark-mode-only" alt="搜索框里输入 board，找到两个对话和一颗珍珠" width="700">
+<img class="when-light" src="../pictures/find-light.webp#gh-light-mode-only" alt="搜索框里输入“显示屏”，找到两个对话和一颗珍珠" width="700">
+<img class="when-dark" src="../pictures/find-dark.webp#gh-dark-mode-only" alt="搜索框里输入“显示屏”，找到两个对话和一颗珍珠" width="700">
 
 - **对话**：运行中和保存过的都搜，按标题和聊过的内容匹配。最后一行打开[历史](inspector.md#历史)，列出全部结果。
 - **珍珠**按标题搜，还有 **Gems** 和它们接的聊天软件。
