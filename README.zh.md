@@ -135,9 +135,9 @@ kt install @kt-biome      # 現成的生物和團隊，下面會用到
 ### 網頁介面
 
 - **[工作區](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/workspace)**：檔案樹、Monaco（VS Code 的編輯器）、左右並排的 diff。選幾行按 `Ctrl+I`，就能問它、叫它修或解釋。
-- **[關係圖](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/graph)**有四種看法：網路、流向、誰開了誰，和一張「誰聽得到誰」的頻道表。四種都是即時的，也都能直接改。
-- **[終端機](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/terminal-in-the-page)**開在生物的工作資料夾，資料夾在伺服器或容器裡也一樣。
-- **[檢視器](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/inspector)**看進行中和存下來的對話：時間軸、對話內容、每輪費用、搜尋、兩段對話比較，匯出成 Markdown、HTML 或 JSONL。
+- [**關係圖**](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/graph)有四種看法：網路、流向、誰開了誰，和一張「誰聽得到誰」的頻道表。四種都是即時的，也都能直接改。
+- [**終端機**](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/terminal-in-the-page)開在生物的工作資料夾，資料夾在伺服器或容器裡也一樣。
+- [**檢視器**](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/inspector)看進行中和存下來的對話：時間軸、對話內容、每輪費用、搜尋、兩段對話比較，匯出成 Markdown、HTML 或 JSONL。
 - **[除錯](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/inspector#除錯)**：每個事件的 JSON、即時 log，還有模型實際收到的那份系統提示詞。
 - **[畫布](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/canvas)**：生物做的網頁、文件、程式碼、圖片和影片，每一版都留著。點上面某個地方，說要怎麼改。
 - **[等你決定](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/proposals)**：所有對話裡的提問、要你同意的事和做好的成果，全在同一張清單。按「是」之前，可以在某一行寫意見，或拿掉一部分。
@@ -190,13 +190,13 @@ kt install @kt-biome      # 現成的生物和團隊，下面會用到
 ### 記憶和長對話
 
 - **[記憶](https://terrarium.kohaku-lab.org/zh-TW/docs/concepts/modules/history-and-compaction#生物的記憶)**：生物記下的筆記，對話壓縮再多次都一字不差地回來。可以只給這段對話、給整個團隊，或給之後的每一段。
-- **[壓縮](https://terrarium.kohaku-lab.org/zh-TW/docs/concepts/modules/history-and-compaction)**在旁邊跑，工作照做；你講過的話和精確的數值都留著。
+- [**壓縮**](https://terrarium.kohaku-lab.org/zh-TW/docs/concepts/modules/history-and-compaction)在旁邊跑，工作照做；你講過的話和精確的數值都留著。
 - **[歷史搜尋](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/history-search)**：用字詞、用語意，或兩種一起，你和生物都能搜。
-- **[對話](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/sessions)**一段一個檔案：接著做、開分支、從中間分岔、送給別人、換台電腦打開。
+- [**對話**](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/sessions)一段一個檔案：接著做、開分支、從中間分岔、送給別人、換台電腦打開。
 
 ### 團隊
 
-- **[頻道](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/terrariums)**裡的每個人都聽得到。被點名的馬上讀，其他的晚點一起讀，閒聊不會把整隊叫起來。
+- [**頻道**](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/terrariums)裡的每個人都聽得到。被點名的馬上讀，其他的晚點一起讀，閒聊不會把整隊叫起來。
 - **交接線**：一隻生物每次答完，結果自動交給下一隻。
 - **開幫手**：生物自己開幫手、派工作、做完讓它走。團隊能長多大由你定。
 - **[分化](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/become-two)**：帶著所有記得的事生出一個分身，在自己的 Git 分支上做，做完把心得交回來。

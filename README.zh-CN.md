@@ -135,9 +135,9 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 ### 网页
 
 - **[工作区](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/workspace)**：文件树、Monaco（VS Code 的编辑器）、左右对比差异。选中几行按 `Ctrl+I`，就能提问、让它修、让它解释。
-- **[关系图](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/graph)**有四种视图：网络、流向、谁创建了谁、频道表。全是实时的，也都能动手改。
-- **[终端](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/terminal-in-the-page)**开在生物的文件夹里，文件夹在服务器或容器上也一样。
-- **[检查器](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector)**看正在跑的和存下的对话：时间线、聊天记录、每轮费用、搜索、两个对话对比，导出成 Markdown、HTML 或 JSONL。
+- [**关系图**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/graph)有四种视图：网络、流向、谁创建了谁、频道表。全是实时的，也都能动手改。
+- [**终端**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/terminal-in-the-page)开在生物的文件夹里，文件夹在服务器或容器上也一样。
+- [**检查器**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector)看正在跑的和存下的对话：时间线、聊天记录、每轮费用、搜索、两个对话对比，导出成 Markdown、HTML 或 JSONL。
 - **[调试](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector#调试)**：每个事件的 JSON、实时日志，还有模型实际拿到的那份系统提示词。
 - **[画布](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/canvas)**：生物做的网页、文档、代码、图片和视频，带版本。在上面点一处，说要怎么改。
 - **[等你决定](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/proposals)**：所有对话里的提问、授权和做完的活，汇在一张清单上。点“是”之前可以在某一行批注，或者拿掉其中一部分。
@@ -165,7 +165,7 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 - **画图和视频**：GPT Image、Nano Banana、Grok Imagine。
 - **[`ask`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/proposals)**：提问、选项、交成果都是一张卡片。你点“是”，执行的就是卡片上写的那几条命令。
 - **[MCP](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/mcp)** 服务器，支持 stdio、HTTP、SSE，可以给一只生物、一个项目或所有人用。
-- **[技能](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/creatures#提示词里放多少工具说明)**写在 `SKILL.md` 里，`.claude/skills` 和 `.agents/skills` 里现成的也认。
+- [**技能**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/creatures#提示词里放多少工具说明)写在 `SKILL.md` 里，`.claude/skills` 和 `.agents/skills` 里现成的也认。
 
 [全部内置工具、子代理和命令](https://terrarium.kohaku-lab.org/zh-CN/docs/reference/builtins)
 
@@ -174,7 +174,7 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 - **[改东西前先问](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/asking-before-changes)**：这次允许、本对话都允许，或以后不再问；可以针对一只生物，也可以全局。
 - **[沙箱](https://terrarium.kohaku-lab.org/zh-CN/docs/reference/builtin-plugins)**：生物能碰哪些文件、主机和命令。在 macOS（Seatbelt）和 Linux（Landlock）上，它的命令由内核管着。
 - **[上限](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/cost#在上限停下来)**：按美元、调用次数或秒数，这只生物连同它创建的所有生物一起算。
-- **[子代理](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/sub-agents)**负责探路、挑刺、做总结，或带着整段对话分出去干。项目可以用 Markdown 文件带上自己的子代理。
+- [**子代理**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/sub-agents)负责探路、挑刺、做总结，或带着整段对话分出去干。项目可以用 Markdown 文件带上自己的子代理。
 - **[自己写](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/plugins)**：每次模型调用、工具调用、子代理都能改、能拦、能旁观；还能带上工具、命令和提示词。
 
 ### 模型
@@ -190,9 +190,9 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 ### 记忆和长对话
 
 - **[笔记](https://terrarium.kohaku-lab.org/zh-CN/docs/concepts/modules/history-and-compaction#生物的记忆)**：对话压缩多少次，记下的内容都一字不差地带回来。可以只记在当前对话、给整个团队，或留给以后所有对话。
-- **[压缩](https://terrarium.kohaku-lab.org/zh-CN/docs/concepts/modules/history-and-compaction)**在后台做，不耽误干活，你的原话和精确数值都保留。
+- [**压缩**](https://terrarium.kohaku-lab.org/zh-CN/docs/concepts/modules/history-and-compaction)在后台做，不耽误干活，你的原话和精确数值都保留。
 - **[历史搜索](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/history-search)**：按关键词、按语义，或两者一起；你能搜，生物也能搜。
-- **[对话](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/sessions)**一个就是一个文件：继续、开分支、从中间分叉、分享、拿到别的电脑上打开。
+- [**对话**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/sessions)一个就是一个文件：继续、开分支、从中间分叉、分享、拿到别的电脑上打开。
 
 ### 团队
 

@@ -253,45 +253,10 @@ function body() {
   return { step() {} }
 }
 
-/** One night of a creature: what happens at which hour, and who is there. Its line breaks where KT restarts. */
-function night() {
-  const [w, h, wide] = tall ? [324, 566, 104] : [830, 296, 150]
-  size(w, h, FOOT)
-  const hours = [
-    { hour: '18:00', look: LOOKS.clerk, says: t('night.goal'), who: t('you'), words: t('night.goal.p') },
-    { hour: '23:40', look: LOOKS.clerk, frame: 6, words: t('night.work.p') },
-    { hour: '03:00', words: t('night.restart.p') },
-    { hour: '09:00', look: 'rubellite', says: t('night.gems'), words: t('night.gems.p') },
-  ]
-  const spots = tall ? [[34, 126], [34, 262], [34, 346], [34, 512]] : [[134, 226], [352, 226], [530, 226], [704, 226]]
-  const gap = tall ? 13 : 17
-  const [cutX, cutY] = spots[2]
-  const from = tall ? [cutX, 14] : [6, cutY]
-  const to = tall ? [cutX, h - 8] : [w - 6, cutY]
-  const before = tall ? [cutX, cutY - gap] : [cutX - gap, cutY]
-  const after = tall ? [cutX, cutY + gap] : [cutX + gap, cutY]
-  const way = ([ax, ay], [bx, by]) => `<path class="way" d="M${ax} ${ay}L${bx} ${by}"/>`
-  const again = `<g transform="translate(${cutX} ${cutY})"><path class="again" d="M5.6 -5.6A8 8 0 1 0 8 0"/><path class="tip" d="M9.4 -9.6V-2.6H2.4Z"/></g>`
-  const rings = spots.filter((_, i) => i !== 2).map(([x, y]) => `<circle class="ring" cx="${x}" cy="${y}" r="5.5"/>`).join('')
-  stage.insertAdjacentHTML('beforeend', `<svg class="sheet">${way(from, before)}${way(after, to)}${rings}${again}</svg>`)
-  for (const [i, { hour, look, frame, says: said, who, words }] of hours.entries()) {
-    const [x, y] = spots[i]
-    if (look) {
-      const [fx, foot] = tall ? [118, y + 26] : [x, y - 16]
-      const drawn = frame === undefined ? `<img src="${asset(`./assets/looks/${look}.webp`)}" alt="" width="${wide}" height="${wide}">` : `<span class="figure" style="--size:${wide}px;display:block;position:relative;width:${wide}px;height:${wide}px">${posed(look, frame)}</span>`
-      put(drawn, fx, foot - wide, wide)
-    }
-    if (said) stage.insertAdjacentHTML('beforeend', `<div class="w-say told" style="left:${tall ? 72 : x}px;top:${tall ? y - 124 : 4}px">${who ? `<span class="who">${who}</span> ` : ''}${said}</div>`)
-    if (tall) note(look ? 184 : 62, y, `<b>${hour}</b><span>${words}</span>`, 'right')
-    else note(x, y + 14, `<b>${hour}</b><span>${words}</span>`)
-  }
-  return { step() {} }
-}
-
 document.documentElement.lang = lang === 'zh' ? 'zh-TW' : lang
 document.documentElement.dataset.theme = asked.get('theme')
 await document.fonts.ready
-const { step, file } = { story, spawn, join, body, night }[asked.get('name')]()
+const { step, file } = { story, spawn, join, body }[asked.get('name')]()
 Object.assign(window, { step_: step, file_: file })
 if (!file) step(0.01)
 document.body.dataset.ready = ''
