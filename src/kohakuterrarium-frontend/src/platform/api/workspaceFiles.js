@@ -96,7 +96,16 @@ export async function openPageFolder(scope, path, root = folderOf(path)) {
         const { known, missed } = (await api.get(at)).data
         return known ? missed : null
       },
-      reach: async (paths) => (await api.post(at, { paths })).data.names,
+      reach: async (paths) => {
+        const ask = async (some) => (await api.post(at, { paths: some })).data.names
+        // One that is closed to the account leaves out itself, not the others.
+        const alone = (path) =>
+          ask([path]).then(
+            ([name]) => name,
+            () => "",
+          )
+        return ask(paths).catch(() => Promise.all(paths.map(alone)))
+      },
       share: () => api.post(at, { views: 1 }),
       close,
     }
