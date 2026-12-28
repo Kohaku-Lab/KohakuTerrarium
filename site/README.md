@@ -112,8 +112,9 @@ the headline of the front page is larger.
 
 ## The story of 3.0
 
-`src/story/<language>.html` and `src/story/story.css` are written by `for_site.py` from the sources of the story,
-which other places show too. Never edit them here: the next build writes them anew. Every rule of the styles stands
+`src/story/<language>.html`, `src/story/story.css` and `src/assets/story/` are written by a script from the sources of
+the story. Never edit them here: the next build writes them anew. The three languages share the styles, so they are
+built together. Every rule of the styles stands
 below `.story`. `{{name}}` in the text is a picture of `src/assets/story/`, and `<span class="until">` holds a sentence
 that the page leaves out once 3.0 is released. An entry between `<!--from-->` and `<!--/from-->` is not in a candidate of
 3.0: the page shows it from the release on.
