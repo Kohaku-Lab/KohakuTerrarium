@@ -304,12 +304,14 @@ Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、
 有些安装方式没有把命令放进 PATH，用它补上 `kt`、`kt-ui`、`kt-cli`、`kt-tui` 和 `kt-link`。
 
 ```
-kt shims {install | status | uninstall}
+kt shims {install | status | check | uninstall}
 ```
 
 - `install`：在 PATH 上的某个文件夹里创建这些命令。加上 `--add-to-path`，文件夹还不在 PATH 上时，
   会一并加进当前用户的 PATH。
 - `status`：它们在哪里，那个文件夹在不在 PATH 上。
+- `check`：新开的终端会不会启动另一个 `kt`。会的话，它说出那一个在哪里、用什么命令卸载，并以 3 退出。
+  `--shell` 是那个终端用的 shell，默认是你的。
 - `uninstall`：删掉它创建的那些。
 
 在 Windows 上用 pip 安装的，它什么都不创建，只告诉你改用哪条命令：`pipx install kohakuterrarium`。

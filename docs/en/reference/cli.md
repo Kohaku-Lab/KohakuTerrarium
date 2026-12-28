@@ -403,12 +403,14 @@ The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `a
 Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that did not.
 
 ```
-kt shims {install | status | uninstall}
+kt shims {install | status | check | uninstall}
 ```
 
 - `install`: create the commands in a folder on PATH. `--add-to-path` also puts that
   folder on the PATH of this user when it is not there.
 - `status`: where they are, and whether that folder is on PATH.
+- `check`: whether a new terminal starts another `kt` than this one; it then names that one and the command that
+  removes it, and ends with 3. `--shell` is the shell of that terminal, by default yours.
 - `uninstall`: remove the ones it created.
 
 For a pip install on Windows it creates nothing and names the command to use instead:

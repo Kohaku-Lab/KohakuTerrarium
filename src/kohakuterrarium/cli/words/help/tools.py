@@ -15,6 +15,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "명령의 위치와 PATH 상태 보기",
         "Zeigen, wo die Befehle liegen und ob PATH stimmt",
     ),
+    "Say when a new terminal starts another kt than this one": (
+        "新開的終端機會啟動另一個 kt 時告訴你",
+        "新开的终端会启动另一个 kt 时告诉你",
+        "新しいターミナルで別の kt が起動する場合に知らせる",
+        "새 터미널에서 다른 kt가 시작되면 알려 주기",
+        "Melden, wenn ein neues Terminal ein anderes kt startet",
+    ),
+    "The shell of that terminal (default: yours)": (
+        "那個終端機用的 shell（預設：你的）",
+        "那个终端用的 shell（默认：你的）",
+        "そのターミナルのシェル（既定：あなたのもの）",
+        "그 터미널의 셸(기본값: 내 셸)",
+        "Die Shell dieses Terminals (Standard: deine)",
+    ),
     "Remove shims we created": (
         "移除 KT 建立的指令",
         "移除 KT 建立的命令",

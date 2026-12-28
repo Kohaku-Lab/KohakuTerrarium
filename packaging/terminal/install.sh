@@ -222,6 +222,12 @@ add_to_path() {
         path-added "folder=~/.local/bin" "file=$file"
 }
 
+# What to say when new terminals start another kt than the one installed here.
+other_kt() {
+    found="$("$python" -m kohakuterrarium.launcher shims check </dev/null 2>&1)" && return
+    [ $? -ne 3 ] || say "$found"
+}
+
 # Whether somebody is at this terminal: under `curl | sh` only stdin is taken.
 at_terminal() {
     [ -t 1 ] && (: < /dev/tty) 2>/dev/null
@@ -375,25 +381,30 @@ main() {
     bin="$HOME/.local/bin"
     say ""
     start=kt
+    others=""
     case ":$PATH:" in
-        *":$bin:"*) ;;
+        *":$bin:"*) others="$(other_kt)" ;;
         *)
             start="$bin/kt"
             if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
+                others="$(other_kt)"
                 tell "To type just kt, add this line to $(shell_start_file):" \
                     path-line "file=$(shell_start_file)"
                 say "    $(path_line)"
-            else
+            elif others="$(other_kt)" && [ -z "$others" ]; then
                 tell "New terminals find the command kt. For this one, type:" path-here
                 say "    $(path_line | sed 's/ *#.*//')"
             fi ;;
     esac
     unset PYTHONPATH PYTHONNOUSERSITE KT_PYTHON KT_BOOTSTRAP_DIR KT_LAUNCHER_TERMINAL
+    # another program has the place of kt: the setup waits for the next run
+    if [ -n "$others" ] && ! grep -qs kohakuterrarium-shim "$bin/kt"; then KT_NO_SETUP=1; fi
     if [ -z "${KT_NO_SETUP:-}" ] && at_terminal; then
         tell "Starting. The first time takes a little longer." setup
         "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
     fi
     keep_the_way
+    if [ -n "$others" ]; then say "$others"; return; fi
     tell "Start KT with $start in the terminal, or with $start serve start for the browser." \
         start "kt=$start" "serve=$start serve start"
 }

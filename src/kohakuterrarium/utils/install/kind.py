@@ -30,6 +30,7 @@ PIPX = "pipx"
 UV = "uv"
 PIP = "pip"
 
+_GUARD = "EXTERNALLY-MANAGED"
 _WRAPPED = re.compile(r'KT_PYTHON="?([^"\n]+)"')
 # In the first line of a script; in the one after it, quoted, when the path has a space.
 _SCRIPT = re.compile(r"""^#!(/[^\s"']*python[\d.]*)|exec' ["'](/[^"'\n]+)["']""", re.M)
@@ -94,9 +95,15 @@ class PythonInstall:
 
     def _is_guarded(self) -> bool:
         """Whether pip refuses to touch this Python, a part of the system, unasked."""
-        if not _is_running(self.python) or sys.prefix != sys.base_prefix:
+        if _is_running(self.python):
+            stdlib = Path(sysconfig.get_path("stdlib"))
+            own = sys.prefix != sys.base_prefix
+            return not own and (stdlib / _GUARD).is_file()
+        if (_root(self.python) / "pyvenv.cfg").is_file():
             return False
-        return Path(sysconfig.get_path("stdlib"), "EXTERNALLY-MANAGED").is_file()
+        # Homebrew links to its Python from elsewhere.
+        roots = {_root(self.python), _root(self.python.resolve())}
+        return any(True for one in roots for _ in one.glob(f"lib/python*/{_GUARD}"))
 
 
 def _is_running(python: Path) -> bool:

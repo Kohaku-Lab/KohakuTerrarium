@@ -50,6 +50,8 @@ irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 
 在 Windows 上，安装程序会把命令所在的目录加到你的用户 PATH 里。Linux 和 macOS 上 `~/.local/bin` 通常本来就在 PATH 里；不在的话，安装程序会往你的 shell 启动文件里加一行带标记的配置。这两种改动，`kt self-uninstall` 都会撤掉。
 
+如果新开的终端会先找到旧的 `kt`，比如 conda 里用 pip 装的，安装程序最后会告诉你它在哪里、用什么命令卸载。在那之前，用完整路径 `~/.local/bin/kt` 启动新的。
+
 装完后，安装程序会在同一个终端里打开 [`kt setup`](../reference/cli.md#kt-setup)。中途退出它，装好的东西不受影响。
 
 可选项：

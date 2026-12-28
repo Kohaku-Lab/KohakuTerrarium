@@ -32,22 +32,25 @@ class KtCommand:
         return self.python is not None and not self.python.exists()
 
 
-def _command(path: Path) -> KtCommand:
+def kt_command(path: Path) -> KtCommand:
+    """The ``kt`` at ``path``."""
     python, wrapped = started_by(path)
     package = package_install(python) if python else None
     return KtCommand(path, python, wrapped, package)
 
 
-def kt_commands() -> list[KtCommand]:
-    """Every ``kt`` on PATH, in the order a shell looks, each one once."""
+def kt_commands(search: str | None = None) -> list[KtCommand]:
+    """Every ``kt`` on PATH, or on the one given as ``search``, in the order a shell looks,
+    each one once."""
     found: dict[Path, KtCommand] = {}
-    for folder in os.environ.get("PATH", "").split(os.pathsep):
+    search = os.environ.get("PATH", "") if search is None else search
+    for folder in search.split(os.pathsep):
         for name in NAMES if folder else ():
             path = Path(folder) / name
-            if path.is_file():
-                command = _command(path)
+            if os.path.isfile(path):
+                command = kt_command(path)
                 found.setdefault(command.python or path.resolve(), command)
     return list(found.values())
 
 
-__all__ = ["KtCommand", "kt_commands"]
+__all__ = ["NAMES", "KtCommand", "kt_command", "kt_commands"]

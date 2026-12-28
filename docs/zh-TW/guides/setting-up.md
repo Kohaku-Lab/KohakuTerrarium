@@ -107,6 +107,7 @@ KT 推薦的套件也列在旁邊：`kt-biome` 是現成的生物和團隊（應
 - **KT 說安裝的檔案缺了一部分，或彼此不相容。** 更新中途被打斷，或其他套件改了 KT 用的函式庫。照它印出的指令執行，對話紀錄和設定都會保留。`kt doctor` 會列出所有問題。
 - **搬過資料夾，或更新中途被打斷後，找不到 `kt`，或它說找不到自己的 Python。** 這時 KT 完全跑不起來，照原本的方式重新安裝，例如 `<資料夾>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 是 `<資料夾>\Scripts\python.exe`）。
 - **更新後沒變化：`kt --version` 還是舊版。** `PATH` 上有另一個 KT 排在前面，例如應用程式裝的排在 pip 裝的前面。`kt --version` 會列出全部，以及各自怎麼移除。
+- **用一行指令裝好了，`kt` 啟動的卻還是舊的。** 舊的那一個排在 `PATH` 前面，常見的是 conda 裡用 pip 裝的。`~/.local/bin/kt shims check` 會說出它在哪裡、用什麼指令移除（Windows 是 `& "$env:LOCALAPPDATA\KohakuTerrarium\bin\kt.cmd" shims check`）。
 - **`kt login codex` 沒有打開瀏覽器。** 在同一台電腦的瀏覽器打開 CLI 印出的網址，或改用 `kt login codex --device-auth`，在任何裝置上輸入代碼。瀏覽器會跳回這台電腦的 1455 或 1457 埠；兩個都被占用時，KT 會自動改用代碼。
 - **`kt web` 說找不到 `web_dist`。** 網頁還沒 build。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。從 PyPI 用 pip 裝的已經附好了。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** KT 第一次執行時會建立這個資料夾。如果它已經存在、但屬於別的使用者（常見於用過 `sudo pip install` 之後），改回你自己的：`chown -R $USER ~/.kohakuterrarium`。

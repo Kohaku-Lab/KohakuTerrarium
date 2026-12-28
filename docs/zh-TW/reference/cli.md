@@ -302,12 +302,14 @@ agent 自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、
 替沒有放上 PATH 的安裝，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 放到 PATH。
 
 ```
-kt shims {install | status | uninstall}
+kt shims {install | status | check | uninstall}
 ```
 
 - `install`：在 PATH 上的資料夾建立這些指令。加上 `--add-to-path`，資料夾還不在 PATH 上時，
   會一起加進目前使用者的 PATH。
 - `status`：它們在哪裡、該資料夾是否在 PATH 上。
+- `check`：新開的終端機會不會啟動另一個 `kt`。會的話，它說出那一個在哪裡、用什麼指令移除，並以 3 結束。
+  `--shell` 是那個終端機用的 shell，預設是你的。
 - `uninstall`：移除它建立的指令。
 
 在 Windows 上用 pip 安裝時，它不建立任何東西，而是告訴你改用 `pipx install kohakuterrarium`。

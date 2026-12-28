@@ -22,6 +22,8 @@ _BROADCAST = 0xFFFF
 _SETTING_CHANGE = 0x001A
 # Below HKEY_CURRENT_USER.
 _REGISTRY_KEY = "Environment"
+# Below HKEY_LOCAL_MACHINE.
+_MACHINE_KEY = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
 
 
 WINDOWS_SEPARATOR = ";"
@@ -82,12 +84,21 @@ def profile_path() -> Path:
     return Path.home() / name
 
 
-def _read_registry_path() -> str:
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _REGISTRY_KEY) as key:
+def _read_registry_path(of_the_machine: bool = False) -> str:
+    root = winreg.HKEY_LOCAL_MACHINE if of_the_machine else winreg.HKEY_CURRENT_USER
+    with winreg.OpenKey(root, _MACHINE_KEY if of_the_machine else _REGISTRY_KEY) as key:
         try:
             return winreg.QueryValueEx(key, "Path")[0]
         except FileNotFoundError:
             return ""
+
+
+def saved_path() -> str:
+    """The ``Path`` that Windows gives to a program it starts now: that of the computer,
+    then that of the user."""
+    both = _read_registry_path(of_the_machine=True), _read_registry_path()
+    entries = [entry for value in both for entry in split_entries(value)]
+    return winreg.ExpandEnvironmentStrings(WINDOWS_SEPARATOR.join(entries))
 
 
 def _write_registry_path(value: str) -> None:
