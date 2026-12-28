@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { picture } from './pictures.mjs'
 
-/** The places in KT, each with its pictures. */
+/** The places in KT, each with its pictures. Beside them stands what a picture cannot show: what one can do there. */
 const PLACES = { window: ['window'], graph: ['graph', 'card'], workspace: ['workspace'], inspector: ['inspector'], terminal: ['terminal'], ktui: ['ktui'] }
+const FACTS = [1, 2, 3]
 
 /** Each area of KT, with its English heading in the page of the docs that lists everything. Its headings stand in the same order in every language. */
 const AREAS = {
@@ -27,8 +28,8 @@ const idOf = (heading) => heading.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_\s-]/
 
 export function looks(page) {
   const { t } = page
-  const rows = Object.entries(PLACES).map(([name, pictures]) => `<li class="${name}"><p>${t(`looks.${name}`)}</p><div class="shots">${pictures.map((one) => picture(one, page)).join('')}</div></li>`)
-  return `<section class="looks" aria-labelledby="looks-h"><h2 id="looks-h">${t('looks.h')}</h2><ul>${rows.join('\n')}</ul><p class="small">${t('looks.note')}</p></section>`
+  const rows = Object.entries(PLACES).map(([name, pictures]) => `<article class="${name}"><div><h3>${t(`looks.${name}`)}</h3><ul>${FACTS.map((n) => `<li>${t(`looks.${name}.${n}`)}</li>`).join('')}</ul></div><div class="shots">${pictures.map((one) => picture(one, page)).join('')}</div></article>`)
+  return `<section class="looks" aria-labelledby="looks-h"><h2 id="looks-h">${t('looks.h')}</h2><div class="places">${rows.join('\n')}</div><p class="small">${t('looks.note')}</p></section>`
 }
 
 export function inside({ t, code }) {

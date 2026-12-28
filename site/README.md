@@ -102,8 +102,9 @@ phone both show. Both are in `src/pages/home/views.mjs`.
 
 ## Words first, and the place where it happens
 
-Below "What it looks like" the front page shows whole windows (`src/pages/home/looks.mjs`), and a phone gets a closer
-picture of each. Everywhere else on it, and on the session page, the words lead. `src/pages/screens/spot.mjs` shows beside or below
+The front page shows whole windows below the graph (`src/pages/home/looks.mjs`), and a phone gets a closer picture of each.
+Beside one stands only what it cannot show: what one can do there, with its key, its number or its limit.
+Everywhere else on it, and on the session page, the words lead. `src/pages/screens/spot.mjs` shows beside or below
 them only the part of KT where the thing happens, never a whole window: one pixel of KT is one pixel here,
 so its letters are read. A graph is shown whole, because it is the thing itself. The question that shows
 on every device has the switch between devices.
