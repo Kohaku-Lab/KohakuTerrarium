@@ -64,9 +64,9 @@ kt setup                  # connects a model
 kt install @kt-biome      # ready-made creatures and teams, used below
 ```
 
-## What it looks like
+## You can step in anywhere
 
-**Workspace.** Files, editor and chat side by side. The lines a creature changed are marked, and you take back one place, one file or the whole turn.
+**Workspace.** Mark a few lines and press `Ctrl+I` to ask about them or have them fixed. Click the green edge for who changed that place and what stood there, and take back only that. Files on a server over SSH or in a container open here too.
 
 <p>
 <picture>
@@ -77,7 +77,7 @@ kt install @kt-biome      # ready-made creatures and teams, used below
 </picture>
 </p>
 
-**Graph**, where you see the team at work, open a chat inside a card and pull a line to connect two creatures. **Inspector**, with every model call, tool call, token and cent of a session on a timeline.
+**Graph.** Pull a line from a creature's dot for a channel, from its diamond to hand its answers on; it works at once. A channel line into another session makes the two one. **Inspector.** The timeline shows which call was slow, and the page Cost the most expensive turns. Two forks can be compared.
 
 <p>
 <picture>
@@ -94,7 +94,7 @@ kt install @kt-biome      # ready-made creatures and teams, used below
 </picture>
 </p>
 
-**Studio**, where you say what a creature should do and the keeper builds it with you. **Channels**, where creatures talk with each other and with you, and decisions stay marked.
+**Studio.** Ask two generations of a creature the same question and keep the better one. Every earlier one is still there. **Channels.** Whoever you name with `@` reads at once, the others later and all together, so one message does not wake everybody.
 
 <p>
 <picture>
@@ -111,7 +111,7 @@ kt install @kt-biome      # ready-made creatures and teams, used below
 </picture>
 </p>
 
-**Terminal**, a real shell in the folder of the creature, beside its chat. **ktui**, the same session without leaving your own terminal.
+**Terminal.** When the creature works on a server or in a container, the shell opens there. The creature does not see what you type. **ktui.** Log in over SSH and type `kt`. `F2` opens what waits for your answer.
 
 <p>
 <picture>
