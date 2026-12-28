@@ -40,6 +40,7 @@ from kohakuterrarium.launcher.outside.told import (
     PROXY,
     UNREACHED,
     UNTRUSTED,
+    says_status,
     way_of,
     why,
 )
@@ -475,9 +476,8 @@ _NO_REPOSITORY = (
 # What git asks a server first.
 _ASKED = "/info/refs?service=git-upload-pack"
 _NOT_FOUND = re.compile(r"\brepository\b.* not found")
-# What git says when it does not tell what stood in the way: a page came in place of the
-# repository, or, with curl 7.81, anything failed after the sign-in to a proxy.
-_UNTOLD = ("403", "empty reply from server")
+# What git says with curl 7.81 when anything failed after the sign-in to a proxy.
+_EMPTY = "empty reply from server"
 _NOT_REACHED = (
     "could not resolve host",
     "failed to connect",
@@ -485,7 +485,7 @@ _NOT_REACHED = (
     "connection refused",
     "connection timed out",
     "connection reset",
-    "empty reply from server",
+    _EMPTY,
     "network is unreachable",
     "operation timed out",
     "less than 1 bytes/sec",
@@ -514,7 +514,8 @@ def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
     if not host:
         return RuntimeError(f"{what}: {told}")
     service = host["host"]
-    untold = any(mark in said for mark in _UNTOLD)
+    # Git does not tell what stood in the way; with a 403 a page came in its place.
+    untold = _EMPTY in said or says_status(said, 403)
     if untold and url.startswith("http") and not _goes_elsewhere():
         way = way_to(f"{url.rstrip('/')}{_ASKED}") or way
     if way.kind not in (UNREACHED, PROXY):

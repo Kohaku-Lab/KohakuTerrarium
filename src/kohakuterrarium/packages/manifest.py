@@ -20,6 +20,7 @@ import yaml
 from kohakuterrarium import __version__
 from kohakuterrarium.errors import ConfigError, PackageError
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.outside.told import says_status
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.fitting import check_fitting, kept_ranges
 from kohakuterrarium.packages.libraries.missing import (
@@ -375,7 +376,7 @@ def _short(stderr: str) -> str:
 def _not_reached(stderr: str) -> str:
     """The refusal in what pip or uv wrote when it did not get to an index."""
     lines = [one for one in stderr.splitlines() if names_no_answer(one)]
-    refused = [one for one in stderr.splitlines() if "403" in one]
+    refused = [one for one in stderr.splitlines() if says_status(one, 403)]
     if not lines and not refused and not found_none(stderr):
         return ""
     named = _ADDRESS.search("\n".join([*lines, *refused]))

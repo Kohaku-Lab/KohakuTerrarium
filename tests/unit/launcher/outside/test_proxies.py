@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.launcher.outside.desktop import read
 from kohakuterrarium.launcher.outside.proxies import known_proxy, spared, usable
-from kohakuterrarium.launcher.outside.told import why
+from kohakuterrarium.launcher.outside.told import says_status, why
 
 GNOME = """org.gnome.system.proxy autoconfig-url ''
 org.gnome.system.proxy ignore-hosts ['localhost', '10.0.0.0/8', '*.firm.example']
@@ -113,9 +113,37 @@ def test_the_proxy_of_a_linux_desktop_is_read():
             "proxy",
             "p.example:3128",
         ),
+        (
+            "Cloning into '/home/ann/packages/plant-shop.tmp-1e407bf2'...\n"
+            "fatal: unable to access 'https://git.example/x/': CONNECT tunnel failed, "
+            "response 403",
+            "http://p.example:3128",
+            "proxy",
+            "p.example:3128",
+        ),
     ],
 )
 def test_what_a_program_wrote_names_whose_fault_it_is(said, proxy, kind, whose):
     way = why(said, "https://git.example/x", proxy)
     assert (way.kind, way.service) == (kind, whose)
     assert "secret" not in way.plain()
+
+
+@pytest.mark.parametrize(
+    ("said", "names_it"),
+    [
+        ("Tunnel connection failed: 407 Proxy Authentication Required", True),
+        ("curl: (56) CONNECT tunnel failed, response 407", True),
+        ("Received HTTP code 407 from proxy after CONNECT", True),
+        ("HTTP/1.1 407", True),
+        ("Proxy response (407) !== 200 when HTTP Tunneling", True),
+        ("tunneling socket could not be established, statusCode=407", True),
+        ("Failed to connect to 10.0.0.1 port 3128 after 407 ms", False),
+        ("Failed to connect to 10.0.0.1:407", False),
+        ("fatal: '/srv/407/x-407' does not appear to be a git repository", False),
+        ("<HTTPSConnection object at 0x0000021407f0>", False),
+        ('File "connection.py", line 407, in connect', False),
+    ],
+)
+def test_a_status_is_told_from_other_numbers(said, names_it):
+    assert says_status(said, 407) is names_it
