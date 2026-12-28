@@ -27,6 +27,9 @@ tags:
 
 按一下麦克风，说话，再按一下。也可以按住说话，说完松开。快捷键是 `Ctrl+Shift+Space`，同样可以按一下或按住；`Esc` 丢弃这段录音。第一次用的时候，浏览器或系统会问你要不要让 KT 使用麦克风。
 
+<img class="when-light" src="../pictures/voice-speak-light.webp#gh-light-mode-only" alt="正在录音的输入框，显示用来听写的模型" width="416">
+<img class="when-dark" src="../pictures/voice-speak-dark.webp#gh-dark-mode-only" alt="正在录音的输入框，显示用来听写的模型" width="416">
+
 文字插在光标处，按**撤销**就能去掉。如果没有成功，输入框上方会说明原因，录音保留着供你重试，刷新页面也还在。转写成功、你手动删除、在同一个对话重新录音、退出账号，或超过一周后，这段录音会被删除；在那之前，它只存在这个浏览器里。KT 本身不保存任何录音。
 
 浏览器只在 `https` 或本机地址开放麦克风。手机如果是用 `http://192.168.1.5:8001` 这种地址打开 KT，要改用[安全的地址](use-from-outside.md)或应用。VS Code 里的页面拿不到麦克风权限。
@@ -44,9 +47,21 @@ tags:
 | Breeze ASR 25 | 台湾的中文夹英文；比较慢，也比较占内存 | 1.1 GB |
 | Whisper large v3 turbo | 多种语言；很准，没有显卡时最慢 | 547 MB |
 
+<img class="when-light" src="../pictures/voice-models-light.webp#gh-light-mode-only" alt="这台电脑上的模型：一个在用，其他的带下载按钮" width="520">
+<img class="when-dark" src="../pictures/voice-models-dark.webp#gh-dark-mode-only" alt="这台电脑上的模型：一个在用，其他的带下载按钮" width="520">
+
 支持 Windows（x64）、macOS 和 Linux（x64 与 ARM）。Android 上用不了：KT 直接跑在手机里时要选一个服务；手机连到电脑上的 KT 时，用的是电脑上的模型。显卡驱动有问题时，设置 `KT_VOICE_BACKEND=cpu` 就不会用到显卡。
 
-**服务。** 有 OpenAI 或 OpenRouter 的密钥就能直接用。Groq 有免费额度，在同一个地方粘贴密钥即可。其他供应商，或你自己搭建的、提供 `/audio/transcriptions` 接口的服务器，在**添加其他模型**里填它的模型。
+**服务。** 用你在那边已有的密钥：
+
+| 服务 | 模型 |
+| --- | --- |
+| OpenAI | GPT Transcribe |
+| Mistral | Voxtral Mini Transcribe 3、Voxtral Small Transcribe 3 |
+| OpenRouter | GPT Transcribe、Whisper large v3 turbo、Voxtral Mini Transcribe 3.1 |
+| Groq | Whisper large v3 turbo、Whisper large v3 |
+
+Groq 有免费额度，在同一个地方粘贴密钥即可。其他供应商，或你自己搭建的、提供 `/audio/transcriptions` 接口的服务器，在**添加其他模型**里填它的模型。
 
 免费的 Groq 账号，每个模型每天最多转写 100 段录音，每分钟 10 段（2026 年 12 月）。用麦克风按钮足够了，长时间的语音对话就不够用。一分钟的额度用完时，KT 会稍等片刻自动继续；一天的额度用完时，输入框上方会提示大约多少分钟后能再用，录音也会保留。
 

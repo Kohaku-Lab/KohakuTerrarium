@@ -9,11 +9,14 @@ tags:
 
 # 共生者
 
-共生者是一直跑在自己程序里的 Agent（Claude Code、Codex，或任何能执行 shell 命令的程序），它到你的某个对话里做客，或者[管理整个 KT](#整个-kt)。在关系图和聊天里，它是一个有自己名字的成员：生物给它发消息，它给生物发消息，你也能给双方发。它不需要插件，也不需要支持什么协议，只要有 `kt-link` 命令就行。
+把一段文字粘给 Claude Code、Codex 或任何能执行命令的 Agent，它就在你的对话里有了一个位置：生物给它发消息，它给生物发消息，听得到频道，能向你提问，也能把做完的活交给你。它一直跑在自己的窗口里，用自己的工具。它还可以[管理整个 KT](#整个-kt)。
 
-[外部生物](external-creatures.md)是另一回事：那是 KT 启动并驱动另一个 harness。共生者是你或别人启动的，归启动它的人管。
+它只需要 `kt-link` 这一个命令，不用插件，也不用支持什么协议。如果要由 KT 启动并驱动那个程序，那是[外部生物](external-creatures.md)。
 
 三种接法的统一入口，以及分别什么时候用，见[连接 Claude Code、Codex、agy 等](connect-agents.md)。
+
+<img class="when-light" src="../pictures/symbionts-graph-light.webp#gh-light-mode-only" alt="一个对话的关系图：一只生物和一个外部 Agent，中间连着线" width="367">
+<img class="when-dark" src="../pictures/symbionts-graph-dark.webp#gh-dark-mode-only" alt="一个对话的关系图：一只生物和一个外部 Agent，中间连着线" width="367">
 
 ## 在哪里设置
 
@@ -35,6 +38,9 @@ kt link invite                  # rights of a normal creature
 kt link invite --privileged     # rights of a creature you add yourself
 kt link invite --kt             # manages the whole KT
 ```
+
+<img class="when-light" src="../pictures/symbionts-invite-light.webp#gh-light-mode-only" alt="邀请时选这个 Agent 要做什么、能做什么" width="544">
+<img class="when-dark" src="../pictures/symbionts-invite-dark.webp#gh-dark-mode-only" alt="邀请时选这个 Agent 要做什么、能做什么" width="544">
 
 你会拿到一小段文字。粘进你和那个 Agent 的对话里，再写上要它做什么。文字里有加入用的命令；命令里的 `--name` 可以给 Agent 换个名字：
 

@@ -9,7 +9,11 @@ tags:
 
 # 终端界面
 
-ktui 就是终端里的 KT：单只生物、一个生态瓶、跑在 KT 服务器里的对话，用的都是同一个界面。用 `kt` 打开它；所有启动方式和安装方法见[终端命令](terminal-commands.md)。用 `pip` 安装的话，它是可选依赖 `ktui`：`pip install "kohakuterrarium[ktui]"`。
+ktui 是终端里完整的 KT：和一只生物或一个团队聊天，趁它们干活时改关系图，处理等你的事，盯着正在跑的东西，改任何一项设置，通过 SSH 也一样。用 `kt` 打开它；
+<img class="when-light" src="../pictures/ktui-chat-light.webp#gh-light-mode-only" alt="全屏的 ktui：左边是生物和频道，中间是其中一只的聊天，以及它提出的待回答问题" width="750">
+<img class="when-dark" src="../pictures/ktui-chat-dark.webp#gh-dark-mode-only" alt="全屏的 ktui：左边是生物和频道，中间是其中一只的聊天，以及它提出的待回答问题" width="750">
+
+所有启动方式和安装方法见[终端命令](terminal-commands.md)（用 `pip` 安装的话，它是可选依赖 `ktui`：`pip install "kohakuterrarium[ktui]"`）。
 
 ```sh
 kt                                     # the launcher
@@ -57,7 +61,18 @@ kt run my-creature --mode ktui         # the same from kt run
 
 用 `alt+r` 和 `alt+s` 隐藏或显示这两个面板，`F6` 把键盘焦点移到下一个区域。拖动分隔线可以调宽度，ktui 会记住。
 
-聊天里，连续的工具调用会折叠成一行，并写出改了哪些文件，例如 `5 次工具调用  app.py +12 -3，还有 2 个文件`；按 `ctrl+o` 展开。超过 30 秒的一轮，末尾会标出耗时。当天的第一条消息，或间隔超过 15 分钟后的消息，会标出时间。
+<img class="when-light" src="../pictures/ktui-graph-light.webp#gh-light-mode-only" alt="关系图页面：一张列出生物和频道、谁发言谁收听的表" width="614">
+<img class="when-dark" src="../pictures/ktui-graph-dark.webp#gh-dark-mode-only" alt="关系图页面：一张列出生物和频道、谁发言谁收听的表" width="614">
+
+<img class="when-light" src="../pictures/ktui-work-light.webp#gh-light-mode-only" alt="工作页面：需要你处理的事、正在跑的事和 Drive" width="432">
+<img class="when-dark" src="../pictures/ktui-work-dark.webp#gh-dark-mode-only" alt="工作页面：需要你处理的事、正在跑的事和 Drive" width="432">
+
+## 聊天内容
+
+- **工具调用**连续出现时折叠成一行，并写出改了哪些文件，例如 `5 次工具调用  app.py +12 -3，还有 2 个文件`；按 `ctrl+o` 展开。改过的文件带行号显示改之前和改之后的行。
+- **生物画的东西**在终端里也画得出来：表格、彩色代码、公式、Mermaid 流程图、图片，以及回答里的[图表、表单、小测验和计时器](chat-widgets.md)，它们有自己的按键。
+- **更早的消息**：`ctrl+↑` 选中一条，可以复制、引用回复、编辑后重新发送、让回答重新写一遍，或者在一轮的几个版本之间切换。
+- **时间**：超过 30 秒的一轮，末尾会标出耗时；当天的第一条消息，或间隔超过 15 分钟后的消息，会标出时间。
 
 ## 输入和停止
 
@@ -95,6 +110,9 @@ kt run my-creature --mode ktui         # the same from kt run
 按 `ctrl+k` 输入设置项的名称，比如 `默认模型` 或 `日志文件`，任何布局下都能打开它；`/settings` 列出所有设置。设置页面里只能查看的内容（环境、费用、包）只在全屏里有。账号、其他设备、屏幕、Drive 的种类和更新要在网页上设置：对话跑在服务器里时，**KT 本身** → **网页上的其他设置** 会打开网页。
 
 等你处理的事排在列表最上面。选中它只是打开问题，不会替你回答。
+
+<img class="when-light" src="../pictures/ktui-find-light.webp#gh-light-mode-only" alt="按 ctrl+k 后输入 model：匹配到的命令、设置和模型" width="530">
+<img class="when-dark" src="../pictures/ktui-find-dark.webp#gh-dark-mode-only" alt="按 ctrl+k 后输入 model：匹配到的命令、设置和模型" width="530">
 
 ## 管理整个 KT
 
@@ -144,6 +162,7 @@ kt run my-creature --mode ktui         # the same from kt run
 | `e` | 修改频道以及它的消息何时被读；在交叉格上，修改这只生物在该频道何时读；在生物上，修改它最多能创建几个帮手。 |
 | `x` | 移除生物或频道。 |
 | `i` | 接入 [Claude Code、Codex、agy 等](connect-agents.md)：作为这个团队的生物、接进对话，或让它管理 KT。 |
+| `p` | 给这只生物换张图。 |
 | `u` | 撤销上一次对频道或发言/收听关系的改动。 |
 
 ### 跨多台机器
@@ -168,11 +187,16 @@ KT 服务器里的对话，生物可以分布在[多台机器](laboratory.md)上
 | 按键 | 作用 |
 | --- | --- |
 | `s` | 停止这个调用或子代理。 |
+| `w` | 停掉这个调用正在等的东西。 |
 | `b` | 让这个调用转到后台继续。 |
 | `p` | 暂停或继续 Drive。 |
 | `n` | 新建 Drive。 |
 | `e` | 编辑 Drive 或记忆。 |
 | `o` | 打开这只生物的聊天。 |
+
+## 查看细节
+
+调试页面左边是列表，右边是选中记录的完整内容：日志、记录下的每个事件、按标题分段的系统提示词，以及每个工具调用的输入和输出。`←→` 在这四类之间切换，`/` 查找词语，`w` 换一只生物，或换成插件在它旁边运行的某个 Agent。停在最新一条上时，有新记录会自动跟上。
 
 ## 命令
 
@@ -195,6 +219,8 @@ KT 服务器里的对话，生物可以分布在[多台机器](laboratory.md)上
 | `/older`、`/copy` | 加载更早的轮次（`/older all` 全部加载，这样 `ctrl+f` 也能搜到），或当前所看频道里更早的消息；复制最后一条回复。 |
 | `/find` | 在频道里：列出已经做出的决定；输入文字查找消息。 |
 | `/logs` | 最新的日志行。 |
+| `/keys` | 列出全部按键，同 `F1`。 |
+| `/logout` | 连着服务器时：忘掉这台电脑上保存的登录。 |
 | `/sticker` | 按文字挑一张[贴纸](stickers.md)；命令后面带了字，就直接发最匹配的那张。 |
 | `/exit` | 离开。KT 服务器里的对话继续运行；要在那里停掉它用 `/stop`。 |
 
