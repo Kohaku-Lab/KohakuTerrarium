@@ -48,10 +48,13 @@
           <div class="shrink-0 ml-3 mt-1 border-t border-warm-200 dark:border-warm-700" />
 
           <UpdateLine class="shrink-0 mx-2 mt-1 rounded [@media(pointer:coarse)]:min-h-11" />
-          <RailProjects v-if="railView === 'projects'" />
-          <RailRunning v-else class="shrink-0" />
+          <!-- The list scrolls below the buttons; all of it does in a window too low for both. -->
+          <div class="flex-1 min-h-32 overflow-y-auto flex flex-col" data-test="rail-list">
+            <RailProjects v-if="railView === 'projects'" />
+            <RailRunning v-else class="shrink-0" />
 
-          <component :is="group.component" v-for="group in extraRailGroups" :key="group.id" :data-rail-group="group.id" class="shrink-0" />
+            <component :is="group.component" v-for="group in extraRailGroups" :key="group.id" :data-rail-group="group.id" class="shrink-0" />
+          </div>
         </template>
       </div>
 
