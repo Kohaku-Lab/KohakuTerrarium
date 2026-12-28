@@ -19,8 +19,8 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
-| 搜索存下的对话 | **历史** → **查看** → **搜索** | | `kt search <session> <query>` |
-| 建按语义搜索用的索引 | **历史** → **查看** → **搜索** → **建立向量索引** | | `kt embedding <session>` |
+| 搜索存下的对话 | **历史** → **查看** → **搜索** | | `kt history search <session> <query>` |
+| 建按语义搜索用的索引 | **历史** → **查看** → **搜索** → **建立向量索引** | | `kt history index <session>` |
 | 给生物选 embedding 模型 | **Studio** → 该生物 → **更多设置** → **找以前说过的话** | | 它配置里的 `history.embedding` |
 | 让生物自己搜 | 直接让它找；它用的工具是 `search_history` | 相同 | |
 
@@ -63,13 +63,13 @@ tags:
 ## 建索引
 
 ```bash
-kt embedding "fix the login"
+kt history index "fix the login"
 ```
 
 带上参数：
 
 ```bash
-kt embedding "fix the login" \
+kt history index "fix the login" \
   --provider sentence-transformer \
   --model @nomic \
   --dimensions 384
@@ -77,7 +77,7 @@ kt embedding "fix the login" \
 
 `--dimensions` 是 Matryoshka 截断；模型支持时，用它临时缩短向量。
 
-索引是增量的：再运行一次 `kt embedding`，只处理新事件。
+索引是增量的：再运行一次 `kt history index`，只处理新事件。
 
 建索引和搜索都不往对话的记录文件里写，对话正在运行时也一样：索引是对话文件旁边 `.kt-search` 里单独的文件。旧格式的对话不会为此转换；之后它在新文件里继续时，索引照样保留。旧版本写进对话文件的向量会接着用。
 
@@ -105,12 +105,12 @@ kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --m
 ## 在命令行搜索
 
 ```bash
-kt search "fix the login" "auth bug"                # auto mode (hybrid if vectors exist, else fts)
-kt search "fix the login" "auth bug" --mode fts     # keyword only
-kt search "fix the login" "auth bug" --mode semantic
-kt search "fix the login" "auth bug" --mode hybrid
-kt search "fix the login" "auth bug" --agent swe -k 5
-kt search "fix the login" "auth bug" --type tool_result --tool bash
+kt history search "fix the login" "auth bug"                # auto mode (hybrid if vectors exist, else fts)
+kt history search "fix the login" "auth bug" --mode fts     # keyword only
+kt history search "fix the login" "auth bug" --mode semantic
+kt history search "fix the login" "auth bug" --mode hybrid
+kt history search "fix the login" "auth bug" --agent swe -k 5
+kt history search "fix the login" "auth bug" --type tool_result --tool bash
 ```
 
 几种模式：
@@ -208,9 +208,9 @@ store.close()
 
 ## 故障排查
 
-- **`No vectors in index`。** 没运行过 `kt embedding` 就用了 `--mode semantic`。先建索引，或改用 `--mode fts`。
-- **`kt embedding` 很慢。** `sentence-transformer` 默认跑在 CPU 上。装带 CUDA 的 torch，或换成 `model2vec`。
-- **供应商装不上。** `kt embedding --provider model2vec` 没有原生依赖，哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要一个兼容 OpenAI 的接口地址和密钥（`base_url`、`api_key_env`）。
+- **`No vectors in index`。** 没运行过 `kt history index` 就用了 `--mode semantic`。先建索引，或改用 `--mode fts`。
+- **`kt history index` 很慢。** `sentence-transformer` 默认跑在 CPU 上。装带 CUDA 的 torch，或换成 `model2vec`。
+- **供应商装不上。** `kt history index --provider model2vec` 没有原生依赖，哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要一个兼容 OpenAI 的接口地址和密钥（`base_url`、`api_key_env`）。
 - **`hybrid` 模式结果很杂。** 调小 `-k`；查询里换说法多就用 `semantic` 代替 `hybrid`，找原话就用 `fts`。
 - **该有的结果没有。** 看看有没有索引还没建完的提示，再检查当前选中的分支：别的分支不搜。工具结果只搜前 50,000 个字符。
 
@@ -219,5 +219,5 @@ store.close()
 - [生物的记忆](../concepts/modules/history-and-compaction.md#生物的记忆)：生物自己记下的笔记，用它们不需要搜索。
 - [对话与继续](sessions.md)：被搜索的 `.kohakutr` 记录文件。
 - [插件](plugins.md)：无感记忆插件的写法（在 `pre_llm_call` 里检索）。
-- [命令行参考](../reference/cli.md)：`kt embedding`、`kt search` 和 `kt history rebuild` 的参数。
+- [命令行参考](../reference/cli.md)：`kt history index`、`kt history search` 和 `kt history rebuild` 的参数。
 - [概念：历史与压缩](../concepts/modules/history-and-compaction.md)：为什么这样设计。
