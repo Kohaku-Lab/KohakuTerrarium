@@ -99,7 +99,7 @@ tags:
 | `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `retry_policy` | dict | 模型的值 | 失敗的請求怎麼[重試](#openai-相容的重試)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
-| `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
+| `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。`codex` 後端的模型收不到它：服務接受的話，請改寫 `extra_body: {max_output_tokens: N}`。 |
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
@@ -183,6 +183,8 @@ Anthropic-via-OpenRouter preset 出廠已帶有 `extra_body.cache_control: {type
 - 模型不接受的 `thinking.type` 會改以 `adaptive` 送出。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 無法關閉 thinking（`disabled`、`between_tools`）；沒有設定 `output_config.effort` 時，effort 會改為 `low`。Preset 本身會設定它，所以請同時選擇 `@reasoning=low`。
 
 無論使用哪個供應商，只要模型或內容過濾器拒絕請求，或整個輸出上限都用在 thinking 上，該輪就會以 `UnusableResponseError` 結束。使用 Claude 時，輸出始終不符合透過 `extra_body` 設定的 schema 也是如此。這類回應裡的原生工具呼叫一律不會執行，請求也不會重送。被拒絕的請求再送一次通常還是會被拒絕，請編輯訊息或改用其他模型。除了原生 Anthropic provider，在拒絕之前已收到的文字會保留在對話中。使用文字 `tool_format` 時，在那之前已完整輸出的呼叫已經開始執行。
+
+使用 Responses API 的模型在寫工具呼叫時碰到輸出上限、回答被截斷的話，KT 會告訴模型並再問一次，sub-agent 的模型也一樣。連續第二次被截斷，該輪就以 `CutCallError` 結束。對話檔與日誌會寫明是哪個工具、參數有多長，以及參數的開頭與結尾。
 
 只有文件中列明的值才算拒絕：`finish_reason: content_filter`、`refusal` 訊息或內容部分、Responses 狀態 `incomplete` 且原因為 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策類錯誤碼。`finish_reason` 未知的回答會照常使用。
 

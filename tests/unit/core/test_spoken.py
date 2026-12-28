@@ -7,6 +7,7 @@ from kohakuterrarium.core.spoken import SpokenText
 ROUND = ("assistant_round_start", {})
 TOOL = ("tool_start", {})
 BROKE = {"metadata": {"response_outcome": {"outcome": "incomplete"}}}
+CUT = {"metadata": {"response_outcome": {"outcome": "unusable", "cut_call": {}}}}
 
 
 @pytest.mark.parametrize(
@@ -52,6 +53,10 @@ JOINED = ("wire_inbound", {})
         (
             ["Sev", ("assistant_message", {"message": BROKE}), JOINED, ROUND, "en."],
             "Seven.",
+        ),
+        (
+            ["I write.", ("assistant_message", {"message": CUT}), JOINED, ROUND, "a"],
+            "a",
         ),
     ],
 )

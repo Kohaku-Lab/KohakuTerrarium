@@ -9,7 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
+from kohakuterrarium.errors import (
+    CutCallError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
@@ -25,6 +29,7 @@ CALL_ITEM = {
     "name": "bash",
     "arguments": "{}",
 }
+EMPTY = {"arguments": ""}
 CALL = {"type": "response.output_item.done", "item": CALL_ITEM}
 REFUSAL_DELTA = {"type": "response.refusal.delta", "delta": "I can't help."}
 REFUSAL_ITEM = {
@@ -153,6 +158,34 @@ class TestResponsesOutcome:
         assert (error.reason, error.keep_text) == ("max_output_tokens", False)
         assert "test-model used its whole output limit" in str(error)
         assert len(sent) == 1
+
+    @pytest.mark.parametrize("before", [[], [TEXT], [CALL]])
+    @pytest.mark.parametrize("told_at_end", [True, False])
+    async def test_a_call_cut_at_the_limit_is_described_and_not_run(
+        self, path, before, told_at_end
+    ):
+        written = "a" * 600 + "b" * 600
+        item = {**CALL_ITEM, "id": "i2", "name": "write", "status": "incomplete"}
+        place = {"output_index": 1, "item_id": "i2"}
+        events = [
+            {**place, "type": "response.output_item.added", "item": item | EMPTY},
+            *(
+                {**place, "type": "response.function_call_arguments.delta", "delta": d}
+                for d in ("a" * 600, "b" * 600)
+            ),
+        ]
+        if told_at_end:
+            whole = {**item, "arguments": written}
+            events.append({**place, "type": "response.output_item.done", "item": whole})
+        *_, error, sent = asked = await ask(
+            path, *before, *events, incomplete("max_output_tokens")
+        )
+        assert isinstance(error, CutCallError) and error.keep_text
+        assert (error.tool, error.size) == ("write", 1200)
+        assert (error.start, error.end) == ("a" * 500, "b" * 500)
+        assert error.response_outcome["reason"] == "max_output_tokens"
+        assert error.response_outcome["cut_call"]["tool"] == "write"
+        assert asked[0].last_tool_calls == [] and len(sent) == 1
 
     @pytest.mark.parametrize(
         "events",

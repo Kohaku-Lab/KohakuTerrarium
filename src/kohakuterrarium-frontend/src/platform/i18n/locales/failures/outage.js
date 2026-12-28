@@ -13,6 +13,7 @@ export default {
     "outage.state": "waits for its model's service",
     "outage.waiting": "Waiting",
     "chat.row.answerBrokeOff": "The answer broke off. The creature goes on from there.",
+    "chat.row.callCut": "A tool call grew too long and was cut off. The creature goes on.",
     "chat.row.screenReturned": "You gave the screen back. The creature goes on.",
   },
   "zh-TW": {
@@ -28,6 +29,7 @@ export default {
     "outage.state": "在等模型的服務",
     "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中斷了，生物會接著做下去。",
+    "chat.row.callCut": "工具呼叫太長，被截斷了，生物會接著做下去。",
     "chat.row.screenReturned": "你把畫面還回去了，生物會接著做下去。",
   },
   "zh-CN": {
@@ -43,6 +45,7 @@ export default {
     "outage.state": "在等模型服务",
     "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中断了，生物会接着做下去。",
+    "chat.row.callCut": "工具调用太长，被截断了，生物会接着做下去。",
     "chat.row.screenReturned": "你把画面还回去了，生物会接着做下去。",
   },
   ja: {
@@ -58,6 +61,7 @@ export default {
     "outage.state": "モデルのサービスを待っています",
     "outage.waiting": "待機中",
     "chat.row.answerBrokeOff": "回答が途切れました。クリーチャーは続きから作業します。",
+    "chat.row.callCut": "ツール呼び出しが長すぎて途中で切れました。クリーチャーは作業を続けます。",
     "chat.row.screenReturned": "画面を返しました。クリーチャーは続きから作業します。",
   },
   ko: {
@@ -73,6 +77,7 @@ export default {
     "outage.state": "모델 서비스를 기다리는 중",
     "outage.waiting": "대기 중",
     "chat.row.answerBrokeOff": "답변이 끊겼습니다. 크리처가 이어서 진행합니다.",
+    "chat.row.callCut": "도구 호출이 너무 길어 잘렸습니다. 크리처가 이어서 진행합니다.",
     "chat.row.screenReturned": "화면을 돌려주었습니다. 크리처가 이어서 진행합니다.",
   },
   de: {
@@ -88,6 +93,8 @@ export default {
     "outage.state": "wartet auf den Modelldienst",
     "outage.waiting": "Wartet",
     "chat.row.answerBrokeOff": "Die Antwort brach ab. Die Kreatur macht dort weiter.",
+    "chat.row.callCut":
+      "Ein Werkzeugaufruf wurde zu lang und abgeschnitten. Die Kreatur macht weiter.",
     "chat.row.screenReturned": "Du hast den Bildschirm zurückgegeben. Die Kreatur macht weiter.",
   },
 }

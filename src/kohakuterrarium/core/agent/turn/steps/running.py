@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.incoming.inbox import EventEnvelope, keeps_own_turn
+from kohakuterrarium.core.recovery.cut_call import CutCalls
 from kohakuterrarium.core.recovery.outage import Tries
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.utils.timing.work_clock import Scope
@@ -46,6 +47,7 @@ class RunningTurn:
     # The text of an answer that broke off, while the next one goes on from it.
     half_answer: list[str] = field(default_factory=list)
     fault: Exception | None = None
+    cut_calls: CutCalls = field(default_factory=CutCalls)
     failure: str = ""
     publishes: bool = True
     # Whether the model was asked once more after an answer without a word.

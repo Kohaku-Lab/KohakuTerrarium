@@ -115,6 +115,7 @@ class AgentRoundsMixin:
             await events.aclose()
             self._emit_lost_usage(controller)
         turn.tries.answered()
+        turn.cut_calls.answered()
         tell_what_was_missing(self)
         self._add_round(turn, words.parts)
         # Output wires carry the last round alone.
@@ -170,8 +171,16 @@ class AgentRoundsMixin:
             self._have_read(wanted)
 
     async def wait_for_service(self) -> str:
-        """Wait after a request that failed, until its service may be asked again."""
+        """Wait after a request that failed, until its service may be asked again.
+
+        A model whose call was cut at the output limit is told so and asked at once.
+        """
         turn, controller = self.running_turn, self.controller
+        if turn.cut_calls.may_go_on(turn.fault):
+            # What the model says next is a message of its own.
+            turn.half_answer = []
+            self._have_read(turn.cut_calls.event(turn.fault))
+            return "time"
         with turn.waits.inside():
             woken = await turn.tries.again(
                 turn.fault, controller.llm, at_once=controller.repeat_is_due
