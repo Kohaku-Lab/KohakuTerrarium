@@ -5,7 +5,10 @@ import asyncio
 import pytest
 
 from kohakuterrarium.api.routes.catalog import marketplace, packages
-from kohakuterrarium.api.routes.catalog.install_flight import install_identity
+from kohakuterrarium.api.routes.catalog.install_flight import (
+    install_flight,
+    install_identity,
+)
 from kohakuterrarium.packages.marketplace import marketplace as market
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -46,13 +49,24 @@ async def test_a_package_asked_for_several_times_is_installed_once(shelf, monkey
     for module in (marketplace, packages):
         monkeypatch.setattr(module, "run_in_io_executor", installs)
 
+    arrived, run = asyncio.Semaphore(0), install_flight.run
+
+    def runs_or_joins(*asked):
+        arrived.release()
+        return run(*asked)
+
+    monkeypatch.setattr(install_flight, "run", runs_or_joins)
+
     def ask(status, spec="@kt-biome"):
         asked = shelf.ask("POST", "/marketplace/install", status, spec=spec)
         return asyncio.create_task(asyncio.wait_for(asked, 5))
 
     first = ask(500)
     await begun.wait()
+    await arrived.acquire()
     second = ask(500)
+    # On its way it waits for who asks, and only then joins the first.
+    await asyncio.wait_for(arrived.acquire(), 5)
     # Another version, or the same from the other page, waits for nothing.
     await ask(409, "@kt-biome@v1.0.0")
     other = shelf.ask("POST", "/packages/install", 409, url="@kt-biome@v2")
