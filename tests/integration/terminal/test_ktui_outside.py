@@ -206,8 +206,9 @@ async def _a_remark_of_a_manager(terminal, guest: Machine, boss: Machine) -> Non
     await terminal.hides("Codex has not been listening since")
     await terminal.line("@alice ")
     await terminal.shows("message alice")
-    await guest.run("send", "user", "That works too")
-    await terminal.shows("Codex writes to you")
+    # The word below goes away by itself, maybe before the command has ended.
+    sending = guest.run("send", "user", "That works too")
+    await asyncio.gather(sending, terminal.shows("Codex writes to you"))
     await boss.run("call", "kt_send", f"to={asked}", "text=Fine by me")
     await terminal.shows("Boss says: Fine by me")
     await terminal.answers("Yes")

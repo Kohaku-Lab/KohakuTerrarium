@@ -109,7 +109,7 @@ async def test_a_live_message_does_not_hide_what_was_missed(house, chat, monkeyp
 
 async def test_corrections(house, chat, monkeypatch):
     await _linked(house, "dm")
-    collect(monkeypatch, 0.3)
+    collect(monkeypatch, 1.0)
     message = house.write("dm", "ann", "teh")
     await until(lambda: house.door.record.heard)
     chat.edit(message, "the")
