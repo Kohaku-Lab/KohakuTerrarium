@@ -19,6 +19,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
+    index_reading,
     reconcile,
     sidecar_path_for,
 )
@@ -178,10 +179,15 @@ def test_after_an_update_the_lists_are_there_while_the_files_are_read(reader, tm
 
 
 def test_a_server_that_stops_meanwhile_leaves_the_rest_for_the_next(
-    reader, monkeypatch
+    reader, monkeypatch, tmp_path
 ):
+    def go_on() -> None:
+        # An index that is being closed tells of no reading any more.
+        wait_until_sync(lambda: index_reading(tmp_path) is None, what="the stop")
+        reader.goes_on.set()
+
     def close() -> None:
-        threading.Timer(0.2, reader.goes_on.set).start()
+        threading.Thread(target=go_on).start()
         close_session_index()
 
     monkeypatch.setattr(lifespan, "close_session_index", close)

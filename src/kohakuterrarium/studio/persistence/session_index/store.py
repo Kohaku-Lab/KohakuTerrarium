@@ -1050,12 +1050,16 @@ class SessionIndex:
                     self._said.add(filename, stamp, said)
                     self._leave_mark()
 
+    def end_reading(self) -> None:
+        """Have a look at the session files that runs begin no further file."""
+        self._ending.set()
+
     def close(self) -> None:
         """Release native SQLite handles immediately.
 
         A look at the session files that still runs ends early.
         """
-        self._ending.set()
+        self.end_reading()
         with self._close_lock, self._reconcile_lock, self._late_lock:
             with self._writer_lock:
                 if self._closed:
