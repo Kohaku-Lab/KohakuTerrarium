@@ -1,7 +1,9 @@
 """``kt shims``: install, show and remove the commands on the terminal."""
 
 import argparse
+import sys
 
+from kohakuterrarium.cli.install.told import instead_lines
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.hosting.installs.follow import (
@@ -9,6 +11,7 @@ from kohakuterrarium.hosting.installs.follow import (
     leave_older_runtimes,
 )
 from kohakuterrarium.hosting.installs.installs import kt_commands
+from kohakuterrarium.hosting.installs.new_terminal import new_terminal_path
 from kohakuterrarium.hosting.installs.shims import (
     MODE_DEFER_PIPX,
     SHIM_SUBCOMMANDS,
@@ -65,6 +68,14 @@ def shims_status() -> int:
     return 0
 
 
+def check_first(shell: str = "") -> int:
+    """Say on stderr when a new terminal starts another ``kt`` than this one; 3 then."""
+    lines = instead_lines(kt_commands(new_terminal_path(shell)))
+    for line in lines:
+        print(line, file=sys.stderr)
+    return 3 if lines else 0
+
+
 def shims_uninstall() -> int:
     """Remove only shims recognized as owned by KohakuTerrarium."""
     plan = build_plan()
@@ -119,4 +130,6 @@ def shims_cli(args: argparse.Namespace) -> int:
         return install_shims(getattr(args, "add_to_path", False))
     if command == "uninstall":
         return shims_uninstall()
+    if command == "check":
+        return check_first(args.shell)
     return shims_status()

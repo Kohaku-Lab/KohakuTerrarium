@@ -41,6 +41,9 @@ the only place asked.
    and the hooks of outside agents at this runtime.
 4. When `~/.local/bin` is not on PATH, `install.sh` adds one marked line to the start file
    of the user's shell. `KT_NO_MODIFY_PATH` prints the line instead.
+   `kt shims check` then asks a shell like the user's for the PATH of a new terminal
+   (`hosting/installs/new_terminal.py`). When another `kt` comes first there, what it says of
+   that one is the end of the installer.
 5. In a terminal it opens `kt setup --if-needed` (`install.sh` through `/dev/tty`, since
    stdin is the script). `KT_NO_SETUP=1` turns that off. The exit code stays the
    installer's, whatever the user does in the setup.

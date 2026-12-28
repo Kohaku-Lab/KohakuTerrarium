@@ -34,6 +34,7 @@ esac
 echo "$*" >> "$HOME/launcher.log"
 case "$*" in
     *"shims install"*) echo "wrote kt"; echo; echo "advice"; exit ${{KT_TEST_NO_SHIMS:-0}} ;;
+    *"shims check"*) echo "older one first" >&2; exit ${{KT_TEST_CHECK:-0}} ;;
 esac
 """
 
@@ -239,9 +240,21 @@ class TestInstallSh:
         assert machine().returncode == 0
         assert not ran.exists()
         assert machine.in_terminal("hello\n", KT_NO_SETUP="1") == 0
+        # another program is this kt: it is not started, and the next run opens the setup
+        assert machine.in_terminal("hello\n", KT_TEST_CHECK="3") == 0
         assert not ran.exists()
         assert machine.in_terminal("hello\n") == 0
         assert ran.read_text() == "setup --if-needed hello []\n"
+
+    def test_an_older_kt_that_comes_first_is_told_in_place_of_the_ending(self, machine):
+        ending = f"with {machine.home}/.local/bin/kt serve start for the browser.\n"
+        # 2 is the answer of a KT that does not know the question
+        for code, told in (("0", False), ("2", False), ("3", True)):
+            shutil.rmtree(machine.home)
+            machine.home.mkdir()
+            out = machine(KT_TEST_CHECK=code).stdout
+            assert out.endswith("\nolder one first\n" if told else ending)
+            assert ("New terminals find the command kt" in out) is not told
 
     def test_the_last_line_is_short_and_in_the_language_of_the_system(self, machine):
         bin = f"{machine.home}/.local/bin"
@@ -510,6 +523,16 @@ Get-KtParts "https://site.example" "win-x64" "{out}" """
         said = self._run(tmp_path, body, LC_ALL="de_DE.UTF-8")
         assert said.stderr.strip() == "KT im Terminal: kt. Im Browser: kt serve start."
         assert said.stdout.strip() == "Plain: kt."
+
+    def test_an_older_kt_that_comes_first_ends_the_installer(self, tmp_path):
+        kt = tmp_path / "a b" / "kt.cmd"
+        kt.parent.mkdir()
+        kt.write_text("@echo off\necho %1 %2 %3 %4\nexit /b %KT_TEST_CHECK%\n")
+        for code, other in (("0", "False"), ("2", "False"), ("3", "True")):
+            ran = self._run(tmp_path, f'Test-KtOther "{kt}"', KT_TEST_CHECK=code)
+            asked, answer = ran.stdout.splitlines()
+            assert asked.startswith("shims check --shell") and answer == other
+            assert "powershell" in asked or "pwsh" in asked
 
     def test_only_the_wanted_runtime_that_starts_is_kept(self, tmp_path):
         (tmp_path / "python").mkdir()

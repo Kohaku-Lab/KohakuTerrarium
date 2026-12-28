@@ -103,6 +103,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 - **KT 提示自己缺了文件，或各部分对不上。** 可能是更新中途断了，也可能是别的包动了 KT 依赖的某个库。运行它给出的命令就行，对话和设置不会丢。`kt doctor` 会列出所有问题。
 - **挪过安装目录或更新中途断掉之后，找不到 `kt`，或它说找不到自己的 Python。** 这时 KT 的任何部分都跑不起来，按当初的方式重装一遍，比如 `<folder>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 上是 `<folder>\Scripts\python.exe`）。
 - **更新了却没变化，`kt --version` 还是旧版本号。** `PATH` 里还有另一个 KT 排在前面，比如应用带的那个排在 pip 装的前面。`kt --version` 会把它们全列出来，并给出删掉每一个的命令。
+- **用一行命令装好了，`kt` 启动的却还是旧的。** 旧的那一个排在 `PATH` 前面，常见的是 conda 里用 pip 装的。`~/.local/bin/kt shims check` 会说出它在哪里、用什么命令卸载（Windows 上是 `& "$env:LOCALAPPDATA\KohakuTerrarium\bin\kt.cmd" shims check`）。
 - **`kt login codex` 没弹出浏览器。** 在同一台电脑的浏览器里打开命令行打印的网址；或者用 `kt login codex --device-auth`，在任意设备上输入验证码。浏览器要回调这台电脑的 1455 或 1457 端口；两个都被占了，KT 会自动改用验证码。
 - **`kt web` 提示找不到 `web_dist`。** 前端没构建。运行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 装的版本已经带了构建好的文件。
 - **写 `~/.kohakuterrarium/` 时报 `Permission denied`。** 这个目录是框架第一次运行时创建的。如果它已经存在但属于别的用户（`sudo pip install` 之后常见），把属主改回来：`chown -R $USER ~/.kohakuterrarium`。

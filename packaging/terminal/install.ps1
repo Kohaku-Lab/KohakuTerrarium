@@ -139,6 +139,7 @@ function Install-KohakuTerrarium {
         $global:LASTEXITCODE = 0
     }
     Show-KtLostSettings $python $bootstrap
+    if (Test-KtOther (Join-Path $bin "kt.cmd")) { return }
     $plain = "Start KT with kt in the terminal, or with kt serve start for the browser."
     Write-KtWords $python $bootstrap $plain start "kt=kt" "serve=kt serve start"
     Write-KtWords $python $bootstrap "If kt is not found, open a new terminal." not-found
@@ -159,6 +160,14 @@ except Exception:
     & $python -s -c $code $bootstrap @args
     if ($LASTEXITCODE -ne 0) { Write-Host $plain }
     $global:LASTEXITCODE = 0
+}
+
+# Whether new terminals start another kt than $kt, which has then said so.
+function Test-KtOther([string] $kt) {
+    & $kt shims check --shell (Get-Process -Id $PID).Path | Out-Host
+    $other = $LASTEXITCODE -eq 3
+    $global:LASTEXITCODE = 0
+    return $other
 }
 
 # The settings of this window that KT needs in every one, and how to keep them.

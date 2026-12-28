@@ -50,6 +50,8 @@ irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 
 Windows 上，安裝程式把指令資料夾加進使用者 PATH。Linux 和 macOS 上 `~/.local/bin` 通常已經在 PATH 裡；不在的話，安裝程式在你的 shell 啟動檔加一行有標記的設定。`kt self-uninstall` 會拿掉。
 
+如果新開的終端機會先找到較舊的 `kt`，例如 conda 裡用 pip 裝的，安裝程式最後會告訴你它在哪裡、用什麼指令移除。在那之前，用完整路徑 `~/.local/bin/kt` 啟動新的。
+
 最後安裝程式在同一個終端機打開 [`kt setup`](../reference/cli.md#kt-setup)。離開它不影響已經完成的安裝。
 
 選項：

@@ -39,6 +39,11 @@ def own_folders() -> list[Path]:
     return [Path(sys.executable).parent, Path(python_command()[0]).parent]
 
 
+def is_own(command: KtCommand) -> bool:
+    """Whether ``command`` starts this KT."""
+    return command.python is not None and is_inside(command.python, own_folders())
+
+
 def other_commands() -> list[KtCommand]:
     """Every ``kt`` on PATH that starts another KT than this one."""
     own = own_folders()
@@ -94,6 +99,7 @@ def runtime_parts() -> list[Path]:
 __all__ = [
     "is_desktop_app",
     "is_inside",
+    "is_own",
     "is_shared",
     "other_commands",
     "own_folders",

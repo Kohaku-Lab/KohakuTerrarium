@@ -55,6 +55,9 @@ On Windows the installer adds the commands' folder to your user PATH. On Linux a
 `~/.local/bin` is usually on PATH already; when it is not, the installer adds one marked line
 to your shell's startup file. `kt self-uninstall` takes either out again.
 
+When an older `kt` comes first in a new terminal, for example one from pip in conda, the installer ends with where that
+one is and the command that removes it. Until then, start the new one with its full path, `~/.local/bin/kt`.
+
 At the end the installer opens [`kt setup`](../reference/cli.md#kt-setup) in the same
 terminal. Leaving it does not undo the install.
 

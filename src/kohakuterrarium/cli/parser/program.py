@@ -18,6 +18,14 @@ def add_shims_subparser(subparsers) -> None:
         help="Also put that dir on the PATH of this user",
     )
     sub.add_parser("status", help="Show shim install + PATH status")
+    check = sub.add_parser(
+        "check", help="Say when a new terminal starts another kt than this one"
+    )
+    check.add_argument(
+        "--shell",
+        default="",
+        help="The shell of that terminal (default: yours)",
+    )
     sub.add_parser("uninstall", help="Remove shims we created")
 
 
