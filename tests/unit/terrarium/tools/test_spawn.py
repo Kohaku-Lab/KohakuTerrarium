@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.presets.catalog import get_all_presets
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from tests.helpers.waiting import wait_until
@@ -17,7 +18,7 @@ from tests.unit.terrarium.tools.team import call
 
 PACKED = "@biome/creatures/kid"
 MISSING = "missing/model"
-MINE, OTHER, THIRD = [f"{preset[0]}/{preset[1]}" for preset in get_all_presets()][:3]
+MINE, OTHER, THIRD = [f"openai/{n}" for p, n in get_all_presets() if p == "openai"][:3]
 
 
 def _write_kid(folder, llm=""):
@@ -98,6 +99,7 @@ async def test_the_model_of_a_child(
     (package / "kohaku.yaml").write_text(
         "name: biome\nversion: '1'\ncreatures: [{name: kid, path: creatures/kid}]\n"
     )
+    save_api_key("openai", "k")
     async with _lead(tmp_path, child_models=table) as (engine, lead):
         args = {"config_path": PACKED, **({"llm": asked} if asked else {})}
         made, error = await call(engine, lead, GroupAddNodeTool, **args)

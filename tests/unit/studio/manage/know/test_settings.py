@@ -502,6 +502,7 @@ async def test_models_that_can_be_used_have_their_price_and_the_others_a_count(
     assert "gpt-6-luna $0.1/$0.5" in text
     assert "claude-" not in text and "no key for anthropic" in text
     assert "claude-" in await show(here, "models/anthropic")
+    assert "[@reasoning=" in await show(here, "models/openai")
     with pytest.raises(NotFoundError, match="there are: .*anthropic"):
         await show(here, "models/nobody")
 

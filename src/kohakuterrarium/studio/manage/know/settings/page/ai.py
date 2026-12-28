@@ -17,6 +17,7 @@ from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
+from kohakuterrarium.llm.presets.usable import with_options
 from kohakuterrarium.llm.voice.choice import get_voice_model
 from kohakuterrarium.llm.voice.choice import list_models as list_voice_models
 from kohakuterrarium.llm.voice.choice import usual as usual_voice
@@ -181,12 +182,15 @@ def _why_not(row: dict[str, Any]) -> str:
     return f"not usable: no key for {row['provider']}"
 
 
-def _by_provider(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[str]]:
+def _by_provider(
+    rows: list[dict[str, Any]], *, options: bool = False
+) -> dict[tuple[str, str], list[str]]:
     groups: dict[tuple[str, str], list[str]] = defaultdict(list)
     for row in rows:
         state = "usable" if row["available"] else _why_not(row)
         mark = " (saved by the user)" if row["source"] == "user" else ""
-        groups[row["provider"], state].append(row["name"] + mark + _price(row))
+        name = with_options(row["name"], row["variation_groups"] if options else {})
+        groups[row["provider"], state].append(name + mark + _price(row))
     order = sorted(groups.items(), key=lambda one: (one[0][1] != "usable", one[0]))
     return dict(order)
 
@@ -200,6 +204,11 @@ def _price(row: dict[str, Any]) -> str:
 
 
 _PRICES = "Behind a name: US dollars for a million tokens read / written."
+
+_OPTIONS = (
+    "What may follow a name stands in brackets, one value for each: "
+    "provider/name@reasoning=high."
+)
 
 
 def _models_there(here: Here) -> list[str]:
@@ -225,8 +234,12 @@ def _models_of(here: Here, provider: str) -> list[str]:
     if not of_it:
         there = ", ".join(sorted({row["provider"] for row in rows}))
         raise NotFoundError(f"No provider {provider!r} has a model; there are: {there}")
-    groups = _by_provider(of_it).items()
-    return [_PRICES, *(f"{who}, {state}: {', '.join(n)}" for (who, state), n in groups)]
+    groups = _by_provider(of_it, options=True).items()
+    return [
+        _PRICES,
+        _OPTIONS,
+        *(f"{who}, {state}: {', '.join(n)}" for (who, state), n in groups),
+    ]
 
 
 def _mcp(here: Here) -> str:

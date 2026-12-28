@@ -744,15 +744,12 @@ def near_models(selector: str, limit: int = 3) -> list[str]:
     Those of the provider it names come first, then the usable ones.
     """
     asked = selector.partition("@")[0].strip().lower()
-    owner, _, bare = asked.rpartition("/")
+    owner = asked.rpartition("/")[0]
     usable: dict[str, bool] = {}
     found = []
     for provider, name in _all_preset_definitions():
         full = f"{provider}/{name}" if provider else name
-        close = max(_likeness(asked, full.lower()), _likeness(bare, name.lower()))
-        if len(bare) > 2 and bare in name.lower():
-            close = max(close, _NEAR_NAME)
-        if close < _NEAR_NAME:
+        if not (close := likeness(asked, provider, name)):
             continue
         if provider not in usable:
             usable[provider] = provider_available(provider)
@@ -762,8 +759,18 @@ def near_models(selector: str, limit: int = 3) -> list[str]:
     return [one[-1] for one in sorted(found)[:limit]]
 
 
-def _likeness(first: str, second: str) -> float:
-    return SequenceMatcher(None, first, second).ratio()
+def likeness(asked: str, provider: str, name: str) -> float:
+    """How well ``asked`` fits a model; 0 when it was hardly meant."""
+    asked, name = asked.lower(), name.lower()
+    full = f"{provider.lower()}/{name}" if provider else name
+    bare = asked.rpartition("/")[2]
+    close = max(
+        SequenceMatcher(None, asked, full).ratio(),
+        SequenceMatcher(None, bare, name).ratio(),
+    )
+    if len(bare) > 2 and bare in name:
+        close = max(close, _NEAR_NAME)
+    return close if close >= _NEAR_NAME else 0.0
 
 
 def check_picked_model(selector: str | None) -> None:

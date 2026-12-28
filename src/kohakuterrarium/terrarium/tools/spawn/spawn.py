@@ -19,6 +19,7 @@ from kohakuterrarium.terrarium.child_model import (
     resolve_spawn_model,
     spawn_config,
     spawn_llm_args,
+    spawn_model_refusal,
 )
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.answer import SPAWN_KIND
@@ -92,7 +93,8 @@ class GroupAddNodeTool(GroupTool):
             },
             "llm": {
                 "type": "string",
-                "description": "Default: the config's model, else yours",
+                "description": "provider/model@option=value; group_status with models "
+                "lists them. Default: the config's model, else yours",
             },
             "pwd": {"type": "string"},
         }
@@ -170,7 +172,7 @@ def _read_args(args: dict[str, Any]) -> SpawnAsked:
         task=(args.get("task") or "").strip(),
         channels=list(dict.fromkeys(args.get("channels") or [])),
         spawn_limit=limit,
-        llm=args.get("llm"),
+        llm=str(args.get("llm") or "").strip(),
         pwd=args.get("pwd") or "",
         machine=str(args.get("machine") or "").strip(),
         bud_of=bud_of,
@@ -179,6 +181,9 @@ def _read_args(args: dict[str, Any]) -> SpawnAsked:
 
 async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
     """Start the creature on this machine."""
+    if asked.llm:
+        if refused := await asyncio.to_thread(spawn_model_refusal, asked.llm):
+            return err(refused)
     hands = hands_of(gctx.caller.agent)
     given = "" if hands is not None else asked.pwd
     pwd = child_working_dir(_caller_pwd(gctx), given) or _caller_pwd(gctx)

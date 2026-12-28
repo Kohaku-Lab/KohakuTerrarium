@@ -414,13 +414,17 @@ changed there.
   may live below), channels (listeners, senders, who made them, closed), output wires,
   room left to spawn, and the creatures that can be spawned. Lists the members
   on every machine, and since when a machine is away.
-  Args: `include_history`, `history_limit`, `include_spawnable`.
+  With `models` (`all`, or words of a name) it lists the models that `llm` of
+  `group_add_node` takes, with their options, for each connected machine: those whose
+  provider has its key or sign-in there.
+  Args: `include_history`, `history_limit`, `include_spawnable`, `models`.
 - **`group_add_node`**: Spawn a creature as the caller's child, with an
   optional first task. Absent when the caller may have nobody below it.
   `group_spawn_child` in a config names the same tool.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
   `task`, `channels`, `spawn_limit`, `llm`, `pwd`, and `machine` where a host
-  connects several: the child runs there, with its folder sent along.
+  connects several: the child runs there, with its folder sent along. An `llm` that
+  cannot be used there starts nothing, and the answer names the closest ones.
   With `bud_of` in place of `config_path` the child is a
   [bud](../guides/become-two.md) of that creature and knows what it knows; pass
   the folder of that creature as `pwd` to let both work in the same one.

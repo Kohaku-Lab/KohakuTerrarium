@@ -1,6 +1,6 @@
 """Choose the model passed to a spawned child creature."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +10,11 @@ from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.presets.store import get_child_models
 from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
+from kohakuterrarium.llm.presets.usable import (
+    UsableModel,
+    model_refusal,
+    usable_models,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -17,6 +22,9 @@ logger = get_logger(__name__)
 _INHERIT_CALLER = frozenset({"default", "inherit", "parent"})
 _USE_CHILD_TABLE = frozenset({"", "child-default", "child_default"})
 _GLOBAL_CHILD_KEY = "default"
+_WHERE_LISTED = (
+    "Nothing was started; group_status with models='all' lists what can be used."
+)
 # Sources where somebody chose the model for this very child.
 _PICKED = frozenset({"explicit", "child_models"})
 
@@ -124,6 +132,18 @@ def selector_resolves(selector: str) -> bool:
         return False
 
 
+def spawn_model_refusal(
+    selector: str, usable: Iterable[UsableModel] | None = None, *, machine: str = ""
+) -> str:
+    """Why no child can start with the model ``selector``, or empty (blocking).
+
+    ``usable`` are the models of ``machine``; without them those of this one count.
+    """
+    known = usable_models() if usable is None else usable
+    refused = model_refusal(selector, known, machine=machine)
+    return f"{refused} {_WHERE_LISTED}" if refused else ""
+
+
 @dataclass(frozen=True)
 class CallerModel:
     """The model of a spawning creature, which its child inherits."""
@@ -139,10 +159,15 @@ class CallerModel:
         return self.name if self.live is None else None
 
 
+def own_selector(agent: Any) -> str:
+    """What the model of ``agent`` is called, empty for one without a name."""
+    get_ident = getattr(agent, "llm_identifier", None)
+    return (get_ident() if callable(get_ident) else "") or ""
+
+
 def caller_model(agent: Any) -> CallerModel:
     """The model of ``agent``: its selector, else the model itself."""
-    get_ident = getattr(agent, "llm_identifier", None)
-    name = (get_ident() if callable(get_ident) else "") or ""
+    name = own_selector(agent)
     llm = getattr(agent, "llm", None)
     no_model = isinstance(llm, (DeferredLLMProvider, ExternalModelHandle))
     built_from = name if no_model else getattr(llm, "_llm_identifier", name)

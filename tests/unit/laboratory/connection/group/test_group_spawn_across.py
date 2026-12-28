@@ -12,6 +12,9 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.laboratory import bundle
+from kohakuterrarium.laboratory._internal.app.rights import HOST
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.presets.usable import UsableModel, usable_models
 from kohakuterrarium.machines.answers.terrarium import files
 from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
 from kohakuterrarium.machines.node.host import HostNode
@@ -25,6 +28,7 @@ from kohakuterrarium.terrarium.graph.manifest import capture_manifest
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.multi_node.away.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.group import node as group_node
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.routing import may_return
@@ -45,6 +49,7 @@ from kohakuterrarium.terrarium.tools.permission import own_ids
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
+from tests.helpers.machines.lab_sockets import make_older
 from tests.helpers.machines.two_workers import (
     know_all,
     read_by,
@@ -908,6 +913,43 @@ async def test_what_cannot_start_leaves_nothing(scout, tmp_path):
         why = await refusal(lead, ADD, config_path=scout, machine="w2")
         assert "The host cannot be asked now" in why
         await use(lead, ADD, config_path=scout, name="here")
+
+
+async def test_the_models_are_those_of_the_machine_a_child_starts_on(
+    scout, monkeypatch
+):
+    """Faults: a creature reads its own models for every machine; an older KT spoils it."""
+    save_api_key("deepseek", "k")
+    far = [UsableModel("there/big", {"d": ["x"]})]
+    monkeypatch.setattr(group_node, "usable_models", lambda: far)
+    async with lead_on_w1() as (service, engines, lead):
+        here = await service.add_creature(AgentConfig(name="near"))
+        near = service.engine.get_creature(here.creature_id)
+        for creature, others in ((lead, ["w2"]), (near, ["w1", "w2"])):
+            text = (await run(creature, GroupStatusTool(), models="all")).output
+            own, *there = text.split("## Models for llm on ")[1:]
+            assert own.startswith("your machine") and "there/big" not in own
+            assert [one.split("\n")[0] for one in there] == others
+            # What the host lends works there too.
+            assert all("- there/big [@d=x]\n- deepseek/" in one for one in there)
+        args = {"config_path": scout, "machine": "w2"}
+        why = await refusal(lead, ADD, **args, llm="there/bug")
+        assert "Closest: there/big." in why and "on w2" in why
+        assert "takes d=x." in await refusal(lead, ADD, **args, llm="there/big@d=y")
+        assert engines["w2"].list_creatures() == []
+
+        make_older(service.w2, "group.models")
+        llm = usable_models()[0].selector
+        child = await child_of(engines, lead, "w2", scout, llm=llm)
+        assert child.agent.llm_identifier() == llm
+        text = (await run(lead, GroupStatusTool(), models="all")).output
+        assert (
+            "llm on w2\nNot known: KohakuTerrarium on machine 'w2' is too old" in text
+        )
+        # A host of before knows no such request.
+        del service._host.rights._rows[HOST]["terrarium.group"]["models"]
+        text = (await run(lead, GroupStatusTool(), models="all")).output
+        assert "- deepseek/" in text and "on the host is too old" in text
 
 
 async def test_an_account_starts_creatures_only_where_it_has_a_folder(scout, tmp_path):

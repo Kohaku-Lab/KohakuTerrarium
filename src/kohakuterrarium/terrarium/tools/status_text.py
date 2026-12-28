@@ -47,6 +47,7 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     if snapshot.get("spawn_on"):
         machines = ", ".join(snapshot["spawn_on"])
         sections.append(f"## Machines group_add_node can use\n{machines}")
+    sections += snapshot.get("models", [])
     return "\n\n".join(sections)
 
 

@@ -1,10 +1,12 @@
 """What the host asks of the machines for the group tools of a graph on several."""
 
+import asyncio
 from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.llm.presets.usable import usable_models
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.attention.hearers import tell_listeners
@@ -26,6 +28,7 @@ EARLIER = "group.earlier"
 KIN = "group.kin"
 MONEY = "group.money"
 ALLOW_MORE = "group.allow_more"
+MODELS = "group.models"
 
 _CHANGES = frozenset(
     {
@@ -184,6 +187,12 @@ async def allow_more(service: LocalTerrariumService, *, to: str, held: str) -> b
     return await service.engine.money.allow(to, held)
 
 
+@node_op(MODELS)
+async def models(service: LocalTerrariumService) -> list[dict[str, Any]]:
+    """The models that a creature can be started with on this machine alone."""
+    return [one.to_dict() for one in await asyncio.to_thread(usable_models)]
+
+
 @node_op(KIN)
 async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
     """Take in which creatures here have a creator or children on other machines."""
@@ -203,6 +212,7 @@ __all__ = [
     "DRIVES",
     "EARLIER",
     "KIN",
+    "MODELS",
     "MONEY",
     "PART",
     "RemoteSender",

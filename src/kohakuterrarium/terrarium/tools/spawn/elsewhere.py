@@ -50,7 +50,7 @@ class SpawnAsked:
     task: str = ""
     channels: list[str] = field(default_factory=list)
     spawn_limit: int | None = None
-    llm: str | None = None
+    llm: str = ""
     pwd: str = ""
     machine: str = ""
     bud_of: str = ""

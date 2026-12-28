@@ -232,8 +232,8 @@ tags:
 
 - **`send_channel`**：往调用者接了发言的频道广播一条消息。特权生物能在团队里的每个频道发言，包括只有其他机器上的生物在用的频道。参数：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：绕过频道，直接给某只生物发消息：调用者的创建者、自己小团队里的成员，或某个特权生物，在别的机器上也行。那台机器离线时（`held_for`），或团队正在恢复时（`team_comes_back`），消息先等着。参数：`to`（必填）、`message`（必填）。
-- **`group_status`**：列出成员（状态、由谁创建、下面还能有多少只）、频道（收听者、发言者、谁建的、是否关闭）、输出转发连接、还剩多少帮手名额，以及可以创建哪些生物。各台机器上的成员都列出来，离线的机器还写明从什么时候开始离线。参数：`include_history`、`history_limit`、`include_spawnable`。
-- **`group_add_node`**：创建一个帮手，可以顺带给它第一个任务。调用者下面不许再有生物时，没有这个工具。配置里写 `group_spawn_child` 指的是同一个工具。参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主机连着多台机器时还有 `machine`：帮手在那台机器上运行，它的目录一起传过去。用 `bud_of` 代替 `config_path`，帮手就是那只生物的[芽体](../guides/become-two.md)，知道它知道的一切；把那只生物的目录传给 `pwd`，两只就在同一个目录里干活。
+- **`group_status`**：列出成员（状态、由谁创建、下面还能有多少只）、频道（收听者、发言者、谁建的、是否关闭）、输出转发连接、还剩多少帮手名额，以及可以创建哪些生物。各台机器上的成员都列出来，离线的机器还写明从什么时候开始离线。带上 `models`（`all`，或名称里的几个字）时，还会列出 `group_add_node` 的 `llm` 可以填的模型和各自的选项，每台连着的机器分开列，只列供应商在那里已有密钥或已登录的。参数：`include_history`、`history_limit`、`include_spawnable`、`models`。
+- **`group_add_node`**：创建一个帮手，可以顺带给它第一个任务。调用者下面不许再有生物时，没有这个工具。配置里写 `group_spawn_child` 指的是同一个工具。参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主机连着多台机器时还有 `machine`：帮手在那台机器上运行，它的目录一起传过去。`llm` 填的模型在那里用不了时，什么都不会启动，回答里会给出最接近的几个。用 `bud_of` 代替 `config_path`，帮手就是那只生物的[芽体](../guides/become-two.md)，知道它知道的一切；把那只生物的目录传给 `pwd`，两只就在同一个目录里干活。
 - **`group_remove_node`**：移除一只生物。它的帮手和频道交给创建它的生物，除非 `subtree` 为 true。会把团队切成两半的改动只有特权生物能做，切开后团队[自动拆分](../concepts/glossary.md#auto-split--auto-merge--自动拆分--自动合并)。参数：`creature_id`（必填）、`subtree`。
 - **`group_control_node`**：不移除生物，只改它干不干活。`pause` 让它做完当前这一轮，后面的先压着；`resume` 放行；`stop` 取消它的工作，`start` 让它回来；`kill` 结束一只卡住的生物，并标为已强制结束。参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、`start` 或 `kill`）。
 - **`group_channel`**：新建、修改、删除频道，加入或退出频道，读频道里更早的消息。参数：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、`channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、`direction`（`send`、`listen` 或 `both`）。

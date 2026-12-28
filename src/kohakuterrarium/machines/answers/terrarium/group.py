@@ -24,6 +24,7 @@ from kohakuterrarium.laboratory.bundle import in_requests
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
+from kohakuterrarium.llm.presets.usable import UsableModel
 from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import GROUP_NAMESPACE
@@ -52,6 +53,7 @@ _SEND = "send"
 _ACT = "act"
 _DRIVES = "drives"
 _MACHINES = "machines"
+_MODELS = "models"
 _RESERVE = "reserve"
 _RELEASE = "release"
 _FILES = "files"
@@ -72,6 +74,7 @@ _UNSURE = (
     "the host stopped answering, so it is not known whether this was done; "
     "group_status shows it once the host is back"
 )
+_HOST_AWAY = "the host cannot be asked now"
 
 
 class TerrariumGroupHostAdapter:
@@ -117,7 +120,13 @@ class TerrariumGroupHostAdapter:
                 case "is_awaited":
                     return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
                 case (
-                    "machines" | "reserve" | "release" | "files" | "spawn" | "call_off"
+                    "machines"
+                    | "models"
+                    | "reserve"
+                    | "release"
+                    | "files"
+                    | "spawn"
+                    | "call_off"
                 ):
                     return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:
@@ -137,6 +146,16 @@ class TerrariumGroupHostAdapter:
         match type_:
             case "machines":
                 return {"machines": await spawns.machines()}
+            case "models":
+                told = await spawns.models(machine)
+                return {
+                    "models": {
+                        name: (
+                            one if isinstance(one, str) else [m.to_dict() for m in one]
+                        )
+                        for name, one in told.items()
+                    }
+                }
             case "reserve":
                 return await spawns.reserve(
                     machine,
@@ -362,6 +381,21 @@ class TerrariumGroupAdapter:
     async def machines(self, caller: Any) -> list[str]:
         answer = await self._look_up(_MACHINES, {}) or {}
         return answer.get("machines", [])
+
+    async def models(self, caller: Any) -> dict[str, list[UsableModel] | str]:
+        if not self._has_host():
+            return {"other machines": _HOST_AWAY}
+        try:
+            answer = await self._ask(_MODELS, {})
+        except (RequestRefusedError, ServiceNotAvailableError):
+            return {"other machines": too_old(HOST_NODE_ID)}
+        except Exception as exc:  # noqa: BLE001 - those of this machine are told
+            logger.info("models of other machines not told", reason=str(exc))
+            return {"other machines": _HOST_AWAY}
+        return {
+            name: one if isinstance(one, str) else [*map(UsableModel.from_dict, one)]
+            for name, one in answer["models"].items()
+        }
 
     async def reserve(
         self, caller: Any, name: str, channels: list[str]

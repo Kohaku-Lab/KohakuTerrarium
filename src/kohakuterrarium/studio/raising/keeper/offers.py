@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.llm.profiles.resolve import get_default_model, list_all
+from kohakuterrarium.llm.presets.usable import with_options
 from kohakuterrarium.studio.catalog.builtins import (
     list_builtin_subagent_entries,
     list_builtin_tool_entries,
@@ -48,7 +49,7 @@ def offers(workspace: str, kind: str, words: str = "") -> str:
     if kind == "models":
         lines = [f"The default is {get_default_model() or 'not chosen yet'}."]
         lines += [
-            _line(f"{one.get('provider', '')}/{one['name']}", one.get("model", ""))
+            _line(_model(one), one.get("model", ""))
             for one in list_all()
             if one.get("available", True)
         ]
@@ -57,6 +58,12 @@ def offers(workspace: str, kind: str, words: str = "") -> str:
     wanted = words.lower().split()
     fits = [one for one in lines if all(word in one.lower() for word in wanted)]
     return "\n".join(fits) or f"KT has no {kind} for {words!r}."
+
+
+def _model(one: dict[str, Any]) -> str:
+    """What a config writes as ``llm``, with the options it may add."""
+    selector = f"{one.get('provider', '')}/{one['name']}"
+    return with_options(selector, one.get("variation_groups") or {})
 
 
 def _entries(workspace: str, kind: str) -> list[dict]:

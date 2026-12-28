@@ -16,10 +16,10 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | config_path | string | this or `bud_of` | Creature folder or `@pkg/creatures/<name>` |
 | bud_of | string | this or `config_path` | Begin as a copy of this one of your team, or of you |
 | name | string | no | Runtime name; defaults to the config's |
-| task | string | no | First message, sent once it is on its channels |
+| task | string | no | First message, once it is on its channels |
 | channels | array | no | Existing channels it shares with those whose work touches its own |
 | spawn_limit | integer | no | Creatures it may have below it, 0 for none |
-| llm | string | no | Model; defaults to the config's, else yours |
+| llm | string | no | Default: the config's, else yours; see `models` of `group_status` |
 | pwd | string | no | Working directory; defaults to yours |
 | machine | string | no | Run it on this one; `group_status` lists them |
 
@@ -34,6 +34,9 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 - With `bud_of` it knows the whole conversation, so `task` says only what is new.
 
 ## Reference
+
+`llm` is written `provider/model@option=value,other=value`, the options as you like. One
+that cannot be used starts nothing, and the answer names the closest ones.
 
 The result says how many live below you (`team_size`) and how many may live below
 the new one (`spawn_limit`). A limit counts every living creature below one: children
@@ -64,7 +67,8 @@ program, such as Claude Code, cannot be copied.
   make the folder before it works there.
 - `pwd` is an absolute path on that machine. Without one it works in the machine's
   own default folder, not in yours.
-- Your model choice and plugin policies go along; the machine uses its own keys.
+- Your model choice and plugin policies go along; the machine uses its own keys and
+  those the host lends it. `group_status` with `models` lists what works on each.
 - It is a full member of your team, and counts in every limit.
 - While the machine is away or the host cannot be asked, nothing is started, and
   it is not started later either. Call again when `group_status` lists it.
