@@ -11,7 +11,6 @@ from uuid import uuid4
 from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.core.conversation.file_note import is_over
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.history.files import bytes_as_files
 from kohakuterrarium.session.history.page_paths import (
     PATH_FIELD,
     PathReader,
@@ -19,6 +18,9 @@ from kohakuterrarium.session.history.page_paths import (
 )
 from kohakuterrarium.session.history.told import JOB_TOLD
 from kohakuterrarium.session.vault.io import read_values, scan_keys
+from kohakuterrarium.utils.deferred import deferred
+
+bytes_as_files = deferred("kohakuterrarium.session.history.files:bytes_as_files")
 
 DEFAULT_LIMIT = 400
 MAX_LIMIT = 400
