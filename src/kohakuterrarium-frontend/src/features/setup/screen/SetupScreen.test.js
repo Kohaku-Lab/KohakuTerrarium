@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   approvals: vi.fn(),
   dismiss: vi.fn(async () => {}),
   code: vi.fn(async () => {}),
-  take: vi.fn(),
+  install: vi.fn(),
   endAttempt: vi.fn(async () => {}),
   installs: vi.fn(),
   stopInstall: vi.fn(),
@@ -54,6 +54,8 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { loadLocale } from "@/platform/i18n/locales"
 
 beforeAll(() => Promise.all(["ja", "de"].map(loadLocale)))
+// jsdom scrolls nothing.
+Element.prototype.scrollIntoView = () => {}
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
 const done = { type: "done", model: "m/x", creature: "", text: said("Connected to x") }
@@ -395,16 +397,18 @@ describe("SetupScreen", () => {
     expect(wire.requests).toEqual([])
   })
 
-  it("offers kt-biome without a model, and says when it could not be fetched", async () => {
-    const screen = await open(ownerView({ starter: offer("kt-biome") }))
-    const failed = problem("package_install", [action("retry"), action("other_way")]).problem
-    api.take.mockResolvedValueOnce({ offer: null, problem: failed })
+  it("installs kt-biome in a row from the press on, and offers it no more once it is here", async () => {
+    const [starter, id] = [offer("kt-biome"), "kt-biome"]
+    const rows = (state, extra) => ({ installs: [install(id, state, extra)], starter })
+    const screen = await open(ownerView({ starter }))
+    const { problem: failed } = problem("package_install", [action("retry")])
+    api.install.mockResolvedValueOnce(rows("failed", { problem: failed }))
     await click(screen, "offer-take-kt-biome")
-    expect(at(screen, "setup-act-other_way").exists()).toBe(false)
-    const installed = offer("kt-biome", { state: "installed" })
-    api.take.mockResolvedValueOnce({ offer: installed, problem: null })
-    await click(screen, "setup-act-retry")
-    expect(at(screen, "offer-state-kt-biome").text()).toContain("kt-biome is here")
+    expect(at(screen, "setup-starter").exists()).toBe(false)
+    const here = { installs: [], starter: offer(id, { state: "installed" }) }
+    api.install.mockResolvedValueOnce(here)
+    await click(screen, "install-again-kt-biome")
+    expect(at(screen, "offer-look-kt-biome").exists()).toBe(true)
     expect(at(screen, "offer-take-kt-biome").exists()).toBe(false)
     expect(at(screen, "setup-sources").exists()).toBe(true)
   })

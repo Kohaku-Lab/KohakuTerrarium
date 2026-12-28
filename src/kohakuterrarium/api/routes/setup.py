@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 
 setup = deferred_module("kohakuterrarium.studio.setup.flow")
 installs = deferred_module("kohakuterrarium.studio.setup.installs")
+offers = deferred_module("kohakuterrarium.studio.setup.offers")
 run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
 ConnectRequest = deferred("kohakuterrarium.studio.setup.connect.request:ConnectRequest")
 build_guest = deferred("kohakuterrarium.studio.setup.view:build_guest")
@@ -301,7 +302,13 @@ async def stop_install(name: str, lang: str = Query(default="en")):
 
 
 async def _installs(lang: str) -> dict:
-    return {"installs": await asyncio.to_thread(installs.rows, lang)}
+    """The rows, and ``starter``, which is offered again or here once its row is gone."""
+
+    def read() -> dict:
+        starter = offers.STARTER_OFFER.view(lang)
+        return {"installs": installs.rows(lang), "starter": starter}
+
+    return await asyncio.to_thread(read)
 
 
 @router.post("/approvals", dependencies=_owner)

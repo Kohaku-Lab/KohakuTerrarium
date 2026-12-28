@@ -118,9 +118,10 @@ export function loadSetup() {
   return mine.done
 }
 
-/** Keep `view`; what a search found stays when `view` is from before it. */
+/** Keep `view`; what a search found, and what KT installs, stay when `view` is from before that. */
 export function keepView(view) {
-  const { searched, found, other } = setup.view || {}
+  const { searched, found, other, installs, starter } = setup.view || {}
+  if (view.audience === "owner") view = { installs, starter, ...view }
   if (searched && view.audience === "owner" && !view.searched)
     view = { ...view, searched, found, other }
   setup.view = view

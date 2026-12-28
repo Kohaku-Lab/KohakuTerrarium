@@ -12,14 +12,34 @@ import { hostHeaders } from "@/platform/api/hostHeaders"
 
 const params = () => ({ lang: useLocaleStore().locale })
 
+// How often an installation was begun or stopped here, counted when the server had done so.
+let pressed = 0
+
+/** What `ask` answers; when something was pressed meanwhile, without what KT installs. */
+async function upToDate(ask) {
+  const before = pressed
+  const { data } = await ask()
+  if (before === pressed) return data
+  const { installs: _rows, starter: _card, ...rest } = data
+  return rest
+}
+
+async function press(ask) {
+  try {
+    return (await ask()).data
+  } finally {
+    pressed++
+  }
+}
+
 export const setupAPI = {
-  /** What this caller may see of the setup. */
-  async view() {
-    return (await api.get("/setup", { params: params() })).data
+  /** What this caller may see of the setup; `installs` and `starter` are missing when they are out of date. */
+  view() {
+    return upToDate(() => api.get("/setup", { params: params() }))
   },
   /** The same after looking for logins, keys and servers on the host. */
-  async detect() {
-    return (await api.post("/setup/detect", null, { params: params() })).data
+  detect() {
+    return upToDate(() => api.post("/setup/detect", null, { params: params() }))
   },
   /** Prepare the first session: `{creature, folder, message, waits}`. `choice` is `ready`, `own` or "". */
   async start(choice = "") {
@@ -40,18 +60,18 @@ export const setupAPI = {
   async putAway(name) {
     await api.delete(`/setup/offers/${encodeURIComponent(name)}`)
   },
-  /** What KT installs for the user: `{installs}`, as in the view. */
-  async installs() {
-    return (await api.get("/setup/installs", { params: params() })).data
+  /** What KT installs for the user: `{installs, starter}`, as in the view. */
+  installs() {
+    return upToDate(() => api.get("/setup/installs", { params: params() }))
   },
   /** Install it, or go on with it; the same answer. */
-  async install(id) {
+  install(id) {
     const at = `/setup/installs/${encodeURIComponent(id)}`
-    return (await api.post(at, null, { params: params() })).data
+    return press(() => api.post(at, null, { params: params() }))
   },
-  async stopInstall(id) {
+  stopInstall(id) {
     const at = `/setup/installs/${encodeURIComponent(id)}`
-    return (await api.delete(at, { params: params() })).data
+    return press(() => api.delete(at, { params: params() }))
   },
   /** Take a line off the start page for good: `begin`, or what is being installed. */
   async quiet(about) {

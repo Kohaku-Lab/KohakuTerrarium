@@ -1,9 +1,11 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import api from "@/platform/api/api"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { connectEvents } from "@/state/setup/setupApi"
+import { connectEvents, setupAPI } from "@/state/setup/setupApi"
+import { keepView, setup } from "@/state/setup/state"
 
 const encoder = new TextEncoder()
 const body = (chunks) =>
@@ -56,4 +58,29 @@ describe("connectEvents", () => {
     vi.stubGlobal("fetch", async () => refused)
     await expect(all(connectEvents({ kind: "key" }))).rejects.toThrow("Admin only")
   })
+})
+
+it("keeps what was just asked for when a search from before the press answers after it", async () => {
+  const view = (more) => ({
+    audience: "owner",
+    installs: [],
+    starter: { state: "missing" },
+    ...more,
+  })
+  const row = { id: "kt-biome", state: "installing" }
+  let answer
+  vi.spyOn(api, "post").mockImplementation((path) =>
+    path === "/setup/detect"
+      ? new Promise(
+          (done) => (answer = () => done({ data: view({ searched: true, found: ["codex"] }) })),
+        )
+      : Promise.resolve({ data: { installs: [row] } }),
+  )
+  keepView(view({ searched: false }))
+  const search = setupAPI.detect().then(keepView)
+  setup.view = { ...setup.view, ...(await setupAPI.install("kt-biome")) }
+  answer()
+  await search
+  expect(setup.view).toMatchObject({ found: ["codex"], installs: [row] })
+  vi.restoreAllMocks()
 })

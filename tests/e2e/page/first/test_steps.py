@@ -62,7 +62,7 @@ def test_the_first_steps_let_go(tmp_path, browser, screen):
             page.goto(server.url)
             part("setup-way-creature").click()
             part("offer-take-kt-biome").click()
-            part("setup-act-retry").wait_for()
+            part("install-again-kt-biome").wait_for()
 
             models.hold = threading.Event()
             page.locator("[data-control='setup.way:address']:visible").click()
