@@ -27,6 +27,9 @@ tags:
 
 按一下麥克風開始講，講完再按一下。也可以按住不放，講完再放開。鍵盤是 `Ctrl+Shift+Space`，一樣可以按一下或按住；`Esc` 會丟掉這段錄音。第一次用的時候，瀏覽器或系統會問你要不要讓 KT 使用麥克風。
 
+<img class="when-light" src="../pictures/voice-speak-light.webp#gh-light-mode-only" alt="錄音中的訊息框，上面寫著是哪個模型在聽" width="416">
+<img class="when-dark" src="../pictures/voice-speak-dark.webp#gh-dark-mode-only" alt="錄音中的訊息框，上面寫著是哪個模型在聽" width="416">
+
 文字會放在游標的位置，按**復原**就能拿掉。如果沒有成功，輸入框上方會說明原因，錄音會留著讓你再試，重新整理頁面也還在。轉成文字、你自己刪掉、在同一段對話重新錄、登出帳號，或過了一週，這段錄音就會刪除；在那之前，它只存在這個瀏覽器裡。KT 本身不保存任何錄音。
 
 瀏覽器只在 `https` 或電腦本機的網址開放麥克風。手機如果是用 `http://192.168.1.5:8001` 這種網址打開 KT，要改用[安全的網址](use-from-outside.md)或 App。VS Code 不讓它裡面的網頁使用麥克風。
@@ -44,9 +47,21 @@ tags:
 | Breeze ASR 25 | 台灣的中文夾英文；比較慢，也比較吃記憶體 | 1.1 GB |
 | Whisper large v3 turbo | 多種語言；很準，沒有顯示卡時最慢 | 547 MB |
 
+<img class="when-light" src="../pictures/voice-models-light.webp#gh-light-mode-only" alt="這台電腦上的模型清單：一個使用中，其他的有下載按鈕" width="520">
+<img class="when-dark" src="../pictures/voice-models-dark.webp#gh-dark-mode-only" alt="這台電腦上的模型清單：一個使用中，其他的有下載按鈕" width="520">
+
 可以在 Windows（x64）、macOS 和 Linux（x64 與 ARM）上用。Android 上不能用：KT 直接跑在手機上的話，要選一家服務；手機連到電腦上的 KT，就用電腦上的模型。顯示卡驅動程式有問題時，設 `KT_VOICE_BACKEND=cpu` 就不會用到顯示卡。
 
-**服務。** 有 OpenAI 或 OpenRouter 的金鑰就能直接用。Groq 有免費額度，在同一個地方貼上金鑰即可。其他供應商，或你自己架的、提供 `/audio/transcriptions` 的伺服器，在**加入其他模型**填上它的模型名稱。
+**服務。** 用你在那家已經有的金鑰：
+
+| 服務 | 模型 |
+| --- | --- |
+| OpenAI | GPT Transcribe |
+| Mistral | Voxtral Mini Transcribe 3、Voxtral Small Transcribe 3 |
+| OpenRouter | GPT Transcribe、Whisper large v3 turbo、Voxtral Mini Transcribe 3.1 |
+| Groq | Whisper large v3 turbo、Whisper large v3 |
+
+Groq 有免費額度，在同一個地方貼上金鑰即可。其他供應商，或你自己架的、提供 `/audio/transcriptions` 的伺服器，在**加入其他模型**填上它的模型名稱。
 
 Groq 的免費帳號，每個模型一天可以轉 100 段錄音、一分鐘 10 段（2026 年 12 月）。按麥克風講話很夠用，長時間的語音對話就不太夠。一分鐘的次數用完時，KT 會等一下再自動繼續；一天的次數用完時，輸入框上方會寫大約幾分鐘後可以再用，錄音也會留著。
 
