@@ -17,7 +17,7 @@ the same pages without their dates and says so.
 | `src/pages/` | one module for each page: HTML from words and data |
 | `src/menu.mjs` | the entries of the menu, for the bar of the site and the docs and for the end of a page |
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
-| `src/coming.mjs` | the time before 3.0: the line above every page, the words beside what works only then, and what stands beside a candidate |
+| `src/coming.mjs` | what stands beside a candidate, and beside a release that still waits for its files of a Mac |
 | `src/story/`, `src/assets/story/` | the page about what is new, one file for each language, with its styles and pictures; written by a script from sources outside of this folder |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
@@ -45,7 +45,7 @@ npm install
 npm run dev       # the whole site with live reload
 npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
-npm run release -- --candidate   # after a candidate (3.0.0rc1), then build
+npm run release -- --candidate   # after a candidate (3.1.0rc1), then build
 npm run release -- --candidate --without-mac   # while its macOS files are still to come: the site says so until the next call finds them
 npm run snippets  # after a change of the code on the front page
 npm test          # runs that code, builds and follows every link here; CI does this too
@@ -118,9 +118,7 @@ the headline of the front page is larger.
 `src/story/<language>.html`, `src/story/story.css` and `src/assets/story/` are written by a script from the sources of
 the story. Never edit them here: the next build writes them anew. The three languages share the styles, so they are
 built together. Every rule of the styles stands
-below `.story`. `{{name}}` in the text is a picture of `src/assets/story/`, and `<span class="until">` holds a sentence
-that the page leaves out once 3.0 is released. An entry between `<!--from-->` and `<!--/from-->` is not in a candidate of
-3.0: the page shows it from the release on.
+below `.story`. `{{name}}` in the text is a picture of `src/assets/story/`.
 
 ## A moment on each device
 
@@ -150,13 +148,6 @@ A page starts with still pictures. A loop is fetched when its creature does some
 view, at most three of a stage move at once, and nothing moves with reduced motion, in a paused
 story or for a visitor who saves data. When a creature moves, and for how long, is the code of KT
 (`features/looks/play`).
-
-## Before 3.0 is released
-
-The pages describe 3.0. As long as `src/data/release.json` holds an older release, every page begins with a line that
-says so and links to the docs of that release, and a command that works only from 3.0 on has a few words beside it
-(`mark` in `src/coming.mjs`). `npm run release` after the release of 3.0 reads it from GitHub, and all of this is gone
-with the next build.
 
 ## Pace
 

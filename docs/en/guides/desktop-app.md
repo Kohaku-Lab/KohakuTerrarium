@@ -297,8 +297,9 @@ and works once.
 ## The first start
 
 - **macOS:** the app is signed and checked by Apple (notarized). It opens like any other.
-- **Windows:** the installers are not signed yet. SmartScreen may say "Windows protected your PC": choose **More
-  info → Run anyway**.
+- **Windows:** the installers are not signed, so Edge and Windows ask before they open one. In Edge, at the
+  download, press **⋯ → Keep**, then the arrow beside **Delete → Keep anyway**. In the window "Windows protected
+  your PC", press **More info → Run anyway**.
 
 Release assets list SHA-256 sums so you can verify the download.
 

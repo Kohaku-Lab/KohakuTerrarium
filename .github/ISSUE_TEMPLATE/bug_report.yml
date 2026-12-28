@@ -62,7 +62,7 @@ body:
     attributes:
       label: Version
       description: The line `KohakuTerrarium` of `kt doctor`, or in the page Settings > Version and updates > Copy diagnostic info
-      placeholder: "3.0.0rc1, by its own installer, Python 3.13.18, Windows 11 AMD64"
+      placeholder: "3.0.0, by its own installer, Python 3.13.18, Windows 11 AMD64"
     validations:
       required: true
 

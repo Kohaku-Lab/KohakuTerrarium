@@ -15,9 +15,9 @@ export default {
 
   'term.h': ['Terminal and server', '終端機與伺服器', '终端与服务器'],
   'term.p': [
-    'One line gives you `kt`. Alone{soon} it opens the terminal front end, where you work with creatures; `kt serve` serves the web page.',
-    '一行指令裝好 `kt`。只輸入 `kt`{soon}，就在終端機裡跟生物一起工作；`kt serve` 提供網頁。',
-    '一行命令装好 `kt`。只输入 `kt`{soon}，就在终端里和生物一起工作；`kt serve` 提供网页。',
+    'One line gives you `kt`. Alone it opens the terminal front end, where you work with creatures; `kt serve` serves the web page.',
+    '一行指令裝好 `kt`。只輸入 `kt`，就在終端機裡跟生物一起工作；`kt serve` 提供網頁。',
+    '一行命令装好 `kt`。只输入 `kt`，就在终端里和生物一起工作；`kt serve` 提供网页。',
   ],
   'term.unix': ['macOS and Linux', 'macOS 與 Linux', 'macOS 与 Linux'],
   'term.windows': ['Windows, in PowerShell', 'Windows，在 PowerShell 裡', 'Windows，在 PowerShell 里'],
@@ -67,9 +67,12 @@ export default {
   'file.rpm-x64': ['Fedora and openSUSE, x64', 'Fedora 與 openSUSE，x64', 'Fedora 与 openSUSE，x64'],
   'file.rpm-arm64': ['Fedora and openSUSE, arm64', 'Fedora 與 openSUSE，arm64', 'Fedora 与 openSUSE，arm64'],
   'file.apk': ['Android app', 'Android app', 'Android 应用'],
-  'app.windows': ['The installers are not signed yet. If SmartScreen stops one, choose **More info**, then **Run anyway**.', '安裝程式還沒有簽章。如果被 SmartScreen 擋下，選**其他資訊**，再選**仍要執行**。', '安装程序还没有签名。如果被 SmartScreen 拦下，选**更多信息**，再选**仍要运行**。'],
-  'app.macos': ['The app is not signed yet. The first time, open **System Settings**, **Privacy & Security**, and choose **Open Anyway**. There is no build for Intel.', 'App 還沒有簽章。第一次打開時，到**系統設定**的**隱私權與安全性**選**強制打開**。沒有 Intel 版。', '应用还没有签名。第一次打开时，到**系统设置**的**隐私与安全性**选**仍要打开**。没有 Intel 版。'],
-  'app.macos.signed': [
+  'app.windows': [
+    'The file is not signed, so Edge and Windows ask before they open it. In Edge: **⋯** at the download, **Keep**, the arrow beside **Delete**, **Keep anyway**. In Windows: **More info**, **Run anyway**.',
+    '檔案沒有簽章，Edge 和 Windows 打開前會先問你。Edge：下載項目的 **⋯** →**保留**→**刪除**旁的箭頭→**仍要保留**；Windows：**其他資訊**→**仍要執行**。',
+    '文件没有签名，Edge 和 Windows 打开前会先问你。Edge：下载项上的 **⋯** →**保留**→**删除**旁的箭头→**仍然保留**；Windows：**更多信息**→**仍要运行**。',
+  ],
+  'app.macos': [
     'Signed, and checked by Apple. There is no Intel version.',
     '已簽章，並經 Apple 檢查。沒有 Intel 版。',
     '已签名，并经 Apple 检查。没有 Intel 版。',
@@ -85,7 +88,7 @@ export default {
   'phone.old': ['{version} is the newest version with an Android file. It is not on Google Play, so allow your browser to install apps.', '{version} 是最新一個附 Android 檔案的版本。Google Play 上沒有，要先允許瀏覽器安裝應用程式。', '{version} 是最新一个附 Android 文件的版本。Google Play 上没有，要先允许浏览器安装应用。'],
 
   'then.h': ['Then', '接著', '接着'],
-  'then.app': ['The first time, KohakuTerrarium takes you through these steps itself. `kt setup`{soon} does it again. By hand it is three commands:', '第一次使用時，它會一步一步帶你設定。想重來，執行 `kt setup`{soon}。想自己動手，就是下面三行指令：', '第一次使用时，它会一步一步带你设置。想重来，执行 `kt setup`{soon}。想自己动手，就是下面三行命令：'],
+  'then.app': ['The first time, KohakuTerrarium takes you through these steps itself. `kt setup` does it again. By hand it is three commands:', '第一次使用時，它會一步一步帶你設定。想重來，執行 `kt setup`。想自己動手，就是下面三行指令：', '第一次使用时，它会一步一步带你设置。想重来，执行 `kt setup`。想自己动手，就是下面三行命令：'],
   'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/models-and-keys) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/models-and-keys)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/models-and-keys)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
   'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
   'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],
