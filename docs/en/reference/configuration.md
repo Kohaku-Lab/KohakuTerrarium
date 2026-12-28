@@ -131,7 +131,7 @@ Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`)
 2. Otherwise `controller.llm` (preset name + optional `@group=option` selector).
 3. Otherwise `controller.model`: matched against the built-in and user preset registry by model id. `controller.provider` disambiguates cross-backend collisions; a `name@group=option` selector is also parsed out.
 4. If neither `llm` nor `model` was set, fall back to `default_model` from `llm_profiles.yaml`.
-5. The more special word wins for `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`) and `extra_body`: an option the user picked for this creature or session (`--llm`, `/model`, the model picker), then what the controller block writes, then what the config's own selector or the saved default model brings along, then the model's own default. A pick without an option for a value leaves the config's in force; when the model is switched while the creature runs, that holds for `temperature` and `reasoning_effort`, and the other values stay with the model they were written for. `extra_body` is deep-merged, every other value is replaced.
+5. The more special word wins for `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`) and `extra_body`: an option the user picked for this creature or session (`--llm`, `/model`, the model picker), then what the controller block writes, then what the config's own selector or the saved default model brings along, then the model's own default. What the controller block has only as the default of a variable that nobody set (`reasoning_effort: "${REASONING:medium}"`) counts where you chose nothing: it comes after the options of the selector and of the default model, and after what you set for the model in Settings, and a level that the model does not have never makes it think less than it does by itself. A pick without an option for a value leaves the config's in force; when the model is switched while the creature runs, that holds for `temperature` and `reasoning_effort`, and the other values stay with the model they were written for. `extra_body` is deep-merged, every other value is replaced.
 
 ### Variation selector
 
@@ -351,7 +351,10 @@ for each socket connection. They remain fixed for that provider instance,
 including credential reloads and programmatic `with_model()` clones.
 Per-call `extra_body` overrides do not change them. Both framework keys are
 removed from outgoing HTTP and WebSocket request bodies, including HTTP
-fallback. Invalid values or unknown options fail during construction.
+fallback. A server of the type `codex` at an address of its own that has no
+WebSocket, or takes the connection and never answers on it, is asked over HTTP
+for the rest of the conversation. A model that you add from such a server gets
+`websocket_mode: true` when the built-in model of that name has it. Invalid values or unknown options fail during construction.
 
 | Option | Default | Accepted values and behavior |
 |---|---|---|
@@ -1521,7 +1524,9 @@ recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result
 reports `requested_llm`, `llm`, `llm_source`, `matched_key`, `llm_fallback_from`,
-and `fallback_reason`, without those that are empty. The table matches normalized
+and `fallback_reason`, without those that are empty; `llm` names the model with the
+options that the new creature runs with. One that takes over its creator's model takes
+over its effort too, unless its own config sets one. The table matches normalized
 `@pkg/...` refs from the creature through its `base_config` ancestors, nearest
 first. It does not match `config.name`, the spawn `name`, or a local filesystem
 path. The table key `default` is the global child fallback. An unavailable table

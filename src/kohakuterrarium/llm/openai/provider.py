@@ -3,6 +3,7 @@ Provide streaming and complete chat access to OpenAI-compatible endpoints.
 """
 
 import asyncio
+import json
 from contextlib import aclosing
 from copy import deepcopy
 from functools import partial
@@ -96,7 +97,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
 from kohakuterrarium.llm.responses.models import model_takes_added_tools
 from kohakuterrarium.llm.responses.tools import prepare_request_tools
 from kohakuterrarium.llm.stream.closing import closed_after
-from kohakuterrarium.llm.stream.foreign import FirstWords
+from kohakuterrarium.llm.stream.foreign import FirstWords, unreadable
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import sdk_client
@@ -401,6 +402,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 )
 
             self._ws_session = ResponsesWSSession(_factory, **self._ws_session_options)
+            self._ws_session.asks = self.base_url, self._api_key
         if self._ws_session.busy or self._ws_session.disabled:
             return None
         return self._ws_session
@@ -491,6 +493,8 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                     return await self._open_client().chat.completions.create(
                         **manners.shaped(request)
                     )
+                except json.JSONDecodeError as exc:
+                    raise unreadable(exc, self.base_url, self._api_key) from exc
                 except Exception as exc:
                     if await loading.wait(exc):
                         continue
@@ -707,7 +711,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         in_text = self._find_calls(create_kwargs)
         first, came = FirstWords(stream), False
         async with closed_after(stream):
-            async for chunk in stream:
+            async for chunk in first.events(self.base_url, self._api_key):
                 came = True
                 if recovery is not None:
                     await recovery.status(None)

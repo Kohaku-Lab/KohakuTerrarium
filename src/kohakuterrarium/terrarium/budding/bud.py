@@ -13,6 +13,7 @@ import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.session.autosession as _autosession
+from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.file_note import BEGAN_AS_BUD, FILE_NOTE
 from kohakuterrarium.core.hands import hands_of
@@ -281,7 +282,8 @@ async def _add(
         graph=original.graph_id,
         creature_id=_safe_creature_id(name),
         name=name,
-        llm=model.live,
+        # One that names no model goes on with that of its original.
+        llm=model.live or (None if config_names_llm(config) else model.selector),
         pwd=pwd,
         io="hosted",
         tools=list(original.given_tools) or None,

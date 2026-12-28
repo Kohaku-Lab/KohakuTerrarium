@@ -274,6 +274,21 @@ class ForeignAnswerError(LLMError):
         self.status_code = status_code
 
 
+class UnreadableAnswerError(LLMError):
+    """A model's service sent something in its answer that is not in its format.
+
+    ``body`` is the beginning of what it sent, without keys.
+    """
+
+    def __init__(self, address: str, body: str) -> None:
+        super().__init__(
+            f"The model service at {address} sent an answer that cannot be read. "
+            f"It sent: {body or 'nothing'}"
+        )
+        self.address = address
+        self.body = body
+
+
 class UnusableResponseError(LLMError):
     """The provider answered with nothing the turn may use, or declined to answer.
 

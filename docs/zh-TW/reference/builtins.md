@@ -518,8 +518,8 @@ KT 認得名字的服務如下。每一個怎麼接、訂閱怎麼用，看[模�
 
 | 預設（短名） | context | 思考（**起始**） | 其他 group |
 |---|---|---|---|
-| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
-| `glm-5.3-flash` | 262k | - | - |
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 262k | `low`, `high`, **`max`** | - |
 
 視窗是 1M；預設使用 262k，`context=1m` 用滿它。
 

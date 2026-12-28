@@ -375,6 +375,7 @@ class HostSpawns:
             "creature_id": info.creature_id,
             "name": info.name,
             "machine": to,
+            "llm": info.llm_name,
             "parent_creature_id": creature_id,
             "spawn_limit": "unlimited" if limit is None else limit,
             "team_size": room.in_words,

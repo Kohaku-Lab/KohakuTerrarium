@@ -31,7 +31,7 @@ _HARMLESS = (
     "include_tools_in_prompt include_hints_in_prompt max_messages ephemeral "
     "fork_enabled disable_provider_tools max_iterations "
     "framework_hint_overrides variation temperature max_tokens reasoning_effort "
-    "service_tier subagents_stated_only knobs_stated_only"
+    "service_tier fallback_settings subagents_stated_only knobs_stated_only"
 ).split()
 
 

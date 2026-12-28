@@ -137,6 +137,8 @@ def test_effort_and_mode_of_one_request_do_not_overwrite_each_other():
         ("openrouter/glm-5.4@reasoning=medium", "low"),
         ("openrouter/glm-5.4@reasoning=xhigh", "high"),
         ("openrouter/claude-haiku-4.5@reasoning=max", "high"),
+        ("glm-coding/glm-5.4@reasoning=xhigh", "high"),
+        ("glm-coding/glm-5.3-flash@reasoning=minimal", "low"),
     ],
 )
 def test_a_level_the_model_lacks_becomes_the_nearest(asked, runs):

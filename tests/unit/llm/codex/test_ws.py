@@ -1,10 +1,13 @@
 """The turns of the Codex provider over a WebSocket, and when they go over HTTP."""
 
+import asyncio
 import base64
 import inspect
 import io
 import json
 import random
+import re
+from contextlib import closing, suppress
 
 import pytest
 from openai.resources.responses import AsyncResponses
@@ -12,12 +15,14 @@ from openai.types.responses import ResponseUsage
 from PIL import Image
 from websockets.exceptions import ConnectionClosedError
 from websockets.frames import Close
+from websockets.utils import accept_key
 
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.codex.format import fix_tool_call_pairing, to_responses_input
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
 from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
+from tests.helpers.models.fake_model_server import short_answer
 from tests.helpers.models.response_socket import (
     MESSAGES,
     Ev,
@@ -116,6 +121,69 @@ async def test_what_is_sent_and_what_is_kept_of_the_answer():
             {"type": "reasoning", "source": "responses_text", "text": "think 2"},
         ],
     }
+
+
+def _http(status: str, kind: str, body: str) -> bytes:
+    head = f"HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {len(body)}"
+    return f"{head}\r\n\r\n{body}".encode()
+
+
+def _switched(head: str) -> bytes:
+    key = re.search(r"(?i)sec-websocket-key: (\S+)", head)[1]
+    return (
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade"
+        f"\r\nSec-WebSocket-Accept: {accept_key(key)}\r\n\r\n"
+    ).encode()
+
+
+@pytest.mark.parametrize("does", ["404", "page", "closes", "junk"])
+async def test_a_relay_that_speaks_no_socket_is_asked_over_http(does):
+    """Faults: a relay that has no WebSocket, or takes one and does not speak on it,
+    gives no answer at all; every turn tries the socket again."""
+    asked = []
+
+    async def serve(reader, writer):
+        with suppress(asyncio.IncompleteReadError, ConnectionError), closing(writer):
+            while head := (await reader.readuntil(b"\r\n\r\n")).decode():
+                is_socket = "upgrade: websocket" in head.lower()
+                asked.append("socket" if is_socket else "http")
+                if not is_socket:
+                    length = re.search(r"(?i)content-length: (\d+)", head)[1]
+                    await reader.readexactly(int(length))
+                    events = short_answer("/responses", "m", "over http")
+                    body = "".join(f"data: {json.dumps(one)}\n\n" for one in events)
+                    writer.write(_http("200 OK", "text/event-stream", body))
+                elif does == "404":
+                    writer.write(_http("404 Not Found", "text/html", ""))
+                elif does == "page":
+                    writer.write(_http("200 OK", "text/html", "<html></html>"))
+                else:
+                    writer.write(_switched(head))
+                    if does == "closes":
+                        return
+                    writer.write(b"\x81\x04oops")
+                await writer.drain()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    provider = CodexOAuthProvider(
+        model="m",
+        api_key="any",
+        base_url=f"http://127.0.0.1:{port}/v1",
+        extra_body={"websocket_mode": True},
+        retry_policy={"base_delay": 0.01},
+    )
+    try:
+        tries = []
+        for _ in range(4):
+            assert await turn(provider) == ["over http"]
+            tries.append(asked.count("socket"))
+        # One that took the socket and did not speak is not tried a second time.
+        given_up = 0 if does in ("closes", "junk") else 2
+        assert 0 < tries[given_up] == tries[3]
+    finally:
+        await provider.close()
+        server.close()
 
 
 @pytest.mark.parametrize("websocket", [True, False])

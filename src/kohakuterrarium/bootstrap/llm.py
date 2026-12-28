@@ -150,7 +150,13 @@ def _extract_controller_data(config: AgentConfig) -> dict[str, Any]:
     llm_ref = getattr(config, "llm_profile", None)
     if llm_ref:
         data["llm"] = llm_ref
-    return data
+    return data | _fallbacks(config)
+
+
+def _fallbacks(config: AgentConfig) -> dict[str, Any]:
+    """Which of the settings only the default of a variable speaks for."""
+    named = list(config.fallback_settings)
+    return {"fallbacks": named} if named else {}
 
 
 def picked_model(config: AgentConfig) -> str | None:
@@ -164,7 +170,8 @@ def stated_knobs(config: AgentConfig) -> dict[str, Any]:
         "temperature": config.temperature,
         "reasoning_effort": config.reasoning_effort,
     }
-    return {key: value for key, value in stated.items() if value not in (None, "")}
+    stated = {key: value for key, value in stated.items() if value not in (None, "")}
+    return stated | _fallbacks(config) if stated else stated
 
 
 def stated_of_own_model(config: AgentConfig) -> dict[str, Any]:

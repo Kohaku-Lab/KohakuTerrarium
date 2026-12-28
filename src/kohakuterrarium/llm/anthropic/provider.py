@@ -414,7 +414,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         first, came = FirstWords(stream), False
 
         async with closed_after(stream):
-            async for event in stream:
+            async for event in first.events(self.base_url, self._api_key):
                 came = True
                 event_type = getattr(event, "type", "")
                 if event_type == "message_start":

@@ -78,8 +78,11 @@ KIMI_CODE: Shelf = {
 
 
 def _glm(model: str, context: int = 262_144, **rest: Any) -> Body:
-    bearer = {"auth_as_bearer": True}
-    return shipped(model, context, 131_072, window=1_000_000, body=bearer, **rest)
+    body = {"auth_as_bearer": True, "output_config": {"effort": "max"}}
+    groups = _LOW_HIGH_MAX
+    return shipped(
+        model, context, 131_072, window=1_000_000, body=body, groups=groups, **rest
+    )
 
 
 GLM_CODING: Shelf = {

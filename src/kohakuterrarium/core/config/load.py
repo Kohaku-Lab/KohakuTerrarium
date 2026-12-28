@@ -32,7 +32,9 @@ from kohakuterrarium.core.config.creature_servers import is_switch
 from kohakuterrarium.core.config.files import CONFIG_NAMES, with_found_files
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
+    FALLBACKS,
     merge_configs as _merge_configs,
+    model_settings,
     with_shared_servers,
     with_written_names,
 )
@@ -57,6 +59,7 @@ from kohakuterrarium.core.config.secrets.given import value_of
 from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
 from kohakuterrarium.llm.recovery.outage import outage_fields
+from kohakuterrarium.llm.profiles.stated import STATED_KEYS
 from kohakuterrarium.modules.tool.doc_mode import validate_doc_mode
 from kohakuterrarium.packages.resolve import (
     package_ref,
@@ -66,6 +69,7 @@ from kohakuterrarium.packages.resolve import (
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.utils.env_interp import (
     interpolate_env_vars as _interpolate_env_vars,
+    is_only_default,
     named_env_vars,
     without_env_vars,
 )
@@ -110,10 +114,25 @@ def _sees_variables(folder: Path) -> bool:
 
 
 def expanded(data: dict[str, Any], folder: Path) -> dict[str, Any]:
-    """Fill in ``${VAR}`` with what the user gave KT for it, else the environment."""
-    if not _sees_variables(folder):
-        return without_env_vars(data)
-    return _interpolate_env_vars(data, value_of)
+    """Fill in ``${VAR}`` with what the user gave KT for it, else the environment.
+
+    Model settings that only the default of a variable speaks for are told under
+    :data:`FALLBACKS`.
+    """
+    sees = _sees_variables(folder)
+    fallbacks = [
+        name
+        for name, value in model_settings(data).items()
+        if is_only_default(value, value_of if sees else _unknown)
+    ]
+    filled = _interpolate_env_vars(data, value_of) if sees else without_env_vars(data)
+    if fallbacks:
+        filled[FALLBACKS] = [*filled.get(FALLBACKS, ()), *fallbacks]
+    return filled
+
+
+def _unknown(name: str) -> None:
+    """The value of a variable for a config that may not read any."""
 
 
 def variables_of(folder: Path, path: Path | None = None) -> list[str]:
@@ -554,6 +573,18 @@ def check_spawn_value(key: str, value: Any) -> int | float | str | None:
     return value
 
 
+def _fallback_settings(
+    config_data: dict[str, Any], controller_data: dict[str, Any]
+) -> list[str]:
+    """The model settings of the config that only the default of a variable speaks for."""
+    marked = config_data.get(FALLBACKS, ())
+    return [
+        key
+        for key in sorted(STATED_KEYS)
+        if (f"controller.{key}" if key in controller_data else key) in marked
+    ]
+
+
 def _construct_agent_config(
     config_data: dict[str, Any], agent_path: Path
 ) -> AgentConfig:
@@ -615,6 +646,7 @@ def _construct_agent_config(
         retry_policy=controller_data.get(
             "retry_policy", config_data.get("retry_policy")
         ),
+        fallback_settings=_fallback_settings(config_data, controller_data),
         outage=_outage(controller_data.get("outage", config_data.get("outage"))),
         system_prompt=(
             "You are a helpful assistant."

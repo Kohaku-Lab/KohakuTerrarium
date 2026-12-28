@@ -2,7 +2,8 @@
 
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.serde import unpack_agent_config
-from kohakuterrarium.external.binding import bound_creature_class
+from kohakuterrarium.bootstrap.llm import config_names_llm
+from kohakuterrarium.external.binding import kind_of, saved_picks
 from kohakuterrarium.external.harness import HARNESS_STATE_SUFFIX
 from kohakuterrarium.terrarium.graph.manifest import (
     MANIFEST_KEY,
@@ -43,9 +44,9 @@ def saved_reason(meta, state) -> str | None:
         for name, cfg in configs:
             if state.get(f"{name}:{HARNESS_STATE_SUFFIX}") is not None:
                 return "external_creature_unsupported"
-            selector = state.get(f"{name}:llm_profile")
-            cls = bound_creature_class(cfg, selector)
-            if getattr(cls, "is_external_creature", False):
+            # One that only follows the default model has no conversation elsewhere.
+            pick = next(iter(saved_picks(cfg, state, name)), None)
+            if (pick or config_names_llm(cfg)) and kind_of(cfg, pick):
                 return "external_creature_unsupported"
             for plugin in cfg.plugins:
                 opts = plugin.get("options") or {}

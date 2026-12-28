@@ -70,12 +70,14 @@ from kohakuterrarium.llm.recovery.errors import (
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.stream.calls import calls_begun
+from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.signs import sign_hooks, tell_again
 from kohakuterrarium.llm.responses.ws_recovery import (
     STATUS_EVENTS,
     WSRecovery,
     fresh_recovery,
+    left_unread,
     server_rejected,
 )
 from kohakuterrarium.llm.responses.tools import function_tool, prepare_request_tools
@@ -628,10 +630,17 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                             yield piece
                     return
                 except ResponsesWSError as exc:
-                    if exc.mid_stream or exc.submitted:
+                    # Another server than that of Codex may take the socket and close
+                    # it or send junk; it is asked over HTTP from then on.
+                    unspoken = (
+                        bool(self._base_url)
+                        and not session.has_answered
+                        and left_unread(exc)
+                    )
+                    if (exc.mid_stream or exc.submitted) and not unspoken:
                         raise
                     if not exc.oversize:
-                        session.note_http_fallback()
+                        session.note_http_fallback(for_good=unspoken)
                     logger.warning(
                         "Codex WebSocket turn unavailable, using HTTP",
                         error=str(exc),
@@ -670,10 +679,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             logger.error("Codex API request failed", error=str(e))
             raise
 
-        output_started = False
+        came = output_started = False
         progress = ResponsesCallProgress()
+        first, key = FirstWords(stream), self._api_key or self._access_token()
         try:
-            async for event in stream:
+            async for event in first.events(self._address, key):
+                came = True
                 if recovery is not None:
                     await recovery.status(None)
                 await progress.consume(event)
@@ -691,6 +702,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                 if getattr(event, "type", "") == "response.completed":
                     break
             else:
+                if not came and first.text and not first.text.startswith("data:"):
+                    first.check()
                 raise ResponseStreamError()
         except (httpx.TransportError, TimeoutError) as exc:
             raise ResponseStreamError() from exc
@@ -727,6 +740,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
             model=self.model,
         )
+
+    def _access_token(self) -> str | None:
+        return self._tokens.access_token if self._tokens is not None else None
 
     def _merged_reasoning(self) -> dict[str, Any]:
         """Combine the effort field with reasoning overrides from extra_body."""

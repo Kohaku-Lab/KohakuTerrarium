@@ -28,7 +28,10 @@ from kohakuterrarium.session.own.resuming import (
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import current_file
-from kohakuterrarium.session.resume.resume import _open_store_with_migration
+from kohakuterrarium.session.resume.resume import (
+    _open_store_with_migration,
+    model_to_build,
+)
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
@@ -265,9 +268,13 @@ async def _resume_reserved_manifest(
                 if made is not None:
                     folder, anew[item.creature_id] = made
             folders[item.creature_id] = folder
+            built = saved_agent_config(config)
+            model = llm
+            if model is None:
+                model = await store.run(model_to_build, store, item.name, built)
             creature = await engine.add_creature(
-                saved_agent_config(config),
-                llm=llm,
+                built,
+                llm=model,
                 pwd=folder,
                 io=io,
                 strict=False,

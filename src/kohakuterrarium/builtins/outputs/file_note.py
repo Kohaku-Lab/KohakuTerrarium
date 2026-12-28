@@ -305,6 +305,18 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     folder=note["folder"],
                 )
             ]
+        case "model_gone":
+            line = "{model}, the model of this creature, cannot be used."
+            on = (
+                "It goes on with {model}."
+                if note.get("now")
+                else "Choose another one for it."
+            )
+            said = [
+                say(line, model=note["model"]),
+                _why(note),
+                say(on, model=note.get("now")),
+            ]
         case "picture_left_out":
             said = [" ".join(_left_out(note))]
         case "needs_converter":

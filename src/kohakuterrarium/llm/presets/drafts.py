@@ -166,6 +166,17 @@ def _default_option(base: dict[str, Any], options: dict[str, dict]) -> str:
     return ""
 
 
+def usual_effort(preset: LLMPreset) -> str:
+    """The thinking level that ``preset`` begins with, empty when it names none."""
+    data = preset.to_dict()
+    for group in REASONING_GROUPS:
+        options = preset.variation_groups.get(group) or {}
+        if level := _default_option(data, options):
+            return level
+    levels = (_dotted(data, path) for path in _EFFORT_PATHS)
+    return next((one.lower() for one in levels if isinstance(one, str) and one), "")
+
+
 def _trim_reasoning(fields: dict[str, Any], levels: tuple[str, ...]) -> dict[str, Any]:
     """Keep reported levels in each reasoning group and keep its default valid."""
     groups = fields.get("variation_groups", {})
@@ -300,6 +311,31 @@ def _kind_reasoning(kind: str, levels: tuple[str, ...]) -> dict[str, Any]:
 
 def _tail(value: str) -> str:
     return _VERSION_DOT.sub("-", value.lower()).rsplit("/", 1)[-1]
+
+
+def _names_of(model_id: str) -> set[str]:
+    """The short names that a built-in model may have for ``model_id``."""
+    dated = _DATED.fullmatch(model_id)
+    exact = _tail(model_id)
+    return {exact, _tail(dated[1]) if dated else exact}
+
+
+def _on_a_socket(
+    model_id: str,
+    backend: LLMBackend | None,
+    catalog: dict[tuple[str, str], dict[str, Any]],
+) -> bool:
+    """Whether the built-in Codex model of this name talks over a WebSocket, and
+    ``backend`` speaks that API. A server without one is asked over HTTP."""
+    if backend is None or backend.backend_type != "codex":
+        return False
+    names = _names_of(model_id)
+    return any(
+        names & {_tail(name), _tail(data.get("model", ""))}
+        and (data.get("extra_body") or {}).get("websocket_mode")
+        for (owner, name), data in catalog.items()
+        if owner == "codex"
+    )
 
 
 def builtin_reasoning(
@@ -594,6 +630,8 @@ def draft_with_matches(
     else:
         limits["context_window"] = model.max_context
     fields |= {key: value for key, value in limits.items() if value}
+    if _on_a_socket(model.id, backend or load_backends().get(provider), catalog):
+        fields["extra_body"] = {"websocket_mode": True} | fields.get("extra_body", {})
     _add_speed_group(fields, model, backend, kind)
     told = [kind for kind in TAKES if kind in getattr(model, "input_modalities", ())]
     # Of pictures alone KT learns by itself; the rest is worth writing down.

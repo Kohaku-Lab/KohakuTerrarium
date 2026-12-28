@@ -115,7 +115,7 @@ tags:
 2. 否则用 `controller.llm`（预设名 + 可选的 `@group=option` 选择器）。
 3. 否则用 `controller.model`：按模型 id 在内置和用户的预设注册表里匹配。多个后端撞名时用 `controller.provider` 区分；`name@group=option` 选择器也会拆出来。
 4. `llm` 和 `model` 都没设时，用 `llm_profiles.yaml` 的 `default_model`。
-5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens`（换算成 `max_output`）和 `extra_body` 取说得更具体的那一方：先看用户给这只生物或这个对话选的选项（`--llm`、`/model`、模型选择器），然后是 controller 块里写的值，再是配置自带的选择器或保存的默认模型带来的值，最后是模型自己的默认。你选模型时没指定某个值，就沿用配置里的；生物运行中切换模型时，只有 `temperature` 和 `reasoning_effort` 这样沿用，其他值仍跟着原来写给的那个模型。`extra_body` 深度合并，其他值直接替换。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens`（换算成 `max_output`）和 `extra_body` 取说得更具体的那一方：先看用户给这只生物或这个对话选的选项（`--llm`、`/model`、模型选择器），然后是 controller 块里写的值，再是配置自带的选择器或保存的默认模型带来的值，最后是模型自己的默认。controller 块里的值如果只是某个没人设置的变量的默认值（例如 `reasoning_effort: "${REASONING:medium}"`），就只在你什么都没选时才算数：排在选择器和默认模型带来的选项、以及你在设置里给该模型调过的值之后；模型没有那个强度时，也不会因此想得比它原本的默认还少。你选模型时没指定某个值，就沿用配置里的；生物运行中切换模型时，只有 `temperature` 和 `reasoning_effort` 这样沿用，其他值仍跟着原来写给的那个模型。`extra_body` 深度合并，其他值直接替换。
 
 <a id="variation-selector"></a>
 
@@ -240,7 +240,7 @@ controller:
       ping_timeout: 120
 ```
 
-这些设置在创建供应商时校验，每条连接复制一份。对这个供应商实例一直固定不变，包括重新加载凭据和代码里用 `with_model()` 复制出来的实例；单次调用的 `extra_body` 覆盖不了它们。两个框架 key 都会从发出的 HTTP 和 WebSocket 请求体里删掉，回退到 HTTP 时也一样。无效的值或不认识的选项会让构造直接失败。
+这些设置在创建供应商时校验，每条连接复制一份。对这个供应商实例一直固定不变，包括重新加载凭据和代码里用 `with_model()` 复制出来的实例；单次调用的 `extra_body` 覆盖不了它们。两个框架 key 都会从发出的 HTTP 和 WebSocket 请求体里删掉，回退到 HTTP 时也一样。自定义地址的 `codex` 类型服务器如果没有 WebSocket，或者接了连接却从不回应，那个对话之后就改用 HTTP。从这种服务器加入的模型，如果内置的同名模型带 `websocket_mode: true`，也会带上它。无效的值或不认识的选项会让构造直接失败。
 
 | 选项 | 默认 | 可取的值和行为 |
 |---|---|---|
@@ -1109,7 +1109,7 @@ presets:
 
 `subagent_models` 让你不改打包好的生物配置就能给子代理设默认模型。key 要和最终的 `SubAgentConfig.name` 完全一致。匹配到的条目会覆盖“没写模型”以及配置里的占位值 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在那个子代理配置上的具体选择器仍然优先；表里没有的条目继承父 LLM。这个映射在创建子代理时读取，所以修改只影响之后的任务。聊天记录和轨迹（Trace）里的条目会记下每个新任务实际绑定的模型，优先记标准 profile 选择器，没有就记原始模型 id。
 
-`child_models` 给用 `group_add_node` 创建的帮手提供同样的用户默认值。它不影响 `kt run`、Studio、配方和直接调用 Python API。显式给的 `llm` 参数优先。有名字的 `@pkg/...` 条目覆盖配置里写的具体模型，表里的 `default` 不会；后者只在没写模型，或写的是 `parent`、`inherit`、`default` 时生效。结果里报告 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from`、`fallback_reason`，空的不带。查表时用归一化的 `@pkg/...` 引用，从生物本身沿 `base_config` 祖先由近到远匹配。它不匹配 `config.name`、创建时给的 `name` 或本地文件路径。表里的 key `default` 是所有帮手的兜底。表里的选择器用不了时，退回调用方的模型，再退回 `default_model`，工具结果里写明 `llm`、`llm_source`、`llm_fallback_from`。文件在创建帮手时读取，修改只影响之后创建的。
+`child_models` 给用 `group_add_node` 创建的帮手提供同样的用户默认值。它不影响 `kt run`、Studio、配方和直接调用 Python API。显式给的 `llm` 参数优先。有名字的 `@pkg/...` 条目覆盖配置里写的具体模型，表里的 `default` 不会；后者只在没写模型，或写的是 `parent`、`inherit`、`default` 时生效。结果里报告 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from`、`fallback_reason`，空的不带；`llm` 是新生物实际使用的模型，连同选项。沿用创建者的模型时，推理强度也一起沿用，除非它自己的配置里设了。查表时用归一化的 `@pkg/...` 引用，从生物本身沿 `base_config` 祖先由近到远匹配。它不匹配 `config.name`、创建时给的 `name` 或本地文件路径。表里的 key `default` 是所有帮手的兜底。表里的选择器用不了时，退回调用方的模型，再退回 `default_model`，工具结果里写明 `llm`、`llm_source`、`llm_fallback_from`。文件在创建帮手时读取，修改只影响之后创建的。
 
 ### 为单一生物覆盖模型设置
 
