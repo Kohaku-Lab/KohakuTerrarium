@@ -15,7 +15,7 @@ tags:
 
 **前提：** Python 3.12 及以上，看得懂 `async` / `await`。
 
-在这个框架里，Agent 不是一份配置，而是一个 Python 对象。配置只是描述它；`Agent.build(...)` 造出一个归你所有的对象。这套思路见 [Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。
+Agent 是一个 Python 对象。配置描述它；`Agent.build(...)` 造出一个归你所有的对象。这套思路见 [Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。
 
 ## 第 1 步：安装
 
@@ -229,6 +229,6 @@ asyncio.run(main())
 ## 接下来读什么
 
 - [从 Python 使用](../guides/programmatic-usage.md)：按任务组织的 Python 接口参考，包括引擎事件、热插拔和校验。
-- [组合代数](../guides/composition.md)：用 `>>`、`&`、`|`、`*` 运算符搭单次请求内的流水线。
+- [用 Python 编排流程](../guides/composition.md)：用 `>>`、`&`、`|`、`*` 运算符搭单次请求内的流水线。
 - [对话与继续](../guides/sessions.md)：关于 `.kohakutr` 文件的一切。
 - [Python API](../reference/python.md)：确切的方法签名。

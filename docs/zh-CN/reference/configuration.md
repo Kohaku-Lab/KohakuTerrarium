@@ -1296,7 +1296,9 @@ python_dependencies:
 | `version` | str | 语义化版本号。 |
 | `description` | str | 这个包是干什么的。 |
 | `description_i18n` | dict[str,str] | 其他语言的 `description`，按界面语言区分：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各列表里的每一项也可以在自己的 `description` 旁边带一份。网页和 ktui 显示它；缺哪种语言就显示 `description`。 |
-| `framework` | str | 作者用来试过这个包的 KT 版本。 |
+| `framework` | str | 作者用来试过这个包的 KT 版本，比如 `>=3.0,<4.0`。 |
+| `author`、`authors`、`license`、`homepage`、`repository`、`tags` | | 关于这个包的介绍信息。 |
+| `packages` | list | [需要的其他包](../guides/packages.md#需要的其他包)：`kt install` 能接受的写法，或 `{name, from}`。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物配置，没写 `path` 时在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶配置，没写 `path` 时在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具类。 |

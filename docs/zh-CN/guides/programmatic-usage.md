@@ -27,7 +27,7 @@ tags:
 | `Terrarium` | 运行时引擎。每只生物有自己的工作目录和记录文件，还有频道、热插拔、事件。要跑不止一个 Agent，或者想把某个 Agent 的对话存下来，就该用它。 |
 | `Creature` | 引擎里正在运行的 Agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 返回。 |
 | `Studio` | 引擎之上的管理层（生物目录、存下的对话、编辑器）。见 [Studio 指南](studio.md)。 |
-| `compose` | 请求级流水线（`>>`、`&`、`\|`、`*`），见[组合代数](composition.md)。 |
+| `compose` | 请求级流水线（`>>`、`&`、`\|`、`*`），见[用 Python 编排流程](composition.md)。 |
 
 顶层导入：`from kohakuterrarium import Agent, Terrarium, Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader, tool, errors, validate`。
 
@@ -408,7 +408,7 @@ await agent.stop()
 
 ## 延伸阅读
 
-- [组合代数](composition.md)：请求级流水线。
+- [用 Python 编排流程](composition.md)：请求级流水线。
 - [对话与继续](sessions.md)：持久化、继续、`SessionReader`。
 - [包](packages.md)：`@pkg/...` 引用和 `packages.ensure`。
 - [Python API](../reference/python.md)：准确的函数签名。

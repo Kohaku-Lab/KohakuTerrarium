@@ -11,7 +11,7 @@ tags:
 
 ## 它是什么
 
-**Studio** 是 `Terrarium` 运行时引擎之上的管理层。它不是 UI，也不是又一个 Agent。它是一套共享的 Python 接口，把每个 UI 和自动化脚本原本都得自己再写一遍的事接过来：
+**Studio** 是 `Terrarium` 运行时引擎之上的管理层：每个界面和每个脚本都需要的东西，由这一套 Python 接口提供，页面、应用、`kt` 命令和你自己的程序因此用同一种办法做同一件事：
 
 - 查包和内置组件的**目录**；
 - LLM 配置档、API 密钥、MCP、界面偏好这些**身份**状态；
@@ -45,15 +45,7 @@ Python 门面是 `kohakuterrarium.Studio`。HTTP API、网页界面、`kt` 命�
 
 ## 为什么需要 Studio
 
-有 Studio 之前，同一份职责散在好几个地方：
-
-- 列出包的逻辑，`kt list` 和网页路由里各有一份；
-- 配置档、密钥、MCP 的逻辑散在 `kt config`、`kt model`、`kt login` 和 `/api/settings`；
-- 运行中的 Agent 和生态瓶各有一套路由，生命周期逻辑重复；
-- 已保存对话的查看、导出、对比、继续代码，和运行时建对话的代码各是各的；
-- WebSocket 的聊天、日志、文件、终端端点各有自己的连接策略。
-
-有了 Studio，每件事只有一份实现。CLI 打印终端样式的输出，HTTP API 序列化成 JSON，前端画面板，但干活的全是 Studio。
+`kt list` 和资源库页面列的是同一批包；`kt config` 和设置改的是同一套密钥和模型；一个对话可以在终端、浏览器和手机上启动、继续、导出和旁观。每件事 Studio 只实现一份。CLI 打印终端样式的输出，HTTP API 序列化成 JSON，前端画面板。
 
 <a id="studio-的会话-vs-terrarium-的图"></a>
 
@@ -115,9 +107,9 @@ web / CLI / TUI adapter
 
 <a id="别把-studio-和-web-仪表盘混为一谈"></a>
 
-## 别把 Studio 和网页界面搞混
+## 不开页面用 Studio
 
-网页界面是 UI。Studio 是网页界面调用的 Python 管理层。不起 Web 服务器也能用 Studio：
+网页界面调用 Studio，你也可以，不需要起 Web 服务器。（网页界面里叫 **Studio** 的那一页是做生物的地方，是它的一部分。）
 
 ```python
 from kohakuterrarium import Studio

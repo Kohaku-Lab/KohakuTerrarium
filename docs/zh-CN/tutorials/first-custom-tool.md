@@ -164,7 +164,7 @@ kt ui creatures/tutorial-creature
 
 `DIRECT` 是默认值，所以示例里不写 `execution_mode` 也行。要跑几分钟的工具写明 `BACKGROUND`。KT 2.x 里默认是 `BACKGROUND`：还要支持 2.x 的包，每个工具都把模式写出来。
 
-执行流水线见[工具：我们怎么实现它](../concepts/modules/tool.md#我们怎么实现它)。流式输出里，结束标记一解析出来工具就启动；多个 `DIRECT` 工具通过 `asyncio.gather` 并行执行。
+执行流水线见[工具：我们怎么实现它](../concepts/modules/tool.md#我们怎么实现它)。一次回答里的调用在回答写完时一起启动，并行执行。用文字格式的 `tool_format` 时，每个调用在它的块结束时就启动。
 
 ## 第 6 步：用 ScriptedLLM 测试（可选）
 

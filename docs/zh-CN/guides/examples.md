@@ -1,6 +1,6 @@
 ---
 title: 示例
-summary: 自带的示例生物、生态瓶、包和代码一览：先看哪个，为什么。
+summary: "可以直接运行、也可以抄走的生物、团队、插件、包、脚本和 Python 程序，每个演示什么。"
 tags:
   - guides
   - examples
@@ -8,11 +8,12 @@ tags:
 
 # 示例
 
-想找能直接运行的代码和配置来学，看这一页。
+先跑一个，再抄走：仓库里的 [`examples/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples) 文件夹有生物、团队、插件、包、shell 脚本和 Python 程序，每个都很小，只演示一件事。
 
-`examples/` 目录按种类分放可运行的材料：单只 Agent 的配置、生态瓶配置、插件实现、可安装的包，以及在 Python 里嵌入框架的脚本。每个文件夹演示一种写法，你可以复制，也可以继承。
-
-概念上的铺垫：[适用范围](../concepts/boundaries.md)。有些示例是故意往边界上做的。
+```bash
+git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
+cd KohakuTerrarium
+```
 
 <a id="examplesagent-apps独立生物"></a>
 
@@ -78,6 +79,8 @@ kt ui examples/terrariums/<name>
 | `webhook_notifier` | `on_turn_end`、`on_interrupt`、`on_compact_start/end` | 中级 |
 | `turn_journal` | `on_turn_end`、`background_model`、`data_dir` | 高级 |
 
+旁边的 `json_tools` 是一对自成一组的工具：工具怎么找到它要的文件、怎么问沙箱、怎么遵守“先读后写”的规则。
+
 相关指南：[插件](plugins.md)。每类 hook 能做什么，见 `examples/plugins/README.md`。
 
 ## `examples/packages/`：可安装的扩展
@@ -88,6 +91,8 @@ kt ui examples/terrariums/<name>
 |---|---|---|
 | [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 包自己的设置页 + 盖在应用上的浮层 | 按用户隔离的精灵图库、导入 Codex V1/V2、知道当前是哪个对话、拖动/悬停/点击的动画 |
 | [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 带自己设置的浮层 | 跟着对话里的工作进展做动作的 Live2D 伙伴 |
+
+`examples/ui-extensions/poll-block` 是一个小包，给聊天加了一种自己的内容块：投票。
 
 相关指南：[包](packages.md)、[UI 扩展](ui-extensions.md)。
 
@@ -114,11 +119,15 @@ kt ui examples/terrariums/<name>
 | `pipeline_transforms.py` | 数据抽取流水线 | `.returns()`、`.each()`、`.trace()`、Agent 和函数混用 |
 | `terrarium_flow.py` | 让生态瓶里的生物按固定顺序执行 | `step()`、`.until()`、`.stream()` |
 
-相关指南：[从 Python 使用](programmatic-usage.md)、[组合代数](composition.md)。
+相关指南：[从 Python 使用](programmatic-usage.md)、[用 Python 编排流程](composition.md)。
 
 ## `examples/scripts/`：在脚本里用 `kt run`
 
 根据改动生成提交说明、每晚出一份报告、处理一整个文件夹的文件、在 CI 里做审查，以及用 Python 把回答当 JSON 读。每个文件做什么见[列表](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[在脚本里用 KT](scripts.md)。
+
+## `examples/deployment/`：服务器
+
+[Docker](deployment-docker.md) 的 compose 文件（单个容器，或一台主机带几个 worker），以及[反向代理](deployment-reverse-proxy.md)用的 nginx 配置。
 
 <a id="新读者建议阅读顺序"></a>
 
