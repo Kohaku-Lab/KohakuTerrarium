@@ -311,7 +311,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 配方與恢復進引擎：
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：`io` 取 `"config"` (每隻生物宣告的輸入都會執行，讀終端機的除外)、`"none"`、`"hosted"` 或 `"headless"`，意義同 `add_creature`。`session` 遵循 `add_creature` 的契約，但會替整張圖建立一個生態瓶型的 store；`session_name` 不為空時，它從第一筆紀錄起就叫這個名字。
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：把存下的對話恢復進這個執行中的引擎；回傳 `graph_id`。儲存的 id 只要沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：把存下的對話恢復進這個執行中的引擎；回傳 `graph_id`。儲存的 id 只要沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/session-files.md#恢復後的-id)。
 - `await engine.attach_session(graph, store)`：把一個 `SessionStore` 掛到圖上 (傳路徑則就地建立)。
 - `engine.successor_of(graph_id) -> str | None`：被合併的圖現在屬於哪張執行中的圖。
 - `await engine.checkpoint_graph(graph) -> bool`：儲存圖現在的樣子。
