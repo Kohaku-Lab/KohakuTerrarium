@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs"
+
 import { beforeEach, expect, it, vi } from "vitest"
+
+import { SUPPORTED_LOCALES } from "./locale"
 
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36"
 const LINUX = "Mozilla/5.0 (X11; Linux x86_64) Chrome/143.0.0.0 Safari/537.36"
@@ -30,4 +34,17 @@ it.each([
   bringFont(locale)
   expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(sheets)
   vi.unstubAllGlobals()
+})
+
+// The code editor takes them from there; without it the computer draws them in a font of its own.
+it("every language whose signs Inter lacks names a font for them", () => {
+  const sheet = readFileSync("src/style.css", "utf8")
+  const others = SUPPORTED_LOCALES.filter(
+    (code) => new Intl.Locale(code).maximize().script !== "Latn",
+  )
+  expect(others.length).toBeGreaterThan(3)
+  const named = others.filter((code) =>
+    new RegExp(`:root:lang\\(${code}\\) \\{[^}]*--kt-font-han:`).test(sheet),
+  )
+  expect(named).toEqual(others)
 })

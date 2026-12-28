@@ -42,28 +42,25 @@
 
 /* `system-ui` is the font of the computer's language; each page is drawn in the one of its own. */
 :root:lang(ja) {
-  --font-sans:
-    "Inter", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui,
-    -apple-system, sans-serif;
+  --kt-font-han: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP";
 }
 :root:lang(ko) {
-  --font-sans:
-    "Inter", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", system-ui,
-    -apple-system, sans-serif;
+  --kt-font-han: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR";
   /* Korean breaks between words. */
   word-break: keep-all;
   overflow-wrap: break-word;
 }
 :root:lang(zh-CN) {
-  --font-sans:
-    "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui,
-    -apple-system, sans-serif;
+  --kt-font-han: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC";
 }
 :root:lang(zh-TW) {
   /* "Noto Sans TC Variable" is the one that comes with KT (platform/i18n/chineseFont.js). */
   --kt-font-han:
     "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Noto Sans TC Variable",
     "Microsoft JhengHei UI";
+}
+/* Text, code and terminals take the signs of a language from the same font. */
+:root:is(:lang(ja), :lang(ko), :lang(zh-CN), :lang(zh-TW)) {
   --font-sans: "Inter", var(--kt-font-han), system-ui, -apple-system, sans-serif;
   --font-mono:
     "JetBrains Mono", "Fira Code", ui-monospace, Consolas, "DejaVu Sans Mono", var(--kt-font-han),
@@ -73,10 +70,10 @@
     "JetBrains Mono", "Fira Code", "Consolas", var(--kt-font-han), monospace;
 }
 /* The Markdown editor names fonts of its own, for Simplified Chinese. */
-:root:lang(zh-TW) .vditor-reset {
+:root:is(:lang(ja), :lang(ko), :lang(zh-CN), :lang(zh-TW)) .vditor-reset {
   font-family: var(--font-sans);
 }
-:root:lang(zh-TW) .vditor .vditor-reset :is(code, pre) {
+:root:is(:lang(ja), :lang(ko), :lang(zh-CN), :lang(zh-TW)) .vditor .vditor-reset :is(code, pre) {
   font-family: mononoki, Consolas, "Liberation Mono", Menlo, Courier, var(--kt-font-han), monospace;
 }
 
