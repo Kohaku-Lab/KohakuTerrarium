@@ -243,13 +243,18 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
                     saved.load_subagent_conversation("alice", "explore", 0),
                 )
 
-        ask, asked = worker.request, Counter()
+        ask, under_way, turned_away = worker.request, Counter(), Counter()
 
         async def request(**what):
+            under_way[what["type"]] += 1
             try:
-                return await ask(**what)
+                answer = await ask(**what)
+                turned_away[what["type"]] += "error" in answer
+                return answer
             finally:
-                asked[what["type"]] += 1
+                under_way[what["type"]] -= 1
+
+        monkeypatch.setattr(worker, "request", request)
 
         run, closes = SessionStore.run, []
 
@@ -290,15 +295,17 @@ async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
             DRIVES.write(store, drive, {"blob": "{}"})
             tell(file_key(drive_sidecar_path(store.path)), [drive])
             meta = {"status": "done"}
-            monkeypatch.setattr(worker, "request", request)
             store.save_subagent("alice", "explore", 0, meta, messages=talk)
             if taken_over or host_restarts:
                 await asyncio.sleep(0.5)
             else:
-                # All were turned away, the run as often as it is tried in a row.
+                # All were turned away, the run as often as it is tried in a row, and none
+                # is halfway through an answer: each is asked for again from the start.
+                kinds = [shelf.type for shelf in SHELVES]
                 await wait_until(
-                    lambda: all(asked[shelf.type] for shelf in SHELVES)
-                    and asked["run_piece"] >= 3
+                    lambda: all(turned_away[kind] for kind in kinds)
+                    and not any(under_way[kind] for kind in kinds)
+                    and turned_away["run_piece"] >= 3
                 )
                 closes += [shelf.takes for shelf in SHELVES]
                 monkeypatch.setattr(SessionStore, "run", run_until_closed)
