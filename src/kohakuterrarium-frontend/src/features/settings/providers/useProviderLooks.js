@@ -7,14 +7,15 @@ export function useProviderLooks() {
   const looks = reactive({})
   const newest = {}
 
-  /** Look at a provider; the found address, when it was corrected. */
-  async function look(name) {
-    const turn = (newest[name] = (newest[name] || 0) + 1)
-    looks[name] = { busy: true }
-    const found = await settingsAPI.lookAtBackend(name).catch(() => null)
-    if (turn !== newest[name]) return
-    if (found) looks[name] = found
-    else delete looks[name]
+  /** Look at a provider, with the key `keyId` as `name/keyId`; the found address, when it was corrected. */
+  async function look(name, keyId = "") {
+    const at = keyId ? `${name}/${keyId}` : name
+    const turn = (newest[at] = (newest[at] || 0) + 1)
+    looks[at] = { busy: true }
+    const found = await settingsAPI.lookAtBackend(name, "", keyId).catch(() => null)
+    if (turn !== newest[at]) return
+    if (found) looks[at] = found
+    else delete looks[at]
     return found
   }
 

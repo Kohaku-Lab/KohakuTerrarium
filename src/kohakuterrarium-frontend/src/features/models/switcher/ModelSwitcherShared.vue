@@ -119,6 +119,7 @@
           </div>
         </div>
 
+        <KeyRow v-if="ctx.keys?.told.value" :keys="ctx.keys" class="-my-1 shrink-0" />
         <PicturesRow v-if="pictures" :told="pictures" class="-my-1 shrink-0" @toggle="picturing = true" />
 
         <div v-if="forNew" class="flex flex-col gap-1">
@@ -163,6 +164,7 @@ import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/state/tabs/tabFocus"
 import { enterRows, moveInRows, showChosen } from "./rowKeys"
 import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
+import KeyRow from "@/features/models/keys/KeyRow.vue"
 import CreaturePictures from "@/features/models/pictures/CreaturePictures.vue"
 import PicturesRow from "@/features/models/pictures/PicturesRow.vue"
 import ModelName from "@/features/models/named/ModelName.vue"

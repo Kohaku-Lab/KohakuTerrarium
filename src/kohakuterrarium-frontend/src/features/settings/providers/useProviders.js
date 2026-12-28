@@ -1,7 +1,7 @@
 /** The providers of a machine: which one has, what each lacks, and what is done with them. */
 
 import { ElMessage } from "element-plus"
-import { computed, reactive, ref, watch } from "vue"
+import { computed, onScopeDispose, reactive, ref, watch } from "vue"
 
 import { useInstalls } from "@/state/setup/installs"
 import { isProgramName, usePrograms } from "@/features/settings/providers/usePrograms"
@@ -10,10 +10,15 @@ import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const HOST = "_host"
 /** What the server keeps for a provider that asks for no key. */
 export const NO_KEY = "not-needed"
+/** Stands for the id of a key that is being added. */
+export const ANOTHER = "another"
+// A browser's timer runs at most this many seconds.
+const LONGEST_TIMER = 2_000_000
 /** Where the server keeps the keys; empty: in the keychain of the system. */
 const KEYS_FILE = "api_keys.yaml"
 
@@ -39,6 +44,8 @@ export function useProviders() {
   const backends = ref([])
   const keys = ref([])
   const keysPlace = ref(KEYS_FILE)
+  // When the server said how the keys are.
+  const keysRead = ref(0)
   const loaded = ref(false)
   // How often a login ended well here: what was read with the old one is read again.
   const logins = ref(0)
@@ -54,6 +61,9 @@ export function useProviders() {
         env_var: key.env_var || backend.api_key_env || "",
         has_key: key.has_key ?? backend.has_token,
         masked_key: key.masked_key || "",
+        // None from a machine whose KT has one key for each provider.
+        keys: key.keys || null,
+        rotate: key.rotate !== false,
       }
     })
     const keyOnly = keys.value
@@ -67,6 +77,8 @@ export function useProviders() {
         env_var: one.env_var || "",
         has_key: one.has_key === true,
         masked_key: one.masked_key || "",
+        keys: one.keys || null,
+        rotate: one.rotate !== false,
       }))
     return [...known, ...keyOnly]
   })
@@ -126,8 +138,23 @@ export function useProviders() {
     const data = await settingsAPI.getKeys(asked).catch(() => ({}))
     if (asked !== node.value) return
     keys.value = data.providers || []
+    keysRead.value = Date.now()
+    againWhenOneIsBack()
     keysPlace.value = data.stored_in ?? KEYS_FILE
   }
+
+  let timer
+  /** Read the keys again once the first of those that rest may be asked. */
+  function againWhenOneIsBack() {
+    clearTimeout(timer)
+    const left = keys.value
+      .flatMap((one) => one.keys || [])
+      .map((key) => key.state?.left_s)
+      .filter((seconds) => seconds > 0 && seconds < LONGEST_TIMER)
+    if (left.length) timer = setTimeout(loadKeys, (Math.min(...left) + 1) * 1000)
+  }
+  onScopeDispose(() => clearTimeout(timer))
+  useServerChanged(["settings"], () => loaded.value && loadKeys())
 
   /** Tell why the list stays empty; an account that may not read it is told by the page. */
   function sayNotLoaded(err) {
@@ -158,27 +185,42 @@ export function useProviders() {
   // ───────── The keys ─────────
 
   const editing = ref("")
+  // The one of several that is changed, `ANOTHER` for a new one; else the only one.
+  const editingKey = ref("")
   const typed = ref("")
-  function editKey(name) {
+  function editKey(name, keyId = "") {
     editing.value = name
+    editingKey.value = keyId
     typed.value = ""
   }
+  const isEditing = (name, keyId = "") => editing.value === name && editingKey.value === keyId
 
   const { looks, look } = useProviderLooks()
   /** Say under the provider whether it can be used; its address may come back corrected. */
-  async function test(name) {
+  async function test(name, keyId = "") {
     if (!onHost.value) return
-    const found = await look(name)
+    const found = await look(name, keyId)
+    if (keyId) await loadKeys()
     const shown = backends.value.find((backend) => backend.name === name)
     if (found?.base_url && shown && found.base_url !== shown.base_url) await loadBackends()
   }
 
-  /** Save the key that was typed, or `key`; whether that went well. */
-  async function saveKey(name, key = typed.value) {
+  /** Send a key in the way `keyId` says; the id of the one to look at, if it has one. */
+  async function send(name, key, keyId, called) {
+    if (!keyId) return void (await settingsAPI.saveKey(name, key, node.value))
+    if (keyId === ANOTHER) return (await settingsAPI.addKey(name, key, called, node.value))?.id
+    await settingsAPI.changeKeys(name, { id: keyId, key }, node.value)
+    return keyId
+  }
+
+  /** Save the key that was typed, or `key`; whether that went well. `called` is the name of a new one. */
+  async function saveKey(name, key = typed.value, called = "") {
     if (!key) return false
+    const keyId = isEditing(name, editingKey.value) ? editingKey.value : ""
+    let saved
     typed.value = ""
     try {
-      await settingsAPI.saveKey(name, key, node.value)
+      saved = await send(name, key, keyId, called)
     } catch (err) {
       if (key !== NO_KEY) typed.value = key
       ElMessage.error(err.response?.data?.detail || t("settings.keys.saveFailed"))
@@ -186,15 +228,29 @@ export function useProviders() {
     }
     // The field closes only once both are read: a row must not go and come back in between.
     await load()
-    if (editing.value === name) editing.value = ""
-    test(name)
+    if (isEditing(name, keyId)) editKey("")
+    test(name, saved || "")
+    return true
+  }
+  const saveTyped = () => saveKey(editing.value)
+
+  /** Change something of the keys of `name`; whether that went well. */
+  async function changeKeys(name, change) {
+    try {
+      await settingsAPI.changeKeys(name, change, node.value)
+    } catch (err) {
+      ElMessage.error(apiErrorDetail(err))
+      return false
+    }
+    await loadKeys()
     return true
   }
 
-  async function deleteKey(name) {
+  async function deleteKey(name, keyId = "") {
     try {
-      await settingsAPI.removeKey(name, node.value)
-      delete looks[name]
+      await settingsAPI.removeKey(name, node.value, keyId)
+      for (const at of Object.keys(looks))
+        if (at === name || at.startsWith(`${name}/`)) delete looks[at]
       await load()
     } catch (err) {
       ElMessage.error(err.response?.data?.detail || t("settings.keys.deleteFailed"))
@@ -220,7 +276,9 @@ export function useProviders() {
     loaded,
     logins,
     keysPlace,
+    keysRead,
     editing,
+    isEditing,
     typed,
     looks,
     programs: programs.rows,
@@ -231,6 +289,8 @@ export function useProviders() {
     load,
     editKey,
     saveKey,
+    saveTyped,
+    changeKeys,
     deleteKey,
     test,
     signedIn,

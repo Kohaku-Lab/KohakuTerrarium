@@ -9,6 +9,7 @@ import { computed, watch } from "vue"
 
 import ModelSwitcherShared from "@/features/models/switcher/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/features/models/switcher/modelSwitcherContext"
+import { useCreatureKeys } from "@/features/models/keys/useCreatureKeys"
 import { usePictures } from "@/features/models/pictures/usePictures"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -70,6 +71,11 @@ provideModelSwitcherContext({
   pictures: usePictures(
     () => session.sessionId.value,
     () => (creature.value ? creatureName.value : ""),
+  ),
+  keys: useCreatureKeys(
+    () => session.sessionId.value,
+    () => (creature.value ? creatureName.value : ""),
+    () => currentModel.value,
   ),
   forNew: useForNewCreatures,
   inventory: useModelInventory(),

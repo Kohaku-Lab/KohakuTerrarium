@@ -18,7 +18,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import KeyPlace from "@/features/settings/providers/KeyPlace.vue"
+import KeyPlace from "@/features/settings/providers/keys/KeyPlace.vue"
 import MachineWays from "@/features/settings/providers/adding/MachineWays.vue"
 import OwnWay from "@/features/settings/providers/adding/OwnWay.vue"
 import { nameOf } from "@/features/settings/providers/entries/names"

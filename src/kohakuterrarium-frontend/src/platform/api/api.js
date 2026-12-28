@@ -652,6 +652,17 @@ export const terrariumAPI = {
     return (await api.put(at, changes)).data
   },
 
+  /** The `keys` of the provider of a creature's model, the `wanted` one, and `whose` choice that is. */
+  async getCreatureKeys(id, name) {
+    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/keys`)).data
+  },
+
+  /** Use the key `keyId` before the others, "" for the order of the settings; answers like `getCreatureKeys`. */
+  async chooseCreatureKey(id, name, keyId) {
+    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/keys`
+    return (await api.put(at, { key_id: keyId })).data
+  },
+
   /** Have it `ask`, go ahead (`free`), or do as `settings` say; answers like `getAsking`. */
   async setAsking(id, name, choice) {
     const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking`
@@ -1887,8 +1898,26 @@ export const settingsAPI = {
     invalidateProviderModels(provider)
     return data
   },
-  async removeKey(provider, node = "_host") {
-    const { data } = await api.delete(`/settings/keys/${provider}`, _nodeQuery(node))
+  /** Add a key called `name` behind the others of `provider`; the answer has its `id`. */
+  async addKey(provider, key, name, node = "_host") {
+    const body = { provider, key, name }
+    const { data } = await api.post("/settings/keys", body, _nodeQuery(node) || {})
+    invalidateProviderModels(provider)
+    return data
+  },
+  /** Change the `key` or `name` of the one with `id`, the `order` of all, or whether KT may `rotate` them. */
+  async changeKeys(provider, change, node = "_host") {
+    const url = `/settings/keys/${encodeURIComponent(provider)}`
+    const { data } = await api.patch(url, change, _nodeQuery(node) || {})
+    return data
+  },
+  /** Remove the key with `id` of `provider`, or its first one. */
+  async removeKey(provider, node = "_host", id = "") {
+    const url = `/settings/keys/${encodeURIComponent(provider)}`
+    const { data } = await api.delete(
+      id ? `${url}?id=${encodeURIComponent(id)}` : url,
+      _nodeQuery(node),
+    )
     invalidateProviderModels(provider)
     return data
   },
@@ -1925,12 +1954,12 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
-  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. */
-  async lookAtBackend(name, model = "") {
+  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. `keyId`: with that key instead of the one in use. */
+  async lookAtBackend(name, model = "", keyId = "") {
     const url = `/settings/backends/${encodeURIComponent(name)}/look`
     const { data } = await api.post(
       url,
-      { model },
+      { model, ...(keyId ? { key_id: keyId } : {}) },
       { params: { lang: useLocaleStore().locale }, timeout: LLM_CALL_TIMEOUT_MS },
     )
     return data.look

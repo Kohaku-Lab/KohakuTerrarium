@@ -9,10 +9,12 @@ still there. Both servers are of the test.
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
+import json
+
 import pytest
 
 from tests.e2e._kt import Kt
-from tests.helpers.models.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import Answer, fake_model_server
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -82,3 +84,88 @@ def test_a_second_provider_comes_and_goes_beside_the_default(tmp_path, browser, 
             assert server.get(DEFAULT)["default_model"] == "first/mine"
             assert not errors
             context.close()
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["1280", "390"])
+def test_a_provider_with_several_keys(tmp_path, browser, screen):
+    """Somebody adds two keys behind the first one, sees which of them still work while a
+    creature uses them, reads in the conversation that KT changed the key, and has this
+    conversation use another one."""
+    first, second, third = "sk-first-00000001", "sk-second-0000002", "sk-third-00000003"
+    spent = Answer(status=429, error={"message": "No", "code": "insufficient_quota"})
+    limited = Answer(status=429, error={}, headers={"Retry-After": "900"})
+    creature = tmp_path / "clerk"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\nllm: acme/think\n", encoding="utf-8"
+    )
+    kt = Kt(tmp_path / "home", None)
+    with fake_model_server() as service, kt.serve() as server:
+        address = {"name": "acme", "backend_type": "openai"}
+        server.post("/api/settings/backends", {**address, "base_url": service.base_url})
+        server.post("/api/settings/keys", {"provider": "acme", "key": first})
+        model = {"name": "think", "model": "m", "provider": "acme"}
+        server.post("/api/settings/profiles", model)
+        body = {"config_path": str(creature), "name": "clerk"}
+        session = server.post("/api/sessions/active/agents", body)
+        at = f"/api/sessions/{session['session_id']}/creatures/{session['agent_id']}"
+
+        context = browser.new_context(**screen, locale="en-US")
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings")
+        page.get_by_text("Providers", exact=True).first.click()
+        row = page.locator("[data-provider-state][data-place='provider:acme']")
+        keys = row.locator("[data-key]")
+
+        def add(name, key):
+            row.locator("form input").first.fill(name)
+            row.locator("form input").last.fill(key)
+            row.locator("form input").last.press("Enter")
+
+        def rows(told):
+            shown = """(els, told) => told === JSON.stringify(els.map((one) =>
+                [one.querySelector('[data-key-name]').textContent.trim(),
+                 one.dataset.keyState]))"""
+            page.wait_for_function(
+                f"(told) => ({shown})([...document.querySelectorAll('[data-key]')], told)",
+                arg=json.dumps(told, separators=(",", ":")),
+            )
+
+        row.locator("[data-provider-menu]").click()
+        page.locator("[data-provider-do=add-key]:visible").click()
+        add("Private", second)
+        rows([["Key 1", "used"], ["Private", ""]])
+        page.locator("[data-test=key-add]").click()
+        add("Team", third)
+        rows([["Key 1", "used"], ["Private", ""], ["Team", ""]])
+        keys.nth(2).locator("[data-key-do=up]").click()
+        rows([["Key 1", "used"], ["Team", ""], ["Private", ""]])
+
+        # Whoever has the page open sees what becomes of the keys.
+        service.refuses |= {first: spent, third: limited}
+        server.post(f"{at}/chat", {"message": "Hello"})
+        rows([["Key 1", "spent"], ["Team", "limited"], ["Private", "used"]])
+        for key in (first, second, third):
+            assert key not in page.content()
+
+        # The conversation says it, once.
+        server.post(f"{at}/chat", {"message": "And now?"})
+        page.goto(f"{server.url}/?open=session/{session['session_id']}")
+        note = page.get_by_text("KT goes on with the key “Private”.")
+        note.wait_for()
+        assert note.count() == 1
+
+        # This conversation is to use one key, whatever the order in Settings is.
+        model = page.locator("[data-control='session.model']:visible")
+        model.and_(page.locator("button")).or_(model.locator("button")).first.click()
+        page.locator("[data-test=key-choice]:visible").click()
+        with page.expect_response(lambda one: one.request.method == "PUT"):
+            page.locator(
+                ".el-select-dropdown__item:visible", has_text="Private"
+            ).click()
+        assert server.get(f"{at}/keys")["whose"] == "here"
+        assert not errors
+        context.close()
