@@ -1,6 +1,6 @@
 ---
-title: Studio
-summary: 在 Python 裡用 Studio：生物目錄、設定、執行中和存下的對話，以及編輯生物。
+title: 在 Python 裡使用 Studio
+summary: "Studio 類別：生物目錄、設定、執行中和存下的對話、怎麼連上和編輯器，給你自己的服務或腳本用。"
 tags:
   - guides
   - studio
@@ -10,7 +10,7 @@ tags:
 
 # 在 Python 裡使用 Studio
 
-這一頁是給想把 KohakuTerrarium 放進 Python 服務、自動化程式或自己網頁的人看的。
+給 Python 服務、腳本或你自己的網頁用。做生物的那個 Studio 頁面，見[Studio：養一隻生物](raising-creatures.md)。
 
 `Studio` 在 `Terrarium` 引擎上面，負責管理。命令列和網頁做得到的事，都分組整理在這裡：目錄、設定和登入、對話、存下的對話紀錄、怎麼連上，以及編輯生物。
 
