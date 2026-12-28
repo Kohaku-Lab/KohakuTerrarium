@@ -69,6 +69,8 @@ class LocalHistoryServiceMixin:
             "session_id": creature.graph_id,
             "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
         }
+        work = creature.agent.work_told()
+        envelope["work_at"] = work["work_at"]
         envelope["saving"] = getattr(store, "unsaved_since", None) is None
         # Taken in the same step that queues the read, so both describe one moment.
         compaction = getattr(creature.agent, "compact_manager", None)
@@ -87,7 +89,7 @@ class LocalHistoryServiceMixin:
             store,
             record_key(creature),
             snapshot=_chat_snapshot(creature.agent) if wants_snapshot else None,
-            is_processing=bool(creature.agent.is_processing),
+            is_processing=work["processing"],
             live_job_ids=tuple(sorted(agent_live_job_ids(creature.agent))),
             envelope=envelope,
             **kwargs,

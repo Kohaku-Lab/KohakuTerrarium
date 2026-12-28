@@ -251,7 +251,8 @@ class AgentWaitingMixin:
         )
 
     def _schedule_waiting(self) -> None:
-        """Publish once after the current step, however often the inbox changes."""
+        """Publish what waits, and whether the creature works, once after the current
+        step, however often that changes."""
         if self._waiting_scheduled:
             return
         try:
@@ -263,6 +264,7 @@ class AgentWaitingMixin:
 
     def _publish_waiting(self) -> None:
         self._waiting_scheduled = False
+        self._tell_work()
         self._keep_mail()
         waiting = self.waiting_events
         if waiting == self._waiting_shown:

@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { terrariumAPI } from "@/platform/api/api"
 import { clearAttentionRegistry, workForScope } from "@/state/attention/attention"
-import { answerHistory, holdHistory, openChat, turn, useFreshChat, words } from "../openChat"
+import {
+  answerHistory,
+  holdHistory,
+  listen,
+  openChat,
+  turn,
+  useFreshChat,
+  words,
+} from "../openChat"
 
 useFreshChat()
 
@@ -134,5 +142,67 @@ describe("the jobs that run", () => {
     chat.eventsByTab = { main: [START, CALL] }
     chat._rebuildMessages("main")
     expect(Object.keys(chat.runningJobs).toSorted()).toEqual(["j", "other"])
+  })
+})
+
+describe("whether the creature works, once the server numbers its word", () => {
+  const live = { live: { position: 9 } }
+  const frame = (type, processing, work_at, more) =>
+    chat._onMessage({ type, processing, work_at, source: "main", ...more })
+  const said = (activity_type, more) =>
+    frame("activity", undefined, undefined, { activity_type, ...more })
+  const reads = async (is_processing, work_at) => {
+    answerHistory(turn(1, "q1", "a1"), { is_processing, work_at, ...live })
+    await chat._resyncHistory("main")
+  }
+  const begins = () => frame("processing_start", true, 6)
+  const ends = () => frame("processing_end", false, 7)
+  const job = { name: "bash", job_id: "b1", args: {}, background: true }
+
+  beforeEach(() => {
+    chat.processingByTab = { main: false }
+    said("session_info", { processing: false, work_at: 5 })
+  })
+
+  it.each([
+    ["a read that is older than the end", [begins, ends, () => reads(true, 6)], false],
+    ["a read that knows the end before its frame", [begins, () => reads(false, 7)], false],
+    ["a job that begins after the end", [begins, ends, () => said("tool_start", job)], false],
+    [
+      "words that come after the end",
+      [begins, ends, () => frame("text", undefined, undefined, { content: "x" })],
+      false,
+    ],
+    ["an end that another turn follows", [begins, () => frame("processing_end", true, 6)], true],
+    [
+      "a turn that was opened and not begun",
+      [() => frame("work", true, 6), () => frame("work", false, 7)],
+      false,
+    ],
+    ["a read in the middle of an answer", [() => reads(true, 6)], true],
+    [
+      "an error beside the running turn",
+      [begins, () => frame("error", undefined, undefined, { content: "x" })],
+      true,
+    ],
+    [
+      "a creature that was started anew",
+      [begins, () => said("session_info", { processing: false, work_at: 2 })],
+      false,
+    ],
+  ])("%s", async (_what, steps, works) => {
+    for (const step of steps) await step()
+    expect(chat.processing).toBe(works)
+    expect(workForScope("default").busy).toBe(works || Object.keys(chat.runningJobs).length > 0)
+  })
+
+  it("shows a sent message as begun until the server answers it", async () => {
+    listen(chat)
+    await chat.send("go on")
+    await reads(false, 5)
+    expect(chat.processing).toBe(true)
+    // It waits: the creature is paused.
+    frame("input_queued", false, 5)
+    expect(chat.processing).toBe(false)
   })
 })

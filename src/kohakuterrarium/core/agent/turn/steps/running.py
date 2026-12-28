@@ -54,6 +54,8 @@ class RunningTurn:
     stopping: bool = False
     # How it ends, once that is known.
     how: str = ""
+    # The outputs hear, or have heard, that it is over.
+    told: bool = False
     # Something outside its rounds broke, which is told by ``failure``.
     broke: Exception | None = None
     over: "asyncio.Future[None]" = field(

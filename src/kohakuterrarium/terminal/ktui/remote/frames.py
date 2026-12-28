@@ -308,7 +308,7 @@ class FrameDispatch:
             case "processing_end":
                 agent.processing = False
                 await out.on_processing_end()
-            case "idle" if agent.processing:
+            case "idle" | "work" if agent.processing and not frame.get("processing"):
                 agent.processing = False
                 await out.on_processing_end()
             case "activity":

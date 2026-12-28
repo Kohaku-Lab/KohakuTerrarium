@@ -10,6 +10,7 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
+from kohakuterrarium.studio.node.attach.event_stream import work_of
 from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
@@ -261,6 +262,7 @@ async def _process_input(
                     "type": "input_queued",
                     "source": source_name,
                     "event_id": pending_id,
+                    **work_of(agent),
                     "ts": time.time(),
                 }
             )
@@ -302,9 +304,11 @@ async def _put_back(creature: Any, run: list[dict], left: list[asyncio.Task]) ->
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:
     """Tell the client that nothing runs, unless a turn of the creature does."""
     # A queued turn can start before an older input coroutine resumes.
-    if agent.is_processing:
+    work = work_of(agent)
+    if work.get("processing", agent.is_processing):
         return
+    idle = {"type": "idle", "source": source_name, **work, "ts": time.time()}
     try:
-        queue.put_nowait({"type": "idle", "source": source_name, "ts": time.time()})
+        queue.put_nowait(idle)
     except asyncio.QueueFull:
         logger.debug("idle frame dropped — queue full")

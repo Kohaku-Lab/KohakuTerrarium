@@ -19,6 +19,7 @@ import { widgetStateActions } from "./onScreen/widgetStates"
 import { chatNameActions } from "@/features/chat/who/names"
 import { keepTabs, keptTabs } from "@/state/sessions/keptConversations"
 import { isStillThere, nameSenders, releaseRoster, syncRoster } from "@/features/chat/who/roster"
+import { workActions } from "./inbound/work"
 import { awayActions } from "./sending/away"
 import { guestWordsActions } from "@/features/chat/who/guestWords"
 import { queueChangeActions } from "./sending/queueChanges"
@@ -642,11 +643,6 @@ function _takeAhead(controller, records, view) {
 /** Whether a page of the history comes from a copy, which cannot tell what is being written. */
 function _isCopy(payload) {
   return !payload.live && payload.is_processing !== false
-}
-
-/** Whether a creature works, by a page of its history; one that cannot know says null. */
-function _worksBy(payload, before) {
-  return payload.is_processing === null ? before === true : payload.is_processing === true
 }
 
 /** Note on the records that no compaction in them still runs, where that is known. */
@@ -2582,6 +2578,9 @@ const _chatStoreOptions = {
      * @type {Object<string, boolean>}
      */
     processingByTab: {},
+    /** What the server said last about that, see `inbound/work.js`.
+     *  @type {Object<string, {on: boolean, at: number, expected?: boolean}>} */
+    _workByTab: {},
     /** @type {Object<string, boolean>} Whether the last turn of each creature was stopped before its end */
     stoppedByTab: {},
     modelRecoveryByTab: {},
@@ -3040,6 +3039,7 @@ const _chatStoreOptions = {
     ...shownTabActions,
     ...guestWordsActions,
     ...awayActions,
+    ...workActions,
     ...unansweredActions,
     ...answerActions,
     isWorkspaceMovePending(runtimeId) {
@@ -3144,6 +3144,7 @@ const _chatStoreOptions = {
       this._machinesOnSocket = null
       this.tabsLeft = []
       this.processingByTab = {}
+      this._workByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
       this.silenceByTab = {}
@@ -3560,7 +3561,7 @@ const _chatStoreOptions = {
       // processing_start event will confirm it; this ensures the
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
-      this.processingByTab[target] = true
+      this._expectWork(target)
     },
 
     /** Take typed words as the answer to the one question `tab` stands still for; false without one. */
@@ -3728,6 +3729,8 @@ const _chatStoreOptions = {
       this._historyPositionByTab = {}
       this._shownPositionByTab = {}
       this._copyShownByTab = {}
+      // The server says it anew, also of what it answered while no socket was open.
+      this._workByTab = {}
       // Frames sent while no socket was open are missing from every loaded tab.
       for (const page of Object.values(this.historyPageByTab)) page.stale = true
       this._cancelReconnect()
@@ -3977,10 +3980,11 @@ const _chatStoreOptions = {
     },
 
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
-     *  startedAt, promotable}}`), for a tab nothing was heard of since the chat opened. */
-    noteWork(tab, jobs) {
+     *  startedAt, promotable}}`), and whether it is in a turn, for a tab nothing was heard
+     *  of since the chat opened. */
+    noteWork(tab, jobs, inTurn = true) {
       if (tab in this.processingByTab || this.machineAwayAt(tab)) return
-      this.processingByTab[tab] = true
+      this._seeWork(tab, inTurn)
       this._reconcileRunningJobs(tab, jobs)
     },
 
@@ -4198,6 +4202,10 @@ const _chatStoreOptions = {
       if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
+      if (data.type === "work") {
+        if (source) this._handleWork(source, data)
+        return
+      }
       if (data.type === "service_outage") {
         if (source) this._updateOutage(source, data.outage)
         return
@@ -4248,9 +4256,7 @@ const _chatStoreOptions = {
         // If we get text chunks but the tab isn't marked processing
         // (e.g. reconnect mid-stream), flip it so the UI shows the
         // streaming indicator on the correct tab.
-        if (source && !this.processingByTab[source]) {
-          this.processingByTab[source] = true
-        }
+        if (source && !this.processingByTab[source]) this._seeWork(source, true)
         // Branch isolation — only mutate ``messagesByTab`` when this
         // chunk belongs to the branch the user is currently viewing.
         // Off-branch chunks (e.g. user clicked <1/2> to see the old
@@ -4262,7 +4268,7 @@ const _chatStoreOptions = {
         }
       } else if (data.type === "processing_start") {
         if (source) {
-          this.processingByTab[source] = true
+          if (!this._takeWork(source, data)) this.processingByTab[source] = true
           delete this.stoppedByTab[source]
           delete this._queuedFollowUpByTab[source]
         }
@@ -4287,18 +4293,20 @@ const _chatStoreOptions = {
           this.noteGuestWords(source, this._attentionStreamTextByTab[source])
         if (source) this.branchOperationByTab[source] = null
         // A confirmed queued follow-up starts its own turn right after this
-        // frame; hold ``processingByTab`` true (and history snapshots
+        // frame, unless the server says that none comes; hold ``processingByTab`` true (and history snapshots
         // paused) until that turn's processing_start or a release below.
         const followUp = source ? this._queuedFollowUpByTab[source] : null
-        if (followUp) followUp.holding = true
-        this._finishStream(source, { keepProcessing: Boolean(followUp) })
+        const told = source && this._takeWork(source, data)
+        if (followUp && told && !this.processingByTab[source])
+          delete this._queuedFollowUpByTab[source]
+        else if (followUp) followUp.holding = true
+        this._finishStream(source, { keepProcessing: told || Boolean(followUp) })
+        if (told && this.processingByTab[source]) this._publishWorkSnapshot(source)
         this._scheduleBranchResync(source)
       } else if (data.type === "idle") {
-        if (source) {
-          this.processingByTab[source] = false
-          this.branchOperationByTab[source] = null
-        }
-        this._finishStream(source)
+        const told = source && this._takeWork(source, data)
+        if (source) this.branchOperationByTab[source] = null
+        this._finishStream(source, { keepProcessing: told })
         this._finishQueuedFollowUpHold(source)
         this._scheduleBranchResync(source)
       } else if (data.type === "activity") {
@@ -4335,6 +4343,7 @@ const _chatStoreOptions = {
       } else if (data.type === "input_waits") {
         noteDelivery({ held_for: [data.machine] })
       } else if (data.type === "input_queued") {
+        if (source) this._takeWork(source, data)
         this._handlePendingAck(source, data, "queued")
       } else if (data.type === "input_edit_ack") {
         this._handlePendingAck(source, data, "edit")
@@ -4356,7 +4365,7 @@ const _chatStoreOptions = {
           })
         }
         if (source) {
-          this.processingByTab[source] = false
+          this._seeWork(source, false)
           delete this._queuedFollowUpByTab[source]
           if (this.branchOperationByTab[source])
             this._failBranchOperation(source, data.content || "Branch operation failed")
@@ -4780,6 +4789,7 @@ const _chatStoreOptions = {
 
       if (at === "session_info") {
         if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
+        if (source) this._greetWork(source, data)
         if ("outage" in data) this._updateOutage(source, data.outage)
         if (Array.isArray(data.silence)) this.silenceByTab[source] = data.silence
         if (Array.isArray(data.output_waits)) this.outputsWaitingByTab[source] = data.output_waits
@@ -5074,7 +5084,7 @@ const _chatStoreOptions = {
           ...(typeof data.turn_index === "number" ? { turnIndex: data.turn_index } : {}),
           ...(typeof data.branch_id === "number" ? { branchId: data.branch_id } : {}),
         })
-        if (source) this.processingByTab[source] = false
+        if (source) this._seeWork(source, false)
         return
       }
 
@@ -5113,10 +5123,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "tool_start" || at === "subagent_start") {
-        // Tool/subagent activity means the agent is processing
-        if (source && !this.processingByTab[source]) {
-          this.processingByTab[source] = true
-        }
+        if (source && !this.processingByTab[source]) this._seeWork(source, true)
         const last = this._ensureAssistantMsg(msgs)
         this._commitPendingReasoningRound(last)
         if (last.parts.length > 0) {
@@ -5511,7 +5518,7 @@ const _chatStoreOptions = {
       if (!next || next === previous) return
       this.modelRecoveryByTab[tab] = next
       if (next.phase) {
-        this.processingByTab[tab] = true
+        this._seeWork(tab, true)
         if (typeof next.turn_index === "number" && typeof next.branch_id === "number") {
           this._promoteStreamingTarget(tab, next.turn_index, next.branch_id)
         }
@@ -6002,7 +6009,7 @@ const _chatStoreOptions = {
             turnIndex: resolvedTurnIndex,
             branchId: predictedBranch,
           }
-          this.processingByTab[tab] = true
+          this._expectWork(tab)
           this._rebuildMessages(tab)
           optimisticApplied = true
           // Arm the stale-history guard with the prediction (same as
@@ -6246,7 +6253,7 @@ const _chatStoreOptions = {
             turnIndex,
             branchId: predictedBranch,
           }
-          this.processingByTab[tab] = true
+          this._expectWork(tab)
           this._rebuildMessages(tab)
           optimisticApplied = true
         }
@@ -6533,9 +6540,7 @@ const _chatStoreOptions = {
               ),
             )
           }
-          if (data?.is_processing) this.processingByTab[tab] = true
-          if (typeof data?.is_processing === "boolean")
-            this._publishWorkSnapshot(tab, data.is_processing)
+          this._readWorkOfWhole(tab, data)
           if (this.tokenUsage[tab]) this.tokenUsage[tab].partial = false
           return true
         }
@@ -6555,9 +6560,7 @@ const _chatStoreOptions = {
               branchSelection,
             ),
           )
-          if (data?.is_processing) this.processingByTab[tab] = true
-          if (typeof data?.is_processing === "boolean")
-            this._publishWorkSnapshot(tab, data.is_processing)
+          this._readWorkOfWhole(tab, data)
           if (this.tokenUsage[tab]) this.tokenUsage[tab].partial = false
           return true
         }
@@ -6629,11 +6632,7 @@ const _chatStoreOptions = {
         // Advance the applied-history watermark so a later out-of-order
         // response carrying an older snapshot is rejected above.
         if (incomingMax != null) this._appliedMaxEventIdByTab[tab] = incomingMax
-        // Restore a running turn's flag (e.g. after a cap-drop forced
-        // it off); the false edge stays WS-owned (idle frame).
-        if (data.is_processing === true) this.processingByTab[tab] = true
-        if (typeof data.is_processing === "boolean")
-          this._publishWorkSnapshot(tab, data.is_processing)
+        this._readWorkOfWhole(tab, data)
         delete this._branchResyncPendingByTab[tab]
         return true
       } catch (e) {
@@ -7583,6 +7582,7 @@ const _chatStoreOptions = {
       this.waitingByTab = {}
       this.unsavedByTab = {}
       this.processingByTab = {}
+      this._workByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
@@ -7878,7 +7878,7 @@ const _chatStoreOptions = {
         if (controller.kind !== "saved")
           this._reconcileRunningJobs(tab, replay.pendingJobs, fetchedAt)
         if (controller.kind !== "saved") {
-          this.processingByTab[tab] = _worksBy(payload, this.processingByTab[tab])
+          this._readWork(tab, payload)
           this._publishWorkSnapshot(tab)
         }
         this.historyPageByTab[tab] = { ...controller.getState(), initialized: true }
@@ -7891,11 +7891,9 @@ const _chatStoreOptions = {
       }
       // Only a head read carries a fresh processing state; an older-page
       // merge or a detail read reuses the last head payload.
-      this.processingByTab[tab] =
-        controller.kind !== "saved" &&
-        (head === true
-          ? _worksBy(payload, this.processingByTab[tab])
-          : this.processingByTab[tab] === true)
+      if (controller.kind === "saved") this.processingByTab[tab] = false
+      else if (head === true) this._readWork(tab, payload)
+      else this.processingByTab[tab] ??= false
       if (stream === "snapshot") {
         const branchSelection = new Map()
         adoptLocalCommandResultSelections(

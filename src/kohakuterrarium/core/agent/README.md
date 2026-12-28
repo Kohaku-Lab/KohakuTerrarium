@@ -159,6 +159,13 @@ A creature is in one of these. Each arrow is the only way between the two.
 | stopped | nothing runs, events are refused | `start` → idle |
 | resumed | built from the session; `RestoreHold` keeps turns back until the session is attached | → idle; what was cut off opens a turn that says so |
 
+`works` is what the interfaces show: true from the moment something opens a turn until the
+outputs are told of its end (`processing_end`), and on when another turn follows at once.
+What is left of the ending, a pause with messages in the queue and background jobs are no
+work. `work_told()` gives it with a number that grows with every change; each change goes to
+the outputs that have `on_work`, and a history carries it too, so that one that was read
+late takes nothing back. `is_processing` is wider: it counts the ending and all that waits.
+
 Who stops what: `interrupt()` stops the turn and its direct calls, never background jobs. A
 request that is no longer waited for (`run(timeout=...)`, its caller cancelled) stops the
 turn it is in; what others said in that turn opens the next one, and a turn that is all

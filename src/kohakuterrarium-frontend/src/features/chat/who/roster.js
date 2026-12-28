@@ -26,6 +26,7 @@ const TAB_BUCKETS = [
   "waitingByTab",
   "unsavedByTab",
   "processingByTab",
+  "_workByTab",
   "modelRecoveryByTab",
   "silenceByTab",
   "outputsWaitingByTab",
