@@ -285,6 +285,8 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setVisibility(View.GONE);
+        // The page shows itself what a keyboard is on; Android would lay a grey over all of it.
+        webView.setDefaultFocusHighlightEnabled(false);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
