@@ -12,8 +12,14 @@ tags:
 Write the way work goes from creature to creature as one line of Python:
 
 ```python
-report = find >> check.each(limit=8) >> summarise | short_answer
-print(await report("src/"))
+from kohakuterrarium.compose import factory
+
+creature = factory("@kt-biome/creatures/general", io="headless")
+find = creature.returns(list[str])
+check = (lambda file: f"Find the mistakes in {file}.") >> creature
+
+report = find >> check.each(limit=8) >> "\n\n".join | (lambda task: "Nothing was checked.")
+print(await report("List the Python files in src/."))
 ```
 
 `>>` is then, `&` at once, `|` else, `*` again. Creatures and your own functions are steps alike, an answer can be a

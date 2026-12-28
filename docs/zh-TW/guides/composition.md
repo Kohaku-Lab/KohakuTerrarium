@@ -12,8 +12,14 @@ tags:
 工作怎麼從一隻生物傳到下一隻，一行 Python 就寫完：
 
 ```python
-report = find >> check.each(limit=8) >> summarise | short_answer
-print(await report("src/"))
+from kohakuterrarium.compose import factory
+
+creature = factory("@kt-biome/creatures/general", io="headless")
+find = creature.returns(list[str])
+check = (lambda file: f"Find the mistakes in {file}.") >> creature
+
+report = find >> check.each(limit=8) >> "\n\n".join | (lambda task: "Nothing was checked.")
+print(await report("List the Python files in src/."))
 ```
 
 `>>` 是接著做，`&` 是同時做，`|` 是失敗換一個，`*` 是再來一次。生物和你自己寫的函式都能當步驟，答案可以是有型別的物件，跑完還看得到每一步做了什麼、花了多少。結果還是一塊積木（`BaseRunnable`），可以再接下去。

@@ -98,7 +98,7 @@ KT 自带的图 © Kohaku-Lab，按 [CC BY 4.0](https://creativecommons.org/lice
 
 ## 文件和日志文件
 
-设置是 `~/.kohakuterrarium/` 里的一些文件，或放在 `KT_CONFIG_DIR` 指定的文件夹里。[配置文件参考](../reference/configuration.md)逐个说明。对话记录在它下面的 `sessions/`，日志在 `logs/`。日志文件保留 30 天，或按你设的时长。删旧日志文件不会碰任何对话记录。
+设置是 `~/.kohakuterrarium/` 里的一些文件，或放在 `KT_CONFIG_DIR` 指定的文件夹里。[配置文件参考](../reference/configuration.md)逐个说明。对话记录在它下面的 `sessions/`，日志在 `logs/`。日志文件保留 30 天，或按你设的天数：设置 → **文件** → **日志文件**。删旧日志文件不会碰任何对话记录。
 
 ## 安全检查页
 

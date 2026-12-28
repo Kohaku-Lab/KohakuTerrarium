@@ -136,8 +136,9 @@ in Studio, or with [`look:`](../reference/configuration.md#top-level-fields) in 
 
 The settings are files in `~/.kohakuterrarium/`, or in the folder that
 `KT_CONFIG_DIR` names. [Configuration](../reference/configuration.md) describes each.
-Sessions are in `sessions/` below it, logs in `logs/`. KT keeps its log
-files for 30 days, or as long as you set. Deleting old log files never touches a session.
+Sessions are in `sessions/` below it, logs in `logs/`. Log files are kept
+for 30 days, or for as many as you set: Settings → **Files** → **Log files**. Deleting older
+log files never touches a session.
 
 ## The Security check page
 

@@ -98,7 +98,7 @@ KT 內建的人物圖 © Kohaku-Lab，採用 [CC BY 4.0](https://creativecommons
 
 ## 檔案
 
-設定是 `~/.kohakuterrarium/`（或 `KT_CONFIG_DIR` 指定的資料夾）裡的檔案，每個檔案的說明見[設定參考](../reference/configuration.md)。對話紀錄在底下的 `sessions/`，log 在 `logs/`。刪舊的 log 不會動到任何紀錄。
+設定是 `~/.kohakuterrarium/`（或 `KT_CONFIG_DIR` 指定的資料夾）裡的檔案，每個檔案的說明見[設定參考](../reference/configuration.md)。對話紀錄在底下的 `sessions/`，log 在 `logs/`。log 檔案保留 30 天，或照你設的天數：設定 → **檔案** → **log 檔案**。刪舊的 log 檔案不會動到任何紀錄。
 
 ## 安全檢查頁
 
