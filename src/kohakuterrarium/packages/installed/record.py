@@ -8,6 +8,7 @@ from urllib.parse import urlsplit, urlunsplit
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.fingerprint import INFO_NAME, file_digests, fingerprint
 from kohakuterrarium.packages.locations import (
+    bundled_pins,
     get_package_root,
     packages_dir,
     read_link,
@@ -150,8 +151,9 @@ def untried_note(name: str) -> str:
         return ""
     version = record.get("version") or manifest.get("version") or "it"
     note = marketplace.untried_note(name, str(version), str(tried))
-    # What a build brings unchanged was tried with that build.
-    if note and record.get("brought") and record["brought"] == fingerprint(root):
+    # This build brings it, or renews it at the next start.
+    follows = name in bundled_pins() and not (root / ".git").exists()
+    if note and follows and record.get("brought") == fingerprint(root):
         return ""
     return note
 

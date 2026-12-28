@@ -11,6 +11,7 @@ from packaging.version import Version
 from kohakuterrarium.packages import bundled, locations
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.installed import newer
+from kohakuterrarium.packages.installed.record import untried_note
 from kohakuterrarium.packages.locations import differs_from_build, get_package_root
 from kohakuterrarium.packages.marketplace import marketplace
 
@@ -67,6 +68,16 @@ def test_a_copy_nobody_changed_follows_kt_to_the_newer_one_and_back(builds):
     assert builds.start("2.2.0") == []
     assert builds.start("3.0.0") == ["kt-demo"]
     assert builds.here() == "3.0.0"
+
+
+def test_only_a_copy_that_no_build_renews_is_told_as_untried(builds, monkeypatch):
+    builds.start("2.2.0")
+    bundled.ensure_bundled("kt-demo")
+    monkeypatch.setattr(bundled, "renew_bundled", list)
+    builds.start("3.0.0")
+    assert (builds.here(), untried_note("kt-demo")) == ("2.2.0", "")
+    monkeypatch.setattr(locations, "BUNDLE", builds.root / "none")
+    assert "kt-demo" in untried_note("kt-demo")
 
 
 def test_going_back_without_a_copy_that_fits_takes_it_out_until_kt_is_newer(builds):
@@ -134,6 +145,7 @@ def test_what_the_user_made_their_own_stays_and_the_newer_one_is_told(
     assert builds.start("3.0.0") == []
     assert builds.here() == "2.2.0"
     assert newer.newer_packages()["kt-demo"].version == "3.0.0"
+    assert bool(untried_note("kt-demo")) == (own is not _linked)
     assert bundled.fit_bundled_to("1.0.0") == []
     assert builds.here() == "2.2.0"
 
