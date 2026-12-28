@@ -217,9 +217,12 @@ async def _wrong(world, known) -> list[str]:
 
 
 ROW_BY_ROW = ("row by row", "row by row, in text")
+FROM_THE_START = "event by event, from the first word"
 
 
-@pytest.mark.parametrize("part", [*range(PARTS), "killed again", *ROW_BY_ROW])
+@pytest.mark.parametrize(
+    "part", [*range(PARTS), "killed again", *ROW_BY_ROW, FROM_THE_START]
+)
 async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     home, work = tmp_path / "kt", tmp_path / "work"
     home.mkdir()
@@ -235,6 +238,7 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     world = World(home)
     await world.start(write_team(tmp_path / "recipe", tool_format), work)
     moments.begin(tmp_path / "copies")
+    moments.each_event = part == FROM_THE_START
     try:
         await _play(world, moments, go, one_by_one=part in ROW_BY_ROW)
     finally:
@@ -266,6 +270,9 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
     elif part in ROW_BY_ROW:
         # Until the creature has read how the command ended.
         killed = [one for one in states() if ("nobody", "~B1~ ends") in one[2]][:25]
+    elif part == FROM_THE_START:
+        # Until the creature has begun its first calls.
+        killed = states()[:16]
     else:
         killed = states()[part::PARTS]
 

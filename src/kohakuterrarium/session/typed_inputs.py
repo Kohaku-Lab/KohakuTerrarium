@@ -131,9 +131,14 @@ def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
 
 
 def logged_ids(store: Any, agent: str) -> set[Any]:
-    """The ids of the queued events that the log of ``agent`` holds."""
-    fields = store.get_event_fields(agent, frozenset({"pending_id"}))
-    return {event.get("pending_id") for event in fields}
+    """The ids of the queued events whose text the model has from the log of ``agent``.
+
+    ``user_input`` only shows a message to the user; the ``user_message`` behind it may be
+    missing in a copy that another machine did not send to its end.
+    """
+    fields = store.get_event_fields(agent, frozenset({"type", "pending_id"}))
+    read = (event for event in fields if event.get("type") != "user_input")
+    return {event.get("pending_id") for event in read}
 
 
 __all__ = [
