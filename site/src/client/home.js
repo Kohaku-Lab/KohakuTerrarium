@@ -5,7 +5,6 @@ import '../styles/code.css'
 import '../styles/home.css'
 import '../styles/spots.css'
 import '../styles/views.css'
-import { birth } from './home/birth.js'
 import { family } from './home/family.js'
 import { hero } from './home/hero.js'
 import { shelf } from './home/shelf.js'
@@ -15,4 +14,3 @@ const part = (id) => document.getElementById(id)
 hero(part('stage'), part('scenes'), part('toy'), part('key'))
 shelf(document.querySelector('.teams'))
 family(part('family'))
-birth(part('birth'))
