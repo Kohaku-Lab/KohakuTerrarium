@@ -4,6 +4,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
+from itertools import count
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError, while_heard
@@ -28,6 +29,8 @@ ASK_AGAIN_SECONDS = 60.0
 
 Send = Callable[[Any, "Message"], Awaitable[Any]]
 _SENDS: dict[str, Send] = {}
+
+_made = count()
 
 # A creature id, or a session id and a channel.
 Target = str | tuple[str, str]
@@ -70,6 +73,8 @@ class Message:
     asked_at: float | None = None
     answer: Any = None
     failure: Exception | None = None
+    # Which of two that were typed within one tick of the clock came first.
+    made: int = field(default_factory=lambda: next(_made))
 
     def to_data(self) -> dict[str, Any]:
         return {
@@ -262,7 +267,7 @@ class MessagesToWorkers:
         return any(
             other.waited
             and not other.passed
-            and other.typed_at < message.typed_at
+            and (other.typed_at, other.made) < (message.typed_at, message.made)
             and self.home_of(other) == node
             for _target, other in self._held.everything()
         )

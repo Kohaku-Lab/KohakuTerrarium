@@ -2,10 +2,12 @@
 
 import asyncio
 import time
+from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.laboratory.delivery.pace import PIECE_BYTES, Pace
+from kohakuterrarium.laboratory.delivery import pace as pace_module
+from kohakuterrarium.laboratory.delivery.pace import PIECE_BYTES, LastInLine, Pace
 
 
 def answered(pace, size, after):
@@ -75,6 +77,33 @@ async def test_a_far_machine_is_not_taken_for_a_slow_line():
         for size in await on_the_way(pace):
             answered(pace, size, 0.9)
     assert await on_the_way(pace) == [PIECE_BYTES] * 4
+
+
+@pytest.mark.parametrize("longer", [0.12, 0.3], ids=["a little", "much"])
+async def test_what_comes_last_uses_a_line_whose_answers_became_slower(
+    monkeypatch, longer
+):
+    """Each answer takes longer then, whatever the size of its piece."""
+    now = [0.0]
+    monkeypatch.setattr(pace_module, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    last = LastInLine()
+
+    async def pieces(count: int, there_and_back: float, a_second: float) -> list[int]:
+        sizes = []
+
+        async def send(room: int) -> tuple[int, None]:
+            sizes.append(room)
+            now[0] += there_and_back + room / a_second
+            return room, None
+
+        for _ in range(count):
+            await last.send("the same link", send)
+        return sizes
+
+    await pieces(4, 0.02, 10_000_000)
+    assert max((await pieces(40, longer, 10_000_000))[-16:]) == PIECE_BYTES
+    # On a slow line nothing waits long behind one of them.
+    assert max((await pieces(60, longer, 100_000))[-32:]) / 100_000 < 0.35
 
 
 async def test_pieces_wait_for_room_in_turn():

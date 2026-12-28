@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+from concurrent.futures import wait
 from contextlib import asynccontextmanager
 
 import pytest
@@ -161,8 +162,28 @@ async def test_both_histories_survive_with_everything_recorded_meanwhile(
             assert f"{other} 4" not in [e.get("content") for e in events]
 
 
-async def test_an_id_that_is_a_record_key_on_the_other_side_is_not_reused(tmp_path):
-    """Two teams of one recipe: the id of one is the record key of the other."""
+@pytest.fixture
+def written_at_once(monkeypatch):
+    """The thread of a store writes each thing before the loop goes on."""
+    submit = SessionStore.submit
+
+    def at_once(store, *args, **kwargs):
+        done = submit(store, *args, **kwargs)
+        if threading.current_thread() is threading.main_thread():
+            wait([done], 20)
+        return done
+
+    monkeypatch.setattr(SessionStore, "submit", at_once)
+
+
+async def test_an_id_that_is_a_record_key_on_the_other_side_is_not_reused(
+    tmp_path, written_at_once
+):
+    """Two teams of one recipe: the id of one is the record key of the other.
+
+    Fault: a row of the merge went into the file that was left, and the conversation
+    that went on in the new one could not be read any more.
+    """
     async with _engine(tmp_path) as engine:
         await _add(engine, "bob", "bob")
         await _add(engine, "alice", "alice")
@@ -179,6 +200,13 @@ async def test_an_id_that_is_a_record_key_on_the_other_side_is_not_reused(tmp_pa
         triggers = second.agent.trigger_manager._triggers
         assert "channel_alice_2_team" in triggers
         assert "channel_alice_team" not in triggers
+
+        for creature, key in ((first, "alice"), (second, "alice_2")):
+            past = f"{creature.creature_id} past"
+            assert (await creature.run("Go on")).ok
+            kept = store.load_conversation(key) or []
+            typed = [one["content"] for one in kept if one["role"] == "user"]
+            assert typed == [past, "Go on"]
 
 
 class _Hold:

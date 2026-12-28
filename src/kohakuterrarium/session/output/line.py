@@ -137,6 +137,8 @@ class LineOutputMixin:
         self._line_known = messages
         self._line_row = self._submit_store_write(
             self._write_line,
+            self._store,
+            self._event_key_prefix,
             self._line_row,
             pieces,
             messages,
@@ -154,6 +156,8 @@ class LineOutputMixin:
 
     def _write_line(
         self,
+        store: Any,
+        name: str,
         before: Future | None,
         pieces: list[Any],
         messages: list[Message],
@@ -164,7 +168,6 @@ class LineOutputMixin:
         is_told: bool,
         **fields: Any,
     ) -> int:
-        store, name = self._store, self._event_key_prefix
         try:
             goes_on = before.result() if before is not None else 0
         except Exception:

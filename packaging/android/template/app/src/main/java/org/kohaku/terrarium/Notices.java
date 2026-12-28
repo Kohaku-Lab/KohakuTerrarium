@@ -85,9 +85,14 @@ public final class Notices {
         );
     }
 
+    /** A message that comes once more, after its KohakuTerrarium was ended, makes no sound again. */
     private static void show(Context context, String kt, JSONObject message) {
         makeKinds(context);
-        post(context, kt, message, build(context, kt, message), "");
+        Bundle before = extrasOf(context, tagOf(kt, message));
+        boolean again = before != null && message.optString("id").equals(idOf(before));
+        // What became of the answer given here says more than the question.
+        if (again && !before.getString(STATE, "").isEmpty()) return;
+        post(context, kt, message, build(context, kt, message).setOnlyAlertOnce(again), "");
     }
 
     /**
@@ -201,7 +206,7 @@ public final class Notices {
         if (message == null) return;
         String tag = tagOf(kt, message);
         // Wiped away by the user since: that is the end of it.
-        if (!state.equals("sending") && !isShown(context, tag)) return;
+        if (!state.equals("sending") && extrasOf(context, tag) == null) return;
         Notification.MessagingStyle talk = talk(context, kt, message);
         // Without a sender it is the user's own.
         String said = about.optString("said") + " · " + line;
@@ -213,11 +218,12 @@ public final class Notices {
         post(context, kt, message, next, state);
     }
 
-    private static boolean isShown(Context context, String tag) {
+    /** What the notification ``tag`` carries; null when none is shown. */
+    private static Bundle extrasOf(Context context, String tag) {
         for (StatusBarNotification shown : manager(context).getActiveNotifications()) {
-            if (tag.equals(shown.getTag())) return true;
+            if (tag.equals(shown.getTag())) return shown.getNotification().extras;
         }
-        return false;
+        return null;
     }
 
     // ── how it looks ─────────────────────────────────────────────────
