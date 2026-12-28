@@ -18,6 +18,9 @@ other program itself, that is an [external creature](external-creatures.md).
 
 The one entry for all three ways, and which one when: [Connect Claude Code, Codex, agy and others](connect-agents.md).
 
+<img class="when-light" src="../pictures/symbionts-graph-light.webp#gh-light-mode-only" alt="The graph of a session with a creature and an agent from outside, joined by a line" width="367">
+<img class="when-dark" src="../pictures/symbionts-graph-dark.webp#gh-dark-mode-only" alt="The graph of a session with a creature and an agent from outside, joined by a line" width="367">
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
@@ -38,6 +41,9 @@ kt link invite                  # rights of a normal creature
 kt link invite --privileged     # rights of a creature you add yourself
 kt link invite --kt             # manages the whole KT
 ```
+
+<img class="when-light" src="../pictures/symbionts-invite-light.webp#gh-light-mode-only" alt="What an invited agent shall do, and what it may do" width="544">
+<img class="when-dark" src="../pictures/symbionts-invite-dark.webp#gh-dark-mode-only" alt="What an invited agent shall do, and what it may do" width="544">
 
 You get a short text. Paste it into your chat with the agent and add what you want from it. It
 holds the command that joins; `--name` in it gives the agent another name:

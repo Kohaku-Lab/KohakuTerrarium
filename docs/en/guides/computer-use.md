@@ -14,6 +14,9 @@ Give a creature a screen, a mouse and a keyboard of its own, and it works in any
 model in 3D, mix sound, play, fill in a form, or try the application it is building. You go on working
 at your own screen meanwhile, watch it live beside the chat, and take over whenever you want.
 
+<img class="when-light" src="../pictures/screens-chat-light.webp#gh-light-mode-only" alt="A creature works in a 3D program on its own desktop; the picture of the screen stands in the conversation" width="396">
+<img class="when-dark" src="../pictures/screens-chat-dark.webp#gh-dark-mode-only" alt="A creature works in a 3D program on its own desktop; the picture of the screen stands in the conversation" width="396">
+
 One call of a creature holds a whole list of steps, so it does a stretch of work at once and looks at the
 result: click (also on a word it reads), drag, type, use menus, repeat, wait until a text or a file is there, run a
 script, record the sound.
@@ -46,6 +49,9 @@ creature has them.
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
 | Second Windows seat (experimental) | a second desktop of your Windows, with its own mouse and keyboard | Windows Pro, Enterprise or Education; an administrator once, and your password |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
+
+<img class="when-light" src="../pictures/screens-places-light.webp#gh-light-mode-only" alt="Settings, Computer and browser: the places where creatures work, each with a button or a switch" width="486">
+<img class="when-dark" src="../pictures/screens-places-dark.webp#gh-dark-mode-only" alt="Settings, Computer and browser: the places where creatures work, each with a button or a switch" width="486">
 
 A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your

@@ -11,6 +11,9 @@ tags:
 
 ktui is the whole of KT in a terminal: talk with one creature or a team, change the graph while they work, answer
 what waits for you, watch what runs, and reach every setting, also over SSH. `kt` opens it;
+<img class="when-light" src="../pictures/ktui-chat-light.webp#gh-light-mode-only" alt="ktui in full screen: creatures and channels on the left, the conversation of one of them, and its question to answer" width="750">
+<img class="when-dark" src="../pictures/ktui-chat-dark.webp#gh-dark-mode-only" alt="ktui in full screen: creatures and channels on the left, the conversation of one of them, and its question to answer" width="750">
+
 [Terminal commands](terminal-commands.md) has every way to start and install it (with `pip` it is the extra
 `ktui`: `pip install "kohakuterrarium[ktui]"`).
 
@@ -71,6 +74,12 @@ The width of the terminal decides what stands beside the chat:
 `alt+r` and `alt+s` hide and show the two panels, `F6` moves the keys from one area to the next.
 Drag a divider to change a width; ktui remembers it.
 
+<img class="when-light" src="../pictures/ktui-graph-light.webp#gh-light-mode-only" alt="The page Graph: a table of creatures and channels with who sends and who listens" width="614">
+<img class="when-dark" src="../pictures/ktui-graph-dark.webp#gh-dark-mode-only" alt="The page Graph: a table of creatures and channels with who sends and who listens" width="614">
+
+<img class="when-light" src="../pictures/ktui-work-light.webp#gh-light-mode-only" alt="The page Work: what needs you, what runs, and the drives" width="432">
+<img class="when-dark" src="../pictures/ktui-work-dark.webp#gh-dark-mode-only" alt="The page Work: what needs you, what runs, and the drives" width="432">
+
 ## The conversation
 
 - **Tool calls** in a row fold into one line that names the files they changed, such as
@@ -126,6 +135,9 @@ Accounts, other devices, screens, the kinds of drives and updates are set in the
 **More on the page** opens it when the session runs in a server.
 
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
+
+<img class="when-light" src="../pictures/ktui-find-light.webp#gh-light-mode-only" alt="ctrl+k with the word model: commands, settings and models that fit" width="530">
+<img class="when-dark" src="../pictures/ktui-find-dark.webp#gh-dark-mode-only" alt="ctrl+k with the word model: commands, settings and models that fit" width="530">
 
 ## Your whole KT
 

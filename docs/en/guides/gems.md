@@ -75,6 +75,9 @@ price is known, and tokens, with those that came from the cache apart. Its sub-a
 counted; sessions it started count for themselves. The seven days on its page may be more than
 the entries added up, because they hold the sessions it started too.
 
+<img class="when-light" src="../pictures/gems-diary-light.webp#gh-light-mode-only" alt="The page of a Gems: when it wakes next, buttons to wake it, let it rest and talk, and its diary" width="390">
+<img class="when-dark" src="../pictures/gems-diary-dark.webp#gh-dark-mode-only" alt="The page of a Gems: when it wakes next, buttons to wake it, let it rest and talk, and its diary" width="390">
+
 ## What it uses in a month
 
 The setup, its settings, `kt gems show` and `/gems` say it in one line: tokens, and money where

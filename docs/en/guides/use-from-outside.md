@@ -45,6 +45,9 @@ was open opens again by itself. To let creatures run on a second computer too, s
    while you are out. If you close the question, the phone keeps waiting for up to five minutes; answer it in the same
    place in the settings.
 
+<img class="when-light" src="../pictures/pair-3-allow-light.webp#gh-light-mode-only" alt="The question on the computer whether to allow a phone, with the number both must show" width="416">
+<img class="when-dark" src="../pictures/pair-3-allow-dark.webp#gh-dark-mode-only" alt="The question on the computer whether to allow a phone, with the number both must show" width="416">
+
 In a terminal, for example over SSH:
 
 ```bash

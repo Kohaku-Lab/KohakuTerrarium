@@ -61,6 +61,9 @@ More can be said with it, in the line or in the form **New Drive**:
 and sets its own next wake, "in 40 minutes, look at the loss". At each wake it reads the time, how long it has been at
 the task and what still runs, so it notices what hangs. It has no limit in time or turns.
 
+<img class="when-light" src="../pictures/goal-persistent-light.webp#gh-light-mode-only" alt="A creature that is to keep an eye on a website looks, and sets the time of its next look itself" width="412">
+<img class="when-dark" src="../pictures/goal-persistent-dark.webp#gh-dark-mode-only" alt="A creature that is to keep an eye on a website looks, and sets the time of its next look itself" width="412">
+
 - While background work runs and it set no wake, it is woken every 30 minutes.
 - When a turn ends with nothing left to wait for, it is asked once whether the task is finished.
 - Stop pauses it until your next message.

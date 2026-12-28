@@ -64,6 +64,7 @@ const pages = [
       "start",
       "guides/getting-started.md",
       "guides/setting-up.md",
+      "guides/where-it-runs.md",
       "guides/models-and-keys.md",
       "guides/asking-before-changes.md",
       "guides/from-2-to-3.md",

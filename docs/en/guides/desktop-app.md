@@ -176,6 +176,9 @@ right-click there goes to that screen. A picture of another website that does no
 KT read it opens in your browser and cannot be copied or saved here. In a browser and
 on a phone, the menu of the browser is used.
 
+<img class="when-light" src="../pictures/desktop-picture-light.webp#gh-light-mode-only" alt="The menu of a picture: copy, save, open in a new window" width="395">
+<img class="when-dark" src="../pictures/desktop-picture-dark.webp#gh-dark-mode-only" alt="The menu of a picture: copy, save, open in a new window" width="395">
+
 ## Dragging generated images out
 
 In the installed desktop app, drag a tool's session-artifact image from the chat

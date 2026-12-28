@@ -30,6 +30,9 @@ Press the microphone, speak, press it again. Or hold it and let go when you are 
 keyboard it is `Ctrl+Shift+Space`, also pressed or held; `Esc` throws the recording away. The
 browser or the system asks once whether KT may use the microphone.
 
+<img class="when-light" src="../pictures/voice-speak-light.webp#gh-light-mode-only" alt="The message box while it records, with the model that listens" width="416">
+<img class="when-dark" src="../pictures/voice-speak-dark.webp#gh-dark-mode-only" alt="The message box while it records, with the model that listens" width="416">
+
 The text goes to where the cursor is. **Undo** takes it out again. When nothing came of it, the
 line over the box says why and the recording stays for another try, also after a reload of the
 page. It is deleted when it has been written down, when you delete it, when you begin a new one in
@@ -56,6 +59,9 @@ for five minutes. "This computer" is the one KT runs on, also when you speak int
 | Qwen3-ASR 0.6B         | many languages                                                   | 811 MB   |
 | Breeze ASR 25          | Chinese of Taiwan with English; slower, needs more memory        | 1.1 GB   |
 | Whisper large v3 turbo | many languages; exact and the slowest without a graphics card    | 547 MB   |
+
+<img class="when-light" src="../pictures/voice-models-light.webp#gh-light-mode-only" alt="The models on this computer, one in use and others with a button to download them" width="520">
+<img class="when-dark" src="../pictures/voice-models-dark.webp#gh-dark-mode-only" alt="The models on this computer, one in use and others with a button to download them" width="520">
 
 They run on Windows (x64), macOS and Linux (x64 and ARM). They do not run on Android: a KT that
 runs on the phone itself takes a service, and a phone that opens the KT of a computer uses the
