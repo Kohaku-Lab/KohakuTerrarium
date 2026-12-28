@@ -13,6 +13,7 @@ import threading
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args, get_origin
 
 import pytest
 from fastapi import HTTPException
@@ -858,6 +859,21 @@ NO_FOLDER = {
 }
 
 
+def _lists(dependant) -> set[str]:
+    """The names in the body of a request that hold a list."""
+    models = [
+        getattr(field.field_info, "annotation", None) for field in dependant.body_params
+    ]
+    fields = [getattr(model, "model_fields", None) or {} for model in models]
+    names = {
+        name
+        for of_model in fields
+        for name, field in of_model.items()
+        if list in map(get_origin, (field.annotation, *get_args(field.annotation)))
+    }
+    return names.union(*map(_lists, dependant.dependencies))
+
+
 def test_every_path_parameter_refuses_a_closed_folder(host):
     """A new route that takes a path fails until it asks for the caller's folders."""
     app = _app()
@@ -872,6 +888,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "works_at": None,
         "package_tools_here": False,
         "args": {},
+        "views": 0,
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):
@@ -894,17 +911,39 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
                     r"\{[^}]+\}", lambda part: ids.get(part.group(), "x"), template
                 )
                 closed = str(host.closed)
+                named = [closed] if name in _lists(dependant) else closed
                 answer = ann.request(
                     method,
                     url,
                     params={name: closed} if name in query else None,
-                    json={key: filler.get(key, "x") for key in body} | {name: closed},
+                    json={key: filler.get(key, "x") for key in body} | {name: named},
                 )
                 admin = answer.status_code == 403 and "admin_only" in answer.text
                 if not (_closed(answer) or admin):
                     open_.append((method, template, name, answer.text[:200]))
     assert not open_, "\n".join(map(str, open_))
     assert unused == set(), "these are no parameters any more"
+
+
+def test_a_page_names_no_file_that_is_closed_to_its_account(host):
+    app = _app()
+    with TestClient(app):
+        ann = _as(app, ANN)
+        creature = {"session": _started(ann, host.open), "creature": "probe"}
+        closed = str(host.closed / "note.txt")
+        for reader in ({}, creature):
+            asked = {"folder": f"{host.open}/", **reader}
+            key = ann.post("/api/files/page-folder", json=asked).json()["key"]
+            beside = f"/api/files/beside/{key}"
+            url = f"/api/files/page-folder/{key}"
+            mine = ann.post(url, json={"paths": [str(host.open / "note.txt")]}).json()
+            assert ann.get(f"{beside}/{mine['names'][0]}").text == "open"
+            # A creature may have files there: then the read of the file is refused.
+            answer = ann.post(url, json={"paths": [closed]})
+            if reader:
+                [name] = answer.json()["names"]
+                answer = ann.get(f"{beside}/{name}")
+            assert answer.status_code == 403 and "closed" not in answer.text[:20]
 
 
 def test_an_account_with_limits_looks_only_at_the_places_open_to_it(host):
