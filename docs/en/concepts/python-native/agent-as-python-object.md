@@ -11,9 +11,8 @@ tags:
 
 ## What it is
 
-In KohakuTerrarium, an agent is not a config file; the config file
-just describes one. The primary public handle is a running `Creature`: an
-async Python object hosted by a `Terrarium` engine. A sub-agent is the same
+In KohakuTerrarium an agent is an async Python object, and a config file
+describes one. The primary public handle is a running `Creature`, hosted by a `Terrarium` engine. A sub-agent is the same
 agent runtime nested inside a parent creature. `Studio` is the management
 facade above the engine for catalog, identity, active sessions, persistence,
 attach, and editor flows. The lower-level `kohakuterrarium.core.agent.Agent`
@@ -94,9 +93,8 @@ async with Studio() as studio:
 
 ## What you can therefore do
 
-The real payoff is not "agents are Python"; it is "because agents
-are Python, and modules are Python, you can put an agent inside any
-module." Some concrete patterns:
+Because agents are Python and modules are Python, you can put an agent inside any
+module. Some concrete patterns:
 
 ### Agent inside a plugin (smart guard)
 
@@ -136,9 +134,7 @@ routing, wire in an agent that reads the stream and decides.
 ## The cross-refs this enables
 
 The [patterns](../patterns.md) doc spells each of these out with
-minimal snippets. This concept doc exists to make clear that *none
-of them are special*. They are straightforward applications of
-"agent is a first-class Python value."
+minimal snippets.
 
 ## Don't be bounded
 

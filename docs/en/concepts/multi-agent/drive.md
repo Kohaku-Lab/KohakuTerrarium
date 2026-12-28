@@ -27,14 +27,9 @@ graph owns its Drive records the same way it owns its session store.
 A creature runs perfectly well with zero Drives, and a Terrarium built
 with `DriveRuntimeConfig(enabled=False)` has no Drive machinery at all.
 
-A Drive is deliberately **not**:
-
-- a seventh creature component (Controller / Input / Trigger / Tool /
-  Output / sub-agent / plugin stay the whole list);
-- a creature-owned or session-owned goal loop;
-- an LLM, planner, evaluator, or motivational faculty;
-- a replacement for triggers, tools, plugins, sessions, or channels;
-- a promise that an external side effect runs *exactly once*.
+It thinks nothing itself: planning, judging and working stay with the creature, whose parts (controller, input,
+trigger, tool, output, sub-agent, plugin) are the same with a Drive as without. Delivery is
+[at least once](#delivery-at-least-once-logically-deduplicated), so an outside effect can happen twice after a crash.
 
 ## Why it exists
 
@@ -176,7 +171,7 @@ plugin, controller, tool, and output path any trigger uses. The
 dispatcher does not call any private agent method and does not start a
 second reasoning loop; the creature stays the single-turn serializer.
 
-The delivery guarantee, stated honestly:
+The delivery guarantee:
 
 > Physical Drive event delivery is **at least once**. Processing is
 > logically deduplicated by delivery ID, Drive revision, lifecycle
@@ -210,7 +205,9 @@ other reason, such as an explicit pause, is left alone. A stop also pauses
 the other Drives of that creature that would give it a further turn by
 themselves, whatever started the interrupted turn.
 
-### Recovery is honest about uncertainty
+<a id="recovery-is-honest-about-uncertainty"></a>
+
+### An interrupted attempt
 
 If a creature stops (or the process crashes) between admission and
 acknowledgement, the prior attempt is **uncertain**: it may or may not

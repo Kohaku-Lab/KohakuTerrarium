@@ -22,7 +22,7 @@ process; multiple disconnected graphs may coexist inside it.
 
 A standalone agent is a **1-creature graph** in the engine. A
 multi-creature team is a **connected graph** wired by channels. The
-config file you used to call a "terrarium" is now a **recipe**: a
+file `terrarium.yaml` is a **recipe**: a
 sequence of "add these creatures, declare these channels, wire these
 edges" that the engine executes. The engine itself is always present;
 the recipe just populates it.
@@ -181,8 +181,7 @@ others can DM it via `send_channel`) and, if a root exists, a
   channel graph; mutations return a delta describing
   `merge` / `split` / `nothing`. The engine layers live state on top.
 - `terrarium/creature/host.py`: `Creature`, the engine's per-creature
-  wrapper. Combines the old standalone-agent and channel-aware
-  surfaces into one type.
+  wrapper around a live agent, alone or in a team.
 - `terrarium/recipe/loader.py`: walks a `TerrariumConfig` and applies it to
   the engine: declare channels, auto-direct channels per creature,
   `report_to_root` when a root is declared, wire listen / send edges,
@@ -251,25 +250,14 @@ terrarium; kt-biome's `deep_research` and `swe_team` do exactly that.
 See [the terrariums guide](../../guides/terrariums.md#output-wiring)
 for the config shape and mixed patterns.
 
-## Position, honestly
+<a id="position-honestly"></a>
 
-We treat terrarium as a **proposed architecture** for horizontal
-multi-agent rather than a fully settled one. The pieces work together
-today (wiring + channels + hot-plug + observation + lifecycle pings to
-root), and the kt-biome terrariums exercise them end to end. What we're
-still learning is the idiom: when to prefer wiring vs. channels, how
-to express conditional branches without hand-rolled channel plumbing,
-how to surface wiring activity in the UI on par with channel traffic.
+## When a team, when sub-agents
 
-Use it where the workflow is genuinely multi-creature and you want the
-creatures to stay portable. Use sub-agents (vertical) when the task
-naturally decomposes inside one creature; vertical stays simpler for
-most "I need context isolation" instincts. Both are legitimate; the
-framework doesn't pick.
-
-For the full set of improvements we're exploring (UI surfacing of
-wiring events, conditional wiring, content modes, wiring hot-plug), see
-[the ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
+Use a team where the parts are different creatures that should stay portable, last, or run on different models
+and machines. Use sub-agents when the task decomposes naturally inside one creature: that is the simpler
+answer to "I need context isolation". A wire carries every turn end and has no condition; a decision
+goes through a channel.
 
 ## Don't be bounded
 

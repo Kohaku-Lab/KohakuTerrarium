@@ -8,13 +8,8 @@ tags:
 
 # Patterns
 
-None of the patterns on this page required a new framework feature.
-They fall out of combining modules that already exist. Every one of
-them is a shape you can build today from the six modules, channels,
-plugins, and the Python-native substrate.
-
-Use this page as a catalogue, or as proof that the abstractions were
-worth keeping small.
+A group chat, a guard that thinks, a watcher that decides when to wake: shapes you can build today from the six modules,
+channels, plugins and plain Python. Take one as it is, or combine them.
 
 ## 1. Group chat via tool + trigger
 
@@ -174,11 +169,11 @@ not tools. They cost nothing to invoke.
 **Use when.** You want the LLM to inspect its own state mid-turn
 without burning a tool slot on it.
 
-## Not a closed set
+<a id="not-a-closed-set"></a>
 
-The point of this page is not the patterns themselves. It is that
-small, composable modules produce useful shapes you do not have to
-hard-code. If a pattern here is close to what you need, the tweak
+## Your own
+
+If a pattern here is close to what you need, the tweak
 probably fits within the same building blocks. If you invent a new
 one, open a PR against this file.
 

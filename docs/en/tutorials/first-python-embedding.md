@@ -21,8 +21,7 @@ it.
 
 **Prerequisites:** Python 3.12 or newer, and you can read `async` / `await`.
 
-An agent in this framework is not a config; it is a Python object. A
-config describes one; `Agent.build(...)` constructs one you own. See
+An agent is a Python object. A config describes one; `Agent.build(...)` constructs one you own. See
 [agent-as-python-object](../concepts/python-native/agent-as-python-object.md)
 for the mental model.
 

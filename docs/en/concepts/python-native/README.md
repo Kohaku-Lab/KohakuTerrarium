@@ -14,8 +14,7 @@ agent is an async Python object. A terrarium is a Python runtime. A
 plugin is a Python class. A tool is a Python class. The compose
 algebra is a Python API.
 
-This is not a coincidence. It is a deliberate property of the
-framework: because everything is Python, agents and their parts can
+Because everything is Python, agents and their parts can
 be used as values inside *other* parts. A plugin can embed an agent.
 A trigger can embed an agent. A tool can embed an agent. That is how
 a lot of interesting patterns (smart guards, adaptive watchers,

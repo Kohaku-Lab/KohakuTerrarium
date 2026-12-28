@@ -51,8 +51,7 @@ wheel. The substrate (the parts that every agent needs and that are
 almost identical across them) stays in one place. The genuinely new
 part is what you write.
 
-That substrate is what KohakuTerrarium is. A **framework for agents**,
-not another agent.
+That substrate is what KohakuTerrarium is: a **framework for agents**.
 
 ## What "substrate" means here
 
@@ -78,15 +77,12 @@ A concrete list, for calibration:
 These are the parts you do not want to rebuild when you want to try a
 new agent design.
 
-## What KohakuTerrarium is not
+## What you run
 
-- **Not an agent product.** You do not "run KohakuTerrarium." You run a
-  creature built with it. If you want out-of-the-box creatures to try,
-  the [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) pack
-  is the showcase.
-- **Not a workflow engine.** Nothing here assumes your agent follows a
-  fixed sequence of steps.
-- **Not a general-purpose LLM wrapper.** It does not try to be.
+You run creatures. Ready ones come with the
+[`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) pack; your own are a folder with a config and a
+prompt. A creature decides its next step itself, and where a fixed order is wanted you wire it, or write it
+as a [flow in Python](../../guides/composition.md).
 
 ## Positioning, in one sentence
 

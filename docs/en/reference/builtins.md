@@ -871,14 +871,14 @@ contribute one-line or short paragraph guidance into the aggregated
 
 ## Compose algebra
 
-Operator precedence: `* > | > & > >>`.
+Operator precedence, as in Python: `*`, then `>>`, then `&`, then `|`.
 
 | Operator | Meaning |
 |---|---|
 | `a >> b` | Sequence (auto-flatten). `>> {key: fn}` forms a Router. |
 | `a & b` | Product (`asyncio.gather`; broadcast input). |
 | `a \| b` | Fallback (catch exception, try next). |
-| `a * N` | Retry (N additional attempts). |
+| `a * N` | Retry (up to N attempts in all). |
 
 Factories: `Pure`, `Sequence`, `Product`, `Fallback`, `Retry`,
 `Router`, `Iterator`. Wrapping helpers: `agent(config_path)` for
