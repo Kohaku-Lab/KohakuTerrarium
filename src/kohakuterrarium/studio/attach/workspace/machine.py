@@ -73,10 +73,11 @@ class NodeFiles:
     async def read(self, path: str) -> dict[str, Any]:
         return await self._call("read", path=path)
 
-    async def open(self, path: str) -> FileSource:
+    async def open(self, path: str, within: str | None = None) -> FileSource:
+        held = {} if within is None else {"within": within}
         return await file_in_parts(
             lambda offset, size: self._call(
-                "part", path=path, offset=offset, size=size
+                "part", path=path, offset=offset, size=size, **held
             ),
             pace_from(self._service, self._node),
         )

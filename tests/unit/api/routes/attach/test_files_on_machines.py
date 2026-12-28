@@ -249,6 +249,18 @@ async def test_a_file_of_the_conversation_is_read_where_the_creature_runs(
         answer = await client.get(f"/files/{what}", params=stranger)
         assert (answer.status_code, answer.json()["code"]) == (404, "not_running")
 
+    # What a page loads stays within its folder, "" being the one the creature works in.
+    whole = {"path": str(folders.work / "page.html"), **files._node}
+    for asked, folder, status in (
+        ({"path": "page.html", **at}, "", 200),
+        ({"path": "page.html", **at}, "site/", 403),
+        (outside, "", 403),
+        (whole, str(folders.work), 200),
+        (whole, str(folders.other), 403),
+    ):
+        answer = await client.get("/files/raw", params={**asked, "within": folder})
+        assert answer.status_code == status, (asked, folder)
+
     monkeypatch.setattr(scoped, "MAX_SHOWN_BYTES", 3)
     shown = {"path": "page.html", **at}
     answer = await client.get("/files/raw", params=shown)

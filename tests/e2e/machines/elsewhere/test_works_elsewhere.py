@@ -136,6 +136,16 @@ def test_a_creature_works_on_a_machine_that_calls(tmp_path):
                 "path": page["path"],
             }
             assert "over there" in server.http.get("/api/files/raw", params=named).text
+            # The page of a file there loads what lies beside it, and nothing from further up.
+            (there / "up.txt").write_text("further up", encoding="utf-8")
+            reader = {"session": session, "creature": named["speaker"]}
+            key = server.post("/api/files/page-folder", {**reader, "folder": ""})["key"]
+            beside = server.http.get(
+                f"/api/files/beside/{key}/note.txt", headers={"Range": "bytes=8-"}
+            )
+            assert (beside.status_code, beside.text) == (206, "over there")
+            up = {**reader, "path": "../up.txt", "within": ""}
+            assert server.http.get("/api/files/raw", params=up).status_code == 403
 
             join = f"/api/sessions/active/{session}"
             for name, place in {"mate": "called:shed:~/work", "stays": ""}.items():

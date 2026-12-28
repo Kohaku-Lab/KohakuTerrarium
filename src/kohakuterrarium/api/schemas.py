@@ -279,6 +279,15 @@ class FileDelete(BaseModel):
     path: str
 
 
+class PageFolderOpen(BaseModel):
+    """Request body for a key to the ``folder`` of a page, which ends with a slash;
+    empty for the working directory of the creature."""
+
+    folder: str
+    session: str | None = None
+    creature: str | None = None
+
+
 class FileMkdir(BaseModel):
     """Request body for creating a directory."""
 

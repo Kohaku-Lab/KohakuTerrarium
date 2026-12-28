@@ -29,7 +29,7 @@
         </CodeFileView>
       </div>
       <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
-      <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" bridge fill />
+      <AppFrame v-else-if="view === 'html' && text" :key="`${text.modified} ${folder?.base}`" :html="text.content" :title="name" :folder="folder" bridge fill @open-file="openBeside" @folder-gone="load()" />
       <template v-else-if="url || kind === 'binary'">
         <PictureView v-if="kind === 'image'" :key="payload.path" :src="url" :name="name" :drawing="/\.svg$/i.test(name)" data-test="file-image" />
         <iframe v-else-if="kind === 'pdf' && canShowPdf" :src="pdfUrl" :title="name" class="w-full h-full border-0" data-test="file-pdf" />
@@ -72,14 +72,15 @@ import { provideFileLinks } from "@/features/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/editor"
 import { THIS_SERVER } from "@/features/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
-import { downloadWorkspaceFile, fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
+import { downloadWorkspaceFile, fileErrorText, imageUrl, openPageFolder, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
  * {path, line, endLine, place, machine, scope: {session, creature}, from, back}.
- * With `machine` the file is any one there, by its whole path.
+ * With `machine` the file is any one there, by its whole path. `folder` is that of the page
+ * whose link led here: this one too may load what lies there; `hash` is the place in it.
  * `from` is the file whose text named it, so the path is tried beside that file
  * first; `back` is the side view ({kind, payload}) to return to. `place` is what a
  * reference says of its lines, which are looked for when the file changed. `bare`
@@ -108,6 +109,8 @@ const loading = ref(false)
 const source = ref(false)
 const { copied, copy } = useCopy()
 const foundPath = ref("")
+// What a page may load from its folder.
+const folder = shallowRef(null)
 
 const kind = computed(() => fileKind(props.payload.path))
 const name = computed(() => baseName(props.payload.path))
@@ -198,12 +201,18 @@ async function load({ again = false } = {}) {
   const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
   try {
     const read = asText ? readWorkspaceText : readWorkspaceBlob
-    const found = await locate((path) => read(whose.value, path, options))
-    const shown = asText ? "" : await imageUrl(found.value)
+    const opened = again && folder.value
+    const found = await locate(async (path) => {
+      const beside = kind.value === "html" && (opened || openPageFolder(whose.value, path, props.payload.folder))
+      const [content, its] = await Promise.all([read(whose.value, path, options), beside])
+      return { content, its: its || null }
+    })
+    const shown = asText ? "" : await imageUrl(found.value.content)
     if (request !== mine) return void URL.revokeObjectURL(shown)
     dropUrl()
-    const same = again && asText && text.value?.content === found.value.content
-    if (!same) text.value = asText ? found.value : null
+    const same = again && asText && text.value?.content === found.value.content.content
+    if (!same) text.value = asText ? found.value.content : null
+    folder.value = found.value.its && { ...found.value.its, hash: props.payload.hash }
     url.value = shown
     foundPath.value = found.path
     error.value = null
@@ -254,6 +263,13 @@ provideFileMedia(
   () => shownPath.value,
 )
 provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
+
+/** Show another file that the page leads to, with the way back to this one. */
+function openBeside({ path, hash }) {
+  const { scope, machine: node } = props.payload
+  const { root } = folder.value
+  ctx.openSide("file", { path: root + path, hash, folder: root, scope, machine: node, back: { kind: "file", payload: props.payload } })
+}
 
 const copyPath = () => copy(fullPath.value)
 

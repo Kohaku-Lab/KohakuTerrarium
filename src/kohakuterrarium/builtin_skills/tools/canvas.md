@@ -57,6 +57,10 @@ The result names what will not load.
 fails, so say in the page what is missing. `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
 
+A page with sounds, films, fonts or more pages of its own is no pearl: write it into the
+working folder with its files beside it, use relative names, and name it in your answer.
+The user opens it there, and it loads all that lies in its folder and below.
+
 ### How much is enough
 
 A page answers one question, on its first screen.

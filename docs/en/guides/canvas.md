@@ -94,6 +94,27 @@ name of the page and of the message; click it to see what was sent.
 When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
 creature reads them with your next message.
 
+## A page in the working folder
+
+A creature can also write a page into its folder, with sounds, films, pictures, styles and scripts beside
+it, and name it in the chat. That is no pearl: click its name, and it opens beside the chat (on a phone on
+a page of its own) with everything that lies in the folder of the page and below:
+
+- Pictures, sounds and films of any size; you can wind through them while they load.
+- Style sheets, scripts, modules and fonts, also what these load themselves, and data it reads with `fetch`.
+- Other pages: a link opens the next one in the same place, and the arrow at the top left leads back.
+
+It works the same for a creature on another machine, on a phone and through an address from outside.
+A page shown with a question loads these files too.
+
+What is not there, lies outside the folder of the page (`../sound.mp3`, `/assets/app.js`) or cannot be played by your
+browser is named in a line above the page. Only pictures may lie elsewhere in the working folder. A page does
+not show another page inside itself.
+
+What the page reads stays in it. It reaches the internet only where you allow a host, as a pearl does, and a host you allow
+can then receive what the page read. A link whose address the page puts together itself asks for its host in
+the same line. In VS Code such a page has its pictures only; the browser shows it whole.
+
 ## Versions
 
 An earlier version shows **Viewing version 1** above it, with three choices:

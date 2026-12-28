@@ -43,7 +43,7 @@ async def delete(path: str) -> dict[str, Any]:
         return await files.delete_file(path)
 
 
-def _named(folder: str, path: str) -> Path:
+def _named(folder: str, path: str, within: str | None = None) -> Path:
     """The regular file that a text of the conversation names."""
     base = folder_here(folder)
     found = coerce_fs_path(path.strip()).expanduser()
@@ -52,12 +52,16 @@ def _named(folder: str, path: str) -> Path:
         raise WorkspaceFileError("directory", f"{path} is a folder.")
     if not found.is_file():
         raise WorkspaceFileError("missing", f"{path} does not exist.")
+    if within is not None:
+        files.require_within(found, base / coerce_fs_path(within or "."))
     return found
 
 
-def named(folder: str, path: str, limit: int | None) -> dict[str, Any]:
+def named(
+    folder: str, path: str, limit: int | None, within: str | None = None
+) -> dict[str, Any]:
     """The full path, size and type of a file that the conversation names."""
-    found = _named(folder, path)
+    found = _named(folder, path, within)
     size = found.stat().st_size
     if limit is not None and size > limit:
         raise WorkspaceFileError("too_large", f"{path} is too large.")
@@ -92,9 +96,11 @@ def text(folder: str, path: str) -> dict[str, Any]:
     }
 
 
-def part(path: str, offset: int, size: int, folder: str = "") -> dict[str, Any]:
+def part(
+    path: str, offset: int, size: int, folder: str = "", within: str | None = None
+) -> dict[str, Any]:
     """Some bytes of a file, and what tells whether it changed meanwhile."""
-    found = _named(folder, path)
+    found = _named(folder, path, within)
     try:
         with open_to_read(found) as file:
             file.seek(offset)

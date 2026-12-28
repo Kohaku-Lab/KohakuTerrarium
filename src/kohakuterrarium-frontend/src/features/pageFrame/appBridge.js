@@ -4,7 +4,8 @@
  * Only messages whose ``source`` is this frame's window are handled. An app
  * may send a message to the agent only shortly after the user interacted with
  * the frame, as the host sees it (focus moving into the frame, or the pointer
- * over it while it has focus).
+ * over it while it has focus). What the page of a file asks about the files
+ * beside it goes to ``onFile(what, params)``.
  */
 
 export const INTERACTION_WINDOW_MS = 5000
@@ -25,6 +26,7 @@ export function createAppBridge({
   onPointed,
   getPicture,
   openLink,
+  onFile,
   now = () => Date.now(),
 }) {
   let interactionAt = -Infinity
@@ -114,6 +116,12 @@ export function createAppBridge({
             (url) => reply(msg.id, url),
             (error) => reply(msg.id, null, error?.message || "the picture did not load"),
           )
+        break
+      case "kt/openFile":
+      case "kt/save":
+      case "kt/filesAsked":
+      case "kt/fileRefused":
+        onFile?.(msg.method.slice(3), params)
         break
       case "kt/resize":
         if (Number.isFinite(params.height)) onResize?.(params.height)

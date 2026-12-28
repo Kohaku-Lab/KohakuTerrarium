@@ -5,7 +5,7 @@
         <button type="button" class="kt-question-tab" :class="item ? '' : 'is-on'" :aria-pressed="!item" data-test="question-tab-text" @click="key = ''">{{ t("question.whole") }}</button>
         <button v-for="one in files" :key="one.key" ref="tabs" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ shownLabel(one) }}</button>
       </nav>
-      <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :number="spec.number" :version="leaves" :marks="marks" :closed="!open" :picking="picking" @pick="picking = $event" />
+      <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :number="spec.number" :version="leaves" :marks="marks" :closed="!open" :picking="picking" :scope="scope" @pick="picking = $event" @open-file="$emit('openFile', { ...$event, show: item.key })" />
       <div v-else class="px-4 py-3">
         <h3 class="m-0 mb-2 kt-text-title font-semibold text-warm-800 dark:text-warm-100">
           {{ spec.title }}<span v-if="spec.number > 1" class="ml-2 kt-text-caption font-normal text-warm-500">{{ t("pearl.version", { n: spec.number }) }}</span>
@@ -72,7 +72,9 @@ import { useI18n } from "@/platform/i18n/i18n"
  * and the answers below. `versions` are its other versions, `show` the key of the thing
  * to begin with, `machine` the one its creature runs on when that is
  * not the server, `away` the same while it is away and gets the answer later, `next` the
- * title of another one that waits. Emits `answer(action, values)`, `pearl(item)` and `next`.
+ * title of another one that waits, `scope` the `{session, creature}` whose files a shown page
+ * may load. Emits `answer(action, values)`, `pearl(item)`, `next`, and `openFile` when a page
+ * leads to another file: `{path, hash, folder}` with the key `show` of the page.
  */
 const props = defineProps({
   message: { type: Object, required: true },
@@ -81,8 +83,9 @@ const props = defineProps({
   away: { type: String, default: "" },
   machine: { type: String, default: "" },
   next: { type: String, default: "" },
+  scope: { type: Object, default: null },
 })
-const emit = defineEmits(["answer", "pearl", "next"])
+const emit = defineEmits(["answer", "pearl", "next", "openFile"])
 
 const MARKABLE = ["diff", "text", "image", "markdown"]
 

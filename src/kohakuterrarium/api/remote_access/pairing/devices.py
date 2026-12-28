@@ -87,11 +87,16 @@ class DeviceStore:
     def find(self, cookie: str, place: str) -> Device | None:
         """The device a cookie value belongs to, when it is good at ``place``."""
         device_id, _, secret = cookie.partition(".")
-        device = next((d for d in self.all() if d.id == device_id), None)
-        if device is None or device.place != place:
+        device = self.known(device_id, place)
+        if device is None:
             return None
         same = secrets.compare_digest(_hash(secret), device.secret_hash)
         return device if same else None
+
+    def known(self, device_id: str, place: str) -> Device | None:
+        """The allowed device of that id at ``place``, whoever asks."""
+        found = (d for d in self.all() if (d.id, d.place) == (device_id, place))
+        return next(found, None)
 
     def needs_touch(self, device: Device) -> bool:
         return self._clock() - device.used_at >= TOUCH_SECONDS

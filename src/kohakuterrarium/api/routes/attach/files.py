@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import Depends, Request
 
 from kohakuterrarium.api.answers.file_answer import file_answer
+from kohakuterrarium.api.auth.gates.page_folder import PageFolders
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.caller.account_folder import get_account_folder
 from kohakuterrarium.api.caller.conversation_media import (
@@ -23,7 +24,13 @@ from kohakuterrarium.api.caller.conversation_media import (
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.places.routes import place_for
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
+from kohakuterrarium.api.schemas import (
+    FileDelete,
+    FileMkdir,
+    FileRename,
+    FileWrite,
+    PageFolderOpen,
+)
 from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
@@ -78,9 +85,9 @@ class _FilesHere:
         await self._check(path)
         return await workspace_files.read_file(path)
 
-    async def open(self, path: str) -> FileSource:
+    async def open(self, path: str, within: str | None = None) -> FileSource:
         await self._check(path)
-        found = await workspace_files.find_file(path)
+        found = await workspace_files.find_file(path, within)
         return await asyncio.to_thread(file_here, found)
 
     async def write(self, path: str, content: str) -> dict[str, Any]:
@@ -203,6 +210,7 @@ async def read_file_raw(
     session: str | None = None,
     creature: str | None = None,
     download: bool = False,
+    within: str | None = None,
     conversation: str | None = None,
     speaker: str = "",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
@@ -215,6 +223,7 @@ async def read_file_raw(
     ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a
     ``download`` may be larger than what a page shows. A session that does not run gives
     the files below its folder, and what is not there comes from what it brought along.
+    A file that does not lie ``within`` a folder is refused (empty: the working directory).
     ``conversation`` and ``speaker`` name the session and
     creature that show the file, so that it is read on their machine.
     """
@@ -223,7 +232,7 @@ async def read_file_raw(
             await media.open(conversation, speaker, path), request.headers
         )
     if not _is_scoped(session, creature):
-        return file_answer(await files.open(path), request.headers)
+        return file_answer(await files.open(path, within), request.headers)
     limit = None if download else scoped_files.MAX_SHOWN_BYTES
     try:
         source = await scoped_files.open_file(
@@ -232,14 +241,41 @@ async def read_file_raw(
             creature,
             path,
             limit=limit,
+            within=within,
             private_closed=not paths.everything,
             here=paths.places(),
         )
     except WorkspaceFileError as exc:
-        source = await media.instead(session, creature, path, exc)
+        source = await media.instead(session, creature, path, exc, within)
         if limit is not None and source.size > limit:
             raise WorkspaceFileError("too_large", f"{path} is too large.") from None
     return file_answer(source, request.headers)
+
+
+@router.post("/page-folder")
+async def open_page_folder(
+    req: PageFolderOpen, request: Request, node: str = HOST_NODE, place: str = ""
+):
+    """A key with which the page of a file reads what lies beside it.
+
+    ``GET /beside/{key}/{name}`` then answers like :func:`read_file_raw` for this caller,
+    without a login of its own.
+    """
+    reader = {"node": node, "place": place}
+    if _is_scoped(req.session, req.creature):
+        reader = {"session": req.session, "creature": req.creature}
+    folders: PageFolders = request.app.state.page_folders
+    return {"key": folders.open(request.scope, req.folder, reader)}
+
+
+@router.get("/page-folder/{key}")
+async def missed_beside(key: str, request: Request):
+    """The names that a page asked for with ``key`` and that could not be read; ``known``
+    is false for a key that this server does not have any more."""
+    folder = request.app.state.page_folders.find(key)
+    missed = folder.missed if folder is not None else {}
+    names = [{"name": name, "code": code} for name, code in missed.items()]
+    return {"known": folder is not None, "missed": names}
 
 
 @router.get("/space")

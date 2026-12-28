@@ -135,10 +135,11 @@ async def part(
     offset: int,
     size: int,
     private_closed: bool,
+    within: str | None = None,
 ) -> dict[str, Any]:
     """A piece of a file from ``offset`` on, with the file's size and type."""
     await access.check(path, private_closed=private_closed)
-    found = await files.find_file(path)
+    found = await files.find_file(path, within)
     return await asyncio.to_thread(read_part, found, offset, size)
 
 
@@ -167,16 +168,21 @@ async def creature_find(
     path: str,
     limit: int | None,
     private_closed: bool,
+    within: str | None = None,
     here: CallerPlaces | None = None,
 ) -> dict[str, Any]:
     """The full path and type of a file named in the conversation of ``creature_id``;
-    ``elsewhere`` when it is not on this computer, but where the creature works."""
+    ``elsewhere`` when it is not on this computer, but where the creature works.
+    ``within`` refuses what does not lie in that folder."""
     creature = service.engine.get_creature(creature_id)
     if hands := _elsewhere(creature, path):
         asked = {"folder": hands.place.folder, "path": path, "limit": limit}
+        asked |= {} if within is None else {"within": within}
         return {**await ask_page(hands, "named", **asked), "elsewhere": True}
     check = access.checker(private_closed, here=here)
-    found = await asyncio.to_thread(conversation.find, creature, path, limit, check)
+    found = await asyncio.to_thread(
+        conversation.find, creature, path, limit, check, within
+    )
     return {"path": str(found[0]), "type": found[1]}
 
 
@@ -190,18 +196,20 @@ async def creature_part(
     size: int,
     limit: int | None,
     private_closed: bool,
+    within: str | None = None,
 ) -> dict[str, Any]:
     """:func:`part` of a file named in the conversation of ``creature_id``."""
     creature = service.engine.get_creature(creature_id)
     if hands := _elsewhere(creature, path):
         asked = {"folder": hands.place.folder, "path": path}
+        asked |= {} if within is None else {"within": within}
         if not offset and limit is not None:
             await ask_page(hands, "named", limit=limit, **asked)
         return await ask_page(hands, "part", offset=offset, size=size, **asked)
     check = access.checker(private_closed)
 
     def read_it() -> dict[str, Any]:
-        found, media_type = conversation.find(creature, path, limit, check)
+        found, media_type = conversation.find(creature, path, limit, check, within)
         return {**read_part(found, offset, size), "type": media_type}
 
     return await asyncio.to_thread(read_it)

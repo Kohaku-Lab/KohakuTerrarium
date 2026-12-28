@@ -5,12 +5,13 @@
  * and which requests of the page fail.
  *
  * `inside` is the page's side of the bridge: `call` and `note` reach the host,
- * `files` are pictures already here by their path, and `alone` marks a page
+ * `files` are pictures already here by their path, `go` follows a link of the page of a
+ * file and says whether it did, and `alone` marks a page
  * that is no frame, whose browser does links, copying and storage itself.
  *
  * The app frame gets this function as text, so it uses nothing outside itself.
  */
-export function fitPage(win, { call, note, files = {}, alone = false }) {
+export function fitPage(win, { call, note, files = {}, go = () => false, alone = false }) {
   const MAX_STORED_BYTES = 48 * 1024
   const doc = win.document
   const root = doc.documentElement
@@ -86,12 +87,13 @@ export function fitPage(win, { call, note, files = {}, alone = false }) {
       const link = event.composedPath().find((node) => node.matches?.("a[href],area[href]"))
       const href = link?.getAttribute("href")?.trim()
       if (!link || event.defaultPrevented || link.hasAttribute("download")) return
+      if (go(href)) return event.preventDefault()
       if (/^(#.|javascript:)/i.test(href)) return
       event.preventDefault()
       if (/^(https?:)?\/\//i.test(href)) kt.openLink(href.replace(/^\/\//, `https:$&`))
     })
     win.open = (url) => {
-      if (/^https?:/i.test(String(url))) kt.openLink(url)
+      if (!go(String(url ?? "")) && /^https?:/i.test(String(url))) kt.openLink(url)
       return null
     }
   }

@@ -57,27 +57,37 @@ class ConversationMedia:
         self._folders = folders
         self._paths = paths
 
-    async def open(self, session: str, creature: str, path: str) -> FileSource:
-        """The file ``path`` in what ``creature`` of ``session`` wrote or saw."""
+    async def open(
+        self, session: str, creature: str, path: str, within: str | None = None
+    ) -> FileSource:
+        """The file ``path`` in what ``creature`` of ``session`` wrote or saw.
+
+        One that does not lie ``within`` a folder, given by its whole path, is refused.
+        """
         service = self._service()
         graph_id, node = await self._place(service, session, creature)
         carried = await asyncio.to_thread(self._carried, graph_id, path)
         if carried is not None:
             return await asyncio.to_thread(file_here, carried)
         if place := await self._other_place(service, session, creature, path):
-            return await PlaceFiles(service, node, place).open(path)
+            return await PlaceFiles(service, node, place).open(path, within)
         if node == HOST_NODE:
             await asyncio.to_thread(self._paths.check, path, "read")
-            return await asyncio.to_thread(file_here, await find_file(path))
+            return await asyncio.to_thread(file_here, await find_file(path, within))
         if node not in service.connected_nodes():
             raise WorkspaceFileError(
                 "away", f"This file is on {node}, which is not connected"
             )
         files = NodeFiles(service, node, private_closed=not self._paths.everything)
-        return await files.open(path)
+        return await files.open(path, within)
 
     async def instead(
-        self, session: str, creature: str, path: str, refused: WorkspaceFileError
+        self,
+        session: str,
+        creature: str,
+        path: str,
+        refused: WorkspaceFileError,
+        within: str | None = None,
     ) -> FileSource:
         """The file ``path`` that a running ``creature`` did not give, for ``refused``.
 
@@ -86,7 +96,9 @@ class ConversationMedia:
         """
         if refused.code == "not_running":
             try:
-                if found := await self._where_it_worked(session, creature, path):
+                if found := await self._where_it_worked(
+                    session, creature, path, within
+                ):
                     return found
             except WorkspaceFileError as exc:
                 refused = exc
@@ -97,7 +109,7 @@ class ConversationMedia:
         raise refused
 
     async def _where_it_worked(
-        self, session: str, creature: str, path: str
+        self, session: str, creature: str, path: str, within: str | None
     ) -> FileSource | None:
         saved = await asyncio.to_thread(self._folders.exact, session)
         if saved is None:
@@ -105,7 +117,10 @@ class ConversationMedia:
         folder = await asyncio.to_thread(saved_folder_of, saved, creature)
         if not folder or not (place := place_below(folder, path)):
             return None
-        return await self.open(session, creature, str(path_kind(folder)(folder, place)))
+        whole = path_kind(folder)
+        if within is not None:
+            within = str(whole(folder, place_below(folder, within) or ""))
+        return await self.open(session, creature, str(whole(folder, place)), within)
 
     def _kept(self, session: str, creature: str, path: str) -> Path | None:
         if (saved := self._file_of(session)) is None:
