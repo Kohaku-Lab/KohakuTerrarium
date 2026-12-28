@@ -1,15 +1,32 @@
 ---
-title: 養一隻生物
-summary: 在 Studio 說出生物要做什麼，拿自己的檔案試，告訴它哪裡不對，然後開始跟它對話。
+title: "Studio：養一隻生物"
+summary: "說出生物要做什麼，拿自己的檔案試，講哪裡不對，每個部分也能自己改，然後開始跟它對話。"
 tags:
   - guides
+  - interface
   - studio
   - creature
 ---
 
-# 養一隻生物
+# Studio：養一隻生物
 
-在 Studio 裡，你用講的做出一隻生物。飼育員也是 KT 的一隻生物，它照你說的把那隻生物做出來、試做看看；你自己也試用，再跟它說哪裡不對。想照步驟做第一隻（連同自己的工具和套件），看[在 Studio 做第一個套件](../tutorials/first-package-in-studio.md)。
+**Studio** 是做生物的地方，用講的做，或自己動手改。一句話就能開始。
+
+<img class="when-light" src="../pictures/studio-say-light.webp#gh-light-mode-only" alt="Studio 的第一頁：「它要做什麼？」，裡面寫了一句話，旁邊是「養一隻」按鈕" width="320">
+<img class="when-dark" src="../pictures/studio-say-dark.webp#gh-dark-mode-only" alt="Studio 的第一頁：「它要做什麼？」，裡面寫了一句話，旁邊是「養一隻」按鈕" width="320">
+
+**飼育員**是 KT 的一隻生物，它照你說的把生物做出來、試做看看。你自己也試用，再跟它說哪裡不對。生物的頁面兩邊都看得到：
+
+<img class="when-light" src="../../en/pictures/studio-light.webp#gh-light-mode-only" alt="Studio 裡一隻生物的頁面：什麼叫醒它、它是誰、由什麼組成；右邊是和飼育員的對話，以及試用分頁" width="800">
+<img class="when-dark" src="../../en/pictures/studio-dark.webp#gh-dark-mode-only" alt="Studio 裡一隻生物的頁面：什麼叫醒它、它是誰、由什麼組成；右邊是和飼育員的對話，以及試用分頁" width="800">
+
+| | |
+|---|---|
+| **設計** | 什麼叫醒它、生物和它用的模型、結果交到哪；它是誰；它的工具、sub-agent、skill、外掛和 MCP 伺服器。每一樣在原地改 |
+| **飼育員** | 說哪裡要不一樣 |
+| **試用** | 跟現在這個版本的它講話 |
+
+想照步驟做第一隻，連同自己的工具和套件：[在 Studio 做第一個套件](../tutorials/first-package-in-studio.md)。
 
 ## 在哪裡
 
@@ -47,11 +64,17 @@ tags:
 
 ## 試用
 
+<img class="when-light" src="../pictures/studio-try-light.webp#gh-light-mode-only" alt="試用：飼育員代問的一則訊息，和生物的回答" width="320">
+<img class="when-dark" src="../pictures/studio-try-dark.webp#gh-dark-mode-only" alt="試用：飼育員代問的一則訊息，和生物的回答" width="320">
+
 **試用**只是試：跟生物的對話永遠照現在的檔案回答，不會進你的**歷史**。要留下來的對話看[開始對話](#開始對話)。上面標著**飼育員代你問的**的訊息是飼育員測試時送的。每個回答上面寫是誰在講話：一邊是**飼育員**，**試用**裡是生物的臉和名字。
 
 一開始生物在自己的空資料夾裡工作。你的句子提到你自己的某個資料夾時，飼育員會先問是哪一個才動手。要拿真的東西試，按**試用**上面的資料夾按鈕選你的資料夾。如果你的 KT 設成改東西前先問，它在那裡會先問你。
 
 ## 說哪裡不對
+
+<img class="when-light" src="../pictures/studio-changed-light.webp#gh-light-mode-only" alt="「它是誰」的文字上標著：飼育員剛改的，旁邊有「改回來」" width="320">
+<img class="when-dark" src="../pictures/studio-changed-dark.webp#gh-dark-mode-only" alt="「它是誰」的文字上標著：飼育員剛改的，旁邊有「改回來」" width="320">
 
 到**飼育員**那邊用自己的話講：*表格太長了，我只要看變多的。* 你試過什麼，飼育員都讀得到。它會改掉出問題的那個部分，再把同一句話送一次。
 
@@ -68,6 +91,9 @@ tags:
 每一類的 **+** 打開架子：KT 內建的、套件帶來的、你自己做的都在上面，也寫每一樣會讓生物每次多讀多少。按**加入**就好。沒有合適的，**叫飼育員做一個**，或**自己寫**。
 
 點一個部分打開它的頁面：
+
+<img class="when-light" src="../pictures/studio-tool-light.webp#gh-light-mode-only" alt="一個工具的頁面：給它什麼、拿回什麼，以及「單獨試一次」" width="390">
+<img class="when-dark" src="../pictures/studio-tool-dark.webp#gh-dark-mode-only" alt="一個工具的頁面：給它什麼、拿回什麼，以及「單獨試一次」" width="390">
 
 - **工具**：給它什麼、拿回什麼、什麼時候用；旁邊是**單獨試一次**：用你填的內容在試用資料夾裡呼叫它一次。下面是程式碼，你自己寫的可以直接在那裡改。
 - **外掛**：它在一輪的哪個時間點插手、它的設定（按旁邊的問號看名稱、型別和預設值），還有**有它和沒有它**：同一句話生物回答兩次，兩個回答並排。
@@ -120,7 +146,13 @@ KT 內建或套件帶來的工具，改了不會影響所有生物：按**做一
 
 ## 這些對話在哪裡
 
-跟飼育員的對話、試用和比較都屬於這隻生物：在 Studio 裡它的頁面上找得到，開著 Studio 時搜尋也找得到。它們不算你的對話，所以**歷史**、專案、**統計**、終端機和 [Gems](gems.md) 都不列。在**歷史**裡，搜尋旁邊的眼睛可以把它們顯示出來，標著 **Studio** 和生物名字。花費照算，合成一列 **Studio**（見[費用](cost.md)）。
+跟飼育員的對話、試用和比較都屬於這隻生物：在 Studio 裡它的頁面上找得到，開著 Studio 時搜尋也找得到。**歷史**、專案、**統計**、終端機和 [Gems](gems.md) 都不列。在**歷史**裡，搜尋旁邊的眼睛可以把它們顯示出來，標著 **Studio** 和生物名字。花費照算，合成一列 **Studio**（見[費用](cost.md)）。
+
+## 零件、工作區和套件
+
+- 工作區裡的**觸發器、輸入、輸出、工具、sub-agent 和外掛**各有編輯器：用表單改或改整個檔案，還有參數、hook、說明文件、選項、**檢查**，以及哪些生物在用它。
+- **任何資料夾**都能當工作區打開，已安裝的套件也可以。套件裡的部分可以複製一份出來改。
+- **做成套件…**把你做的東西裝成套件，帶到另一台電腦。見[套件](packages.md)
 
 ## 它的檔案
 
