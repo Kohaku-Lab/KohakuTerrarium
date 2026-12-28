@@ -104,12 +104,18 @@ a page of its own) with everything that lies in the folder of the page and below
 - Style sheets, scripts, modules and fonts, also what these load themselves, and data it reads with `fetch`.
 - Other pages: a link opens the next one in the same place, and the arrow at the top left leads back.
 
+The page names its files as any page does: `sounds/a.mp3`, or by their whole place, `D:/films/a.mp4` or
+`file:///D:/films/a.mp4`. A file outside the folder of the page (`../a.mp3`, or a whole place elsewhere) loads when that name
+stands in the page itself and the creature may read it. A name that a script puts together loads only from the folder
+of the page. The page itself may have any size; its source is shown up to 2 MB.
+
 It works the same for a creature on another machine, on a phone and through an address from outside.
 A page shown with a question loads these files too.
 
-What is not there, lies outside the folder of the page (`../sound.mp3`, `/assets/app.js`) or cannot be played by your
-browser is named in a line above the page. Only pictures may lie elsewhere in the working folder. A page does
+What does not load or cannot be played by your browser is named in a line above the page. A page does
 not show another page inside itself.
+
+A film or a sound that is named in the chat itself opens in the same place and plays while it loads, whatever its size.
 
 What the page reads stays in it. It reaches the internet only where you allow a host, as a pearl does, and a host you allow
 can then receive what the page read. A link whose address the page puts together itself asks for its host in

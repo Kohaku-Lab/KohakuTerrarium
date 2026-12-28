@@ -366,6 +366,7 @@ tags:
 | `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node, place` `{path*}` |
 | `POST /api/files/page-folder` | A key with which the page of a file reads what lies beside it. | `?node, place` `{folder*, session, creature}` |
 | `GET /api/files/page-folder/{key}` | The names that a page asked for with `key` and that could not be read; `known` is false for a key that this server does not have any more. |  |
+| `POST /api/files/page-folder/{key}` | Let the page with `key` also read `paths`, files elsewhere that it names: their `names` below the key, in the same order. | `{paths, views}` |
 | `GET /api/files/raw` | Serve a file's bytes with its media type; how `file://` media loads. | `?path*, session, creature, download, within, conversation, speaker, node, place` |
 | `GET /api/files/read` | Read a file and return its content with metadata. | `?path*, session, creature, node, place` |
 | `POST /api/files/rename` | Rename or move a file/directory. | `?node, place` `{old_path*, new_path*}` |

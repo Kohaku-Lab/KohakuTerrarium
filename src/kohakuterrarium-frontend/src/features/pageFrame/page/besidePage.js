@@ -2,14 +2,15 @@
  * For the page of a file, which loads what lies beside it from the address `base` (its folder
  * and below): opens other pages from there in KT, hands what is saved to the host, and tells
  * when something did not load. `own` is the name of the page itself, below `base`, and
- * `hash` the place in it to begin at.
+ * `hash` the place in it to begin at. `disk` finds what the page names by its place on the disk
+ * (see `onDisk`).
  *
  * Gives `go(href)`, which follows a link and says whether it did. `saves` is off where
  * somebody else takes the downloads.
  *
  * The app frame gets this function as text, so it uses nothing outside itself.
  */
-export function besidePage(win, { note }, { base, own, hash = "", saves = true }) {
+export function besidePage(win, { note }, { base, own, hash = "", saves = true }, disk) {
   const { document: doc, URL, setTimeout: wait } = win
   const Link = win.HTMLAnchorElement
   const Media = win.HTMLMediaElement
@@ -35,6 +36,11 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
       return null
     }
   }
+  /** `address`, or where it loads from when it names a file by its place on the disk. */
+  const reach = (address) => {
+    const found = disk.addressOf(address)
+    return found !== null && nameOf(address) === null ? found : address
+  }
   /** Tell why something is not shown: `outside` the folder, `framed`, or `unplayable`. */
   const refuse = (name, why) => {
     const last = plain(String(name).replace(/[?#].*/s, ""))
@@ -52,16 +58,17 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
       win.location.hash = address
       return true
     }
-    const onDisk = /^(file:|[a-z]:[\\/])/i.test(address)
-    if (!address || address === "#" || (!onDisk && /^([a-z][a-z\d+.-]*:|\/\/)/i.test(address)))
+    if (!address || address === "#") return false
+    const at = reach(address)
+    let name = nameOf(at)
+    if (name === null && /^(?!file:|[a-z]:[\\/])([a-z][a-z\d+.-]*:|\/\/)/i.test(address))
       return false
-    let name = onDisk ? null : nameOf(address)
     if (name === null) {
       refuse(address, "outside")
       return true
     }
     if (!name || name.endsWith("/")) name += "index.html"
-    const { hash } = new URL(address, doc.baseURI)
+    const { hash } = new URL(at, doc.baseURI)
     if (name === own) win.location.hash = hash
     else note("kt/openFile", { path: name, hash })
     return true
@@ -112,6 +119,68 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
     }
   }
 
+  // ── names of files on the disk ──
+
+  // Addresses that the page wrote and that load from elsewhere now.
+  const mended = new Set()
+  const NAMED = "[src],[poster],link[href]"
+  const mend = (element) => {
+    for (const name of element.matches("link") ? ["href"] : ["src", "poster"]) {
+      const said = element.getAttribute(name)
+      const at = said && reach(said)
+      if (at === said) continue
+      mended.add(new URL(said, doc.baseURI).href)
+      element.setAttribute(name, at)
+    }
+  }
+  const provideDisk = () => {
+    new win.MutationObserver((changes) => {
+      for (const { type, target, addedNodes } of changes) {
+        if (type === "attributes") {
+          if (target.matches(NAMED)) mend(target)
+          continue
+        }
+        for (const node of addedNodes) {
+          if (node.matches?.(NAMED)) mend(node)
+          node.querySelectorAll?.(NAMED).forEach(mend)
+        }
+      }
+    }).observe(doc, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["src", "poster", "href"],
+    })
+    for (const [kind, name] of [
+      ["HTMLMediaElement", "src"],
+      ["HTMLSourceElement", "src"],
+      ["HTMLImageElement", "src"],
+      ["HTMLScriptElement", "src"],
+      ["HTMLVideoElement", "poster"],
+      ["HTMLLinkElement", "href"],
+    ]) {
+      const { prototype } = win[kind]
+      const native = win.Object.getOwnPropertyDescriptor(prototype, name)
+      win.Object.defineProperty(prototype, name, {
+        ...native,
+        set(value) {
+          native.set.call(this, reach(value))
+        },
+      })
+    }
+    const { Audio, fetch } = win
+    win.Audio = function (address) {
+      return address === undefined ? new Audio() : new Audio(reach(address))
+    }
+    win.Audio.prototype = Audio.prototype
+    win.fetch = (what, options) =>
+      fetch.call(win, what instanceof win.Request ? what : reach(what), options)
+    const { open } = win.XMLHttpRequest.prototype
+    win.XMLHttpRequest.prototype.open = function (method, address, ...rest) {
+      return open.call(this, method, reach(address), ...rest)
+    }
+  }
+
   // ── what did not load ──
 
   let telling = false
@@ -137,8 +206,9 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
     const address = target?.getAttribute?.("src") || target?.getAttribute?.("href")
     if (!address) return
     tell()
-    if (/^(file:|[a-z]:[\\/])/i.test(address)) refuse(address, "outside")
-    else if (target.tagName === "SOURCE") {
+    if (/^(file:|[a-z]:[\\/])/i.test(address)) {
+      if (reach(address) === address) refuse(address, "outside")
+    } else if (target.tagName === "SOURCE") {
       const media = target.parentElement
       // The last of several sources, none of which plays.
       if (media?.networkState === 3 && nameOf(address)) refuse(address, "unplayable")
@@ -162,7 +232,7 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
       if (list.getEntries().some(({ name }) => name.startsWith(base))) tell()
     }).observe({ type: "resource", buffered: true })
     doc.addEventListener("securitypolicyviolation", ({ blockedURI, effectiveDirective }) => {
-      if (!blockedURI.startsWith(new URL(base).origin)) return
+      if (!blockedURI.startsWith(new URL(base).origin) || mended.has(blockedURI)) return
       // Of a frame only the server is named here.
       if (effectiveDirective === "frame-src")
         for (const { src } of doc.querySelectorAll("iframe[src]"))
@@ -186,6 +256,7 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
   }
 
   provideWorkers()
+  provideDisk()
   if (saves) provideSaving()
   watchLoading()
   // Without a step of its own on the way back.

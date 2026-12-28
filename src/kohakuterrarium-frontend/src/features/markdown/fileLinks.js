@@ -7,7 +7,7 @@
 
 import { inject, provide } from "vue"
 
-import { findLocalPaths, isCjkFileName, parseLocalPath } from "./localPaths.js"
+import { findLocalPaths, isCjkFileName, parseLocalPath, pathOfAddress } from "./localPaths.js"
 
 const FILE_LINKS_KEY = Symbol("kt-file-links")
 
@@ -45,18 +45,10 @@ function fileLinkAttrs(target) {
   return attrs
 }
 
-// file:///C:/a.md names C:/a.md, file:///home/a.md names /home/a.md.
-const FILE_ADDRESS = /^file:\/\/(?:localhost)?\/(?=([a-z]:|[a-z]%3A)?)/i
-
 /** The local file a Markdown link target names (`docs/a%20b.md#L3`, `file:///C:/a.md`), or null. */
 export function linkTargetPath(href) {
   if (!href || href.startsWith("#") || href.includes("?")) return null
-  let text = href.replace(FILE_ADDRESS, (_, drive) => (drive ? "" : "/"))
-  try {
-    text = decodeURIComponent(text)
-  } catch {
-    // A stray "%" stays literal.
-  }
+  let text = pathOfAddress(href)
   const hash = text.indexOf("#")
   if (hash > 0 && !/^#L\d+(?:-L?\d+)?$/.test(text.slice(hash))) text = text.slice(0, hash)
   return parseLocalPath(text, "link")

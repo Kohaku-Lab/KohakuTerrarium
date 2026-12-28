@@ -102,10 +102,10 @@ def test_a_key_reads_one_folder_as_long_as_its_maker_may(maker, tmp_path):
     except OSError:
         pass  # Windows asks for a right of its own.
     client = maker.client
-    asked = {"folder": f"{site}/"}
+    folder = {"folder": f"{site}/"}
 
-    assert client.post("/api/files/page-folder", json=asked).status_code in (401, 403)
-    given = client.post("/api/files/page-folder", json=asked, headers=maker.headers)
+    assert client.post("/api/files/page-folder", json=folder).status_code in (401, 403)
+    given = client.post("/api/files/page-folder", json=folder, headers=maker.headers)
     key = given.json()["key"]
 
     def frame(name, method="GET", **more):
@@ -138,6 +138,25 @@ def test_a_key_reads_one_folder_as_long_as_its_maker_may(maker, tmp_path):
     frame("gone.mp3")
     missed = client.get(f"/api/files/page-folder/{key}", headers=maker.headers).json()
     assert {"name": "gone.mp3", "code": "missing"} in missed["missed"]
+
+    # What its maker names elsewhere it reads too, that file and no other.
+    more = f"/api/files/page-folder/{key}"
+    asked = {"paths": [whole]}
+    assert client.post(more, json=asked, headers=FRAME).status_code in (401, 403)
+    [name] = client.post(more, json=asked, headers=maker.headers).json()["names"]
+    assert frame(name).text == "SECRET"
+    for other in (f"{name}/x", f"~{'0' * 12}/secret.txt"):
+        assert frame(other).status_code >= 400, other
+
+    # It ends with the last page that uses it.
+    client.post(more, json={"views": 1}, headers=maker.headers)
+    end = f"/api/files/beside/{key}/"
+    client.post(end, headers=maker.headers)
+    assert frame("two.html").status_code == 200
+    client.post(end, headers=maker.headers)
+    assert frame("two.html").status_code in (401, 403, 404)
+    given = client.post("/api/files/page-folder", json=folder, headers=maker.headers)
+    key = given.json()["key"]
 
     # A frame that leaves for another page shows no file: it has KT open it.
     left = frame("two.html", **{"Sec-Fetch-Dest": "iframe"})

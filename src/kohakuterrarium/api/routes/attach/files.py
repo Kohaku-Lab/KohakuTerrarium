@@ -30,6 +30,7 @@ from kohakuterrarium.api.schemas import (
     FileRename,
     FileWrite,
     PageFolderOpen,
+    PageFolderReach,
 )
 from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
@@ -266,6 +267,18 @@ async def open_page_folder(
         reader = {"session": req.session, "creature": req.creature}
     folders: PageFolders = request.app.state.page_folders
     return {"key": folders.open(request.scope, req.folder, reader)}
+
+
+@router.post("/page-folder/{key}")
+async def reach_from_page(key: str, req: PageFolderReach, request: Request):
+    """Let the page with ``key`` also read ``paths``, files elsewhere that it names: their
+    ``names`` below the key, in the same order. ``known`` is as in :func:`missed_beside`.
+    """
+    folder = request.app.state.page_folders.find(key)
+    if folder is None:
+        return {"known": False, "names": []}
+    folder.views += req.views
+    return {"known": True, "names": [folder.reach(path) for path in req.paths]}
 
 
 @router.get("/page-folder/{key}")

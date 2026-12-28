@@ -37,11 +37,13 @@
 
 <script setup>
 import { signsShown } from "@/design/format/signs"
-import { computed, ref, shallowRef, watch } from "vue"
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
 import { partOf } from "@/design/diff/diffLines"
 import AppFrame from "@/features/pageFrame/AppFrame.vue"
+import { rootOf } from "@/features/pageFrame/page/namedFiles"
+import { fullPath } from "@/features/files/paths"
 import { shownKind } from "@/features/questions/model"
 import { newInPatch, patchFiles, textHunks } from "@/features/questions/shown/compare"
 import LeaveOut from "@/features/questions/shown/LeaveOut.vue"
@@ -58,7 +60,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * had: what is new since then can be shown alone. While the question is not `closed`, a
  * line, a changed part or an area of a picture emits `pick` with `{place, at}`; `marks`
  * are the areas that have a remark. `number` is that of the version; with its id `version`
- * a part can be left out of a yes. `scope` names the creature that asks: a page loads what
+ * a part can be left out of a yes. `scope` names the creature that asks, and its folder `pwd`: a page loads what
  * lies beside it now, and `openFile` is emitted with `{path, hash, folder}` when it leads to
  * another file there.
  */
@@ -75,11 +77,12 @@ const props = defineProps({
 const emit = defineEmits(["pick", "openFile"])
 
 const TEXTS = ["diff", "markdown", "html", "text"]
-// A file of more is only offered to download.
+// A text of more is only offered to download.
 const MOST = 2_000_000
 
 const { t } = useI18n()
-const kind = computed(() => (TEXTS.includes(shownKind(props.item)) && props.item.size > MOST ? "binary" : shownKind(props.item)))
+const isLong = computed(() => ["diff", "markdown", "text"].includes(shownKind(props.item)) && props.item.size > MOST)
+const kind = computed(() => (isLong.value ? "binary" : shownKind(props.item)))
 const fileName = computed(() => baseName(props.item.name))
 const comparable = computed(() => ["image", ...TEXTS].includes(kind.value))
 const since = ref(false)
@@ -90,6 +93,7 @@ const failed = ref(false)
 const error = computed(() => (props.item.url ? failed.value && t("question.fileGone") : t("question.notCopied", { path: props.item.path || props.item.name })))
 const picked = computed(() => props.picking?.view || null)
 
+let isGone = false
 const read = async (url) => (await api.get(url.replace(/^\/api/, ""), { responseType: "text" })).data
 
 async function load() {
@@ -101,14 +105,19 @@ async function load() {
     const { path } = props.item
     const beside = kind.value === "html" && props.scope && path ? openPageFolder(props.scope, path) : null
     const [found, its] = await Promise.all([read(url), beside])
-    if (props.item.url !== url) return
-    folder.value = its
+    if (props.item.url !== url || isGone) return its?.close()
+    folder.value?.close()
+    folder.value = its && { ...its, root: rootOf(fullPath(props.scope.pwd || "", path), its.own) }
     text.value = found
   } catch {
     failed.value = props.item.url === url
   }
 }
 watch(() => props.item.url, load, { immediate: true })
+onBeforeUnmount(() => {
+  isGone = true
+  folder.value?.close()
+})
 watch(since, async (on) => {
   if (!on || before.value != null || !TEXTS.includes(kind.value)) return
   try {

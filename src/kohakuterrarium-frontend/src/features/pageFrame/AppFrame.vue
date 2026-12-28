@@ -94,7 +94,8 @@ const props = defineProps({
   folder: { type: Object, default: null },
 })
 // `pointed`: what the page reports of the place, or null when the user gave up.
-// `openFile`: `{path, hash}`, a file below the `folder` that the page leads to; `folderGone`: the
+// `openFile`: `{path, hash}`, a file below the `folder` that the page leads to, or with
+// `elsewhere` one by its whole path; `folderGone`: the
 // server gives nothing from that folder any more.
 const emit = defineEmits(["pointed", "openFile", "folderGone"])
 
@@ -152,14 +153,14 @@ function initPayload() {
     theme: theme.value,
     viewport: viewport.value,
     locale: globalThis.navigator?.language || "en",
-    ...(props.folder ? { folder: { base: props.folder.base, own: props.folder.own, hash: props.folder.hash || "", saves: !inPhone } } : {}),
+    ...(props.folder ? { folder: { ...files.inFrame(), saves: !inPhone } } : {}),
   }
 }
 
 function srcdocFor(html, init, pointable = false) {
   const hosts = props.allowedHosts || (props.host ? spec.value.allowed_hosts : [])
   const openHosts = [...pageHosts.of(props.widget?.id), ...allowedHere]
-  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone, folder: props.folder })
+  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone, folder: props.folder && files.inFrame() })
 }
 
 // The hosts allowed for a page that has no id to keep them by.
@@ -278,6 +279,8 @@ async function dressAndShow(html) {
   } catch (err) {
     showFailure({ message: err?.message || String(err), line: 0 })
   }
+  // Without the server the page still shows.
+  await files.reach(html).catch(() => {})
   setDocument(html)
 }
 
@@ -359,6 +362,8 @@ function openInTab() {
   if (sourceHtml.value === null) return
   const init = { ...initPayload(), viewport: { width: 0, height: 0, mode: "tab" }, files: pictures.loaded }
   const page = buildTabPage({ srcdoc: srcdocFor(sourceHtml.value, init), title: appTitle.value, init, folder: init.folder, html: sourceHtml.value })
+  // The tab ends the address itself.
+  void props.folder?.share()
   if (inEditor()) return tellEditor("show-html", { title: appTitle.value, html: page })
   const url = URL.createObjectURL(new Blob([page], { type: "text/html" }))
   globalThis.open?.(url, "_blank", "noopener")

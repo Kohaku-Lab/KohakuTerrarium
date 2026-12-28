@@ -288,6 +288,14 @@ class PageFolderOpen(BaseModel):
     creature: str | None = None
 
 
+class PageFolderReach(BaseModel):
+    """Request body for what else a key reads: the files ``paths``, and as many ``views``
+    of its page more."""
+
+    paths: list[str] = []
+    views: int = Field(default=0, ge=0)
+
+
 class FileMkdir(BaseModel):
     """Request body for creating a directory."""
 

@@ -77,6 +77,19 @@ function readsAsOneName(path) {
   return !words.slice(0, -1).some((word) => EXTENSIONS.has(extensionOf(word)))
 }
 
+const FILE_ADDRESS = /^file:\/\/(?:localhost)?\/(?=([a-z]:|[a-z]%3A)?)/i
+
+/** The path in an address: file:///C:/a%20b.md names C:/a b.md, file:///home/a.md names /home/a.md. */
+export function pathOfAddress(address) {
+  const text = address.replace(FILE_ADDRESS, (_, drive) => (drive ? "" : "/"))
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    // A stray "%" stays literal.
+    return text
+  }
+}
+
 /**
  * Read a whole string as one path. `mode` is where it stands: "prose", "code"
  * (an inline code span or a quoted name, where spaces are allowed) or "link"
@@ -84,6 +97,7 @@ function readsAsOneName(path) {
  */
 export function parseLocalPath(text, mode = "code") {
   const raw = String(text ?? "").trim()
+  if (FILE_ADDRESS.test(raw)) return parseLocalPath(pathOfAddress(raw), "link")
   if (!raw || raw.length > MAX_LENGTH || FORBIDDEN.test(raw)) return null
   const { path, line, endLine } = splitLine(raw)
   const rest = DRIVE.test(path) ? path.slice(2) : path
@@ -196,7 +210,7 @@ export function findLocalPaths(text) {
       !parseLocalPath(before.token, "prose")
     // Glued to a wildcard, a variable or a bracket, it is only part of a name.
     if (/[*?$|}\])>]/.test(text[start - 1] || "")) continue
-    if (tail || /^[a-z][a-z\d+.-]+:\/\//i.test(token)) continue
+    if (tail || /^(?!file:)[a-z][a-z\d+.-]+:\/\//i.test(token)) continue
     for (const piece of piecesOf(token, start)) {
       const path = readPiece(piece, text)
       if (path) found.push(path)

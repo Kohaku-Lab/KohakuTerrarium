@@ -546,7 +546,7 @@ export default {
   "app.scriptError": "应用出错：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
   "app.notLoaded": "无法从 {host} 加载：只能允许 https 的网址。",
-  "app.fileOutside": "{name} 没有加载：网页只能加载它所在目录里的文件。",
+  "app.fileOutside": "{name} 没有加载：网页所在目录之外的文件，要在网页里写出完整路径才会加载。",
   "app.fileFramed": "{name} 是另一个网页，不会显示在这个网页里面。",
   "app.fileUnplayable": "这个浏览器无法播放 {name}。",
   "app.errorTold": "生物也会看到这个错误。",

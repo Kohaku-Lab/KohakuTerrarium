@@ -72,7 +72,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * and the answers below. `versions` are its other versions, `show` the key of the thing
  * to begin with, `machine` the one its creature runs on when that is
  * not the server, `away` the same while it is away and gets the answer later, `next` the
- * title of another one that waits, `scope` the `{session, creature}` whose files a shown page
+ * title of another one that waits, `scope` the `{session, creature, pwd}` whose files a shown page
  * may load. Emits `answer(action, values)`, `pearl(item)`, `next`, and `openFile` when a page
  * leads to another file: `{path, hash, folder}` with the key `show` of the page.
  */
