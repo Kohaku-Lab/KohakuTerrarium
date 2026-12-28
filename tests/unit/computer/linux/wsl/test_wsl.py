@@ -2,6 +2,7 @@
 
 import io
 import json
+import sys
 import tarfile
 from pathlib import PureWindowsPath
 
@@ -12,7 +13,7 @@ from kohakuterrarium.computer.linux.wsl import command as command_module
 from kohakuterrarium.computer.linux.wsl import distribution as distribution_module
 from kohakuterrarium.computer.linux.wsl import entries
 from kohakuterrarium.computer.linux.wsl import place as place_module
-from kohakuterrarium.computer.linux.wsl.command import WslError, inside
+from kohakuterrarium.computer.linux.wsl.command import WslError, inside, wsl_text
 from kohakuterrarium.computer.linux.wsl.place import WslPlace
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
@@ -38,7 +39,7 @@ class FakeWsl:
         self.version = ""
         self.listing = ""
 
-    async def wsl(self, *args, timeout=None, on_line=None, temp=None):
+    async def wsl(self, *args, timeout=None, temp=None):
         self.asked.append(args)
         if temp is not None:
             (temp / "Debian.wsl").write_bytes(b"part")
@@ -196,6 +197,62 @@ async def test_wsl_itself_is_installed_first(fake):
     fake.installed = True
     await _ready(place)
     assert (await place.state()).status == READY
+
+
+# What the wsl.exe of a Chinese Windows without WSL says, whatever WSL_UTF8 asks for.
+MISSING = (
+    "一上未安装适用于 Linux 的 Windows 子系统。"
+    "可通过运行 “wsl.exe --install” 进行安装。\r\n"
+)
+
+
+@pytest.mark.parametrize("status", [50, 0], ids=["status-fails", "status-says-nothing"])
+async def test_a_windows_without_wsl_is_told_how_to_get_it(
+    monkeypatch, tmp_path, status
+):
+    """The program is a stand-in; what it writes goes the way of the real one."""
+    program = tmp_path / "wsl.py"
+    program.write_text(
+        "import sys\n"
+        f"sys.stdout.buffer.write({MISSING.encode('utf-16-le')!r})\n"
+        f"sys.exit({status} if '--status' in sys.argv else 50)\n"
+    )
+    started = command_module.run_command
+
+    async def run(argv, **options):
+        return await started([sys.executable, str(program), *argv[1:]], **options)
+
+    monkeypatch.setattr(command_module, "run_command", run)
+    monkeypatch.setattr(place_module.sys, "platform", "win32")
+    for module in (place_module, command_module):
+        monkeypatch.setattr(module, "wsl_program", lambda: "wsl.exe")
+    with pytest.raises(WslError) as told:
+        await command_module.wsl("--list", "--quiet")
+    assert str(told.value) == f"wsl --list: {MISSING.strip()}"
+    place = WslPlace()
+    with pytest.raises(PlaceUnavailableError):
+        await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert state.status == CAN_SET_UP
+    assert state.detail == place_module.NOT_INSTALLED
+
+
+@pytest.mark.parametrize(
+    ("raw", "text"),
+    [
+        (b"", ""),
+        ("桌面\n".encode(), "桌面\n"),
+        (MISSING.encode("utf-16-le"), MISSING),
+        # the end of a longer one, cut in the middle of a letter
+        (MISSING.encode("utf-16-le")[1:], "N" + MISSING[1:]),
+        # a program inside, and then wsl.exe itself
+        ("café\n".encode() + MISSING.encode("utf-16-le"), "café\n" + MISSING),
+        ("cafe\n".encode() + MISSING.encode("utf-16-le"), "cafe\n" + MISSING),
+    ],
+    ids=["nothing", "utf-8", "utf-16", "cut", "both", "both-at-an-odd-place"],
+)
+def test_what_wsl_writes_is_read_as_it_was_written(raw, text):
+    assert wsl_text(raw) == text
 
 
 @pytest.mark.parametrize(
