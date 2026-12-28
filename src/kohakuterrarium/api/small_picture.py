@@ -6,12 +6,12 @@ from pathlib import Path
 from fastapi.responses import Response
 
 from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
-from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.platform.webp import has_webp
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 PIL = deferred_module("PIL")
 Image = deferred_module("PIL.Image")
 ImageOps = deferred_module("PIL.ImageOps")
+has_webp = deferred("kohakuterrarium.utils.platform.webp:has_webp")
 
 # Enough for a card on a screen with two points to the pixel.
 SIDE = 720
