@@ -44,6 +44,7 @@ from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     machine_label,
     machine_links,
+    model_of_caller,
 )
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct, explained
 from kohakuterrarium.terrarium.tools.permission import (
@@ -289,6 +290,7 @@ class SendChannelTool(BaseTool):
             content=message,
             metadata=metadata,
             reply_to=reply_to,
+            model=model_of_caller(context),
         )
         hears = {cid for cid, on in graph.listen_edges.items() if channel_name in on}
         line = getattr(gctx.engine, "_broadcast_adapter", None)

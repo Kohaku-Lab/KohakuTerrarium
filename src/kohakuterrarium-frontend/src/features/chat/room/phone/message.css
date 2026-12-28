@@ -57,8 +57,11 @@
   color: var(--kg-text);
   line-height: 1.5rem;
 }
-.room-row--phone .room-name > :is(.truncate, .room-clock) {
+.room-row--phone .room-name > :is(.room-who, .room-clock) {
   align-self: baseline;
+}
+.room-row--phone .room-who {
+  height: 1.5rem;
 }
 .room-name-face {
   width: 1.25rem;

@@ -9,8 +9,14 @@
         <RoomQuote v-if="message.quote && column && !mine" v-bind="quoted" @jump="(id) => room.jumpTo(id, message)" />
         <div v-if="!mine && opens" class="room-name">
           <RoomFace v-if="phone" class="room-name-face" :name="message.sender" />
-          <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
-          <span v-else class="truncate">{{ message.sender }}</span>
+          <div class="room-who">
+            <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
+            <span v-else class="truncate">{{ message.sender }}</span>
+            <span v-if="message.model" class="room-model kt-text-micro truncate" :title="message.model" data-test="room-model"
+              ><span aria-hidden="true">{{ bareModelName(message.model) }}</span
+              ><span class="sr-only">{{ message.model }}</span></span
+            >
+          </div>
           <SiteChip v-if="site && namesSite" :node-id="site" />
           <time v-if="phone" class="room-clock">{{ clockOf(message, locale) }}</time>
         </div>
@@ -63,6 +69,7 @@ import { useRowTouch } from "@/features/chat/room/useRowTouch"
 import { useRoom } from "@/features/chat/room/room"
 import { clockOf, dayWords, isMine, messageId, momentOf, opensRun, opensTime, speaksToYou, textOf } from "@/features/chat/room/rows"
 import { useMentions } from "@/features/markdown/mentions"
+import { bareModelName } from "@/features/models/inventory/modelName"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useDensity } from "@/platform/device/useDensity"
 import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
@@ -71,7 +78,7 @@ import { listText } from "@/platform/i18n/listText"
 
 /**
  * One message of a channel: the user's on the right in the colour of the chat,
- * a creature's across the column under its name. The time stands over it after
+ * a creature's across the column under its name, with its model beside it. The time stands over it after
  * a pause; what can be done with it comes on hover and right click. In the layout of a
  * phone or tablet the time is beside the name, the face where the user wants it (`phone/`), and a
  * message is held or pulled left, or has a button that shows once a key or a screen reader is on it.
@@ -270,6 +277,32 @@ function onContextMenu(event) {
   font-size: var(--kt-fs-body);
   font-weight: 600;
   line-height: 1.5;
+}
+/* One line: a model for which the name leaves too little room falls out of it. */
+.room-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: inherit;
+  row-gap: 0.5rem;
+  box-sizing: content-box;
+  min-width: 0;
+  height: 1.5em;
+  /* Room for the ring of the focus. */
+  margin: -0.1875rem;
+  padding: 0.1875rem;
+  overflow: hidden;
+}
+.room-who > * {
+  max-width: 100%;
+}
+.room-who > .room-model {
+  position: relative;
+  flex: 1 1 4rem;
+  min-width: 0;
+  max-width: max-content;
+  color: var(--kg-muted);
+  font-weight: 400;
 }
 .room-name-button {
   min-width: 0;

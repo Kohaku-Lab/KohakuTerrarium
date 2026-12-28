@@ -956,6 +956,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 reply_to=message.get("reply_to"),
                 quote=message.get("quote"),
                 attention=message.get("attention"),
+                model=message.get("model"),
             )
             if message.get("message_id"):
                 msg.message_id = message["message_id"]

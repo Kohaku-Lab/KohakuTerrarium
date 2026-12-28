@@ -425,6 +425,7 @@ class FrameDispatch:
             "timestamp": frame.get("timestamp"),
             "ts": frame.get("ts"),
             "quote": frame.get("quote"),
+            "model": frame.get("model"),
         }
         # every new socket sends the channel history again: each message counts once
         mid = str(message["message_id"] or "")

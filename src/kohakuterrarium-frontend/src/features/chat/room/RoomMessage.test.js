@@ -34,6 +34,14 @@ describe("a message of a channel", () => {
     expect(has(mine, "room-sender")).toBe(false)
   })
 
+  it("says beside the name which model wrote it, and nothing where that is unknown", () => {
+    const model = "openai/gpt-6.3-astra@reasoning=high"
+    const said = show(row("m1", "ann", "one", { model })).wrapper.get("[data-test=room-model]")
+    expect(said.get("[aria-hidden]").text()).toBe("gpt-6.3-astra")
+    expect([said.attributes("title"), said.get(".sr-only").text()]).toEqual([model, model])
+    expect(has(show(row("m2", "ann", "two")).wrapper, "room-model")).toBe(false)
+  })
+
   it("names the machine that is away and gets it later, until it has it", async () => {
     const { wrapper } = show(row("m1", "human", "Who?"))
     expect(has(wrapper, "room-waits")).toBe(false)

@@ -16,7 +16,8 @@ in the list at the left of the chat.
 <img class="when-light" src="../pictures/chat-room-light.webp#gh-light-mode-only" alt="A room: you ask the reviewer by name, it answers with a quote; the lead's answer is marked as a decision; below each stands who reads it later" width="412">
 <img class="when-dark" src="../pictures/chat-room-dark.webp#gh-dark-mode-only" alt="A room: you ask the reviewer by name, it answers with a quote; the lead's answer is marked as a decision; below each stands who reads it later" width="412">
 
-Your messages are at the right, those of creatures at the left with their face and name. The room says who joined and left. What came while you were
+Your messages are at the right, those of creatures at the left with their face, their name and beside it the model that wrote the message. Point at the
+model for its provider and options; messages from before KT 3.0 name none. The room says who joined and left. What came while you were
 elsewhere begins at **New messages**, on every device.
 
 ## Name somebody

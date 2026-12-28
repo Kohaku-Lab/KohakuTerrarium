@@ -525,7 +525,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停掉所有成员。在那之前它们互相说的话，要等下一条不是队友发的消息来了才读。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 定下了事情的消息，新的在前。对 `…/decisions/{message_id}` 用 `PUT` 打上标记，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 内容或发送者里含 `q` 中每个词的最新消息，最多 `limit` 条。 |
-| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回显示这条消息的那一页。回复别人消息的消息带 `reply_to` 和 `quote`（`sender`、`sender_id` 和前 120 个字符）。 |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回显示这条消息的那一页。回复别人消息的消息带 `reply_to` 和 `quote`（`sender`、`sender_id` 和前 120 个字符）。已知是哪个模型写的，就带 `model`（`provider/name[@options]`）。 |
 
 ### 一只生物分化成两只
 
@@ -1225,7 +1225,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 - `processing_start`、`text`（回答的一段：开头几个字立刻发，之后按模型约 50 毫秒写出的量发）、`processing_end`、`idle`。
 - `activity`：工具调用、结果、Token 等，见[事件类型](#事件类型)。
 - `tool_args_progress`：模型还在写的一次工具调用：`index`、`name`、`chars`。`canvas` 的调用还有 `draft`：`kind`、`title`、`pearl`（要改的那颗）和 `text`，即编号为 `part` 的那段，接在前面各段后面；第 0 段表示文字从头开始。`whole: true` 时 `text` 是全文，给后来才连上的客户端。这些帧不保存。
-- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
+- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`model`、`timestamp`。
 - `widget`、`widget_state`、`widget_close`、`widget_ack`、`ui_supersede`、`pearl_version`：界面和[珍珠](#珍珠生物做出来的东西带版本)。
 - `error`：`content` 说明哪里出错。
 
@@ -1583,7 +1583,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
   - 模型服务拒绝请求时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账号付费的页面）和 `own`（地址是用户自己填的）。空字段不出现。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
-- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
+- `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`model`、`timestamp`。
 
 ## 对话记录的存储
 

@@ -104,6 +104,12 @@ class ExternalModelMixin:
         """The canonical identifier of the selected model, ``""`` when none."""
         return getattr(self.llm, "_llm_identifier", "") or ""
 
+    def answering_model(self) -> str:
+        """The canonical name of the model of the running turn, "" when unknown."""
+        pending = self._pending_model
+        handle = self.llm if pending is None else pending[1]
+        return getattr(handle, "_llm_identifier", "") or ""
+
     def _init_compact_manager(self) -> None:
         self.compact_manager = None
 

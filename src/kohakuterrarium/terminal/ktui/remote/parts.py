@@ -97,6 +97,7 @@ class RemoteChannel:
                 message_id=str(m.get("message_id", "") or ""),
                 timestamp=said_at(m),
                 quote=m.get("quote"),
+                model=m.get("model"),
                 metadata={DECISION: m.get("decided")},
             )
             for m in history

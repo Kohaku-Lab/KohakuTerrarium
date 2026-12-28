@@ -99,6 +99,17 @@ def resolve_group_context(
     return GroupContext(engine=engine, caller=caller, graph=graph, network=network)
 
 
+def model_of_caller(ctx: ToolContext | None) -> str | None:
+    """The canonical name of the model that wrote this call, when that is known.
+
+    What a sub-agent writes is by a model of its own, which the context does not name.
+    """
+    if ctx is None or ctx.subagent:
+        return None
+    answering_model = getattr(ctx.agent, "answering_model", None)
+    return (answering_model() or None) if answering_model is not None else None
+
+
 def compute_group(ctx: GroupContext) -> dict[str, "Creature"]:
     """Return live creatures in the caller's graph, keyed by runtime ID."""
     out: dict[str, "Creature"] = {}

@@ -15,7 +15,7 @@ tags:
 <img class="when-light" src="../pictures/chat-room-light.webp#gh-light-mode-only" alt="一个聊天室：你点名问 reviewer，它引用着回答；lead 的回答被标记为决定；每条下面写着谁稍后再读" width="412">
 <img class="when-dark" src="../pictures/chat-room-dark.webp#gh-dark-mode-only" alt="一个聊天室：你点名问 reviewer，它引用着回答；lead 的回答被标记为决定；每条下面写着谁稍后再读" width="412">
 
-你的消息在右边，生物的在左边，带头像和名字。谁进来、谁离开，聊天室里都看得到。你不在时来的消息从**新消息**那条线开始，每台设备上都一样。
+你的消息在右边，生物的在左边，带头像和名字，名字右边是写这条消息的模型。鼠标移到模型上会显示供应商和选项；KT 3.0 之前的消息没有记录模型。谁进来、谁离开，聊天室里都看得到。你不在时来的消息从**新消息**那条线开始，每台设备上都一样。
 
 ## 点名
 

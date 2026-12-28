@@ -95,7 +95,10 @@ class TestSwitch:
             assert agent.switch_model(selector) == selector
             assert (agent.llm.model, agent.llm_identifier()) == (model, selector)
             assert agent.models == []
+            # Whoever writes now, in a turn that goes on, is still the one before.
+            assert agent.answering_model() == "fakeh/h-1"
             await agent.run("go")
+            assert agent.answering_model() == selector
         [(given, options)] = agent.models
         assert given == model
         assert (options["identifier"], options["backend_type"]) == (selector, backend)

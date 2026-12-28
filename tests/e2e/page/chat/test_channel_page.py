@@ -2,7 +2,8 @@
 
 The dock at the bottom right belongs to the conversation: it stays left of the list
 of members at every width, and is back in its corner when the list is closed. An open
-window still covers the list first. What a creature says to the person stands out.
+window still covers the list first. What a creature says to the person stands out, and
+the model that wrote it is beside its name, also once the creature has another one.
 On a phone the channel has one line at each side, the person chooses where the faces stand,
 and a long name of the session ends before the number of members.
 
@@ -38,6 +39,8 @@ ANSWERS = [
     SAID % "@human the sign is ready. Red or blue?",
     "Done.",
 ]
+
+OTHER_MODEL = "openai/gpt-5.4-nano"
 
 # Where things of a channel stand on a phone, in px: the edges of the message box and of the
 # line of the day, where the text and the face of the first creature begin, and the room
@@ -120,7 +123,21 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
         page.keyboard.press("Enter")
         to_you = page.locator(".room-row", has=page.locator(".kt-mention--me"))
         to_you.first.wait_for(timeout=30_000)
+        # Each of them says it once, before they get another model.
+        wait_until_sync(lambda: to_you.count() == 2, what="the words of both")
         assert all("Red or blue?" in said for said in to_you.all_text_contents())
+        members = f"/api/sessions/{session['session_id']}/creatures"
+        [team] = server.get("/api/runtime/graph")["graphs"]
+        wrote = {one["name"]: one["llm_name"] for one in team["creatures"]}
+
+        def models_beside_names(page) -> list[str]:
+            shown = page.locator("[data-test=room-model]:visible")
+            return shown.evaluate_all("all => all.map((one) => one.title)")
+
+        said_by = page.locator(".room-name:visible .room-name-button").all_inner_texts()
+        assert models_beside_names(page) == [wrote[name] for name in said_by]
+        for name in wrote:
+            server.post(f"{members}/{name}/model", {"model": OTHER_MODEL})
         page.close()
 
         # The same channel on a phone.
@@ -141,6 +158,7 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
             return page.evaluate(PLACES)
 
         beside = opens_the_channel()
+        assert set(models_beside_names(page)) == set(wrote.values()) != {OTHER_MODEL}
         assert beside["composer"] == beside["day"] == [20, 340]
         assert beside["text"] == beside["face"] == 20
         assert beside["speakers"] >= 32 > 8 >= beside["within"]

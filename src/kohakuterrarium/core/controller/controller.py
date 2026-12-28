@@ -185,6 +185,8 @@ class Controller:
     ):
         """Initialize the controller with optional shared execution state."""
         self.llm = llm
+        # The model of the last request: ``llm`` may be another one before it has answered.
+        self.asked_llm = llm
         self.config = config or ControllerConfig()
         self.executor = executor
         self.registry = registry or Registry()
@@ -445,6 +447,7 @@ class Controller:
         self, messages: list[dict], **kwargs: Any
     ) -> AsyncIterator[str]:
         """Bind this controller's output router and limits to its model request."""
+        self.asked_llm = self.llm
         kwargs["limits"] = self.limits
         kwargs["media_session_path"] = self.media_session_path or getattr(
             self.session_store, "path", None

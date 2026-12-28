@@ -13,9 +13,11 @@ from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Component, Markdown, Node, Text
+from rich.cells import cell_len
 
 from kohakuterrarium.terminal.ktui.format import said_at
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT
+from kohakuterrarium.terminal.ktui.models.called import model_name
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.room.lines import (
     HUMAN,
@@ -72,6 +74,7 @@ def _row(message: Any) -> dict[str, Any]:
         "message_id": message.message_id,
         "timestamp": message.timestamp,
         "quote": message.quote,
+        "model": message.model,
         "metadata": message.metadata,
     }
 
@@ -506,6 +509,12 @@ class ChannelView:
         decided = row.get("decided")
         return is_decision(row) if decided is None else bool(decided)
 
+    def _model(self, row: dict[str, Any], title: str | None) -> str | None:
+        """The model that wrote it, where it has room beside ``title``."""
+        model = model_name(str(row.get("model") or ""), [])
+        taken = cell_len(f"● {title}  {model}")
+        return model if model and taken <= self.shell.chat_columns() else None
+
     def _cell(self, row: dict[str, Any], day: bool = False) -> Cell:
         """``day``: say also on which day it was said."""
         mine, at = by_user(row), said_at(row)
@@ -524,9 +533,11 @@ class ChannelView:
         if held := self._held.get(str(row.get("message_id") or "")):
             said.append(Text(_waits_for(held), tone="faint"))
         tone = "warning" if to_user(row) else None
+        title = None if mine else " · ".join(filter(None, (called(row), when)))
         return Cell(
             role="user" if mine else "assistant",
-            title=(None if mine else " · ".join(filter(None, (called(row), when)))),
+            title=title,
+            detail=self._model(row, title),
             children=said,
             tone="accent" if row.get("message_id") == self._found else tone,
             actions=named([READ_NOW, *ACTIONS] if later else ACTIONS),

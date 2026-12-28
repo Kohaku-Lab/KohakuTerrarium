@@ -15,7 +15,7 @@ tags:
 <img class="when-light" src="../pictures/chat-room-light.webp#gh-light-mode-only" alt="一間聊天室：你點名 reviewer 提問，它引用你的話回答；lead 的回答被標記為決定；每則下面寫著誰稍後才讀" width="412">
 <img class="when-dark" src="../pictures/chat-room-dark.webp#gh-dark-mode-only" alt="一間聊天室：你點名 reviewer 提問，它引用你的話回答；lead 的回答被標記為決定；每則下面寫著誰稍後才讀" width="412">
 
-你的訊息靠右，生物的靠左，附上它的臉和名字。誰加入、誰離開都會寫出來。你不在的時候進來的訊息，從**新訊息**那條線開始，每台裝置看到的都一樣。
+你的訊息靠右，生物的靠左，附上它的臉和名字，名字右邊是寫這則訊息的模型。滑鼠移到模型上會顯示供應商和選項；KT 3.0 之前的訊息沒有記錄模型。誰加入、誰離開都會寫出來。你不在的時候進來的訊息，從**新訊息**那條線開始，每台裝置看到的都一樣。
 
 ## 點名
 

@@ -16,3 +16,10 @@ export function modelName(selector, models) {
   })
   return another ? text : text.slice(slash + 1)
 }
+
+/** Model name without provider prefix or `@variation` suffix. */
+export function bareModelName(id) {
+  const base = String(id || "").split("@", 1)[0]
+  const slash = base.indexOf("/")
+  return slash >= 0 ? base.slice(slash + 1) : base
+}
