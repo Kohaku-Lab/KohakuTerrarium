@@ -36,7 +36,7 @@ export function computeRenderGroups(parts, options = {}) {
     // Streaming may insert a null placeholder before a complete part arrives.
     // Dropping it is required because renderers dereference group.part.type.
     if (!part || typeof part !== "object" || !part.type) continue
-    if (part.type === "tool" && part.kind === "tool") {
+    if (isPlainCall(part)) {
       run.push(part)
       blank = null
     } else if (run.length && !blank && part !== last && isBlank(part)) {
@@ -50,16 +50,20 @@ export function computeRenderGroups(parts, options = {}) {
   return groups
 }
 
-const isBlank = (part) => part.type === "text" && !String(part.content ?? part.text ?? "").trim()
+export const isPlainCall = (part) => part?.type === "tool" && part.kind === "tool"
+
+export const isBlank = (part) =>
+  part.type === "text" && !String(part.content ?? part.text ?? "").trim()
 
 /** The tool of a call without the id a running one carries: `bash` for `bash[ff6427]`. */
 export const toolName = (name) => String(name || "").replace(/\[[0-9a-f]{6}\]$/i, "")
 
 /**
  * Whether the batch `key` is open, by what the user opened in its message: until they press
- * its head it is as soon as one of its calls, `keys`, is, which was a row of its own before.
+ * its head it is as soon as one of its calls, `keys`, is, or a smaller batch that began with one.
  */
-export const isBatchOpen = (opened, key, keys) => opened[key] ?? keys.some((one) => opened[one])
+export const isBatchOpen = (opened, key, keys) =>
+  opened[key] ?? keys.some((one) => opened[one] || opened[`batch_${one}`])
 
 /** Aggregate status and name counts for a tool-batch header. */
 export function summarizeBatch(tools) {

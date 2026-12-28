@@ -88,9 +88,9 @@ const rows = computed(() =>
 const pick = (row) => (chat.activeTab = row.key)
 
 const turnEndedBy = endedTurns(conversation.viewport.messages)
-function draw(row, message) {
+function draw(row, message, { lastMessage }) {
   const shown = isOpenPrompt(message) ? unanswered(row, message) : row
-  const turn = turnEndedBy(message)
+  const turn = turnEndedBy(lastMessage)
   if (!turn) return shown
   return [shown, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: creature() })]
 }

@@ -5,6 +5,7 @@ import { SteadyText } from "@/design/dom/SteadyText"
 import { ASKS_SIGN } from "@/design/signs.js"
 import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideDecisions } from "@/features/chat/tools/decisions.js"
+import { provideJoinedCalls } from "@/features/chat/tools/joinedCalls.js"
 import { keptRows } from "./keptRows"
 import { provideLaterParts } from "./laterParts"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
@@ -95,6 +96,7 @@ export default defineComponent({
   setup(props, { emit, slots }) {
     provideMessageEditDrafts()
     const { isDecision } = provideDecisions(() => props.messages)
+    const { coveredBy } = provideJoinedCalls(() => props.messages, isDecision)
     let viewport = null
     let previousKeys = new WeakMap()
     const groupOf = inboundGrouper()
@@ -271,8 +273,13 @@ export default defineComponent({
         if (message && typeof message === "object") nextKeys.set(message, key)
         return { key, explicit: ids[index] }
       })
-      for (const [start, end] of inboundRuns(facts, ({ inbound }) => inbound)) {
+      let drawnTo = 0
+      for (const [start, runEnd] of inboundRuns(facts, ({ inbound }) => inbound)) {
+        if (start < drawnTo) continue
         const inToolRow = isDecision(messages[start])
+        const covered = coveredBy(messages[start])
+        const end = covered ? messages.indexOf(covered, start) + 1 : runEnd
+        drawnTo = end
         for (const { key, explicit } of rowKeys.slice(start, end)) {
           if (explicit == null) continue
           content.push(
@@ -285,7 +292,7 @@ export default defineComponent({
           )
         }
         if (inToolRow) continue
-        const isGroup = end - start > 1
+        const isGroup = !covered && end - start > 1
         const message = isGroup ? groupOf(messages.slice(start, end)) : messages[start]
         const absoluteIndex = props.messageOffset + end - 1
         const { key, explicit } = rowKeys[start]
@@ -293,6 +300,8 @@ export default defineComponent({
           rows.row(key, message, {
             explicit,
             previousMessage: start > 0 ? messages[start - 1] : props.previousMessage,
+            // The last of the messages that this row draws.
+            lastMessage: messages[end - 1],
             isFirst: props.messageOffset + start === 0,
             endsAnswer: endsAnswer(facts, end - 1),
             isLastAssistant:

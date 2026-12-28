@@ -13,6 +13,7 @@ import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
 import { computeRenderGroups, isBatchOpen } from "@/features/chat/tools/chatToolGrouping.js"
+import { useJoinedCalls } from "@/features/chat/tools/joinedCalls.js"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import GivenFile from "@/features/chat/message/GivenFile.vue"
@@ -87,7 +88,7 @@ export default defineComponent({
         : null
     const expandedReasoning = reactive(new Set())
     // Which tools of the message are open, where the caller keeps no such list itself.
-    const expandedTools = reactive({})
+    const { partsOf, opened: expandedTools } = useJoinedCalls(() => props.message)
     const compactContentId = `kt-compact-summary-${++compactSummaryId}`
     const assistantParts = computed(() => {
       const message = props.message
@@ -97,7 +98,7 @@ export default defineComponent({
             ...(message.content ? [{ type: "text", content: message.content }] : []),
             ...(message.tool_calls || []).map((tool) => ({ ...tool, type: "tool" })),
           ]
-      return computeRenderGroups(rawParts).map((group) =>
+      return computeRenderGroups(partsOf(rawParts)).map((group) =>
         group.type === "tool-batch"
           ? { type: "tool-batch", id: group.id, tools: group.tools }
           : group.part,
