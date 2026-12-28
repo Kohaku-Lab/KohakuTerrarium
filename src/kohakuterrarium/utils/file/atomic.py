@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, TypeVar
 
+from kohakuterrarium.utils.file.over_open import replace
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.found_at import refused
 
@@ -24,7 +25,8 @@ DAMAGED = ".damaged-"
 
 # How long another program, an antivirus or one that syncs, may hold a file.
 PATIENCE_SECONDS = 2.0
-_PAUSES = (0.02, 0.2)
+# One that opens it again and again leaves only short gaps.
+_PAUSE_SECONDS = 0.02
 # A folder that takes no new file, or a file that is mounted by itself.
 _ONLY_IN_PLACE = {errno.EACCES, errno.EPERM, errno.EBUSY}
 # DACL_SECURITY_INFORMATION
@@ -35,15 +37,13 @@ def patiently(act: Callable[[], T]) -> T:
     """What ``act`` gives, tried anew for a moment while Windows refuses it because
     another program holds the file (requires blocking)."""
     until = time.monotonic() + PATIENCE_SECONDS
-    pause, longest = _PAUSES
     while True:
         try:
             return act()
         except PermissionError as error:
             if os.name != "nt" or time.monotonic() >= until or _lasting(error):
                 raise
-        time.sleep(pause)
-        pause = min(pause * 1.5, longest)
+        time.sleep(_PAUSE_SECONDS)
 
 
 def _lasting(error: PermissionError) -> bool:
@@ -130,7 +130,7 @@ def replace_file(source: str | Path, target: str | Path) -> None:
 
     Requires blocking.
     """
-    patiently(lambda: os.replace(source, target))
+    patiently(lambda: replace(source, target))
 
 
 def move_to(source: Path, target: Path) -> None:

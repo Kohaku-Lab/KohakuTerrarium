@@ -1,5 +1,6 @@
 """``utils/file/atomic.py``: a file is replaced as a whole or stays as it was."""
 
+import ctypes
 import math
 import os
 import subprocess
@@ -53,6 +54,31 @@ def test_write_waits_for_a_reader(tmp_path, monkeypatch):
     monkeypatch.setattr(atomic.os, "replace", busy_twice)
     write_atomic(tmp_path / "x", b"new")
     assert (tmp_path / "x").read_bytes() == b"new"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="elsewhere nobody is in the way")
+@pytest.mark.parametrize("read_only", [False, True])
+def test_a_file_that_a_scanner_has_open_all_the_time_is_replaced(tmp_path, read_only):
+    """What the user saves is lost while a scanner takes its time."""
+    path = tmp_path / "x"
+    path.write_bytes(b"old")
+    if read_only:
+        path.chmod(0o444)
+    system = ctypes.WinDLL("kernel32")
+    system.CreateFileW.restype = ctypes.c_void_p
+    # To read, shared with everybody, as scanners and programs that sync open a file.
+    scanned = system.CreateFileW(str(path), 0x80000000, 7, None, 3, 0, None)
+    try:
+        if read_only:
+            with pytest.raises(PermissionError):
+                write_atomic(path, b"new")
+        else:
+            write_atomic(path, b"new")
+        assert path.read_bytes() == (b"old" if read_only else b"new")
+        assert [p.name for p in tmp_path.iterdir()] == ["x"]
+    finally:
+        system.CloseHandle(ctypes.c_void_p(scanned))
+        path.chmod(0o666)
 
 
 @pytest.mark.skipif(os.name != "nt", reason="only Windows refuses a reader")
