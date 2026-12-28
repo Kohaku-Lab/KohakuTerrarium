@@ -201,6 +201,7 @@ Give a creature of a running session a time "When your phone touches an NFC tag"
 | History, "…" of a session, **Export as a session file** | The same |
 | Save the same two things with the KT of a computer on the page | The same |
 | Settings, **Appearance**, theme **System**; then turn the dark theme of the phone on and off | The page, the strip with the clock and the bar at the bottom change together, and the page is not loaded again |
+| Connect a keyboard, touch no text field, press Tab a few times | A ring goes from one control to the next; the page keeps its colours |
 | Open a session, a file in it, and go Back three times | Each step goes back one page; only the first page leaves KT |
 | Settings, **Version and updates**, "Programs in this app", **Licences** | Each program with the text of its licence |
 
