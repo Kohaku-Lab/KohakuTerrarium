@@ -359,27 +359,29 @@ class TestLink:
             _, said = await asyncio.wait_for(hook.communicate(), 60)
             assert (hook.returncode, said) == (0, b"")
 
-            # In Codex a program beside it prompts it, which joining starts.
+            # In Codex a program beside it prompts it, which joining starts and which ends
+            # with Codex.
             codex = Machine(tmp_path / "codex")
-            prompts = codex.is_codex("talk-4")
             invited = (await user("invite"))[1]
             [line] = re.findall(r"^  kt-link (join .*)$", invited, re.MULTILINE)
-            code, said = await codex.run(*line.split())
-            assert code == 0 and "KT wakes you: a small program" in said
-            [seat] = [c for c in engine.list_creatures() if c.name == "codex"]
-            await wait_until(lambda: seat.agent.presence()["waiting"], interval=0.05)
-            # Its last command was long ago, so that it is not waited for to go on.
-            os.utime(tmp_path / "codex" / "links" / "codex.used", (1, 1))
-            chat = f"/{graph_id}/creatures/{seat.creature_id}/chat"
-            await post(chat, json={"message": "to codex"})
-            await wait_until(
-                lambda: prompts.exists() and prompts.read_text().endswith("\n"),
-                interval=0.05,
-                timeout=30,
-            )
-            [asked] = prompts.read_text().splitlines()
-            assert json.loads(asked)[:3] == ["queue", "--thread", "talk-4"]
-            assert "to codex" in (await codex.run("wait", "--for", "0"))[1]
+            async with codex.inside_codex("talk-4") as prompts:
+                code, said = await codex.run(*line.split())
+                assert code == 0 and "KT wakes you: a small program" in said
+                [seat] = [c for c in engine.list_creatures() if c.name == "codex"]
+                await wait_until(lambda: seat.agent.presence()["waiting"])
+                # Its last command was long ago: it is not waited for to go on.
+                os.utime(tmp_path / "codex" / "links" / "codex.used", (1, 1))
+                chat = f"/{graph_id}/creatures/{seat.creature_id}/chat"
+                await post(chat, json={"message": "to codex"})
+                await wait_until(
+                    lambda: prompts.exists() and prompts.read_text().endswith("\n"),
+                    timeout=30,
+                )
+                [asked] = prompts.read_text().splitlines()
+                assert json.loads(asked)[:3] == ["queue", "--thread", "talk-4"]
+                assert "to codex" in (await codex.run("wait", "--for", "0"))[1]
+            marks = tmp_path / "codex" / "links"
+            await wait_until(lambda: not [*marks.glob("*.wakes")], timeout=40)
             assert (await codex.run("leave"))[0] == 0
 
             # KT restarts: the same key seats it again, with the same chat.

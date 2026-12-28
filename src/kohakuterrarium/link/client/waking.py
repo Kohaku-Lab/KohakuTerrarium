@@ -179,7 +179,7 @@ def _what_is_missing(place: Place) -> str:
     if data.get("waited"):
         return (
             "Your last `kt-link wait` has ended: start the next one in the background "
-            "before you end your turn."
+            "before you end your turn, unless yours starts again by itself."
         )
     hook = data.get("hook")
     why = f"The hook in {hook} does not run, so nothing" if hook else "Nothing"

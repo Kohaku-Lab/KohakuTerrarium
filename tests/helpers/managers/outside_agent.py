@@ -3,14 +3,19 @@
 import asyncio
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from kohakuterrarium.link.client import __main__ as link_program
-from kohakuterrarium.link.client.program import BESIDE
+from tests.helpers.waiting import wait_until
 
 CLIENT = str(Path(link_program.__file__))
+_WINDOWS = os.name == "nt"
 
 
 def kt_link(machine: "Machine", *words: str) -> str:
@@ -69,6 +74,7 @@ class Machine:
             for name, value in os.environ.items()
             if not name.startswith(("CLAUDE", "CODEX", "KT_LINK"))
         } | {"KT_LINK_HOME": str(folder / "links"), **extra}
+        self._codex: asyncio.subprocess.Process | None = None
 
     async def start(self, *command: str) -> asyncio.subprocess.Process:
         return await asyncio.create_subprocess_exec(
@@ -101,17 +107,52 @@ class Machine:
         }
         return self.folder / ".claude" / "settings.local.json"
 
-    def is_codex(self, thread: str) -> Path:
-        """From now on the commands run inside Codex, in the conversation ``thread``; the
-        file in which it writes down the prompts it is given."""
+    @asynccontextmanager
+    async def inside_codex(self, thread: str) -> AsyncIterator[Path]:
+        """Run the commands inside Codex, in the conversation ``thread``, until it ends;
+        the file in which it writes down the prompts it is given.
+
+        Its program is a shell with the name of Codex, which starts each command."""
         folder, log = self.folder / "bin", self.folder / "codex.log"
         stand_in_codex(folder, log)
-        self.env |= {
-            "CODEX_THREAD_ID": thread,
-            BESIDE: str(os.getpid()),
-            "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}",
-        }
-        return log
+        path = f"{folder}{os.pathsep}{os.environ['PATH']}"
+        self.env |= {"CODEX_THREAD_ID": thread, "PATH": path}
+        program = self.folder / "app" / ("codex.exe" if _WINDOWS else "codex")
+        program.parent.mkdir()
+        if _WINDOWS:
+            shutil.copy(os.environ["COMSPEC"], program)
+        else:
+            program.symlink_to(shutil.which("bash") or "/bin/sh")
+        self._codex = await asyncio.create_subprocess_exec(
+            program,
+            *(("/d", "/q") if _WINDOWS else ()),
+            cwd=self.where,
+            env=self.env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            yield log
+        finally:
+            self._codex.stdin.close()
+            await asyncio.wait_for(self._codex.wait(), 30)
+            self._codex = None
+
+    async def _run_in_codex(self, *command: str) -> tuple[int, str]:
+        said, code = self.folder / "said.txt", self.folder / "code.txt"
+        code.unlink(missing_ok=True)
+        line = subprocess.list2cmdline(command) if _WINDOWS else shlex.join(command)
+        nothing, ended = ("nul", "%errorlevel%") if _WINDOWS else ("/dev/null", "$?")
+        typed = f'{line} < {nothing} > "{said}" 2>&1\n(echo {ended})> "{code}"\n'
+        self._codex.stdin.write(typed.encode())
+        await wait_until(
+            lambda: code.exists() and code.read_text().endswith("\n"),
+            timeout=60,
+            interval=0.05,
+            what=line,
+        )
+        return int(code.read_text()), said.read_text(encoding="utf-8")
 
     async def hook(self, event: str, session: str) -> asyncio.subprocess.Process:
         """What Claude Code runs at ``event`` of the conversation ``session``."""
@@ -134,6 +175,8 @@ class Machine:
         return process
 
     async def run(self, *words: str) -> tuple[int, str]:
+        if self._codex:
+            return await self._run_in_codex(sys.executable, CLIENT, *words)
         process = await self.start(CLIENT, *words)
         out, _ = await asyncio.wait_for(process.communicate(), 60)
         return process.returncode, out.decode("utf-8").replace("\r\n", "\n")
