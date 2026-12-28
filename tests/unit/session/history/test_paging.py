@@ -1,5 +1,6 @@
 """Pages of a history: every record once, bounded in bytes, whole turns."""
 
+import base64
 import json
 import sqlite3
 from contextlib import closing
@@ -7,6 +8,7 @@ from contextlib import closing
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
@@ -390,3 +392,29 @@ def test_times_of_plugins_are_passed_over_in_both_directions(store, limit):
     found = page(store, limit=limit, after=after(oldest))
     assert shown(found) == ["c1", "c2"][:limit]
     assert found["history_page"]["has_newer"] is (limit == 1)
+
+
+def test_photos_too_large_for_a_page_stay_in_their_channel_message(store, monkeypatch):
+    monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 6000)
+    photos = [
+        f"data:image/jpeg;base64,{base64.b64encode(bytes([n]) * 6000).decode()}"
+        for n in (1, 2)
+    ]
+    content = [
+        {"type": "text", "text": "Our lunch"},
+        *({"type": "image_url", "image_url": {"url": photo}} for photo in photos),
+    ]
+    store.save_channel_message("room", {"content": content, "message_id": "m1"})
+    written = []
+    store.subscribe_artifacts(written.append)
+    for _ in range(2):
+        [message] = items(page(store, "ch:room"))
+        text, *shown_photos = message["content"]
+        assert text["text"] == "Our lunch" and "_history_truncated" not in message
+        for part, photo in zip(shown_photos, photos, strict=True):
+            address = part["image_url"]["url"]
+            found = resolve_artifact_url(address, session_path=store.path)
+            assert found.partition(",")[2] == photo.partition(",")[2]
+    assert len(written) == 2
+    # Reading changes nothing of what was recorded.
+    assert store.get_channel_messages("room")[0]["content"] == content

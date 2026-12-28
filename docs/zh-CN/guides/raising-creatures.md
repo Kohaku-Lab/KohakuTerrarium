@@ -1,15 +1,32 @@
 ---
-title: 养一只生物
-summary: 在 Studio 里说出生物要做什么，拿自己的文件试一试，告诉它哪里不对，然后开一个对话。
+title: "Studio：养一只生物"
+summary: "说出生物要做什么，拿自己的文件试一试，告诉它哪里不对，每一部分也能自己动手改，然后开一个对话。"
 tags:
   - guides
+  - interface
   - studio
   - creature
 ---
 
-# 养一只生物
+# Studio：养一只生物
 
-在 Studio 里，做生物靠聊天。饲育员是 KT 自带的一只生物，它照你的要求把生物做出来并试一试；你自己也试，再说哪里不对。第一次做、想跟着步骤一步步来（连同自己的工具和包），见[在 Studio 做第一个包](../tutorials/first-package-in-studio.md)。
+在 **Studio** 里做生物，靠聊天，也可以自己动手。开头一句话就够。
+
+<img class="when-light" src="../pictures/studio-say-light.webp#gh-light-mode-only" alt="Studio 的首页：“它要做什么？”，里面写着一句话，旁边是“养一只”按钮" width="320">
+<img class="when-dark" src="../pictures/studio-say-dark.webp#gh-dark-mode-only" alt="Studio 的首页：“它要做什么？”，里面写着一句话，旁边是“养一只”按钮" width="320">
+
+**饲育员**是 KT 自带的一只生物，它照你的要求把生物做出来并试一试；你自己也试，再说哪里不对。生物的页面上两样都看得到：
+
+<img class="when-light" src="../../en/pictures/studio-light.webp#gh-light-mode-only" alt="Studio 里一只生物的页面：什么叫醒它、它是谁、由什么组成；右边是和饲育员的对话，还有试用标签页" width="800">
+<img class="when-dark" src="../../en/pictures/studio-dark.webp#gh-dark-mode-only" alt="Studio 里一只生物的页面：什么叫醒它、它是谁、由什么组成；右边是和饲育员的对话，还有试用标签页" width="800">
+
+| | |
+|---|---|
+| **设计** | 什么叫醒它、生物和它的模型、结果交到哪；它是谁；它的工具、子代理、技能、插件和 MCP 服务器。每一样在哪显示就在哪改 |
+| **饲育员** | 说哪里该改 |
+| **试用** | 和现在这个版本聊 |
+
+想跟着步骤一步步做第一只（连同自己的工具和包），见[在 Studio 做第一个包](../tutorials/first-package-in-studio.md)。
 
 ## 在哪里
 
@@ -47,11 +64,17 @@ tags:
 
 ## 试用
 
+<img class="when-light" src="../pictures/studio-try-light.webp#gh-light-mode-only" alt="一次试用：饲育员问的一条消息，和生物的回答" width="320">
+<img class="when-dark" src="../pictures/studio-try-dark.webp#gh-dark-mode-only" alt="一次试用：饲育员问的一条消息，和生物的回答" width="320">
+
 **试用** 就是试一试：和按当前文件运行的生物聊天，这场聊天不在 **历史** 里的对话当中。要能进历史的对话，见[开始对话](#开始对话)。消息上方写着 **饲育员代你问的**，是饲育员测试时发的。每个回答上方写着是谁说的：一边是 **饲育员**，**试用** 这边是生物的头像和名字。
 
 一开始生物在自己的一个空文件夹里干活。你那句话提到你的某个文件夹时，饲育员会先问是哪一个，再动手做。想拿真东西试，点 **试用** 顶部的文件夹按钮，选你的文件夹。如果你的 KT 设成了改东西前先问，它在那里改东西之前会问你。
 
 ## 说哪里不对
+
+<img class="when-light" src="../pictures/studio-changed-light.webp#gh-light-mode-only" alt="“它是谁”那段文字上标着“饲育员刚改的”和“改回来”" width="320">
+<img class="when-dark" src="../pictures/studio-changed-dark.webp#gh-dark-mode-only" alt="“它是谁”那段文字上标着“饲育员刚改的”和“改回来”" width="320">
 
 切到 **饲育员**，用你自己的话说：*表格太长了，我只要看涨了的。* 你试过什么，饲育员都看得到。它改掉出问题的那部分，再把同一条消息发一遍。
 
@@ -68,6 +91,9 @@ tags:
 点某一类的 **+** 打开货架：KT 自带的、你的包带来的、你自己做的都在上面，还写着每样会让生物每次多读多少内容。点 **加入** 就装上。没有合适的，选 **叫饲育员做一个** 或 **自己写**。
 
 点某个部分会打开它的页面：
+
+<img class="when-light" src="../pictures/studio-tool-light.webp#gh-light-mode-only" alt="一个工具的页面：给它什么、返回什么，以及“单独试一次”" width="390">
+<img class="when-dark" src="../pictures/studio-tool-dark.webp#gh-dark-mode-only" alt="一个工具的页面：给它什么、返回什么，以及“单独试一次”" width="390">
 
 - **工具**：给它什么、返回什么、什么时候用，旁边是 **单独试一次**，用你填的内容在试用文件夹里调一次。下面是代码，你自己的工具可以直接在那里改。
 - **插件**：它在一轮的什么位置插手、它的设置（设置旁的问号给出名称、类型和默认值），以及 **有它和没有它**：同一个问题让生物答两次，两个回答并排放着。
@@ -120,7 +146,13 @@ KT 自带或包里的工具不会替所有生物改：点 **做一份来改**，
 
 ## 这些对话在哪里
 
-和饲育员的聊天、试用、对比都属于这只生物：在 Studio 里它的页面上能找到，开着 Studio 时也搜得到。它们不算你的对话，所以 **历史**、项目、**统计**、终端和 [Gems](gems.md) 都不列它们。在 **历史** 里，点搜索框旁的眼睛可以显示它们，标着 **Studio** 和生物名。它们的花费照样计入，合成一行 **Studio**（见[费用](cost.md)）。
+和饲育员的聊天、试用、对比都属于这只生物：在 Studio 里它的页面上能找到，开着 Studio 时也搜得到。**历史**、项目、**统计**、终端和 [Gems](gems.md) 都不列它们。在 **历史** 里，点搜索框旁的眼睛可以显示它们，标着 **Studio** 和生物名。它们的花费照样计入，合成一行 **Studio**（见[费用](cost.md)）。
+
+## 部件、项目和包
+
+- 工作区里的**触发器、输入、输出、工具、子代理和插件**各有自己的编辑器：表单或整个文件，还有参数、钩子、文档、选项、**检查**，以及哪些生物在用它。
+- **打开任意文件夹**当作工作区，也可以打开已安装的包。包里的部分要改，先复制一份出来。
+- **做成包…** 把你做的东西打成一个包，拿到另一台电脑上用。[包](packages.md)
 
 ## 它的文件
 

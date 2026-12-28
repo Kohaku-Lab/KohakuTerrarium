@@ -415,5 +415,5 @@ user -> host Studio / API 設定（已選目標節點）
 ## 延伸閱讀
 
 - [使用多台電腦](../guides/laboratory.md)：怎麼實際跑起來。
-- [對話與恢復](../guides/sessions.md)：單節點下的持久化基礎。
+- [對話和接著做](../guides/sessions.md)：單節點下的持久化基礎。
 - [生態瓶](./multi-agent/terrarium.md)：Lab 包覆的引擎。

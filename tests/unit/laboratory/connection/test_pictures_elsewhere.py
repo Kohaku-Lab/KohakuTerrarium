@@ -392,9 +392,9 @@ async def test_a_picture_by_its_path_is_never_taken_from_this_disk(
         asked = []
         part = NodeFiles.open
 
-        async def note(self, path):
+        async def note(self, path, *more):
             asked.append((self._node, path, self._private_closed))
-            return await part(self, path)
+            return await part(self, path, *more)
 
         monkeypatch.setattr(NodeFiles, "open", note)
 

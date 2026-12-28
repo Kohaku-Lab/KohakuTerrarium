@@ -11,6 +11,7 @@ from uuid import uuid4
 from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.core.conversation.file_note import is_over
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.history.files import bytes_as_files
 from kohakuterrarium.session.history.page_paths import (
     PATH_FIELD,
     PathReader,
@@ -290,6 +291,7 @@ def _page(
     shared_paths: bool = False,
     get_records: Callable[[list[str]], Iterator[dict | None]] | None = None,
     start: int | None = None,
+    lighter: Callable[[dict], dict] = lambda record: record,
 ) -> dict:
     """Read one bounded page of ``refs``.
 
@@ -302,6 +304,7 @@ def _page(
     With ``shared_paths`` the page is filled as if each branch path were sent
     once; see :mod:`page_paths` for the form the response then takes.
     ``get_records`` reads many refs in order, where ``get_record`` reads one.
+    ``lighter`` makes a record smaller that is too large for a page, before it is cut.
     """
     limit = _clamp_limit(limit)
     most = limit * 2 if whole_turns else limit
@@ -405,6 +408,9 @@ def _page(
             if path is not None:
                 # One list for all records of a path, however each was read.
                 item[PATH_FIELD] = path
+            if size > budget:
+                item = lighter(item)
+                size = len(_canonical_json(item))
             shares = shared_paths and path is not None
             growth = _path_growth(last_path, path) if shares else 0
             if growth > budget // 2:
@@ -485,6 +491,7 @@ def page_channel_store(
         stream="channel",
         target=channel,
         session_id=session_id,
+        lighter=lambda record: bytes_as_files(record, store),
         **kwargs,
     )
     page["items"] = store.with_decisions(page["items"])

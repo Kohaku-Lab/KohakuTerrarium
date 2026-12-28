@@ -75,4 +75,4 @@ kt config moved "D:\work\shop" ~/code/shop
 
 - [對話](sessions.md)
 - [套件](packages.md)
-- [應用程式的設定](settings.md)
+- [設定](settings.md)
