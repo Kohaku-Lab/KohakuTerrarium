@@ -200,13 +200,13 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         frame = inside()
         is_whole(frame)
         wind = """async (one, to) => {
-              while (!one.duration) await new Promise((go) => setTimeout(go, 50))
+              // Before it has enough to play, WebKit forgets the place it is wound to.
+              one.preload = "auto"
+              while (one.readyState < 4) await new Promise((go) => setTimeout(go, 50))
               const wound = new Promise((go) => { one.onseeked = go })
               one.currentTime = to
               await wound
               // WebKit tells the new place a moment later.
-              for (let i = 0; i < 100 && Math.round(one.currentTime) !== to; i++)
-                await new Promise((go) => setTimeout(go, 50))
               return [one.duration, Math.round(one.currentTime)]
             }"""
         assert frame.locator("#voice").evaluate(wind, 25) == [SECONDS, 25]
@@ -243,6 +243,11 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         names("long.wav").click()
         sound = page.locator("[data-test=v2-side-file] audio")
         assert sound.evaluate(wind, 170) == [LONG_SECONDS, 170]
+        # Its name once more shows the same file, which goes on where it is.
+        with page.expect_response(lambda one: "/files/raw" in one.url):
+            names("long.wav").click()
+        page.wait_for_timeout(300)
+        assert sound.evaluate("(one) => Math.round(one.currentTime)") == 170
         ended = next(url for url in beside if url.endswith("data.json"))
         assert context.request.get(ended).status == 404, "nobody shows that page now"
 
