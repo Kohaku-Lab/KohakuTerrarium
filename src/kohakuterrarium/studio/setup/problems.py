@@ -26,7 +26,7 @@ from kohakuterrarium.launcher.outside.told import (
     way_of,
 )
 from kohakuterrarium.llm.discovery.discovery import NothingAnswers
-from kohakuterrarium.llm.endpoint import is_local_endpoint, is_this_computer
+from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near, is_this_computer
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.llm.recovery.errors import (
     NO_CREDIT,
@@ -68,6 +68,8 @@ _NO_CREDIT = (*NO_CREDIT, "exceeded your current quota")
 _SPENT_IN_WORDS = ("resource_exhausted", "quota exceeded", "quota reached")
 # What TLS finds at a port that speaks plain HTTP.
 _PLAIN_HTTP = ("wrong_version_number", "record_layer_failure", "[ssl: http_request]")
+# A connection that was there, and on which nobody answered the greeting of TLS.
+_NO_TLS_ANSWER = (ssl.SSLEOFError, ssl.SSLWantReadError, ConnectionResetError)
 # Companies whose subscription does not pay for what an API key uses.
 _PAID_APART = ("openai", "anthropic")
 # The problem behind what an error of a package states about itself.
@@ -341,7 +343,13 @@ def _transport(
     if way is not None and (known := _IN_THE_WAY.get(way.kind)):
         return known
     names = " ".join(type(e).__name__ for e in chain)
-    if any(isinstance(e, ssl.SSLError) for e in chain) or "certificate" in raw:
+    unanswered = any(isinstance(e, _NO_TLS_ANSWER) for e in chain)
+    connecting = "ConnectError" in names or "ConnectTimeout" in names
+    if unanswered and connecting and base_url.startswith("https:"):
+        if is_near(base_url):
+            return "no_https"
+    faults = (e for e in chain if not isinstance(e, _NO_TLS_ANSWER))
+    if any(isinstance(e, ssl.SSLError) for e in faults) or "certificate" in raw:
         return "tls"
     refused = (
         any(isinstance(e, (ConnectionError, socket.gaierror)) for e in chain)

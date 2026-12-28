@@ -106,6 +106,9 @@ class Told:
         return kept
 
     def save(self, known: dict[str, Known], asked: dict[str, str]) -> None:
+        """Write the file, if it is this one's: not after :meth:`forget`."""
+        if not self._lock.held:
+            return
         content = {"known": [asdict(one) for one in known.values()], "asked": asked}
         if content != self._written:
             write_json(self._path, content)

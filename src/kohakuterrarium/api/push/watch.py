@@ -72,8 +72,6 @@ AGAIN_SECONDS = (5, 30, 120, 600)
 
 # What other servers look after: by item the id of the server and what it knows.
 _Others = dict[str, tuple[str, Known]]
-# About which item, to whom, the text and whether it is urgent.
-_Message = tuple[str, PushDevice, bytes, bool]
 
 
 def _by_item(running: list[Kept]) -> _Others:
@@ -108,6 +106,11 @@ class AccountWatch:
         self._missing: dict[str, float] = {}
         # What is being sent, by item and device.
         self._sending: dict[tuple[str, str], asyncio.Task] = {}
+        # What no push service has accepted yet.
+        self._unsent: set[tuple[str, str]] = set()
+        # Held while the files are read or written, and what waits for it to write.
+        self._files = asyncio.Lock()
+        self._writing: set[asyncio.Task] = set()
         self._begin()
         self.task = asyncio.create_task(self._run(), name="push")
 
@@ -129,6 +132,7 @@ class AccountWatch:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(*self._writing)
         await run_in_io_executor(self._told.close)
 
     async def _run(self) -> None:
@@ -143,7 +147,8 @@ class AccountWatch:
                     self._news.stop()
                     self._known, self._asked, self._missing = {}, {}, {}
                     self._begin()
-                    await run_in_io_executor(self._told.forget)
+                    async with self._files:
+                        await run_in_io_executor(self._told.forget)
                     # One that was switched on meanwhile is looked after here.
                     if not self._wake.is_set():
                         return
@@ -163,8 +168,9 @@ class AccountWatch:
         else:
             # Nothing goes on; the start of the node is heard.
             self._news.stop()
-        running, left = await run_in_io_executor(self._told.look)
-        self._take_over(left)
+        async with self._files:
+            running, left = await run_in_io_executor(self._told.look)
+            self._take_over(left)
         others = _by_item(running)
         if left or (self._is_new and running):
             # Somebody looked before, and what they do not know is news.
@@ -198,19 +204,33 @@ class AccountWatch:
             await self._push.pages.meet(self.user)
         self._note_seen(others)
         waits = [BEAT_SECONDS, *self._drop_missing(read, now, devices)]
-        wait, messages = await self._tell(service, read, devices, now)
+        waits.append(await self._tell(service, read, devices, now))
         await self._write_down()
-        for message in messages:
-            self._send(*message)
         self._is_new = False
-        return max(0.0, min(*waits, wait))
+        return max(0.0, min(waits))
 
     async def _write_down(self) -> None:
-        """Keep what is told before it goes out, so that no server after this one tells it again."""
-        try:
-            await run_in_io_executor(self._told.save, self._known, self._asked)
-        except Exception as exc:  # noqa: BLE001 - the devices hear of it all the same
-            logger.warning("What devices are told was not written", error=str(exc))
+        """Keep what the devices were told, for the server after this one.
+
+        What no push service has accepted yet is not in it, so that it is told then.
+        """
+        async with self._files:
+            told = {
+                (id, device) for id, one in self._known.items() for device in one.told
+            }
+            self._unsent &= told
+            known = {
+                id: replace(
+                    one,
+                    told=[d for d in one.told if (id, d) not in self._unsent],
+                    seen=[*one.seen],
+                )
+                for id, one in self._known.items()
+            }
+            try:
+                await run_in_io_executor(self._told.save, known, dict(self._asked))
+            except Exception as exc:  # noqa: BLE001 - the next time may do better
+                logger.warning("What devices were told is not kept", error=str(exc))
 
     async def _note_old(self) -> None:
         """Take the first look in the files, while the node is not up."""
@@ -369,15 +389,14 @@ class AccountWatch:
                 continue
             # A page takes its own notifications away.
             if not any(here.front and here.device == device.id for here in pages):
-                self._send(id, device, closing(id, device), False)
+                self._send(id, device, closing(id, device), urgent=False)
             elif (task := self._sending.get((id, device.id))) is not None:
                 task.cancel()
 
     async def _tell(
         self, service: Any, read: Read, devices: list[PushDevice], now: float
-    ) -> tuple[float, list[_Message]]:
-        """What those devices are to be told that do not know yet, and in how many seconds to look again."""
-        messages: list[_Message] = []
+    ) -> float:
+        """Tell those devices that do not know yet; in how many seconds to look again."""
         due: list[tuple[Known, list[PushDevice]]] = []
         wait, front = BEAT_SECONDS, self._in_front()
         for known in self._known.values():
@@ -396,7 +415,7 @@ class AccountWatch:
             else:
                 due.append((known, who))
         if not due:
-            return wait, messages
+            return wait
         pages = await self._push.pages.look(self.user)
         for known, who in due:
             item = known.item
@@ -415,8 +434,9 @@ class AccountWatch:
                 known.told.append(device.id)
                 away = self._push.is_of_another(device)
                 text = opening(item, device, said, away=away)
-                messages.append((item.id, device, text, item.kind != WORKS))
-        return wait, messages
+                self._unsent.add((item.id, device.id))
+                self._send(item.id, device, text, urgent=item.kind != WORKS)
+        return wait
 
     @staticmethod
     def _is_news(known: Known, device: PushDevice) -> bool:
@@ -439,7 +459,7 @@ class AccountWatch:
             logger.debug("An answer could not be read", error=str(exc))
             return ""
 
-    def _send(self, id: str, device: PushDevice, text: bytes, urgent: bool) -> None:
+    def _send(self, id: str, device: PushDevice, text: bytes, *, urgent: bool) -> None:
         """Send ``text`` in the background instead of what was on its way about the same."""
         key = id, device.id
         if (before := self._sending.get(key)) is not None:
@@ -460,6 +480,12 @@ class AccountWatch:
             sent = await self._push.send(
                 device, text, topic=topic_of(id), urgent=urgent
             )
+            if sent.ok and (id, device.id) in self._unsent:
+                self._unsent.discard((id, device.id))
+                # A task of its own: this one may be cancelled by the next message.
+                written = asyncio.create_task(self._write_down())
+                self._writing.add(written)
+                written.add_done_callback(self._writing.discard)
             if sent.again is None or wait is None:
                 return
             await asyncio.sleep(max(wait, sent.again))

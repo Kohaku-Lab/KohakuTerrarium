@@ -18,6 +18,8 @@ _WAIT_SECONDS = 0.4
 # What comes last goes in pieces that keep the line busy about this long.
 _LAST_SECONDS = 0.1
 _SMALLEST_LAST = 4 * 1024
+# One piece in so many is a smallest one, which tells how quick the line is now.
+_MEASURED_EVERY = 16
 
 
 class Pace:
@@ -86,13 +88,14 @@ class LastInLine:
     """What nobody waits for, one small piece at a time.
 
     A message that is sent meanwhile waits behind one piece at most. The pieces grow
-    until they take noticeably longer than the smallest one did.
+    until they take noticeably longer than the last of the smallest ones did.
     """
 
     def __init__(self) -> None:
         self._turn = asyncio.Lock()
         self._size = _SMALLEST_LAST
         self._quickest = float("inf")
+        self._sent = 0
         self._link: Any = None
 
     async def send(
@@ -106,11 +109,17 @@ class LastInLine:
             if link != self._link:
                 self._link, self._size = link, _SMALLEST_LAST
                 self._quickest = float("inf")
-            room, began = self._size, time.monotonic()
+            self._sent += 1
+            measures = self._sent % _MEASURED_EVERY == 0
+            room = _SMALLEST_LAST if measures else self._size
+            began = time.monotonic()
             sent, answer = await send(room)
             took = time.monotonic() - began
-            self._quickest = min(self._quickest, took)
+            smallest = room == _SMALLEST_LAST
+            self._quickest = took if smallest else min(self._quickest, took)
             longer = took - self._quickest
+            if room != self._size:
+                return answer
             if longer > 1.5 * _LAST_SECONDS:
                 self._size = max(_SMALLEST_LAST, room // 2)
             elif longer < 0.5 * _LAST_SECONDS and sent == room:
