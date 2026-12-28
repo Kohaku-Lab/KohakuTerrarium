@@ -80,6 +80,10 @@ class _FakeAgent:
         self.stop_calls = 0
         self.processed_events: list[Any] = []
 
+    def work_told(self) -> dict[str, Any]:
+        """Whether it works, as a real agent says it."""
+        return {"processing": self.is_processing, "work_at": int(self.is_processing)}
+
     @property
     def is_running(self) -> bool:
         """Expose the same read-only running state as a real Agent."""

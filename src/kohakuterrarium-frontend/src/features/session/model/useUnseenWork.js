@@ -25,8 +25,9 @@ export function jobsById(rows, now = Date.now()) {
   )
 }
 
-/** Whether the server's row of a creature has it in a turn, also one that waits for the user. */
-const inTurn = ({ turn, is_processing: processing }) =>
+/** Whether the server's row of a creature has it at work: in a turn, also one that waits for
+ *  the user, or with a job that runs on without one. */
+const atWork = ({ turn, is_processing: processing }) =>
   turn?.state === "running" || (turn?.state === "waiting" && !!processing)
 
 export function useUnseenWork(ctx) {
@@ -45,7 +46,7 @@ export function useUnseenWork(ctx) {
     if (chat.wsStatus !== "open") return []
     const row = conversations.liveRows.find((r) => r.runtime_id === ctx.instanceId.value)
     return (row?.creatures || [])
-      .filter(inTurn)
+      .filter(atWork)
       .map((c) => ({ ...c, tab: tabKeyFor(c.name, chat._rootSourceName) }))
       .filter(({ tab }) => tab !== chat.activeTab && !(tab in chat.processingByTab))
   })
@@ -56,9 +57,10 @@ export function useUnseenWork(ctx) {
     await conversations.fetchAll({ force: true })
     const working = unseen.value.filter(({ tab }) => tabs.includes(tab))
     await Promise.all(
-      working.map(async ({ tab, creature_id: id }) => {
+      working.map(async ({ tab, creature_id: id, is_processing: works }) => {
         try {
-          chat.noteWork(tab, jobsById(await terrariumAPI.listCreatureJobs(ctx.sessionId.value, id)))
+          const rows = await terrariumAPI.listCreatureJobs(ctx.sessionId.value, id)
+          chat.noteWork(tab, jobsById(rows), works)
         } catch {
           asked.delete(tab)
         }

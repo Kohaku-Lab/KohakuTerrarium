@@ -182,11 +182,10 @@ class RemoteWorkspace:
 
 def in_turn(info: dict) -> bool:
     """Whether a creature of the server's list is in a turn; nobody knows that of one whose
-    machine is away."""
-    return absence_in(info) is None and (info.get("turn") or {}).get("state") in (
-        "running",
-        "waiting",
-    )
+    machine is away. Its ``turn`` also counts as running while only a job does."""
+    state = (info.get("turn") or {}).get("state")
+    works = info.get("is_processing", True)
+    return absence_in(info) is None and works and state in ("running", "waiting")
 
 
 def _config_notes(info: dict) -> list[str]:

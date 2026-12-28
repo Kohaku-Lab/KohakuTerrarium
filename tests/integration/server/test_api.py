@@ -40,6 +40,7 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -76,6 +77,7 @@ from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.machines.answers.terrarium.file_mutations import unlink_enrolled
+from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -115,6 +117,21 @@ input:
 output:
   type: stdout
 """
+
+
+class SlowToHear(BaseOutputModule):
+    """An output that takes the end of a turn only once it is let go on."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hears, self.goes_on = threading.Event(), threading.Event()
+
+    async def write(self, content: str) -> None:
+        pass
+
+    async def on_processing_end(self) -> None:
+        self.hears.set()
+        await asyncio.to_thread(self.goes_on.wait, 10)
 
 
 # ── fixtures ──────────────────────────────────────────────────────────
@@ -1414,6 +1431,26 @@ class TestApiIntegration:
             # So is that the user hears the answer to what they spoke, and to that alone.
             assert listening.TEXT in read[-2] and listening.TEXT not in read[-1]
             assert "cart.py" not in str(sent_frames)
+            # Somebody who hears of the end after the page takes long: a history that is
+            # read meanwhile, and one read later, say what the last frame said.
+            slow = SlowToHear()
+            live.agent.output_router.add_secondary(slow)
+            sender.send_json({"type": "input", "content": "and once more"})
+            for _ in range(2):
+                while (ended := watcher.receive_json()).get("type") != "processing_end":
+                    pass
+            assert slow.hears.wait(10)
+            try:
+                during = client.get(f"{base}/history").json()
+            finally:
+                slow.goes_on.set()
+            assert (ended["processing"], during["is_processing"]) == (False, False)
+            assert during["work_at"] == ended["work_at"]
+            while sender.receive_json().get("type") != "idle":
+                pass
+            live.agent.output_router.remove_secondary(slow)
+            after = client.get(f"{base}/history").json()
+            assert after["work_at"] == ended["work_at"]
             # A picture is a file of the session for everyone who sees the message.
             shot = "data:image/png;base64,c2hvdA=="
             picture = {"type": "image_url", "image_url": {"url": shot}}

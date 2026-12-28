@@ -93,6 +93,21 @@ it("shows all frames of one message in their order, also past one that is broken
   await vi.waitFor(() => expect(words(chat.messagesByTab.bee).join("")).toBe("One jar and moss"))
 })
 
+it("believes a new line that nothing runs, though a message was sent on the last one", () => {
+  const chat = openChat({ _historyLoaded: true })
+  const rests = { type: "activity", activity_type: "session_info", source: "main" }
+  const greets = () => chat._onMessage({ ...rests, processing: false, work_at: 5 })
+  chat._openWs(line(chat))
+  greets()
+  // A command: its answer was lost with the line.
+  chat._expectWork("main")
+  greets()
+  expect(chat.processing).toBe(true)
+  chat._openWs(line(chat, { url: "ws://second" }))
+  greets()
+  expect(chat.processing).toBe(false)
+})
+
 describe("a line that another one replaced", () => {
   it("is closed, and nothing it still says or does counts", () => {
     const chat = openChat({ _historyLoaded: true })
