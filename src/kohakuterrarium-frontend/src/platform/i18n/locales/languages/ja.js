@@ -461,7 +461,7 @@ export default {
   "app.errorAtLine": "{line} 行目：{message}",
   "app.notLoaded": "{host} からは読み込めません。許可できるのは https のアドレスだけです。",
   "app.fileOutside":
-    "{name} は読み込まれません。ページが読み込めるのは、同じフォルダーの中のファイルだけです。",
+    "{name} は読み込まれません。ページのフォルダーの外にあるファイルは、ページの中にパス全体が書かれているときだけ読み込まれます。",
   "app.fileFramed": "{name} は別のページのため、このページの中には表示されません。",
   "app.fileUnplayable": "このブラウザーでは {name} を再生できません。",
   "app.errorTold": "クリーチャーにも伝わります。",

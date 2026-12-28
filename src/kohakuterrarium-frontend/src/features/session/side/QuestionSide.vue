@@ -12,6 +12,7 @@ import QuestionView from "@/features/questions/QuestionView.vue"
 import { useQuestionHost } from "@/state/waiting/questionHost"
 import { fileScope } from "@/features/session/model/canvas/conversationFiles"
 import { findQuestion, openQuestions } from "@/features/session/model/questions"
+import { creaturePlace } from "@/features/files/reference/creaturePlace"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -32,12 +33,14 @@ const found = computed(() => named.value && { ...named.value, ...(goesAlong.valu
 
 const next = computed(() => openQuestions(ctx.chat).find((one) => one.eventId !== found.value?.message.eventId))
 
-const scope = computed(() => found.value && fileScope(ctx, found.value.tab))
+const scope = computed(() => found.value && { ...fileScope(ctx, found.value.tab), pwd: creaturePlace(ctx, found.value.tab).pwd })
 
 /** Show a file that a page of the question leads to, with the way back to the question. */
-function openFile({ path, hash, folder: { root }, show }) {
+function openFile({ path, hash, elsewhere, folder: { folder }, show }) {
   const back = { kind: "question", payload: { ...props.payload, id: found.value.message.eventId, show } }
-  ctx.openSide("file", { path: root + path, hash, folder: root, scope: scope.value, back })
+  const file = elsewhere ? { path } : { path: folder + path, folder }
+  const { session, creature } = scope.value
+  ctx.openSide("file", { ...file, hash, scope: { session, creature }, back })
 }
 
 function answer(action, values) {

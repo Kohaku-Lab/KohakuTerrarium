@@ -9,7 +9,9 @@
 
 import { besidePage } from "./page/besidePage.js"
 import { fitPage } from "./page/fitPage.js"
+import { onDisk } from "./page/onDisk.js"
 import { fitWords } from "./page/fitWords.js"
+import { withAddresses } from "./page/namedFiles.js"
 import { withGems } from "./page/gems/gems.js"
 import { restPage } from "./page/restPage.js"
 import { placePointer } from "./placePointer.js"
@@ -226,7 +228,7 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder)inside.go=(${besidePage})(window,inside,inside.folder);(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder)inside.go=(${besidePage})(window,inside,inside.folder,(${onDisk})(window,inside.folder));(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -244,7 +246,8 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
  * In a `pointable` one the user can point at a place; one `inPhone` saves its files
  * through the KT app of the phone. `folder` is that of the page of a file,
  * `{base, own}`: `base` the address of what it may load, `own` its name below it, and
- * with `hash` the place in it to begin at.
+ * with `hash` the place in it to begin at. With `root` and `elsewhere` (see `onDisk`) it also
+ * loads the files that it names by their place on the disk.
  */
 export function buildSrcdoc({
   html,
@@ -276,18 +279,24 @@ export function buildSrcdoc({
       : []),
   ]
   const linesBefore = head(0).join("").split("\n").length - 1
-  const page = head(linesBefore).join("") + withGems(String(html ?? ""))
+  const page = head(linesBefore).join("") + folderText(html, folder)
   return folder ? shutIn(page, folder.base) : page
+}
+
+/** The text of the page `html` as it stands in its frame. */
+const folderText = (html, folder) => {
+  const text = String(html ?? "")
+  return withGems(folder?.root ? withAddresses(text, onDisk(globalThis, folder)) : text)
 }
 
 const FRAME_OPENS = 'referrerpolicy="no-referrer" srcdoc="'
 const FRAME_ENDS = '"></iframe>'
 
-/** What stands around `html` in a document of `shutIn`: `{before, head, after}`. */
-function partsAround(srcdoc, html) {
+/** What stands around the page `html` of `folder` in a document of `shutIn`: `{before, head, after}`. */
+function partsAround(srcdoc, html, folder) {
   const begins = srcdoc.indexOf(FRAME_OPENS) + FRAME_OPENS.length
   const page = srcdoc.slice(begins, -FRAME_ENDS.length)
-  const head = page.slice(0, page.length - escapeAttr(withGems(html)).length)
+  const head = page.slice(0, page.length - escapeAttr(folderText(html, folder)).length)
   const read = head
     .replace(/&lt;/g, "<")
     .replace(/&quot;/g, '"')
@@ -333,7 +342,7 @@ else if(m.id!=null&&m.method){post({jsonrpc:"2.0",id:m.id,error:{message:"unknow
 
 /**
  * Lets a tab with the page of a file save what the page gives, and show other pages of its
- * folder, with the way back of the browser. `parts` are the document in the frame around the
+ * folder, with the way back of the browser; the address of the folder ends with it. `parts` are the document in the frame around the
  * page `html`, `{before, head, after}`. An address that does not stand in the page could carry
  * what it read, so the user sees it before it opens.
  */
@@ -349,6 +358,7 @@ var next=frame.cloneNode();next.srcdoc=parts.before+quoted(head+html)+parts.afte
 function save(m){var a=document.createElement("a"),url=m.blob?URL.createObjectURL(m.blob):address(m.path);a.href=url;a.download=m.name||(m.path||"").split("/").pop();a.click()}
 mayOpen=function(url){return text.replace(/&amp;/g,"&").indexOf(url)>=0||confirm(url)};
 history.replaceState(first,"");
+window.addEventListener("pagehide",function(e){if(!e.persisted)navigator.sendBeacon(base)});
 window.addEventListener("popstate",function(e){if(e.state&&e.state.path)show(e.state)});
 window.addEventListener("message",function(e){var m=e.data;if(e.source!==frame.contentWindow||!m||!m.params)return;
 if(m.method==="kt/save")save(m.params);
@@ -375,7 +385,7 @@ window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewp
  */
 export function buildTabPage({ srcdoc, title, init, folder = null, html = "" }) {
   const name = escapeAttr(title || "App")
-  const script = folder ? tabFolderScript(folder, partsAround(srcdoc, html), html) : ""
+  const script = folder ? tabFolderScript(folder, partsAround(srcdoc, html, folder), html) : ""
   return [
     '<!doctype html><html><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',

@@ -1,5 +1,7 @@
 /** What the page of a file has KT do with the files beside it, and what it says of those that did not load. */
 
+import { filesElsewhere } from "@/features/pageFrame/page/namedFiles"
+import { onDisk } from "@/features/pageFrame/page/onDisk"
 import { fileErrorText } from "@/platform/api/workspaceFiles"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadUrl } from "@/platform/links/download"
@@ -21,6 +23,20 @@ export function usePageFiles(folder, { showFailure, openFile, comeBack, renew })
   const { t } = useI18n()
   // Pictures that came from elsewhere, though they are not in the folder.
   let shown = new Set()
+  // What the page loads though it lies outside the folder: the names below it, by whole path.
+  let elsewhere = {}
+
+  /** Let the page `html` load the files elsewhere that it names itself. */
+  async function reach(html) {
+    const now = folder()
+    elsewhere = {}
+    if (!now?.root) return
+    const paths = filesElsewhere(html, onDisk(globalThis, now))
+    if (!paths.length) return
+    const names = await now.reach(paths)
+    elsewhere = Object.fromEntries(paths.map((path, i) => [path, names[i]]).filter((one) => one[1]))
+  }
+  const wholeOf = (name) => Object.keys(elsewhere).find((path) => elsewhere[path] === name)
 
   /** The name below the folder that `path` stands for in the page; "" when it is elsewhere. */
   function nameOf(path) {
@@ -41,7 +57,9 @@ export function usePageFiles(folder, { showFailure, openFile, comeBack, renew })
     const all = await now.missed()
     if (folder() !== now) return []
     if (!all) renew()
-    const names = (all || []).filter(({ name }) => !shown.has(name))
+    const names = (all || [])
+      .filter(({ name }) => !shown.has(name))
+      .map(({ name, code }) => ({ name: wholeOf(name) || name, code }))
     names.forEach(({ name, code }) => tell(name, code))
     return names
   }
@@ -79,12 +97,20 @@ export function usePageFiles(folder, { showFailure, openFile, comeBack, renew })
     else if (what === "save") save(params)
     else if (what === "openFile" && typeof params.path === "string") {
       if (params.left) comeBack()
-      openFile({ path: params.path, hash: String(params.hash || "") })
+      const hash = String(params.hash || "")
+      const whole = wholeOf(params.path)
+      openFile(whole ? { path: whole, hash, elsewhere: true } : { path: params.path, hash })
     }
   }
 
   return {
     heard,
+    reach,
+    /** What `onDisk` and the page's own script need of the folder. */
+    inFrame: () => {
+      const { base, own, root = "", hash = "" } = folder()
+      return { base, own, hash, root, elsewhere }
+    },
     isShown: (path) => folder() && shown.add(nameOf(path)),
     isBeside: (path) => Boolean(folder() && nameOf(path)),
     forget: () => (shown = new Set()),

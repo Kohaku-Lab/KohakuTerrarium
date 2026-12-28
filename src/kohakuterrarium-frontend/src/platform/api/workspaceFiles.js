@@ -62,14 +62,18 @@ async function readBlob(params, { signal, type = "" } = {}) {
   }
 }
 
+const folderOf = (path) => path.replace(/[^\\/]*$/, "")
+
 /**
- * Let the page in the file `path` load what lies in its folder and below: `{root, base, own,
- * missed}`. `base` is the address of the folder `root`, for this page alone, `own` the name of
- * the file below it, and `missed()` gives `{name, code}` of what could not be read, or null when
- * the server was started again and gives nothing at this address. A page that
- * another one led to keeps the `root` of that one. Null where a page cannot load from the server.
+ * Let the page in the file `path` load what lies in its folder and below: `{folder, base, own}`.
+ * `base` is the address of that `folder`, for this page alone, and `own` the name of the file
+ * below it. `missed()` gives `{name, code}` of what could not be read, or null when the server
+ * was started again and gives nothing at this address. `reach(paths)` opens files elsewhere too
+ * and gives their names below `base`. The address ends with `close()` or with the window, once for
+ * the view and for each time it was `share()`d. A page that another one led to keeps the `folder` of that one.
+ * Null where a page cannot load from the server.
  */
-export async function openPageFolder(scope, path, root = path.replace(/[^\\/]*$/, "")) {
+export async function openPageFolder(scope, path, root = folderOf(path)) {
   // In VS Code only the extension reaches the server.
   if (inEditor() || !path.startsWith(root)) return null
   const { path: folder, session, creature, ...params } = query(scope, root)
@@ -77,19 +81,52 @@ export async function openPageFolder(scope, path, root = path.replace(/[^\\/]*$/
     const { data } = await api.post("/files/page-folder", { folder, session, creature }, { params })
     const at = `/files/page-folder/${data.key}`
     const hosts = useHostsStore()
+    const base = `${hosts.activeHost?.url || pageOrigin()}/api/files/beside/${data.key}/`
+    const close = () => {
+      window.removeEventListener("pagehide", onHide)
+      navigator.sendBeacon?.(base)
+    }
+    const onHide = (event) => !event.persisted && close()
+    window.addEventListener("pagehide", onHide)
     return {
-      root,
-      base: `${hosts.activeHost?.url || pageOrigin()}/api/files/beside/${data.key}/`,
+      folder: root,
+      base,
       own: path.slice(root.length).replace(/\\/g, "/"),
       missed: async () => {
         const { known, missed } = (await api.get(at)).data
         return known ? missed : null
       },
+      reach: async (paths) => (await api.post(at, { paths })).data.names,
+      share: () => api.post(at, { views: 1 }),
+      close,
     }
   } catch {
     // An older server.
     return null
   }
+}
+
+/**
+ * An address from which a player loads the film or sound `path` in parts, whatever its size:
+ * `{url, stamp, missed, close}`. `before` is given back when it still shows the file as it is.
+ * Null where it cannot load from the server.
+ */
+export async function openMedia(scope, path, { signal, before = null } = {}) {
+  if (inEditor()) return null
+  const params = { ...query(scope, path), download: true }
+  const first = { params, signal, responseType: "blob", headers: { Range: "bytes=0-0" } }
+  let stamp
+  try {
+    const { headers } = await api.get("/files/raw", first)
+    stamp = `${path} ${headers?.etag} ${headers?.["last-modified"]}`
+  } catch (error) {
+    if (error?.response?.status !== 416) throw await toFileError(error)
+    stamp = `${path} empty`
+  }
+  if (before?.stamp === stamp) return before
+  const folder = await openPageFolder(scope, path)
+  const { base, own, missed, close } = folder || {}
+  return folder && { url: base + encodeURIComponent(own), stamp, missed, close }
 }
 
 /** Why the server does not give the file at its own address `url`, or null when it does. */
@@ -109,10 +146,10 @@ export async function readWorkspaceBlob(scope, path, options = {}) {
 }
 
 /** The bytes of a file to keep, of any size. */
-export async function downloadWorkspaceFile(scope, path) {
+export async function downloadWorkspaceFile(scope, path, { signal } = {}) {
   const params = { ...query(scope, path), download: true }
   try {
-    return (await api.get("/files/raw", { params, responseType: "blob", timeout: 0 })).data
+    return (await api.get("/files/raw", { params, signal, responseType: "blob", timeout: 0 })).data
   } catch (error) {
     throw await toFileError(error)
   }

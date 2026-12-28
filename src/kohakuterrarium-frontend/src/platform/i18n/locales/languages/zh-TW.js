@@ -544,7 +544,7 @@ export default {
   "app.scriptError": "應用程式發生錯誤：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
   "app.notLoaded": "無法從 {host} 載入：只能允許 https 的網址。",
-  "app.fileOutside": "{name} 沒有載入：網頁只能載入它所在資料夾裡的檔案。",
+  "app.fileOutside": "{name} 沒有載入：網頁資料夾以外的檔案，要在網頁裡寫出完整路徑才會載入。",
   "app.fileFramed": "{name} 是另一個網頁，不會顯示在這個網頁裡面。",
   "app.fileUnplayable": "這個瀏覽器無法播放 {name}。",
   "app.errorTold": "生物也會看到這個錯誤。",

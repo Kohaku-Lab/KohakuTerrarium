@@ -563,7 +563,8 @@ export default {
   "app.scriptError": "The app hit an error: {error}",
   "app.errorAtLine": "line {line}: {message}",
   "app.notLoaded": "Nothing loads from {host}: only https addresses can be allowed.",
-  "app.fileOutside": "{name} is not loaded: a page loads only what lies in its own folder.",
+  "app.fileOutside":
+    "{name} is not loaded: a file outside the folder of the page loads only when its whole place stands in the page.",
   "app.fileFramed": "{name} is a page of its own and is not shown inside this one.",
   "app.fileUnplayable": "This browser cannot play {name}.",
   "app.errorTold": "The creature reads this too.",

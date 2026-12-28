@@ -44,12 +44,19 @@ describe("paths in prose", () => {
     "src/.../deep.py and src/*.py and ${HOME}/x.py",
     "請看說明.md",
     "app/[id]/page.tsx and src/*_test.py and <id>/x.py",
-    "file:///etc/passwd.txt and file://host/share/x.py",
+    "file://host/share/x.py",
     "C:\\Users\\me\\My Docs\\a.py",
     "either main.py/test.py",
     "e.g. this, i.e. that... and so on/etc.",
   ])("leaves %s alone", (text) => {
     expect(prose(text)).toEqual([])
+  })
+
+  it("finds the address of a file, whole", () => {
+    const text = "Open file:///D:/my%20films/index.html or file:///home/me/a.mp4."
+    const found = findLocalPaths(text)
+    expect(found.map(({ path }) => path)).toEqual(["D:/my films/index.html", "/home/me/a.mp4"])
+    expect(text.slice(found[0].start, found[0].end)).toBe("file:///D:/my%20films/index.html")
   })
 
   it("stays fast on hostile input", () => {
@@ -88,7 +95,6 @@ describe("paths in inline code and link targets", () => {
     "/api/files.json",
     "\\\\server\\share\\a.png",
     "//server/share/a.png",
-    "file:///C:/a.png",
     "javascript:alert(1)//a.py",
     "data:text/html,x.html",
     "https://x.test/a.py",

@@ -31,10 +31,11 @@
       <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
       <AppFrame v-else-if="view === 'html' && text" :key="`${text.modified} ${folder?.base}`" :html="text.content" :title="name" :folder="folder" bridge fill @open-file="openBeside" @folder-gone="load()" />
       <template v-else-if="url || kind === 'binary'">
+        <p v-if="unplayable" class="px-3 py-1 border-b kt-v2-line kt-text-caption text-warm-500" role="alert" data-test="file-unplayable">{{ tGlobal("app.fileUnplayable", { name }) }}</p>
         <PictureView v-if="kind === 'image'" :key="payload.path" :src="url" :name="name" :drawing="/\.svg$/i.test(name)" data-test="file-image" />
         <iframe v-else-if="kind === 'pdf' && canShowPdf" :src="pdfUrl" :title="name" class="w-full h-full border-0" data-test="file-pdf" />
-        <div v-else-if="kind === 'video'" class="h-full flex items-center justify-center p-4 bg-warm-100 dark:bg-warm-950"><video :src="url" controls class="max-w-full max-h-full rounded" /></div>
-        <div v-else-if="kind === 'audio'" class="h-full flex items-center justify-center p-4"><audio :src="url" controls /></div>
+        <div v-else-if="kind === 'video'" class="h-full flex items-center justify-center p-4 bg-warm-100 dark:bg-warm-950"><video :src="url" controls class="max-w-full max-h-full rounded" @error="onUnplayable" /></div>
+        <div v-else-if="kind === 'audio'" class="h-full flex items-center justify-center p-4"><audio :src="url" controls @error="onUnplayable" /></div>
         <div v-else class="h-full flex flex-col items-center justify-center gap-3 kt-text-caption text-warm-500">
           <span>{{ t("side.file.noPreview") }}</span>
           <button class="h-7 px-3 rounded-md bg-iolite text-white" @click="download">{{ t("side.canvas.download") }}</button>
@@ -52,6 +53,7 @@ import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/files/reference/fileReference"
 import AppFrame from "@/features/pageFrame/AppFrame.vue"
+import { rootOf } from "@/features/pageFrame/page/namedFiles"
 import { readablePath } from "@/features/files/uiFiles"
 import { useSettled } from "@/features/session/model/changes/useSettled"
 import { fileKind, hasSource } from "@/features/files/fileKind"
@@ -72,7 +74,7 @@ import { provideFileLinks } from "@/features/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/editor"
 import { THIS_SERVER } from "@/features/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
-import { downloadWorkspaceFile, fileErrorText, imageUrl, openPageFolder, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
+import { downloadWorkspaceFile, fileErrorText, imageUrl, openMedia, openPageFolder, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 
@@ -109,12 +111,14 @@ const loading = ref(false)
 const source = ref(false)
 const { copied, copy } = useCopy()
 const foundPath = ref("")
-// What a page may load from its folder.
+// What a page may load from its folder, and from where a player loads a film or a sound.
 const folder = shallowRef(null)
+const media = shallowRef(null)
+const unplayable = ref(false)
 
 const kind = computed(() => fileKind(props.payload.path))
 const name = computed(() => baseName(props.payload.path))
-const canToggle = computed(() => !error.value && hasSource(props.payload.path))
+const canToggle = computed(() => (source.value || !error.value) && hasSource(props.payload.path))
 const wantsText = computed(() => source.value || ["text", "markdown", "html"].includes(kind.value))
 const view = computed(() => (!source.value && ["markdown", "html"].includes(kind.value) ? kind.value : "code"))
 const shownPath = computed(() => foundPath.value || props.payload.path)
@@ -182,13 +186,31 @@ onBeforeUnmount(() => ctx.viewing.show(owner, null))
 let request = null
 
 function dropUrl() {
-  if (url.value) URL.revokeObjectURL(url.value)
+  if (url.value.startsWith("blob:")) URL.revokeObjectURL(url.value)
   url.value = ""
+}
+
+/** Have `ref` hold `next`, and end the address that it held before. */
+function hold(ref, next) {
+  const last = ref.value
+  ref.value = next || null
+  if (last && last.close !== next?.close) last.close()
 }
 
 // On whose behalf the file is read.
 const whose = computed(() => (props.payload.machine ? { machine: props.payload.machine } : props.payload.scope))
 const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
+
+/** The page to show at `path`; one larger than a text that can be read is `forShow` only. */
+async function readPage(path, options) {
+  try {
+    return await readWorkspaceText(whose.value, path, options)
+  } catch (cause) {
+    if (cause.code !== "too_large") throw cause
+    const content = await (await downloadWorkspaceFile(whose.value, path, options)).text()
+    return { path: wholePath(own.value.pwd, path), content, modified: content.length, forShow: true }
+  }
+}
 
 /** Read the file; with `again` a text that did not change stays as it stands, marks and all. */
 async function load({ again = false } = {}) {
@@ -200,19 +222,38 @@ async function load({ again = false } = {}) {
   const asText = wantsText.value
   const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
   try {
-    const read = asText ? readWorkspaceText : readWorkspaceBlob
     const opened = again && folder.value
+    const isMedia = !asText && ["video", "audio"].includes(kind.value)
+    const read = async (path) => {
+      if (asText && kind.value === "html" && !source.value) return readPage(path, options)
+      if (asText) return readWorkspaceText(whose.value, path, options)
+      const played = isMedia && (await openMedia(whose.value, path, { ...options, before: again ? media.value : null }))
+      return played || readWorkspaceBlob(whose.value, path, options)
+    }
     const found = await locate(async (path) => {
       const beside = kind.value === "html" && (opened || openPageFolder(whose.value, path, props.payload.folder))
-      const [content, its] = await Promise.all([read(whose.value, path, options), beside])
-      return { content, its: its || null }
+      try {
+        const [content, its] = await Promise.all([read(path), beside])
+        return { content, its: its || null }
+      } catch (cause) {
+        if (!opened) void Promise.resolve(beside).then((its) => its?.close?.())
+        throw cause
+      }
     })
-    const shown = asText ? "" : await imageUrl(found.value.content)
-    if (request !== mine) return void URL.revokeObjectURL(shown)
+    const { content, its } = found.value
+    const played = content.stamp ? content : null
+    const shown = asText ? "" : played?.url || (await imageUrl(content))
+    if (request !== mine) {
+      if (played !== media.value) played?.close()
+      if (its !== opened) its?.close()
+      return void URL.revokeObjectURL(shown)
+    }
+    if (shown !== url.value) unplayable.value = false
     dropUrl()
-    const same = again && asText && text.value?.content === found.value.content.content
-    if (!same) text.value = asText ? found.value.content : null
-    folder.value = found.value.its && { ...found.value.its, hash: props.payload.hash }
+    hold(media, played)
+    const same = again && asText && text.value?.content === content.content
+    if (!same) text.value = asText ? content : null
+    hold(folder, its && { ...its, hash: props.payload.hash, root: rootOf(content.path, its.own) })
     url.value = shown
     foundPath.value = found.path
     error.value = null
@@ -251,10 +292,22 @@ onBeforeUnmount(() => {
   request?.abort()
   request = null
   dropUrl()
+  hold(folder)
+  hold(media)
 })
+
+/** A player gave up: the server was started again, or this browser cannot play the file. */
+async function onUnplayable() {
+  const now = media.value
+  const missed = now && (await now.missed().catch(() => []))
+  if (media.value !== now) return
+  if (now && !missed) return void load()
+  unplayable.value = true
+}
 
 function toggleSource() {
   source.value = !source.value
+  if (text.value?.forShow) text.value = null
   if (wantsText.value ? !text.value : !url.value) void load()
 }
 
@@ -265,10 +318,11 @@ provideFileMedia(
 provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
 
 /** Show another file that the page leads to, with the way back to this one. */
-function openBeside({ path, hash }) {
+function openBeside({ path, hash, elsewhere }) {
   const { scope, machine: node } = props.payload
-  const { root } = folder.value
-  ctx.openSide("file", { path: root + path, hash, folder: root, scope, machine: node, back: { kind: "file", payload: props.payload } })
+  const from = folder.value.folder
+  const file = elsewhere ? { path } : { path: from + path, folder: from }
+  ctx.openSide("file", { ...file, hash, scope, machine: node, back: { kind: "file", payload: props.payload } })
 }
 
 const copyPath = () => copy(fullPath.value)

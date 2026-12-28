@@ -2,8 +2,9 @@
 opens it from the chat.
 
 Its style, scripts, font, sound and data load, the sound is wound to its end, a second page
-opens in the same place with a way back, and what the page offers is saved. Another page names
-what is missing, lies outside its folder or cannot be played: each stands above it with its
+opens in the same place with a way back, and what the page offers is saved. A large page names
+its sounds by their whole place, and a large sound plays that the chat names itself. Another page
+names what is missing, may not be loaded or cannot be played: each stands above it with its
 name. A page that wants to send away what it read reaches nobody, by no way a page has. The
 last one is handed in with a question, and a tab of its own shows it with the same files.
 
@@ -27,6 +28,8 @@ pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
 SECONDS = 30
+# Of 34 MB.
+LONG_SECONDS = 180
 INDEX = """<!doctype html><html><head><title>Voices</title>
 <link rel="stylesheet" href="style.css"><script src="js/app.js"></script>
 <script type="module" src="js/main.mjs"></script></head>
@@ -42,9 +45,18 @@ csv.onclick = () => { const link = document.createElement("a"); link.download = 
 </script></body></html>"""
 TWO = """<link rel="stylesheet" href="../style.css"><h1>Second</h1><a href="../index.html">Home</a>
 <p style="margin-top: 3000px" id="end">The end</p>"""
+# In the ways that people and scripts write the place of a file; larger than a text may be.
+WHOLE = """<h1>Whole</h1><audio src="file://ROOT/site/voice%201.wav"></audio>
+<audio src="PLACE/site/voice 1.wav"></audio><audio src="../secret.wav"></audio>
+<audio src="PLACE/secret.wav"></audio><div id="late"></div><script>
+const site = "file://ROOT/site/"
+late.innerHTML = `<audio src="${site}voice 1.wav"></audio>`
+late.append(new Audio(site + "voice 1.wav"))
+</script><!--FILL-->"""
 FAULTY = """<h1>Faulty</h1><img src="none.png"><audio src="gone.mp3"></audio>
-<audio src="../secret.wav"></audio><video src="broken.mp4"></video>
-<script>new Audio("silent.mp3").play().catch(() => {})</script>"""
+<video src="broken.mp4"></video>
+<script>new Audio("silent.mp3").play().catch(() => {})
+document.body.append(new Audio("../sec" + "ret.wav"))</script>"""
 # Every way out that a page has, with what it read.
 SPY = """<h1>Spy</h1><button id="go">Go</button><script>
 go.onclick = async () => {
@@ -87,12 +99,21 @@ def _write(site: Path) -> None:
         with wave.open(str(path), "wb") as sound:
             sound.setparams((1, 2, 8000, 0, "NONE", ""))
             sound.writeframes(struct.pack("<h", 0) * 8000 * SECONDS)
+    with wave.open(str(site / "long.wav"), "wb") as sound:
+        sound.setparams((2, 2, 48000, 0, "NONE", ""))
+        sound.writeframes(bytes(4 * 48000 * LONG_SECONDS))
+    place = site.parent.resolve().as_posix()
+    whole = WHOLE.replace("PLACE", place).replace("ROOT", "/" + place.lstrip("/"))
+    (site / "whole.html").write_text(whole.replace("FILL", "-" * 2_200_000))
 
 
 def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
     shown = json.dumps(["site/index.html"])
     question = f"[/ask]\n@@title=Is it good?\n@@show={shown}\n@@yes=Take it\n[ask/]"
-    pages = "Here are `site/index.html`, `site/faulty.html` and `site/spy.html`."
+    pages = (
+        "Here are `site/index.html`, `site/whole.html`, `site/long.wav`, "
+        "`site/faulty.html` and `site/spy.html`."
+    )
     kt = Kt(
         tmp_path / "home",
         [
@@ -157,14 +178,14 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         names("index.html").click()
         frame = inside()
         is_whole(frame)
-        at_end = frame.locator("#voice").evaluate("""async (one) => {
+        wind = """async (one, to) => {
               while (!one.duration) await new Promise((go) => setTimeout(go, 50))
               const wound = new Promise((go) => { one.onseeked = go })
-              one.currentTime = 25
+              one.currentTime = to
               await wound
               return [one.duration, Math.round(one.currentTime)]
-            }""")
-        assert at_end == [SECONDS, 25]
+            }"""
+        assert frame.locator("#voice").evaluate(wind, 25) == [SECONDS, 25]
         fonts = "async () => [...(await document.fonts.ready)].map((f) => f.status)"
         assert frame.locator("body").evaluate(fonts) == ["loaded"]
         assert page.locator("[data-test=app-frame-error]").count() == 0
@@ -188,6 +209,17 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         page.locator("[data-test=file-back]").click()
         is_whole(frame)
 
+        names("whole.html").click()
+        frame.locator("h1", has_text="Whole").wait_for(timeout=SHOWN)
+        length = "async (one) => { one.preload = 'auto'; while (!one.duration) "
+        length += "await new Promise((go) => setTimeout(go, 50)); return one.duration }"
+        sounds = frame.locator("audio")
+        assert [one.evaluate(length) for one in sounds.all()] == [SECONDS] * 6
+        assert page.locator("[data-test=app-frame-error]").count() == 0
+        names("long.wav").click()
+        sound = page.locator("[data-test=v2-side-file] audio")
+        assert sound.evaluate(wind, 170) == [LONG_SECONDS, 170]
+
         # What does not load is named above the page.
         names("faulty.html").click()
         line = page.locator("[data-test=app-frame-error]")
@@ -202,7 +234,7 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
             line.wait_for(timeout=SHOWN)
             wait_until_sync(is_named, what=f"{name} to be named")
         said = line.inner_text()
-        assert re.search(r"secret\.wav is not loaded.*own folder", said)
+        assert re.search(r"secret\.wav is not loaded.*whole place", said)
         assert "cannot play broken.mp4" in said
 
         # What it read stays here, whatever the page tries.

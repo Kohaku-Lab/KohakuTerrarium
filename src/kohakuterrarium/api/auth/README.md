@@ -67,7 +67,10 @@ beside it. Whoever opens the page asks for a key to its folder (`POST /api/files
 the address of each file. A request with it becomes a `GET /api/files/raw` with the login headers of
 whoever asked, before every other gate, so that each of them judges it anew: a logout, a removed device or
 another host token ends the key. The entrance finds the paired device by it. A key reads one folder and
-below, also not through a link that leads out, and lives in memory for a day without use.
+below, also not through a link that leads out, and single files elsewhere that the page names itself, which its
+maker adds (`POST /api/files/page-folder/{key}`). It ends when the view of the page closes, which sends an empty
+`POST /api/files/beside/{key}/`; one that was left behind ends after a day without use. A film or a sound that is
+shown by itself plays with such a key too.
 
 `gates/socket_ticket.py` logs in the WebSockets of a page on another address, for all
 layers at once: a single-use ticket carries the rights of the request that got it.
