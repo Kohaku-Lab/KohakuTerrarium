@@ -494,7 +494,7 @@ Recipes and resume-into:
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`:
   resume a saved session into this running engine; returns the
   `graph_id`. Saved ids are kept unless a live creature or graph has them;
-  see [Ids after resuming](../guides/sessions.md#ids-after-resuming).
+  see [Ids after resuming](../guides/session-files.md#ids-after-resuming).
 - `await engine.attach_session(graph, store)`: attach a
   `SessionStore` (or mint one at a path) to a graph.
 - `engine.successor_of(graph_id) -> str | None`: the running graph that a merged one is part of now.

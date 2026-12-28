@@ -1,16 +1,41 @@
 ---
-title: Settings of the app
-summary: Theme, language, text size, notifications and sounds, log files, folders and the settings files, and the page that lists what is open to others.
+title: Settings
+summary: "Every section of the Settings page, and theme, language, text size, notifications and sounds, log files, folders, the settings files and the security check."
 tags:
   - guides
+  - interface
   - settings
+  - log files
 ---
 
-# Settings of the app
+# Settings
 
-How KT looks and speaks up on your device, where it keeps its files, and how to
-see at one glance what is open. Everything about models, creatures and access has
-a guide of its own, listed at the end.
+**Settings** is at the bottom of the list at the left. The search at its top finds a setting by its words. Any [Gems](gems.md#ask-it-about-kt) also tells
+you where one is, and changes it when you ask.
+
+<img class="when-light" src="../pictures/settings-light.webp#gh-light-mode-only" alt="The page Settings with its sections at the left" width="800">
+<img class="when-dark" src="../pictures/settings-dark.webp#gh-dark-mode-only" alt="The page Settings with its sections at the left" width="800">
+
+| Section | What is there | More |
+|---|---|---|
+| **Appearance** | Theme, language, zoom, text size of each place, layout on this device, the pictures of creatures | [below](#what-belongs-to-a-device-and-what-to-kt) |
+| **Notifications** | Which come, with which sound, and on a phone while KT is closed | [Use from outside](use-from-outside.md#notifications-while-kt-is-closed) |
+| **Voice** | Speak into the message box, have answers read aloud | [Voice](voice.md) |
+| **Desktop**, **Startup** | Tray, start with the computer, keep awake, shortcut | [Desktop app](desktop-app.md) |
+| **Phone and remote** | QR code, ways in from outside, paired devices, agents that work on this computer | [Use from outside](use-from-outside.md) |
+| **Account** | Accounts, invitations, where you are logged in, API tokens | [Authentication](authentication.md) |
+| **Machines** | Let other computers join, one line to copy | [Laboratory](laboratory.md) |
+| **Providers** | Keys, subscriptions, model servers | [Models and keys](models-and-keys.md) |
+| **Models** | Which model by default, for compaction, pictures and voice; prices | [Models and keys](models-and-keys.md) |
+| **MCP Servers** | Tools of other programs, for every session | [MCP](mcp.md) |
+| **Tools & Plugins** | What new sessions begin with | [Plugins](plugins.md) |
+| **Behaviour** | Asking before changes, how many creatures may be started, when channel messages are read, Drives | [Asking before changes](asking-before-changes.md) |
+| **Computer and browser** | The browser of the creatures and its logins, the desktops they work on | [Computer use](computer-use.md) |
+| **Version and updates** | Update, go back to an older version, where to download from | [Updates of the app](app-update.md) |
+| **Files** | Where everything is, what takes the space, log files, settings files | [below](#files-and-log-files) |
+| **Security check** | What is open, and to whom | [below](#the-security-check-page) |
+| **Learn KT** | The lessons again | [Install and set up](setting-up.md#the-lessons-and-the-demo) |
+| **Claude Code, Codex, agy …** | Put outside agents to work in KT, or let one manage it | [Connect agents](connect-agents.md) |
 
 ## Where to set it
 
@@ -72,6 +97,9 @@ browser and the desktop app on Windows take the notification away.
 
 ## The pictures of creatures
 
+<img class="when-light" src="../pictures/faces-choose-light.webp#gh-light-mode-only" alt="The dragon girls to choose from as the look of a creature" width="536">
+<img class="when-dark" src="../pictures/faces-choose-dark.webp#gh-dark-mode-only" alt="The dragon girls to choose from as the look of a creature" width="536">
+
 KT shows each creature as a small dragon girl that acts out what it does: at work,
 waiting for you, idle, asleep. An axolotl beside her is a sub-agent, a fish a command in
 the background. Settings → **Appearance** → **Pictures of creatures and Gems** hides them
@@ -113,10 +141,13 @@ files for 30 days, or as long as you set. Deleting old log files never touches a
 
 ## The Security check page
 
+<img class="when-light" src="../pictures/settings-audit-light.webp#gh-light-mode-only" alt="The page Security check, each line with what it means and a button to the setting" width="399">
+<img class="when-dark" src="../pictures/settings-audit-dark.webp#gh-dark-mode-only" alt="The page Security check, each line with what it means and a button to the setting" width="399">
+
 It lists what other people or devices could reach, and what happens without a question
 to you: a server open to the network without a login, tools you always allow, a machine
 connected without encryption. Each line says what it means, and most have a button that
-leads to the setting. It only tells you; nothing there is blocked.
+leads to the setting. Nothing there is blocked.
 
 A settings file that KT cannot read, for example because a comma is missing, is not lost
 when you change a setting: what was in it stays beside the new file as

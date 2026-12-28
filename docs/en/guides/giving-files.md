@@ -3,10 +3,13 @@ title: Give a creature files
 summary: How to attach pictures and files on the page, the phone, in ktui and in kt run, what the model gets of each, and what stays in the session.
 tags:
   - guides
+  - interface
   - chat
 ---
 
 # Give a creature files
+
+Pictures, text, tables, PDFs, sound, video, folders: give them to a creature with your message, and it gets what its model can take.
 
 ## How
 

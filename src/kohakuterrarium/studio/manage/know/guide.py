@@ -30,6 +30,8 @@ FOUND = 8
 SNIPPET = 160
 # So much of the section that fits best comes with a search.
 SECTION_CHARS = 1800
+# A picture stands on lines of its own, once for each theme.
+_PICTURE = re.compile(r"^<img .*\n?", re.MULTILINE)
 # Where a row of a table is cut; a pipe inside a cell is written as \\|.
 _CELL = re.compile(r"(?<!\\)\|")
 _HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
@@ -292,7 +294,7 @@ def _page(path: str, text: str) -> Page:
         about = {key: value.strip("\"'") for key, value in _FIELD.findall(head)}
         if listed := _TAGS.search(head + "\n"):
             tags = " ".join(line.strip(" \t-") for line in listed[1].splitlines())
-    text = text.strip()
+    text = _PICTURE.sub("", text).strip()
     first = _HEADING.match(text.splitlines()[0]) if text else None
     title = about.get("title") or (first[2] if first else path)
     return Page(path, title, about.get("summary", ""), text, tags)
