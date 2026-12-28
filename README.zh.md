@@ -56,7 +56,7 @@ kt serve start    # 在瀏覽器裡：會印出網址
 
 想要一個有自己視窗的程式？[桌面應用程式](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)支援 Windows、macOS 和 Linux。另外還有 [Docker 映像](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/deployment-docker)和 [Android App](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/use-from-outside#android-app)。
 
-要裝進自己的 Python 環境，需要 3.10 以上（3.12 到 3.15 有跑測試）：
+要裝進自己的 Python 環境，需要 3.10 以上（3.12 到 3.14 有跑測試）：
 
 ```bash
 pip install "kohakuterrarium[ktui]"

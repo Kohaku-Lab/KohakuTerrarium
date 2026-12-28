@@ -56,7 +56,7 @@ kt serve start    # 在浏览器里用：会打印网址
 
 更想要一个自带窗口的应用？下载[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)，Windows、macOS、Linux 都有。另外还有 [Docker 镜像](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/deployment-docker)和 [Android 应用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/use-from-outside#android-app)。
 
-装进你自己的 Python 环境，需要 3.10 以上（3.12 到 3.15 测过）：
+装进你自己的 Python 环境，需要 3.10 以上（3.12 到 3.14 测过）：
 
 ```bash
 pip install "kohakuterrarium[ktui]"

@@ -56,7 +56,7 @@ kt serve start    # in the browser: prints the address
 
 Prefer an app with a window of its own? Take the [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) for Windows, macOS and Linux. There are also [Docker images](https://terrarium.kohaku-lab.org/en/docs/guides/deployment-docker) and an [Android app](https://terrarium.kohaku-lab.org/en/docs/guides/use-from-outside#the-android-app).
 
-In your own Python environment, 3.10 or newer (tested on 3.12 to 3.15):
+In your own Python environment, 3.10 or newer (tested on 3.12 to 3.14):
 
 ```bash
 pip install "kohakuterrarium[ktui]"
@@ -140,7 +140,7 @@ The short list. [Everything, line by line](https://terrarium.kohaku-lab.org/en/d
 - **[Inspector](https://terrarium.kohaku-lab.org/en/docs/guides/inspector)** for running and saved sessions: timeline, conversation, cost per turn, search, comparison of two sessions, export as Markdown, HTML or JSONL.
 - **[Debug](https://terrarium.kohaku-lab.org/en/docs/guides/inspector#debug)**: every event as JSON, live logs, and the system prompt exactly as the model gets it.
 - **[Canvas](https://terrarium.kohaku-lab.org/en/docs/guides/canvas)**: pages, documents, code, pictures and videos that creatures make, with versions. Click a place on it and say what should change.
-- **[Waiting for you](https://terrarium.kohaku-lab.org/en/docs/guides/proposals)**: every question, approval and finished piece of work of all sessions in one list. Write a remark on a line or leave a part out before you say yes.
+- **[For you to decide](https://terrarium.kohaku-lab.org/en/docs/guides/proposals)**: every question, approval and finished piece of work of all sessions in one list. Write a remark on a line or leave a part out before you say yes.
 
 <details>
 <summary><b>More of the page</b>: charts in answers, search in everything, voice, split tabs</summary>
