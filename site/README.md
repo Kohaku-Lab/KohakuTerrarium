@@ -19,7 +19,6 @@ the same pages without their dates and says so.
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
 | `src/coming.mjs` | the time before 3.0: the line above every page, the words beside what works only then, and what stands beside a candidate |
 | `src/story/`, `src/assets/story/` | the page about what is new, one file for each language, with its styles and pictures; written by a script from sources outside of this folder |
-| `src/assets/front/` | pictures of KT that only the front page has; its others are those of `docs/<language>/pictures`, `images/readme/page` and `src/assets/story` (`src/pages/home/pictures.mjs`) |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
 | `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
