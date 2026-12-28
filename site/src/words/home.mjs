@@ -119,15 +119,15 @@ export default {
     'Gems 每天至少醒來一次，看看你的專案，該做的就去做，有值得知道的事才告訴你，也可以傳到 Discord 或 Telegram。給任何一隻生物一個 `/goal`，它會一輪接一輪，做到它認為達成為止。',
     'Gems 每天至少醒来一次，看看你的项目，该做的就去做，有值得知道的事才告诉你，也可以发到 Discord 或 Telegram。给任何一只生物一个 `/goal`，它会一轮接一轮，做到达成为止。',
   ],
-  'see.lasts': [
-    'It picks up where it was',
-    '斷了會自己接回來',
-    '断了会自己接回来',
+  'see.waits': [
+    'It waits when the model is down',
+    '模型掛了，它會等',
+    '模型服务挂了，它会等',
   ],
-  'see.lasts.p': [
-    'When the model does not answer, it waits and asks again. When you restart KT, it takes up its work. When another computer loses its connection, the creatures there work on and come back with it.',
-    '模型沒有回應，它會等一下再問。你重新啟動 KT，它接著做。另一台電腦離線時，那裡的生物照樣做，連上了就回來。',
-    '模型没有回应，它会等一下再问。你重新启动 KT，它接着做。另一台电脑断了线，那里的生物照样做，连上了就回来。',
+  'see.waits.p': [
+    'When the service of a model does not answer, a creature waits and asks again by itself, for up to three hours. You see the wait, and can try now or change the model.',
+    '模型服務沒有回應時，生物會自己等、自己再問，最久三小時。你看得到它在等，也可以馬上再試或換一個模型。',
+    '模型服务没有回应时，生物自己等、自己重试，最长三小时。你看得到它在等，也可以马上重试或换个模型。',
   ],
   'see.keeps': [
     'It remembers, within your budget',
@@ -214,7 +214,6 @@ export default {
   'see.to.proposals': ['Proposals', '提案', '提案'],
   'see.to.browser': ['Browser', '瀏覽器', '浏览器'],
   'see.to.computer-use': ['Desktops and phones', '桌面和手機', '桌面和手机'],
-  'see.to.laboratory': ['Several computers', '多台電腦', '多台电脑'],
   'see.to.use-from-outside': ['Use from outside', '在外面使用', '在外面使用'],
   'see.to.gems': ['Gems', 'Gems', 'Gems'],
   'see.to.goal': ['Goals', '目標', '目标'],
