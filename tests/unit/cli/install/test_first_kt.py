@@ -140,7 +140,11 @@ def test_windows_takes_the_saved_path_and_what_the_profile_adds(
     named = f"#!{old / 'python.exe'}\n".encode()
     (old / "Scripts/kt.exe").write_bytes(b"MZ\x00" + named)
     adds = f"echo path-of-a-new-terminal={old / 'Scripts'};%PATH%" if profile else ""
-    shell = _file(tmp_path / "powershell.cmd", f"@echo off\necho hi\n{adds}\n")
+    # the installer under -ExecutionPolicy Bypass: a new terminal knows nothing of it
+    monkeypatch.setenv("PSExecutionPolicyPreference", "Bypass")
+    given = "if defined PSExecutionPolicyPreference exit /b"
+    shell = tmp_path / "powershell.cmd"
+    _file(shell, f"@echo off\n{given}\necho hi\n{adds}\n")
     system = os.path.join(os.environ["SystemRoot"], "System32")
     monkeypatch.setattr(new_terminal, "saved_path", lambda: f"{system};{kt.parent}")
     assert check_first(str(shell)) == (3 if profile else 0)

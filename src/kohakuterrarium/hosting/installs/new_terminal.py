@@ -17,8 +17,8 @@ from kohakuterrarium.utils.platform.user_path import saved_path
 
 WAIT_SECONDS = 10.0
 _MARK = "path-of-a-new-terminal="
-# What KT or an active environment put here.
-_OF_HERE = ("KT_", "PYTHON", "VIRTUAL_ENV", "CONDA_", "_CE_")
+# What KT, an active environment or ``powershell -ExecutionPolicy`` put here.
+_OF_HERE = ("KT_", "PYTHON", "VIRTUAL_ENV", "CONDA_", "_CE_", "PSEXECUTIONPOLICY")
 # Set where the terminals of a Linux are login shells, as those of macOS always are.
 _LOGIN = ("SSH_CONNECTION", "WSL_DISTRO_NAME")
 
