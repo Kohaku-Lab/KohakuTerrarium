@@ -203,7 +203,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 ## 延伸阅读
 
-- [把 Drive 还给它的生物](drive-identity-recovery.md)：停止对话时的保证，以及对已有孤立 Drive 的保守修复。
+- [把 Drive 还给它的生物](drive-identity-recovery.md)：Drive 保留什么，以及对已有孤立 Drive 的保守修复。
 - [Drive 的概念](../concepts/multi-agent/drive.md)：每一种 Drive 是什么。
 - [从 Python 使用 Drive](programmatic-drive.md)：在 Python 里用 Drive，以及生物为此有哪些工具。
 - 代码里：`kohakuterrarium.terrarium.drive.goal` 里的 `GoalDriveRegistration`，`kohakuterrarium.terrarium.drive.goal_plugin` 里的 `GoalPlugin`。

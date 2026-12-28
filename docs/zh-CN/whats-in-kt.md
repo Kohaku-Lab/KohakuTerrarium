@@ -372,7 +372,7 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 
 ## 生物在哪里干活
 
-- **其他装了 KT 的电脑** `大改`：一个团队可以跨好几台机器；打开开关后，别的机器执行一行命令就能加入。[实验室](guides/laboratory.md)
+- **其他装了 KT 的电脑** `大改`：一个团队可以跨好几台机器；打开开关后，别的机器执行一行命令就能加入。[使用多台机器](guides/laboratory.md)
   - 机器离线时，它的位置一直留着，发给它的消息等它回来 `新增`。
 - **SSH 服务器或容器** `新增`：生物、密钥和对话留在本机，命令和文件在那一边。那边什么都不用装。[指南](guides/work-elsewhere.md)
 - **它自己的屏幕** `新增` [指南](guides/computer-use.md)
@@ -408,7 +408,7 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
   - **`kt validate`** `新增` 把每处错误连同文件和行号指出来。**`kt extension new`** 生成一个马上能用的扩展。
 - **包里的页面能嵌进 KT**：有 18 个位置，大到一个标签页，小到某个工具的展示方式、托盘菜单里的一项。[UI 扩展](guides/ui-extensions.md)
 - **Python**：在你的程序里运行一只生物、一个团队或整个 KT，拿到带类型的回答和事件。[指南](guides/programmatic-usage.md)
-- **用 Python 编排流程** `大改`：`a >> b`、`a & b`、`a | b`、`a * 3`；`新增` 循环到做完为止、时间上限、带类型的回答、每一步花费的记录。[组合代数](guides/composition.md)
+- **用 Python 编排流程** `大改`：`a >> b`、`a & b`、`a | b`、`a * 3`；`新增` 循环到做完为止、时间上限、带类型的回答、每一步花费的记录。[用 Python 编排流程](guides/composition.md)
 - **不接模型也能测试**：脚本化模型、记录器、构造器。[Python API](reference/python.md)
 - **[Karyo](https://github.com/Kohaku-Lab/Karyo)** `新增`：把 Agent 的主循环单独做成一个库，用 Rust 写成，支持 Python、TypeScript、Rust 和 C。
 - **HTTP 和 WebSocket**：页面能做的事，接口都能做。[HTTP API](reference/http.md)

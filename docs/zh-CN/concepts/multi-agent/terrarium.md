@@ -13,7 +13,7 @@ tags:
 
 **生态瓶**（terrarium）是一个运行时引擎，进程里所有运行中的生物都住在里面。它自己不跑 LLM，也没有推理循环，LLM 和推理都在它托管的生物里。它真正管的是*结构*：哪些生物在同一个连通分量里、它们之间有哪些频道、每一轮结束的输出送到哪里、哪份记录存储对应哪张图，以及拓扑一变要跟着更新的各种记录。每个进程一个引擎，里面可以同时存在多张互不相连的图。
 
-单独一个 Agent，在引擎里是一张**只有一只生物的图**。多生物团队是一张用频道连起来的**连通图**。你以前叫“terrarium”的配置文件，现在是一份**配方**：一串“加这些生物、声明这些频道、连这些边”的指令，由引擎执行。引擎一直都在，配方只是往里面填东西。
+单独一个 Agent，在引擎里是一张**只有一只生物的图**。多生物团队是一张用频道连起来的**连通图**。`terrarium.yaml` 这个文件是一份**配方**：一串“加这些生物、声明这些频道、连这些边”的指令，由引擎执行。引擎一直都在，配方只是往里面填东西。
 
 引擎做这些事：
 
@@ -131,7 +131,7 @@ terrarium:
 
 - `terrarium/engine/engine.py`：`Terrarium` 类，每个进程一个。持有拓扑状态、活着的生物、environment、挂上的记录存储和事件订阅者列表。支持异步上下文管理器（`async with Terrarium() as t:`），还有几个类方法工厂（`from_recipe`、`with_creature`、`resume`）。
 - `terrarium/graph/topology.py`：纯数据的图模型（`TopologyState`、`GraphTopology`、`ChannelInfo`、`TopologyDelta`）。不引用任何活的 Agent，不用 asyncio 就能测。连通分量是在“生物 ↔ 频道”二部图上做 BFS 算出来的；每次修改返回一个 delta，说明结果是 `merge`、`split` 还是 `nothing`。引擎在它上面叠加运行状态。
-- `terrarium/creature/host.py`：`Creature`，引擎给每只生物套的包装。把原来独立 Agent 和能感知频道的两套接口合成一个类型。
+- `terrarium/creature/host.py`：`Creature`，引擎给每只生物套的包装。包着一个活着的 Agent，单独一只还是团队里的一员都用它。
 - `terrarium/recipe/loader.py`：遍历一份 `TerrariumConfig` 应用到引擎上：声明频道、给每只生物建直达频道、声明了 root 时建 `report_to_root`、连接收听/发言边、注入频道触发器、启动所有东西。
 - `terrarium/channels/channels.py`：频道注入（生物加入一张图、图里有它收听的频道时，给它的 Agent 加一个 `ChannelTrigger`），以及 `connect_creatures` / `disconnect_creatures` 的实现。
 - `terrarium/root.py`：`assign_root_to` 辅助函数。拿一只已经在图里的生物，让它当这张图的 root：声明（或复用）`report_to_root` 频道，把图里其他生物都接上去往里发言，让 root 收听所有现有频道，再把 `creature.is_privileged = True` 打开。纯粹是频道和连接；工具注册和用户 IO 挂载留在更高层。用代码命令式建图、又想要常规的“一个团队一个 root”拓扑、而不走配方文件时，就用它。
@@ -160,13 +160,11 @@ terrarium:
 
 配置写法和混用模式见[生态瓶指南](../../guides/terrariums.md#输出转发)。
 
-## 实话实说，现在做到哪
+<a id="position-honestly"></a>
 
-我们把生态瓶看作横向多 Agent 的一个**提议中的架构**，还没有完全定型。这些零件今天已经能一起工作（输出转发 + 频道 + 热插拔 + 旁观 + 给 root 的生命周期通知），kt-biome 的生态瓶也从头到尾跑通了它们。还在摸索的是惯用法：什么时候该用输出转发、什么时候该用频道；怎么不手写频道管线就表达条件分支；怎么让界面里转发活动和频道消息一样清楚。
+## 什么时候组团队，什么时候用子代理
 
-工作流确实需要多只生物、又希望生物保持可移植时，用它。任务天然在一只生物内部就能拆开时，用子代理（纵向）；大多数“我需要上下文隔离”的直觉，用纵向更简单。两种都是正路，框架不替你挑。
-
-我们在探索的完整改进清单（界面里展示转发事件、条件转发、内容模式、转发的热插拔）见 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+各部分是不同的生物，需要保持可移植、长期存在，或者跑在不同的模型和机器上时，用团队。任务在一只生物内部就能自然拆开时，用子代理：对“我需要上下文隔离”，这是更简单的答案。交接线会带上每一轮的结束，不带条件；要做判断的地方走频道。
 
 <a id="别被它框住"></a>
 

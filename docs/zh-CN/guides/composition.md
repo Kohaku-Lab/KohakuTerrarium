@@ -7,7 +7,7 @@ tags:
   - composition
 ---
 
-# 组合
+# 用 Python 编排流程
 
 活儿怎么从一只生物传到另一只，写成一行 Python 就行：
 

@@ -153,7 +153,7 @@ macOS 的菜单栏有常见的应用菜单和 File、Edit、View、Window、Help
 ## 第一次启动
 
 - **macOS：** 应用有签名，并经过 Apple 检查（公证），和别的应用一样直接打开。
-- **Windows：** 安装包还没有签名。SmartScreen 可能提示“Windows 已保护你的电脑”：点**更多信息 → 仍要运行**。用 winget 安装（`winget install KohakuLab.KohakuTerrarium`）不会弹这个提示。
+- **Windows：** 安装包还没有签名。SmartScreen 可能提示“Windows 已保护你的电脑”：点**更多信息 → 仍要运行**。
 
 发布页面的附件里有 SHA-256 校验和，可以用来核对下载的文件。
 

@@ -156,5 +156,5 @@ KT 的终端界面是 [ktui](ktui.md)（`kt`），一只生物、几只生物都
 
 - [终端界面](ktui.md)：ktui 的各个页面和按键
 - [`kt --help`](../reference/cli.md)：完整的命令行参考
-- [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在界面上对应哪里
+- [页面、ktui 和 kt 里的同一件事](cli-and-ui-equivalents.md)：每个 `kt` 命令在界面上对应哪里
 - [配置文件](configuration.md)：生态瓶配方长什么样

@@ -35,7 +35,7 @@ kt.__version__    # the version of KT
 
 `compose`、`packages`、`browser` 和 `testing` 是子包，要自己导入（`from kohakuterrarium import packages`、`from kohakuterrarium.compose import agent, factory, pure`、`from kohakuterrarium.testing.llm import ScriptedLLM`）。
 
-按用法一步步讲的文档：[从 Python 使用](../guides/programmatic-usage.md)、[组合代数](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[包](../guides/packages.md)。`Studio` 见 [Studio 指南](../guides/studio.md)和 [Studio 的概念](../concepts/studio.md)。
+按用法一步步讲的文档：[从 Python 使用](../guides/programmatic-usage.md)、[用 Python 编排流程](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[包](../guides/packages.md)。`Studio` 见 [Studio 指南](../guides/studio.md)和 [Studio 的概念](../concepts/studio.md)。
 
 ---
 
@@ -304,6 +304,8 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能触发自动拆分。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：跨团队连接会自动合并（环境取并集，对话记录合并）。
+- `await engine.join_channel_graph(creature, graph_id, channel) -> str`：把一只生物所在的团队并到某个频道所在的团队里，好在那里接线；返回团队的 id。
+- `await engine.enroll_members(graph) -> str`：让一个团队现有的成员一直留在一起，没有共同的频道也一样，直到移除某一只。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：接收方不再收听；没有别人收听这个频道时，发送方也离开它。可能触发自动拆分（两边各拿一份 store 副本）。
 - `engine.environment(graph) -> Environment`：团队实时环境的公开句柄（团队不存在时抛 `KeyError`）。
 - `engine.channel(graph, name)`：实时广播频道的句柄（或 `None`）：用 `await ch.send(ChannelMessage(...))` 给团队投入第一条消息，用 `ch.history` 观察往来内容。
@@ -624,7 +626,7 @@ await agent.stop()
 
 ## 另请参阅
 
-- 指南：[从 Python 使用](../guides/programmatic-usage.md)、[组合代数](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[包](../guides/packages.md)、[Studio](../guides/studio.md)、[自定义模块](../guides/custom-modules.md)、[插件](../guides/plugins.md)。
+- 指南：[从 Python 使用](../guides/programmatic-usage.md)、[用 Python 编排流程](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[包](../guides/packages.md)、[Studio](../guides/studio.md)、[自定义模块](../guides/custom-modules.md)、[插件](../guides/plugins.md)。
 - 教程：[第一次从 Python 使用](../tutorials/first-python-embedding.md)。
 - 参考：[命令行参考](cli.md)、[HTTP API](http.md)、[配置文件参考](configuration.md)、[内置功能](builtins.md)、[插件 hook](plugin-hooks.md)。
 - 可直接运行的脚本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)；批处理的标准写法看 `batch_grading.py`。

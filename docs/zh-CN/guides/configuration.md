@@ -201,7 +201,7 @@ tools:
 
 默认值保存在 `~/.kohakuterrarium/module-defaults.json`（设了 `KT_CONFIG_DIR` 就在那个目录下）。启用了管理员 Token 时，保存全局默认值需要它。在 ktui 里，`/settings` → **工具** 列出这只生物的工具，在某一个上按 `enter` 打开它的选项。`/module edit web_search` 则在你的编辑器里打开这些选项。
 
-搜索支持 `max_results`（1–50）、`need_content` 和可选的 `ori_question`（1–128 个字符）。可选的 `localization` 填的是 IP 地址，不是地区代码。抓取支持 `max_length`（1–100000）。抓取的默认后端是 `auto`（几种提取器依次尝试）。写了 `fallback: auto`，DeepSeek 暂时失败后才会改走这条链；被策略拒绝和页面不存在这两类错误不会触发。
+搜索支持 `max_results`（1–50）、`need_content` 和可选的 `ori_question`（1–128 个字符）。可选的 `localization` 填的是 IP 地址，不是地区代码。抓取支持 `max_length`（1–100000）。抓取的默认后端是 `auto`：KT 自己读网页，拿到的文字太少时用一个空白浏览器打开，再不行就问阅读服务 Jina。写了 `fallback: auto`，DeepSeek 暂时失败后才会改走这条链；被策略拒绝和页面不存在这两类错误不会触发。
 
 直接请求的总时限是 30 秒，最多试三次，并在进程内按接口地址控制请求节奏。账号的远程配额和其他进程共用。搜索和抓取按成功且有结果的请求计费，见 [DeepSeek 指南](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 

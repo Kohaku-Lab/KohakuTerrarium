@@ -70,7 +70,7 @@ tags:
 - [终端界面](ktui.md)：ktui 的页面、按键和命令。
 - [终端命令](terminal-commands.md)：`kt`、它的启动界面、终端关了也不断的对话。
 - [在脚本里用 KT](scripts.md)：从 shell 脚本、CI 或 cron 交给生物一个任务。
-- [CLI 和 UI 对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页上对应哪里。
+- [页面、ktui 和 kt 里的同一件事](cli-and-ui-equivalents.md)：每件要做的事在三处各在哪里。
 - [较早的命令行界面（rich CLI）](cli-multi-creature.md)：更早的那套内联式终端界面。
 - [桌面应用](desktop-app.md)：托盘、快捷键、多窗口、终端命令。
 - [VS Code](vscode.md)：生物就在代码旁边。
@@ -104,7 +104,7 @@ tags:
 ## 从 Python 使用
 
 - [从 Python 使用](programmatic-usage.md)：在你自己的程序里用 `Terrarium`、`Studio`、`Creature` 和 `Agent`。
-- [组合代数](composition.md)：用 `>>`、`&`、`|`、`*` 搭流水线。
+- [用 Python 编排流程](composition.md)：一只接一只、同时、不行换一个、再来一次、对每一项都做。
 - [用 Python 操作 Studio](studio.md)：一个类管目录、对话、设置和编辑器。
 - [给程序用的对话记录文件](session-files.md)：`.kohakutr` 里有什么、`SessionReader`、HTTP 上的历史。
 - [从 Python 使用 Drive](programmatic-drive.md)：创建并查看长时间的工作。
