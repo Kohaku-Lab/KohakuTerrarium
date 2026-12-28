@@ -12,8 +12,8 @@ tags:
 
 一段對話的**工作區**頁面（`Ctrl+4`）：左邊是生物的資料夾，中間是編輯器，右邊是聊天。生物寫了什麼你直接看、直接改，對哪一行有意見直接跟它說，全在同一個畫面。
 
-<img class="when-light" src="../../en/pictures/workspace-light.webp#gh-light-mode-only" alt="工作區：檔案樹裡有一個改過的檔案，編輯器把改過的行標成綠色，右邊是和團隊的聊天" width="800">
-<img class="when-dark" src="../../en/pictures/workspace-dark.webp#gh-dark-mode-only" alt="工作區：檔案樹裡有一個改過的檔案，編輯器把改過的行標成綠色，右邊是和團隊的聊天" width="800">
+<img class="when-light" src="../pictures/workspace-light.webp#gh-light-mode-only" alt="工作區：檔案樹裡有一個改過的檔案，編輯器把改過的行標成綠色，右邊是和團隊的聊天" width="800">
+<img class="when-dark" src="../pictures/workspace-dark.webp#gh-dark-mode-only" alt="工作區：檔案樹裡有一個改過的檔案，編輯器把改過的行標成綠色，右邊是和團隊的聊天" width="800">
 
 檔案欄和聊天欄可以收起來，也能拖邊緣調寬度。視窗窄的時候一次顯示一欄。
 
@@ -46,8 +46,8 @@ tags:
 
 選幾行，就出現三個按鈕：
 
-<img class="when-light" src="../../en/pictures/workspace-ask-light.webp#gh-light-mode-only" alt="在編輯器裡選了幾行，下面出現「問這段」、「修好」、「解釋」；輸入框裡有這幾行的標籤和一個問題" width="800">
-<img class="when-dark" src="../../en/pictures/workspace-ask-dark.webp#gh-dark-mode-only" alt="在編輯器裡選了幾行，下面出現「問這段」、「修好」、「解釋」；輸入框裡有這幾行的標籤和一個問題" width="800">
+<img class="when-light" src="../pictures/workspace-ask-light.webp#gh-light-mode-only" alt="在編輯器裡選了幾行，下面出現「問這段」、「修好」、「解釋」；輸入框裡有這幾行的標籤和一個問題" width="800">
+<img class="when-dark" src="../pictures/workspace-ask-dark.webp#gh-dark-mode-only" alt="在編輯器裡選了幾行，下面出現「問這段」、「修好」、「解釋」；輸入框裡有這幾行的標籤和一個問題" width="800">
 
 - **問這段**（`Ctrl+I`）在草稿裡放一個像 `cart.py:9-10` 的標籤，你寫問題再送出。
 - **修好**和**解釋**按下去直接送出，草稿保持原樣。
