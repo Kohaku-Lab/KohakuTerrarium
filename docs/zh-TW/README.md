@@ -49,7 +49,7 @@ KohakuTerrarium 是讓 agent 做事的地方：一隻在你的資料夾裡工作
 
 一份講一件事。每份各有一行說明：[使用指南](guides/README.md)。
 
-- **第一步**：[快速開始](guides/getting-started.md) · [安裝和設定的各種方法](guides/setting-up.md) · [模型與金鑰](guides/models-and-keys.md) · [改東西前先問你](guides/asking-before-changes.md) · [從 2.2 到 3.0](guides/from-2-to-3.md)
+- **第一步**：[快速開始](guides/getting-started.md) · [安裝和設定的各種方法](guides/setting-up.md) · [KT 在哪裡跑](guides/where-it-runs.md) · [模型與金鑰](guides/models-and-keys.md) · [改東西前先問你](guides/asking-before-changes.md) · [從 2.2 到 3.0](guides/from-2-to-3.md)
 - **網頁和應用程式**：[認識介面](guides/interface.md) · [和生物對話](guides/conversation.md) · [把檔案交給生物](guides/giving-files.md) · [語音](guides/voice.md) · [貼圖](guides/stickers.md) · [頻道聊天室](guides/channel-rooms.md) · [關係圖](guides/graph.md) · [工作區](guides/workspace.md) · [網頁裡的終端機](guides/terminal-in-the-page.md) · [等你決定的事](guides/proposals.md) · [畫布和珍珠](guides/canvas.md) · [Studio：養一隻生物](guides/raising-creatures.md) · [檢視器與歷史](guides/inspector.md) · [手機和平板](guides/phone-and-tablet.md) · [設定](guides/settings.md) · [按鍵與螢幕報讀](guides/keyboard.md)
 - **自己做下去的工作**：[Gems](guides/gems.md) · [目標，以及自己會繼續做的工作](guides/goal.md) · [電腦操作](guides/computer-use.md) · [瀏覽器](guides/browser.md) · [在伺服器或容器裡工作](guides/work-elsewhere.md)
 - **團隊**：[生態瓶](guides/terrariums.md) · [一隻生物分化成兩隻](guides/become-two.md) · [連接 Claude Code、Codex、agy 等](guides/connect-agents.md) · [共生者](guides/symbionts.md) · [外部生物](guides/external-creatures.md)
