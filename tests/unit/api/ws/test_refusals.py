@@ -3,6 +3,8 @@
 import asyncio
 
 import pytest
+from fastapi import WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
 
 from kohakuterrarium.api.ws import io, logs, observer, pty, runtime_graph
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -14,6 +16,7 @@ class _Socket:
     """A browser that is there, or one that went away without a word."""
 
     app = None
+    client_state = application_state = WebSocketState.CONNECTED
 
     def __init__(self, gone):
         self.gone, self.frames, self.closed = gone, [], False
@@ -139,3 +142,29 @@ async def test_a_client_that_left_before_it_was_attached_is_no_fault(monkeypatch
     monkeypatch.setattr(io, "attach_io", attach)
     await io.session_creature_chat(socket, "g", "ghost", service=object())
     assert not socket.closed, "nothing is told to a client that is not there"
+
+
+async def test_a_client_that_leaves_while_its_chat_is_moved_is_no_fault(
+    monkeypatch, caplog
+):
+    """A frame finds the client gone, and the chat, which ends for another reason in the
+    same moment, closes the connection once more."""
+
+    async def receive():
+        return {"type": "websocket.connect"}
+
+    async def send(message):
+        if message["type"] != "websocket.accept":
+            raise OSError("client gone")
+
+    async def attach(websocket, *_a, attached, **_k):
+        await attached()
+        with pytest.raises(WebSocketDisconnect):
+            await websocket.send_json({"type": "text"})
+        await websocket.close(1012, "team changed")
+
+    scope = {"type": "websocket", "headers": [], "subprotocols": [], "app": None}
+    monkeypatch.setattr(io, "attach_io", attach)
+    socket = WebSocket(scope, receive, send)
+    await io.session_creature_chat(socket, "g", "alice", service=object())
+    assert not [one for one in caplog.records if one.levelname == "WARNING"]
