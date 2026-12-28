@@ -19,8 +19,8 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { useTabsStore } from "@/state/tabs/tabs"
 
 /**
- * One line for whoever looks after this KT: a newer release is out, else the desktop app is older
- * than the release it runs. Put off, it stays away until there is something else to tell.
+ * One line for whoever looks after this KT: a newer release is out, else the desktop app itself
+ * has changed since the one here. Put off, it stays away until there is something else to tell.
  */
 const props = defineProps({ inSettings: { type: Boolean, default: false } })
 
@@ -35,7 +35,7 @@ const putOff = ref(readLocalPref(PUT_OFF) || "")
 const release = computed(() => (props.inSettings ? "" : newer.release))
 const told = computed(() => {
   if (release.value) return `release ${release.value}`
-  return newer.older ? `app ${newer.older.version || newer.older.release}` : ""
+  return newer.older ? `app ${newer.older.changed}` : ""
 })
 const shown = computed(() => auth.mayChangeHost && told.value && (props.inSettings || told.value !== putOff.value))
 const text = computed(() => (release.value ? t("update.app.release", { version: release.value }) : t("update.app.older", { own: newer.older.own, release: newer.older.release })))

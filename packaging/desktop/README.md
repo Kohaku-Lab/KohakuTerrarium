@@ -138,6 +138,9 @@ in the mode `auto-on-launch`). The package waits in `shell-update/` of the app's
 beginning of the next start, before the backend; its signature is checked both times. It is tried once: when the
 app is still the older one afterwards, the page offers the button instead. It is held back while a process
 runs from the Python of the app, and never used by the MSI, a `.deb`, an `.rpm` or a source checkout.
+A release says in `shell_version.txt` in which version the app itself changed last, which
+`scripts/shell_version.py` finds by comparing the files the app is made of with the releases before. The page
+speaks of a newer app, and the app fetches one, only when the installed app is older than that.
 `tests/shell_ahead.rs` runs the updater against a server on 127.0.0.1 with keys of its own.
 
 ### The template of setup.exe

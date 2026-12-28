@@ -189,8 +189,8 @@ async def get_runtime(request: Request) -> dict[str, Any]:
 @router.get("/newer", dependencies=[Depends(require_operator)])
 async def get_newer(request: Request) -> dict[str, Any]:
     """What the page tells unasked, by the ``mode`` of updates: a newer ``release``, unless
-    the next start installs it, and the desktop app, ``shell``, that is older than the
-    release it runs."""
+    the next start installs it, and the desktop app, ``shell``, when it has changed
+    since the one that runs this release."""
     _wrapper_mode_only(request)
     mode = _launcher_settings.load().update.mode
     comes_alone = mode == "auto-on-launch" and package_install() is None

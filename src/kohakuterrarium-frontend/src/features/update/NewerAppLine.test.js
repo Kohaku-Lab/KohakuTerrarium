@@ -25,7 +25,7 @@ import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTabsStore } from "@/state/tabs/tabs"
 import NewerAppLine from "./NewerAppLine.vue"
 
-const OLD = { version: "2.2.7", release: "3.0.0" }
+const OLD = { version: "2.2.7", release: "3.0.0", changed: "3.0.0" }
 const CAN = { surface: "desktop", protocol: 1, shellUpdateInstall: true }
 let line
 
@@ -98,6 +98,22 @@ it("tells that the app of 2.2.7 is older than its release, and updates it", asyn
   await useNewerAppStore().load()
   await flushPromises()
   expect(part("").exists()).toBe(false)
+})
+
+it("an app that was put off comes back when the app changes again, not with a release", async () => {
+  server.newer.shell = OLD
+  const { shell } = shellThat({ check_shell_update: { available: true, version: "3.0.0" } })
+  const { press } = await open()
+  await press("-later")
+  const told = async (release, changed) => {
+    server.newer.shell = { ...OLD, release, changed }
+    shell.check_shell_update = { available: true, version: release }
+    feed.tell.settings.changed()
+    await flushPromises()
+    return part("").exists()
+  }
+  expect(await told("3.0.1", "3.0.0")).toBe(false)
+  expect(await told("3.0.2", "3.0.2")).toBe(true)
 })
 
 it.each([

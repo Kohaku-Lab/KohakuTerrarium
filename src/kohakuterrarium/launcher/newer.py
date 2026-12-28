@@ -4,6 +4,7 @@ Nothing is installed here; the feed is read through its cache. Blocking.
 """
 
 import os
+from pathlib import Path
 
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher.feeds import FeedError, newest_version
@@ -19,6 +20,8 @@ from kohakuterrarium.launcher.versions import is_newer
 
 # What the Tauri app says of itself to the server it starts (``backend.rs``).
 SHELL_ENV, TAURI = "KT_DESKTOP_SHELL", "tauri"
+# Written by the build (``scripts/shell_version.py``); a checkout has none.
+SHELL_VERSION = Path(__file__).resolve().parents[1] / "shell_version.txt"
 
 
 def newer_release() -> str | None:
@@ -55,15 +58,24 @@ def update_command() -> str:
 
 
 def older_shell() -> dict[str, str] | None:
-    """The versions of the desktop app this KT runs in and of the ``release`` it runs, when
-    the app is the older one. An app carries the release it was built with. A package
-    manager updates both as one."""
+    """The versions of the desktop app this KT runs in, of the ``release`` it runs, and that
+    in which the app itself ``changed`` last, when that was since. An app carries the release it was built with. A
+    package manager updates both as one."""
     if os.environ.get(SHELL_ENV) != TAURI or package_install() is not None:
         return None
     shell, release = bundled_version(), running_release()
-    if not shell or not release or not is_newer(release, shell):
+    changed = _shell_changed_in()
+    if not shell or not release or not is_newer(changed, shell):
         return None
-    return {"version": shell, "release": release}
+    return {"version": shell, "release": release, "changed": changed}
+
+
+def _shell_changed_in() -> str:
+    """The version in which the desktop app changed last; empty when no build says it."""
+    try:
+        return SHELL_VERSION.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
 
 
 __all__ = ["newer_release", "older_shell", "update_command"]

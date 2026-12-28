@@ -15,7 +15,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 export const RELEASES_URL = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases"
 
 /**
- * What the shell around this page can do about being older than the release it runs: `ahead`, the
+ * What the shell around this page can do when the app itself has changed since: `ahead`, the
  * version that takes over at its next start, or `older`, what to tell the user.
  */
 async function lookAtShell({ mode, shell }, asked) {
@@ -34,7 +34,7 @@ async function lookAtShell({ mode, shell }, asked) {
     if (kept && !kept.tried && !kept.held) return {}
   }
   const found = await checkShellUpdate()
-  const told = { own: shell.version, release: shell.release }
+  const told = { own: shell.version, release: shell.release, changed: shell.changed }
   if (found?.available)
     return {
       older: { ...told, version: found.version, installs: can.shellUpdateInstall !== false },
@@ -43,7 +43,7 @@ async function lookAtShell({ mode, shell }, asked) {
   return found && !found.error ? {} : { older: { ...told, version: "", installs: false } }
 }
 
-/** A newer release of KT, and a desktop app that is older than the release it runs. */
+/** A newer release of KT, and a desktop app that has changed since the one here. */
 export const useNewerAppStore = defineStore("newerApp", {
   state: () => ({ release: "", older: null, ahead: "", installing: false }),
 

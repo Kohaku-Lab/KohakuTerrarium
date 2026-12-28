@@ -12,7 +12,7 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 | `sidecar.py` | the entry of the Tauri desktop app: the server for its window |
 | `terminal.py`, `interpreter_mode.py` | the entry of the one-line install; the app behaving as `python` |
 | `feeds.py`, `tags.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
-| `newer.py` | whether a newer release is out, and whether the desktop app is older than the release it runs |
+| `newer.py` | whether a newer release is out, and whether the desktop app has changed since the one this KT runs in |
 | `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |
 | `libraries/` | a release from the wheels it is made of, where its archive at GitHub does not come; whether all its files are there |
 | `keeping.py`, `old_copies.py` | which releases stay to go back to, and the removal of the others by KT or by the user |

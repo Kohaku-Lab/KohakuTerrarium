@@ -61,7 +61,7 @@ export const appUpdateAPI = {
     const { data } = await api.get("/runtime")
     return data
   },
-  /** What is newer, unasked: `{ mode, release, shell: { version, release } | null }`. */
+  /** What is newer, unasked: `{ mode, release, shell: { version, release, changed } | null }`. */
   async getNewer() {
     const { data } = await api.get("/newer", FEED_FETCH)
     return data

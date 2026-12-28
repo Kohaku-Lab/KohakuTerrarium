@@ -64,7 +64,7 @@ stable release, and **Install and restart** downloads it, verifies its signature
 against the key built into the app, installs it and restarts. Shell updates are
 rare; most releases only change the runtime.
 
-When the app is older than the KohakuTerrarium in it, KohakuTerrarium says so on the first page and under
+When the app itself has changed since the one you have, KohakuTerrarium says so on the first page and under
 **Settings → Version and updates**, with a button that updates the app, or that opens the download page where
 the app cannot do it. What else happens follows **Automatic updates**:
 

@@ -91,8 +91,12 @@ def test_only_a_newer_or_a_pinned_release_is_offered(
     assert (probed["latest_version"], probed["update_available"]) == (latest, offered)
 
 
-def _kt_with(monkeypatch, tmp_path, *, runs, app, newest, mode):
-    """A desktop app that brought ``app`` and runs ``runs``, while ``newest`` is out."""
+def _kt_with(monkeypatch, tmp_path, *, runs, app, changed, newest, mode):
+    """A desktop app that brought ``app`` and runs ``runs``, which says that the app
+    ``changed`` last in that version; ``newest`` is out."""
+    if changed:
+        (tmp_path / "shell_version.txt").write_text(f"{changed}\n")
+    monkeypatch.setattr(newer, "SHELL_VERSION", tmp_path / "shell_version.txt")
     (tmp_path / f"kohakuterrarium-{app}-any.tar.gz").touch()
     monkeypatch.setenv("KT_BUNDLED_RELEASE_DIR", str(tmp_path))
     monkeypatch.setenv("KT_DESKTOP_SHELL", "tauri")
@@ -106,23 +110,26 @@ def _kt_with(monkeypatch, tmp_path, *, runs, app, newest, mode):
     launcher_settings.save(chosen)
 
 
-OLD_APP = {"version": "2.2.7", "release": "3.0.0"}
+OLD_APP = {"version": "2.2.7", "release": "3.0.0", "changed": "3.0.0"}
 
 
 @pytest.mark.parametrize(
-    "mode, app, newest, release, shell",
+    "mode, app, changed, newest, release, shell",
     [
-        ("notify-on-launch", "2.2.7", "3.0.1", "3.0.1", OLD_APP),
-        ("notify-on-launch", "3.0.0", "3.0.0", None, None),
-        ("notify-on-launch", "3.0.1", "3.0.0", None, None),
-        ("auto-on-launch", "2.2.7", "3.0.1", None, OLD_APP),
-        ("manual", "2.2.7", "3.0.1", None, OLD_APP),
+        ("notify-on-launch", "2.2.7", "3.0.0", "3.0.1", "3.0.1", OLD_APP),
+        ("notify-on-launch", "2.2.7", "2.2.7", "3.0.0", None, None),
+        ("notify-on-launch", "2.2.7", "2.2.6", "3.0.0", None, None),
+        ("notify-on-launch", "2.2.7", "", "3.0.0", None, None),
+        ("notify-on-launch", "3.0.1", "3.0.0", "3.0.0", None, None),
+        ("auto-on-launch", "2.2.7", "3.0.0", "3.0.1", None, OLD_APP),
+        ("manual", "2.2.7", "3.0.0", "3.0.1", None, OLD_APP),
     ],
 )
-def test_the_page_is_told_of_a_newer_release_and_of_an_app_that_is_older(
-    client, monkeypatch, tmp_path, mode, app, newest, release, shell
+def test_the_page_is_told_of_a_newer_release_and_of_an_app_that_changed(
+    client, monkeypatch, tmp_path, mode, app, changed, newest, release, shell
 ):
-    _kt_with(monkeypatch, tmp_path, runs="3.0.0", app=app, newest=newest, mode=mode)
+    kt = {"runs": "3.0.0", "app": app, "changed": changed, "newest": newest}
+    _kt_with(monkeypatch, tmp_path, mode=mode, **kt)
     told = client.get("/api/app/newer").json()
     assert told == {"mode": mode, "release": release, "shell": shell}
 

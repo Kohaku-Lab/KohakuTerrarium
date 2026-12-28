@@ -68,6 +68,8 @@ jobs:
       build_id: ${{ steps.m.outputs.build_id }}
       notes_since: ${{ steps.m.outputs.notes_since }}
       publish: ${{ steps.m.outputs.publish }}
+      # The version in which the desktop app itself changed last.
+      shell_version: ${{ steps.shell.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -175,6 +177,14 @@ jobs:
           echo "${title} (channel=${channel} tag=${tag} prerelease=${prerelease} publish=${publish})" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Find the version in which the desktop app changed last
+        id: shell
+        shell: bash
+        run: |
+          version=$(python scripts/shell_version.py find "${{ steps.m.outputs.version }}")
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "desktop app of ${version}" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # ── Wheel + sdist (PyPI source-of-truth, unchanged) ────────────────
   build-wheel:
     needs: [meta]
@@ -208,6 +218,9 @@ jobs:
 
       - name: Bundle the documentation
         run: python scripts/bundle_docs.py
+
+      - name: Say which desktop app belongs to it
+        run: python scripts/shell_version.py write "${{ needs.meta.outputs.shell_version }}"
 
       - name: Verify frontend build output
         shell: bash
@@ -299,6 +312,9 @@ jobs:
 
       - name: Bundle the documentation
         run: python scripts/bundle_docs.py
+
+      - name: Say which desktop app belongs to it
+        run: python scripts/shell_version.py write "${{ needs.meta.outputs.shell_version }}"
 
       - name: Install build deps
         shell: bash
