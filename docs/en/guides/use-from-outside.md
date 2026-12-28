@@ -11,19 +11,19 @@ tags:
 
 # Use from outside
 
-This page is for using your KT on a phone, a tablet or another computer, and for
-[letting an agent such as ChatGPT use this computer](#let-an-agent-use-this-computer).
-The creatures stay on this computer; to let them run on a second one too, see
-[Laboratory](laboratory.md).
+Scan a code, and your phone is in the same KT: you see every session, answer what a creature asks, look at its
+changes and give it new work, at home or on the way. The creatures, files and keys stay on the computer.
 
-At home it goes over your own network, on the way over Cloudflare or ngrok; see
-[The ways in](#the-ways-in).
+- **A phone, a tablet or another computer**: open an address at the computer, scan its QR code, compare a number,
+  allow the device. At home it goes over your own network, elsewhere over Cloudflare or ngrok; see
+  [The ways in](#the-ways-in).
+- **The [Android app](#the-android-app)** adds notifications you can answer, sharing into KT, a widget, and KT on the
+  phone itself, without a computer.
+- **An agent such as ChatGPT or Claude** can [work in your folders](#let-an-agent-use-this-computer).
 
-A switch at the computer opens an address for other devices. You scan a QR code with the
-phone, compare a number, and allow the phone. No password is involved.
-
-The switch is off by default. After a restart of KT, only a [fixed address](#the-ways-in) that
-was open opens again by itself.
+The address is closed until you open it. After a restart of KT, a [fixed address](#the-ways-in) that
+was open opens again by itself. To let creatures run on a second computer too, see
+[Several computers](laboratory.md).
 
 ## Where to set it
 
@@ -295,8 +295,7 @@ Your account must be allowed to add a server of its own:
 
 - ChatGPT: certain on [Business, Enterprise and Edu](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta);
   on Business an admin or owner adds it. OpenAI does not say it for other plans: press **+** at
-  `chatgpt.com/plugins`, and without **Add custom MCP server** your account cannot do it yet. Do not
-  search the settings for a developer mode; it is not needed.
+  `chatgpt.com/plugins`, and without **Add custom MCP server** your account cannot do it yet.
 - Claude: [on every plan, one on the free plan](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
   On Team and Enterprise an owner adds it first.
 
@@ -304,8 +303,7 @@ Your account must be allowed to add a server of its own:
 ChatGPT or Claude, add it with the new address, and allow it again. With your own domain or
 ngrok the address opens again by itself after a restart, and nobody is asked again.
 
-**OpenAI's tunnel** is a way for ChatGPT alone, without a public address. It is experimental:
-it was tried with OpenAI's program and a stand-in for its service, not with a real account.
+**OpenAI's tunnel** (experimental) is a way for ChatGPT alone, without a public address.
 
 1. At the OpenAI Platform, create a [tunnel](https://platform.openai.com/settings/organization/tunnels)
    and a [key](https://platform.openai.com/settings/organization/api-keys) with the tunnel rights
@@ -381,8 +379,8 @@ no page needs a code.
 
 ## A login of Cloudflare in front
 
-With your own domain you can let Cloudflare ask for a login before anybody sees KT (Cloudflare
-Access, part of Zero Trust). It is not needed: KT checks every request itself.
+KT checks every request itself. With your own domain you can also let Cloudflare ask for a login before
+anybody sees KT (Cloudflare Access, part of Zero Trust).
 
 1. Open the address in KT first.
 2. At [dash.cloudflare.com](https://dash.cloudflare.com), open **Zero Trust**. The first time it

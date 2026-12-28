@@ -10,11 +10,23 @@ tags:
 
 # Terminal commands
 
-In a terminal there is one command, `kt`:
+Everything of KT is in one command, `kt`. Alone it opens [ktui](ktui.md), the terminal interface; with
+another word it does one thing:
 
-- **`kt`** alone, and `kt ui <creature>`, to work with creatures in ktui, KohakuTerrarium's
-  [terminal front end](ktui.md).
-- **`kt`** with another word to manage things: config, login, packages, `kt serve`, updates.
+| To | Command |
+|---|---|
+| Work with a creature or a team | `kt`, `kt ui <creature>`, `kt resume` |
+| Join a session that runs in a server, here or elsewhere | `kt attach` |
+| Give one task and read the answer, [in a script or CI](scripts.md) | `kt run <creature> --task "..."` |
+| Connect a model, see and change settings | `kt setup`, `kt login`, `kt model`, `kt config` |
+| Find what was said, see what it cost | `kt history search`, `kt usage` |
+| Install creatures and other [packages](packages.md) | `kt install`, `kt update`, `kt marketplace` |
+| Look after a [Gems](gems.md), a [goal](goal.md) or an [agent from outside](symbionts.md) | `kt gems`, `kt drive`, `kt link` |
+| Run [the server](serving.md), reach it [from a phone](use-from-outside.md), add [another computer](laboratory.md) | `kt serve`, `kt client`, `kt service`, `kt admin` |
+| Find out what is wrong | `kt doctor` |
+
+This page is about installing it, starting it and removing it; the
+[command reference](../reference/cli.md) has every command and option.
 
 ## Install with one line
 
@@ -75,6 +87,8 @@ at once.
 ```sh
 pipx install "kohakuterrarium[ktui]"     # or: uv tool install "kohakuterrarium[ktui]"
 ```
+
+apt, dnf, Homebrew and winget have KT too: [Package managers](package-managers.md).
 
 The `ktui` extra brings kohakutui, which `kt ui` needs; without it `kt cli` and `kt tui` run
 the previous front ends. `kt self-update` is for installs the launcher manages: update a pip

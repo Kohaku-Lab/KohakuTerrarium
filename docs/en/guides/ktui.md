@@ -9,10 +9,10 @@ tags:
 
 # Terminal interface
 
-ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
-runs in a KT server. `kt` opens it; [Terminal commands](terminal-commands.md) has every way to
-start it, and how to install it; with `pip` it is the extra `ktui`:
-`pip install "kohakuterrarium[ktui]"`.
+ktui is the whole of KT in a terminal: talk with one creature or a team, change the graph while they work, answer
+what waits for you, watch what runs, and reach every setting, also over SSH. `kt` opens it;
+[Terminal commands](terminal-commands.md) has every way to start and install it (with `pip` it is the extra
+`ktui`: `pip install "kohakuterrarium[ktui]"`).
 
 ```sh
 kt                                     # the launcher
@@ -71,10 +71,17 @@ The width of the terminal decides what stands beside the chat:
 `alt+r` and `alt+s` hide and show the two panels, `F6` moves the keys from one area to the next.
 Drag a divider to change a width; ktui remembers it.
 
-In the conversation, tool calls in a row fold into one line that names the files they changed, such as
-`5 tool calls  app.py +12 -3, 2 more files`; `ctrl+o` opens them. A turn that took longer than 30 seconds
-says so at its end, and a message says when it came if it is the first of a day or follows a pause of more
-than 15 minutes.
+## The conversation
+
+- **Tool calls** in a row fold into one line that names the files they changed, such as
+  `5 tool calls  app.py +12 -3, 2 more files`; `ctrl+o` opens them. A changed file shows its lines with numbers, the
+  old and the new.
+- **What a creature draws** is drawn in the terminal too: tables, code with colours, formulas, Mermaid flowcharts,
+  pictures, and the [charts, forms, quizzes and timers](chat-widgets.md) of an answer, with keys of their own.
+- **An earlier message**: `ctrl+↑` picks one, to copy it, answer it with a quote, edit and send it again, have the
+  answer written again, or step through the versions of a turn.
+- **Times**: a turn that took longer than 30 seconds says so at its end, and a message says when it came if it is the
+  first of a day or follows a pause of more than 15 minutes.
 
 ## Write and stop
 
@@ -185,6 +192,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `e` | Change the channel and when its messages are read; on a crossing, when this creature reads them there; on a creature, how many it may spawn. |
 | `x` | Remove the creature or the channel. |
 | `i` | Connect [Claude Code, Codex, agy and others](connect-agents.md): as a creature of this team, into the session, or to manage KT. |
+| `p` | Another picture for the creature. |
 | `u` | Undo the last change to a channel or to who sends or listens. |
 
 ### On several machines
@@ -215,11 +223,19 @@ lists it when KT itself is started again.
 | Key | Does |
 | --- | --- |
 | `s` | Stop the call or the sub-agent. |
+| `w` | Stop what the call waits for. |
 | `b` | Let the call go on in the background. |
 | `p` | Pause or resume the drive. |
 | `n` | A new drive. |
 | `e` | Edit the drive or the note. |
 | `o` | Open the creature's conversation. |
+
+## Look inside
+
+The Debug page has a list on the left and the whole of the chosen record beside it: the log, every recorded
+event, the system prompt by its headings, and each tool call with input and output. `←→` changes between
+the four, `/` finds a word, `w` takes another creature, or an agent that a plugin ran beside one. On the
+newest record it follows as new ones come.
 
 ## Commands
 
@@ -242,6 +258,8 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |
 | `/logs` | The newest log lines. |
+| `/keys` | Every key, as `F1`. |
+| `/logout` | Attached to a server: forget the sign-in kept on this computer. |
 | `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
