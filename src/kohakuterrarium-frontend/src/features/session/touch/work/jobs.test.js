@@ -60,6 +60,16 @@ describe("jobList", () => {
     expect(running[1].part).toBeUndefined()
   })
 
+  it("has the later of two that began in the same moment first", () => {
+    const parts = [call("bash", 1, { duration: 31 }), call("bash", 2, { duration: 31 })]
+    const both = jobList({
+      runningJobs: { a: { startedAt: 2 }, b: { startedAt: 2 } },
+      messagesByTab: { lead: [{ role: "assistant", parts }] },
+    })
+    expect(both.running.map((j) => j.id)).toEqual(["b", "a"])
+    expect(both.finished.map((j) => j.id)).toEqual(["bash_2", "bash_1"])
+  })
+
   it("says of a running job what it waits for", () => {
     const waitingFor = { name: "bash", about: "npm run dev" }
     const machine = { id: "machine:desk", name: "desk" }
