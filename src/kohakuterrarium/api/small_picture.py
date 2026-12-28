@@ -7,6 +7,7 @@ from fastapi.responses import Response
 
 from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.platform.webp import has_webp
 
 PIL = deferred_module("PIL")
 Image = deferred_module("PIL.Image")
@@ -18,14 +19,6 @@ SIDE = 720
 WORTH_BYTES = 150 * 1024
 # Modes whose color profile still fits after the conversion.
 _COLORED = ("RGB", "RGBA")
-
-
-def _written_as(has_holes: bool) -> str:
-    """The smallest format that shows the picture; Pillow on Android writes no WebP."""
-    Image.init()
-    if "WEBP" in Image.SAVE:
-        return "WEBP"
-    return "PNG" if has_holes else "JPEG"
 
 
 def small_answer(path: Path) -> Response | None:
@@ -55,7 +48,7 @@ def small_answer(path: Path) -> Response | None:
         Image.DecompressionBombError,
     ):
         return None
-    kind = _written_as(has_holes)
+    kind = "WEBP" if has_webp() else "PNG" if has_holes else "JPEG"
     made = io.BytesIO()
     picture.save(made, kind, quality=82, icc_profile=profile)
     media_type = Image.MIME[kind]

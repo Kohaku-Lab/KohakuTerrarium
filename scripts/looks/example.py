@@ -1,7 +1,8 @@
 """Builds the example of a look that the page offers to download: example.py [NAME]
 
 It is one of KT's own looks as the files a user would draw: every picture on the same
-canvas with a transparent ground, named as a package needs it.
+canvas with a transparent ground, named as a package needs it. The loops are APNG, which
+KT reads on a phone too.
 """
 
 import argparse
@@ -31,6 +32,22 @@ def on_canvas(picture: Image.Image, width: float, height: float) -> Image.Image:
     return canvas
 
 
+def moving(frames: list[Image.Image], ms: list[int]) -> bytes:
+    """The frames as an APNG of 256 colours, which they share."""
+    wide, high = CANVAS
+    strip = Image.new("RGBA", (wide, high * len(frames)))
+    for at, frame in enumerate(frames):
+        strip.paste(frame, (0, high * at))
+    strip = strip.quantize(method=Image.FASTOCTREE, dither=Image.Dither.NONE)
+    first, *more = [
+        strip.crop((0, high * at, wide, high * (at + 1))) for at in range(len(frames))
+    ]
+    clip = io.BytesIO()
+    how = {"duration": ms, "loop": 0, "optimize": True}
+    first.save(clip, "PNG", save_all=True, append_images=more, **how)
+    return clip.getvalue()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("name", nargs="?", default="kt")
@@ -52,18 +69,7 @@ def main() -> None:
             left, top = at % columns * wide, at // columns * high
             frame = sheet.crop((left, top, left + wide, top + high))
             frames.append(on_canvas(frame, said["width"], said["height"]))
-        clip = io.BytesIO()
-        frames[0].save(
-            clip,
-            "WEBP",
-            save_all=True,
-            append_images=frames[1:],
-            duration=said["ms"],
-            loop=0,
-            quality=62,
-            method=6,
-        )
-        files[f"{LOOPS[loop]}.webp"] = clip.getvalue()
+        files[f"{LOOPS[loop]}.png"] = moving(frames, said["ms"])
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(TARGET, "w") as package:
         for file, content in files.items():

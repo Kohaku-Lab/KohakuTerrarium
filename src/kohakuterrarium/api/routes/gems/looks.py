@@ -13,10 +13,9 @@ from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routes.gems.gems import get_gems
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.looks.made import MadeLooks, limits, looks_folder
+from kohakuterrarium.utils.media_types import media_type
 
 router = Router()
-
-WEBP = "image/webp"
 
 
 class KeepBody(BaseModel):
@@ -100,11 +99,12 @@ async def look_picture(
 ) -> FileResponse:
     """One picture of a look or a draft: ``still``, ``face`` or the sheet of a loop."""
     path = await asyncio.to_thread(looks.picture, look, picture)
+    kind = media_type(path)
     return FileResponse(
         path,
-        media_type=WEBP,
+        media_type=kind,
         headers={
-            **untrusted_content_headers(WEBP),
+            **untrusted_content_headers(kind),
             "Cache-Control": "private, max-age=86400",
         },
     )

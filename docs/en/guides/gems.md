@@ -234,7 +234,7 @@ file that works, to replace the pictures in.
 | Acts | any other name | shown now and then; `glad` after work is done, `sorry` after a failure |
 
 - PNG, WebP or GIF; the moving ones are animated WebP, GIF or APNG. The endings may differ
-  from those in the table.
+  from those in the table. A KT that runs on a phone reads no WebP.
 - Leave the ground transparent and draw all of them on a canvas of the same size: then
   the figure keeps its place and size from one to the next. What reaches beyond the still
   picture may do so, up to a third above it.

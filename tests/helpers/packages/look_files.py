@@ -5,6 +5,7 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 
+import pytest
 from PIL import Image, ImageDraw
 
 #: The example that the page offers to download.
@@ -37,6 +38,13 @@ def drawing(
         more |= {"lossless": True} if kind == "WEBP" else {"disposal": 2}
     pictures[0].save(out, kind, **more)
     return out.getvalue()
+
+
+def without_webp(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pillow as Android has it: it neither writes WebP nor knows a file of it."""
+    Image.init()
+    monkeypatch.delitem(Image.SAVE, "WEBP")
+    monkeypatch.setitem(Image.OPEN, "WEBP", (None, lambda _: "no WebP here"))
 
 
 def package(files: Mapping[str, bytes], method: int = zipfile.ZIP_DEFLATED) -> bytes:

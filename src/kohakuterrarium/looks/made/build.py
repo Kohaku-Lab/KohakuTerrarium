@@ -15,6 +15,7 @@ from typing import Any
 from PIL import Image
 
 from kohakuterrarium.looks.made.clip import Box, Clip
+from kohakuterrarium.utils.platform.webp import has_webp
 
 LEAN = 480
 FACE = 96
@@ -44,7 +45,7 @@ class _Stand:
 
 
 def build(clips: Mapping[str, Clip]) -> tuple[dict[str, bytes], dict[str, Any]]:
-    """The pictures by name, and ``color`` and ``loops`` for the page.
+    """The pictures by the names of their files, and ``color`` and ``loops`` for the page.
 
     ``still`` has to be among the clips. A loop drawn on the same canvas keeps the size
     and the place the figure has there beside ``still``; another one is made as large.
@@ -54,8 +55,8 @@ def build(clips: Mapping[str, Clip]) -> tuple[dict[str, bytes], dict[str, Any]]:
     face = clips.get("face")
     head = _cut(face.frames[0], face.box) if face else _head(figure)
     pictures = {
-        "still": _webp(_in_square(figure, LEAN)),
-        "face": _webp(_in_square(head, FACE, middle=True)),
+        "still": _written(_in_square(figure, LEAN)),
+        "face": _written(_in_square(head, FACE, middle=True)),
     }
     loops = {}
     for part, clip in clips.items():
@@ -63,7 +64,9 @@ def build(clips: Mapping[str, Clip]) -> tuple[dict[str, bytes], dict[str, Any]]:
             continue
         stand = _Stand.of(still.box if _same_canvas(still, clip) else clip.box)
         pictures[part], loops[part] = _loop(clip, stand)
-    return pictures, {"color": _color(figure), "loops": loops}
+    ending = "webp" if has_webp() else "png"
+    files = {f"{name}.{ending}": content for name, content in pictures.items()}
+    return files, {"color": _color(figure), "loops": loops, "pictures": list(pictures)}
 
 
 def _same_canvas(one: Clip, other: Clip) -> bool:
@@ -125,7 +128,7 @@ def _loop(clip: Clip, stand: _Stand) -> tuple[bytes, dict[str, Any]]:
         "height": height,
         "tall": height,
     }
-    return _webp(sheet, quality=78), said
+    return _written(sheet, quality=78), said
 
 
 def _color(figure: Image.Image) -> str:
@@ -139,9 +142,13 @@ def _color(figure: Image.Image) -> str:
     return "#" + "".join(f"{round(value * 255):02x}" for value in tone)
 
 
-def _webp(picture: Image.Image, quality: int = 86) -> bytes:
+def _written(picture: Image.Image, quality: int = 86) -> bytes:
+    """The picture as WebP, or as PNG where Pillow has no WebP."""
     out = io.BytesIO()
-    picture.save(out, "WEBP", quality=quality, method=4)
+    if has_webp():
+        picture.save(out, "WEBP", quality=quality, method=4)
+    else:
+        picture.save(out, "PNG")
     return out.getvalue()
 
 

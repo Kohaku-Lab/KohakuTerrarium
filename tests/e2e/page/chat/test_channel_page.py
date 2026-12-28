@@ -3,7 +3,8 @@
 The dock at the bottom right belongs to the conversation: it stays left of the list
 of members at every width, and is back in its corner when the list is closed. An open
 window still covers the list first. What a creature says to the person stands out.
-On a phone the channel has one line at each side, and the person chooses where the faces stand.
+On a phone the channel has one line at each side, the person chooses where the faces stand,
+and a long name of the session ends before the number of members.
 
 Needs what ``test_page.py`` needs.
 """
@@ -58,6 +59,10 @@ PLACES = """() => {
     within: Math.round(box(said).top - box(name).bottom),
   }
 }"""
+
+
+# What the inside of a button gets from Safari and from older Chromium.
+FORMER_BUTTONS = "@layer browser { button { align-items: flex-start } }"
 
 
 def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
@@ -144,6 +149,15 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
         column = opens_the_channel()
         assert column["face"] == 20 and column["text"] > 20 + 32
         assert column["speakers"] == beside["speakers"]
+        name = "[attachment: PXL_20261228_050101.jpg] and what came after it"
+        at_session = f"/api/sessions/active/terrariums/{session['session_id']}"
+        server.post(f"{at_session}/rename", {"name": name})
+        opens_the_channel()
+        page.add_style_tag(content=FORMER_BUTTONS)
+        title = page.locator("[data-test=touch-title]:visible", has_text=name)
+        title.wait_for(timeout=30_000)
+        room = title.bounding_box()
+        assert room["x"] + room["width"] <= box("touch-room-members")["x"]
         # Held, a message opens what can be done with it.
         message = page.locator(".room-row", has_text="Red or blue?").last
         message.dispatch_event("pointerdown", {"isPrimary": True, "button": 0})
