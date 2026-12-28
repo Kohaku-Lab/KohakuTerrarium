@@ -454,5 +454,5 @@ async with Studio() as studio:
 
 - [從 Python 使用](programmatic-usage.md)：完整的說明。
 - [生態瓶](terrariums.md)：配方，以及執行中怎麼改團隊。
-- [工作紀錄與恢復](sessions.md)：存下的 `.kohakutr` 檔案。
+- [對話和接著做](sessions.md)：存下的 `.kohakutr` 檔案。
 - [Python API](../reference/python.md)：每個方法。

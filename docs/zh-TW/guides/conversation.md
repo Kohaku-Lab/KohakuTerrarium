@@ -132,7 +132,7 @@ tags:
 
 聊天旁邊一次放一樣東西，拖它的邊緣調寬度。
 
-- [畫布](canvas.md)、檔案、[提案](proposals.md)
+- [畫布](canvas.md)、檔案、[等你決定的事](proposals.md)
 - sub-agent 的對話，或這段對話裡的另一個對話
 - [終端機](terminal-in-the-page.md)、生物正在操作的[畫面](computer-use.md)
 - [關係圖](graph.md)、某個 Drive
@@ -170,6 +170,6 @@ tags:
 ## 延伸閱讀
 
 - [頻道聊天室](channel-rooms.md)：一次跟好幾隻生物說話。
-- [提案](proposals.md)：生物問你的事和交給你看的成果。
-- [對話與恢復](sessions.md)：改天接著做、開分支、匯出。
+- [等你決定的事](proposals.md)：生物問你的事和交給你看的成果。
+- [對話和接著做](sessions.md)：改天接著做、開分支、匯出。
 - [終端機介面](ktui.md)：在終端機裡做一樣的事。
