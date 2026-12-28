@@ -14,8 +14,10 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.events import LATER
 from kohakuterrarium.core.slips.saved import told_in_slips
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.session.readonly.logged import logged_among
 from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.utils.deferred import deferred
+
+logged_among = deferred("kohakuterrarium.session.readonly.logged:logged_among")
 
 MAIL_PREFIX = "mail:"
 # In the meta of a slip: the messages it holds.

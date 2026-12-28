@@ -14,8 +14,10 @@ from operator import itemgetter
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.session.given_answers import left_answers
-from kohakuterrarium.session.readonly.logged import logged_inputs
+from kohakuterrarium.utils.deferred import deferred
+
+left_answers = deferred("kohakuterrarium.session.given_answers:left_answers")
+logged_inputs = deferred("kohakuterrarium.session.readonly.logged:logged_inputs")
 
 TYPED_PREFIX = "typed:"
 REMEMBERED = 256
