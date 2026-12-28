@@ -7,6 +7,7 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 
 from websockets.exceptions import ConnectionClosed
 
+from kohakuterrarium.errors import UnreadableAnswerError
 from kohakuterrarium.llm.recovery.status import RecoveryPhase
 from kohakuterrarium.llm.recovery.errors import RetryPolicy, backoff_delay
 from kohakuterrarium.llm.responses.tools import prepare_request_tools
@@ -101,6 +102,22 @@ class ResponsesWSError(Exception):
     def reported(self) -> bool:
         """Whether the service itself said that this response failed."""
         return self.last_event_type in ("response.failed", "error")
+
+
+def left_unread(exc: ResponsesWSError) -> bool:
+    """Whether the server took the request, then closed the socket or sent no JSON.
+
+    A limit or a timeout of our own side is neither.
+    """
+    if not exc.submitted or not exc.transport:
+        return False
+    cause = exc.__cause__
+    if cause is None or isinstance(cause, UnreadableAnswerError):
+        return True
+    ours = (
+        isinstance(cause, ConnectionClosed) and cause.sent and not cause.rcvd_then_sent
+    )
+    return isinstance(cause, ConnectionClosed) and not ours
 
 
 def server_rejected(error: BaseException) -> bool:

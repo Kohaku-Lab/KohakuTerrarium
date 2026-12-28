@@ -22,6 +22,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     WSRecovery,
     oversize_close,
 )
+from kohakuterrarium.llm.stream.foreign import unreadable
 from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 from kohakuterrarium.utils.logging import get_logger
 
@@ -78,6 +79,10 @@ class ResponsesWSSession:
         self.max_message_bytes = max_message_bytes
         self._fallback_after = fallback_after
         self._fallbacks = 0
+        # The address and the key it asks with, for what an error tells.
+        self.asks: tuple[str, str | None] = ("", None)
+        # Whether the server ever answered here with an event.
+        self.has_answered = False
         # The SDK rejected the connect call's signature; WS cannot work here.
         self._sdk_incompatible = False
         self._manager: Any = None
@@ -104,9 +109,10 @@ class ResponsesWSSession:
         """Whether an SDK mismatch or repeated failures moved this chat to HTTP."""
         return self._sdk_incompatible or 0 < self._fallback_after <= self._fallbacks
 
-    def note_http_fallback(self) -> None:
-        """Count a WS turn abandoned for HTTP; enough in a row disable WS here."""
-        self._fallbacks += 1
+    def note_http_fallback(self, *, for_good: bool = False) -> None:
+        """Count a WS turn abandoned for HTTP; enough in a row disable WS here, and one
+        ``for_good`` does at once."""
+        self._fallbacks += self._fallback_after if for_good else 1
         if self.disabled and not self._sdk_incompatible:
             logger.warning(
                 "Responses WS disabled for this conversation; using HTTP",
@@ -279,6 +285,8 @@ class ResponsesWSSession:
                 )
             except Exception as exc:
                 self._raise_if_oversize(exc, event, yielded=yielded)
+                if isinstance(exc, json.JSONDecodeError):
+                    exc = unreadable(exc, *self.asks)
                 # Mid-turn transport failures must not trigger a resend that
                 # would duplicate already-yielded output.
                 raise ResponsesWSError(
@@ -288,6 +296,7 @@ class ResponsesWSSession:
                     last_event_type=last_event_type,
                 ) from exc
             tell_sign(Sign.WORKS)
+            self.has_answered = True
             etype = event_field(server_event, "type") or ""
             last_event_type = etype
             if etype in ("response.failed", "response.incomplete"):

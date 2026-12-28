@@ -54,6 +54,7 @@ _HELP = {
     "picture": _PICTURE,
     "size": _SIZE,
     "address": _ADDRESS,
+    "unreadable": _LATER,
     "busy": _LATER,
     "away": _LATER,
     "refused": _CONTENT,
@@ -220,6 +221,13 @@ _WORDS = {
         "{service} のアドレスで応答したのはモデルのサービスではありません",
         "{service} 주소에서 응답한 것은 모델 서비스가 아닙니다",
         "Unter der Adresse von {service} antwortet kein Modelldienst",
+    ),
+    TITLES["unreadable"]: (
+        "{service} 的回答，KT 讀不懂",
+        "{service} 的回答，KT 读不懂",
+        "{service} の回答を KT が読み取れません",
+        "{service}의 응답을 KT가 읽을 수 없습니다",
+        "KT kann die Antwort von {service} nicht lesen",
     ),
     TITLES["busy"]: (
         "{service} 收到太多請求",

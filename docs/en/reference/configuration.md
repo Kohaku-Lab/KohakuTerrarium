@@ -322,7 +322,10 @@ for each socket connection. They remain fixed for that provider instance,
 including credential reloads and programmatic `with_model()` clones.
 Per-call `extra_body` overrides do not change them. Both framework keys are
 removed from outgoing HTTP and WebSocket request bodies, including HTTP
-fallback. Invalid values or unknown options fail during construction.
+fallback. A server of the type `codex` at an address of its own that has no
+WebSocket, or takes the connection and never answers on it, is asked over HTTP
+for the rest of the conversation. A model that you add from such a server gets
+`websocket_mode: true` when the built-in model of that name has it. Invalid values or unknown options fail during construction.
 
 | Option | Default | Accepted values and behavior |
 |---|---|---|

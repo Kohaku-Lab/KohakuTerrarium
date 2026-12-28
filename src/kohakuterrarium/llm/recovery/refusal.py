@@ -13,6 +13,7 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     MediaReferenceError,
     ResponseStreamError,
+    UnreadableAnswerError,
     UnusableResponseError,
 )
 from kohakuterrarium.launcher.outside.told import NOT_ALLOWED, UNREACHED, way_of
@@ -123,7 +124,7 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
     if not stated and isinstance(exc, LLMNotConfiguredError):
         note = str(exc)
     elif not stated:
-        said = own_words(exc)
+        said = own_words(_unreadable(exc) or exc)
     service = service_name(llm)
     company = info(provider or identity.provider_name or "")
     way = way_of(exc)
@@ -162,6 +163,9 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
         return "address"
     if isinstance(exc, MediaReferenceError):
         return ""
+    if (found := _unreadable(exc)) is not None:
+        # It may be the plain words of a refusal.
+        return refusal_kind(Exception(found.body), signed_in=signed_in) or "unreadable"
     if isinstance(exc, LLMNotConfiguredError):
         return "sign_in" if signed_in else ""
     if (way := way_of(exc)) and way.kind != UNREACHED:
@@ -205,6 +209,12 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
     if kind is ErrorClass.SERVER or passing_fault(exc) is not None:
         return "away"
     return "refused" if isinstance(status, int) else ""
+
+
+def _unreadable(exc: BaseException) -> UnreadableAnswerError | None:
+    """The part of an answer that could not be read, behind ``exc``."""
+    found = exc if isinstance(exc, UnreadableAnswerError) else exc.__cause__
+    return found if isinstance(found, UnreadableAnswerError) else None
 
 
 def _has(said: str, marks: tuple[str, ...]) -> bool:
