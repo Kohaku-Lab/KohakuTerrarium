@@ -165,6 +165,8 @@ jobs:
       # real-time scanning and NTFS dominate Windows wall time.
       - name: Disable Defender real-time scanning
         if: runner.os == 'Windows'
+        # Some runners have no scanner to turn off.
+        continue-on-error: true
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
       - name: Create Dev Drive
