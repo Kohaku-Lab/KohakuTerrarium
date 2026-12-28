@@ -105,6 +105,23 @@ def _place_in(meta: dict[str, Any]) -> Place | None:
 # Version 26 has the other place at which its tools work, and the folder there.
 SCHEMA_VERSION = 26
 
+# The columns of the full-text table, as ``to_search_columns`` names them. Changing them
+# requires a new ``SCHEMA_VERSION``, so that the table is made anew.
+SEARCH_COLUMNS = (
+    "name",
+    "preview",
+    "config_path",
+    "agents",
+    "pwd",
+    "terrarium_name",
+    "config_type",
+    "title",
+    "summary",
+    "last_user",
+    "last_reply",
+    "given_by",
+)
+
 # The kind of a keeper that raises creatures (``studio/raising/``).
 STUDIO = "studio"
 

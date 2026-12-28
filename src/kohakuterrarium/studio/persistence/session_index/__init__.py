@@ -32,6 +32,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 
 # Re-exporting a function named ``reconcile`` would shadow the submodule on the
 # package object. Callers import that function from its submodule directly.
+from kohakuterrarium.studio.persistence.session_index.sidecar import has_index
 from kohakuterrarium.studio.persistence.session_index.stats import aggregate_stats
 from kohakuterrarium.studio.persistence.session_index.store import (
     SEARCH_COLUMNS,
@@ -58,6 +59,7 @@ __all__ = [
     "aggregate_stats",
     "close_session_index",
     "get_session_index_default",
+    "has_session_index",
     "index_reading",
     "open_session_index",
     "push_index_update",
@@ -83,6 +85,11 @@ _AGAIN_SECONDS = (0.05, 0.2, 0.5)
 def sidecar_path_for(session_dir: Path) -> Path:
     """Return the canonical sidecar path for a session directory."""
     return on_this_computer(session_dir) / _SIDECAR_NAME
+
+
+def has_session_index(session_dir: Path) -> bool:
+    """Whether the sessions of a directory were listed before."""
+    return has_index(sidecar_path_for(session_dir))
 
 
 _singletons: dict[str, SessionIndex] = {}

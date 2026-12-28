@@ -327,8 +327,14 @@ disk; none of them is load-bearing on its own:
    automatically. A failure here logs loudly but never blocks
    server startup; stale data is preferable to no service.
    After an update of KT that keeps another index, the new sidecar
-   takes over the rows of the old one (`older_rows.py`), so lists are
+   takes over the rows of the old one (`sidecar.py`), so lists are
    there at once, and the files are read behind them, newest first.
+
+   An older KT that still runs may hold the old sidecar open, and
+   Windows deletes no open file. Then the new one is made beside it
+   (`.kt-index.<version>.kvault`), and the first start that finds the
+   place free moves it there. Whether a sidecar can be used is asked of
+   its tables and not only of the version it names.
 
 ### Why a sidecar (not in-memory)
 
