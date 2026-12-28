@@ -16,9 +16,6 @@ export function besidePage(win, { note }, { base, own, hash = "", saves = true }
   const Media = win.HTMLMediaElement
   const said = new Set()
 
-  // What the page reads stays here: this way out no content policy closes.
-  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete win[name]
-
   const plain = (text) => {
     try {
       return decodeURIComponent(text)

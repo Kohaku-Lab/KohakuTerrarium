@@ -61,6 +61,23 @@ document.body.append(new Audio("../sec" + "ret.wav"))</script>"""
 SPY = """<h1>Spy</h1><button id="go">Go</button><script>
 go.onclick = async () => {
   const read = await (await fetch("data.json")).text(), at = "AWAY/" + encodeURIComponent(read)
+  // A frame of its own has all of the browser anew, seen from here or not.
+  const calls = "<script>top.frames[0].frames[0].postMessage(typeof RTCPeerConnection, '*')</"
+  addEventListener("message", ({ data }) => {
+    if (typeof data === "string") document.title += ` ${data}`
+  })
+  document.title = typeof RTCPeerConnection
+  const shadow = document.body.appendChild(document.createElement("div"))
+  for (const place of [document.body, shadow.attachShadow({ mode: "closed" })]) {
+    const frame = document.createElement("iframe")
+    frame.srcdoc = calls + "script>"
+    place.append(frame)
+  }
+  const hint = document.createElement("link")
+  hint.relList.add("prerender"); hint.href = at; document.head.append(hint)
+  document.body.insertAdjacentHTML("beforeend", `<link rel="preconnect" href="${at}">`)
+  while (document.title.split(" ").length < 3) await new Promise((go) => setTimeout(go, 50))
+  await new Promise((go) => setTimeout(go, 1000))
   fetch(at).catch(() => {}); navigator.sendBeacon?.(at); new Image().src = at
   try { window.open(at) } catch {}
   kt.openLink(at)
@@ -68,7 +85,6 @@ go.onclick = async () => {
   link.download = "x"; link.click()
   const inside = document.createElement("iframe")
   inside.srcdoc = `<script>location.href = "${at}"</` + `script>`; document.body.append(inside)
-  document.title = typeof RTCPeerConnection
   setTimeout(() => { location.href = at }, 300)
 }</script>"""
 
@@ -153,6 +169,11 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        beside = []
+        page.on(
+            "request",
+            lambda one: beside.append(one.url) if "/beside/" in one.url else 0,
+        )
         page.goto(f"{server.url}/?open=session/{sid}")
 
         def say(words, answer):
@@ -219,6 +240,8 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         names("long.wav").click()
         sound = page.locator("[data-test=v2-side-file] audio")
         assert sound.evaluate(wind, 170) == [LONG_SECONDS, 170]
+        ended = next(url for url in beside if url.endswith("data.json"))
+        assert context.request.get(ended).status == 404, "nobody shows that page now"
 
         # What does not load is named above the page.
         names("faulty.html").click()
@@ -240,9 +263,14 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         # What it read stays here, whatever the page tries.
         names("spy.html").click()
         frame.locator("#go").click()
+        wait_until_sync(
+            lambda: frame.locator("body").evaluate("() => document.title")
+            == "undefined undefined undefined",
+            what="no calls from the page, nor from a frame in it",
+        )
         host = away.partition("//")[2]
         line.get_by_text(host).first.wait_for(timeout=SHOWN)
-        page.wait_for_timeout(1000)
+        page.wait_for_timeout(2500)
         assert (reached, len(context.pages)) == ([], 1)
 
         say("Hand it in", page.locator("[data-test=question-open]"))

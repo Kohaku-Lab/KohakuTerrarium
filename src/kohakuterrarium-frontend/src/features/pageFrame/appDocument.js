@@ -8,6 +8,7 @@
  */
 
 import { besidePage } from "./page/besidePage.js"
+import { closeWays } from "./page/closeWays.js"
 import { fitPage } from "./page/fitPage.js"
 import { onDisk } from "./page/onDisk.js"
 import { fitWords } from "./page/fitWords.js"
@@ -228,7 +229,7 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder)inside.go=(${besidePage})(window,inside,inside.folder,(${onDisk})(window,inside.folder));(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder){(${closeWays})(window);inside.go=(${besidePage})(window,inside,inside.folder,(${onDisk})(window,inside.folder))}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -264,6 +265,8 @@ export function buildSrcdoc({
   const head = (linesBefore) => [
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts, folder?.base))}">`,
     `<meta charset="utf-8">`,
+    // The name of a host that is looked up could carry what the page read.
+    ...(folder ? ['<meta http-equiv="x-dns-prefetch-control" content="off">'] : []),
     ...(folder ? [`<base href="${escapeAttr(folderAddress(folder))}">`] : []),
     `<style>${themeCss(theme)}</style>`,
     ...(resting ? [`<script>(function(){${OWN_NAMES}(${restPage})(window)})();</script>`] : []),
@@ -286,7 +289,8 @@ export function buildSrcdoc({
 /** The text of the page `html` as it stands in its frame. */
 const folderText = (html, folder) => {
   const text = String(html ?? "")
-  return withGems(folder?.root ? withAddresses(text, onDisk(globalThis, folder)) : text)
+  const named = folder?.root ? withAddresses(text, onDisk(globalThis, folder)) : text
+  return withGems(folder ? closeWays()(named) : named)
 }
 
 const FRAME_OPENS = 'referrerpolicy="no-referrer" srcdoc="'
