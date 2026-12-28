@@ -20,9 +20,11 @@ _TOO_SMALL = 122
 _WINDOWS_STATES = {2: "listens", 5: "connected"}
 _LINUX_STATES = {"0A": "listens", "01": "connected"}
 _LSOF_STATES = {"LISTEN": "listens", "ESTABLISHED": "connected"}
-# Programs that only pass on what a server writes, and the console of Windows.
+# Programs that only pass on what a server writes, the console of Windows, and shells:
+# what a shell runs is looked at itself, and in Git Bash nothing leads up to the shell.
 _NO_WORK = frozenset(
     {"awk", "cat", "conhost", "findstr", "grep", "head", "sed", "tail", "tee"}
+    | {"bash", "cmd", "dash", "sh", "zsh"}
 )
 
 # The states of the TCP sockets of each process that has some.

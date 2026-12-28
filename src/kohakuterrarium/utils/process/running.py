@@ -65,10 +65,10 @@ def _in_proc() -> dict[int, Program]:
             continue
         # The name stands in brackets and may have some itself.
         head, _, rest = said.rpartition(")")
-        state, parent = rest.split()[:2]
-        if state not in "ZX":
-            name = head.partition("(")[2]
-            found[int(place.parent.name)] = Program(int(parent), name)
+        match rest.split():
+            case [state, parent, *_] if state not in "ZX":
+                name = head.partition("(")[2]
+                found[int(place.parent.name)] = Program(int(parent), name)
     return found
 
 

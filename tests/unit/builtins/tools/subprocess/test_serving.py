@@ -1,10 +1,14 @@
 """Which running command is a server that nobody uses, and may end with its run."""
 
 import asyncio
+import os
+import shlex
+import shutil
 import sys
 
 import pytest
 
+from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candidates
 from kohakuterrarium.builtins.tools.subprocess.serving import only_waits
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     start_process_tree,
@@ -38,7 +42,14 @@ PIPED = (
     "s = subprocess.Popen([sys.executable, '-c', {code!r}], stdout=subprocess.PIPE);"
     "subprocess.run(['tee'], stdin=s.stdout)"
 )
+# A shell that is not above the server: what started that one has ended.
+_PYTHON = sys.executable.replace(os.sep, "/")
+SHELL = f'("{_PYTHON}" -c {shlex.quote(IPV4 + READY)} &); {{then}}; true'
+BASH = shutil.which("bash")
+if sys.platform == "win32":
+    BASH = next(filter(os.path.isfile, windows_git_bash_candidates()), None)
 posix = pytest.mark.skipif(sys.platform == "win32", reason="sessions and tee")
+shell = pytest.mark.skipif(BASH is None, reason="no bash")
 
 
 @pytest.mark.parametrize(
@@ -55,11 +66,14 @@ posix = pytest.mark.skipif(sys.platform == "win32", reason="sessions and tee")
         (HELPED.format(own=False) + IPV4 + READY, True),
         pytest.param(HELPED.format(own=True) + IPV4 + READY, False, marks=posix),
         pytest.param(PIPED.format(code=IPV4 + READY), True, marks=posix),
+        pytest.param((SHELL.format(then="tail -f /dev/null"),), True, marks=shell),
+        pytest.param((SHELL.format(then="sleep 60"),), False, marks=shell),
     ],
 )
 async def test_only_a_server_without_a_connection_or_other_work_just_waits(code, waits):
+    program, line = (BASH, *code) if isinstance(code, tuple) else (sys.executable, code)
     process = await start_process_tree(
-        sys.executable, "-c", code, stdout=asyncio.subprocess.PIPE
+        program, "-c", line, stdout=asyncio.subprocess.PIPE
     )
     try:
         line = await asyncio.wait_for(process.stdout.readline(), 30)
