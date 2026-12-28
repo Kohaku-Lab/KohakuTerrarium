@@ -24,7 +24,7 @@ KohakuTerrarium 用来运行 Agent：在你的工作目录里干活的一只、�
 | 认识网页和应用 | [认识界面](guides/interface.md) · [聊天](guides/conversation.md) · [等你决定](guides/proposals.md) |
 | 让几只生物一起干活 | [生态瓶](guides/terrariums.md) · [关系图](guides/graph.md) · [频道聊天室](guides/channel-rooms.md) |
 | 把 Claude Code、Codex 或 agy 接进来 | [连接 Agent](guides/connect-agents.md) |
-| 不在的时候有人照看 | [Gems](guides/gems.md) · [Drive 与 /goal](guides/goal.md) |
+| 不在的时候有人照看 | [Gems](guides/gems.md) · [目标和自己往下干的活](guides/goal.md) |
 | 做一只自己的生物 | [Studio](guides/raising-creatures.md) · [手动做第一只生物](tutorials/first-creature.md) |
 | 在手机上用，或放到服务器上 | [在外面使用](guides/use-from-outside.md) · [用服务器提供 KT](guides/serving.md) |
 | 在终端里干活 | [终端界面](guides/ktui.md) · [全部命令](reference/cli.md) |
@@ -51,7 +51,7 @@ KohakuTerrarium 用来运行 Agent：在你的工作目录里干活的一只、�
 
 - **从这里开始**：[快速开始](guides/getting-started.md) · [各种安装和设置方式](guides/setting-up.md) · [模型与密钥](guides/models-and-keys.md) · [改东西前先询问](guides/asking-before-changes.md) · [从 2.2 到 3.0](guides/from-2-to-3.md)
 - **页面和应用**：[认识界面](guides/interface.md) · [聊天](guides/conversation.md) · [把文件交给生物](guides/giving-files.md) · [语音](guides/voice.md) · [贴纸](guides/stickers.md) · [频道聊天室](guides/channel-rooms.md) · [关系图](guides/graph.md) · [工作区](guides/workspace.md) · [页面里的终端](guides/terminal-in-the-page.md) · [等你决定](guides/proposals.md) · [画布和珍珠](guides/canvas.md) · [Studio：养一只生物](guides/raising-creatures.md) · [检查器和保存的对话](guides/inspector.md) · [在手机和平板上用 KT](guides/phone-and-tablet.md) · [设置](guides/settings.md) · [按键和读屏软件](guides/keyboard.md)
-- **不用盯着的活**：[Gems](guides/gems.md) · [Drive 与 /goal](guides/goal.md) · [电脑操作](guides/computer-use.md) · [浏览器](guides/browser.md) · [在服务器或容器里工作](guides/work-elsewhere.md)
+- **不用盯着的活**：[Gems](guides/gems.md) · [目标和自己往下干的活](guides/goal.md) · [电脑操作](guides/computer-use.md) · [浏览器](guides/browser.md) · [在服务器或容器里工作](guides/work-elsewhere.md)
 - **团队**：[生态瓶](guides/terrariums.md) · [一只生物分化成两只](guides/become-two.md) · [连接 Claude Code、Codex、agy 等](guides/connect-agents.md) · [共生者](guides/symbionts.md) · [外部生物](guides/external-creatures.md)
 - **对话、费用和维护**：[对话与继续](guides/sessions.md) · [历史搜索](guides/history-search.md) · [费用](guides/cost.md) · [把副本送给别人](guides/give-a-copy.md) · [备份与搬家](guides/back-up-and-move.md) · [应用更新](guides/app-update.md)
 - **终端、应用和编辑器**：[终端界面](guides/ktui.md) · [终端命令](guides/terminal-commands.md) · [在脚本里用 KT](guides/scripts.md) · [CLI 和 UI 对照](guides/cli-and-ui-equivalents.md) · [rich CLI](guides/cli-multi-creature.md) · [桌面应用](guides/desktop-app.md) · [VS Code](guides/vscode.md)

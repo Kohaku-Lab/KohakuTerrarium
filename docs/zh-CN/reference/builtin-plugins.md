@@ -26,7 +26,7 @@ tags:
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加上 `adjust_view`：Agent 提议改视图，由用户点应用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | 一个可以交互的 Chromium，用六个 `browser_*` 工具操作。 |
 | [`computer`](#computer) | 50 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | 给生物一个自己的桌面，用 `computer_look` 和 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands` | `/goal`：让生物连着做很多轮的一件事。见 [Drive 与 /goal](../guides/goal.md)。 |
+| `goal` | 50 | `contribute_user_commands` | `/goal`：让生物连着做很多轮的一件事。见 [目标和自己往下干的活](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）和提示词。KT 服务器为 Gems 打开它；装在别的生物上什么都不加。 |
 
 优先级数字小的先运行，`pre_*` 和 `post_*` hook 都是这样。一次工具调用依次经过 `browser`、`budget`、`repeat_guard`、你自己的插件（没写优先级就是 50）、`sandbox`，最后是 `permgate`。所以 `sandbox` 判断的是工具真正拿到的参数，前面的插件改过也一样；也只有别人都没拒绝的调用才会来问你。会改写参数的插件，优先级要低于 90；只旁观的插件给个大数，比如 1000。

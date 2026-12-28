@@ -42,7 +42,7 @@ tags:
 ## 不用盯着的活
 
 - [Gems](gems.md)：照看你整个 KT、会自己醒来的生物。
-- [Drive 与 /goal](goal.md)：一件要让生物跨很多轮一直做、直到达成目标的工作。
+- [目标和自己往下干的活](goal.md)：一件要让生物跨很多轮一直做、直到达成目标的工作。
 - [电脑操作](computer-use.md)：给生物用的屏幕：Linux、Windows、macOS、Android。
 - [浏览器](browser.md)：给生物一个真正的浏览器，用你给它的登录状态。
 - [在服务器或容器里工作](work-elsewhere.md)：生物在这边，命令和文件在那边。

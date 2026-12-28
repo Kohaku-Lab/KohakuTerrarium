@@ -42,7 +42,7 @@ tags:
 ## 自己做下去的工作
 
 - [Gems](gems.md)：照看整個 KT、自己醒來的生物。
-- [Drive 與 /goal](goal.md)：生物做很多輪、做到目標達成的工作。
+- [目標，以及自己會繼續做的工作](goal.md)：生物做很多輪、做到目標達成的工作。
 - [電腦操作](computer-use.md)：讓生物有畫面可以用：Linux、Windows、macOS、Android。
 - [瀏覽器](browser.md)：讓生物用真的瀏覽器，用你給它的登入。
 - [在伺服器或容器裡工作](work-elsewhere.md)：生物留在這裡，指令和檔案在那邊。
