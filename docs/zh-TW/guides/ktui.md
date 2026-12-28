@@ -242,5 +242,5 @@ ktui 預設主題是 `auto`：終端機是深色就用深色，淺色就用淺�
 ## 延伸閱讀
 
 - [終端機指令](terminal-commands.md)：安裝、啟動、連線，以及關掉終端機後還繼續的對話。
-- [CLI 與 UI 對照表](cli-and-ui-equivalents.md)：同樣的事在網頁上怎麼做。
+- [網頁、ktui 和 kt 做同一件事](cli-and-ui-equivalents.md)：同樣的事在網頁上怎麼做。
 - [`kt ui`](../reference/cli.md)：所有選項。

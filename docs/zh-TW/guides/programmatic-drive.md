@@ -1,17 +1,17 @@
 ---
-title: 從 Python 使用 Drive
-summary: 在 Python 裡直接用 Drive：打開、建立和管理、提議完成、存在哪、怎麼恢復。不需要 Studio。
+title: 在 Python 裡使用 Drive
+summary: "給你自己程式裡的生物撐得過一輪的目標：建立、看進度、讓人檢查做完了沒，並存進檔案。"
 tags:
   - guides
   - drive
   - programmatic
 ---
 
-# 從 Python 使用 Drive
+# 在 Python 裡使用 Drive
 
-這一頁給想在 Python 裡直接用 [Drive](../concepts/multi-agent/drive.md) 的人。你自己建 `Terrarium`、把 Drive 設定當參數傳進去，再透過引擎的 `TerrariumService` 建立和管理。這裡不讀 `~/.kohakuterrarium`，也用不到 Studio。[`kt`](../reference/cli.md)、網頁和 TUI 底下用同一套，只是參數從[設定檔](../reference/configuration.md)來。
+**Drive** 是有擁有者、狀態和歷史的目標。引擎一再叫醒它的生物，直到目標達成、卡住或暫停，跨很多輪，重開也一樣。在 Python 裡你建立 Drive、指派、追蹤進度，並決定怎樣算做完；在聊天裡打 [`/goal`](goal.md) 做出來的是同一種東西。
 
-只想知道 Drive 是什麼，先看[概念：Drive](../concepts/multi-agent/drive.md)。想用 `/goal` 看 [目標，以及自己會繼續做的工作](goal.md)，它就是用這一頁的東西做的。
+全部都用 `Terrarium` 的參數給，不讀 `~/.kohakuterrarium`。網頁、ktui 和 `kt` 傳的是同一組參數，來自 [Drive 設定](../reference/configuration.md#drive-設定-drive-settingsyaml)。背後的想法看[概念：Drive](../concepts/multi-agent/drive.md)。
 
 <a id="引擎的執行期"></a>
 

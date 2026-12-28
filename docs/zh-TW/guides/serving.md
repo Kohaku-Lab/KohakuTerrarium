@@ -185,7 +185,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 延伸閱讀
 
-- [前端版面](frontend-layout.md)：每個頁面有什麼，以及可以在聊天旁打開的內容。
+- [認識介面](interface.md)：每個頁面有什麼，以及可以在聊天旁打開的內容。
 - [HTTP API 參考](../reference/http.md)：REST 和 WebSocket 的所有位址。
 - [命令列參考](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的選項。
 - [KT 在哪裡跑](where-it-runs.md)：能跑在哪些電腦上，以及從哪裡連它。

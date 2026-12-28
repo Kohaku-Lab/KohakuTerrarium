@@ -203,8 +203,8 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 ## 延伸閱讀
 
-- [Drive 身分的修復](drive-identity-recovery.md)：停止對話時有什麼保證，以及怎麼保守地修好已經失聯的 Drive。
+- [把 Drive 還給它的生物](drive-identity-recovery.md)：Drive 會留下什麼，以及怎麼保守地修好已經失聯的 Drive。
 - [Drive 的概念](../concepts/multi-agent/drive.md)：Drive 是什麼，每一種都算。
-- [從 Python 使用 Drive](programmatic-drive.md)：用 Python 操作 Drive，以及生物自己能用的工具。
+- [在 Python 裡使用 Drive](programmatic-drive.md)：用 Python 操作 Drive，以及生物自己能用的工具。
 - 原始碼：`kohakuterrarium.terrarium.drive.goal` 的 `GoalDriveRegistration`，和 `kohakuterrarium.terrarium.drive.goal_plugin` 的 `GoalPlugin`。
 - [設定檔參考](../reference/configuration.md#drive-設定-drive-settingsyaml)：在 `drive-settings.yaml` 打開或關掉註冊項。

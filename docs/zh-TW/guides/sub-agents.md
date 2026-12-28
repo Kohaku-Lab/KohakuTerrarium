@@ -1,6 +1,6 @@
 ---
 title: sub-agent
-summary: 生物可以把小事交給 sub-agent：內建哪些、怎麼改模型和限制、怎麼自己寫一個，以及 /btw。
+summary: "一隻生物的幫手：KT 附了哪些、用 /btw 順便問、自己或專案的 sub-agent，以及它們的模型和限制。"
 tags:
   - guides
   - sub-agent
@@ -9,7 +9,9 @@ tags:
 
 # sub-agent
 
-sub-agent 是生物自己用的小幫手，別的生物看不到。`explore` 和 `critic` 只知道自己的提示詞和交代的事，看不到生物的對話。`fork` 一開始就有，它帶著生物目前對話的一份副本。sub-agent 適合查東西；大量的工作交給團隊裡的其他生物，計畫和決定留給生物自己。
+生物派一個幫手去查東西或檢查自己的工作，要的話一次好幾個，只拿回答案，自己的對話保持精簡。你也能用一個：`/btw` 問一個支線問題，它知道目前的對話，對話裡不留痕跡。
+
+`explore` 負責找東西，`critic` 負責檢查，兩個都只從交代的任務開始。`fork` 知道它父生物知道的一切。幫手讀完回報，決定由生物做。比一個答案大的工作，往[團隊](terrariums.md)裡加一隻生物。
 
 ## 在哪裡設定
 
@@ -155,7 +157,7 @@ subagents:
 
 ## 舊的設定
 
-`worker`、`plan`、`research`、`coordinator`、`response` 已經不是內建 sub-agent。設定寫了不存在的內建名稱時，KT 警告並跳過，其他照常、生物照跑。所以先更新 KT 再更新 kt-biome 沒問題。
+`worker`、`plan`、`research`、`coordinator`、`response` 是 KT 3.0 之前有過的 sub-agent 名稱。設定寫了不存在的內建名稱時，KT 警告並跳過，其他照常、生物照跑。
 
 更新 kt-biome，或把這些條目刪掉就好。計畫交給生物自己，大量工作交給團隊裡的生物，真的需要時再自己寫一個。在 Python 裡 import 這些模組的程式則一定要改。
 

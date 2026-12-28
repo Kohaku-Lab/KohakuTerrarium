@@ -15,7 +15,7 @@ tags:
 
 **需要先會：** Python 3.12 以上，看得懂 `async` 和 `await`。
 
-在這裡，agent 是一個 Python 物件，不是一份設定檔。設定檔只寫著它該是什麼樣子；`Agent.build(...)` 照著做出來，交給你。為什麼這樣，看 [agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
+agent 是一個 Python 物件。設定檔寫它該是什麼樣子；`Agent.build(...)` 照著做出一個，交給你。為什麼這樣，看 [agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 ## 步驟 1：安裝
 
@@ -229,6 +229,6 @@ asyncio.run(main())
 ## 接下來讀什麼
 
 - [從 Python 使用](../guides/programmatic-usage.md)：按你要做的事來查，包括引擎事件、執行中增減生物與檢查設定。
-- [組合代數](../guides/composition.md)：用 `>>`、`&`、`|`、`*` 把好幾步串成一條。
+- [用 Python 寫流程](../guides/composition.md)：用 `>>`、`&`、`|`、`*` 把好幾步串成一條。
 - [對話](../guides/sessions.md)：`.kohakutr` 紀錄檔的一切。
 - [Python API 參考](../reference/python.md)：每個方法的簽章。

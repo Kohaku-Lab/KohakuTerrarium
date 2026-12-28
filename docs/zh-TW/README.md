@@ -54,10 +54,10 @@ KohakuTerrarium 是讓 agent 做事的地方：一隻在你的資料夾裡工作
 - **自己做下去的工作**：[Gems](guides/gems.md) · [目標，以及自己會繼續做的工作](guides/goal.md) · [電腦操作](guides/computer-use.md) · [瀏覽器](guides/browser.md) · [在伺服器或容器裡工作](guides/work-elsewhere.md)
 - **團隊**：[生態瓶](guides/terrariums.md) · [一隻生物分化成兩隻](guides/become-two.md) · [連接 Claude Code、Codex、agy 等](guides/connect-agents.md) · [共生者](guides/symbionts.md) · [外部生物](guides/external-creatures.md)
 - **對話、費用和維護**：[對話紀錄](guides/sessions.md) · [歷史搜尋](guides/history-search.md) · [費用](guides/cost.md) · [把副本送給別人](guides/give-a-copy.md) · [備份與搬家](guides/back-up-and-move.md) · [應用程式更新](guides/app-update.md)
-- **終端機、應用程式和編輯器**：[終端機介面](guides/ktui.md) · [終端機指令](guides/terminal-commands.md) · [在腳本裡使用 KT](guides/scripts.md) · [CLI 與 UI 對照表](guides/cli-and-ui-equivalents.md) · [較早的命令列介面](guides/cli-multi-creature.md) · [桌面應用程式](guides/desktop-app.md) · [VS Code](guides/vscode.md)
+- **終端機、應用程式和編輯器**：[終端機介面](guides/ktui.md) · [終端機指令](guides/terminal-commands.md) · [在腳本裡使用 KT](guides/scripts.md) · [網頁、ktui 和 kt 做同一件事](guides/cli-and-ui-equivalents.md) · [較早的命令列介面](guides/cli-multi-creature.md) · [桌面應用程式](guides/desktop-app.md) · [VS Code](guides/vscode.md)
 - **其他裝置和伺服器**：[在外面使用](guides/use-from-outside.md) · [使用多台電腦](guides/laboratory.md) · [用伺服器提供 KT](guides/serving.md) · [登入與 token](guides/authentication.md) · [用 Docker 部署](guides/deployment-docker.md) · [用 systemd 部署](guides/deployment-systemd.md) · [反向代理與 TLS](guides/deployment-reverse-proxy.md) · [套件管理工具](guides/package-managers.md) · [公司與學校網路](guides/company-networks.md) · [下載不動時](guides/downloads.md)
 - **自己動手做**：[做一隻生物](guides/creatures.md) · [設定檔](guides/configuration.md) · [自訂模組](guides/custom-modules.md) · [外掛](guides/plugins.md) · [sub-agent](guides/sub-agents.md) · [MCP](guides/mcp.md) · [MCP 伺服器](guides/mcp-server.md) · [套件](guides/packages.md) · [聊天小工具](guides/chat-widgets.md) · [UI 擴充](guides/ui-extensions.md)
-- **從 Python 使用**：[從 Python 使用](guides/programmatic-usage.md) · [組合代數](guides/composition.md) · [在 Python 裡使用 Studio](guides/studio.md) · [給程式用的對話紀錄檔](guides/session-files.md) · [從 Python 使用 Drive](guides/programmatic-drive.md) · [把 Drive 還給它的生物](guides/drive-identity-recovery.md) · [範例](guides/examples.md)
+- **從 Python 使用**：[從 Python 使用](guides/programmatic-usage.md) · [用 Python 寫流程](guides/composition.md) · [在 Python 裡使用 Studio](guides/studio.md) · [給程式用的對話紀錄檔](guides/session-files.md) · [從 Python 使用 Drive](guides/programmatic-drive.md) · [把 Drive 還給它的生物](guides/drive-identity-recovery.md) · [範例](guides/examples.md)
 
 ## 教學
 

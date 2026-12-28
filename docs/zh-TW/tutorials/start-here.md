@@ -59,7 +59,7 @@ KohakuTerrarium 讓 AI 模型在你的電腦上做事：讀檔案、改檔案、
 
 下面這些，需要的時候再看：
 
-- 想把幾隻生物接成一段流程：[組合](../guides/composition.md)。
+- 想把幾隻生物接成一段流程：[用 Python 寫流程](../guides/composition.md)。
 - 想讓它用你自己寫的 Python 函式：[第一次從 Python 使用](first-python-embedding.md)的「步驟 4」。
 - 想知道生物的設定檔怎麼寫：上面的「自己組一隻」。
 

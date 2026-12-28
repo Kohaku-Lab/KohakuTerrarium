@@ -70,7 +70,7 @@ tags:
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵和指令。
 - [終端機指令](terminal-commands.md)：`kt`、它的啟動畫面、關掉終端機後還在跑的對話。
 - [在腳本裡使用 KT](scripts.md)：從 shell 腳本、CI 或 cron 交一件事。
-- [CLI 與 UI 對照表](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。
+- [網頁、ktui 和 kt 做同一件事](cli-and-ui-equivalents.md)：每件事在三邊各在哪裡。
 - [較早的命令列介面](cli-multi-creature.md)：舊的行內介面 rich CLI。
 - [桌面應用程式](desktop-app.md)：系統匣、快速鍵、視窗、終端機指令。
 - [VS Code](vscode.md)：生物就在你的程式碼旁邊。
@@ -104,9 +104,9 @@ tags:
 ## 從 Python 使用
 
 - [從 Python 使用](programmatic-usage.md)：在自己的程式裡用 `Terrarium`、`Studio`、`Creature` 和 `Agent`。
-- [組合代數](composition.md)：用 `>>`、`&`、`|`、`*` 串流程。
+- [用 Python 寫流程](composition.md)：一隻接一隻、同時做、失敗換一個、重做、每一項都做一次。
 - [在 Python 裡使用 Studio](studio.md)：目錄、對話、設定和編輯器，全在一個類別裡。
 - [給程式用的對話紀錄檔](session-files.md)：`.kohakutr` 裡有什麼、`SessionReader`、經由 HTTP 讀歷史。
-- [從 Python 使用 Drive](programmatic-drive.md)：建立和追蹤做很久的工作。
+- [在 Python 裡使用 Drive](programmatic-drive.md)：建立和追蹤做很久的工作。
 - [把 Drive 還給它的生物](drive-identity-recovery.md)：停掉對話時 Drive 留下什麼。
 - [範例](examples.md)：`examples/` 底下每個資料夾示範什麼。

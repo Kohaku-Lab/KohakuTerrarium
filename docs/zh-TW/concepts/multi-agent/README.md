@@ -9,7 +9,7 @@ tags:
 
 # 多 agent 系統
 
-要讓好幾個 agent 一起工作有兩種方法，解決的問題不同。用生態瓶之前，先看看你需要的是哪一種。
+在 KohakuTerrarium 裡，agent 有兩種合作方式：一隻生物派出 **sub-agent**、收回答案；或好幾隻**生物**平起平坐、互相說話。兩種可以混用。
 
 <a id="縱向-單體式"></a>
 
@@ -57,13 +57,13 @@ CrewAI、AutoGen、MetaGPT 是這一種。
 
 <a id="關於定位"></a>
 
-## 生態瓶裡的合作方式
+## 團隊裡怎麼傳工作
 
-合作的方法有兩種，可以一起用：**頻道**，由生物自己決定要不要說；**輸出接線**，每一輪結束時自動把結果送給下一隻，不靠模型記得傳。生物可以在執行中加入和離開。kt-biome 的 `swe_team`、`deep_research`、`adaptive_team` 是完整的例子。
+- **頻道**用在要看情況決定的事，和好幾隻都該聽到的對話：生物自己決定什麼時候、傳到哪裡。
+- **輸出接線**用在每次都走同一條路的事：一輪結束就交給下一隻生物，不靠模型記得傳。
+- **直接訊息**（`group_send`）是一隻生物傳給另一隻。
 
-什麼時候用接線、什麼時候用頻道，依條件分流怎麼寫比較好，還在摸索，見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
-
-KT 不會替你選，兩種也可以混用：生態瓶裡的生物一樣可以有 sub-agent。
+kt-biome 的 `swe_team`、`deep_research` 和 `adaptive_team` 把這三種一起用給你看。
 
 <a id="執行期資源session頻道drive"></a>
 

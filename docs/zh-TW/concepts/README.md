@@ -8,9 +8,9 @@ tags:
 
 # 核心概念
 
-這裡說明 KT 的各個部分是什麼、為什麼**是這個樣子**。要查欄位和指令，看[參考](../reference/README.md)；要照著步驟做，看[使用指南](../guides/README.md)。
+KT 是怎麼設計的：一隻生物由什麼組成、好幾隻怎麼接成一張會在執行中變動的圖、對話怎麼存下來，以及這一切怎麼就是一般的 Python。想自己做東西，或想知道某件事為什麼這樣運作，來這裡看。
 
-讀完之後，你看到一份沒見過的設定檔，也能大致猜到它要做什麼。
+要照步驟做事看[使用指南](../guides/README.md)；名稱、欄位和簽章在[參考](../reference/README.md)。
 
 <a id="讀的順序"></a>
 
@@ -112,10 +112,7 @@ concepts/
 
 ## 這些文件怎麼寫
 
-- **說明理由。** 每個部分為什麼需要，都會說清楚。
-- **沒有哪個部分是一定要的。** 每篇最後都說明什麼時候可以不用它。
-- **還不成熟的地方直接說。** 並連到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
-- **不列清單。** 清單在[參考](../reference/README.md)。
+每一頁都從一個需求推出它講的那個部分，最後說什麼時候可以不用它：沒有哪個模組是一定要的。接下來要做什麼在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 <a id="另見"></a>
 

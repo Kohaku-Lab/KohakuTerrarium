@@ -37,7 +37,7 @@ tags:
 
 如果每一種新形狀的 agent 只需要一份設定檔、幾個自訂模組，加上一套清楚的理解方式，大家就不用一直重造輪子。那層底層的東西（每個 agent 都需要、而且幾乎都一樣的部分）可以集中放在一個地方。你只需要寫真正新的部分。
 
-那層底層就是 KohakuTerrarium：它是一個**做 agent 用的框架**，而不是又一個 agent。
+那層底層就是 KohakuTerrarium：一個**做 agent 用的框架**。
 
 ## 「底層」指的是什麼
 
@@ -53,11 +53,9 @@ tags:
 
 當你想試一種新的 agent 設計時，這些都是你不會想重蓋的部分。
 
-## KohakuTerrarium 不是什麼
+## 你跑的是什麼
 
-- **不是一個 agent 產品。** 你不是「執行 KohakuTerrarium」，而是執行用它蓋出來的某一隻生物。想先試試現成的生物，可以看示範用的 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 套件。
-- **不是 workflow engine。** 它完全不假設你的 agent 會照固定的步驟走。
-- **不是通用的 LLM wrapper。** 它也不打算變成那樣。
+你跑的是生物。現成的在 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 套件裡；你自己的，是一個放著設定檔和提示詞的資料夾。下一步做什麼由生物自己決定；要固定順序的地方，就接起來，或寫成 [Python 流程](../../guides/composition.md)。
 
 ## 一句話說它是什麼
 

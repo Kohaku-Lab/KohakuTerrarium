@@ -1269,7 +1269,9 @@ python_dependencies:
 | `version` | str | Semver。 |
 | `description` | str | 這個套件的用途。 |
 | `description_i18n` | dict[str,str] | 其他語言的 `description`，以介面語言為鍵：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各清單的每一項也可以在自己的 `description` 旁邊寫一份。網頁和 ktui 會顯示它；沒有那個語言時顯示 `description`。 |
-| `framework` | str | 作者測試過這個套件的 KT 版本。 |
+| `framework` | str | 作者測試過這個套件的 KT 版本範圍，例如 `>=3.0,<4.0`。 |
+| `author`、`authors`、`license`、`homepage`、`repository`、`tags` | | 關於這個套件的資訊。 |
+| `packages` | list | [它需要的其他套件](../guides/packages.md#需要的其他套件)：`kt install` 收的寫法，或 `{name, from}`。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物 config，沒寫 `path` 時在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具類別。 |

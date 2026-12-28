@@ -27,7 +27,7 @@ tags:
 | `Terrarium` | 引擎。每隻生物可以有自己的工作資料夾和紀錄檔、用頻道接起來、執行中隨時增減。超過一隻 agent 或想存對話就用它。 |
 | `Creature` | 引擎裡執行中的 agent：`run`、`run_stream`、`attach`、`get_status`。`add_creature` 和 `with_creature` 回傳它。 |
 | `Studio` | 引擎上面的管理功能：生物目錄、存下的對話、編輯器。見 [Studio](studio.md)。 |
-| `compose` | 跟一個請求一樣長的 pipeline（`>>`、`&`、`\|`、`*`），見[組合](composition.md)。 |
+| `compose` | 跟一個請求一樣長的 pipeline（`>>`、`&`、`\|`、`*`），見[用 Python 寫流程](composition.md)。 |
 
 頂層 import：`from kohakuterrarium import Agent, Terrarium, Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader, tool, errors, validate`。
 
@@ -406,7 +406,7 @@ await agent.stop()
 
 ## 延伸閱讀
 
-- [組合](composition.md)：跟一個請求一樣長的 pipeline。
+- [用 Python 寫流程](composition.md)：跟一個請求一樣長的 pipeline。
 - [對話](sessions.md)：持久化、接著做、`SessionReader`。
 - [套件](packages.md)：`@pkg/...` 和 `packages.ensure`。
 - [Python API](../reference/python.md)：完整寫法。

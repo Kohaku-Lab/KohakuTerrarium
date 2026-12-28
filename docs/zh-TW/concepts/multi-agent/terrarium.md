@@ -13,7 +13,7 @@ tags:
 
 **生態瓶 (terrarium)** 是執行引擎：一個 process 裡所有正在跑的生物都由它容納。它自己不跑 LLM，也沒有推理迴圈；思考的是裡面的生物。它管的是*結構*：哪些生物連在一起、之間有哪些頻道、每一輪的輸出送到哪裡、哪張圖用哪一份對話紀錄，以及圖的形狀變動時要跟著做的整理。每個 process 一個引擎，同一個引擎裡可以有好幾張互不相連的圖。
 
-單獨一隻 agent 在引擎裡是**只有一隻生物的圖**。多隻生物的團隊是用頻道連起來的**連通圖**。以前叫「生態瓶」的設定檔，現在是一份**配方 (recipe)**：「加這些生物、宣告這些頻道、接這些線」的一串步驟，由引擎執行。引擎一直都在，配方只是往裡面放東西。
+單獨一隻 agent 在引擎裡是**只有一隻生物的圖**。多隻生物的團隊是用頻道連起來的**連通圖**。`terrarium.yaml` 這個檔案是一份**配方 (recipe)**：「加這些生物、宣告這些頻道、接這些線」的一串步驟，由引擎執行。引擎一直都在，配方只是往裡面放東西。
 
 引擎做這些事：
 
@@ -127,7 +127,7 @@ terrarium:
 
 - `terrarium/engine/engine.py`：`Terrarium` 類別。每個 process 一個。擁有拓樸狀態、live 生物、environment、掛著的對話儲存、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`)。
 - `terrarium/graph/topology.py`：純資料圖模型 (`TopologyState`、`GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ 頻道」二部圖上算出；mutation 會回傳一個 delta 描述 `merge` / `split` / `nothing`。引擎在它上面疊 live state。
-- `terrarium/creature/host.py`：`Creature`，引擎對每隻生物的 wrapper。把以前獨立 agent 與頻道感知的兩個面合成同一個型別。
+- `terrarium/creature/host.py`：`Creature`，引擎包在每隻活著的 agent 外面的 wrapper，單獨跑或在團隊裡都一樣。
 - `terrarium/recipe/loader.py`：走完一份 `TerrariumConfig` 套到引擎上：宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、注入頻道觸發器、啟動一切。
 - `terrarium/channels/channels.py`：頻道注入 (當一隻生物加入了一個有它要 listen 的頻道的圖，引擎會往它的 agent 加一個 `ChannelTrigger`)，以及 `connect_creatures` / `disconnect_creatures` 的本體。
 - `terrarium/root.py`：`assign_root_to` 輔助函式。給一隻已經在圖裡的生物，把它指定為該圖的 Root：宣告（或重用）一個 `report_to_root` 頻道、把圖內每隻其它生物接成在該頻道上送訊息、讓 Root 在每個既有頻道上 listen，並設定 `creature.is_privileged = True`。純粹是頻道 + wiring；工具註冊和使用者 IO 掛接留給上層處理。當你以 imperative 方式建圖又想要傳統「一團隊一 Root」拓樸而不走 recipe 檔案時使用。
@@ -154,13 +154,11 @@ terrarium:
 
 接線的設定形狀與混合模式，請見 [生態瓶指南](../../guides/terrariums.md#輸出接線)。
 
-## 老實說，做到哪裡
+<a id="老實說做到哪裡"></a>
 
-我們認為生態瓶是多 agent 合作的**一種做法**，不是已經定案的唯一答案。各個部分現在已經能一起運作（接線、頻道、熱插拔、旁觀、向 root 回報），kt-biome 的生態瓶也整套跑通了。還在摸索的是慣用法：什麼時候用接線、什麼時候用頻道；怎麼不手刻頻道就寫出條件分支；介面上怎麼把接線的活動和頻道訊息放在一起看。
+## 什麼時候用團隊，什麼時候用 sub-agent
 
-工作本來就要好幾隻生物合作、又想讓生物保持能帶著走時，用生態瓶。事情比較適合在一隻生物內部拆開時，用 sub-agent：大多數「我只是想分開 context」的情況，用 sub-agent 比較簡單。兩種都合理，框架不替你決定。
-
-正在研究的改進方向（介面怎麼呈現接線事件、條件式接線、內容模式、執行中改接線）見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+各部分是不同的生物，要能搬到別處用、要長期存在，或要跑在不同的模型和電腦上時，用團隊。任務在一隻生物裡面自然分得開時，用 sub-agent：「我要把 context 隔開」這種需求，它是比較簡單的答案。接線會傳出每一輪的結束，不看條件；要做決定的事走頻道。
 
 ## 不用被它限制住
 

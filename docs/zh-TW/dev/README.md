@@ -8,7 +8,7 @@ tags:
 
 # 開發
 
-給想改 KT 本身的人。只是想使用的話，看[使用指南](../guides/README.md)。
+給所有改 KohakuTerrarium 本身的人：它怎麼蓋的、怎麼測、怎麼維持整齊。只是想使用的話，看[使用指南](../guides/README.md)。
 
 <a id="章節"></a>
 

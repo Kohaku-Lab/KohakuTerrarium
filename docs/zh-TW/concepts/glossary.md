@@ -17,7 +17,7 @@ tags:
 
 ## Controller / 控制器
 
-生物內部的推理迴圈。從事件佇列取事件、請 LLM 回應、派發回傳的工具與 sub-agent 呼叫、把它們的結果當成新事件餵回去、決定是否繼續。它不是「大腦」，LLM 才是大腦；控制器是讓 LLM 在時間軸上運作的那層迴圈。完整說明：[控制器](modules/controller.md)。
+生物內部的推理迴圈。從事件佇列取事件、請 LLM 回應、派發回傳的工具與 sub-agent 呼叫、把它們的結果當成新事件餵回去、決定是否繼續。LLM 是大腦，控制器是讓它持續做事的那層迴圈。完整說明：[控制器](modules/controller.md)。
 
 ## Input / 輸入
 
@@ -94,7 +94,7 @@ LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動�
 
 ## Studio
 
-[Terrarium](#terrarium--生態瓶) 引擎之上的管理框架。一個 Python class（`kohakuterrarium.Studio`），透過六個命名空間（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`）暴露每個 UI 與自動化腳本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中對話的生命週期、存下的對話的恢復 / fork / export、工作區生物 / 模組 CRUD、attach policy 公告。網頁介面、桌面 app、`kt` CLI 與你自己的 Python 程式碼全都委派給 Studio，而不是各自重新實作。Studio **不是** UI；網頁介面是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
+[Terrarium](#terrarium--生態瓶) 引擎之上的管理框架。一個 Python class（`kohakuterrarium.Studio`），透過六個命名空間（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`）暴露每個 UI 與自動化腳本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中對話的生命週期、存下的對話的恢復 / fork / export、工作區生物 / 模組 CRUD、attach policy 公告。網頁介面、桌面 app、`kt` CLI 與你自己的 Python 程式碼都交給 Studio 做，各自是接在它上面的一層 adapter。完整說明：[Studio](studio.md)。網頁上叫 **Studio** 的那一頁，是[養自己的生物、改它](../guides/raising-creatures.md)的地方。
 
 ## Terrarium / 生態瓶
 
@@ -128,6 +128,26 @@ LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動�
 
 在同一個[圖](#graph--圖)裡，從另一隻生物分化出來的生物。它有那隻到那一刻為止的對話、設定和筆記，之後自己往下走。完整說明：[一隻生物分化成兩隻](../guides/become-two.md)。
 
+## Drive
+
+有擁有者、狀態和歷史的目標，存在對話旁邊。引擎一再叫醒它的生物，直到目標達成、卡住或暫停。`/goal` 就是建一個 Drive。完整說明：[目標](../guides/goal.md)和 [Drive](multi-agent/drive.md)。
+
+## Gems
+
+照看你整個 KT 的生物：每天自己醒來，看得到所有專案和對話，會自己開工、寫日記，並在網頁、手機或聊天軟體上找你。完整說明：[Gems](../guides/gems.md)。
+
+## Symbiont / 共生者
+
+KT 外面的 agent（例如 Claude Code 或 Codex），在自己的視窗裡加入一段對話當成員，或管理 KT。完整說明：[共生者](../guides/symbionts.md)。
+
+## Pearl / 珍珠
+
+生物做出來、留得下來的東西：畫布上跑得起來的網頁、文件、程式碼或圖片，連同各個版本。完整說明：[畫布](../guides/canvas.md)。
+
+## Place / 地點
+
+生物的工具在它的 KT 以外的地方跑時，那個地方就是地點：透過 SSH 的伺服器、容器，或自己連進來的電腦。生物本身留在原處。完整說明：[在伺服器或容器裡工作](../guides/work-elsewhere.md)。
+
 ## Auto-split / Auto-merge / 自動分裂 / 自動合併
 
 引擎對會影響連通性的拓樸變更的反應。當一次 connect 跨越兩個圖時，引擎會合併它們：聯集 environment、把兩個對話儲存複製到一個合併後的 store（meta 裡的 `parent_session_ids` 記下血脈）。當一次 disconnect 或生物 / 頻道的移除切斷了兩半之間的唯一路徑時，引擎會分裂圖，為每一邊分配新的 environment、把頻道觸發器對著新的 env 重新注入、把對話儲存複製到每一邊。所有記帳都自動完成；observer 在 `EngineEvent` 裡看到新的圖 id 出現。
@@ -138,7 +158,7 @@ LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動�
 
 ## kt-biome
 
-官方的現成套件，裝著好用的生物、生態瓶和範例外掛。不屬於核心框架，是示範，也是起點。請見 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
+官方的現成套件，裝著好用的生物、生態瓶和外掛，和 KT 分開，當套件安裝：拿來直接用，或在上面改。請見 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
 
 ## Compose 代數
 

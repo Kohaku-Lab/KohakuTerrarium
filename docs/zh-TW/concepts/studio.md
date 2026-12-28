@@ -11,7 +11,7 @@ tags:
 
 ## 它是什麼
 
-**Studio** 是 `Terrarium` 執行引擎上面的管理層。它不是介面，也不是另一個 agent。它是一套共用的 Python 介面，把每個介面和自動化腳本本來都要各做一次的事集中起來：
+**Studio** 是 `Terrarium` 執行引擎上面的管理層：一套 Python 介面，做每個介面和腳本都需要的事，所以網頁、應用程式、`kt` 指令和你自己的程式，做同一件事的方式都一樣：
 
 - 套件和內建模組的**目錄**查詢；
 - LLM profile、API 金鑰、MCP、介面偏好這些**身分**資料；
@@ -43,15 +43,7 @@ Python 的入口是 `kohakuterrarium.Studio`。HTTP API、網頁介面、`kt` �
 
 ## 為什麼需要 Studio
 
-在 Studio 之前，同樣的責任散落在好幾個地方：
-
-- 套件列表同時在 `kt list` 和網頁 route 裡各寫一份；
-- profile / 金鑰 / MCP 的邏輯分散在 `kt config`、`kt model`、`kt login` 和 `/api/settings`；
-- 活動 agent 與生態瓶 route 各自重複一套生命週期邏輯；
-- 已儲存對話的檢視 / 匯出 / diff / 恢復程式碼跟執行期的對話建立分家；
-- WebSocket 的聊天 / log / 檔案 / 終端 endpoint 各自有自己的 attach 政策。
-
-有了 Studio，每件事只有一份實作。命令列印出終端機的格式，HTTP API 回 JSON，前端畫面板，但實際的工作都交給 Studio。
+`kt list` 和資源庫頁列出的是同一批套件；`kt config` 和「設定」改的是同一批金鑰和模型；對話可以在終端機、瀏覽器和手機上開始、繼續、匯出和旁觀。每件事在 Studio 裡只有一份實作。命令列印出終端機的格式，HTTP API 回 JSON，前端畫面板，實際的工作都交給 Studio。
 
 ## Studio 的對話 vs Terrarium 的圖
 
@@ -105,9 +97,11 @@ Attach 方式回答的是：「對這隻正在跑的生物或對話，哪些即�
 
 網頁介面透過 HTTP / WebSocket 轉接層提供這些。目前 `Studio.attach` 只負責說明有哪些方式可用；之後在那裡加給程式用的串流方法，不用改執行引擎。
 
-## Studio 不是網頁介面
+<a id="studio-不是網頁介面"></a>
 
-網頁介面是一個 UI。Studio 是網頁介面呼叫的 Python 管理層。不開網頁伺服器也能用 Studio：
+## 不開網頁也能用 Studio
+
+網頁介面呼叫 Studio，你也可以，不用開網頁伺服器。（網頁上的 **Studio** 頁是做生物的地方，是它的其中一部分。）
 
 ```python
 from kohakuterrarium import Studio
