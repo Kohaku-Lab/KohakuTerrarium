@@ -35,6 +35,7 @@ from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.skill_docs import load_skill_doc
+from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
 
 MAX_DESCRIPTION = 160
 MAX_USAGE = 1400
@@ -247,7 +248,7 @@ def _argument_table(name):
 def _schema_arguments(name):
     """``{argument: (type, required)}`` from the schema the model receives."""
     registry = Registry()
-    registry.register_tool(get_builtin_tool(name))
+    registry.register_tool(get_builtin_tool(name) or DRIVE_TOOLS[name])
     schemas = build_tool_schemas(registry)
     if not schemas:
         return None
@@ -294,7 +295,7 @@ def test_public_reference_names_real_arguments(language):
         listed = _REFERENCE_ARGS.search(body)
         if listed is None or name in triggers:
             continue
-        if get_builtin_tool(name) is None:
+        if get_builtin_tool(name) is None and name not in DRIVE_TOOLS:
             wrong[name] = "no such tool"
             continue
         plain = re.sub(r"[(（][^()（）]*[)）]", "", listed[1])
