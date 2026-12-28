@@ -460,7 +460,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
-傳回存在對話旁邊 `<session>.artifacts/` 目錄裡的檔案，例如 `image_gen` 產生的圖片。加上 `small=true` 時，靜態圖片以每邊最多 720 px 的 WebP 傳回；本來就小或無法縮小的照原樣傳回。
+傳回存在對話旁邊 `<session>.artifacts/` 目錄裡的檔案，例如 `image_gen` 產生的圖片。加上 `small=true` 時，靜態圖片會轉正，並以每邊最多 720 px 的 WebP 傳回（在手機上執行的 KT 傳回 JPEG 或 PNG）；本來就小或無法縮小的照原樣傳回。
 
 - `filepath` 相對於那個目錄（例如 `generated_images/cat.png`）。
 - 絕對路徑與 `..` 會以 `400` 拒絕。

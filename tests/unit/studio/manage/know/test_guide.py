@@ -16,7 +16,8 @@ def docs(tmp_path, monkeypatch):
         "en/guides/README.md": "# Guides\n\nteapot teapot teapot\n",
         "en/guides/tea.md": (
             '---\ntitle: "Tea: a drink"\nsummary: How tea is made.\n---\n\n# Tea\n\n'
-            "Take water.\n\n## Where to set it\n\n| To do | Web |\n|---|---|\n"
+            'Take water.\n\n<img class="when-dark" src="../pictures/pot.webp" alt="A pot">\n\n'
+            "## Where to set it\n\n| To do | Web |\n|---|---|\n"
             "| The pot | Kitchen → **Teapot** |\n\nMore words.\n\n## Black tea\n\n"
             "Leaves.\n\n```sh\n# not a heading\n```\n\n### With milk\n\nMilk last.\n"
         ),
@@ -48,6 +49,7 @@ def test_a_page_is_read_in_the_users_language_and_in_english_without_one(docs):
     save_prefs({"kt-locale": "ja"})
     assert guide.language_of_user(None) == "en", "nobody has translated it"
     assert guide.read("zh-TW", "tea").startswith("# 茶")
+    assert "<img" not in guide.read("en", "tea"), "a model reads no picture tags"
     assert guide.read("zh-TW", "water").startswith("# Water")
     for name in ("guides/tea", "tea.md", "../guides/tea.md"):
         assert guide.find("en", name).title == "Tea: a drink"

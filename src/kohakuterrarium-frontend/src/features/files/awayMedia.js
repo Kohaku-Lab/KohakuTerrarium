@@ -5,8 +5,8 @@ import { fileErrorText, fileRefusal } from "@/platform/api/workspaceFiles"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * For a media resolver: `whyNot(url)` says why a picture or video of the server did
- * not load when its machine is away, else "". `again` changes when a machine comes back.
+ * For a media resolver: `whyNot(url)` says why the server does not give a picture or video:
+ * its machine is away or the file is gone, else "". `again` changes when a machine comes back.
  */
 export function useAwayMedia() {
   const { t } = useI18n()
@@ -21,7 +21,7 @@ export function useAwayMedia() {
   async function whyNot(url) {
     if (!url?.startsWith("/api/")) return ""
     const refusal = await fileRefusal(url)
-    return refusal?.code === "away" ? fileErrorText(refusal, t) : ""
+    return ["away", "missing"].includes(refusal?.code) ? fileErrorText(refusal, t) : ""
   }
   return { whyNot, again }
 }

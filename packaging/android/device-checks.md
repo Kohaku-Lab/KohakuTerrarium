@@ -196,6 +196,7 @@ Give a creature of a running session a time "When your phone touches an NFC tag"
 |---|---|
 | In a session, "+", **Files**: choose two | Both stand above the message field |
 | "+", **Take a photo** | Android asks once for the camera; the photo stands above the field |
+| Send that photo, and one from the gallery; leave the session and open it again | Both are in the message, upright, before and after |
 | Open a text file of the session and press **Save** | "Saved in Downloads", and the file is there |
 | History, "…" of a session, **Export as a session file** | The same |
 | Save the same two things with the KT of a computer on the page | The same |

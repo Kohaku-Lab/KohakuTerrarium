@@ -419,6 +419,33 @@
   font-size: var(--kt-fs-caption);
 }
 
+.kt-media-status__name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.kt-media-status__dos {
+  display: flex;
+  gap: 1rem;
+}
+
+.kt-media-status__do {
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kt-conversation-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .kt-media-status__do {
+    min-height: 2.75rem;
+  }
+}
+
 .kt-media-status.is-error {
   color: var(--kt-conversation-error, #d46b6b);
   border: 1px solid color-mix(in srgb, var(--kt-conversation-error-mark, #d46b6b) 35%, transparent);

@@ -635,8 +635,9 @@ Stop a running job. Returns its last state.
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling
-`<session>.artifacts/` directory. With `small=true` a still picture comes as WebP of at
-most 720 px a side; what is small already or cannot be made small comes as it is.
+`<session>.artifacts/` directory. With `small=true` a still picture comes upright and
+at most 720 px a side, as WebP, or as JPEG or PNG from a KT on a phone; what is small
+already or cannot be made small comes as it is.
 
 - `filepath` is relative to that artifacts root (for example
   `generated_images/cat.png`).

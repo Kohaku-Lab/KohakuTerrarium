@@ -129,14 +129,16 @@ export async function openMedia(scope, path, { signal, before = null } = {}) {
   return folder && { url: base + encodeURIComponent(own), stamp, missed, close }
 }
 
-/** Why the server does not give the file at its own address `url`, or null when it does. */
+/** Why the server does not give the file at its own address `url`: an error with its `code`, or null when it does. */
 export async function fileRefusal(url) {
   try {
     const headers = { Range: "bytes=0-0" }
     await api.get(url.replace(/^\/api/, ""), { headers, responseType: "blob" })
     return null
   } catch (error) {
-    return toFileError(error)
+    const refusal = await toFileError(error)
+    const isMissing = refusal.code === "failed" && error?.response?.status === 404
+    return isMissing ? new WorkspaceFileError("missing", refusal.message) : refusal
   }
 }
 
