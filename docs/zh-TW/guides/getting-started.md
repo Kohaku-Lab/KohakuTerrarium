@@ -71,7 +71,7 @@ apt、dnf、Homebrew、winget、pip、Docker、Android：見[安裝和設定的�
 
 | 你想要 | 看這個 |
 |---|---|
-| 認識網頁上的東西 | [認識介面](interface.md)、[聊天](conversation.md) |
+| 認識網頁上的東西 | [認識介面](interface.md)、[和生物對話](conversation.md) |
 | 讓幾隻生物一起做事 | [生態瓶](terrariums.md)、[關係圖](graph.md) |
 | 做一隻自己的生物 | [Studio：養一隻生物](raising-creatures.md) |
 | 你不在時有人幫你顧著 | [Gems](gems.md) |
