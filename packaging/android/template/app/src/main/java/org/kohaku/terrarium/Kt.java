@@ -209,9 +209,7 @@ final class Kt {
         Matcher login = LOGIN.matcher(cookies == null ? "" : cookies);
         Proof.Result answer = login.find()
             ? Proof.ask(origin, login.group(1), login.group(2)) : Proof.Result.WRONG;
-        boolean[] trusted = {false};
-        Reach.change(context, kt, (all) -> trusted[0] = all.trusts(origin, answer));
-        return trusted[0] ? Proof.Result.PROVEN : answer;
+        return Reach.trusts(context, kt, origin, answer) ? Proof.Result.PROVEN : answer;
     }
 
     /** Bring ``ticket`` to ``origin`` and keep the login it gives for it; whether it did. */

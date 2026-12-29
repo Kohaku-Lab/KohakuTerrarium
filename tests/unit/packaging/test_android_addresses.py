@@ -31,10 +31,36 @@ public class Asked {
                 case "met": said = "" + known.trusts(
                     one.get(0), Proof.Result.valueOf(one.get(1))); break;
                 case "out": known.refuses(one.get(0)); break;
-                case "whose": said = Addresses.ownerOf(one.get(0), Map.of(
-                    "http://home", kept, "https://second", "stays http://desk")); break;
                 case "open": said = String.join(" ", known.missing(one)); break;
                 default: said = String.join(" ", known.inOrder());
+            }
+            kept = known.kept();
+            System.out.println(said);
+        }
+    }
+}
+"""
+# The same for two computers, the second of which the app was paired at last.
+BOTH = """package org.kohaku.terrarium;
+
+import java.util.*;
+
+public class Both {
+    public static void main(String[] all) {
+        Map<String, String> kept = new LinkedHashMap<>();
+        kept.put("https://tunnel", "https://tunnel\\nstays https://tunnel\\nstays http://home");
+        kept.put("http://home", "");
+        for (String line : all) {
+            String[] one = line.split(" ");
+            Computers known = new Computers(kept);
+            String said = "";
+            switch (one[0]) {
+                case "whose": said = known.ownerOf(one[1]); break;
+                case "shows": said = "" + known.mayShow(one[1]); break;
+                case "left": said = "" + known.isLeft(one[1], one[2]); break;
+                case "code": known.pairsAnew(one[1]); break;
+                default: said = "" + known.trusts(
+                    one[0], one[1], Proof.Result.valueOf(one[2]));
             }
             kept = known.kept();
             System.out.println(said);
@@ -53,8 +79,10 @@ def built(tmp_path_factory):
     folder = tmp_path_factory.mktemp("java")
     (folder / "Asked.java").write_text(ASKED, encoding="utf-8")
     command = ["javac", "-encoding", "UTF-8", "-d", folder]
-    command += [JAVA / "Addresses.java", JAVA / "Proof.java"]
-    subprocess.run([*command, folder / "Asked.java"], check=True, timeout=120)
+    command += [JAVA / f"{name}.java" for name in ("Addresses", "Computers", "Proof")]
+    (folder / "Both.java").write_text(BOTH, encoding="utf-8")
+    command += [folder / "Asked.java", folder / "Both.java"]
+    subprocess.run(command, check=True, timeout=120)
     return folder
 
 
@@ -79,26 +107,67 @@ def test_the_addresses_of_a_computer_from_one_day_to_the_next(built):
         ("met http://home SILENT", "false"),
         ("open http://home", ""),
         ("met http://home WRONG", "false"),
-        ("whose http://home", "http://home"),
-        ("whose http://desk", "https://second"),
-        ("whose http://unknown", ""),
         ("open http://home", "http://home"),
         ("in http://home", ""),
         ("open http://home", ""),
         ("out http://home", ""),
         ("order", "https://own"),
-        ("whose http://home", "http://home"),
         ("open http://home", "http://home"),
         ("out https://own", ""),
         ("order", "http://home"),
     ]
-    command = ["java", "-cp", built, "org.kohaku.terrarium.Asked"]
+    assert _said(built, "Asked", steps) == steps
+
+
+def test_a_code_the_user_reads_begins_anew_for_every_computer(built):
+    """The app learned the home address from the page of a tunnel, and home proves itself →
+    the phone is removed at the computer → the user reads the code of the home address:
+    its page may open → with the first proof it has to prove itself for both again."""
+    steps = [
+        ("whose http://home", "https://tunnel"),
+        ("whose http://unknown", ""),
+        ("https://tunnel http://home PROVEN", "true"),
+        ("http://home http://home WRONG", "false"),
+        ("shows http://home", "false"),
+        ("code http://home", ""),
+        ("shows http://home", "true"),
+        ("http://home http://home WRONG", "true"),
+        ("http://home http://home PROVEN", "true"),
+        ("https://tunnel http://home WRONG", "false"),
+        ("shows http://home", "false"),
+    ]
+    assert _said(built, "Both", steps) == steps
+
+
+def test_the_page_a_server_sends_to_with_https_is_not_one_that_was_left(built):
+    """A page that comes late from another known computer is not what the user waits for;
+    the one a typed http address leads to is, also where the app knows it already."""
+    steps = [
+        ("left http://home https://tunnel", "true"),
+        ("left https://tunnel http://home", "true"),
+        ("left http://tunnel https://tunnel", "false"),
+        ("left http://tunnel:8001 https://tunnel", "false"),
+        ("left http://home:8001 http://home", "true"),
+        ("left http://home http://home", "false"),
+        ("left http://home https://unknown", "false"),
+    ]
+    assert _said(built, "Both", steps) == steps
+
+
+def _said(built, program: str, steps: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The steps with what the program answered to each."""
     asked = subprocess.run(
-        [*command, *(step for step, _ in steps)],
+        [
+            "java",
+            "-cp",
+            built,
+            f"org.kohaku.terrarium.{program}",
+            *(s for s, _ in steps),
+        ],
         capture_output=True,
         text=True,
         check=True,
         timeout=120,
     )
-    said = asked.stdout.splitlines()
-    assert list(zip([step for step, _ in steps], said)) == steps
+    said = asked.stdout.split("\n")[:-1]
+    return list(zip([step for step, _ in steps], said, strict=True))

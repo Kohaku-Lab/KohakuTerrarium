@@ -63,13 +63,51 @@ final class Reach {
 
     /** The computer that ``address`` is known to lead to; empty for every other address. */
     static synchronized String ownerOf(Context context, String address) {
-        if (address.isEmpty()) return "";
+        return address.isEmpty() ? "" : all(context).ownerOf(address);
+    }
+
+    /** Whether ``address`` is of a computer other than the one in use at ``at``. */
+    static synchronized boolean isLeft(Context context, String at, String address) {
+        return all(context).isLeft(at, address);
+    }
+
+    /** Whether ``address`` may be shown without a proof. */
+    static synchronized boolean mayShow(Context context, String address) {
+        return all(context).mayShow(address);
+    }
+
+    /** Whether the login of ``computer`` is used at ``address``, which answered so. */
+    static synchronized boolean trusts(
+        Context context, String computer, String address, Proof.Result answer
+    ) {
+        Computers all = all(context);
+        boolean trusted = all.trusts(computer, address, answer);
+        keep(context, all);
+        return trusted;
+    }
+
+    /** The user reads a new code of ``address``: it begins anew for every computer. */
+    static synchronized void pairsAnew(Context context, String address) {
+        Computers all = all(context);
+        all.pairsAnew(address);
+        keep(context, all);
+    }
+
+    private static Computers all(Context context) {
         Map<String, String> all = new LinkedHashMap<>();
         // The one used last may have nothing kept yet.
         String last = new Places(context).computer();
         if (!last.isEmpty()) all.put(last, "");
         kept(context).getAll().forEach((name, text) -> all.put(name, String.valueOf(text)));
-        return Addresses.ownerOf(address, all);
+        return new Computers(all);
+    }
+
+    private static void keep(Context context, Computers all) {
+        SharedPreferences.Editor now = kept(context).edit();
+        all.kept().forEach((name, text) -> {
+            if (!text.equals(of(context, name).kept())) now.putString(name, text);
+        });
+        now.apply();
     }
 
     static synchronized void forget(Context context, String computer) {

@@ -453,7 +453,7 @@ public class MainActivity extends Activity {
     /** The page did not load: go on at another address, or say why there is none. */
     private void pageNotProven(String address) {
         if (destroyed || searching || !places.isAtComputer() || isLeft(address)) return;
-        if (Reach.of(this, places.computer()).mayShow(address)) loseComputer("no proof in time");
+        if (Reach.mayShow(this, address)) loseComputer("no proof in time");
         else reachComputer();
     }
 
@@ -471,7 +471,7 @@ public class MainActivity extends Activity {
     /** Whether ``address`` is one of a computer that the app is not at any more. */
     private boolean isLeft(String address) {
         return !places.isOwn(address)
-            && !Reach.ownerOf(this, Places.originOf(address)).isEmpty();
+            && Reach.isLeft(this, places.at(), Places.originOf(address));
     }
 
     private void startHostService() {
@@ -601,9 +601,8 @@ public class MainActivity extends Activity {
         if (destroyed || webView == null || !places.goToComputer(address, name)) return;
         probeHandler.removeCallbacksAndMessages(null);
         if (address.contains(CODE)) {
-            String computer = places.computer();
-            Reach.change(this, computer, (all) -> all.pairsAnew(computer));
-            places.use(computer);
+            Reach.pairsAnew(this, places.computer());
+            places.use(places.computer());
             loadComputer(address);
         } else {
             reachComputer();
@@ -631,7 +630,7 @@ public class MainActivity extends Activity {
                 Addresses now = Reach.of(this, computer);
                 boolean none = found.address.isEmpty();
                 String address = none ? now.now() : found.address;
-                if (none && !now.mayShow(address)) {
+                if (none && !Reach.mayShow(this, address)) {
                     loseComputer("no address of it proves itself", found.unpaired);
                     return;
                 }

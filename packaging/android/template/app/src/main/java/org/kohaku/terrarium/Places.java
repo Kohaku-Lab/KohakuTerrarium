@@ -80,6 +80,11 @@ final class Places {
         return isPhone(address) || (atComputer && at.equals(originOf(address)));
     }
 
+    /** The address of the computer in use; empty while the phone is on the page. */
+    synchronized String at() {
+        return atComputer ? at : "";
+    }
+
     synchronized void setPhone(String origin) {
         phone = origin;
     }
