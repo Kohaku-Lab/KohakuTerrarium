@@ -374,10 +374,20 @@ def _read_json(path: Path, source: str) -> dict[str, Any] | None:
 
 
 def _candidate_dicts(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return root and nested auth entries without depending on map keys."""
+    """Read legacy and nested Grok logins, skipping the unified CLI's Cursor session."""
     entries = [data]
-    entries.extend(value for value in data.values() if isinstance(value, dict))
-    return entries
+    entries.extend(
+        value
+        for name, value in data.items()
+        if name != "cursor::session" and isinstance(value, dict)
+    )
+    return [
+        entry
+        for entry in entries
+        if _first_text(entry, "oidc_issuer").rstrip("/").lower() != "https://cursor.com"
+        and _first_text(entry, "api_origin").rstrip("/").lower()
+        != "https://api2.cursor.sh"
+    ]
 
 
 def _first_text(data: dict[str, Any], *keys: str) -> str:
