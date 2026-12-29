@@ -60,7 +60,7 @@
     <string name="place_asking">正在连接…</string>
     <string name="place_answers">连得上</string>
     <string name="place_unpaired">可能要重新配对</string>
-    <string name="place_silent">没有响应</string>
+    <string name="place_silent">连不上</string>
     <string name="place_here">正在使用</string>
     <string name="place_edit">设置：%1$s</string>
     <string name="place_add">连到另一台电脑</string>
