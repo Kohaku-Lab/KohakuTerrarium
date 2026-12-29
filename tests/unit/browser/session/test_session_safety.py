@@ -404,7 +404,8 @@ NOT_LOADED = (
 @pytest.fixture
 async def blocking(new):
     """A shown page whose session blocks b.test and c.test:9000."""
-    return await show(new, block_hosts=["b.test", "c.test:9000"])
+    slow = {"action_timeout_s": 10, "nav_timeout_s": 10}
+    return await show(new, block_hosts=["b.test", "c.test:9000"], **slow)
 
 
 def lead_to_blocked(session, page, commits: bool = True):

@@ -75,17 +75,20 @@ async def test_messages_get_through_while_files_go_both_ways(tmp_path):
 
         line.wire.pace = (16384, 0.016)  # 8 Mbit/s
         talking = asyncio.create_task(talk())
+        began = time.monotonic()
         source = await line.files.open(str(tmp_path / "down"))
         got, sent = await asyncio.gather(
             bytes_of(source),
             line.files.upload(str(tmp_path / "up"), pieces(), replace=False),
         )
         talking.cancel()
+        took = time.monotonic() - began
         assert got == down and sent["size"] == len(up)
         assert (tmp_path / "up").read_bytes() == up
         waits.sort()
+        # One that waited for a file would wait for most of that time.
         assert len(waits) > 20
-        assert waits[len(waits) * 9 // 10] < 1.5
+        assert waits[len(waits) * 9 // 10] < took / 2
 
 
 async def test_a_line_that_ends_ends_what_goes_over_it_at_once(tmp_path):
