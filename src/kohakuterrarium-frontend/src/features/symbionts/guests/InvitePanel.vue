@@ -25,7 +25,8 @@
         <button type="button" class="btn-primary shrink-0 flex items-center gap-1.5 kt-text-body px-3 py-1.5 max-sm:min-h-11" data-test="invite-copy" @click="copy"><span :class="copied ? 'i-carbon-checkmark' : 'i-carbon-copy'" />{{ t(copied ? "guests.copied" : "guests.copy") }}</button>
       </div>
       <p class="kt-text-caption text-warm-500">
-        {{ t("guests.once", { time: expires }) }}<template v-if="isLoopback(address)">{{ " " + t("guests.thisComputer") }}</template>
+        {{ t("guests.once", { time: expires }) }}<template v-if="made.there">{{ " " + t("guests.there", { address: made.there }) }}</template
+        ><template v-else-if="isLoopback(address)">{{ " " + t("guests.thisComputer") }}</template>
       </p>
       <pre class="m-0 whitespace-pre-wrap break-words select-all rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2 font-mono kt-text-code leading-relaxed" data-test="invite-text">{{ made.text.trim() }}</pre>
     </section>

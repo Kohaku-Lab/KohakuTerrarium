@@ -11,8 +11,9 @@ export const guestsAPI = {
     return (await api.get(base(sessionId))).data
   },
   /**
-   * `{code, text, guest_id, privileged, expires_at, session}`, in this answer only. `text` is
-   * for the agent; `at` is the address where it reaches the server.
+   * `{code, text, there, guest_id, privileged, expires_at, session}`, in this answer only. `text`
+   * is for the agent; `at` is the address where it reaches the server, `there` the open one that
+   * `text` names for another computer.
    */
   async invite(sessionId, { privileged = false, at } = {}) {
     return (await api.post(`${base(sessionId)}/invitations`, { privileged, at })).data

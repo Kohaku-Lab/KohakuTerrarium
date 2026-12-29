@@ -100,7 +100,7 @@ def _give(made: dict[str, Any], kind: str, args: argparse.Namespace) -> None:
     print(say(paste))
     print(say("({kind}, works once, within 10 minutes):", kind=kind) + "\n")
     print(textwrap.indent(made["text"], "  "))
-    if not args.at:
+    if not args.at and not made.get("there"):
         print(say("For an agent on another machine: --at http://ADDRESS:PORT"))
 
 

@@ -5,11 +5,12 @@ The desktop shell starts the server with ``KT_DESKTOP_LAUNCH_TOKEN`` set and ope
 the same URL without it and receives an ``HttpOnly; SameSite=Strict`` cookie; every
 other HTTP request and WebSocket handshake must carry that cookie, except those of
 ``kt-link``, which bring an invitation or a key of their own, and those of a program
-that joined with a signature (``program_pass.py``). Requests whose ``Host`` or
-``Origin`` is not loopback are refused, which closes DNS-rebinding and cross-site
-access to the loopback port. A request that the entrance for paired devices
-let in passes: it was checked there. With no token configured the middleware is not
-installed.
+that joined with a signature (``program_pass.py``). A request that the entrance for paired
+devices let in passes: it was checked there. With no token configured the middleware is
+not installed.
+
+The cookie counts only for the page of this server: a browser also sends it for the page
+of another program of this computer, whose port it does not tell apart.
 
 A server that goes on without its window is shut: no token and no cookie opens it, and
 only programs that joined go on. The next window gets a token of its own, which works
@@ -17,17 +18,18 @@ once like the first. A program that joined may ask for a page in the browser
 (``PAGE_PATH``); such a page has a cookie of its own, which stays valid with the server.
 """
 
-import json
 import os
 import secrets
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.gates.program_pass import JOIN_PATH, ProgramPasses
+from kohakuterrarium.api.auth.gates.public_requests import refusal
 from kohakuterrarium.hosting.desktop_launch import (
     COOKIE_NAME,
     LAUNCH_ENV,
@@ -36,8 +38,15 @@ from kohakuterrarium.hosting.desktop_launch import (
     new_launch_token,
 )
 
-_LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
+_NO_STORE = {"Cache-Control": "no-store"}
+_WINDOW_ONLY = (
+    "This is the KohakuTerrarium app, which answers its own window. To open its page in a "
+    "browser on this computer, run `kt web`. For a phone or another computer, open "
+    "Settings > Phone and remote in the app. An agent such as Claude Code comes in with an "
+    "invitation and kt-link."
+)
+_NOT_SIGNED = "This request to join is not signed for this KohakuTerrarium, or too old."
 
 
 class LaunchGate:
@@ -99,12 +108,6 @@ def _header(scope: Scope, name: bytes) -> str:
     return ""
 
 
-def _hostname(netloc: str) -> str:
-    if netloc.startswith("["):
-        return netloc.split("]", 1)[0] + "]"
-    return netloc.rsplit(":", 1)[0] if ":" in netloc else netloc
-
-
 def _cookie(scope: Scope) -> str:
     jar: SimpleCookie = SimpleCookie()
     try:
@@ -115,15 +118,10 @@ def _cookie(scope: Scope) -> str:
     return morsel.value if morsel else ""
 
 
-async def _send_json(send: Send, answer: dict[str, str]) -> None:
-    body = json.dumps(answer).encode("ascii")
-    headers = [
-        (b"content-type", b"application/json"),
-        (b"content-length", str(len(body)).encode("ascii")),
-        (b"cache-control", b"no-store"),
-    ]
-    await send({"type": "http.response.start", "status": 200, "headers": headers})
-    await send({"type": "http.response.body", "body": body})
+def _is_own_page(scope: Scope) -> bool:
+    """Whether no page of another address sent the request."""
+    origin = _header(scope, b"origin")
+    return not origin or urlsplit(origin).netloc == _header(scope, b"host")
 
 
 class LaunchTokenMiddleware:
@@ -146,38 +144,29 @@ class LaunchTokenMiddleware:
         if device_of(scope) is not None:
             await self._app(scope, receive, send)
             return
-        if not self._origin_allowed(scope):
-            await self._refuse(scope, send, 403, "foreign origin")
-            return
         if scope["type"] == "http" and scope.get("path") in _UNGATED_PATHS:
             await self._app(scope, receive, send)
             return
-        if self._gate.accepts_cookie(_cookie(scope)):
+        if self._gate.accepts_cookie(_cookie(scope)) and _is_own_page(scope):
             await self._app(scope, receive, send)
             return
         if self._programs is not None:
             if self._programs.accepts(scope):
                 if scope["type"] == "http" and scope.get("path") == PAGE_PATH:
-                    await _send_json(send, {"token": self._gate.page_token()})
+                    token = {"token": self._gate.page_token()}
+                    await JSONResponse(token, 200, _NO_STORE)(scope, receive, send)
                     return
                 await self._app(scope, receive, send)
                 return
             if scope["type"] == "http" and scope.get("path") == JOIN_PATH:
-                await self._join(scope, send)
+                await self._join(scope, receive, send)
                 return
         if scope["type"] == "http" and scope.get("method") == "GET":
             session = self._exchange(scope)
             if session is not None:
                 await self._redirect(scope, send, session)
                 return
-        await self._refuse(scope, send, 401, "launch token required")
-
-    def _origin_allowed(self, scope: Scope) -> bool:
-        host = _header(scope, b"host")
-        if _hostname(host) not in _LOOPBACK_NAMES:
-            return False
-        origin = _header(scope, b"origin")
-        return not origin or urlsplit(origin).netloc == host
+        await self._refuse(scope, receive, send, _WINDOW_ONLY)
 
     def _exchange(self, scope: Scope) -> str | None:
         query = scope.get("query_string", b"").decode("latin-1")
@@ -214,30 +203,19 @@ class LaunchTokenMiddleware:
         )
         await send({"type": "http.response.body", "body": b""})
 
-    async def _join(self, scope: Scope, send: Send) -> None:
+    async def _join(self, scope: Scope, receive: Receive, send: Send) -> None:
         given = self._programs.join(scope) if scope["method"] == "POST" else None
         if given is None:
-            await self._refuse(scope, send, 401, "not signed for this server")
+            await self._refuse(scope, receive, send, _NOT_SIGNED)
             return
-        await _send_json(send, {"pass": given})
+        await JSONResponse({"pass": given}, 200, _NO_STORE)(scope, receive, send)
 
-    async def _refuse(self, scope: Scope, send: Send, status: int, reason: str) -> None:
-        if scope["type"] == "websocket":
-            await send({"type": "websocket.close", "code": 4401, "reason": reason})
-            return
-        body = reason.encode("utf-8")
-        await send(
-            {
-                "type": "http.response.start",
-                "status": status,
-                "headers": [
-                    (b"content-type", b"text/plain; charset=utf-8"),
-                    (b"content-length", str(len(body)).encode("ascii")),
-                    *([(b"x-auth-required", b"launch")] if status == 401 else []),
-                ],
-            }
-        )
-        await send({"type": "http.response.body", "body": body})
+    async def _refuse(
+        self, scope: Scope, receive: Receive, send: Send, message: str
+    ) -> None:
+        wanted = {"X-Auth-Required": "launch"}
+        answer = refusal(scope, "app_window_only", message, 401, wanted)
+        await answer(scope, receive, send)
 
 
 __all__ = [

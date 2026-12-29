@@ -48,7 +48,20 @@ kt link invite --kt             # manages the whole KT
 kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 ```
 
-邀请码只能用一次，10 分钟内有效。Agent 在另一台机器上时，得给它一个连得到的地址：邀请前先用那个地址打开 KT，或用 `kt link invite --at http://my-machine:8001`。没装 KT 的机器只要有 Python；那段文字里也写了 Agent 怎么把程序拿过去。
+邀请码只能用一次，10 分钟内有效。没装 KT 的机器只要有 Python；那段文字里也写了 Agent 怎么把程序拿过去。
+
+### Agent 在另一台电脑上
+
+它需要一个连得到 KT 的地址。[从外面使用](use-from-outside.md)打开时，那段文字会自己写上那个地址。用自己的地址时，先用它打开 KT 再邀请，或用 `kt link invite --at http://my-machine:8001`，或直接换掉文字里的地址。只要通得到 KT，什么地址都行，桌面版和没有设置登录的 KT 也一样：Agent 在那里出示邀请码或密钥，不需要别的许可。
+
+以 Tailscale 为例，在 KT 所在的电脑上：
+
+```
+tailscale serve --bg 8001
+kt link invite --at https://my-pc.tail1234.ts.net
+```
+
+第一行会印出地址，填进第二行；`8001` 是 KT 显示的地址里的端口。
 
 想让 Agent 以后一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。只来一次不需要：`kt-link join` 会把它在这个位置要知道的事打印出来。
 
@@ -183,7 +196,7 @@ kt-link ask user --id q_1a2b3c --close "take the blue one"
 
 ## 谁能加入
 
-邀请码就是许可。开启账号后，共生者代表邀请它的账号行事，只能动那个账号的东西，账号被停用就失效。它换到的密钥放在 Agent 所在机器的 `~/.kt-link/`，KT 只存哈希。跨网络请走 HTTPS。从外面访问 KT 的那个地址只放行配对过的设备，Agent 无法从那里加入。
+邀请码就是许可。开启账号后，共生者代表邀请它的账号行事，只能动那个账号的东西，账号被停用就失效。它换到的密钥放在 Agent 所在机器的 `~/.kt-link/`，KT 只存哈希。跨网络请走 HTTPS。从外面访问 KT 的那个地址放行配对过的设备，以及带着邀请码或密钥的 Agent。
 
 ## 另见
 

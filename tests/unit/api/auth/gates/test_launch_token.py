@@ -1,4 +1,4 @@
-"""Desktop launch token: one-time exchange for a session cookie, loopback only."""
+"""Desktop launch token: one-time exchange for a session cookie of this page only."""
 
 import os
 
@@ -6,8 +6,7 @@ import pytest
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route, WebSocketRoute
-from starlette.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
+from starlette.testclient import TestClient, WebSocketDenialResponse
 
 from kohakuterrarium.api.auth.gates.launch_token import (
     COOKIE_NAME,
@@ -55,10 +54,12 @@ def test_nothing_but_the_probe_answers_without_the_cookie():
     for path in ("/", "/api/ping", f"/?{QUERY_PARAM}=nope"):
         refused = client.get(path)
         assert refused.status_code == 401 and "set-cookie" not in refused.headers
-    with pytest.raises(WebSocketDisconnect) as closed:
+        # The VS Code extension joins again when it reads this.
+        assert refused.headers["x-auth-required"] == "launch"
+    with pytest.raises(WebSocketDenialResponse) as denied:
         with client.websocket_connect(WS_URL):
             pass
-    assert (closed.value.code, closed.value.reason) == (4401, "launch token required")
+    assert denied.value.status_code == 401
 
 
 def test_the_token_becomes_a_cookie_once_and_leaves_the_address():
@@ -101,9 +102,9 @@ def test_a_shut_gate_lets_nobody_in_until_a_new_token_is_used_once():
 @pytest.mark.parametrize(
     "header, status",
     [
-        ({"host": "evil.example:8001"}, 403),
-        ({"origin": "http://evil.example"}, 403),
-        ({"origin": "http://127.0.0.1:9999"}, 403),
+        ({"origin": "http://evil.example"}, 401),
+        ({"origin": "http://127.0.0.1:9999"}, 401),
+        ({"origin": "null"}, 401),
         ({"origin": "http://127.0.0.1:8001"}, 200),
     ],
 )

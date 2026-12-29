@@ -16,13 +16,13 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     refuse_anonymous,
 )
+from kohakuterrarium.api.link.invitation import for_the_agent
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.studio.attach.workspace.source import file_here
 
 router = Router()
@@ -90,7 +90,7 @@ async def invite_symbiont(
     )
     return {
         "code": code,
-        "text": invitation_text(code, (body and body.at) or str(request.base_url)),
+        **for_the_agent(request, code, body and body.at),
         "guest_id": link.guest_id,
         "expires_at": link.expires_at,
         "whole_kt": True,

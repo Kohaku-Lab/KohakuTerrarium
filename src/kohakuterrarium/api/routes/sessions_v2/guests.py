@@ -12,9 +12,9 @@ from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, find_among_open
+from kohakuterrarium.api.link.invitation import for_the_agent
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -73,7 +73,7 @@ async def invite_guest(
     )
     return {
         "code": code,
-        "text": invitation_text(code, payload.at or str(request.base_url)),
+        **for_the_agent(request, code, payload.at),
         "guest_id": link.guest_id,
         "privileged": link.privileged,
         "expires_at": link.expires_at,

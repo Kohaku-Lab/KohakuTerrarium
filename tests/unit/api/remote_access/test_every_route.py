@@ -1,8 +1,9 @@
 """Every route and socket of the app, asked through the entrance.
 
 The tables walk the routes ``create_app`` mounts, so a new one is covered as soon as
-it exists: an unpaired device reaches none of them, and a paired one all of them. The one
-thing kept for the computer, allowing a new device or agent, is refused by its own routes.
+it exists: an unpaired device reaches none of them but those of ``kt-link``, which look at
+an invitation or key themselves, and a paired one all of them. The one thing kept for the
+computer, allowing a new device or agent, is refused by its own routes.
 """
 
 import pytest
@@ -12,6 +13,7 @@ from starlette.testclient import WebSocketDenialResponse
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.api.remote_access.entrance.address import Address
 
 from tests.helpers.network.entrance import Entrance
@@ -77,7 +79,7 @@ def _strangers(app, folder) -> dict[str, dict[str, str]]:
 
 
 def test_an_unpaired_device_reaches_no_route(app, tmp_path):
-    served = served_routes(app)
+    served = [r for r in served_routes(app) if r[1] not in LINK_PATHS]
     # The walk itself must see REST, sockets and mounted package apps.
     assert {
         ("GET", "/api/sessions/active"),
@@ -107,6 +109,24 @@ def test_an_unpaired_device_reaches_no_route(app, tmp_path):
             ]
             assert answered == []
     assert kt.reached == []
+
+
+def test_an_agent_with_an_invitation_reaches_its_paths_only_as_a_stranger(
+    app, tmp_path
+):
+    kt = _Recorder()
+    entrance = Entrance(kt, tmp_path)
+    mine = [r for r in served_routes(app) if r[1] in LINK_PATHS]
+    assert {path for _, path in mine} == set(LINK_PATHS)
+    with entrance.client() as client:
+        for headers in _strangers(app, tmp_path).values():
+            assert {_ask(client, *r, headers).status_code for r in mine} == {REACHED}
+        assert kt.devices == {""}
+        here = {"Host": "elsewhere.example"}
+        assert {_ask(client, *r, here).status_code for r in mine} == {401}
+        # Open for agents such as ChatGPT or for machines only.
+        entrance.gate.for_devices = False
+        assert {_ask(client, *r, {}).status_code for r in mine} == {401}
 
 
 def test_a_paired_device_reaches_every_route(app, tmp_path):
