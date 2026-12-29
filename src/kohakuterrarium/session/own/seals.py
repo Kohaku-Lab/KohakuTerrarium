@@ -5,7 +5,8 @@ start of a KT that seals: the session files that are there then are its own if a
 earlier KT was used with this home. In a new one they were brought there.
 
 A KT that does not seal may be used again later, or have saved sessions in other folders.
-Its log files in the KT home name each session it made, which no session file can do.
+Its log files in the KT home name each session it made, which no session file can do. They
+are asked for one session, when it has no seal.
 
 A seal also says whose it is. The sessions of an account lie in its own folder,
 ``users/<number>`` of the KT home; every other session is of the owner of the KT, whose
@@ -16,11 +17,13 @@ belongs to.
 import hashlib
 import hmac
 import json
+import mmap
 import os
 import re
 import secrets
 import tempfile
 import threading
+import time
 from collections.abc import Iterable
 from contextlib import suppress
 from pathlib import Path
@@ -40,9 +43,9 @@ from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger, log_dir
 from kohakuterrarium.utils.process.identity import created_at
 
-archive_family = deferred(
-    "kohakuterrarium.session.store.lifecycle.version:archive_family"
-)
+_VERSION = "kohakuterrarium.session.store.lifecycle.version"
+archive_family = deferred(f"{_VERSION}:archive_family")
+detect_format_version = deferred(f"{_VERSION}:detect_format_version")
 
 logger = get_logger(__name__)
 
@@ -54,18 +57,22 @@ _LAUNCHER_LOG = "launcher.log"
 # Under what a seal of a creature with limits is made: it holds under limits only.
 _LIMITED = "limited"
 _NUMBER = re.compile(r"\d+")
-# The line about a new session file in the log of every KT.
+# The newest format of a KT that does not seal.
+_UNSEALED_FORMAT = 3
+# The line about a new session file in its log, and how that line ends.
 _MADE = re.compile(
     rb"\[[\d:]+\] \[[^\]]*session\.autosession\] \[INFO\] Session store minted "
     rb"\[.*?path=(.+), fresh=True\]\s*"
 )
-_MADE_WORDS = b"Session store minted"
+_MADE_ENDS = b", fresh=True]"
+# So long the logs are searched for one session, the newest first.
+_SEARCH_SECONDS = 5.0
 
 _lock = threading.Lock()
 # By KT home: how its file was when it was read, and what it says.
 _read: dict[str, tuple[Any, dict[str, Any]]] = {}
-# By log file: how it was when it was read, and the sessions it names.
-_logged: dict[str, tuple[list[int], frozenset[str]]] = {}
+# The sessions that no log names, as far as this process has asked.
+_unnamed: set[str] = set()
 
 
 def look_first() -> None:
@@ -131,14 +138,19 @@ def is_older(path: str | Path) -> bool:
 def was_made_here(path: str | Path) -> bool:
     """Whether a log of this KT home names the session of a file as made here (blocking).
 
-    It is for a session without seals: every other one says by them whose it is.
+    It is for a session without seals: every other one says by them whose it is. The
+    logs are read once for each; what they say holds when they are gone.
     """
     place = _place(path)
     with _lock:
-        known = _known()
-        if place in known["brought"] or place not in _made_by_logs():
+        if place in _unnamed or place in _known()["brought"]:
             return False
-        known["made"].append(place)
+    if not (_is_unsealed_format(path) and _is_in_logs(path)):
+        _unnamed.add(place)
+        return False
+    with _lock:
+        known = _known()
+        known["made"] = [*{*known["made"], place}]
         _write(known)
     return True
 
@@ -160,13 +172,9 @@ def forget(path: str | Path) -> None:
     """A session that comes to ``path`` has nothing to do with an older one there."""
     with _lock:
         known, place = _known(), _place(path)
-        if place in known["made"] or place in _made_by_logs():
-            known["made"] = [one for one in known["made"] if one != place]
-            known["brought"] = [*{*known["brought"], place}]
-            _write(known)
-        marks = known["older"].pop(_name(path), None)
-        if marks is None:
-            return
+        known["made"] = [one for one in known["made"] if one != place]
+        known["brought"] = [*{*known["brought"], place}]
+        marks = known["older"].pop(_name(path), None) or ()
         if kept := [one for one in marks if _is_elsewhere(one, path)]:
             known["older"][_name(path)] = kept
         _write(known)
@@ -194,34 +202,52 @@ def _name(path: str | Path) -> str:
 
 
 def _place(path: str | Path) -> str:
-    """Where a session lies, without a look at the disk: it may be one that is away."""
-    return os.path.normcase(os.path.abspath(lasting_path(path)))
+    return os.path.normcase(os.path.realpath(lasting_path(path)))
 
 
-def _made_by_logs() -> set[str]:
-    """The places of the sessions that the log files name; each is read once as it is."""
-    found: set[str] = set()
+def _is_unsealed_format(path: str | Path) -> bool:
+    """Whether the session of a file has one of a KT that does not seal."""
     try:
-        files = [Path(entry.path) for entry in os.scandir(log_dir())]
+        return detect_format_version(lasting_path(path)) <= _UNSEALED_FORMAT
+    except Exception as exc:
+        logger.debug("No older file of this session", path=str(path), error=str(exc))
+        return False
+
+
+def _is_in_logs(path: str | Path) -> bool:
+    until = time.monotonic() + _SEARCH_SECONDS
+    file = os.path.realpath(lasting_path(path))
+    ends = os.path.basename(file).encode("utf-8", "replace") + _MADE_ENDS
+    try:
+        found = [entry for entry in os.scandir(log_dir()) if entry.is_file()]
+        found.sort(key=lambda entry: entry.stat().st_mtime, reverse=True)
     except OSError:
-        return found
-    for file in files:
-        if (now := _mark(file)) is None:
-            continue
-        held = _logged.get(str(file))
-        if held is None or held[0] != now:
-            held = _logged[str(file)] = now, frozenset(_made_in(file))
-        found |= held[1]
-    return found
+        return False
+    for log in found:
+        if _names(log.path, ends, _place(file)):
+            return True
+        if time.monotonic() > until:
+            logger.info("Not all logs searched for a session", path=str(path))
+            return False
+    return False
 
 
-def _made_in(log: Path) -> Iterable[str]:
-    with suppress(OSError), log.open("rb") as lines:
-        for line in lines:
-            if _MADE_WORDS in line and (made := _MADE.fullmatch(line)):
-                path = made[1].decode("utf-8", "replace")
-                if os.path.isabs(path):
-                    yield _place(path)
+def _names(log: str, ends: bytes, place: str) -> bool:
+    """Whether a line of ``log`` that ends in ``ends`` says that ``place`` was made."""
+    # An empty file cannot be mapped.
+    with (
+        suppress(OSError, ValueError),
+        open(log, "rb") as file,
+        mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as text,
+    ):
+        at = text.find(ends)
+        while at >= 0:
+            line = text[text.rfind(b"\n", 0, at) + 1 : at + len(ends)]
+            made = _MADE.fullmatch(line)
+            if made and _place(made[1].decode("utf-8", "replace")) == place:
+                return True
+            at = text.find(ends, at + 1)
+    return False
 
 
 def _mark(file: Path) -> list[int] | None:
@@ -263,17 +289,15 @@ def _known() -> dict[str, Any]:
     return said
 
 
-def _said(
-    older: dict[str, list[list[int]]] | None = None, made: Iterable[str] = ()
-) -> dict[str, Any]:
+def _said(older: dict[str, list[list[int]]] | None = None) -> dict[str, Any]:
     """A new key, with the sessions that are older than it."""
     key = secrets.token_hex(32)
-    return {"key": key, "older": older or {}, "made": sorted(made), "brought": []}
+    return {"key": key, "older": older or {}, "made": [], "brought": []}
 
 
 def _make(file: Path) -> None:
     """Make the file whole at once; one that another process makes first stays."""
-    said = _said(_there_now(), _made_by_logs())
+    said = _said(_there_now())
     try:
         config_dir()
         handle, made = tempfile.mkstemp(prefix=f"{FILE}.", dir=file.parent)
