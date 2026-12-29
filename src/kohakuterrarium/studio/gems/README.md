@@ -16,6 +16,7 @@ gems/
 │                of studio/chat, hears for it; asked.py knows who waits in a group,
 │                rooms.py writes to the channels and creatures of its own session
 ├── creature/    the default creature of a Gems and of the sessions it starts
+├── skills/      what every Gems knows how to do, whatever creature it is made of
 ├── uses.py      what a Gems used, and what a month of each rhythm uses with a model
 └── view.py      what HTTP clients are shown
 ```
