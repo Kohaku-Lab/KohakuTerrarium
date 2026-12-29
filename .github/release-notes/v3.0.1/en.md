@@ -30,6 +30,7 @@ Only if one of these is yours:
 - On Linux and macOS, dragging a tab no longer selects text on the page.
 - A creature you are making in Studio keeps its wishes and its name; before, it could end up called "new-creature".
 - On Windows, a note, key or setting changed twice within a moment is read correctly.
+- A page that was open while KT was started again now says so, and how to go on.
 
 ### Long conversations, tasks and `kt`
 
