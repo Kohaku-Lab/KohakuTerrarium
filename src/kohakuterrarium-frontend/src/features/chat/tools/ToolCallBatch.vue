@@ -6,7 +6,9 @@
       <span class="font-semibold font-mono shrink-0 text-iolite dark:text-iolite-light">
         {{ t("chat.toolBatchHeader", { count: summary.total }) }}
       </span>
-      <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">{{ nameSummary }}</span>
+      <span class="text-warm-400 dark:text-warm-500 truncate font-mono min-w-0">{{ nameSummary }}</span>
+      <span v-if="thoughts" class="text-warm-400 dark:text-warm-500 shrink-0" data-test="batch-thoughts">· {{ t("chat.toolBatchThoughts", { count: thoughts }) }}</span>
+      <span class="flex-1" />
       <span v-if="summary.counts.running > 0" class="shrink-0 px-1.5 py-px rounded kt-text-micro font-mono bg-amber/15 text-amber-shadow dark:text-amber-light"> {{ summary.counts.running }} {{ "⚙" }} </span>
       <span v-if="summary.counts.error > 0" class="shrink-0 px-1.5 py-px rounded kt-text-micro font-mono bg-coral/15 text-coral-shadow dark:text-coral-light"> {{ summary.counts.error }} {{ "✗" }} </span>
       <span v-if="summary.counts.interrupted > 0" class="shrink-0 px-1.5 py-px rounded kt-text-micro font-mono bg-amber/15 text-amber-shadow dark:text-amber-light"> {{ summary.counts.interrupted }} {{ "○" }} </span>
@@ -56,7 +58,7 @@ const props = defineProps({
   tools: { type: Array, required: true },
   expanded: { type: Boolean, default: false },
   toolExpanded: { type: Object, default: () => ({}) },
-  // The calls with the thoughts between them, where there are any.
+  // The calls with the thoughts among them, where there are any.
   parts: { type: Array, default: null },
   // Disclosure keys aligned with ``parts``, or with ``tools`` without them, so
   // that rows without an id never collapse onto the shared ``undefined`` key.
@@ -68,6 +70,7 @@ defineEmits(["toggle", "tool-toggle"])
 
 const rows = computed(() => (props.parts || props.tools).map((part, at) => ({ part, key: props.keys?.[at] ?? part.id })))
 
+const thoughts = computed(() => (props.parts || []).filter(isThought).length)
 const summary = computed(() => summarizeBatch(props.tools))
 // Only pinned media stays above the fold; the rest lives in each
 // ToolCallBlock and appears when that block is expanded.

@@ -88,7 +88,7 @@ export default defineComponent({
           )
         : null
     // Which tools and thoughts of the message are open, where the caller keeps no such list itself.
-    const { partsOf, opened: expandedTools } = useJoinedCalls(() => props.message)
+    const { partsOf, isWriting, opened: expandedTools } = useJoinedCalls(() => props.message)
     const compactContentId = `kt-compact-summary-${++compactSummaryId}`
     const assistantParts = computed(() => {
       const message = props.message
@@ -98,7 +98,8 @@ export default defineComponent({
             ...(message.content ? [{ type: "text", content: message.content }] : []),
             ...(message.tool_calls || []).map((tool) => ({ ...tool, type: "tool" })),
           ]
-      return computeRenderGroups(partsOf(rawParts)).map((group, index) =>
+      const groups = computeRenderGroups(partsOf(rawParts), { writing: isWriting() })
+      return groups.map((group, index) =>
         group.type === "tool-batch" ? { ...group, keys: keysIn(group, index) } : group.part,
       )
     })

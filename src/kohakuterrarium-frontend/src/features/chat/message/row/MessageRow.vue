@@ -164,9 +164,8 @@
   </div>
 
   <!-- Assistant message (parts-based: ordered text + tools + images).
-       Runs of ≥3 consecutive non-subagent tool calls, with the thoughts
-       between them, collapse into a single ToolCallBatch accordion (default
-       collapsed). Sub-agent parts, text, and images break the run — the batch identity is
+       A run of non-subagent tool calls and thoughts collapses into a single
+       ToolCallBatch accordion (default collapsed). Sub-agent parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions, 'room-row--flash': flashing }" @pointerenter="showActions" @focusin="showActions">

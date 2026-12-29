@@ -1,58 +1,60 @@
 /**
  * Group assistant-message parts into render-friendly chunks.
  *
- * Consecutive plain tool calls become one accordion only when the run
- * reaches the threshold. A thought between two calls belongs to their run and
- * does not count; a blank text there is left out. Sub-agents and every other
- * part break the run, while shorter runs remain flat. Each batch ID comes from
- * its first tool, so the batch ID stays stable as streaming appends later tool
- * calls and the renderer can preserve expansion state.
+ * Plain tool calls and thoughts that stand next to one another are a run; it becomes one
+ * accordion from two calls and three rows on, and stays flat below. A blank text in it is left
+ * out. Sub-agents and every other part break the run. Each batch ID comes from its first tool,
+ * so it stays stable as streaming appends later tool calls and the renderer can preserve
+ * expansion state.
  */
 import { plainEnd } from "./callEnd.js"
 
 export const DEFAULT_TOOL_BATCH_THRESHOLD = 3
+const LEAST_CALLS = 2
 
-/** `{type: "part", part}` or `{type: "tool-batch", id, tools, parts}`: its calls, and those with the thoughts between them. */
-export function computeRenderGroups(parts, options = {}) {
-  const threshold = options.threshold ?? DEFAULT_TOOL_BATCH_THRESHOLD
+/**
+ * `{type: "part", part}` or `{type: "tool-batch", id, tools, parts}`: its calls, and those with
+ * the thoughts among them. The thoughts after the last call stay out of the run while the
+ * message ends in them and is still being written (`writing`), and above words that follow.
+ */
+export function computeRenderGroups(parts, { writing = false } = {}) {
   const groups = []
   if (!parts || parts.length === 0) return groups
 
   let run = []
-  // What follows the last call of the run: it belongs to it once another call comes.
-  let after = []
-  // Its text may still grow, and reading it would redraw the whole message for every word.
-  const last = parts[parts.length - 1]
-  function flushRun() {
-    if (run.length === 0) return
-    const tools = run.filter(isPlainCall)
-    if (tools.length >= threshold) {
-      groups.push({ type: "tool-batch", tools, parts: run, id: `batch_${tools[0].id}` })
-    } else {
-      for (const part of run) groups.push({ type: "part", part })
-    }
-    for (const part of after) groups.push({ type: "part", part })
+  const growing = growingOf(parts, writing)
+  function flushRun(next) {
+    const calls = run.findLastIndex(isPlainCall) + 1
+    const own = run.slice(0, calls).filter((part) => !isBlank(part))
+    const after = run.slice(calls)
+    const isOut = next ? next.type === "text" : writing
+    if (!isOut) own.push(...after.filter(isThought))
+    const tools = own.filter(isPlainCall)
+    if (tools.length >= LEAST_CALLS && own.length >= DEFAULT_TOOL_BATCH_THRESHOLD)
+      groups.push({ type: "tool-batch", tools, parts: own, id: `batch_${tools[0].id}` })
+    else for (const part of own) groups.push({ type: "part", part })
+    for (const part of after) if (isOut || !isThought(part)) groups.push({ type: "part", part })
     run = []
-    after = []
   }
 
   for (const part of parts) {
     // Streaming may insert a null placeholder before a complete part arrives.
     // Dropping it is required because renderers dereference group.part.type.
     if (!part || typeof part !== "object" || !part.type) continue
-    if (isPlainCall(part)) {
-      run.push(...after.filter(isThought), part)
-      after = []
-    } else if (run.length && (isThought(part) || (part !== last && isBlank(part)))) {
-      after.push(part)
+    if (isPlainCall(part) || isThought(part) || (part !== growing && isBlank(part))) {
+      run.push(part)
     } else {
-      flushRun()
+      flushRun(part)
       groups.push({ type: "part", part })
     }
   }
   flushRun()
   return groups
 }
+
+/** The last text of a message that is still being written: reading it would redraw the whole message for every word. */
+export const growingOf = (parts, writing) =>
+  writing && parts.at(-1)?.type === "text" ? parts.at(-1) : null
 
 export const isPlainCall = (part) => part?.type === "tool" && part.kind === "tool"
 

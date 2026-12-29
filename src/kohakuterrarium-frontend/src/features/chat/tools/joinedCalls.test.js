@@ -105,7 +105,32 @@ it.each([
     ],
   ],
   [
-    "a thought no call follows stays in its row",
+    "with the thought at the end of all, or before a helper",
+    [
+      row("1", [thought, a]),
+      asked("a"),
+      row("2", [b, thought, helper]),
+      asked("b"),
+      row("3", [c]),
+      asked("c"),
+      row("4", [thought, call("d"), thought]),
+    ],
+    [
+      ["1", "a+b"],
+      ["2", "s"],
+      ["3", "c+d"],
+    ],
+  ],
+  [
+    "without it while the answer is being written",
+    [row("1", [a, b]), asked("b"), { ...row("2", [c, thought]), _streaming: true }],
+    [
+      ["1", "a+b+c"],
+      ["2", "Thinkinghm"],
+    ],
+  ],
+  [
+    "a thought before words stays in its row",
     [row("1", [a, b]), asked("b"), row("2", [c, thought]), asked("c"), row("3", [words("Done.")])],
     [
       ["1", "a+b+c"],
@@ -127,7 +152,7 @@ it.each([
     [
       ["1", "a", "Now b."],
       ["2", "b", "s"],
-      ["3", "c", "Thinkinghm", "d"],
+      ["3", "c+d"],
     ],
   ],
   [

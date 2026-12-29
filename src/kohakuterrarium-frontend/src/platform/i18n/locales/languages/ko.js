@@ -525,6 +525,7 @@ export default {
   "chat.attachImage": "이미지 첨부",
   "chat.moreActions": "추가 작업",
   "chat.toolBatchHeader": "도구 호출 {count}개",
+  "chat.toolBatchThoughts": "생각 {count}개",
   "chat.toolBatchExpand": "도구 호출 펼치기",
   "chat.toolBatchCollapse": "도구 호출 접기",
 

@@ -585,6 +585,7 @@ export default {
   "chat.moreActions": "更多操作",
 
   "chat.toolBatchHeader": ({ count }) => `${count} 次工具调用`,
+  "chat.toolBatchThoughts": "{count} 段思考",
   "chat.toolBatchExpand": "展开工具调用",
   "chat.toolBatchCollapse": "收起工具调用",
   "chat.selectTab": "请选择标签页...",
