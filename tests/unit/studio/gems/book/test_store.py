@@ -154,6 +154,14 @@ def test_a_day_that_comes_has_one_reader():
     assert told_to("jade", "ruby") == ["l3", "l2", "l5"]
 
 
+def test_a_day_that_the_user_moved_is_news(tmp_path):
+    book = UserBook(tmp_path)
+    line = book.add("Mum", "Birthday", now=1, by=RUBY, due="01-03")
+    book.change(line.id, now=5, due="01-04")
+    (said,) = told.news(book.pages, "ruby", 2)
+    assert said.index("01-04") < said.index("01-03")
+
+
 def test_what_is_always_in_view_stays_short():
     portrait = Page(PORTRAIT, "", [Line(f"l{n}", f"{n} " * 60, n) for n in range(30)])
     pages = [portrait] + [

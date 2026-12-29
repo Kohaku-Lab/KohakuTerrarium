@@ -106,16 +106,21 @@ def news(pages: Iterable[Page], reader: str, since: float) -> list[str]:
     for page in pages:
         about = page.title or "who they are"
         for line in page.lines:
-            by, at, says = line.by, line.at, f'"{line.text}"'
+            by, at, says = line.by, line.at, _quoted(line.text, line.due)
             if line.removed is not None:
                 by, at, says = line.removed_by, line.removed, f"took out {says}"
             elif line.before:
-                says = f'{says} instead of "{line.before[-1]["text"]}"'
+                was = line.before[-1]
+                says = f"{says} instead of {_quoted(was['text'], was['due'])}"
             if at >= since and (by or {}).get("id") != reader:
                 found.append((at, f"- {writer(by)}, {about}: {says}"))
     lines = [said for _at, said in sorted(found)]
     more = len(lines) - NEWS_SHOWN
     return [f"- {more} earlier ones", *lines[-NEWS_SHOWN:]] if more > 0 else lines
+
+
+def _quoted(text: str, due: str) -> str:
+    return f'"{text}"' + (f" (due {due})" if due else "")
 
 
 def view(
