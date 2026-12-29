@@ -5,7 +5,9 @@ home network, or a tunnel. Three **audiences** come in there, each opened and cl
 the user's own devices, allowed once by QR code and number, get all of KT; agents such as
 ChatGPT, allowed once by a number or let in by a key, get tools and nothing of KT; machines of
 another network, allowed once by code and number, get a line of the laboratory and nothing else.
-Closed by default. A restart opens only a fixed address (`Way.reopens`) that was open.
+Closed by default. A restart opens what was opened and not closed since (`Way.reopens`): the home
+network and the fixed addresses. Opening a temporary address in between does not
+change that; closing does, whichever is open.
 
 ```
 device  --> address --> entrance (own port) --> machines' door --> agents' door --> gate --> the app object
@@ -23,7 +25,7 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 | `machines/` | the third audience: `machines.py` (all of it together), `door.py` (in front of the agents' door), `line.py` (a socket as a connection of the laboratory); who was allowed is in `api/machines/paired/` |
 | `agents/signin/` | KT as an OAuth server: the steps (`provider.py`, `app.py`), which programs there are (`clients.py`), the page with the number |
 | `agents/tools/` | what agents use: the tools of `kt mcp-serve` in this server (`workshop.py`), the shared list of folders, a screen, KT as a manager |
-| `remembered.py` | the fixed address that was open, for the next start |
+| `remembered.py` | the way that was opened and not closed, for the next start |
 | `entrance/gate.py` | every request: right address, paired device, own page; then the app |
 | `entrance/listener.py` | the socket; when it stops, the way closes |
 | `entrance/connections.py` | what a device has open, so removing it ends that |
@@ -75,6 +77,8 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 - One server at a time has a fixed address open: a lock file per way in `remote-access/`.
   `kt mcp-serve` is not held back by it: each side looks at the other's lock and address
   every few seconds and names the other one while both are there (`stop_other` of a way).
+- The home network has such a lock too: a start leaves its port to the server that has it. Opened
+  by hand, it opens beside that one on another port.
 - A device secret is stored as a hash and is removed from the request before KT sees it.
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an
   audience of that address; everything else is the gate's. A token or key of an agent opens no

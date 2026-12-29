@@ -21,7 +21,13 @@ from kohakuterrarium.core.config.foreign.parts import (
     search_part,
 )
 from kohakuterrarium.core.config.judged import Judged
-from kohakuterrarium.session.own.seals import is_older, is_sealed, seal, whose
+from kohakuterrarium.session.own.seals import (
+    is_older,
+    is_sealed,
+    seal,
+    was_made_here,
+    whose,
+)
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.moved import follow, has_moved
@@ -77,7 +83,7 @@ def known_in(
     ``meta`` is its metadata as it is in the file. ``also`` are the fingerprints of
     parts that another machine of this user knows.
     """
-    if is_older(path):
+    if is_older(path) or (OWN_PARTS not in meta and was_made_here(path)):
         return EVERYTHING
     sealed = sealed_in(meta.get(OWN_PARTS), whose(path), limited=limited)
     known = sealed | _moved(meta, sealed) | set(also)

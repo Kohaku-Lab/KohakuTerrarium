@@ -1002,6 +1002,8 @@ kt join [--leave]
 | `--leave` | 不再为那个 KT 工作。存放对话的文件夹会留着。 |
 | `--home-dir` | worker 的配置文件夹，默认是 `~/.kohakuterrarium`；第二个 worker 用 `~/.kohakuterrarium-workers` 下面的文件夹。 |
 
+不带 `--host`、`--token` 直接运行 `kt lab-client`，就能把配对过的 worker 再启动起来，容器和服务里也一样。
+
 ### `kt service`
 
 `--client` 可以管理[登录时启动](../guides/laboratory.md#登录时自动启动-worker)的 worker。在 Linux 上加 `sudo`，可以安装和管理整台电脑的 systemd unit：见[用 systemd 部署](../guides/deployment-systemd.md)。

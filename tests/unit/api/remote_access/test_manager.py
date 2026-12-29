@@ -174,9 +174,8 @@ async def test_a_start_with_nothing_to_reopen_makes_no_way(app, monkeypatch, tmp
     await remote.shut_down()
 
 
-@pytest.mark.parametrize("way", [_Way(), _Way(temporary=False)])
-async def test_the_other_ways_stay_closed_after_a_restart(remote_of, way):
-    # Opening one of them also ends what a fixed address had left behind.
+@pytest.mark.parametrize("way", [_Way(), _Way(temporary=False), _fixed()])
+async def test_a_restart_opens_the_last_way_that_can_come_back(remote_of, way):
     fixed = remote_of(_fixed())
     await fixed.open("fake")
     await _until(fixed, "open")
@@ -186,9 +185,83 @@ async def test_the_other_ways_stay_closed_after_a_restart(remote_of, way):
     await remote.open("other")
     await _until(remote, "open")
     await remote.shut_down()
-    for again in (remote_of(way), remote_of(_fixed())):
-        await again.reopen()
-        assert not again.is_open
+    for again, is_open in (way, way.reopens), (_fixed(), not way.reopens):
+        after = remote_of(again)
+        await after.reopen()
+        assert after.is_open is is_open
+
+
+async def test_the_home_network_opens_again_until_somebody_closes_it(
+    remote_of, tmp_path
+):
+    (tmp_path / "home.json").write_text('{"port": 0}')
+    network = ["127.0.0.1"]
+
+    def server(timing=QUICK):
+        home = HomeWay(tmp_path, lambda: network[0] if network else None)
+        return remote_of(_Way(), timing, more=[home])
+
+    async def comes_in():
+        async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
+            answer = await phone.get("/api/sessions/active", headers=cookie)
+        return answer.status_code == 200
+
+    remote = server()
+    await remote.open("home")
+    await _until(remote, "open")
+    address, cookie = await _pair(remote)
+    assert await comes_in()
+    # A temporary address in between changes nothing, as long as nobody closes it.
+    await remote.open("fake")
+    await _until(remote, "open")
+    await remote.shut_down()
+
+    remote = server()
+    await remote.reopen()
+    await _until(remote, "open")
+    assert await comes_in()
+    # Another server leaves the known port to this one, unless somebody opens it there.
+    beside = server()
+    await beside.reopen()
+    assert (await _until(beside, "waiting"))["reason"] == "open_elsewhere"
+    await beside.shut_down()
+    await remote.shut_down()
+
+    # A laptop starts before it is in a network.
+    network.clear()
+    remote = server()
+    await remote.reopen()
+    assert (await _until(remote, "waiting"))["reason"] == "no_network"
+    network.append("127.0.0.1")
+    await _until(remote, "open")
+    assert await comes_in()
+
+    beside = server()
+    await beside.open("home")
+    assert (await _until(beside, "open"))["address"] != address
+    await beside.shut_down()
+    await remote.shut_down()
+    remote = server()
+    await remote.reopen()
+    assert (await _until(remote, "open"))["address"] == address
+
+    # Closed is closed: for a server that waits for the address, and for every start.
+    beside = server(Timing(again=0.5))
+    await beside.reopen()
+    await _until(beside, "waiting")
+    await remote.close()
+    assert (await _until(beside, "closed", "open"))["state"] == "closed"
+    assert beside.status()["reason"] is None
+    await remote.open("home")
+    await _until(remote, "open")
+    await remote.open("fake")
+    await _until(remote, "open")
+    await remote.close()
+    for closed in (remote, beside):
+        await closed.shut_down()
+    remote = server()
+    await remote.reopen()
+    assert not remote.is_open
 
 
 async def test_a_fixed_address_that_was_lost_is_opened_again(remote_of):

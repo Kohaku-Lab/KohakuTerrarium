@@ -83,6 +83,31 @@ Studio 调用的还是同一个 `TerrariumService` Protocol。Protocol 后面由
 
 `machines/node/host.py:HostNode` 装着一个主机的全部东西：引擎、service、连上来的 worker，以及它们对话记录的副本。不开账号的服务器只有一个。开了[用户账号](../guides/authentication.md#第-4-层用户账号)后，每个账号各有一个，两个账号之间什么都不共享。设置 → **机器** 里的开关和 `--mode lab-host` 给所有账号的 worker 开的是同一个地址；worker 出示哪个 Token，就加入哪个主机。
 
+### 两种放行方式
+
+worker 连上来时出示两样之一：
+
+- **通行码**：一个账号的所有 worker 共用。知道它就能加入，所以只在实验室的端口上认，也就是用户自己的网络里。
+- **自己的密钥**，来自[配对](../guides/laboratory.md#让别的网络里的电脑加入)。worker 生成一对 Ed25519 密钥，私钥留在自己文件夹的 `joined.json`；主机把公钥连同账号存进 `remote-access/machines.json`。拿到这个文件的副本，也进不来。
+
+配对走 HTTPS：worker 发出配对码、名称和公钥，两边各显示一个数字，主机那边有人允许之后，worker 拿到配对 id 和主机的公钥。
+
+两边的私钥都从不发送。每次连接，双方各出一个新随机数，对一封写着地址和这两个数的信签名：
+
+```
+worker                                      主机
+  HELLO  配对 id，worker 的随机数          ->
+  <-  证明：主机的随机数和签名
+  （是当初配对的那台主机吗？）
+  证明：worker 的签名                      ->
+                                            （认得这个配对吗？密钥对得上吗？）
+  <-  WELCOME，或 REJECT "removed"
+```
+
+主机先签。所以换了新地址的 worker，在签任何东西之前就知道应答的还是同一台主机；捡到隧道旧地址的陌生人拿不到任何用得上的东西。他把信转给真正的主机也没用：主机签的是自己的地址，跟 worker 去的那个对不上。经主机证明身份后被告知已移除的 worker，会停止请求，等新的配对。
+
+配对过的 worker 从 `api/remote_access` 的入口进来，路径是 `/pair-machine/line`。这个入口为它们响应三个路径，其余一律拒绝。
+
 ## 为什么用 WebSocket
 
 Lab 用普通的 WebSocket 传输（生产环境用 `wss://`），不用 gRPC、裸 TCP 或 QUIC。三个理由：

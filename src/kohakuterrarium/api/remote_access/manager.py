@@ -16,7 +16,12 @@ from kohakuterrarium.api.remote_access.audience import Audience, Devices
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.machines.machines import Machines
-from kohakuterrarium.api.remote_access.opening import Entrance, Opening, Timing
+from kohakuterrarium.api.remote_access.opening import (
+    PASSING,
+    Entrance,
+    Opening,
+    Timing,
+)
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk, shown
 from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
@@ -113,9 +118,9 @@ class RemoteAccess:
 
     async def _switch_to(self, way: Way, audience: Audience) -> None:
         async with self._lock:
-            if audience.remembered.get() != way.id:
+            if way.reopens and audience.remembered.get() != way.id:
                 audience.remembered.forget()
-            await self._leave(audience)
+            await self._leave(audience, comes_back=audience.way == way.id)
             audience.asked = True
             await self._enter(audience, way)
 
@@ -146,7 +151,7 @@ class RemoteAccess:
             opening.start()
         self._note_change()
 
-    async def _leave(self, audience: Audience) -> None:
+    async def _leave(self, audience: Audience, comes_back: bool = False) -> None:
         """Take an audience out; the address ends with the last one."""
         opening = audience.opening
         if opening is None:
@@ -154,7 +159,7 @@ class RemoteAccess:
         if len(opening.audiences) > 1:
             await opening.part(audience)
         else:
-            await opening.stop()
+            await opening.stop(comes_back=comes_back)
         audience.use(None)
         await audience.closed()
 
@@ -186,7 +191,7 @@ class RemoteAccess:
         return Entrance(gate, door)
 
     async def reopen(self) -> None:
-        """After a start of the server: open the fixed addresses that were open."""
+        """After a start of the server: open what was opened and not closed."""
         for audience in self._audiences:
             remembered = audience.remembered.get()
             way = self._ways.get(remembered) if remembered else None
@@ -196,7 +201,7 @@ class RemoteAccess:
                 if audience.opening is not None and audience.opening.is_running:
                     continue
                 missing = way.missing()
-                if missing is None:
+                if missing is None or missing in PASSING:
                     await self._enter(audience, way)
                 else:
                     audience.lacks(way.id, missing)
@@ -236,8 +241,9 @@ class RemoteAccess:
     async def _forget_setup(self, way_id: str, setup: "WaySetup") -> None:
         async with self._lock:
             for audience in self._audiences:
-                if audience.way == way_id:
+                if audience.remembered.get() == way_id:
                     audience.remembered.forget()
+                if audience.way == way_id:
                     await self._leave(audience)
                     audience.use(None)
             await setup.stop()
@@ -260,7 +266,7 @@ class RemoteAccess:
         async with self._lock:
             for audience in self._audiences:
                 if audience.opening is not None:
-                    await audience.opening.stop()
+                    await audience.opening.stop(comes_back=True)
             for audience in self._audiences:
                 await audience.closed()
         await self.machines.stop()

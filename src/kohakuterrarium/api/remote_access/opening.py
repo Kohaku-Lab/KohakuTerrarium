@@ -42,10 +42,12 @@ class Timing:
 
 
 # What may be over soon: the network comes back, or another server lets go.
-_PASSING = frozenset(
+PASSING = frozenset(
     {
         "entrance_stopped",
+        "network_changed",
         "ngrok_refused",
+        "no_network",
         "open_elsewhere",
         "openai_unreachable",
         "tunnel_client_silent",
@@ -99,6 +101,9 @@ class Opening:
         self.gate: EntranceGate | None = None
         self._line: Line | None = None
         self._running: asyncio.Task[None] | None = None
+        # Whether somebody pressed Open, and whether it opens again after its end.
+        self._by_hand = False
+        self._comes_back = True
         # Set to try a lost address again at once.
         self._now = asyncio.Event()
 
@@ -117,6 +122,7 @@ class Opening:
         return any(a.remembered.get() == self.way.id for a in self.audiences)
 
     def start(self) -> None:
+        self._by_hand = any(audience.asked for audience in self.audiences)
         self.reason, self.detail = None, ""
         self._set_state("opening")
         self._running = asyncio.create_task(self._hold())
@@ -138,7 +144,9 @@ class Opening:
         await self._say_goodbye([audience], ADDRESS_CLOSED)
         await audience.gone(self._lost_place())
 
-    async def stop(self) -> None:
+    async def stop(self, *, comes_back: bool) -> None:
+        """End it; the open pages wait for it when it ``comes_back`` by itself."""
+        self._comes_back = comes_back
         if self._running is not None:
             self._running.cancel()
             await asyncio.gather(self._running, return_exceptions=True)
@@ -152,15 +160,16 @@ class Opening:
         way = self.way
         lock = way_lock(self._folder, way)
         looking = asyncio.create_task(self._look_for_another())
-        pause = self._timing.again
+        pause, waited = self._timing.again, False
         try:
             while True:
                 self.reason = await self._run(lock)
                 logger.info("Use from outside closed", way=way.id, reason=self.reason)
-                if self.reason not in _PASSING or not self._kept:
-                    ends = (audience.closed() for audience in self.audiences)
-                    # Closing it meanwhile must not cut this off.
-                    await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
+                if self.reason not in PASSING or not self._kept:
+                    if waited and self.reason == "open_elsewhere":
+                        # Closed at the server that has it, before that let go.
+                        self.reason = None
+                    await self._end()
                     return
                 pause = self._timing.again if self._welcomed else pause
                 self._welcomed = []
@@ -170,6 +179,12 @@ class Opening:
                 self._set_state("waiting")
                 with suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._now.wait(), pause)
+                if not self._kept and not any(a.asked for a in self.audiences):
+                    # Somebody closed it at another server of the folder.
+                    self.reason, self.detail = None, ""
+                    await self._end()
+                    return
+                waited = True
                 pause = min(pause * 2, self._timing.longest_again)
                 self.reason, self.detail = None, ""
                 self._set_state("opening")
@@ -178,6 +193,11 @@ class Opening:
             if lock is not None:
                 lock.release()
             self._set_state("closed")
+
+    async def _end(self) -> None:
+        """It does not open again by itself; closing it meanwhile must not cut this off."""
+        ends = (audience.closed() for audience in self.audiences)
+        await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
 
     async def _look_for_another(self) -> None:
         """Say so when another program starts or stops having the address open."""
@@ -198,7 +218,7 @@ class Opening:
 
     async def _run(self, lock: FileLock | None) -> str:
         """Open the way once; returns why it closed."""
-        way, reason = self.way, "failed"
+        way, reason, beside = self.way, "failed", False
         listener: Listener | None = None
         self._line = None
         entrance = self._entrance(self)
@@ -206,8 +226,9 @@ class Opening:
         self._let_in()
         try:
             if lock is not None:
-                lock.acquire()
-            listener = new_listener(self._hearing(entrance), *way.listen_at())
+                beside = not self._take(lock)
+            host, port = way.listen_at()
+            listener = new_listener(self._hearing(entrance), host, port, beside)
             await listener.start()
             self._line = await way.connect(listener)
             reason = await self._watch(gate, listener, self._line)
@@ -221,12 +242,24 @@ class Opening:
         finally:
             gate.closing = True
             try:
-                code = ENTRANCE_CLOSED if way.reopens and self._kept else ADDRESS_CLOSED
+                again = self._comes_back and way.reopens and self._kept
+                code = ENTRANCE_CLOSED if again else ADDRESS_CLOSED
                 await self._say_goodbye(self.audiences, code)
             finally:
                 await self._shut(listener)
                 self.origin = None
         return reason
+
+    def _take(self, lock: FileLock) -> bool:
+        """Keep other servers from the address; False when one has it and this one opens
+        beside it. That needs a port of its own, which an address without a setup has,
+        and somebody who opens it by hand."""
+        try:
+            lock.acquire()
+        except FileLockBusy:
+            if self.way.setup is not None or not self._by_hand:
+                raise
+        return lock.held
 
     async def _say_goodbye(self, audiences: list[Audience], code: int) -> None:
         """Tell the open pages, while the tunnel still leads to them, whether to wait."""
@@ -332,4 +365,4 @@ async def _either(ended: asyncio.Task[str], news: Coroutine[Any, Any, Any]) -> N
         waiting.cancel()
 
 
-__all__ = ["Entrance", "Opening", "Timing", "way_lock"]
+__all__ = ["Entrance", "Opening", "PASSING", "Timing", "way_lock"]

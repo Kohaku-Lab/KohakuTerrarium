@@ -79,8 +79,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Gekoppelte Computer können aus anderen Netzen beitreten",
     ),
     "At {address} a computer gets in only with a key that somebody here allowed; the page of KT is not there. Paired: {machines}. Creatures can run on them, with their conversations and the model logins they need.": (
-        "在 {address}，只有這裡允許過、有鑰匙的電腦進得來；從那裡打不開 KT 的網頁。已配對：{machines} 台。生物可以在那些電腦上跑，帶著它們的對話和需要的模型登入。",
-        "在 {address}，只有这里允许过、有钥匙的电脑进得来；从那里打不开 KT 的网页。已配对：{machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
+        "在 {address}，只有這裡允許過的電腦進得來；從那裡打不開 KT 的網頁。已配對：{machines} 台。生物可以在那些電腦上跑，帶著它們的對話和需要的模型登入。",
+        "在 {address}，只有这里允许过、拿着密钥的电脑进得来；从那里打不开 KT 的网页。已配对 {machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
         "{address} に入れるのは、ここで許可された鍵を持つコンピューターだけです。KT のページはそこにはありません。ペアリング済み：{machines} 台。生物は会話と必要なモデルのログイン情報を持ってそこで動けます。",
         "{address}에는 여기서 허용된 키를 가진 컴퓨터만 들어올 수 있고, KT의 페이지는 그곳에 없습니다. 페어링됨: {machines}대. 생물은 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다.",
         "Unter {address} kommt ein Computer nur mit einem Schlüssel herein, den jemand hier erlaubt hat; die Seite von KT gibt es dort nicht. Gekoppelt: {machines}. Kreaturen können dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen.",

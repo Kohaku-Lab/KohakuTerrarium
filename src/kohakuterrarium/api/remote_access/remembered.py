@@ -1,4 +1,4 @@
-"""The fixed address that was open, so that a restart opens it again."""
+"""The way that was opened, so that a restart opens it again."""
 
 from pathlib import Path
 
